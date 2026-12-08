@@ -805,7 +805,7 @@ mod tests {
 
         #[test]
         fn json_shaped_input_never_panics(text in r#"[\[\]{}",:0-9a-z\-\. ]{0,256}"#) {
-            let _ = verify_manifest(text.as_bytes());
+            prop_assert_eq!(verify_manifest(text.as_bytes()), verify_manifest(text.as_bytes()));
         }
 
         #[test]

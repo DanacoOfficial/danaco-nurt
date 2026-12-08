@@ -615,12 +615,14 @@ impl fmt::Debug for Execution {
 mod tests {
     use super::*;
 
-    fn assert_send_sync<T: Send + Sync>() {}
+    fn assert_send_sync<T: Send + Sync>() -> bool {
+        true
+    }
 
     #[test]
     fn client_is_shared_between_threads() {
-        assert_send_sync::<Nurt>();
-        assert_send_sync::<Builder>();
+        assert!(assert_send_sync::<Nurt>());
+        assert!(assert_send_sync::<Builder>());
     }
 
     #[test]

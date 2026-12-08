@@ -51,7 +51,7 @@ mod tests {
     #[test]
     fn the_setting_can_be_applied_more_than_once() {
         return_device_errors();
-        return_device_errors();
+        assert!(std::panic::catch_unwind(return_device_errors).is_ok());
     }
 }
 

@@ -41,22 +41,26 @@ use nurt_contracts::services::{
 use nurt_contracts::stage::CancelToken;
 use nurt_contracts::value::{Record, Value};
 
-fn assert_service<T: ?Sized + Send + Sync>() {}
+fn assert_service<T: ?Sized + Send + Sync>() -> bool {
+    true
+}
 
 #[test]
 fn service_traits_are_object_safe_and_thread_safe() {
-    assert_service::<dyn DocService>();
-    assert_service::<dyn CodeService>();
-    assert_service::<dyn ProcessHost>();
-    assert_service::<dyn FileListService>();
-    assert_service::<dyn GitQueryService>();
-    assert_service::<dyn TextCodecService>();
-    assert_service::<dyn FileHolderService>();
-    assert_service::<dyn ReviewRuleProvider>();
-    assert_service::<dyn SyntaxPattern>();
-    assert_service::<Services>();
-    fn assert_send<T: ?Sized + Send>() {}
-    assert_send::<dyn ServiceChild>();
+    assert!(assert_service::<dyn DocService>());
+    assert!(assert_service::<dyn CodeService>());
+    assert!(assert_service::<dyn ProcessHost>());
+    assert!(assert_service::<dyn FileListService>());
+    assert!(assert_service::<dyn GitQueryService>());
+    assert!(assert_service::<dyn TextCodecService>());
+    assert!(assert_service::<dyn FileHolderService>());
+    assert!(assert_service::<dyn ReviewRuleProvider>());
+    assert!(assert_service::<dyn SyntaxPattern>());
+    assert!(assert_service::<Services>());
+    fn assert_send<T: ?Sized + Send>() -> bool {
+        true
+    }
+    assert!(assert_send::<dyn ServiceChild>());
 }
 
 fn span(start: u64, end: u64) -> TextSpan {

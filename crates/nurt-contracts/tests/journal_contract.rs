@@ -31,20 +31,22 @@ use nurt_contracts::journal::{
 use nurt_contracts::report::Irreversible;
 use serde_json::json;
 
-fn assert_send_sync<T: ?Sized + Send + Sync>() {}
+fn assert_send_sync<T: ?Sized + Send + Sync>() -> bool {
+    true
+}
 
 #[test]
 fn interfaces_are_object_safe_send_and_sync() {
-    assert_send_sync::<dyn JournalStore>();
-    assert_send_sync::<dyn MutationTx>();
-    assert_send_sync::<dyn Admission>();
-    assert_send_sync::<dyn Fs>();
-    assert_send_sync::<dyn FsWrite>();
-    assert_send_sync::<dyn Provider>();
-    assert_send_sync::<dyn ProviderWrite>();
-    assert_send_sync::<dyn ReadHandle>();
-    assert_send_sync::<dyn WriteHandle>();
-    assert_send_sync::<dyn FileLock>();
+    assert!(assert_send_sync::<dyn JournalStore>());
+    assert!(assert_send_sync::<dyn MutationTx>());
+    assert!(assert_send_sync::<dyn Admission>());
+    assert!(assert_send_sync::<dyn Fs>());
+    assert!(assert_send_sync::<dyn FsWrite>());
+    assert!(assert_send_sync::<dyn Provider>());
+    assert!(assert_send_sync::<dyn ProviderWrite>());
+    assert!(assert_send_sync::<dyn ReadHandle>());
+    assert!(assert_send_sync::<dyn WriteHandle>());
+    assert!(assert_send_sync::<dyn FileLock>());
 }
 
 #[test]

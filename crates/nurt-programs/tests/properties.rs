@@ -158,7 +158,9 @@ proptest! {
             let _ = dpkg::package_from_stanza(&stanza);
             let _ = stanza.get("Status").map(dpkg::is_installed);
         }
-        let _ = dpkg::list_executables(&text);
+        for path in dpkg::list_executables(&text) {
+            prop_assert!(text.lines().any(|line| line.trim() == path));
+        }
     }
 
     #[test]
