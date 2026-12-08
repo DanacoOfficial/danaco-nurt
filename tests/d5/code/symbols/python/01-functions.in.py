@@ -7,4 +7,4 @@ def add(a, b=1):
 
 
 async def fetch(url):
-    return url
+    return await url

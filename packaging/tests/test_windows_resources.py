@@ -94,6 +94,8 @@ def find_templates():
                 continue
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
+            text = None
+        if text is None:
             continue
         if VERSIONINFO_STATEMENT.search(text):
             found.add(relative(path))

@@ -222,8 +222,10 @@ class ProductDescriptionTest(unittest.TestCase):
             if not path.is_file() or "tests" in path.relative_to(support.PACKAGING).parts:
                 continue
             try:
-                text = path.read_text(encoding="utf-8").lower()
+                text: str | None = path.read_text(encoding="utf-8").lower()
             except UnicodeDecodeError:
+                text = None
+            if text is None:
                 continue
             for phrase in retired:
                 self.assertNotIn(phrase.lower(), text, str(path))

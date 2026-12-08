@@ -21,6 +21,7 @@ call starts a new process.
 from __future__ import annotations
 
 import collections
+import contextlib
 import itertools
 import json
 import logging
@@ -282,24 +283,17 @@ class _Connection:
                 streams.append(self.process.stderr)
             for stream in streams:
                 if stream is not None:
-                    try:
+                    with contextlib.suppress(OSError, ValueError):
                         stream.close()
-                    except (OSError, ValueError):
-                        pass
 
     def terminate(self) -> None:
         """Stop the process: ``shutdown``, end of input, then kill."""
         if not self.dead:
-            try:
+            with contextlib.suppress(NurtError):
                 _, pending = self.send("shutdown", {})
                 pending.done.wait(SHUTDOWN_TIMEOUT)
-            except NurtError:
-                pass
-        with self._write_lock:
-            try:
-                self._stdin.close()
-            except (OSError, ValueError):
-                pass
+        with self._write_lock, contextlib.suppress(OSError, ValueError):
+            self._stdin.close()
         try:
             self.process.wait(SHUTDOWN_TIMEOUT)
         except subprocess.TimeoutExpired:
@@ -320,10 +314,8 @@ class _Connection:
         for stream in (self.process.stdin, self.process.stdout, self.process.stderr):
             raw = getattr(stream, "raw", stream)
             if raw is not None:
-                try:
+                with contextlib.suppress(OSError, ValueError):
                     raw.close()
-                except (OSError, ValueError):
-                    pass
 
 
 class ProcessExecution(ExecutionHandle):
@@ -386,10 +378,8 @@ class ProcessExecution(ExecutionHandle):
                 raise
 
     def close(self) -> None:
-        try:
+        with contextlib.suppress(NurtError):
             self.cancel()
-        except NurtError:
-            pass
 
 
 class ProcessBackend(Backend):

@@ -39,6 +39,7 @@ Exit status: 0 when the run completed and the pass rates reach ``--fail-under``,
 
 import argparse
 import concurrent.futures
+import contextlib
 import json
 import os
 import re
@@ -273,7 +274,8 @@ def prepare_helpers(oils, work):
     target = os.path.join(work, "bin")
     os.makedirs(target)
     for name in os.listdir(source):
-        data = open(os.path.join(source, name), "rb").read()
+        with open(os.path.join(source, name), "rb") as source_file:
+            data = source_file.read()
         data = data.replace(b"#!/usr/bin/env python2", b"#!/usr/bin/env python3")
         path = os.path.join(target, name)
         with open(path, "wb") as handle:
@@ -305,7 +307,7 @@ def run_case(shell, case, oils, helpers, work, index, timeout):
         "REPO_ROOT": oils,
         "HOME": directory,
     }
-    process = subprocess.Popen(
+    with subprocess.Popen(
         shell.argv,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
@@ -313,22 +315,20 @@ def run_case(shell, case, oils, helpers, work, index, timeout):
         cwd=directory,
         env=env,
         start_new_session=True,
-    )
-    try:
-        stdout, stderr = process.communicate(case.code.encode("utf-8", "surrogateescape"), timeout)
-        outcome = Outcome(stdout[:OUTPUT_LIMIT], stderr[:OUTPUT_LIMIT], process.returncode)
-    except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL)
-        stdout, stderr = process.communicate()
-        outcome = Outcome(stdout[:OUTPUT_LIMIT], stderr[:OUTPUT_LIMIT], -9, True)
-    except BrokenPipeError:
-        os.killpg(process.pid, signal.SIGKILL)
-        process.wait()
-        outcome = Outcome(b"", b"", process.returncode)
-    try:
-        os.killpg(process.pid, signal.SIGKILL)
-    except OSError:
-        pass
+    ) as process:
+        try:
+            stdout, stderr = process.communicate(case.code.encode("utf-8", "surrogateescape"), timeout)
+            outcome = Outcome(stdout[:OUTPUT_LIMIT], stderr[:OUTPUT_LIMIT], process.returncode)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            stdout, stderr = process.communicate()
+            outcome = Outcome(stdout[:OUTPUT_LIMIT], stderr[:OUTPUT_LIMIT], -9, True)
+        except BrokenPipeError:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+            outcome = Outcome(b"", b"", process.returncode)
+        with contextlib.suppress(OSError):
+            os.killpg(process.pid, signal.SIGKILL)
     shutil.rmtree(directory, ignore_errors=True)
     return outcome
 

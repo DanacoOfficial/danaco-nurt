@@ -32,6 +32,7 @@ machine). The exit code is 1 when a scenario failed.
 """
 
 import argparse
+import contextlib
 import hashlib
 import os
 import shutil
@@ -66,6 +67,8 @@ def extents_of(path, size):
             try:
                 start = os.lseek(fd, offset, os.SEEK_DATA)
             except OSError:
+                start = None
+            if start is None:
                 break
             end = os.lseek(fd, start, os.SEEK_HOLE)
             found.append((start, end))
@@ -365,15 +368,11 @@ def setup_foreign(roots):
         os.chown(path, uid, gid)
         os.chmod(path, mode)
         for attribute in ("user.tag", "trusted.tag"):
-            try:
+            with contextlib.suppress(OSError):
                 os.setxattr(path, attribute, b"t")
-            except OSError:
-                pass
         os.utime(path, ns=(TIME_NS, TIME_NS))
-    try:
+    with contextlib.suppress(OSError):
         os.setxattr(os.path.join(base, "owned"), "security.capability", bytes.fromhex("010000020040000000000000"))
-    except OSError:
-        pass
     os.mkdir(os.path.join(base, "dir"))
     os.chown(os.path.join(base, "dir"), 1234, 2345)
 

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
+from contextlib import AbstractAsyncContextManager
 from typing import Any, AsyncIterator, Callable, Dict, Mapping, Optional, TypeVar
 
 from ._client import Config, EventCallback, Execution, HistoryQuery, Nurt
@@ -31,7 +32,7 @@ T = TypeVar("T")
 _END = object()
 
 
-class AsyncExecution:
+class AsyncExecution(AbstractAsyncContextManager["AsyncExecution"]):
     """Execution started by :meth:`AsyncNurt.start`.
 
     Events are delivered to ``on_event`` in the event loop thread or, without
@@ -95,14 +96,11 @@ class AsyncExecution:
                 return
             yield event
 
-    async def __aenter__(self) -> AsyncExecution:
-        return self
-
     async def __aexit__(self, *_: object) -> None:
         await self.close()
 
 
-class AsyncNurt:
+class AsyncNurt(AbstractAsyncContextManager["AsyncNurt"]):
     """Client of the Danaco Nurt engine for :mod:`asyncio`.
 
     The arguments and methods are those of :class:`nurt.Nurt`; every method
@@ -207,9 +205,6 @@ class AsyncNurt:
     async def close(self) -> None:
         """Release the engine; idempotent."""
         await _in_executor(self._nurt.close)
-
-    async def __aenter__(self) -> AsyncNurt:
-        return self
 
     async def __aexit__(self, *_: object) -> None:
         await self.close()
