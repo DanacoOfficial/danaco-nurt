@@ -66,7 +66,7 @@ cargo test --workspace --locked
 
 ## Pull request requirements
 
-A pull request is merged only when all of the following succeed; the quick checks of every pull request (formatting, dependency policy without advisories, ShellCheck, `actionlint` and the commit check, at most about 2 minutes) run on GitHub Actions, and the full run of continuous integration on Linux, macOS and Windows is started manually once for a release, on the head of the branch `release-X.Y.Z`, before the release is merged into `main`.
+A pull request is merged only when all of the following succeed; pull requests, commits, branches and merges are checked locally by the Danaco program `danaco-project-verify` (git hooks `pre-commit` and `pre-push` in `.githooks`, configuration `.github/verify.json` in mode `report`, exceptions in `.github/verify-exceptions.tsv`; run it by hand with `danaco-project-verify --level pre-push`), and the full run of continuous integration on Linux, macOS and Windows is started manually once for a release, on the head of the branch `release-X.Y.Z`; it runs in parallel with the release and does not hold it, and a defect that its result shows is fixed by a new pull request.
 
 ```sh
 cargo fmt --all --check

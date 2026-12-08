@@ -159,19 +159,30 @@ The rules are summarised here and described in
 ## Checks before a pull request
 
 A pull request is merged only when all of the following succeed. Two levels of
-continuous integration check them. The workflow `quick.yml` ("Quick checks")
-runs on every pull request and on every push to `main` and to the `release-*`
-branches, takes at most about 2 minutes, and has the jobs `Format`,
-`Commit messages and sign-off` (pull requests only), `Shell scripts`,
-`Workflow files` and `Dependency policy` (`cargo deny check bans licenses
-sources`, without the advisories). It does not compile the code and does not
-run Clippy or tests. The full run (`ci.yml` and the workflows of the bindings,
-of the integrations and of the benchmark oracles) compiles, lints and tests on
-Linux, macOS and Windows. It is started manually, once, on the head of the
-branch `release-X.Y.Z`, before the release is merged into `main`
+checks apply.
+
+The first level is the local verification. The Danaco program
+`danaco-project-verify` (engine `danaco_verify`) checks pull requests, commits,
+branches and merges on the machine of the contributor. The git hooks `pre-commit` and `pre-push` in
+`.githooks` start it (`git config core.hooksPath .githooks`), the script
+`tools/verify/verify.py` is its entry point, the configuration is
+`.github/verify.json` (mode `report`) and the accepted exceptions are in
+`.github/verify-exceptions.tsv`. The agent runs it by hand with
+`danaco-project-verify --level pre-push` (or with the MCP tool ProjectVerify),
+and after the level `full` or `release` it posts the commit status
+`danaco/verification` (`--post-status`). Only the workflow `branch-policy.yml`
+and the workflows that publish packages (`release: published`) run on GitHub
+for every change.
+
+The second level is the full run (`ci.yml` and the workflows of the bindings,
+of the integrations and of the benchmark oracles): it compiles, lints and tests
+on Linux, macOS and Windows. It is started manually, once, at the release, on
+the head of the branch `release-X.Y.Z`
 (`gh workflow run <file> --ref release-X.Y.Z`); a pull request, a push, a merge
-group and a schedule do not start it. The local check `tools/release/full-check.sh`
-runs the same checks before that run.
+group and a schedule do not start it. It runs in parallel with the release and
+does not hold it; a defect that its result shows is fixed by a new pull
+request. The local check `tools/release/full-check.sh` runs the same checks
+before that run.
 
 ```sh
 cargo fmt --all --check

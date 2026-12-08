@@ -66,7 +66,7 @@ cargo test --workspace --locked
 
 ## Wymagania wobec pull requestu
 
-Pull request jest scalany dopiero wtedy, gdy wszystkie poniższe kontrole się powiodą; szybkie kontrole każdego pull requestu (formatowanie, polityka zależności bez zaleceń bezpieczeństwa, ShellCheck, `actionlint` i kontrola commitów, najwyżej około 2 minut) działają w GitHub Actions, a pełny przebieg ciągłej integracji w Linuksie, macOS i Windows jest uruchamiany ręcznie raz dla wydania, na szczycie gałęzi `release-X.Y.Z`, przed scaleniem wydania do `main`.
+Pull request jest scalany dopiero wtedy, gdy wszystkie poniższe kontrole się powiodą; pull requesty, commity, gałęzie i scalenia kontroluje lokalnie program Danaco `danaco-project-verify` (hooki git `pre-commit` i `pre-push` w `.githooks`, konfiguracja `.github/verify.json` w trybie `report`, wyjątki w `.github/verify-exceptions.tsv`; ręcznie uruchamia go polecenie `danaco-project-verify --level pre-push`), a pełny przebieg ciągłej integracji w Linuksie, macOS i Windows jest uruchamiany ręcznie raz dla wydania, na szczycie gałęzi `release-X.Y.Z`; działa równolegle z wydaniem i go nie wstrzymuje, a usterkę, którą pokazuje jego wynik, naprawia się nowym pull requestem.
 
 ```sh
 cargo fmt --all --check
