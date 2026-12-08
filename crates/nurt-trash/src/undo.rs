@@ -1985,9 +1985,12 @@ fn restore_steps(
 }
 
 /// Declares as replaced the destination of a rename that an earlier step of
-/// the same transaction vacates. The transaction checks every declaration
-/// before it applies the first step, so the destination still exists when the
-/// later rename is declared, as when redo repeats a rename over a file.
+/// the same transaction vacates, by renaming the entry away or by removing
+/// it. The transaction checks every declaration before it applies the first
+/// step, so the destination still exists when the later rename is declared,
+/// as when redo repeats a rename over a file: the restore of a rename that
+/// kept its replaced file in the trash of another volume removes the
+/// destination, and the rename itself follows.
 fn declare_vacated_destinations(steps: &mut [Step]) {
     let mut vacated: HashSet<AbsPath> = HashSet::with_capacity(steps.len());
     for step in steps {
@@ -1995,9 +1998,15 @@ fn declare_vacated_destinations(steps: &mut [Step]) {
         let TargetPath::Fs(from) = path else {
             continue;
         };
-        if let TargetAction::Rename { to, replace } = action {
-            *replace |= vacated.contains(to);
-            vacated.insert(from.clone());
+        match action {
+            TargetAction::Rename { to, replace } => {
+                *replace |= vacated.contains(to);
+                vacated.insert(from.clone());
+            }
+            TargetAction::Delete => {
+                vacated.insert(from.clone());
+            }
+            _ => {}
         }
     }
 }
