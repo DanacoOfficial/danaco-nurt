@@ -6,7 +6,7 @@
 // Responsibility:   Checks of the changed files of a review.
 // Dependencies:     bstr, nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks of the changed files of a review.
@@ -238,7 +238,10 @@ fn conflict_marker(text: &[u8]) -> Option<&str> {
     if !matches!(text.get(MARKER_LEN), None | Some(b' ' | b'\r')) {
         return None;
     }
-    let head = text.get(..MARKER_LEN)?;
+    if text.len() < MARKER_LEN {
+        return None;
+    }
+    let head = &text[..MARKER_LEN];
     if head.iter().all(|byte| *byte == b'<') {
         Some("<<<<<<<")
     } else if head.iter().all(|byte| *byte == b'>') {
@@ -333,10 +336,7 @@ fn whitespace(file: &Changed, added: &[AddedLine<'_>], out: &mut Vec<(Check, Fin
                 .iter()
                 .position(|byte| *byte != b' ' && *byte != b'\t')
                 .unwrap_or(text.len());
-            text.get(..indent)
-                .unwrap_or_default()
-                .find(b" \t")
-                .is_some()
+            text[..indent].find(b" \t").is_some()
         },
     ) {
         out.push((Check::Whitespace, found));
@@ -436,11 +436,7 @@ fn file_name(path: &BStr) -> &BStr {
 fn has_extension(path: &BStr, extensions: &[&str]) -> bool {
     let name = file_name(path);
     name.rfind_byte(b'.').is_some_and(|dot| {
-        let extension = name
-            .get(dot + 1..)
-            .unwrap_or_default()
-            .to_str_lossy()
-            .to_ascii_lowercase();
+        let extension = name[dot + 1..].to_str_lossy().to_ascii_lowercase();
         extensions.contains(&extension.as_str())
     })
 }

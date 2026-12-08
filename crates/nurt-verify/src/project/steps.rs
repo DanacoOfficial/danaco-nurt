@@ -6,7 +6,7 @@
 // Responsibility:   Running of one step of a project check: format, build, lint and test.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Running of one step of a project check.
@@ -255,7 +255,7 @@ fn command_step(
     argv: &[String],
     wait: Option<Duration>,
 ) -> Result<Ran> {
-    let name = spec.step(index)?.name.clone();
+    let name = spec.plan.steps[index].name.clone();
     let run = ToolRun {
         command: argv.to_vec(),
         cwd: spec.dir_path(),
@@ -288,13 +288,7 @@ pub(crate) fn command_result(
     index: usize,
     result: &ToolResult,
 ) -> StepResult {
-    let Ok(step) = spec.step(index) else {
-        return StepResult::errored(
-            "check",
-            REASON_FAILED_TO_RUN,
-            "the plan of the check has no such step",
-        );
-    };
+    let step = &spec.plan.steps[index];
     let captured = captured_of(result);
     let text = format!("{}\n{}", captured.output.stdout, captured.output.stderr);
     let diagnostics = step.parser().parse(&text);
@@ -362,7 +356,7 @@ fn test_step(
     command: Option<Vec<String>>,
     wait: Option<Duration>,
 ) -> Result<Ran> {
-    let name = spec.step(index)?.name.clone();
+    let name = spec.plan.steps[index].name.clone();
     let request = CheckTestRequest {
         dir: spec.dir_path(),
         command,
@@ -398,14 +392,7 @@ pub(crate) fn finished_test_result(
     data: Option<&serde_json::Value>,
     result: &ToolResult,
 ) -> StepResult {
-    let Ok(step) = spec.step(index) else {
-        return StepResult::errored(
-            "check",
-            REASON_FAILED_TO_RUN,
-            "the plan of the check has no such step",
-        );
-    };
-    let name = &step.name;
+    let name = &spec.plan.steps[index].name;
     let Some(data) = data else {
         return StepResult::errored(name, REASON_FAILED_TO_RUN, "the job has no test run data");
     };

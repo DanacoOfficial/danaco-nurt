@@ -78,7 +78,7 @@ pub(crate) fn tokenize(line: &str) -> Vec<String> {
     let mut words = Vec::new();
     let mut i = 0;
     while i < chars.len() {
-        while matches!(chars.get(i), Some(' ' | '\t' | '\n')) {
+        while i < chars.len() && (chars[i] == ' ' || chars[i] == '\t' || chars[i] == '\n') {
             i += 1;
         }
         if i >= chars.len() {
@@ -86,30 +86,14 @@ pub(crate) fn tokenize(line: &str) -> Vec<String> {
         }
         let start = i;
         i = word_end(&chars, i);
-        words.push(
-            chars
-                .get(start..i.min(chars.len()))
-                .unwrap_or_default()
-                .iter()
-                .collect(),
-        );
+        words.push(chars[start..i.min(chars.len())].iter().collect());
     }
     words
 }
 
-/// Returns the character at `index`, or NUL when the index is out of range.
-fn char_at(chars: &[char], index: usize) -> char {
-    chars.get(index).copied().unwrap_or_default()
-}
-
-/// Returns the characters from `from` up to `to` as text, or an empty text when the range is invalid.
-fn slice_text(chars: &[char], from: usize, to: usize) -> String {
-    chars.get(from..to).unwrap_or_default().iter().collect()
-}
-
 /// Returns the index after the word or the operator that starts at `from`.
 fn word_end(chars: &[char], from: usize) -> usize {
-    let c = char_at(chars, from);
+    let c = chars[from];
     if matches!(c, '(' | ')') {
         return from + 1;
     }
@@ -138,7 +122,7 @@ fn skip_group(chars: &[char], from: usize) -> usize {
     let mut depth = 1;
     let mut i = from;
     while i < chars.len() && depth > 0 {
-        match char_at(chars, i) {
+        match chars[i] {
             '(' => depth += 1,
             ')' => depth -= 1,
             '\\' => i += 1,
@@ -153,14 +137,14 @@ fn skip_group(chars: &[char], from: usize) -> usize {
 fn scan_word(chars: &[char], from: usize) -> usize {
     let mut i = from;
     while i < chars.len() {
-        match char_at(chars, i) {
+        match chars[i] {
             ' ' | '\t' | '\n' | ';' | '&' | '|' | '<' | '>' | '(' | ')' => break,
             '\\' => i += 2,
             '\'' | '"' | '`' => {
-                let quote = char_at(chars, i);
+                let quote = chars[i];
                 i += 1;
-                while i < chars.len() && char_at(chars, i) != quote {
-                    if char_at(chars, i) == '\\' && quote != '\'' {
+                while i < chars.len() && chars[i] != quote {
+                    if chars[i] == '\\' && quote != '\'' {
                         i += 1;
                     }
                     i += 1;
@@ -197,19 +181,20 @@ pub(crate) fn expand(line: &str, history: &[String], base: usize, chars: Charact
     let mut print = false;
     let mut quote: Option<char> = None;
     let mut i = 0;
-    while let Some(&c) = input.get(i) {
+    while i < input.len() {
+        let c = input[i];
         if c == '\\' && i + 1 < input.len() {
             out.push(c);
-            out.push(char_at(&input, i + 1));
+            out.push(input[i + 1]);
             i += 2;
             continue;
         }
         if let Some(comment) = chars.comment
             && c == comment
             && quote.is_none()
-            && (i == 0 || char_at(&input, i - 1).is_whitespace())
+            && (i == 0 || input[i - 1].is_whitespace())
         {
-            out.extend(input.get(i..).unwrap_or_default());
+            out.extend(&input[i..]);
             break;
         }
         match (c, quote) {
@@ -280,16 +265,13 @@ fn inhibited(input: &[char], index: usize) -> bool {
         None | Some(' ' | '\t' | '\n' | '=' | '(') => return true,
         _ => {}
     }
-    if index > 0 && char_at(input, index - 1) == '$' {
+    if index > 0 && input[index - 1] == '$' {
         return true;
     }
-    if index > 1 && char_at(input, index - 1) == '{' && char_at(input, index - 2) == '$' {
+    if index > 1 && input[index - 1] == '{' && input[index - 2] == '$' {
         return true;
     }
-    if index > 0
-        && char_at(input, index - 1) == '['
-        && input.get(index + 1..).unwrap_or_default().contains(&']')
-    {
+    if index > 0 && input[index - 1] == '[' && input[index + 1..].contains(&']') {
         return true;
     }
     false
@@ -313,7 +295,7 @@ fn reference(
             ' ' | '\t' | '\n' | ';' | '&' | '(' | ')' | '|' | '<' | '>'
         )
     };
-    match char_at(input, i) {
+    match input[i] {
         c if c == chars.event => {
             let Some(last) = history.last() else {
                 return Err(format!("{}{}: event not found", chars.event, chars.event));
@@ -326,24 +308,24 @@ fn reference(
             i += 1;
         }
         '-' | '0'..='9' => {
-            let negative = char_at(input, i) == '-';
+            let negative = input[i] == '-';
             let mut j = i + usize::from(negative);
             let digits_start = j;
-            while char_at(input, j).is_ascii_digit() {
+            while j < input.len() && input[j].is_ascii_digit() {
                 j += 1;
             }
             if j == digits_start {
                 // `!-` followed by no digits is a designator, not an event.
                 return designator_only(input, start, history, memory, chars);
             }
-            let digits = slice_text(input, digits_start, j);
+            let digits: String = input[digits_start..j].iter().collect();
             let number: usize = digits.parse().unwrap_or(usize::MAX);
             let index = if negative {
                 history.len().checked_sub(number)
             } else {
                 number.checked_sub(base)
             };
-            let text = slice_text(input, start + 1, j);
+            let text: String = input[start + 1..j].iter().collect();
             match index.and_then(|index| history.get(index)) {
                 Some(line) => event_text = line.clone(),
                 None => return Err(format!("{}{text}: event not found", chars.event)),
@@ -352,18 +334,20 @@ fn reference(
         }
         '?' => {
             let mut j = i + 1;
-            while j < input.len() && !matches!(char_at(input, j), '?' | '\n') {
+            while j < input.len() && input[j] != '?' && input[j] != '\n' {
                 j += 1;
             }
-            let needle = slice_text(input, i + 1, j);
-            let closed = input.get(j) == Some(&'?');
+            let needle: String = input[i + 1..j].iter().collect();
+            let closed = j < input.len() && input[j] == '?';
             let needle = if needle.is_empty() {
                 memory.search.clone()
             } else {
                 needle
             };
             let found = history.iter().rev().find(|line| line.contains(&needle));
-            let shown = slice_text(input, start + 1, if closed { j + 1 } else { j });
+            let shown: String = input[start + 1..(if closed { j + 1 } else { j })]
+                .iter()
+                .collect();
             match found {
                 Some(line) => {
                     memory.search = needle;
@@ -378,13 +362,10 @@ fn reference(
         }
         _ => {
             let mut j = i;
-            while let Some(&c) = input.get(j)
-                && !delimiter(c)
-                && c != ':'
-            {
+            while j < input.len() && !delimiter(input[j]) && input[j] != ':' {
                 j += 1;
             }
-            let prefix = slice_text(input, i, j);
+            let prefix: String = input[i..j].iter().collect();
             match history.iter().rev().find(|line| line.starts_with(&prefix)) {
                 Some(line) => event_text = line.clone(),
                 None => return Err(format!("{}{prefix}: event not found", chars.event)),
@@ -405,7 +386,9 @@ fn designator_only(
     chars: Characters,
 ) -> Result<Option<Reference>, String> {
     let Some(last) = history.last() else {
-        let text = slice_text(input, start + 1, input.len().min(start + 2));
+        let text: String = input[start + 1..input.len().min(start + 2)]
+            .iter()
+            .collect();
         return Err(format!("{}{text}: event not found", chars.event));
     };
     finish(input, start, start + 1, &last.clone(), memory)
@@ -434,7 +417,7 @@ fn finish(
         match parsed {
             Designator::Words(first, last) => {
                 if first > last || last >= words.len().max(1) && !words.is_empty() {
-                    let spec = slice_text(input, spec_start, j);
+                    let spec: String = input[spec_start..j].iter().collect();
                     return Err(format!("{spec}: bad word specifier"));
                 }
                 selected = words
@@ -453,13 +436,13 @@ fn finish(
                 if !has_colon
                     || !matches!(input.get(designator_start), Some(c) if "htreqxsgG&pau".contains(*c))
                 {
-                    let spec = slice_text(input, spec_start, j.max(spec_start + 1));
+                    let spec: String = input[spec_start..j.max(spec_start + 1)].iter().collect();
                     return Err(format!("{spec}: bad word specifier"));
                 }
                 i = designator_start - 1;
             }
             Designator::Bad => {
-                let spec = slice_text(input, spec_start, j.min(input.len()));
+                let spec: String = input[spec_start..j.min(input.len())].iter().collect();
                 return Err(format!("{spec}: bad word specifier"));
             }
         }
@@ -475,7 +458,7 @@ fn finish(
         let Some(&modifier) = input.get(j) else {
             break;
         };
-        let spec_text = |end: usize| -> String { slice_text(input, i, end.min(input.len())) };
+        let spec_text = |end: usize| -> String { input[i..end.min(input.len())].iter().collect() };
         match modifier {
             'p' => {
                 print = true;
@@ -600,13 +583,11 @@ fn tokenize_blanks(text: &str) -> Vec<String> {
 fn read_until(input: &[char], from: usize, delimiter: char) -> (String, usize) {
     let mut text = String::new();
     let mut i = from;
-    while let Some(&c) = input.get(i)
-        && c != delimiter
-    {
-        if c == '\\' && input.get(i + 1) == Some(&delimiter) {
+    while i < input.len() && input[i] != delimiter {
+        if input[i] == '\\' && input.get(i + 1) == Some(&delimiter) {
             i += 1;
         }
-        text.push(char_at(input, i));
+        text.push(input[i]);
         i += 1;
     }
     (text, (i + 1).min(input.len().max(i)))
@@ -694,12 +675,10 @@ fn parse_designator(
                 0
             } else {
                 let mut value = 0usize;
-                while let Some(&digit) = input.get(j)
-                    && digit.is_ascii_digit()
-                {
+                while j < input.len() && input[j].is_ascii_digit() {
                     value = value
                         .saturating_mul(10)
-                        .saturating_add(digit as usize - '0' as usize);
+                        .saturating_add(input[j] as usize - '0' as usize);
                     j += 1;
                 }
                 value
@@ -712,12 +691,10 @@ fn parse_designator(
                     end = last;
                 } else if input.get(j).is_some_and(char::is_ascii_digit) {
                     let mut value = 0usize;
-                    while let Some(&digit) = input.get(j)
-                        && digit.is_ascii_digit()
-                    {
+                    while j < input.len() && input[j].is_ascii_digit() {
                         value = value
                             .saturating_mul(10)
-                            .saturating_add(digit as usize - '0' as usize);
+                            .saturating_add(input[j] as usize - '0' as usize);
                         j += 1;
                     }
                     end = value;

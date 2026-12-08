@@ -6,7 +6,7 @@
 // Responsibility:   Reads, adds and removes routes through rtnetlink.
 // Dependencies:     libc, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reads, adds and removes routes through rtnetlink.
@@ -115,9 +115,7 @@ fn message(kind: u16, flags: u16, seq: u32, body: &[u8]) -> Vec<u8> {
 pub(super) fn dump_request(v6: bool, seq: u32) -> Vec<u8> {
     let family = if v6 { AF_INET6 } else { AF_INET };
     let mut body = rtmsg(family, 0, 0, 0, 0);
-    if let Some(byte) = body.get_mut(4) {
-        *byte = 0;
-    }
+    body[4] = 0;
     message(RTM_GETROUTE, NLM_F_REQUEST | NLM_F_DUMP, seq, &body)
 }
 
@@ -268,11 +266,7 @@ pub(super) fn split_messages(buffer: &[u8]) -> Vec<Part<'_>> {
         }
         let kind = u16_at(buffer, at + 4).unwrap_or_default();
         let flags = u16_at(buffer, at + 6).unwrap_or_default();
-        parts.push((
-            kind,
-            flags,
-            buffer.get(at + HEADER_LEN..at + length).unwrap_or_default(),
-        ));
+        parts.push((kind, flags, &buffer[at + HEADER_LEN..at + length]));
         at += align(length);
     }
     parts
@@ -290,7 +284,7 @@ pub(super) fn attributes(payload: &[u8], skip: usize) -> Vec<(u16, &[u8])> {
         if length < 4 || at + length > payload.len() {
             break;
         }
-        found.push((kind, payload.get(at + 4..at + length).unwrap_or_default()));
+        found.push((kind, &payload[at + 4..at + length]));
         at += align(length);
     }
     found
@@ -343,10 +337,12 @@ pub(super) fn parse_route(payload: &[u8], names: &dyn Fn(u32) -> Option<String>)
     if payload.len() < RTMSG_LEN {
         return None;
     }
-    let &[family, prefix, _, _, table, ..] = payload else {
-        return None;
-    };
-    let flags = u32_at(payload, 8).unwrap_or_default();
+    let (family, prefix, table, flags) = (
+        payload[0],
+        payload[1],
+        payload[4],
+        u32_at(payload, 8).unwrap_or_default(),
+    );
     let found = attributes(payload, RTMSG_LEN);
     let table = attribute_u32(&found, RTA_TABLE).unwrap_or(u32::from(table));
     if table != u32::from(RT_TABLE_MAIN) || flags & RTM_F_CLONED != 0 {
@@ -508,7 +504,7 @@ impl Socket {
         let mut buffer = vec![0u8; RECEIVE_BUFFER];
         loop {
             let count = self.receive(&mut buffer)?;
-            let chunk = buffer.get(..count).unwrap_or_default();
+            let chunk = &buffer[..count];
             if dump {
                 data.extend_from_slice(chunk);
             }

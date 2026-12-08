@@ -6,7 +6,7 @@
 // Responsibility:   Totals of the changes of an operation.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Totals of the changes of an operation.
@@ -194,11 +194,7 @@ fn per_path(changes: &[TargetChange]) -> Vec<(&TargetChange, &TargetChange)> {
     let mut index: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
     for target in changes {
         match index.get(target.change.path.as_str()) {
-            Some(&at) => {
-                if let Some(entry) = order.get_mut(at) {
-                    entry.1 = target;
-                }
-            }
+            Some(&at) => order[at].1 = target,
             None => {
                 index.insert(target.change.path.as_str(), order.len());
                 order.push((target, target));

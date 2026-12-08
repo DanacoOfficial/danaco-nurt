@@ -6,7 +6,7 @@
 // Responsibility:   The native jobs of the crypto binding: key derivation, key generation, Diffie-Hellman, primes and the jobs of crypto.subtle.
 // Dependencies:     nurt_js, num-bigint, scrypt, rsa, p256, p384, p521, crate::bindings::crypto
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native jobs.
@@ -137,11 +137,13 @@ pub(crate) fn scrypt_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult
     let password = bytes(scope, password)?;
     let salt = call.arg(scope, 2);
     let salt = bytes(scope, salt)?;
-    let [n, r, p, maxmem, length] = [3, 4, 5, 6, 7].map(|index| {
-        let value = call.arg(scope, index);
-        scope.as_number(value).unwrap_or(0.0)
-    });
-    let (r, p, length) = (r as u32, p as u32, length as usize);
+    let values: Vec<f64> = (3..8)
+        .map(|index| {
+            let value = call.arg(scope, index);
+            scope.as_number(value).unwrap_or(0.0)
+        })
+        .collect();
+    let (n, r, p, maxmem, length) = (values[0], values[1] as u32, values[2] as u32, values[3], values[4] as usize);
     let invalid = || errors::node_error(ErrorKind::RangeError, "ERR_CRYPTO_INVALID_SCRYPT_PARAMS", "Invalid scrypt params");
     if n < 2.0 || n.fract() != 0.0 || (n as u64).count_ones() != 1 || r == 0 || p == 0 {
         return Err(invalid());
@@ -345,25 +347,20 @@ fn pair_output(scope: &mut dyn Scope, call: &CallInfo<'_>, first: usize) -> JsRe
             let value = call.arg(scope, index);
             kept.push(scope.persist(value, 1)?);
         }
-        let &[algorithm, public_usages, private_usages, extractable] = kept.as_slice() else {
-            return Err(errors::invalid_state("the key pair arguments are incomplete"));
-        };
-        return Ok((true, PairOutput::Web([algorithm, public_usages, private_usages, extractable])));
+        let kept: [nurt_js::Persistent; 4] = [kept[0], kept[1], kept[2], kept[3]];
+        return Ok((true, PairOutput::Web(kept)));
     }
     let values: Vec<Value> = (first..first + 6).map(|index| call.arg(scope, index)).collect();
-    let &[public_format, public_kind, private_format, private_kind, cipher_value, passphrase_value] = values.as_slice() else {
-        return Err(errors::invalid_state("the key pair arguments are incomplete"));
-    };
-    let public = match (number(scope, public_format), number(scope, public_kind)) {
+    let public = match (number(scope, values[0]), number(scope, values[1])) {
         (Some(format), Some(kind)) => Some((format, kind)),
         (Some(format), None) => Some((format, keys::ENCODING_SPKI)),
         _ => None,
     };
-    let private = match number(scope, private_format) {
+    let private = match number(scope, values[2]) {
         Some(format) => {
-            let kind = number(scope, private_kind).unwrap_or(keys::ENCODING_PKCS8);
-            let cipher = text(scope, cipher_value)?;
-            let passphrase = undefined_or_bytes(scope, passphrase_value)?;
+            let kind = number(scope, values[3]).unwrap_or(keys::ENCODING_PKCS8);
+            let cipher = text(scope, values[4])?;
+            let passphrase = undefined_or_bytes(scope, values[5])?;
             Some((format, kind, cipher, passphrase))
         }
         None => None,
@@ -404,11 +401,8 @@ fn finish_pair(scope: &mut dyn Scope, key: Asymmetric, output: PairOutput) -> Js
                 scope.persistent_delete(handle);
             }
             let extractable = scope_true(scope);
-            let &[algorithm, public_usages, private_usages, private_extractable] = values.as_slice() else {
-                return Err(errors::invalid_state("the key pair arguments were released"));
-            };
-            let public = crypto_key(scope, public, algorithm, public_usages, extractable)?;
-            let private = crypto_key(scope, private, algorithm, private_usages, private_extractable)?;
+            let public = crypto_key(scope, public, values[0], values[1], extractable)?;
+            let private = crypto_key(scope, private, values[0], values[2], values[3])?;
             let result = scope.new_object()?;
             scope.set_named(result, "publicKey", public)?;
             scope.set_named(result, "privateKey", private)?;
@@ -648,10 +642,7 @@ pub(crate) fn secret_key_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
             values.push(scope.persistent_get(handle).unwrap_or_else(|| scope.undefined()));
             scope.persistent_delete(handle);
         }
-        let &[algorithm, usages, extractable] = values.as_slice() else {
-            return Err(errors::invalid_state("the key arguments were released"));
-        };
-        crypto_key(scope, data, algorithm, usages, extractable)
+        crypto_key(scope, data, values[0], values[1], values[2])
     }))
 }
 

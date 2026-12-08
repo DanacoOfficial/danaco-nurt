@@ -6,7 +6,7 @@
 // Responsibility:   The `git.pull` stage: checks in the plan step, transfer and integration in one transaction in the apply step.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.pull` stage: checks in the plan step, transfer and integration
@@ -376,11 +376,10 @@ impl GitPull {
         tx: &mut dyn MutationTx,
         ctx: &ExecCtx,
     ) -> std::result::Result<LocalOutcome, Failure> {
-        let (Some(engine), Some(onto)) =
-            (&self.rebase, fetched.for_merge.first().map(|head| head.id))
-        else {
+        let Some(engine) = &self.rebase else {
             return Err(Failure::Refused(errors::rebase_unavailable(&plan.call)));
         };
+        let onto = fetched.for_merge[0].id;
         let request = RebaseRequest {
             repo: plan.call.repo().to_owned(),
             upstream: rebase_upstream(repo, plan, onto).map_err(Failure::Refused)?,

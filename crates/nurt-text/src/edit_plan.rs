@@ -6,7 +6,7 @@
 // Responsibility:   Planning of content changes: replacements, insertions and line deletions.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning of content changes: replacements, insertions and line deletions.
@@ -467,11 +467,8 @@ impl Planner<'_> {
                     source,
                 }
             })?;
-        let chosen: Vec<Match> = matches.get(kept.clone()).unwrap_or_default().to_vec();
-        for (found, replacement) in chosen
-            .iter()
-            .zip(replacements.get(kept).unwrap_or_default())
-        {
+        let chosen: Vec<Match> = matches[kept.clone()].to_vec();
+        for (found, replacement) in chosen.iter().zip(&replacements[kept]) {
             splices.push(Splice {
                 span: found.start..found.end,
                 text: replacement.clone(),

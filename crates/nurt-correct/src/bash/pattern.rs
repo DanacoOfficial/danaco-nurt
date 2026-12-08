@@ -6,7 +6,7 @@
 // Responsibility:   Search patterns of `grep` and `sed`, and the translation of `grep`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Search patterns of `grep` and `sed`, and the translation of `grep`.
@@ -322,7 +322,7 @@ pub(crate) fn grep(
     for include in parsed
         .given
         .iter()
-        .filter(|given| given.is(entry, "include"))
+        .filter(|given| entry.options[given.index].id == "include")
     {
         if let Some(value) = &include.value {
             let glob = format!("**/{}", value.value.literal().unwrap_or_default());
@@ -369,7 +369,7 @@ fn pattern_word(
     let explicit: Vec<Located<Word>> = parsed
         .given
         .iter()
-        .filter(|given| given.is(entry, "e"))
+        .filter(|given| entry.options[given.index].id == "e")
         .filter_map(|given| given.value.clone())
         .collect();
     match explicit.as_slice() {

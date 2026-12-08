@@ -6,7 +6,7 @@
 // Responsibility:   Checks of the product crates of the Git commands: no process is started outside the hook module, and no native Git, TLS or HTTP library is linked.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks of the product crates of the Git commands: no process is started
@@ -58,17 +58,14 @@ fn rust_files(dir: &Path, found: &mut Vec<PathBuf>) {
 
 /// Hook modules start the programs of the user; test modules start `git`.
 /// A module is a test module when its name starts with `test` or ends with
-/// `_tests` or `_test`; a name that only contains the letters, such as `latest.rs`, is
+/// `_tests`; a name that only contains the letters, such as `latest.rs`, is
 /// not exempt.
 fn is_exempt(src: &Path, file: &Path) -> bool {
     file.strip_prefix(src).is_ok_and(|relative| {
         relative.components().any(|component| {
             let name = component.as_os_str().to_string_lossy();
             let stem = name.strip_suffix(".rs").unwrap_or(&*name);
-            name.starts_with("hooks")
-                || stem.starts_with("test")
-                || stem.ends_with("_tests")
-                || stem.ends_with("_test")
+            name.starts_with("hooks") || stem.starts_with("test") || stem.ends_with("_tests")
         })
     })
 }
@@ -82,8 +79,6 @@ fn only_hook_and_test_modules_are_exempt_from_the_process_check() {
         "/crate/src/tests.rs",
         "/crate/src/apply/testjournal.rs",
         "/crate/src/push/ssh_tests.rs",
-        "/crate/src/push/ssh_test.rs",
-        "/crate/src/send_pack/support_test.rs",
         "/crate/src/testutil/mod.rs",
     ] {
         assert!(is_exempt(src, Path::new(exempt)), "{exempt}");

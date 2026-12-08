@@ -6,7 +6,7 @@
 // Responsibility:   Reading and replacing the conflict hunks of a file with conflict markers.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading and replacing the conflict hunks of a file with conflict markers.
@@ -146,7 +146,7 @@ fn marker(line: &[u8]) -> Option<(Marker, usize)> {
     if length < MIN_MARKER {
         return None;
     }
-    let rest = body.get(length..).unwrap_or_default();
+    let rest = &body[length..];
     let valid = if kind == Marker::Separator {
         rest.is_empty()
     } else {
@@ -277,14 +277,14 @@ pub(super) fn apply(
     let mut out = Vec::with_capacity(data.len());
     let mut cursor = 0usize;
     for conflict in conflicts {
-        out.extend_from_slice(data.get(cursor..conflict.raw.start).unwrap_or_default());
+        out.extend_from_slice(&data[cursor..conflict.raw.start]);
         match choices.get(&conflict.number) {
             Some(choice) => out.extend_from_slice(&replacement(conflict, choice)?),
-            None => out.extend_from_slice(data.get(conflict.raw.clone()).unwrap_or_default()),
+            None => out.extend_from_slice(&data[conflict.raw.clone()]),
         }
         cursor = conflict.raw.end;
     }
-    out.extend_from_slice(data.get(cursor..).unwrap_or_default());
+    out.extend_from_slice(&data[cursor..]);
     Ok(out)
 }
 

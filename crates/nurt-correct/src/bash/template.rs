@@ -6,7 +6,7 @@
 // Responsibility:   Result templates of the translation table.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Result templates of the translation table.
@@ -500,22 +500,12 @@ fn read_operator(chars: &[char], start: usize) -> Result<(Tok, usize), TemplateE
         (">", BinOp::Gt),
         ("~", BinOp::Match),
     ];
-    let rest: String = chars
-        .get(start..)
-        .unwrap_or_default()
-        .iter()
-        .take(2)
-        .collect();
+    let rest: String = chars[start..].iter().take(2).collect();
     OPERATORS
         .iter()
         .find(|(text, _)| rest.starts_with(text))
         .map(|&(text, op)| (Tok::Op(op), start + text.len()))
-        .ok_or_else(|| {
-            TemplateError(format!(
-                "unexpected character `{}`",
-                chars.get(start).copied().unwrap_or_default()
-            ))
-        })
+        .ok_or_else(|| TemplateError(format!("unexpected character `{}`", chars[start])))
 }
 
 /// Values bound to the slots of a template.

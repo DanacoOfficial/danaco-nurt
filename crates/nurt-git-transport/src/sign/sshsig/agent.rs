@@ -6,7 +6,7 @@
 // Responsibility:   Signing through an SSH agent.
 // Dependencies:     nurt_contracts, ssh_key
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Signing through an SSH agent.
@@ -114,7 +114,7 @@ fn get_string(bytes: &[u8]) -> Option<(&[u8], &[u8])> {
     let length: [u8; LENGTH_LEN] = bytes.get(..LENGTH_LEN)?.try_into().ok()?;
     let length = usize::try_from(u32::from_be_bytes(length)).ok()?;
     let end = LENGTH_LEN.checked_add(length)?;
-    Some((bytes.get(LENGTH_LEN..end)?, bytes.get(end..)?))
+    Some((bytes.get(LENGTH_LEN..end)?, &bytes[end..]))
 }
 
 fn decode_signature(body: &[u8]) -> Option<Signature> {

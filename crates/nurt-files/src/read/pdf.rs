@@ -6,7 +6,7 @@
 // Responsibility:   Text and metadata of PDF documents.
 // Dependencies:     nurt_contracts, pdf_extract
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text and metadata of PDF documents.
@@ -404,7 +404,7 @@ fn tidy(text: &str) -> String {
     let first = lines.iter().position(|line| !line.is_empty());
     let last = lines.iter().rposition(|line| !line.is_empty());
     match (first, last) {
-        (Some(first), Some(last)) => lines.get(first..=last).unwrap_or_default().join("\n"),
+        (Some(first), Some(last)) => lines[first..=last].join("\n"),
         _ => String::new(),
     }
 }
@@ -505,11 +505,7 @@ impl LayoutOutput {
         let mut rows: Vec<Vec<Glyph>> = Vec::new();
         for glyph in self.glyphs {
             match rows.last_mut() {
-                Some(row)
-                    if row.first().is_some_and(|head| {
-                        (head.y - glyph.y).abs() <= head.size * ROW_TOLERANCE
-                    }) =>
-                {
+                Some(row) if (row[0].y - glyph.y).abs() <= row[0].size * ROW_TOLERANCE => {
                     row.push(glyph);
                 }
                 _ => rows.push(vec![glyph]),
@@ -519,9 +515,7 @@ impl LayoutOutput {
         let mut previous: Option<(f64, f64)> = None;
         for mut row in rows {
             row.sort_by(|a, b| a.x.total_cmp(&b.x));
-            let Some((baseline, size)) = row.first().map(|head| (head.y, head.size)) else {
-                continue;
-            };
+            let (baseline, size) = (row[0].y, row[0].size);
             if let Some((previous_baseline, previous_size)) = previous {
                 text.push('\n');
                 if previous_baseline - baseline > previous_size * PARAGRAPH_GAP {

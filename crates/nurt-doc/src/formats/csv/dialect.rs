@@ -6,7 +6,7 @@
 // Responsibility:   Detection of the field separator and the quote character.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of the field separator and the quote character.
@@ -60,10 +60,10 @@ fn sample(text: &[u8]) -> &[u8] {
     if text.len() <= SAMPLE_BYTES {
         return text;
     }
-    let head = text.get(..SAMPLE_BYTES).unwrap_or(text);
+    let head = &text[..SAMPLE_BYTES];
     head.iter()
         .rposition(|&byte| byte == b'\n')
-        .map_or(head, |end| head.get(..=end).unwrap_or(head))
+        .map_or(head, |end| &head[..=end])
 }
 
 fn detect_delimiter(sample: &[u8], default_delimiter: u8) -> u8 {
@@ -124,10 +124,7 @@ fn mode(counts: &[usize]) -> Option<(usize, usize)> {
     sorted.sort_unstable();
     let mut best: Option<(usize, usize)> = None;
     for run in sorted.chunk_by(|a, b| a == b) {
-        let Some(&first) = run.first() else {
-            continue;
-        };
-        let candidate = (first, run.len());
+        let candidate = (run[0], run.len());
         if best.is_none_or(|(_, frequency)| candidate.1 >= frequency) {
             best = Some(candidate);
         }

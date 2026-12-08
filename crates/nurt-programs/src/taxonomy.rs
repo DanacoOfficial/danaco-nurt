@@ -6,7 +6,7 @@
 // Responsibility:   Built-in taxonomy of program categories, mappings of system classifications and the table of synonyms.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Built-in taxonomy of program categories, mappings of system
@@ -445,14 +445,8 @@ impl Synonyms {
     #[must_use]
     pub fn alternatives(&self, word: &str) -> Vec<&str> {
         let mut out: Vec<&str> = Vec::new();
-        for group in self
-            .by_word
-            .get(word)
-            .into_iter()
-            .flatten()
-            .filter_map(|index| self.groups.get(*index))
-        {
-            for other in group {
+        for index in self.by_word.get(word).into_iter().flatten() {
+            for other in &self.groups[*index] {
                 if other != word && !out.contains(&other.as_str()) {
                     out.push(other);
                 }

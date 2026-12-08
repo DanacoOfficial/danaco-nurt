@@ -6,7 +6,7 @@
 // Responsibility:   Native replacement of the Windows program choice.exe.
 // Dependencies:     text
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native replacement of the Windows program `choice.exe`.
@@ -140,7 +140,8 @@ pub(crate) fn parse(args: &[String]) -> Result<Parsed, &'static str> {
     let mut default: Option<String> = None;
     let mut message = String::new();
     let mut index = 0;
-    while let Some(argument) = args.get(index).map(String::as_str) {
+    while index < args.len() {
+        let argument = args[index].as_str();
         let (name, inline) = match argument.split_once(':') {
             Some((name, value)) if argument.starts_with('/') => (name, Some(value)),
             _ => (argument, None),
@@ -196,9 +197,7 @@ fn finish_parse(
         }
     };
     for (position, byte) in choices.iter().enumerate() {
-        let duplicate = choices
-            .get(..position)
-            .unwrap_or_default()
+        let duplicate = choices[..position]
             .iter()
             .any(|earlier| folded(*earlier) == folded(*byte));
         if duplicate || matches!(*byte, b' ' | b'\t' | b'/' | b'"') {
@@ -273,13 +272,7 @@ fn read_key(io: &mut NativeIo<'_>) -> Option<u8> {
 
 /// Reports the selected position: echo of the character and a line break.
 fn report(options: &Options, position: usize, io: &mut NativeIo<'_>, codepage: u32) -> i32 {
-    let Some(&choice) = position
-        .checked_sub(1)
-        .and_then(|at| options.choices.get(at))
-    else {
-        return FAILURE;
-    };
-    let echo = format!("{}\r\n", char::from(choice));
+    let echo = format!("{}\r\n", char::from(options.choices[position - 1]));
     io.write_text(&echo, codepage);
     i32::try_from(position).unwrap_or(FAILURE)
 }

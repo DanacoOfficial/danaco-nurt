@@ -963,9 +963,7 @@ fn fill_random(scope: &mut dyn Scope, target: Value, offset: usize, length: Opti
     let found = scope.with_bytes(target, &mut |bytes: &mut [u8]| {
         let start = offset.min(bytes.len());
         let end = length.map_or(bytes.len(), |length| start.saturating_add(length).min(bytes.len()));
-        if let Some(window) = bytes.get_mut(start..end) {
-            failed = getrandom::fill(window).is_err();
-        }
+        failed = getrandom::fill(&mut bytes[start..end]).is_err();
     });
     if !found {
         return Err(errors::invalid_arg_type(scope, "buf", &["ArrayBuffer", "ArrayBufferView"], target));

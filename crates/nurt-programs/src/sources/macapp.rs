@@ -6,7 +6,7 @@
 // Responsibility:   MacOS application bundles.
 // Dependencies:     nurt_contracts, plist
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! macOS application bundles.
@@ -295,13 +295,7 @@ impl StringsParser {
                 {
                     self.at += 1;
                 }
-                Some(
-                    self.chars
-                        .get(start..self.at)
-                        .unwrap_or_default()
-                        .iter()
-                        .collect(),
-                )
+                Some(self.chars[start..self.at].iter().collect())
             }
             _ => None,
         }
@@ -364,7 +358,7 @@ fn name_is(field: Option<&[u8]>, name: &[u8]) -> bool {
             .iter()
             .position(|byte| *byte == 0)
             .unwrap_or(field.len());
-        field.get(..end) == Some(name)
+        &field[..end] == name
     })
 }
 

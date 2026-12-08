@@ -6,7 +6,7 @@
 // Responsibility:   Path-level decisions shared by the planners.
 // Dependencies:     bstr, gix, gix_index, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Path-level decisions shared by the planners: what happens to each index
@@ -88,10 +88,7 @@ fn reject_name_collisions(repo: &gix::Repository, map: &TreeMap) -> Result<()> {
             if *byte != b'/' {
                 continue;
             }
-            if let Some(other) = files.get(&fold_name(
-                path.get(..position).unwrap_or_default(),
-                caps.ignore_case,
-            )) {
+            if let Some(other) = files.get(&fold_name(&path[..position], caps.ignore_case)) {
                 return Err(name_collision(path, other));
             }
         }
@@ -128,8 +125,7 @@ fn name_collision(path: &[u8], other: &[u8]) -> Error {
 fn reject_file_directory_clash(map: &TreeMap) -> Result<()> {
     for path in map.keys() {
         for (position, byte) in path.iter().enumerate() {
-            if *byte == b'/' && map.contains_key(path.get(..position).unwrap_or_default().as_bstr())
-            {
+            if *byte == b'/' && map.contains_key(path[..position].as_bstr()) {
                 return Err(unsafe_path(path, "a parent directory is also a file"));
             }
         }
@@ -290,7 +286,7 @@ fn verify_leading(
         if *byte != b'/' {
             continue;
         }
-        let leading = path.get(..position).unwrap_or_default().as_bstr();
+        let leading = path[..position].as_bstr();
         match worktree.observe(leading)?.node {
             Node::Dir => continue,
             Node::Missing => return Ok(false),
@@ -333,9 +329,7 @@ fn verify_clean_directory(
         if changes.removes(tracked_path.as_bstr()) {
             continue;
         }
-        let Some(entry) = ctx.index.entries().get(*position) else {
-            continue;
-        };
+        let entry = &ctx.index.entries()[*position];
         if entry.stage_raw() == 0
             && worktree.is_uptodate(entry, tracked_path.as_bstr(), &ctx.index)?
         {
@@ -407,9 +401,7 @@ pub(crate) fn build_index(base: &gix_index::State, changes: &Changes) -> Result<
     state.sort_entries();
     state.remove_tree();
     if state.entries().windows(2).any(|pair| {
-        matches!(pair, [first, second]
-            if first.path(&state) == second.path(&state)
-                && first.stage_raw() == second.stage_raw())
+        pair[0].path(&state) == pair[1].path(&state) && pair[0].stage_raw() == pair[1].stage_raw()
     }) {
         return Err(repo_error("duplicate entries", "build the new index"));
     }

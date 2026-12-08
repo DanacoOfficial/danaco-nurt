@@ -6,7 +6,7 @@
 // Responsibility:   Fields of the records that flow into a stage.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fields of the records that flow into a stage.
@@ -62,36 +62,25 @@ fn read_schema(text: &str) -> HashMap<String, Vec<Field>> {
     let Ok(schema) = serde_json::from_str::<Value>(text) else {
         return HashMap::new();
     };
-    let Some(definitions) = schema.get("$defs") else {
-        return HashMap::new();
-    };
-    let Some(kinds) = definitions
-        .get("TypedRecord")
-        .and_then(|record| record.get("oneOf"))
-        .and_then(Value::as_array)
-    else {
+    let definitions = &schema["$defs"];
+    let Some(kinds) = definitions["TypedRecord"]["oneOf"].as_array() else {
         return HashMap::new();
     };
     kinds
         .iter()
         .filter_map(|kind| {
-            let properties = kind.get("properties")?;
-            let name = properties.get("kind")?.get("const")?.as_str()?;
-            let definition = properties
-                .get("record")?
-                .get("$ref")?
+            let properties = &kind["properties"];
+            let name = properties["kind"]["const"].as_str()?;
+            let definition = properties["record"]["$ref"]
                 .as_str()?
                 .strip_prefix(DEFINITION_PREFIX)?;
-            let mut fields: Vec<Field> = definitions
-                .get(definition)?
-                .get("properties")?
+            let mut fields: Vec<Field> = definitions[definition]["properties"]
                 .as_object()?
                 .iter()
                 .map(|(field, description)| Field {
                     name: field.clone(),
-                    summary: description
-                        .get("description")
-                        .and_then(Value::as_str)
+                    summary: description["description"]
+                        .as_str()
                         .unwrap_or_default()
                         .to_owned(),
                 })

@@ -6,7 +6,7 @@
 // Responsibility:   Execution of the control constructs: conditions, loops, `steps` and functions.
 // Dependencies:     nurt_contracts, nurt_plan, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of the control constructs: conditions, loops, `steps` and
@@ -808,14 +808,12 @@ impl<'e> Execution<'e> {
                 let worker = || -> Result<()> {
                     loop {
                         let index = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                        let Some(item) = items.get(index) else {
-                            return Ok(());
-                        };
-                        if failed.load(std::sync::atomic::Ordering::SeqCst) {
+                        if index >= items.len() || failed.load(std::sync::atomic::Ordering::SeqCst)
+                        {
                             return Ok(());
                         }
                         let fork = self.fork(false)?;
-                        fork.binding.define(name.to_owned(), item.clone());
+                        fork.binding.define(name.to_owned(), items[index].clone());
                         fork.enter_path(format!("each.iteration[{}]", index + 1));
                         let outcome = fork
                             .checkpoint()
@@ -824,13 +822,8 @@ impl<'e> Execution<'e> {
                             failed.store(true, std::sync::atomic::Ordering::SeqCst);
                         }
                         let state = fork.take_state();
-                        if let Some(slot) = results
-                            .lock()
-                            .unwrap_or_else(PoisonError::into_inner)
-                            .get_mut(index)
-                        {
-                            *slot = Some((state, outcome));
-                        }
+                        results.lock().unwrap_or_else(PoisonError::into_inner)[index] =
+                            Some((state, outcome));
                     }
                 };
                 handles.push(scope.spawn(worker));
@@ -1883,7 +1876,7 @@ fn overlapping(claimed: &[(String, usize)]) -> bool {
         exact.entry(path.clone()).or_default().insert(*iteration);
         for length in 0..path.len() {
             below
-                .entry(path.get(..length).unwrap_or_default().to_vec())
+                .entry(path[..length].to_vec())
                 .or_default()
                 .insert(*iteration);
         }
@@ -1894,12 +1887,7 @@ fn overlapping(claimed: &[(String, usize)]) -> bool {
     parsed.iter().any(|(path, iteration)| {
         others(exact.get(path), *iteration)
             || others(below.get(path), *iteration)
-            || (0..path.len()).any(|length| {
-                others(
-                    exact.get(path.get(..length).unwrap_or_default()),
-                    *iteration,
-                )
-            })
+            || (0..path.len()).any(|length| others(exact.get(&path[..length]), *iteration))
     })
 }
 

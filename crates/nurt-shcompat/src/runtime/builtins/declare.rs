@@ -133,7 +133,7 @@ fn parse_wanted(args: &[String], mode: Mode) -> Result<(Wanted, &[String]), Stri
         }
         index += 1;
     }
-    Ok((wanted, args.get(index..).unwrap_or_default()))
+    Ok((wanted, &args[index..]))
 }
 
 fn double_quote(text: &str) -> String {
@@ -725,7 +725,7 @@ pub(crate) fn unset(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32>
         index += 1;
     }
     let mut status = 0;
-    for argument in args.get(index..).unwrap_or_default() {
+    for argument in &args[index..] {
         if functions {
             if shell.readonly_functions.contains(argument) {
                 shell.builtin_error(

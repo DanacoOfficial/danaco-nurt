@@ -6,7 +6,7 @@
 // Responsibility:   Programs of examples in the three syntax variants.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.2, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Programs of examples in the three syntax variants.
@@ -111,15 +111,14 @@ fn collect_in_stage(catalog: &Catalog, stage: &mut Stage) {
         .filter(|(_, arg)| arg.name.is_none())
         .map(|(at, _)| at)
         .collect();
-    let Some(taken) = unnamed.get(index..) else {
+    if unnamed.len() <= index {
         return;
-    };
-    let Some(&first) = taken.first() else {
-        return;
-    };
+    }
+    let taken = &unnamed[index..];
+    let first = taken[0];
     let items: Vec<Expr> = taken
         .iter()
-        .filter_map(|at| stage.args.get(*at).map(|arg| arg.value.clone()))
+        .map(|at| stage.args[*at].value.clone())
         .collect();
     let mut position = 0;
     stage.args.retain(|_| {

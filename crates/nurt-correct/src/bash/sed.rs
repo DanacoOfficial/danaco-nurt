@@ -6,7 +6,7 @@
 // Responsibility:   Interpreter of `sed` scripts: one substitution `s/A/B/flags` in place, and line addresses with `p` (with `-n`) or `d` (in place).
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interpreter of `sed` scripts: one substitution `s/A/B/flags` in place,
@@ -114,7 +114,7 @@ pub(crate) fn translate(
     let expressions = parsed
         .given
         .iter()
-        .filter(|given| given.is(entry, "e"))
+        .filter(|given| entry.options[given.index].id == "e")
         .count();
     if expressions > 1 {
         return Err(unsupported());
@@ -276,7 +276,7 @@ fn stage(
     let expressions = parsed
         .given
         .iter()
-        .filter(|given| given.is(entry, "e"))
+        .filter(|given| entry.options[given.index].id == "e")
         .count();
     let script = parse_script(&text).ok_or_else(unsupported)?;
     if expressions > 1 {

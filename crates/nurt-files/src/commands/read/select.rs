@@ -6,7 +6,7 @@
 // Responsibility:   Selectors of `read`: line ranges, the last lines, the lines around the matches of a pattern, Markdown sections, code symbols, document keys and notebook cells.
 // Dependencies:     nurt_contracts, nurt_notebook, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selectors of `read`: line ranges, the last lines, the lines around the
@@ -487,8 +487,8 @@ fn merge_overlapping(spans: impl IntoIterator<Item = LineSpan>) -> Vec<LineSpan>
     for mut span in spans {
         let mut place = None;
         let mut index = 0;
-        while let Some(existing) = merged.get(index) {
-            if existing.overlaps(span) {
+        while index < merged.len() {
+            if merged[index].overlaps(span) {
                 span = span.union(merged.remove(index));
                 place.get_or_insert(index);
             } else {

@@ -6,7 +6,7 @@
 // Responsibility:   Parameters of a running project check and the data a background job keeps to finish it.
 // Dependencies:     serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameters of a running project check and the data a background job keeps
@@ -15,10 +15,9 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use nurt_contracts::error::{Error, ErrorCode, Result};
 use serde::{Deserialize, Serialize};
 
-use super::plan::{Plan, PlannedStep};
+use super::plan::Plan;
 use super::result::StepResult;
 
 /// Key under which the data of a project check are kept in the data of a job.
@@ -59,16 +58,6 @@ pub(crate) struct CheckSpec {
 }
 
 impl CheckSpec {
-    /// Returns the planned step at `index`, or `E_INTERNAL` when the plan has no such step.
-    pub(crate) fn step(&self, index: usize) -> Result<&PlannedStep> {
-        self.plan.steps.get(index).ok_or_else(|| {
-            Error::new(
-                ErrorCode::Internal,
-                format!("the plan of the check has no step {index}"),
-            )
-        })
-    }
-
     /// Project directory as a path.
     pub(crate) fn dir_path(&self) -> PathBuf {
         PathBuf::from(&self.dir)

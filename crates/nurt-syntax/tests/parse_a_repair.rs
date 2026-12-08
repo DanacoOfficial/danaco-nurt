@@ -6,13 +6,12 @@
 // Responsibility:   Tolerant parsing: the order of repairs, alternatives, the limits per statement and the information given to a repair policy.
 // Dependencies:     nurt_contracts, parse_a_support
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tolerant parsing: the order of repairs, alternatives, the limits per
 //! statement and the information given to a repair policy.
 #![allow(
-    clippy::indexing_slicing,
     clippy::expect_used,
     clippy::unwrap_used,
     clippy::panic,

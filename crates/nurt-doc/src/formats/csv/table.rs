@@ -6,7 +6,7 @@
 // Responsibility:   Table model of a delimited file: header, data rows and the layout facts that new content follows.
 // Dependencies:     indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Table model of a delimited file: header, data rows and the layout facts
@@ -60,11 +60,10 @@ impl Table {
         } else {
             0
         };
-        let body = bytes.get(bom..).unwrap_or_default();
-        if let Err(error) = std::str::from_utf8(body) {
+        if let Err(error) = std::str::from_utf8(&bytes[bom..]) {
             return Err(errors::not_utf8(bom + error.valid_up_to()));
         }
-        let dialect = dialect::detect(body, delimiter, default_delimiter);
+        let dialect = dialect::detect(&bytes[bom..], delimiter, default_delimiter);
         let scan = scan_file(bytes, dialect);
         let terminator = dominant_terminator(bytes, &scan.records);
         let quote_all = scan
@@ -94,7 +93,7 @@ impl Table {
     /// Records holding data, without the header.
     pub(crate) fn rows(&self) -> &[Record] {
         let skip = usize::from(self.header && !self.scan.records.is_empty());
-        self.scan.records.get(skip..).unwrap_or_default()
+        &self.scan.records[skip..]
     }
 
     /// Column names from the header, empty without a header.
@@ -191,7 +190,7 @@ const INDEX_MARK: char = '#';
 pub(crate) fn label_of<S: AsRef<str>>(names: &[S], index: usize) -> String {
     if let Some(name) = names.get(index).map(AsRef::as_ref)
         && !name.is_empty()
-        && !names.iter().take(index).any(|other| other.as_ref() == name)
+        && !names[..index].iter().any(|other| other.as_ref() == name)
     {
         return name.to_owned();
     }
@@ -214,7 +213,7 @@ pub(crate) fn field_value(field: &Field) -> Value {
 fn dominant_terminator(bytes: &[u8], records: &[Record]) -> String {
     let mut counts: Vec<(&[u8], usize)> = Vec::new();
     for record in records {
-        let terminator = bytes.get(record.terminator.clone()).unwrap_or_default();
+        let terminator = &bytes[record.terminator.clone()];
         if terminator.is_empty() {
             continue;
         }

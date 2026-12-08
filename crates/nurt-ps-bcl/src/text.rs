@@ -6,7 +6,7 @@
 // Responsibility:   System.Text.StringBuilder and System.Text.Encoding.
 // Dependencies:     nurt-ps-runtime, encoding_rs, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Text.StringBuilder` and `System.Text.Encoding`.
@@ -14,7 +14,7 @@
 use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::{Value, arg};
+use nurt_ps_runtime::value::Value;
 use parking_lot::Mutex;
 
 use crate::base::{BclObject, BclType, MemberResult, Module, ValueResult, defs, make, state_of};
@@ -146,11 +146,11 @@ impl Module for StringBuilderModule {
                 if args.is_empty() {
                     return Err(no_overload("Append", 0));
                 }
-                let mut piece = append_text(cx, &arg(args, 0));
+                let mut piece = append_text(cx, &args[0]);
                 match args.len() {
                     1 => {}
                     2 => {
-                        let n = to_usize(cx, &arg(args, 1), "repeatCount")?;
+                        let n = to_usize(cx, &args[1], "repeatCount")?;
                         let one = piece.clone();
                         piece = Vec::with_capacity(one.len() * n);
                         for _ in 0..n {
@@ -158,12 +158,12 @@ impl Module for StringBuilderModule {
                         }
                     }
                     3 => {
-                        let start = to_usize(cx, &arg(args, 1), "startIndex")?;
-                        let count = to_usize(cx, &arg(args, 2), "count")?;
+                        let start = to_usize(cx, &args[1], "startIndex")?;
+                        let count = to_usize(cx, &args[2], "count")?;
                         if start + count > piece.len() {
                             return Err(arg_range("count"));
                         }
-                        piece = piece.get(start..start + count).unwrap_or_default().to_vec();
+                        piece = piece[start..start + count].to_vec();
                     }
                     n => return Err(no_overload("Append", n)),
                 }
@@ -183,23 +183,22 @@ impl Module for StringBuilderModule {
                 if args.is_empty() {
                     return Err(no_overload("AppendFormat", 0));
                 }
-                let (culture_arg, rest) = match args {
-                    [first @ Value::Instance(_), tail @ ..] if !tail.is_empty() => {
-                        (Some(first), tail)
-                    }
+                let (culture_arg, rest) = match &args[0] {
+                    Value::Instance(_) if args.len() >= 2 => (Some(&args[0]), &args[1..]),
                     _ => (None, args),
-                };
-                let Some((fmt_value, tail)) = rest.split_first() else {
-                    return Err(no_overload("AppendFormat", 0));
                 };
                 let culture = match culture_arg {
                     Some(c) => crate::culture::culture_arg(cx, c)?,
                     None => current(cx),
                 };
-                let fmt = text_arg(cx, fmt_value);
-                let items: Vec<Value> = match tail {
-                    [Value::Array(a)] => a.to_vec(),
-                    _ => tail.to_vec(),
+                let fmt = text_arg(cx, &rest[0]);
+                let items: Vec<Value> = if rest.len() == 2 {
+                    match &rest[1] {
+                        Value::Array(a) => a.to_vec(),
+                        other => vec![other.clone()],
+                    }
+                } else {
+                    rest[1..].to_vec()
                 };
                 let text = composite_format(cx, culture, &fmt, &items)?;
                 b.units.lock().extend(u16s(&text));
@@ -209,8 +208,8 @@ impl Module for StringBuilderModule {
                 if args.len() != 2 {
                     return Err(no_overload("AppendJoin", args.len()));
                 }
-                let sep = text_arg(cx, &arg(args, 0));
-                let items = value_list(cx, &arg(args, 1));
+                let sep = text_arg(cx, &args[0]);
+                let items = value_list(cx, &args[1]);
                 let parts: Vec<String> = items.iter().map(|v| text_arg(cx, v)).collect();
                 b.units.lock().extend(u16s(&parts.join(&sep)));
                 Ok(Some(this))
@@ -219,10 +218,10 @@ impl Module for StringBuilderModule {
                 if args.len() < 2 || args.len() > 3 {
                     return Err(no_overload("Insert", args.len()));
                 }
-                let at = to_usize(cx, &arg(args, 0), "index")?;
-                let piece = append_text(cx, &arg(args, 1));
+                let at = to_usize(cx, &args[0], "index")?;
+                let piece = append_text(cx, &args[1]);
                 let times = if args.len() == 3 {
-                    to_usize(cx, &arg(args, 2), "count")?
+                    to_usize(cx, &args[2], "count")?
                 } else {
                     1
                 };
@@ -244,8 +243,8 @@ impl Module for StringBuilderModule {
                 if args.len() != 2 {
                     return Err(no_overload("Remove", args.len()));
                 }
-                let start = to_usize(cx, &arg(args, 0), "startIndex")?;
-                let length = to_usize(cx, &arg(args, 1), "length")?;
+                let start = to_usize(cx, &args[0], "startIndex")?;
+                let length = to_usize(cx, &args[1], "length")?;
                 let mut guard = b.units.lock();
                 if start + length > guard.len() {
                     return Err(arg_range("length"));
@@ -258,17 +257,17 @@ impl Module for StringBuilderModule {
                 if args.len() != 2 && args.len() != 4 {
                     return Err(no_overload("Replace", args.len()));
                 }
-                let old = append_text(cx, &arg(args, 0));
+                let old = append_text(cx, &args[0]);
                 if old.is_empty() {
                     return Err(RuntimeError::argument(
                         "The value cannot be an empty string. (Parameter 'oldValue')",
                     ));
                 }
-                let new = append_text(cx, &arg(args, 1));
+                let new = append_text(cx, &args[1]);
                 let mut guard = b.units.lock();
                 let (from, to) = if args.len() == 4 {
-                    let s = to_usize(cx, &arg(args, 2), "startIndex")?;
-                    let c = to_usize(cx, &arg(args, 3), "count")?;
+                    let s = to_usize(cx, &args[2], "startIndex")?;
+                    let c = to_usize(cx, &args[3], "count")?;
                     if s + c > guard.len() {
                         return Err(arg_range("count"));
                     }
@@ -276,15 +275,15 @@ impl Module for StringBuilderModule {
                 } else {
                     (0, guard.len())
                 };
-                let region = guard.get(from..to).unwrap_or_default().to_vec();
+                let region = guard[from..to].to_vec();
                 let mut out: Vec<u16> = Vec::with_capacity(region.len());
                 let mut pos = 0;
                 while let Some(hit) = find_units(&region, &old, pos, false) {
-                    out.extend_from_slice(region.get(pos..hit).unwrap_or_default());
+                    out.extend_from_slice(&region[pos..hit]);
                     out.extend_from_slice(&new);
                     pos = hit + old.len();
                 }
-                out.extend_from_slice(region.get(pos..).unwrap_or_default());
+                out.extend_from_slice(&region[pos..]);
                 guard.splice(from..to, out);
                 drop(guard);
                 Ok(Some(this))
@@ -298,21 +297,18 @@ impl Module for StringBuilderModule {
                 match args.len() {
                     0 => Ok(Some(Value::string(from_u16(&guard)))),
                     2 => {
-                        let s = to_usize(cx, &arg(args, 0), "startIndex")?;
-                        let c = to_usize(cx, &arg(args, 1), "length")?;
+                        let s = to_usize(cx, &args[0], "startIndex")?;
+                        let c = to_usize(cx, &args[1], "length")?;
                         if s + c > guard.len() {
                             return Err(arg_range("length"));
                         }
-                        Ok(Some(Value::string(from_u16(
-                            guard.get(s..s + c).unwrap_or_default(),
-                        ))))
+                        Ok(Some(Value::string(from_u16(&guard[s..s + c]))))
                     }
                     n => Err(no_overload("ToString", n)),
                 }
             }
             "equals" if args.len() == 1 => {
-                let subject = arg(args, 0);
-                let other = state_of::<Builder>(&subject);
+                let other = state_of::<Builder>(&args[0]);
                 Ok(Some(Value::Bool(match other {
                     Some(o) => *o.units.lock() == *b.units.lock(),
                     None => false,
@@ -321,7 +317,7 @@ impl Module for StringBuilderModule {
             "ensurecapacity" => Ok(Some(Value::Int32(b.units.lock().capacity().max(16) as i32))),
             "copyto" => Ok(None),
             "chars" => {
-                let i = to_usize(cx, &arg(args, 0), "index")?;
+                let i = to_usize(cx, &args[0], "index")?;
                 match b.units.lock().get(i) {
                     Some(c) => Ok(Some(Value::Char(*c))),
                     None => Err(arg_range("index")),
@@ -733,7 +729,7 @@ impl Module for EncodingModule {
     ) -> MemberResult {
         match (name, args.len()) {
             ("getencoding", 1 | 3) => {
-                let data = match &arg(args, 0) {
+                let data = match &args[0] {
                     Value::String(text) => by_name(text).ok_or_else(|| unsupported(text))?,
                     other => {
                         let n = to_i64(cx, other)?;
@@ -748,11 +744,8 @@ impl Module for EncodingModule {
                 Ok(Some(enc_value(data)?))
             }
             ("convert", 3 | 5) => {
-                let (from, to) = (
-                    encoding_arg(cx, &arg(args, 0))?,
-                    encoding_arg(cx, &arg(args, 1))?,
-                );
-                let bytes = to_bytes(cx, &arg(args, 2))?;
+                let (from, to) = (encoding_arg(cx, &args[0])?, encoding_arg(cx, &args[1])?);
+                let bytes = to_bytes(cx, &args[2])?;
                 let out = to.encode(&from.decode(&bytes));
                 Ok(Some(byte_array(cx, &out)))
             }
@@ -791,9 +784,9 @@ impl Module for EncodingModule {
             return Ok(None);
         };
         match (name, args.len()) {
-            ("getbytes", 1) => match &arg(args, 0) {
+            ("getbytes", 1) => match &args[0] {
                 Value::Array(_) => {
-                    let chars = value_list(cx, &arg(args, 0));
+                    let chars = value_list(cx, &args[0]);
                     let units: Vec<u16> = chars
                         .iter()
                         .filter_map(|c| match c {
@@ -810,22 +803,20 @@ impl Module for EncodingModule {
                 }
             },
             ("getbytes", 3) => {
-                let text = text_arg(cx, &arg(args, 0));
+                let text = text_arg(cx, &args[0]);
                 let units = u16s(&text);
-                let start = to_usize(cx, &arg(args, 1), "index")?;
-                let count = to_usize(cx, &arg(args, 2), "count")?;
+                let start = to_usize(cx, &args[1], "index")?;
+                let count = to_usize(cx, &args[2], "count")?;
                 if start + count > units.len() {
                     return Err(arg_range("count"));
                 }
                 Ok(Some(byte_array(
                     cx,
-                    &e.encode(&from_u16(
-                        units.get(start..start + count).unwrap_or_default(),
-                    )),
+                    &e.encode(&from_u16(&units[start..start + count])),
                 )))
             }
             ("getstring", 1) => {
-                let bytes = to_bytes(cx, &arg(args, 0))?;
+                let bytes = to_bytes(cx, &args[0])?;
                 if e.throw && e.invalid_bytes(&bytes) {
                     return Err(RuntimeError::new(
                         "System.Text.DecoderFallbackException",
@@ -835,24 +826,22 @@ impl Module for EncodingModule {
                 Ok(Some(Value::string(e.decode(&bytes))))
             }
             ("getstring", 3) => {
-                let bytes = to_bytes(cx, &arg(args, 0))?;
-                let start = to_usize(cx, &arg(args, 1), "index")?;
-                let count = to_usize(cx, &arg(args, 2), "count")?;
+                let bytes = to_bytes(cx, &args[0])?;
+                let start = to_usize(cx, &args[1], "index")?;
+                let count = to_usize(cx, &args[2], "count")?;
                 if start + count > bytes.len() {
                     return Err(arg_range("count"));
                 }
-                Ok(Some(Value::string(e.decode(
-                    bytes.get(start..start + count).unwrap_or_default(),
-                ))))
+                Ok(Some(Value::string(e.decode(&bytes[start..start + count]))))
             }
             ("getchars", 1) => {
-                let bytes = to_bytes(cx, &arg(args, 0))?;
+                let bytes = to_bytes(cx, &args[0])?;
                 Ok(Some(char_array(cx, &u16s(&e.decode(&bytes)))))
             }
             ("getbytecount", 1) => {
-                let text = match &arg(args, 0) {
+                let text = match &args[0] {
                     Value::Array(_) => {
-                        let chars = value_list(cx, &arg(args, 0));
+                        let chars = value_list(cx, &args[0]);
                         let units: Vec<u16> = chars
                             .iter()
                             .filter_map(|c| match c {
@@ -867,15 +856,15 @@ impl Module for EncodingModule {
                 Ok(Some(Value::Int32(e.byte_count(&text) as i32)))
             }
             ("getcharcount", 1) => {
-                let bytes = to_bytes(cx, &arg(args, 0))?;
+                let bytes = to_bytes(cx, &args[0])?;
                 Ok(Some(Value::Int32(u16s(&e.decode(&bytes)).len() as i32)))
             }
             ("getmaxbytecount", 1) => {
-                let n = to_i64(cx, &arg(args, 0))?;
+                let n = to_i64(cx, &args[0])?;
                 Ok(Some(Value::Int32((n * 3 + 3) as i32)))
             }
             ("getmaxcharcount", 1) => {
-                let n = to_i64(cx, &arg(args, 0))?;
+                let n = to_i64(cx, &args[0])?;
                 Ok(Some(Value::Int32((n + 1) as i32)))
             }
             ("getpreamble", 0) => Ok(Some(byte_array(cx, &e.preamble()))),

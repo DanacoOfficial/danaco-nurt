@@ -6,7 +6,7 @@
 // Responsibility:   Binding of program text with notation correction.
 // Dependencies:     ScalarType, nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of program text with notation correction.
@@ -835,10 +835,8 @@ impl Editor<'_> {
             .iter()
             .zip(&self.placed)
             .position(|(edit, placed)| !placed && edit.span == Some(span) && fits(&edit.change))?;
-        if let Some(flag) = self.placed.get_mut(position) {
-            *flag = true;
-        }
-        self.edits.get(position).map(|edit| edit.change.clone())
+        self.placed[position] = true;
+        Some(self.edits[position].change.clone())
     }
 
     fn pipeline(&mut self, pipeline: &mut Pipeline) {

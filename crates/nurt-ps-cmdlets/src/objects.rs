@@ -6,7 +6,7 @@
 // Responsibility:   Conversion of the records of the Nurt engine to PowerShell objects with the properties of the .NET types.
 // Dependencies:     nurt_ps_runtime, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion of the records of the Nurt engine to PowerShell objects with
@@ -41,7 +41,7 @@ pub fn native_path(platform: Platform, path: &str) -> String {
 #[must_use]
 pub fn path_root(path: &str) -> String {
     let bytes = path.as_bytes();
-    if matches!(bytes, [letter, b':', ..] if letter.is_ascii_alphabetic()) {
+    if bytes.len() >= 2 && bytes[1] == b':' && bytes[0].is_ascii_alphabetic() {
         return format!("{}:\\", path[..1].to_owned());
     }
     if path.starts_with('/') || path.starts_with('\\') {

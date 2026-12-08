@@ -6,7 +6,7 @@
 // Responsibility:   Reference reading with `serde_json`, independent of the parser used for editing; edited documents are read again with it and compared with the expected value.
 // Dependencies:     indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reference reading with `serde_json`, independent of the parser used for
@@ -53,19 +53,17 @@ fn mark(text: &str) -> Result<String, String> {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len() + bytes.len() / 4);
     let mut pos = 0;
-    while let Some(&current) = bytes.get(pos) {
-        match current {
+    while pos < bytes.len() {
+        match bytes[pos] {
             b'"' => {
                 let end = string_end(bytes, pos);
                 out.push(b'"');
                 out.push(TEXT_MARK as u8);
-                out.extend_from_slice(bytes.get(pos + 1..end).unwrap_or_default());
+                out.extend_from_slice(&bytes[pos + 1..end]);
                 pos = end;
             }
             b'-' | b'0'..=b'9' => {
-                let len = bytes
-                    .get(pos..)
-                    .unwrap_or_default()
+                let len = bytes[pos..]
                     .iter()
                     .position(|b| !matches!(b, b'0'..=b'9' | b'-' | b'+' | b'.' | b'e' | b'E'))
                     .unwrap_or(bytes.len() - pos);
@@ -112,20 +110,16 @@ fn restore(json: serde_json::Value) -> Value {
 fn strip_jsonc(text: &str) -> String {
     let mut bytes = text.as_bytes().to_vec();
     let mut pos = 0;
-    while let Some(&current) = bytes.get(pos) {
+    while pos < bytes.len() {
         pos = match comment_end(&bytes, pos) {
             Some(end) => {
-                if let Some(part) = bytes.get_mut(pos..end) {
-                    blank(part);
-                }
+                blank(&mut bytes[pos..end]);
                 end
             }
-            None => match current {
+            None => match bytes[pos] {
                 b'"' => string_end(&bytes, pos),
                 b',' if closes_after(&bytes, pos + 1) => {
-                    if let Some(comma) = bytes.get_mut(pos) {
-                        *comma = b' ';
-                    }
+                    bytes[pos] = b' ';
                     pos + 1
                 }
                 _ => pos + 1,
@@ -143,17 +137,13 @@ fn comment_end(bytes: &[u8], pos: usize) -> Option<usize> {
     }
     match bytes.get(pos + 1) {
         Some(b'/') => Some(
-            bytes
-                .get(pos..)
-                .unwrap_or_default()
+            bytes[pos..]
                 .iter()
                 .position(|&b| b == b'\n')
                 .map_or(bytes.len(), |n| pos + n),
         ),
         Some(b'*') => Some(
-            bytes
-                .get(pos + 2..)
-                .unwrap_or_default()
+            bytes[pos + 2..]
                 .windows(2)
                 .position(|pair| pair == b"*/")
                 .map_or(bytes.len(), |n| pos + 2 + n + 2),
@@ -175,8 +165,8 @@ fn blank(bytes: &mut [u8]) {
 /// Offset after the closing quote of the string starting at `pos`.
 fn string_end(bytes: &[u8], mut pos: usize) -> usize {
     pos += 1;
-    while let Some(&current) = bytes.get(pos) {
-        match current {
+    while pos < bytes.len() {
+        match bytes[pos] {
             b'\\' => pos += 2,
             b'"' => return pos + 1,
             _ => pos += 1,

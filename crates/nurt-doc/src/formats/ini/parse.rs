@@ -6,7 +6,7 @@
 // Responsibility:   Lossless parser of INI documents.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lossless parser of INI documents.
@@ -67,57 +67,6 @@ pub(crate) struct Parsed {
     pub(crate) comment_lines: Vec<bool>,
 }
 
-/// Entry returned for an id that the document does not hold; ids come from
-/// the document itself, so the entry is never reached for a parsed text.
-static NO_ENTRY: Entry = Entry {
-    section: 0,
-    name: String::new(),
-    list_suffix: false,
-    first_line: 0,
-    last_line: 0,
-    name_range: 0..0,
-    value_range: 0..0,
-    value: None,
-    comment: None,
-};
-
-/// Section returned for an id that the document does not hold.
-static NO_SECTION: Section = Section {
-    path: Vec::new(),
-    header_line: None,
-    entries: Vec::new(),
-    comment: None,
-};
-
-/// Line returned for an index that the document does not hold.
-const NO_LINE: Line = Line {
-    start: 0,
-    content_end: 0,
-    end: 0,
-};
-
-impl Parsed {
-    /// The entry `id`.
-    pub(crate) fn entry(&self, id: usize) -> &Entry {
-        self.entries.get(id).unwrap_or(&NO_ENTRY)
-    }
-
-    /// The section `id`.
-    pub(crate) fn section(&self, id: usize) -> &Section {
-        self.sections.get(id).unwrap_or(&NO_SECTION)
-    }
-
-    /// The line `index`.
-    pub(crate) fn line(&self, index: usize) -> Line {
-        self.lines.get(index).copied().unwrap_or(NO_LINE)
-    }
-
-    /// Whether the line `index` holds only a comment.
-    pub(crate) fn is_comment_line(&self, index: usize) -> bool {
-        self.comment_lines.get(index).copied().unwrap_or(false)
-    }
-}
-
 struct Parser<'a> {
     text: &'a str,
     profile: IniProfile,
@@ -157,7 +106,7 @@ pub(crate) fn parse(text: &str, profile: IniProfile) -> Result<Parsed, Error> {
 impl Parser<'_> {
     /// Parses the line `index` and returns the index of the next line.
     fn line(&mut self, index: usize) -> Result<usize, Error> {
-        let line = self.parsed.line(index);
+        let line = self.parsed.lines[index];
         let content = line.content(self.text);
         let indent = content.len() - content.trim_start_matches([' ', '\t', BOM]).len();
         let body = &content[indent..];
@@ -168,9 +117,7 @@ impl Parser<'_> {
                 Ok(index + 1)
             }
             Some(c) if self.rules.comment_chars.contains(&c) => {
-                if let Some(flag) = self.parsed.comment_lines.get_mut(index) {
-                    *flag = true;
-                }
+                self.parsed.comment_lines[index] = true;
                 self.pending_comment
                     .push(body[c.len_utf8()..].trim().to_owned());
                 Ok(index + 1)
@@ -330,9 +277,7 @@ impl Parser<'_> {
         let section = entry.section;
         self.parsed.entries.push(entry);
         let id = self.parsed.entries.len() - 1;
-        if let Some(owner) = self.parsed.sections.get_mut(section) {
-            owner.entries.push(id);
-        }
+        self.parsed.sections[section].entries.push(id);
     }
 
     fn trailing_comment(&self, body: &str, from: usize) -> Option<String> {
@@ -354,7 +299,7 @@ impl Parser<'_> {
     ) -> Result<(usize, usize, Option<String>), Error> {
         let mut from = value_start;
         loop {
-            let line = self.parsed.line(index);
+            let line = self.parsed.lines[index];
             let body = &self.text[from..line.content_end];
             let (end, comment_at) = self.value_end(body, 0);
             let raw = body[..end].trim_end_matches([' ', '\t']);
@@ -377,7 +322,7 @@ impl Parser<'_> {
                 return Ok((index, from + raw.len(), trailing));
             }
             index += 1;
-            from = self.parsed.line(index).start;
+            from = self.parsed.lines[index].start;
         }
     }
 

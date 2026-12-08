@@ -6,7 +6,7 @@
 // Responsibility:   The `code.rename` stage.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.rename` stage.
@@ -1947,7 +1947,7 @@ fn file_contains(ctx: &ExecCtx, path: &FsPath, needle: &[u8]) -> bool {
         if read == 0 {
             return false;
         }
-        window.extend_from_slice(chunk.get(..read).unwrap_or_default());
+        window.extend_from_slice(&chunk[..read]);
         if window.windows(needle.len()).any(|part| part == needle) {
             return true;
         }
@@ -2302,8 +2302,7 @@ impl Applier<'_> {
         let order = [0_u8, 1, 2];
         for phase in order {
             for (index, target) in self.state.targets.iter().enumerate() {
-                let content = contents.get(index).and_then(Option::as_ref);
-                let mutation = match (&target.action, content) {
+                let mutation = match (&target.action, &contents[index]) {
                     (TargetKind::Rename { .. }, _) if phase == 0 => Mutation::Rename,
                     (TargetKind::Delete, _) if phase == 1 => Mutation::Remove,
                     (TargetKind::Modify | TargetKind::Create, Some((after, _))) if phase == 2 => {

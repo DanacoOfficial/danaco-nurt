@@ -6,7 +6,7 @@
 // Responsibility:   Run-time limit changes and retention status.
 // Dependencies:     nurt_contracts, nurt_testkit, serde, serde_json, sha2, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Run-time limit changes and retention status.
@@ -386,13 +386,7 @@ fn with_user_values(
     if let Some(mount) = mount {
         path.extend(["volume".to_owned(), mount.to_owned()]);
     }
-    let Some(layer) = layers.get_mut(index) else {
-        return Err(Error::new(
-            ErrorCode::Config,
-            "the user configuration layer is missing",
-        ));
-    };
-    let mut table = &mut layer.values;
+    let mut table = &mut layers[index].values;
     for name in &path {
         let slot = table
             .entry(name.clone())

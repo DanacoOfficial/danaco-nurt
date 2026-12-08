@@ -6,7 +6,7 @@
 // Responsibility:   Manual pages and `whatis` databases.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Manual pages and `whatis` databases.
@@ -575,10 +575,7 @@ fn add(
     path: &Path,
 ) {
     if let Some(index) = by_name.get(name) {
-        if let Some(summary) = data
-            .programs
-            .get_mut(*index)
-            .and_then(|program| program.summary.as_mut())
+        if let Some(summary) = data.programs[*index].summary.as_mut()
             && summary.lang.as_deref() != Some(lang.as_str())
             && !summary.translations.contains_key(&lang)
         {

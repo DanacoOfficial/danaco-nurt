@@ -6,7 +6,7 @@
 // Responsibility:   Native replacements of Windows console programs run by the batch interpreter.
 // Dependencies:     glob, text
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native replacements of Windows console programs.
@@ -147,7 +147,7 @@ pub(crate) fn split_arguments(raw: &str) -> Vec<String> {
     let mut arguments = Vec::new();
     let mut index = 0;
     loop {
-        while chars.get(index).is_some_and(|c| matches!(c, ' ' | '\t')) {
+        while index < length && matches!(chars[index], ' ' | '\t') {
             index += 1;
         }
         if index >= length {
@@ -155,14 +155,15 @@ pub(crate) fn split_arguments(raw: &str) -> Vec<String> {
         }
         let mut current = String::new();
         let mut quoted = false;
-        while let Some(&character) = chars.get(index) {
+        while index < length {
+            let character = chars[index];
             if character == '\\' {
                 let mut count = 0;
-                while chars.get(index) == Some(&'\\') {
+                while index < length && chars[index] == '\\' {
                     count += 1;
                     index += 1;
                 }
-                if chars.get(index) == Some(&'"') {
+                if index < length && chars[index] == '"' {
                     current.extend(std::iter::repeat_n('\\', count / 2));
                     if count % 2 == 1 {
                         current.push('"');
@@ -172,7 +173,7 @@ pub(crate) fn split_arguments(raw: &str) -> Vec<String> {
                     current.extend(std::iter::repeat_n('\\', count));
                 }
             } else if character == '"' {
-                if quoted && chars.get(index + 1) == Some(&'"') {
+                if quoted && index + 1 < length && chars[index + 1] == '"' {
                     current.push('"');
                     index += 2;
                 } else {

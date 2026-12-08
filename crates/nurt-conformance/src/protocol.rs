@@ -6,7 +6,7 @@
 // Responsibility:   Messages of the server protocol `nurt-rpc/1` used by the suite.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Messages of the server protocol `nurt-rpc/1` used by the suite.
@@ -243,7 +243,7 @@ pub fn response(id: &Value, result: Value) -> Value {
 pub fn error_response(id: &Value, code: i64, message: &str, data: Option<Value>) -> Value {
     let mut error = json!({"code": code, "message": message});
     if let Some(data) = data.filter(|data| !data.is_null()) {
-        crate::pointer::set_member(&mut error, "data", data);
+        error["data"] = data;
     }
     json!({"jsonrpc": JSONRPC, "id": id, "error": error})
 }

@@ -6,7 +6,7 @@
 // Responsibility:   Construction of an [`XmlTree`] from the events of the `quick-xml` reader.
 // Dependencies:     nurt_contracts, quick_xml
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Construction of an [`XmlTree`] from the events of the `quick-xml`
@@ -457,7 +457,7 @@ impl<'a> Builder<'a> {
 
     fn finish(self) -> Result<XmlTree> {
         if let Some(open) = self.stack.last() {
-            let at = self.nodes.get(open.0).map_or(0, |node| node.span().start);
+            let at = self.nodes[open.0].span().start;
             return Err(self.error(at, "element is not closed; add the end tag"));
         }
         let Some(root) = self.root else {

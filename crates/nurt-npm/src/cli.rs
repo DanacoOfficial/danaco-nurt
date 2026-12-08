@@ -6,7 +6,7 @@
 // Responsibility:   The command line of npm and npx: the command, its arguments and the options.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The command line.
@@ -52,12 +52,6 @@ pub struct Line {
 }
 
 impl Line {
-    /// The arguments after the first.
-    #[must_use]
-    pub fn tail(&self) -> &[String] {
-        self.args.get(1..).unwrap_or_default()
-    }
-
     /// The value of the option `key`.
     #[must_use]
     pub fn option(&self, key: &str) -> Option<&str> {

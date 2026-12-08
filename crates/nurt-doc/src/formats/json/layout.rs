@@ -6,7 +6,7 @@
 // Responsibility:   Layout of a parsed document: line structure, indentation, separators and comment placement, used to give new content the style of its neighbours.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Layout of a parsed document: line structure, indentation, separators
@@ -69,10 +69,7 @@ impl<'d> Layout<'d> {
     pub(crate) fn line_start(&self, offset: usize) -> usize {
         let newlines = &self.tree.newlines;
         let before = newlines.partition_point(|at| *at < offset);
-        before
-            .checked_sub(1)
-            .and_then(|index| newlines.get(index))
-            .map_or(0, |at| at + 1)
+        before.checked_sub(1).map_or(0, |index| newlines[index] + 1)
     }
 
     /// Offset of the first line feed at or after `offset`.
@@ -87,10 +84,7 @@ impl<'d> Layout<'d> {
     /// end of the text; a `\r` before the `\n` belongs to the line break.
     pub(crate) fn line_end(&self, offset: usize) -> usize {
         let end = self.next_newline(offset).unwrap_or(self.text.len());
-        if end > offset
-            && self.text.as_bytes().get(end - 1) == Some(&b'\r')
-            && end < self.text.len()
-        {
+        if end > offset && self.text.as_bytes()[end - 1] == b'\r' && end < self.text.len() {
             end - 1
         } else {
             end
@@ -128,10 +122,7 @@ impl<'d> Layout<'d> {
     /// Comments that start inside the span.
     pub(crate) fn comments_in(&self, span: Span) -> impl Iterator<Item = Span> + '_ {
         let first = self.tree.comments.partition_point(|c| c.start < span.start);
-        self.tree
-            .comments
-            .get(first..)
-            .unwrap_or_default()
+        self.tree.comments[first..]
             .iter()
             .copied()
             .take_while(move |c| c.start < span.end)
@@ -160,7 +151,7 @@ impl<'d> Layout<'d> {
             .comments
             .binary_search_by_key(&pos, |c| c.start)
             .ok()?;
-        self.tree.comments.get(index).copied()
+        Some(self.tree.comments[index])
     }
 
     /// Comments directly above the entry starting at `start`: each one is
@@ -170,14 +161,7 @@ impl<'d> Layout<'d> {
         let first = self.tree.comments.partition_point(|c| c.start < start);
         let mut block_start = self.line_start(start);
         let mut found = None;
-        for comment in self
-            .tree
-            .comments
-            .get(..first)
-            .unwrap_or_default()
-            .iter()
-            .rev()
-        {
+        for comment in self.tree.comments[..first].iter().rev() {
             let attached = self.next_line_start(comment.end.saturating_sub(1)) == block_start
                 && self.starts_line(comment.start)
                 && self.text[comment.end..self.line_end(comment.end)]
@@ -200,7 +184,7 @@ impl<'d> Layout<'d> {
     pub(crate) fn trailing_comment(&self, entry: &Entry) -> Option<Span> {
         let after = entry
             .comma
-            .map_or(self.tree.node(entry.value).span.end, |comma| comma + 1);
+            .map_or(self.tree.nodes[entry.value].span.end, |comma| comma + 1);
         let mut pos = after;
         let bytes = self.text.as_bytes();
         while matches!(bytes.get(pos), Some(b' ' | b'\t')) {
@@ -255,7 +239,7 @@ impl<'d> Layout<'d> {
     /// Separator text of the nearest member: the container first, then the
     /// whole document.
     fn colon(&self, container: NodeId) -> String {
-        let own = self.tree.node(container).entries().unwrap_or_default();
+        let own = self.tree.nodes[container].entries().unwrap_or_default();
         let all = self.tree.nodes.iter().filter_map(|node| match &node.kind {
             NodeKind::Object(entries) => Some(entries.as_slice()),
             _ => None,
@@ -265,7 +249,7 @@ impl<'d> Layout<'d> {
             .flat_map(|entries| entries.iter())
             .find_map(|entry| {
                 let key = entry.key.as_ref()?;
-                let between = &self.text[key.span.end..self.tree.node(entry.value).span.start];
+                let between = &self.text[key.span.end..self.tree.nodes[entry.value].span.start];
                 (!between.contains(['\n', '/'])).then(|| between.to_owned())
             })
             .unwrap_or_else(|| DEFAULT_COLON.to_owned())
@@ -278,13 +262,10 @@ impl<'d> Layout<'d> {
         let all = 0..self.tree.nodes.len();
         own.chain(all)
             .find_map(|id| {
-                let entries = self.tree.node(id).entries()?;
+                let entries = self.tree.nodes[id].entries()?;
                 entries.windows(2).find_map(|pair| {
-                    let [left, right] = pair else {
-                        return None;
-                    };
-                    let comma = left.comma?;
-                    let between = &self.text[comma + 1..right.start(self.tree)];
+                    let comma = pair[0].comma?;
+                    let between = &self.text[comma + 1..pair[1].start(self.tree)];
                     between
                         .bytes()
                         .all(|b| b == b' ' || b == b'\t')
@@ -321,7 +302,7 @@ impl<'d> Layout<'d> {
     /// otherwise the first non-empty multi-line container of the document.
     fn trailing_comma(&self, container: NodeId) -> bool {
         let has_trailing = |id: NodeId| {
-            let node = &self.tree.node(id);
+            let node = &self.tree.nodes[id];
             node.entries()
                 .and_then(<[Entry]>::last)
                 .filter(|_| self.is_multiline(node.span))

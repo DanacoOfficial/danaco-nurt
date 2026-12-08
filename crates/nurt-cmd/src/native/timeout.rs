@@ -6,7 +6,7 @@
 // Responsibility:   Native replacement of the Windows program timeout.exe.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native replacement of the Windows program `timeout.exe`.
@@ -103,7 +103,8 @@ pub(crate) fn parse(args: &[String]) -> Result<Parsed, ParseError> {
     let mut seconds: Option<i32> = None;
     let mut nobreak = false;
     let mut index = 0;
-    while let Some(argument) = args.get(index) {
+    while index < args.len() {
+        let argument = &args[index];
         let upper = argument.to_ascii_uppercase();
         match upper.as_str() {
             "/?" => return Ok(Parsed::Help),

@@ -6,7 +6,7 @@
 // Responsibility:   Java property files.
 // Dependencies:     escape, format, nurt_contracts, parse
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Java property files.
@@ -191,7 +191,7 @@ impl PropertiesDocument {
                     .map_err(|error| key_conflict(&error.to_string(), "key path", &[]))?;
                 let (range, comment) = match hit.node {
                     Node::Leaf(id) => {
-                        let entry = self.parsed.entry(*id);
+                        let entry = &self.parsed.entries[*id];
                         (entry.value_range.clone(), entry.comment.clone())
                     }
                     _ => (0..self.text.len(), None),
@@ -272,7 +272,7 @@ impl PropertiesDocument {
         let names: Vec<&str> = hits
             .iter()
             .filter_map(|hit| match hit.node {
-                Node::Leaf(id) => Some(self.parsed.entry(*id).key.as_str()),
+                Node::Leaf(id) => Some(self.parsed.entries[*id].key.as_str()),
                 _ => None,
             })
             .collect();
@@ -301,7 +301,7 @@ impl PropertiesDocument {
 
     fn node_value(&self, node: &Node) -> Value {
         match node {
-            Node::Leaf(id) => Value::Text(self.parsed.entry(*id).value.clone()),
+            Node::Leaf(id) => Value::Text(self.parsed.entries[*id].value.clone()),
             Node::Map(map) => Value::Map(
                 map.members
                     .iter()
@@ -339,13 +339,11 @@ impl PropertiesDocument {
 
     fn plan_value(&self, plan: &mut Plan, id: usize, value: &str) {
         plan.count += 1;
-        let entry = self.parsed.entry(id);
+        let entry = &self.parsed.entries[id];
         if entry.value == value {
             return;
         }
-        if let Some(expected) = plan.expected.get_mut(id) {
-            expected.1 = value.to_owned();
-        }
+        plan.expected[id].1 = value.to_owned();
         let mut raw = self.continued_value(id, value);
         if entry.key_range.end == entry.value_range.start {
             raw.insert_str(0, self.separator());
@@ -371,12 +369,8 @@ impl PropertiesDocument {
     /// the current value ends with it, otherwise at the width of its longest
     /// line.
     fn continued_value(&self, id: usize, value: &str) -> String {
-        let entry = self.parsed.entry(id);
-        let lines = self
-            .parsed
-            .lines
-            .get(entry.first_line..=entry.last_line)
-            .unwrap_or_default();
+        let entry = &self.parsed.entries[id];
+        let lines = &self.parsed.lines[entry.first_line..=entry.last_line];
         let latin1 = self.latin1();
         if lines.len() == 1 {
             return escape(value, Part::Value, latin1);
@@ -399,13 +393,11 @@ impl PropertiesDocument {
                 }
             })
             .collect();
-        let (Some(first), Some(second)) = (lines.first(), lines.get(1)) else {
-            return escape(value, Part::Value, latin1);
-        };
+        let second = lines[1];
         let second_text = &self.text[second.start..second.content_end];
         let indent =
             &second_text[..second_text.len() - second_text.trim_start_matches(is_space).len()];
-        let newline = &self.text[first.content_end..first.end];
+        let newline = &self.text[lines[0].content_end..lines[0].end];
         let chunks = split_like(value, &parts);
         chunks
             .iter()
@@ -470,9 +462,7 @@ impl PropertiesDocument {
 /// Splits `value` into lines like `parts`, the decoded lines of the
 /// current value.
 fn split_like(value: &str, parts: &[&str]) -> Vec<String> {
-    let delimiter = parts
-        .get(..parts.len().saturating_sub(1))
-        .unwrap_or_default()
+    let delimiter = parts[..parts.len() - 1]
         .iter()
         .map(|p| {
             p.trim_end_matches(is_space)

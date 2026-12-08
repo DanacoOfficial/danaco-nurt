@@ -6,7 +6,7 @@
 // Responsibility:   Interpreter of `find` predicates.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interpreter of `find` predicates.
@@ -156,11 +156,7 @@ fn predicates_of(
                 )
                 .with_help(format!("help {}", entry.help)));
         };
-        let takes_value = entry
-            .options
-            .get(option)
-            .is_some_and(|candidate| candidate.value.is_some());
-        let value = if takes_value {
+        let value = if entry.options[option].value.is_some() {
             let Some(value) = words.get(index) else {
                 return Err(session.error(
                     ErrorCode::Uncorrectable,
@@ -189,9 +185,7 @@ fn exec_words(
     start: usize,
     span: Span,
 ) -> Result<(Exec, usize), Error> {
-    let end = words
-        .get(start..)
-        .unwrap_or_default()
+    let end = words[start..]
         .iter()
         .position(|word| matches!(word.value.literal().as_deref(), Some(";" | "+")))
         .map(|offset| start + offset)
@@ -203,15 +197,12 @@ fn exec_words(
                 &[("predicate", "-exec")],
             )
         })?;
-    let delivery = if words
-        .get(end)
-        .is_some_and(|word| word.value.literal().as_deref() == Some("+"))
-    {
+    let delivery = if words[end].value.literal().as_deref() == Some("+") {
         Delivery::AllAtOnce
     } else {
         Delivery::OnePerRun
     };
-    let command: Vec<Located<Word>> = words.get(start..end).unwrap_or_default().to_vec();
+    let command: Vec<Located<Word>> = words[start..end].to_vec();
     let placeholders = command.iter().filter(|word| word.value.raw == "{}").count();
     // The entries are delivered after the words of the command, so `{}` has
     // to be its last word; anywhere else the arguments would change order.
@@ -267,13 +258,18 @@ fn bind_values(
 ) -> Result<Vec<Option<Expr>>, Error> {
     let mut readings = vec![None];
     let is_file = parsed.given.iter().any(|given| {
-        given.is(entry, "type")
+        entry.options[given.index].id == "type"
             && given
                 .value
                 .as_ref()
                 .is_some_and(|value| value.value.literal().as_deref() == Some("f"))
     });
-    if !is_file && let Some(empty) = parsed.given.iter().find(|given| given.is(entry, "empty")) {
+    if !is_file
+        && let Some(empty) = parsed
+            .given
+            .iter()
+            .find(|given| entry.options[given.index].id == "empty")
+    {
         // The size of a directory says nothing about its entries, so `-empty`
         // is translated only for files.
         return Err(session.error(
@@ -284,9 +280,7 @@ fn bind_values(
         ));
     }
     for given in &parsed.given {
-        let Some(option) = given.option(entry) else {
-            continue;
-        };
+        let option = &entry.options[given.index];
         let Some(value) = &given.value else { continue };
         let text = value.value.literal().unwrap_or_default();
         match option.id.as_str() {

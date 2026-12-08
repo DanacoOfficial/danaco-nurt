@@ -6,7 +6,7 @@
 // Responsibility:   Index of program cards merged from all providers, with its cache.
 // Dependencies:     nurt_contracts, rayon, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Index of program cards merged from all providers, with its cache.
@@ -480,17 +480,15 @@ impl ProgramIndex {
     #[must_use]
     pub fn build(sources: Vec<Arc<dyn ProgramSource>>, loaded: Vec<Loaded>, env: &HostEnv) -> Self {
         let mut builder = Builder::new(env);
-        let mut order: Vec<(usize, &Arc<dyn ProgramSource>, &Loaded)> = loaded
+        let mut order: Vec<(usize, &Loaded)> = loaded
             .iter()
             .filter_map(|item| {
-                let (position, source) = sources
-                    .iter()
-                    .enumerate()
-                    .find(|(_, source)| source.id() == &item.id)?;
-                Some((position, source, item))
+                let position = sources.iter().position(|source| source.id() == &item.id)?;
+                Some((position, item))
             })
             .collect();
-        order.sort_by_key(|(position, source, item)| {
+        order.sort_by_key(|(position, item)| {
+            let source = &sources[*position];
             (
                 kind_rank(source.kind()),
                 -i64::from(source.priority()),
@@ -498,7 +496,8 @@ impl ProgramIndex {
                 item.id.clone(),
             )
         });
-        for (rank, (_, source, item)) in order.iter().enumerate() {
+        for (rank, (position, item)) in order.iter().enumerate() {
+            let source = &sources[*position];
             builder.add(source.as_ref(), &item.data, rank);
         }
         let mut index = builder.finish(sources);
@@ -785,9 +784,8 @@ impl<'a> Builder<'a> {
             .iter()
             .find(|hint| hint.scheme == CategoryScheme::Catalog)
             .and_then(|hint| parents.get(&(id.clone(), hint.value.clone())).cloned());
-        if let Some(card) = self.cards.get_mut(index) {
-            merge(card, kind, id, raw, category);
-        }
+        let card = &mut self.cards[index];
+        merge(card, kind, id, raw, category);
         for alias in &raw.aliases {
             let key = self.env.name_key(&alias.name);
             if !self.by_key.contains_key(&key) {
@@ -829,10 +827,9 @@ impl<'a> Builder<'a> {
         if display != raw.name {
             let key = self.env.name_key(&raw.name);
             self.aliases.entry(key).or_insert((index, AliasKind::Alias));
-            if let Some(card) = self.cards.get_mut(index) {
-                card.aliases
-                    .push(RawAlias::new(raw.name.clone(), AliasKind::Alias));
-            }
+            self.cards[index]
+                .aliases
+                .push(RawAlias::new(raw.name.clone(), AliasKind::Alias));
         }
         index
     }
@@ -874,9 +871,8 @@ impl<'a> Builder<'a> {
             match self.find(&pending.target) {
                 Some(index) => {
                     self.aliases.insert(key, (index, pending.kind));
-                    if let Some(card) = self.cards.get_mut(index)
-                        && !card.aliases.iter().any(|alias| alias.name == name)
-                    {
+                    let card = &mut self.cards[index];
+                    if !card.aliases.iter().any(|alias| alias.name == name) {
                         card.aliases.push(RawAlias::new(name, pending.kind));
                     }
                 }
@@ -903,16 +899,14 @@ impl<'a> Builder<'a> {
                 continue;
             };
             let single = executables.get(&reference).copied().unwrap_or_default() <= 1;
-            let Some(card) = self.cards.get_mut(index) else {
-                continue;
-            };
+            let card = &mut self.cards[index];
             let own_name = card.name == package.name;
             apply_package(card, &reference, &package, single || own_name);
         }
     }
 
     fn package_of(&self, index: usize) -> Option<PackageRef> {
-        let card = self.cards.get(index)?;
+        let card = &self.cards[index];
         if let Some(package) = &card.package {
             return Some(package.clone());
         }

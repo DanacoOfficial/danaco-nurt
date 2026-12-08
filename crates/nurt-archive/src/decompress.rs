@@ -6,7 +6,7 @@
 // Responsibility:   Whole-stream decompression, detection of the algorithm and the names of decompressed files.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Whole-stream decompression, detection of the algorithm and the names of
@@ -201,7 +201,7 @@ fn copy_decoded<R: Read + Send, W: Write>(
             Err(error) => return Err(CopyError::Decode(error)),
         };
         output
-            .write_all(buffer.get(..count).unwrap_or_default())
+            .write_all(&buffer[..count])
             .map_err(CopyError::Output)?;
         total += count as u64;
     }

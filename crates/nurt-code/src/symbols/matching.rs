@@ -6,7 +6,7 @@
 // Responsibility:   Matching of symbol names for `code.symbols`.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Matching of symbol names for `code.symbols`.
@@ -240,10 +240,8 @@ pub fn name_words(name: &str) -> Vec<String> {
             flush(&mut words, &mut current);
             continue;
         }
-        if !current.is_empty()
-            && c.is_uppercase()
-            && let Some(&previous) = index.checked_sub(1).and_then(|before| chars.get(before))
-        {
+        if !current.is_empty() && c.is_uppercase() {
+            let previous = chars[index - 1];
             let next_lower = chars.get(index + 1).is_some_and(|n| n.is_lowercase());
             if previous.is_lowercase()
                 || previous.is_ascii_digit()
@@ -267,10 +265,7 @@ fn flush(words: &mut Vec<String>, current: &mut String) {
 fn words_match(query: &[String], name: &[String]) -> bool {
     let mut position = 0;
     for word in query {
-        while name
-            .get(position)
-            .is_some_and(|candidate| !candidate.starts_with(word.as_str()))
-        {
+        while position < name.len() && !name[position].starts_with(word.as_str()) {
             position += 1;
         }
         if position >= name.len() {

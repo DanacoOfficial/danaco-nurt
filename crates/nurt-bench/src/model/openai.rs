@@ -6,7 +6,7 @@
 // Responsibility:   Adapter of the OpenAI Chat Completions API, also used for servers with a compatible API.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Adapter of the OpenAI Chat Completions API, also used for servers with a
@@ -63,10 +63,8 @@ fn encode_message(message: &Message, tool_name: &str, out: &mut Vec<Value>) {
     match message.role {
         Role::Model => {
             let mut entry = json!({"role": "assistant", "content": text});
-            if !calls.is_empty()
-                && let Some(object) = entry.as_object_mut()
-            {
-                object.insert("tool_calls".to_owned(), Value::Array(calls));
+            if !calls.is_empty() {
+                entry["tool_calls"] = Value::Array(calls);
             }
             out.push(entry);
         }
@@ -99,9 +97,7 @@ pub(crate) fn encode(config: &ModelConfig, request: &ChatRequest<'_>) -> Value {
             },
         }],
     });
-    if let Some(object) = body.as_object_mut() {
-        object.insert(limit_field.to_owned(), json!(config.max_output_tokens));
-    }
+    body[limit_field] = json!(config.max_output_tokens);
     body
 }
 
@@ -127,9 +123,7 @@ pub(crate) fn decode(body: &Value) -> std::result::Result<ChatResponse, String> 
                 .iter()
                 .map(|call| ToolCall {
                     id: call["id"].as_str().unwrap_or_default().to_owned(),
-                    input: call
-                        .pointer("/function/arguments")
-                        .map_or(Value::Null, decode_arguments),
+                    input: decode_arguments(&call["function"]["arguments"]),
                 })
                 .collect()
         })
@@ -144,13 +138,9 @@ pub(crate) fn decode(body: &Value) -> std::result::Result<ChatResponse, String> 
         text: message["content"].as_str().unwrap_or_default().to_owned(),
         tool_calls,
         usage: Usage {
-            input: body
-                .pointer("/usage/prompt_tokens")
-                .and_then(Value::as_u64)
-                .unwrap_or_default(),
-            output: body
-                .pointer("/usage/completion_tokens")
-                .and_then(Value::as_u64)
+            input: body["usage"]["prompt_tokens"].as_u64().unwrap_or_default(),
+            output: body["usage"]["completion_tokens"]
+                .as_u64()
                 .unwrap_or_default(),
         },
         stop,

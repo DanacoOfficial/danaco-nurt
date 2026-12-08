@@ -6,7 +6,7 @@
 // Responsibility:   Guards that every change of a document passes before it is accepted.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Guards that every change of a document passes before it is accepted.
@@ -380,11 +380,9 @@ pub fn check_scope(
     // or before the edit can hold it.
     let outside = edits.iter().find(|edit| {
         let candidate = reaches.partition_point(|reach| reach.start <= edit.span.start);
-        !candidate.checked_sub(1).is_some_and(|at| {
-            reaches
-                .get(at)
-                .is_some_and(|reach| edit.span.end <= reach.end)
-        })
+        !candidate
+            .checked_sub(1)
+            .is_some_and(|at| edit.span.end <= reaches[at].end)
     });
     match outside {
         None => Ok(()),
@@ -408,18 +406,11 @@ fn reaches(original: &[u8], targets: &[Span], surroundings: Surroundings) -> Vec
         .iter()
         .map(|target| {
             let mut start = target.start.min(original.len());
-            while start > 0
-                && original
-                    .get(start - 1)
-                    .is_some_and(|byte| surroundings.allows(*byte))
-            {
+            while start > 0 && surroundings.allows(original[start - 1]) {
                 start -= 1;
             }
             let mut end = target.end.min(original.len());
-            while original
-                .get(end)
-                .is_some_and(|byte| surroundings.allows(*byte))
-            {
+            while end < original.len() && surroundings.allows(original[end]) {
                 end += 1;
             }
             Span::new(start, end)

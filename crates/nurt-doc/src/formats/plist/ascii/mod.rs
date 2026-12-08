@@ -6,7 +6,7 @@
 // Responsibility:   ASCII (OpenStep) property lists: node tree and changes of byte ranges.
 // Dependencies:     nurt_contracts, parse
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! ASCII (OpenStep) property lists: node tree and changes of byte ranges.
@@ -62,7 +62,7 @@ struct Member {
 ///
 /// Returns `E_DOC_PARSE` for text that is not an ASCII property list.
 pub(crate) fn build(text: &str, base: usize) -> Result<(DocTree, AsciiSyntax), Error> {
-    let root = parse::parse(text.as_bytes().get(base..).unwrap_or_default())?;
+    let root = parse::parse(&text.as_bytes()[base..])?;
     let mut builder = TreeBuilder::new(text.as_bytes());
     let member = Member {
         name: None,

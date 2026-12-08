@@ -6,7 +6,7 @@
 // Responsibility:   Get-ChildItem, Get-Item, Test-Path, Copy-Item, Move-Item, Remove-Item, Rename-Item, New-Item, Clear-Item and Invoke-Item.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The item cmdlets of the providers. File system items go through the
@@ -722,9 +722,10 @@ fn transfer(cx: &mut dyn CmdletContext, args: &Args, command: &str, action: &str
     };
     let paths: Vec<String> = sources.iter().map(|target| target.path.clone()).collect();
     let mut program = Prog::new(command);
-    program = match paths.as_slice() {
-        [only] => program.arg(only),
-        _ => program.args(&paths),
+    program = if paths.len() == 1 {
+        program.arg(&paths[0])
+    } else {
+        program.args(&paths)
     };
     program = program.opt("to", &destination);
     let shown = paths.join(", ");
@@ -734,10 +735,7 @@ fn transfer(cx: &mut dyn CmdletContext, args: &Args, command: &str, action: &str
         let final_path = if paths.len() == 1 {
             match entry_info(cx, &destination)? {
                 Some(record) if is_container(&record) && command == "copy" && paths.len() == 1 => {
-                    let inside = crate::paths::join_path(
-                        &destination,
-                        &leaf_of(paths.first().map_or("", String::as_str)),
-                    );
+                    let inside = crate::paths::join_path(&destination, &leaf_of(&paths[0]));
                     entry_info(cx, &inside)?.or(Some(record))
                 }
                 other => other,
@@ -797,9 +795,10 @@ fn remove_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) ->
     if files.is_empty() {
         return Ok(());
     }
-    let program = match files.as_slice() {
-        [only] => Prog::new("remove").arg(only),
-        _ => Prog::new("remove").args(&files),
+    let program = if files.len() == 1 {
+        Prog::new("remove").arg(&files[0])
+    } else {
+        Prog::new("remove").args(&files)
     };
     let action = if recurse {
         "Remove Directory"

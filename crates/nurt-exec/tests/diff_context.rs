@@ -6,14 +6,13 @@
 // Responsibility:   Context lines of the hunks of an effect: the executor limits them to the request option `diff_context`, falling back to its default.
 // Dependencies:     common, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Context lines of the hunks of an effect: the executor limits them to the
 //! request option `diff_context`, falling back to its default.
 
 #![allow(
-    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,

@@ -6,7 +6,7 @@
 // Responsibility:   The words of the interactive shell: alias, unalias, prompt, edit_mode, bind, source, shell_history and fc.
 // Dependencies:     scan
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The words of the interactive shell.
@@ -403,7 +403,7 @@ fn alias(rest: &[String]) -> Result<Command, String> {
         Some((name, value)) => (name.to_owned(), Some(inline_value(value))),
         None => (name_word.clone(), None),
     };
-    let tail: Vec<&str> = rest.iter().skip(1).map(String::as_str).collect();
+    let tail: Vec<&str> = rest[1..].iter().map(String::as_str).collect();
     let text = match (inline, tail.as_slice()) {
         (Some(value), []) => Some(value),
         (Some(value), more) => Some(format!("{value} {}", more.join(" "))),

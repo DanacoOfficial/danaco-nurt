@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of the utility, provider and management cmdlets on objects and on the programs they build.
 // Dependencies:     nurt_ps_cmdlets, nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Behaviour of the cmdlets, checked against the documentation of
@@ -14,7 +14,6 @@
 //! exact programs of the Nurt command language they send to the gateway.
 
 #![allow(
-    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,

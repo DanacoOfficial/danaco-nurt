@@ -6,7 +6,7 @@
 // Responsibility:   Environment files (`.env`).
 // Dependencies:     format, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Environment files (`.env`).
@@ -112,38 +112,6 @@ struct Parsed {
     comment_lines: Vec<bool>,
 }
 
-/// Entry returned for an id that the file does not hold; ids come from the
-/// file itself, so the entry is never reached for a parsed text.
-static NO_ENTRY: Entry = Entry {
-    key: String::new(),
-    key_range: 0..0,
-    value_range: 0..0,
-    value: None,
-    quote: Quote::None,
-    first_line: 0,
-    last_line: 0,
-    comment: None,
-};
-
-/// Line returned for an index that the file does not hold.
-const NO_LINE: Line = Line {
-    start: 0,
-    content_end: 0,
-    end: 0,
-};
-
-impl Parsed {
-    /// The entry `id`.
-    fn entry(&self, id: usize) -> &Entry {
-        self.entries.get(id).unwrap_or(&NO_ENTRY)
-    }
-
-    /// The line `index`.
-    fn line(&self, index: usize) -> Line {
-        self.lines.get(index).copied().unwrap_or(NO_LINE)
-    }
-}
-
 /// Parsed environment file that keeps its original text.
 ///
 /// # Examples
@@ -212,7 +180,7 @@ impl EnvDocument {
                     .map_err(|error| key_conflict(&error.to_string(), "key path", &[]))?;
                 let (range, comment) = match hit.node {
                     Node::Leaf(id) => {
-                        let entry = self.parsed.entry(*id);
+                        let entry = &self.parsed.entries[*id];
                         (entry.value_range.clone(), entry.comment.clone())
                     }
                     _ => (0..self.text.len(), None),
@@ -293,7 +261,7 @@ impl EnvDocument {
         let names: Vec<&str> = hits
             .iter()
             .filter_map(|hit| match hit.node {
-                Node::Leaf(id) => Some(self.parsed.entry(*id).key.as_str()),
+                Node::Leaf(id) => Some(self.parsed.entries[*id].key.as_str()),
                 _ => None,
             })
             .collect();
@@ -322,9 +290,7 @@ impl EnvDocument {
 
     fn node_value(&self, node: &Node) -> Value {
         match node {
-            Node::Leaf(id) => self
-                .parsed
-                .entry(*id)
+            Node::Leaf(id) => self.parsed.entries[*id]
                 .value
                 .clone()
                 .map_or(Value::Null, Value::Text),
@@ -353,13 +319,11 @@ impl EnvDocument {
 
     fn plan_value(&self, plan: &mut Plan, id: usize, value: &str) {
         plan.count += 1;
-        let entry = self.parsed.entry(id);
+        let entry = &self.parsed.entries[id];
         if entry.value.as_deref() == Some(value) {
             return;
         }
-        if let Some(expected) = plan.expected.get_mut(id) {
-            expected.1 = Some(value.to_owned());
-        }
+        plan.expected[id].1 = Some(value.to_owned());
         let raw = &self.text[entry.value_range.clone()];
         let mut encoded = encode(value, entry.quote, raw.contains('\n'));
         if entry.value_range.is_empty() && self.text[entry.value_range.end..].starts_with('#') {
@@ -387,7 +351,7 @@ impl EnvDocument {
         let last = self.parsed.entries.iter().rev().find(|e| e.value.is_some());
         let (prefix, separator) = match last {
             Some(entry) => {
-                let line = self.parsed.line(entry.first_line);
+                let line = self.parsed.lines[entry.first_line];
                 let head = &self.text[line.start..entry.key_range.start];
                 let separator = &self.text[entry.key_range.end..entry.value_range.start];
                 (head.trim_start_matches([' ', '\t']), separator)
@@ -487,16 +451,14 @@ fn parse(text: &str) -> Result<Parsed, Error> {
     let mut comment: Vec<String> = Vec::new();
     let mut index = 0;
     while index < parsed.lines.len() {
-        let line = parsed.line(index);
+        let line = parsed.lines[index];
         let content = line.content(text);
         let body = content.trim_start_matches([' ', '\t', '\u{feff}']);
         if body.is_empty() {
             comment.clear();
             index += 1;
         } else if let Some(note) = body.strip_prefix('#') {
-            if let Some(flag) = parsed.comment_lines.get_mut(index) {
-                *flag = true;
-            }
+            parsed.comment_lines[index] = true;
             comment.push(note.trim().to_owned());
             index += 1;
         } else {
@@ -517,10 +479,7 @@ fn merge_comment(above: &mut Vec<String>, trailing: Option<String>) -> Option<St
 }
 
 fn parse_entry(text: &str, lines: &[Line], index: usize, start: usize) -> Result<Entry, Error> {
-    let Some(line) = lines.get(index) else {
-        return Err(parse_error(FORMAT, "the line is missing", text, start));
-    };
-    let line_end = line.content_end;
+    let line_end = lines[index].content_end;
     let mut body = &text[start..line_end];
     let mut key_start = start;
     if let Some(rest) = body.strip_prefix(EXPORT)
@@ -549,10 +508,7 @@ fn parse_entry(text: &str, lines: &[Line], index: usize, start: usize) -> Result
     };
     let value_start = line_end - after_eq.trim_start_matches([' ', '\t']).len();
     let (value, quote, value_end, last_line) = parse_value(text, lines, index, value_start)?;
-    let content_end = lines
-        .get(last_line)
-        .map_or(value_end, |line| line.content_end);
-    let rest = &text[value_end..content_end];
+    let rest = &text[value_end..lines[last_line].content_end];
     let trailing = trailing_comment(rest, quote != Quote::None || value_start == value_end)
         .ok_or_else(|| {
             parse_error(
@@ -629,8 +585,7 @@ fn parse_value(
         Some('"') => Quote::Double,
         Some('`') => Quote::Backtick,
         _ => {
-            let content_end = lines.get(index).map_or(start, |line| line.content_end);
-            let content = &text[start..content_end];
+            let content = &text[start..lines[index].content_end];
             let after_blank = matches!(
                 text.as_bytes().get(start.wrapping_sub(1)),
                 Some(b' ' | b'\t')
@@ -660,10 +615,7 @@ fn parse_value(
 /// Offset of a `#` preceded by whitespace in an unquoted value.
 fn comment_start(content: &str) -> Option<usize> {
     let bytes = content.as_bytes();
-    bytes
-        .windows(2)
-        .position(|pair| matches!(pair, [b' ' | b'\t', b'#']))
-        .map(|at| at + 1)
+    (1..bytes.len()).find(|&i| bytes[i] == b'#' && matches!(bytes[i - 1], b' ' | b'\t'))
 }
 
 fn closing_quote(text: &str, start: usize, quote: Quote) -> Option<usize> {

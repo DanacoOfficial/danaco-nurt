@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of revisions written in the syntax of `git rev-parse`.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of revisions written in the syntax of `git rev-parse`.
@@ -169,27 +169,20 @@ pub fn edit_distance(a: &str, b: &str) -> usize {
     let mut before: Vec<usize> = vec![0; b.len() + 1];
     let mut previous: Vec<usize> = (0..=b.len()).collect();
     let mut current = vec![0; b.len() + 1];
-    let cell = |row: &[usize], at: usize| row.get(at).copied().unwrap_or_default();
-    for (i, ca) in a.iter().enumerate() {
-        if let Some(slot) = current.get_mut(0) {
-            *slot = i + 1;
-        }
-        for (j, cb) in b.iter().enumerate() {
-            let substitution = cell(&previous, j) + usize::from(ca != cb);
-            let mut best = substitution
-                .min(cell(&previous, j + 1) + 1)
-                .min(cell(&current, j) + 1);
-            if i > 0 && j > 0 && Some(ca) == b.get(j - 1) && a.get(i - 1) == Some(cb) {
-                best = best.min(cell(&before, j - 1) + 1);
+    for i in 0..a.len() {
+        current[0] = i + 1;
+        for j in 0..b.len() {
+            let substitution = previous[j] + usize::from(a[i] != b[j]);
+            let mut best = substitution.min(previous[j + 1] + 1).min(current[j] + 1);
+            if i > 0 && j > 0 && a[i] == b[j - 1] && a[i - 1] == b[j] {
+                best = best.min(before[j - 1] + 1);
             }
-            if let Some(slot) = current.get_mut(j + 1) {
-                *slot = best;
-            }
+            current[j + 1] = best;
         }
         std::mem::swap(&mut before, &mut previous);
         std::mem::swap(&mut previous, &mut current);
     }
-    cell(&previous, b.len())
+    previous[b.len()]
 }
 
 #[cfg(test)]

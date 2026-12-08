@@ -6,7 +6,7 @@
 // Responsibility:   Reading of compressed files after decompression.
 // Dependencies:     nurt_archive, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of compressed files after decompression.
@@ -286,8 +286,7 @@ impl Read for DecompressedReader<'_> {
         // exactly at the limit from output that continues past it.
         let allowed = self.limit.saturating_sub(self.produced).saturating_add(1);
         let len = usize::try_from(allowed).map_or(buf.len(), |allowed| allowed.min(buf.len()));
-        let window = buf.get_mut(..len).unwrap_or_default();
-        let read = self.decoder.read(window)?;
+        let read = self.decoder.read(&mut buf[..len])?;
         let total = self.produced + read as u64;
         if total > self.limit {
             let kept = read - 1;

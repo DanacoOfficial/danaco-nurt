@@ -6,7 +6,7 @@
 // Responsibility:   Versions and version ranges with the rules of node-semver.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Versions and ranges with the rules of `node-semver`, which npm uses.
@@ -396,7 +396,7 @@ impl Range {
                 && dash > 0
                 && dash + 1 < tokens.len()
             {
-                set.extend(hyphen(tokens.get(dash - 1)?, tokens.get(dash + 1)?)?);
+                set.extend(hyphen(&tokens[dash - 1], &tokens[dash + 1])?);
                 for token in tokens
                     .iter()
                     .take(dash - 1)

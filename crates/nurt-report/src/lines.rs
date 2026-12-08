@@ -6,7 +6,7 @@
 // Responsibility:   Lines of rendered text with optional styles, aligned tables and width fitting.
 // Dependencies:     unicode_width
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.3, 2026-11-29
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lines of rendered text with optional styles, aligned tables and width
@@ -94,8 +94,8 @@ impl Lines {
         let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
         let mut widths = vec![0; columns];
         for row in &rows {
-            for (width, cell) in widths.iter_mut().zip(row) {
-                *width = (*width).max(cell.width()).min(PAD_LIMIT);
+            for (index, cell) in row.iter().enumerate() {
+                widths[index] = widths[index].max(cell.width()).min(PAD_LIMIT);
             }
         }
         for row in &rows {
@@ -104,8 +104,7 @@ impl Lines {
             for (index, cell) in row.iter().enumerate().take(last + 1) {
                 text.push_str(cell);
                 if index < last {
-                    let width = widths.get(index).copied().unwrap_or(0);
-                    text.push_str(&" ".repeat(width.saturating_sub(cell.width())));
+                    text.push_str(&" ".repeat(widths[index].saturating_sub(cell.width())));
                     text.push_str(COLUMN_GAP);
                 }
             }

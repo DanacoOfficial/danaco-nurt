@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of `search`: patterns, options, outputs, inputs, encodings and the use of the code service.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Behaviour of `search`: patterns, options, outputs, inputs, encodings and
@@ -14,7 +14,7 @@
 
 // Test helpers unwrap results so that a failure aborts the test with the original error.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-#![allow(clippy::indexing_slicing)]
+
 use std::any::Any;
 use std::path::Path;
 use std::sync::Arc;

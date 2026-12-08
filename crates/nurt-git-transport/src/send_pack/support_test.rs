@@ -6,7 +6,7 @@
 // Responsibility:   Test support: repositories built without the `git` program, a recording journal transaction and a process host for hooks.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test support: repositories built without the `git` program, a recording
@@ -386,10 +386,7 @@ impl RecordingTx {
     }
 
     fn check_expect(&self, index: TargetIndex, path: &Path) -> Result<()> {
-        let Some(target) = self.targets.get(index.0 as usize) else {
-            return Ok(());
-        };
-        let expect = &target.expect;
+        let expect = &self.targets[index.0 as usize].expect;
         let matches = match expect {
             nurt_contracts::journal::Expect::Unchecked
             | nurt_contracts::journal::Expect::Etag(_) => true,

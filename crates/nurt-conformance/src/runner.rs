@@ -6,7 +6,7 @@
 // Responsibility:   Execution of a suite and the conformance report.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of a suite and the conformance report.
@@ -349,10 +349,8 @@ fn run_parallel(cases: &[&Case], shared: &Shared<'_>, jobs: usize) -> Vec<CaseRe
                         return;
                     };
                     let result = run_case(case, shared);
-                    if let Ok(mut slots) = results.lock()
-                        && let Some(slot) = slots.get_mut(index)
-                    {
-                        *slot = Some(result);
+                    if let Ok(mut slots) = results.lock() {
+                        slots[index] = Some(result);
                     }
                 }
             });

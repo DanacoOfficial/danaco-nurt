@@ -6,7 +6,7 @@
 // Responsibility:   Access to the registry in the context of stages that run through the engine.
 // Dependencies:     nurt_contracts, nurt_sys, nurt_testkit, support
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Access to the registry in the context of stages that run through the
@@ -15,7 +15,7 @@
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-#![allow(clippy::indexing_slicing)]
+
 mod support;
 
 use std::sync::Arc;

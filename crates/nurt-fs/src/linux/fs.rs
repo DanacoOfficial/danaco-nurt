@@ -404,7 +404,7 @@ impl Fs for LinuxFs {
         loop {
             match handle.read(&mut buffer) {
                 Ok(0) => break,
-                Ok(read) => hasher.update(buffer.get(..read).unwrap_or_default()),
+                Ok(read) => hasher.update(&buffer[..read]),
                 Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
                 Err(error) => return Err(io_error(&error, "content_hash", path.as_path())),
             }

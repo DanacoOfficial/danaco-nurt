@@ -6,7 +6,7 @@
 // Responsibility:   Statements about a report that the text, Markdown and compact renderers have in common.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Statements about a report that the text, Markdown and compact renderers
@@ -821,10 +821,8 @@ fn exec_facts(name: &str, value: &serde_json::Value) -> Option<Vec<(String, Stri
             facts.push(("exec".to_owned(), found.counters()));
             let shown = found.first.len().min(verdict::MAX_ENTRIES);
             facts.extend(
-                found
-                    .first
+                found.first[..shown]
                     .iter()
-                    .take(shown)
                     .map(|entry| ("exec error".to_owned(), entry.line())),
             );
             facts.extend(found.more_line(shown).map(|more| ("exec".to_owned(), more)));
@@ -837,8 +835,7 @@ fn exec_facts(name: &str, value: &serde_json::Value) -> Option<Vec<(String, Stri
                 .unwrap_or_default();
             let from = tail.len().saturating_sub(verdict::TAIL_LINES);
             facts.extend(
-                tail.get(from..)
-                    .unwrap_or_default()
+                tail[from..]
                     .iter()
                     .map(|line| ("exec tail".to_owned(), (*line).to_owned())),
             );

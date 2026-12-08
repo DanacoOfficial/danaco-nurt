@@ -6,7 +6,7 @@
 // Responsibility:   Drawing of the tree view of records of kind `entry` that carry a depth.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Drawing of the tree view of records of kind `entry` that carry a depth.
@@ -186,33 +186,22 @@ fn arranged(rows: &[Record]) -> Vec<Record> {
                     let child = places.len();
                     let above = ancestor_path(path, parts.len() - level - 1).unwrap_or_default();
                     places.push(Place::new(above.to_owned(), level + 1));
-                    if let Some(parent) = places.get_mut(at) {
-                        parent.children.push(child);
-                    }
+                    places[at].children.push(child);
                     known.insert((at, *name), child);
                     child
                 }
             };
         }
-        if let Some(place) = places.get_mut(at) {
-            place.rows.push(index);
-        }
+        places[at].rows.push(index);
     }
     let mut arranged = Vec::with_capacity(places.len() + rows.len());
     let mut open = vec![0];
     while let Some(at) = open.pop() {
-        let Some(place) = places.get(at) else {
-            continue;
-        };
+        let place = &places[at];
         if place.rows.is_empty() && at != 0 {
             arranged.push(directory_row(&place.path, place.depth));
         }
-        arranged.extend(
-            place
-                .rows
-                .iter()
-                .filter_map(|index| rows.get(*index).cloned()),
-        );
+        arranged.extend(place.rows.iter().map(|index| rows[*index].clone()));
         open.extend(place.children.iter().rev());
     }
     arranged
@@ -225,8 +214,7 @@ pub(crate) fn passed_through(rows: &[Record]) -> usize {
 }
 
 fn is_last_sibling(rows: &[Record], index: usize, depth: usize) -> bool {
-    rows.get(index + 1..)
-        .unwrap_or_default()
+    rows[index + 1..]
         .iter()
         .filter_map(depth_of)
         .find(|next| *next <= depth)

@@ -6,7 +6,7 @@
 // Responsibility:   Scope-based analysis of one source file.
 // Dependencies:     calls, nurt_contracts, testpath, tree_sitter
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Scope-based analysis of one source file.
@@ -218,13 +218,12 @@ pub fn offset_of(source: &[u8], position: TextPosition) -> Option<usize> {
             .nth(line_index - 1)
             .map(|(at, _)| at + 1)?
     };
-    let end = source
-        .get(start..)?
+    let end = source[start..]
         .iter()
         .position(|&byte| byte == b'\n')
         .map_or(source.len(), |at| start + at);
     let column = usize::try_from(position.column.saturating_sub(1)).ok()?;
-    let line = source.get(start..end)?;
+    let line = &source[start..end];
     let within = line
         .iter()
         .enumerate()
@@ -352,25 +351,25 @@ impl<'a> LocalAnalysis<'a> {
             .partition_point(|symbol| symbol.span.bytes.start <= offset);
         let mut current = upper.checked_sub(1);
         while let Some(index) = current {
-            let symbol = self.symbols.get(index)?;
+            let symbol = &self.symbols[index];
             if qualifies(symbol) {
                 // Of several symbols with the same span the first wins.
                 let mut found = index;
-                let mut up = self.symbol_parents.get(index).copied().flatten();
+                let mut up = self.symbol_parents[index];
                 while let Some(outer) = up {
-                    let candidate = self.symbols.get(outer)?;
+                    let candidate = &self.symbols[outer];
                     if candidate.span.bytes != symbol.span.bytes {
                         break;
                     }
                     if qualifies(candidate) {
                         found = outer;
                     }
-                    up = self.symbol_parents.get(outer).copied().flatten();
+                    up = self.symbol_parents[outer];
                 }
-                let symbol = self.symbols.get(found)?;
+                let symbol = &self.symbols[found];
                 return Some(qualified_name(&symbol.name, symbol.container.as_deref()));
             }
-            current = self.symbol_parents.get(index).copied().flatten();
+            current = self.symbol_parents[index];
         }
         None
     }
@@ -446,17 +445,13 @@ impl<'a> LocalAnalysis<'a> {
         let offset = usize::try_from(offset)
             .unwrap_or(usize::MAX)
             .min(self.source.len());
-        let line = self
-            .line_starts
-            .partition_point(|start| *start <= offset)
-            .saturating_sub(1);
-        let start = self.line_starts.get(line).copied().unwrap_or_default();
+        let line = self.line_starts.partition_point(|start| *start <= offset) - 1;
+        let start = self.line_starts[line];
         let end = self
             .line_starts
             .get(line + 1)
             .map_or(self.source.len(), |next| next - 1);
-        let text = self.source.get(start..end.max(start)).unwrap_or_default();
-        String::from_utf8_lossy(text)
+        String::from_utf8_lossy(&self.source[start..end.max(start)])
             .trim_end_matches('\r')
             .to_owned()
     }
@@ -467,15 +462,9 @@ impl<'a> LocalAnalysis<'a> {
         let offset = usize::try_from(offset)
             .unwrap_or(usize::MAX)
             .min(self.source.len());
-        let line = self
-            .line_starts
-            .partition_point(|start| *start <= offset)
-            .saturating_sub(1);
-        let start = self.line_starts.get(line).copied().unwrap_or_default();
-        let column = self
-            .source
-            .get(start..offset)
-            .unwrap_or_default()
+        let line = self.line_starts.partition_point(|start| *start <= offset) - 1;
+        let start = self.line_starts[line];
+        let column = self.source[start..offset]
             .iter()
             .filter(|byte| (**byte & 0xC0) != 0x80)
             .count();
@@ -504,9 +493,7 @@ impl<'a> LocalAnalysis<'a> {
             .partition_point(|scope| scope.bytes.start <= start);
         let mut current = upper.checked_sub(1);
         while let Some(index) = current {
-            let Some(scope) = self.scopes.get(index) else {
-                break;
-            };
+            let scope = &self.scopes[index];
             let same = scope.bytes.start == start && scope.bytes.end == end;
             if end <= scope.bytes.end && !(exclude_same && same) {
                 return index;
@@ -629,19 +616,17 @@ impl<'a> LocalAnalysis<'a> {
             .map(|occurrence| self.key_of(occurrence))
             .collect();
         let mut by_scope: HashMap<(usize, &str), Vec<usize>> = HashMap::new();
-        for (index, (key, occurrence)) in keys.iter().zip(&self.occurrences).enumerate() {
+        for (index, occurrence) in self.occurrences.iter().enumerate() {
             if occurrence.is_definition() && !occurrence.member {
                 by_scope
-                    .entry((occurrence.scope, key.as_str()))
+                    .entry((occurrence.scope, keys[index].as_str()))
                     .or_default()
                     .push(index);
             }
         }
         let members = self.member_definitions();
-        let bindings: Vec<Option<usize>> = keys
-            .iter()
-            .enumerate()
-            .map(|(index, key)| self.binding_of(index, key, &by_scope, &members))
+        let bindings: Vec<Option<usize>> = (0..self.occurrences.len())
+            .map(|index| self.binding_of(index, &keys[index], &by_scope, &members))
             .collect();
         for (occurrence, binding) in self.occurrences.iter_mut().zip(bindings) {
             occurrence.binding = binding;
@@ -686,13 +671,13 @@ impl<'a> LocalAnalysis<'a> {
         by_scope: &HashMap<(usize, &str), Vec<usize>>,
         members: &HashMap<&str, Vec<usize>>,
     ) -> Option<usize> {
-        let occurrence = self.occurrences.get(index)?;
+        let occurrence = &self.occurrences[index];
         if occurrence.is_definition() {
             return Some(index);
         }
         if occurrence.member {
-            return match members.get(occurrence.name.as_str()).map(Vec::as_slice) {
-                Some([only]) => Some(*only),
+            return match members.get(occurrence.name.as_str()) {
+                Some(found) if found.len() == 1 => Some(found[0]),
                 _ => None,
             };
         }
@@ -747,9 +732,8 @@ fn nesting_parents(symbols: &[SymbolInfo]) -> Vec<Option<usize>> {
     for (index, symbol) in symbols.iter().enumerate() {
         let bytes = symbol.span.bytes;
         while let Some(top) = open.last() {
-            if symbols.get(*top).is_some_and(|outer| {
-                outer.span.bytes.start <= bytes.start && bytes.end <= outer.span.bytes.end
-            }) {
+            let outer = symbols[*top].span.bytes;
+            if outer.start <= bytes.start && bytes.end <= outer.end {
                 break;
             }
             open.pop();
@@ -820,9 +804,8 @@ fn collect_scopes(parsed: &ParsedSource<'_>) -> Vec<Scope> {
             continue;
         }
         while let Some(&top) = open.last() {
-            if scopes.get(top).is_some_and(|outer| {
-                outer.bytes.start <= range.start && range.end <= outer.bytes.end
-            }) {
+            let outer = scopes[top].bytes;
+            if outer.start <= range.start && range.end <= outer.end {
                 break;
             }
             open.pop();

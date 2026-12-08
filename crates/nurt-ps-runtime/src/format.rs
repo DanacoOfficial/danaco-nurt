@@ -6,7 +6,7 @@
 // Responsibility:   The formatting engine: tables, lists, wide lists and default views.
 // Dependencies:     unicode width tables of the standard library only
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The formatting engine.
@@ -308,9 +308,7 @@ impl crate::interp::Interp {
     }
 
     fn default_columns(&mut self, items: &[Value]) -> Vec<Column> {
-        let Some(first) = items.first() else {
-            return Vec::new();
-        };
+        let first = &items[0];
         let names = self.property_names_of(first);
         names
             .into_iter()
@@ -507,7 +505,7 @@ impl crate::interp::Interp {
                 let header = display_width(&column.header);
                 let content = rows
                     .iter()
-                    .map(|row| row.get(index).map_or(0, |cell| display_width(cell)))
+                    .map(|row| display_width(&row[index]))
                     .max()
                     .unwrap_or(0);
                 match column.width {
@@ -527,10 +525,8 @@ impl crate::interp::Interp {
                 .map(|(i, _)| i);
             match widest {
                 Some(index) => {
-                    if let Some(shrunk) = widths.get_mut(index) {
-                        *shrunk -= 1;
-                        total -= 1;
-                    }
+                    widths[index] -= 1;
+                    total -= 1;
                 }
                 None => break,
             }
@@ -545,12 +541,10 @@ impl crate::interp::Interp {
                     header_line.push(' ');
                     dash_line.push(' ');
                 }
-                let column_width = widths.get(index).copied().unwrap_or(0);
-                let aligned_right = right.get(index).copied().unwrap_or(false);
-                let header = truncate_to(&column.header, column_width);
+                let header = truncate_to(&column.header, widths[index]);
                 let dashes = "-".repeat(display_width(&header));
-                header_line.push_str(&pad(&header, column_width, aligned_right));
-                dash_line.push_str(&pad(&dashes, column_width, aligned_right));
+                header_line.push_str(&pad(&header, widths[index], right[index]));
+                dash_line.push_str(&pad(&dashes, widths[index], right[index]));
             }
             text.push_str(header_line.trim_end());
             text.push('\n');
@@ -563,10 +557,8 @@ impl crate::interp::Interp {
                 if index > 0 {
                     line.push(' ');
                 }
-                let column_width = widths.get(index).copied().unwrap_or(0);
-                let aligned_right = right.get(index).copied().unwrap_or(false);
-                let shown = truncate_to(cell, column_width);
-                line.push_str(&pad(&shown, column_width, aligned_right));
+                let shown = truncate_to(cell, widths[index]);
+                line.push_str(&pad(&shown, widths[index], right[index]));
             }
             text.push_str(line.trim_end());
             text.push('\n');
@@ -843,9 +835,7 @@ impl crate::interp::Interp {
     }
 
     fn format_group(&mut self, items: &[Value], options: &FormatOptions, width: usize) -> String {
-        let Some(first) = items.first() else {
-            return String::new();
-        };
+        let first = &items[0];
         if let Some(error_text) = self.error_record_text(first, items) {
             return error_text;
         }

@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `trash.purge` command: releases journal entries and the space they hold at once.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `trash.purge` command: releases journal entries and the
@@ -281,7 +281,7 @@ fn describe(entries: &[PurgeCandidate], current: Option<&SessionId>) -> Describe
     );
     fields.insert(
         "cannot_be_undone".to_owned(),
-        records::op_list(ops.get(..LISTED_OPS.min(ops.len())).unwrap_or_default()),
+        records::op_list(&ops[..ops.len().min(LISTED_OPS)]),
     );
     let count_of = |owner: Owner| {
         entries

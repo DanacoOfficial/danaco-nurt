@@ -6,7 +6,7 @@
 // Responsibility:   Round trip over the XML corpus `tests/d5/corpus/xml/core`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Round trip over the XML corpus `tests/d5/corpus/xml/core`.
@@ -25,7 +25,7 @@
 
 // Helpers outside `#[test]` functions fail the test on invalid fixtures.
 #![allow(clippy::unwrap_used, clippy::panic)]
-#![allow(clippy::indexing_slicing)]
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};

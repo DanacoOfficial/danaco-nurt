@@ -6,7 +6,7 @@
 // Responsibility:   Detection of indentation, quoting, separators and line endings.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of indentation, quoting, separators and line endings.
@@ -193,24 +193,22 @@ impl<'t> StyleProbe<'t> {
     #[must_use]
     pub fn indent_at(&self, offset: usize) -> &'t [u8] {
         let line = self.line_at(offset);
-        leading_blanks(self.text.get(line.start..line.end).unwrap_or_default())
+        let blanks = self.text[line.start..line.end]
+            .iter()
+            .take_while(|byte| matches!(byte, b' ' | b'\t'))
+            .count();
+        &self.text[line.start..line.start + blanks]
     }
 
     /// The line containing `offset`, without its line ending.
     #[must_use]
     pub fn line_at(&self, offset: usize) -> Span {
         let offset = offset.min(self.text.len());
-        let start = self
-            .text
-            .get(..offset)
-            .unwrap_or_default()
+        let start = self.text[..offset]
             .iter()
             .rposition(|byte| *byte == b'\n')
             .map_or(0, |at| at + 1);
-        let end = self
-            .text
-            .get(offset..)
-            .unwrap_or_default()
+        let end = self.text[offset..]
             .iter()
             .position(|byte| *byte == b'\n')
             .map_or(self.text.len(), |at| offset + at);
@@ -232,10 +230,9 @@ impl<'t> StyleProbe<'t> {
             let Some(at) = unquoted_position(line, separator) else {
                 continue;
             };
-            let before = trailing_blanks(line.get(..at).unwrap_or_default());
-            let tail = line.get(at + 1..).unwrap_or_default();
-            let after = leading_blanks(tail);
-            let rest = tail.get(after.len()..).unwrap_or_default();
+            let before = trailing_blanks(&line[..at]);
+            let after = leading_blanks(&line[at + 1..]);
+            let rest = &line[at + 1 + after.len()..];
             if rest.is_empty() || rest == b"\r" {
                 continue;
             }
@@ -284,10 +281,7 @@ impl<'t> StyleProbe<'t> {
     pub fn trailing_comma(&self) -> bool {
         self.text.iter().enumerate().any(|(at, byte)| {
             *byte == b','
-                && self
-                    .text
-                    .get(at + 1..)
-                    .unwrap_or_default()
+                && self.text[at + 1..]
                     .iter()
                     .find(|next| !next.is_ascii_whitespace())
                     .is_some_and(|next| matches!(next, b']' | b'}'))
@@ -312,8 +306,8 @@ impl<'t> StyleProbe<'t> {
                 continue;
             };
             let indent = leading_blanks(line).len();
-            let key_end = at - trailing_blanks(line.get(..at).unwrap_or_default()).len();
-            let value = at + 1 + leading_blanks(line.get(at + 1..).unwrap_or_default()).len();
+            let key_end = at - trailing_blanks(&line[..at]).len();
+            let value = at + 1 + leading_blanks(&line[at + 1..]).len();
             if let Some((key, column, value_column)) = previous
                 && key != key_end
                 && (column == at || value_column == value)
@@ -332,7 +326,7 @@ fn leading_blanks(bytes: &[u8]) -> &[u8] {
         .iter()
         .take_while(|byte| matches!(byte, b' ' | b'\t'))
         .count();
-    bytes.get(..count).unwrap_or_default()
+    &bytes[..count]
 }
 
 fn trailing_blanks(bytes: &[u8]) -> &[u8] {
@@ -341,7 +335,7 @@ fn trailing_blanks(bytes: &[u8]) -> &[u8] {
         .rev()
         .take_while(|byte| matches!(byte, b' ' | b'\t'))
         .count();
-    bytes.get(bytes.len() - count..).unwrap_or_default()
+    &bytes[bytes.len() - count..]
 }
 
 /// Position of the first `separator` of `line` outside single or double

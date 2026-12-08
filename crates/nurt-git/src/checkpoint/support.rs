@@ -6,7 +6,7 @@
 // Responsibility:   Repository access, identity, content filters, trees and journaled writes shared by the checkpoint and working tree commands.
 // Dependencies:     gix, nurt_contracts, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repository access, identity, content filters, trees and journaled writes
@@ -236,9 +236,10 @@ fn unsafe_component(name: &[u8]) -> bool {
 pub(crate) fn verify_checkout_paths(entries: &BTreeMap<BString, TreeEntry>) -> Result<()> {
     for path in entries.keys() {
         let unsafe_name = path.split(|byte| *byte == b'/').any(unsafe_component);
-        let clash = path.iter().enumerate().any(|(at, byte)| {
-            *byte == b'/' && entries.contains_key(path.get(..at).unwrap_or_default().as_bstr())
-        });
+        let clash = path
+            .iter()
+            .enumerate()
+            .any(|(at, byte)| *byte == b'/' && entries.contains_key(path[..at].as_bstr()));
         if unsafe_name || clash {
             return Err(problem(
                 ErrorCode::GitUnsupported,
@@ -740,15 +741,12 @@ impl TxPlan {
             let index = self.next;
             self.next += 1;
             let target = TargetIndex(u32::try_from(index).unwrap_or(u32::MAX));
-            let Some(step) = self.steps.get_mut(index) else {
-                continue;
-            };
-            if matches!(*step, Step::ReplaceDir) {
+            if matches!(self.steps[index], Step::ReplaceDir) {
                 tx.apply(target, Mutation::Remove)?;
                 tx.apply(target, Mutation::CreateDir { mode: DIR_MODE })?;
                 continue;
             }
-            let mutation = match step {
+            let mutation = match &mut self.steps[index] {
                 Step::Write(bytes) => Mutation::WriteBytes(std::mem::take(bytes)),
                 Step::CreateDir | Step::ReplaceDir => Mutation::CreateDir { mode: DIR_MODE },
                 Step::Remove => Mutation::Remove,
@@ -870,7 +868,7 @@ pub(crate) fn feed(hasher: &mut Sha256, bytes: &[u8]) {
 /// Hex text of a finished state token hash.
 pub(crate) fn finish_token(hasher: Sha256) -> String {
     let digest = hasher.finalize();
-    hex::encode(digest.get(..STATE_TOKEN_BYTES).unwrap_or_default())
+    hex::encode(&digest[..STATE_TOKEN_BYTES])
 }
 
 /// Fails with `E_STALE` when `expected` is given and differs from `actual`.

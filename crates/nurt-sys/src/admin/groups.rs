@@ -6,7 +6,7 @@
 // Responsibility:   `groups.create`, `groups.remove`, `groups.add_member` and `groups.remove_member`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `groups.create`, `groups.remove`, `groups.add_member` and
@@ -217,17 +217,17 @@ pub(crate) fn read(sys: &dyn Sys, name: &str) -> Result<Option<GroupState>> {
 /// A line of `getent group`: `name:x:gid:member,member`.
 pub(crate) fn parse_group_line(line: &str) -> Option<GroupState> {
     let fields: Vec<&str> = line.split(':').collect();
-    let [_, _, gid, member_list, ..] = fields.as_slice() else {
+    if fields.len() < 4 {
         return None;
-    };
-    let mut members: Vec<String> = member_list
+    }
+    let mut members: Vec<String> = fields[3]
         .split(',')
         .filter(|member| !member.is_empty())
         .map(str::to_owned)
         .collect();
     members.sort();
     Some(GroupState {
-        gid: gid.parse().ok(),
+        gid: fields[2].parse().ok(),
         members,
     })
 }

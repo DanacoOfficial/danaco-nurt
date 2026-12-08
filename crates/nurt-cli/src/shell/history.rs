@@ -6,7 +6,7 @@
 // Responsibility:   History of the lines of a session and the expansion of history references.
 // Dependencies:     scan
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! History of the lines of a session and the expansion of history references.
@@ -134,11 +134,9 @@ impl History {
         let mut result = String::with_capacity(line.len());
         let mut changed = false;
         let mut at = 0;
-        while let Some(&(offset, ch, code)) = marks.get(at) {
-            let escaped = at
-                .checked_sub(1)
-                .and_then(|previous| marks.get(previous))
-                .is_some_and(|mark| mark.1 == '\\');
+        while at < marks.len() {
+            let (offset, ch, code) = marks[at];
+            let escaped = at > 0 && marks[at - 1].1 == '\\';
             if ch == '!'
                 && code
                 && !escaped
@@ -147,7 +145,7 @@ impl History {
                 result.push_str(&text);
                 changed = true;
                 let resume = offset + 1 + used;
-                while marks.get(at).is_some_and(|mark| mark.0 < resume) {
+                while at < marks.len() && marks[at].0 < resume {
                     at += 1;
                 }
                 continue;
@@ -315,10 +313,10 @@ fn select(event: &str, words: Words) -> Option<String> {
         Words::Args => Some(parts.get(1..).unwrap_or_default().join(" ")),
         Words::Range(from, to) => {
             let to = to.unwrap_or_else(|| parts.len().saturating_sub(1));
-            if from > to {
+            if from > to || to >= parts.len() {
                 return None;
             }
-            Some(parts.get(from..=to)?.join(" "))
+            Some(parts[from..=to].join(" "))
         }
     }
 }

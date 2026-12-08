@@ -6,7 +6,7 @@
 // Responsibility:   Consistency of program texts with the catalog.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Consistency of program texts with the catalog.
@@ -99,11 +99,8 @@ fn check_stage(catalog: &Catalog, stage: &str, problems: &mut Vec<String>) {
     let words = split_words(stage);
     let mut words = words.as_slice();
     let mut bound = false;
-    if let [first, _, third, rest @ ..] = words
-        && first == "let"
-        && third == "="
-    {
-        words = rest;
+    if words.len() >= 3 && words[0] == "let" && words[2] == "=" {
+        words = &words[3..];
         bound = true;
     }
     let Some(first) = words.first() else {
@@ -285,16 +282,16 @@ fn split_stages(line: &str) -> Vec<String> {
     let mut stages = Vec::new();
     let mut current = String::new();
     let mut index = 0;
-    while let Some(&current_char) = chars.get(index) {
-        let previous = index.checked_sub(1).and_then(|at| chars.get(at).copied());
+    while index < chars.len() {
+        let previous = index.checked_sub(1).map(|at| chars[at]);
         let next = chars.get(index + 1).copied();
-        let top = scan.step(previous, current_char, next);
-        if top && current_char == '|' && next == Some('>') {
+        let top = scan.step(previous, chars[index], next);
+        if top && chars[index] == '|' && next == Some('>') {
             stages.push(std::mem::take(&mut current));
             index += 2;
             continue;
         }
-        current.push(current_char);
+        current.push(chars[index]);
         index += 1;
     }
     stages.push(current);
@@ -311,7 +308,7 @@ fn split_words(stage: &str) -> Vec<String> {
     let mut words = Vec::new();
     let mut current = String::new();
     for (index, ch) in chars.iter().enumerate() {
-        let previous = index.checked_sub(1).and_then(|at| chars.get(at).copied());
+        let previous = index.checked_sub(1).map(|at| chars[at]);
         let next = chars.get(index + 1).copied();
         let top = scan.step(previous, *ch, next);
         if top && ch.is_whitespace() {

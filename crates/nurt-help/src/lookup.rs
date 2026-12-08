@@ -6,7 +6,7 @@
 // Responsibility:   Name lookup helpers shared by the help and the description layers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Name lookup helpers shared by the help and the description layers.
@@ -26,39 +26,25 @@ pub(crate) fn distance(left: &str, right: &str) -> usize {
     let a: Vec<char> = left.chars().collect();
     let b: Vec<char> = right.chars().collect();
     let mut rows = vec![vec![0usize; b.len() + 1]; a.len() + 1];
-    let cell = |rows: &[Vec<usize>], row: usize, column: usize| {
-        rows.get(row)
-            .and_then(|cells| cells.get(column))
-            .copied()
-            .unwrap_or(0)
-    };
     for (i, row) in rows.iter_mut().enumerate() {
-        if let Some(first) = row.first_mut() {
-            *first = i;
-        }
+        row[0] = i;
     }
-    if let Some(first_row) = rows.first_mut() {
-        for (j, cell) in first_row.iter_mut().enumerate() {
-            *cell = j;
-        }
+    for (j, cell) in rows[0].iter_mut().enumerate() {
+        *cell = j;
     }
-    for (i, left_char) in a.iter().enumerate() {
-        for (j, right_char) in b.iter().enumerate() {
-            let (row, column) = (i + 1, j + 1);
-            let cost = usize::from(left_char != right_char);
-            let mut best = (cell(&rows, i, column) + 1)
-                .min(cell(&rows, row, j) + 1)
-                .min(cell(&rows, i, j) + cost);
-            if i > 0 && j > 0 && b.get(j - 1) == Some(left_char) && a.get(i - 1) == Some(right_char)
-            {
-                best = best.min(cell(&rows, i - 1, j - 1) + 1);
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            let mut best = (rows[i - 1][j] + 1)
+                .min(rows[i][j - 1] + 1)
+                .min(rows[i - 1][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                best = best.min(rows[i - 2][j - 2] + 1);
             }
-            if let Some(slot) = rows.get_mut(row).and_then(|cells| cells.get_mut(column)) {
-                *slot = best;
-            }
+            rows[i][j] = best;
         }
     }
-    cell(&rows, a.len(), b.len())
+    rows[a.len()][b.len()]
 }
 
 /// Up to `limit` candidates nearest to `name`, nearest first, ties in

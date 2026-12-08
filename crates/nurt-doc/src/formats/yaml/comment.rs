@@ -6,7 +6,7 @@
 // Responsibility:   Binding of YAML comments to nodes.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of YAML comments to nodes.
@@ -192,7 +192,7 @@ impl<'a> Comments<'a> {
             .spans
             .binary_search_by_key(&start, |span| span.start)
             .ok()?;
-        self.spans.get(index).cloned()
+        Some(self.spans[index].clone())
     }
 }
 

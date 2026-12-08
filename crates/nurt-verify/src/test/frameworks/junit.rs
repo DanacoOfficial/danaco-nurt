@@ -6,7 +6,7 @@
 // Responsibility:   Reader of JUnit XML reports.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reader of JUnit XML reports.
@@ -261,11 +261,11 @@ fn pytest_place(dir: &Path, place: Place) -> Place {
         return place;
     }
     for length in (1..=parts.len()).rev() {
-        let file = format!("{}.py", parts.get(..length).unwrap_or_default().join("/"));
+        let file = format!("{}.py", parts[..length].join("/"));
         if dir.join(&file).is_file() {
             return Place {
                 file,
-                group: parts.get(length..).unwrap_or_default().join(ID_SEPARATOR),
+                group: parts[length..].join(ID_SEPARATOR),
                 name: place.name,
             };
         }

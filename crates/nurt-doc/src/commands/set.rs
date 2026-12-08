@@ -6,7 +6,7 @@
 // Responsibility:   The `set` stage and the removal of document keys.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `set` stage and the removal of document keys.
@@ -816,23 +816,19 @@ fn distance(from: &str, to: &str) -> usize {
     let to: Vec<char> = to.chars().collect();
     let mut row: Vec<usize> = (0..=to.len()).collect();
     for (i, left) in from.chars().enumerate() {
-        let mut diagonal = i;
-        let mut previous = i + 1;
-        for (right, cell) in to.iter().zip(row.iter_mut().skip(1)) {
-            let above = *cell;
-            *cell = if left == *right {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, right) in to.iter().enumerate() {
+            let above = row[j + 1];
+            row[j + 1] = if left == *right {
                 diagonal
             } else {
-                1 + diagonal.min(above).min(previous)
+                1 + diagonal.min(above).min(row[j])
             };
-            previous = *cell;
             diagonal = above;
         }
-        if let Some(first) = row.first_mut() {
-            *first = i + 1;
-        }
     }
-    row.last().copied().unwrap_or(0)
+    row[to.len()]
 }
 
 fn syntax_issues(

@@ -6,7 +6,7 @@
 // Responsibility:   Lines, positions and splices of text documents.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lines, positions and splices of text documents.
@@ -17,7 +17,7 @@ use nurt_contracts::services::{ByteRange, TextPosition, TextSpan};
 
 /// One physical line: `start..content_end` is the content, `content_end..end`
 /// the line terminator (`\n` or `\r\n`, empty on the last line).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Line {
     pub(crate) start: usize,
     pub(crate) content_end: usize,
@@ -43,15 +43,10 @@ pub(crate) fn lines(text: &str) -> Vec<Line> {
     let mut start = 0;
     let bytes = text.as_bytes();
     while start < bytes.len() {
-        let (content_end, end) = match bytes
-            .get(start..)
-            .unwrap_or_default()
-            .iter()
-            .position(|&b| b == b'\n')
-        {
+        let (content_end, end) = match bytes[start..].iter().position(|&b| b == b'\n') {
             Some(offset) => {
                 let newline = start + offset;
-                let content_end = if newline > start && bytes.get(newline - 1) == Some(&b'\r') {
+                let content_end = if newline > start && bytes[newline - 1] == b'\r' {
                     newline - 1
                 } else {
                     newline
@@ -110,7 +105,7 @@ impl LineIndex {
     /// One-based line and column (in Unicode scalar values) of `offset`.
     pub(crate) fn position(&self, text: &str, offset: usize) -> TextPosition {
         let line = self.starts.partition_point(|&s| s <= offset).max(1);
-        let start = self.starts.get(line - 1).copied().unwrap_or(0);
+        let start = self.starts[line - 1];
         let column = text
             .get(start..offset)
             .map_or(offset - start, |prefix| prefix.chars().count());

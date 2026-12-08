@@ -6,7 +6,7 @@
 // Responsibility:   Reading of the JSON files of a catalog under size and nesting limits.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of the JSON files of a catalog under size and nesting limits.
@@ -116,10 +116,7 @@ pub(crate) fn max_depth(text: &str) -> usize {
 /// Line, counted from 1, of the byte at `offset`.
 pub(crate) fn line_at(text: &str, offset: usize) -> u64 {
     let end = offset.min(text.len());
-    let lines = text
-        .as_bytes()
-        .get(..end)
-        .unwrap_or_default()
+    let lines = text.as_bytes()[..end]
         .iter()
         .filter(|byte| **byte == b'\n')
         .count();

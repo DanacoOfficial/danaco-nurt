@@ -6,7 +6,7 @@
 // Responsibility:   Shell pattern matching with bracket expressions and extended groups.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Shell pattern matching with bracket expressions and extended groups.
@@ -77,21 +77,11 @@ impl Pattern {
     /// `text` that the pattern matches.
     pub(crate) fn prefix_length(&self, text: &[char], longest: bool) -> Option<usize> {
         if longest {
-            (0..=text.len()).rev().find(|&len| {
-                match_here(
-                    &self.items,
-                    text.get(..len).unwrap_or_default(),
-                    self.nocase,
-                )
-            })
+            (0..=text.len())
+                .rev()
+                .find(|&len| match_here(&self.items, &text[..len], self.nocase))
         } else {
-            (0..=text.len()).find(|&len| {
-                match_here(
-                    &self.items,
-                    text.get(..len).unwrap_or_default(),
-                    self.nocase,
-                )
-            })
+            (0..=text.len()).find(|&len| match_here(&self.items, &text[..len], self.nocase))
         }
     }
 
@@ -99,21 +89,11 @@ impl Pattern {
     /// pattern matches, in characters.
     pub(crate) fn suffix_start(&self, text: &[char], longest: bool) -> Option<usize> {
         if longest {
-            (0..=text.len()).find(|&start| {
-                match_here(
-                    &self.items,
-                    text.get(start..).unwrap_or_default(),
-                    self.nocase,
-                )
-            })
+            (0..=text.len()).find(|&start| match_here(&self.items, &text[start..], self.nocase))
         } else {
-            (0..=text.len()).rev().find(|&start| {
-                match_here(
-                    &self.items,
-                    text.get(start..).unwrap_or_default(),
-                    self.nocase,
-                )
-            })
+            (0..=text.len())
+                .rev()
+                .find(|&start| match_here(&self.items, &text[start..], self.nocase))
         }
     }
 
@@ -122,11 +102,7 @@ impl Pattern {
     pub(crate) fn find(&self, text: &[char], from: usize) -> Option<(usize, usize)> {
         for start in from..=text.len() {
             for end in (start + 1..=text.len()).rev() {
-                if match_here(
-                    &self.items,
-                    text.get(start..end).unwrap_or_default(),
-                    self.nocase,
-                ) {
+                if match_here(&self.items, &text[start..end], self.nocase) {
                     return Some((start, end));
                 }
             }
@@ -139,8 +115,8 @@ impl Pattern {
 pub(crate) fn has_wildcard(source: &str, extglob: bool) -> bool {
     let chars: Vec<char> = source.chars().collect();
     let mut i = 0;
-    while let Some(&current) = chars.get(i) {
-        match current {
+    while i < chars.len() {
+        match chars[i] {
             '\\' => i += 1,
             '*' | '?' => return true,
             '[' => {
@@ -187,11 +163,6 @@ pub(crate) fn escape(text: &str) -> String {
     result
 }
 
-/// Returns the character at `index`, or NUL when the index is out of range.
-fn char_at(chars: &[char], index: usize) -> char {
-    chars.get(index).copied().unwrap_or_default()
-}
-
 fn find_class_end(chars: &[char], start: usize) -> Option<usize> {
     let mut i = start;
     if matches!(chars.get(i), Some('!' | '^')) {
@@ -205,10 +176,10 @@ fn find_class_end(chars: &[char], start: usize) -> Option<usize> {
             ']' => return Some(i),
             '\\' => i += 1,
             '[' if matches!(chars.get(i + 1), Some(':' | '=' | '.')) => {
-                let marker = char_at(chars, i + 1);
+                let marker = chars[i + 1];
                 let mut j = i + 2;
                 while j + 1 < chars.len() {
-                    if char_at(chars, j) == marker && char_at(chars, j + 1) == ']' {
+                    if chars[j] == marker && chars[j + 1] == ']' {
                         break;
                     }
                     j += 1;
@@ -233,17 +204,15 @@ fn parse_class(chars: &[char], start: usize, end: usize) -> Class {
     }
     let mut entries = Vec::new();
     while i < end {
-        let c = char_at(chars, i);
+        let c = chars[i];
         if c == '[' && matches!(chars.get(i + 1), Some(':' | '=' | '.')) {
-            let marker = char_at(chars, i + 1);
+            let marker = chars[i + 1];
             let mut j = i + 2;
-            while j + 1 < end + 1
-                && !(char_at(chars, j) == marker && chars.get(j + 1) == Some(&']'))
-            {
+            while j + 1 < end + 1 && !(chars[j] == marker && chars.get(j + 1) == Some(&']')) {
                 j += 1;
             }
             if j < end + 1 && chars.get(j + 1) == Some(&']') {
-                let name: String = chars.get(i + 2..j).unwrap_or_default().iter().collect();
+                let name: String = chars[i + 2..j].iter().collect();
                 if marker == ':' {
                     entries.push(ClassEntry::Named(name));
                 } else {
@@ -257,16 +226,16 @@ fn parse_class(chars: &[char], start: usize, end: usize) -> Class {
         }
         let low = if c == '\\' && i + 1 < end {
             i += 1;
-            char_at(chars, i)
+            chars[i]
         } else {
             c
         };
         i += 1;
         if chars.get(i) == Some(&'-') && i + 1 < end {
-            let mut high = char_at(chars, i + 1);
+            let mut high = chars[i + 1];
             let mut consumed = 2;
             if high == '\\' && i + 2 < end {
-                high = char_at(chars, i + 2);
+                high = chars[i + 2];
                 consumed = 3;
             }
             entries.push(ClassEntry::Range(low, high));
@@ -280,7 +249,8 @@ fn parse_class(chars: &[char], start: usize, end: usize) -> Class {
 
 fn parse_sequence(chars: &[char], pos: &mut usize, extglob: bool, in_group: bool) -> Vec<Item> {
     let mut items = Vec::new();
-    while let Some(&c) = chars.get(*pos) {
+    while *pos < chars.len() {
+        let c = chars[*pos];
         if in_group && (c == '|' || c == ')') {
             break;
         }
@@ -390,15 +360,16 @@ fn match_here(items: &[Item], text: &[char], nocase: bool) -> bool {
         return text.is_empty();
     };
     match first {
-        Item::Literal(c) => text.split_first().is_some_and(|(t, remaining)| {
-            chars_equal(*t, *c, nocase) && match_here(rest, remaining, nocase)
-        }),
-        Item::Any => text
-            .split_first()
-            .is_some_and(|(_, remaining)| match_here(rest, remaining, nocase)),
-        Item::Class(class) => text.split_first().is_some_and(|(t, remaining)| {
-            class_matches(class, *t, nocase) && match_here(rest, remaining, nocase)
-        }),
+        Item::Literal(c) => {
+            text.first().is_some_and(|t| chars_equal(*t, *c, nocase))
+                && match_here(rest, &text[1..], nocase)
+        }
+        Item::Any => !text.is_empty() && match_here(rest, &text[1..], nocase),
+        Item::Class(class) => {
+            text.first()
+                .is_some_and(|t| class_matches(class, *t, nocase))
+                && match_here(rest, &text[1..], nocase)
+        }
         Item::Star => {
             if rest.is_empty() {
                 return true;
@@ -415,21 +386,11 @@ fn match_here(items: &[Item], text: &[char], nocase: bool) -> bool {
                 } else if next_literal.is_some() {
                     return false;
                 }
-                match_here(rest, tail(text, skip), nocase)
+                match_here(rest, &text[skip..], nocase)
             })
         }
         Item::Group(kind, alternatives) => match_group(*kind, alternatives, rest, text, nocase),
     }
-}
-
-/// Returns the first `count` characters of `text`, or nothing when it is shorter.
-fn head(text: &[char], count: usize) -> &[char] {
-    text.get(..count).unwrap_or_default()
-}
-
-/// Returns `text` without its first `count` characters, or nothing when it is shorter.
-fn tail(text: &[char], count: usize) -> &[char] {
-    text.get(count..).unwrap_or_default()
 }
 
 fn any_alternative(alternatives: &[Vec<Item>], text: &[char], nocase: bool) -> bool {
@@ -447,43 +408,43 @@ fn match_group(
 ) -> bool {
     match kind {
         GroupKind::One => (0..=text.len()).any(|k| {
-            any_alternative(alternatives, head(text, k), nocase)
-                && match_here(rest, tail(text, k), nocase)
+            any_alternative(alternatives, &text[..k], nocase)
+                && match_here(rest, &text[k..], nocase)
         }),
         GroupKind::ZeroOrOne => {
             match_here(rest, text, nocase)
                 || (1..=text.len()).any(|k| {
-                    any_alternative(alternatives, head(text, k), nocase)
-                        && match_here(rest, tail(text, k), nocase)
+                    any_alternative(alternatives, &text[..k], nocase)
+                        && match_here(rest, &text[k..], nocase)
                 })
         }
         GroupKind::ZeroOrMore => {
             match_here(rest, text, nocase)
                 || (1..=text.len()).any(|k| {
-                    any_alternative(alternatives, head(text, k), nocase)
+                    any_alternative(alternatives, &text[..k], nocase)
                         && match_group(
                             GroupKind::ZeroOrMore,
                             alternatives,
                             rest,
-                            tail(text, k),
+                            &text[k..],
                             nocase,
                         )
                 })
         }
         GroupKind::OneOrMore => (1..=text.len()).any(|k| {
-            any_alternative(alternatives, head(text, k), nocase)
-                && (match_here(rest, tail(text, k), nocase)
+            any_alternative(alternatives, &text[..k], nocase)
+                && (match_here(rest, &text[k..], nocase)
                     || match_group(
                         GroupKind::ZeroOrMore,
                         alternatives,
                         rest,
-                        tail(text, k),
+                        &text[k..],
                         nocase,
                     ))
         }),
         GroupKind::Not => (0..=text.len()).any(|k| {
-            !any_alternative(alternatives, head(text, k), nocase)
-                && match_here(rest, tail(text, k), nocase)
+            !any_alternative(alternatives, &text[..k], nocase)
+                && match_here(rest, &text[k..], nocase)
         }),
     }
 }

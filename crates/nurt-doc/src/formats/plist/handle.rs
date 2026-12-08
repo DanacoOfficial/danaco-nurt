@@ -6,7 +6,7 @@
 // Responsibility:   Registered format `plist` and its document handle.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registered format `plist` and its document handle.
@@ -256,12 +256,12 @@ fn without_cdata(text: &[u8]) -> Cow<'_, [u8]> {
     let mut out = Vec::with_capacity(text.len());
     let mut rest = text;
     while let Some(start) = find(rest, OPEN) {
-        let body = rest.get(start + OPEN.len()..).unwrap_or_default();
+        let body = &rest[start + OPEN.len()..];
         let Some(end) = find(body, CLOSE) else {
             break;
         };
-        out.extend_from_slice(rest.get(..start).unwrap_or_default());
-        for &byte in body.get(..end).unwrap_or_default() {
+        out.extend_from_slice(&rest[..start]);
+        for &byte in &body[..end] {
             match byte {
                 b'&' => out.extend_from_slice(b"&amp;"),
                 b'<' => out.extend_from_slice(b"&lt;"),
@@ -269,7 +269,7 @@ fn without_cdata(text: &[u8]) -> Cow<'_, [u8]> {
                 _ => out.push(byte),
             }
         }
-        rest = body.get(end + CLOSE.len()..).unwrap_or_default();
+        rest = &body[end + CLOSE.len()..];
     }
     out.extend_from_slice(rest);
     Cow::Owned(out)

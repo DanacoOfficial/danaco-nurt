@@ -6,7 +6,7 @@
 // Responsibility:   Type entries, the member dispatch trait and the emulated object wrapper.
 // Dependencies:     nurt-ps-runtime, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Core of the emulated base class library.
@@ -430,11 +430,13 @@ impl PsType for BclType {
         if let Some(found) = self.entry.module.static_call(self, &key, args, cx)? {
             return Ok(Some(found));
         }
-        match (key.as_str(), args) {
-            ("equals", [left, right]) => Ok(Some(Value::Bool(cx.equals(left, right, true)))),
-            ("referenceequals", [left, right]) => Ok(Some(Value::Bool(left == right))),
-            _ => Ok(None),
+        if key == "equals" && args.len() == 2 {
+            return Ok(Some(Value::Bool(cx.equals(&args[0], &args[1], true))));
         }
+        if key == "referenceequals" && args.len() == 2 {
+            return Ok(Some(Value::Bool(args[0] == args[1])));
+        }
+        Ok(None)
     }
 
     fn get_instance_property(
@@ -459,12 +461,12 @@ impl PsType for BclType {
         if let Some(found) = self.entry.module.call(self, target, &key, args, cx)? {
             return Ok(Some(found));
         }
-        match (key.as_str(), args) {
-            ("tostring", []) => Ok(Some(Value::string(cx.to_text(target)))),
-            ("equals", [other]) => Ok(Some(Value::Bool(cx.equals(target, other, true)))),
-            ("gethashcode", []) => Ok(Some(Value::Int32(value_hash(target)))),
-            ("compareto", [other]) => {
-                let order = cx.compare(target, other, true)?;
+        match (key.as_str(), args.len()) {
+            ("tostring", 0) => Ok(Some(Value::string(cx.to_text(target)))),
+            ("equals", 1) => Ok(Some(Value::Bool(cx.equals(target, &args[0], true)))),
+            ("gethashcode", 0) => Ok(Some(Value::Int32(value_hash(target)))),
+            ("compareto", 1) => {
+                let order = cx.compare(target, &args[0], true)?;
                 Ok(Some(Value::Int32(match order {
                     Ordering::Less => -1,
                     Ordering::Equal => 0,
@@ -601,10 +603,10 @@ impl NetInstance for BclObject {
         if let Some(found) = self.ty.entry.module.obj_call(self, &key, args, cx)? {
             return Ok(Some(found));
         }
-        match (key.as_str(), args) {
-            ("tostring", []) => Ok(Some(Value::string(self.to_text(cx)))),
-            ("equals", [other]) => Ok(Some(Value::Bool(self.equals(other, cx)))),
-            ("gethashcode", []) => {
+        match (key.as_str(), args.len()) {
+            ("tostring", 0) => Ok(Some(Value::string(self.to_text(cx)))),
+            ("equals", 1) => Ok(Some(Value::Bool(self.equals(&args[0], cx)))),
+            ("gethashcode", 0) => {
                 let mut hasher = std::collections::hash_map::DefaultHasher::new();
                 match self.hash_key() {
                     Some(text) => text.hash(&mut hasher),
@@ -612,8 +614,8 @@ impl NetInstance for BclObject {
                 }
                 Ok(Some(Value::Int32((hasher.finish() & 0x7fff_ffff) as i32)))
             }
-            ("gettype", []) => Ok(Some(Value::Type(self.ty.clone()))),
-            ("compareto", [other]) => match self.compare(other, cx) {
+            ("gettype", 0) => Ok(Some(Value::Type(self.ty.clone()))),
+            ("compareto", 1) => match self.compare(&args[0], cx) {
                 Some(Ordering::Less) => Ok(Some(Value::Int32(-1))),
                 Some(Ordering::Equal) => Ok(Some(Value::Int32(0))),
                 Some(Ordering::Greater) => Ok(Some(Value::Int32(1))),
@@ -621,7 +623,7 @@ impl NetInstance for BclObject {
                     "Object must be of the same type as this instance.",
                 )),
             },
-            ("dispose", []) => {
+            ("dispose", 0) => {
                 self.dispose();
                 Ok(Some(Value::AutomationNull))
             }

@@ -6,7 +6,7 @@
 // Responsibility:   Volume classes and capabilities by file system type.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Volume classes and capabilities by file system type.
@@ -280,7 +280,7 @@ fn is_remote_source(source: &[u8]) -> bool {
     let host = source
         .iter()
         .position(|&byte| byte == b':')
-        .and_then(|colon| source.get(..colon));
+        .map(|colon| &source[..colon]);
     host.is_some_and(|host| !host.is_empty() && !host.contains(&b'/'))
 }
 

@@ -6,7 +6,7 @@
 // Responsibility:   Binding cases `nurt-binding-cases/1`.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding cases `nurt-binding-cases/1`.
@@ -353,7 +353,7 @@ impl BindingExpect {
             }
         }
         if view == View::Text && raw.get(member::TEXT).is_none() {
-            pointer::set_member(&mut raw, member::TEXT, json!(""));
+            raw[member::TEXT] = json!("");
         }
         if let Some(members) = raw.as_object_mut() {
             for (name, default) in required_members(call) {
@@ -376,12 +376,8 @@ impl BindingExpect {
     fn response(&self) -> Value {
         let mut report = json!({"nurt": "1.0", "status": "ok", "kind": "run"});
         if self.outcome == Outcome::LanguageError {
-            pointer::set_member(&mut report, "status", json!("failed"));
-            pointer::set_member(
-                &mut report,
-                "error",
-                json!({"code": self.code, "message": "error"}),
-            );
+            report["status"] = json!("failed");
+            report["error"] = json!({"code": self.code, "message": "error"});
         }
         json!({"nurt": "1.0", "report": report})
     }

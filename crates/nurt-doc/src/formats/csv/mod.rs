@@ -6,7 +6,7 @@
 // Responsibility:   CSV and TSV documents.
 // Dependencies:     edit, expect, handle, nurt_contracts, resolve, table
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! CSV and TSV documents.
@@ -172,11 +172,11 @@ impl CsvChange {
         let mut out = Vec::with_capacity(text.len());
         let mut position = 0;
         for edit in &self.edits {
-            out.extend_from_slice(text.get(position..edit.range.start).unwrap_or_default());
+            out.extend_from_slice(&text[position..edit.range.start]);
             out.extend_from_slice(edit.replacement.as_bytes());
             position = edit.range.end;
         }
-        out.extend_from_slice(text.get(position..).unwrap_or_default());
+        out.extend_from_slice(&text[position..]);
         out
     }
 }
@@ -377,9 +377,7 @@ impl CsvDocument {
                     .collect();
             }
         };
-        let Some(record) = self.table.rows().get(row) else {
-            return Vec::new();
-        };
+        let record = &self.table.rows()[row];
         vec![Span::new(
             record.span.start,
             record.span.end.max(record.terminator.end),
@@ -392,16 +390,11 @@ impl CsvDocument {
                 self.table.to_value(),
                 Some(self.table.scan.bom..self.text.len()),
             ),
-            Target::Row(row) => match self.table.rows().get(row) {
-                Some(record) => (self.table.row_value(record), Some(record.span.clone())),
-                None => (Value::Null, None),
-            },
-            Target::Cell { row, column } => match self
-                .table
-                .rows()
-                .get(row)
-                .and_then(|record| record.fields.get(column))
-            {
+            Target::Row(row) => {
+                let record = &self.table.rows()[row];
+                (self.table.row_value(record), Some(record.span.clone()))
+            }
+            Target::Cell { row, column } => match self.table.rows()[row].fields.get(column) {
                 Some(field) => (table::field_value(field), Some(field.raw.clone())),
                 None => (Value::Text(String::new()), None),
             },

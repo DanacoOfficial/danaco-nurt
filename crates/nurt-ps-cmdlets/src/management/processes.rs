@@ -6,7 +6,7 @@
 // Responsibility:   Process and service cmdlets: Get-Process, Stop-Process, Wait-Process, Start-Process and the service cmdlets.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process and service cmdlets.
@@ -467,8 +467,8 @@ fn start_process_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) 
     let file = args.text(cx, "FilePath").unwrap_or_default();
     let mut command: Vec<String> = vec![file.clone()];
     let list = args.texts(cx, "ArgumentList");
-    if let [single] = list.as_slice() {
-        command.extend(split_arguments(single));
+    if list.len() == 1 {
+        command.extend(split_arguments(&list[0]));
     } else {
         command.extend(list);
     }

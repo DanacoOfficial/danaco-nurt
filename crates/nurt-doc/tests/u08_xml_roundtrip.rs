@@ -6,7 +6,7 @@
 // Responsibility:   Round trip over the XML corpus `tests/d5/corpus/xml/advanced`.
 // Dependencies:     nurt_contracts, u08_support
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Round trip over the XML corpus `tests/d5/corpus/xml/advanced`: entities
@@ -21,7 +21,7 @@
 // Helper functions of this test target are not `#[test]` functions, which
 // `allow-unwrap-in-tests` covers.
 #![allow(clippy::unwrap_used)]
-#![allow(clippy::indexing_slicing)]
+
 mod u08_support;
 
 use std::collections::{BTreeMap, BTreeSet};

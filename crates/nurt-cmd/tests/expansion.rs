@@ -6,7 +6,7 @@
 // Responsibility:   Percent expansion, environment and encodings through the public interface, with the case tables.
 // Dependencies:     nurt_cmd, serde, tempfile, toml
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Percent expansion, environment and encodings through the public
@@ -14,7 +14,6 @@
 //! `tests/cmd/units/percent.toml`.
 
 #![allow(
-    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "tests report a failure by unwrapping"

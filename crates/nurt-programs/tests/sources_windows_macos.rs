@@ -6,7 +6,7 @@
 // Responsibility:   Providers of Homebrew, winget, Scoop, Chocolatey, Windows applications and macOS application bundles, read from synthetic trees below a temporary root.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.2, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Providers of Homebrew, winget, Scoop, Chocolatey, Windows applications
@@ -15,7 +15,6 @@
 //! are resolved below the root on every system.
 
 #![allow(
-    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,

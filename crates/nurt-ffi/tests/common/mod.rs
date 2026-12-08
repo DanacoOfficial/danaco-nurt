@@ -6,14 +6,13 @@
 // Responsibility:   Helpers shared by the interface tests.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.2, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Helpers shared by the interface tests.
 
 #![allow(dead_code, reason = "each test target uses a subset of the helpers")]
 #![allow(
-    clippy::indexing_slicing,
     clippy::print_stderr,
     reason = "a skipped test states on the error stream why it proves nothing"
 )]

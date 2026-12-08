@@ -6,7 +6,7 @@
 // Responsibility:   Self-relative security descriptors kept in [`ExtendedMeta::acl`](nurt_contracts::fs::ExtendedMeta::acl).
 // Dependencies:     control, nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Self-relative security descriptors kept in
@@ -174,13 +174,13 @@ pub struct SecurityDescriptor<'a> {
 }
 
 fn read_u16(bytes: &[u8], at: usize) -> Option<u16> {
-    let array: [u8; 2] = bytes.get(at..at + 2)?.try_into().ok()?;
-    Some(u16::from_le_bytes(array))
+    let slice = bytes.get(at..at + 2)?;
+    Some(u16::from_le_bytes([slice[0], slice[1]]))
 }
 
 fn read_u32(bytes: &[u8], at: usize) -> Option<u32> {
-    let array: [u8; 4] = bytes.get(at..at + 4)?.try_into().ok()?;
-    Some(u32::from_le_bytes(array))
+    let slice = bytes.get(at..at + 4)?;
+    Some(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
 }
 
 fn offset(bytes: &[u8], field: usize) -> Option<usize> {
@@ -191,7 +191,7 @@ fn sid_at(bytes: &[u8], at: usize) -> Option<&[u8]> {
     let count = usize::from(*bytes.get(at + 1)?);
     let len = SID_HEADER_LEN + count * SID_SUB_AUTHORITY_LEN;
     let sid = bytes.get(at..at + len)?;
-    (sid.first() == Some(&SID_REVISION)).then_some(sid)
+    (sid[0] == SID_REVISION).then_some(sid)
 }
 
 fn acl_at(bytes: &[u8], at: usize) -> Option<&[u8]> {
@@ -338,21 +338,15 @@ impl<'a> SecurityDescriptor<'a> {
 #[must_use]
 pub fn sid_to_string(sid: &[u8]) -> Option<String> {
     let sid = sid_at(sid, 0)?;
-    let revision = *sid.first()?;
-    let authority = sid
-        .get(2..SID_HEADER_LEN)?
+    let authority = sid[2..SID_HEADER_LEN]
         .iter()
         .fold(0_u64, |value, &byte| (value << 8) | u64::from(byte));
     let mut out = if authority < DECIMAL_AUTHORITY_LIMIT {
-        format!("S-{revision}-{authority}")
+        format!("S-{}-{authority}", sid[0])
     } else {
-        format!("S-{revision}-0x{authority:012X}")
+        format!("S-{}-0x{authority:012X}", sid[0])
     };
-    for chunk in sid
-        .get(SID_HEADER_LEN..)?
-        .as_chunks::<SID_SUB_AUTHORITY_LEN>()
-        .0
-    {
+    for chunk in sid[SID_HEADER_LEN..].as_chunks::<SID_SUB_AUTHORITY_LEN>().0 {
         let value = u32::from_le_bytes(*chunk);
         out.push('-');
         out.push_str(&value.to_string());
@@ -377,13 +371,9 @@ pub fn mark_sacl_capture(
         control_bits |= SE_SACL_PRESENT;
     } else {
         control_bits &= !SACL_CONTROL;
-        out.get_mut(OFFSET_SACL..OFFSET_SACL + 4)
-            .ok_or(InvalidSecurityDescriptor)?
-            .copy_from_slice(&0_u32.to_le_bytes());
+        out[OFFSET_SACL..OFFSET_SACL + 4].copy_from_slice(&0_u32.to_le_bytes());
     }
-    out.get_mut(2..4)
-        .ok_or(InvalidSecurityDescriptor)?
-        .copy_from_slice(&control_bits.to_le_bytes());
+    out[2..4].copy_from_slice(&control_bits.to_le_bytes());
     Ok(out)
 }
 

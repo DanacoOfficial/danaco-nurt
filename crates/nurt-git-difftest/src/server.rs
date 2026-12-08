@@ -6,7 +6,7 @@
 // Responsibility:   Test server of the smart HTTP transport.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test server of the smart HTTP transport.
@@ -305,10 +305,7 @@ fn read_chunked(reader: &mut impl BufRead) -> io::Result<Vec<u8>> {
             return Err(invalid("the request body is too large"));
         }
         body.resize(start + size, 0);
-        let Some(window) = body.get_mut(start..) else {
-            return Err(invalid("the request body is too large"));
-        };
-        reader.read_exact(window)?;
+        reader.read_exact(&mut body[start..])?;
         if !read_line(reader)?.is_empty() {
             return Err(invalid("a chunk is longer than its size"));
         }
@@ -351,10 +348,7 @@ fn split_head(output: &[u8]) -> (&[u8], &[u8]) {
         (found, None) | (None, found) => found,
     };
     match first {
-        Some((position, length)) => (
-            output.get(..position).unwrap_or_default(),
-            output.get(position + length..).unwrap_or_default(),
-        ),
+        Some((position, length)) => (&output[..position], &output[position + length..]),
         None => (&[], output),
     }
 }
@@ -364,8 +358,8 @@ fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
     let mut index = 0;
-    while let Some(&byte) = bytes.get(index) {
-        if byte == b'%' {
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
             let value = text
                 .get(index + 1..index + 3)
                 .and_then(|digits| u8::from_str_radix(digits, 16).ok());
@@ -375,7 +369,7 @@ fn percent_decode(text: &str) -> String {
                 continue;
             }
         }
-        decoded.push(byte);
+        decoded.push(bytes[index]);
         index += 1;
     }
     String::from_utf8_lossy(&decoded).into_owned()

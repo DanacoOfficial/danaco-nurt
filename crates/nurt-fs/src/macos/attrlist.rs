@@ -6,7 +6,7 @@
 // Responsibility:   Buffers of `getattrlist` and `setattrlist`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Buffers of `getattrlist` and `setattrlist`.
@@ -246,9 +246,7 @@ pub fn uuid_text(uuid: &[u8; UUID_SIZE]) -> String {
             text.push('-');
         }
         for nibble in [byte >> 4, byte & 0x0f] {
-            if let Some(&digit) = DIGITS.get(usize::from(nibble)) {
-                text.push(char::from(digit));
-            }
+            text.push(char::from(DIGITS[usize::from(nibble)]));
         }
     }
     text

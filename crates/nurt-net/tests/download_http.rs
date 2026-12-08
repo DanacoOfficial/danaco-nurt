@@ -6,14 +6,13 @@
 // Responsibility:   `http.download` against a server on the loopback interface: ranges, entity tags, digests, status errors, cancellation and the journal.
 // Dependencies:     http_server, nurt_contracts, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `http.download` against a server on the loopback interface: ranges,
 //! entity tags, digests, status errors, cancellation and the journal.
 
 #![allow(
-    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::panic,
     reason = "test helpers fail the test on an unexpected result"

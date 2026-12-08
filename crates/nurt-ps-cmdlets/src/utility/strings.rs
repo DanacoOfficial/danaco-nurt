@@ -6,7 +6,7 @@
 // Responsibility:   ConvertFrom-StringData, Join-String, ConvertTo-Html, ConvertFrom-Markdown and Show-Markdown.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `ConvertFrom-StringData`, `Join-String`, `ConvertTo-Html`,
@@ -362,8 +362,8 @@ fn inline_markdown(text: &str) -> String {
     let mut out = String::new();
     let chars: Vec<char> = escaped.chars().collect();
     let mut index = 0;
-    while let Some(&current) = chars.get(index) {
-        let rest: String = chars.get(index..).unwrap_or_default().iter().collect();
+    while index < chars.len() {
+        let rest: String = chars[index..].iter().collect();
         if let Some(after) = rest.strip_prefix("**")
             && let Some(end) = after.find("**")
         {
@@ -396,7 +396,7 @@ fn inline_markdown(text: &str) -> String {
             index += 1 + label.chars().count() + 2 + target.chars().count() + 1;
             continue;
         }
-        out.push(current);
+        out.push(chars[index]);
         index += 1;
     }
     out

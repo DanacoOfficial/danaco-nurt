@@ -6,7 +6,7 @@
 // Responsibility:   Standard and custom .NET number formats and number parsing.
 // Dependencies:     rust_decimal
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Number formatting and parsing with the rules of .NET.
@@ -77,7 +77,7 @@ impl Exact {
             self.frac.resize(places, 0);
             return self;
         }
-        let up = self.frac.get(places).is_some_and(|d| *d >= 5);
+        let up = self.frac[places] >= 5;
         self.frac.truncate(places);
         if up {
             let mut carry = true;
@@ -151,9 +151,9 @@ impl Exact {
             None => return (vec![0; count], 0),
         };
         let mut exponent = (self.int.len() as i32 - 1) - first as i32;
-        let mut digits: Vec<u8> = all.get(first..).unwrap_or_default().to_vec();
+        let mut digits: Vec<u8> = all[first..].to_vec();
         if digits.len() > count {
-            let up = digits.get(count).is_some_and(|d| *d >= 5);
+            let up = digits[count] >= 5;
             digits.truncate(count);
             if up {
                 let mut carry = true;
@@ -217,13 +217,7 @@ fn scientific_text(
     out.push(char::from(b'0' + digits.first().copied().unwrap_or(0)));
     if digits.len() > 1 {
         out.push_str(c.decimal);
-        out.extend(
-            digits
-                .get(1..)
-                .unwrap_or_default()
-                .iter()
-                .map(|d| char::from(b'0' + d)),
-        );
+        out.extend(digits[1..].iter().map(|d| char::from(b'0' + d)));
     }
     out.push(letter);
     out.push(if exponent < 0 { '-' } else { '+' });
@@ -253,13 +247,7 @@ fn general_text(
         }
         if digits.len() > int_len {
             out.push_str(c.decimal);
-            out.extend(
-                digits
-                    .get(int_len..)
-                    .unwrap_or_default()
-                    .iter()
-                    .map(|d| char::from(b'0' + d)),
-            );
+            out.extend(digits[int_len..].iter().map(|d| char::from(b'0' + d)));
         }
     } else {
         out.push('0');
@@ -479,16 +467,14 @@ fn tokenize(section: &str) -> Vec<Tok> {
             toks.push(Tok::Lit(text.to_owned()));
         }
     };
-    let peek = |k: usize| chars.get(k).copied();
-    while let Some(ch) = peek(i) {
+    while i < chars.len() {
+        let ch = chars[i];
         match ch {
             '\'' | '"' => {
                 let mut j = i + 1;
                 let mut text = String::new();
-                while let Some(inner) = peek(j)
-                    && inner != ch
-                {
-                    text.push(inner);
+                while j < chars.len() && chars[j] != ch {
+                    text.push(chars[j]);
                     j += 1;
                 }
                 push_lit(&mut toks, &text);
@@ -496,8 +482,8 @@ fn tokenize(section: &str) -> Vec<Tok> {
                 continue;
             }
             '\\' => {
-                if let Some(next) = peek(i + 1) {
-                    push_lit(&mut toks, &next.to_string());
+                if i + 1 < chars.len() {
+                    push_lit(&mut toks, &chars[i + 1].to_string());
                 }
                 i += 2;
                 continue;
@@ -518,16 +504,16 @@ fn tokenize(section: &str) -> Vec<Tok> {
                 let mut j = i + 1;
                 let mut plus = false;
                 let mut ok = false;
-                if matches!(peek(j), Some('+' | '-')) {
-                    plus = peek(j) == Some('+');
+                if j < chars.len() && (chars[j] == '+' || chars[j] == '-') {
+                    plus = chars[j] == '+';
                     j += 1;
-                    ok = peek(j) == Some('0');
-                } else if peek(j) == Some('0') {
+                    ok = j < chars.len() && chars[j] == '0';
+                } else if j < chars.len() && chars[j] == '0' {
                     ok = true;
                 }
                 if ok {
                     let mut zeros = 0;
-                    while peek(j) == Some('0') {
+                    while j < chars.len() && chars[j] == '0' {
                         zeros += 1;
                         j += 1;
                     }
@@ -595,18 +581,12 @@ fn format_custom(num: &Num, fmt: &str, c: &Culture) -> String {
     } else {
         0
     };
-    let toks = sections
-        .get(index)
-        .or_else(|| sections.last())
-        .map(|section| tokenize(section))
-        .unwrap_or_default();
+    let toks = tokenize(&sections[index.min(sections.len() - 1)]);
     let sign_prefix = neg && index == 0;
 
     let point = toks.iter().position(|t| matches!(t, Tok::Point));
     let int_end = point.unwrap_or(toks.len());
-    let int_slots: Vec<(usize, char)> = toks
-        .get(..int_end)
-        .unwrap_or_default()
+    let int_slots: Vec<(usize, char)> = toks[..int_end]
         .iter()
         .enumerate()
         .filter_map(|(i, t)| match t {
@@ -615,9 +595,7 @@ fn format_custom(num: &Num, fmt: &str, c: &Culture) -> String {
         })
         .collect();
     let frac_slots: Vec<(usize, char)> = match point {
-        Some(p) => toks
-            .get(p + 1..)
-            .unwrap_or_default()
+        Some(p) => toks[p + 1..]
             .iter()
             .enumerate()
             .filter_map(|(i, t)| match t {
@@ -631,7 +609,7 @@ fn format_custom(num: &Num, fmt: &str, c: &Culture) -> String {
     let first_int_digit = int_slots.first().map(|s| s.0);
     let mut has_group = false;
     let mut scale = 0i32;
-    for (i, t) in toks.get(..int_end).unwrap_or_default().iter().enumerate() {
+    for (i, t) in toks[..int_end].iter().enumerate() {
         if matches!(t, Tok::Group) {
             match (first_int_digit, last_int_digit) {
                 (Some(f), Some(l)) if i > f && i < l => has_group = true,
@@ -702,18 +680,12 @@ fn format_custom(num: &Num, fmt: &str, c: &Culture) -> String {
     for (k, (_, placeholder)) in int_slots.iter().enumerate() {
         let offset = int_chars.len() as isize - n_int as isize;
         if k == 0 && offset > 0 {
-            slot_texts.push(
-                int_chars
-                    .get(..=(offset as usize))
-                    .unwrap_or_default()
-                    .iter()
-                    .collect(),
-            );
+            slot_texts.push(int_chars[..=(offset as usize)].iter().collect());
             continue;
         }
         let idx = k as isize + offset;
-        if let Some(digit) = int_chars.get(idx as usize) {
-            slot_texts.push(digit.to_string());
+        if idx >= 0 && (idx as usize) < int_chars.len() {
+            slot_texts.push(int_chars[idx as usize].to_string());
         } else if *placeholder == '0' {
             slot_texts.push("0".to_owned());
         } else {
@@ -721,11 +693,7 @@ fn format_custom(num: &Num, fmt: &str, c: &Culture) -> String {
         }
     }
     let literal_inside = match (first_int_digit, last_int_digit) {
-        (Some(f), Some(l)) => toks
-            .get(f..=l)
-            .unwrap_or_default()
-            .iter()
-            .any(|t| matches!(t, Tok::Lit(_))),
+        (Some(f), Some(l)) => toks[f..=l].iter().any(|t| matches!(t, Tok::Lit(_))),
         _ => false,
     };
     if has_group && !literal_inside {

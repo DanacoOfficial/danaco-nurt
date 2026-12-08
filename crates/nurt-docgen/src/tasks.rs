@@ -6,7 +6,7 @@
 // Responsibility:   Operations of the generator over a repository: checks and generated files.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operations of the generator over a repository: checks and generated files.
@@ -161,23 +161,17 @@ impl SheetComments {
         let mut at = before_count;
         let mut after_front = Vec::new();
         if lines.get(at) == Some(&"---")
-            && let Some(close) = lines
-                .get(at + 1..)
-                .unwrap_or_default()
-                .iter()
-                .position(|l| *l == "---")
+            && let Some(close) = lines[at + 1..].iter().position(|l| *l == "---")
         {
             at += close + 2;
-            after_front = lines
-                .get(at..)
-                .unwrap_or_default()
+            after_front = lines[at..]
                 .iter()
                 .take_while(|l| is_comment_line(l))
                 .copied()
                 .collect();
         }
         let body_start = at + after_front.len();
-        let body = lines.get(body_start..).unwrap_or_default();
+        let body = &lines[body_start.min(lines.len())..];
         let mut footer: Vec<&str> = body
             .iter()
             .rev()
@@ -187,7 +181,7 @@ impl SheetComments {
             .collect();
         footer.reverse();
         Self {
-            before: lines_with_breaks(lines.get(..before_count).unwrap_or_default()),
+            before: lines_with_breaks(&lines[..before_count]),
             after_front: lines_with_breaks(&after_front),
             footer: lines_with_breaks(&footer),
         }

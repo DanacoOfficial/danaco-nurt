@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('spawn_sync') binding: spawnSync, execSync and execFileSync.
 // Dependencies:     nurt_js, crate::bindings::process_wrap, crate::uv
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `spawn_sync` binding.
@@ -76,7 +76,7 @@ fn collect<R: Read + Send + 'static>(
             match reader.read(&mut chunk) {
                 Ok(0) | Err(_) => break,
                 Ok(count) => {
-                    out.extend_from_slice(chunk.get(..count).unwrap_or_default());
+                    out.extend_from_slice(&chunk[..count]);
                     let sum = total.fetch_add(count, Ordering::Relaxed) + count;
                     if limit.is_some_and(|limit| sum > limit) {
                         exceeded.store(true, Ordering::Relaxed);

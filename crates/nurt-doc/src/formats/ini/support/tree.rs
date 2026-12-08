@@ -6,7 +6,7 @@
 // Responsibility:   Key tree of a document and resolution of key paths against it.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Key tree of a document and resolution of key paths against it.
@@ -99,7 +99,7 @@ impl Map {
             .iter()
             .copied()
             .find(|&position| {
-                !(self.exact_maps && matches!(self.members.get(position), Some((_, Node::Map(_)))))
+                !(self.exact_maps && matches!(self.members[position].1, Node::Map(_)))
             })
     }
 
@@ -112,33 +112,17 @@ impl Map {
 
     /// Member named `name`.
     pub(crate) fn get(&self, name: &str) -> Option<&Node> {
-        self.position(name)
-            .and_then(|i| self.members.get(i))
-            .map(|(_, node)| node)
-    }
-
-    /// Member `position` as its name and node.
-    pub(crate) fn member(&self, position: usize) -> Option<(&String, &Node)> {
-        self.members.get(position).map(|(name, node)| (name, node))
-    }
-
-    /// Node of the member `position`.
-    pub(crate) fn member_mut(&mut self, position: usize) -> Option<&mut Node> {
-        self.members.get_mut(position).map(|(_, node)| node)
+        self.position(name).map(|i| &self.members[i].1)
     }
 
     /// Member named `name`, inserted with `make` when missing.
-    pub(crate) fn entry(&mut self, name: &str, make: impl FnOnce() -> Node) -> Option<&mut Node> {
+    pub(crate) fn entry(&mut self, name: &str, make: impl FnOnce() -> Node) -> &mut Node {
         let found = self.position(name);
         self.entry_at(found, name, make)
     }
 
     /// Member named exactly `name`, inserted with `make` when missing.
-    pub(crate) fn entry_exact(
-        &mut self,
-        name: &str,
-        make: impl FnOnce() -> Node,
-    ) -> Option<&mut Node> {
+    pub(crate) fn entry_exact(&mut self, name: &str, make: impl FnOnce() -> Node) -> &mut Node {
         let found = self.members.iter().position(|(member, _)| member == name);
         self.entry_at(found, name, make)
     }
@@ -148,15 +132,15 @@ impl Map {
         found: Option<usize>,
         name: &str,
         make: impl FnOnce() -> Node,
-    ) -> Option<&mut Node> {
+    ) -> &mut Node {
         let index = match found {
             Some(index) => index,
             None => {
                 self.push(name.to_owned(), make());
-                self.members.len().saturating_sub(1)
+                self.members.len() - 1
             }
         };
-        self.member_mut(index)
+        &mut self.members[index].1
     }
 }
 
@@ -263,9 +247,8 @@ fn step_key<'a>(
     match hit.node {
         Node::Map(map) => match map.position(name) {
             Some(position) => {
-                if let Some((member, node)) = map.member(position) {
-                    out.push(child(hit, KeySegment::Key(member.clone()), node));
-                }
+                let (member, node) = &map.members[position];
+                out.push(child(hit, KeySegment::Key(member.clone()), node));
                 Ok(())
             }
             None if concrete => Err(key_not_found(
@@ -296,9 +279,11 @@ fn step_index<'a>(
     };
     match normalize_index(index, elements.len()) {
         Some(position) => {
-            if let Some(element) = elements.get(position) {
-                out.push(child(hit, KeySegment::Index(to_i64(position)), element));
-            }
+            out.push(child(
+                hit,
+                KeySegment::Index(to_i64(position)),
+                &elements[position],
+            ));
             Ok(())
         }
         None if concrete => Err(key_not_found(
@@ -428,22 +413,15 @@ fn distance(a: &str, b: &str) -> usize {
     let b: Vec<char> = b.chars().collect();
     let mut row: Vec<usize> = (0..=b.len()).collect();
     for (i, ca) in a.chars().enumerate() {
-        let mut diagonal = i;
-        let mut left = i + 1;
-        for (cell, cb) in row.iter_mut().skip(1).zip(&b) {
-            let up = *cell;
-            let value = (diagonal + usize::from(ca != *cb))
-                .min(left + 1)
-                .min(up + 1);
-            diagonal = up;
-            left = value;
-            *cell = value;
-        }
-        if let Some(first) = row.first_mut() {
-            *first = i + 1;
+        let mut previous = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let substitution = previous + usize::from(ca != *cb);
+            previous = row[j + 1];
+            row[j + 1] = substitution.min(row[j] + 1).min(previous + 1);
         }
     }
-    row.last().copied().unwrap_or(0)
+    row[b.len()]
 }
 
 /// Evaluates a filter expression for one candidate value.
@@ -550,7 +528,7 @@ mod tests {
         assert_eq!(map.position("key49999"), Some(49_999));
         assert_eq!(map.get("key7"), Some(&Node::Leaf(7)));
         let duplicate = map.entry("key3", || Node::Leaf(0));
-        assert_eq!(duplicate.as_deref(), Some(&Node::Leaf(3)));
+        assert_eq!(*duplicate, Node::Leaf(3));
         assert_eq!(map.members.len(), 50_000);
     }
 

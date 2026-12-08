@@ -6,7 +6,7 @@
 // Responsibility:   WQL queries built from the parameters of `windows.cim`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! WQL queries built from the parameters of `windows.cim`.
@@ -277,12 +277,9 @@ fn check_condition(condition: &str) -> Result<()> {
         ));
     };
     let forbidden = words.windows(2).find_map(|pair| {
-        let [left, right] = pair else {
-            return None;
-        };
         FORBIDDEN_PAIRS
             .iter()
-            .find(|(first, second)| *left == *first && *right == *second)
+            .find(|(first, second)| pair[0] == *first && pair[1] == *second)
     });
     if let Some((first, second)) = forbidden {
         return Err(invalid(

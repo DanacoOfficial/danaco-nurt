@@ -6,7 +6,7 @@
 // Responsibility:   The tree of installed packages, its resolution with hoisting and package-lock.json version 3.
 // Dependencies:     serde_json, crate::manifest, crate::registry, crate::semver, crate::spec
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The tree of packages.
@@ -342,9 +342,7 @@ pub fn lock_in_sync(lock: &Value, root: &Manifest) -> bool {
     for (name, range, optional, _) in &root_edges {
         match tree.visible("", name) {
             Some(location) => {
-                let Some(node) = tree.nodes.get(&location) else {
-                    return false;
-                };
+                let node = &tree.nodes[&location];
                 if !node.link && !range_or_alias_matches(&node.version, range) {
                     return false;
                 }
@@ -357,9 +355,10 @@ pub fn lock_in_sync(lock: &Value, root: &Manifest) -> bool {
         node.link
             || node.edges().iter().all(|(name, range, optional)| {
                 match tree.visible(location, name) {
-                    Some(found) => tree.nodes.get(&found).is_some_and(|found| {
+                    Some(found) => {
+                        let found = &tree.nodes[&found];
                         found.link || range_or_alias_matches(&found.version, range)
-                    }),
+                    }
                     None => *optional,
                 }
             })
@@ -545,9 +544,7 @@ pub fn resolve(
 /// Clears the flags `dev` and `optional` down the dependencies of a node whose
 /// flag changed, by queueing its edges again with the node's flags.
 fn requeue_flags(tree: &mut Tree, location: &str, queue: &mut VecDeque<Pending>) {
-    let Some(node) = tree.nodes.get(location).cloned() else {
-        return;
-    };
+    let node = tree.nodes[location].clone();
     for (name, value, optional) in node.edges() {
         queue.push_back(Pending {
             parent: location.to_owned(),

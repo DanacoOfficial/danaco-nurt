@@ -89,13 +89,13 @@ impl Evaluator<'_> {
             return Ok(value);
         }
         if self.remaining() >= 3 && self.is_binary(1) {
-            let operator = self.peek(1).map(str::to_owned).unwrap_or_default();
-            let right = self.peek(2).map(str::to_owned).unwrap_or_default();
+            let operator = self.tokens[self.pos + 1].clone();
+            let right = self.tokens[self.pos + 2].clone();
             self.pos += 3;
             return self.binary(&token, &operator, &right);
         }
         if UNARY_OPERATORS.contains(&token.as_str()) && self.remaining() >= 2 {
-            let argument = self.peek(1).map(str::to_owned).unwrap_or_default();
+            let argument = self.tokens[self.pos + 1].clone();
             self.pos += 2;
             return self.unary(&token, &argument);
         }
@@ -210,8 +210,8 @@ pub(crate) fn test(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
 
 /// The builtin `[`.
 pub(crate) fn bracket(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
-    match args.split_last() {
-        Some((last, init)) if last == "]" => Ok(evaluate(shell, name, init)),
+    match args.last() {
+        Some(last) if last == "]" => Ok(evaluate(shell, name, &args[..args.len() - 1])),
         _ => {
             shell.builtin_error(name, "missing `]'");
             Ok(2)

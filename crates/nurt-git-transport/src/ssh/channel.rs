@@ -6,7 +6,7 @@
 // Responsibility:   Remote command channel bridged to blocking reads and writes.
 // Dependencies:     nurt_contracts, russh, tokio
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Remote command channel bridged to blocking reads and writes.
@@ -50,8 +50,7 @@ pub(crate) struct RemoteStatus {
 impl RemoteStatus {
     fn push_stderr(&mut self, data: &[u8]) {
         let room = MAX_STDERR.saturating_sub(self.stderr.len());
-        self.stderr
-            .extend_from_slice(data.get(..room).unwrap_or(data));
+        self.stderr.extend_from_slice(&data[..data.len().min(room)]);
     }
 
     /// Last non-empty line of standard error, without control characters.
@@ -144,11 +143,9 @@ impl Read for ChannelReader {
                 None => return self.end(),
             }
         }
-        let available = self.chunk.get(self.position..).unwrap_or_default();
+        let available = &self.chunk[self.position..];
         let count = available.len().min(buf.len());
-        if let (Some(target), Some(source)) = (buf.get_mut(..count), available.get(..count)) {
-            target.copy_from_slice(source);
-        }
+        buf[..count].copy_from_slice(&available[..count]);
         self.position += count;
         Ok(count)
     }

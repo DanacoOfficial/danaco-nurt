@@ -50,7 +50,7 @@ pub(crate) fn assoc_in_order(pairs: &[(String, String)]) -> Vec<&(String, String
     let keys: Vec<&str> = pairs.iter().map(|(key, _)| key.as_str()).collect();
     table_order(&keys, ASSOC_BUCKETS)
         .into_iter()
-        .filter_map(|index| pairs.get(index))
+        .map(|index| &pairs[index])
         .collect()
 }
 
@@ -62,20 +62,14 @@ pub(crate) fn table_order(keys: &[&str], buckets: usize) -> Vec<usize> {
     let slot =
         |key: &str, size: usize| usize::try_from(bash_hash(key)).unwrap_or_default() & (size - 1);
     for (index, key) in keys.iter().enumerate() {
-        if let Some(chain) = table.get_mut(slot(key, size)) {
-            chain.insert(0, index);
-        }
+        table[slot(key, size)].insert(0, index);
         // The table grows fourfold when it holds twice as many entries as buckets.
         if index + 1 >= size * 2 {
             let grown = size * 4;
             let mut next: Vec<Vec<usize>> = vec![Vec::new(); grown];
             for chain in &table {
                 for &member in chain {
-                    if let Some(key) = keys.get(member)
-                        && let Some(target) = next.get_mut(slot(key, grown))
-                    {
-                        target.insert(0, member);
-                    }
+                    next[slot(keys[member], grown)].insert(0, member);
                 }
             }
             table = next;
@@ -261,17 +255,13 @@ impl Variables {
             .rposition(|scope| scope.contains_key(name));
         match (saved, in_scope) {
             (Some(variable), Some(index)) => {
-                if let Some(scope) = self.scopes.get_mut(index) {
-                    scope.insert(name.to_owned(), variable);
-                }
+                self.scopes[index].insert(name.to_owned(), variable);
             }
             (Some(variable), None) => {
                 self.globals.insert(name.to_owned(), variable);
             }
             (None, Some(index)) => {
-                if let Some(scope) = self.scopes.get_mut(index) {
-                    scope.remove(name);
-                }
+                self.scopes[index].remove(name);
             }
             (None, None) => {
                 self.globals.remove(name);
@@ -318,10 +308,7 @@ impl Variables {
             .iter()
             .rposition(|scope| scope.contains_key(name));
         match in_scope {
-            Some(index) => self
-                .scopes
-                .get_mut(index)
-                .and_then(|scope| scope.get_mut(name)),
+            Some(index) => self.scopes[index].get_mut(name),
             None => self.globals.get_mut(name),
         }
     }
@@ -446,12 +433,10 @@ impl Variables {
             .scopes
             .iter()
             .rposition(|scope| scope.contains_key(&resolved));
-        if let Some(index) = scope_index
-            && let Some(scope) = self.scopes.get_mut(index)
-        {
-            return scope.entry(resolved).or_default();
+        match scope_index {
+            Some(index) => self.scopes[index].entry(resolved).or_default(),
+            None => self.globals.entry(resolved).or_default(),
         }
-        self.globals.entry(resolved).or_default()
     }
 
     fn check_writable(&self, name: &str) -> Result<(), String> {

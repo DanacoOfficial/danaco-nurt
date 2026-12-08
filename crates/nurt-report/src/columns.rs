@@ -6,7 +6,7 @@
 // Responsibility:   Narrowing of the columns of a table of records to the budget of characters, so that rows of data are shown.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Narrowing of the columns of a table of records to the budget of
@@ -49,12 +49,12 @@ pub(crate) fn fit<'a>(
         return (names, Vec::new());
     }
     let room = budget.saturating_sub(RESERVED);
-    let shown = rows.get(..ROWS_SHOWN).unwrap_or(rows);
+    let shown = &rows[..rows.len().min(ROWS_SHOWN)];
     let mut count = names.len();
-    while count > 1 && table_width(shown, names.get(..count).unwrap_or_default()) > room {
+    while count > 1 && table_width(shown, &names[..count]) > room {
         count -= 1;
     }
-    let omitted = names.get(count..).unwrap_or_default().to_vec();
+    let omitted = names[count..].to_vec();
     let mut kept = names;
     kept.truncate(count);
     (kept, omitted)

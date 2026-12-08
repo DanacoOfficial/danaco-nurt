@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-shcompat::runtime::readline::editor
-// Responsibility:   Carries the key maps of `bind` and of the init file over to the line editor of the interactive shell.
+// Responsibility:   Carries the key maps of `bind` and of the init file over to the line editor.
 // Dependencies:     readline, reedline
 // Author:           Danaco Official
 // Version:          0.1.8, 2026-12-08

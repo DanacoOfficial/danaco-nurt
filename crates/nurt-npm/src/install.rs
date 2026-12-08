@@ -6,7 +6,7 @@
 // Responsibility:   Placing a resolved tree on the disk: tarballs, links, executables, scripts.
 // Dependencies:     flate2, tar, serde_json, crate::registry, crate::scripts, crate::tree
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Placing the tree on the disk.
@@ -155,7 +155,7 @@ fn relative_path(from: &Path, to: &Path) -> PathBuf {
     for _ in common..from.len() {
         out.push("..");
     }
-    for part in to.iter().skip(common) {
+    for part in &to[common..] {
         out.push(part.as_os_str());
     }
     out
@@ -187,7 +187,7 @@ fn shebang(file: &Path) -> Option<String> {
     let read = std::fs::File::open(file)
         .and_then(|mut file| file.read(&mut head))
         .ok()?;
-    let line = String::from_utf8_lossy(head.get(..read).unwrap_or_default());
+    let line = String::from_utf8_lossy(&head[..read]);
     let line = line.lines().next()?.strip_prefix("#!")?.trim().to_owned();
     let mut words = line.split_whitespace();
     let first = words.next()?;
@@ -347,10 +347,8 @@ pub fn reify(
         if !placed.nodes.contains_key(location) {
             let directory = project.join(location);
             if directory.exists() || std::fs::symlink_metadata(&directory).is_ok() {
-                if let Some(actual) = options.actual.nodes.get(location) {
-                    for (command, _) in package_bins(&directory, actual) {
-                        unlink_bin(&bin_dir_of(project, location), &command);
-                    }
+                for (command, _) in package_bins(&directory, &options.actual.nodes[location]) {
+                    unlink_bin(&bin_dir_of(project, location), &command);
                 }
                 remove_path(&directory);
                 report.removed += 1;

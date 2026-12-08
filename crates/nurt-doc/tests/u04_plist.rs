@@ -6,7 +6,7 @@
 // Responsibility:   Property lists: identity of every corpus file, reading compared with the `plist` crate, round trips of binary lists and changes of single values.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Property lists: identity of every corpus file, XML read as the `plist`
@@ -23,7 +23,7 @@
 // Helper functions of the tests report failures by unwrapping and
 // panicking, as the test functions themselves do.
 #![allow(clippy::unwrap_used, clippy::panic)]
-#![allow(clippy::indexing_slicing)]
+
 use std::path::{Path, PathBuf};
 
 use nurt_contracts::keypath::{KeyPath, KeySegment};

@@ -6,7 +6,7 @@
 // Responsibility:   Incremental content digests and the SHA-256 content hash of the entity tags and the journal.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.2, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Content digests.
@@ -236,7 +236,7 @@ impl Hasher {
         let algorithm = self.algorithm();
         let mut bytes = [0_u8; MAX_DIGEST_SIZE];
         let size = algorithm.digest_size();
-        let (output, _) = bytes.split_at_mut(size.min(MAX_DIGEST_SIZE));
+        let output = &mut bytes[..size];
         match self.state {
             State::Sha256(state) => output.copy_from_slice(&state.finalize()),
             State::Sha512(state) => output.copy_from_slice(&state.finalize()),
@@ -289,9 +289,7 @@ impl Digest {
     /// The digest bytes.
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
-        self.bytes
-            .get(..self.algorithm.digest_size())
-            .unwrap_or(&self.bytes)
+        &self.bytes[..self.algorithm.digest_size()]
     }
 
     /// The digest in lower-case hexadecimal digits, without the algorithm
@@ -392,7 +390,7 @@ fn read_chunks<R: Read>(mut reader: R, mut sink: impl FnMut(&[u8])) -> io::Resul
         match reader.read(&mut buffer) {
             Ok(0) => return Ok(total),
             Ok(read) => {
-                sink(buffer.get(..read).unwrap_or_default());
+                sink(&buffer[..read]);
                 total += read as u64;
             }
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}

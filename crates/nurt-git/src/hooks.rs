@@ -6,7 +6,7 @@
 // Responsibility:   Repository hooks run as user programs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repository hooks run as user programs.
@@ -249,10 +249,7 @@ impl HookRun {
         };
         let stderr = String::from_utf8_lossy(&self.outcome.stderr);
         let lines: Vec<&str> = stderr.lines().collect();
-        for line in lines
-            .get(lines.len().saturating_sub(ERROR_SAMPLE_LINES)..)
-            .unwrap_or_default()
-        {
+        for line in &lines[lines.len().saturating_sub(ERROR_SAMPLE_LINES)..] {
             error = error.with_sample(*line);
         }
         if let Some(fix) = fix {

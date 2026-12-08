@@ -6,7 +6,7 @@
 // Responsibility:   ES module resolution: ESM_RESOLVE, PACKAGE_RESOLVE, format determination.
 // Dependencies:     url, crate::resolver, crate::exports, crate::cjs
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! ES module resolution.
@@ -53,10 +53,14 @@ struct PackageLocation {
 
 /// `true` for `/x`, `.`, `./x`, `..` and `../x`.
 fn is_relative_specifier(specifier: &str) -> bool {
-    matches!(
-        specifier.as_bytes(),
-        [b'.'] | [b'.', b'/', ..] | [b'.', b'.'] | [b'.', b'.', b'/', ..]
-    )
+    let bytes = specifier.as_bytes();
+    if bytes.first() != Some(&b'.') {
+        return false;
+    }
+    if bytes.len() == 1 || bytes[1] == b'/' {
+        return true;
+    }
+    bytes[1] == b'.' && (bytes.len() == 2 || bytes[2] == b'/')
 }
 
 fn should_be_treated_as_relative_or_absolute_path(specifier: &str) -> bool {
@@ -81,10 +85,10 @@ pub(crate) fn has_encoded_separator(pathname: &str) -> bool {
 fn url_extension(pathname: &str) -> &str {
     let bytes = pathname.as_bytes();
     for index in (1..bytes.len()).rev() {
-        match bytes.get(index) {
-            Some(b'/') => return "",
-            Some(b'.') => {
-                return if bytes.get(index - 1) == Some(&b'/') {
+        match bytes[index] {
+            b'/' => return "",
+            b'.' => {
+                return if bytes[index - 1] == b'/' {
                     ""
                 } else {
                     &pathname[index..]
@@ -694,7 +698,7 @@ fn posix_relative(from: &str, to: &str) -> String {
         .take_while(|(a, b)| a == b)
         .count();
     let mut parts: Vec<&str> = vec![".."; from_parts.len() - common];
-    parts.extend_from_slice(to_parts.get(common..).unwrap_or_default());
+    parts.extend_from_slice(&to_parts[common..]);
     parts.join("/")
 }
 

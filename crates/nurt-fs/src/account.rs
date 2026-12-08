@@ -561,8 +561,7 @@ impl AccountFs {
             if read == 0 {
                 break;
             }
-            let chunk = block.get(..read).unwrap_or_default();
-            self.write_as_account(dst, &mut *to, chunk)?;
+            self.write_as_account(dst, &mut *to, &block[..read])?;
             total += read as u64;
         }
         self.sync_as_account(dst, &mut *to)?;
@@ -908,7 +907,7 @@ impl Fs for AccountFs {
             loop {
                 match handle.read(&mut buffer) {
                     Ok(0) => break,
-                    Ok(read) => hasher.update(buffer.get(..read).unwrap_or_default()),
+                    Ok(read) => hasher.update(&buffer[..read]),
                     Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
                     Err(error) => return Err(io_error(&error, "content_hash", path.as_path())),
                 }

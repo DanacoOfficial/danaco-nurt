@@ -67,12 +67,13 @@ fn parse_read_options<'a>(
         }
         let chars: Vec<char> = letters.chars().collect();
         let mut position = 0;
-        while let Some(&letter) = chars.get(position) {
+        while position < chars.len() {
+            let letter = chars[position];
             position += 1;
             let needs_value = matches!(letter, 'a' | 'd' | 'i' | 'n' | 'N' | 'p' | 't' | 'u');
             let value = if needs_value {
                 if position < chars.len() {
-                    let rest: String = chars.get(position..).unwrap_or_default().iter().collect();
+                    let rest: String = chars[position..].iter().collect();
                     position = chars.len();
                     Some(rest)
                 } else {
@@ -135,10 +136,7 @@ fn parse_read_options<'a>(
         }
         index += 1;
     }
-    Ok((
-        options,
-        args.get(index.min(args.len())..).unwrap_or_default(),
-    ))
+    Ok((options, &args[index.min(args.len())..]))
 }
 
 /// Reads one record. Returns the units, whether the delimiter ended the
@@ -208,19 +206,9 @@ fn read_record(options: &ReadOptions) -> (Vec<Unit>, bool, bool) {
 fn split_fields(units: &[Unit], ifs: &str, count: usize) -> Vec<String> {
     let is_space = |c: char| matches!(c, ' ' | '\t' | '\n') && ifs.contains(c);
     let is_other = |c: char| ifs.contains(c) && !matches!(c, ' ' | '\t' | '\n');
-    let is_unquoted_space = |at: usize| {
-        units
-            .get(at)
-            .is_some_and(|&(c, quoted)| is_space(c) && !quoted)
-    };
-    let is_unquoted_other = |at: usize| {
-        units
-            .get(at)
-            .is_some_and(|&(c, quoted)| is_other(c) && !quoted)
-    };
     let mut fields = Vec::new();
     let mut pos = 0;
-    while is_unquoted_space(pos) {
+    while pos < units.len() && is_space(units[pos].0) && !units[pos].1 {
         pos += 1;
     }
     while fields.len() + 1 < count {
@@ -228,7 +216,8 @@ fn split_fields(units: &[Unit], ifs: &str, count: usize) -> Vec<String> {
             break;
         }
         let mut field = String::new();
-        while let Some(&(c, quoted)) = units.get(pos) {
+        while pos < units.len() {
+            let (c, quoted) = units[pos];
             if !quoted && (is_space(c) || is_other(c)) {
                 break;
             }
@@ -239,43 +228,39 @@ fn split_fields(units: &[Unit], ifs: &str, count: usize) -> Vec<String> {
         if pos >= units.len() {
             return fields;
         }
-        while is_unquoted_space(pos) {
+        while pos < units.len() && is_space(units[pos].0) && !units[pos].1 {
             pos += 1;
         }
-        if is_unquoted_other(pos) {
+        if pos < units.len() && is_other(units[pos].0) && !units[pos].1 {
             pos += 1;
-            while is_unquoted_space(pos) {
+            while pos < units.len() && is_space(units[pos].0) && !units[pos].1 {
                 pos += 1;
             }
         }
     }
     if pos < units.len() || fields.len() + 1 == count {
         let mut end = units.len();
-        while end > pos && is_unquoted_space(end - 1) {
+        while end > pos && is_space(units[end - 1].0) && !units[end - 1].1 {
             end -= 1;
         }
         // A single delimiter that ends the remainder is dropped; with more
         // delimiters in it the remainder stays as it is.
-        let delimiters = units
-            .get(pos..end)
-            .unwrap_or_default()
+        let delimiters = units[pos..end]
             .iter()
             .filter(|(c, quoted)| !quoted && is_other(*c))
             .count();
-        if count != usize::MAX && delimiters == 1 && end > pos && is_unquoted_other(end - 1) {
+        if count != usize::MAX
+            && delimiters == 1
+            && end > pos
+            && !units[end - 1].1
+            && is_other(units[end - 1].0)
+        {
             end -= 1;
-            while end > pos && is_unquoted_space(end - 1) {
+            while end > pos && is_space(units[end - 1].0) && !units[end - 1].1 {
                 end -= 1;
             }
         }
-        fields.push(
-            units
-                .get(pos..end)
-                .unwrap_or_default()
-                .iter()
-                .map(|(c, _)| *c)
-                .collect(),
-        );
+        fields.push(units[pos..end].iter().map(|(c, _)| *c).collect());
     }
     fields
 }
@@ -505,25 +490,25 @@ pub(crate) fn getopts(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
     {
         return Ok(invalid_option(shell, name, option));
     }
-    let [optstring, variable_name, params_rest @ ..] = args else {
+    if args.len() < 2 {
         if shell.state.dialect == Dialect::Bash {
             print_usage(shell, name);
         } else {
             shell.builtin_error(name, "usage: getopts optstring name [arg ...]");
         }
         return Ok(2);
-    };
-    if !is_valid_reference(variable_name) {
-        shell.builtin_error(name, &format!("`{variable_name}': not a valid identifier"));
+    }
+    if !is_valid_reference(&args[1]) {
+        shell.builtin_error(name, &format!("`{}': not a valid identifier", args[1]));
         return Ok(1);
     }
-    let silent = optstring.starts_with(':');
+    let silent = args[0].starts_with(':');
     // `OPTERR=0` turns the messages off.
     let opterr_off = shell.state.vars.get_scalar("OPTERR").as_deref() == Some("0");
-    let spec: String = optstring.trim_start_matches(':').to_owned();
-    let variable = variable_name.clone();
-    let params: Vec<String> = if !params_rest.is_empty() {
-        params_rest.to_vec()
+    let spec: String = args[0].trim_start_matches(':').to_owned();
+    let variable = args[1].clone();
+    let params: Vec<String> = if args.len() > 2 {
+        args[2..].to_vec()
     } else {
         shell.state.positional.clone()
     };
@@ -558,10 +543,7 @@ pub(crate) fn getopts(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
         position = 1;
     }
     let chars: Vec<char> = argument.chars().collect();
-    let Some(&option) = chars.get(position) else {
-        finish(shell, optind, 0, "?")?;
-        return Ok(1);
-    };
+    let option = chars[position];
     let next = position + 1;
     let found = if option == ':' {
         None
@@ -594,7 +576,7 @@ pub(crate) fn getopts(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
         return finish(shell, new_optind, new_position, &option.to_string());
     }
     if next < chars.len() {
-        let value: String = chars.get(next..).unwrap_or_default().iter().collect();
+        let value: String = chars[next..].iter().collect();
         let _ = shell.state.vars.set_scalar("OPTARG", value);
         return finish(shell, optind + 1, 0, &option.to_string());
     }

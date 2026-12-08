@@ -6,7 +6,7 @@
 // Responsibility:   Text forms of command signatures, written in variant A of the syntax.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text forms of command signatures, written in variant A of the syntax.
@@ -131,14 +131,6 @@ const KEY_PARAMS: &[(&str, &[&str])] = &[
 /// after the other, and the rest in catalog order.
 #[must_use]
 pub fn priority_params(spec: &StageSpec) -> (Vec<&ParamSpec>, usize) {
-    fn is_used(used: &[bool], index: usize) -> bool {
-        used.get(index).copied().unwrap_or(false)
-    }
-    fn mark_used(used: &mut [bool], index: usize) {
-        if let Some(slot) = used.get_mut(index) {
-            *slot = true;
-        }
-    }
     let named: Vec<&ParamSpec> = named_params(spec).collect();
     let mut order: Vec<usize> = Vec::with_capacity(named.len());
     let mut used = vec![false; named.len()];
@@ -149,27 +141,27 @@ pub fn priority_params(spec: &StageSpec) -> (Vec<&ParamSpec>, usize) {
     for key in keys {
         if let Some(index) = named.iter().position(|param| param.name == *key) {
             order.push(index);
-            mark_used(&mut used, index);
+            used[index] = true;
         }
     }
     let forced = order.len();
     for (index, param) in named.iter().enumerate() {
-        if !is_used(&used, index) && param.required && param.exclusive_group.is_none() {
+        if !used[index] && param.required && param.exclusive_group.is_none() {
             order.push(index);
-            mark_used(&mut used, index);
+            used[index] = true;
         }
     }
     for (index, param) in named.iter().enumerate() {
         let Some(group) = param.exclusive_group.as_deref() else {
             continue;
         };
-        if is_used(&used, index) {
+        if used[index] {
             continue;
         }
         for (member, other) in named.iter().enumerate() {
-            if !is_used(&used, member) && other.exclusive_group.as_deref() == Some(group) {
+            if !used[member] && other.exclusive_group.as_deref() == Some(group) {
                 order.push(member);
-                mark_used(&mut used, member);
+                used[member] = true;
             }
         }
     }
@@ -179,10 +171,7 @@ pub fn priority_params(spec: &StageSpec) -> (Vec<&ParamSpec>, usize) {
         }
     }
     (
-        order
-            .into_iter()
-            .filter_map(|index| named.get(index).copied())
-            .collect(),
+        order.into_iter().map(|index| named[index]).collect(),
         forced,
     )
 }
@@ -197,12 +186,8 @@ pub fn short(spec: &StageSpec, named_limit: usize) -> String {
     let mut shown = named_limit.max(forced).min(ordered.len());
     while shown > 0 && shown < ordered.len() {
         match (
-            ordered
-                .get(shown - 1)
-                .and_then(|param| param.exclusive_group.as_deref()),
-            ordered
-                .get(shown)
-                .and_then(|param| param.exclusive_group.as_deref()),
+            ordered[shown - 1].exclusive_group.as_deref(),
+            ordered[shown].exclusive_group.as_deref(),
         ) {
             (Some(last), Some(next)) if last == next => shown += 1,
             _ => break,

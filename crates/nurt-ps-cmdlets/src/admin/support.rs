@@ -6,7 +6,7 @@
 // Responsibility:   Shared building blocks of the administration cmdlets: declaration, parameters, Nurt programs and records.
 // Dependencies:     nurt_ps_runtime, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Shared building blocks of the administration cmdlets.
@@ -700,12 +700,11 @@ pub(crate) fn wildcard(pattern: &str, text: &str) -> bool {
     let (mut p, mut t) = (0usize, 0usize);
     let mut star: Option<usize> = None;
     let mut mark = 0usize;
-    while let Some(&current) = text.get(t) {
-        let expected = pattern.get(p).copied();
-        if expected.is_some_and(|wanted| wanted == '?' || wanted == current) {
+    while t < text.len() {
+        if p < pattern.len() && (pattern[p] == '?' || pattern[p] == text[t]) {
             p += 1;
             t += 1;
-        } else if expected == Some('*') {
+        } else if p < pattern.len() && pattern[p] == '*' {
             star = Some(p);
             mark = t;
             p += 1;
@@ -717,7 +716,7 @@ pub(crate) fn wildcard(pattern: &str, text: &str) -> bool {
             return false;
         }
     }
-    while pattern.get(p) == Some(&'*') {
+    while p < pattern.len() && pattern[p] == '*' {
         p += 1;
     }
     p == pattern.len()
@@ -1072,10 +1071,10 @@ pub(crate) fn duration_seconds(value: &Value) -> Option<i64> {
                 _ => (0, trimmed),
             };
             let parts: Vec<&str> = clock.split(':').collect();
-            if let [hours, minutes, seconds] = parts.as_slice() {
-                let hours = hours.parse::<i64>().ok()?;
-                let minutes = minutes.parse::<i64>().ok()?;
-                let seconds = seconds.parse::<i64>().ok()?;
+            if parts.len() == 3 {
+                let hours = parts[0].parse::<i64>().ok()?;
+                let minutes = parts[1].parse::<i64>().ok()?;
+                let seconds = parts[2].parse::<i64>().ok()?;
                 return Some(days * 86_400 + hours * 3_600 + minutes * 60 + seconds);
             }
             trimmed.parse::<i64>().ok()

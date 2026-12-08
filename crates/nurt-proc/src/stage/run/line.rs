@@ -6,7 +6,7 @@
 // Responsibility:   The line form of `run`: programs, pipes and redirections written as one text and run without a shell.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The line form of `run`: `run line: "git log | grep fix | wc -l"`.
@@ -149,7 +149,8 @@ fn tokens(text: &str) -> Result<Vec<Token>> {
     let chars: Vec<char> = text.chars().collect();
     let mut tokens = Vec::new();
     let mut index = 0;
-    while let Some(&c) = chars.get(index) {
+    while index < chars.len() {
+        let c = chars[index];
         if c.is_whitespace() {
             index += 1;
             continue;
@@ -224,16 +225,10 @@ fn word(chars: &[char], start: usize) -> Result<(String, usize)> {
                             index += 1;
                             break;
                         }
-                        Some('\\') => match chars.get(index + 1) {
-                            Some(&escaped) if escaped == '"' || escaped == '\\' => {
-                                text.push(escaped);
-                                index += 2;
-                            }
-                            _ => {
-                                text.push('\\');
-                                index += 1;
-                            }
-                        },
+                        Some('\\') if matches!(chars.get(index + 1), Some('"' | '\\')) => {
+                            text.push(chars[index + 1]);
+                            index += 2;
+                        }
                         Some(&inner) if inner == '$' || inner == '`' => {
                             return Err(unexpanded(inner));
                         }

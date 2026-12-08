@@ -6,7 +6,7 @@
 // Responsibility:   Evaluation of expressions and assignment targets.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Evaluation of expressions.
@@ -140,8 +140,9 @@ impl Interp {
     /// The value of a statement used as an expression.
     pub(crate) fn statement_value(&mut self, statement: &StatementAst) -> R<Value> {
         if let StatementAst::Pipeline(PipelineBaseAst::Pipeline(pipeline)) = statement
-            && let [CommandBaseAst::Expression(element)] = pipeline.pipeline_elements.as_slice()
+            && pipeline.pipeline_elements.len() == 1
             && !pipeline.background
+            && let CommandBaseAst::Expression(element) = &pipeline.pipeline_elements[0]
             && element.redirections.is_empty()
         {
             return self.eval_expr(&element.expression);
@@ -156,8 +157,9 @@ impl Interp {
             return self.exec_assignment(assignment);
         }
         if let PipelineBaseAst::Pipeline(inner) = pipeline
-            && let [CommandBaseAst::Expression(element)] = inner.pipeline_elements.as_slice()
+            && inner.pipeline_elements.len() == 1
             && !inner.background
+            && let CommandBaseAst::Expression(element) = &inner.pipeline_elements[0]
             && element.redirections.is_empty()
         {
             return self.eval_expr(&element.expression);
@@ -666,7 +668,7 @@ impl Interp {
             let count = targets.elements.len();
             for (index, target) in targets.elements.iter().enumerate() {
                 let item = if index + 1 == count && items.len() > count {
-                    Value::array(items.get(index..).unwrap_or_default().to_vec())
+                    Value::array(items[index..].to_vec())
                 } else {
                     items.get(index).cloned().unwrap_or(Value::Null)
                 };

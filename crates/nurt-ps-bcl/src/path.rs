@@ -6,7 +6,7 @@
 // Responsibility:   System.IO.Path with the separators of the platform.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.IO.Path`.
@@ -18,7 +18,7 @@
 use nurt_ps_runtime::context::{CallContext, Platform};
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::{Value, arg};
+use nurt_ps_runtime::value::Value;
 
 use crate::base::{BclType, MemberResult, Module, defs};
 use crate::util::{arg_null, char_array, no_overload, random_fill, text_arg, value_list};
@@ -48,19 +48,14 @@ impl Rules {
     fn root_len(self, path: &str) -> usize {
         let chars: Vec<char> = path.chars().collect();
         if self.windows {
-            if let [drive, ':', after @ ..] = chars.as_slice()
-                && drive.is_ascii_alphabetic()
-            {
-                return if after.first().is_some_and(|c| self.is_sep(*c)) {
+            if chars.len() >= 2 && chars[1] == ':' && chars[0].is_ascii_alphabetic() {
+                return if chars.len() >= 3 && self.is_sep(chars[2]) {
                     3
                 } else {
                     2
                 };
             }
-            if let [first, second, ..] = chars.as_slice()
-                && self.is_sep(*first)
-                && self.is_sep(*second)
-            {
+            if chars.len() >= 2 && self.is_sep(chars[0]) && self.is_sep(chars[1]) {
                 let mut seen = 0;
                 for (i, c) in chars.iter().enumerate().skip(2) {
                     if self.is_sep(*c) {
@@ -83,11 +78,8 @@ impl Rules {
     pub(crate) fn is_fully_qualified(self, path: &str) -> bool {
         if self.windows {
             let chars: Vec<char> = path.chars().collect();
-            matches!(chars.as_slice(), [_, ':', third, ..] if self.is_sep(*third))
-                || matches!(
-                    chars.as_slice(),
-                    [first, second, ..] if self.is_sep(*first) && self.is_sep(*second)
-                )
+            (chars.len() >= 3 && chars[1] == ':' && self.is_sep(chars[2]))
+                || (chars.len() >= 2 && self.is_sep(chars[0]) && self.is_sep(chars[1]))
         } else {
             path.starts_with('/')
         }
@@ -131,23 +123,17 @@ pub(crate) fn directory_name(rules: Rules, path: &str) -> Option<String> {
     }
     let chars: Vec<char> = path.chars().collect();
     let mut end = chars.len();
-    while end > root && chars.get(end - 1).is_some_and(|c| !rules.is_sep(*c)) {
+    while end > root && !rules.is_sep(chars[end - 1]) {
         end -= 1;
     }
     let mut cut = end;
-    while cut > root && chars.get(cut - 1).is_some_and(|c| rules.is_sep(*c)) {
+    while cut > root && rules.is_sep(chars[cut - 1]) {
         cut -= 1;
     }
     if cut < root {
         cut = root;
     }
-    Some(
-        chars
-            .get(..cut.max(root))
-            .unwrap_or_default()
-            .iter()
-            .collect(),
-    )
+    Some(chars[..cut.max(root)].iter().collect())
 }
 
 /// `Path.Combine` of two parts.
@@ -174,11 +160,11 @@ pub(crate) fn combine2(rules: Rules, left: &str, right: &str) -> String {
 pub(crate) fn normalize(rules: Rules, path: &str) -> String {
     let root_len = rules.root_len(path);
     let chars: Vec<char> = path.chars().collect();
-    let mut root: String = chars.get(..root_len).unwrap_or_default().iter().collect();
+    let mut root: String = chars[..root_len].iter().collect();
     if rules.windows {
         root = root.replace('/', "\\");
     }
-    let rest: String = chars.get(root_len..).unwrap_or_default().iter().collect();
+    let rest: String = chars[root_len..].iter().collect();
     let mut parts: Vec<&str> = Vec::new();
     for segment in rest.split(|c| rules.is_sep(c)) {
         match segment {
@@ -225,16 +211,14 @@ fn relative(rules: Rules, from: &str, to: &str) -> String {
         }
     };
     let mut common = 0;
-    while let (Some(x), Some(y)) = (a.get(common), b.get(common))
-        && eq(x, y)
-    {
+    while common < a.len() && common < b.len() && eq(&a[common], &b[common]) {
         common += 1;
     }
     let mut parts: Vec<String> = Vec::new();
     for _ in common..a.len() {
         parts.push("..".to_owned());
     }
-    parts.extend(b.get(common..).unwrap_or_default().iter().cloned());
+    parts.extend(b[common..].iter().cloned());
     if parts.is_empty() {
         ".".to_owned()
     } else {
@@ -267,11 +251,7 @@ fn random_name() -> String {
     let alphabet = b"abcdefghijklmnopqrstuvwxyz012345";
     let mut text: String = bytes
         .iter()
-        .map(|b| {
-            alphabet
-                .get(usize::from(b & 31))
-                .map_or('a', |c| char::from(*c))
-        })
+        .map(|b| char::from(alphabet[usize::from(b & 31)]))
         .collect();
     text.insert(8, '.');
     text
@@ -342,7 +322,7 @@ impl Module for PathModule {
                     return Err(no_overload(name, 0));
                 }
                 let parts: Vec<Value> = if args.len() == 1 {
-                    value_list(cx, &arg(args, 0))
+                    value_list(cx, &args[0])
                 } else {
                     args.to_vec()
                 };
@@ -446,15 +426,14 @@ impl Module for PathModule {
                 if args.len() != 2 {
                     return Err(no_overload("ChangeExtension", args.len()));
                 }
-                let (subject, extension) = (arg(args, 0), arg(args, 1));
-                if subject.is_null() {
+                if args[0].is_null() {
                     return Ok(Some(Value::Null));
                 }
-                let path = path_arg(cx, &subject, "path")?;
-                let ext = if extension.is_null() {
+                let path = path_arg(cx, &args[0], "path")?;
+                let ext = if args[1].is_null() {
                     None
                 } else {
-                    Some(text_arg(cx, &extension))
+                    Some(text_arg(cx, &args[1]))
                 };
                 let file = file_name(rules, &path);
                 let cut = match file.rfind('.') {
@@ -474,8 +453,8 @@ impl Module for PathModule {
                     return Err(no_overload("GetRelativePath", args.len()));
                 }
                 let base = cx.process_directory().to_string_lossy().into_owned();
-                let from = full_path(rules, &path_arg(cx, &arg(args, 0), "relativeTo")?, &base);
-                let to = full_path(rules, &path_arg(cx, &arg(args, 1), "path")?, &base);
+                let from = full_path(rules, &path_arg(cx, &args[0], "relativeTo")?, &base);
+                let to = full_path(rules, &path_arg(cx, &args[1], "path")?, &base);
                 Ok(Some(Value::string(relative(rules, &from, &to))))
             }
             "getrandomfilename" => Ok(Some(Value::string(random_name()))),

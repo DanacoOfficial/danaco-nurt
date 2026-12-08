@@ -6,7 +6,7 @@
 // Responsibility:   Property lists in XML, binary and ASCII form.
 // Dependencies:     handle, nurt_contracts, plan, value
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Property lists in XML, binary and ASCII form.
@@ -140,7 +140,7 @@ impl PlistKind {
             .iter()
             .position(|byte| !byte.is_ascii_whitespace())
             .unwrap_or(text.len());
-        let rest = text.get(start..).unwrap_or_default();
+        let rest = &text[start..];
         if rest.starts_with(b"<?") || rest.starts_with(b"<!") || rest.starts_with(b"<plist") {
             Self::Xml
         } else {
@@ -168,9 +168,7 @@ pub fn sniff(content: &[u8]) -> Option<PlistKind> {
     if content.starts_with(binary::SIGNATURE_PREFIX) {
         return Some(PlistKind::Binary);
     }
-    let head = content
-        .get(..content.len().min(SNIFF_BYTES))
-        .unwrap_or_default();
+    let head = &content[..content.len().min(SNIFF_BYTES)];
     let marked = contains(head, b"<!DOCTYPE plist") || contains(head, b"<plist");
     marked.then_some(PlistKind::Xml)
 }
@@ -214,11 +212,11 @@ impl PlistChange {
         let mut out = Vec::with_capacity(source.len());
         let mut position = 0;
         for edit in &self.edits {
-            out.extend_from_slice(source.get(position..edit.range.start).unwrap_or_default());
+            out.extend_from_slice(&source[position..edit.range.start]);
             out.extend_from_slice(&edit.replacement);
             position = edit.range.end;
         }
-        out.extend_from_slice(source.get(position..).unwrap_or_default());
+        out.extend_from_slice(&source[position..]);
         out
     }
 }
@@ -419,7 +417,7 @@ impl PlistDocument {
             if !planned.removes.contains(&path) {
                 planned.removes.push(path);
             }
-            let container = self.tree.node(*node).parent.unwrap_or(*node);
+            let container = self.tree[*node].parent.unwrap_or(*node);
             planned.targets.push(self.target(container));
         }
         planned.change = match &self.form {
@@ -477,7 +475,7 @@ impl PlistDocument {
         match &self.form {
             Form::Ascii(syntax) => syntax.stored(self.text()?, &self.tree, node, value),
             Form::Xml(_) | Form::Binary(_) => {
-                let hint = node.map_or(Hint::Other, |node| hint_of(self.tree.node(node)));
+                let hint = node.map_or(Hint::Other, |node| hint_of(&self.tree[node]));
                 Ok(value::to_value(&value::from_value(value, hint)?))
             }
         }
@@ -488,7 +486,7 @@ impl PlistDocument {
     fn target(&self, node: NodeId) -> Span {
         match self.form {
             Form::Binary(_) => Span::new(0, self.source.len()),
-            Form::Xml(_) | Form::Ascii(_) => self.tree.node(node).value_span,
+            Form::Xml(_) | Form::Ascii(_) => self.tree[node].value_span,
         }
     }
 
@@ -528,7 +526,7 @@ impl PlistDocument {
     }
 
     fn item(&self, node: NodeId, key: KeyPath) -> DocItem {
-        let doc_node = self.tree.node(node);
+        let doc_node = &self.tree[node];
         let span = (self.kind != PlistKind::Binary)
             .then(|| self.tree.text_span(&self.source, doc_node.value_span));
         DocItem {

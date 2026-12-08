@@ -49,7 +49,7 @@ impl Parser {
     /// continuations that it holds.
     pub(super) fn raw_text(&self, start: usize) -> String {
         let end = self.pos.min(self.src.len());
-        let text = self.text_range(start.min(end), end);
+        let text: String = self.src[start.min(end)..end].iter().collect();
         text.replace("\\\n", "")
     }
 
@@ -429,7 +429,7 @@ impl Parser {
                 if self.peek_at(2) == Some('(')
                     && let Some(end) = self.scan_double_paren(self.pos + 3)
                 {
-                    let text = self.text_range(self.pos + 3, end);
+                    let text: String = self.src[self.pos + 3..end].iter().collect();
                     self.jump(end + 2);
                     let expression = self.sub_word(&text)?;
                     parts.push(WordPart::Arith(expression));
@@ -470,7 +470,7 @@ impl Parser {
                         let Some(end) = self.scan_brace_end(start + 2) else {
                             return Err(self.quote_error('}', start_line));
                         };
-                        let text = self.text_range(start, end + 1);
+                        let text: String = self.src[start..=end].iter().collect();
                         self.pos = start;
                         self.line = start_line;
                         self.jump(end + 1);
@@ -501,7 +501,7 @@ impl Parser {
                 match end {
                     Some(end) => {
                         flush(parts, literal);
-                        let text = self.text_range(self.pos + 2, end);
+                        let text: String = self.src[self.pos + 2..end].iter().collect();
                         self.jump(end + 1);
                         let expression = self.sub_word(&text)?;
                         parts.push(WordPart::Arith(expression));

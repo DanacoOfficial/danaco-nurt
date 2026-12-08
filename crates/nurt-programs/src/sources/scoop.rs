@@ -6,7 +6,7 @@
 // Responsibility:   Scoop applications and shims.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Scoop applications and shims.
@@ -176,11 +176,7 @@ pub fn shim_application(text: &str) -> Option<String> {
     let (_, value) = line.split_once('=')?;
     let path = value.trim().trim_matches('"');
     let parts: Vec<&str> = path.split(['\\', '/']).collect();
-    let is_apps = |index: &usize| {
-        parts
-            .get(*index)
-            .is_some_and(|part| part.eq_ignore_ascii_case("apps"))
-    };
+    let is_apps = |index: &usize| parts[*index].eq_ignore_ascii_case("apps");
     // The root of the installation may itself contain a directory `apps`
     // (`D:\apps\scoop`): the one that holds applications is followed by the
     // application and `current`, otherwise it is the last one.

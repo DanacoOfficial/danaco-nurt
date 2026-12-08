@@ -6,7 +6,7 @@
 // Responsibility:   Revisions to merge and the names merge messages give them.
 // Dependencies:     bstr, gix_hash, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Revisions to merge and the names merge messages give them.
@@ -178,7 +178,7 @@ pub(crate) fn suppressed_destinations(repo: &gix::Repository) -> Vec<String> {
         .iter()
         .rposition(String::is_empty)
         .map_or(0, |at| at + 1);
-    values.get(start..).unwrap_or_default().to_vec()
+    values[start..].to_vec()
 }
 
 /// Comment character of commit messages (`core.commentChar`); `auto` and

@@ -6,7 +6,7 @@
 // Responsibility:   Commands that produce or consume text and records around the table entries.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commands that produce or consume text and records around the table
@@ -538,9 +538,7 @@ fn echo(words: &[(String, Span)]) -> String {
         }
         start += 1;
     }
-    let joined = words
-        .get(start..)
-        .unwrap_or_default()
+    let joined = words[start..]
         .iter()
         .map(|(word, _)| word.as_str())
         .collect::<Vec<_>>()
@@ -633,7 +631,7 @@ fn here_document(
     input: Option<&str>,
     options: &RunOptions,
 ) -> Result<Variants, Error> {
-    let is_cat = matches!(simple.words.as_slice(), [only] if only.value.raw == "cat");
+    let is_cat = simple.words.len() == 1 && simple.words[0].value.raw == "cat";
     let body = here_text(session, doc)?;
     if !is_cat {
         return here_input(session, simple, body, input, options);
@@ -721,7 +719,7 @@ fn assertion(
     words: &[Located<Word>],
 ) -> Result<Piece, Error> {
     let mut words: Vec<&Located<Word>> = words.iter().collect();
-    if entry.words.first().map(String::as_str) == Some("[") {
+    if entry.words[0] == "[" {
         if words.last().is_none_or(|word| word.value.raw != "]") {
             return Err(session.error(
                 ErrorCode::Uncorrectable,
@@ -783,11 +781,7 @@ pub(crate) fn guard(
     test_command: &Simple,
     next: &syntax::Pipe,
 ) -> Result<Variants, Error> {
-    let name = test_command
-        .words
-        .first()
-        .map(|word| word.value.raw.clone())
-        .unwrap_or_default();
+    let name = test_command.words[0].value.raw.clone();
     let Some(entry) = session.table.command(&[name]) else {
         return Err(session.error(
             ErrorCode::Uncorrectable,
@@ -796,12 +790,7 @@ pub(crate) fn guard(
             &[],
         ));
     };
-    let checked = assertion(
-        session,
-        entry,
-        test_command,
-        test_command.words.get(1..).unwrap_or_default(),
-    )?;
+    let checked = assertion(session, entry, test_command, &test_command.words[1..])?;
     let command = session.pipe(next, &RunOptions::default())?;
     let tested = checked
         .stages
@@ -827,8 +816,8 @@ pub(crate) fn guard(
                 return None;
             };
             let same = matches!(
-                (stage.args.get(*only).map(|arg| &arg.value), &tested),
-                (Some(Expr::Text { v: a, .. }), Some(Expr::Text { v: b, .. })) if a == b
+                (&stage.args[*only].value, &tested),
+                (Expr::Text { v: a, .. }, Some(Expr::Text { v: b, .. })) if a == b
             );
             same.then(|| {
                 let mut stage = stage.clone();
@@ -1122,7 +1111,7 @@ pub(crate) fn xargs(
     simple: &Simple,
     previous: Variants,
 ) -> Result<Variants, Error> {
-    let mut words = simple.words.get(1..).unwrap_or_default();
+    let mut words = &simple.words[1..];
     let mut null = false;
     let mut batching = Batching::default();
     while let Some(first) = words.first() {
@@ -1152,7 +1141,7 @@ pub(crate) fn xargs(
                 } else {
                     batching.batch = Some(count);
                 }
-                words = words.get(used.min(words.len())..).unwrap_or_default();
+                words = &words[used.min(words.len())..];
                 continue;
             }
             flag if flag.starts_with('-') => {
@@ -1160,7 +1149,7 @@ pub(crate) fn xargs(
             }
             _ => break,
         }
-        words = words.get(1..).unwrap_or_default();
+        words = &words[1..];
     }
     let appends_to_target = matches!(
         words.first().map(|word| word.value.raw.as_str()),
@@ -1238,7 +1227,7 @@ fn batched_run(
         return Ok(None);
     }
     let mut run = session.run_program(simple, words, None)?;
-    let Some(stage) = run.primary_mut().and_then(|piece| piece.stages.first_mut()) else {
+    let Some(stage) = run.primary_mut().stages.first_mut() else {
         return Ok(None);
     };
     for (name, count) in [("batch", batching.batch), ("parallel", batching.parallel)] {
@@ -1346,7 +1335,8 @@ pub(crate) fn apply_to_entries(
     };
     if let Some(Expr::List { items, .. }) = run
         .primary_mut()
-        .and_then(|piece| piece.stages.first_mut())
+        .stages
+        .first_mut()
         .and_then(|stage| stage.args.first_mut())
         .map(|arg| &mut arg.value)
     {
@@ -1447,7 +1437,7 @@ fn tee_files(
 ) -> Result<(&'static str, Vec<Located<Word>>), Error> {
     let mut mode = "overwrite";
     let mut files = Vec::new();
-    for word in simple.words.iter().skip(1) {
+    for word in &simple.words[1..] {
         match word.value.raw.as_str() {
             "-a" | "--append" => mode = "append",
             flag if flag.starts_with('-') => {
@@ -1524,16 +1514,13 @@ pub(crate) fn at(
         ));
     }
     let action = session.nested_words(simple, command, None, &RunOptions::default())?;
-    let head = command.first();
-    let label = head
-        .and_then(|word| word.value.literal())
-        .unwrap_or_default();
+    let label = command[0].value.literal().unwrap_or_default();
     let stage = Stage {
         name: "schedule.create".to_owned(),
         args: vec![
             positional(Expr::Text {
                 v: label,
-                span: head.map(|word| word.span),
+                span: Some(command[0].span),
             }),
             named(
                 "at",

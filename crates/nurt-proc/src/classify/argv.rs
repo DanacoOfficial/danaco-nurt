@@ -6,7 +6,7 @@
 // Responsibility:   Splitting of a command line into the programs it starts: the program itself and every program started through a wrapper (`sudo`, `env`, `npx`).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Splitting of a command line into the programs it starts: the program
@@ -49,7 +49,10 @@ pub(super) fn program_name(word: &str) -> String {
 fn is_windows_path(word: &str) -> bool {
     let bytes = word.as_bytes();
     word.starts_with("\\\\")
-        || matches!(bytes, [letter, b':', b'\\' | b'/', ..] if letter.is_ascii_alphabetic())
+        || (bytes.len() >= 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && matches!(bytes[2], b'\\' | b'/'))
 }
 
 /// Whether `arg` is an environment assignment `NAME=VALUE`.

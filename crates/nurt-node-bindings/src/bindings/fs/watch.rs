@@ -6,7 +6,7 @@
 // Responsibility:   The StatWatcher class of internalBinding('fs'): fs.watchFile by polling.
 // Dependencies:     nurt_js, crate::loop_api, crate::bindings::fs::{ops, stat, request}
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `StatWatcher` class behind `fs.watchFile`.
@@ -54,7 +54,7 @@ const COMPARED: [usize; 11] = [
 fn same_state(left: &StatRecord, right: &StatRecord) -> bool {
     COMPARED
         .iter()
-        .all(|index| left.fields.get(*index) == right.fields.get(*index))
+        .all(|index| left.fields[*index] == right.fields[*index])
 }
 
 fn watcher_state(scope: &mut dyn Scope, this: Value) -> JsResult<Rc<WatcherState>> {

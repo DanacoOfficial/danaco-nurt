@@ -6,7 +6,7 @@
 // Responsibility:   Planning extraction and streaming member content.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning extraction and streaming member content.
@@ -209,7 +209,7 @@ pub fn plan<R: Read + Seek + Send>(
                     total_size = total_size.saturating_add(member.size);
                 }
                 if let Some(previous) = by_dest.insert(dest.clone(), slots.len())
-                    && let Some(replaced) = slots.get_mut(previous).and_then(Option::take)
+                    && let Some(replaced) = slots[previous].take()
                 {
                     skipped += 1;
                     if replaced.member.kind == MemberKind::File {

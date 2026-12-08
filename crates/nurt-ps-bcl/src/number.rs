@@ -6,7 +6,7 @@
 // Responsibility:   Numeric primitives, Boolean, Char and BigInteger.
 // Dependencies:     nurt-ps-runtime, rust_decimal, num-bigint
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Int32` and the other numeric types, `System.Boolean`,
@@ -19,7 +19,7 @@ use num_bigint::{BigInt, Sign};
 use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::{Value, arg, fold_case};
+use nurt_ps_runtime::value::{Value, fold_case};
 use rust_decimal::Decimal;
 
 use crate::base::{BclType, MemberResult, Module, defs};
@@ -350,12 +350,11 @@ impl Module for NumModule {
                 if args.is_empty() || args.len() > 3 {
                     return Err(no_overload("Parse", args.len()));
                 }
-                if arg(args, 0).is_null() {
+                if args[0].is_null() {
                     return Err(crate::util::arg_null("s"));
                 }
-                let text = text_arg(cx, &arg(args, 0));
-                let (style, culture) =
-                    parse_options(cx, args.get(1..).unwrap_or_default(), self.default_style())?;
+                let text = text_arg(cx, &args[0]);
+                let (style, culture) = parse_options(cx, &args[1..], self.default_style())?;
                 match parse_kind(kind, &text, &style, culture) {
                     Ok(v) => Ok(Some(v)),
                     Err(f) => Err(fail_error(f, kind, &text)),
@@ -366,45 +365,37 @@ impl Module for NumModule {
                     return Err(no_overload("TryParse", args.len()));
                 }
                 let last = args.len() - 1;
-                let text = match arg(args, 0) {
+                let text = match &args[0] {
                     Value::Null | Value::AutomationNull => {
-                        set_ref(&arg(args, last), kind.wrap(0).unwrap_or(Value::Int32(0)));
+                        set_ref(&args[last], kind.wrap(0).unwrap_or(Value::Int32(0)));
                         return Ok(Some(Value::Bool(false)));
                     }
-                    other => text_arg(cx, &other),
+                    other => text_arg(cx, other),
                 };
-                let (style, culture) = parse_options(
-                    cx,
-                    args.get(1..last).unwrap_or_default(),
-                    self.default_style(),
-                )?;
+                let (style, culture) = parse_options(cx, &args[1..last], self.default_style())?;
                 match parse_kind(kind, &text, &style, culture) {
                     Ok(v) => {
-                        set_ref(&arg(args, last), v);
+                        set_ref(&args[last], v);
                         Ok(Some(Value::Bool(true)))
                     }
                     Err(_) => {
-                        set_ref(&arg(args, last), kind.wrap(0).unwrap_or(Value::Int32(0)));
+                        set_ref(&args[last], kind.wrap(0).unwrap_or(Value::Int32(0)));
                         Ok(Some(Value::Bool(false)))
                     }
                 }
             }
             "max" | "min" if args.len() == 2 => {
-                let order = cx.compare(&arg(args, 0), &arg(args, 1), true)?;
+                let order = cx.compare(&args[0], &args[1], true)?;
                 let pick_first = if name == "max" {
                     order != Ordering::Less
                 } else {
                     order != Ordering::Greater
                 };
-                let chosen = if pick_first {
-                    arg(args, 0)
-                } else {
-                    arg(args, 1)
-                };
-                Ok(Some(cx.convert_to(&chosen, kind.full())?))
+                let chosen = if pick_first { &args[0] } else { &args[1] };
+                Ok(Some(cx.convert_to(chosen, kind.full())?))
             }
             "abs" if args.len() == 1 => {
-                let value = cx.convert_to(&arg(args, 0), kind.full())?;
+                let value = cx.convert_to(&args[0], kind.full())?;
                 let out = match &value {
                     Value::SByte(v) => {
                         Value::SByte(v.checked_abs().ok_or_else(|| overflow("SByte"))?)
@@ -426,7 +417,7 @@ impl Module for NumModule {
                 Ok(Some(out))
             }
             "sign" if args.len() == 1 => {
-                let n = to_f64(cx, &arg(args, 0))?;
+                let n = to_f64(cx, &args[0])?;
                 if n.is_nan() {
                     return Err(RuntimeError::new(
                         "System.ArithmeticException",
@@ -443,21 +434,21 @@ impl Module for NumModule {
                 Ok(Some(Value::Int32(s)))
             }
             "clamp" if args.len() == 3 => {
-                let low = cx.compare(&arg(args, 0), &arg(args, 1), true)?;
-                let high = cx.compare(&arg(args, 0), &arg(args, 2), true)?;
+                let low = cx.compare(&args[0], &args[1], true)?;
+                let high = cx.compare(&args[0], &args[2], true)?;
                 let chosen = if low == Ordering::Less {
-                    arg(args, 1)
+                    &args[1]
                 } else if high == Ordering::Greater {
-                    arg(args, 2)
+                    &args[2]
                 } else {
-                    arg(args, 0)
+                    &args[0]
                 };
-                Ok(Some(cx.convert_to(&chosen, kind.full())?))
+                Ok(Some(cx.convert_to(chosen, kind.full())?))
             }
             "isnan" | "isinfinity" | "ispositiveinfinity" | "isnegativeinfinity" | "isfinite"
                 if args.len() == 1 =>
             {
-                let n = to_f64(cx, &arg(args, 0))?;
+                let n = to_f64(cx, &args[0])?;
                 let r = match name {
                     "isnan" => n.is_nan(),
                     "isinfinity" => n.is_infinite(),
@@ -580,7 +571,7 @@ impl Module for BoolModule {
         };
         match (name, args.len()) {
             ("parse", 1) => {
-                let text = text_arg(cx, &arg(args, 0));
+                let text = text_arg(cx, &args[0]);
                 match parse(&text) {
                     Some(b) => Ok(Some(Value::Bool(b))),
                     None => Err(format_error(&format!(
@@ -589,9 +580,9 @@ impl Module for BoolModule {
                 }
             }
             ("tryparse", 2) => {
-                let text = text_arg(cx, &arg(args, 0));
+                let text = text_arg(cx, &args[0]);
                 let result = parse(&text);
-                set_ref(&arg(args, 1), Value::Bool(result.unwrap_or(false)));
+                set_ref(&args[1], Value::Bool(result.unwrap_or(false)));
                 Ok(Some(Value::Bool(result.is_some())))
             }
             _ => Ok(None),
@@ -656,16 +647,9 @@ fn char_of(cx: &mut dyn CallContext, args: &[Value]) -> Result<Option<char>, Run
             let Some(first) = units.get(index) else {
                 return Err(crate::util::arg_range("index"));
             };
-            let decoded: Vec<char> = char::decode_utf16(
-                units
-                    .get(index..)
-                    .unwrap_or_default()
-                    .iter()
-                    .copied()
-                    .take(2),
-            )
-            .map(|r| r.unwrap_or('\u{fffd}'))
-            .collect();
+            let decoded: Vec<char> = char::decode_utf16(units[index..].iter().copied().take(2))
+                .map(|r| r.unwrap_or('\u{fffd}'))
+                .collect();
             let _ = first;
             Ok(decoded.first().copied())
         }
@@ -721,11 +705,11 @@ impl Module for CharModule {
         }
         match (name, args.len()) {
             ("issurrogate" | "ishighsurrogate" | "islowsurrogate", 1 | 2) => {
-                let unit = match &arg(args, 0) {
+                let unit = match &args[0] {
                     Value::Char(u) => *u,
                     Value::String(s) => {
                         let idx = if args.len() == 2 {
-                            crate::util::to_usize(cx, &arg(args, 1), "index")?
+                            crate::util::to_usize(cx, &args[1], "index")?
                         } else {
                             0
                         };
@@ -742,7 +726,7 @@ impl Module for CharModule {
             }
             ("toupper" | "toupperinvariant" | "tolower" | "tolowerinvariant", 1 | 2) => {
                 let upper = name.starts_with("toupper");
-                match &arg(args, 0) {
+                match &args[0] {
                     Value::Char(u) => {
                         let ch = char::decode_utf16([*u])
                             .next()
@@ -754,9 +738,10 @@ impl Module for CharModule {
                             ch.to_lowercase().collect()
                         };
                         let units: Vec<u16> = mapped.encode_utf16().collect();
-                        Ok(Some(Value::Char(match units.as_slice() {
-                            [only] => *only,
-                            _ => *u,
+                        Ok(Some(Value::Char(if units.len() == 1 {
+                            units[0]
+                        } else {
+                            *u
                         })))
                     }
                     other => {
@@ -769,30 +754,31 @@ impl Module for CharModule {
                             ch.to_lowercase().collect()
                         };
                         let units: Vec<u16> = mapped.encode_utf16().collect();
-                        Ok(Some(Value::Char(match units.as_slice() {
-                            [only] => *only,
-                            _ => u,
+                        Ok(Some(Value::Char(if units.len() == 1 {
+                            units[0]
+                        } else {
+                            u
                         })))
                     }
                 }
             }
             ("parse", 1) => {
-                let text = text_arg(cx, &arg(args, 0));
+                let text = text_arg(cx, &args[0]);
                 let units: Vec<u16> = text.encode_utf16().collect();
-                if let [unit] = units.as_slice() {
-                    Ok(Some(Value::Char(*unit)))
+                if units.len() == 1 {
+                    Ok(Some(Value::Char(units[0])))
                 } else {
                     Err(format_error("String must be exactly one character long."))
                 }
             }
             ("tryparse", 2) => {
-                let text = text_arg(cx, &arg(args, 0));
+                let text = text_arg(cx, &args[0]);
                 let units: Vec<u16> = text.encode_utf16().collect();
-                if let [unit] = units.as_slice() {
-                    set_ref(&arg(args, 1), Value::Char(*unit));
+                if units.len() == 1 {
+                    set_ref(&args[1], Value::Char(units[0]));
                     Ok(Some(Value::Bool(true)))
                 } else {
-                    set_ref(&arg(args, 1), Value::Char(0));
+                    set_ref(&args[1], Value::Char(0));
                     Ok(Some(Value::Bool(false)))
                 }
             }
@@ -802,7 +788,7 @@ impl Module for CharModule {
                 Ok(Some(Value::Double(value)))
             }
             ("convertfromutf32", 1) => {
-                let n = to_i64(cx, &arg(args, 0))?;
+                let n = to_i64(cx, &args[0])?;
                 match u32::try_from(n).ok().and_then(char::from_u32) {
                     Some(c) => Ok(Some(Value::string(c.to_string()))),
                     None => Err(crate::util::arg_range("utf32")),
@@ -928,7 +914,7 @@ impl Module for BigModule {
     ) -> MemberResult {
         match (name, args.len()) {
             ("parse", 1..=3) => {
-                let text = text_arg(cx, &arg(args, 0));
+                let text = text_arg(cx, &args[0]);
                 match text.trim().parse::<BigInt>() {
                     Ok(b) => Ok(Some(big_value(b))),
                     Err(_) => Err(format_error(&format!(
@@ -937,34 +923,34 @@ impl Module for BigModule {
                 }
             }
             ("tryparse", 2..=4) => {
-                let text = text_arg(cx, &arg(args, 0));
+                let text = text_arg(cx, &args[0]);
                 let last = args.len() - 1;
                 match text.trim().parse::<BigInt>() {
                     Ok(b) => {
-                        set_ref(&arg(args, last), big_value(b));
+                        set_ref(&args[last], big_value(b));
                         Ok(Some(Value::Bool(true)))
                     }
                     Err(_) => {
-                        set_ref(&arg(args, last), big_value(BigInt::from(0)));
+                        set_ref(&args[last], big_value(BigInt::from(0)));
                         Ok(Some(Value::Bool(false)))
                     }
                 }
             }
             ("pow", 2) => {
-                let base = big_of(cx, &arg(args, 0))?;
-                let exponent = u32::try_from(to_i64(cx, &arg(args, 1))?)
+                let base = big_of(cx, &args[0])?;
+                let exponent = u32::try_from(to_i64(cx, &args[1])?)
                     .map_err(|_| crate::util::arg_range("exponent"))?;
                 Ok(Some(big_value(base.pow(exponent))))
             }
             ("abs", 1) => {
-                let b = big_of(cx, &arg(args, 0))?;
+                let b = big_of(cx, &args[0])?;
                 Ok(Some(big_value(if b.sign() == Sign::Minus {
                     -b
                 } else {
                     b
                 })))
             }
-            ("negate", 1) => Ok(Some(big_value(-big_of(cx, &arg(args, 0))?))),
+            ("negate", 1) => Ok(Some(big_value(-big_of(cx, &args[0])?))),
             (
                 "add"
                 | "subtract"
@@ -977,8 +963,8 @@ impl Module for BigModule {
                 | "compare",
                 2,
             ) => {
-                let a = big_of(cx, &arg(args, 0))?;
-                let b = big_of(cx, &arg(args, 1))?;
+                let a = big_of(cx, &args[0])?;
+                let b = big_of(cx, &args[1])?;
                 let result = match name {
                     "add" => big_value(a + b),
                     "subtract" => big_value(a - b),
@@ -1012,9 +998,9 @@ impl Module for BigModule {
                 Ok(Some(result))
             }
             ("modpow", 3) => {
-                let base = big_of(cx, &arg(args, 0))?;
-                let exponent = big_of(cx, &arg(args, 1))?;
-                let modulus = big_of(cx, &arg(args, 2))?;
+                let base = big_of(cx, &args[0])?;
+                let exponent = big_of(cx, &args[1])?;
+                let modulus = big_of(cx, &args[2])?;
                 if modulus.sign() == Sign::NoSign || exponent.sign() == Sign::Minus {
                     return Err(RuntimeError::new(
                         "System.DivideByZeroException",
@@ -1064,7 +1050,7 @@ impl Module for BigModule {
         match (name, args.len()) {
             ("tostring", 0) => Ok(Some(Value::string(b.to_string()))),
             ("tostring", 1) => {
-                if let Value::String(fmt) = &arg(args, 0) {
+                if let Value::String(fmt) = &args[0] {
                     let lower = fmt.to_ascii_lowercase();
                     if lower.starts_with('x') {
                         let (sign, bytes) = b.to_bytes_be();

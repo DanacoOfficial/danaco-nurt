@@ -6,7 +6,7 @@
 // Responsibility:   Renderer of the compact format: one record per line, no headings.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Renderer of the compact format: one record per line, no headings.
@@ -178,7 +178,7 @@ fn result_lines(record: &Record, trim: bool) -> Vec<String> {
             head.push_str(&format!(" more={more}"));
         }
         lines.push(head);
-        for entry in found.first.iter().take(listed) {
+        for entry in &found.first[..listed] {
             let mut parts = vec!["diagnostic".to_owned()];
             if !entry.place.is_empty() {
                 parts.push(pair("at", &entry.place));

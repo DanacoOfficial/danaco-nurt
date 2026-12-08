@@ -6,7 +6,7 @@
 // Responsibility:   YAML anchors and aliases.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! YAML anchors and aliases.
@@ -164,47 +164,35 @@ fn expanded_size(
     let mut stack = vec![(root, false)];
     while let Some((id, finished)) = stack.pop() {
         let index = id.index();
-        if sizes.get(index).is_some_and(Option::is_some) {
+        if sizes[index].is_some() {
             continue;
         }
         let dependencies = dependencies(model, anchors, id);
         if finished {
             let size = dependencies
                 .iter()
-                .map(|dependency| {
-                    sizes
-                        .get(dependency.index())
-                        .copied()
-                        .flatten()
-                        .unwrap_or(0)
-                })
+                .map(|dependency| sizes[dependency.index()].unwrap_or(0))
                 .fold(own_weight(model, id), usize::saturating_add);
             if size > ALIAS_EXPANSION_LIMIT.saturating_add(total) {
                 return Err(expansion_error(model.node(id).document));
             }
-            if let Some(slot) = sizes.get_mut(index) {
-                *slot = Some(size);
-            }
-            if let Some(flag) = open.get_mut(index) {
-                *flag = false;
-            }
+            sizes[index] = Some(size);
+            open[index] = false;
             continue;
         }
-        if open.get(index).copied().unwrap_or(false) {
+        if open[index] {
             return Err(cycle_error(model, id));
         }
-        if let Some(flag) = open.get_mut(index) {
-            *flag = true;
-        }
+        open[index] = true;
         stack.push((id, true));
         for dependency in dependencies {
-            if open.get(dependency.index()).copied().unwrap_or(false) {
+            if open[dependency.index()] {
                 return Err(cycle_error(model, dependency));
             }
             stack.push((dependency, false));
         }
     }
-    Ok(sizes.get(root.index()).copied().flatten().unwrap_or(0))
+    Ok(sizes[root.index()].unwrap_or(0))
 }
 
 fn own_weight(model: &YamlModel, id: NodeId) -> usize {

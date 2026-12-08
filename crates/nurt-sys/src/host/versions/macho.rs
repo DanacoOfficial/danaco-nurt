@@ -6,7 +6,7 @@
 // Responsibility:   Versions of macOS programs: application bundles and the embedded `Info.plist` of Mach-O files.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Versions of macOS programs: application bundles and the embedded
@@ -131,7 +131,7 @@ fn name_is(field: &[u8], name: &[u8]) -> bool {
         .iter()
         .position(|byte| *byte == 0)
         .unwrap_or(field.len());
-    field.get(..end) == Some(name)
+    &field[..end] == name
 }
 
 #[cfg(test)]

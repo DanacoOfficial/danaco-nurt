@@ -6,7 +6,7 @@
 // Responsibility:   Lexer for programs in variant A of the language.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lexer for programs in variant A of the language.
@@ -186,17 +186,13 @@ impl Lexer {
             .chain(std::iter::repeat_n('#', hashes))
             .collect();
         let mut content = String::new();
-        while let Some(&current) = self.chars.get(self.pos) {
-            if self
-                .chars
-                .get(self.pos..)
-                .is_some_and(|rest| rest.starts_with(&closing))
-            {
+        while self.pos < self.chars.len() {
+            if self.chars[self.pos..].starts_with(&closing) {
                 self.pos += closing.len();
                 self.push(Kind::Text(content), space);
                 return true;
             }
-            content.push(current);
+            content.push(self.chars[self.pos]);
             self.pos += 1;
         }
         self.problems.push("unterminated raw text".to_string());
@@ -319,12 +315,7 @@ impl Lexer {
             self.push(Kind::Duration(full), space);
             return true;
         }
-        let text: String = self
-            .chars
-            .get(start..self.pos)
-            .unwrap_or_default()
-            .iter()
-            .collect();
+        let text: String = self.chars[start..self.pos].iter().collect();
         self.problems.push(format!("invalid number or unit {text}"));
         false
     }
