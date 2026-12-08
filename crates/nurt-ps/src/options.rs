@@ -271,8 +271,7 @@ fn take_value(
 pub(crate) fn parse(args: &[String]) -> Result<Options, String> {
     let mut options = Options::default();
     let mut index = 0;
-    while index < args.len() {
-        let argument = &args[index];
+    while let Some(argument) = args.get(index) {
         index += 1;
         if argument == "-" {
             options.source = Source::CommandFromStdin;
@@ -281,7 +280,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Options, String> {
         let Some(text) = option_text(argument) else {
             options.source = Source::File {
                 path: argument.clone(),
-                args: args[index..].to_vec(),
+                args: args.get(index..).unwrap_or_default().to_vec(),
             };
             break;
         };
@@ -300,7 +299,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Options, String> {
                 if let Some(value) = attached {
                     parts.push(value);
                 }
-                parts.extend(args[index..].iter().cloned());
+                parts.extend(args.get(index..).unwrap_or_default().iter().cloned());
                 index = args.len();
                 if parts.is_empty() {
                     return Err(
@@ -319,7 +318,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Options, String> {
                 let path = take_value("File", attached, args, &mut index)?;
                 options.source = Source::File {
                     path,
-                    args: args[index..].to_vec(),
+                    args: args.get(index..).unwrap_or_default().to_vec(),
                 };
                 index = args.len();
             }

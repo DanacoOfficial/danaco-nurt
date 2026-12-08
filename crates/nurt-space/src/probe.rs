@@ -248,7 +248,9 @@ impl VolumeProbe {
             });
             match receiver.recv_timeout(remaining) {
                 Ok((index, result)) => {
-                    slots[index] = Slot::Done(result);
+                    if let Some(slot) = slots.get_mut(index) {
+                        *slot = Slot::Done(result);
+                    }
                     pending -= 1;
                 }
                 Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => break,

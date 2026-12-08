@@ -425,7 +425,7 @@ impl JsonObject {
         let sorted = self
             .members
             .windows(2)
-            .all(|pair| pair[0].key <= pair[1].key);
+            .all(|pair| matches!(pair, [first, second] if first.key <= second.key));
         let position = if sorted {
             self.members.partition_point(|m| m.key.as_str() < key)
         } else {
@@ -720,9 +720,11 @@ fn detect_ascii_only(text: &str) -> bool {
     }
     let bytes = text.as_bytes();
     let mut position = 0;
-    while let Some(offset) = text[position..].find("\\u") {
+    while let Some(offset) = text.get(position..).and_then(|rest| rest.find("\\u")) {
         let escape = position + offset;
-        let preceding = bytes[..escape]
+        let preceding = bytes
+            .get(..escape)
+            .unwrap_or_default()
             .iter()
             .rev()
             .take_while(|b| **b == b'\\')

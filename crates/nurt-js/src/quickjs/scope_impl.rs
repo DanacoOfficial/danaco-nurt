@@ -105,7 +105,7 @@ impl QjsScope {
         let mut end = bytes.len();
         while end > 0 {
             let start = end.saturating_sub(16);
-            let chunk = std::str::from_utf8(&bytes[start..end]).ok()?;
+            let chunk = std::str::from_utf8(bytes.get(start..end)?).ok()?;
             words.push(u64::from_str_radix(chunk, 16).ok()?);
             end = start;
         }
@@ -746,15 +746,15 @@ impl Scope for QjsScope {
     }
 
     fn bigint_from_words(&mut self, negative: bool, words: &[u64]) -> JsResult<Value> {
-        let mut trimmed = words.len();
-        while trimmed > 0 && words[trimmed - 1] == 0 {
-            trimmed -= 1;
-        }
-        if trimmed == 0 {
+        let trimmed = words
+            .iter()
+            .rposition(|&word| word != 0)
+            .map_or(0, |last| last + 1);
+        let Some((top, lower)) = words.get(..trimmed).and_then(<[u64]>::split_last) else {
             return self.bigint_from_i64(0);
-        }
-        let mut digits = format!("0x{:x}", words[trimmed - 1]);
-        for word in words[..trimmed - 1].iter().rev() {
+        };
+        let mut digits = format!("0x{top:x}");
+        for word in lower.iter().rev() {
             digits.push_str(&format!("{word:016x}"));
         }
         let constructor = self.global_prop(c"BigInt")?;

@@ -990,7 +990,7 @@ fn unit_kind(text: &str) -> Option<DefaultKind> {
         None
     } else if units.iter().all(|unit| DURATION_UNITS.contains(unit)) {
         Some(DefaultKind::Duration)
-    } else if units.len() == 1 && SIZE_UNITS.contains(&units[0]) {
+    } else if matches!(units.as_slice(), [unit] if SIZE_UNITS.contains(unit)) {
         Some(DefaultKind::Size)
     } else {
         None

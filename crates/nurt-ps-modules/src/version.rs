@@ -50,7 +50,7 @@ impl ModuleVersion {
             if piece.is_empty() || !piece.bytes().all(|byte| byte.is_ascii_digit()) {
                 return None;
             }
-            parts[count] = piece.parse::<i64>().ok()?;
+            *parts.get_mut(count)? = piece.parse::<i64>().ok()?;
             count += 1;
         }
         if count < 2 {

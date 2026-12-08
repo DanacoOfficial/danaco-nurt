@@ -1064,21 +1064,22 @@ fn nearest_entry(fs: &dyn Fs, directory: &Path, name: &str) -> Option<(usize, St
 /// one character.
 fn edit_distance(left: &str, right: &str) -> usize {
     let right: Vec<char> = right.chars().collect();
-    let mut row: Vec<usize> = (0..=right.len()).collect();
+    let mut previous: Vec<usize> = (0..=right.len()).collect();
     for (index, character) in left.chars().enumerate() {
-        let mut diagonal = row[0];
-        row[0] = index + 1;
+        let mut current = vec![index + 1];
         for (column, other) in right.iter().enumerate() {
-            let above = row[column + 1];
-            row[column + 1] = if character == *other {
+            let diagonal = previous.get(column).copied().unwrap_or(0);
+            let above = previous.get(column + 1).copied().unwrap_or(0);
+            let before = current.last().copied().unwrap_or(0);
+            current.push(if character == *other {
                 diagonal
             } else {
-                diagonal.min(above).min(row[column]) + 1
-            };
-            diagonal = above;
+                diagonal.min(above).min(before) + 1
+            });
         }
+        previous = current;
     }
-    row[right.len()]
+    previous.last().copied().unwrap_or(0)
 }
 
 /// Where a stage stands in a document: the statement and, for a stage after

@@ -899,13 +899,13 @@ pub fn is_duration(text: &str) -> bool {
         if digits == 0 {
             return false;
         }
-        rest = &rest[digits..];
+        rest = rest.get(digits..).unwrap_or_default();
         let unit = match rest {
             [b'm', b's', ..] => 2,
             [b's' | b'm' | b'h' | b'd', ..] => 1,
             _ => return false,
         };
-        rest = &rest[unit..];
+        rest = rest.get(unit..).unwrap_or_default();
     }
     true
 }

@@ -42,11 +42,13 @@ impl Engine {
         let config = request_config(prepared);
         if config.correction.auto_accept != AutoAccept::CaseOnly
             || error.code() != ErrorCode::Ambiguous
-            || error.candidates.len() != 1
         {
             return None;
         }
-        let candidate = error.candidates[0].program.as_str();
+        let [only] = error.candidates.as_slice() else {
+            return None;
+        };
+        let candidate = only.program.as_str();
         let corrections = self.case_corrections(text, candidate, variant, &config)?;
         let mut compiled = self
             .inner

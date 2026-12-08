@@ -160,7 +160,10 @@ pub fn single_item(value: Value) -> Value {
     match value {
         Value::List(mut items)
             if items.len() == 1
-                && !matches!(items[0], Value::List(_) | Value::Map(_) | Value::Record(_)) =>
+                && !matches!(
+                    items.first(),
+                    Some(Value::List(_) | Value::Map(_) | Value::Record(_))
+                ) =>
         {
             items.remove(0)
         }

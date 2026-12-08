@@ -501,7 +501,12 @@ pub extern "C" fn napi_get_value_string_utf8(
         while end > 0 && !text.is_char_boundary(end) {
             end -= 1;
         }
-        copy_out(&bytes[..end], buffer.cast::<u8>(), end + 1, result)
+        copy_out(
+            bytes.get(..end).unwrap_or_default(),
+            buffer.cast::<u8>(),
+            end + 1,
+            result,
+        )
     })
 }
 

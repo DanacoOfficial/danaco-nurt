@@ -322,8 +322,14 @@ impl Notebook {
             Some(to) => self.check_position(to)?,
             None => from + 1,
         };
-        let mut cell = self.cells[from].clone();
-        let cell_type = self.cell_types[from];
+        let (Some(source), Some(&cell_type)) = (self.cells.get(from), self.cell_types.get(from))
+        else {
+            return Err(NotebookError::IndexOutOfRange {
+                index: i64::try_from(from).unwrap_or(i64::MAX),
+                len: self.cells.len(),
+            });
+        };
+        let mut cell = source.clone();
         let id = if self.uses_ids() {
             let id = self.fresh_id();
             cell.set("id", json!(id));

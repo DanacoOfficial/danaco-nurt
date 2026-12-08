@@ -348,7 +348,9 @@ impl Notebook {
             .first()
             .map(|c| c.keys().collect())
             .unwrap_or_default();
-        let sorted = template.windows(2).all(|pair| pair[0] <= pair[1]);
+        let sorted = template
+            .windows(2)
+            .all(|pair| matches!(pair, [first, second] if first <= second));
         let mut keys: Vec<String> = map.keys().cloned().collect();
         keys.sort_by_key(|key| {
             let rank = if sorted {
@@ -541,12 +543,15 @@ fn edit_distance(a: &str, b: &str) -> usize {
     for (i, ca) in a.chars().enumerate() {
         let mut current = vec![i + 1];
         for (j, cb) in b.iter().enumerate() {
-            let substitution = previous[j] + usize::from(ca != *cb);
-            current.push(substitution.min(previous[j + 1] + 1).min(current[j] + 1));
+            let diagonal = previous.get(j).copied().unwrap_or(0);
+            let above = previous.get(j + 1).copied().unwrap_or(0);
+            let before = current.last().copied().unwrap_or(0);
+            let substitution = diagonal + usize::from(ca != *cb);
+            current.push(substitution.min(above + 1).min(before + 1));
         }
         previous = current;
     }
-    previous[b.len()]
+    previous.last().copied().unwrap_or(0)
 }
 
 #[cfg(test)]

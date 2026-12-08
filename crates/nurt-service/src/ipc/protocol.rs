@@ -259,7 +259,7 @@ pub fn read_line<R: BufRead + ?Sized>(reader: &mut R, max: usize) -> io::Result<
             return Ok(LineRead::Eof);
         }
         let (chunk, done) = match available.iter().position(|byte| *byte == b'\n') {
-            Some(end) => (&available[..end], Some(end + 1)),
+            Some(end) => (available.get(..end).unwrap_or_default(), Some(end + 1)),
             None => (available, None),
         };
         // One byte more than the limit is read: it may be the `\r` of `\r\n`,

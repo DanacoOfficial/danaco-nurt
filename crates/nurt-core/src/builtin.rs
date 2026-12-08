@@ -210,7 +210,9 @@ impl ReadStage for Describe {
                         fields.len() - 1
                     }
                 };
-                let seen = &mut fields[position].1;
+                let Some((_, seen)) = fields.get_mut(position) else {
+                    continue;
+                };
                 seen.records += 1;
                 if seen.example.is_none() && !matches!(value, Value::Null) {
                     seen.kind = value.type_name();

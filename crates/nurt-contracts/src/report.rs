@@ -1877,7 +1877,7 @@ impl Report {
         match self
             .notable
             .windows(2)
-            .position(|pair| pair[0].severity < pair[1].severity)
+            .position(|pair| matches!(pair, [first, second] if first.severity < second.severity))
         {
             Some(index) => Err(ReportViolation::NotableOrder { index: index + 1 }),
             None => Ok(()),

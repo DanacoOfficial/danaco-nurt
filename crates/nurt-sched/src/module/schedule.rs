@@ -760,11 +760,13 @@ fn fired_data(launch: &Launch, token: Option<&str>) -> Json {
         "scheduled_for": launch.scheduled_for,
         "action_kind": launch.definition.action_kind,
     });
-    if let Some(args) = &launch.definition.action_args {
-        data["action_args"] = args.clone();
-    }
-    if let Some(token) = token {
-        data["ack_token"] = Json::String(token.to_owned());
+    if let Some(object) = data.as_object_mut() {
+        if let Some(args) = &launch.definition.action_args {
+            object.insert("action_args".to_owned(), args.clone());
+        }
+        if let Some(token) = token {
+            object.insert("ack_token".to_owned(), Json::String(token.to_owned()));
+        }
     }
     data
 }

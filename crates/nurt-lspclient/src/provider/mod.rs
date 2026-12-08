@@ -1152,20 +1152,28 @@ pub fn word_at(text: &str, position: TextPosition) -> Option<String> {
     let is_ident =
         |character: &char| character.is_alphanumeric() || *character == '_' || *character == '$';
     let mut index = usize::try_from(position.column.checked_sub(1)?).ok()?;
-    if index >= characters.len() || !is_ident(&characters[index]) {
+    if !characters.get(index).is_some_and(is_ident) {
         index = index
             .checked_sub(1)
             .filter(|before| characters.get(*before).is_some_and(is_ident))?;
     }
-    let start = characters[..index]
+    let start = characters
+        .get(..index)
+        .unwrap_or_default()
         .iter()
         .rposition(|character| !is_ident(character))
         .map_or(0, |found| found + 1);
-    let end = characters[index..]
+    let end = characters
+        .get(index..)
+        .unwrap_or_default()
         .iter()
         .position(|character| !is_ident(character))
         .map_or(characters.len(), |found| index + found);
-    let word: String = characters[start..end].iter().collect();
+    let word: String = characters
+        .get(start..end)
+        .unwrap_or_default()
+        .iter()
+        .collect();
     (!word.is_empty()).then_some(word)
 }
 

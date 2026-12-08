@@ -125,9 +125,9 @@ pub fn parse(
     // more numerous: a program that passes only the first count would encode
     // to a document the decoders reject.
     if let Some(index) = crate::validate::first_statement_too_deep(&document) {
-        let span = match &document.program.statements[index] {
-            Statement::Let(binding) => binding.span,
-            Statement::Pipeline(pipeline) => pipeline.span,
+        let span = match document.program.statements.get(index) {
+            Some(Statement::Let(binding)) => binding.span,
+            Some(Statement::Pipeline(pipeline)) => pipeline.span,
             _ => None,
         };
         return Err(error::too_deep_at(span.unwrap_or(Span {
