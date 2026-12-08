@@ -7,7 +7,7 @@
 # Responsibility:   Tests install.sh against a release tree in a temporary directory, addressed through file:// URLs, with the install directory redirected to the same tree.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Tests install.sh against a release tree in a temporary directory, addressed

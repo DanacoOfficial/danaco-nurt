@@ -6,7 +6,7 @@
 // Responsibility:   Bound control constructs: conditions, loops, `steps`, functions and script parameters.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Bound control constructs: conditions, loops, `steps`, functions and

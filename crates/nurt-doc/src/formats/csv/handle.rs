@@ -6,7 +6,7 @@
 // Responsibility:   Registered formats `csv` and `tsv` and their document handle.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registered formats `csv` and `tsv` and their document handle.

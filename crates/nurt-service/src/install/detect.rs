@@ -6,7 +6,7 @@
 // Responsibility:   Choice of the installation mode from facts about the host.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Choice of the installation mode from facts about the host.

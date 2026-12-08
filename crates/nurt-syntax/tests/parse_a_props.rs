@@ -6,7 +6,7 @@
 // Responsibility:   Properties of the variant A parser on arbitrary text and on text built from language fragments.
 // Dependencies:     parse_a_support, proptest
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Properties of the variant A parser on arbitrary text and on text built

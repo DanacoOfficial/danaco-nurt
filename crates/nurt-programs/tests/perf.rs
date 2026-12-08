@@ -6,7 +6,7 @@
 // Responsibility:   Timing targets of the `program` commands on a synthetic system: 2000 executables in `PATH`, 300 dpkg packages and 300 compressed manual pages.
 // Dependencies:     nurt_contracts, support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Timing targets of the `program` commands on a synthetic system: 2000

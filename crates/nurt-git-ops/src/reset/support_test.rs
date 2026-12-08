@@ -6,7 +6,7 @@
 // Responsibility:   Test support for `git.reset` and `git.stash`.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test support for `git.reset` and `git.stash`.

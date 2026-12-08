@@ -6,7 +6,7 @@
 // Responsibility:   Shared fixtures of the end-to-end tests: a registry with commands of the mock extension, a virtual world and builders of plans.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_plan, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Shared fixtures of the end-to-end tests: a registry with commands of the

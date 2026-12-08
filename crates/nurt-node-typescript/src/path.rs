@@ -6,7 +6,7 @@
 // Responsibility:   Decides whether and how a file is handled as TypeScript.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The decision of a loader about one file: is it TypeScript, which module

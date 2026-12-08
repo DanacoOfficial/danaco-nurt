@@ -6,7 +6,7 @@
 // Responsibility:   Output of an analyzer and construction of findings shared by the parsers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Output of an analyzer and construction of findings shared by the parsers.

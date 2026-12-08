@@ -6,7 +6,7 @@
 // Responsibility:   Removal of argv[0] from a Windows command line by the rules of CommandLineToArgvW.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Removal of the program name from a Windows command line.

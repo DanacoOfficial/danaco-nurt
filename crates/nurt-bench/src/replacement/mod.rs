@@ -6,7 +6,7 @@
 // Responsibility:   Measures M1 to M3 of the replacement of bash and PowerShell by Danaco Nurt.
 // Dependencies:     classify, corpus, driver, measure, render
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Measures M1 to M3 of the replacement of bash and PowerShell by Danaco Nurt.

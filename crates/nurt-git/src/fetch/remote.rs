@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of the remote of a fetch: its address, refspecs, tag mode and pruning, from the request and the `remote.<name>.*` configuration.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of the remote of a fetch: its address, refspecs, tag mode and

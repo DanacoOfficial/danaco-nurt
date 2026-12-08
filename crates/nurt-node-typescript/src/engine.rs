@@ -6,7 +6,7 @@
 // Responsibility:   Runs the SWC strip-only transform and collects its diagnostics.
 // Dependencies:     swc_common, swc_ts_fast_strip
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Glue between `swc_ts_fast_strip` and the error model of this crate.

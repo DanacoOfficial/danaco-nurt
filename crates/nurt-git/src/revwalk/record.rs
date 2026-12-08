@@ -6,7 +6,7 @@
 // Responsibility:   Records of commits: identities mapped through `.mailmap`, subject, trailers, names of references, signature format and changed files.
 // Dependencies:     bstr, gix, indexmap, nurt_contracts, nurt_git_transport
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Records of commits: identities mapped through `.mailmap`, subject,

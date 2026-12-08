@@ -6,7 +6,7 @@
 // Responsibility:   The changes of `move` and `rename` satisfy the rules of the report.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The changes of `move` and `rename` satisfy the rules of the report: the

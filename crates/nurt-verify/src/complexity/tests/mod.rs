@@ -6,7 +6,7 @@
 // Responsibility:   Complexity findings on function metrics whose values were counted with the reference tool for each language.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Complexity findings on function metrics whose values were counted with the

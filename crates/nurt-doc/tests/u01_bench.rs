@@ -6,7 +6,7 @@
 // Responsibility:   Time and peak memory of opening a 10 MiB document and changing one value through the guards.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Time and peak memory of opening a 10 MiB document and changing one value

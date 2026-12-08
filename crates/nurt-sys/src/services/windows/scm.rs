@@ -6,7 +6,7 @@
 // Responsibility:   Rules of the service control manager that do not depend on the Win32 interface.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rules of the service control manager that do not depend on the Win32

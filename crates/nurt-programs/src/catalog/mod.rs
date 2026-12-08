@@ -6,7 +6,7 @@
 // Responsibility:   Reader of the format `nurt-program-catalog/1`: index, guides and localized overlays.
 // Dependencies:     diag, guide, index, paths, types
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reader of the format `nurt-program-catalog/1`: index, guides and localized overlays.

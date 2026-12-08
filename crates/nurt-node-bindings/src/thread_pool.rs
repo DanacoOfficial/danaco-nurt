@@ -6,7 +6,7 @@
 // Responsibility:   Thread pool for blocking work with completion on the loop thread.
 // Dependencies:     std
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Thread pool for blocking work.

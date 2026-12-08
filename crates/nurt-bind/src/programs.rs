@@ -6,7 +6,7 @@
 // Responsibility:   Lookup of a program of the system in the search path, so that a line that starts with its name runs it.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lookup of a program of the system in the search path, so that a line that

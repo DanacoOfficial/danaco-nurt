@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('sea') binding: a process that is not a single executable application.
 // Dependencies:     nurt_js, crate::environment
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `sea` binding.

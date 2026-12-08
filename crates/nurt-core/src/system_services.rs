@@ -6,7 +6,7 @@
 // Responsibility:   Shared services of the running process.
 // Dependencies:     nurt_code, nurt_contracts, nurt_doc, nurt_files, nurt_fs, nurt_git, nurt_proc, nurt_sys, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Shared services of the running process.

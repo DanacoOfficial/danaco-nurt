@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `serve` subcommand on streams other than those of the process.
 // Dependencies:     nurt_contracts, nurt_core, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `serve` subcommand on streams other than those of the process.

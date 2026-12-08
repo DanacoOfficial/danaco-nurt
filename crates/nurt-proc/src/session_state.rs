@@ -6,7 +6,7 @@
 // Responsibility:   State of a session kept in the state directory: base directory, environment and virtual environment.
 // Dependencies:     nurt_contracts, serde, sha2
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! State of a session kept in the state directory.

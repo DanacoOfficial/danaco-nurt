@@ -6,7 +6,7 @@
 // Responsibility:   TLS of the server from the PEM files of a certificate chain and a private key, and the connection type that is plain or TLS.
 // Dependencies:     nurt_contracts, rustls
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! TLS of the server from the PEM files of a certificate chain and a private

@@ -6,7 +6,7 @@
 // Responsibility:   Layout conventions of a document, used for new content: line ending, indentation unit, attribute quote and line-oriented layout.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Layout conventions of a document, used for new content: line ending,

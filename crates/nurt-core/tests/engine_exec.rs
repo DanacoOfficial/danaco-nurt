@@ -6,7 +6,7 @@
 // Responsibility:   Programs run end to end through the engine on a virtual file system and a recording journal.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Programs run end to end through the engine on a virtual file system and a

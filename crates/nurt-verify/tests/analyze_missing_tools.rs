@@ -6,7 +6,7 @@
 // Responsibility:   A project whose tools are not installed never gets a pass or an empty result from `analyze.check` and `analyze.format`; tools in toolchain directories are found; the time of an analysis covers the whole run.
 // Dependencies:     analyze_support, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A project whose tools are not installed never gets a pass or an empty

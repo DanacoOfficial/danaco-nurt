@@ -6,7 +6,7 @@
 // Responsibility:   Probes of state outside the file tree, collected after a run.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Probes of state outside the file tree, collected after a run.

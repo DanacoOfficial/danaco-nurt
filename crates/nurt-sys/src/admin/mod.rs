@@ -6,7 +6,7 @@
 // Responsibility:   Native administration commands: accounts, groups, mounts, kernel parameters and modules, power and disks.
 // Dependencies:     inverse, nurt_contracts, stage, tool
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native administration commands: accounts, groups, mounts, kernel

@@ -6,7 +6,7 @@
 // Responsibility:   Parallel directory walker over the read-only file system interface.
 // Dependencies:     filter, globset, ignore, nurt_contracts, nurt_testkit, service
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parallel directory walker over the read-only file system interface.

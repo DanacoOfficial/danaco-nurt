@@ -6,7 +6,7 @@
 // Responsibility:   Two-tree update of the working tree and the index, the rules of `twoway_merge` used by `git checkout` and `git switch`.
 // Dependencies:     bstr, gix_index, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Two-tree update of the working tree and the index, the rules of

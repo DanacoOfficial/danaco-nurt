@@ -6,7 +6,7 @@
 # Responsibility:   Script test_install_ps1.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Checks of the text of install.ps1 for rules that cannot run on every host.

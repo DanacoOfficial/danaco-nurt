@@ -6,7 +6,7 @@
 // Responsibility:   Properties of the variant C parser over arbitrary input: it never panics, and every tree it accepts names every stage argument.
 // Dependencies:     nurt_contracts, proptest
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Properties of the variant C parser over arbitrary input: it never panics,

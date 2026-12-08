@@ -6,7 +6,7 @@
 // Responsibility:   A check that did not run never gives a verdict `passed`: analyze.check, project.check, test.run, analyze.format and analyze.tools.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A check that did not run never gives a verdict `passed`: `analyze.check`

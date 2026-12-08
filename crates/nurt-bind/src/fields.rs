@@ -6,7 +6,7 @@
 // Responsibility:   Fields of the typed record kinds, with their types.
 // Dependencies:     nurt_contracts, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fields of the typed record kinds, with their types.

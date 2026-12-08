@@ -6,7 +6,7 @@
 // Responsibility:   Screens of the wizard: Welcome, Licence, Location, Options, Review, Install, Finish, Error, Maintenance and Removed.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Screens of the wizard (section 8 of `design/installer/installer.md`).
