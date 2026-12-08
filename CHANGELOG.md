@@ -59,6 +59,12 @@ their own version numbers, described in the specification.
   belongs to the account, with the permission bits of the file, so the account
   can restore it and nobody else can read it.
 
+- `undo`, `redo` and every change of many files no longer read the mount table,
+  the block device attributes and the table of file system identifiers once per
+  file: the description of a volume is kept for five seconds and shared by the
+  paths of one mount (Linux). Undoing the copy of a tree of 3 000 files took
+  167 s and reads of 1 GB of metadata, and now takes seconds.
+
 ## [0.1.8] - 2026-12-06
 
 ### Added
