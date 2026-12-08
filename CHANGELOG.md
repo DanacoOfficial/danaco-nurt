@@ -481,6 +481,9 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- Clippy passes on Windows: the test of the Node-API exports of
+  `nurt.exe` reads the PE export table with a function that returns an error
+  instead of calling `panic!` and `expect`.
 - `cargo doc` with `-D warnings` passes again: the documentation of
   `nurt-node-bindings` names its private modules and functions as code spans
   instead of links that rustdoc cannot resolve.
