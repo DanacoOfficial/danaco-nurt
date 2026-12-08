@@ -27,6 +27,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use nurt_contracts::fs::{
     AbsPath, FileKind, FsError, FsErrorKind, FsResult, SpaceInfo, VolumeId, VolumeInfo, VolumeKind,
@@ -75,13 +76,35 @@ pub(super) struct KnownVolume {
     mount_id: Option<u64>,
 }
 
+/// How long a description of a volume is reused. A mount that changes within
+/// this time is described anew afterwards; the mount identifier in the key
+/// tells a new mount from the old one at once.
+const DESCRIPTION_LIFETIME: Duration = Duration::from_secs(5);
+
+/// Description of a volume with the time it was made.
+type Description = (Instant, VolumeInfo);
+
 /// Volumes described so far, by device number.
 #[derive(Debug, Default)]
 pub(super) struct VolumeCache {
     volumes: Mutex<HashMap<u64, KnownVolume>>,
+    descriptions: Mutex<HashMap<(u64, u64, u64), Description>>,
 }
 
 impl VolumeCache {
+    fn described(&self, key: (u64, u64, u64)) -> Option<VolumeInfo> {
+        let descriptions = self.descriptions.lock().ok()?;
+        let (made, info) = descriptions.get(&key)?;
+        (made.elapsed() < DESCRIPTION_LIFETIME).then(|| info.clone())
+    }
+
+    fn describe(&self, key: (u64, u64, u64), info: VolumeInfo) {
+        if let Ok(mut descriptions) = self.descriptions.lock() {
+            descriptions.retain(|_, (made, _)| made.elapsed() < DESCRIPTION_LIFETIME);
+            descriptions.insert(key, (Instant::now(), info));
+        }
+    }
+
     fn remember(&self, dev: u64, volume: KnownVolume) {
         if let Ok(mut volumes) = self.volumes.lock() {
             volumes.insert(dev, volume);
@@ -156,8 +179,55 @@ fn find_mount<'a>(table: &'a MountTable, existing: &Path, stat: &Statx) -> Optio
 }
 
 /// Description of the volume that contains `path`.
+///
+/// Describing a volume reads the mount table, the block device attributes and
+/// the table of file system identifiers; the journal asks for the volume of
+/// every target of an operation, so a description is kept for
+/// [`DESCRIPTION_LIFETIME`] and shared by the paths of one mount.
 pub(super) fn volume(cache: &VolumeCache, path: &Path) -> FsResult<VolumeInfo> {
     let (existing, stat) = nearest_existing(path)?;
+    let key = description_key(&stat);
+    if let Some(key) = key
+        && let Some(info) = cache.described(key)
+    {
+        return Ok(info);
+    }
+    let info = describe_volume(cache, path, &existing, &stat)?;
+    if let Some(key) = key {
+        cache.describe(key, info.clone());
+    }
+    Ok(info)
+}
+
+/// Identity of a mount for the cache of descriptions: the device, the mount
+/// identifier and the subvolume. `None` when the kernel does not report the
+/// mount identifier, because the device alone does not tell two mounts of one
+/// device apart.
+fn description_key(stat: &Statx) -> Option<(u64, u64, u64)> {
+    let mask = StatxFlags::from_bits_retain(stat.stx_mask);
+    if !mask.contains(StatxFlags::MNT_ID) {
+        return None;
+    }
+    let subvolume = if mask.contains(STATX_SUBVOL) {
+        stat.stx_subvol
+    } else {
+        0
+    };
+    Some((
+        device_number(stat.stx_dev_major, stat.stx_dev_minor),
+        stat.stx_mnt_id,
+        subvolume,
+    ))
+}
+
+fn describe_volume(
+    cache: &VolumeCache,
+    path: &Path,
+    existing: &Path,
+    stat: &Statx,
+) -> FsResult<VolumeInfo> {
+    let existing = existing.to_path_buf();
+    let stat = *stat;
     let dev = device_number(stat.stx_dev_major, stat.stx_dev_minor);
     let table = read_mount_table();
     let entry = table
@@ -552,6 +622,21 @@ mod tests {
         let dir = tempfile::tempdir().expect("directory");
         let error = nearest_existing(&dir.path().join("n".repeat(300))).expect_err("overlong name");
         assert_eq!(error.kind, FsErrorKind::NameTooLong);
+    }
+
+    #[test]
+    fn the_paths_of_one_mount_share_one_description() {
+        let dir = tempfile::tempdir().expect("directory");
+        std::fs::write(dir.path().join("a"), b"a").expect("file");
+        std::fs::create_dir(dir.path().join("sub")).expect("directory");
+        let cache = VolumeCache::default();
+        let first = volume(&cache, dir.path()).expect("volume of the directory");
+        let second = volume(&cache, &dir.path().join("a")).expect("volume of a file");
+        let third = volume(&cache, &dir.path().join("sub/missing")).expect("volume of a new path");
+        assert_eq!(first, second);
+        assert_eq!(first, third);
+        let kept = cache.descriptions.lock().expect("lock").len();
+        assert!(kept <= 1, "{kept} descriptions");
     }
 
     #[test]
