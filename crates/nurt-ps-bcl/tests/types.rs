@@ -110,7 +110,12 @@ fn show(c: &mut TestContext, value: &Value) -> String {
     }
 }
 
-fn check(c: &mut TestContext, label: &str, result: Result<Value, RuntimeError>, expected: &str) {
+fn check(
+    c: &mut TestContext,
+    label: &str,
+    result: Result<Value, RuntimeError>,
+    expected: &str,
+) -> bool {
     match result {
         Ok(value) => {
             let actual = show(c, &value);
@@ -121,9 +126,10 @@ fn check(c: &mut TestContext, label: &str, result: Result<Value, RuntimeError>, 
             e.exception_type, e.message
         ),
     }
+    true
 }
 
-fn check_err(label: &str, result: Result<Value, RuntimeError>, exception: &str) {
+fn check_err(label: &str, result: Result<Value, RuntimeError>, exception: &str) -> bool {
     match result {
         Ok(_) => panic!("{label}: expected {exception}"),
         Err(e) => assert!(
@@ -133,6 +139,7 @@ fn check_err(label: &str, result: Result<Value, RuntimeError>, exception: &str) 
             e.message
         ),
     }
+    true
 }
 
 macro_rules! t {
@@ -612,41 +619,41 @@ fn composite_formatting() {
     let mut c = ctx();
     let f = |c: &mut TestContext, args: Vec<Value>| c.static_call("System.String", "Format", &args);
     let r = f(&mut c, vec![s("{0}-{1}"), i(1), s("x")]);
-    check(&mut c, "two items", r, "1-x");
+    assert!(check(&mut c, "two items", r, "1-x"));
     let r = f(&mut c, vec![s("{0:N2}"), d(1234.5)]);
-    check(&mut c, "N2", r, "1,234.50");
+    assert!(check(&mut c, "N2", r, "1,234.50"));
     let r = f(&mut c, vec![s("{0,5}|"), s("ab")]);
-    check(&mut c, "right align", r, "   ab|");
+    assert!(check(&mut c, "right align", r, "   ab|"));
     let r = f(&mut c, vec![s("{0,-5}|"), s("ab")]);
-    check(&mut c, "left align", r, "ab   |");
+    assert!(check(&mut c, "left align", r, "ab   |"));
     let r = f(&mut c, vec![s("{{0}}"), i(1)]);
-    check(&mut c, "escaped braces", r, "{0}");
+    assert!(check(&mut c, "escaped braces", r, "{0}"));
     let r = f(&mut c, vec![s("{0:D3}"), i(7)]);
-    check(&mut c, "D3", r, "007");
+    assert!(check(&mut c, "D3", r, "007"));
     let r = f(&mut c, vec![s("{0:X}"), i(255)]);
-    check(&mut c, "X", r, "FF");
+    assert!(check(&mut c, "X", r, "FF"));
     let r = f(&mut c, vec![s("{0:P1}"), d(0.256)]);
-    check(&mut c, "P1", r, "25.6%");
+    assert!(check(&mut c, "P1", r, "25.6%"));
     let r = f(&mut c, vec![s("{0:C}"), d(1234.5)]);
-    check(&mut c, "C", r, "$1,234.50");
+    assert!(check(&mut c, "C", r, "$1,234.50"));
     let r = f(&mut c, vec![s("{0:0.00}"), d(3.14159)]);
-    check(&mut c, "custom", r, "3.14");
+    assert!(check(&mut c, "custom", r, "3.14"));
     let when = date(&mut c, 2024, 1, 15, 0, 0, 0);
     let r = f(&mut c, vec![s("{0:yyyy-MM-dd}"), when]);
-    check(&mut c, "date", r, "2024-01-15");
+    assert!(check(&mut c, "date", r, "2024-01-15"));
     let r = f(&mut c, vec![s("{1}{0}"), s("a"), s("b")]);
-    check(&mut c, "reorder", r, "ba");
+    assert!(check(&mut c, "reorder", r, "ba"));
     let r = f(&mut c, vec![s("[{0}]"), Value::Null]);
-    check(&mut c, "null", r, "[]");
+    assert!(check(&mut c, "null", r, "[]"));
     let r = f(&mut c, vec![s("{0}+{1}"), ints(&[1, 2])]);
-    check(&mut c, "array arguments", r, "1+2");
+    assert!(check(&mut c, "array arguments", r, "1+2"));
     let r = f(&mut c, vec![s("{2}"), s("a")]);
-    check_err("index out of range", r, "FormatException");
+    assert!(check_err("index out of range", r, "FormatException"));
     let r = f(&mut c, vec![s("{0"), s("a")]);
-    check_err("unclosed", r, "FormatException");
+    assert!(check_err("unclosed", r, "FormatException"));
     let pl = polish(&mut c);
     let r = f(&mut c, vec![pl, s("{0:N1}"), d(1234.5)]);
-    check(&mut c, "polish provider", r, "1\u{a0}234,5");
+    assert!(check(&mut c, "polish provider", r, "1\u{a0}234,5"));
 }
 
 #[test]

@@ -116,7 +116,7 @@ fn recover_with_entries(entries: u64) -> Measured {
     }
 }
 
-fn assert_recovered(measured: &Measured) {
+fn assert_recovered(measured: &Measured) -> bool {
     let report = &measured.report;
     assert_eq!(report.rolled_back, [measured.interrupted], "{report:?}");
     assert!(
@@ -130,17 +130,18 @@ fn assert_recovered(measured: &Measured) {
         "recovery took {:?}, longer than {RECOVERY_BUDGET:?}",
         measured.elapsed
     );
+    true
 }
 
 #[test]
 fn journal_recovery_with_ten_thousand_entries_rolls_back_only_the_interrupted_one() {
-    assert_recovered(&recover_with_entries(REDUCED_ENTRIES));
+    assert!(assert_recovered(&recover_with_entries(REDUCED_ENTRIES)));
 }
 
 #[test]
 #[ignore = "full-scale recovery; run: cargo test -p nurt-crashfs --release --test crash -- --ignored journal_recovery_with_a_million_entries"]
 fn journal_recovery_with_a_million_entries_ends_within_five_seconds() {
-    assert_recovered(&recover_with_entries(FULL_ENTRIES));
+    assert!(assert_recovered(&recover_with_entries(FULL_ENTRIES)));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

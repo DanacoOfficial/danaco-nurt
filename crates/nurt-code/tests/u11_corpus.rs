@@ -96,7 +96,7 @@ fn language_dirs(kind: &str) -> Vec<(String, std::path::PathBuf)> {
 
 /// Runs `produce` over every language directory of `kind` and fails with
 /// the differences of every failed language.
-fn check_snapshots(kind: &str, produce: impl Fn(&GoldenCase) -> Value) {
+fn check_snapshots(kind: &str, produce: impl Fn(&GoldenCase) -> Value) -> bool {
     let mut failures = Vec::new();
     for (name, dir) in language_dirs(kind) {
         match GoldenRunner::new(&dir).run(&produce) {
@@ -119,6 +119,7 @@ fn check_snapshots(kind: &str, produce: impl Fn(&GoldenCase) -> Value) {
         failures.len(),
         failures.join("\n")
     );
+    true
 }
 
 fn symbols_snapshot(case: &GoldenCase) -> Value {
@@ -307,17 +308,17 @@ fn symbol_samples_parse_without_syntax_errors() {
 
 #[test]
 fn symbols_match_snapshots() {
-    check_snapshots("symbols", symbols_snapshot);
+    assert!(check_snapshots("symbols", symbols_snapshot));
 }
 
 #[test]
 fn outlines_match_snapshots() {
-    check_snapshots("outline", outline_snapshot);
+    assert!(check_snapshots("outline", outline_snapshot));
 }
 
 #[test]
 fn local_analysis_matches_snapshots() {
-    check_snapshots("local", local_snapshot);
+    assert!(check_snapshots("local", local_snapshot));
 }
 
 #[test]

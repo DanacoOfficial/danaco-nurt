@@ -1175,7 +1175,7 @@ fn error_ids(source: &str) -> Vec<String> {
         .collect()
 }
 
-fn run(cases: &[Case]) {
+fn run(cases: &[Case]) -> bool {
     for case in cases {
         let text = json(case.source);
         for fragment in case.has {
@@ -1188,61 +1188,62 @@ fn run(cases: &[Case]) {
         let expected: Vec<String> = case.errors.iter().map(|id| (*id).to_owned()).collect();
         assert_eq!(error_ids(case.source), expected, "source {:?}", case.source);
     }
+    true
 }
 
 #[test]
 fn commands() {
-    run(COMMANDS);
+    assert!(run(COMMANDS));
 }
 
 #[test]
 fn operators() {
-    run(OPERATORS);
+    assert!(run(OPERATORS));
 }
 
 #[test]
 fn members_and_indexes() {
-    run(MEMBERS);
+    assert!(run(MEMBERS));
 }
 
 #[test]
 fn casts() {
-    run(CASTS);
+    assert!(run(CASTS));
 }
 
 #[test]
 fn numbers() {
-    run(NUMBERS);
+    assert!(run(NUMBERS));
 }
 
 #[test]
 fn strings() {
-    run(STRINGS);
+    assert!(run(STRINGS));
 }
 
 #[test]
 fn variables_and_assignments() {
-    run(VARIABLES);
+    assert!(run(VARIABLES));
 }
 
 #[test]
 fn collections() {
-    run(COLLECTIONS);
+    assert!(run(COLLECTIONS));
 }
 
 #[test]
 fn statements() {
-    run(STATEMENTS);
+    assert!(run(STATEMENTS));
 }
 
 #[test]
 fn classes_and_enums() {
-    run(CLASSES);
+    assert!(run(CLASSES));
 }
 
 #[test]
 fn failures() {
-    run(FAILURES);
+    assert!(run(FAILURES));
 }
 
 #[test]

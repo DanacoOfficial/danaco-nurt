@@ -357,15 +357,16 @@ pub(crate) fn key_name(name: &str) -> String {
 mod tests {
     use super::*;
 
-    fn check<T: Copy + std::fmt::Debug>(cases: &[(T, &str)], spell: impl Fn(T) -> String) {
+    fn check<T: Copy + std::fmt::Debug>(cases: &[(T, &str)], spell: impl Fn(T) -> String) -> bool {
         for (input, expected) in cases {
             assert_eq!(spell(*input), *expected, "{input:?}");
         }
+        true
     }
 
     #[test]
     fn text_uses_short_escapes_and_minimal_unicode_escapes() {
-        check(
+        assert!(check(
             &[
                 ("a\nb\tc", r#""a\nb\tc""#),
                 ("\r\0", r#""\r\0""#),
@@ -375,12 +376,12 @@ mod tests {
                 ("\\\u{0}", r#""\\\0""#),
             ],
             text,
-        );
+        ));
     }
 
     #[test]
     fn text_prefers_raw_form_with_the_fewest_hashes() {
-        check(
+        assert!(check(
             &[
                 (r"C:\proj", r#"r"C:\proj""#),
                 (r#"import "fmt""#, r##"r#"import "fmt""#"##),
@@ -388,7 +389,7 @@ mod tests {
                 ("one \"1\"\ntwo\t", "r#\"one \"1\"\ntwo\t\"#"),
             ],
             text,
-        );
+        ));
     }
 
     #[test]
@@ -407,7 +408,7 @@ mod tests {
     fn map_key_is_identifier_or_text() {
         let long = "a".repeat(MAX_IDENTIFIER_LEN + 1);
         let long_text = text(&long);
-        check(
+        assert!(check(
             &[
                 ("replace", "replace"),
                 ("in", "in"),
@@ -416,7 +417,7 @@ mod tests {
                 (long.as_str(), long_text.as_str()),
             ],
             map_key,
-        );
+        ));
     }
 
     #[test]
@@ -490,7 +491,7 @@ mod tests {
 
     #[test]
     fn duration_is_greedy_without_weeks() {
-        check(
+        assert!(check(
             &[
                 (0, "0s"),
                 (250, "250ms"),
@@ -501,7 +502,7 @@ mod tests {
                 (90_061_001, "1d1h1m1s1ms"),
             ],
             duration,
-        );
+        ));
     }
 
     #[test]

@@ -53,15 +53,18 @@ fn surface_violation(value: Value) -> String {
     pointer
 }
 
-fn surface_accepts(value: Value) {
+fn surface_accepts(value: Value) -> bool {
     validate_surface(&surface(value.clone())).unwrap_or_else(|error| panic!("{error}: {value}"));
+    true
 }
 
 const ARG_VALUE: &str = "/program/statements/0/head/args/0/value";
 
 #[test]
 fn accepts_a_minimal_surface_tree() {
-    surface_accepts(surface_value(json!({"t": "text", "v": "/srv"})));
+    assert!(surface_accepts(surface_value(
+        json!({"t": "text", "v": "/srv"})
+    )));
 }
 
 #[test]
@@ -298,14 +301,15 @@ fn bound_violation(value: Value) -> String {
     pointer
 }
 
-fn bound_accepts(value: Value) {
+fn bound_accepts(value: Value) -> bool {
     let document: BoundDocument = serde_json::from_value(value.clone()).unwrap();
     validate_bound(&document).unwrap_or_else(|error| panic!("{error}: {value}"));
+    true
 }
 
 #[test]
 fn accepts_the_phase_order_of_an_effect_pipeline() {
-    bound_accepts(bound_pipeline(
+    assert!(bound_accepts(bound_pipeline(
         bound_stage("find", "read", "source"),
         vec![
             bound_stage("filter", "read", "transform"),
@@ -314,15 +318,15 @@ fn accepts_the_phase_order_of_an_effect_pipeline() {
             bound_stage("assert", "read", "after"),
             bound_stage("verify", "read", "verify"),
         ],
-    ));
-    bound_accepts(bound_pipeline(
+    )));
+    assert!(bound_accepts(bound_pipeline(
         bound_stage("run", "process", "run"),
         vec![bound_stage("assert", "read", "after")],
-    ));
-    bound_accepts(bound_pipeline(
+    )));
+    assert!(bound_accepts(bound_pipeline(
         json!({"t": "ref", "name": "recent", "fields": ["path"]}),
         vec![bound_stage("remove", "local", "mutate")],
-    ));
+    )));
 }
 
 #[test]

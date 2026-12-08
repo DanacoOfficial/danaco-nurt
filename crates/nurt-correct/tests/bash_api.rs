@@ -264,7 +264,7 @@ fn live_reaction(input: &str) -> String {
     }
 }
 
-fn assert_reactions(cases: &[(&str, &str)]) {
+fn assert_reactions(cases: &[(&str, &str)]) -> bool {
     let failures: Vec<String> = cases
         .iter()
         .filter_map(|(input, expected)| {
@@ -279,29 +279,30 @@ fn assert_reactions(cases: &[(&str, &str)]) {
         failures.len(),
         failures.join("\n")
     );
+    true
 }
 
 #[test]
 fn redirections_without_an_equivalent_are_uncorrectable() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         ("ls -l /srv >&2", "E_UNCORRECTABLE"),
         ("ls -l /srv 3> /srv/out.txt", "E_UNCORRECTABLE"),
         ("ls /srv | wc -l < /srv/a.txt", "E_UNCORRECTABLE"),
         ("rm -f /srv/a > /srv/log.txt", "E_UNCORRECTABLE"),
         ("wc -l <<EOF\nx\nEOF\n", "E_UNCORRECTABLE"),
         ("ls -l /srv &> /dev/null", "E_UNCORRECTABLE"),
-    ]);
+    ]));
 }
 
 #[test]
 fn redirections_with_an_equivalent_are_translated() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         ("wc -l < /srv/a.txt", "lines \"/srv/a.txt\"\n|> count"),
         (
             "ls -l /srv &> /srv/out.txt",
             "write \"/srv/out.txt\" from: (list \"/srv\" hidden: false |> select [mode, owner, group, size, modified, name]) mode: overwrite",
         ),
-    ]);
+    ]));
 }
 
 #[test]
@@ -318,7 +319,7 @@ fn a_byte_order_mark_is_not_part_of_the_first_word() {
 
 #[test]
 fn a_long_listing_selects_the_mode_the_owner_and_the_group() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         (
             "ls -la /srv",
             "list \"/srv\"\n|> select [mode, owner, group, size, modified, name]",
@@ -328,16 +329,19 @@ fn a_long_listing_selects_the_mode_the_owner_and_the_group() {
             "list \"/srv\" hidden: false\n|> select [mode, owner, group, size, modified, name]",
         ),
         ("ls -a /srv", "list \"/srv\""),
-    ]);
+    ]));
 }
 
 #[test]
 fn a_pipe_that_carries_standard_error_is_uncorrectable() {
-    assert_reactions(&[("ls -l /srv |& wc -l", "E_UNCORRECTABLE")]);
+    assert!(assert_reactions(&[(
+        "ls -l /srv |& wc -l",
+        "E_UNCORRECTABLE"
+    )]));
 }
 #[test]
 fn flags_and_operands_outside_the_entry_are_uncorrectable() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         ("rm -f", "E_UNCORRECTABLE"),
         ("head -n", "E_UNCORRECTABLE"),
         ("ls --frobnicate /srv", "E_UNCORRECTABLE"),
@@ -360,12 +364,12 @@ fn flags_and_operands_outside_the_entry_are_uncorrectable() {
         ("service nginx frobnicate > /dev/null", "E_UNCORRECTABLE"),
         ("git -C", "E_UNCORRECTABLE"),
         ("git -C /srv/app commit -m \"$MSG\"", "E_UNCORRECTABLE"),
-    ]);
+    ]));
 }
 
 #[test]
 fn long_flags_name_parameters_of_the_target_command() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         ("rm -f -- /srv/-a", "remove \"/srv/-a\""),
         (
             "head --lines=5 /srv/a.txt",
@@ -384,12 +388,12 @@ fn long_flags_name_parameters_of_the_target_command() {
         ("ls --hidden /srv", "list \"/srv\" hidden: true"),
         ("ls --dep /srv", "E_UNCORRECTABLE"),
         ("ls --depth /srv", "E_UNCORRECTABLE"),
-    ]);
+    ]));
 }
 
 #[test]
 fn patterns_archives_and_git_programs_are_translated() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         (
             "rm /*.tmp",
             "find \"/\" glob: \"*.tmp\" depth: 1 hidden: false\n|> remove on_missing: error",
@@ -406,17 +410,17 @@ fn patterns_archives_and_git_programs_are_translated() {
             "git -C /srv/app frobnicate --x",
             "run [\"git\", \"frobnicate\", \"--x\"] cwd: \"/srv/app\"",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn text_without_a_file_is_evaluated_and_unsupported_formats_are_uncorrectable() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         ("echo -n hello", "evaluate \"hello\""),
         ("printf > /srv/a.txt", "E_UNCORRECTABLE"),
         ("printf '%d' 5 > /srv/a.txt", "E_UNCORRECTABLE"),
         ("printf 'a' b > /srv/a.txt", "E_UNCORRECTABLE"),
-    ]);
+    ]));
 }
 
 #[test]
@@ -499,7 +503,7 @@ fn text_without_a_file_is_the_value_of_evaluate() {
 
 #[test]
 fn text_written_to_a_file_keeps_its_bytes() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         (
             "echo -E 'a\\tb' > /srv/f.txt",
             "write \"/srv/f.txt\" r\"a\\tb\n\" mode: overwrite",
@@ -508,12 +512,12 @@ fn text_written_to_a_file_keeps_its_bytes() {
             "printf '100%%\\n' > /srv/a.txt",
             "write \"/srv/a.txt\" \"100%\\n\" mode: overwrite",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn the_type_tests_compare_with_the_name_of_the_type_as_text() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         (
             "test -f /srv/a",
             "info \"/srv/a\"\n|> assert all: type == \"file\"",
@@ -526,12 +530,12 @@ fn the_type_tests_compare_with_the_name_of_the_type_as_text() {
             "[ -L /srv/a ]",
             "info \"/srv/a\"\n|> assert all: type == \"link\"",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn tests_outside_the_table_are_uncorrectable() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         ("[ -f /srv/a", "E_UNCORRECTABLE"),
         ("[ -f ]", "E_UNCORRECTABLE"),
         ("[ -q /srv/a ]", "E_UNCORRECTABLE"),
@@ -540,21 +544,21 @@ fn tests_outside_the_table_are_uncorrectable() {
             "[ ! -f /srv/a ]",
             "info \"/srv/a\"\n|> assert all: not type == \"file\"",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn substitutions_of_several_or_changing_commands_are_uncorrectable() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         ("cat $(ls /srv; ls /tmp)", "E_UNCORRECTABLE"),
         ("cat $(ls /srv && ls /tmp)", "E_UNCORRECTABLE"),
         ("cat $(rm -f /srv/a)", "E_UNCORRECTABLE"),
-    ]);
+    ]));
 }
 
 #[test]
 fn entries_reach_commands_through_xargs_tee_and_at() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         ("find /srv -name '*.tmp' | xargs -n 1 rm", "E_AMBIGUOUS"),
         ("find /srv -name '*.tmp' | xargs mv", "E_UNCORRECTABLE"),
         ("cat /srv/a.txt | xargs rm -f", "E_UNCORRECTABLE"),
@@ -569,12 +573,12 @@ fn entries_reach_commands_through_xargs_tee_and_at() {
         ("ls -l /srv | tee /srv/a /srv/b", "E_UNCORRECTABLE"),
         ("at 10:00 rm -f /srv/a", "E_UNCORRECTABLE"),
         ("at 2026-12-01T10:00 > /dev/null", "E_UNCORRECTABLE"),
-    ]);
+    ]));
 }
 
 #[test]
 fn sed_scripts_outside_the_interpreter_are_uncorrectable() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         ("ls /srv | sed -n 1p", "E_UNCORRECTABLE"),
         ("sed -i", "E_UNCORRECTABLE"),
         ("sed -i 's/a/b/'", "E_UNCORRECTABLE"),
@@ -583,12 +587,12 @@ fn sed_scripts_outside_the_interpreter_are_uncorrectable() {
         ("sed -E -i 's/a(/b/' /srv/f", "E_UNCORRECTABLE"),
         ("sed -n 1p /srv/a /srv/b", "E_UNCORRECTABLE"),
         ("sed '1p' /srv/a", "E_UNCORRECTABLE"),
-    ]);
+    ]));
 }
 
 #[test]
 fn sed_scripts_with_flags_and_addresses_are_translated() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         ("sed -n 5p /srv/a", "read \"/srv/a\" lines: 5"),
         ("sed -i '/a(/d' /srv/f", "E_AMBIGUOUS"),
         (
@@ -603,12 +607,12 @@ fn sed_scripts_with_flags_and_addresses_are_translated() {
             "sed -i -e 's/a/b/' /srv/f",
             "replace /^(.*?)(a)/ \"${1}b\" in: [\"/srv/f\"]",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn find_predicates_outside_the_table_are_uncorrectable() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         ("ls /srv | find /srv -type f", "E_UNCORRECTABLE"),
         ("find /srv /tmp -name '*.go'", "E_UNCORRECTABLE"),
         ("find /srv -name", "E_UNCORRECTABLE"),
@@ -621,12 +625,12 @@ fn find_predicates_outside_the_table_are_uncorrectable() {
             "find /srv -mmin -5",
             "find \"/srv\" type: any\n|> filter modified > ago(5m)",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn grep_patterns_and_operands_follow_the_dialect() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         ("grep -E 'a(' /srv/a", "E_UNCORRECTABLE"),
         ("ls /srv | grep -i a /srv/b", "E_UNCORRECTABLE"),
         ("grep -i a", "E_UNCORRECTABLE"),
@@ -639,23 +643,23 @@ fn grep_patterns_and_operands_follow_the_dialect() {
         ),
         ("grep -e foo /srv/a", "search /foo/ \"/srv/a\""),
         ("grep -P '\\d+' /srv/a", "search /\\d+/ \"/srv/a\""),
-    ]);
+    ]));
 }
 
 #[test]
 fn export_alone_sets_the_environment_of_the_session() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         ("export FOO=bar", "session env: {\"FOO\": \"bar\"}"),
         (
             "export A=1 B=two",
             "session env: {\"A\": \"1\", \"B\": \"two\"}",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn double_dash_ends_the_options_of_file_commands() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         ("rm -- /srv/a", "remove \"/srv/a\" on_missing: error"),
         ("rm -f -- /srv/-a", "remove \"/srv/-a\""),
         (
@@ -672,7 +676,7 @@ fn double_dash_ends_the_options_of_file_commands() {
             "copy \"/srv/a\" to: \"/srv/b\" preserve: false",
         ),
         ("mv -- /srv/a /srv/b", "move \"/srv/a\" to: \"/srv/b\""),
-    ]);
+    ]));
 }
 
 #[test]
@@ -739,7 +743,7 @@ fn following_a_file_names_the_job_form() {
 
 #[test]
 fn grep_after_curl_filters_the_page() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         (
             "curl https://example.com/a | grep foo",
             "http.request \"https://example.com/a\" follow_redirects: false find: /foo/ find_context: 0",
@@ -748,12 +752,12 @@ fn grep_after_curl_filters_the_page() {
             "curl -s https://example.com/a | grep -i foo",
             "http.request \"https://example.com/a\" follow_redirects: false find: /foo/i find_context: 0",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn shell_constructs_without_an_equivalent_are_uncorrectable() {
-    assert_reactions(&[
+    assert!(assert_reactions(&[
         ("export FOO && make", "E_UNCORRECTABLE"),
         ("! grep -q a /srv/a", "unchanged"),
         (
@@ -763,7 +767,7 @@ fn shell_constructs_without_an_equivalent_are_uncorrectable() {
         ("env A=1 > /dev/null", "E_UNCORRECTABLE"),
         ("head -n x /srv/a", "E_UNCORRECTABLE"),
         ("timeout 5x make", "E_UNCORRECTABLE"),
-    ]);
+    ]));
 }
 
 #[test]

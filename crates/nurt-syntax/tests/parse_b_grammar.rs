@@ -48,8 +48,9 @@ fn error_code(text: &str) -> ErrorCode {
     Error::from(error).code()
 }
 
-fn assert_same_tree(text: &str, equivalent: &str) {
+fn assert_same_tree(text: &str, equivalent: &str) -> bool {
     assert_eq!(statements(text), statements(equivalent), "{text:?}");
+    true
 }
 
 fn stage(name: &str, args: Value) -> Value {
@@ -100,7 +101,10 @@ fn keyword_is_rejected_as_command_name() {
 
 #[test]
 fn space_between_command_and_parenthesis_is_accepted() {
-    assert_same_tree("find (\"/a\") |> count ()", "find(\"/a\") |> count()");
+    assert!(assert_same_tree(
+        "find (\"/a\") |> count ()",
+        "find(\"/a\") |> count()"
+    ));
 }
 
 #[test]
@@ -126,29 +130,29 @@ fn named_argument_may_be_a_keyword() {
 
 #[test]
 fn trailing_comma_is_accepted() {
-    assert_same_tree(
+    assert!(assert_same_tree(
         "find(\"/a\", glob: \"*.go\",)",
         "find(\"/a\", glob: \"*.go\")",
-    );
-    assert_same_tree("filter(size > 1,)", "filter(size > 1)");
+    ));
+    assert!(assert_same_tree("filter(size > 1,)", "filter(size > 1)"));
 }
 
 #[test]
 fn argument_list_may_span_several_lines() {
-    assert_same_tree(
+    assert!(assert_same_tree(
         "find(\n  \"/a\",\n  glob: \"*.go\",\n)\n|> count()",
         "find(\"/a\", glob: \"*.go\") |> count()",
-    );
-    assert_same_tree("find(\n\"/a\"\n)", "find(\"/a\")");
-    assert_same_tree("count(\n)", "count()");
+    ));
+    assert!(assert_same_tree("find(\n\"/a\"\n)", "find(\"/a\")"));
+    assert!(assert_same_tree("count(\n)", "count()"));
 }
 
 #[test]
 fn comments_and_blank_lines_are_ignored() {
-    assert_same_tree(
+    assert!(assert_same_tree(
         "\n# list\nfind(\"/a\", # root\n  glob: \"*\")\n\n|> count() # total\n",
         "find(\"/a\", glob: \"*\") |> count()",
-    );
+    ));
 }
 
 #[test]
@@ -308,10 +312,10 @@ fn parenthesized_call_is_single_stage_sub_pipeline() {
 
 #[test]
 fn parenthesized_pipeline_is_sub_pipeline() {
-    assert_same_tree(
+    assert!(assert_same_tree(
         "verify((run([\"go\"]) |> assert(exit_code: 0)))",
         "verify(run([\"go\"]) |> assert(exit_code: 0))",
-    );
+    ));
 }
 
 #[test]

@@ -39,31 +39,32 @@ fn laughs(levels: usize, fan_out: usize) -> String {
 }
 
 /// Parses `text` and expects the limit error within [`ATTACK_DEADLINE`].
-fn rejected_within_deadline(text: &str) {
+fn rejected_within_deadline(text: &str) -> bool {
     let started = Instant::now();
     let error = parse_document(text.as_bytes(), Some(&Codec)).unwrap_err();
     let elapsed = started.elapsed();
     assert_eq!(error.code(), ErrorCode::Limit, "{error}");
     assert!(elapsed < ATTACK_DEADLINE, "the attack took {elapsed:?}");
+    true
 }
 
 #[test]
 fn billion_laughs_fails_within_the_deadline() {
-    rejected_within_deadline(&laughs(10, 10));
+    assert!(rejected_within_deadline(&laughs(10, 10)));
 }
 
 #[test]
 fn exponential_expansion_within_the_depth_limit_fails_within_the_deadline() {
-    rejected_within_deadline(&laughs(MAX_ENTITY_DEPTH, 10));
+    assert!(rejected_within_deadline(&laughs(MAX_ENTITY_DEPTH, 10)));
 }
 
 #[test]
 fn quadratic_blowup_fails_within_the_deadline() {
     let block = "x".repeat(64 * 1024);
     let refs = "&big;".repeat(MAX_EXPANSION_BYTES / block.len() + 1);
-    rejected_within_deadline(&format!(
+    assert!(rejected_within_deadline(&format!(
         r#"<!DOCTYPE a [<!ENTITY big "{block}">]><a>{refs}</a>"#
-    ));
+    )));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

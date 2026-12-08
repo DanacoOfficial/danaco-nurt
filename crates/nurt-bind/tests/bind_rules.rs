@@ -918,11 +918,12 @@ fn dedupe_binds_the_booleans_and_the_words_of_its_modes() {
 }
 
 /// Binding fails with the code, in stage `1` and at a place of the program.
-fn assert_rejected(program: &str, code: ErrorCode) {
+fn assert_rejected(program: &str, code: ErrorCode) -> bool {
     let error = failed(&parsed(program));
     assert_eq!(error.code(), code, "{program}");
     assert_eq!(error.error().stage(), Some(ExecStage::Bind), "{program}");
     assert!(error.error().at.is_some(), "{program}");
+    true
 }
 
 #[test]
@@ -935,7 +936,7 @@ fn membership_of_a_field_is_checked_against_a_literal() {
         "find \"/tmp\" |> filter name in \"abc\"",
         "find \"/tmp\" |> filter name in 5",
     ] {
-        assert_rejected(program, ErrorCode::Type);
+        assert!(assert_rejected(program, ErrorCode::Type));
     }
     for program in [
         "find \"/tmp\" |> filter name in [\"a\", \"b\"]",
@@ -964,7 +965,7 @@ fn arithmetic_with_a_field_is_checked_against_a_literal() {
         "jobs |> filter pid - \"1\" > 1",
         "find \"/tmp\" |> filter size + name > 1mb",
     ] {
-        assert_rejected(program, ErrorCode::Type);
+        assert!(assert_rejected(program, ErrorCode::Type));
     }
     for program in [
         "find \"/tmp\" |> filter size + 1mb > 5mb",
@@ -990,15 +991,18 @@ fn arguments_of_functions_are_checked_against_their_parameters() {
         "find \"/tmp\" |> filter len(exists) > 1",
         "find \"/tmp\" |> filter abs(name) > 1",
     ] {
-        assert_rejected(program, ErrorCode::Type);
+        assert!(assert_rejected(program, ErrorCode::Type));
     }
     for program in [
         "find \"/tmp\" |> filter modified > ago(\"abc\")",
         "find \"/tmp\" |> filter modified > time(\"never\")",
     ] {
-        assert_rejected(program, ErrorCode::InvalidValue);
+        assert!(assert_rejected(program, ErrorCode::InvalidValue));
     }
-    assert_rejected("find \"/tmp\" |> filter len() > 1", ErrorCode::Arity);
+    assert!(assert_rejected(
+        "find \"/tmp\" |> filter len() > 1",
+        ErrorCode::Arity
+    ));
     for program in [
         "find \"/tmp\" |> filter lower(name) == \"a\"",
         "find \"/tmp\" |> filter len(name) > 3",
@@ -1028,7 +1032,7 @@ fn fields_of_lists_maps_bytes_and_ranges_are_checked_against_a_literal() {
         "read \"/tmp/a\" |> filter range > 5",
         "read \"/tmp/a\" |> filter range >= \"1..2\"",
     ] {
-        assert_rejected(program, ErrorCode::Type);
+        assert!(assert_rejected(program, ErrorCode::Type));
     }
     for program in [
         "find \"/tmp\" |> filter flags == [\"a\"]",

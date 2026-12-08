@@ -61,9 +61,10 @@ fn first_text(tree: &XmlTree) -> nurt_doc::formats::xml::NodeId {
         .unwrap()
 }
 
-fn assert_construct(error: &Error, code: ErrorCode, construct: &str) {
+fn assert_construct(error: &Error, code: ErrorCode, construct: &str) -> bool {
     assert_eq!(error.code(), code, "{error}");
     assert_eq!(error.data().found.as_deref(), Some(construct), "{error}");
+    true
 }
 
 fn laughs(levels: usize, fan_out: usize) -> String {
@@ -286,7 +287,11 @@ fn replacement_distinguishes_text_and_markup() {
 #[test]
 fn value_of_an_entity_with_markup_is_unsupported() {
     let error = read_error(r#"<!DOCTYPE a [<!ENTITY m "<b>x</b>">]><a>&m;</a>"#);
-    assert_construct(&error, ErrorCode::UnsupportedConstruct, ENTITY_MARKUP);
+    assert!(assert_construct(
+        &error,
+        ErrorCode::UnsupportedConstruct,
+        ENTITY_MARKUP
+    ));
 }
 
 #[test]
@@ -365,7 +370,11 @@ fn external_parameter_entity_makes_undeclared_entities_unsupported() {
     let error = read_error(
         r#"<!DOCTYPE a [<!ENTITY % ext SYSTEM "http://127.0.0.1:9/e.dtd"> %ext;]><a>&e;</a>"#,
     );
-    assert_construct(&error, ErrorCode::UnsupportedConstruct, EXTERNAL_ENTITY);
+    assert!(assert_construct(
+        &error,
+        ErrorCode::UnsupportedConstruct,
+        EXTERNAL_ENTITY
+    ));
 }
 
 #[test]

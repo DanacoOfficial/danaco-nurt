@@ -535,7 +535,7 @@ fn describe(path: &str, mismatch: &Mismatch) -> String {
     }
 }
 
-fn check_format(format: &Format) {
+fn check_format(format: &Format) -> bool {
     let known = known_differences(format.name);
     let records = records(format);
     let recorded: BTreeSet<String> = records.iter().map(|record| record.path.clone()).collect();
@@ -600,6 +600,7 @@ fn check_format(format: &Format) {
         unused.is_empty(),
         "known differences without a match: {unused:?}"
     );
+    true
 }
 
 fn installed_yq() -> Option<PathBuf> {
@@ -670,22 +671,22 @@ fn check_records(format: &Format) {
 
 #[test]
 fn xml_corpus_matches_recorded_yq_output() {
-    check_format(&XML);
+    assert!(check_format(&XML));
 }
 
 #[test]
 fn json_corpus_matches_recorded_yq_output() {
-    check_format(&JSON);
+    assert!(check_format(&JSON));
 }
 
 #[test]
 fn toml_corpus_matches_recorded_yq_output() {
-    check_format(&TOML);
+    assert!(check_format(&TOML));
 }
 
 #[test]
 fn yaml_corpus_matches_recorded_yq_output() {
-    check_format(&YAML);
+    assert!(check_format(&YAML));
 }
 
 #[test]

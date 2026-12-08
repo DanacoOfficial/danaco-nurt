@@ -51,9 +51,10 @@ fn assert_code(error: &Error, code: ErrorCode) {
     assert_eq!(error.code, code, "{error}");
 }
 
-fn assert_problem(error: &Error, problem: &str) {
+fn assert_problem(error: &Error, problem: &str) -> bool {
     assert_eq!(error.code, ErrorCode::InvalidValue, "{error}");
     assert_eq!(error.problem.as_deref(), Some(problem), "{error}");
+    true
 }
 
 #[test]
@@ -400,7 +401,7 @@ fn reports_overflow_and_division_by_zero() {
         neg(&duration(i64::MIN)),
     ];
     for result in overflowing {
-        assert_problem(&result.unwrap_err(), "overflow");
+        assert!(assert_problem(&result.unwrap_err(), "overflow"));
     }
     let by_zero = [
         div(&Value::Int(1), &Value::Int(0)),
@@ -412,7 +413,7 @@ fn reports_overflow_and_division_by_zero() {
         div(&duration(1), &duration(0)),
     ];
     for result in by_zero {
-        assert_problem(&result.unwrap_err(), "division_by_zero");
+        assert!(assert_problem(&result.unwrap_err(), "division_by_zero"));
     }
 }
 

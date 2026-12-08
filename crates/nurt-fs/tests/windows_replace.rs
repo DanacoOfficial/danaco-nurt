@@ -238,7 +238,7 @@ fn keeps_account_group_dacl_and_streams_of_the_replaced_file() {
 /// stays with the file under the backup name. The journal detects the
 /// difference with its comparison of the account identifiers and then selects
 /// another way to keep the previous file.
-fn assert_account_of_the_replacement_taken(privileged_replace: bool) {
+fn assert_account_of_the_replacement_taken(privileged_replace: bool) -> bool {
     let fx = fixture();
     let names = names(&fx);
     let owner = fx.account(&names.replacement);
@@ -287,18 +287,19 @@ fn assert_account_of_the_replacement_taken(privileged_replace: bool) {
     );
     let backup = fx.extended(&names.backup);
     assert_eq!(backup.account_sid.as_deref(), Some(LOCAL_SYSTEM_TEXT));
+    true
 }
 
 #[test]
 #[ignore = "requires an elevated account holding SeRestorePrivilege"]
 fn takes_the_account_of_the_replacement_and_keeps_the_dacl_without_privilege() {
-    assert_account_of_the_replacement_taken(false);
+    assert!(assert_account_of_the_replacement_taken(false));
 }
 
 #[test]
 #[ignore = "requires an elevated account holding SeRestorePrivilege"]
 fn takes_the_account_of_the_replacement_and_keeps_the_dacl_with_restore_privilege() {
-    assert_account_of_the_replacement_taken(true);
+    assert!(assert_account_of_the_replacement_taken(true));
 }
 
 /// Verifies that a failed replacement left the old content under the name

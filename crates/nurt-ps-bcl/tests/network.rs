@@ -99,7 +99,7 @@ fn must(result: Result<Value, RuntimeError>) -> Value {
     }
 }
 
-fn fails(result: Result<Value, RuntimeError>, exception: &str) {
+fn fails(result: Result<Value, RuntimeError>, exception: &str) -> bool {
     match result {
         Ok(_) => panic!("expected {exception}"),
         Err(e) => assert!(
@@ -109,6 +109,7 @@ fn fails(result: Result<Value, RuntimeError>, exception: &str) {
             e.message
         ),
     }
+    true
 }
 
 fn say(c: &mut TestContext, value: &Value) -> String {
@@ -514,13 +515,13 @@ fn random_number_generator_fills_and_bounds() {
 #[test]
 fn certificate_parsing_reports_bad_input() {
     let mut c = ctx();
-    fails(
+    assert!(fails(
         c.new_object(
             &format!("{CRYPTO}.X509Certificates.X509Certificate2"),
             &[from_hex("0102030405")],
         ),
         "CryptographicException",
-    );
+    ));
 }
 
 // ---------------------------------------------------------------------------
@@ -762,14 +763,14 @@ fn dns_goes_through_the_gateway() {
 fn dns_reports_an_unknown_host() {
     let mut c = ctx();
     with_gateway(&mut c, reply_with(Vec::new()));
-    fails(
+    assert!(fails(
         c.static_call(
             "System.Net.Dns",
             "GetHostAddresses",
             &[s("nowhere.invalid")],
         ),
         "SocketException",
-    );
+    ));
 }
 
 #[test]
@@ -842,10 +843,10 @@ fn web_client_raises_for_an_error_status() {
     let mut c = ctx();
     with_gateway(&mut c, http_reply(404, "missing"));
     let client = must(c.new_object("System.Net.WebClient", &[]));
-    fails(
+    assert!(fails(
         c.call(&client, "DownloadString", &[s("https://example.org/x")]),
         "WebException",
-    );
+    ));
 }
 
 #[test]
@@ -1120,12 +1121,12 @@ fn process_without_redirection_starts_a_job() {
 #[test]
 fn process_needs_the_engine_and_a_file_name() {
     let mut c = ctx();
-    fails(
+    assert!(fails(
         c.static_call("System.Diagnostics.Process", "Start", &[s("tool")]),
         "NotSupported",
-    );
+    ));
     let process = must(c.new_object("System.Diagnostics.Process", &[]));
-    fails(c.call(&process, "Start", &[]), "InvalidOperation");
+    assert!(fails(c.call(&process, "Start", &[]), "InvalidOperation"));
 }
 
 #[test]

@@ -71,7 +71,7 @@ fn check_script(
     extension: &str,
     language: ScriptLanguage,
     translator: &MockTranslator,
-) {
+) -> bool {
     let directory = data_directory().join("mock");
     let script = format!("{name}.{extension}");
     let source = match fs::read_to_string(directory.join(&script)) {
@@ -92,6 +92,7 @@ fn check_script(
         &directory.join(format!("{name}.txt")),
         &migration.report.to_text(),
     );
+    true
 }
 
 #[test]
@@ -158,7 +159,12 @@ fn bash_mixed_script_matches_expected_output() {
             &["B34", "B29"],
         )
         .unbound("background: true");
-    check_script("bash-mixed", "sh", ScriptLanguage::Bash, &mock);
+    assert!(check_script(
+        "bash-mixed",
+        "sh",
+        ScriptLanguage::Bash,
+        &mock
+    ));
 }
 
 #[test]
@@ -212,7 +218,12 @@ fn powershell_mixed_script_matches_expected_output() {
                 "run [\"git\", \"status --short\"] wait: forever",
             ],
         );
-    check_script("powershell-mixed", "ps1", ScriptLanguage::PowerShell, &mock);
+    assert!(check_script(
+        "powershell-mixed",
+        "ps1",
+        ScriptLanguage::PowerShell,
+        &mock
+    ));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

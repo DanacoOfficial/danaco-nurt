@@ -41,7 +41,7 @@ fn translated(source: &str) -> Migration {
 }
 
 /// Checks that every fragment is in the program, in the given order.
-fn contains_in_order(program: &str, fragments: &[&str]) {
+fn contains_in_order(program: &str, fragments: &[&str]) -> bool {
     let mut rest = program;
     for fragment in fragments {
         match rest.find(fragment) {
@@ -49,6 +49,7 @@ fn contains_in_order(program: &str, fragments: &[&str]) {
             None => panic!("`{fragment}` is missing or out of order in\n{program}"),
         }
     }
+    true
 }
 
 #[test]
@@ -56,7 +57,7 @@ fn conditions_become_when() {
     let migration = translated(
         "if [ -f /srv/a ]; then rm /srv/a; elif [ -d /srv/b ]; then rm -rf /srv/b; else mkdir -p /srv/c; fi\n",
     );
-    contains_in_order(
+    assert!(contains_in_order(
         &migration.nurt,
         &[
             "when exists(\"/srv/a\")",
@@ -65,7 +66,7 @@ fn conditions_become_when() {
             "} otherwise {",
             "create \"/srv/c\" type: directory",
         ],
-    );
+    ));
 }
 
 #[test]
@@ -73,7 +74,7 @@ fn case_becomes_a_chain_on_one_value() {
     let migration = translated(
         "case \"$1\" in\n  start) mkdir -p /srv/a;;\n  stop|halt) rm -rf /srv/a;;\n  *) touch /srv/c;;\nesac\n",
     );
-    contains_in_order(
+    assert!(contains_in_order(
         &migration.nurt,
         &[
             "params {",
@@ -82,7 +83,7 @@ fn case_becomes_a_chain_on_one_value() {
             "} otherwise when @arg1 == \"stop\" or @arg1 == \"halt\" {",
             "} otherwise {",
         ],
-    );
+    ));
 }
 
 #[test]
@@ -92,7 +93,7 @@ fn loops_become_each_while_and_repeat() {
          while [ -f /srv/lock ]; do rm -f /srv/lock; done\n\
          until [ -f /srv/ready ]; do touch /srv/probe; sleep 5; done\n",
     );
-    contains_in_order(
+    assert!(contains_in_order(
         &migration.nurt,
         &[
             "each (find \"/srv/in\" glob: \"*.csv\"",
@@ -102,7 +103,7 @@ fn loops_become_each_while_and_repeat() {
             "repeat until: exists(\"/srv/ready\")",
             "every: 5s",
         ],
-    );
+    ));
 }
 
 #[test]
@@ -110,7 +111,7 @@ fn functions_become_define_and_calls_stay_calls() {
     let migration = translated(
         "rotate() {\n  find \"$1\" -name \"*.log\" -delete\n}\nrotate /var/log/app1\nrotate /var/log/app2\n",
     );
-    contains_in_order(
+    assert!(contains_in_order(
         &migration.nurt,
         &[
             "define rotate(arg1: path) {",
@@ -118,34 +119,34 @@ fn functions_become_define_and_calls_stay_calls() {
             "rotate \"/var/log/app1\"",
             "rotate \"/var/log/app2\"",
         ],
-    );
+    ));
 }
 
 #[test]
 fn positional_parameters_become_params() {
     let migration = translated("dir=\"$1\"\nkeep=${2:-7}\nrm -rf \"$dir\"\n");
-    contains_in_order(
+    assert!(contains_in_order(
         &migration.nurt,
         &["params {", "dir: path", "keep: text = \"7\"", "remove @dir"],
-    );
+    ));
 }
 
 #[test]
 fn the_rest_of_the_arguments_becomes_a_list_parameter() {
     let migration = translated("for f in \"$@\"; do rm -f \"$f\"; done\n");
-    contains_in_order(
+    assert!(contains_in_order(
         &migration.nurt,
         &["args: list<text> = []", "each @args as f {", "remove @f"],
-    );
+    ));
 }
 
 #[test]
 fn shift_moves_the_numbering_of_the_parameters() {
     let migration = translated("mode=$1\nshift\nrm -rf \"$1\"\n");
-    contains_in_order(
+    assert!(contains_in_order(
         &migration.nurt,
         &["mode: text", "arg2: path", "remove @arg2"],
-    );
+    ));
 }
 
 #[test]
@@ -153,10 +154,10 @@ fn getopts_declares_one_parameter_per_option() {
     let migration = translated(
         "while getopts \"d:v\" opt; do\n  case $opt in\n    d) dir=$OPTARG;;\n    v) verbose=1;;\n  esac\ndone\nrm -rf \"$dir\"\n",
     );
-    contains_in_order(
+    assert!(contains_in_order(
         &migration.nurt,
         &["dir: text", "verbose: bool = false", "remove @dir"],
-    );
+    ));
 }
 
 #[test]
@@ -174,26 +175,26 @@ fn a_parameter_without_a_name_is_an_assumption() {
 #[test]
 fn a_chain_of_changes_becomes_steps() {
     let migration = translated("mkdir -p /srv/out && cp -a /srv/in/data.csv /srv/out/\n");
-    contains_in_order(
+    assert!(contains_in_order(
         &migration.nurt,
         &[
             "steps {",
             "create \"/srv/out\" type: directory",
             "copy \"/srv/in/data.csv\" into: \"/srv/out\"",
         ],
-    );
+    ));
 }
 
 #[test]
 fn an_alternative_after_a_test_becomes_when_not() {
     let migration = translated("test -f /srv/app/.env || cp /srv/app/.env.example /srv/app/.env\n");
-    contains_in_order(
+    assert!(contains_in_order(
         &migration.nurt,
         &[
             "when not (exists \"/srv/app/.env\"",
             "copy \"/srv/app/.env.example\"",
         ],
-    );
+    ));
 }
 
 #[test]
@@ -228,7 +229,7 @@ mkfs.ext4 /dev/sdb1
 sqlite3 /srv/app.db \"DELETE FROM t\"
 ";
     let migration = translated(source);
-    contains_in_order(
+    assert!(contains_in_order(
         &migration.nurt,
         &[
             "create \"/srv/run/q\" type: fifo",
@@ -259,7 +260,7 @@ sqlite3 /srv/app.db \"DELETE FROM t\"
             "disks.format device: \"/dev/sdb1\"",
             "sql \"/srv/app.db\" \"DELETE FROM t\"",
         ],
-    );
+    ));
 }
 
 #[test]
@@ -278,10 +279,10 @@ fn a_complex_firewall_rule_runs_with_the_elevated_privilege() {
     let migration = translated(
         "sudo iptables -t nat -A PREROUTING -p tcp --dport 80 -j DNAT --to 198.51.100.2\n",
     );
-    contains_in_order(
+    assert!(contains_in_order(
         &migration.nurt,
         &["run [", "\"iptables\"", "] cwd: \"/\" privilege: elevated"],
-    );
+    ));
 }
 
 #[test]
