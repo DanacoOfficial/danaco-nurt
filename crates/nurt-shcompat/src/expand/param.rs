@@ -407,7 +407,7 @@ fn lookup_plain(state: &mut State, name: &str) -> PValue {
         },
         "#" => PValue::Scalar(state.positional.len().to_string()),
         "?" => PValue::Scalar(state.status.to_string()),
-        "-" => PValue::Scalar(state.options.flags()),
+        "-" => PValue::Scalar(state.options.flags(state.dialect)),
         "$" => PValue::Scalar(state.shell_pid.to_string()),
         "!" => state
             .background_pid

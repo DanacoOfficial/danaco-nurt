@@ -111,7 +111,9 @@ fn parse(shell: &Shell, name: &str, args: &[String]) -> Result<(Flags, usize), i
 fn bind_command(shell: &mut Shell, map: MapId, text: &str) -> Result<(), String> {
     let trimmed = text.trim_start();
     let Some(body) = trimmed.strip_prefix('"') else {
-        return Err(format!("{text}: first non-whitespace character is not `\"'"));
+        return Err(format!(
+            "{text}: first non-whitespace character is not `\"'"
+        ));
     };
     let mut escaped = false;
     let mut close = None;
@@ -218,18 +220,18 @@ pub(crate) fn bind(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
                 }
             }
             Err(error) => {
-                shell.builtin_error(name, &format!("{file}: cannot read: {}", os_message(&error)));
+                shell.builtin_error(
+                    name,
+                    &format!("{file}: cannot read: {}", os_message(&error)),
+                );
                 status = 1;
             }
         }
     }
     if let Some(function) = &flags.query {
         if inputrc::is_function(function) {
-            let sentence = describe_function(
-                &shell.readline.map(map),
-                function,
-                "can be invoked via",
-            );
+            let sentence =
+                describe_function(&shell.readline.map(map), function, "can be invoked via");
             shell.out(&format!("{sentence}\n"));
             if sentence.contains("is not bound") {
                 status = 1;

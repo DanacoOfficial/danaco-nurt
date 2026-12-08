@@ -78,7 +78,10 @@ fn parse_options(shell: &Shell, name: &str, args: &[String]) -> Result<Parsed, i
                     match args.get(index) {
                         Some(value) => value.clone(),
                         None => {
-                            shell.builtin_error(name, &format!("-{letter}: option requires an argument"));
+                            shell.builtin_error(
+                                name,
+                                &format!("-{letter}: option requires an argument"),
+                            );
                             print_usage(shell, name);
                             return Err(2);
                         }
@@ -360,7 +363,8 @@ pub(crate) fn compopt(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
                 'E' => empty = true,
                 'I' => initial = true,
                 other => {
-                    shell.builtin_error(name, &format!("{}{other}: invalid option", &argument[..1]));
+                    shell
+                        .builtin_error(name, &format!("{}{other}: invalid option", &argument[..1]));
                     print_usage(shell, name);
                     return Ok(2);
                 }

@@ -284,10 +284,10 @@ def normalize(data, directory):
 def write_text(path, text):
     """Writes a file only when its content changes."""
     if os.path.exists(path):
-        with open(path, encoding="utf-8") as handle:
+        with open(path, encoding="utf-8", newline="") as handle:
             if handle.read() == text:
                 return
-    with open(path, "w", encoding="utf-8") as handle:
+    with open(path, "w", encoding="utf-8", newline="") as handle:
         handle.write(text)
 
 
@@ -355,7 +355,8 @@ def expected(case):
     stem = os.path.join(CORPUS, case.module, case.name)
     values = []
     for suffix in (".stdout", ".stderr", ".status"):
-        with open(stem + suffix, encoding="utf-8") as handle:
+        # `newline=""` keeps the carriage returns that the reference shell wrote.
+        with open(stem + suffix, encoding="utf-8", newline="") as handle:
             values.append(handle.read())
     return values[0], values[1], int(values[2].strip())
 

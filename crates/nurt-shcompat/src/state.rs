@@ -28,7 +28,8 @@ const DEFAULT_PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/s
 const BASH_VERSION: &str = "5.3.9(1)-release";
 
 /// The default of `BASH_LOADABLES_PATH` in bash 5.3.
-const BASH_LOADABLES_PATH: &str = "/usr/local/lib/bash:/usr/lib/bash:/opt/local/lib/bash:/usr/pkg/lib/bash:/opt/pkg/lib/bash:.";
+const BASH_LOADABLES_PATH: &str =
+    "/usr/local/lib/bash:/usr/lib/bash:/opt/local/lib/bash:/usr/pkg/lib/bash:/opt/pkg/lib/bash:.";
 
 /// Returns the login shell of the user with the number `uid`, as the password
 /// file names it; `/bin/sh` when it has none.
@@ -173,7 +174,27 @@ impl Options {
     }
 
     /// Returns the value of `$-`.
-    pub(crate) fn flags(&self) -> String {
+    pub(crate) fn flags(&self, dialect: Dialect) -> String {
+        if dialect == Dialect::Sh {
+            // Dash lists only its own options, in its own order.
+            let table = [
+                ('e', self.errexit),
+                ('f', self.noglob),
+                ('i', self.interactive),
+                ('n', self.noexec),
+                ('s', self.stdin_commands),
+                ('x', self.xtrace),
+                ('v', self.verbose),
+                ('C', self.noclobber),
+                ('a', self.allexport),
+                ('u', self.nounset),
+            ];
+            return table
+                .iter()
+                .filter(|(_, on)| *on)
+                .map(|(letter, _)| *letter)
+                .collect();
+        }
         let table = [
             ('a', self.allexport),
             ('b', self.shopt("set:notify")),
@@ -383,6 +404,29 @@ impl State {
                 self.set_plain("TERM", "dumb");
             }
             self.set_plain("OPTERR", "1");
+            for name in ["OPTIND", "PPID", "UID", "EUID"] {
+                self.vars.attributes_mut(name).integer = true;
+            }
+            if self.vars.get("OLDPWD").is_none() {
+                // Bash exports `OLDPWD` before it has a value.
+                self.vars.insert_raw(
+                    "OLDPWD",
+                    Variable {
+                        exported: true,
+                        ..Variable::default()
+                    },
+                );
+            }
+            let groups = supplementary_groups();
+            if !groups.is_empty() {
+                self.vars.insert_raw(
+                    "GROUPS",
+                    Variable {
+                        value: Some(Value::Indexed(groups)),
+                        ..Variable::default()
+                    },
+                );
+            }
             self.set_plain("COMP_WORDBREAKS", " \t\n\"'@><=;|&(:");
             self.set_plain("BASH_LOADABLES_PATH", BASH_LOADABLES_PATH);
             self.set_plain(
@@ -467,9 +511,9 @@ impl State {
     /// `name` is not one of them.
     pub(crate) fn dynamic_variable(&mut self, name: &str) -> Option<String> {
         match name {
-            "RANDOM" => Some(self.next_random().to_string()),
-            "SRANDOM" => Some(self.next_random_wide().to_string()),
-            "SECONDS" => {
+            "RANDOM" if self.dialect == Dialect::Bash => Some(self.next_random().to_string()),
+            "SRANDOM" if self.dialect == Dialect::Bash => Some(self.next_random_wide().to_string()),
+            "SECONDS" if self.dialect == Dialect::Bash => {
                 let elapsed = i64::try_from(self.started.elapsed().as_secs()).unwrap_or(i64::MAX);
                 Some(elapsed.saturating_add(self.seconds_offset).to_string())
             }
@@ -560,6 +604,23 @@ fn same_directory(candidate: &str, actual: &str) -> bool {
         (Ok(a), Ok(b)) => a == b,
         _ => false,
     }
+}
+
+/// Returns the groups of the process as the elements of `GROUPS`, in the order
+/// that the system gives them.
+fn supplementary_groups() -> std::collections::BTreeMap<i64, String> {
+    let Ok(status) = std::fs::read_to_string("/proc/self/status") else {
+        return std::collections::BTreeMap::new();
+    };
+    status
+        .lines()
+        .find_map(|line| line.strip_prefix("Groups:"))
+        .map(|list| {
+            (0..)
+                .zip(list.split_whitespace().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn os_type() -> &'static str {
@@ -663,11 +724,11 @@ mod tests {
     #[test]
     fn formats_option_flags() {
         let mut options = Options::new(Dialect::Bash);
-        assert_eq!(options.flags(), "hB");
+        assert_eq!(options.flags(Dialect::Bash), "hB");
         options.errexit = true;
         options.nounset = true;
-        assert_eq!(options.flags(), "ehuB");
-        assert_eq!(Options::new(Dialect::Sh).flags(), "h");
+        assert_eq!(options.flags(Dialect::Bash), "ehuB");
+        assert_eq!(Options::new(Dialect::Sh).flags(Dialect::Sh), "");
     }
 
     #[test]

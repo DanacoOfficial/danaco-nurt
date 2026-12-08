@@ -289,7 +289,12 @@ fn reference(
 ) -> Result<Option<Reference>, String> {
     let mut i = start + 1;
     let event_text: String;
-    let delimiter = |c: char| matches!(c, ' ' | '\t' | '\n' | ';' | '&' | '(' | ')' | '|' | '<' | '>');
+    let delimiter = |c: char| {
+        matches!(
+            c,
+            ' ' | '\t' | '\n' | ';' | '&' | '(' | ')' | '|' | '<' | '>'
+        )
+    };
     match input[i] {
         c if c == chars.event => {
             let Some(last) = history.last() else {
@@ -381,7 +386,9 @@ fn designator_only(
     chars: Characters,
 ) -> Result<Option<Reference>, String> {
     let Some(last) = history.last() else {
-        let text: String = input[start + 1..input.len().min(start + 2)].iter().collect();
+        let text: String = input[start + 1..input.len().min(start + 2)]
+            .iter()
+            .collect();
         return Err(format!("{}{text}: event not found", chars.event));
     };
     finish(input, start, start + 1, &last.clone(), memory)
@@ -413,7 +420,10 @@ fn finish(
                     let spec: String = input[spec_start..j].iter().collect();
                     return Err(format!("{spec}: bad word specifier"));
                 }
-                selected = words.get(first..=last).map(|s| s.join(" ")).unwrap_or_default();
+                selected = words
+                    .get(first..=last)
+                    .map(|s| s.join(" "))
+                    .unwrap_or_default();
                 i = j;
             }
             Designator::Empty => {
@@ -423,7 +433,9 @@ fn finish(
             Designator::None => {
                 // A colon that is not followed by a designator starts the
                 // modifiers; nothing is selected.
-                if !has_colon || !matches!(input.get(designator_start), Some(c) if "htreqxsgG&pau".contains(*c)) {
+                if !has_colon
+                    || !matches!(input.get(designator_start), Some(c) if "htreqxsgG&pau".contains(*c))
+                {
                     let spec: String = input[spec_start..j.max(spec_start + 1)].iter().collect();
                     return Err(format!("{spec}: bad word specifier"));
                 }
@@ -501,35 +513,36 @@ fn finish(
             's' | '&' | 'G' => {
                 let global = global || modifier == 'G';
                 let mut k = j;
-                let (old, new) = if modifier == 's' || (modifier == 'G' && input.get(j + 1) == Some(&'s')) {
-                    if modifier == 'G' {
-                        k += 1;
-                    }
-                    let Some(&delimiter) = input.get(k + 1) else {
-                        return Err(format!("{}: substitution failed", spec_text(k + 1)));
-                    };
-                    let (old, after_old) = read_until(input, k + 2, delimiter);
-                    let (new, after_new) = read_until(input, after_old, delimiter);
-                    k = after_new;
-                    let old = if old.is_empty() {
-                        memory
-                            .substitution
-                            .as_ref()
-                            .map(|(old, _)| old.clone())
-                            .unwrap_or_else(|| memory.search.clone())
+                let (old, new) =
+                    if modifier == 's' || (modifier == 'G' && input.get(j + 1) == Some(&'s')) {
+                        if modifier == 'G' {
+                            k += 1;
+                        }
+                        let Some(&delimiter) = input.get(k + 1) else {
+                            return Err(format!("{}: substitution failed", spec_text(k + 1)));
+                        };
+                        let (old, after_old) = read_until(input, k + 2, delimiter);
+                        let (new, after_new) = read_until(input, after_old, delimiter);
+                        k = after_new;
+                        let old = if old.is_empty() {
+                            memory
+                                .substitution
+                                .as_ref()
+                                .map(|(old, _)| old.clone())
+                                .unwrap_or_else(|| memory.search.clone())
+                        } else {
+                            old
+                        };
+                        let new = expand_ampersand(&new, &old);
+                        memory.substitution = Some((old.clone(), new.clone()));
+                        (old, new)
                     } else {
-                        old
+                        k = j + 1;
+                        match memory.substitution.clone() {
+                            Some(pair) => pair,
+                            None => return Err(format!("{}: substitution failed", spec_text(k))),
+                        }
                     };
-                    let new = expand_ampersand(&new, &old);
-                    memory.substitution = Some((old.clone(), new.clone()));
-                    (old, new)
-                } else {
-                    k = j + 1;
-                    match memory.substitution.clone() {
-                        Some(pair) => pair,
-                        None => return Err(format!("{}: substitution failed", spec_text(k))),
-                    }
-                };
                 if old.is_empty() || !selected.contains(&old) {
                     return Err(format!("{}: substitution failed", spec_text(k)));
                 }
@@ -648,7 +661,10 @@ fn parse_designator(
         }
         '%' => {
             *at += 1;
-            match words.iter().position(|word| !search.is_empty() && word.contains(search)) {
+            match words
+                .iter()
+                .position(|word| !search.is_empty() && word.contains(search))
+            {
                 Some(index) => Designator::Words(index, index),
                 None => Designator::Bad,
             }
@@ -732,24 +748,63 @@ mod tests {
     fn expands_events() {
         let lines = ["ls -l /tmp", "echo one two", "make all"];
         assert_eq!(run("!!", &lines), Outcome::Changed("make all".to_owned()));
-        assert_eq!(run("sudo !!", &lines), Outcome::Changed("sudo make all".to_owned()));
-        assert_eq!(run("echo !$", &lines), Outcome::Changed("echo all".to_owned()));
-        assert_eq!(run("!2", &lines), Outcome::Changed("echo one two".to_owned()));
-        assert_eq!(run("!-3", &lines), Outcome::Changed("ls -l /tmp".to_owned()));
-        assert_eq!(run("!ec", &lines), Outcome::Changed("echo one two".to_owned()));
-        assert_eq!(run("!?one?", &lines), Outcome::Changed("echo one two".to_owned()));
-        assert_eq!(run("^all^clean", &lines), Outcome::Changed("make clean".to_owned()));
-        assert_eq!(run("echo !*", &lines), Outcome::Changed("echo all".to_owned()));
+        assert_eq!(
+            run("sudo !!", &lines),
+            Outcome::Changed("sudo make all".to_owned())
+        );
+        assert_eq!(
+            run("echo !$", &lines),
+            Outcome::Changed("echo all".to_owned())
+        );
+        assert_eq!(
+            run("!2", &lines),
+            Outcome::Changed("echo one two".to_owned())
+        );
+        assert_eq!(
+            run("!-3", &lines),
+            Outcome::Changed("ls -l /tmp".to_owned())
+        );
+        assert_eq!(
+            run("!ec", &lines),
+            Outcome::Changed("echo one two".to_owned())
+        );
+        assert_eq!(
+            run("!?one?", &lines),
+            Outcome::Changed("echo one two".to_owned())
+        );
+        assert_eq!(
+            run("^all^clean", &lines),
+            Outcome::Changed("make clean".to_owned())
+        );
+        assert_eq!(
+            run("echo !*", &lines),
+            Outcome::Changed("echo all".to_owned())
+        );
     }
 
     #[test]
     fn applies_modifiers() {
         let lines = ["echo a/b.txt"];
-        assert_eq!(run("echo !$:h", &lines), Outcome::Changed("echo a".to_owned()));
-        assert_eq!(run("echo !$:t", &lines), Outcome::Changed("echo b.txt".to_owned()));
-        assert_eq!(run("echo !$:r", &lines), Outcome::Changed("echo a/b".to_owned()));
-        assert_eq!(run("echo !$:e", &lines), Outcome::Changed("echo .txt".to_owned()));
-        assert_eq!(run("!!:p", &lines), Outcome::Print("echo a/b.txt".to_owned()));
+        assert_eq!(
+            run("echo !$:h", &lines),
+            Outcome::Changed("echo a".to_owned())
+        );
+        assert_eq!(
+            run("echo !$:t", &lines),
+            Outcome::Changed("echo b.txt".to_owned())
+        );
+        assert_eq!(
+            run("echo !$:r", &lines),
+            Outcome::Changed("echo a/b".to_owned())
+        );
+        assert_eq!(
+            run("echo !$:e", &lines),
+            Outcome::Changed("echo .txt".to_owned())
+        );
+        assert_eq!(
+            run("!!:p", &lines),
+            Outcome::Print("echo a/b.txt".to_owned())
+        );
     }
 
     #[test]

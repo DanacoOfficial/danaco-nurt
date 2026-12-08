@@ -48,16 +48,15 @@ fn quoted(text: &str) -> Option<(&str, &str)> {
 
 /// Applies one line of an init file or one argument of `bind`. Returns the
 /// message of an error, as readline words it.
-pub(crate) fn apply_line(
-    readline: &mut Readline,
-    map: MapId,
-    line: &str,
-) -> Result<(), String> {
+pub(crate) fn apply_line(readline: &mut Readline, map: MapId, line: &str) -> Result<(), String> {
     let line = line.trim();
     if line.is_empty() || line.starts_with('#') {
         return Ok(());
     }
-    if let Some(rest) = line.strip_prefix("set ").or_else(|| line.strip_prefix("set\t")) {
+    if let Some(rest) = line
+        .strip_prefix("set ")
+        .or_else(|| line.strip_prefix("set\t"))
+    {
         let rest = rest.trim_start();
         let (name, value) = match rest.split_once(char::is_whitespace) {
             Some((name, value)) => (name, value.trim()),

@@ -241,12 +241,6 @@ fn special_declaration(shell: &mut Shell, name: &str) -> Option<String> {
     }
     match name {
         "FUNCNAME" => Some("declare -a FUNCNAME".to_owned()),
-        "BASH_ARGV" => Some("declare -a BASH_ARGV=()".to_owned()),
-        "BASH_ARGC" => Some(if shell.source_names.is_empty() {
-            "declare -a BASH_ARGC=()".to_owned()
-        } else {
-            "declare -a BASH_ARGC=([0]=\"0\")".to_owned()
-        }),
         _ => None,
     }
 }
@@ -272,10 +266,59 @@ pub(crate) fn print_function(shell: &Shell, name: &str, names_only: bool, in_lis
     true
 }
 
+/// The variables that bash computes when they are read, with the line that
+/// `declare -p` prints for them while the shell holds no value of its own.
+const COMPUTED_DECLARATIONS: &[(&str, &str)] = &[
+    ("BASHPID", "declare -i BASHPID"),
+    ("BASH_ALIASES", "declare -A BASH_ALIASES=()"),
+    ("BASH_ARGV0", "declare -- BASH_ARGV0"),
+    ("BASH_CMDS", "declare -A BASH_CMDS=()"),
+    ("BASH_COMMAND", "declare -- BASH_COMMAND"),
+    ("BASH_LINENO", "declare -a BASH_LINENO=()"),
+    ("BASH_MONOSECONDS", "declare -- BASH_MONOSECONDS"),
+    ("BASH_SOURCE", "declare -a BASH_SOURCE=()"),
+    ("BASH_SUBSHELL", "declare -- BASH_SUBSHELL"),
+    ("DIRSTACK", "declare -a DIRSTACK=()"),
+    ("EPOCHREALTIME", "declare -- EPOCHREALTIME"),
+    ("EPOCHSECONDS", "declare -- EPOCHSECONDS"),
+    ("FUNCNAME", "declare -a FUNCNAME"),
+    ("HISTCMD", "declare -i HISTCMD"),
+    ("LINENO", "declare -- LINENO"),
+    ("RANDOM", "declare -i RANDOM"),
+    ("SECONDS", "declare -- SECONDS"),
+    ("SRANDOM", "declare -i SRANDOM"),
+];
+
+/// Lists the variables as the options select; `declare -p` of bash adds the
+/// computed variables.
 fn list_variables(shell: &Shell, wanted: &Wanted, mode: Mode) {
     let mut names = shell.state.vars.names();
     names.sort();
+    let mut computed: Vec<(String, String)> = Vec::new();
+    if shell.state.dialect == Dialect::Bash
+        && mode == Mode::Declare
+        && wanted.print
+        && !wanted.any_attribute()
+    {
+        for (name, line) in COMPUTED_DECLARATIONS {
+            if !names.iter().any(|known| known == name) {
+                computed.push(((*name).to_owned(), (*line).to_owned()));
+            }
+        }
+        if !names.iter().any(|known| known == "_") {
+            computed.push((
+                "_".to_owned(),
+                format!("declare -- _={}", quote_value(&shell.state.last_argument)),
+            ));
+        }
+    }
+    names.extend(computed.iter().map(|(name, _)| name.clone()));
+    names.sort();
     for name in names {
+        if let Some((_, line)) = computed.iter().find(|(known, _)| *known == name) {
+            shell.out(&format!("{line}\n"));
+            continue;
+        }
         let Some(variable) = shell.state.vars.snapshot(&name) else {
             continue;
         };

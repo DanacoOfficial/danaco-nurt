@@ -45,7 +45,12 @@ fn main() -> ExitCode {
     } else {
         invoked
     };
-    let dialect = dialect_of(name.rsplit('/').next().unwrap_or_default().trim_start_matches('-'));
+    let dialect = dialect_of(
+        name.rsplit('/')
+            .next()
+            .unwrap_or_default()
+            .trim_start_matches('-'),
+    );
     match parse_command_line(dialect, &name, &arguments) {
         Ok(CommandLine::Run(request)) => {
             let status = execute_in_process(&request);

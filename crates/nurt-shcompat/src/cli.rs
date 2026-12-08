@@ -82,14 +82,8 @@ fn invalid_option(dialect: Dialect, program: &str, option: &str) -> String {
 }
 
 /// Returns the message for an option that lacks its argument.
-fn missing_argument(dialect: Dialect, program: &str, option: &str) -> String {
-    match dialect {
-        Dialect::Bash => format!(
-            "{option}: option requires an argument\n{}",
-            bash_usage(program).trim_end()
-        ),
-        Dialect::Sh => format!("{option}: option requires an argument"),
-    }
+fn missing_argument(option: &str) -> String {
+    format!("{option}: option requires an argument")
 }
 
 /// Applies the short option `letter` that has no argument; returns `false`
@@ -148,8 +142,8 @@ fn set_named_option(options: &mut ShellOptions, name: &str, on: bool) -> bool {
         "privileged" => options.privileged = on,
         "errtrace" => options.errtrace = on,
         "functrace" => options.functrace = on,
-        "emacs" | "history" | "ignoreeof" | "interactive-comments" | "monitor" | "nolog"
-        | "vi" => {}
+        "emacs" | "history" | "ignoreeof" | "interactive-comments" | "monitor" | "nolog" | "vi" => {
+        }
         _ => return false,
     }
     true
@@ -220,7 +214,7 @@ pub fn parse_command_line(
                 "rcfile" | "init-file" => {
                     index += 1;
                     let Some(file) = arguments.get(index) else {
-                        return Err(missing_argument(dialect, &options.program, argument));
+                        return Err(missing_argument(argument));
                     };
                     options.rcfile = Some(std::path::PathBuf::from(file));
                 }
@@ -256,7 +250,7 @@ pub fn parse_command_line(
                         .filter(|value| !(value.starts_with('-') || value.starts_with('+')));
                     let Some(value) = value else {
                         // Without a name, the option lists the settings.
-                        options.list_options = Some(!on);
+                        options.list_options = Some(on);
                         continue;
                     };
                     index += 1;
@@ -270,7 +264,7 @@ pub fn parse_command_line(
                 'O' => {
                     index += 1;
                     let Some(value) = arguments.get(index) else {
-                        return Err(missing_argument(dialect, &options.program, "-O"));
+                        return Err(missing_argument("-O"));
                     };
                     options.shopt.push((value.clone(), on));
                 }
@@ -288,7 +282,7 @@ pub fn parse_command_line(
     let shell_name = options.program.clone();
     let mut request = if command_string {
         let Some(text) = rest.first() else {
-            return Err(missing_argument(dialect, &options.program, "-c"));
+            return Err(missing_argument("-c"));
         };
         let mut request = Request::command(dialect, text.clone());
         request.arg0 = shell_name;
@@ -374,6 +368,31 @@ mod tests {
             parse_command_line(Dialect::Bash, "bash", &strings(&["--version"])).unwrap(),
             CommandLine::Print { status: 0, .. }
         ));
+    }
+
+    #[test]
+    fn rejects_long_options_after_short_ones() {
+        let error =
+            parse_command_line(Dialect::Bash, "bash", &strings(&["-i", "--norc"])).unwrap_err();
+        assert!(error.starts_with("--: invalid option\nUsage:\tbash "));
+    }
+
+    #[test]
+    fn lists_the_options_when_the_name_is_missing() {
+        assert_eq!(request(&["-o"]).options.list_options, Some(true));
+        assert_eq!(request(&["+o"]).options.list_options, Some(false));
+        assert_eq!(request(&["-c", "x"]).options.list_options, None);
+    }
+
+    #[test]
+    fn takes_the_shell_name_from_the_program() {
+        let line = parse_command_line(Dialect::Bash, "-rbash", &strings(&["-c", "x"])).unwrap();
+        let CommandLine::Run(request) = line else {
+            panic!("expected a request")
+        };
+        assert_eq!(request.arg0, "rbash");
+        assert_eq!(request.options.program, "rbash");
+        assert!(request.options.login && request.options.restricted);
     }
 
     #[test]

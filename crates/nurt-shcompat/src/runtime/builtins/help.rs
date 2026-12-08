@@ -149,7 +149,11 @@ pub(crate) fn help(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
         if compiled.is_some() {
             // The header names every pattern of the call, as bash prints it.
             let (noun, list) = (
-                if patterns.len() > 1 { "keywords" } else { "keyword" },
+                if patterns.len() > 1 {
+                    "keywords"
+                } else {
+                    "keyword"
+                },
                 patterns.join(", "),
             );
             text.push_str(&format!("Shell commands matching {noun} `{list}'\n\n"));

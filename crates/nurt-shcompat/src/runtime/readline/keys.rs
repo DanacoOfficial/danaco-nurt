@@ -94,8 +94,20 @@ fn translate_one(bytes: &[u8]) -> (Vec<u8>, usize) {
                 let (_, used) = translate_one(&bytes[3.min(bytes.len())..]);
                 3 + used
             }
-            b'0'..=b'7' => 1 + bytes[1..].iter().take(3).take_while(|b| (b'0'..=b'7').contains(*b)).count(),
-            b'x' => 2 + bytes[2..].iter().take(2).take_while(|b| b.is_ascii_hexdigit()).count(),
+            b'0'..=b'7' => {
+                1 + bytes[1..]
+                    .iter()
+                    .take(3)
+                    .take_while(|b| (b'0'..=b'7').contains(*b))
+                    .count()
+            }
+            b'x' => {
+                2 + bytes[2..]
+                    .iter()
+                    .take(2)
+                    .take_while(|b| b.is_ascii_hexdigit())
+                    .count()
+            }
             _ => 2,
         };
         let length = length.min(bytes.len());

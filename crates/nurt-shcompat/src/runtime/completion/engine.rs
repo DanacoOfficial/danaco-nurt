@@ -97,7 +97,8 @@ pub(crate) fn split_words(text: &str, breaks: &str) -> Vec<Word> {
             in_breaks = false;
             continue;
         }
-        let is_break = plain && breaks.contains(c) && !c.is_whitespace() && !matches!(c, '\'' | '"');
+        let is_break =
+            plain && breaks.contains(c) && !c.is_whitespace() && !matches!(c, '\'' | '"');
         if is_break != in_breaks {
             words.extend(current.take());
             in_breaks = is_break;
@@ -224,13 +225,7 @@ fn lookup(shell: &Shell, command: &str) -> Option<CompSpec> {
 }
 
 /// Sets the variables that a completion function reads.
-fn set_variables(
-    shell: &mut Shell,
-    line: &str,
-    point: usize,
-    words: &[String],
-    cword: usize,
-) {
+fn set_variables(shell: &mut Shell, line: &str, point: usize, words: &[String], cword: usize) {
     let vars = &mut shell.state.vars;
     let indexed: BTreeMap<i64, String> = words
         .iter()
@@ -344,8 +339,7 @@ pub(crate) fn complete_line(shell: &mut Shell, line: &str, point: usize) -> Comp
                 let reloaded = if command_position {
                     shell.completions.get(key).cloned()
                 } else {
-                    lookup(shell, &command)
-                        .or_else(|| shell.completions.get(DEFAULT_KEY).cloned())
+                    lookup(shell, &command).or_else(|| shell.completions.get(DEFAULT_KEY).cloned())
                 };
                 if let Some(next) = reloaded {
                     spec = next;

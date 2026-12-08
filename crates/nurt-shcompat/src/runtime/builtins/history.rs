@@ -99,10 +99,7 @@ pub(crate) fn history(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
         return Ok(delete_entry(shell, name, &offset));
     }
     if append || read_new || read || write {
-        let path = rest
-            .first()
-            .cloned()
-            .or_else(|| hist::file_path(shell));
+        let path = rest.first().cloned().or_else(|| hist::file_path(shell));
         let Some(path) = path else {
             shell.builtin_error(name, "no history file");
             return Ok(1);
@@ -158,7 +155,13 @@ fn delete_entry(shell: &mut Shell, name: &str, offset: &str) -> i32 {
     let length = i64::try_from(shell.history.entries.len()).unwrap_or(0);
     let base = i64::try_from(shell.history.base).unwrap_or(1);
     // A negative number counts back from the end of the list.
-    let resolve = |number: i64| if number < 0 { base + length + number } else { number };
+    let resolve = |number: i64| {
+        if number < 0 {
+            base + length + number
+        } else {
+            number
+        }
+    };
     let valid = |position: i64| position >= base && position < base + length;
     let range = offset
         .char_indices()
@@ -351,7 +354,12 @@ pub(crate) fn fc(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
             None => Ok(default_last),
         };
         match first {
-            Ok(first) => (first, last_text.map_or(Ok(first), |text| resolve(text)).unwrap_or(first)),
+            Ok(first) => (
+                first,
+                last_text
+                    .map_or(Ok(first), |text| resolve(text))
+                    .unwrap_or(first),
+            ),
             Err(message) => {
                 shell.builtin_error(name, &message);
                 return Ok(1);
@@ -369,7 +377,11 @@ pub(crate) fn fc(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     let first = if list && first > high { low } else { first };
     let (first, last) = (clamp(first), clamp(last));
     let backwards = first > last;
-    let (from, to) = if backwards { (last, first) } else { (first, last) };
+    let (from, to) = if backwards {
+        (last, first)
+    } else {
+        (first, last)
+    };
     let mut lines: Vec<(i64, String)> = (from..=to)
         .map(|number| {
             let position = usize::try_from(number - low).unwrap_or(0);
@@ -424,7 +436,11 @@ fn fc_substitute(shell: &mut Shell, name: &str, rest: &[String], entries: &[Stri
                     .ok()
                     .and_then(|position| entries.get(position).cloned())
             }
-            None => entries.iter().rev().find(|entry| entry.starts_with(text.as_str())).cloned(),
+            None => entries
+                .iter()
+                .rev()
+                .find(|entry| entry.starts_with(text.as_str()))
+                .cloned(),
         },
     };
     let Some(mut command) = command else {

@@ -310,7 +310,11 @@ pub(crate) fn exit(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
         && shell.subshell_level == 0
         && shell.state.dialect == crate::dialect::Dialect::Bash
     {
-        shell.err_text(if shell.state.options.login { "logout\n" } else { "exit\n" });
+        shell.err_text(if shell.state.options.login {
+            "logout\n"
+        } else {
+            "exit\n"
+        });
     }
     if shell.state.options.login
         && shell.subshell_level == 0

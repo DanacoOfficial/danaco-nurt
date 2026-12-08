@@ -38,7 +38,18 @@ pub fn execute_in_process(request: &Request) -> i32 {
     }
 }
 
+/// Adds the options of the request to the command line of the shell. Bash reads
+/// the long options only before the short ones, so they come first.
 fn push_options(command: &mut Command, options: &ShellOptions) {
+    if options.no_profile {
+        command.arg("--noprofile");
+    }
+    if options.no_rc {
+        command.arg("--norc");
+    }
+    if let Some(file) = &options.rcfile {
+        command.arg("--rcfile").arg(file);
+    }
     for (on, flag) in [
         (options.errexit, "-e"),
         (options.nounset, "-u"),
@@ -60,15 +71,6 @@ fn push_options(command: &mut Command, options: &ShellOptions) {
     }
     if options.posix {
         command.arg("-o").arg("posix");
-    }
-    if options.no_profile {
-        command.arg("--noprofile");
-    }
-    if options.no_rc {
-        command.arg("--norc");
-    }
-    if let Some(file) = &options.rcfile {
-        command.arg("--rcfile").arg(file);
     }
     for (name, on) in &options.shopt {
         command.arg(if *on { "-O" } else { "+O" }).arg(name);

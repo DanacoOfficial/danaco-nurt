@@ -486,6 +486,52 @@ impl Shell {
         }
     }
 
+    /// Returns the environment of a program that the shell starts: the exported
+    /// variables, the assignments of the command and the exported functions.
+    fn program_environment(
+        &self,
+        assignments: &[EvalAssign],
+        path: &str,
+    ) -> BTreeMap<String, String> {
+        let mut environment: BTreeMap<String, String> =
+            self.state.vars.exported().into_iter().collect();
+        for assignment in assignments {
+            if let EvalValue::Scalar(value) = &assignment.value
+                && assignment.index.is_none()
+            {
+                if self
+                    .state
+                    .vars
+                    .get(&assignment.name)
+                    .is_some_and(|variable| variable.readonly)
+                {
+                    // The command still runs; it does not see the assignment.
+                    self.error(&format!("{}: readonly variable", assignment.name));
+                    continue;
+                }
+                environment.insert(assignment.name.clone(), value.clone());
+            }
+        }
+        for function in &self.exported_functions {
+            if let Some(source) = self.function_sources.get(function) {
+                environment.insert(format!("BASH_FUNC_{function}%%"), format!("() {source}"));
+            }
+        }
+        if self.state.dialect == Dialect::Bash {
+            // Bash passes the full name of the command in the variable `_`.
+            environment.insert("_".to_owned(), path.to_owned());
+        }
+        if self.oneshot
+            && let Some(level) = environment
+                .get("SHLVL")
+                .and_then(|text| text.trim().parse::<i64>().ok())
+        {
+            // Bash starts the program in place of itself, so the level stays.
+            environment.insert("SHLVL".to_owned(), (level - 1).max(0).to_string());
+        }
+        environment
+    }
+
     /// Runs a program. With `in_place` the shell process itself becomes the
     /// program, as a process of a pipeline does, instead of a child.
     fn run_external(
@@ -535,31 +581,7 @@ impl Shell {
                 return self.report_unrunnable(redirects, &message, 126);
             }
         };
-        let mut environment: BTreeMap<String, String> =
-            self.state.vars.exported().into_iter().collect();
-        for assignment in assignments {
-            if let EvalValue::Scalar(value) = &assignment.value
-                && assignment.index.is_none()
-            {
-                environment.insert(assignment.name.clone(), value.clone());
-            }
-        }
-        for function in &self.exported_functions {
-            if let Some(source) = self.function_sources.get(function) {
-                environment.insert(format!("BASH_FUNC_{function}%%"), format!("() {source}"));
-            }
-        }
-        if self.state.dialect == Dialect::Bash {
-            // Bash passes the full name of the command in the variable `_`.
-            environment.insert("_".to_owned(), path.clone());
-        }
-        if self.oneshot
-            && let Some(level) = environment
-                .get("SHLVL")
-                .and_then(|text| text.trim().parse::<i64>().ok())
-        {
-            environment.insert("SHLVL".to_owned(), (level - 1).max(0).to_string());
-        }
+        let environment = self.program_environment(assignments, &path);
         let forked = if in_place {
             Ok(Fork::Child)
         } else {

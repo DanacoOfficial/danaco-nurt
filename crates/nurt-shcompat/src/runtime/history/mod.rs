@@ -63,7 +63,10 @@ impl History {
 
     /// Returns the texts of the entries.
     pub(crate) fn texts(&self) -> Vec<String> {
-        self.entries.iter().map(|entry| entry.text.clone()).collect()
+        self.entries
+            .iter()
+            .map(|entry| entry.text.clone())
+            .collect()
     }
 
     /// Adds an entry and keeps at most `limit` entries.
@@ -204,9 +207,9 @@ pub(crate) fn truncate_file(path: &str, limit: usize) {
     // A timestamp line belongs to the entry that follows it.
     let mut entry_starts = Vec::new();
     for (index, line) in lines.iter().enumerate() {
-        let stamp = line.strip_prefix('#').is_some_and(|rest| {
-            !rest.is_empty() && rest.bytes().all(|byte| byte.is_ascii_digit())
-        });
+        let stamp = line
+            .strip_prefix('#')
+            .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|byte| byte.is_ascii_digit()));
         if !stamp {
             entry_starts.push(if index > 0 && is_stamp(lines[index - 1]) {
                 index - 1
@@ -319,7 +322,13 @@ pub(crate) fn remember(shell: &mut Shell, line: &str, continuation: bool) {
         }
         return;
     }
-    let control = parse_control(&shell.state.vars.get_scalar("HISTCONTROL").unwrap_or_default());
+    let control = parse_control(
+        &shell
+            .state
+            .vars
+            .get_scalar("HISTCONTROL")
+            .unwrap_or_default(),
+    );
     if control.ignore_space && line.starts_with(' ') {
         return;
     }
@@ -327,7 +336,11 @@ pub(crate) fn remember(shell: &mut Shell, line: &str, continuation: bool) {
     if control.ignore_dups && previous.as_deref() == Some(line) {
         return;
     }
-    let patterns = shell.state.vars.get_scalar("HISTIGNORE").unwrap_or_default();
+    let patterns = shell
+        .state
+        .vars
+        .get_scalar("HISTIGNORE")
+        .unwrap_or_default();
     if ignored_by_pattern(&patterns, line, previous.as_deref()) {
         return;
     }
@@ -459,7 +472,10 @@ mod tests {
 
     #[test]
     fn joins_multi_line_commands() {
-        assert_eq!(join_lines("for i in 1; do", "echo $i"), "for i in 1; do echo $i");
+        assert_eq!(
+            join_lines("for i in 1; do", "echo $i"),
+            "for i in 1; do echo $i"
+        );
         assert_eq!(join_lines("echo $i", "done"), "echo $i; done");
         assert_eq!(join_lines("echo a \\", "b"), "echo a b");
     }

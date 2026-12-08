@@ -34,8 +34,8 @@ use super::completion::engine::complete_line;
 use super::history::expand::{Characters, Outcome, expand};
 use super::history::{self, remember};
 use super::jobs::JobState;
-use super::readline::editor::{COMMAND_PREFIX, emacs_bindings, keys_of_command, vi_bindings};
 use super::readline::Action;
+use super::readline::editor::{COMMAND_PREFIX, emacs_bindings, keys_of_command, vi_bindings};
 use super::shell::Shell;
 use super::sys::{self, Disposition};
 use crate::dialect::Dialect;
@@ -186,7 +186,9 @@ fn build_editor(shell: &Shell, handle: ShellHandle) -> Reedline {
             MENU_NAME,
         ))))
     };
-    let size = history::size_limit(shell).unwrap_or(DEFAULT_HISTORY_SIZE).max(1);
+    let size = history::size_limit(shell)
+        .unwrap_or(DEFAULT_HISTORY_SIZE)
+        .max(1);
     if let Ok(list) = FileBackedHistory::new(size) {
         editor = editor.with_history(Box::new(list));
     }
@@ -218,11 +220,18 @@ fn run_bound_command(shell: &mut Shell, editor: &mut Reedline, host: &str) {
     let line = editor.current_buffer_contents().to_owned();
     let point = editor.current_insertion_point();
     let _ = shell.state.vars.set_scalar("READLINE_LINE", line.clone());
-    let _ = shell.state.vars.set_scalar("READLINE_POINT", point.to_string());
+    let _ = shell
+        .state
+        .vars
+        .set_scalar("READLINE_POINT", point.to_string());
     let saved = shell.state.status;
     let _ = shell.run_script_text(&command, false);
     shell.state.status = saved;
-    let new_line = shell.state.vars.get_scalar("READLINE_LINE").unwrap_or_default();
+    let new_line = shell
+        .state
+        .vars
+        .get_scalar("READLINE_LINE")
+        .unwrap_or_default();
     let new_point = shell
         .state
         .vars
@@ -276,7 +285,14 @@ fn is_complete(shell: &Shell, text: &str) -> bool {
 /// does the same, to the standard error.
 fn read_plain_line(prompt_text: &str, echo: bool) -> Option<String> {
     use std::io::Write;
-    let _ = std::io::stderr().write_all(prompt_text.as_bytes());
+    if echo {
+        // Readline writes a line break inside a prompt as carriage return and
+        // line feed, also when the output is not a terminal.
+        let shown = prompt_text.replace('\n', "\r\n");
+        let _ = std::io::stderr().write_all(shown.as_bytes());
+    } else {
+        let _ = std::io::stderr().write_all(prompt_text.as_bytes());
+    }
     let mut bytes = Vec::new();
     loop {
         match sys::read_byte(0) {
@@ -320,10 +336,7 @@ fn read_one(reader: &mut Reader, shell: &mut Shell, prompt_text: &str) -> Input 
                 }
             }
         }
-        Reader::Plain => match read_plain_line(
-            prompt_text,
-            shell.state.dialect == Dialect::Bash,
-        ) {
+        Reader::Plain => match read_plain_line(prompt_text, shell.state.dialect == Dialect::Bash) {
             Some(line) => Input::Line(line),
             None => Input::End,
         },
@@ -477,6 +490,29 @@ fn update_window_size(shell: &mut Shell) {
     }
 }
 
+/// Handles the end of the input. With `ignoreeof` the shell asks for `exit`
+/// and stays, up to the limit; otherwise it says goodbye and prepares to leave.
+/// Returns whether the shell stays.
+fn stays_after_end_of_input(shell: &mut Shell, end_count: &mut usize) -> bool {
+    let limit = ignoreeof_limit(shell);
+    if limit > 0 && *end_count < limit {
+        *end_count += 1;
+        shell.err_text(if shell.state.options.login {
+            "Use \"logout\" to leave the shell.\n"
+        } else {
+            "Use \"exit\" to leave the shell.\n"
+        });
+        return true;
+    }
+    shell.err_text(if shell.state.options.login {
+        "logout\n"
+    } else {
+        "exit\n"
+    });
+    shell.run_logout = shell.state.options.login;
+    false
+}
+
 /// Runs the interactive shell until the user ends it; returns the exit status.
 pub(crate) fn run(shell: &mut Shell) -> i32 {
     setup_terminal(shell);
@@ -497,7 +533,7 @@ pub(crate) fn run(shell: &mut Shell) -> i32 {
         Reader::Plain
     };
     let mut status = 0;
-    let mut end_count = 0;
+    let mut end_count: usize = 0;
     // The number of the next line of the input; `LINENO` counts the lines that
     // a shell reads from a pipe or a file.
     let mut input_line: u32 = 1;
@@ -531,27 +567,15 @@ pub(crate) fn run(shell: &mut Shell) -> i32 {
                 continue;
             }
             Input::End => {
-                let limit = ignoreeof_limit(shell);
-                if limit > 0 && end_count < limit {
-                    end_count += 1;
-                    shell.err_text(if shell.state.options.login {
-                        "Use \"logout\" to leave the shell.\n"
-                    } else {
-                        "Use \"exit\" to leave the shell.\n"
-                    });
+                if stays_after_end_of_input(shell, &mut end_count) {
                     continue;
                 }
-                shell.err_text(if shell.state.options.login {
-                    "logout\n"
-                } else {
-                    "exit\n"
-                });
-                shell.run_logout = shell.state.options.login;
                 break;
             }
         };
         let first_line = input_line;
-        input_line = input_line.saturating_add(u32::try_from(line.lines().count().max(1)).unwrap_or(1));
+        input_line =
+            input_line.saturating_add(u32::try_from(line.lines().count().max(1)).unwrap_or(1));
         if line.trim().is_empty() {
             continue;
         }

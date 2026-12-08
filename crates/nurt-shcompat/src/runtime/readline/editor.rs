@@ -140,7 +140,9 @@ fn action_event(keys: &[u8], action: &Action, menu: &str) -> Option<ReedlineEven
                 }
             }
             if !pending.is_empty() {
-                events.push(ReedlineEvent::Edit(vec![EditCommand::InsertString(pending)]));
+                events.push(ReedlineEvent::Edit(vec![EditCommand::InsertString(
+                    pending,
+                )]));
             }
             (!events.is_empty()).then_some(ReedlineEvent::Multiple(events))
         }
@@ -228,9 +230,18 @@ mod tests {
 
     #[test]
     fn maps_keys_of_the_terminal() {
-        assert_eq!(key_of(&[1]), Some((KeyModifiers::CONTROL, KeyCode::Char('a'))));
-        assert_eq!(key_of(&[27, b'b']), Some((KeyModifiers::ALT, KeyCode::Char('b'))));
-        assert_eq!(key_of(&[27, b'[', b'A']), Some((KeyModifiers::NONE, KeyCode::Up)));
+        assert_eq!(
+            key_of(&[1]),
+            Some((KeyModifiers::CONTROL, KeyCode::Char('a')))
+        );
+        assert_eq!(
+            key_of(&[27, b'b']),
+            Some((KeyModifiers::ALT, KeyCode::Char('b')))
+        );
+        assert_eq!(
+            key_of(&[27, b'[', b'A']),
+            Some((KeyModifiers::NONE, KeyCode::Up))
+        );
         assert_eq!(key_of(&[24, 18]), None);
     }
 

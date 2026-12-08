@@ -322,12 +322,8 @@ impl Parser {
         } else {
             self.line
         };
-        ParseError::new(
-            line,
-            self.column(),
-            "syntax error: unexpected end of file",
-        )
-        .at_end_of_text()
+        ParseError::new(line, self.column(), "syntax error: unexpected end of file")
+            .at_end_of_text()
     }
 
     /// The error for a quote or a bracket that the text ended before it was

@@ -12,6 +12,7 @@
 //! Running a request in the current process: startup, the source of the text
 //! and the exit.
 
+use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -25,6 +26,7 @@ use crate::dialect::Dialect;
 use crate::expand::expand_word;
 use crate::flow::{Flow, Interrupt};
 use crate::request::{Request, ShellOptions, Source};
+use crate::vars::Value;
 
 /// The stack size that deep recursion of functions may use.
 const STACK_BYTES: u64 = 256 * 1024 * 1024;
@@ -63,6 +65,7 @@ fn apply_options(shell: &mut Shell, options: &ShellOptions) {
     }
     target.interactive = options.interactive;
     target.login = options.login;
+    target.set_shopt("login_shell", options.login);
     target.keyword |= options.keyword;
     target.privileged |= options.privileged;
     target.errtrace |= options.errtrace;
@@ -245,10 +248,11 @@ fn finish_top(shell: &mut Shell, result: Flow<i32>) -> i32 {
         status = 127;
     }
     shell.state.status = status;
+    // A login shell that `exit` ends reads its logout file before the trap.
+    run_logout_file(shell);
     if let Some(code) = shell.run_exit_trap() {
         status = code;
     }
-    run_logout_file(shell);
     status & 0xff
 }
 
@@ -400,13 +404,20 @@ pub(crate) fn run_request(request: &Request) -> i32 {
         .map(|(name, _)| name)
         .find(|name| !builtins::SHOPT_NAMES.contains(&name.as_str()))
     {
-        write_stderr(&format!("{arg0}: line 0: {name}: invalid shell option name\n"));
+        write_stderr(&format!(
+            "{arg0}: line 0: {name}: invalid shell option name\n"
+        ));
         return 2;
     }
     apply_options(&mut shell, &request.options);
     shell.state.options.stdin_commands = matches!(request.source, Source::Stdin);
     if let Some(minus) = request.options.list_options {
+        // The list comes while the options are read, before bash turns the line
+        // editor off for a shell that has no terminal.
+        let editing = shell.state.options.shopt("set:emacs");
+        shell.state.options.set_shopt("set:emacs", true);
         let _ = shell.run_script_text(if minus { "set -o\n" } else { "set +o\n" }, false);
+        shell.state.options.set_shopt("set:emacs", editing);
     }
     let interactive = is_interactive(request);
     shell.state.options.interactive = interactive;
@@ -444,6 +455,20 @@ pub(crate) fn run_request(request: &Request) -> i32 {
         shell.state.options.set_shopt("expand_aliases", true);
     }
     shell.state.positional = request.args.clone();
+    if request.dialect == Dialect::Bash {
+        // Without `extdebug` bash keeps the arguments of the program only: their
+        // number and the list with the last one first.
+        let count = BTreeMap::from([(0, request.args.len().to_string())]);
+        let values: BTreeMap<i64, String> = (0..).zip(request.args.iter().rev().cloned()).collect();
+        let _ = shell
+            .state
+            .vars
+            .set_value("BASH_ARGC", Value::Indexed(count));
+        let _ = shell
+            .state
+            .vars
+            .set_value("BASH_ARGV", Value::Indexed(values));
+    }
     if !request.options.restricted {
         import_functions(&mut shell);
     }

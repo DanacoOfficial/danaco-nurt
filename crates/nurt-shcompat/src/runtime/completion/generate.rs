@@ -275,7 +275,10 @@ fn action_words(shell: &Shell, action: &str, word: &str) -> Vec<String> {
             .iter()
             .map(|job| job_name(&job.command))
             .collect(),
-        "keyword" => KEYWORDS.iter().map(|keyword| (*keyword).to_owned()).collect(),
+        "keyword" => KEYWORDS
+            .iter()
+            .map(|keyword| (*keyword).to_owned())
+            .collect(),
         "running" => shell
             .jobs
             .all()
@@ -291,7 +294,10 @@ fn action_words(shell: &Shell, action: &str, word: &str) -> Vec<String> {
             .map(|job| job_name(&job.command))
             .collect(),
         "service" => service_names(),
-        "setopt" => SET_OPTION_NAMES.iter().map(|name| (*name).to_owned()).collect(),
+        "setopt" => SET_OPTION_NAMES
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect(),
         "shopt" => SHOPT_NAMES.iter().map(|name| (*name).to_owned()).collect(),
         "signal" => SIGNAL_NAMES.iter().map(|name| (*name).to_owned()).collect(),
         "user" => first_fields("/etc/passwd"),
@@ -318,7 +324,12 @@ pub(crate) fn expand_word_list(shell: &mut Shell, text: &str) -> Flow<Vec<String
     let script = format!("{TEMPORARY}=( {}\n)", raw.join(" "));
     let status = run_inner(shell, &script);
     shell.state.options.noglob = saved_noglob;
-    let words = match shell.state.vars.get(TEMPORARY).and_then(|v| v.value.clone()) {
+    let words = match shell
+        .state
+        .vars
+        .get(TEMPORARY)
+        .and_then(|v| v.value.clone())
+    {
         Some(value) if status.is_ok() => value.values(),
         _ => text.split_whitespace().map(str::to_owned).collect(),
     };
@@ -427,8 +438,10 @@ fn escape_metacharacters(word: &str) -> String {
             }
         }
         let operator = literal
-            && (matches!(c, '&' | ';' | '|' | '<' | '>' | '(' | ')' | ' ' | '\t' | '\n')
-                || (c == '#' && index == 0))
+            && (matches!(
+                c,
+                '&' | ';' | '|' | '<' | '>' | '(' | ')' | ' ' | '\t' | '\n'
+            ) || (c == '#' && index == 0))
             && !(depth == 1 && matches!(previous, Some('$' | '<' | '>')) && c == '(');
         if operator {
             out.push('\\');

@@ -31,9 +31,7 @@ pub(crate) fn eval(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
     if let Some(first) = args.first() {
         if first == "--" {
             args = &args[1..];
-        } else if shell.state.dialect == Dialect::Bash
-            && first.len() > 1
-            && first.starts_with('-')
+        } else if shell.state.dialect == Dialect::Bash && first.len() > 1 && first.starts_with('-')
         {
             let option = first.chars().nth(1).unwrap_or('-');
             return Ok(super::invalid_option(shell, name, option));

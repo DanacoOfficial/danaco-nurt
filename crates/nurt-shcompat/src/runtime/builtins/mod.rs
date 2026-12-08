@@ -146,16 +146,8 @@ fn asks_for_help(args: &[String]) -> bool {
 
 /// Runs a builtin. In bash a builtin that gets `--help` among its options
 /// prints its help text and returns the status 2.
-pub(crate) fn invoke(
-    found: &Builtin,
-    shell: &mut Shell,
-    name: &str,
-    args: &[String],
-) -> Flow<i32> {
-    if shell.state.dialect == Dialect::Bash
-        && asks_for_help(args)
-        && !NO_HELP.contains(&name)
-    {
+pub(crate) fn invoke(found: &Builtin, shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
+    if shell.state.dialect == Dialect::Bash && asks_for_help(args) && !NO_HELP.contains(&name) {
         if name == "bind" && !shell.state.options.interactive {
             shell.builtin_error(name, "warning: line editing not enabled");
         }
@@ -290,7 +282,9 @@ pub(crate) fn usage_text(name: &str) -> Option<&'static str> {
         "bind" => {
             "bind [-lpsvPSVX] [-m keymap] [-f filename] [-q name] [-u name] [-r keyseq] [-x keyseq:shell-command] [keyseq:readline-function or readline-command]"
         }
-        "history" => "history [-c] [-d offset] [n] or history -anrw [filename] or history -ps arg [arg...]",
+        "history" => {
+            "history [-c] [-d offset] [n] or history -anrw [filename] or history -ps arg [arg...]"
+        }
         "fc" => "fc [-e ename] [-lnr] [first] [last] or fc -s [pat=rep] [command]",
         "help" => "help [-dms] [pattern ...]",
         _ => return None,

@@ -49,7 +49,10 @@ pub(crate) struct KeyMap {
 impl KeyMap {
     /// Binds a key sequence, in place of an earlier binding.
     pub(crate) fn bind(&mut self, keys: Vec<u8>, action: Action) {
-        match self.entries.binary_search_by(|(existing, _)| existing.cmp(&keys)) {
+        match self
+            .entries
+            .binary_search_by(|(existing, _)| existing.cmp(&keys))
+        {
             Ok(index) => self.entries[index].1 = action,
             Err(index) => self.entries.insert(index, (keys, action)),
         }
@@ -57,7 +60,10 @@ impl KeyMap {
 
     /// Removes the binding of a key sequence; returns whether there was one.
     pub(crate) fn unbind(&mut self, keys: &[u8]) -> bool {
-        match self.entries.binary_search_by(|(existing, _)| existing.as_slice().cmp(keys)) {
+        match self
+            .entries
+            .binary_search_by(|(existing, _)| existing.as_slice().cmp(keys))
+        {
             Ok(index) => {
                 self.entries.remove(index);
                 true
@@ -344,7 +350,11 @@ impl Readline {
 
     /// Stores a value without a check.
     fn store(&mut self, name: &str, value: &str) {
-        if let Some(entry) = self.variables.iter_mut().find(|(existing, _)| existing == name) {
+        if let Some(entry) = self
+            .variables
+            .iter_mut()
+            .find(|(existing, _)| existing == name)
+        {
             entry.1 = value.to_owned();
         }
     }
@@ -483,7 +493,9 @@ fn leading_integer(value: &str) -> i64 {
         Some(rest) => (-1, rest),
         None => (1, trimmed.strip_prefix('+').unwrap_or(trimmed)),
     };
-    let end = digits.find(|c: char| !c.is_ascii_digit()).unwrap_or(digits.len());
+    let end = digits
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(digits.len());
     sign * digits[..end].parse::<i64>().unwrap_or(0)
 }
 
@@ -492,7 +504,11 @@ fn leading_integer(value: &str) -> i64 {
 pub(crate) fn describe_function(map: &KeyMap, function: &str, verb: &str) -> String {
     let keys = map.keys_of(function);
     if keys.is_empty() {
-        let stop = if verb == "can be invoked via" { "." } else { "" };
+        let stop = if verb == "can be invoked via" {
+            "."
+        } else {
+            ""
+        };
         return format!("{function} is not bound to any keys{stop}");
     }
     let mut text = format!("{function} {verb} ");
@@ -530,8 +546,12 @@ mod tests {
     #[test]
     fn describes_a_function() {
         let readline = Readline::default();
-        let text = super::describe_function(&readline.map(MapId::Emacs), "abort", "can be found on");
-        assert_eq!(text, "abort can be found on \"\\C-g\", \"\\C-x\\C-g\", \"\\e\\C-g\".");
+        let text =
+            super::describe_function(&readline.map(MapId::Emacs), "abort", "can be found on");
+        assert_eq!(
+            text,
+            "abort can be found on \"\\C-g\", \"\\C-x\\C-g\", \"\\e\\C-g\"."
+        );
     }
 
     #[test]
@@ -542,7 +562,10 @@ mod tests {
         assert!(readline.set_variable("nosuch", "on").is_err());
         assert!(readline.set_variable("editing-mode", "vi").is_ok());
         assert_eq!(readline.variable("keymap"), Some("vi-insert"));
-        assert_eq!(readline.set_variable("completion-query-items", "5x"), Ok(()));
+        assert_eq!(
+            readline.set_variable("completion-query-items", "5x"),
+            Ok(())
+        );
         assert_eq!(readline.variable("completion-query-items"), Some("5"));
     }
 }

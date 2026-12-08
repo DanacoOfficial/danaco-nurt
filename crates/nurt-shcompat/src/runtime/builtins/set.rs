@@ -222,7 +222,54 @@ fn option_for_letter(letter: char) -> Option<&'static str> {
         .map(|(name, _)| *name)
 }
 
+/// The options that dash lists with `set -o`, in its order.
+const DASH_OPTIONS: &[&str] = &[
+    "errexit",
+    "noglob",
+    "ignoreeof",
+    "interactive",
+    "monitor",
+    "noexec",
+    "stdin",
+    "xtrace",
+    "verbose",
+    "vi",
+    "emacs",
+    "noclobber",
+    "allexport",
+    "notify",
+    "nounset",
+    "nolog",
+    "debug",
+];
+
+/// Lists the options in the form of dash: `-o` gives a heading and the names,
+/// `+o` the commands that restore the settings.
+fn print_dash_options(shell: &Shell, reusable: bool) {
+    let options = &shell.state.options;
+    if !reusable {
+        shell.out("Current option settings\n");
+    }
+    for name in DASH_OPTIONS {
+        let on = match *name {
+            "interactive" => options.interactive,
+            "stdin" => options.stdin_commands,
+            "debug" => false,
+            other => read_option(options, other).unwrap_or(false),
+        };
+        if reusable {
+            shell.out(&format!("set {}o {name}\n", if on { '-' } else { '+' }));
+        } else {
+            shell.out(&format!("{name:<16}{}\n", if on { "on" } else { "off" }));
+        }
+    }
+}
+
 fn print_options(shell: &Shell, reusable: bool) {
+    if shell.state.dialect == Dialect::Sh {
+        print_dash_options(shell, reusable);
+        return;
+    }
     for (name, _) in OPTIONS {
         let on = read_option(&shell.state.options, name).unwrap_or(false);
         if reusable {
