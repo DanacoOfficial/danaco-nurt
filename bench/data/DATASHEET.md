@@ -68,7 +68,7 @@ no error and its status is neither `failed` nor `rolled_back`.
 
 The tasks, the documentation and the habit tables are original work of the
 Danaco Nurt project. Tasks inspired by tldr-pages (CC BY 4.0) are attributed
-in `../ATTRIBUTION.md`. The runs come from the published series of
+in `NOTICE` in the repository root. The runs come from the published series of
 `nurt-bench`; their programs were written by the models named in the run
 logs. No pair contains personal data, credentials or addresses of real
 services; example hosts use `example.com`.
