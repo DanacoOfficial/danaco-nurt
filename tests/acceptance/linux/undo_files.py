@@ -13,7 +13,7 @@
 """Acceptance of undo and redo for file kinds and metadata.
 
 Usage: ``python3 -I undo_files.py NURT [--results DIR] [--volume NAME=DIR]
-[--only ID,...] [--root]``
+[--only ID,...] [--root] [--base DIR]``
 
 Every scenario builds a state, takes a snapshot, runs one Nurt program, takes
 the snapshot again, runs ``undo``, ``redo`` and ``undo`` and compares the
@@ -57,6 +57,8 @@ def sha256_of(path):
 def extents_of(path, size):
     """Data extents of a file as (start, end) pairs; empty for dense files."""
     found = []
+    if not hasattr(os, "SEEK_DATA"):
+        return found
     fd = os.open(path, os.O_RDONLY)
     try:
         offset = 0
@@ -75,6 +77,12 @@ def extents_of(path, size):
 
 def xattrs_of(path):
     out = {}
+    if not hasattr(os, "listxattr"):
+        listing = subprocess.run(["xattr", path], capture_output=True, text=True, check=False)
+        for name in sorted(listing.stdout.split()):
+            value = subprocess.run(["xattr", "-p", name, path], capture_output=True, check=False)
+            out[name] = value.stdout.hex()
+        return out
     try:
         names = os.listxattr(path, follow_symlinks=False)
     except OSError:
@@ -85,6 +93,14 @@ def xattrs_of(path):
         except OSError as error:
             out[name] = "error:%d" % error.errno
     return out
+
+
+def set_xattr(path, name, value):
+    """Sets an extended attribute with Python on Linux and with xattr on macOS."""
+    if hasattr(os, "setxattr"):
+        os.setxattr(path, name, value)
+    else:
+        subprocess.run(["xattr", "-w", name, value.decode("latin-1"), path], check=True)
 
 
 def snapshot(roots):
@@ -276,9 +292,10 @@ def setup_metadata(roots):
     base = roots["tmp"]
     target = os.path.join(base, "f")
     write_file(target, b"metadata content", 0o640)
-    os.setxattr(target, "user.alpha", b"one")
-    os.setxattr(target, "user.beta", bytes(range(1, 40)))
-    subprocess.run(["setfacl", "-m", "u:%d:r--,m::r--" % os.getuid(), target], check=False)
+    set_xattr(target, "user.alpha" if hasattr(os, "setxattr") else "com.example.alpha", b"one")
+    set_xattr(target, "user.beta" if hasattr(os, "setxattr") else "com.example.beta", bytes(range(32, 120)))
+    if shutil.which("setfacl"):
+        subprocess.run(["setfacl", "-m", "u:%d:r--,m::r--" % os.getuid(), target], check=False)
     os.utime(target, ns=(TIME_NS, TIME_NS))
     write_file(os.path.join(base, "g"), b"second", 0o600)
     os.utime(os.path.join(base, "g"), ns=(TIME_NS + 5, TIME_NS + 5))
@@ -332,6 +349,35 @@ def setup_sparse(roots):
     write_file(os.path.join(base, "dense"), b"x" * 1000)
 
 
+def setup_devices(roots):
+    base = roots["tmp"]
+    os.mknod(os.path.join(base, "chr"), 0o660 | stat.S_IFCHR, os.makedev(1, 3))
+    os.mknod(os.path.join(base, "blk"), 0o640 | stat.S_IFBLK, os.makedev(7, 5))
+    os.mkdir(os.path.join(base, "dir"))
+    write_file(os.path.join(base, "plain"), b"plain")
+
+
+def setup_foreign(roots):
+    base = roots["tmp"]
+    for name, uid, gid, mode in (("owned", 1234, 2345, 0o4750), ("secret", 1234, 2345, 0o600)):
+        path = os.path.join(base, name)
+        write_file(path, b"private content of " + name.encode())
+        os.chown(path, uid, gid)
+        os.chmod(path, mode)
+        for attribute in ("user.tag", "trusted.tag"):
+            try:
+                os.setxattr(path, attribute, b"t")
+            except OSError:
+                pass
+        os.utime(path, ns=(TIME_NS, TIME_NS))
+    try:
+        os.setxattr(os.path.join(base, "owned"), "security.capability", bytes.fromhex("010000020040000000000000"))
+    except OSError:
+        pass
+    os.mkdir(os.path.join(base, "dir"))
+    os.chown(os.path.join(base, "dir"), 1234, 2345)
+
+
 def scenarios():
     q = quote
     result = []
@@ -379,6 +425,16 @@ def scenarios():
     add("T3", "move a tree with symbolic links within a volume", setup_tree, lambda r: "move %s %s" % (q(p(r, "tmp", "tree")), q(p(r, "tmp", "tree-moved"))))
     add("T4", "copy a tree with symbolic links across volumes", setup_tree, lambda r: "copy %s %s" % (q(p(r, "tmp", "tree")), q(p(r, "alt", "dest", "tree"))), volumes=("alt",))
     add("T5", "move a tree with symbolic links across volumes", setup_tree, lambda r: "move %s %s" % (q(p(r, "tmp", "tree")), q(p(r, "alt", "dest", "tree"))), volumes=("alt",))
+    # Point 17 and 19: devices and foreign owners; run with --root in a disposable machine.
+    add("D1", "remove device nodes", setup_devices, lambda r: "remove %s %s" % (q(p(r, "tmp", "chr")), q(p(r, "tmp", "blk"))), needs_root=True)
+    add("D2", "move a device node into a directory", setup_devices, lambda r: "move %s into: %s" % (q(p(r, "tmp", "chr")), q(p(r, "tmp", "dir"))), needs_root=True)
+    add("D3", "move a file over a device node", setup_devices, lambda r: "move %s %s on_conflict: overwrite" % (q(p(r, "tmp", "plain")), q(p(r, "tmp", "chr"))), needs_root=True)
+    add("D4", "move a device node over a file", setup_devices, lambda r: "move %s %s on_conflict: overwrite" % (q(p(r, "tmp", "blk")), q(p(r, "tmp", "plain"))), needs_root=True)
+    add("O1", "remove files of another account", setup_foreign, lambda r: "remove %s %s" % (q(p(r, "tmp", "owned")), q(p(r, "tmp", "secret"))), needs_root=True)
+    add("O2", "overwrite files of another account", setup_foreign, lambda r: "write %s \"new\"" % q(p(r, "tmp", "owned")), needs_root=True)
+    add("O3", "change mode and account of a foreign file", setup_foreign, lambda r: "attributes %s mode: \"0600\" owner: \"0\" group: \"0\"" % q(p(r, "tmp", "owned")), needs_root=True)
+    add("O4", "move a foreign file into a directory", setup_foreign, lambda r: "move %s into: %s" % (q(p(r, "tmp", "owned")), q(p(r, "tmp", "dir"))), needs_root=True)
+    add("O5", "remove a directory of another account", setup_foreign, lambda r: "remove " + q(p(r, "tmp", "dir")), needs_root=True)
     return result
 
 
@@ -389,8 +445,9 @@ def main():
     parser.add_argument("--volume", action="append", default=[])
     parser.add_argument("--only", default="")
     parser.add_argument("--root", action="store_true")
+    parser.add_argument("--base", default=DEFAULT_BASE, help="directory of the volume of the scenarios")
     args = parser.parse_args()
-    volumes = {"tmp": DEFAULT_BASE}
+    volumes = {"tmp": args.base}
     for item in args.volume:
         name, _, directory = item.partition("=")
         volumes[name] = directory
