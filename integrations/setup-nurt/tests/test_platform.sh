@@ -12,7 +12,7 @@
 
 # Tests for artifact selection and SHA-256 verification.
 
-set -uo pipefail
+set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=harness.sh
 source "$here/harness.sh"

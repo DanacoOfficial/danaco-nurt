@@ -69,5 +69,5 @@ branding/terminal/*.ansi -whitespace
 crates/nurt-pdf-extract/src/glyphlist-extended.txt -whitespace
 crates/nurt-proc/tests/data/output/download_progress.txt -whitespace
 crates/nurt-verify/tests/data/test/cargo/**/*.txt -whitespace
-tests/d1/migrate/**/*.expected -whitespace
-tests/d1/migrate/*.expected -whitespace
+tests/d1/corpus/migrate/**/*.expected -whitespace
+tests/d1/corpus/migrate/*.expected -whitespace

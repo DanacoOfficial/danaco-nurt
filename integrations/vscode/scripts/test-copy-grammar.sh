@@ -12,7 +12,7 @@
 
 # Tests copy-grammar.sh with grammar files in a temporary directory.
 
-set -uo pipefail
+set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 script="$here/copy-grammar.sh"
 

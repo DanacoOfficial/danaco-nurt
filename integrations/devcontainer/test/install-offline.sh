@@ -13,7 +13,7 @@
 # Tests install.sh against a release tree in a temporary directory, addressed
 # through file:// URLs, with the install directory redirected to the same tree.
 
-set -uo pipefail
+set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 install_script="$here/../src/nurt/install.sh"
 
@@ -82,10 +82,10 @@ make_release() {
 }
 
 run_install() {
+  status=0
   env VERSION="$1" NURT_INSTALL_DIR="$2" \
     NURT_DOWNLOAD_BASE="file://$work/release" NURT_RELEASES_URL="file://$work/releases.json" \
-    sh "$install_script" >"$work/stdout" 2>"$work/stderr"
-  status=$?
+    sh "$install_script" >"$work/stdout" 2>"$work/stderr" || status=$?
 }
 
 make_release 1.2.3

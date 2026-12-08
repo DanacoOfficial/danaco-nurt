@@ -15,7 +15,7 @@
 # The image has no bash, and the test library of the dev container CLI is a bash
 # script, so the scenario runs its check itself; the exit code is the result.
 
-set -e
+set -eu
 
 version="$(nurt version)"
 printf '%s\n' "$version"

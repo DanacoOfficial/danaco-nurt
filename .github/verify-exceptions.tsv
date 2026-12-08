@@ -13,3 +13,17 @@ magic-number	branding/readme/record-undo-demo.py	nretries	Value inside the text 
 magic-number	branding/readme/record-undo-demo.py	limit	Value of the command line shown in the recording; the text is part of the demo.
 ip-address	conformance/tools/generate_correction.py		Addresses reserved for documentation (RFC 5737) and a public resolver inside the seed programs; the corpus is compared byte for byte, so they are data under test.
 magic-number	conformance/tools/generate_correction.py	limit	Value of a parameter inside a seed program of the corpus; it is data under test, not a limit of the generator.
+size-literal	bindings/go/internal/rpc/frame.go	maxHeaderBytes	Bound of the header block of a frame of the protocol nurt-rpc/1; it is part of the wire format, not a setting.
+magic-number	bindings/go/process.go	shutdownTimeout	Time allowed for the shutdown handshake of the client; the time limit of a request is a parameter of the call.
+size-literal	bindings/go/process.go	stderrTailBytes	Length of the tail of the standard error that the client keeps for the messages of errors; it bounds a diagnostic buffer.
+magic-number	bindings/node/src/connection.ts	MAX_INCOMING_MESSAGE_BYTES	Largest message of the protocol nurt-rpc/1 that the client accepts; the limit is part of the protocol.
+magic-number	bindings/python/src/nurt/_client.py	EVENT_DRAIN_TIMEOUT	Longest wait of the client for the events that follow a response; the time limit of a request is a parameter of the call.
+magic-number	bindings/python/src/nurt/_process.py	SHUTDOWN_TIMEOUT	Time allowed for the shutdown handshake of the client; the time limit of a request is a parameter of the call.
+magic-number	bench/oracles/nurt_bench_oracle/reference.py	PROBE_TIMEOUT	Time limit of a probe of the process table in the test tool of the oracles; the tool has fixed limits.
+magic-number	conformance/tools/journal_cases.py	limit	Value of a parameter inside the text of a program under test; it is data of the case, not a limit of the tool.
+magic-number	conformance/tools/parity_safety.py	limit	Value of a parameter inside the text of a program under test; it is data of the case, not a limit of the tool.
+absolute-path	crates/nurt-bind/src/cast.rs	/home/user/app/data.db	Sample path inside a text shown to the user as an example of a placeholder; the program does not open it.
+absolute-path	crates/nurt-bind/src/correct.rs	/srv/app	Sample path in a unit test of the quoting of texts; it is data under test.
+variable-read-outside-config	crates/nurt-cli/build.rs	CARGO_CFG_TARGET	Variables that Cargo sets for a build script; their names and values are defined by Cargo.
+variable-name	crates/nurt-cli/build.rs	CARGO_CFG_TARGET	Variables that Cargo sets for a build script; their names and values are defined by Cargo.
+default-outside-config	crates/nurt-cli/build.rs	CARGO_CFG_TARGET	Variables that Cargo sets for a build script; their names and values are defined by Cargo.
