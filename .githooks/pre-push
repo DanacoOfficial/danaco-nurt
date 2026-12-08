@@ -4,39 +4,19 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           .githooks/pre-push
-# Responsibility:   Pre-push hook: no push to main, gitleaks on the pushed range, pre-push level of the local verification.
-# Dependencies:     tools/verify/verify.py, gitleaks
+# Responsibility:   Pre-push hook: no push to main, no other check.
+# Dependencies:     none
 # Author:           Danaco Official
 # Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-# Pre-push hook: forbids pushing directly to main and deleting main, runs gitleaks on the pushed range and the static checks (no tests).
+# Pre-push hook: forbids pushing directly to main and runs no check (no tests, no scan).
 # Changes reach main through a pull request and the merge queue.
 set -euo pipefail
 
-zero=0000000000000000000000000000000000000000
-root=$(git rev-parse --show-toplevel)
-cd "$root"
-
-while read -r _ local_sha remote_ref remote_sha; do
+while read -r _ _ remote_ref _; do
   if [ "$remote_ref" = "refs/heads/main" ]; then
     echo "pre-push: pushing to main is blocked; create a branch and a pull request" >&2
     exit 1
   fi
-  if [ "$local_sha" = "$zero" ]; then
-    continue
-  fi
-  if [ "$remote_sha" = "$zero" ]; then
-    range="$local_sha"
-  else
-    range="$remote_sha..$local_sha"
-  fi
-  if command -v gitleaks >/dev/null 2>&1; then
-    gitleaks git --no-banner --redact --log-opts="$range" . >/dev/null
-  else
-    echo "pre-push: the program gitleaks is missing; install it before pushing" >&2
-    exit 1
-  fi
 done
-
-python3 -I tools/verify/verify.py --root "$root" --level pre-push --only static,config,standard

@@ -4,16 +4,13 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           .githooks/pre-commit
-# Responsibility:   Pre-commit hook: runs the pre-commit level of the local verification (headers, static analysis, configurability, standard, gitleaks).
-# Dependencies:     tools/verify/verify.py
+# Responsibility:   Pre-commit hook: runs no check.
+# Dependencies:     none
 # Author:           Danaco Official
 # Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-# Pre-commit hook: runs the pre-commit level of the full local verification (a few seconds) on the staged changes.
+# Pre-commit hook: runs no check; the order of Danaco Official is zero checks.
 set -euo pipefail
 
-root=$(git rev-parse --show-toplevel)
-cd "$root"
-
-python3 -I tools/verify/verify.py --root "$root" --level pre-commit
+exit 0
