@@ -6,3 +6,4 @@
 # reguła (albo *), wzorzec ścieżki (fnmatch), fragment treści ustalenia (może być pusty), uzasadnienie (obowiązkowe).
 # Wiersz bez uzasadnienia jest błędem weryfikacji. Reguły: absolute-path, url, ip-address, host, account-name, port, magic-number,
 # default-outside-config, variable-undocumented, variable-unused.
+url	integrations/setup-nurt/scripts/lib.sh	api.github.com	Default of the release listing of the action; the environment variable NURT_RELEASES_URL replaces it.
