@@ -24,7 +24,7 @@ import re
 import unittest
 from typing import Any, Callable, Dict, List
 
-import support
+import binding_support as support
 
 from nurt import Nurt, NurtError, NurtLanguageError
 from nurt._errors import STATUS_CODES

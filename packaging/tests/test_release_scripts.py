@@ -17,7 +17,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import support
+import packaging_support as support
 
 RELEASE = support.PACKAGING.parent / "tools" / "release"
 sys.path.insert(0, str(RELEASE))

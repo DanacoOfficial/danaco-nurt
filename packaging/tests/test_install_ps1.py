@@ -19,7 +19,7 @@ import shutil
 import subprocess
 import unittest
 
-import support
+import packaging_support as support
 
 SCRIPT = support.PACKAGING / "install" / "install.ps1"
 

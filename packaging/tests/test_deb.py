@@ -19,7 +19,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import support
+import packaging_support as support
 
 BUILD = support.PACKAGING / "deb" / "build-deb.sh"
 EPOCH = "1798000000"

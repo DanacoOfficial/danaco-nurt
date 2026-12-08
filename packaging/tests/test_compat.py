@@ -18,7 +18,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import support
+import packaging_support as support
 
 SCRIPT = support.PACKAGING / "common" / "nurt-compat"
 NAMES = ("sh", "bash", "pwsh", "powershell", "node", "npm", "npx")

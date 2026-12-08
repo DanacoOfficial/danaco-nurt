@@ -26,7 +26,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import support
+import packaging_support as support
 
 ROOT = support.PACKAGING.parent
 SCRIPT = ROOT / "tools" / "release" / "full-check.sh"

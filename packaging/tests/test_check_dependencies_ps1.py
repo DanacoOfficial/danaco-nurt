@@ -19,7 +19,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import support
+import packaging_support as support
 
 SCRIPT = support.PACKAGING.parent / "tools" / "ci" / "check-dependencies.ps1"
 POWERSHELL = shutil.which("pwsh")

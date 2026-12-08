@@ -19,7 +19,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import support
+import packaging_support as support
 
 spec = importlib.util.spec_from_file_location("render", support.PACKAGING / "release" / "render.py")
 render = importlib.util.module_from_spec(spec)

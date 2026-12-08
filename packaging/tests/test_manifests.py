@@ -24,7 +24,7 @@ import unittest
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
-import support
+import packaging_support as support
 from test_render import checksums_text
 
 VERSION = "1.4.0"

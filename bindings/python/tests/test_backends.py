@@ -23,7 +23,7 @@ import unittest
 import warnings
 from typing import Any, Dict, List
 
-import support
+import binding_support as support
 
 from nurt import (
     Nurt,

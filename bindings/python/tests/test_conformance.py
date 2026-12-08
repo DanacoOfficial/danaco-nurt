@@ -29,7 +29,7 @@ import unittest
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Tuple
 
-import support
+import binding_support as support
 
 from nurt import Execution, Nurt, NurtError, NurtLanguageError, Response
 
