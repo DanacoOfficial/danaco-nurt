@@ -1241,7 +1241,49 @@ where
             &planned.item.target,
         )?);
     }
+    conflicts.extend(foreign_children(store, plan)?);
     Ok(conflicts)
+}
+
+/// Entries that another program put into a directory which the plan removes
+/// because its operation created it, and that no item of the plan removes.
+/// The check compares a directory by kind and permission bits only, so
+/// without this comparison the removal would take the later entries with it.
+fn foreign_children<S>(store: &S, plan: &Plan) -> Result<Vec<Conflict>>
+where
+    S: TargetProbe + ?Sized,
+{
+    let mut covered: HashSet<ItemKey> = HashSet::new();
+    for planned in &plan.items {
+        for address in conflict::addresses(&planned.item.target, planned.item.role) {
+            covered.insert(store.item_key(&address)?);
+        }
+    }
+    let mut found = Vec::new();
+    for planned in &plan.items {
+        let target = &planned.item.target;
+        let created_directory = planned.item.role == TargetRole::Whole
+            && target.mode == PreserveMode::Created
+            && target
+                .after
+                .as_ref()
+                .is_some_and(|after| after.exists && after.kind == Some(FileKind::Directory));
+        if !created_directory {
+            continue;
+        }
+        for child in store.children(&target.path)? {
+            if !covered.contains(&store.item_key(&child)?) {
+                found.push(Conflict {
+                    op: planned.op,
+                    path: child,
+                    kind: ConflictKind::Created,
+                    expected: None,
+                    actual: None,
+                });
+            }
+        }
+    }
+    Ok(found)
 }
 
 /// Newest entry outside the plan, newer than its oldest entry, whose change
@@ -5618,6 +5660,46 @@ mod journal_ctx_tests {
         assert_eq!(world.read("/a/f"), None);
         undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap();
         assert_eq!(world.read("/a/f").as_deref(), Some(&b"old"[..]));
+        assert_eq!(world.state(op).state, EntryState::Undone);
+    }
+
+    #[test]
+    fn undo_of_a_created_directory_is_refused_while_another_program_keeps_an_entry_in_it() {
+        let world = World::new();
+        let op = world.run(vec![FileOp::create_dir(abs("/a/newdir"), 0o755)]);
+        world
+            .fs
+            .seed_file(&abs("/a/newdir/inner"), b"later")
+            .unwrap();
+        let error = undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap_err();
+        assert_eq!(error.code, ErrorCode::JournalConflict);
+        assert_eq!(
+            world.read("/a/newdir/inner").as_deref(),
+            Some(&b"later"[..])
+        );
+        assert_eq!(world.state(op).state, EntryState::Committed);
+        let forced = UndoRequest {
+            on_conflict: OnConflict::Force,
+            ..select(UndoSelector::Op(op))
+        };
+        undo(&world.ctx, &forced).unwrap();
+        assert_eq!(world.read("/a/newdir/inner"), None);
+        redo(&world.ctx, &redo_latest()).unwrap();
+        assert_eq!(
+            world.read("/a/newdir/inner").as_deref(),
+            Some(&b"later"[..])
+        );
+    }
+
+    #[test]
+    fn undo_of_a_created_directory_removes_it_when_it_holds_only_what_the_operation_created() {
+        let world = World::new();
+        let op = world.run(vec![
+            FileOp::create_dir(abs("/a/newdir"), 0o755),
+            FileOp::create(abs("/a/newdir/inner"), b"mine".to_vec()),
+        ]);
+        undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap();
+        assert_eq!(world.read("/a/newdir/inner"), None);
         assert_eq!(world.state(op).state, EntryState::Undone);
     }
 

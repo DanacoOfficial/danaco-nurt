@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Trash and file system contract. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Trash and file system contract
@@ -384,7 +384,11 @@ stream of the first call of a process (also with verbosity `quiet`) and by
 
 The conflict check compares the current hash of every item with the hash
 recorded after the operation (for preserved data, the hash before) for the
-whole selection before the first write. With `on_conflict: report` (default)
+whole selection before the first write. A directory that the operation created
+is compared by kind and permission bits; the entries inside it that no item of
+the selection removes count as differences of the kind `created`, and a link
+counts as changed when the length of its target differs. With
+`on_conflict: report` (default)
 differences fail with `E_LOG_CONFLICT` and nothing changes; `force` undoes
 anyway and keeps the current content in the undo entry, and in a text file that
 changed after the operation it undoes only the changes of the operation (a

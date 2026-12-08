@@ -6,7 +6,7 @@
 // Responsibility:   Undo check: comparison of the current state of items with the journal.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Undo check: comparison of the current state of items with the journal.
@@ -52,7 +52,7 @@ pub(crate) struct Observed {
     pub(crate) exists: bool,
     /// Kind of the entry.
     pub(crate) kind: Option<FileKind>,
-    /// Size of a regular file.
+    /// Size of a regular file, or the length of the target of a link.
     pub(crate) size: Option<u64>,
     /// Permission bits.
     pub(crate) mode: Option<u32>,
@@ -68,6 +68,12 @@ pub(crate) trait TargetProbe {
 
     /// Identity key of an address.
     fn item_key(&self, path: &TargetPath) -> Result<ItemKey>;
+
+    /// Addresses of the entries inside the directory at `path`; empty when
+    /// the address is no directory or the probe reads no file system.
+    fn children(&self, _path: &TargetPath) -> Result<Vec<TargetPath>> {
+        Ok(Vec::new())
+    }
 
     /// Hashes of the content preserved for the items `indexes` of entry
     /// `op`, read from the entry once for all of them; an item for which the
@@ -316,10 +322,13 @@ pub(crate) fn observe_fs(fs: &dyn Fs, path: &AbsPath, with_hash: bool) -> Result
     } else {
         None
     };
+    // The size of a link is the length of its target, which tells a link that
+    // another program replaced by a link to another place from the original.
+    let has_size = is_file || meta.kind == FileKind::Symlink;
     Ok(Observed {
         exists: true,
         kind: Some(meta.kind),
-        size: is_file.then_some(meta.size),
+        size: has_size.then_some(meta.size),
         mode: Some(meta.mode),
         hash,
     })
@@ -531,6 +540,32 @@ impl TargetProbe for JournalCtx {
 
     fn item_key(&self, path: &TargetPath) -> Result<ItemKey> {
         fs_item_key(self.fs.as_ref(), path)
+    }
+
+    fn children(&self, path: &TargetPath) -> Result<Vec<TargetPath>> {
+        let TargetPath::Fs(dir) = path else {
+            return Ok(Vec::new());
+        };
+        let entries = match self.fs.read_dir(dir) {
+            Ok(entries) => entries,
+            Err(error)
+                if matches!(
+                    error.kind,
+                    FsErrorKind::NotFound | FsErrorKind::NotADirectory
+                ) =>
+            {
+                return Ok(Vec::new());
+            }
+            Err(error) => return Err(error.into()),
+        };
+        let mut found = Vec::new();
+        for entry in entries {
+            let entry = entry?;
+            found.push(TargetPath::Fs(AbsPath::new(
+                dir.as_path().join(&entry.name),
+            )?));
+        }
+        Ok(found)
     }
 
     fn blob_hashes(
