@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('crypto') binding: hashes, HMAC, PBKDF2, random bytes, keys, ciphers, signatures, key derivation, key generation, Diffie-Hellman, X.509 and the jobs of crypto.subtle.
 // Dependencies:     nurt_js, md-5, sha1, sha2, keccak, argon2, getrandom, aes, chacha20, ghash, poly1305, rsa, p256, p384, p521, ed25519-dalek, curve25519-dalek, scrypt, num-bigint, x509-parser, crate::environment, crate::errors, crate::bindings::buffer
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `crypto` binding.
@@ -58,6 +58,7 @@ mod hash_jobs;
 mod jobs;
 mod keccak;
 mod keys;
+mod ml_dsa;
 mod other_keys;
 mod sign;
 mod x509;

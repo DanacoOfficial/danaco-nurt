@@ -6206,6 +6206,7 @@ dependencies = [
  "aes",
  "argon2",
  "aws-lc-rs",
+ "aws-lc-sys",
  "bytes",
  "chacha20",
  "crc32fast",
