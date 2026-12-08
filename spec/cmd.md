@@ -272,7 +272,7 @@ prompt is the expansion of the variable `PROMPT` (default `$P$G`), for example
 For one command, the substitution of the loop variable (phase 4) is applied
 before the delayed expansion (phase 3). A `!` that comes from the value of a loop
 variable is therefore subject to delayed expansion **[oracle]**. The numbering of
-the phases follows the structure of the crate (`expand/delayed.rs` and
+the phases follows the structure of the crate (`crates/nurt-cmd/src/expand/delayed.rs` and
 `for_loop`) and does not define the order of application.
 
 ## 4. Variables

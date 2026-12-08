@@ -497,16 +497,15 @@ function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T | false> {
     const timer = setTimeout(() => {
       resolve(false);
     }, ms);
-    promise.then(
-      (value) => {
+    promise
+      .then((value) => {
         clearTimeout(timer);
         resolve(value);
-      },
-      (error: unknown) => {
+      })
+      .catch((error: unknown) => {
         clearTimeout(timer);
         reject(error);
-      },
-    );
+      });
   });
 }
 

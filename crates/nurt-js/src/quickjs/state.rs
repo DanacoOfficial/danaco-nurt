@@ -139,10 +139,9 @@ impl RtShared {
 
 impl Drop for RtShared {
     fn drop(&mut self) {
-        // SAFETY: `globals` was created with `Box::into_raw` by the runtime
-        // constructor and is freed only here; every value freed here was
-        // duplicated for this runtime; the contexts were freed before this
-        // state lost its last owner.
+        // SAFETY: `globals` was made by `Box::into_raw` in the runtime constructor and is
+        // freed only here; every value freed here was duplicated for this runtime; the
+        // contexts were freed before this state lost its last owner.
         unsafe {
             (*self.globals).shutting_down.set(true);
             let service = self.job_ctx.replace(std::ptr::null_mut());
@@ -177,8 +176,7 @@ impl Drop for RtShared {
 ///
 /// # Safety
 ///
-/// `rt` has to be a runtime created by this backend, and the returned
-/// reference must not outlive the runtime.
+/// `rt` is a runtime created by this backend and the returned reference does not outlive it.
 pub(crate) unsafe fn globals_of_rt<'a>(rt: *mut qjs::JSRuntime) -> &'a Globals {
     // SAFETY: guaranteed by the caller.
     unsafe { &*(qjs::JS_GetRuntimeOpaque(rt) as *const Globals) }

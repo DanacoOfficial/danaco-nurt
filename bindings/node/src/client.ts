@@ -274,18 +274,19 @@ export class Nurt extends EventEmitter {
     this.#session = undefined;
     const next = this.#open();
     this.#current = next;
-    next.then(
-      (session) => {
+    next
+      .then((session) => {
         if (this.#current === next) {
           this.#session = session;
         }
-      },
-      () => {
+      })
+      .catch(() => {
+        // The caller of connect() receives the failure through `next`; here
+        // only the failed attempt is forgotten so that the next call retries.
         if (this.#current === next) {
           this.#current = undefined;
         }
-      },
-    );
+      });
     return next;
   }
 

@@ -162,7 +162,7 @@ phase_install() {
   local nurt=""
   while [ "$#" -gt 0 ]; do
     case $1 in
-      --nurt) nurt=$2; shift 2 ;;
+      --nurt) nurt="$2"; shift 2 ;;
       *) die "unknown option $1" ;;
     esac
   done
@@ -376,7 +376,7 @@ phase_verify() {
   tests=$(cd "$(dirname "$0")/../../tests/shcompat/integration" 2>/dev/null && pwd)
   while [ "$#" -gt 0 ]; do
     case $1 in
-      --tests) tests=$2; shift 2 ;;
+      --tests) tests="$2"; shift 2 ;;
       *) die "unknown option $1" ;;
     esac
   done

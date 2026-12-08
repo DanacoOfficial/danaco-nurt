@@ -15,7 +15,7 @@ Uruchomienie, które trwa w tle po zakończeniu wiersza poleceń, jest nadzorowa
 przez proces, który przeżywa wiersz poleceń. Wiersz poleceń i nadzorca wymieniają
 pliki w katalogu stanu; nie ma gniazda ani innego kanału. Implementacja w Rust
 znajduje się w `crates/nurt-proc/src/jobs`. Wersja protokołu to `1` (`PROTOCOL`
-w `jobs/table.rs`); każdy plik komunikatu zawiera ją w polu `protocol`, a plik
+w `crates/nurt-proc/src/jobs/table.rs`); każdy plik komunikatu zawiera ją w polu `protocol`, a plik
 innej wersji jest odrzucany.
 
 ## 1. Pliki `<state>/jobs` {#1-files-of-statejobs}

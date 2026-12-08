@@ -3597,6 +3597,12 @@ impl Tx<'_> {
             PreserveMode::Append => {
                 fs.truncate(&scope, &path, target.record.before.size.unwrap_or(0))
             }
+            // A target that did not exist and is changed without the journal of
+            // its volume (memory, network or removable volume) needs no copy to
+            // be restored: removing the entry the change created undoes it.
+            PreserveMode::None if !target.record.before.exists => {
+                blob::remove_entry(fs, &scope, &path)
+            }
             _ => Err(unsupported()),
         }
     }
@@ -5971,6 +5977,26 @@ mod tests {
             .unwrap();
         tx.rollback(RollbackReason::TargetFailed).unwrap();
         assert_eq!(env.read(&a), b"A");
+    }
+
+    /// A rolled back change of a file that did not exist is undone on a volume
+    /// without the journal: the created file is removed, so the rollback does not
+    /// fail with `E_ROLLBACK_FAILED`.
+    #[test]
+    fn rollback_removes_a_created_file_on_a_volume_without_the_journal() {
+        let env = Env::new();
+        *env.fixture.admission.eligibility.lock().unwrap() =
+            Eligibility::Inactive(InactiveReason::MemoryVolume);
+        let created = env.fixture.fs.path("vol-a/new.json");
+        let mut tx = begin(&env.ctx, request("write"));
+        tx.preserve(&[spec(&created, TargetAction::Create)])
+            .unwrap();
+        tx.apply(TargetIndex(0), Mutation::WriteBytes(b"{bad".to_vec()))
+            .unwrap();
+        assert!(env.fixture.exists(&created));
+        let report = tx.rollback(RollbackReason::ValidateFailed).unwrap();
+        assert!(report.failed.is_empty(), "{:?}", report.failed);
+        assert!(!env.fixture.exists(&created));
     }
 
     #[test]

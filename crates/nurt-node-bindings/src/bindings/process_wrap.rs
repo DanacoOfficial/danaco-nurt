@@ -371,11 +371,9 @@ fn extra_stdio(command: &mut Command, entries: &[StdioEntry]) -> std::io::Result
         return Ok(extra);
     };
     let mut staged = vec![-1_i32; mappings.len()];
-    // SAFETY: the hook runs in the child between fork and exec and calls only
-    // fcntl, dup2 and last_os_error, which neither allocate nor take locks. Every
-    // source is first copied above all target numbers, so a target cannot
-    // overwrite a source that is still to be copied; dup2 clears the
-    // close-on-exec flag of the target.
+    // SAFETY: the hook runs in the child between fork and exec and calls only fcntl, dup2
+    // and last_os_error, which neither allocate nor take locks; every source is first copied
+    // above all target numbers, so no target overwrites a source still to be copied.
     unsafe {
         command.pre_exec(move || {
             for (slot, &(source, _)) in staged.iter_mut().zip(&mappings) {

@@ -274,6 +274,8 @@ fn c_text(field: &[libc::c_char]) -> String {
 
 #[cfg(unix)]
 fn os_information() -> [String; 4] {
+    // SAFETY: `utsname` holds only integer character arrays, for which all-zero bytes
+    // are a valid value; `uname` overwrites them.
     let mut name: libc::utsname = unsafe { std::mem::zeroed() };
     // SAFETY: `uname` fills the structure that the call owns.
     if unsafe { libc::uname(&mut name) } != 0 {
@@ -447,6 +449,8 @@ fn uptime() -> Option<f64> {
 
 #[cfg(all(unix, not(target_os = "linux")))]
 fn uptime() -> Option<f64> {
+    // SAFETY: `timeval` holds only integers, for which all-zero bytes are a valid value;
+    // `sysctlbyname` overwrites it.
     let mut boot: libc::timeval = unsafe { std::mem::zeroed() };
     let mut size = std::mem::size_of::<libc::timeval>();
     let name = c"kern.boottime";
@@ -536,6 +540,8 @@ fn total_memory() -> u64 {
 #[cfg(windows)]
 fn memory_status() -> Option<windows_sys::Win32::System::SystemInformation::MEMORYSTATUSEX> {
     use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    // SAFETY: `MEMORYSTATUSEX` holds only integers, for which all-zero bytes are a valid
+    // value; `dwLength` is set right below and `GlobalMemoryStatusEx` fills the rest.
     let mut status: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
     status.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
     // SAFETY: the structure is initialized with its length as the call requires.
@@ -736,12 +742,22 @@ fn priority(pid: i32) -> std::io::Result<i32> {
 }
 
 #[cfg(target_os = "linux")]
+/// Address of `errno` of the calling thread.
+///
+/// # Safety
+///
+/// The caller uses the pointer on the current thread only.
 unsafe fn errno_location() -> *mut libc::c_int {
     // SAFETY: the caller uses the pointer on the current thread only.
     unsafe { libc::__errno_location() }
 }
 
 #[cfg(all(unix, not(target_os = "linux")))]
+/// Address of `errno` of the calling thread.
+///
+/// # Safety
+///
+/// The caller uses the pointer on the current thread only.
 unsafe fn errno_location() -> *mut libc::c_int {
     // SAFETY: the caller uses the pointer on the current thread only.
     unsafe { libc::__error() }

@@ -264,7 +264,7 @@ zachęty jest rozwinięcie zmiennej `PROMPT` (domyślnie `$P$G`), na przykład
 Dla jednego polecenia podstawienie zmiennej pętli (faza 4) jest stosowane przed
 rozwinięciem opóźnionym (faza 3). Znak `!` pochodzący z wartości zmiennej pętli
 podlega więc rozwinięciu opóźnionemu **[oracle]**. Numeracja faz odpowiada
-strukturze skrzynki (`expand/delayed.rs` i `for_loop`) i nie określa kolejności
+strukturze skrzynki (`crates/nurt-cmd/src/expand/delayed.rs` i `for_loop`) i nie określa kolejności
 stosowania.
 
 ## 4. Zmienne {#4-variables}

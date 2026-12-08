@@ -335,11 +335,9 @@ impl BoundFunction {
 
     fn call_words(&self, words: &[usize]) -> Json {
         let address = self.address;
-        // SAFETY (all calls below): the manifest declares a function whose
-        // arguments each take one machine word, at most MAX_CALL_WORDS, with
-        // the return type that is read; the words are integers, pointers to
-        // NUL-terminated texts or pointers and lengths of buffers that stay
-        // alive during the call.
+        // SAFETY: for all calls below the manifest declares at most MAX_CALL_WORDS word-sized
+        // arguments (integers, or pointers to texts and buffers alive for the call) and the
+        // return type read here; a `text` result is a NUL-terminated string.
         unsafe {
             match self.returns {
                 CReturn::Void => {
@@ -369,8 +367,7 @@ impl BoundFunction {
 ///
 /// # Safety
 ///
-/// `address` is a function that takes `words.len()` arguments of one machine
-/// word each, at most six, and returns `R`.
+/// `address` is a function of `words.len()` word-sized arguments, at most six, returning `R`.
 unsafe fn call_with_words<R>(address: usize, words: &[usize]) -> R {
     let pointer = address as *const ();
     let w = |index: usize| words.get(index).copied().unwrap_or(0);
@@ -408,8 +405,7 @@ unsafe fn call_with_words<R>(address: usize, words: &[usize]) -> R {
 ///
 /// # Safety
 ///
-/// `address` is a function that takes `floats.len()` arguments of type `f64`,
-/// between one and four, and returns `f64`.
+/// `address` is a function of `floats.len()` `f64` arguments, one to four, returning `f64`.
 unsafe fn call_floats(address: usize, floats: &[f64]) -> f64 {
     let pointer = address as *const ();
     let f = |index: usize| floats.get(index).copied().unwrap_or(0.0);

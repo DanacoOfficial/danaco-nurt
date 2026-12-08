@@ -27,7 +27,7 @@ base=/usr/share/initramfs-tools
 files=$(find "$base" /etc/initramfs-tools /usr/sbin/mkinitramfs /usr/sbin/update-initramfs \
   /usr/sbin/mkinitramfs-kpkg -type f 2>/dev/null | sort)
 # shellcheck disable=SC2086
-check_syntax $files
+check_syntax "$files"
 
 if [ "$(id -u)" -ne 0 ] || [ ! -x /usr/sbin/mkinitramfs ] || ! command -v lsinitramfs >/dev/null 2>&1; then
   note "image build skipped (needs root, mkinitramfs and lsinitramfs)"

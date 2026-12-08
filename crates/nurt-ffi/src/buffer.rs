@@ -85,10 +85,9 @@ impl NurtBuf {
     /// Releases the allocation and resets the buffer to [`NurtBuf::EMPTY`].
     pub(crate) fn release(&mut self) {
         if !self.ptr.is_null() {
-            // SAFETY: A non-null buffer describes the allocation of a
-            // `Vec<u8>` of `len + 1` bytes and capacity `cap` made by
-            // `from_bytes`; it is released once because the buffer is reset
-            // right after.
+            // SAFETY: A non-null buffer describes the `Vec<u8>` allocation (`len + 1` bytes,
+            // capacity `cap`) made by `from_bytes`; it is released once because the buffer
+            // is reset right after.
             drop(unsafe { Vec::from_raw_parts(self.ptr, self.len + 1, self.cap) });
         }
         *self = Self::EMPTY;

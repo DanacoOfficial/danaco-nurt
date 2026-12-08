@@ -93,8 +93,7 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 ///
 /// # Safety
 ///
-/// `ptr` is null or points to a NUL-terminated string that stays valid and
-/// unchanged for `'a`.
+/// `ptr` is null or a NUL-terminated string that stays valid and unchanged for `'a`.
 pub(crate) unsafe fn text<'a>(
     ptr: *const c_char,
     name: &'static str,
@@ -152,8 +151,7 @@ pub(crate) fn optional_object(text: Option<&str>, name: &'static str) -> Result<
 ///
 /// # Safety
 ///
-/// `ptr` is null or points to a `nurt_buf` valid for reads and writes for
-/// `'a` and not aliased by another argument of the call.
+/// `ptr` is null or a `nurt_buf` valid for reads and writes for `'a`, unaliased by other arguments.
 pub(crate) unsafe fn output<'a>(
     ptr: *mut NurtBuf,
     name: &'static str,
@@ -175,8 +173,7 @@ pub(crate) unsafe fn output<'a>(
 ///
 /// # Safety
 ///
-/// `ptr` is null or a handle returned by `nurt_engine_open` and not yet
-/// passed to `nurt_engine_close`.
+/// `ptr` is null or a handle from `nurt_engine_open` not yet passed to `nurt_engine_close`.
 pub(crate) unsafe fn engine<'a>(ptr: *mut Engine) -> Result<&'a Engine, CallError> {
     if ptr.is_null() {
         return Err(CallError::arg(
@@ -194,8 +191,7 @@ pub(crate) unsafe fn engine<'a>(ptr: *mut Engine) -> Result<&'a Engine, CallErro
 ///
 /// # Safety
 ///
-/// `ptr` is null or a handle returned by `nurt_exec_start` and not yet
-/// passed to `nurt_exec_free`.
+/// `ptr` is null or a handle from `nurt_exec_start` not yet passed to `nurt_exec_free`.
 pub(crate) unsafe fn exec<'a>(ptr: *mut Exec) -> Result<&'a Exec, CallError> {
     if ptr.is_null() {
         return Err(CallError::arg(

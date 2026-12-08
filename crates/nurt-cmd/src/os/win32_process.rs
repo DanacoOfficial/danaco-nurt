@@ -231,10 +231,9 @@ pub(crate) fn start_in_console(request: &StartRequest<'_>) -> io::Result<OwnedPr
     let directory_pointer = directory
         .as_ref()
         .map_or(std::ptr::null(), |text| text.as_ptr());
-    // SAFETY: the application name, the directory and the environment block
-    // are NUL-terminated and outlive the call; the command line is a
-    // writable NUL-terminated buffer, as the function requires; the
-    // structures are initialised; the security attributes may be null.
+    // SAFETY: the application name, directory and environment block are NUL-terminated
+    // and outlive the call; the command line is a writable NUL-terminated buffer, as
+    // the function requires; the structures are initialised; the attributes may be null.
     let created = unsafe {
         CreateProcessW(
             application.as_ptr(),

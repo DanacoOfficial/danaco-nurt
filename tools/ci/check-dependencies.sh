@@ -103,7 +103,7 @@ check_elf() {
         echo "check-dependencies.sh: $file depends on $name, which is not in the list of permitted libraries" >&2
         result=1
     done <<<"$needed"
-    return $result
+    return "$result"
 }
 
 # Windows check. A PE file names its DLLs in the import table; the check reads
@@ -154,13 +154,13 @@ for file in "${files[@]}"; do
             result=1
             ;;
     esac
-    if [ $result -eq 0 ]; then
+    if [ "$result" -eq 0 ]; then
         echo "ok: $file"
     else
         status=1
     fi
 done
-exit $status
+exit "$status"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

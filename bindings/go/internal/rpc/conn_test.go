@@ -218,7 +218,10 @@ func TestCallReturnsContextErrorAndIgnoresLateResponse(t *testing.T) {
 }
 
 func TestSendLimitRejectsLargeRequest(t *testing.T) {
-	c, _ := newPair(t, nil)
+	c, p := newPair(t, nil)
+	if p == nil {
+		t.Fatal("newPair returned no peer")
+	}
 	c.SetSendLimit(32)
 	_, err := c.Call(context.Background(), "run", map[string]string{"program": "a long program text that exceeds the limit"})
 	if !errors.Is(err, ErrMessageTooLarge) {

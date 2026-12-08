@@ -1271,4 +1271,3 @@ systems = ["windows"]
 crate = "nurt-sys"
 test = "it_cim_invoke_interrogate_service_on_instances"
 requires = "Windows Management Instrumentation"
-

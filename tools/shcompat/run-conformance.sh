@@ -43,10 +43,10 @@ run_scenarios=1
 
 while [ "$#" -gt 0 ]; do
   case $1 in
-    --nurt) nurt=$2; shift 2 ;;
-    --oils) oils=$2; shift 2 ;;
-    --report) report=$2; shift 2 ;;
-    --fail-under) fail_under=$2; shift 2 ;;
+    --nurt) nurt="$2"; shift 2 ;;
+    --oils) oils="$2"; shift 2 ;;
+    --report) report="$2"; shift 2 ;;
+    --fail-under) fail_under="$2"; shift 2 ;;
     --skip-spec) run_spec=0; shift ;;
     --skip-scenarios) run_scenarios=0; shift ;;
     *) printf 'run-conformance: unknown option %s\n' "$1" >&2; exit 2 ;;

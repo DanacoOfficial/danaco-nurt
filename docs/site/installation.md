@@ -41,8 +41,8 @@ The setup program for Windows requires Windows 10 version 1809 (build 17763) or 
 | GitHub release | `github.com/DanacoOfficial/danaco-nurt` | archives and `checksums.txt` |
 | Container image | `ghcr.io/danacoofficial/nurt` | published by the workflow `integrations-containers.yml` |
 | winget | `Danaco.Nurt` | submitted by the workflow `release.yml` |
-| NuGet (library binding) | `Danaco.Nurt` | planned; the repository has no publishing step |
-| Maven (library binding) | `pl.danaco-group:nurt` | planned; the repository has no publishing step |
+| NuGet (library binding) | `Danaco.Nurt` | not published; the repository has no publishing step |
+| Maven (library binding) | `pl.danaco-group:nurt` | not published; the repository has no publishing step |
 
 Every release publishes SHA-256 sums of its artifacts. The installers `install.sh` and `install.ps1` verify the sum before they place the executable.
 

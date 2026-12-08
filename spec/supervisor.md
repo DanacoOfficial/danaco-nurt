@@ -15,7 +15,7 @@ A run that continues in the background after the command line exits is
 supervised by a process that outlives the command line. The command line and
 the supervisor exchange files in the state directory; there is no socket and no
 other channel. The Rust implementation is in `crates/nurt-proc/src/jobs`.
-The protocol version is `1` (`PROTOCOL` in `jobs/table.rs`); every message file
+The protocol version is `1` (`PROTOCOL` in `crates/nurt-proc/src/jobs/table.rs`); every message file
 carries it in the field `protocol`, and a file of another version is dropped.
 
 ## 1. Files of `<state>/jobs`

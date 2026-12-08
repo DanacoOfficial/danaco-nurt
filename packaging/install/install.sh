@@ -129,7 +129,7 @@ detect_targets() {
                 targets="$arch-unknown-linux-musl $arch-unknown-linux-gnu"
             fi
             ;;
-        Darwin) targets=$arch-apple-darwin ;;
+        Darwin) targets="$arch-apple-darwin" ;;
         *) fail "unsupported operating system: $system" ;;
     esac
 }
@@ -156,9 +156,9 @@ while [ $# -gt 0 ]; do
         --version | --bin-dir | --public-key)
             [ $# -ge 2 ] || usage
             case $1 in
-                --version) version=$2 ;;
-                --bin-dir) bin_dir=$2 ;;
-                --public-key) public_key=$2 ;;
+                --version) version="$2" ;;
+                --bin-dir) bin_dir="$2" ;;
+                --public-key) public_key="$2" ;;
             esac
             shift 2
             ;;

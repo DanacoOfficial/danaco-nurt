@@ -115,6 +115,8 @@ fn is_terminal(fd: i32) -> bool {
 
 #[cfg(unix)]
 fn window_size(fd: i32) -> Option<(u16, u16)> {
+    // SAFETY: `winsize` holds only integers, for which all-zero bytes are a valid value;
+    // the `ioctl` below overwrites it.
     let mut size: libc::winsize = unsafe { std::mem::zeroed() };
     // SAFETY: TIOCGWINSZ fills the structure that the call owns.
     let status = unsafe { libc::ioctl(fd, libc::TIOCGWINSZ, &mut size) };
@@ -131,6 +133,8 @@ fn saved_modes() -> &'static std::sync::Mutex<std::collections::HashMap<i32, lib
 
 #[cfg(unix)]
 fn apply_mode(fd: i32, mode: i32, state: &StreamState) -> std::io::Result<()> {
+    // SAFETY: `termios` holds only integers and integer arrays, for which all-zero bytes
+    // are a valid value; `tcgetattr` overwrites it before it is used.
     let mut current: libc::termios = unsafe { std::mem::zeroed() };
     // SAFETY: `tcgetattr` fills the structure that the call owns.
     if unsafe { libc::tcgetattr(fd, &mut current) } != 0 {
@@ -186,6 +190,8 @@ fn is_terminal(fd: i32) -> bool {
 fn window_size(fd: i32) -> Option<(u16, u16)> {
     use windows_sys::Win32::System::Console::{CONSOLE_SCREEN_BUFFER_INFO, GetConsoleScreenBufferInfo};
     let handle = console_handle(if fd == 0 { 1 } else { fd })?;
+    // SAFETY: `CONSOLE_SCREEN_BUFFER_INFO` holds only integers, for which all-zero bytes
+    // are a valid value; `GetConsoleScreenBufferInfo` overwrites it.
     let mut info: CONSOLE_SCREEN_BUFFER_INFO = unsafe { std::mem::zeroed() };
     // SAFETY: the structure is a valid output for the call.
     if unsafe { GetConsoleScreenBufferInfo(handle, &mut info) } == 0 {

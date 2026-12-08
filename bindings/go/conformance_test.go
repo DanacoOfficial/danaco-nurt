@@ -317,7 +317,10 @@ func substitute(args json.RawMessage, vars map[string]string) json.RawMessage {
 	}
 	s := string(args)
 	for name, value := range vars {
-		quoted, _ := json.Marshal(value)
+		quoted, err := json.Marshal(value)
+		if err != nil {
+			panic(fmt.Sprintf("substitute: variable %q is not encodable: %v", name, err))
+		}
 		s = strings.ReplaceAll(s, "${"+name+"}", string(quoted[1:len(quoted)-1]))
 	}
 	return json.RawMessage(s)

@@ -199,15 +199,8 @@ impl EffectStage for ApplyPatch {
             .into_iter()
             .map(|step| (step.op, step.change))
             .unzip();
-        let changes: Vec<Change> = if ops.is_empty() {
-            Vec::new()
-        } else {
-            apply_changes(tx, ops)?
-                .into_iter()
-                .zip(&planned)
-                .map(|(applied, planned)| merged_change(applied, planned))
-                .collect()
-        };
+        // The new text is known before the first byte is written, so a rejected
+        // patch leaves the files as they are even without the journal.
         for check in &state.checks {
             check_change(
                 ctx,
@@ -218,6 +211,15 @@ impl EffectStage for ApplyPatch {
                 state.validate,
             )?;
         }
+        let changes: Vec<Change> = if ops.is_empty() {
+            Vec::new()
+        } else {
+            apply_changes(tx, ops)?
+                .into_iter()
+                .zip(&planned)
+                .map(|(applied, planned)| merged_change(applied, planned))
+                .collect()
+        };
         let effect = Effect {
             status: EffectStatus::Ok,
             kind: COMMAND.to_owned(),
