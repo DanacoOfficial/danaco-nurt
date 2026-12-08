@@ -8,7 +8,7 @@ commands: [run, write, read]
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/interactive-shell.md -->
-<!-- Responsibility:   Documents interactive-shell. -->
+<!-- Responsibility:   Guide: the interactive session as the daily shell: the startup file, aliases, functions, the prompt, edit modes and key bindings, history references, fc, and the completion of the arguments of other programs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.7, 2026-12-04 -->

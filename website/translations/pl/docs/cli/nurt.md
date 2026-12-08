@@ -3,7 +3,7 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/cli/nurt.md -->
-<!-- Responsibility:   Documents nurt. -->
+<!-- Responsibility:   Reference of the `nurt` executable: invocation, interactive session and the protocol servers that it hosts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-05 -->

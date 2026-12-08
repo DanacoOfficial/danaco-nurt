@@ -3,7 +3,7 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/reference/extensions.md -->
-<!-- Responsibility:   Documents Extensions. -->
+<!-- Responsibility:   Reference of extensions: the directory and manifest that add commands, document formats and grammars. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-05 -->

@@ -9,7 +9,7 @@ since: 0.1.0
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/cli/service.md -->
-<!-- Responsibility:   Documents service. -->
+<!-- Responsibility:   Reference of the `nurt service` command line: synopsis, options and exit codes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-05 -->

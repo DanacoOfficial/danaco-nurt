@@ -8,7 +8,7 @@ commands: [attributes, info, find, services, package.install, package.list, crea
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/unix.md -->
-<!-- Responsibility:   Documents unix. -->
+<!-- Responsibility:   Guide: permissions, services, packages and file names on Linux and macOS. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-05 -->

@@ -3,7 +3,7 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           spec/grammar.md -->
-<!-- Responsibility:   Documents Grammar. -->
+<!-- Responsibility:   Grammar of program text in EBNF; the parser of the crate `nurt-syntax` is the reference. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-05 -->

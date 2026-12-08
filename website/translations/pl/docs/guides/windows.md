@@ -8,7 +8,7 @@ commands: [list, read, write, create, convert, services, run, package.install, w
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/windows.md -->
-<!-- Responsibility:   Documents windows. -->
+<!-- Responsibility:   Guide: paths, registry, links, services and encodings on Windows. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.5, 2026-11-30 -->

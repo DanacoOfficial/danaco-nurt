@@ -8,7 +8,7 @@ commands: [services, logs, processes, ports, disks, host, environment, accounts,
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/administration.md -->
-<!-- Responsibility:   Documents administration. -->
+<!-- Responsibility:   Guide: inspecting and administering a system: services, logs, processes, packages, accounts and disks. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-05 -->

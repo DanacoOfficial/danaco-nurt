@@ -8,7 +8,7 @@ commands: [run, write, accounts.modify]
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/login-shell.md -->
-<!-- Responsibility:   Documents login-shell. -->
+<!-- Responsibility:   Guide: nurt as the login shell of an account and as the interpreter that other programs call with -c, from a script with #!. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.7, 2026-12-04 -->

@@ -3,7 +3,7 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/providers/registry.md -->
-<!-- Responsibility:   Documents registry:. -->
+<!-- Responsibility:   Reference of the `registry:` provider: synopsis, paths, values and errors. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-05 -->
