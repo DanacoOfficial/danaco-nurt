@@ -5,6 +5,13 @@ summary: Żądania HTTP i serwer HTTP, WebSocket, pobieranie, rozwiązywanie naz
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/groups/network.md -->
+<!-- Responsibility:   Documents network.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Grupa network
 
@@ -203,3 +210,7 @@ ws.connect "ws://localhost:8080/ws" send: "hello" receive: 1
 [Grupa schedule](schedule.md) uruchamia żądania i pobierania o ustalonych
 porach. [Grupa system](system.md) wylicza porty i procesy, które je
 utrzymują.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

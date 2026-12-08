@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.scripts.build-search
+// Module:           website/scripts/build-search.mjs
 // Responsibility:   Builds the search index of the site with the Pagefind program from the built pages in dist/.
 // Dependencies:     node:child_process, the pagefind program on the path.
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -23,3 +26,7 @@ if (result.error) {
   process.exit(1);
 }
 process.exit(result.status ?? 1);
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -1,11 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
-/*
- * Module:           website.src.styles.base
- * Responsibility:   Base look of the document: the page ground, the text, links, focus rings, selection and the stream trace used behind hero areas.
- * Dependencies:     website.src.styles.tokens
- */
+/* */
+/* Module:           website/src/styles/base.css */
+/* Responsibility:   Base look of the document: the page ground, the text, links, focus rings, selection and the stream trace used behind hero areas. */
+/* Dependencies:     website.src.styles.tokens */
+/* Author:           Danaco Official */
+/* Version:          0.1.8, 2026-12-08 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 html {
   scroll-behavior: smooth;
@@ -153,3 +155,7 @@ body *::-webkit-scrollbar-button {
     opacity: 0.3;
   }
 }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

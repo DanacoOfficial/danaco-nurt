@@ -1,11 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
-/*
- * Module:           website.src.styles.components.command-catalog
- * Responsibility:   The index of the commands: the row of jump links to the groups, the heading of a group with its count, and the list of commands with the name in the first column and the summary in the second.
- * Dependencies:     website.src.styles.tokens
- */
+/* */
+/* Module:           website/src/styles/components/command-catalog.css */
+/* Responsibility:   The index of the commands: the row of jump links to the groups, the heading of a group with its count, and the list of commands with the name in the first column and the summary in the second. */
+/* Dependencies:     website.src.styles.tokens */
+/* Author:           Danaco Official */
+/* Version:          0.1.8, 2026-12-08 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 .command-catalog {
   margin-block: var(--space-6);
@@ -97,3 +99,7 @@
     grid-template-columns: 14rem minmax(0, 1fr);
   }
 }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

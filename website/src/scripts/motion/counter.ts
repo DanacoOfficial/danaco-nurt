@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.scripts.motion.counter
+// Module:           website/src/scripts/motion/counter.ts
 // Responsibility:   Counts the numbers of the statistic cards up from zero when a card enters the view. Every integer in the text is counted, its grouping separator is kept, and the final text is always the value written by the page.
 // Dependencies:     none.
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 const duration = 1400;
 const numberPattern = /\d[\d,\u00a0\u202f ]*\d|\d/g;
@@ -68,3 +71,7 @@ export function startCounters(): void {
   );
   values.forEach((value) => observer.observe(value));
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

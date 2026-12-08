@@ -1,11 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
-/*
- * Module:           website.src.styles.components.mark-scene
- * Responsibility:   The stage of the three-dimensional mark. The stage is transparent, so the mark stands on the ground of the page in either theme; the canvas reaches beyond the stage so that the stream of particles is not cut at an edge, and a soft shadow lies under the mark.
- * Dependencies:     website.src.styles.tokens
- */
+/* */
+/* Module:           website/src/styles/components/mark-scene.css */
+/* Responsibility:   The stage of the three-dimensional mark. The stage is transparent, so the mark stands on the ground of the page in either theme; the canvas reaches beyond the stage so that the stream of particles is not cut at an edge, and a soft shadow lies under the mark. */
+/* Dependencies:     website.src.styles.tokens */
+/* Author:           Danaco Official */
+/* Version:          0.1.8, 2026-12-08 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 .mark-scene {
   --mark-scene-forward: var(--brand-gold);
@@ -69,3 +71,7 @@
   text-transform: uppercase;
   color: var(--text-faint);
 }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

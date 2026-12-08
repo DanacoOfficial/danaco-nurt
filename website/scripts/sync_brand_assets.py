@@ -2,6 +2,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           website/scripts/sync_brand_assets.py
+# Responsibility:   Implements sync_brand_assets.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.8, 2026-12-08
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Copy the brand files that the site publishes from the production pack.
 
 The pack of the production identity 1.0.0 is the only source of the brand
@@ -87,3 +94,7 @@ def main(argv: list[str]) -> int:
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv))
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/schedule.create.md -->
+<!-- Responsibility:   Documents schedule.create.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # schedule.create
 
@@ -115,3 +122,7 @@ schedule.create "probe" cron: "*/15 9-17 * * mon-fri" timezone: "Europe/Warsaw" 
 ## Powiązane {#related}
 
 `schedule.list` wyświetla harmonogramy i ich następne terminy uruchomienia, `schedule.run` uruchamia akcję poza jej terminami uruchomienia, `schedule.pause` i `schedule.resume` wstrzymują i wznawiają harmonogramy, `schedule.remove` je usuwa, a `schedule.history` wyświetla minione uruchomienia.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

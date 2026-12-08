@@ -17,7 +17,7 @@
 //! as a [`TypeProvider`]: [`provider`] returns it, and the session adds it
 //! to its [`nurt_ps_runtime::TypeRegistry`] after the types of the language.
 //!
-//! A type that is not listed in `COVERAGE.md` is not resolved; the runtime
+//! A type that is not listed in `coverage.md` is not resolved; the runtime
 //! reports it with `E_DOTNET_UNAVAILABLE`. Members that are listed but not
 //! emulated are named in the same file.
 //!

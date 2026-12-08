@@ -7,6 +7,13 @@ since: 0.1.6
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/directory.create.md -->
+<!-- Responsibility:   Documents directory.create.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # directory.create
 
@@ -128,3 +135,7 @@ directory.create kind: user name: "carol" preview: true
 ## Uwagi {#notes}
 
 Gdy operacja hasła nowego użytkownika zawiedzie po utworzeniu obiektu, polecenie kończy się błędem serwera i podaje, że część zmiany została zastosowana; konto istnieje jako wyłączone, a `directory.password` powtarza drugi krok.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

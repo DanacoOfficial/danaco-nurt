@@ -18,3 +18,7 @@ pub const INDEX_FILE: &str = "ops.jsonl";
 /// Account lock in the directory of the command log; serialises the sequence
 /// and the index across processes.
 pub const ACCOUNT_LOCK_FILE: &str = "account.lock";
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

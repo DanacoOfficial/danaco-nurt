@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.lib.urls
+// Module:           website/src/lib/urls.ts
 // Responsibility:   Addresses of the site: the logical path of a page, its address under the deployment base, its address in each language and its absolute address.
 // Dependencies:     website.config.site, website.config.i18n
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { site } from '../../config/site';
 import { defaultLocale, localeSettings, locales, type Locale } from '../../config/i18n';
@@ -63,3 +66,7 @@ export function alternates(path: string): { locale: Locale; htmlLang: string; hr
     absolute: absoluteUrl(path, locale),
   }));
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

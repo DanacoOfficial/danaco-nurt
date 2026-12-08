@@ -1,11 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
-/*
- * Module:           website.src.styles.components.button
- * Responsibility:   Buttons and button links: the primary gold button with the 3:4 cut corners of the identity, the secondary outline button and the quiet text button.
- * Dependencies:     website.src.styles.tokens, website.src.styles.utilities
- */
+/* */
+/* Module:           website/src/styles/components/button.css */
+/* Responsibility:   Buttons and button links: the primary gold button with the 3:4 cut corners of the identity, the secondary outline button and the quiet text button. */
+/* Dependencies:     website.src.styles.tokens, website.src.styles.utilities */
+/* Author:           Danaco Official */
+/* Version:          0.1.8, 2026-12-08 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 .button {
   --cut: 12px;
@@ -116,3 +118,7 @@
 .button .icon {
   flex: none;
 }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

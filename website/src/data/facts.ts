@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.data.facts
+// Module:           website/src/data/facts.ts
 // Responsibility:   The numbers the site quotes: counted from the repository at build time or measured in a recorded run, each with a short label (for a measurement the version, the platform and the date). Pages use the Fact component, so that a number is written in one place only.
 // Dependencies:     node:fs, website.config.site
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -168,3 +171,7 @@ export const facts: Record<FactId, Fact> = {
     href: '/project/license/',
   },
 };
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -14,7 +14,7 @@
 //!
 //! Each submodule declares the cmdlets of one PowerShell module and a
 //! `register` function; [`register`] calls them all. The mapping of cmdlets
-//! to Nurt commands is in `ADMIN-MAPPING.md` next to `Cargo.toml`.
+//! to Nurt commands is in `admin-mapping.md` next to `Cargo.toml`.
 
 use nurt_ps_runtime::{CommandRegistry, Platform};
 

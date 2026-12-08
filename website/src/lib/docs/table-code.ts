@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.lib.docs.tableCode
+// Module:           website/src/lib/docs/table-code.ts
 // Responsibility:   Keeps a vertical bar written inside a code span of a table row as part of the code. Markdown divides a table row into cells before it reads code spans, so an unescaped bar inside code (`char|block`) cuts the cell and the rest of the row is lost.
 // Dependencies:     none
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 const FENCE = /^\s*(```|~~~)/;
 const CODE_SPAN = /(`+)(.*?)\1/g;
@@ -32,3 +35,7 @@ export function tableCodeBars(markdown: string): string {
     })
     .join('\n');
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

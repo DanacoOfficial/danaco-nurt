@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.scripts.motion
+// Module:           website/src/scripts/motion/index.ts
 // Responsibility:   Starts the motion layer of the site when the document is marked for motion: entrances, counters, tilting cards, the terminal session and, on pages that have it, the three-dimensional mark, whose WebGL code is loaded only there, after the page has loaded and the browser is idle, and only on a device with a fine pointer, at least four processor cores and no request to save data; elsewhere the flat mark stays. A reader who asks for reduced motion receives none of it.
 // Dependencies:     website.src.scripts.motion.reveal, website.src.scripts.motion.counter, website.src.scripts.motion.tilt, website.src.scripts.motion.session, website.src.scripts.motion.mark-scene
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { startCounters } from './counter';
 import { startReveal } from './reveal';
@@ -60,3 +63,7 @@ export function startMotion(): void {
     });
   }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

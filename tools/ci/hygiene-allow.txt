@@ -328,7 +328,7 @@ emoji crates/nurt-contracts/src/product.rs
 # strings, the Polish labels of the quoted numbers, the Polish descriptions of
 # the documentation pages and the terminology list of the page contract
 # contain Polish text by design.
-polish-text website/AUTHORING.md
+polish-text website/authoring.md
 polish-text website/config/seo.ts
 polish-text website/src/content/pages/pl/*
 polish-text website/src/data/docs-descriptions.ts

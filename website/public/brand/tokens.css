@@ -1,14 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
-/*
- * Module:           design.brand.production.tokens
- * Responsibility:   Colour tokens of the Danaco Nurt identity, production 1.0.0; names describe the function.
- * Dependencies:     none.
- * Author:           Danaco Official
- * Version:          production 1.0.0, 2026-11-26
- * License:          see the LICENSE file or https://www.danaco-group.pl
- */
+/* */
+/* Module:           website/public/brand/tokens.css */
+/* Responsibility:   Colour tokens of the Danaco Nurt identity, production 1.0.0; names describe the function. */
+/* Dependencies:     none. */
+/* Author:           Danaco Official */
+/* Version:          production 1.0.0, 2026-11-26 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 :root {
   --color-ground-main: #0B0C0E;
   --color-ground-soft: #15171A;
@@ -23,3 +22,7 @@
   --color-text-caption: #7C8390;
   --color-pipe: #4FD1F5;
 }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

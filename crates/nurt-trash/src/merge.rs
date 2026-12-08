@@ -231,3 +231,7 @@ mod tests {
         assert_eq!(undo_changes(b"a", b"b", &[0xff, 0xfe]), Merge::NotText);
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

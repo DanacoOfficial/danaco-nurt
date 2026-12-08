@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.scripts.indexnow
+// Module:           website/scripts/indexnow.mjs
 // Responsibility:   Tells the search engines that take part in IndexNow (Bing, Yandex, Seznam, Naver) which pages of a deployed release exist, so that they visit the changed pages without waiting for their own schedule. The addresses come from the sitemap of the release directory; the key file of the release proves that the site owns the key. Run after the release is live.
 // Dependencies:     node:fs, node:path, website.config.seo, website.config.site
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 //
 // Usage: node scripts/indexnow.mjs <release-directory> [--dry-run]
 // Exit codes: 0 accepted (HTTP 200 or 202) or dry run, 1 rejected or unreachable, 2 wrong use.
@@ -50,3 +53,7 @@ const response = await fetch('https://api.indexnow.org/indexnow', {
 });
 console.log(`indexnow: HTTP ${response.status} for ${body.urlList.length} addresses of ${host}`);
 process.exit(response.status === 200 || response.status === 202 ? 0 : 1);
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

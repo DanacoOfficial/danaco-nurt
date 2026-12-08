@@ -174,3 +174,7 @@ otwartej gałęzi wydania nie jest otwierana druga.
 Opublikowany znacznik i opublikowane wydanie nie są zmieniane. Poprawka wady
 znalezionej po publikacji jest opisana pod `### Fixed` w sekcji wydania, które
 ją zawiera, w [CHANGELOG.md](../../CHANGELOG.md).
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

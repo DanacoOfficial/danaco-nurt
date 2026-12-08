@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.data.home-page.en
+// Module:           website/src/data/home-page/en.ts
 // Responsibility:   Content of the home page in English, the source language.
 // Dependencies:     website.src.data.home-page.types
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { HomeContent } from './types';
 
@@ -107,3 +110,7 @@ export const homeEn: HomeContent = {
     secondary: 'Read the first steps',
   },
 };
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

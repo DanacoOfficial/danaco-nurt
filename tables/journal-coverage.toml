@@ -2645,3 +2645,7 @@ changes = "Exclusions of Microsoft Defender."
 preserve = ["value"]
 coverage = "full"
 note = "The exclusion is recorded in the entry and undo makes the opposite change, not a restore from a copy."
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

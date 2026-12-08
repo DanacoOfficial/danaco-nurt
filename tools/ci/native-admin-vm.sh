@@ -98,3 +98,7 @@ cargo test -p nurt-sys --locked --test admin_root --target-dir "$target" \
   -- --ignored --test-threads=1
 
 echo "== all steps passed"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

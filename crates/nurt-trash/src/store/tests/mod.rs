@@ -1729,3 +1729,7 @@ fn undo_of_a_move_over_a_file_across_two_volumes_keeps_each_content_at_its_own_a
     assert_eq!(env.read(&from), b"moved content");
     assert_eq!(env.read(&to), b"displaced content");
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

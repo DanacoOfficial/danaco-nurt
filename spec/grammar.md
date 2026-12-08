@@ -310,3 +310,7 @@ not a syntax of the language: the surface tree holds `run` with the argument
 `line: "…"`, and the executor turns it into `command` and the redirections
 before the program is planned. The line is the shortest form of a pipe of
 programs; the measured sizes are in `docs/commands/run.md`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

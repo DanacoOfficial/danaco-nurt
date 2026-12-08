@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.lib.docs.model
+// Module:           website/src/lib/docs/model.ts
 // Responsibility:   Model of the imported documentation: the entries, the sections in order, the entries of a section, the neighbours of a page and the command groups.
 // Dependencies:     astro:content, website.config.docs, website.src.lib.docs.urls
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { docsSources } from '../../../config/docs';
@@ -76,3 +79,7 @@ export function groupCommands(entries: readonly DocsEntry[]): Map<string, DocsEn
   }
   return new Map([...groups.entries()].sort(([a], [b]) => (a === 'core' ? -1 : b === 'core' ? 1 : a.localeCompare(b))));
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

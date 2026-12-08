@@ -1,11 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
-/*
- * Module:           website.src.styles.components.docs-hub
- * Responsibility:   The documentation hub: the start panel with the installation and the first steps, and the bands of rows, each band with its heading in a left column and its sections as rows on the right.
- * Dependencies:     website.src.styles.tokens
- */
+/* */
+/* Module:           website/src/styles/components/docs-hub.css */
+/* Responsibility:   The documentation hub: the start panel with the installation and the first steps, and the bands of rows, each band with its heading in a left column and its sections as rows on the right. */
+/* Dependencies:     website.src.styles.tokens */
+/* Author:           Danaco Official */
+/* Version:          0.1.8, 2026-12-08 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 .docs-hub {
   display: grid;
@@ -202,3 +204,7 @@
     padding-top: var(--space-4);
   }
 }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

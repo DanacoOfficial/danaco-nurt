@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.pages.robots.txt
+// Module:           website/src/pages/robots.txt.ts
 // Responsibility:   The robots file of the site: the rules from the SEO configuration and the address of the sitemap index.
 // Dependencies:     website.config.site, website.config.seo, website.src.lib.urls
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { APIRoute } from 'astro';
 import { site } from '../../config/site';
@@ -22,3 +25,7 @@ export const GET: APIRoute = () => {
   ];
   return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 };
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

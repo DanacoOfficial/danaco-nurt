@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.config.docs
+// Module:           website/config/docs.ts
 // Responsibility:   Import of the documentation: which directories of the repository become which sections of the site, and the files left out.
 // Dependencies:     none.
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 export type DocsRoot = 'docs' | 'spec';
 
@@ -41,3 +44,7 @@ export const docsSources: readonly DocsSource[] = [
 export const docsExcludedFiles: readonly string[] = ['_template.md'];
 
 export const docsPathPrefix = '/docs';
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl
