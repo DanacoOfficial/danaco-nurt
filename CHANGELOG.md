@@ -2866,7 +2866,6 @@ their own version numbers, described in the specification.
 
 ### Known issues
 
-- Release 0.1.4 was not made; the version after 0.1.3 is 0.1.5.
 - No macOS archive is published yet. The packages of the .NET and Java
   bindings and the VS Code extension are not published until the conditions
   in `Changed` hold; the wheels of the Python binding are built as a workflow
