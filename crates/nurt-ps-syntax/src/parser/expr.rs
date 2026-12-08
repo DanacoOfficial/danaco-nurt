@@ -666,7 +666,7 @@ impl<'a> Parser<'a> {
             self.parse_pipeline_base()
         };
         self.skip_newlines();
-        self.expect(
+        self.expect_token(
             Mode::Expression,
             TokenKind::RParen,
             "MissingEndParenthesisInExpression",
@@ -764,7 +764,7 @@ impl<'a> Parser<'a> {
                 self.bump(Mode::Expression);
             }
         }
-        self.expect(
+        self.expect_token(
             Mode::Expression,
             TokenKind::RCurly,
             "MissingEndCurlyBrace",
@@ -781,7 +781,7 @@ impl<'a> Parser<'a> {
         let open = self.bump(Mode::Expression);
         let saved = std::mem::replace(&mut self.no_comma, false);
         let mut block = self.parse_script_block(false, TokenKind::RCurly);
-        self.expect(
+        self.expect_token(
             Mode::Expression,
             TokenKind::RCurly,
             "MissingEndCurlyBrace",
@@ -912,7 +912,7 @@ impl<'a> Parser<'a> {
             self.error_expression(next.span.start)
         };
         self.skip_newlines();
-        self.expect(
+        self.expect_token(
             Mode::Expression,
             TokenKind::RBracket,
             "MissingEndSquareBracket",
@@ -1059,7 +1059,7 @@ impl<'a> Parser<'a> {
             }
         }
         self.no_comma = saved;
-        self.expect(
+        self.expect_token(
             Mode::Expression,
             TokenKind::RParen,
             "MissingEndParenthesisInMethodCall",

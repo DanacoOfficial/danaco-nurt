@@ -193,7 +193,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Consumes a token of `kind` or records the error `id`.
-    pub(crate) fn expect(
+    pub(crate) fn expect_token(
         &mut self,
         mode: Mode,
         kind: TokenKind,

@@ -86,7 +86,11 @@ const HASH_OIDS: [(&str, &str, &str); 6] = [
     ("sha256", "2.16.840.1.101.3.4.2.1", "1.2.840.113549.2.9"),
     ("sha384", "2.16.840.1.101.3.4.2.2", "1.2.840.113549.2.10"),
     ("sha512", "2.16.840.1.101.3.4.2.3", "1.2.840.113549.2.11"),
-    ("sha512-256", "2.16.840.1.101.3.4.2.6", "1.2.840.113549.2.13"),
+    (
+        "sha512-256",
+        "2.16.840.1.101.3.4.2.6",
+        "1.2.840.113549.2.13",
+    ),
 ];
 
 /// The AES-CBC ciphers of PBES2 and of the legacy PEM encryption: the name,
@@ -245,14 +249,24 @@ impl Asymmetric {
     /// The key without its private part.
     pub(crate) fn to_public(&self) -> Asymmetric {
         match self {
-            Asymmetric::Rsa { public, pss, .. } => {
-                Asymmetric::Rsa { public: public.clone(), private: None, pss: pss.clone() }
-            }
-            Asymmetric::Ec { curve, point, .. } => {
-                Asymmetric::Ec { curve: *curve, point: point.clone(), secret: None }
-            }
-            Asymmetric::Ed25519 { public, .. } => Asymmetric::Ed25519 { public: *public, seed: None },
-            Asymmetric::X25519 { public, .. } => Asymmetric::X25519 { public: *public, secret: None },
+            Asymmetric::Rsa { public, pss, .. } => Asymmetric::Rsa {
+                public: public.clone(),
+                private: None,
+                pss: pss.clone(),
+            },
+            Asymmetric::Ec { curve, point, .. } => Asymmetric::Ec {
+                curve: *curve,
+                point: point.clone(),
+                secret: None,
+            },
+            Asymmetric::Ed25519 { public, .. } => Asymmetric::Ed25519 {
+                public: *public,
+                seed: None,
+            },
+            Asymmetric::X25519 { public, .. } => Asymmetric::X25519 {
+                public: *public,
+                secret: None,
+            },
             Asymmetric::Other(key) => Asymmetric::Other(key.to_public()),
         }
     }
@@ -274,7 +288,10 @@ pub(crate) struct KeyData {
 
 impl Default for KeyData {
     fn default() -> KeyData {
-        KeyData { kind: KEY_SECRET, material: Material::Secret(Vec::new()) }
+        KeyData {
+            kind: KEY_SECRET,
+            material: Material::Secret(Vec::new()),
+        }
     }
 }
 
@@ -309,11 +326,17 @@ pub(crate) fn ossl_error(code: &str, message: &str) -> Thrown {
 }
 
 pub(crate) fn unsupported() -> Thrown {
-    ossl_error("ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported")
+    ossl_error(
+        "ERR_OSSL_UNSUPPORTED",
+        "error:1E08010C:DECODER routines::unsupported",
+    )
 }
 
 fn bad_decrypt() -> Thrown {
-    ossl_error("ERR_OSSL_BAD_DECRYPT", "error:1C800064:Provider routines::bad decrypt")
+    ossl_error(
+        "ERR_OSSL_BAD_DECRYPT",
+        "error:1C800064:Provider routines::bad decrypt",
+    )
 }
 
 fn missing_passphrase() -> Thrown {
@@ -328,7 +351,11 @@ fn wrong_der() -> Thrown {
 }
 
 fn invalid_jwk(kind: &str) -> Thrown {
-    errors::node_error(ErrorKind::TypeError, "ERR_CRYPTO_INVALID_JWK", format!("Invalid JWK {kind} key"))
+    errors::node_error(
+        ErrorKind::TypeError,
+        "ERR_CRYPTO_INVALID_JWK",
+        format!("Invalid JWK {kind} key"),
+    )
 }
 
 fn der_failure(_: der::DerError) -> Thrown {
@@ -366,7 +393,8 @@ pub(crate) fn left_pad(bytes: &[u8], length: usize) -> Vec<u8> {
 const RSA_MAX_BITS: usize = 16_384;
 
 fn rsa_public(n: &[u8], e: &[u8]) -> JsResult<rsa::PublicKey> {
-    rsa::PublicKey::new_with_size_limits(uint(n), uint(e), 1..=RSA_MAX_BITS).map_err(|_| unsupported())
+    rsa::PublicKey::new_with_size_limits(uint(n), uint(e), 1..=RSA_MAX_BITS)
+        .map_err(|_| unsupported())
 }
 
 fn rsa_private(n: &[u8], e: &[u8], d: &[u8], p: &[u8], q: &[u8]) -> JsResult<rsa::PrivateKey> {
@@ -377,11 +405,17 @@ fn rsa_private(n: &[u8], e: &[u8], d: &[u8], p: &[u8], q: &[u8]) -> JsResult<rsa
 /// The components `n, e, d, p, q, dp, dq, qi` of an RSA private key.
 pub(crate) fn rsa_components(key: &rsa::PrivateKey) -> [Vec<u8>; 8] {
     let primes = key.primes();
-    let p: &BoxedUint = primes.first().map(|prime| prime.as_ref()).unwrap_or(key.d());
+    let p: &BoxedUint = primes
+        .first()
+        .map(|prime| prime.as_ref())
+        .unwrap_or(key.d());
     let q: &BoxedUint = primes.get(1).map(|prime| prime.as_ref()).unwrap_or(key.d());
     let dp = key.dp().map(uint_bytes).unwrap_or_default();
     let dq = key.dq().map(uint_bytes).unwrap_or_default();
-    let qi = key.crt_coefficient().map(|value| uint_bytes(&value)).unwrap_or_default();
+    let qi = key
+        .crt_coefficient()
+        .map(|value| uint_bytes(&value))
+        .unwrap_or_default();
     [
         uint_bytes(key.n().as_ref()),
         uint_bytes(key.e()),
@@ -394,8 +428,16 @@ pub(crate) fn rsa_components(key: &rsa::PrivateKey) -> [Vec<u8>; 8] {
     ]
 }
 
-fn rsa_key(public: rsa::PublicKey, private: Option<rsa::PrivateKey>, pss: Option<PssParams>) -> Asymmetric {
-    Asymmetric::Rsa { public: Rc::new(public), private: private.map(Rc::new), pss }
+fn rsa_key(
+    public: rsa::PublicKey,
+    private: Option<rsa::PrivateKey>,
+    pss: Option<PssParams>,
+) -> Asymmetric {
+    Asymmetric::Rsa {
+        public: Rc::new(public),
+        private: private.map(Rc::new),
+        pss,
+    }
 }
 
 // The keys of elliptic curves follow.
@@ -408,13 +450,21 @@ pub(crate) fn ec_from_secret(curve: Curve, secret: &[u8]) -> JsResult<Asymmetric
         let key = c::SecretKey::from_slice(&padded).map_err(|_| unsupported())?;
         key.public_key().to_sec1_point(false).as_bytes().to_vec()
     });
-    Ok(Asymmetric::Ec { curve, point, secret: Some(padded) })
+    Ok(Asymmetric::Ec {
+        curve,
+        point,
+        secret: Some(padded),
+    })
 }
 
 /// An EC public key from a SEC1 point, compressed or not.
 pub(crate) fn ec_from_point(curve: Curve, point: &[u8]) -> JsResult<Asymmetric> {
     let point = ec_normalize_point(curve, point)?;
-    Ok(Asymmetric::Ec { curve, point, secret: None })
+    Ok(Asymmetric::Ec {
+        curve,
+        point,
+        secret: None,
+    })
 }
 
 /// The uncompressed form of a SEC1 point; an error for a point that is not on
@@ -444,13 +494,21 @@ pub(crate) fn ec_point_form(curve: Curve, point: &[u8], form: u32) -> JsResult<V
 }
 
 fn ed25519_from_seed(seed: [u8; 32]) -> Asymmetric {
-    let public = ed25519_dalek::SigningKey::from_bytes(&seed).verifying_key().to_bytes();
-    Asymmetric::Ed25519 { public, seed: Some(seed) }
+    let public = ed25519_dalek::SigningKey::from_bytes(&seed)
+        .verifying_key()
+        .to_bytes();
+    Asymmetric::Ed25519 {
+        public,
+        seed: Some(seed),
+    }
 }
 
 fn x25519_from_secret(secret: [u8; 32]) -> Asymmetric {
     let public = curve25519_dalek::montgomery::MontgomeryPoint::mul_base_clamped(secret).to_bytes();
-    Asymmetric::X25519 { public, secret: Some(secret) }
+    Asymmetric::X25519 {
+        public,
+        secret: Some(secret),
+    }
 }
 
 fn array32(bytes: &[u8]) -> JsResult<[u8; 32]> {
@@ -460,11 +518,17 @@ fn array32(bytes: &[u8]) -> JsResult<[u8; 32]> {
 // The parsers of DER structures follow.
 
 fn hash_of_oid(oid: &str) -> Option<&'static str> {
-    HASH_OIDS.iter().find(|entry| entry.1 == oid).map(|entry| entry.0)
+    HASH_OIDS
+        .iter()
+        .find(|entry| entry.1 == oid)
+        .map(|entry| entry.0)
 }
 
 fn oid_of_hash(name: &str) -> Option<&'static str> {
-    HASH_OIDS.iter().find(|entry| entry.0 == name).map(|entry| entry.1)
+    HASH_OIDS
+        .iter()
+        .find(|entry| entry.0 == name)
+        .map(|entry| entry.1)
 }
 
 /// The restrictions of RSASSA-PSS-params.
@@ -528,7 +592,7 @@ fn parse_sec1_der(bytes: &[u8], curve: Option<Curve>) -> JsResult<Asymmetric> {
         if seq.small()? != 1 {
             return Err(der::DerError);
         }
-        let secret = seq.expect(der::OCTET_STRING)?.to_vec();
+        let secret = seq.expect_tag(der::OCTET_STRING)?.to_vec();
         let oid = match seq.context(0)? {
             Some(params) => Some(Reader::new(params).oid()?),
             None => None,
@@ -560,7 +624,7 @@ pub(crate) fn parse_pkcs8_der(bytes: &[u8]) -> JsResult<Asymmetric> {
             let (tag, content, _) = algorithm.any()?;
             Some((tag, content.to_vec()))
         };
-        let key = seq.expect(der::OCTET_STRING)?.to_vec();
+        let key = seq.expect_tag(der::OCTET_STRING)?.to_vec();
         Ok((oid, params, key))
     };
     let (oid, params, key) = parse().map_err(der_failure)?;
@@ -586,9 +650,15 @@ pub(crate) fn parse_pkcs8_der(bytes: &[u8]) -> JsResult<Asymmetric> {
             parse_sec1_der(&key, curve)
         }
         OID_ED25519 | OID_X25519 => {
-            let seed = Reader::new(&key).expect(der::OCTET_STRING).map_err(der_failure)?;
+            let seed = Reader::new(&key)
+                .expect_tag(der::OCTET_STRING)
+                .map_err(der_failure)?;
             let seed = array32(seed)?;
-            Ok(if oid == OID_ED25519 { ed25519_from_seed(seed) } else { x25519_from_secret(seed) })
+            Ok(if oid == OID_ED25519 {
+                ed25519_from_seed(seed)
+            } else {
+                x25519_from_secret(seed)
+            })
         }
         other => match other_keys::from_pkcs8(other, params.as_ref(), &key) {
             Some(result) => result.map(Asymmetric::Other),
@@ -636,7 +706,10 @@ pub(crate) fn parse_spki_der(bytes: &[u8]) -> JsResult<Asymmetric> {
             ed25519_dalek::VerifyingKey::from_bytes(&public).map_err(|_| unsupported())?;
             Ok(Asymmetric::Ed25519 { public, seed: None })
         }
-        OID_X25519 => Ok(Asymmetric::X25519 { public: array32(&key)?, secret: None }),
+        OID_X25519 => Ok(Asymmetric::X25519 {
+            public: array32(&key)?,
+            secret: None,
+        }),
         other => match other_keys::from_spki(other, params.as_ref(), &key) {
             Some(result) => result.map(Asymmetric::Other),
             None => Err(unsupported()),
@@ -703,7 +776,11 @@ pub(crate) fn parse_pem(text: &str) -> Option<PemBlock> {
         in_headers = false;
         data.push_str(line);
     }
-    Some(PemBlock { label, headers, bytes: codec::base64_decode(&data) })
+    Some(PemBlock {
+        label,
+        headers,
+        bytes: codec::base64_decode(&data),
+    })
 }
 
 /// The PEM text of `bytes` under `label`, with 64 characters a line.
@@ -759,7 +836,11 @@ fn pbe_cipher(name: &str) -> Option<(&'static str, &'static str, usize)> {
 
 /// Decrypts the body of a PEM block with the legacy `DEK-Info` encryption.
 fn legacy_decrypt(block: &PemBlock, passphrase: Option<&[u8]>) -> JsResult<Vec<u8>> {
-    let Some((_, info)) = block.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case("DEK-Info")) else {
+    let Some((_, info)) = block
+        .headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("DEK-Info"))
+    else {
         return Ok(block.bytes.clone());
     };
     let passphrase = passphrase.ok_or_else(missing_passphrase)?;
@@ -777,7 +858,10 @@ pub(crate) fn hex_decode(text: &str) -> Option<Vec<u8>> {
     if !text.len().is_multiple_of(2) {
         return None;
     }
-    (0..text.len()).step_by(2).map(|index| u8::from_str_radix(&text[index..index + 2], 16).ok()).collect()
+    (0..text.len())
+        .step_by(2)
+        .map(|index| u8::from_str_radix(&text[index..index + 2], 16).ok())
+        .collect()
 }
 
 pub(crate) fn hex_encode(bytes: &[u8]) -> String {
@@ -806,7 +890,7 @@ fn pbes2_decrypt(bytes: &[u8], passphrase: &[u8]) -> JsResult<Vec<u8>> {
             return Err(der::DerError);
         }
         let mut kdf_params = kdf.sequence()?;
-        let salt = kdf_params.expect(der::OCTET_STRING)?.to_vec();
+        let salt = kdf_params.expect_tag(der::OCTET_STRING)?.to_vec();
         let iterations = kdf_params.small()? as u32;
         if kdf_params.peek_tag() == Some(der::INTEGER) {
             kdf_params.small()?;
@@ -818,15 +902,36 @@ fn pbes2_decrypt(bytes: &[u8], passphrase: &[u8]) -> JsResult<Vec<u8>> {
         };
         let mut scheme = params.sequence()?;
         let cipher = scheme.oid()?;
-        let iv = scheme.expect(der::OCTET_STRING)?.to_vec();
-        let data = seq.expect(der::OCTET_STRING)?.to_vec();
-        Ok(Parsed { salt, iterations, prf, cipher, iv, data })
+        let iv = scheme.expect_tag(der::OCTET_STRING)?.to_vec();
+        let data = seq.expect_tag(der::OCTET_STRING)?.to_vec();
+        Ok(Parsed {
+            salt,
+            iterations,
+            prf,
+            cipher,
+            iv,
+            data,
+        })
     };
     let parsed = parse().map_err(|_| unsupported())?;
-    let hash = HASH_OIDS.iter().find(|entry| entry.2 == parsed.prf).map(|entry| entry.0).ok_or_else(unsupported)?;
-    let (_, _, key_length) = PBE_CIPHERS.iter().find(|entry| entry.1 == parsed.cipher).copied().ok_or_else(unsupported)?;
+    let hash = HASH_OIDS
+        .iter()
+        .find(|entry| entry.2 == parsed.prf)
+        .map(|entry| entry.0)
+        .ok_or_else(unsupported)?;
+    let (_, _, key_length) = PBE_CIPHERS
+        .iter()
+        .find(|entry| entry.1 == parsed.cipher)
+        .copied()
+        .ok_or_else(unsupported)?;
     let digest = Digest::new(hash).ok_or_else(unsupported)?;
-    let key = pbkdf2(&digest, passphrase, &parsed.salt, parsed.iterations, key_length);
+    let key = pbkdf2(
+        &digest,
+        passphrase,
+        &parsed.salt,
+        parsed.iterations,
+        key_length,
+    );
     super::cipher::aes_cbc_decrypt(&key, &parsed.iv, &parsed.data).ok_or_else(bad_decrypt)
 }
 
@@ -842,7 +947,11 @@ fn pbes2_encrypt(info: &[u8], cipher: &str, passphrase: &[u8]) -> JsResult<Vec<u
     let key = pbkdf2(&digest, passphrase, &salt, iterations, key_length);
     let data = super::cipher::aes_cbc_encrypt(&key, &iv, info);
     let prf = der::sequence(&[&der::oid(OID_HMAC_SHA256), &der::null()]);
-    let kdf_params = der::sequence(&[&der::octet_string(&salt), &der::small(u64::from(iterations)), &prf]);
+    let kdf_params = der::sequence(&[
+        &der::octet_string(&salt),
+        &der::small(u64::from(iterations)),
+        &prf,
+    ]);
     let kdf = der::sequence(&[&der::oid(OID_PBKDF2), &kdf_params]);
     let scheme = der::sequence(&[&der::oid(oid), &der::octet_string(&iv)]);
     let params = der::sequence(&[&kdf, &scheme]);
@@ -851,12 +960,20 @@ fn pbes2_encrypt(info: &[u8], cipher: &str, passphrase: &[u8]) -> JsResult<Vec<u
 }
 
 fn unknown_cipher() -> Thrown {
-    errors::node_error(ErrorKind::TypeError, "ERR_CRYPTO_UNKNOWN_CIPHER", "Unknown cipher")
+    errors::node_error(
+        ErrorKind::TypeError,
+        "ERR_CRYPTO_UNKNOWN_CIPHER",
+        "Unknown cipher",
+    )
 }
 
 /// The key of a PEM text for the use `want` (`KEY_PUBLIC` accepts a public or
 /// a private key, `KEY_PRIVATE` only a private key).
-pub(crate) fn parse_pem_key(text: &str, passphrase: Option<&[u8]>, want: f64) -> JsResult<Asymmetric> {
+pub(crate) fn parse_pem_key(
+    text: &str,
+    passphrase: Option<&[u8]>,
+    want: f64,
+) -> JsResult<Asymmetric> {
     let block = parse_pem(text).ok_or_else(unsupported)?;
     let key = match block.label.as_str() {
         "PRIVATE KEY" => parse_pkcs8_der(&block.bytes)?,
@@ -868,27 +985,37 @@ pub(crate) fn parse_pem_key(text: &str, passphrase: Option<&[u8]>, want: f64) ->
         "EC PRIVATE KEY" => parse_sec1_der(&legacy_decrypt(&block, passphrase)?, None)?,
         "PUBLIC KEY" if want != KEY_PRIVATE => parse_spki_der(&block.bytes)?,
         "RSA PUBLIC KEY" if want != KEY_PRIVATE => parse_pkcs1_public_der(&block.bytes, None)?,
-        "CERTIFICATE" | "X509 CERTIFICATE" if want != KEY_PRIVATE => parse_certificate_der(&block.bytes)?,
+        "CERTIFICATE" | "X509 CERTIFICATE" if want != KEY_PRIVATE => {
+            parse_certificate_der(&block.bytes)?
+        }
         _ => return Err(unsupported()),
     };
     Ok(key)
 }
 
 /// The key of DER bytes of the encoding `encoding`.
-pub(crate) fn parse_der_key(bytes: &[u8], encoding: Option<f64>, passphrase: Option<&[u8]>, want: f64) -> JsResult<Asymmetric> {
+pub(crate) fn parse_der_key(
+    bytes: &[u8],
+    encoding: Option<f64>,
+    passphrase: Option<&[u8]>,
+    want: f64,
+) -> JsResult<Asymmetric> {
     match encoding {
         Some(ENCODING_PKCS1) => {
             if want == KEY_PRIVATE {
                 parse_pkcs1_private_der(bytes, None)
             } else {
-                parse_pkcs1_public_der(bytes, None).or_else(|_| parse_pkcs1_private_der(bytes, None))
+                parse_pkcs1_public_der(bytes, None)
+                    .or_else(|_| parse_pkcs1_private_der(bytes, None))
             }
         }
         Some(ENCODING_PKCS8) => match parse_pkcs8_der(bytes) {
             Ok(key) => Ok(key),
             Err(error) => match passphrase {
                 Some(passphrase) => parse_pkcs8_der(&pbes2_decrypt(bytes, passphrase)?),
-                None if pbes2_decrypt(bytes, b"").is_err() && is_encrypted_info(bytes) => Err(missing_passphrase()),
+                None if pbes2_decrypt(bytes, b"").is_err() && is_encrypted_info(bytes) => {
+                    Err(missing_passphrase())
+                }
                 None => Err(error),
             },
         },
@@ -956,7 +1083,8 @@ pub(crate) fn parse_jwk(scope: &mut dyn Scope, jwk: Value, want: f64) -> JsResul
             for name in ["d", "p", "q"] {
                 parts.push(jwk_field(scope, jwk, name)?.ok_or_else(|| invalid_jwk("RSA"))?);
             }
-            let key = rsa_private(&n, &e, &parts[0], &parts[1], &parts[2]).map_err(|_| invalid_jwk("RSA"))?;
+            let key = rsa_private(&n, &e, &parts[0], &parts[1], &parts[2])
+                .map_err(|_| invalid_jwk("RSA"))?;
             Ok(Material::Asymmetric(rsa_key(public, Some(key), None)))
         }
         "EC" => {
@@ -978,7 +1106,8 @@ pub(crate) fn parse_jwk(scope: &mut dyn Scope, jwk: Value, want: f64) -> JsResul
             }
             let d = jwk_field(scope, jwk, "d")?.ok_or_else(|| invalid_jwk("EC"))?;
             let key = ec_from_secret(curve, &d).map_err(|_| invalid_jwk("EC"))?;
-            if let (Asymmetric::Ec { point: derived, .. }, Asymmetric::Ec { point: given, .. }) = (&key, &public)
+            if let (Asymmetric::Ec { point: derived, .. }, Asymmetric::Ec { point: given, .. }) =
+                (&key, &public)
                 && derived != given
             {
                 return Err(invalid_jwk("EC"));
@@ -989,12 +1118,26 @@ pub(crate) fn parse_jwk(scope: &mut dyn Scope, jwk: Value, want: f64) -> JsResul
             let crv = jwk_text(scope, jwk, "crv")?.unwrap_or_default();
             let x = jwk_field(scope, jwk, "x")?.ok_or_else(|| invalid_jwk("OKP"))?;
             let x = array32(&x).map_err(|_| invalid_jwk("OKP"))?;
-            let d = if private { Some(jwk_field(scope, jwk, "d")?.ok_or_else(|| invalid_jwk("OKP"))?) } else { None };
+            let d = if private {
+                Some(jwk_field(scope, jwk, "d")?.ok_or_else(|| invalid_jwk("OKP"))?)
+            } else {
+                None
+            };
             let key = match (crv.as_str(), d) {
-                ("Ed25519", None) => Asymmetric::Ed25519 { public: x, seed: None },
-                ("X25519", None) => Asymmetric::X25519 { public: x, secret: None },
-                ("Ed25519", Some(d)) => ed25519_from_seed(array32(&d).map_err(|_| invalid_jwk("OKP"))?),
-                ("X25519", Some(d)) => x25519_from_secret(array32(&d).map_err(|_| invalid_jwk("OKP"))?),
+                ("Ed25519", None) => Asymmetric::Ed25519 {
+                    public: x,
+                    seed: None,
+                },
+                ("X25519", None) => Asymmetric::X25519 {
+                    public: x,
+                    secret: None,
+                },
+                ("Ed25519", Some(d)) => {
+                    ed25519_from_seed(array32(&d).map_err(|_| invalid_jwk("OKP"))?)
+                }
+                ("X25519", Some(d)) => {
+                    x25519_from_secret(array32(&d).map_err(|_| invalid_jwk("OKP"))?)
+                }
                 _ => {
                     return Err(errors::node_error(
                         ErrorKind::Error,
@@ -1022,7 +1165,11 @@ pub(crate) fn write_jwk(scope: &mut dyn Scope, data: &KeyData, target: Value) ->
             scope.set_string(target, "kty", "oct")?;
             scope.set_string(target, "k", &b64(bytes))?;
         }
-        Material::Asymmetric(Asymmetric::Rsa { public, private: key, pss }) => {
+        Material::Asymmetric(Asymmetric::Rsa {
+            public,
+            private: key,
+            pss,
+        }) => {
             if pss.is_some() {
                 return Err(errors::node_error(
                     ErrorKind::Error,
@@ -1035,12 +1182,23 @@ pub(crate) fn write_jwk(scope: &mut dyn Scope, data: &KeyData, target: Value) ->
             scope.set_string(target, "e", &b64(&uint_bytes(public.e())))?;
             if private && let Some(key) = key {
                 let parts = rsa_components(key);
-                for (name, index) in [("d", 2), ("p", 3), ("q", 4), ("dp", 5), ("dq", 6), ("qi", 7)] {
+                for (name, index) in [
+                    ("d", 2),
+                    ("p", 3),
+                    ("q", 4),
+                    ("dp", 5),
+                    ("dq", 6),
+                    ("qi", 7),
+                ] {
                     scope.set_string(target, name, &b64(&parts[index]))?;
                 }
             }
         }
-        Material::Asymmetric(Asymmetric::Ec { curve, point, secret }) => {
+        Material::Asymmetric(Asymmetric::Ec {
+            curve,
+            point,
+            secret,
+        }) => {
             let size = curve.field_bytes();
             scope.set_string(target, "kty", "EC")?;
             scope.set_string(target, "crv", curve.jwk_name())?;
@@ -1080,13 +1238,29 @@ pub(crate) fn write_jwk(scope: &mut dyn Scope, data: &KeyData, target: Value) ->
 }
 
 /// The key of a JWK of Ed448, X448, ML-DSA or ML-KEM; `None` for another JWK.
-fn other_jwk(scope: &mut dyn Scope, jwk: Value, kty: &str, private: bool) -> JsResult<Option<OtherKey>> {
+fn other_jwk(
+    scope: &mut dyn Scope,
+    jwk: Value,
+    kty: &str,
+    private: bool,
+) -> JsResult<Option<OtherKey>> {
     let crv = jwk_text(scope, jwk, "crv")?;
     let alg = jwk_text(scope, jwk, "alg")?;
-    let (public_name, private_name) = if kty == "AKP" { ("pub", "priv") } else { ("x", "d") };
+    let (public_name, private_name) = if kty == "AKP" {
+        ("pub", "priv")
+    } else {
+        ("x", "d")
+    };
     let public = jwk_field(scope, jwk, public_name)?;
-    let secret = if private { jwk_field(scope, jwk, private_name)? } else { None };
-    if private && secret.is_none() && (kty == "AKP" || matches!(crv.as_deref(), Some("Ed448" | "X448"))) {
+    let secret = if private {
+        jwk_field(scope, jwk, private_name)?
+    } else {
+        None
+    };
+    if private
+        && secret.is_none()
+        && (kty == "AKP" || matches!(crv.as_deref(), Some("Ed448" | "X448")))
+    {
         return Err(invalid_jwk(kty));
     }
     match other_keys::from_jwk(kty, crv.as_deref(), alg.as_deref(), public, secret) {
@@ -1101,17 +1275,27 @@ fn pss_algorithm(pss: &PssParams) -> Vec<u8> {
     let Some(hash) = pss.hash.as_deref().and_then(oid_of_hash) else {
         return der::sequence(&[&der::oid(OID_RSA_PSS)]);
     };
-    let mgf1 = pss.mgf1_hash.as_deref().and_then(oid_of_hash).unwrap_or(hash);
+    let mgf1 = pss
+        .mgf1_hash
+        .as_deref()
+        .and_then(oid_of_hash)
+        .unwrap_or(hash);
     // As in OpenSSL, the fields equal to their defaults (SHA-1 and a salt of
     // 20 bytes) are left out, and a hash identifier carries NULL parameters.
     let sha1 = oid_of_hash("sha1");
     let mut parts = Vec::new();
     if Some(hash) != sha1 {
-        parts.push(der::context(0, &der::sequence(&[&der::oid(hash), &der::null()])));
+        parts.push(der::context(
+            0,
+            &der::sequence(&[&der::oid(hash), &der::null()]),
+        ));
     }
     if Some(mgf1) != sha1 {
         let mgf1_id = der::sequence(&[&der::oid(mgf1), &der::null()]);
-        parts.push(der::context(1, &der::sequence(&[&der::oid(OID_MGF1), &mgf1_id])));
+        parts.push(der::context(
+            1,
+            &der::sequence(&[&der::oid(OID_MGF1), &mgf1_id]),
+        ));
     }
     if let Some(salt) = pss.salt_length.filter(|salt| *salt != 20) {
         parts.push(der::context(2, &der::small(u64::from(salt))));
@@ -1121,7 +1305,10 @@ fn pss_algorithm(pss: &PssParams) -> Vec<u8> {
 }
 
 fn rsa_public_der(public: &rsa::PublicKey) -> Vec<u8> {
-    der::sequence(&[&der::unsigned(&uint_bytes(public.n().as_ref())), &der::unsigned(&uint_bytes(public.e()))])
+    der::sequence(&[
+        &der::unsigned(&uint_bytes(public.n().as_ref())),
+        &der::unsigned(&uint_bytes(public.e())),
+    ])
 }
 
 fn rsa_private_der(key: &rsa::PrivateKey) -> Vec<u8> {
@@ -1133,7 +1320,10 @@ fn rsa_private_der(key: &rsa::PrivateKey) -> Vec<u8> {
 }
 
 fn sec1_der(curve: Curve, secret: &[u8], point: &[u8], with_params: bool) -> Vec<u8> {
-    let mut parts = vec![der::small(1), der::octet_string(&left_pad(secret, curve.field_bytes()))];
+    let mut parts = vec![
+        der::small(1),
+        der::octet_string(&left_pad(secret, curve.field_bytes())),
+    ];
     if with_params {
         parts.push(der::context(0, &der::oid(curve.oid())));
     }
@@ -1156,40 +1346,63 @@ pub(crate) fn spki_der(key: &Asymmetric) -> Vec<u8> {
             let algorithm = der::sequence(&[&der::oid(OID_EC), &der::oid(curve.oid())]);
             der::sequence(&[&algorithm, &der::bit_string(point)])
         }
-        Asymmetric::Ed25519 { public, .. } => {
-            der::sequence(&[&der::sequence(&[&der::oid(OID_ED25519)]), &der::bit_string(public)])
+        Asymmetric::Ed25519 { public, .. } => der::sequence(&[
+            &der::sequence(&[&der::oid(OID_ED25519)]),
+            &der::bit_string(public),
+        ]),
+        Asymmetric::X25519 { public, .. } => der::sequence(&[
+            &der::sequence(&[&der::oid(OID_X25519)]),
+            &der::bit_string(public),
+        ]),
+        Asymmetric::Other(key) => {
+            der::sequence(&[&key.algorithm_der(), &der::bit_string(&key.public_bits())])
         }
-        Asymmetric::X25519 { public, .. } => {
-            der::sequence(&[&der::sequence(&[&der::oid(OID_X25519)]), &der::bit_string(public)])
-        }
-        Asymmetric::Other(key) => der::sequence(&[&key.algorithm_der(), &der::bit_string(&key.public_bits())]),
     }
 }
 
 /// The `PrivateKeyInfo` of a private key.
 pub(crate) fn pkcs8_der(key: &Asymmetric) -> Option<Vec<u8>> {
     let (algorithm, inner) = match key {
-        Asymmetric::Rsa { private: Some(private), pss, .. } => {
+        Asymmetric::Rsa {
+            private: Some(private),
+            pss,
+            ..
+        } => {
             let algorithm = match pss {
                 Some(pss) => pss_algorithm(pss),
                 None => der::sequence(&[&der::oid(OID_RSA), &der::null()]),
             };
             (algorithm, rsa_private_der(private))
         }
-        Asymmetric::Ec { curve, point, secret: Some(secret) } => (
+        Asymmetric::Ec {
+            curve,
+            point,
+            secret: Some(secret),
+        } => (
             der::sequence(&[&der::oid(OID_EC), &der::oid(curve.oid())]),
             sec1_der(*curve, secret, point, false),
         ),
-        Asymmetric::Ed25519 { seed: Some(seed), .. } => {
-            (der::sequence(&[&der::oid(OID_ED25519)]), der::octet_string(seed))
-        }
-        Asymmetric::X25519 { secret: Some(secret), .. } => {
-            (der::sequence(&[&der::oid(OID_X25519)]), der::octet_string(secret))
-        }
+        Asymmetric::Ed25519 {
+            seed: Some(seed), ..
+        } => (
+            der::sequence(&[&der::oid(OID_ED25519)]),
+            der::octet_string(seed),
+        ),
+        Asymmetric::X25519 {
+            secret: Some(secret),
+            ..
+        } => (
+            der::sequence(&[&der::oid(OID_X25519)]),
+            der::octet_string(secret),
+        ),
         Asymmetric::Other(key) => (key.algorithm_der(), key.private_octets()?),
         _ => return None,
     };
-    Some(der::sequence(&[&der::small(0), &algorithm, &der::octet_string(&inner)]))
+    Some(der::sequence(&[
+        &der::small(0),
+        &algorithm,
+        &der::octet_string(&inner),
+    ]))
 }
 
 /// Exports a key in `format` (PEM or DER) and `encoding`, encrypted with
@@ -1210,50 +1423,71 @@ pub(crate) fn export_asymmetric(
             format!("The selected key encoding {what} {why}."),
         )
     };
-    let (label, der_bytes, headers): (&str, Vec<u8>, Vec<(String, String)>) = match (private, encoding) {
-        (false, ENCODING_SPKI) => ("PUBLIC KEY", spki_der(key), Vec::new()),
-        (false, ENCODING_PKCS1) => match key {
-            Asymmetric::Rsa { public, pss: None, .. } => ("RSA PUBLIC KEY", rsa_public_der(public), Vec::new()),
-            _ => return Err(incompatible("pkcs1", "can only be used for RSA keys")),
-        },
-        (true, ENCODING_PKCS8) => {
-            let info = pkcs8_der(key).ok_or_else(unsupported)?;
-            match (cipher, passphrase) {
-                (Some(cipher), Some(passphrase)) => {
-                    ("ENCRYPTED PRIVATE KEY", pbes2_encrypt(&info, cipher, passphrase)?, Vec::new())
+    let (label, der_bytes, headers): (&str, Vec<u8>, Vec<(String, String)>) =
+        match (private, encoding) {
+            (false, ENCODING_SPKI) => ("PUBLIC KEY", spki_der(key), Vec::new()),
+            (false, ENCODING_PKCS1) => match key {
+                Asymmetric::Rsa {
+                    public, pss: None, ..
+                } => ("RSA PUBLIC KEY", rsa_public_der(public), Vec::new()),
+                _ => return Err(incompatible("pkcs1", "can only be used for RSA keys")),
+            },
+            (true, ENCODING_PKCS8) => {
+                let info = pkcs8_der(key).ok_or_else(unsupported)?;
+                match (cipher, passphrase) {
+                    (Some(cipher), Some(passphrase)) => (
+                        "ENCRYPTED PRIVATE KEY",
+                        pbes2_encrypt(&info, cipher, passphrase)?,
+                        Vec::new(),
+                    ),
+                    _ => ("PRIVATE KEY", info, Vec::new()),
                 }
-                _ => ("PRIVATE KEY", info, Vec::new()),
             }
-        }
-        (true, ENCODING_PKCS1 | ENCODING_SEC1) => {
-            let (label, plain) = match (encoding, key) {
-                (ENCODING_PKCS1, Asymmetric::Rsa { private: Some(private), pss: None, .. }) => {
-                    ("RSA PRIVATE KEY", rsa_private_der(private))
+            (true, ENCODING_PKCS1 | ENCODING_SEC1) => {
+                let (label, plain) = match (encoding, key) {
+                    (
+                        ENCODING_PKCS1,
+                        Asymmetric::Rsa {
+                            private: Some(private),
+                            pss: None,
+                            ..
+                        },
+                    ) => ("RSA PRIVATE KEY", rsa_private_der(private)),
+                    (ENCODING_PKCS1, _) => {
+                        return Err(incompatible("pkcs1", "can only be used for RSA keys"));
+                    }
+                    (
+                        _,
+                        Asymmetric::Ec {
+                            curve,
+                            point,
+                            secret: Some(secret),
+                        },
+                    ) => ("EC PRIVATE KEY", sec1_der(*curve, secret, point, true)),
+                    _ => return Err(incompatible("sec1", "can only be used for EC keys")),
+                };
+                match (cipher, passphrase) {
+                    (Some(cipher), Some(passphrase)) if format == FORMAT_PEM => {
+                        let (name, _, key_length) =
+                            pbe_cipher(cipher).ok_or_else(unknown_cipher)?;
+                        let mut iv = [0_u8; 16];
+                        getrandom::fill(&mut iv).map_err(|_| unsupported())?;
+                        let derived = bytes_to_key(passphrase, &iv[..8], key_length);
+                        let encrypted = super::cipher::aes_cbc_encrypt(&derived, &iv, &plain);
+                        let headers = vec![
+                            ("Proc-Type".to_owned(), "4,ENCRYPTED".to_owned()),
+                            (
+                                "DEK-Info".to_owned(),
+                                format!("{},{}", name.to_ascii_uppercase(), hex_encode(&iv)),
+                            ),
+                        ];
+                        (label, encrypted, headers)
+                    }
+                    _ => (label, plain, Vec::new()),
                 }
-                (ENCODING_PKCS1, _) => return Err(incompatible("pkcs1", "can only be used for RSA keys")),
-                (_, Asymmetric::Ec { curve, point, secret: Some(secret) }) => {
-                    ("EC PRIVATE KEY", sec1_der(*curve, secret, point, true))
-                }
-                _ => return Err(incompatible("sec1", "can only be used for EC keys")),
-            };
-            match (cipher, passphrase) {
-                (Some(cipher), Some(passphrase)) if format == FORMAT_PEM => {
-                    let (name, _, key_length) = pbe_cipher(cipher).ok_or_else(unknown_cipher)?;
-                    let mut iv = [0_u8; 16];
-                    getrandom::fill(&mut iv).map_err(|_| unsupported())?;
-                    let derived = bytes_to_key(passphrase, &iv[..8], key_length);
-                    let encrypted = super::cipher::aes_cbc_encrypt(&derived, &iv, &plain);
-                    let headers = vec![
-                        ("Proc-Type".to_owned(), "4,ENCRYPTED".to_owned()),
-                        ("DEK-Info".to_owned(), format!("{},{}", name.to_ascii_uppercase(), hex_encode(&iv))),
-                    ];
-                    (label, encrypted, headers)
-                }
-                _ => (label, plain, Vec::new()),
             }
-        }
-        _ => return Err(unsupported()),
-    };
+            _ => return Err(unsupported()),
+        };
     if format == FORMAT_PEM {
         Ok(to_pem(label, &headers, &der_bytes).into_bytes())
     } else {
@@ -1278,7 +1512,10 @@ pub(crate) fn key_from_arguments(
     }
     let format = scope.as_number(format);
     let encoding = scope.as_number(encoding);
-    let passphrase = if matches!(scope.kind(passphrase), ValueKind::Undefined | ValueKind::Null) {
+    let passphrase = if matches!(
+        scope.kind(passphrase),
+        ValueKind::Undefined | ValueKind::Null
+    ) {
         None
     } else {
         let undefined = scope.undefined();
@@ -1286,7 +1523,11 @@ pub(crate) fn key_from_arguments(
     };
     if format == Some(FORMAT_JWK) {
         let material = parse_jwk(scope, data, want)?;
-        let kind = if matches!(material, Material::Secret(_)) { KEY_SECRET } else { want };
+        let kind = if matches!(material, Material::Secret(_)) {
+            KEY_SECRET
+        } else {
+            want
+        };
         return Ok(adjust_kind(KeyData { kind, material }, want));
     }
     let undefined = scope.undefined();
@@ -1296,8 +1537,18 @@ pub(crate) fn key_from_arguments(
             let name = arguments_type_name(scope, arguments[2])?;
             if let Some(result) = other_keys::from_raw(&name, &bytes, format.unwrap_or_default()) {
                 let key = Asymmetric::Other(result?);
-                let kind = if key.is_private() { KEY_PRIVATE } else { KEY_PUBLIC };
-                return Ok(adjust_kind(KeyData { kind, material: Material::Asymmetric(key) }, want));
+                let kind = if key.is_private() {
+                    KEY_PRIVATE
+                } else {
+                    KEY_PUBLIC
+                };
+                return Ok(adjust_kind(
+                    KeyData {
+                        kind,
+                        material: Material::Asymmetric(key),
+                    },
+                    want,
+                ));
             }
             let curve = if matches!(scope.kind(named_curve), ValueKind::String) {
                 Curve::from_name(&scope.to_rust_string(named_curve)?)
@@ -1306,9 +1557,15 @@ pub(crate) fn key_from_arguments(
             };
             raw_key(&name, curve, &bytes, format == Some(FORMAT_RAW_PUBLIC))?
         }
-        Some(FORMAT_DER) => parse_der_key(&bytes, encoding, passphrase.as_deref(), want).map_err(|error| {
-            if is_unsupported(&error) { wrong_der() } else { error }
-        })?,
+        Some(FORMAT_DER) => {
+            parse_der_key(&bytes, encoding, passphrase.as_deref(), want).map_err(|error| {
+                if is_unsupported(&error) {
+                    wrong_der()
+                } else {
+                    error
+                }
+            })?
+        }
         _ => {
             let text = String::from_utf8_lossy(&bytes).into_owned();
             if text.contains("-----BEGIN") {
@@ -1318,8 +1575,18 @@ pub(crate) fn key_from_arguments(
             }
         }
     };
-    let kind = if key.is_private() { KEY_PRIVATE } else { KEY_PUBLIC };
-    Ok(adjust_kind(KeyData { kind, material: Material::Asymmetric(key) }, want))
+    let kind = if key.is_private() {
+        KEY_PRIVATE
+    } else {
+        KEY_PUBLIC
+    };
+    Ok(adjust_kind(
+        KeyData {
+            kind,
+            material: Material::Asymmetric(key),
+        },
+        want,
+    ))
 }
 
 fn arguments_type_name(scope: &mut dyn Scope, value: Value) -> JsResult<String> {
@@ -1335,20 +1602,34 @@ fn raw_key(name: &str, curve: Option<Curve>, bytes: &[u8], public: bool) -> JsRe
     match name {
         "ec" | "ECDSA" | "ECDH" => {
             let curve = curve.ok_or_else(unsupported)?;
-            if public { ec_from_point(curve, bytes) } else { ec_from_secret(curve, bytes) }
+            if public {
+                ec_from_point(curve, bytes)
+            } else {
+                ec_from_secret(curve, bytes)
+            }
         }
         "ed25519" | "Ed25519" => {
             let key = array32(bytes)?;
             if public {
                 ed25519_dalek::VerifyingKey::from_bytes(&key).map_err(|_| unsupported())?;
-                Ok(Asymmetric::Ed25519 { public: key, seed: None })
+                Ok(Asymmetric::Ed25519 {
+                    public: key,
+                    seed: None,
+                })
             } else {
                 Ok(ed25519_from_seed(key))
             }
         }
         "x25519" | "X25519" => {
             let key = array32(bytes)?;
-            Ok(if public { Asymmetric::X25519 { public: key, secret: None } } else { x25519_from_secret(key) })
+            Ok(if public {
+                Asymmetric::X25519 {
+                    public: key,
+                    secret: None,
+                }
+            } else {
+                x25519_from_secret(key)
+            })
         }
         _ => Err(errors::node_error(
             ErrorKind::Error,
@@ -1383,7 +1664,12 @@ fn this_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Rc<KeyHandle
 
 /// `new KeyObjectHandle()`.
 pub(crate) fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
-    scope.wrap(call.this, Rc::new(KeyHandle { data: RefCell::new(KeyData::default()) }))?;
+    scope.wrap(
+        call.this,
+        Rc::new(KeyHandle {
+            data: RefCell::new(KeyData::default()),
+        }),
+    )?;
     Ok(call.this)
 }
 
@@ -1406,7 +1692,13 @@ pub(crate) fn init(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value
         *handle.data.borrow_mut() = KeyData { kind, material };
         return Ok(scope.undefined());
     }
-    let arguments = [data, format, call.arg(scope, 3), call.arg(scope, 4), call.arg(scope, 5)];
+    let arguments = [
+        data,
+        format,
+        call.arg(scope, 3),
+        call.arg(scope, 4),
+        call.arg(scope, 5),
+    ];
     let key = key_from_arguments(scope, arguments, kind)?;
     if kind == KEY_PRIVATE && key.kind != KEY_PRIVATE {
         return Err(unsupported());
@@ -1443,11 +1735,19 @@ pub(crate) fn asymmetric_key_type(scope: &mut dyn Scope, call: &CallInfo<'_>) ->
 pub(crate) fn key_detail(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let handle = this_key(scope, call)?;
     let target = call.arg(scope, 0);
-    let target = if matches!(scope.kind(target), ValueKind::Object) { target } else { scope.new_object()? };
+    let target = if matches!(scope.kind(target), ValueKind::Object) {
+        target
+    } else {
+        scope.new_object()?
+    };
     let data = handle.data.borrow().clone();
     match data.asymmetric() {
         Some(Asymmetric::Rsa { public, pss, .. }) => {
-            scope.set_number(target, "modulusLength", f64::from(public.n().as_ref().bit_width()))?;
+            scope.set_number(
+                target,
+                "modulusLength",
+                f64::from(public.n().as_ref().bit_width()),
+            )?;
             let exponent = uint_bytes(public.e());
             let buffer = scope.new_array_buffer_from_vec(exponent)?;
             scope.set_named(target, "publicExponent", buffer)?;
@@ -1455,8 +1755,16 @@ pub(crate) fn key_detail(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult
                 && let Some(hash) = &pss.hash
             {
                 scope.set_string(target, "hashAlgorithm", hash)?;
-                scope.set_string(target, "mgf1HashAlgorithm", pss.mgf1_hash.as_deref().unwrap_or(hash))?;
-                scope.set_number(target, "saltLength", f64::from(pss.salt_length.unwrap_or(20)))?;
+                scope.set_string(
+                    target,
+                    "mgf1HashAlgorithm",
+                    pss.mgf1_hash.as_deref().unwrap_or(hash),
+                )?;
+                scope.set_number(
+                    target,
+                    "saltLength",
+                    f64::from(pss.salt_length.unwrap_or(20)),
+                )?;
             }
         }
         Some(Asymmetric::Ec { curve, .. }) => {
@@ -1480,15 +1788,28 @@ pub(crate) fn export(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     let encoding = call.arg(scope, 1);
     let encoding = scope.to_number(encoding)?;
     let cipher = call.arg(scope, 2);
-    let cipher = if matches!(scope.kind(cipher), ValueKind::String) { Some(scope.to_rust_string(cipher)?) } else { None };
+    let cipher = if matches!(scope.kind(cipher), ValueKind::String) {
+        Some(scope.to_rust_string(cipher)?)
+    } else {
+        None
+    };
     let passphrase = call.arg(scope, 3);
-    let passphrase = if matches!(scope.kind(passphrase), ValueKind::Undefined | ValueKind::Null) {
+    let passphrase = if matches!(
+        scope.kind(passphrase),
+        ValueKind::Undefined | ValueKind::Null
+    ) {
         None
     } else {
         let undefined = scope.undefined();
         Some(data_bytes(scope, passphrase, undefined)?)
     };
-    let bytes = export_asymmetric(&data, format, encoding, cipher.as_deref(), passphrase.as_deref())?;
+    let bytes = export_asymmetric(
+        &data,
+        format,
+        encoding,
+        cipher.as_deref(),
+        passphrase.as_deref(),
+    )?;
     if format == FORMAT_PEM {
         scope.string(&String::from_utf8_lossy(&bytes))
     } else {
@@ -1500,7 +1821,11 @@ pub(crate) fn export(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
 pub(crate) fn export_jwk(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let handle = this_key(scope, call)?;
     let target = call.arg(scope, 0);
-    let target = if matches!(scope.kind(target), ValueKind::Object) { target } else { scope.new_object()? };
+    let target = if matches!(scope.kind(target), ValueKind::Object) {
+        target
+    } else {
+        scope.new_object()?
+    };
     let data = handle.data.borrow().clone();
     write_jwk(scope, &data, target)?;
     Ok(target)
@@ -1539,7 +1864,9 @@ fn fingerprint(data: &KeyData) -> Vec<u8> {
 pub(crate) fn raw_public_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let handle = this_key(scope, call)?;
     let bytes = match handle.data.borrow().asymmetric() {
-        Some(Asymmetric::Ed25519 { public, .. }) | Some(Asymmetric::X25519 { public, .. }) => public.to_vec(),
+        Some(Asymmetric::Ed25519 { public, .. }) | Some(Asymmetric::X25519 { public, .. }) => {
+            public.to_vec()
+        }
         Some(Asymmetric::Ec { point, .. }) => point.clone(),
         Some(Asymmetric::Rsa { public, .. }) => rsa_public_der(public),
         Some(Asymmetric::Other(key)) => key.raw_public().ok_or_else(incompatible_raw)?,
@@ -1552,9 +1879,17 @@ pub(crate) fn raw_public_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
 pub(crate) fn raw_private_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let handle = this_key(scope, call)?;
     let bytes = match handle.data.borrow().asymmetric() {
-        Some(Asymmetric::Ed25519 { seed: Some(seed), .. }) => seed.to_vec(),
-        Some(Asymmetric::X25519 { secret: Some(secret), .. }) => secret.to_vec(),
-        Some(Asymmetric::Ec { secret: Some(secret), .. }) => secret.clone(),
+        Some(Asymmetric::Ed25519 {
+            seed: Some(seed), ..
+        }) => seed.to_vec(),
+        Some(Asymmetric::X25519 {
+            secret: Some(secret),
+            ..
+        }) => secret.to_vec(),
+        Some(Asymmetric::Ec {
+            secret: Some(secret),
+            ..
+        }) => secret.clone(),
         Some(Asymmetric::Other(key)) => key.raw_private().ok_or_else(incompatible_raw)?,
         _ => return Err(incompatible_raw()),
     };
@@ -1599,10 +1934,17 @@ pub(crate) fn export_ec_private_raw(scope: &mut dyn Scope, call: &CallInfo<'_>) 
 }
 
 /// `exportECPrivatePkcs8()`: the PKCS#8 DER of an EC private key.
-pub(crate) fn export_ec_private_pkcs8(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+pub(crate) fn export_ec_private_pkcs8(
+    scope: &mut dyn Scope,
+    call: &CallInfo<'_>,
+) -> JsResult<Value> {
     let handle = this_key(scope, call)?;
     let bytes = match handle.data.borrow().asymmetric() {
-        Some(key @ Asymmetric::Ec { secret: Some(_), .. }) => pkcs8_der(key),
+        Some(
+            key @ Asymmetric::Ec {
+                secret: Some(_), ..
+            },
+        ) => pkcs8_der(key),
         _ => None,
     };
     let bytes = bytes.ok_or_else(unsupported)?;
@@ -1612,7 +1954,10 @@ pub(crate) fn export_ec_private_pkcs8(scope: &mut dyn Scope, call: &CallInfo<'_>
 /// `checkEcKeyData()`: the key was validated when it was imported.
 pub(crate) fn check_ec_key_data(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let handle = this_key(scope, call)?;
-    let valid = matches!(handle.data.borrow().asymmetric(), Some(Asymmetric::Ec { .. }));
+    let valid = matches!(
+        handle.data.borrow().asymmetric(),
+        Some(Asymmetric::Ec { .. })
+    );
     Ok(scope.boolean(valid))
 }
 
@@ -1624,10 +1969,14 @@ pub(crate) fn handle_data(scope: &mut dyn Scope, value: Value) -> JsResult<Optio
 /// A new `KeyObjectHandle` object for `data`.
 pub(crate) fn new_handle(scope: &mut dyn Scope, data: KeyData) -> JsResult<Value> {
     let Some(class) = scope.host_data_as::<HandleClass>(HANDLE_CLASS_KEY) else {
-        return Err(errors::invalid_state("the class KeyObjectHandle was not registered"));
+        return Err(errors::invalid_state(
+            "the class KeyObjectHandle was not registered",
+        ));
     };
     let Some(constructor) = scope.persistent_get(class.class) else {
-        return Err(errors::invalid_state("the class KeyObjectHandle was released"));
+        return Err(errors::invalid_state(
+            "the class KeyObjectHandle was released",
+        ));
     };
     let object = scope.construct(constructor, &[])?;
     let Some(handle) = wrapped::<KeyHandle>(scope, object)? else {

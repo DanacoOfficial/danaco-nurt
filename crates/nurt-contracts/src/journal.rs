@@ -1121,7 +1121,7 @@ pub trait MutationTx: Send + Sync {
 ///
 /// # let root = if cfg!(windows) { "C:" } else { "" };
 /// let path = AbsPath::new(format!("{root}/home/user/notes.txt")).unwrap();
-/// let op = FileOp::write(path, b"new text".to_vec()).expect(Expect::Absent);
+/// let op = FileOp::write(path, b"new text".to_vec()).expecting(Expect::Absent);
 /// assert_eq!(op.target.action, TargetAction::Modify);
 /// assert_eq!(op.target.expect, Expect::Absent);
 /// assert_eq!(op.mutation, Mutation::WriteBytes(b"new text".to_vec()));
@@ -1156,7 +1156,8 @@ impl FileOp {
     /// Creates a file that must not exist.
     #[must_use]
     pub fn create(path: AbsPath, content: Vec<u8>) -> Self {
-        Self::new(path, TargetAction::Create, Mutation::WriteBytes(content)).expect(Expect::Absent)
+        Self::new(path, TargetAction::Create, Mutation::WriteBytes(content))
+            .expecting(Expect::Absent)
     }
 
     /// Appends bytes to a file; undo truncates it to the previous length.
@@ -1202,7 +1203,7 @@ impl FileOp {
             TargetAction::Create,
             Mutation::CopyFrom { source, clone },
         )
-        .expect(Expect::Absent)
+        .expecting(Expect::Absent)
     }
 
     /// Copies the content of `source` over an existing file, creating it
@@ -1219,7 +1220,8 @@ impl FileOp {
     /// Creates a directory.
     #[must_use]
     pub fn create_dir(path: AbsPath, mode: u32) -> Self {
-        Self::new(path, TargetAction::Create, Mutation::CreateDir { mode }).expect(Expect::Absent)
+        Self::new(path, TargetAction::Create, Mutation::CreateDir { mode })
+            .expecting(Expect::Absent)
     }
 
     /// Creates a named pipe or a device node.
@@ -1230,7 +1232,7 @@ impl FileOp {
             TargetAction::Create,
             Mutation::CreateNode { node, mode },
         )
-        .expect(Expect::Absent)
+        .expecting(Expect::Absent)
     }
 
     /// Creates a symbolic link or a junction.
@@ -1262,7 +1264,7 @@ impl FileOp {
     /// Sets the state the target must have immediately before the change,
     /// for example the entity tag observed by the read stage.
     #[must_use]
-    pub fn expect(mut self, expect: Expect) -> Self {
+    pub fn expecting(mut self, expect: Expect) -> Self {
         self.target.expect = expect;
         self
     }

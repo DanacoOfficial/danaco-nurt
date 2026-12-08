@@ -125,7 +125,7 @@ impl Observed {
     /// [`Expect::Absent`] for a missing target, otherwise
     /// [`Expect::Etag`] with the observed tag.
     #[must_use]
-    pub fn expect(&self) -> Expect {
+    pub fn expectation(&self) -> Expect {
         match self {
             Self::Absent => Expect::Absent,
             Self::Present(..) => self.etag().map_or(Expect::Absent, Expect::Etag),
@@ -343,13 +343,13 @@ mod tests {
         assert!(observed.exists());
         assert_eq!(observed.meta().map(|meta| meta.size), Some(3));
         let tag = observed.etag().unwrap();
-        assert_eq!(observed.expect(), Expect::Etag(tag));
+        assert_eq!(observed.expectation(), Expect::Etag(tag));
 
         let missing = observe(test.fs().as_ref(), &abs("/data/b.txt")).unwrap();
         assert_eq!(missing, Observed::Absent);
         assert!(!missing.exists());
         assert_eq!(missing.etag(), None);
-        assert_eq!(missing.expect(), Expect::Absent);
+        assert_eq!(missing.expectation(), Expect::Absent);
     }
 
     #[test]

@@ -712,13 +712,13 @@ mod tests {
         let hash = fs.content_hash(&path).unwrap();
         let specs = [
             FileOp::write(path.clone(), Vec::new())
-                .expect(Expect::Etag(tag))
+                .expecting(Expect::Etag(tag))
                 .target,
             FileOp::write(path.clone(), Vec::new())
-                .expect(Expect::Hash(hash))
+                .expecting(Expect::Hash(hash))
                 .target,
             FileOp::write(path.clone(), Vec::new())
-                .expect(Expect::Absent)
+                .expecting(Expect::Absent)
                 .target,
         ];
         assert!(problems(&check_posix(&fs, &specs[..2])).is_empty());
@@ -738,7 +738,7 @@ mod tests {
         let tag = fs.etag(&path, Follow::NoFollow).unwrap();
         fs.remove_entry(&path).unwrap();
         let specs = [FileOp::write(path, Vec::new())
-            .expect(Expect::Etag(tag))
+            .expecting(Expect::Etag(tag))
             .target];
         assert_eq!(problems(&check_posix(&fs, &specs)), ["conflict"]);
     }

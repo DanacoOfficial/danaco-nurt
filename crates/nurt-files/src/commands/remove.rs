@@ -303,7 +303,7 @@ impl Planner<'_> {
         self.summary.bytes = self.summary.bytes.saturating_add(bytes);
         self.summary.removed += 1;
         let op = FileOp::remove(path.clone())
-            .expect(Expect::Etag(meta.etag()))
+            .expecting(Expect::Etag(meta.etag()))
             .size_hint(bytes);
         let mut step = Step::op(op);
         if meta.kind == FileKind::Directory {

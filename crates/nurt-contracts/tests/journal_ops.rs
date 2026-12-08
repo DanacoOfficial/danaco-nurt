@@ -353,7 +353,7 @@ fn rename_declares_the_source_and_names_the_destination_in_the_action() {
 #[test]
 fn expect_and_size_hint_set_the_declaration() {
     let op = FileOp::write(abs("/home/user/a.txt"), Vec::new())
-        .expect(Expect::Absent)
+        .expecting(Expect::Absent)
         .size_hint(42);
     assert_eq!(op.target.expect, Expect::Absent);
     assert_eq!(op.target.size_hint, Some(42));

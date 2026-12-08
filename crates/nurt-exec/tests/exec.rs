@@ -238,7 +238,7 @@ impl EffectStage for Writer {
             .ok_or_else(|| Error::new(ErrorCode::Internal, "the plan has no targets"))?;
         let ops = targets
             .into_iter()
-            .map(|(path, etag, content)| FileOp::write(path, content).expect(Expect::Etag(etag)))
+            .map(|(path, etag, content)| FileOp::write(path, content).expecting(Expect::Etag(etag)))
             .collect();
         apply_ops(tx, ops)?;
         let effect = Record::new(RecordKind::Effect)

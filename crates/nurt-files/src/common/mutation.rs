@@ -202,7 +202,7 @@ mod tests {
         let observed = observe(test.fs().as_ref(), &kept).unwrap();
 
         let ops = vec![
-            FileOp::write(kept.clone(), b"newer".to_vec()).expect(observed.expect()),
+            FileOp::write(kept.clone(), b"newer".to_vec()).expecting(observed.expectation()),
             FileOp::remove(gone.clone()),
             FileOp::create(created.clone(), b"n".to_vec()),
         ];
@@ -245,7 +245,8 @@ mod tests {
         let observed = observe(test.fs().as_ref(), &path).unwrap();
         test.fs().write_file(&path, b"changed").unwrap();
 
-        let ops = vec![FileOp::write(path.clone(), b"new".to_vec()).expect(observed.expect())];
+        let ops =
+            vec![FileOp::write(path.clone(), b"new".to_vec()).expecting(observed.expectation())];
         let mut tx = test.journal().begin(begin_request("write"));
         let error = apply_changes(tx.as_mut(), ops).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
@@ -259,7 +260,8 @@ mod tests {
         let path = abs("/data/a.txt");
         let observed = observe(test.fs().as_ref(), &path).unwrap();
         test.fs().write_file(&path, b"other").unwrap();
-        let ops = vec![FileOp::write(path.clone(), b"mine".to_vec()).expect(observed.expect())];
+        let ops =
+            vec![FileOp::write(path.clone(), b"mine".to_vec()).expecting(observed.expectation())];
         let mut tx = test.journal().begin(begin_request("write"));
         let error = apply_changes(tx.as_mut(), ops).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);

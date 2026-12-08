@@ -216,7 +216,7 @@ impl Parser<'_> {
         }
     }
 
-    fn expect(&mut self, byte: u8, message: &str) -> Result<usize, Error> {
+    fn expect_byte(&mut self, byte: u8, message: &str) -> Result<usize, Error> {
         self.skip_space()?;
         if self.peek() == Some(byte) {
             self.position += 1;
@@ -263,7 +263,7 @@ impl Parser<'_> {
     fn dict(&mut self) -> Result<Body, Error> {
         self.position += 1;
         let entries = self.entries(Some(b'}'))?;
-        self.expect(b'}', "expected } to close the dictionary")?;
+        self.expect_byte(b'}', "expected } to close the dictionary")?;
         Ok(Body::Dict(entries))
     }
 
@@ -281,9 +281,9 @@ impl Parser<'_> {
                 return Err(self.error("a dictionary key must be a string"));
             };
             let name = name.clone();
-            self.expect(b'=', "expected = after the dictionary key")?;
+            self.expect_byte(b'=', "expected = after the dictionary key")?;
             let value = self.value()?;
-            let end = self.expect(b';', "expected ; after the dictionary value")? + 1;
+            let end = self.expect_byte(b';', "expected ; after the dictionary value")? + 1;
             entries.push(Entry {
                 key,
                 name,

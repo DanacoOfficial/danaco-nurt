@@ -71,7 +71,9 @@ impl<'a> Reader<'a> {
                 return Err(DerError);
             }
             let bytes = self.rest.get(2..2 + count).ok_or(DerError)?;
-            let length = bytes.iter().fold(0_usize, |acc, byte| (acc << 8) | usize::from(*byte));
+            let length = bytes
+                .iter()
+                .fold(0_usize, |acc, byte| (acc << 8) | usize::from(*byte));
             (length, 2 + count)
         };
         let end = header.checked_add(length).ok_or(DerError)?;
@@ -82,40 +84,46 @@ impl<'a> Reader<'a> {
     }
 
     /// The content of the next element, which must have the tag `tag`.
-    pub(crate) fn expect(&mut self, tag: u8) -> DerResult<&'a [u8]> {
+    pub(crate) fn expect_tag(&mut self, tag: u8) -> DerResult<&'a [u8]> {
         let (found, content, _) = self.any()?;
-        if found == tag { Ok(content) } else { Err(DerError) }
+        if found == tag {
+            Ok(content)
+        } else {
+            Err(DerError)
+        }
     }
 
     /// A reader of the content of the next SEQUENCE.
     pub(crate) fn sequence(&mut self) -> DerResult<Reader<'a>> {
-        Ok(Reader::new(self.expect(SEQUENCE)?))
+        Ok(Reader::new(self.expect_tag(SEQUENCE)?))
     }
 
     /// The bytes of the next INTEGER without the leading zero of a positive
     /// number.
     pub(crate) fn unsigned(&mut self) -> DerResult<&'a [u8]> {
-        let content = self.expect(INTEGER)?;
+        let content = self.expect_tag(INTEGER)?;
         Ok(strip_zeros(content))
     }
 
     /// The next INTEGER as a small number.
     pub(crate) fn small(&mut self) -> DerResult<u64> {
-        let content = self.expect(INTEGER)?;
+        let content = self.expect_tag(INTEGER)?;
         if content.len() > 8 || content.first().is_some_and(|byte| byte & 0x80 != 0) {
             return Err(DerError);
         }
-        Ok(content.iter().fold(0_u64, |acc, byte| (acc << 8) | u64::from(*byte)))
+        Ok(content
+            .iter()
+            .fold(0_u64, |acc, byte| (acc << 8) | u64::from(*byte)))
     }
 
     /// The next OBJECT IDENTIFIER in dotted form.
     pub(crate) fn oid(&mut self) -> DerResult<String> {
-        oid_to_string(self.expect(OID)?)
+        oid_to_string(self.expect_tag(OID)?)
     }
 
     /// The bits of the next BIT STRING, which must have no unused bits.
     pub(crate) fn bit_string(&mut self) -> DerResult<&'a [u8]> {
-        let content = self.expect(BIT_STRING)?;
+        let content = self.expect_tag(BIT_STRING)?;
         match content.split_first() {
             Some((0, bits)) => Ok(bits),
             _ => Err(DerError),
@@ -135,7 +143,10 @@ impl<'a> Reader<'a> {
 
 /// `bytes` without leading zero bytes, keeping one byte for zero.
 pub(crate) fn strip_zeros(bytes: &[u8]) -> &[u8] {
-    let start = bytes.iter().position(|byte| *byte != 0).unwrap_or(bytes.len().saturating_sub(1));
+    let start = bytes
+        .iter()
+        .position(|byte| *byte != 0)
+        .unwrap_or(bytes.len().saturating_sub(1));
     &bytes[start.min(bytes.len())..]
 }
 
@@ -159,12 +170,19 @@ pub(crate) fn oid_to_string(content: &[u8]) -> DerResult<String> {
     if arcs.is_empty() {
         return Err(DerError);
     }
-    Ok(arcs.iter().map(u64::to_string).collect::<Vec<_>>().join("."))
+    Ok(arcs
+        .iter()
+        .map(u64::to_string)
+        .collect::<Vec<_>>()
+        .join("."))
 }
 
 /// The content of an OBJECT IDENTIFIER for its dotted form.
 pub(crate) fn oid_content(dotted: &str) -> Vec<u8> {
-    let arcs: Vec<u64> = dotted.split('.').filter_map(|arc| arc.parse().ok()).collect();
+    let arcs: Vec<u64> = dotted
+        .split('.')
+        .filter_map(|arc| arc.parse().ok())
+        .collect();
     let mut out = Vec::new();
     let mut push = |mut value: u64| {
         let mut groups = vec![(value & 0x7f) as u8];
@@ -192,7 +210,12 @@ pub(crate) fn element(tag: u8, content: &[u8]) -> Vec<u8> {
     if length < 0x80 {
         out.push(length as u8);
     } else {
-        let bytes: Vec<u8> = length.to_be_bytes().iter().copied().skip_while(|byte| *byte == 0).collect();
+        let bytes: Vec<u8> = length
+            .to_be_bytes()
+            .iter()
+            .copied()
+            .skip_while(|byte| *byte == 0)
+            .collect();
         out.push(0x80 | bytes.len() as u8);
         out.extend_from_slice(&bytes);
     }
@@ -259,7 +282,12 @@ mod tests {
 
     #[test]
     fn object_identifiers_round_trip() {
-        for dotted in ["1.2.840.113549.1.1.1", "1.3.101.112", "2.16.840.1.101.3.4.2.1", "1.3.132.0.35"] {
+        for dotted in [
+            "1.2.840.113549.1.1.1",
+            "1.3.101.112",
+            "2.16.840.1.101.3.4.2.1",
+            "1.3.132.0.35",
+        ] {
             let encoded = oid(dotted);
             let mut reader = Reader::new(&encoded);
             assert_eq!(reader.oid().unwrap(), dotted);

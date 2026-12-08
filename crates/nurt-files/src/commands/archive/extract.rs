@@ -770,7 +770,8 @@ impl<'a> Planner<'a> {
                 match self.settings.on_conflict {
                     OnConflict::Overwrite => {
                         self.summary.overwritten += 1;
-                        let mut spec = fs_target(&target, TargetAction::Modify, observed.expect());
+                        let mut spec =
+                            fs_target(&target, TargetAction::Modify, observed.expectation());
                         spec.size_hint = Some(meta.size);
                         (spec, None)
                     }

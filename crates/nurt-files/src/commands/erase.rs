@@ -386,7 +386,7 @@ fn tree_change_flags(item: &Item) -> Option<Vec<String>> {
 /// still hold at the removal.
 fn target_of(item: &Item) -> TargetSpec {
     FileOp::remove(item.path.clone())
-        .expect(Expect::Etag(item.etag.clone()))
+        .expecting(Expect::Etag(item.etag.clone()))
         .size_hint(item.totals.bytes)
         .target
 }
@@ -437,7 +437,7 @@ fn remove_items(scan: &Scan, tx: &mut dyn MutationTx, ctx: &ExecCtx) -> Result<R
 /// rolled back, which leaves the transaction usable for the next unit.
 fn remove_one(item: &Item, tx: &mut dyn MutationTx) -> Result<Change> {
     let operation = FileOp::remove(item.path.clone())
-        .expect(Expect::Etag(item.etag.clone()))
+        .expecting(Expect::Etag(item.etag.clone()))
         .size_hint(item.totals.bytes);
     tx.savepoint();
     let attempt = (|| {

@@ -148,7 +148,7 @@ impl Parser {
         }
     }
 
-    fn expect(&mut self, token: &Tok) -> Result<(), TemplateError> {
+    fn expect_token(&mut self, token: &Tok) -> Result<(), TemplateError> {
         if self.eat(token) {
             Ok(())
         } else {
@@ -279,7 +279,7 @@ impl Parser {
             Tok::Open('{') => self.map(),
             Tok::Open('(') => {
                 let pipeline = self.pipeline()?;
-                self.expect(&Tok::Close(')'))?;
+                self.expect_token(&Tok::Close(')'))?;
                 Ok(Node::Sub(pipeline))
             }
             _ => Err(self.error("expected a value")),
@@ -316,7 +316,7 @@ impl Parser {
         while !self.eat(&Tok::Close(']')) {
             items.push(self.expr()?);
             if !self.eat(&Tok::Comma) {
-                self.expect(&Tok::Close(']'))?;
+                self.expect_token(&Tok::Close(']'))?;
                 break;
             }
         }
@@ -331,10 +331,10 @@ impl Parser {
                 _ => return Err(self.error("expected a map key")),
             };
             self.pos += 1;
-            self.expect(&Tok::Colon)?;
+            self.expect_token(&Tok::Colon)?;
             entries.push((key, self.expr()?));
             if !self.eat(&Tok::Comma) {
-                self.expect(&Tok::Close('}'))?;
+                self.expect_token(&Tok::Close('}'))?;
                 break;
             }
         }
