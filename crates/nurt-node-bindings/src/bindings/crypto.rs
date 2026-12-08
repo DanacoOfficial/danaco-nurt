@@ -51,6 +51,7 @@ use crate::environment::Environment;
 use crate::errors;
 
 mod argon2_job;
+mod argon2_long;
 mod cipher;
 mod der;
 mod dh_groups;
