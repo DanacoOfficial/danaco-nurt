@@ -7,7 +7,7 @@
 # Responsibility:   Functions used by setup-nurt.sh.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-07
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Functions used by setup-nurt.sh. Compatible with bash 3.2 (macOS runners).
@@ -382,6 +382,21 @@ fetch() {
   else
     curl --fail --silent --show-error --location --retry 3 --output "$dest" "$url"
   fi
+}
+
+# Ends the installation with the reason for a failed archive download. The
+# arguments are the download base, the version, the archive name and the target.
+# A checksum list that does not name the archive shows that the release has no
+# archive for the platform; otherwise the release or the network is at fault.
+missing_archive_error() {
+  local base=$1 version=$2 name=$3 target=$4 sums
+  sums=$(mktemp)
+  if fetch "$base/v$version/checksums.txt" "$sums" 2>/dev/null && ! grep -qF -- "$name" "$sums"; then
+    rm -f "$sums"
+    die "cannot download $name for version $version: release $version has no archive for $target; use a release that publishes it"
+  fi
+  rm -f "$sums"
+  die "cannot download $name for version $version; check network access and that release v$version exists"
 }
 
 # Prints the SHA-256 digest of file $1 in lower case.

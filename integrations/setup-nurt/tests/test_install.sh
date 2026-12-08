@@ -7,7 +7,7 @@
 # Responsibility:   End-to-end tests of setup-nurt.sh against a release tree in a temporary directory, addressed through file:// URLs.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # End-to-end tests of setup-nurt.sh against a release tree in a temporary
@@ -43,15 +43,20 @@ make_release() {
   } >checksums.txt)
 }
 
+# The platform and the command that runs the script; the tests change them.
+runner_os=Linux
+runner_arch=X64
+setup_cmd=(bash "$setup")
+
 # run_setup VERSION VERIFY CACHE: runs the script and captures its output files.
 run_setup() {
   : >"$work/github_output"
   : >"$work/github_path"
-  env RUNNER_OS=Linux RUNNER_ARCH=X64 RUNNER_TOOL_CACHE="$3" \
+  env RUNNER_OS="$runner_os" RUNNER_ARCH="$runner_arch" RUNNER_TOOL_CACHE="$3" \
     GITHUB_OUTPUT="$work/github_output" GITHUB_PATH="$work/github_path" \
     NURT_DOWNLOAD_BASE="$(file_url "$release")" NURT_RELEASES_URL="$(file_url "$work/releases.json")" \
     INPUT_VERSION="$1" INPUT_VERIFY="$2" \
-    bash "$setup" >"$work/stdout" 2>"$work/stderr"
+    "${setup_cmd[@]}" >"$work/stdout" 2>"$work/stderr"
 }
 
 make_release 1.2.3
@@ -158,6 +163,25 @@ assert_contains 'reports the missing musl archive' 'no musl archive in version 1
 assert_contains 'verifies the glibc archive' "verified SHA-256 of nurt-1.2.3-$gnu.tar.gz" "$(cat "$work/stdout")"
 assert_file 'places the executable of the glibc archive in the tool cache' "$cache/nurt/1.2.3/x64/nurt"
 make_release 1.2.3
+
+cache="$work/cache-k"
+runner_os=macOS runner_arch=ARM64
+run_setup 1.2.3 true "$cache"
+assert_eq 'fails when the release has no archive for the platform' 1 $?
+assert_contains 'names the missing archive' 'cannot download nurt-1.2.3-aarch64-apple-darwin.tar.gz' "$(cat "$work/stderr")"
+assert_contains 'states that the release has no archive for the platform' 'has no archive for aarch64-apple-darwin' "$(cat "$work/stderr")"
+assert_no_file 'installs nothing for the missing platform' "$cache/nurt/1.2.3/arm64/nurt"
+runner_os=Linux runner_arch=X64
+
+# A bash that does not set BASH_SOURCE (the script text comes from eval) finds
+# lib.sh through $0.
+cache="$work/cache-l"
+# shellcheck disable=SC2016 # the command text is expanded by the inner bash
+setup_cmd=(bash -c 'eval "$(cat "$0")"' "$setup")
+run_setup 1.2.3 true "$cache"
+assert_eq 'runs where BASH_SOURCE is not set' 0 $?
+assert_file 'installs the executable where BASH_SOURCE is not set' "$cache/nurt/1.2.3/x64/nurt"
+setup_cmd=(bash "$setup")
 
 cache="$work/cache-h"
 env RUNNER_OS=FreeBSD RUNNER_ARCH=X64 RUNNER_TOOL_CACHE="$cache" INPUT_VERSION=1.2.3 \

@@ -7,7 +7,7 @@
 # Responsibility:   Installs a Danaco Nurt release into the runner tool cache.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-07
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Installs a Danaco Nurt release into the runner tool cache.
@@ -19,7 +19,9 @@
 
 set -euo pipefail
 
-script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# BASH_SOURCE is not set by every bash that runs the script (for example the
+# bash of an older Danaco Nurt release); $0 names the script then.
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
 # shellcheck source=lib.sh
 source "$script_dir/lib.sh"
 
@@ -91,12 +93,12 @@ install_release() {
   if ! fetch "$url" "$work/$name"; then
     # A release without the static musl archive is installed from the glibc
     # archive of the same architecture.
-    [[ $target == *-unknown-linux-musl ]] || die "cannot download $name for version $version"
+    [[ $target == *-unknown-linux-musl ]] || missing_archive_error "$base" "$version" "$name" "$target"
     target=${target%-musl}-gnu
     name=$(archive_name "$version" "$target")
     url="$base/v$version/$name"
     printf 'no musl archive in version %s, downloading %s\n' "$version" "$url"
-    fetch "$url" "$work/$name" || die "cannot download $name for version $version"
+    fetch "$url" "$work/$name" || missing_archive_error "$base" "$version" "$name" "$target"
   fi
 
   if [[ "$verify" == true ]]; then

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents setup-nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # setup-nurt
@@ -72,6 +72,8 @@ Targets:
 | Linux | `x86_64-unknown-linux-musl` | `aarch64-unknown-linux-musl` |
 | macOS | `x86_64-apple-darwin` | `aarch64-apple-darwin` |
 | Windows | `x86_64-pc-windows-msvc` | `aarch64-pc-windows-msvc` |
+
+A release that publishes no archive for the platform of the runner (for example a release before 0.1.8 on macOS) ends the step with the error `cannot download <archive> for version <version>: release <version> has no archive for <target>`.
 
 ## Tool cache
 
