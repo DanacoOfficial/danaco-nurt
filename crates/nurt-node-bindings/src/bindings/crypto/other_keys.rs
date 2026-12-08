@@ -6,7 +6,7 @@
 // Responsibility:   The key types Ed448, X448, DSA, DH, ML-DSA and ML-KEM of the crypto binding: their formats, signatures, key agreement, key encapsulation and generation.
 // Dependencies:     nurt_js, num-bigint, ed448-goldilocks, dsa, aws-lc-rs, ml-kem, crate::bindings::crypto
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Further asymmetric key types.
@@ -25,8 +25,9 @@
 //!
 //! The private keys of ML-DSA and ML-KEM are written as the seed alone, as
 //! OpenSSL 3.5 and Node write them; the seed form and the form with both the
-//! seed and the expanded key are read. A signature of ML-DSA takes only an
-//! empty context, because the safe interface of `aws-lc-rs` has no context.
+//! seed and the expanded key are read. A signature of ML-DSA with the empty
+//! context goes through the safe interface of `aws-lc-rs`; one with a context
+//! string of up to 255 bytes goes through [`super::ml_dsa`].
 
 use num_bigint::BigUint;
 use nurt_js::{ErrorKind, JsResult, Scope, ScopeExt, Thrown, Value};
@@ -707,11 +708,12 @@ pub(crate) fn sign(
             if digest.is_some() {
                 return Err(invalid_digest());
             }
-            if context.is_some_and(|context| !context.is_empty()) {
-                return Err(context_unsupported());
+            let length = ml_dsa_signing(*level).signature_len();
+            if let Some(context) = context.filter(|context| !context.is_empty()) {
+                return super::ml_dsa::sign(*level, seed, context, data, length).ok_or_else(operation_failed);
             }
             let pair = ml_dsa_pair(*level, seed)?;
-            let mut signature = vec![0_u8; ml_dsa_signing(*level).signature_len()];
+            let mut signature = vec![0_u8; length];
             let length = pair.sign(data, &mut signature).map_err(|_| operation_failed())?;
             signature.truncate(length);
             Ok(signature)
@@ -765,8 +767,8 @@ pub(crate) fn verify(
             if digest.is_some() {
                 return Err(invalid_digest());
             }
-            if context.is_some_and(|context| !context.is_empty()) {
-                return Err(context_unsupported());
+            if let Some(context) = context.filter(|context| !context.is_empty()) {
+                return Ok(super::ml_dsa::verify(*level, public, context, data, signature));
             }
             let verifier = aws_lc_rs::signature::UnparsedPublicKey::new(ml_dsa_verifying(*level), public);
             Ok(verifier.verify(data, signature).is_ok())
@@ -810,14 +812,6 @@ pub(crate) fn verify(
 
 fn invalid_digest() -> Thrown {
     keys::ossl_error("ERR_OSSL_INVALID_DIGEST", "error:1C80007A:Provider routines::invalid digest")
-}
-
-fn context_unsupported() -> Thrown {
-    errors::node_error(
-        ErrorKind::Error,
-        "ERR_CRYPTO_OPERATION_FAILED",
-        "A signature context is not supported for this key type",
-    )
 }
 
 // The key agreement and the key encapsulation follow.
@@ -1044,5 +1038,18 @@ mod tests {
         let signature = sign(&key, None, b"message", false, None).unwrap_or_default();
         assert_eq!(verify(&key.to_public(), None, b"message", &signature, false, None).ok(), Some(true));
         assert_eq!(verify(&key.to_public(), None, b"other", &signature, false, None).ok(), Some(false));
+    }
+
+    #[test]
+    fn ml_dsa_signs_and_verifies_with_a_context() {
+        let Some(Ok(key)) = generate_named("ml-dsa-65") else { panic!("generation failed") };
+        let signature = sign(&key, None, b"message", false, Some(b"context")).unwrap_or_default();
+        let public = key.to_public();
+        assert_eq!(verify(&public, None, b"message", &signature, false, Some(b"context")).ok(), Some(true));
+        assert_eq!(verify(&public, None, b"message", &signature, false, Some(b"other")).ok(), Some(false));
+        assert_eq!(verify(&public, None, b"message", &signature, false, None).ok(), Some(false));
+        let plain = sign(&key, None, b"message", false, Some(b"")).unwrap_or_default();
+        assert_eq!(verify(&public, None, b"message", &plain, false, None).ok(), Some(true));
+        assert!(sign(&key, None, b"message", false, Some(&[0_u8; 256])).is_err());
     }
 }
