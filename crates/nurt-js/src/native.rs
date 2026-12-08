@@ -6,7 +6,7 @@
 // Responsibility:   Native functions, classes, finalizers and external memory of the engine facade.
 // Dependencies:     std, crate::scope, crate::value, crate::error
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native functions, classes, finalizers and external memory.

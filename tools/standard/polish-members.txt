@@ -6,7 +6,7 @@
 # Responsibility:   List of Polish name members forbidden in file and directory names (data of the rule naming.language).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Jeden człon w wierszu, małymi literami bez znaków diakrytycznych; wykaz pochodzi z rejestru członów polskich serwera Danaco.
 # nazwy-ok:start

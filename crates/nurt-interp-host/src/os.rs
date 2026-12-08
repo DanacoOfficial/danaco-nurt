@@ -6,7 +6,7 @@
 // Responsibility:   Raw command line of the process on Windows.
 // Dependencies:     command_line
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Raw command line of the process on Windows (`GetCommandLineW`); `None` on
