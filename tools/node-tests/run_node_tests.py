@@ -18,7 +18,7 @@ Usage::
                       [--timeout SECONDS] [--filter TEXT]
 
 ``--node-src`` is a checkout of ``nodejs/node`` at the tag that matches
-``crates/nurt-node-lib/NODE_VERSION``. The subset of target T2 is the files
+``crates/third_party/nurt-node-lib/NODE_VERSION``. The subset of target T2 is the files
 ``test/parallel/test-<module>-*.js`` and ``test/es-module/test-*.js`` for the
 modules below, without the tests that the rules of the specification exclude:
 tests whose ``// Flags:`` line asks for ``--expose-internals``, ``--inspect``,

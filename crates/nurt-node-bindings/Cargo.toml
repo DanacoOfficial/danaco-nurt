@@ -26,7 +26,7 @@ workspace = true
 
 [dependencies]
 nurt-js = { path = "../nurt-js", version = "0.1.6" }
-nurt-node-lib = { path = "../nurt-node-lib", version = "0.1.6" }
+nurt-node-lib = { path = "../third_party/nurt-node-lib", version = "0.1.6" }
 libc = { workspace = true }
 mio = { version = "1.2.5", default-features = false, features = ["os-poll", "os-ext", "net"] }
 thiserror = { workspace = true }

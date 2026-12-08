@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           crates/nurt-node-lib/build.rs
+// Module:           crates/third_party/nurt-node-lib/build.rs
 // Responsibility:   Build script: compiles the files of lib/ to engine bytecode and generates the table of built-in modules.
 // Dependencies:     nurt_js
 // Author:           Danaco Official

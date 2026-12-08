@@ -150,7 +150,7 @@ Crate `nurt-node` (dodatek Node-API dla hostów, które ładują Nurt do Node.js
 |---|---|
 | Linia Node.js | 26 „Lithium”, długoterminowe wsparcie od 2026-10-28, tryb konserwacji od 2027-10-20, koniec życia 2029-04-30 (źródło: `https://github.com/nodejs/Release`, plik `schedule.json`) |
 | wydanie przypięte | v26.14.0, opublikowane 2026-11-30 (źródło: `https://nodejs.org/dist/index.json`, wpis z `"lts": "Lithium"`) |
-| plik `crates/nurt-node-lib/NODE_VERSION` | wiersz `v26.14.0` |
+| plik `crates/third_party/nurt-node-lib/NODE_VERSION` | wiersz `v26.14.0` |
 | `node --version`, `process.version` | `v26.14.0` |
 | `process.versions` | `node` = `26.14.0`; `nurt` = wersja Nurt; `quickjs` = wersja silnika (0.18.0 w wydaniu 0.1.6); `modules` = `147`; `napi` = `10`; `uv` = `1.52.1`; `zlib`, `unicode` i pozostałe klucze Node.js 26.14.0 są obecne z wartościami używanej implementacji |
 | `process.release.name` | `node` |

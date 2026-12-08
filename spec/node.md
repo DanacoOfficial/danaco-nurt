@@ -200,7 +200,7 @@ $1
 |---|---|
 | Node.js line | 26 "Lithium", long-term support since 2026-10-28, maintenance from 2027-10-20, end of life 2029-04-30 (source: `https://github.com/nodejs/Release`, file `schedule.json`) |
 | pinned release | v26.14.0, published 2026-11-30 (source: `https://nodejs.org/dist/index.json`, entry with `"lts": "Lithium"`) |
-| file `crates/nurt-node-lib/NODE_VERSION` | the line `v26.14.0` |
+| file `crates/third_party/nurt-node-lib/NODE_VERSION` | the line `v26.14.0` |
 | `node --version`, `process.version` | `v26.14.0` |
 | `process.versions` | `node` = `26.14.0`; `nurt` = the version of Nurt; `quickjs` = the version of the engine (0.18.0 in release 0.1.6); `modules` = `147`; `napi` = `10`; `uv` = `1.52.1`; `zlib`, `unicode` and the other keys of Node.js 26.14.0 are present with the values of the implementation in use |
 | `process.release.name` | `node` |

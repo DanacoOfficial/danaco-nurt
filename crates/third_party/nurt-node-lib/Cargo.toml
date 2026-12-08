@@ -2,7 +2,7 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           crates/nurt-node-lib/Cargo.toml
+# Module:           crates/third_party/nurt-node-lib/Cargo.toml
 # Responsibility:   Package manifest of the JavaScript library of Node.js and its registry.
 # Dependencies:     none
 # Author:           Danaco Official
@@ -34,7 +34,7 @@ default = []
 source = []
 
 [build-dependencies]
-nurt-js = { path = "../nurt-js", version = "0.1.6" }
+nurt-js = { path = "../../nurt-js", version = "0.1.6" }
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           crates/nurt-node-lib/tests/registry.rs
+// Module:           crates/third_party/nurt-node-lib/tests/registry.rs
 // Responsibility:   Registry of the built-in modules: ids, builtinModules, exposure policy, kinds and payloads.
 // Dependencies:     nurt_node_lib
 // Author:           Danaco Official
