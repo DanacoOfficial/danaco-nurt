@@ -6,7 +6,7 @@
 // Responsibility:   Cascade of preservation paths and the alert of content that could not be kept.
 // Dependencies:     nurt_contracts, nurt_fs, hex, uuid
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Cascade of preservation paths and the alert of content that could not be
@@ -19,7 +19,8 @@
 //! content is kept at the first of these places that accepts it:
 //!
 //! 1. another place on the volume of the target (`.nurt-rescue` next to the
-//!    journal directory of the volume, then next to the target);
+//!    journal directory of the volume; never next to the target, which lies
+//!    in a place of the user);
 //! 2. the state directory of the account (`<state>/.nurt-rescue`);
 //! 3. another volume that is available to the account;
 //! 4. the result of the operation, as content carried in the notable effect
@@ -274,25 +275,18 @@ fn push_place(places: &mut Vec<Place>, fs: &dyn FsWrite, site: RescueSite, base:
 fn places(ctx: &JournalCtx, subject: &Subject<'_>) -> Vec<Place> {
     let fs = ctx.fs.as_ref();
     let mut places = Vec::new();
-    // The directory that holds the journal of the volume is known to be
-    // writable; the directory of the target is the fallback.
-    let mut local = Vec::new();
+    // Only the directory that holds the journal of the volume is a place on
+    // the volume of the target: it is known to be writable and it belongs to
+    // the product. The directory of the target is not used, because the
+    // target lies in a place of the user (a repository, a watched tree) and
+    // a rescue directory there would be found by scans, by `git status` and
+    // by the next run.
     if let Some(volume) = subject.volume
         && let JournalLocation::Active(dir) = ctx.journals.locate(volume)
         && let Some(anchor) = dir.parent()
+        && fs.volume(&anchor).is_ok_and(|found| found.id == volume.id)
     {
-        local.push(anchor);
-    }
-    if let Some(parent) = subject.path.parent() {
-        local.push(parent);
-    }
-    for base in &local {
-        if subject
-            .volume
-            .is_some_and(|own| fs.volume(base).is_ok_and(|volume| volume.id == own.id))
-        {
-            push_place(&mut places, fs, RescueSite::SameVolume, base);
-        }
+        push_place(&mut places, fs, RescueSite::SameVolume, &anchor);
     }
     push_place(&mut places, fs, RescueSite::StateDir, ctx.state.root());
     for journal in ctx.journals.active() {
@@ -351,6 +345,7 @@ fn store_file(
     if let Err(error) = kept {
         let _ = blob::remove_entry(fs, &scope, &target);
         let _ = blob::remove_entry(fs, &scope, &staged);
+        prune(fs, &scope, dir);
         return Err(error);
     }
     describe(ctx, subject, dir, stem, &target);
@@ -378,6 +373,17 @@ fn describe(ctx: &JournalCtx, subject: &Subject<'_>, dir: &AbsPath, stem: &str, 
     if let Ok(bytes) = serde_json::to_vec_pretty(&body) {
         let _ = manifest::write_atomic(fs, &scope, &tmp, &description, &bytes);
     }
+}
+
+/// Removes the rescue directory `dir` and its directory of temporary files
+/// when nothing is left in them. A directory that still holds content is kept:
+/// the removal of a directory fails when it is not empty, and the failure is
+/// ignored.
+fn prune(fs: &dyn FsWrite, scope: &TxScope, dir: &AbsPath) {
+    if let Ok(tmp) = dir.join_name(TEMP_DIR) {
+        let _ = fs.remove_dir(scope, &tmp);
+    }
+    let _ = fs.remove_dir(scope, dir);
 }
 
 /// Reads at most `limit` bytes of the file `path`; `None` when the file is
@@ -587,10 +593,13 @@ pub(crate) fn keep_bytes(
                     size: bytes.len() as u64,
                 });
             }
-            Err(error) => attempts.push(Attempt {
-                site,
-                cause: Cause::Fs(error.kind),
-            }),
+            Err(error) => {
+                prune(fs, &scope, &dir);
+                attempts.push(Attempt {
+                    site,
+                    cause: Cause::Fs(error.kind),
+                });
+            }
         }
     }
     match ctx.rescue.hold(op, label.to_owned(), bytes.to_vec()) {
@@ -644,6 +653,9 @@ pub(crate) fn release(fs: &dyn FsWrite, scope: &TxScope, recorded: &[String]) {
             });
         if let Some(description) = description {
             let _ = blob::remove_entry(fs, scope, &description);
+        }
+        if let Some(directory) = file.parent() {
+            prune(fs, scope, &directory);
         }
     }
 }

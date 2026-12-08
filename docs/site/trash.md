@@ -10,7 +10,7 @@ order: 7
 <!-- Responsibility:   Documents Trash and undo. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Trash and undo
 
@@ -81,14 +81,14 @@ undo since: "refactor-config" preview: true
 A failure of the trash never refuses or interrupts an operation. Before the operation changes a target, Nurt keeps the previous content at the first of these places that accepts it:
 
 1. the trash of the volume of the target (clone, copy, move, or the manifest of the entry);
-2. another place on the same volume (`.nurt-rescue` next to the trash directory of the volume, then next to the target), skipped when the volume is out of space;
+2. another place on the same volume (`.nurt-rescue` next to the trash directory of the volume, never next to the target, which lies in a place of the user), skipped when the volume is out of space;
 3. the state directory of the account;
 4. another volume with a trash;
 5. the result of the operation, for files up to 64 KiB (the notable effect `previous_content_relocated` carries the content as hex);
 6. a file next to the result, when the host sets a result directory;
 7. the memory of the process (`memory:<id>` in the notable effect).
 
-Content kept in a file in places 2 to 4 is named by the trash entry, so `undo` brings it back like any other content, and the target is not irreversible. The file is removed when the entry expires or is purged, and when the operation is rolled back.
+Content kept in a file in places 2 to 4 is named by the trash entry, so `undo` brings it back like any other content, and the target is not irreversible. The file is removed when the entry expires or is purged, and when the operation is rolled back; the `.nurt-rescue` directory is removed with the last file in it. A `.nurt-rescue` directory that holds no file, such as the ones that older versions left next to the files of a watched tree, is not a trash of content: `remove` and `erase` accept it as a target, and `erase` accepts a tree that holds one.
 
 Only when no place accepts the content does the operation run without any copy. The target keeps the marker `irreversible` and the report carries a complete alert in the `detail` of the marker: that the operation cannot be undone, why, and every place that was tried with its cause, for example `no space left`. Content that was kept in the result, in a file next to the result or in memory is outside any trash entry: the alert says where it is, and `undo` does not bring it back.
 
