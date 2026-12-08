@@ -54,6 +54,11 @@ their own version numbers, described in the specification.
   its directory, so removing it and redoing the copy of a tree that holds it no
   longer fail.
 
+- `undo` of an operation made with `privilege: elevated` reads the copy of a
+  file of the administrator that the trash of the account keeps: the copy now
+  belongs to the account, with the permission bits of the file, so the account
+  can restore it and nobody else can read it.
+
 ## [0.1.8] - 2026-12-06
 
 ### Added

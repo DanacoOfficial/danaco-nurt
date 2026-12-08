@@ -46,6 +46,12 @@ undo on_conflict: partial
 
 An entry is `partial` when the previous state of some targets could not be kept. `history state: partial` lists such entries, and `undo on_conflict: partial` restores what was kept. Effects outside the file system, such as the start of a service or a push to a remote, are recorded as irreversible and are reported separately. The error `E_LOG_PARTIAL` marks an undo that restored only part of an operation.
 
+## Kinds of files and metadata
+
+Undo and redo restore the kind of an entry and its metadata, not only its content. A file with several hard links gets its content back under the removed name and stays one file with the other names. Permission bits, the account and group of the file, the modification time, extended attributes and the ACL come back as they were. A sparse file keeps its holes. A removed named pipe, socket or device node is moved into the trash and moved back; a change of the content of such a node is not kept (`special_file`). A symbolic link is restored by its target text, also when it dangles, points outside the tree or forms a loop, and a copied or moved tree with links is restored link by link, also across volumes.
+
+An operation with `privilege: elevated` keeps its copies in the trash of the account that asked for it, owned by that account and readable only by it, whoever owned the file. Such an operation is undone with `undo <id> privilege: elevated`.
+
 ## Limits and space
 
 Entries expire when the limits of the trash are exceeded. `log.status` shows the number of entries, the space used, the oldest entry and the active limits. `trash.limits` shows or changes the limits, `trash.pin` protects entries from expiry and `trash.space` reports the space that the trash holds on each volume. `trash.purge` releases entries and the space they hold, and cannot be undone.
