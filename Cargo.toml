@@ -11,7 +11,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/nurt", "crates/nurt-*", "crates/jaq-json", "crates/third_party/*"]
 exclude = ["packaging/windows-installer"]
 
 [workspace.package]
@@ -219,7 +219,7 @@ mime_guess = "2.0.5"
 # The text extraction of pdf-extract is a crate of this workspace, because the
 # release of pdf-extract requires lopdf 0.42 and with it the unmaintained
 # ttf-parser crate.
-pdf-extract = { package = "nurt-pdf-extract", path = "crates/nurt-pdf-extract", version = "0.12.1" }
+pdf-extract = { package = "nurt-pdf-extract", path = "crates/third_party/nurt-pdf-extract", version = "0.12.1" }
 # Without the chrono clock: documents are read, not created with a date.
 lopdf = { version = "0.47.0", default-features = false, features = ["rayon"] }
 adobe-cmap-parser = "0.4.1"

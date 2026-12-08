@@ -183,7 +183,7 @@ producer-header tests/d5/corpus/code/*
 # marker
 producer-header bindings/python/src/nurt/py.typed
 # license
-producer-header crates/nurt-pdf-extract/LICENSE-MIT
+producer-header crates/third_party/nurt-pdf-extract/LICENSE-MIT
 # key
 producer-header packaging/release/*.pem
 # key
@@ -199,7 +199,7 @@ producer-header bindings/dotnet/Danaco.Nurt.sln
 # linker
 producer-header crates/nurt-ffi/nurt.symbols
 # data
-producer-header crates/nurt-pdf-extract/src/glyphlist-extended.txt
+producer-header crates/third_party/nurt-pdf-extract/src/glyphlist-extended.txt
 # data
 producer-header crates/nurt-proc/src/output/error_patterns.txt
 # data
@@ -284,11 +284,11 @@ allow-attribute crates/nurt-sys/tests/d7_static.rs
 # as data by the comment recogniser of the hover command.
 allow-attribute crates/nurt-code/src/commands/hover.rs
 
-# Source of pdf-extract 0.12.1 (MIT license, crates/nurt-pdf-extract/LICENSE-MIT,
+# Source of pdf-extract 0.12.1 (MIT license, crates/third_party/nurt-pdf-extract/LICENSE-MIT,
 # NOTICE), copied because its release requires lopdf 0.42 and with it the
 # unmaintained ttf-parser crate. The files keep the wording and the comments of
 # the upstream project and carry its origin instead of the producer header.
-* crates/nurt-pdf-extract/*
+* crates/third_party/nurt-pdf-extract/*
 
 # Vendored third-party crate kept as published, without the producer header, the
 # style rules of this repository and the other checks.
