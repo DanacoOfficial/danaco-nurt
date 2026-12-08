@@ -192,18 +192,18 @@ struct Tsfn {
 /// A value that is touched only on the thread of the loop.
 struct LoopOnly<T>(T);
 
+#[allow(
+    unsafe_code,
+    reason = "the state is confined to the thread of the loop by construction"
+)]
 // SAFETY: the content is accessed only from tasks that run on the thread of
 // the loop (creation, the drain task, ref and unref).
-#[allow(
-    unsafe_code,
-    reason = "the state is confined to the thread of the loop by construction"
-)]
 unsafe impl<T> Send for LoopOnly<T> {}
-// SAFETY: see the `Send` implementation.
 #[allow(
     unsafe_code,
     reason = "the state is confined to the thread of the loop by construction"
 )]
+// SAFETY: same as for `Send`: the content is accessed only on the thread of the loop.
 unsafe impl<T> Sync for LoopOnly<T> {}
 
 impl Tsfn {
@@ -697,11 +697,11 @@ pub extern "C" fn napi_get_version(env: napi_env, result: *mut u32) -> napi_stat
 /// The version record of `napi_get_node_version`.
 struct NodeVersion(napi_node_version);
 
-// SAFETY: the record is immutable and points to a static string.
 #[allow(
     unsafe_code,
     reason = "an immutable record with a pointer to static text"
 )]
+// SAFETY: the record is immutable and points to a static string.
 unsafe impl Sync for NodeVersion {}
 
 static NODE_VERSION: NodeVersion = NodeVersion(napi_node_version {

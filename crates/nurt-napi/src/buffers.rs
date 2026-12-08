@@ -26,12 +26,12 @@ struct AddonMemory {
     length: usize,
 }
 
-// SAFETY: the add-on guarantees that the memory stays valid and fixed until
-// its finalizer runs, which happens after the buffer was collected.
 #[allow(
     unsafe_code,
     reason = "the add-on owns the memory and keeps it at a fixed address"
 )]
+// SAFETY: the add-on guarantees that the memory stays valid and fixed until
+// its finalizer runs, which happens after the buffer was collected.
 unsafe impl ExternalBytes for AddonMemory {
     fn bytes(&mut self) -> &mut [u8] {
         if self.length == 0 || self.pointer.is_null() {

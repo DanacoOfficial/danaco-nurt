@@ -542,10 +542,9 @@ impl Database {
     reason = "rusqlite marks enabling extension loading unsafe; only the SQL function is enabled"
 )]
 fn enable_extensions(connection: &Connection) -> rusqlite::Result<()> {
-    // SAFETY: the call switches on the SQL function `load_extension` of this
-    // connection; the effects of a loaded library are the responsibility of
-    // the caller of `sql`, who asked for the change, and the report marks
-    // them as unknown and irreversible.
+    // SAFETY: this only enables the SQL function `load_extension` of this connection;
+    // the caller of `sql` asked for the change and owns the effects of a loaded
+    // library, which the report marks as unknown and irreversible.
     unsafe { connection.load_extension_enable() }
 }
 

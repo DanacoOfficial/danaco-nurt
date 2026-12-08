@@ -437,11 +437,9 @@ fn account_quota(source: &[u8]) -> Option<QuotaFigures> {
         dqb_itime: 0,
         dqb_valid: 0,
     };
-    // SAFETY: `special` is a NUL-terminated string that outlives the call,
-    // and `Q_GETQUOTA` writes one `struct if_dqblk`, whose layout
-    // `libc::dqblk` reproduces, into `block`, which outlives the call. The
-    // quota identifier is the user id reinterpreted as `int`, as in the C
-    // interface.
+    // SAFETY: `special` is a NUL-terminated string and `block` a live `libc::dqblk` (the layout
+    // of the `struct if_dqblk` that `Q_GETQUOTA` writes), both outliving the call; the quota id
+    // is the user id reinterpreted as `int`, as in the C interface.
     let result = unsafe {
         libc::quotactl(
             libc::QCMD(libc::Q_GETQUOTA, USRQUOTA),

@@ -353,6 +353,11 @@ mod tests {
         const OK_RESPONSE: &[u8] = br#"{"records":[{"kind":"item","fields":{}}]}"#;
         const ERROR_RESPONSE: &[u8] = br#"{"error":"boom"}"#;
 
+        /// Hands `body` to the host as an owned allocation.
+        ///
+        /// # Safety
+        ///
+        /// `response` and `length` are valid for writes.
         unsafe fn respond(body: &[u8], response: *mut *mut u8, length: *mut usize) {
             let boxed: Box<[u8]> = body.into();
             let size = boxed.len();

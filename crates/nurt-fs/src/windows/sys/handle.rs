@@ -158,8 +158,7 @@ unsafe fn query<T: Default>(file: &File, class: FILE_INFO_BY_HANDLE_CLASS) -> Re
 ///
 /// # Safety
 ///
-/// `T` must be the structure that `class` reads, and `size` must not exceed
-/// the bytes readable at `value`.
+/// `T` is the structure that `class` reads and `size` does not exceed the bytes readable at `value`.
 pub(crate) unsafe fn set_info<T>(
     file: &File,
     class: FILE_INFO_BY_HANDLE_CLASS,

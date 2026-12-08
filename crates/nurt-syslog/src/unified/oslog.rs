@@ -121,10 +121,9 @@ pub struct OsLogItems {
     _store: Retained<OSLogStore>,
 }
 
-// SAFETY: the store and the enumerator are owned by this value only and are
-// used by one thread at a time, the thread that holds the value. Reference
-// counts of Objective-C objects are atomic, so the objects may be released
-// on another thread than the one that created them.
+// SAFETY: the store and the enumerator are owned by this value only and used by one thread
+// at a time, the holder; Objective-C reference counts are atomic, so the objects may be
+// released on a thread other than the one that created them.
 unsafe impl Send for OsLogItems {}
 
 impl Iterator for OsLogItems {

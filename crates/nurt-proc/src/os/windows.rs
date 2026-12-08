@@ -656,10 +656,9 @@ impl Target {
             Signal::Kill => self.terminate(),
             Signal::Terminate | Signal::Interrupt | Signal::Hangup => {
                 let sent = console_has(self.pid) && {
-                    // SAFETY: plain call; the group identifier is the process
-                    // identifier, which names a group only for a process
-                    // created with `CREATE_NEW_PROCESS_GROUP`; otherwise the
-                    // call fails.
+                    // SAFETY: plain call; the group identifier is the process identifier, which
+                    // names a group only for a process created with
+                    // `CREATE_NEW_PROCESS_GROUP`; otherwise the call fails.
                     unsafe { GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, self.pid) != 0 }
                 };
                 if sent {

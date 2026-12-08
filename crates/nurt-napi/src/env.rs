@@ -128,10 +128,10 @@ impl Env {
         reason = "the scope belongs to the calling frame, not to the environment"
     )]
     pub(crate) fn current_scope(&self) -> Option<&mut dyn Scope> {
-        // SAFETY: the pointer was set by `enter` for a frame that is still
-        // running; native code calls back only from inside that frame.
         self.scope
             .get()
+            // SAFETY: the pointer was set by `enter` for a frame that is still
+            // running; native code calls back only from inside that frame.
             .map(|pointer| unsafe { &mut *pointer.as_ptr() })
     }
 
