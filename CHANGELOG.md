@@ -890,6 +890,10 @@ their own version numbers, described in the specification.
   against the state after the newest one, and no longer fails with
   `E_STALE` because the path was restored twice in one transaction. The
   older changes are marked undone with it.
+- `redo` of an `undo` of a move over an existing file on a volume without a
+  trash of its own (`/tmp`, `/dev/shm`) moves the file again instead of
+  failing with `E_EXISTS`: the restore declares the destination as replaced
+  when an earlier step of the same transaction removes it.
 
 ## [0.1.7] - 2026-12-04
 

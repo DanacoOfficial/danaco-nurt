@@ -131,6 +131,14 @@ fn undo_last() -> UndoRequest {
     }
 }
 
+fn redo_last() -> RedoRequest {
+    RedoRequest {
+        undo_entry: None,
+        session: None,
+        program: program(),
+    }
+}
+
 fn steps(count: u32, preview: bool) -> LimitsRequest {
     LimitsRequest {
         steps: Some(StepLimit::Limited(count)),
@@ -1570,6 +1578,34 @@ fn undo_restores_a_rename_over_a_file_on_a_volume_without_a_trash() {
     .unwrap();
     let handle = tx.commit().unwrap();
     assert!(handle.irreversible.iter().all(|entry| entry.path.is_none()));
+    assert!(!env.exists(&from));
+    assert_eq!(env.read(&to), b"a");
+
+    journal.undo(&undo_last()).unwrap();
+    assert_eq!(env.read(&from), b"a");
+    assert_eq!(env.read(&to), b"b");
+}
+
+#[test]
+fn redo_repeats_a_rename_over_a_file_on_a_volume_without_a_trash() {
+    let env = Env::new(&json!({}));
+    env.fs.seed_dir(&path("/scratch")).unwrap();
+    let from = env.seed("/scratch/a.txt", b"a");
+    let to = env.seed("/scratch/b.txt", b"b");
+    let journal = env.trash_with_fallback();
+
+    let mut tx = journal.begin(request("move"));
+    apply_ops(
+        tx.as_mut(),
+        vec![FileOp::rename(from.clone(), to.clone(), true)],
+    )
+    .unwrap();
+    tx.commit().unwrap();
+    journal.undo(&undo_last()).unwrap();
+    assert_eq!(env.read(&from), b"a");
+    assert_eq!(env.read(&to), b"b");
+
+    journal.redo(&redo_last()).unwrap();
     assert!(!env.exists(&from));
     assert_eq!(env.read(&to), b"a");
 
