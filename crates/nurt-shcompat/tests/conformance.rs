@@ -6,7 +6,7 @@
 // Responsibility:   Runs the conformance corpus: scripts with the output that real bash and dash produced.
 // Dependencies:     examples/shell, tests/conformance, tools/shcompat/conformance.py
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runs the conformance corpus of the interpreter.

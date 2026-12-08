@@ -6,7 +6,7 @@
 // Responsibility:   The interactive shell: prompts, line editing, history, completion and job notices.
 // Dependencies:     builtins, completion, history, jobs, prompt, reedline, shell, sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The interactive shell: prompts, line editing, history, completion and job

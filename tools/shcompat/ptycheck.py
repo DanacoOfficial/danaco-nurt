@@ -7,7 +7,7 @@
 # Responsibility:   Runs scenarios of the interactive shell on a terminal and compares the interpreter with bash.
 # Dependencies:     /usr/bin/bash, examples/shell
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Runs scenarios of the interactive shell on a pseudo-terminal.
