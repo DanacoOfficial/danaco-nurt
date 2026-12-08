@@ -74,7 +74,7 @@ their own version numbers, described in the specification.
 
 - Conformance of the bash and sh interpreter (`nurt-shcompat`) with real bash 5
   and dash. A corpus of scripts with the output of the reference shells
-  (`crates/nurt-shcompat/tests/conformance/`, written by
+  (`crates/nurt-shcompat/tests/corpus/`, written by
   `tools/shcompat/conformance.py`) is run by the integration test
   `conformance`. The interpreter now matches bash in these behaviours:
   `cd ""` fails with `null directory`; a bad substitution, a failed

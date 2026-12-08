@@ -4,21 +4,21 @@
 //
 // Module:           nurt-shcompat::tests::conformance
 // Responsibility:   Runs the conformance corpus: scripts with the output that real bash and dash produced.
-// Dependencies:     examples/shell, tests/conformance, tools/shcompat/conformance.py
+// Dependencies:     examples/shell, tests/corpus, tools/shcompat/conformance.py
 // Author:           Danaco Official
 // Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runs the conformance corpus of the interpreter.
 //!
-//! The directory `tests/conformance/<module>/` holds, for every case, the script
+//! The directory `tests/corpus/<module>/` holds, for every case, the script
 //! (`<name>.sh`), the options of the run (`<name>.opts`, optional), the standard
 //! input (`<name>.stdin`, optional) and the result of the reference shell: the
 //! standard output (`.stdout`), the normalised standard error (`.stderr`) and the
 //! exit status (`.status`). The tool `tools/shcompat/conformance.py` writes the
 //! files from real bash 5 and dash, so this test needs neither of them.
 //!
-//! Cases listed in `tests/conformance/KNOWN.txt` (one `module/name: reason` per
+//! Cases listed in `tests/corpus/KNOWN.txt` (one `module/name: reason` per
 //! line) are differences that cannot be reproduced; they are skipped.
 
 #![allow(
@@ -60,7 +60,7 @@ fn shell_path() -> PathBuf {
 fn corpus_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
-        .join("conformance")
+        .join("corpus")
 }
 
 /// Reads the options file of a case into a list of key and value pairs.

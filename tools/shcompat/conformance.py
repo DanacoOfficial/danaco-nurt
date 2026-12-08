@@ -36,7 +36,7 @@ A header line starts with ``===`` and holds the case name and the options:
 Sub-commands:
 
 * ``generate``  runs every case with the reference shell (twice, to reject
-  nondeterministic cases) and writes ``tests/conformance/<module>/<name>.*``
+  nondeterministic cases) and writes ``tests/corpus/<module>/<name>.*``
   (``.sh``, ``.opts``, ``.stdout``, ``.stderr``, ``.status``)
 * ``compare``   runs the stored cases with a built ``shell`` example program
   and prints the differences (the integration test does the same check)
@@ -56,7 +56,7 @@ from dataclasses import dataclass, field
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BUNDLES = os.path.join(ROOT, "tools", "shcompat", "cases")
-CORPUS = os.path.join(ROOT, "crates", "nurt-shcompat", "tests", "conformance")
+CORPUS = os.path.join(ROOT, "crates", "nurt-shcompat", "tests", "corpus")
 TIMEOUT = 20.0
 PATH_VALUE = "/usr/local/bin:/usr/bin:/bin"
 PLACEHOLDER = "/TMP"
