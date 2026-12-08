@@ -75,7 +75,7 @@ fn run(dialect: &str, script: &str) -> Run {
     run_with_input(dialect, script, None)
 }
 
-fn check(dialect: &str, cases: &[(&str, &str)]) {
+fn check(dialect: &str, cases: &[(&str, &str)]) -> bool {
     for (script, expected) in cases {
         let result = run(dialect, script);
         assert_eq!(
@@ -84,6 +84,7 @@ fn check(dialect: &str, cases: &[(&str, &str)]) {
             result.stderr
         );
     }
+    true
 }
 
 #[test]
@@ -116,7 +117,7 @@ fn bash_source_names_the_script_from_its_first_line() {
 
 #[test]
 fn runs_simple_commands_and_expansions() {
-    check(
+    assert!(check(
         "bash",
         &[
             ("echo hello", "hello\n"),
@@ -131,12 +132,12 @@ fn runs_simple_commands_and_expansions() {
             ("echo \"[$(printf 'a\\n\\n')]\"", "[a]\n"),
             ("x=1; echo \"a${x:+b}c\" \"a${y:+b}c\"", "abc ac\n"),
         ],
-    );
+    ));
 }
 
 #[test]
 fn runs_control_flow() {
-    check(
+    assert!(check(
         "bash",
         &[
             ("for i in 1 2 3; do echo $i; done", "1\n2\n3\n"),
@@ -162,12 +163,12 @@ fn runs_control_flow() {
             ),
             ("until [ \"$n\" = aaa ]; do n=${n}a; done; echo $n", "aaa\n"),
         ],
-    );
+    ));
 }
 
 #[test]
 fn runs_functions_and_scopes() {
-    check(
+    assert!(check(
         "bash",
         &[
             ("f() { echo \"$1-$2\"; }; f a b", "a-b\n"),
@@ -181,12 +182,12 @@ fn runs_functions_and_scopes() {
             ("f() { echo $FUNCNAME; }; f", "f\n"),
             ("f() { echo $#; }; f a b c; f", "3\n0\n"),
         ],
-    );
+    ));
 }
 
 #[test]
 fn runs_arrays_and_parameter_operations() {
-    check(
+    assert!(check(
         "bash",
         &[
             (
@@ -214,12 +215,12 @@ fn runs_arrays_and_parameter_operations() {
             ("set -- a b c; shift; echo $1 $#", "b 2\n"),
             ("echo {a,b}{1,2} {1..5}", "a1 a2 b1 b2 1 2 3 4 5\n"),
         ],
-    );
+    ));
 }
 
 #[test]
 fn runs_redirections_and_here_documents() {
-    check(
+    assert!(check(
         "bash",
         &[
             ("cat <<EOF\nline $((1+1))\nEOF", "line 2\n"),
@@ -239,12 +240,12 @@ fn runs_redirections_and_here_documents() {
                 "<a>\n<b>\n",
             ),
         ],
-    );
+    ));
 }
 
 #[test]
 fn runs_builtins() {
-    check(
+    assert!(check(
         "bash",
         &[
             ("printf '%s-%d\\n' a 5", "a-5\n"),
@@ -269,12 +270,12 @@ fn runs_builtins() {
             ("declare -i n=2+3; echo $n", "5\n"),
             ("x=10; let x+=5; echo $x", "15\n"),
         ],
-    );
+    ));
 }
 
 #[test]
 fn runs_pipelines_jobs_and_traps() {
-    check(
+    assert!(check(
         "bash",
         &[
             ("echo a | tr a b", "b\n"),
@@ -290,18 +291,18 @@ fn runs_pipelines_jobs_and_traps() {
                 "caught\nafter\n",
             ),
         ],
-    );
+    ));
 }
 
 #[test]
 fn expands_patterns_in_the_file_system() {
-    check(
+    assert!(check(
         "bash",
         &[(
             "mkdir -p /tmp/nurt-d$$; cd /tmp/nurt-d$$; touch a.txt b.txt c.log; echo *.txt; echo ?.log; echo [ab].txt; cd /; rm -r /tmp/nurt-d$$",
             "a.txt b.txt\nc.log\na.txt b.txt\n",
         )],
-    );
+    ));
 }
 
 #[test]

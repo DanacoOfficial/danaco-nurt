@@ -47,7 +47,7 @@ fn level_value(level: ConfigLevel) -> u32 {
     31 + u32::try_from(rank).unwrap()
 }
 
-fn expect_retention(layers: &[ConfigLayer], trusted: bool, level: ConfigLevel) {
+fn expect_retention(layers: &[ConfigLayer], trusted: bool, level: ConfigLevel) -> bool {
     let resolved = resolve(layers, trusted).unwrap();
     let value = level_value(level);
     let journal = &resolved.config.journal;
@@ -69,6 +69,7 @@ fn expect_retention(layers: &[ConfigLayer], trusted: bool, level: ConfigLevel) {
     for key in ["journal.max_ops", "journal.max_age", "journal.max_size"] {
         assert_eq!(resolved.source(key), level, "{key}");
     }
+    true
 }
 
 #[test]
@@ -79,9 +80,9 @@ fn each_level_overrides_all_lower_levels_in_three_dimensions() {
             .iter()
             .map(|level| retention_layer(*level, level_value(*level)))
             .collect();
-        expect_retention(&layers, true, levels[top]);
+        assert!(expect_retention(&layers, true, levels[top]));
         let reversed: Vec<ConfigLayer> = layers.iter().rev().cloned().collect();
-        expect_retention(&reversed, true, levels[top]);
+        assert!(expect_retention(&reversed, true, levels[top]));
     }
 }
 

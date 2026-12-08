@@ -63,15 +63,16 @@ fn error_of(input: &str, context: &TranslateContext<'_>) -> nurt_contracts::erro
         .expect_err("an error")
 }
 
-fn check(cases: &[(&str, &str)]) {
+fn check(cases: &[(&str, &str)]) -> bool {
     for (input, expected) in cases {
         assert_eq!(translated(input, &SCRIPT), *expected, "{input}");
     }
+    true
 }
 
 #[test]
 fn conditions_translate() {
-    check(&[
+    assert!(check(&[
         (
             "if [ -f /srv/a ]; then rm /srv/a; fi",
             "when exists(\"/srv/a\") and ((info \"/srv/a\" |> first 1)).type == \"file\" {\n    remove \"/srv/a\" on_missing: error\n}",
@@ -104,12 +105,12 @@ fn conditions_translate() {
             "case \"$1\" in\n  rel-*) mkdir -p /srv/rel;;\nesac",
             "params {\n    arg1: text\n}\nwhen @arg1 ~ /^rel-.*$/ {\n    create \"/srv/rel\" type: directory\n}",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn shell_variables_of_a_run_are_read_in_conditions() {
-    check(&[
+    assert!(check(&[
         (
             "if [ $? -ne 0 ]; then rm /srv/a; fi",
             "when exit_code != 0 {\n    remove \"/srv/a\" on_missing: error\n}",
@@ -122,12 +123,12 @@ fn shell_variables_of_a_run_are_read_in_conditions() {
             "if [ $SECONDS -gt 60 ]; then rm /srv/a; fi",
             "when to_int(elapsed() / 1s) > 60 {\n    remove \"/srv/a\" on_missing: error\n}",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn alternative_translate() {
-    check(&[
+    assert!(check(&[
         (
             "test -f /srv/app/.env || cp /srv/app/.env.example /srv/app/.env",
             "when not (exists \"/srv/app/.env\" and ((info \"/srv/app/.env\" |> first 1)).type == \"file\") {\n    copy \"/srv/app/.env.example\" to: \"/srv/app/.env\" preserve: false\n}",
@@ -137,12 +138,12 @@ fn alternative_translate() {
             "[ -d /srv/out ] && rm -rf /srv/out",
             "when exists(\"/srv/out\") and ((info \"/srv/out\" |> first 1)).type == \"directory\" {\n    remove \"/srv/out\"\n}",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn loops_translate() {
-    check(&[
+    assert!(check(&[
         (
             "for f in /srv/in/*.csv; do gzip \"$f\"; done",
             "each (find \"/srv/in\" glob: \"*.csv\" depth: 1 hidden: false) as f {\n    compress @f.path keep: false\n}",
@@ -171,12 +172,12 @@ fn loops_translate() {
             "for f in \"$@\"; do rm -f \"$f\"; done",
             "params {\n    args: list<text> = []\n}\neach @args as f {\n    remove @f\n}",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn functions_translate() {
-    check(&[
+    assert!(check(&[
         (
             "rotate() {\n  find \"$1\" -name \"*.log\" -delete\n}\nrotate /var/log/app1\nrotate /var/log/app2",
             "define rotate(arg1: path) {\n    find @arg1 glob: \"**/*.log\" type: any\n    |> remove\n}\nrotate \"/var/log/app1\"\nrotate \"/var/log/app2\"",
@@ -185,12 +186,12 @@ fn functions_translate() {
             "function clean {\n  rm -rf \"$1\"\n}\nclean /srv/tmp",
             "define clean(arg1: path) {\n    remove @arg1\n}\nclean \"/srv/tmp\"",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn params_translate() {
-    check(&[
+    assert!(check(&[
         (
             "dir=\"$1\"\nkeep=${2:-7}\nrm -rf \"$dir\"",
             "params {\n    dir: path\n    keep: text = \"7\"\n}\nremove @dir",
@@ -207,12 +208,12 @@ fn params_translate() {
             "while getopts \"d:v\" opt; do\n  case $opt in\n    d) dir=$OPTARG;;\n    v) verbose=1;;\n  esac\ndone\nrm -rf \"$dir\"",
             "params {\n    dir: text\n    verbose: bool = false\n}\nremove @dir",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn steps_translate() {
-    check(&[
+    assert!(check(&[
         (
             "mkdir -p /srv/out && cp -a /srv/in/data.csv /srv/out/",
             "steps {\n    create \"/srv/out\" type: directory\n    copy \"/srv/in/data.csv\" into: \"/srv/out\"\n}",
@@ -222,12 +223,12 @@ fn steps_translate() {
             "steps {\n    run [\"make\"] cwd: \"/srv/app\"\n    run [\"make\", \"install\"] cwd: \"/srv/app\"\n}",
         ),
         ("cd /srv/app && make", "run [\"make\"] cwd: \"/srv/app\""),
-    ]);
+    ]));
 }
 
 #[test]
 fn fifo_translate() {
-    check(&[
+    assert!(check(&[
         (
             "mkfifo -m 0660 /srv/run/q",
             "create \"/srv/run/q\" type: fifo mode: \"0660\"",
@@ -241,12 +242,12 @@ fn fifo_translate() {
             "mknod /srv/dev/loop9 b 7 9",
             "create \"/srv/dev/loop9\" type: device kind: block major: 7 minor: 9",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn accounts_translate() {
-    check(&[
+    assert!(check(&[
         (
             "useradd -m -s /bin/bash -G docker,wheel -c \"Deploy\" deploy",
             "accounts.create name: \"deploy\" shell: \"/bin/bash\" comment: \"Deploy\" groups: [\"docker\", \"wheel\"] create_home: true",
@@ -289,23 +290,23 @@ fn accounts_translate() {
             "sudo useradd -m eve",
             "accounts.create name: \"eve\" create_home: true privilege: elevated",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn mounts_translate() {
-    check(&[
+    assert!(check(&[
         (
             "mount -t ext4 -o noatime,ro /dev/sdb1 /srv/data",
             "mount device: \"/dev/sdb1\" target: \"/srv/data\" type: \"ext4\" options: [\"noatime\", \"ro\"]",
         ),
         ("umount /srv/data", "unmount target: \"/srv/data\""),
-    ]);
+    ]));
 }
 
 #[test]
 fn kernel_translate() {
-    check(&[
+    assert!(check(&[
         (
             "sysctl -w net.ipv4.ip_forward=1",
             "sysctl.set key: \"net.ipv4.ip_forward\" value: \"1\"",
@@ -313,12 +314,12 @@ fn kernel_translate() {
         ("modprobe overlay", "modules.load name: \"overlay\""),
         ("modprobe -r nfs", "modules.unload name: \"nfs\""),
         ("rmmod nfs", "modules.unload name: \"nfs\""),
-    ]);
+    ]));
 }
 
 #[test]
 fn firewall_translate() {
-    check(&[
+    assert!(check(&[
         (
             "ufw allow 443/tcp",
             "firewall.allow port: 443 protocol: \"tcp\"",
@@ -340,12 +341,12 @@ fn firewall_translate() {
             "iptables -A INPUT -p tcp --dport 80 -j ACCEPT",
             "firewall.allow port: 80 protocol: \"tcp\" direction: \"in\"",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn network_translate() {
-    check(&[
+    assert!(check(&[
         (
             "ip route add 10.1.0.0/16 via 198.51.100.1 dev eth0 metric 100",
             "network.route_add destination: \"10.1.0.0/16\" gateway: \"198.51.100.1\" interface: \"eth0\" metric: 100",
@@ -358,12 +359,12 @@ fn network_translate() {
             "resolvectl dns eth0 1.1.1.1 9.9.9.9",
             "network.dns_set interface: \"eth0\" servers: [\"1.1.1.1\", \"9.9.9.9\"]",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn clock_translate() {
-    check(&[
+    assert!(check(&[
         (
             "timedatectl set-timezone Europe/Warsaw",
             "clock.timezone_set \"Europe/Warsaw\"",
@@ -372,24 +373,24 @@ fn clock_translate() {
             "date -s \"2026-11-27 10:00:00\"",
             "clock.set \"2026-11-27 10:00:00\"",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn power_translate() {
-    check(&[
+    assert!(check(&[
         (
             "shutdown -r +5 \"maintenance\"",
             "power.restart delay: 5m message: \"maintenance\"",
         ),
         ("reboot", "power.restart"),
         ("poweroff", "power.shutdown"),
-    ]);
+    ]));
 }
 
 #[test]
 fn disks_translate() {
-    check(&[
+    assert!(check(&[
         (
             "parted -s /dev/sdb rm 2",
             "disks.partition device: \"/dev/sdb\" action: \"delete\" number: 2",
@@ -398,12 +399,12 @@ fn disks_translate() {
             "mkfs.ext4 -L data /dev/sdb1",
             "disks.format device: \"/dev/sdb1\" fs: \"ext4\" label: \"data\"",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn complex_firewall_rules_run_as_programs() {
-    check(&[
+    assert!(check(&[
         (
             "iptables -t nat -A PREROUTING -p tcp --dport 80 -j DNAT --to 198.51.100.2",
             "run [\n  \"iptables\",\n  \"-t\",\n  \"nat\",\n  \"-A\",\n  \"PREROUTING\",\n  \"-p\",\n  \"tcp\",\n  \"--dport\",\n  \"80\",\n  \"-j\",\n  \"DNAT\",\n  \"--to\",\n  \"198.51.100.2\"\n] cwd: \"/\"",
@@ -412,20 +413,20 @@ fn complex_firewall_rules_run_as_programs() {
             "sudo nft add table inet filter",
             "run [\"nft\", \"add\", \"table\", \"inet\", \"filter\"] cwd: \"/\" privilege: elevated",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn sql_translate() {
-    check(&[(
+    assert!(check(&[(
         "sqlite3 /srv/app.db \"DELETE FROM t\"",
         "sql \"/srv/app.db\" \"DELETE FROM t\"",
-    )]);
+    )]));
 }
 
 #[test]
 fn counting_the_matches_of_grep_o_with_sort_and_uniq_translates() {
-    check(&[
+    assert!(check(&[
         (
             "grep -o 'ab.' /srv/words.txt",
             "search /ab./ \"/srv/words.txt\" only_matching: true",
@@ -446,7 +447,7 @@ fn counting_the_matches_of_grep_o_with_sort_and_uniq_translates() {
             "grep -o 'ab.' /srv/words.txt | sort | uniq -c | sort -n | head -n 3",
             "search /ab./ \"/srv/words.txt\" only_matching: true\n|> sort text\n|> group by: text\n|> sort count\n|> first 3",
         ),
-    ]);
+    ]));
 }
 
 #[test]

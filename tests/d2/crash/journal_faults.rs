@@ -129,7 +129,7 @@ fn verdict(case: Case, label: &str, run: &FaultRun) -> Option<String> {
         .map(|violation| format!("{label}: {violation}"))
 }
 
-fn assert_no_failures(failures: &[String], runs: usize) {
+fn assert_no_failures(failures: &[String], runs: usize) -> bool {
     assert!(
         failures.is_empty(),
         "{} of {runs} runs failed:\n{}",
@@ -141,6 +141,7 @@ fn assert_no_failures(failures: &[String], runs: usize) {
             .collect::<Vec<_>>()
             .join("\n")
     );
+    true
 }
 
 #[test]
@@ -186,7 +187,7 @@ fn enospc_at_every_step_never_fails_the_operation_because_of_the_journal() {
             }
         }
     }
-    assert_no_failures(&failures, runs);
+    assert!(assert_no_failures(&failures, runs));
 }
 
 #[test]

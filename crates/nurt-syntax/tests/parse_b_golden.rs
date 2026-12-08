@@ -146,9 +146,10 @@ fn assert_same_as_word_notation_tree(name: &str, actual: &Value) {
 
 /// Checks that a variant B program has the tree and the hash of its word
 /// notation counterpart.
-fn assert_same_as_word_notation(path: &Path) {
+fn assert_same_as_word_notation(path: &Path) -> bool {
     let (_, actual) = parse_b(path);
     assert_same_as_word_notation_tree(&stem(path), &actual);
+    true
 }
 
 /// A span as `[line, column, end_line, end_column]`.
@@ -191,7 +192,7 @@ fn spanned_children<'a>(node: &'a Value, children: &mut Vec<&'a Value>) {
 
 /// Checks that every span lies within the span of its nearest spanned
 /// ancestor and that sibling spans follow each other without overlap.
-fn assert_spans_nested(node: &Value, outer: Option<(Position, Position)>, context: &str) {
+fn assert_spans_nested(node: &Value, outer: Option<(Position, Position)>, context: &str) -> bool {
     let own = span_of(node);
     if let (Some((start, end)), Some((outer_start, outer_end))) = (own, outer) {
         assert!(
@@ -219,6 +220,7 @@ fn assert_spans_nested(node: &Value, outer: Option<(Position, Position)>, contex
         previous_end = child_span.map(|(_, end)| end);
         assert_spans_nested(child, own.or(outer), context);
     }
+    true
 }
 
 /// Returns the character at a 1-based line and column of `text`.
@@ -233,7 +235,7 @@ fn char_at(text: &str, (line, column): Position) -> Option<char> {
 
 /// Checks that every stage span of a variant B program starts with the
 /// command name and ends with the closing parenthesis.
-fn assert_stage_spans_cover_parentheses(text: &str, node: &Value, context: &str) {
+fn assert_stage_spans_cover_parentheses(text: &str, node: &Value, context: &str) -> bool {
     match node {
         Value::Object(members) => {
             if members.get("t").and_then(Value::as_str) == Some("stage") {
@@ -261,6 +263,7 @@ fn assert_stage_spans_cover_parentheses(text: &str, node: &Value, context: &str)
         }
         _ => {}
     }
+    true
 }
 
 #[test]
@@ -309,7 +312,7 @@ fn example_programs_match_word_notation_trees_and_hashes() {
 #[test]
 fn extra_programs_match_word_notation_trees_and_hashes() {
     for path in &programs("extra-") {
-        assert_same_as_word_notation(path);
+        assert!(assert_same_as_word_notation(path));
     }
 }
 
@@ -350,8 +353,8 @@ fn golden_trees_have_nested_and_ordered_spans() {
     for path in &programs("") {
         let (text, tree) = parse_b(path);
         let name = stem(path);
-        assert_spans_nested(&tree, None, &name);
-        assert_stage_spans_cover_parentheses(&text, &tree, &name);
+        assert!(assert_spans_nested(&tree, None, &name));
+        assert!(assert_stage_spans_cover_parentheses(&text, &tree, &name));
     }
 }
 

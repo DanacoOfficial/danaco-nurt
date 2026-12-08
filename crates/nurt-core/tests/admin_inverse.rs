@@ -46,13 +46,14 @@ fn programs(kind: &str, changes: &[Change], markers: &[IrreversibleEntry]) -> Ve
     }
 }
 
-fn binds(text: &str, os: Os) {
+fn binds(text: &str, os: Os) -> bool {
     let catalog = Catalog::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../catalog"))
         .expect("catalog");
     let document = parse(text, SyntaxVariant::A, &ParseOptions::default())
         .unwrap_or_else(|error| panic!("`{text}` does not parse: {error}"));
     bind(&document, &catalog, &BindContext::new(os))
         .unwrap_or_else(|error| panic!("`{text}` does not bind: {error}"));
+    true
 }
 
 #[test]
@@ -76,7 +77,7 @@ fn firewall_inverses_bind() {
         &[marker("firewall:nftables:nurt_x")],
     );
     for text in allow.iter().chain(&removed) {
-        binds(text, Os::Linux);
+        assert!(binds(text, Os::Linux));
     }
 }
 

@@ -141,7 +141,7 @@ fn mutate(text: &mut Vec<char>, sequence: &mut Sequence) {
     }
 }
 
-fn check(input: &str) {
+fn check(input: &str) -> bool {
     let outcome = catch_unwind(AssertUnwindSafe(|| {
         parse(input, Variant::B, &ParseOptions::default())
     }));
@@ -154,6 +154,7 @@ fn check(input: &str) {
             .unwrap_or_else(|error| panic!("{input:?}: tree does not decode: {error}"));
         assert_eq!(decoded, document, "{input:?}");
     }
+    true
 }
 
 #[test]
@@ -179,7 +180,7 @@ fn mutated_golden_programs_never_panic() {
 fn every_prefix_of_golden_programs_is_handled() {
     for program in golden_programs() {
         for end in 0..=program.len() {
-            check(&program[..end].iter().collect::<String>());
+            assert!(check(&program[..end].iter().collect::<String>()));
         }
     }
 }

@@ -68,12 +68,13 @@ fn shape(document: &AstDocument) -> serde_json::Value {
     strip_for_hash(&serde_json::to_value(document).expect("tree serializes"))
 }
 
-fn same_tree(left: &str, right: &str) {
+fn same_tree(left: &str, right: &str) -> bool {
     assert_eq!(
         shape(&document(left)),
         shape(&document(right)),
         "{left:?} vs {right:?}"
     );
+    true
 }
 
 fn span(line: u32, column: u32, end_line: u32, end_column: u32) -> Option<Span> {
@@ -89,16 +90,17 @@ fn without_span(expr: &Expr) -> serde_json::Value {
     strip_for_hash(&serde_json::to_value(expr).expect("expression serializes"))
 }
 
-fn assert_positional(error: &SyntaxError) {
+fn assert_positional(error: &SyntaxError) -> bool {
     assert_eq!(
         error.problem.as_deref(),
         Some(POSITIONAL_PROBLEM),
         "{error:?}"
     );
     assert!(error.message.starts_with(POSITIONAL_MESSAGE), "{error:?}");
+    true
 }
 
-fn assert_syntax_error(error: &SyntaxError, line: u32, column: u32) {
+fn assert_syntax_error(error: &SyntaxError, line: u32, column: u32) -> bool {
     assert_eq!(error.code, ErrorCode::Syntax, "{error:?}");
     let at = error.at.as_ref().expect("error has a position");
     assert_eq!(
@@ -107,6 +109,7 @@ fn assert_syntax_error(error: &SyntaxError, line: u32, column: u32) {
         "{error:?}"
     );
     assert_eq!(error.help.as_deref(), Some(SYNTAX_HELP), "{error:?}");
+    true
 }
 
 mod stages {
@@ -139,15 +142,15 @@ mod stages {
     #[test]
     fn keyword_in_command_position_is_rejected() {
         let error = error(r#"in path="/a""#);
-        assert_syntax_error(&error, 1, 1);
+        assert!(assert_syntax_error(&error, 1, 1));
     }
 
     #[test]
     fn stages_continue_on_the_next_line_after_a_pipe() {
-        same_tree(
+        assert!(same_tree(
             "find path=\"/a\" glob=\"*.go\"\n|> first count=20",
             "find path=\"/a\" glob=\"*.go\" |> first count=20",
-        );
+        ));
     }
 }
 
@@ -173,19 +176,19 @@ mod assignments {
 
     #[test]
     fn space_around_equals_is_accepted() {
-        same_tree(
+        assert!(same_tree(
             r#"find path = "/a" glob ="*""#,
             r#"find path="/a" glob="*""#,
-        );
-        same_tree(r#"find path= "/a""#, r#"find path="/a""#);
+        ));
+        assert!(same_tree(r#"find path= "/a""#, r#"find path="/a""#));
     }
 
     #[test]
     fn line_break_after_equals_is_ignored() {
-        same_tree(
+        assert!(same_tree(
             "find path=\n    \"/a\" glob=\"*.go\"",
             r#"find path="/a" glob="*.go""#,
-        );
+        ));
     }
 
     #[test]
@@ -310,8 +313,8 @@ mod values {
     #[test]
     fn minus_after_a_space_starts_a_positional_argument() {
         let error = error("first count=20 -1");
-        assert_syntax_error(&error, 1, 16);
-        assert_positional(&error);
+        assert!(assert_syntax_error(&error, 1, 16));
+        assert!(assert_positional(&error));
     }
 
     #[test]
@@ -360,15 +363,15 @@ mod positional {
     #[test]
     fn value_without_a_name_after_assignments_is_rejected() {
         let error = error(r#"find path="/a" "*.go""#);
-        assert_syntax_error(&error, 1, 16);
-        assert_positional(&error);
+        assert!(assert_syntax_error(&error, 1, 16));
+        assert!(assert_positional(&error));
     }
 
     #[test]
     fn bare_word_after_a_complete_value_is_rejected() {
         let error = error(r#"sort by=size desc"#);
-        assert_syntax_error(&error, 1, 14);
-        assert_positional(&error);
+        assert!(assert_syntax_error(&error, 1, 14));
+        assert!(assert_positional(&error));
     }
 
     #[test]
@@ -386,7 +389,7 @@ mod positional {
     #[test]
     fn comma_between_arguments_is_rejected() {
         let error = error(r#"find path="/a", glob="*""#);
-        assert_syntax_error(&error, 1, 15);
+        assert!(assert_syntax_error(&error, 1, 15));
     }
 }
 
@@ -479,15 +482,15 @@ mod sub_pipelines {
     #[test]
     fn stages_inside_a_sub_pipeline_use_variant_c() {
         let error = error(r#"@x |> verify check=(run ["go"] |> count)"#);
-        assert_positional(&error);
+        assert!(assert_positional(&error));
     }
 
     #[test]
     fn sub_pipeline_spans_lines() {
-        same_tree(
+        assert!(same_tree(
             "@x |> verify check=(\n  run command=[\"go\"]\n  |> assert exit_code=0\n)",
             r#"@x |> verify check=(run command=["go"] |> assert exit_code=0)"#,
-        );
+        ));
     }
 }
 

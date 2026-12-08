@@ -53,15 +53,16 @@ fn error_of(input: &str) -> Error {
         .expect_err("an error")
 }
 
-fn check(cases: &[(&str, &str)]) {
+fn check(cases: &[(&str, &str)]) -> bool {
     for (input, expected) in cases {
         assert_eq!(translated(input), *expected, "{input}");
     }
+    true
 }
 
 #[test]
 fn conditions_translate() {
-    check(&[
+    assert!(check(&[
         (
             "if (Test-Path C:\\build) {\n    Remove-Item -Path C:\\build\\out -Recurse\n}",
             "when exists(\"C:/build\") {\n    remove \"C:/build/out\"\n}",
@@ -74,7 +75,7 @@ fn conditions_translate() {
             "if ($n -gt 1 -and $n -lt 5) { exit 1 } elseif ($n -eq 7) { exit 2 }",
             "when @n > 1 and @n < 5 {\n    exit 1\n} otherwise when @n == 7 {\n    exit 2\n}",
         ),
-    ]);
+    ]));
 }
 
 #[test]
@@ -94,7 +95,7 @@ fn do_while_repeats_until_the_condition_fails() {
 
 #[test]
 fn loops_translate() {
-    check(&[
+    assert!(check(&[
         (
             "foreach ($i in 1..3) { Remove-Item -Path C:\\build\\out -Recurse }",
             "each 1..3 as i {\n    remove \"C:/build/out\"\n}",
@@ -115,20 +116,20 @@ fn loops_translate() {
             "do { Remove-Item -Path C:\\build\\out -Recurse } until ($LASTEXITCODE -eq 0)",
             "repeat until: exit_code == 0 {\n    remove \"C:/build/out\"\n}",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn switch_translates_to_a_chain_of_conditions() {
-    check(&[(
+    assert!(check(&[(
         "switch ($mode) {\n    'a' { exit 1 }\n    'b' { exit 2 }\n    default { exit 3 }\n}",
         "when @mode == \"a\" {\n    exit 1\n} otherwise when @mode == \"b\" {\n    exit 2\n} otherwise {\n    exit 3\n}",
-    )]);
+    )]));
 }
 
 #[test]
 fn errors_and_cleanup_translate() {
-    check(&[
+    assert!(check(&[
         (
             "try { Remove-Item -Path C:\\build\\out -Recurse } catch { exit 2 } finally { Remove-Item -Path C:\\build\\lock -Recurse }",
             "try {\n    remove \"C:/build/out\"\n} on_error as e {\n    exit 2\n} finally {\n    remove \"C:/build/lock\"\n}",
@@ -138,20 +139,20 @@ fn errors_and_cleanup_translate() {
             "try {\n    exit 1\n} on_error as e {\n    exit 2\n}",
         ),
         ("trap { exit 1 }", "on_exit {\n    exit 1\n}"),
-    ]);
+    ]));
 }
 
 #[test]
 fn an_empty_catch_holds_a_statement_that_does_nothing() {
-    check(&[(
+    assert!(check(&[(
         "try { exit 1 } catch { }",
         "try {\n    exit 1\n} on_error as e {\n    evaluate null\n}",
-    )]);
+    )]));
 }
 
 #[test]
 fn functions_return_and_exit_translate() {
-    check(&[
+    assert!(check(&[
         (
             "function Clean-Up($dir, [int]$keep = 7) { return $keep }",
             "define clean_up(dir: text, keep: int = 7) {\n    return @keep\n}",
@@ -162,12 +163,12 @@ fn functions_return_and_exit_translate() {
         ),
         ("exit 3", "exit 3"),
         ("exit $LASTEXITCODE", "exit exit_code"),
-    ]);
+    ]));
 }
 
 #[test]
 fn files_and_text_translate() {
-    check(&[
+    assert!(check(&[
         (
             "Import-Module C:\\lib\\tools.psm1",
             "import \"C:/lib/tools.nurt\"",
@@ -180,7 +181,7 @@ fn files_and_text_translate() {
             "iex \"Remove-Item -Path C:\\build\\out -Recurse\"",
             "remove \"C:/build/out\"",
         ),
-    ]);
+    ]));
 }
 
 #[test]
@@ -194,7 +195,10 @@ fn invoke_expression_of_a_text_built_at_run_time_is_refused() {
 
 #[test]
 fn dot_sourcing_translates() {
-    check(&[(". C:\\lib\\tools.ps1", "import \"C:/lib/tools.nurt\"")]);
+    assert!(check(&[(
+        ". C:\\lib\\tools.ps1",
+        "import \"C:/lib/tools.nurt\""
+    )]));
 }
 
 #[test]

@@ -35,15 +35,20 @@ fn windows() -> PathContext {
     PathContext::new(Os::Windows).with_home("C:/Users/user")
 }
 
-fn check(context: &PathContext, rule: fn(&PathContext, &str) -> bool, cases: &[(&str, bool)]) {
+fn check(
+    context: &PathContext,
+    rule: fn(&PathContext, &str) -> bool,
+    cases: &[(&str, bool)],
+) -> bool {
     for (path, expected) in cases {
         assert_eq!(rule(context, path), *expected, "{:?} {path}", context.os());
     }
+    true
 }
 
 #[test]
 fn linux_system_directories() {
-    check(
+    assert!(check(
         &linux(),
         PathContext::is_system_path,
         &[
@@ -68,12 +73,12 @@ fn linux_system_directories() {
             ("/System/Library", false),
             ("/", false),
         ],
-    );
+    ));
 }
 
 #[test]
 fn macos_system_directories() {
-    check(
+    assert!(check(
         &macos(),
         PathContext::is_system_path,
         &[
@@ -89,12 +94,12 @@ fn macos_system_directories() {
             ("/Applications/App.app", false),
             ("/boot", false),
         ],
-    );
+    ));
 }
 
 #[test]
 fn windows_system_directories() {
-    check(
+    assert!(check(
         &windows(),
         PathContext::is_system_path,
         &[
@@ -109,12 +114,12 @@ fn windows_system_directories() {
             ("D:/Windows/System32", false),
             ("/etc/hosts", false),
         ],
-    );
+    ));
 }
 
 #[test]
 fn linux_home_configuration() {
-    check(
+    assert!(check(
         &linux(),
         PathContext::is_home_config,
         &[
@@ -133,12 +138,12 @@ fn linux_home_configuration() {
             ("/home/user", false),
             ("/home/username/.ssh", false),
         ],
-    );
+    ));
 }
 
 #[test]
 fn macos_home_configuration() {
-    check(
+    assert!(check(
         &macos(),
         PathContext::is_home_config,
         &[
@@ -149,12 +154,12 @@ fn macos_home_configuration() {
             ("/Users/user/Library/Caches/x", false),
             ("/Library/Preferences/x.plist", false),
         ],
-    );
+    ));
 }
 
 #[test]
 fn windows_home_configuration() {
-    check(
+    assert!(check(
         &windows(),
         PathContext::is_home_config,
         &[
@@ -166,9 +171,9 @@ fn windows_home_configuration() {
             ("C:/Users/user/Documents/report.docx", false),
             ("C:/Users/other/AppData/Roaming/x", false),
         ],
-    );
+    ));
     let relocated = windows().with_app_data("D:\\Profiles\\user\\Roaming\\");
-    check(
+    assert!(check(
         &relocated,
         PathContext::is_home_config,
         &[
@@ -176,7 +181,7 @@ fn windows_home_configuration() {
             ("d:/profiles/user/roaming", true),
             ("D:/Profiles/user/Local", false),
         ],
-    );
+    ));
 }
 
 #[test]

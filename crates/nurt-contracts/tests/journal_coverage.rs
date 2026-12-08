@@ -284,12 +284,13 @@ fn coverage_rule_violations(row: &Row) -> Vec<&'static str> {
         .collect()
 }
 
-fn fail_on(problems: &[String]) {
+fn fail_on(problems: &[String]) -> bool {
     assert!(
         problems.is_empty(),
         "journal coverage problems:\n{}",
         problems.join("\n")
     );
+    true
 }
 
 #[test]
@@ -423,7 +424,7 @@ fn every_journaled_catalog_command_and_action_has_a_row() {
             }
         }
     }
-    fail_on(&problems);
+    assert!(fail_on(&problems));
 }
 
 #[test]
@@ -447,7 +448,7 @@ fn every_row_names_a_catalog_command() {
             ));
         }
     }
-    fail_on(&problems);
+    assert!(fail_on(&problems));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

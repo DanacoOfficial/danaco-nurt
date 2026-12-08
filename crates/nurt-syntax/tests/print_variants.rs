@@ -141,7 +141,7 @@ fn hash_form(document: &AstDocument) -> serde_json::Value {
     strip_for_hash(&serde_json::to_value(document).expect("tree serializes"))
 }
 
-fn check_texts(documents: &[AstDocument], variant: Variant, expected: &[&str]) {
+fn check_texts(documents: &[AstDocument], variant: Variant, expected: &[&str]) -> bool {
     assert_eq!(documents.len(), expected.len());
     let mismatches: Vec<String> = documents
         .iter()
@@ -154,19 +154,20 @@ fn check_texts(documents: &[AstDocument], variant: Variant, expected: &[&str]) {
         })
         .collect();
     assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+    true
 }
 
 #[test]
 fn prints_the_reference_tasks_in_variant_b() {
-    check_texts(&a_trees(), Variant::B, &B_TEXTS);
+    assert!(check_texts(&a_trees(), Variant::B, &B_TEXTS));
 }
 
 #[test]
 fn prints_the_reference_tasks_in_variant_c() {
-    check_texts(&c_trees(), Variant::C, &C_TEXTS);
+    assert!(check_texts(&c_trees(), Variant::C, &C_TEXTS));
 }
 
-fn check_read_back(documents: &[AstDocument], variant: Variant, texts: &[&str]) {
+fn check_read_back(documents: &[AstDocument], variant: Variant, texts: &[&str]) -> bool {
     assert_eq!(documents.len(), texts.len());
     for (index, (document, text)) in documents.iter().zip(texts).enumerate() {
         let parsed = parse::parse(text, variant, &ParseOptions::default())
@@ -179,16 +180,17 @@ fn check_read_back(documents: &[AstDocument], variant: Variant, texts: &[&str]) 
         );
         assert_eq!(print::print(&parsed, variant), *text, "task {}", index + 1);
     }
+    true
 }
 
 #[test]
 fn variant_b_texts_read_back_as_the_reference_trees() {
-    check_read_back(&a_trees(), Variant::B, &B_TEXTS);
+    assert!(check_read_back(&a_trees(), Variant::B, &B_TEXTS));
 }
 
 #[test]
 fn variant_c_texts_read_back_as_the_reference_trees() {
-    check_read_back(&c_trees(), Variant::C, &C_TEXTS);
+    assert!(check_read_back(&c_trees(), Variant::C, &C_TEXTS));
 }
 
 #[test]

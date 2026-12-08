@@ -51,7 +51,7 @@ fn date(text: &str) -> Value {
     })
 }
 
-fn check_numbers(syntax: Syntax, cases: &[(&str, Option<Value>)]) {
+fn check_numbers(syntax: Syntax, cases: &[(&str, Option<Value>)]) -> bool {
     for (lexeme, expected) in cases {
         assert_eq!(
             &parse_number(lexeme, syntax),
@@ -59,11 +59,12 @@ fn check_numbers(syntax: Syntax, cases: &[(&str, Option<Value>)]) {
             "{lexeme} in {syntax:?}"
         );
     }
+    true
 }
 
 #[test]
 fn json_numbers_keep_lexemes_that_binary_form_changes() {
-    check_numbers(
+    assert!(check_numbers(
         Syntax::Json,
         &[
             ("0", Some(Value::Int(0))),
@@ -83,12 +84,12 @@ fn json_numbers_keep_lexemes_that_binary_form_changes() {
             ("1e++5", None),
             ("0x10", None),
         ],
-    );
+    ));
 }
 
 #[test]
 fn toml_numbers_accept_prefixes_and_underscores() {
-    check_numbers(
+    assert!(check_numbers(
         Syntax::Toml,
         &[
             ("0x1F", Some(Value::Int(31))),
@@ -107,12 +108,12 @@ fn toml_numbers_accept_prefixes_and_underscores() {
             ("01", None),
             ("1._5", None),
         ],
-    );
+    ));
 }
 
 #[test]
 fn yaml_numbers_follow_the_schema_version() {
-    check_numbers(
+    assert!(check_numbers(
         Syntax::Yaml12,
         &[
             ("0o17", Some(Value::Int(15))),
@@ -124,8 +125,8 @@ fn yaml_numbers_follow_the_schema_version() {
             (".nan", Some(decimal(".nan"))),
             ("yes", None),
         ],
-    );
-    check_numbers(
+    ));
+    assert!(check_numbers(
         Syntax::Yaml11,
         &[
             ("1:30", Some(Value::Int(90))),
@@ -136,8 +137,8 @@ fn yaml_numbers_follow_the_schema_version() {
             ("190:20:30.15", Some(decimal("190:20:30.15"))),
             ("2.5", Some(Value::Number(2.5))),
         ],
-    );
-    check_numbers(Syntax::Untyped, &[("1", None)]);
+    ));
+    assert!(check_numbers(Syntax::Untyped, &[("1", None)]));
 }
 
 #[test]

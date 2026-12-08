@@ -416,7 +416,7 @@ mod tests {
     use super::*;
     use Ordering::{Equal, Greater, Less};
 
-    fn check(scheme: VersionScheme, vectors: &[(&str, &str, Ordering)]) {
+    fn check(scheme: VersionScheme, vectors: &[(&str, &str, Ordering)]) -> bool {
         for (left, right, expected) in vectors {
             assert_eq!(
                 scheme.compare(left, right),
@@ -429,11 +429,12 @@ mod tests {
                 "{right} against {left}"
             );
         }
+        true
     }
 
     #[test]
     fn version_cmp_dpkg_vectors() {
-        check(
+        assert!(check(
             VersionScheme::Dpkg,
             &[
                 ("1.0", "1.0", Equal),
@@ -471,12 +472,12 @@ mod tests {
                 ("5.15.0-91.101", "5.15.0-91.99", Greater),
                 ("12.0", "12.0~", Greater),
             ],
-        );
+        ));
     }
 
     #[test]
     fn version_cmp_rpm_vectors() {
-        check(
+        assert!(check(
             VersionScheme::Rpm,
             &[
                 ("1.0-1", "1.0-1", Equal),
@@ -499,12 +500,12 @@ mod tests {
                 ("1.0-1", "1.0-01", Equal),
                 ("1.0a-1", "1.0.1-1", Less),
             ],
-        );
+        ));
     }
 
     #[test]
     fn version_cmp_pacman_vectors() {
-        check(
+        assert!(check(
             VersionScheme::Pacman,
             &[
                 ("1.0-1", "1.0-1", Equal),
@@ -523,12 +524,12 @@ mod tests {
                 ("1.0+1-1", "1.0-1", Greater),
                 ("1.0_1-1", "1.0.1-1", Equal),
             ],
-        );
+        ));
     }
 
     #[test]
     fn version_cmp_brew_revision_and_generic_segments() {
-        check(
+        assert!(check(
             VersionScheme::Brew,
             &[
                 ("1.2.3", "1.2.3_1", Less),
@@ -536,8 +537,8 @@ mod tests {
                 ("1.2.4", "1.2.3_9", Greater),
                 ("1.0", "1.0", Equal),
             ],
-        );
-        check(
+        ));
+        assert!(check(
             VersionScheme::Generic,
             &[
                 ("1.0", "1.0.0", Equal),
@@ -548,7 +549,7 @@ mod tests {
                 ("1.0-alpha", "1.0-beta", Less),
                 ("1.0a", "1.0.1", Less),
             ],
-        );
+        ));
     }
 
     #[test]

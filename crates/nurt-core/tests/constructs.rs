@@ -1270,7 +1270,7 @@ fn an_effect_picked_by_a_value_that_is_not_a_literal_is_refused_in_a_condition()
     );
 }
 
-fn field_condition_is_refused_before_any_effect(condition: &str) {
+fn field_condition_is_refused_before_any_effect(condition: &str) -> bool {
     let world = world();
     world.put("src/a.log", "a");
     let response = world.run(&format!(
@@ -1286,6 +1286,7 @@ fn field_condition_is_refused_before_any_effect(condition: &str) {
     );
     assert!(world.read("out").is_none(), "{condition}");
     assert!(world.read("src/a.log").is_some(), "{condition}");
+    true
 }
 
 #[test]
@@ -1310,7 +1311,7 @@ fn every_misuse_of_a_field_of_a_known_type_is_refused_before_any_effect() {
         "f.name == f.size and f.size < f.name and 1 + f.path > 0",
         "f.modified * 2 > 0",
     ] {
-        field_condition_is_refused_before_any_effect(condition);
+        assert!(field_condition_is_refused_before_any_effect(condition));
     }
 }
 

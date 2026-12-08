@@ -74,7 +74,7 @@ fn rename_args(
 
 /// Renames by syntax analysis, checks every file against the expected
 /// content and restores the files from the journal double.
-fn check(case: &Case) {
+fn check(case: &Case) -> bool {
     let (_dir, root) = u14_support::project();
     write_case(&root, case);
     let ctx = context();
@@ -104,11 +104,12 @@ fn check(case: &Case) {
     for (path, before, _) in case.files {
         assert_eq!(&u14_support::read(&root.join(path)), before, "{path}");
     }
+    true
 }
 
 #[test]
 fn renames_python_identifiers_in_code_and_keeps_comments_and_strings() {
-    check(&Case {
+    assert!(check(&Case {
         at: ("lib.py", 1, 5),
         to: "sum_values",
         files: &[
@@ -123,12 +124,12 @@ fn renames_python_identifiers_in_code_and_keeps_comments_and_strings() {
                 "from lib import sum_values\n\nlabel = \"compute_total\"\nprint(sum_values([1, 2]), label)\n",
             ),
         ],
-    });
+    }));
 }
 
 #[test]
 fn renames_typescript_identifiers_across_imports() {
-    check(&Case {
+    assert!(check(&Case {
         at: ("lib.ts", 1, 17),
         to: "sumValues",
         files: &[
@@ -143,12 +144,12 @@ fn renames_typescript_identifiers_across_imports() {
                 "import { sumValues } from \"./lib\";\n\nconst label = \"computeTotal\";\nconsole.log(sumValues([1, 2]), label);\n",
             ),
         ],
-    });
+    }));
 }
 
 #[test]
 fn renames_go_identifiers_in_every_file_of_the_package() {
-    check(&Case {
+    assert!(check(&Case {
         at: ("lib.go", 4, 6),
         to: "sumValues",
         files: &[
@@ -163,12 +164,12 @@ fn renames_go_identifiers_in_every_file_of_the_package() {
                 "package demo\n\nconst label = \"computeTotal\"\n\nfunc run() int {\n\treturn sumValues([]int{1, 2})\n}\n",
             ),
         ],
-    });
+    }));
 }
 
 #[test]
 fn renames_rust_identifiers_in_use_declarations_and_calls() {
-    check(&Case {
+    assert!(check(&Case {
         at: ("src/lib.rs", 4, 8),
         to: "sum_values",
         files: &[
@@ -183,12 +184,12 @@ fn renames_rust_identifiers_in_use_declarations_and_calls() {
                 "use crate::sum_values;\n\npub fn three() -> usize {\n    let label = \"compute_total\";\n    sum_values(&[3]) as usize + label.len()\n}\n",
             ),
         ],
-    });
+    }));
 }
 
 #[test]
 fn renames_java_identifiers_in_qualified_calls() {
-    check(&Case {
+    assert!(check(&Case {
         at: ("Lib.java", 3, 16),
         to: "sumValues",
         files: &[
@@ -203,7 +204,7 @@ fn renames_java_identifiers_in_qualified_calls() {
                 "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"computeTotal\");\n        System.out.println(Lib.sumValues(new int[] {1, 2}));\n    }\n}\n",
             ),
         ],
-    });
+    }));
 }
 
 #[test]

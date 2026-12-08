@@ -25,23 +25,24 @@ use nurt_correct::tables::load_embedded;
 
 /// Reads `text` in every variant; the call returns only when the reading
 /// ends.
-fn read_in_every_variant(text: &str) {
+fn read_in_every_variant(text: &str) -> bool {
     let tables = load_embedded().expect("embedded tables");
     let catalog = Catalog::load();
     for variant in [SyntaxVariant::A, SyntaxVariant::B, SyntaxVariant::C] {
         let _ = front(text, &syntax(variant), &correction(), &tables, &catalog);
     }
+    true
 }
 
 #[test]
 fn reads_a_unicode_space_after_an_escaped_quote() {
-    read_in_every_variant("find \"/a\\\"\u{2003}|> count");
+    assert!(read_in_every_variant("find \"/a\\\"\u{2003}|> count"));
 }
 
 #[test]
 fn reads_unicode_spaces_inside_an_unterminated_text() {
     for text in ["list \"\\\"\u{3000}x", "\"\\\"\u{2009}", "x\u{2002}y"] {
-        read_in_every_variant(text);
+        assert!(read_in_every_variant(text));
     }
 }
 

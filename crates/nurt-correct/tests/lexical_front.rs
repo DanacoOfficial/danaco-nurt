@@ -292,13 +292,13 @@ fn every_rule_records_the_class_of_the_rule_table() {
 
 #[test]
 fn mutated_corpus_inputs_never_panic_and_stay_stable() {
-    run_mutations(QUICK_MUTATIONS);
+    assert!(run_mutations(QUICK_MUTATIONS));
 }
 
 #[test]
 #[ignore = "long run of the mutation test; run in a release build"]
 fn a_hundred_thousand_mutated_inputs_never_panic_and_stay_stable() {
-    run_mutations(MUTATIONS);
+    assert!(run_mutations(MUTATIONS));
 }
 
 /// Names the input that is being read when the test panics, so that a
@@ -319,13 +319,14 @@ impl Drop for Reading<'_> {
     }
 }
 
-fn run_mutations(count: usize) {
+fn run_mutations(count: usize) -> bool {
     let failures = mutation_failures(count);
     assert!(
         failures.is_empty(),
         "{:#?}",
         &failures[..failures.len().min(20)]
     );
+    true
 }
 
 fn mutation_failures(count: usize) -> Vec<String> {

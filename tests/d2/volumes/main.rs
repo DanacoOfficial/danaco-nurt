@@ -92,7 +92,7 @@ fn single(
     tx.commit().expect("transaction commits")
 }
 
-fn overwrite_round_trips(fixture: &Fixture, accepted: &[PreserveMode]) {
+fn overwrite_round_trips(fixture: &Fixture, accepted: &[PreserveMode]) -> bool {
     let path = fixture.seed_file("work/file.txt", b"before\n");
     let before = fixture.snapshot();
     let handle = single(
@@ -120,30 +120,34 @@ fn overwrite_round_trips(fixture: &Fixture, accepted: &[PreserveMode]) {
         .redo(&request::redo(Some(undone.entry)))
         .expect("undo is redone");
     after.assert_same(&fixture.snapshot(), "after redo");
+    true
 }
 
 #[test]
 #[ignore = "requires a file-backed volume"]
 fn ext4_overwrite_is_kept_by_exchange() {
-    overwrite_round_trips(&fixture_on("NURT_TEST_EXT4_DIR"), &[PreserveMode::Exchange]);
+    assert!(overwrite_round_trips(
+        &fixture_on("NURT_TEST_EXT4_DIR"),
+        &[PreserveMode::Exchange]
+    ));
 }
 
 #[test]
 #[ignore = "requires a file-backed volume"]
 fn xfs_overwrite_is_kept_by_exchange_or_clone() {
-    overwrite_round_trips(
+    assert!(overwrite_round_trips(
         &fixture_on("NURT_TEST_XFS_DIR"),
         &[PreserveMode::Exchange, PreserveMode::Clone],
-    );
+    ));
 }
 
 #[test]
 #[ignore = "requires a file-backed volume"]
 fn btrfs_overwrite_is_kept_by_exchange_or_clone() {
-    overwrite_round_trips(
+    assert!(overwrite_round_trips(
         &fixture_on("NURT_TEST_BTRFS_DIR"),
         &[PreserveMode::Exchange, PreserveMode::Clone],
-    );
+    ));
 }
 
 #[test]
@@ -167,7 +171,7 @@ fn small_ext4_volume_without_space_for_copy_marks_overwrite_irreversible() {
 /// The lost copy of a volume without space is either kept by the cascade of
 /// preservation paths, never on the full volume and named by the entry, or
 /// reported with a complete alert.
-fn assert_copy_is_relocated_or_reported(handle: &OpHandle) {
+fn assert_copy_is_relocated_or_reported(handle: &OpHandle) -> bool {
     let relocated = handle.notable.iter().find_map(|notable| match notable {
         JournalNotable::PreviousContentRelocated { site, .. } => Some(*site),
         _ => None,
@@ -188,6 +192,7 @@ fn assert_copy_is_relocated_or_reported(handle: &OpHandle) {
         }
         other => panic!("the lost copy is neither relocated nor reported: {other:?}"),
     }
+    true
 }
 
 /// Directory `lower` of the overlay mount, which comes from the lower layer.
@@ -276,7 +281,7 @@ fn overlay_without_space_for_copy_marks_removal_irreversible() {
         TargetAction::Delete,
         Mutation::Remove,
     );
-    assert_copy_is_relocated_or_reported(&handle);
+    assert!(assert_copy_is_relocated_or_reported(&handle));
 }
 
 #[test]

@@ -132,7 +132,7 @@ fn with_files(mut case: Case, files: &[(&'static str, &'static [u8])]) -> Case {
     case
 }
 
-fn run(cases: Vec<Case>) {
+fn run(cases: Vec<Case>) -> bool {
     for case in cases {
         let loaded = Fixture::new(&case.index, &case.files).read(Limits::default());
         assert!(
@@ -144,13 +144,14 @@ fn run(cases: Vec<Case>) {
             loaded.diagnostics
         );
     }
+    true
 }
 
 use DiagnosticCode::{ControlCharacter, EntryInvalid, GuideMismatch, UnknownField};
 
 #[test]
 fn reports_faults_of_the_index_header() {
-    run(vec![
+    assert!(run(vec![
         case("invalid id", json!({"id": "Bad Id!"}), EntryInvalid, "id"),
         case(
             "invalid language",
@@ -224,13 +225,13 @@ fn reports_faults_of_the_index_header() {
             EntryInvalid,
             "guides",
         ),
-    ]);
+    ]));
 }
 
 #[test]
 fn reports_faults_of_categories() {
     let misc = json!({"id": "misc", "title": "Miscellaneous"});
-    run(vec![
+    assert!(run(vec![
         case(
             "category not an object",
             json!({"categories": [misc, 42]}),
@@ -259,7 +260,7 @@ fn reports_faults_of_categories() {
             EntryInvalid,
             "subcategory",
         ),
-    ]);
+    ]));
 }
 
 #[test]
@@ -387,7 +388,7 @@ fn reports_faults_of_program_entries() {
 #[test]
 fn reports_faults_of_parts_and_standalone_guides() {
     let part = json!({"include": ["parts/a.json"]});
-    run(vec![
+    assert!(run(vec![
         with_files(
             case("part not JSON", part.clone(), EntryInvalid, "parts/a.json"),
             &[("parts/a.json", b"{")],
@@ -437,7 +438,7 @@ fn reports_faults_of_parts_and_standalone_guides() {
             EntryInvalid,
             "category",
         ),
-    ]);
+    ]));
 }
 
 #[test]
@@ -450,7 +451,7 @@ fn reports_faults_of_guide_files() {
         code,
         needle,
     };
-    run(vec![
+    assert!(run(vec![
         guide(
             "no front matter",
             b"text only\n",
@@ -499,7 +500,7 @@ fn reports_faults_of_guide_files() {
             EntryInvalid,
             "repeated",
         ),
-    ]);
+    ]));
 }
 
 #[test]
@@ -520,7 +521,7 @@ fn reports_faults_of_overlays() {
         code,
         needle,
     };
-    run(vec![
+    assert!(run(vec![
         Case {
             label: "overlay missing",
             index: french(),
@@ -571,7 +572,7 @@ fn reports_faults_of_overlays() {
                 ("i18n/fr/guides/outil.md", b"---\nname: outil\ndescription: d\nversion: 1\n---\n"),
             ],
         ),
-    ]);
+    ]));
 }
 
 #[test]

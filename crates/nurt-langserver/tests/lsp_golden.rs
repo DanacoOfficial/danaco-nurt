@@ -226,7 +226,7 @@ fn check_commands(
     checked
 }
 
-fn check_variant(variant: Variant) {
+fn check_variant(variant: Variant) -> bool {
     let files = golden_files(variant);
     assert!(
         files.len() >= MIN_FILES,
@@ -281,21 +281,22 @@ fn check_variant(variant: Variant) {
         "{variant:?}: only {checked} stages checked"
     );
     client.shutdown().unwrap();
+    true
 }
 
 #[test]
 fn golden_programs_of_variant_a_are_served_without_diagnostics() {
-    check_variant(Variant::A);
+    assert!(check_variant(Variant::A));
 }
 
 #[test]
 fn golden_programs_of_variant_b_are_served_without_diagnostics() {
-    check_variant(Variant::B);
+    assert!(check_variant(Variant::B));
 }
 
 #[test]
 fn golden_programs_of_variant_c_are_served_without_diagnostics() {
-    check_variant(Variant::C);
+    assert!(check_variant(Variant::C));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

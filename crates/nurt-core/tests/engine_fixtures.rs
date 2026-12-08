@@ -174,7 +174,7 @@ fn uses_assert(name: &str) -> bool {
     find(&serde_json::to_value(bound(name)).unwrap())
 }
 
-fn assert_checked(f: &Fixture, name: &str, text: &str) {
+fn assert_checked(f: &Fixture, name: &str, text: &str) -> bool {
     let report = f
         .engine
         .check(&Request::program(text))
@@ -187,6 +187,7 @@ fn assert_checked(f: &Fixture, name: &str, text: &str) {
     assert!(json["bound"].is_object(), "{name}");
     let back: CheckReport = serde_json::from_value(json).unwrap();
     assert_eq!(back, report, "{name}");
+    true
 }
 
 #[test]
@@ -205,7 +206,7 @@ fn every_golden_program_without_assert_is_checked_without_effect() {
 fn golden_programs_with_assert_are_checked_without_effect() {
     let f = fixture();
     for (name, text) in f.programs.iter().filter(|(name, _)| uses_assert(name)) {
-        assert_checked(&f, name, text);
+        assert!(assert_checked(&f, name, text));
     }
 }
 

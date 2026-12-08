@@ -115,10 +115,11 @@ fn approved() -> RequestOptions {
     }
 }
 
-fn assert_applied(outcome: &Outcome, world: &World, path: &str) {
+fn assert_applied(outcome: &Outcome, world: &World, path: &str) -> bool {
     assert!(outcome.is_ok(), "{:?}", outcome.error);
     assert_eq!(outcome.status, ReportStatus::Ok);
     assert_eq!(world.content(path).len(), 5, "{path}");
+    true
 }
 
 fn assert_held_back(outcome: &Outcome, world: &World, path: &str) -> nurt_contracts::error::Error {
@@ -137,7 +138,7 @@ fn a_write_in_the_project_needs_no_approval() {
     let world = World::new();
     let path = world.file("a.txt");
     let outcome = run_plain(&world, &path, Config::default(), options(Some(PROJECT)));
-    assert_applied(&outcome, &world, &path);
+    assert!(assert_applied(&outcome, &world, &path));
 }
 
 #[test]
@@ -145,7 +146,7 @@ fn a_write_in_the_temporary_directory_needs_no_approval() {
     let world = World::new();
     let path = put(&world, "/tmp/work/a.txt");
     let outcome = run_plain(&world, &path, Config::default(), options(Some(PROJECT)));
-    assert_applied(&outcome, &world, &path);
+    assert!(assert_applied(&outcome, &world, &path));
 }
 
 #[test]
@@ -208,7 +209,7 @@ fn a_project_below_the_home_directory_is_free() {
         Config::default(),
         options(Some("/home/user/project")),
     );
-    assert_applied(&outcome, &world, &path);
+    assert!(assert_applied(&outcome, &world, &path));
 }
 
 #[test]
@@ -231,7 +232,7 @@ fn without_a_project_a_path_elsewhere_is_free_and_the_home_directory_is_not() {
     let world = World::new();
     let path = put(&world, "/srv/other/a.txt");
     let outcome = run_plain(&world, &path, Config::default(), options(None));
-    assert_applied(&outcome, &world, &path);
+    assert!(assert_applied(&outcome, &world, &path));
 
     let world = World::new();
     let home = put(&world, "/home/user/notes.txt");
@@ -244,7 +245,7 @@ fn approval_applies_a_write_outside_the_project() {
     let world = World::new();
     let path = put(&world, "/srv/other/a.txt");
     let outcome = run_plain(&world, &path, Config::default(), approved());
-    assert_applied(&outcome, &world, &path);
+    assert!(assert_applied(&outcome, &world, &path));
 }
 
 #[test]
@@ -439,7 +440,7 @@ fn an_effect_that_states_what_it_reaches_is_not_judged_by_its_class() {
     let world = World::new();
     let path = world.file("a.txt");
     let outcome = run_confined(&world, &path, &[PROJECT]);
-    assert_applied(&outcome, &world, &path);
+    assert!(assert_applied(&outcome, &world, &path));
 }
 
 #[test]
@@ -447,7 +448,7 @@ fn an_effect_that_reaches_nothing_needs_no_approval_in_the_project() {
     let world = World::new();
     let path = world.file("a.txt");
     let outcome = run_confined(&world, &path, &[]);
-    assert_applied(&outcome, &world, &path);
+    assert!(assert_applied(&outcome, &world, &path));
 }
 
 #[test]
@@ -534,7 +535,7 @@ fn elevated_rights_with_approval_run() {
         ..options(Some(PROJECT))
     };
     let outcome = run_plain(&world, &path, Config::default(), elevated);
-    assert_applied(&outcome, &world, &path);
+    assert!(assert_applied(&outcome, &world, &path));
 }
 
 #[test]
@@ -560,7 +561,7 @@ fn a_listed_directory_belongs_to_the_free_zone() {
     let mut config = Config::default();
     config.scope.free_dirs = vec!["/srv/other/".to_owned()];
     let outcome = run_plain(&world, &path, config, options(Some(PROJECT)));
-    assert_applied(&outcome, &world, &path);
+    assert!(assert_applied(&outcome, &world, &path));
 }
 
 #[test]

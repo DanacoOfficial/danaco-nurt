@@ -3737,7 +3737,7 @@ mod tests {
         journal: &TestJournal,
         op: OpId,
         before: &std::collections::BTreeMap<nurt_contracts::journal::TargetPath, Node>,
-    ) {
+    ) -> bool {
         let after = journal.world();
         let outcome = undo_op(journal, op.0, OnConflict::Report).unwrap();
         assert_eq!(&journal.world(), before);
@@ -3745,6 +3745,7 @@ mod tests {
         redo_entry(journal, Some(outcome.entry.0), None).unwrap();
         assert_eq!(journal.world(), after);
         assert_eq!(journal.entry(outcome.entry).state, EntryState::Undone);
+        true
     }
 
     #[test]
@@ -3764,7 +3765,7 @@ mod tests {
                 .op(None)
                 .write_with("/home/user/a", b"new", mode)
                 .commit();
-            roundtrip(&journal, op, &before);
+            assert!(roundtrip(&journal, op, &before));
         }
     }
 
@@ -3779,7 +3780,7 @@ mod tests {
             .delete("/home/user/a")
             .delete("/home/user/d")
             .commit();
-        roundtrip(&journal, op, &before);
+        assert!(roundtrip(&journal, op, &before));
     }
 
     #[test]
@@ -3791,7 +3792,7 @@ mod tests {
             .create("/home/user/a", b"a")
             .create_dir("/home/user/d")
             .commit();
-        roundtrip(&journal, op, &before);
+        assert!(roundtrip(&journal, op, &before));
     }
 
     #[test]
