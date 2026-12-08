@@ -422,7 +422,7 @@ fn planned_text_change(edit: &FileEdit, bytes: &[u8], max_hunks: usize) -> Chang
 /// Writes the edits of a plan made by [`effect_plan`] and checks the result.
 ///
 /// Every file is declared before the first write and must still have the
-/// entity tag it had when it was read. After the writes the new content of
+/// entity tag it had when it was read. Before the writes the new content of
 /// every file is validated ([`validate::check_change`]); the output is one
 /// `effect` record with the applied changes.
 ///
@@ -445,6 +445,18 @@ pub(crate) fn apply_edits<'a>(
     })?;
     let mut changes = Vec::with_capacity(planned.edits.len());
     if !planned.edits.is_empty() {
+        // The new text is known before the first byte is written, so a rejected
+        // edit leaves the files as they are even without the journal.
+        for edit in &planned.edits {
+            validate::check_change(
+                ctx,
+                planned.command,
+                &edit.file.path,
+                edit.file.text.as_bytes(),
+                edit.text.as_bytes(),
+                planned.validate,
+            )?;
+        }
         let targets: Vec<TargetSpec> = planned
             .edits
             .iter()
@@ -470,16 +482,6 @@ pub(crate) fn apply_edits<'a>(
                 irreversible: journal.irreversible,
                 ..planned_change
             });
-        }
-        for edit in &planned.edits {
-            validate::check_change(
-                ctx,
-                planned.command,
-                &edit.file.path,
-                edit.file.text.as_bytes(),
-                edit.text.as_bytes(),
-                planned.validate,
-            )?;
         }
     }
     let effect = Effect {

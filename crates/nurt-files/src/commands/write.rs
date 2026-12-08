@@ -199,7 +199,9 @@ impl EffectStage for Write {
                 format!("the plan of `{COMMAND}` holds no planned changes"),
             )
         })?;
-        let changes = apply_planned(tx, planned.ops, ctx)?;
+        // The new text is known before the first byte is written, so a rejected
+        // change leaves the files as they are even on a volume without the journal,
+        // where a written change could not be restored.
         for check in &planned.checks {
             check_change(
                 ctx,
@@ -210,6 +212,7 @@ impl EffectStage for Write {
                 planned.validate,
             )?;
         }
+        let changes = apply_planned(tx, planned.ops, ctx)?;
         Ok(EffectOutcome {
             changes,
             ..EffectOutcome::new(StageOutput::none())
@@ -3014,7 +3017,8 @@ mod tests {
         tx.rollback(RollbackReason::ValidateFailed).unwrap();
         assert_eq!(error.code(), ErrorCode::RolledBack);
         assert_eq!(error.problem.as_deref(), Some("validate_failed"));
-        assert_every_change_declared(&test);
+        // The text is checked before it is written: no file is created.
+        assert!(!test.fs().exists(&abs("/data/new.json")));
         assert!(test.journal().calls().iter().any(|call| matches!(
             call,
             JournalCall::Rollback {
@@ -3022,6 +3026,21 @@ mod tests {
                 ..
             }
         )));
+    }
+
+    /// A rejected change is refused before the first byte is written, so the
+    /// previous content survives even when the volume has no journal to restore it.
+    #[test]
+    fn a_rejected_overwrite_leaves_the_previous_content_untouched() {
+        let test = checked();
+        test.fs().write_file(&abs("/data/a.json"), b"{}\n").unwrap();
+        let error = run(
+            &test,
+            &validated("/data/a.json", "overwrite", "{\n", "reject"),
+        )
+        .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::RolledBack);
+        assert_eq!(read(&test, "/data/a.json"), b"{}\n");
     }
 
     #[test]
