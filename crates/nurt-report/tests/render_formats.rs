@@ -6,7 +6,7 @@
 // Responsibility:   Rendering of reports in the four formats, the levels of detail and the response envelope.
 // Dependencies:     common, nurt_contracts, serde_json, unicode_width
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rendering of reports in the four formats, the levels of detail and the
@@ -1203,6 +1203,29 @@ fn text_of_the_history_shows_the_essential_columns_only() {
     assert_eq!(
         table_columns(&text_of(&report)),
         ["id", "time", "kind", "state", "files", "bytes", "summary"]
+    );
+}
+
+#[test]
+fn text_of_the_history_shows_when_an_operation_expires_and_why_it_expired() {
+    let available = operation_row().with("expires", Value::Text("2026-11-21T09:42:00Z".to_owned()));
+    let expired = operation_row()
+        .with("state", Value::Enum("expired".to_owned()))
+        .with("expired_by", Value::Text("time".to_owned()));
+    let report = read_report("history", RecordKind::Operation, vec![available, expired]);
+    assert_eq!(
+        table_columns(&text_of(&report)),
+        [
+            "id",
+            "time",
+            "kind",
+            "state",
+            "expires",
+            "expired_by",
+            "files",
+            "bytes",
+            "summary"
+        ]
     );
 }
 

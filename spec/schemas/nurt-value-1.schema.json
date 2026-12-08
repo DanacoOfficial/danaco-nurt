@@ -8603,6 +8603,24 @@
           "type": "boolean",
           "description": "Protected from expiry by steps, age and size, but not from the need\nfor space."
         },
+        "expires": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Instant"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Earliest time at which the age limit (`journal.max_age`) expires\nthe operation, so that `undo` stops working; absent for an\noperation that is not available, for a pinned one and when the age\nis unlimited. The step limit, the size budget and the need for\nspace can expire it earlier, and the entries of a session that has\nnot ended expire later."
+        },
+        "expired_by": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Why an expired operation expired: `ops` (step limit), `time` (age\nlimit), `size` (size budget), `space` (free space for other\nprograms) or `purge` (`trash.purge`); absent for other operations."
+        },
         "items": {
           "type": [
             "array",
@@ -8629,7 +8647,7 @@
         "manifest_sha256",
         "pinned"
       ],
-      "description": "Entry of the operation log.\n\nThe record shows no expiry time and nothing from which one could be\nderived."
+      "description": "Entry of the operation log.\n\nThe record shows the time at which the age limit expires an available\noperation and the reason why an expired operation expired. Every other\nquantity of the retention state is shown only by `log.status`."
     },
     "OperationState": {
       "oneOf": [
