@@ -1,0 +1,7 @@
+jobs: jobs [-lnprs] [jobspec ...] or jobs -x command [args]
+fg: fg [job_spec]
+bg: bg [job_spec ...]
+wait: wait [-fn] [-p var] [id ...]
+kill: kill [-s sigspec | -n signum | -sigspec] pid | jobspec ... or kill -l [sigspec]
+disown: disown [-h] [-ar] [jobspec ... | pid ...]
+suspend: suspend [-f]

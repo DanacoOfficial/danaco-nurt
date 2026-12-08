@@ -6,7 +6,7 @@
 // Responsibility:   Execution of compound commands: groups, conditionals, loops and `case`.
 // Dependencies:     expand, shell, sys
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of compound commands: groups, conditionals, loops and `case`.
@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 
 use crate::ast::{CaseClause, CaseEnd, Command, Compound, CompoundCommand, IfClause, List, Word};
 use crate::expand::{
-    arithmetic, assign_scalar, expand_pattern, expand_word, expand_words, quote_for_reuse,
+    arithmetic_prefixed, assign_scalar, expand_pattern, expand_word, expand_words, quote_for_reuse,
 };
 use crate::flow::{Flow, Interrupt};
 use crate::pattern::Pattern;
@@ -39,7 +39,7 @@ impl Shell {
                 Ok(true) => {}
                 Ok(false) => {
                     self.restore_redirects(undo);
-                    return Ok(1);
+                    return Ok(self.redirect_failure_status());
                 }
                 Err(interrupt) => {
                     self.restore_redirects(undo);
@@ -47,7 +47,9 @@ impl Shell {
                 }
             }
         }
+        let mark = self.procsub_fds.len();
         let result = self.run_compound_kind(&compound.kind);
+        self.close_process_substitutions_from(mark);
         self.restore_redirects(undo);
         result
     }
@@ -72,6 +74,10 @@ impl Shell {
                 words,
                 body,
             } => {
+                if !crate::vars::is_valid_name(variable) {
+                    self.error(&format!("`{variable}': not a valid identifier"));
+                    return Ok(1);
+                }
                 let items = match words {
                     Some(words) => expand_words(self, words)?,
                     None => self.state.positional.clone(),
@@ -102,7 +108,9 @@ impl Shell {
                 let status = self.run_in_child(|shell| shell.run_list(list));
                 sys::exit_now(status)
             }
-            Ok(Fork::Parent(pid)) => self.wait_foreground(pid),
+            Ok(Fork::Parent(pid)) => {
+                self.wait_foreground(pid, &|| crate::format::subshell_text(list))
+            }
             Err(error) => {
                 self.error(&format!("fork: {error}"));
                 Ok(1)
@@ -143,6 +151,8 @@ impl Shell {
                 if levels > 1 {
                     Err(Interrupt::Break(levels - 1))
                 } else {
+                    // `break` itself succeeds, and its status ends the loop.
+                    *status = 0;
                     Ok(LoopStep::Leave)
                 }
             }
@@ -150,6 +160,7 @@ impl Shell {
                 if levels > 1 {
                     Err(Interrupt::Continue(levels - 1))
                 } else {
+                    *status = 0;
                     Ok(LoopStep::Next)
                 }
             }
@@ -174,7 +185,9 @@ impl Shell {
 
     fn run_for(&mut self, variable: &str, items: Vec<String>, body: &List) -> Flow<i32> {
         let mut status = 0;
+        let listed = items.join(" ");
         for item in items {
+            self.trace_text(&format!("for {variable} in {listed}"));
             if !assign_scalar(self, variable, item, false)? {
                 return Ok(1);
             }
@@ -185,12 +198,13 @@ impl Shell {
         Ok(status)
     }
 
-    fn arith_value(&mut self, word: &Word) -> Flow<Option<i64>> {
+    fn arith_value(&mut self, word: &Word, prefix: &str) -> Flow<Option<i64>> {
         let text = expand_word(self, word)?;
         if text.trim().is_empty() {
             return Ok(None);
         }
-        Ok(Some(arithmetic(self, &text)?))
+        self.trace_text(&format!("(( {text} ))"));
+        Ok(Some(arithmetic_prefixed(self, &text, prefix)?))
     }
 
     fn run_arith_for(
@@ -200,23 +214,25 @@ impl Shell {
         step: &Word,
         body: &List,
     ) -> Flow<i32> {
-        self.arith_value(init)?;
+        self.arith_value(init, "")?;
         let mut status = 0;
         loop {
-            let holds = self.arith_value(condition)?.is_none_or(|value| value != 0);
+            let holds = self
+                .arith_value(condition, "")?
+                .is_none_or(|value| value != 0);
             if !holds {
                 break;
             }
             if matches!(self.loop_body(body, &mut status)?, LoopStep::Leave) {
                 break;
             }
-            self.arith_value(step)?;
+            self.arith_value(step, "")?;
         }
         Ok(status)
     }
 
     fn run_arith_command(&mut self, word: &Word) -> Flow<i32> {
-        match self.arith_value(word) {
+        match self.arith_value(word, "((: ") {
             Ok(Some(value)) => Ok(i32::from(value == 0)),
             Ok(None) => Ok(1),
             Err(Interrupt::Discard(_)) => Ok(1),
@@ -245,6 +261,8 @@ impl Shell {
                 .unwrap_or_else(|| "#? ".to_owned());
             self.err_text(&prompt);
             let Some(line) = read_input_line(0) else {
+                // The end of the input ends the prompt line.
+                self.err_text("\n");
                 break;
             };
             let reply = line.trim_end_matches('\n').to_owned();
@@ -285,6 +303,11 @@ impl Shell {
 
     fn run_case(&mut self, word: &Word, clauses: &[CaseClause]) -> Flow<i32> {
         let subject = expand_word(self, word)?;
+        if self.state.options.xtrace {
+            // The trace shows the word as it was written.
+            let written = word.raw.clone().unwrap_or_else(|| word.source_text());
+            self.trace_text(&format!("case {written} in"));
+        }
         let mut status = 0;
         let mut force = false;
         let mut index = 0;
@@ -374,7 +397,9 @@ impl Shell {
 
 /// Reads a line from a descriptor without buffering, so that the rest of the
 /// input stays for other programs. `None` at the end of the input.
-fn read_input_line(fd: i32) -> Option<String> {
+/// Reads one line, with its line break, from a descriptor byte by byte, so
+/// that nothing after the line is consumed; `None` at the end of the input.
+pub(crate) fn read_input_line(fd: i32) -> Option<String> {
     let mut bytes = Vec::new();
     loop {
         match sys::read_byte(fd) {

@@ -1,0 +1,3 @@
+outer ./outer.sh
+inner ./inner.sh 3
+main case.sh

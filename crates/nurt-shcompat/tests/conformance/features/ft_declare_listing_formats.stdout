@@ -1,0 +1,8 @@
+declare -i i="3"
+declare -x x="1"
+declare -r r="2"
+declare -a a=([0]="1")
+declare -A m=([k]="v" )
+declare -ix ix="5"
+case.sh: line 4: declare: nonexistent_q: not found
+rc=1

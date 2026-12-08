@@ -1,0 +1,7 @@
+hello world
+1
+alias greet='echo hello'
+case.sh: line 7: greet: command not found
+1
+2
+0

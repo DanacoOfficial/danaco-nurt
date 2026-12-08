@@ -1,0 +1,10 @@
+eq
+glob
+quoted_glob_literal
+ne
+lt
+gt
+z
+n
+nonempty
+empty

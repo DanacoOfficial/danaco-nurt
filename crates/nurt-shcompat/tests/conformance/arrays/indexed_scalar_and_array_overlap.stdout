@@ -1,0 +1,4 @@
+scalar  1
+declare -a s=([0]="scalar" [1]="x")
+x x x[1]
+declare -a a=([0]="z" [1]="y")

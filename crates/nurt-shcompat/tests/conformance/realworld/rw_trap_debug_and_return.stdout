@@ -1,0 +1,4 @@
+DEBUG: a=1
+DEBUG: f
+in_f
+DEBUG: trap - DEBUG

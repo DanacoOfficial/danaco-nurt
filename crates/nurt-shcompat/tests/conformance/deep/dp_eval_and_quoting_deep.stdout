@@ -1,0 +1,12 @@
+case.sh: line 2: b: command not found
+[]
+[a b]
+a b
+a b
+3
+it's
+defined_in_eval
+12
+rc=0
+case.sh: line 11: return: can only `return' from a function or sourced script
+rc=2

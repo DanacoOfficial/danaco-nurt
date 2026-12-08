@@ -6,7 +6,7 @@
 // Responsibility:   Assembly of the fields of an expanded word and word splitting.
 // Dependencies:     pattern
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of the fields of an expanded word and word splitting.
@@ -44,6 +44,21 @@ impl Field {
             .map(|piece| {
                 if piece.quoted {
                     escape(&piece.text)
+                } else {
+                    piece.text.clone()
+                }
+            })
+            .collect()
+    }
+
+    /// Returns the field as the replacement of `${name/pattern/replacement}`:
+    /// a quoted `&` or backslash is escaped, so that it stays literal.
+    pub(super) fn replacement(&self) -> String {
+        self.pieces
+            .iter()
+            .map(|piece| {
+                if piece.quoted {
+                    piece.text.replace('\\', "\\\\").replace('&', "\\&")
                 } else {
                     piece.text.clone()
                 }

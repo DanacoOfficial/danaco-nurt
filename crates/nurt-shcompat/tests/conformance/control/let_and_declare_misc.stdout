@@ -1,0 +1,6 @@
+declare -i i="3"
+declare -r c="1"
+declare -- i="3"
+declare -x X="1"
+declare -l L="abc"
+declare -u U="ABC"

@@ -1,0 +1,2 @@
+case.sh: line 1: type: nonexistent_command_xyz: not found
+case.sh: line 5: command: nonexistent_command_xyz: not found

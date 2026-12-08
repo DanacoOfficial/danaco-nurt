@@ -1,0 +1,22 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ echo a b c d
+bash-5.3$ echo !!:1
+echo a
+bash-5.3$ echo !:2
+bash: :2: bad word specifier
+bash-5.3$ echo !:$ !:*
+echo a a
+bash-5.3$ echo !-1:0
+echo echo
+bash-5.3$ !echo
+echo echo
+bash-5.3$ echo !?b c?
+echo echo a b c d
+bash-5.3$ echo !$
+echo d
+bash-5.3$ echo !^
+echo d
+bash-5.3$ echo !*
+echo d
+bash-5.3$ exit

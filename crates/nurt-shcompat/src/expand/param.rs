@@ -6,17 +6,18 @@
 // Responsibility:   Parameter expansion: every form of `$name` and `${...}`.
 // Dependencies:     ansic, ast, expand, pattern, prompt, state, vars
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameter expansion: every form of `$name` and `${...}`.
 
 use super::builder::Builder;
 use super::{
-    Host, arithmetic, assign_element, assign_scalar, expand_parts, expand_pattern, expand_word,
+    Host, arithmetic, arithmetic_prefixed, assign_element, assign_scalar, expand_parts,
+    expand_pattern, expand_replacement, expand_word,
 };
 use crate::ansic;
-use crate::ast::{ParamExp, ParamOp, ReplaceAnchor, Subscript, Word};
+use crate::ast::{ParamExp, ParamOp, ReplaceAnchor, Subscript, Word, WordPart};
 use crate::flow::{Flow, Interrupt};
 use crate::pattern::Pattern;
 use crate::prompt;
@@ -95,11 +96,12 @@ pub(super) fn expand_param(
         }
         ParamOp::Length => {
             check_set(host, exp, &value)?;
-            Out::Text(length_of(&value).to_string())
+            let utf8 = host.state().locale_is_utf8();
+            Out::Text(length_of(&value, utf8).to_string())
         }
         ParamOp::Default { colon, word } => {
             if triggers(&value, *colon) {
-                return expand_parts(host, &word.parts, quoted, builder);
+                return expand_branch(host, &word.parts, quoted, builder);
             }
             to_out(value)
         }
@@ -120,7 +122,7 @@ pub(super) fn expand_param(
             if triggers(&value, *colon) {
                 Out::Nothing
             } else {
-                return expand_parts(host, &word.parts, quoted, builder);
+                return expand_branch(host, &word.parts, quoted, builder);
             }
         }
         ParamOp::TrimPrefix { longest, pattern } => {
@@ -141,13 +143,17 @@ pub(super) fn expand_param(
         } => {
             check_set(host, exp, &value)?;
             let pattern_text = expand_pattern(host, pattern)?;
-            let replacement_text = match replacement {
-                Some(word) => expand_word(host, word)?,
+            let mut replacement_text = match replacement {
+                Some(word) => expand_replacement(host, word)?,
                 None => String::new(),
             };
             let state = host.state();
             let compiled = Pattern::parse(&pattern_text, state.options.shopt("extglob"), false);
             let patsub = state.options.shopt("patsub_replacement");
+            if !patsub {
+                // Without `patsub_replacement` the escapes are not interpreted.
+                replacement_text = replacement_text.replace("\\&", "&").replace("\\\\", "\\");
+            }
             map_text(value, |text| {
                 replace(
                     text,
@@ -174,8 +180,20 @@ pub(super) fn expand_param(
                 Some(word) => Some(compile(host, word)?),
                 None => None,
             };
+            let utf8 = host.state().locale_is_utf8();
             map_text(value, |text| {
-                change_case(text, *upper, *all, compiled.as_ref())
+                change_case(text, *upper, *all, compiled.as_ref(), utf8)
+            })
+        }
+        ParamOp::ToggleCase { all, pattern } => {
+            check_set(host, exp, &value)?;
+            let compiled = match pattern {
+                Some(word) => Some(compile(host, word)?),
+                None => None,
+            };
+            let utf8 = host.state().locale_is_utf8();
+            map_text(value, |text| {
+                toggle_case(text, *all, compiled.as_ref(), utf8)
             })
         }
         ParamOp::Transform(kind) => {
@@ -189,18 +207,43 @@ pub(super) fn expand_param(
 }
 
 fn label(exp: &ParamExp) -> String {
-    if exp.name != "0" && !exp.name.is_empty() && exp.name.chars().all(|c| c.is_ascii_digit()) {
+    describe(exp, true)
+}
+
+/// Describes the parameter for an error message. A positional parameter is
+/// shown as `$N`, except in the message about an unbound parameter written in
+/// braces; `unbound` selects that form, which also shows `${!name}` as `!name`.
+fn describe(exp: &ParamExp, positional_dollar: bool) -> String {
+    let positional =
+        exp.name != "0" && !exp.name.is_empty() && exp.name.chars().all(|c| c.is_ascii_digit());
+    let base = if positional && (positional_dollar || !exp.braced) {
         format!("${}", exp.name)
+    } else if !positional_dollar && exp.indirect {
+        format!("!{}", exp.name)
     } else {
         exp.name.clone()
+    };
+    match &exp.subscript {
+        Some(crate::ast::Subscript::Index(word)) => {
+            format!("{base}[{}]", word.static_text().unwrap_or_default())
+        }
+        _ => base,
     }
 }
 
-fn fatal(state: &State) -> Interrupt {
+/// The transfer of control after an error that a non-interactive shell cannot
+/// recover from, such as an unbound variable under `set -u`.
+pub(super) fn fatal(state: &mut State) -> Interrupt {
     if state.options.interactive {
         Interrupt::Discard(1)
     } else {
-        Interrupt::Exit(1)
+        state.fatal_expansion = true;
+        // dash ends with status 2 after an expansion error.
+        Interrupt::Exit(if state.dialect == crate::dialect::Dialect::Sh {
+            2
+        } else {
+            1
+        })
     }
 }
 
@@ -208,7 +251,7 @@ fn check_set(host: &mut dyn Host, exp: &ParamExp, value: &PValue) -> Flow<()> {
     if *value == PValue::Unset {
         let state = host.state();
         if state.options.nounset && exp.name != "@" && exp.name != "*" {
-            state.report(&format!("{}: unbound variable", label(exp)));
+            state.report(&format!("{}: unbound variable", describe(exp, false)));
             return Err(fatal(state));
         }
     }
@@ -233,10 +276,11 @@ fn to_out(value: PValue) -> Out {
     }
 }
 
-fn length_of(value: &PValue) -> usize {
+fn length_of(value: &PValue, utf8: bool) -> usize {
     match value {
         PValue::Unset => 0,
-        PValue::Scalar(text) => text.chars().count(),
+        PValue::Scalar(text) if utf8 => text.chars().count(),
+        PValue::Scalar(text) => text.len(),
         PValue::List { values, .. } => values.len(),
     }
 }
@@ -282,7 +326,38 @@ fn emit(host: &mut dyn Host, builder: &mut Builder, quoted: bool, out: Out) {
     }
 }
 
+/// Expands the word of `${name:-word}` or `${name:+word}`. Outside double
+/// quotes the unquoted text of the word is subject to word splitting.
+fn expand_branch(
+    host: &mut dyn Host,
+    parts: &[WordPart],
+    quoted: bool,
+    builder: &mut Builder,
+) -> Flow<()> {
+    if quoted {
+        return expand_parts(host, parts, true, builder);
+    }
+    for part in parts {
+        match part {
+            WordPart::Literal(text) => builder.push_expansion(text, false),
+            other => expand_parts(host, std::slice::from_ref(other), false, builder)?,
+        }
+    }
+    Ok(())
+}
+
 fn resolve(host: &mut dyn Host, exp: &ParamExp) -> Flow<PValue> {
+    if exp.indirect
+        && exp.subscript.is_none()
+        && let Some(variable) = host.state().vars.snapshot(&exp.name)
+        && variable.nameref
+    {
+        // `${!ref}` of a name reference is the name that it refers to.
+        return Ok(match variable.value.as_ref().and_then(Value::scalar) {
+            Some(target) => PValue::Scalar(target.to_owned()),
+            None => PValue::Unset,
+        });
+    }
     let base = lookup(host, &exp.name, exp.subscript.as_ref())?;
     if !exp.indirect {
         return Ok(base);
@@ -381,6 +456,10 @@ fn lookup_element(host: &mut dyn Host, name: &str, text: &str) -> Flow<PValue> {
             if index < 0 {
                 let max = host.state().vars.max_index(name).unwrap_or(-1);
                 index += max + 1;
+                if index < 0 {
+                    host.state().report(&format!("{name}: bad array subscript"));
+                    return Ok(PValue::Unset);
+                }
             }
             Ok(host
                 .state()
@@ -429,7 +508,9 @@ fn raise_error(host: &mut dyn Host, exp: &ParamExp, word: &Word, colon: bool) ->
         message
     };
     let state = host.state();
-    state.report(&format!("{}: {message}", label(exp)));
+    let name = label(exp);
+    let name = name.strip_prefix('$').unwrap_or(&name);
+    state.report(&format!("{name}: {message}"));
     Ok(fatal(state))
 }
 
@@ -463,6 +544,10 @@ fn substitute_ampersand(replacement: &str, matched: &str) -> String {
         match c {
             '\\' if chars.peek() == Some(&'&') => {
                 result.push('&');
+                chars.next();
+            }
+            '\\' if chars.peek() == Some(&'\\') => {
+                result.push('\\');
                 chars.next();
             }
             '&' => result.push_str(matched),
@@ -526,7 +611,33 @@ fn replace(
     }
 }
 
-fn change_case(text: &str, upper: bool, all: bool, pattern: Option<&Pattern>) -> String {
+/// Converts a character to upper case; outside a UTF-8 locale only the ASCII
+/// letters change.
+fn push_upper(result: &mut String, c: char, utf8: bool) {
+    if utf8 {
+        result.extend(c.to_uppercase());
+    } else {
+        result.push(c.to_ascii_uppercase());
+    }
+}
+
+/// Converts a character to lower case; outside a UTF-8 locale only the ASCII
+/// letters change.
+fn push_lower(result: &mut String, c: char, utf8: bool) {
+    if utf8 {
+        result.extend(c.to_lowercase());
+    } else {
+        result.push(c.to_ascii_lowercase());
+    }
+}
+
+fn change_case(
+    text: &str,
+    upper: bool,
+    all: bool,
+    pattern: Option<&Pattern>,
+    utf8: bool,
+) -> String {
     let mut result = String::with_capacity(text.len());
     for (index, c) in text.chars().enumerate() {
         let eligible =
@@ -534,19 +645,37 @@ fn change_case(text: &str, upper: bool, all: bool, pattern: Option<&Pattern>) ->
         if !eligible {
             result.push(c);
         } else if upper {
-            result.extend(c.to_uppercase());
+            push_upper(&mut result, c, utf8);
         } else {
-            result.extend(c.to_lowercase());
+            push_lower(&mut result, c, utf8);
         }
     }
     result
 }
 
-fn capitalize_first(text: &str) -> String {
+/// Swaps the case of the first or of every character that the pattern allows.
+fn toggle_case(text: &str, all: bool, pattern: Option<&Pattern>, utf8: bool) -> String {
+    let mut result = String::with_capacity(text.len());
+    for (index, c) in text.chars().enumerate() {
+        let eligible =
+            (all || index == 0) && pattern.is_none_or(|compiled| compiled.matches(&c.to_string()));
+        if !eligible {
+            result.push(c);
+        } else if c.is_uppercase() {
+            push_lower(&mut result, c, utf8);
+        } else {
+            push_upper(&mut result, c, utf8);
+        }
+    }
+    result
+}
+
+fn capitalize_first(text: &str, utf8: bool) -> String {
     let mut chars = text.chars();
     match chars.next() {
         Some(first) => {
-            let mut result: String = first.to_uppercase().collect();
+            let mut result = String::new();
+            push_upper(&mut result, first, utf8);
             result.push_str(chars.as_str());
             result
         }
@@ -554,14 +683,16 @@ fn capitalize_first(text: &str) -> String {
     }
 }
 
-fn evaluate_word(host: &mut dyn Host, word: &Word) -> Flow<i64> {
+fn evaluate_word(host: &mut dyn Host, word: &Word, prefix: &str) -> Flow<i64> {
     let text = expand_word(host, word)?;
-    arithmetic(host, &text)
+    arithmetic_prefixed(host, &text, prefix)
 }
 
-fn substring_error(host: &mut dyn Host, exp: &ParamExp) -> Interrupt {
-    host.state()
-        .report(&format!("{}: substring expression < 0", label(exp)));
+fn substring_error(host: &mut dyn Host, length: Option<i64>) -> Interrupt {
+    host.state().report(&format!(
+        "{}: substring expression < 0",
+        length.unwrap_or_default()
+    ));
     Interrupt::Discard(1)
 }
 
@@ -572,24 +703,73 @@ fn substring(
     offset: &Word,
     length: Option<&Word>,
 ) -> Flow<Out> {
-    let offset = evaluate_word(host, offset)?;
+    let prefix = format!("{}: ", label(exp));
+    let prefix = prefix.strip_prefix('$').unwrap_or(&prefix).to_owned();
+    let offset = evaluate_word(host, offset, &prefix)?;
     let length = match length {
-        Some(word) => Some(evaluate_word(host, word)?),
+        Some(word) => Some(evaluate_word(host, word, &prefix)?),
         None => None,
     };
     let arg0 = host.state().arg0.clone();
     match value {
         PValue::Unset => Ok(Out::Nothing),
+        PValue::Scalar(text) if !host.state().locale_is_utf8() && !text.is_ascii() => {
+            // Outside a UTF-8 locale a character is a byte.
+            let bytes = text.as_bytes();
+            match slice_bounds(bytes.len(), offset, length) {
+                Bounds::Range(start, end) => Ok(Out::Text(
+                    String::from_utf8_lossy(&bytes[start..end]).into_owned(),
+                )),
+                Bounds::Empty => Ok(Out::Text(String::new())),
+                Bounds::Negative => Err(substring_error(host, length)),
+            }
+        }
         PValue::Scalar(text) => {
             let chars: Vec<char> = text.chars().collect();
             match slice_bounds(chars.len(), offset, length) {
                 Bounds::Range(start, end) => Ok(Out::Text(chars[start..end].iter().collect())),
                 Bounds::Empty => Ok(Out::Text(String::new())),
-                Bounds::Negative => Err(substring_error(host, exp)),
+                Bounds::Negative => Err(substring_error(host, length)),
             }
         }
         PValue::List { values, at } => {
             let positional = exp.name == "@" || exp.name == "*";
+            // The offset into an indexed array is an index: the slice starts at
+            // the first element whose index is not below it.
+            let indexed = if positional {
+                None
+            } else {
+                match host
+                    .state()
+                    .vars
+                    .get(&exp.name)
+                    .and_then(|variable| variable.value.as_ref())
+                {
+                    Some(Value::Indexed(map)) => Some(map.clone()),
+                    _ => None,
+                }
+            };
+            if let Some(map) = indexed {
+                let last = map.keys().next_back().copied().unwrap_or(-1);
+                let start = if offset < 0 {
+                    last + 1 + offset
+                } else {
+                    offset
+                };
+                if length.is_some_and(|count| count < 0) {
+                    return Err(substring_error(host, length));
+                }
+                let take = length.map_or(usize::MAX, |count| usize::try_from(count).unwrap_or(0));
+                let chosen: Vec<String> = if start < 0 {
+                    Vec::new()
+                } else {
+                    map.range(start..)
+                        .take(take)
+                        .map(|(_, v)| v.clone())
+                        .collect()
+                };
+                return Ok(Out::List { values: chosen, at });
+            }
             let items: Vec<String> = if positional {
                 let mut all = vec![arg0];
                 all.extend(values);
@@ -606,7 +786,7 @@ fn substring(
                     values: Vec::new(),
                     at,
                 }),
-                Bounds::Negative => Err(substring_error(host, exp)),
+                Bounds::Negative => Err(substring_error(host, length)),
             }
         }
     }
@@ -690,14 +870,14 @@ fn attribute_flags(state: &State, name: &str) -> String {
         _ => {}
     }
     for (letter, on) in [
-        ('c', variable.capitalize),
         ('i', variable.integer),
-        ('l', variable.lower),
         ('n', variable.nameref),
         ('r', variable.readonly),
         ('t', variable.trace),
-        ('u', variable.upper),
         ('x', variable.exported),
+        ('c', variable.capitalize),
+        ('l', variable.lower),
+        ('u', variable.upper),
     ] {
         if on {
             flags.push(letter);
@@ -718,12 +898,16 @@ fn double_quote(text: &str) -> String {
     result
 }
 
-fn assignment_form(state: &State, name: &str) -> Option<String> {
+fn assignment_form(state: &State, name: &str, whole_array: bool) -> Option<String> {
     let variable = state.vars.get(name)?;
     let value = variable.value.as_ref()?;
     let flags = attribute_flags(state, name);
     let body = match value {
         Value::Scalar(text) => format!("{name}={}", quote_for_reuse(text)),
+        element if !whole_array => match element.scalar() {
+            Some(text) => format!("{name}={}", quote_for_reuse(text)),
+            None => name.to_owned(),
+        },
         Value::Indexed(map) => {
             let items: Vec<String> = map
                 .iter()
@@ -732,8 +916,8 @@ fn assignment_form(state: &State, name: &str) -> Option<String> {
             format!("{name}=({})", items.join(" "))
         }
         Value::Assoc(pairs) => {
-            let items: Vec<String> = pairs
-                .iter()
+            let items: Vec<String> = crate::vars::assoc_in_order(pairs)
+                .into_iter()
                 .map(|(key, text)| format!("[{}]={}", quote_key(key), double_quote(text)))
                 .collect();
             format!("{name}=({} )", items.join(" "))
@@ -782,17 +966,30 @@ fn transform(host: &mut dyn Host, exp: &ParamExp, value: PValue, kind: char) -> 
             let state: &State = host.state();
             map_text(value, |text| prompt::expand(state, text))
         }
-        'U' => map_text(value, str::to_uppercase),
-        'L' => map_text(value, str::to_lowercase),
-        'u' => map_text(value, capitalize_first),
+        'U' => {
+            let utf8 = host.state().locale_is_utf8();
+            map_text(value, |text| change_case(text, true, true, None, utf8))
+        }
+        'L' => {
+            let utf8 = host.state().locale_is_utf8();
+            map_text(value, |text| change_case(text, false, true, None, utf8))
+        }
+        'u' => {
+            let utf8 = host.state().locale_is_utf8();
+            map_text(value, |text| capitalize_first(text, utf8))
+        }
         'a' => {
-            if value == PValue::Unset {
+            if host.state().vars.get(&exp.name).is_none() {
                 Out::Nothing
             } else {
                 Out::Text(attribute_flags(host.state(), &exp.name))
             }
         }
-        'A' => match assignment_form(host.state(), &exp.name) {
+        'A' => match assignment_form(
+            host.state(),
+            &exp.name,
+            matches!(exp.subscript, Some(Subscript::At | Subscript::Star)),
+        ) {
             Some(text) => Out::Text(text),
             None => Out::Nothing,
         },
@@ -800,7 +997,20 @@ fn transform(host: &mut dyn Host, exp: &ParamExp, value: PValue, kind: char) -> 
             let quoted_values = kind == 'K';
             let array = matches!(exp.subscript, Some(Subscript::At | Subscript::Star));
             match (array, key_value_words(host.state(), exp, quoted_values)) {
-                (true, Some(words)) if kind == 'K' => Out::Text(words.join(" ")),
+                (true, Some(words)) if kind == 'K' => {
+                    let mut text = words.join(" ");
+                    let assoc = matches!(
+                        host.state()
+                            .vars
+                            .get(&exp.name)
+                            .and_then(|variable| variable.value.as_ref()),
+                        Some(Value::Assoc(_))
+                    );
+                    if assoc {
+                        text.push(' ');
+                    }
+                    Out::Text(text)
+                }
                 (true, Some(words)) => Out::List {
                     values: words,
                     at: true,
@@ -809,9 +1019,19 @@ fn transform(host: &mut dyn Host, exp: &ParamExp, value: PValue, kind: char) -> 
             }
         }
         _ => {
-            host.state()
-                .report(&format!("{}: bad substitution", label(exp)));
-            return Err(Interrupt::Discard(1));
+            let subscript = match &exp.subscript {
+                Some(Subscript::At) => "[@]".to_owned(),
+                Some(Subscript::Star) => "[*]".to_owned(),
+                Some(Subscript::Index(word)) => {
+                    format!("[{}]", word.static_text().unwrap_or_default())
+                }
+                None => String::new(),
+            };
+            host.state().report(&format!(
+                "${{{}{subscript}@{kind}}}: bad substitution",
+                exp.name
+            ));
+            return Err(fatal(host.state()));
         }
     };
     Ok(out)
@@ -887,13 +1107,14 @@ mod tests {
 
     #[test]
     fn changes_case_of_selected_characters() {
-        assert_eq!(change_case("hello", true, false, None), "Hello");
-        assert_eq!(change_case("hello", true, true, None), "HELLO");
+        assert_eq!(change_case("hello", true, false, None, true), "Hello");
+        assert_eq!(change_case("hello", true, true, None, true), "HELLO");
+        assert_eq!(change_case("hé", true, true, None, false), "Hé");
         assert_eq!(
-            change_case("hello", true, true, Some(&pattern("[el]"))),
+            change_case("hello", true, true, Some(&pattern("[el]")), true),
             "hELLo"
         );
-        assert_eq!(capitalize_first("abc"), "Abc");
+        assert_eq!(capitalize_first("abc", true), "Abc");
     }
 
     #[test]

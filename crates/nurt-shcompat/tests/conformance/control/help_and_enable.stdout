@@ -1,0 +1,5 @@
+echo is /usr/bin/echo
+echo is a shell builtin
+enable .
+enable :
+cd: cd [-L|[-P [-e]]] [-@] [dir]

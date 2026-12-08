@@ -1,0 +1,8 @@
+one
+two
+case.sh: line 6: f: command not found
+rc=0
+g () 
+{ 
+    echo g
+}

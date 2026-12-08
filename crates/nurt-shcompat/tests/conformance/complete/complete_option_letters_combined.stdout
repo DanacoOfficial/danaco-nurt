@@ -1,0 +1,2 @@
+complete -o nospace -a -b -c combined
+complete -o default -o plusdirs -a a2

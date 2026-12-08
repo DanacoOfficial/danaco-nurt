@@ -1,0 +1,7 @@
+/etc /usr /
+/etc
+/usr
+/
+/usr
+/
+case.sh: line 10: popd: directory stack empty

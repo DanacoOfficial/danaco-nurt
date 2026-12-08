@@ -1,0 +1,5 @@
+debug=[true]
+empty=[]
+key=[value with = sign]
+name=[my app]
+port=[8080]

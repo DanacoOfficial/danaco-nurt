@@ -1,0 +1,4 @@
+$x $(echo no) \n
+$x `echo no`
+$x
+$x

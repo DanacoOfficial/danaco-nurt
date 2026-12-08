@@ -1,0 +1,7 @@
+o=?
+o=a
+o=a
+OPTIND=3
+a 1
+b 2
+f:x:val

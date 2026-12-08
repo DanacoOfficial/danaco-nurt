@@ -1,0 +1,8 @@
+case.sh: line 1: 09: value too great for base (error token is "09")
+case.sh: line 2: 1.5: arithmetic syntax error: invalid arithmetic operator (error token is ".5")
+case.sh: line 3: a[: bad array subscript (error token is "a[")
+case.sh: line 4: 99#1: invalid arithmetic base (error token is "99#1")
+case.sh: line 5: 1##1: invalid arithmetic base (error token is "1##1")
+case.sh: line 6: x y : arithmetic syntax error in expression (error token is "y ")
+case.sh: line 7: @: arithmetic syntax error: operand expected (error token is "@")
+case.sh: line 8: 1 << : arithmetic syntax error: operand expected (error token is "<< ")

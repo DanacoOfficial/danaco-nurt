@@ -1,0 +1,9 @@
+bash nosuchscript; echo st=$?
+mkdir d; bash d; echo st=$?
+printf 'exit 5\n' > s; bash s; echo st=$?
+printf 'echo x\nif\n' > bad; bash bad; echo st=$?
+bash -n bad; echo st=$?
+bash -c 'if'; echo st=$?
+bash -c 'echo ok; nosuchcmd'; echo st=$?
+printf '#!/bin/nosuchinterp\necho x\n' > t; chmod +x t; ./t; echo st=$?
+printf 'echo x\n' > u; ./u; echo st=$?

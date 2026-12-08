@@ -1,0 +1,2 @@
+case.sh: line 2: syntax error near unexpected token `echo'
+case.sh: line 2: `echo $i'

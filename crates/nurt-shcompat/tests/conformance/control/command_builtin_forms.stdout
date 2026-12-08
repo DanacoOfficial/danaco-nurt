@@ -1,0 +1,11 @@
+hi
+echo
+rc=1
+echo is a shell builtin
+f
+f is a function
+f () 
+{ 
+    :
+}
+p

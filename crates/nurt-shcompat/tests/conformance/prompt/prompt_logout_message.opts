@@ -1,0 +1,2 @@
+flags=--norc,-i,-l
+mode=stdin

@@ -1,0 +1,14 @@
+    1  printf 'x\ny\n' > hf
+    2  history -r hf
+    3  x
+    4  y
+    5  history
+    1  printf 'x\ny\n' > hf
+    2  history -r hf
+    3  x
+    4  y
+    5  history
+    6  printf 'z\n' >> hf
+    7  history -n hf
+    8  z
+    9  history

@@ -1,0 +1,4 @@
+err trap at line 2 status 1
+continues
+err trap at line 4 status 3
+continues again

@@ -1,0 +1,11 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ echo base
+bash-5.3$ set +H
+bash-5.3$ echo !!
+bash-5.3$ set -H
+bash-5.3$ echo !!
+echo set -H
+bash-5.3$ set +o histexpand
+bash-5.3$ echo !!
+bash-5.3$ exit

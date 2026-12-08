@@ -1,0 +1,5 @@
+5
+1
+0
+case.sh: line 7: return: can only `return' from a function or sourced script
+rc=2

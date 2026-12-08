@@ -1,0 +1,4 @@
+i r x a A
+declare -i n='5'
+declare -a arr='1'
+declare -A map

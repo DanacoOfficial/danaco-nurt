@@ -1,0 +1,16 @@
+shopt -u array_expand_once
+shopt -u assoc_expand_once
+shopt -u autocd
+shopt -u bash_source_fullpath
+shopt -u cdable_vars
+13
+array_expand_once   	off
+assoc_expand_once   	off
+autocd              	off
+extglob             	off
+allexport      	off
+braceexpand    	on
+emacs          	off
+set +o allexport
+set -o braceexpand
+set +o emacs

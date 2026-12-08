@@ -1,0 +1,4 @@
+complete -o nospace -W 'a' x
+complete -o filenames -o nosort -o nospace -W 'a' x
+complete -o filenames -o nosort -W 'a' x
+st=1

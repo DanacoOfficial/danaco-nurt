@@ -1,0 +1,8 @@
+has_ls
+no
+f is a shell function
+cd is a shell builtin
+if is a shell keyword
+break is a special shell builtin
+hi is an alias for echo x
+alias hi='echo x'

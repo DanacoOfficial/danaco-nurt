@@ -1,0 +1,428 @@
+=== complete_print_basic
+complete -W 'a b c' foo
+complete -p
+echo st=$?
+=== complete_print_all_options
+complete -W 'a b c' -F fn -o nospace -o filenames -A shopt -X '!*.c' -P pre -S suf -G '*.x' -C cmd -abcdefgjksuv foo bar
+complete -p
+complete
+=== complete_print_hash_order
+complete -W 1 alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu
+complete -p
+=== complete_print_named_order
+complete -W 1 x y z
+complete -p z x
+complete -p y nosuch x
+echo st=$?
+=== complete_default_empty_initial
+complete -D -F df
+complete -E -W x
+complete -I -W y
+complete -p
+complete -p -D
+complete -p -E
+complete -p -I
+complete -pDE
+echo st=$?
+=== complete_default_precedence
+complete -DE -W x
+complete -p
+complete -r -D
+complete -p
+complete -EI -W y
+complete -p
+=== complete_special_ignore_names
+complete -D foo
+complete -p
+complete -r foo
+echo st=$?
+=== complete_remove
+complete -W a x y z
+complete -r x
+complete -p
+complete -r nosuch
+echo st=$?
+complete -r
+complete -p
+echo st=$?
+=== complete_remove_special
+complete -W a -D
+complete -W b -E
+complete -W c -I
+complete -r -E -I
+complete -p
+complete -r -I
+complete -p
+complete -r -D
+complete -p
+complete -r -D
+echo st=$?
+=== complete_print_beats_remove
+complete -W a x y
+complete -pr x
+echo st=$?
+complete -rp y
+echo st=$?
+complete -p
+=== complete_replace_spec
+complete -W a x
+complete -F f x
+complete -p
+complete -W b -W c x
+complete -p
+=== complete_options_quoting
+complete -W "it's" q
+complete -P '' -S '' y
+complete -G '' x
+complete -X '' z
+complete -p
+complete -W $'a\nb\tc' w
+complete -p w
+=== complete_names_quoted
+complete -W a 'a b' 'a$b' 'a"b' "a'b" 'a~b' '~a' '#x' 'a#b' 'a=b' 'a:b' 'a@b' -- --x
+complete -p
+=== complete_names_more_quoted
+complete -W a 'a|b' 'a!b' '{x}' 'a\b' 'a*b' 'a[b]' 'a^b' 'a;b' 'a&b' 'a(b)' 'a<b>' 'a`b' 'a?b' ''
+complete -p
+=== complete_option_letters_combined
+complete -abc -o nospace combined
+complete -ao default -o plusdirs a2
+complete -p
+=== complete_all_o_options
+complete -o plusdirs -o dirnames -o bashdefault -o noquote -o nosort -o default -o filenames -o nospace b
+complete -p
+=== complete_all_actions
+complete -A arrayvar -A binding -A disabled -A enabled -A function -A group -A helptopic -A hostname -A running -A service -A setopt -A signal -A stopped -A user z
+complete -p z
+=== complete_invalid_action
+complete -A bogus x
+echo st=$?
+complete -o bogus x
+echo st=$?
+=== complete_missing_argument
+complete -o
+echo st=$?
+complete -A
+echo st=$?
+complete -W
+echo st=$?
+complete -F
+echo st=$?
+=== complete_invalid_option
+complete -z
+echo st=$?
+complete -h
+echo st=$?
+complete -Z x
+echo st=$?
+=== complete_no_names
+complete -W 'a b'
+echo st=$?
+complete -A user
+echo st=$?
+complete -W 'a b' --
+echo st=$?
+=== complete_bad_function_name
+complete -F 'f g' x
+echo st=$?
+complete -F 'a-b' x
+echo st=$?
+complete -F 'a.b' y
+echo st=$?
+complete -p
+=== complete_dashdash_name
+complete -W a -- -x
+complete -p -- -x
+echo st=$?
+complete -p
+=== complete_path_name
+complete -W a /usr/bin/x
+complete -p /usr/bin/x
+=== compopt_outside
+compopt
+echo st=$?
+compopt -o nospace
+echo st=$?
+compopt +o nospace
+echo st=$?
+=== compopt_named
+complete -W a x
+compopt -o nospace x
+complete -p x
+compopt -o filenames -o nosort x
+complete -p x
+compopt +o nospace x
+complete -p x
+compopt -o nospace nosuch
+echo st=$?
+=== compopt_special
+complete -W a -D
+compopt -o nospace -D
+complete -p
+compopt -o nospace -E
+echo st=$?
+compopt -o bogus -D
+echo st=$?
+compopt -z
+echo st=$?
+compopt -o
+echo st=$?
+=== compgen_words
+compgen -W 'b a c'
+echo st=$?
+compgen -W 'b a c' -- a
+compgen -W 'b a c' -- ''
+compgen -W 'b a c' -- z
+echo st=$?
+compgen -W ''
+echo st=$?
+compgen -W 'a a b'
+=== compgen_words_ifs
+IFS=:
+compgen -W 'b:a c'
+IFS=$' \t\n'
+compgen -W 'b:a c'
+=== compgen_words_expansion
+V=1
+compgen -W '$V $(echo sub) ${V:-d e} $((1+2))'
+echo --
+compgen -W '"a b" '"'"'c d'"'"' x\ y \$z'
+echo --
+compgen -W '{x,y,z} ~ ~root'
+=== compgen_words_noglob
+touch ax ay bz
+compgen -W 'a* b?'
+echo --
+compgen -W 'a*' -- a
+=== compgen_words_function_expansion
+f() { echo "$1"; }
+compgen -W '$(f one) two'
+=== compgen_prefix_suffix
+compgen -P '[' -S ']' -W 'aa ab b' a
+compgen -P 'x y' -S '\$' -W 'a b'
+compgen -P '$HOME/' -W ab
+=== compgen_filter
+compgen -X 'a*' -W 'aa ab b'
+compgen -X '!a*' -W 'aa ab b'
+compgen -W 'ab ac bd' -X '&c' -- a
+compgen -W 'ab ac bd' -X '!a?'
+compgen -W 'ab ac bd' -X 'a*' -X 'b*'
+compgen -W 'ab' -X '\&'
+compgen -W 'a&b ab' -X 'a\&b'
+=== compgen_glob
+touch ax ay bz
+compgen -G 'a*'
+echo --
+compgen -G 'a*' -- b
+echo --
+compgen -G 'a*' -W 'ax zz' -- a
+echo --
+compgen -G 'nosuch*'
+echo st=$?
+=== compgen_files_sorted
+touch ax ay bz .h1 .h2 v1
+mkdir dd .hd sub
+touch sub/.x sub/y
+echo A; compgen -f | sort
+echo B; compgen -f -- . | sort
+echo C; compgen -f -- sub/ | sort
+echo D; compgen -d | sort
+echo E; compgen -d -- . | sort
+echo F; compgen -f -- ./ | sort
+echo G; compgen -f -- sub/. | sort
+echo H; compgen -f -- a | sort
+echo I; compgen -f -- nosuch; echo st=$?
+echo J; compgen -A file -- s | sort
+echo K; compgen -A directory -- ./ | sort
+=== compgen_files_tilde
+mkdir -p "$HOME/xd"
+touch "$HOME/xf"
+compgen -d -- '~/' | sort
+compgen -f -- '~/x' | sort
+=== compgen_plusdirs_dirnames
+mkdir dd sub
+touch ax
+compgen -o plusdirs -W ab -- '' | sort
+echo --
+compgen -o dirnames -W ab -- s | sort
+echo --
+compgen -o dirnames -W ab -- a | sort
+echo --
+compgen -o default -W ab -- zzz
+echo st=$?
+compgen -o bashdefault -W ab -- zzz
+echo st=$?
+compgen -o filenames -W ab -- a
+=== compgen_alias_function_keyword
+alias zz=ls
+alias aa=ls
+f2() { :; }
+f1() { :; }
+compgen -a
+echo --
+compgen -A function
+echo --
+compgen -k
+echo --
+compgen -k -- wh
+=== compgen_builtin_lists
+compgen -b | head -5
+compgen -b | wc -l
+compgen -A builtin -- ech
+compgen -A enabled | wc -l
+compgen -A disabled
+echo st=$?
+enable -n test
+compgen -A disabled
+compgen -A enabled | wc -l
+compgen -A helptopic | wc -l
+compgen -A helptopic | head -4
+compgen -A helptopic -- sh
+=== compgen_shopt_setopt_signal
+compgen -A shopt | wc -l
+compgen -A shopt -- extg
+compgen -A shopt | head -3
+compgen -A setopt
+echo --
+compgen -A signal | wc -l
+compgen -A signal | head -3
+compgen -A signal -- SIGH
+compgen -A signal -- SIGRTMAX
+=== compgen_variables
+unset_x=1
+VAR_A=1
+VAR_B=2
+export VAR_C=3
+arr=(a b)
+declare -A map=([k]=v)
+compgen -v -- VAR_
+echo --
+compgen -e -- VAR_
+echo --
+compgen -A arrayvar -- ar
+compgen -A arrayvar -- ma
+compgen -A variable -- unset_
+=== compgen_variable_special_names
+compgen -v | sort | head -100
+=== compgen_command_path
+mkdir bin
+printf '#!/bin/sh\n' > bin/mycmd1
+printf '#!/bin/sh\n' > bin/mycmd2
+printf 'x' > bin/notexec
+chmod +x bin/mycmd1 bin/mycmd2
+PATH="$PWD/bin"
+compgen -c -- myc | sort
+compgen -c -- notex
+echo st=$?
+alias mya=ls
+myfn() { :; }
+compgen -c -- my | sort
+=== compgen_command_order
+mkdir bin
+printf '#!/bin/sh\n' > bin/zcmd
+chmod +x bin/zcmd
+PATH="$PWD/bin"
+alias zalias=ls
+zfunc() { :; }
+compgen -c -- z
+=== compgen_jobs
+sleep 30 &
+compgen -j
+compgen -A running
+echo st=$?
+compgen -A stopped
+echo st=$?
+kill %1
+wait
+=== compgen_hostname
+printf '127.0.0.1 localhost lo\n10.0.0.2 beta alpha # comment\n10.0.0.3 beta\n' > hosts
+HOSTFILE=$PWD/hosts
+compgen -A hostname
+compgen -A hostname -- a
+=== compgen_users_groups
+compgen -u -- root
+compgen -g -- root
+compgen -u -- nosuchuserxyz
+echo st=$?
+=== compgen_function_missing
+compgen -F nofunc
+echo st=$?
+compgen -W x -F nofunc y
+echo st=$?
+=== compgen_function_reply
+f() { COMPREPLY=(one two "three four"); }
+compgen -F f
+echo st=$?
+f2() { echo "args: $# [$1] [$2] [$3]" >&2; COMPREPLY=(x); }
+compgen -F f2 word
+=== compgen_command_option
+compgen -C 'echo hi' y
+echo st=$?
+compgen -C 'printf "%s\n" a b c'
+=== compgen_invalid
+compgen -A foo
+echo st=$?
+compgen -Z
+echo st=$?
+compgen -p
+echo st=$?
+compgen -o bogus
+echo st=$?
+compgen -W
+echo st=$?
+=== compgen_no_args
+compgen
+echo st=$?
+compgen -- x
+echo st=$?
+=== compgen_dash_word
+compgen -W 'a b' -- -
+echo st=$?
+compgen -W '-a -b c' -- -
+=== compgen_service
+compgen -s -- ssh | head -3
+compgen -A service -- nosuchsvc
+echo st=$?
+=== compgen_binding
+compgen -A binding | wc -l
+compgen -A binding -- self
+compgen -A binding -- vi-move
+=== complete_function_state
+fn1() { :; }
+complete -F fn1 cmd1
+complete -F fn1 -o nospace cmd2
+complete -p
+declare -F fn1
+=== complete_in_subshell
+complete -W a outer
+( complete -W b inner; complete -p )
+complete -p
+=== complete_function_calling_compopt
+f() { compopt -o nospace; echo st=$?; }
+f
+=== compgen_variable_option
+compgen -V arr -W 'a b c'
+echo st=$? ${#arr[@]} ${arr[1]}
+compgen -V arr -W 'x y' z
+echo st=$? "${#arr[@]}"
+declare -p arr
+compgen -V 1x -W a
+echo st=$?
+readonly ro=1
+compgen -V ro -W a
+echo st=$?
+compgen -V
+echo st=$?
+compgen -V arr2
+echo st=$?
+declare -p arr2
+compgen -V arr3 -W a -P x -S y
+declare -p arr3
+compgen -V 'arr[1]' -W a
+echo st=$?
+declare -A m
+compgen -V m -W a
+echo st=$?
+=== complete_quoting_of_function_and_command
+complete -F fn -C 'cmd arg' -W 'w' x
+complete -p x

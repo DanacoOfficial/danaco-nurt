@@ -1,0 +1,1 @@
+case.sh: line 1: exec: nonexistent_command_xyz: not found

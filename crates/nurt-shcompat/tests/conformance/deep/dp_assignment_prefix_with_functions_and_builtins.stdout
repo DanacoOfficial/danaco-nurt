@@ -1,0 +1,8 @@
+in f: 1
+after f: unset
+after true: unset
+unset 1
+eval sees 4
+unset
+in f: 5
+posix after f: unset

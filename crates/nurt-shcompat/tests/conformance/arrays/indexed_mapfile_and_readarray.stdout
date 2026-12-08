@@ -1,0 +1,7 @@
+declare -a arr=([0]="a" [1]="b" [2]="c")
+declare -a arr=([0]=$'a\n' [1]=$'b\n' [2]=$'c\n')
+declare -a arr=([0]="a" [1]="b")
+declare -a arr=([0]="b" [1]="c")
+declare -a arr=([3]="a" [4]="b")
+declare -a arr=([0]="a" [1]="b" [2]="c")
+x y

@@ -1,0 +1,3 @@
+case.sh: line 1: compopt: not currently executing completion function
+case.sh: line 3: compopt: not currently executing completion function
+case.sh: line 5: compopt: not currently executing completion function

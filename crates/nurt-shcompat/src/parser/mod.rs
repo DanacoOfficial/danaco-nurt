@@ -6,7 +6,7 @@
 // Responsibility:   Parser of POSIX sh and bash text into a syntax tree.
 // Dependencies:     ast, command, cond, dialect, error, word
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parser of POSIX sh and bash text into a syntax tree.
@@ -55,6 +55,24 @@ pub struct Parser {
     heredoc_mode: bool,
     brace_quoted: usize,
     depth: usize,
+    /// Warnings that the shell prints before it runs the commands read so far.
+    warnings: Vec<String>,
+    /// The line of each here-document in `pending`.
+    pending_lines: Vec<u32>,
+    /// Position after the alias whose value ended with a blank: the word that
+    /// starts there is looked up as an alias as well.
+    alias_blank_end: Option<usize>,
+    /// The text that the last call of `next_line` read.
+    last_text: String,
+    /// Whether extended pattern groups such as `@(a|b)` are read in words
+    /// outside `[[ ]]`; bash reads them only while `shopt extglob` is on.
+    extglob: bool,
+    /// Whether more text may follow the text that the parser holds; then a
+    /// here-document that the text ends, or a line that ends with a
+    /// backslash, asks for more text instead of ending at the end of the text.
+    streaming: bool,
+    /// Set when `streaming` made the parser stop at the end of the text.
+    need_more: bool,
 }
 
 /// Parses `source` completely.
@@ -102,7 +120,67 @@ impl Parser {
             heredoc_mode: false,
             brace_quoted: 0,
             depth: 0,
+            warnings: Vec::new(),
+            pending_lines: Vec::new(),
+            alias_blank_end: None,
+            last_text: String::new(),
+            extglob: true,
+            streaming: false,
+            need_more: false,
         }
+    }
+
+    /// Returns the text that the last call of [`Parser::next_line`] read, without
+    /// the final line break; `set -v` prints it.
+    #[must_use]
+    pub fn last_text(&self) -> &str {
+        &self.last_text
+    }
+
+    /// Sets the number of the line where the text starts; the default is 1.
+    pub fn set_first_line(&mut self, line: u32) {
+        self.line = line;
+    }
+
+    /// Takes the warnings that the parser collected, for example the one for a
+    /// here-document that the end of the text ended.
+    pub fn take_warnings(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.warnings)
+    }
+
+    /// Sets whether more text may follow the text that the parser holds.
+    pub fn set_streaming(&mut self, on: bool) {
+        self.streaming = on;
+    }
+
+    /// Appends text that follows the text that the parser holds.
+    pub fn append(&mut self, text: &str) {
+        self.src.extend(text.chars());
+    }
+
+    /// Returns the position that [`Parser::rewind`] goes back to.
+    #[must_use]
+    pub fn mark(&self) -> (usize, u32) {
+        (self.pos, self.line)
+    }
+
+    /// Goes back to a position from [`Parser::mark`] and forgets the state of
+    /// the command that was read after it.
+    pub fn rewind(&mut self, mark: (usize, u32)) {
+        self.pos = mark.0;
+        self.line = mark.1;
+        self.pending.clear();
+        self.pending_lines.clear();
+        self.alias_guard.clear();
+        self.alias_blank_end = None;
+        self.warnings.clear();
+        self.need_more = false;
+    }
+
+    /// Sets whether extended pattern groups are read in the text that follows;
+    /// the shell passes the state of `shopt extglob` before every line.
+    pub fn set_extglob(&mut self, on: bool) {
+        self.extglob = on;
     }
 
     /// Replaces the aliases that the parser expands at the position of a
@@ -139,13 +217,37 @@ impl Parser {
         if self.at_end() {
             return Ok(None);
         }
+        let start = self.pos;
         let items = self.parse_items(&[], true)?;
+        if self.streaming && (self.need_more || self.ends_with_continuation()) {
+            self.need_more = false;
+            return Err(self.eof_error());
+        }
+        // A closing token that stands on the line just read is an error of this
+        // line; one at the start of the next line belongs to the next call.
+        let at_line_start = self.pos == 0 || self.src.get(self.pos - 1) == Some(&'\n');
         if let Some(c) = self.peek()
             && (c == ')' || self.starts_with(";;") || self.starts_with(";&"))
+            && (!at_line_start || items.is_empty())
         {
             return Err(self.token_err());
         }
+        let end = self.pos.min(self.src.len());
+        self.last_text = self.src[start.min(end)..end]
+            .iter()
+            .collect::<String>()
+            .trim_end_matches('\n')
+            .to_owned();
         Ok(Some(items))
+    }
+
+    /// Returns whether the text ends with a backslash and a line break.
+    fn ends_with_continuation(&self) -> bool {
+        let mut chars = self.src.iter().rev();
+        if chars.next() != Some(&'\n') {
+            return false;
+        }
+        chars.take_while(|c| **c == '\\').count() % 2 == 1
     }
 
     /// Reads the remaining text as a program.
@@ -163,6 +265,7 @@ impl Parser {
 
     pub(super) fn sub(&self, text: &str) -> Self {
         let mut sub = Self::new(text, self.dialect);
+        sub.extglob = self.extglob;
         sub.depth = self.depth + 1;
         sub
     }
@@ -211,17 +314,36 @@ impl Parser {
         .at_end_of_text()
     }
 
-    pub(super) fn quote_error(&self, quote: char) -> ParseError {
+    /// The error for a quote or a bracket that the text ended before it was
+    /// closed; `line` is the line where the construct started.
+    pub(super) fn quote_error(&self, quote: char, line: u32) -> ParseError {
         ParseError::new(
-            self.line,
+            line,
             self.column(),
             format!("unexpected EOF while looking for matching `{quote}'"),
         )
         .at_end_of_text()
     }
 
+    /// Returns the text of the input line that holds the position.
+    pub(super) fn line_text(&self) -> String {
+        let mut start = self.pos.min(self.src.len());
+        while start > 0 && self.src.get(start - 1) != Some(&'\n') {
+            start -= 1;
+        }
+        self.src[start..]
+            .iter()
+            .take_while(|c| **c != '\n')
+            .collect()
+    }
+
     pub(super) fn error(&self, message: &str) -> ParseError {
-        ParseError::new(self.line, self.column(), message)
+        let error = ParseError::new(self.line, self.column(), message);
+        if message.starts_with("syntax error near") {
+            error.with_context(self.line_text())
+        } else {
+            error
+        }
     }
 
     pub(super) fn token_err(&self) -> ParseError {

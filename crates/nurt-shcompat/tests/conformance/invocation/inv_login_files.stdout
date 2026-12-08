@@ -1,0 +1,11 @@
+-- login
+bash_profile-ran
+main
+-- noprofile
+main
+-- bashrc-interactive
+bashrc-ran
+main
+-- norc
+-- plain
+main

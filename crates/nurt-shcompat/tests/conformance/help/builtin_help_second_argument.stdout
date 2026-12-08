@@ -1,0 +1,4 @@
+case.sh: line 1: cd: too many arguments
+st=0
+pwd: pwd [-LP]
+    Print the name of the current working directory.

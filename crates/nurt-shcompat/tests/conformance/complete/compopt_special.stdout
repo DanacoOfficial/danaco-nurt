@@ -1,0 +1,5 @@
+complete -o nospace -W 'a' -D
+st=1
+st=2
+st=2
+st=2

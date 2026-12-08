@@ -1,0 +1,4 @@
+case.sh: line 2: v: no v
+case.sh: line 3: v: parameter not set
+case.sh: line 5: v: empty v
+rc=0

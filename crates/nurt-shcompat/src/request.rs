@@ -67,6 +67,8 @@ pub struct ShellOptions {
     pub no_rc: bool,
     /// `--rcfile FILE`: the startup file of an interactive shell.
     pub rcfile: Option<PathBuf>,
+    /// `-r`, `--restricted` or the name `rbash`: the shell is restricted.
+    pub restricted: bool,
 }
 
 /// A request to run shell text.

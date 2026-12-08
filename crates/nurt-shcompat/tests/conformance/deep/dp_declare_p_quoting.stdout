@@ -1,0 +1,6 @@
+declare -- a="it's \"q\" \$x \`y\` \\ back"
+declare -- b=$'line1\nline2\ttab'
+declare -- c=""
+declare -a d=([0]="x y" [1]="z'w" [2]="")
+declare -A e=([k2]=$'n\nl' ["k 1"]="v\"2" )
+declare -- f

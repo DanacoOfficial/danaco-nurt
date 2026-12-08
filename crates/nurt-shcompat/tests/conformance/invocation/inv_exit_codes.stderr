@@ -1,0 +1,8 @@
+bash: nosuchscript: No such file or directory
+d: d: Is a directory
+bad: line 3: syntax error: unexpected end of file from `if' command on line 2
+bad: line 3: syntax error: unexpected end of file from `if' command on line 2
+bash: -c: line 2: syntax error: unexpected end of file from `if' command on line 1
+bash: line 1: nosuchcmd: command not found
+case.sh: ./t: /bin/nosuchinterp: bad interpreter: No such file or directory
+case.sh: line 9: ./u: Permission denied

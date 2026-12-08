@@ -1,0 +1,2 @@
+case.sh: line 1: compgen: warning: -C option may not work as you expect
+case.sh: line 3: compgen: warning: -C option may not work as you expect

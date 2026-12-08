@@ -1,0 +1,20 @@
+f () 
+{ 
+    if a; then
+        b;
+    fi;
+    if a; then
+        b;
+    else
+        c;
+    fi;
+    if a; then
+        b;
+    else
+        if c; then
+            d;
+        else
+            e;
+        fi;
+    fi
+}

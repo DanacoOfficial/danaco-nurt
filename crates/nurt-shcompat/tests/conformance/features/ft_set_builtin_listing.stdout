@@ -1,0 +1,12 @@
+a=1
+b='two words'
+errexit        	off
+noglob         	off
+set +o errexit
+set +o noglob
+shopt -u nullglob
+shopt -u extglob
+nullglob            	on
+rc=0
+case.sh: line 8: shopt: nosuchopt: invalid shell option name
+rc=1

@@ -1,0 +1,8 @@
+hi
+hBc
+not
+ok
+extglob             	off
+braceexpand:hashall:interactive-comments
+checkwinsize:cmdhist:complete_fullquote:extquote:force_fignore:globasciiranges:globskipdots:hostcomplete:interactive_comments:patsub_replacement:progcomp:promptvars:sourcepath
+braceexpand:errexit:hashall:interactive-comments:xtrace

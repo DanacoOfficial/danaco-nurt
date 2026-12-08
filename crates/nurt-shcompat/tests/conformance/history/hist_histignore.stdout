@@ -1,0 +1,9 @@
+case.sh
+total 4
+-rw-r--r-- 1 danaco-official danaco-official 70 Dec  8 05:16 case.sh
+a
+a
+b
+    1  HISTIGNORE='ls:ls *:&:history*'
+    2  echo a
+    3  echo b

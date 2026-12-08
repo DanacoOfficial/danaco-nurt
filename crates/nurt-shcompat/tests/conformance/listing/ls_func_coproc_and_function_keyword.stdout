@@ -1,0 +1,15 @@
+f () 
+{ 
+    coproc cat;
+    coproc NAME { 
+        sleep 1
+    };
+    function g () 
+    { 
+        echo g
+    };
+    function h () 
+    { 
+        echo h
+    }
+}

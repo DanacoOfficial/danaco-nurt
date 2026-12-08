@@ -1,0 +1,2 @@
+case.sh: line 1: local: can only be used in a function
+rc=1

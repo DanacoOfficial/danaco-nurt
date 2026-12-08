@@ -1,0 +1,6 @@
+args: 2 a b
+rc=3
+inner
+outer
+1 2 3 4
+120

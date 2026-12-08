@@ -6,12 +6,13 @@
 // Responsibility:   The builtins `set` and `shopt` and the options of the shell.
 // Dependencies:     declare, shell, state
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The builtins `set` and `shopt` and the options of the shell.
 
 use super::declare::declaration_plain;
+use crate::dialect::Dialect;
 use crate::flow::Flow;
 use crate::runtime::shell::Shell;
 use crate::state::Options;
@@ -50,8 +51,10 @@ const OPTIONS: &[(&str, Option<char>)] = &[
 
 /// The options of `shopt`.
 pub(crate) const SHOPT_NAMES: &[&str] = &[
+    "array_expand_once",
     "assoc_expand_once",
     "autocd",
+    "bash_source_fullpath",
     "cdable_vars",
     "cdspell",
     "checkhash",
@@ -65,9 +68,6 @@ pub(crate) const SHOPT_NAMES: &[&str] = &[
     "compat42",
     "compat43",
     "compat44",
-    "compat50",
-    "compat51",
-    "compat52",
     "complete_fullquote",
     "direxpand",
     "dirspell",
@@ -141,6 +141,44 @@ fn read_option(options: &Options, name: &str) -> Option<bool> {
     })
 }
 
+/// Returns the value of `SHELLOPTS`: the options of `set -o` that are on,
+/// separated by colons.
+pub(crate) fn shellopts_text(options: &Options) -> String {
+    OPTIONS
+        .iter()
+        .filter(|(name, _)| read_option(options, name) == Some(true))
+        .map(|(name, _)| *name)
+        .collect::<Vec<_>>()
+        .join(":")
+}
+
+/// Returns the value of `BASHOPTS`: the options of `shopt` that are on,
+/// separated by colons.
+pub(crate) fn bashopts_text(options: &Options) -> String {
+    SHOPT_NAMES
+        .iter()
+        .filter(|name| options.shopt(name))
+        .copied()
+        .collect::<Vec<_>>()
+        .join(":")
+}
+
+/// Turns on the options that a value of `SHELLOPTS` names, as a shell does with
+/// the value that it inherits; unknown names are ignored.
+pub(crate) fn import_shellopts(options: &mut Options, text: &str) {
+    for name in text.split(':').filter(|name| !name.is_empty()) {
+        let _ = write_option(options, name, true);
+    }
+}
+
+/// Turns on the options that a value of `BASHOPTS` names; unknown names are
+/// ignored.
+pub(crate) fn import_bashopts(options: &mut Options, text: &str) {
+    for name in text.split(':').filter(|name| SHOPT_NAMES.contains(name)) {
+        options.set_shopt(name, true);
+    }
+}
+
 fn write_option(options: &mut Options, name: &str, on: bool) -> bool {
     match name {
         "allexport" => options.allexport = on,
@@ -196,6 +234,10 @@ fn print_options(shell: &Shell, reusable: bool) {
 }
 
 /// The builtin `set`.
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the function handles the forms of `set` one after another"
+)]
 pub(crate) fn set(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     if args.is_empty() {
         let mut names = shell.state.vars.names();
@@ -208,6 +250,14 @@ pub(crate) fn set(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
                     "{}\n",
                     declaration_plain(&variable_name, &variable)
                 ));
+            }
+        }
+        // Bash lists the functions after the variables, except in POSIX mode.
+        if shell.state.dialect == Dialect::Bash && !shell.state.options.posix {
+            let mut functions: Vec<String> = shell.functions.keys().cloned().collect();
+            functions.sort();
+            for function in functions {
+                super::declare::print_function(shell, &function, false, false);
             }
         }
         return Ok(0);
@@ -238,10 +288,31 @@ pub(crate) fn set(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
                             if !write_option(&mut shell.state.options, option, on) {
                                 shell
                                     .builtin_error(name, &format!("{option}: invalid option name"));
-                                return Ok(1);
+                                return Ok(2);
+                            }
+                            if option == "posix" && shell.state.dialect == Dialect::Bash {
+                                // Posix mode is mirrored in `POSIXLY_CORRECT`.
+                                if on {
+                                    let _ = shell
+                                        .state
+                                        .vars
+                                        .set_scalar("POSIXLY_CORRECT", "y".to_owned());
+                                } else {
+                                    let _ = shell.state.vars.unset("POSIXLY_CORRECT");
+                                }
                             }
                         }
                         _ => print_options(shell, !on),
+                    }
+                } else if letter == 'r' {
+                    // `set -r` makes the shell restricted; a restricted shell
+                    // cannot turn the restriction off.
+                    if on {
+                        crate::runtime::entry::restrict(shell);
+                    } else if shell.state.options.restricted {
+                        shell.builtin_error(name, "+r: invalid option");
+                        super::print_usage(shell, name);
+                        return Ok(1);
                     }
                 } else {
                     match option_for_letter(letter) {
@@ -253,6 +324,7 @@ pub(crate) fn set(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
                                 name,
                                 &format!("{}{letter}: invalid option", if on { '-' } else { '+' }),
                             );
+                            super::print_usage(shell, name);
                             return Ok(2);
                         }
                     }
@@ -300,10 +372,7 @@ pub(crate) fn shopt(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32>
                 'q' => quiet = true,
                 'p' => reusable = true,
                 'o' => option_mode = true,
-                other => {
-                    shell.builtin_error(name, &format!("-{other}: invalid option"));
-                    return Ok(2);
-                }
+                other => return Ok(super::invalid_option(shell, name, other)),
             }
         }
         index += 1;
@@ -345,16 +414,7 @@ pub(crate) fn shopt(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32>
             if quiet {
                 continue;
             }
-            if reusable {
-                let flag = if on { 's' } else { 'u' };
-                let prefix = if option_mode { "shopt -o" } else { "shopt" };
-                shell.out(&format!("{prefix} -{flag} {option}\n"));
-            } else {
-                shell.out(&format!(
-                    "{option:<15}\t{}\n",
-                    if on { "on" } else { "off" }
-                ));
-            }
+            shell.out(&shopt_line(option, on, reusable, option_mode, true));
         }
         return Ok(if set_on || set_off { 0 } else { status });
     }
@@ -380,17 +440,26 @@ pub(crate) fn shopt(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32>
         if quiet {
             continue;
         }
-        if reusable {
-            let flag = if on { 's' } else { 'u' };
-            shell.out(&format!("shopt -{flag} {option}\n"));
-        } else {
-            shell.out(&format!(
-                "{option:<15}\t{}\n",
-                if on { "on" } else { "off" }
-            ));
-        }
+        shell.out(&shopt_line(option, on, reusable, option_mode, false));
     }
     Ok(status)
+}
+
+/// Returns the line that `shopt` prints for an option: the table form, or with
+/// `-p` the command that sets the option again. The table of the options of
+/// `set` is narrower when the whole list is printed than for a named option.
+fn shopt_line(option: &str, on: bool, reusable: bool, option_mode: bool, listing: bool) -> String {
+    if reusable && option_mode {
+        return format!("set {}o {option}\n", if on { '-' } else { '+' });
+    }
+    let state = if on { "on" } else { "off" };
+    if reusable {
+        format!("shopt -{} {option}\n", if on { 's' } else { 'u' })
+    } else if option_mode && listing {
+        format!("{option:<15}\t{state}\n")
+    } else {
+        format!("{option:<20}\t{state}\n")
+    }
 }
 
 #[cfg(test)]

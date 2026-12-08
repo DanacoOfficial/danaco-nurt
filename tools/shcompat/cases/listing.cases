@@ -1,0 +1,188 @@
+=== ls_func_simple_commands
+f() { echo hello world; ls -l /tmp; }
+declare -f f
+=== ls_func_pipeline_and_lists
+f() { a | b | c; d && e || g; h; }
+declare -f f
+=== ls_func_negation_and_time
+f() { ! true; time ls; time -p ls; }
+declare -f f
+=== ls_func_background_and_group
+f() { sleep 1 & { a; b; }; ( c; d ); }
+declare -f f
+=== ls_func_if_variants
+f() { if a; then b; fi; if a; then b; else c; fi; if a; then b; elif c; then d; else e; fi; }
+declare -f f
+=== ls_func_while_until_for
+f() { while a; do b; done; until c; do d; done; for i in 1 2 3; do echo $i; done; for j; do echo $j; done; }
+declare -f f
+=== ls_func_arith_for_and_select
+f() { for ((i=0; i<3; i++)); do echo $i; done; select x in a b; do echo $x; break; done; }
+declare -f f
+=== ls_func_case
+f() { case $1 in a|b) echo ab;; c) echo c;& d) echo d;;& *) echo other;; esac; }
+declare -f f
+=== ls_func_cond_and_arith
+f() { [[ -n $1 && $1 == a* ]] && echo ok; (( x = 1 + 2 )); [[ $a =~ ^[0-9]+$ ]]; [[ ! -e /x || -d /y ]]; }
+declare -f f
+=== ls_func_redirections
+f() { echo a > out; echo b >> out; cat < in; cmd 2>&1; cmd &> all; cmd 3>&-; cmd <<< "here"; cmd >&2; }
+declare -f f
+=== ls_func_heredoc
+f() { cat <<EOF
+body $1
+EOF
+echo after; }
+declare -f f
+=== ls_func_heredoc_quoted_and_strip
+f() { cat <<'EOF'
+literal $1
+EOF
+cat <<-END
+	tabbed
+	END
+}
+declare -f f
+=== ls_func_expansions
+f() { echo "$a" ${b:-d} ${#c} ${d[@]} "${e[*]}" $((1+2)) $(cmd) `old` ${f%x} ${g/a/b} ${h^^}; }
+declare -f f
+=== ls_func_quoting
+f() { echo 'single' "double $x" $'ansi\n' a\ b "it's" '"q"'; }
+declare -f f
+=== ls_func_assignments
+f() { a=1; b="x y"; c+=z; d[2]=v; e=(1 2 3); local l=1 m; declare -i n=5; export X=1; readonly R=2; v=1 cmd; }
+declare -f f
+=== ls_func_process_substitution
+f() { diff <(a) <(b); cat > >(tee x); }
+declare -f f
+=== ls_func_coproc_and_function_keyword
+f() { coproc cat; coproc NAME { sleep 1; }; function g { echo g; }; h() { echo h; }; }
+declare -f f
+=== ls_func_nested_blocks
+f() { if a; then for i in 1; do while b; do echo deep; done; done; fi; }
+declare -f f
+=== ls_func_semicolons_and_newlines
+f() {
+  a
+  b; c
+  d &
+  e
+}
+declare -f f
+=== ls_func_comments_dropped
+f() {
+  # comment
+  echo a # trailing
+  : "not a comment"
+}
+declare -f f
+=== ls_func_empty_and_colon
+f() { :; }
+g() { true; }
+declare -f f g
+=== ls_func_subshell_body
+f() ( echo sub; )
+declare -f f
+=== ls_func_if_body_no_braces
+f() if a; then b; fi
+declare -f f
+=== ls_func_stderr_pipe_and_brace
+f() { a |& b; { c; } 2>&1; }
+declare -f f
+=== ls_func_long_words
+f() { command long-name --option=value --another "a b c" /some/path; }
+declare -f f
+=== ls_func_wait_return_exit
+f() { wait; return 3; exit 4; break; continue 2; shift 2; }
+declare -f f
+=== ls_declare_f_names_only
+a() { :; }; b() { :; }; c() { :; }
+declare -F
+declare -F b
+declare -F nonexistent; echo "rc=$?"
+=== ls_declare_f_multiple
+a() { echo a; }; b() { echo b; }
+declare -f a b
+declare -f
+=== ls_type_function_forms
+f() { echo hi; }
+type f
+type -a f
+command -V f
+=== ls_set_listing_sorted
+zz=1; aa='x y'; mm=$'a\nb'; Cc=3
+set | grep -E '^(zz|aa|mm|Cc)='
+=== ls_set_listing_functions
+f() { echo in_f; }
+set | sed -n '/^f ()/,/^}/p'
+=== ls_export_listing
+export ZA=1 ZB='two words'
+export -p | grep -E ' (ZA|ZB)='
+export ZC
+export -p | grep ' ZC'
+declare -x ZD=4; export -p | grep ' ZD='
+=== ls_readonly_listing
+readonly RA=1 RB='x y'
+readonly -p | grep -E ' (RA|RB)='
+declare -r RC; readonly -p | grep ' RC'
+=== ls_declare_p_special
+declare -p BASH_VERSINFO 2>&1 | cut -c1-30
+declare -p PIPESTATUS
+declare -p FUNCNAME 2>&1
+declare -p BASH_ARGC 2>&1 | head -1
+declare -p RANDOM SECONDS 2>&1 | cut -c1-14
+=== ls_declare_all_attributes_listing
+declare -i i=1; declare -a a=(1); declare -A A=([k]=v); declare -r r=1; declare -x x=1; declare -l l=A; declare -u u=a; declare -n n=r
+declare -p i a A r x l u n
+declare -px | grep -c ' x='
+=== ls_alias_listing
+alias a='echo 1' b="it's" c='"q"'
+alias
+alias -p
+alias a
+alias nope; echo "rc=$?"
+=== ls_trap_listing_quoting
+trap 'echo "it'"'"'s"' USR1
+trap 'a; b' USR2
+trap -p
+trap
+=== ls_shopt_listing
+shopt -p | head -5
+shopt -s | wc -l
+shopt -u | head -3
+shopt extglob
+shopt -o | head -3
+shopt -po | head -3
+=== ls_set_o_listing
+set -o | head -5
+set +o | head -5
+set -o | wc -l
+=== ls_jobs_listing
+sleep 5 & sleep 6 &
+jobs
+jobs -l | sed 's/ [0-9][0-9]* / PID /'
+jobs -p | wc -l
+jobs -r | wc -l
+jobs -s | wc -l
+kill %1 %2
+wait 2>/dev/null
+=== ls_dirs_listing
+mkdir -p d1 d2
+pushd d1 >/dev/null
+pushd ../d2 >/dev/null
+dirs | sed "s#$PWD#PWD#g;s#$HOME#~#g" | wc -w
+dirs -v | wc -l
+dirs -c; dirs | wc -w
+=== ls_ulimit_single
+ulimit -S -s | grep -c '^[0-9]*$\|unlimited'
+ulimit -c
+ulimit -H -c | grep -c .
+=== ls_umask_forms
+umask 022; umask; umask -S; umask -p
+umask 0077; umask -p
+umask u=rwx,g=rx,o=; umask
+umask 999 2>&1; echo "rc=$?"
+=== ls_times_and_pwd_forms
+pwd; pwd -L; pwd -P
+cd /tmp; pwd -P | sed 's#.*/##'
+times | wc -l

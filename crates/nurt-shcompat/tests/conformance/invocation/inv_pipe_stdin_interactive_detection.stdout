@@ -1,0 +1,4 @@
+[hBs]
+[hBs]
+[hiBHs]
+${debian_chroot:+($debian_chroot)}\u@\h:\w\$

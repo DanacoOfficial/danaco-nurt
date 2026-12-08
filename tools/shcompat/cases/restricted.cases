@@ -1,0 +1,116 @@
+=== restricted_slash_command flags=-r
+/bin/echo hi
+echo status=$?
+echo plain
+=== restricted_builtin_still_works flags=-r
+echo a b
+printf '%s\n' x
+f() { echo in_f; }
+f
+=== restricted_redirect_output flags=-r
+echo a > out.txt
+echo status=$?
+echo b >> out.txt
+echo status=$?
+echo c >| out.txt
+echo status=$?
+echo d &> out.txt
+echo status=$?
+echo e <> out.txt
+echo status=$?
+ls out.txt 2>&1 | head -1
+=== restricted_redirect_input_allowed flags=-r
+echo data > /dev/null 2>&1
+cat < /dev/null
+echo status=$?
+=== restricted_redirect_dup flags=-r
+echo to_stderr 1>&2
+echo ok
+=== restricted_cd flags=-r
+cd /
+echo status=$?
+cd
+echo status=$?
+pwd
+=== restricted_exec flags=-r
+exec echo hi
+echo status=$?
+=== restricted_source_slash flags=-r
+. /dev/null
+echo status=$?
+source ./nothing.sh
+echo status=$?
+=== restricted_readonly_vars flags=-r
+PATH=/bin
+echo status=$?
+echo after
+=== restricted_readonly_vars_shell flags=-r
+SHELL=/bin/sh
+echo after_shell
+ENV=x
+echo after_env
+=== restricted_unset_path flags=-r
+unset PATH
+echo status=$?
+export PATH=/bin
+echo status=$?
+declare -x PATH=2
+echo status=$?
+=== restricted_set_plus_r flags=-r
+set +r
+echo status=$?
+set -r
+echo status=$?
+set +o restricted
+echo status=$?
+=== restricted_shopt flags=-r
+shopt restricted_shell
+echo status=$?
+shopt -u restricted_shell
+echo status=$?
+shopt -s restricted_shell
+echo status=$?
+shopt -q restricted_shell && echo yes
+=== restricted_dollar_dash flags=-r
+case $- in *r*) echo has_r;; *) echo no_r;; esac
+=== restricted_command_p flags=-r
+command -p ls /dev/null
+echo status=$?
+command -v echo
+=== restricted_hash_p flags=-r
+hash -p /bin/ls ls
+echo status=$?
+=== restricted_enable_f flags=-r
+enable -f x y
+echo status=$?
+=== restricted_function_body_slash flags=-r
+f() { /bin/true; }
+f
+echo status=$?
+=== restricted_subshell flags=-r
+( /bin/true; echo in_sub=$? )
+( echo x > f; echo in_sub2=$? )
+echo main
+=== restricted_command_substitution flags=-r
+v=$(/bin/echo hi)
+echo "[$v]"
+echo status=$?
+=== restricted_here_doc_allowed flags=-r
+cat <<EOF
+text
+EOF
+read x <<< "word"
+echo "$x"
+=== restricted_type_slash flags=-r
+type /bin/ls
+echo status=$?
+type echo
+=== restricted_set_a_path flags=-r
+declare -p PATH SHELL > /dev/null 2>&1
+echo status=$?
+readonly -p | grep -c ' PATH='
+=== restricted_ulimit_and_umask flags=-r
+umask 022
+echo status=$?
+ulimit -c > /dev/null
+echo status=$?

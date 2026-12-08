@@ -6,7 +6,7 @@
 // Responsibility:   The shell dialects and their selection from the program name.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The shell dialects and their selection from the program name.
@@ -25,7 +25,7 @@ const BASH_NAME: &str = "bash";
 pub enum Dialect {
     /// POSIX shell command language with the extensions of `dash`.
     Sh,
-    /// The language of bash 5.2.
+    /// The language of bash 5.3.
     Bash,
 }
 

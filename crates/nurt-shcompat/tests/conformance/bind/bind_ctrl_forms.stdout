@@ -1,0 +1,2 @@
+abort can be invoked via "\C-g", "\C-x\C-g", "\e\C-g", "\C-?".
+abort can be invoked via "\C-@", "\C-g", "\C-x\C-g", "\e\C-g", "\C-?".

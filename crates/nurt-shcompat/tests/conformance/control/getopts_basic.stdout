@@ -1,0 +1,11 @@
+a
+b=val
+c
+rest: rest1 rest2
+a
+b=val
+rest: 
+b=val
+rest: 
+rest: -a
+rest: x -a

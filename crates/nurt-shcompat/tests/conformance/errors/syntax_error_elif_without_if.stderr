@@ -1,0 +1,2 @@
+case.sh: line 2: syntax error near unexpected token `elif'
+case.sh: line 2: `elif true; then echo x; fi'

@@ -1,0 +1,7 @@
+verbose=1 count=3 out=out.txt files=2
+file1 #1
+file1 #2
+file1 #3
+file2 #1
+file2 #2
+file2 #3

@@ -1,0 +1,2 @@
+case.sh: line 2: b: expression recursion level exceeded (error token is "b")
+case.sh: line 5: x+1: expression recursion level exceeded (error token is "x+1")

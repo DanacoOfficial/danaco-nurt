@@ -1,0 +1,7 @@
+bash -c 'echo $0'
+bash -c 'shopt -q login_shell; echo $?'
+bash -l -c 'shopt -q login_shell; echo $?'
+bash --login -c 'shopt -q login_shell; echo $?'
+bash -c 'echo "$SHLVL"'
+SHLVL=5 bash -c 'echo "$SHLVL"'
+bash -c 'bash -c "echo \$SHLVL"'

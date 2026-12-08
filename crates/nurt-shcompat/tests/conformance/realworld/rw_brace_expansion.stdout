@@ -1,0 +1,6 @@
+a1 a2 b1 b2 c1 c2
+1 2 3 4 5 5 4 3 2 1 a b c d e 01 02 03 1 4 7 10
+prexsuf preysuf
+a bc bd
+{a,b} {a}
+a b

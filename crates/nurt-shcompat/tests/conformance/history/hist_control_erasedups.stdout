@@ -1,0 +1,10 @@
+a
+b
+a
+c
+b
+    1  HISTCONTROL=erasedups
+    2  echo a
+    3  echo c
+    4  echo b
+    5  history

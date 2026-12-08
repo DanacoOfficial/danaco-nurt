@@ -1,0 +1,9 @@
+a
+a
+b
+a
+    1  HISTCONTROL=ignoredups
+    2  echo a
+    3  echo b
+    4  echo a
+    5  history

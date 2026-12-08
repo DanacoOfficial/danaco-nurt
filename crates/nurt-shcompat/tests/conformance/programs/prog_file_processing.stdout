@@ -1,0 +1,8 @@
+f1.txt: 2 lines, 5 words
+f2.txt: 2 lines, 5 words
+f3.txt: 2 lines, 5 words
+1 line 1
+1 line 1 b
+1 line 2
+f3.txt f2.txt f1.txt 
+total bytes: 48

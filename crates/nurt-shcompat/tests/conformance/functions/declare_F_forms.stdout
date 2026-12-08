@@ -1,0 +1,5 @@
+declare -f f
+declare -f g
+f
+rc=1
+rc=1

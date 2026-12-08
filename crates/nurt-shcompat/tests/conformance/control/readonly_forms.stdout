@@ -1,0 +1,6 @@
+declare -r r="1"
+declare -r r2
+[unset]
+rc=1
+case.sh: line 8: unset: r: cannot unset: readonly variable
+rc=1

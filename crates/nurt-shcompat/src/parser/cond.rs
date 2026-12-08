@@ -6,7 +6,7 @@
 // Responsibility:   Parsing of the conditional expression `[[ ... ]]`.
 // Dependencies:     ast, parser, parser::word
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsing of the conditional expression `[[ ... ]]`.
@@ -32,15 +32,37 @@ impl Parser {
     pub(super) fn parse_cond_expression(&mut self) -> Result<CondExpr, ParseError> {
         self.depth += 1;
         self.check_depth()?;
+        let start_line = self.line;
         let expression = self.cond_or()?;
         self.cond_skip();
         if !self.cond_at_close() {
-            return Err(self.token_err());
+            if self.peek().is_none() {
+                return Err(self.eof_error());
+            }
+            let token = self.token_text();
+            // Bash reports the first message at the line where `[[` stood.
+            return Err(self.cond_syntax_error(
+                &format!(
+                    "\u{1}{start_line}\u{1}syntax error in conditional expression: unexpected token `{token}'"
+                ),
+                &token,
+            ));
         }
         self.bump();
         self.bump();
         self.depth -= 1;
         Ok(expression)
+    }
+
+    /// The error for a malformed conditional expression: bash prints the
+    /// problem, the token it blames and the input line.
+    fn cond_syntax_error(&self, problem: &str, token: &str) -> ParseError {
+        ParseError::new(
+            self.line,
+            self.column(),
+            format!("{problem}\nsyntax error near `{token}'"),
+        )
+        .with_context(self.line_text())
     }
 
     fn cond_skip(&mut self) {
@@ -97,8 +119,9 @@ impl Parser {
 
     fn cond_word(&mut self, stop: &Stop) -> Result<Word, ParseError> {
         self.cond_skip();
+        let start = self.pos;
         let parts = self.parse_parts(stop, false, false)?;
-        let word = Word::new(parts);
+        let word = Word::new(parts).with_raw(self.raw_text(start));
         if word.is_empty() {
             return Err(self.token_err());
         }
@@ -120,16 +143,48 @@ impl Parser {
             let inner = self.cond_or()?;
             self.cond_skip();
             if self.peek() != Some(')') {
-                return Err(self.token_err());
+                let token = self.token_text();
+                return Err(self.cond_syntax_error(
+                    &format!("unexpected token `{token}', expected `)'"),
+                    &token,
+                ));
             }
             self.bump();
-            return Ok(inner);
+            return Ok(CondExpr::Group(Box::new(inner)));
         }
         if self.cond_at_close() {
-            return Err(self.token_err());
+            let token = self.token_text();
+            return Err(ParseError::new(
+                self.line,
+                self.column(),
+                format!("syntax error near `{token}'"),
+            )
+            .with_context(self.line_text()));
         }
         let first = self.cond_word(&Stop::Cond)?;
         let first_text = first.plain_text().map(str::to_owned);
+        if let Some(text) = &first_text
+            && UNARY_OPERATORS.contains(&text.as_str())
+            && self.cond_at_end_of_operand()
+            && self.cond_at_close()
+        {
+            let token = self.token_text();
+            // Bash blames the operator that follows `]]` directly.
+            let near = match self.peek_at(2) {
+                Some(op @ (';' | '|' | '&' | ')')) => {
+                    if self.peek_at(3) == Some(op) && op != ')' {
+                        format!("{op}{op}")
+                    } else {
+                        op.to_string()
+                    }
+                }
+                _ => token.clone(),
+            };
+            return Err(self.cond_syntax_error(
+                &format!("unexpected argument `{token}' to conditional unary operator"),
+                &near,
+            ));
+        }
         if let Some(text) = &first_text
             && UNARY_OPERATORS.contains(&text.as_str())
             && !self.cond_at_end_of_operand()
@@ -161,8 +216,19 @@ impl Parser {
             .filter(|text| BINARY_OPERATORS.contains(text))
             .map(str::to_owned)
         else {
-            return Err(self.token_err());
+            let token = op_word.static_text().unwrap_or_default();
+            return Err(self.cond_syntax_error(
+                &format!("unexpected token `{token}', conditional binary operator expected"),
+                &token,
+            ));
         };
+        self.cond_skip();
+        if self.cond_at_close() {
+            return Err(self.cond_syntax_error(
+                "unexpected argument `]]' to conditional binary operator",
+                "]]",
+            ));
+        }
         let rhs = if op == "=~" {
             self.cond_word(&Stop::Regex)?
         } else {
@@ -220,7 +286,9 @@ mod tests {
             CondExpr::Binary { .. }
         ));
         assert!(matches!(condition("[[ $a ]]"), CondExpr::Word(_)));
-        assert!(matches!(condition("[[ -z ]]"), CondExpr::Word(_)));
+        // A unary operator without an operand is a syntax error in bash.
+        let error = parse("[[ -z ]]", Dialect::Bash).unwrap_err();
+        assert!(error.message.contains("conditional unary operator"));
     }
 
     #[test]

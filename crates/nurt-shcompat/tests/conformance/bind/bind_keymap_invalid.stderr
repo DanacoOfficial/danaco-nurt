@@ -1,0 +1,4 @@
+case.sh: line 1: bind: warning: line editing not enabled
+case.sh: line 1: bind: `nosuch': invalid keymap name
+case.sh: line 3: bind: warning: line editing not enabled
+case.sh: line 3: bind: `nosuch': invalid keymap name

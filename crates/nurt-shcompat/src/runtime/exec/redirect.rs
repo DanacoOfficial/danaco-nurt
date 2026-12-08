@@ -6,7 +6,7 @@
 // Responsibility:   Redirections of descriptors around commands.
 // Dependencies:     expand, shell, sys
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Redirections of descriptors around commands.
@@ -92,7 +92,7 @@ impl Shell {
         if fields.len() == 1 {
             Ok(fields.into_iter().next())
         } else {
-            self.error("ambiguous redirect");
+            self.error(&format!("{}: ambiguous redirect", word.source_text()));
             Ok(None)
         }
     }
@@ -196,9 +196,21 @@ impl Shell {
                 let Some(path) = self.redirect_target(word)? else {
                     return Ok(false);
                 };
+                if self.state.options.restricted && !matches!(redirect.kind, RedirKind::Input(_)) {
+                    self.error(&format!("{path}: restricted: cannot redirect output"));
+                    return Ok(false);
+                }
                 match self.open_file(&path, &redirect.kind) {
                     Ok(source) => self.install(fd, default, source, undo),
                     Err(error) => {
+                        if path.starts_with("/dev/tcp/") || path.starts_with("/dev/udp/") {
+                            let name = self
+                                .state
+                                .source_name
+                                .clone()
+                                .unwrap_or_else(|| self.state.arg0.clone());
+                            self.err_text(&format!("{name}: connect: {}\n", os_message(&error)));
+                        }
                         self.error(&format!("{path}: {}", os_message(&error)));
                         Ok(false)
                     }
@@ -208,6 +220,10 @@ impl Shell {
                 let Some(path) = self.redirect_target(word)? else {
                     return Ok(false);
                 };
+                if self.state.options.restricted {
+                    self.error(&format!("{path}: restricted: cannot redirect output"));
+                    return Ok(false);
+                }
                 self.both_to_file(&path, &redirect.kind, undo)
             }
             RedirKind::DupInput(word) | RedirKind::DupOutput(word) => {

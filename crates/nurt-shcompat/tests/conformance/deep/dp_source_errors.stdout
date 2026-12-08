@@ -1,0 +1,10 @@
+case.sh: line 1: /nonexistent_file_q: No such file or directory
+rc=1
+case.sh: line 2: .: filename argument required
+.: usage: . [-p path] filename [arguments]
+rc=2
+case.sh: line 3: source: filename argument required
+source: usage: source [-p path] filename [arguments]
+rc=2
+rc=7
+rc=1

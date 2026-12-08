@@ -1,0 +1,4 @@
+args: 2 a b
+rc=3 shared=from_lib
+args: 0 
+rc=3

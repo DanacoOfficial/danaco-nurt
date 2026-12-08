@@ -1,0 +1,5 @@
++ echo traced
++ x=1
++ f
++ echo in f
++ set +x

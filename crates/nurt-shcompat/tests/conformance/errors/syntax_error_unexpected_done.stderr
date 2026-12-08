@@ -1,0 +1,2 @@
+case.sh: line 2: syntax error near unexpected token `done'
+case.sh: line 2: `done'

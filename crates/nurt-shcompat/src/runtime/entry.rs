@@ -6,7 +6,7 @@
 // Responsibility:   Running a request in the current process: startup, the source of the text and the exit.
 // Dependencies:     exec, shell, sys
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Running a request in the current process: startup, the source of the text
@@ -15,6 +15,7 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use super::builtins;
 use super::exec::os_message;
 use super::interactive;
 use super::shell::Shell;
@@ -22,7 +23,7 @@ use super::sys::{self, Disposition};
 use crate::ast::Command;
 use crate::dialect::Dialect;
 use crate::expand::expand_word;
-use crate::flow::Interrupt;
+use crate::flow::{Flow, Interrupt};
 use crate::request::{Request, ShellOptions, Source};
 
 /// The stack size that deep recursion of functions may use.
@@ -34,6 +35,16 @@ const FUNCTION_SUFFIX: &str = "%%";
 
 fn write_stderr(text: &str) {
     let _ = std::io::stderr().write_all(text.as_bytes());
+}
+
+/// Makes the shell restricted, after the startup files ran: the variables
+/// that select programs and files become read-only.
+pub(crate) fn restrict(shell: &mut Shell) {
+    shell.state.options.set_shopt("restricted_shell", true);
+    shell.state.options.restricted = true;
+    for name in ["SHELL", "PATH", "ENV", "BASH_ENV", "HISTFILE", "SHELLOPTS"] {
+        shell.state.vars.attributes_mut(name).readonly = true;
+    }
 }
 
 fn apply_options(shell: &mut Shell, options: &ShellOptions) {
@@ -54,6 +65,13 @@ fn apply_options(shell: &mut Shell, options: &ShellOptions) {
     target.login = options.login;
     for (name, on) in &options.shopt {
         target.set_shopt(name, *on);
+    }
+    if options.posix && shell.state.dialect == Dialect::Bash {
+        // Bash in POSIX mode sets the variable that names the mode.
+        let _ = shell
+            .state
+            .vars
+            .set_scalar("POSIXLY_CORRECT", "y".to_owned());
     }
 }
 
@@ -99,6 +117,18 @@ fn source_startup_file(shell: &mut Shell, path: &Path) -> Option<i32> {
     match shell.run_script_text(&String::from_utf8_lossy(&bytes), false) {
         Err(Interrupt::Exit(code)) => Some(code),
         _ => None,
+    }
+}
+
+/// Runs `~/.bash_logout` when a login shell leaves with `exit` or at the end of
+/// its input.
+pub(crate) fn run_logout_file(shell: &mut Shell) {
+    if !shell.run_logout {
+        return;
+    }
+    shell.run_logout = false;
+    if let Some(home) = shell.state.vars.get_scalar("HOME") {
+        let _ = source_startup_file(shell, &Path::new(&home).join(".bash_logout"));
     }
 }
 
@@ -177,6 +207,12 @@ fn is_interactive(request: &Request) -> bool {
 /// Runs the text as the top level of a shell and returns the exit status.
 fn run_top(shell: &mut Shell, text: &str) -> i32 {
     let result = shell.run_script_text(text, true);
+    finish_top(shell, result)
+}
+
+/// Ends the top level of a shell after its commands ran with `result`: the
+/// exit status, then the `EXIT` trap.
+fn finish_top(shell: &mut Shell, result: Flow<i32>) -> i32 {
     let mut status = match result {
         Ok(status)
         | Err(Interrupt::Exit(status) | Interrupt::Discard(status) | Interrupt::Return(status)) => {
@@ -184,9 +220,16 @@ fn run_top(shell: &mut Shell, text: &str) -> i32 {
         }
         Err(Interrupt::Break(_) | Interrupt::Continue(_)) => shell.state.status,
     };
+    // A command string that an expansion error such as an unbound variable
+    // ended leaves with status 127, a script file with status 1.
+    if shell.state.fatal_expansion && shell.state.options.command_string && status == 1 {
+        status = 127;
+    }
+    shell.state.status = status;
     if let Some(code) = shell.run_exit_trap() {
         status = code;
     }
+    run_logout_file(shell);
     status & 0xff
 }
 
@@ -213,6 +256,10 @@ fn feed_standard_input(bytes: &[u8]) {
 }
 
 /// Runs a request in the current process and returns the exit status.
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the function prepares the shell, runs the request and ends the shell in order"
+)]
 pub(crate) fn run_request(request: &Request) -> i32 {
     sys::raise_stack_limit(STACK_BYTES);
     let _ = sys::set_signal(libc::SIGPIPE, Disposition::Default);
@@ -241,19 +288,72 @@ pub(crate) fn run_request(request: &Request) -> i32 {
     }
     let mut shell = Shell::new(request.dialect, &arg0, request.env.clone());
     shell.state.options.command_string = matches!(request.source, Source::Command(_));
+    if request.dialect == Dialect::Bash {
+        // The options that the environment passes on are on from the start.
+        if let Some(text) = shell.state.vars.get_scalar("SHELLOPTS") {
+            builtins::import_shellopts(&mut shell.state.options, &text);
+        }
+        if let Some(text) = shell.state.vars.get_scalar("BASHOPTS") {
+            builtins::import_bashopts(&mut shell.state.options, &text);
+        }
+    }
     apply_options(&mut shell, &request.options);
     let interactive = is_interactive(request);
     shell.state.options.interactive = interactive;
+    if interactive {
+        // Only an interactive shell has a prompt.
+        let bash = request.dialect == Dialect::Bash;
+        if !shell.state.vars.is_set("PS2") {
+            let _ = shell.state.vars.set_scalar("PS2", "> ".to_owned());
+        }
+        if !shell.state.vars.is_set("PS1") {
+            let default = if bash { "\\s-\\v\\$ " } else { "$ " };
+            let _ = shell.state.vars.set_scalar("PS1", default.to_owned());
+        }
+        if bash {
+            // An interactive bash keeps a history: the file, its size and the size
+            // of the list have defaults.
+            if !shell.state.vars.is_set("HISTFILE")
+                && let Some(home) = shell.state.vars.get_scalar("HOME")
+            {
+                let _ = shell
+                    .state
+                    .vars
+                    .set_scalar("HISTFILE", format!("{home}/.bash_history"));
+            }
+            for name in ["HISTSIZE", "HISTFILESIZE"] {
+                if !shell.state.vars.is_set(name) {
+                    let _ = shell.state.vars.set_scalar(name, "500".to_owned());
+                }
+            }
+            shell.state.options.set_shopt("set:history", true);
+            shell.state.options.set_shopt("set:histexpand", true);
+        }
+    }
     if interactive && request.dialect == Dialect::Bash {
         shell.state.options.set_shopt("expand_aliases", true);
     }
     shell.state.positional = request.args.clone();
-    import_functions(&mut shell);
+    if !request.options.restricted {
+        import_functions(&mut shell);
+    }
     if let Some(code) = run_startup_files(&mut shell, &request.options, interactive) {
         return code & 0xff;
     }
+    if request.options.restricted {
+        restrict(&mut shell);
+    }
     match &request.source {
-        Source::Command(text) => run_top(&mut shell, text),
+        Source::Command(text) => {
+            shell.state.syntax_label = "-c".to_owned();
+            if request.dialect == Dialect::Bash {
+                let _ = shell
+                    .state
+                    .vars
+                    .set_scalar("BASH_EXECUTION_STRING", text.clone());
+            }
+            run_top(&mut shell, text)
+        }
         Source::Script(path) => {
             let bytes = match std::fs::read(path) {
                 Ok(bytes) => bytes,
@@ -280,13 +380,10 @@ pub(crate) fn run_request(request: &Request) -> i32 {
             run_top(&mut shell, &String::from_utf8_lossy(&bytes))
         }
         Source::Stdin if interactive => interactive::run(&mut shell) & 0xff,
-        Source::Stdin => match sys::read_all(0) {
-            Ok(bytes) => run_top(&mut shell, &String::from_utf8_lossy(&bytes)),
-            Err(error) => {
-                write_stderr(&format!("{shell_name}: stdin: {}\n", os_message(&error)));
-                1
-            }
-        },
+        Source::Stdin => {
+            let result = shell.run_standard_input();
+            finish_top(&mut shell, result)
+        }
     }
 }
 

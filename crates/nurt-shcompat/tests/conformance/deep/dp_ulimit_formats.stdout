@@ -1,0 +1,20 @@
+1
+rc=0
+real-time non-blocking time  (microseconds, -R)
+core file size              (blocks, -c)
+data seg size               (kbytes, -d)
+scheduling priority                 (-e)
+file size                   (blocks, -f)
+pending signals                     (-i)
+max locked memory           (kbytes, -l)
+max memory size             (kbytes, -m)
+open files                          (-n)
+pipe size                (512 bytes, -p)
+POSIX message queues         (bytes, -q)
+real-time priority                  (-r)
+stack size                  (kbytes, -s)
+cpu time                   (seconds, -t)
+max user processes                  (-u)
+virtual memory              (kbytes, -v)
+file locks                          (-x)
+case.sh: line 4: ulimit: -z: invalid option

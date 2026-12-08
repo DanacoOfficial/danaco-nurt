@@ -1,0 +1,5 @@
+p1=1
+p2=2
+all=0
+case.sh: line 6: wait: pid 99999 is not a child of this shell
+bad=127

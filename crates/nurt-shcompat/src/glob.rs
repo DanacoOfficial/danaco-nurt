@@ -6,7 +6,7 @@
 // Responsibility:   Pathname expansion: matching of patterns against the file system.
 // Dependencies:     pattern
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pathname expansion: matching of patterns against the file system.
@@ -58,13 +58,14 @@ pub(crate) fn expand(pattern: &str, options: &GlobOptions) -> Vec<String> {
         current = vec![String::new()];
     }
     let mut last_is_literal = false;
+    let mut used_globstar = false;
     for (i, segment) in segments.iter().enumerate().skip(index) {
         let is_last = i == last;
         let mut next = Vec::new();
         if segment.is_empty() {
             if is_last {
                 for path in current {
-                    if is_directory(&path) {
+                    if !path.is_empty() && is_directory(&path) {
                         next.push(with_trailing_slash(path));
                     }
                 }
@@ -72,8 +73,12 @@ pub(crate) fn expand(pattern: &str, options: &GlobOptions) -> Vec<String> {
                 next = current;
             }
         } else if segment == "**" && options.globstar {
+            used_globstar = true;
             for base in &current {
                 if is_last {
+                    if !base.is_empty() {
+                        next.push(with_trailing_slash(base.clone()));
+                    }
                     collect_descendants(base, options, &mut next);
                 } else {
                     collect_directories(base, options, &mut next);
@@ -119,6 +124,10 @@ pub(crate) fn expand(pattern: &str, options: &GlobOptions) -> Vec<String> {
             .map(|source| Pattern::parse(source, options.extglob, options.nocase))
             .collect();
         current.retain(|path| !ignored.iter().any(|pattern| pattern.matches(path)));
+    }
+    if used_globstar {
+        // Bash sorts the whole list of matches of a pattern with `**`.
+        current.sort();
     }
     current
 }
@@ -285,7 +294,7 @@ mod tests {
         };
         assert_eq!(
             names(&dir, "**/*.txt", &options),
-            ["C.txt", "a.txt", "b.txt", "sub/x.txt", "sub/deep/y.txt"]
+            ["C.txt", "a.txt", "b.txt", "sub/deep/y.txt", "sub/x.txt"]
         );
     }
 

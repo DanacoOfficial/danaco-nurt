@@ -1,0 +1,2 @@
+case.sh: line 1: /bin/true: restricted: cannot specify `/' in command names
+case.sh: line 2: f: restricted: cannot redirect output

@@ -1,0 +1,6 @@
+Hello, World!
+Items: a b c
+Count: 3
+Sum: 6
+Date-free: computed
+Escaped: $name and \ and `tick`

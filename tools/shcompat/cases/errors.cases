@@ -1,0 +1,1408 @@
+=== cd_empty_string
+cd ""
+echo "rc=$?"
+echo "pwd=$(pwd)"
+=== cd_empty_variable
+unset nothing
+cd "$nothing"
+echo "rc=$?"
+=== cd_empty_and_chain
+cd "" && echo yes || echo no
+=== cd_missing_directory
+cd /nonexistent/dir
+echo "rc=$?"
+=== cd_file_not_directory
+echo x > plain
+cd plain
+echo "rc=$?"
+=== cd_too_many_arguments
+cd a b
+echo "rc=$?"
+=== cd_empty_nested_set_eu
+set -eu
+d=$(cd "$(dirname "${undefined_var}")" && pwd)
+echo "after: $d"
+=== cd_empty_dirname_set_eu_defined
+set -eu
+v=""
+d=$(cd "$(dirname "$v")" && pwd)
+echo "dirname of empty is dot: $d"
+=== cd_empty_set_e_subshell
+set -e
+d=$(cd "" && pwd)
+echo "not reached: $d"
+=== unbound_simple
+set -u
+echo "start"
+echo "$x"
+echo "after"
+=== unbound_status_in_c_mode mode=c
+set -u; echo "$x"; echo after
+=== unbound_in_cmdsub
+set -eu
+v=$(echo "${nope}")
+echo "after $v"
+=== unbound_nested_cmdsub
+set -eu
+v=$(echo "$(echo "${nope}")")
+echo "after $v"
+=== unbound_nested_cmdsub_three_levels
+set -eu
+v=$(echo "$(echo "$(echo "${nope}")")")
+echo "after $v"
+=== unbound_nested_cmdsub_no_errexit
+set -u
+v=$(echo "pre" "$(echo "${nope}")" "post")
+echo "after [$v] rc=$?"
+=== unbound_nested_in_assignment_word
+set -eu
+x=a$(echo "${nope}")b
+echo "after $x"
+=== unbound_in_function
+set -u
+f() { echo "in f: $1"; echo "after use"; }
+f
+echo "after f"
+=== unbound_in_subshell
+set -u
+( echo "$x"; echo "inner after" )
+echo "rc=$?"
+=== unbound_in_arith
+set -u
+echo $(( x + 1 ))
+echo "after"
+=== unbound_default_forms_are_safe
+set -u
+echo "${x-d}" "${x:-e}" "${x+set}" "${x:+set}"
+echo "ok"
+=== unbound_question_form
+set -u
+: "${x:?custom message}"
+echo "after"
+=== unbound_question_form_default_message
+unset x
+: "${x?}"
+echo "after"
+=== unbound_question_form_in_subshell
+( : "${x:?needed}" ); echo "rc=$?"
+=== unbound_positional
+set -u
+echo "$1"
+echo "after"
+=== unbound_special_parameters_are_safe
+set -u
+echo "$#" "$@" "$*"
+echo ok
+=== unbound_array_element
+set -u
+declare -a arr=(a b)
+echo "${arr[0]}"
+echo "${arr[5]}"
+echo "after"
+=== unbound_array_whole
+set -u
+declare -a arr=()
+echo "${arr[@]}"
+echo "after"
+=== unbound_assoc
+set -u
+declare -A m=([a]=1)
+echo "${m[a]}"
+echo "${m[zz]}"
+echo "after"
+=== unbound_in_test_command
+set -u
+if [ "$x" = "" ]; then echo empty; fi
+echo "after"
+=== unbound_in_double_bracket
+set -u
+if [[ $x == "" ]]; then echo empty; fi
+echo "after"
+=== unbound_in_case_word
+set -u
+case $x in *) echo any;; esac
+echo "after"
+=== unbound_in_for_list
+set -u
+for i in $x; do echo "$i"; done
+echo "after"
+=== unbound_in_redirect_target
+set -u
+echo hi > "$target"
+echo "after"
+=== unbound_trap_exit
+set -u
+trap 'echo "trap rc=$?"' EXIT
+echo "$x"
+echo "after"
+=== errexit_basic
+set -e
+echo one
+false
+echo two
+=== errexit_status_propagates
+set -e
+(exit 7)
+echo not reached
+=== errexit_in_and_list
+set -e
+false && echo no
+echo "survives left side of and"
+true && false
+echo "not reached"
+=== errexit_in_or_list
+set -e
+false || echo "alternative"
+false || false
+echo "not reached"
+=== errexit_if_condition
+set -e
+if false; then echo no; fi
+if ! true; then echo no; fi
+echo "after if"
+=== errexit_negation
+set -e
+! false
+echo "after negation"
+! true
+echo "after second negation"
+=== errexit_while_condition
+set -e
+n=0
+while [ $n -lt 2 ]; do n=$((n+1)); done
+while false; do :; done
+echo "loops done $n"
+=== errexit_function_in_condition
+set -e
+f() { false; echo "in f continues"; }
+if f; then echo "f ok"; fi
+f || echo "f failed"
+echo "after"
+=== errexit_function_plain
+set -e
+f() { false; echo "not reached in f"; }
+f
+echo "not reached"
+=== errexit_subshell
+set -e
+( false; echo "not in subshell" )
+echo "not reached"
+=== errexit_subshell_in_condition
+set -e
+( false; echo "subshell continues" ) || echo "or branch"
+echo "after"
+=== errexit_command_substitution_assignment
+set -e
+x=$(false)
+echo "not reached"
+=== errexit_command_substitution_in_argument
+set -e
+echo "got:$(false)"
+echo "continues"
+=== errexit_local_masks_status
+set -e
+f() { local x=$(false); echo "local masked: $?"; }
+f
+echo "after"
+=== errexit_declare_masks_status
+set -e
+declare y=$(false)
+echo "declare masked: $?"
+=== errexit_export_masks_status
+set -e
+export z=$(false)
+echo "export masked: $?"
+=== errexit_assignment_not_masked
+set -e
+f() { local x; x=$(false); echo "not reached"; }
+f
+echo "not reached either"
+=== errexit_brace_group
+set -e
+{ false; echo "not reached in group"; }
+echo "not reached"
+=== errexit_pipeline_last_command
+set -e
+false | true
+echo "pipeline status is of the last command"
+true | false
+echo "not reached"
+=== errexit_compound_in_list
+set -e
+{ false; echo "inside"; } && echo "and branch"
+echo "after"
+=== errexit_arith_command
+set -e
+(( 0 ))
+echo "not reached"
+=== errexit_arith_command_true
+set -e
+(( 1 ))
+echo "reached"
+(( x = 0 )) || echo "or branch"
+echo "end"
+=== errexit_double_bracket
+set -e
+[[ -n "" ]]
+echo "not reached"
+=== errexit_case_status
+set -e
+case x in y) :;; esac
+echo "case without match is success"
+case x in x) false;; esac
+echo "not reached"
+=== errexit_for_loop_body
+set -e
+for i in 1 2 3; do echo "i=$i"; [ $i = 2 ] && false; echo "end of $i"; done
+echo "not reached"
+=== errexit_and_chain_last_fails
+set -e
+true && true && false
+echo "not reached"
+=== errexit_set_plus_e
+set -e
+set +e
+false
+echo "continues after set +e: $?"
+set -e
+false
+echo "not reached"
+=== errexit_set_o_errexit
+set -o errexit
+false
+echo "not reached"
+=== errexit_ignored_with_bang_in_function
+set -e
+f() { ! true; echo "after bang in f"; }
+f
+echo "end"
+=== errexit_exit_status_of_script
+set -e
+echo "before"
+exit_code() { return 3; }
+exit_code
+echo "not reached"
+=== errexit_trap_exit_sees_status
+set -e
+trap 'echo "exit trap status $?"' EXIT
+false
+echo "not reached"
+=== errexit_trap_err
+trap 'echo "err trap at line $LINENO status $?"' ERR
+false
+echo "continues"
+(exit 3)
+echo "continues again"
+=== errexit_trap_err_with_set_e
+set -e
+trap 'echo "err trap $?"' ERR
+echo before
+false
+echo "not reached"
+=== errexit_trap_err_not_in_condition
+trap 'echo "err trap"' ERR
+if false; then :; fi
+false || true
+! false
+echo "no trap above"
+=== errexit_trap_err_inherited_by_functions
+set -E
+trap 'echo "err in $LINENO"' ERR
+f() { false; echo "f continues"; }
+f
+echo "end"
+=== errexit_subshell_exit_code_in_substitution
+set -e
+v=$( (echo out; exit 4) )
+echo "not reached $v"
+=== errexit_command_not_found
+set -e
+echo before
+nonexistent_command_xyz
+echo "not reached"
+=== errexit_redirect_failure
+set -e
+echo before
+echo hi > /nonexistent/dir/file
+echo "not reached"
+=== errexit_eval
+set -e
+eval 'false; echo "not reached in eval"'
+echo "not reached"
+=== errexit_source
+set -e
+printf 'echo in source\nfalse\necho "not reached in source"\n' > inc.sh
+. ./inc.sh
+echo "not reached"
+=== errexit_bash_c_child
+set -e
+bash -c 'false; echo "child continues"' || echo "child failed"
+bash -c 'set -e; false; echo "child not reached"'
+echo "not reached"
+=== errexit_while_body_failure
+set -e
+i=0
+while [ $i -lt 3 ]; do
+  i=$((i+1))
+  [ $i -eq 2 ] && false
+  echo "body $i"
+done
+echo "not reached"
+=== errexit_until_loop
+set -e
+until true; do :; done
+echo "until ok"
+until false; do break; done
+echo "end"
+=== errexit_function_return_in_and
+set -e
+f() { return 2; }
+f && echo "not printed"
+echo "continues: $?"
+f
+echo "not reached"
+=== errexit_negated_pipeline
+set -e
+! false | false
+echo "negated pipeline ok"
+! true | true
+echo "not reached"
+=== errexit_status_of_last_command
+set -e
+false || true
+echo "rc=$?"
+true && echo "rc=$?"
+=== pipefail_basic
+set -o pipefail
+false | true
+echo "rc=$?"
+true | false | true
+echo "rc=$?"
+=== pipefail_rightmost_failure
+set -o pipefail
+(exit 3) | (exit 5) | true
+echo "rc=$?"
+(exit 3) | (exit 5) | (exit 0)
+echo "rc=$?"
+=== pipefail_off_by_default
+false | true
+echo "rc=$?"
+set -o pipefail
+false | true
+echo "rc=$?"
+set +o pipefail
+false | true
+echo "rc=$?"
+=== pipefail_with_errexit
+set -eo pipefail
+true | false | true
+echo "not reached"
+=== pipefail_errexit_and_condition
+set -eo pipefail
+if false | true; then echo "true branch"; else echo "else branch"; fi
+echo "after"
+=== pipefail_pipestatus
+set -o pipefail
+(exit 1) | (exit 2) | (exit 0)
+echo "${PIPESTATUS[@]} rc=$?"
+=== pipestatus_basic
+true | false | (exit 7) | true
+echo "${PIPESTATUS[@]}"
+echo "${#PIPESTATUS[@]}"
+=== pipestatus_single_command
+false
+echo "${PIPESTATUS[@]}"
+true
+echo "${PIPESTATUS[@]}"
+=== pipestatus_after_negation
+! true | false
+echo "${PIPESTATUS[@]} rc=$?"
+=== pipestatus_with_set_e_in_subshell
+( false | true; echo "${PIPESTATUS[@]}" )
+=== pipestatus_copied_in_one_command
+false | true; s=("${PIPESTATUS[@]}"); echo "${s[@]}"
+=== pipefail_with_command_substitution
+set -o pipefail
+v=$(false | true; echo "inside rc=$?")
+echo "$v"
+x=$(echo hi | false)
+echo "rc=$?"
+=== exit_status_not_found
+nonexistent_command_xyz
+echo "rc=$?"
+=== exit_status_not_found_in_function
+f() { nonexistent_command_xyz arg; }
+f
+echo "rc=$?"
+=== exit_status_not_executable
+echo 'echo hi' > noexec.sh
+./noexec.sh
+echo "rc=$?"
+=== exit_status_directory_command
+mkdir adir
+./adir
+echo "rc=$?"
+=== exit_status_missing_path_command
+/nonexistent/prog
+echo "rc=$?"
+./nonexistent_here
+echo "rc=$?"
+=== exit_wraps_modulo_256
+(exit 256); echo "rc=$?"
+(exit 257); echo "rc=$?"
+(exit -1); echo "rc=$?"
+(exit 300); echo "rc=$?"
+=== exit_non_numeric
+(exit abc); echo "rc=$?"
+=== exit_too_many_arguments
+(exit 1 2); echo "rc=$?"
+=== exit_default_status
+false
+(exit); echo "rc=$?"
+true
+(exit); echo "rc=$?"
+=== exit_in_trap_status
+trap 'echo trap; exit 9' EXIT
+echo body
+exit 3
+=== exit_code_of_script
+echo before
+exit 42
+echo after
+=== exit_code_signal_status
+{ sh -c 'kill -TERM $$'; } 2>/dev/null
+echo "rc=$?"
+{ sh -c 'kill -KILL $$'; } 2>/dev/null
+echo "rc=$?"
+=== status_of_assignment_only
+x=$(exit 5)
+echo "rc=$?"
+y=1
+echo "rc=$?"
+=== status_after_failed_expansion
+x=$(exit 3) true
+echo "rc=$?"
+=== status_after_pipeline_in_function
+f() { false | true; }
+f
+echo "rc=$?"
+=== status_of_negation
+! true
+echo "rc=$?"
+! false
+echo "rc=$?"
+! nonexistent_command_xyz 2>/dev/null
+echo "rc=$?"
+=== status_of_if_without_branch
+if false; then echo x; fi
+echo "rc=$?"
+if true; then false; fi
+echo "rc=$?"
+=== status_of_while_loop
+while false; do :; done
+echo "rc=$?"
+i=0
+while [ $i -lt 2 ]; do i=$((i+1)); (exit 5); done
+echo "rc=$?"
+=== status_of_for_loop_empty
+for i in; do :; done
+echo "rc=$?"
+false
+for i in a; do (exit 4); done
+echo "rc=$?"
+=== status_of_case
+false
+case x in y) ;; esac
+echo "rc=$?"
+case x in x) (exit 6);; esac
+echo "rc=$?"
+=== status_of_function_definition
+false
+f() { :; }
+echo "rc=$?"
+=== status_of_subshell_and_group
+(exit 3)
+echo "rc=$?"
+{ (exit 4); }
+echo "rc=$?"
+=== status_of_arith_for
+for ((i=0; i<2; i++)); do :; done
+echo "rc=$?"
+=== status_of_double_bracket_regex stderr=ignore
+[[ abc =~ ^a ]]
+echo "rc=$?"
+[[ abc =~ ^b ]]
+echo "rc=$?"
+[[ abc =~ ( ]]
+echo "rc=$?"
+=== status_of_test_errors
+[ 1 -eq a ]
+echo "rc=$?"
+[ -z ]
+echo "rc=$?"
+[ a = ]
+echo "rc=$?"
+test
+echo "rc=$?"
+=== readonly_assignment_error
+readonly r=1
+r=2
+echo "rc=$? r=$r"
+=== readonly_assignment_in_command_prefix
+readonly r=1
+r=2 true
+echo "rc=$? r=$r"
+=== readonly_unset_error
+readonly r=1
+unset r
+echo "rc=$? r=$r"
+=== readonly_assignment_in_function_aborts_nothing
+readonly r=1
+f() { r=2; echo "f continues"; }
+f
+echo "rc=$?"
+=== readonly_for_loop_variable
+readonly i=1
+for i in a b; do echo "$i"; done
+echo "rc=$?"
+=== readonly_set_e
+set -e
+readonly r=1
+r=2
+echo "not reached"
+=== readonly_subshell_assignment
+readonly r=1
+( r=2; echo "in subshell" )
+echo "rc=$?"
+=== readonly_array
+readonly -a ra=(1 2)
+ra[0]=9
+echo "rc=$? ${ra[*]}"
+=== arith_division_by_zero
+echo $((1/0))
+echo "rc=$?"
+=== arith_division_by_zero_modulo
+echo $((1%0))
+echo "rc=$?"
+=== arith_syntax_error
+echo $((1+))
+echo "rc=$?"
+=== arith_syntax_error_in_command
+(( 1 + ))
+echo "rc=$?"
+=== arith_invalid_token
+echo $((1 $ 2))
+echo "rc=$?"
+=== arith_in_set_e
+set -e
+echo $((5/0))
+echo "not reached"
+=== arith_invalid_base
+echo $((2#3))
+echo "rc=$?"
+=== arith_invalid_number
+echo $((09))
+echo "rc=$?"
+=== arith_unterminated
+echo $((1+2
+echo "not reached"
+=== bad_substitution_empty
+echo ${}
+echo "rc=$?"
+=== bad_substitution_invalid_character
+x=abc
+echo ${x%%%}
+echo "rc=$?"
+echo ${x:}
+echo "rc=$?"
+=== bad_substitution_in_function
+f() { echo ${1!}; echo "f continues"; }
+f a
+echo "rc=$?"
+=== bad_substitution_negative_length
+x=abcdef
+echo "${x:1:-8}"
+echo "rc=$?"
+=== substring_expression_error
+x=abc
+echo "${x:a b}"
+echo "rc=$?"
+=== command_not_found_message_in_substitution
+v=$(nonexistent_command_xyz)
+echo "rc=$? v=[$v]"
+=== command_not_found_stderr_order
+echo out1
+nonexistent_command_xyz
+echo out2
+=== syntax_error_unexpected_then
+echo before
+if then fi
+echo after
+=== syntax_error_unclosed_if
+echo before
+if true; then
+echo inside
+=== syntax_error_unclosed_quote
+echo before
+echo "unterminated
+=== syntax_error_unexpected_fi
+echo before
+fi
+echo after
+=== syntax_error_double_semicolon
+echo before
+echo a ;; echo b
+echo after
+=== syntax_error_unclosed_paren
+echo before
+( echo a
+=== syntax_error_unexpected_close_paren
+echo before
+echo a )
+echo after
+=== syntax_error_unexpected_done
+echo before
+done
+=== syntax_error_bad_function_name
+echo before
+f( { echo x; }
+echo after
+=== syntax_error_redirect_without_target
+echo before
+echo hi >
+echo after
+=== syntax_error_pipe_at_start
+echo before
+| cat
+=== syntax_error_and_and_at_start
+echo before
+&& echo x
+=== syntax_error_unexpected_eof_in_case
+echo before
+case x in
+x) echo hit
+=== syntax_error_missing_do
+echo before
+for i in 1 2; echo $i; done
+=== syntax_error_in_c_mode mode=c
+echo before; if then fi
+=== syntax_error_in_eval
+eval 'if then fi'
+echo "rc=$?"
+echo "continues"
+=== syntax_error_in_source
+echo 'if then fi' > bad.sh
+. ./bad.sh
+echo "rc=$?"
+echo "continues"
+=== syntax_error_in_command_substitution
+v=$(echo a; if then fi)
+echo "rc=$?"
+=== syntax_error_later_line_not_run
+echo "first line runs"
+echo second; )
+echo "never"
+=== syntax_error_after_function_definition
+f() { echo defined; }
+f
+fi
+echo "never"
+=== syntax_error_heredoc_unterminated
+cat <<EOF
+line one
+line two
+=== syntax_error_unclosed_brace_group
+{ echo a
+=== syntax_error_unclosed_double_bracket
+[[ a == a
+echo after
+=== syntax_error_bad_double_bracket_operator
+[[ a == ]]
+echo after
+=== syntax_error_extra_double_bracket_operand
+[[ a b ]]
+echo after
+=== syntax_error_for_arith_unterminated
+for ((i=0; i<3; i++ ; do echo x; done
+=== redirect_failure_nonexistent_dir
+echo hi > /nonexistent/dir/file
+echo "rc=$?"
+=== redirect_failure_input_missing
+cat < nofile.txt
+echo "rc=$?"
+=== redirect_failure_builtin_continues
+echo hi > /nonexistent/dir/file || echo "alt"
+echo "next"
+=== redirect_failure_on_compound
+{ echo inside; } > /nonexistent/dir/file
+echo "rc=$?"
+=== redirect_failure_on_function_call
+f() { echo in f; }
+f > /nonexistent/dir/file
+echo "rc=$?"
+=== redirect_failure_noclobber
+set -C
+echo one > clobbered.txt
+echo two > clobbered.txt
+echo "rc=$?"
+echo three >| clobbered.txt
+echo "rc=$?"
+cat clobbered.txt
+=== redirect_failure_bad_descriptor
+echo hi >&9
+echo "rc=$?"
+=== redirect_failure_ambiguous
+echo hi > $unset_name
+echo "rc=$?"
+=== redirect_failure_ambiguous_glob
+touch ab1 ab2
+echo hi > ab*
+echo "rc=$?"
+=== redirect_failure_directory_target
+mkdir d
+echo hi > d
+echo "rc=$?"
+=== redirect_failure_exec
+exec 3< nofile.txt
+echo "rc=$?"
+echo "shell continues"
+=== redirect_failure_exec_set_e
+set -e
+exec 3< nofile.txt
+echo "not reached"
+=== exec_command_not_found
+exec nonexistent_command_xyz
+echo "rc=$?"
+=== exec_command_not_found_subshell
+( exec nonexistent_command_xyz; echo "not reached" )
+echo "rc=$?"
+=== exec_directory
+mkdir adir
+(exec ./adir)
+echo "rc=$?"
+=== break_outside_loop
+break
+echo "rc=$?"
+=== continue_outside_loop
+continue
+echo "rc=$?"
+=== break_invalid_argument
+for i in 1; do break x; done
+echo "rc=$?"
+for i in 1; do break 0; done
+echo "rc=$?"
+=== break_too_many_arguments
+for i in 1; do break 1 2; done
+echo "rc=$?"
+=== return_outside_function
+return 3
+echo "rc=$?"
+=== return_in_sourced_file
+echo 'echo in source; return 4; echo not reached' > inc.sh
+. ./inc.sh
+echo "rc=$?"
+=== return_invalid_argument
+f() { return abc; }
+f
+echo "rc=$?"
+=== return_too_many_arguments
+f() { return 1 2; }
+f
+echo "rc=$?"
+=== shift_too_many
+set -- a b
+shift 3
+echo "rc=$?"
+shift 2
+echo "rc=$? [$#]"
+=== shift_negative
+set -- a b
+shift -1
+echo "rc=$?"
+=== shift_invalid_argument
+set -- a b
+shift x
+echo "rc=$?"
+=== local_outside_function
+local x=1
+echo "rc=$?"
+=== declare_invalid_option
+declare -Z x
+echo "rc=$?"
+=== declare_invalid_identifier
+declare 1x=5
+echo "rc=$?"
+declare "a-b=5"
+echo "rc=$?"
+=== export_invalid_identifier
+export 1x=5
+echo "rc=$?"
+export "a b=5"
+echo "rc=$?"
+=== unset_invalid_identifier
+unset 1x
+echo "rc=$?"
+unset "a-b"
+echo "rc=$?"
+=== unset_invalid_option
+unset -z x
+echo "rc=$?"
+=== readonly_invalid_identifier
+readonly 1x
+echo "rc=$?"
+=== read_invalid_identifier
+echo data | read 1x
+echo "rc=$?"
+=== read_invalid_option
+read -Z x < /dev/null
+echo "rc=$?"
+=== let_errors
+let
+echo "rc=$?"
+let "x=1/0"
+echo "rc=$?"
+let "x="
+echo "rc=$?"
+=== set_invalid_option
+set -Z
+echo "rc=$?"
+set -o nosuchoption
+echo "rc=$?"
+=== shopt_invalid_option
+shopt -s nosuchoption
+echo "rc=$?"
+shopt -q nosuchoption
+echo "rc=$?"
+=== trap_invalid_signal
+trap 'echo x' NOSUCHSIG
+echo "rc=$?"
+trap -p NOSUCHSIG
+echo "rc=$?"
+=== wait_unknown_job
+wait 99999
+echo "rc=$?"
+wait %9
+echo "rc=$?"
+=== kill_unknown_process
+kill -TERM 99999999
+echo "rc=$?"
+kill -NOSUCH 1
+echo "rc=$?"
+=== source_missing_file
+. ./nonexistent_file.sh
+echo "rc=$?"
+source nonexistent_file.sh
+echo "rc=$?"
+=== source_no_arguments
+.
+echo "rc=$?"
+source
+echo "rc=$?"
+=== source_directory
+mkdir d
+. ./d
+echo "rc=$?"
+=== eval_syntax_error_status
+eval 'echo a; echo )'
+echo "rc=$?"
+=== type_not_found
+type nonexistent_command_xyz
+echo "rc=$?"
+command -v nonexistent_command_xyz
+echo "rc=$?"
+command -V nonexistent_command_xyz
+echo "rc=$?"
+=== hash_not_found
+hash nonexistent_command_xyz
+echo "rc=$?"
+=== alias_not_found
+alias nonexistent_alias
+echo "rc=$?"
+unalias nonexistent_alias
+echo "rc=$?"
+=== getopts_errors
+getopts
+echo "rc=$?"
+getopts ab
+echo "rc=$?"
+getopts ":a" 1x
+echo "rc=$?"
+=== printf_errors
+printf
+echo "rc=$?"
+printf '%d\n' abc
+echo "rc=$?"
+printf '%z\n' 1
+echo "rc=$?"
+printf -v 1x '%s' a
+echo "rc=$?"
+=== echo_to_closed_descriptor
+echo hi >&-
+echo "rc=$?"
+=== command_builtin_errors
+command -Z true
+echo "rc=$?"
+=== true_false_ignore_arguments
+true a b c
+echo "rc=$?"
+false a b c
+echo "rc=$?"
+=== exit_inside_cmdsub_does_not_exit_parent
+v=$(exit 3; echo no)
+echo "rc=$? v=[$v]"
+=== exit_inside_subshell_does_not_exit_parent
+( exit 5 )
+echo "rc=$?"
+=== exit_inside_function_exits_script
+f() { exit 6; }
+f
+echo "not reached"
+=== exit_inside_pipeline_stage
+exit 4 | cat
+echo "rc=$?"
+=== exit_trap_runs_once
+trap 'echo trap' EXIT
+exit 1
+=== exit_trap_in_subshell_not_inherited
+trap 'echo parent trap' EXIT
+( echo in subshell )
+echo "end"
+=== exit_trap_in_cmdsub
+trap 'echo trap' EXIT
+v=$(echo captured)
+echo "$v"
+=== exit_trap_set_e_failure_status
+set -e
+trap 'echo "trap status=$?"' EXIT
+(exit 12)
+echo "not reached"
+=== exit_trap_changes_status
+trap 'exit 33' EXIT
+exit 1
+=== exit_trap_resets_with_empty
+trap 'echo gone' EXIT
+trap - EXIT
+echo "end"
+=== err_status_of_failed_function_call_in_pipeline
+f() { return 3; }
+f | cat
+echo "rc=$?"
+=== noclobber_append_allowed
+set -C
+echo one > f1
+echo two >> f1
+cat f1
+=== set_e_with_noclobber_failure
+set -eC
+echo one > f1
+echo two > f1
+echo "not reached"
+=== error_line_numbers_in_function
+f() {
+  nonexistent_command_xyz
+}
+
+f
+=== error_line_numbers_multiline_command
+echo start
+nonexistent_command_xyz \
+  arg1 \
+  arg2
+=== error_line_numbers_in_loop
+for i in 1 2; do
+  nonexistent_command_xyz
+done
+=== error_line_numbers_after_heredoc
+cat <<EOF
+text
+EOF
+nonexistent_command_xyz
+=== error_line_numbers_in_eval
+eval 'echo a
+nonexistent_command_xyz'
+=== error_line_numbers_in_source
+printf 'echo one\nnonexistent_command_xyz\n' > inc.sh
+. ./inc.sh
+=== error_line_numbers_in_cmdsub stderr=ignore
+echo start
+v=$(
+  nonexistent_command_xyz
+)
+=== error_line_numbers_in_arith
+echo start
+echo $((1/0))
+=== cmode_unbound_multiple_commands mode=c
+set -u; echo "$x"; echo after
+echo more
+=== cmode_unbound_in_function mode=c
+set -u; f() { echo "$x"; echo in_f; }; f; echo after
+=== cmode_unbound_subshell mode=c
+set -u; ( echo "$x" ); echo "after $?"
+=== cmode_unbound_cmdsub mode=c
+set -u; v=$(echo "$x"); echo "after $?"
+=== cmode_unbound_with_arguments mode=c args=a,b
+set -u; echo "$x"; echo after
+=== cmode_unbound_in_eval mode=c
+set -u; eval 'echo "$x"; echo in_eval'; echo after
+=== cmode_unbound_question_form mode=c
+: "${x:?msg}"; echo after
+=== cmode_arith_error mode=c
+echo $((1/0)); echo after $?
+=== cmode_arith_command_error mode=c
+(( 1/0 )); echo after $?
+=== cmode_bad_substitution mode=c
+echo ${}; echo after $?
+=== cmode_readonly_assignment mode=c
+readonly r=1; r=2; echo after $?
+=== cmode_command_not_found mode=c
+nonexistent_command_xyz; echo after $?
+=== cmode_break_outside mode=c
+break; echo after $?
+=== cmode_syntax_error_midway mode=c
+echo one; echo two; fi; echo three
+=== cmode_exit_in_group mode=c
+{ echo a; exit 3; echo b; }; echo c
+=== cmode_unbound_after_set_e_off mode=c
+set -eu; set +e; echo "$x"; echo after
+=== eval_unbound_file_mode
+set -u
+eval 'echo "$x"; echo in_eval'
+echo after
+=== source_unbound_file_mode
+set -u
+echo 'echo "$x"; echo in_source' > inc.sh
+. ./inc.sh
+echo after
+=== unbound_question_form_file_mode
+: "${x:?msg}"
+echo after
+=== unbound_question_form_interactive_like_function
+f() { : "${1:?need argument}"; echo in_f; }
+f
+echo after
+=== arith_error_aborts_command_only
+echo $((1/0))
+echo "after $?"
+=== arith_command_error_continues
+(( 1/0 ))
+echo "after $?"
+=== arith_assignment_error_continues
+x=$((1/0))
+echo "after $?"
+=== arith_error_in_function_continues
+f() { echo $((1/0)); echo in_f; }
+f
+echo "after $?"
+=== bad_substitution_continues_script
+echo ${}
+echo "after $?"
+echo ${x:}
+echo "again $?"
+=== bad_substitution_inside_double_quotes
+echo "${}"
+echo "after $?"
+=== bad_substitution_in_assignment
+x=${}
+echo "after $?"
+=== bad_substitution_in_function_continues
+f() { echo ${1!}; echo "f continues"; }
+f a
+echo "after $?"
+=== bad_substitution_in_subshell
+( echo ${}; echo "subshell continues" )
+echo "after $?"
+=== bad_substitution_under_set_e
+set -e
+echo ${}
+echo "not reached"
+=== failed_expansion_prefix_assignment
+set -u
+x=$undefined true
+echo "after"
+=== break_non_numeric_in_function
+f() { for i in 1 2; do break x; done; echo in_f; }
+f
+echo after
+=== continue_non_numeric
+for i in 1 2; do continue x; echo in; done
+echo "after $?"
+=== readonly_assignment_prefix_function_call
+readonly r=1
+f() { echo "in f"; }
+r=2 f
+echo "after $?"
+=== readonly_assignment_in_double_bracket
+readonly r=1
+r=2
+echo "after $?"
+(( r = 3 ))
+echo "after arith $?"
+=== readonly_declare_in_function
+readonly r=1
+f() { local r=2; echo "local ok $r"; }
+f
+echo "after $?"
+=== readonly_read_builtin
+readonly r=1
+read r <<< "x"
+echo "after $?"
+=== readonly_for_in_function
+readonly i=1
+f() { for i in a; do echo "$i"; done; echo in_f; }
+f
+echo "after $?"
+=== readonly_plus_equals
+readonly r=1
+r+=x
+echo "after $? $r"
+=== readonly_getopts_variable
+readonly opt=1
+set -- -a
+getopts a opt
+echo "after $?"
+=== too_many_arguments_in_builtins
+cd a b
+echo "cd $?"
+return 1 2 2>/dev/null
+echo "return $?"
+exit 1 2
+echo "exit $?"
+=== shift_error_statuses
+set -- a b
+shift x
+echo "x $?"
+shift 3
+echo "3 $?"
+shift -1
+echo "-1 $?"
+shift 1 2
+echo "1 2 $?"
+=== getopts_missing_argument_statuses
+getopts
+echo "none $?"
+getopts abc
+echo "one $?"
+=== set_option_errors
+set -Z 2>/dev/null
+echo "Z $?"
+set -o nosuchoption 2>/dev/null
+echo "o $?"
+set +o nosuchoption 2>/dev/null
+echo "plus o $?"
+set -o 2>/dev/null >/dev/null
+echo "bare o $?"
+=== unset_status_cases
+unset 1x 2>/dev/null
+echo "1x $?"
+unset -v 1x 2>/dev/null
+echo "-v 1x $?"
+unset -f 1x 2>/dev/null
+echo "-f 1x $?"
+unset nonexistent
+echo "nonexistent $?"
+=== echo_closed_stdout_statuses
+echo hi >&-
+echo "echo $?"
+printf 'x' >&-
+echo "printf $?"
+pwd >&-
+echo "pwd $?"
+true >&-
+echo "true $?"
+=== write_error_set_e
+set -e
+echo hi >&-
+echo "not reached"
+=== write_error_to_full_device
+echo hi > /dev/full
+echo "rc=$?"
+printf 'x' > /dev/full
+echo "rc=$?"
+=== eval_discard_abandons_outer_line
+eval 'echo ${}; echo in_eval'; echo same_line
+echo next
+=== source_discard_abandons_outer_line
+echo 'echo ${}; echo in_source' > inc.sh
+. ./inc.sh; echo same_line
+echo next
+=== function_discard_abandons_outer_line
+f() { echo ${}; echo in_f; }
+f; echo same_line
+echo next
+=== discard_inside_loop_abandons_loop
+for i in 1 2 3; do echo "i=$i"; echo ${}; done; echo same_line
+echo next
+=== syntax_error_unclosed_while
+echo before
+while true; do
+echo body
+=== syntax_error_unclosed_for
+echo before
+for i in 1 2; do
+echo body
+=== syntax_error_unclosed_case_word
+echo before
+case x in
+=== syntax_error_unclosed_until
+until false; do
+echo body
+=== syntax_error_unclosed_function_body
+f() {
+echo body
+=== syntax_error_nested_unclosed
+if true; then
+  while true; do
+    echo x
+  done
+=== syntax_error_word_before_paren
+echo before
+echo (x)
+echo after
+=== syntax_error_function_keyword_missing_paren
+function f ( echo x; }
+echo after
+=== syntax_error_elif_without_if
+echo before
+elif true; then echo x; fi
+=== syntax_error_else_without_if
+echo before
+else echo x
+=== syntax_error_esac_alone
+echo before
+esac
+=== syntax_error_close_brace_alone
+echo before
+}
+=== syntax_error_semicolon_start
+echo before
+; echo x
+=== syntax_error_ampersand_semicolon
+echo before
+echo a & ; echo b
+=== syntax_error_redirect_then_pipe
+echo before
+echo a > | cat
+=== syntax_error_bad_for_variable
+for 1x in a b; do echo $x; done
+echo after
+=== syntax_error_for_without_in_list_do
+for i in a b
+echo $i
+done
+=== syntax_error_case_missing_pattern_end
+case x in
+  x echo hit;;
+esac
+=== syntax_error_arith_command_unclosed
+echo before
+(( 1 + 2
+echo after
+=== syntax_error_cond_unclosed_paren
+[[ ( a == a ]]
+echo after
+=== syntax_error_cond_missing_operand
+[[ -f ]]
+echo after
+=== syntax_error_cond_bad_and
+[[ a == a && ]]
+echo after
+=== syntax_error_backquote_unclosed
+echo before
+echo `echo x
+=== syntax_error_single_quote_unclosed
+echo before
+echo 'abc
+echo after
+=== syntax_error_dollar_brace_unclosed
+echo before
+echo ${x
+echo after
+=== syntax_error_dollar_paren_unclosed
+echo before
+echo $(echo x
+=== syntax_error_process_substitution_unclosed
+echo before
+cat <(echo x
+=== error_line_numbers_cmdsub_first_line stderr=ignore
+echo start
+v=$(nonexistent_command_xyz
+echo second
+)
+=== error_line_numbers_cmdsub_second_line stderr=ignore
+echo start
+v=$(echo first
+nonexistent_command_xyz
+)
+=== error_line_numbers_cmdsub_in_argument stderr=ignore
+echo start
+echo "$(
+nonexistent_command_xyz)"
+=== error_line_numbers_backquote stderr=ignore
+echo start
+v=`
+nonexistent_command_xyz`
+=== error_line_numbers_function_body_lines
+f() {
+  echo one
+  nonexistent_command_xyz
+  echo two
+}
+f
+=== error_line_numbers_subshell
+echo start
+(
+  nonexistent_command_xyz
+)
+=== error_line_numbers_pipeline
+echo start | nonexistent_command_xyz | cat
+=== error_line_numbers_if_condition
+if nonexistent_command_xyz
+then
+  echo yes
+fi
+=== lineno_values
+echo $LINENO
+echo $LINENO $LINENO
+f() {
+  echo in f $LINENO
+}
+f
+echo $(echo $LINENO)
+cat <<EOF
+$LINENO
+EOF
+echo $LINENO
+=== lineno_in_eval_and_source
+echo $LINENO
+eval 'echo eval $LINENO
+echo eval $LINENO'
+echo 'echo src $LINENO' > inc.sh
+. ./inc.sh
+echo $LINENO
+=== lineno_in_trap
+trap 'echo trap $LINENO' EXIT
+echo one
+echo two
+=== lineno_in_err_trap_function
+f() {
+  false
+}
+trap 'echo "err at $LINENO"' ERR
+f
+echo done
+=== lineno_after_line_continuation
+echo a \
+  b $LINENO
+echo $LINENO
+=== lineno_in_for_and_case
+for i in 1 2; do
+  echo $LINENO
+done
+case x in
+  x) echo $LINENO;;
+esac
+=== lineno_assignment_and_arith
+x=$LINENO
+echo $x $((LINENO + 1))
+(( y = LINENO ))
+echo $y

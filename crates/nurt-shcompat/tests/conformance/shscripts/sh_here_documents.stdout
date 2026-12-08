@@ -1,0 +1,4 @@
+plain val 2 sub
+literal $x $(echo no)
+tab stripped val
+PIPED VAL

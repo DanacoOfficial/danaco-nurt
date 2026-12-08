@@ -1,0 +1,6 @@
+complete -W 'a' x
+st=0
+complete -W 'a' y
+st=0
+complete -W 'a' y
+complete -W 'a' x

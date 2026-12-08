@@ -1,0 +1,1059 @@
+=== if_forms
+if true; then echo a; fi
+if false; then echo a; else echo b; fi
+if false; then echo a; elif true; then echo c; else echo d; fi
+if false; then echo a; elif false; then echo c; else echo d; fi
+if true
+then echo multi
+fi
+if ! false; then echo negated; fi
+if true; false; then echo last_status_decides; else echo else_branch; fi
+=== if_conditions_with_compound_lists
+if cmd=$(echo x) && [ "$cmd" = x ]; then echo and_list; fi
+if false || true; then echo or_list; fi
+if { true; false; }; then echo yes; else echo no; fi
+if ( exit 3 ); then echo yes; else echo "no $?"; fi
+=== while_until_basic
+i=0
+while [ $i -lt 3 ]; do echo $i; i=$((i+1)); done
+until [ $i -le 0 ]; do echo down $i; i=$((i-1)); done
+while false; do echo never; done
+until true; do echo never; done
+echo done
+=== while_with_read_from_pipe_and_file
+printf 'a\nb\nc\n' | while read -r l; do echo "got $l"; done
+printf 'x y\n' > f.txt
+while read -r a b; do echo "$b $a"; done < f.txt
+n=0
+printf '1\n2\n' | while read -r v; do n=$((n+v)); done
+echo "n=$n"
+=== while_loop_variable_scope_in_pipeline
+count=0
+printf 'a\nb\n' | while read -r l; do count=$((count+1)); done
+echo "pipe: $count"
+count=0
+while read -r l; do count=$((count+1)); done < <(printf 'a\nb\n')
+echo "procsub: $count"
+count=0
+while read -r l; do count=$((count+1)); done <<< $'a\nb\nc'
+echo "herestring: $count"
+=== break_and_continue
+for i in 1 2 3 4 5; do
+  [ $i = 2 ] && continue
+  [ $i = 4 ] && break
+  echo $i
+done
+for i in 1 2; do for j in a b c; do [ $j = b ] && continue; echo $i$j; done; done
+for i in 1 2; do for j in a b c; do [ $j = b ] && continue 2; echo $i$j; done; done
+for i in 1 2; do for j in a b; do break 2; done; echo "not here"; done; echo out
+=== break_continue_in_while_and_until
+i=0
+while true; do i=$((i+1)); [ $i -gt 3 ] && break; [ $i = 2 ] && continue; echo $i; done
+until false; do break; done; echo ok
+i=0
+while [ $i -lt 3 ]; do i=$((i+1)); case $i in 2) continue;; esac; echo $i; done
+=== break_in_function_called_from_loop
+f() { break; }
+for i in 1 2 3; do echo $i; f; echo after_f; done 2>&1
+echo end
+=== for_in_lists
+for i in a b c; do printf '[%s]' "$i"; done; echo
+for i in "a b" c; do printf '[%s]' "$i"; done; echo
+for i in; do echo never; done
+for i in $(echo 1 2 3); do printf '[%s]' "$i"; done; echo
+for i in {1..3}; do printf '[%s]' "$i"; done; echo
+for i in *.nomatch; do printf '[%s]' "$i"; done; echo
+touch f1 f2
+for i in f*; do printf '[%s]' "$i"; done; echo
+=== for_without_in_uses_positional
+set -- x 'y z'
+for i; do printf '[%s]' "$i"; done; echo
+f() { for a; do printf '<%s>' "$a"; done; echo; }
+f 1 2 3
+=== for_loop_variable_after_loop
+for i in 1 2 3; do :; done
+echo "$i"
+for j in; do :; done
+echo "[${j-unset}]"
+i=x
+for i in a b; do :; done
+echo "$i"
+=== for_modifying_list_during_loop
+l="a b c"
+for i in $l; do l="x y"; echo $i; done
+a=(1 2 3)
+for i in "${a[@]}"; do a+=(9); echo $i; done
+echo "${#a[@]}"
+=== for_with_command_substitution_and_status
+for f in $(false); do echo never; done
+echo "rc=$?"
+for i in 1 2; do (exit $i); done
+echo "rc=$?"
+=== case_basic
+case apple in apple) echo exact;; esac
+case apple in a*) echo glob;; esac
+case apple in b*|a*) echo alt;; esac
+case apple in banana) echo no;; *) echo default;; esac
+case "" in "") echo empty;; esac
+case x in y) echo no;; esac; echo "rc=$?"
+=== case_patterns
+case abc in ?bc) echo q;; esac
+case abc in [a-c]bc) echo range;; esac
+case abc in [!x]bc) echo neg;; esac
+case 'a b' in 'a b') echo quoted;; esac
+case 'a*' in 'a*') echo literal_star;; esac
+case aXb in a[[:upper:]]b) echo class;; esac
+case . in .) echo dot;; esac
+case /path/to in */to) echo path;; esac
+=== case_fallthrough_operators
+case a in a) echo one;& b) echo two;; c) echo three;; esac
+case a in a) echo one;;& a*) echo two;; *) echo three;; esac
+case b in a) echo no;;& b) echo yes;; esac
+=== case_with_variables_and_expansions
+x=a
+y='a*'
+case a in $x) echo var;; esac
+case abc in $y) echo unquoted_pattern;; esac
+case abc in "$y") echo no;; *) echo quoted_literal;; esac
+case $(echo val) in val) echo cmdsub;; esac
+case "$x" in a) echo quoted_subject;; esac
+case $x$x in aa) echo concat;; esac
+=== case_nocasematch_and_extglob
+shopt -s nocasematch
+case ABC in abc) echo ci;; esac
+shopt -u nocasematch
+case ABC in abc) echo no;; *) echo cs;; esac
+shopt -s extglob
+case abab in +(ab)) echo ext;; esac
+case x in !(y)) echo not_y;; esac
+=== case_syntax_variants
+case x in
+  x)
+    echo multi
+    echo line
+    ;;
+  (y) echo paren;;
+esac
+case x in (x) echo leading_paren;; esac
+case x in x) ;; esac
+case x in x) echo last_no_dsemi
+esac
+=== case_status_values
+case a in a) false;; esac; echo $?
+case a in a) true;; esac; echo $?
+case a in b) true;; esac; echo $?
+case a in a) (exit 5);; esac; echo $?
+=== select_loop
+printf '2\n1\n' | { select x in a b c; do echo "got $x ($REPLY)"; done; } 2>&1
+printf '9\n' | { select x in a b; do echo "[$x] $REPLY"; break; done; } 2>&1
+=== double_bracket_strings
+[[ abc == abc ]] && echo eq
+[[ abc == a* ]] && echo glob
+[[ abc == "a*" ]] || echo quoted_glob_literal
+[[ abc != abd ]] && echo ne
+[[ abc < abd ]] && echo lt
+[[ b > a ]] && echo gt
+[[ -z "" ]] && echo z
+[[ -n x ]] && echo n
+[[ abc ]] && echo nonempty
+[[ "" ]] || echo empty
+=== double_bracket_patterns_and_regex
+[[ abc =~ ^a.c$ ]] && echo match
+[[ abc =~ ^b ]] || echo nomatch
+[[ "a b" =~ ^a\ b$ ]] && echo escaped_space
+re='^([a-z]+)-([0-9]+)$'
+[[ foo-42 =~ $re ]] && echo "${BASH_REMATCH[0]} ${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"
+[[ foo =~ (o)(o) ]] && echo "${#BASH_REMATCH[@]} ${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+[[ abc =~ "b" ]] && echo quoted_regex_literal
+[[ a.c =~ "a.c" ]] && echo lit1
+[[ abc =~ "a.c" ]] || echo lit2
+=== double_bracket_logic_and_grouping
+[[ 1 -eq 1 && 2 -eq 2 ]] && echo and
+[[ 1 -eq 2 || 2 -eq 2 ]] && echo or
+[[ ! 1 -eq 2 ]] && echo not
+[[ ( 1 -eq 1 || 1 -eq 2 ) && 3 -eq 3 ]] && echo group
+[[ -n a && -n b || -n c ]] && echo prec
+[[ -z a || -n b && -z c ]] ; echo "rc=$?"
+=== double_bracket_numeric_and_files
+[[ 5 -gt 3 ]] && echo gt
+[[ 5 -le 5 ]] && echo le
+[[ 010 -eq 8 ]] && echo octal_arith
+touch f; mkdir d
+[[ -f f && -d d && -e f && ! -e nofile ]] && echo files
+[[ -s f ]] || echo empty_file
+echo x > g
+[[ -s g ]] && echo nonempty_file
+[[ f -nt g ]] || echo not_newer
+[[ -r f && -w f ]] && echo rw
+[[ -L f ]] || echo not_link
+ln -s f lnk
+[[ -L lnk && -h lnk ]] && echo link
+=== double_bracket_variables_unquoted
+v='a b'
+[[ $v == 'a b' ]] && echo nosplit
+[[ $v == a* ]] && echo glob_ok
+e=
+[[ -z $e ]] && echo empty_ok
+[[ $e == "" ]] && echo eq_empty
+unset u
+[[ -z $u ]] && echo unset_ok
+[[ -v u ]] || echo not_set
+v2=1
+[[ -v v2 ]] && echo is_set
+=== double_bracket_option_tests
+set -e
+[[ -o errexit ]] && echo e_on
+set +e
+[[ -o errexit ]] || echo e_off
+[[ -o nosuchopt ]]; echo "rc=$?"
+shopt -s nullglob
+[[ -R x ]] 2>&1; echo "rc=$?"
+=== test_builtin_forms
+test 1 -eq 1 && echo t1
+[ "a" = "a" ] && echo t2
+[ ! -e /nonexistent_xyz ] && echo t3
+[ -n "" ] || echo t4
+[ -z "" ] && echo t5
+[ 1 -lt 2 -a 2 -lt 3 ] && echo t6
+[ 1 -gt 2 -o 2 -lt 3 ] && echo t7
+[ \( 1 -eq 1 \) ] && echo t8
+test -z && echo t9
+[ a = a ] && echo t10
+[ -n ] && echo t11
+=== test_builtin_edge_cases
+[ ] ; echo $?
+[ "" ] ; echo $?
+[ x ] ; echo $?
+[ ! ] ; echo $?
+[ ! x ] ; echo $?
+[ -a ] ; echo $?
+[ -e ] ; echo $?
+[ ! -e ] ; echo $?
+[ = = = ] ; echo $?
+[ -f = -f ] ; echo $?
+[ a -a b ] ; echo $?
+=== test_string_comparisons
+[ "a" \< "b" ] && echo lt
+[ "b" \> "a" ] && echo gt
+[ "a b" = "a b" ] && echo spaces
+[ 10 -lt 9 ] || echo numeric_not_string
+[ "10" \< "9" ] && echo string_lt
+v=
+[ $v = "" ] 2>&1; echo "rc=$?"
+[ "$v" = "" ] && echo quoted_ok
+=== command_lists_and_status
+true && echo a || echo b
+false && echo a || echo b
+true || echo no && echo yes
+false || false || echo third
+true && false || echo recovered
+! true && echo no || echo negated_or
+{ false; true; } && echo group_ok
+echo a; echo b & wait
+=== pipeline_forms
+echo a | cat
+echo a | cat | cat | tr a-z A-Z
+printf '1\n2\n' | while read -r x; do echo "<$x>"; done | cat
+! true | false; echo $?
+true | false; echo $?
+false | true; echo $?
+echo x | { read -r v; echo "got $v"; }
+=== pipeline_status_array
+true | false | true
+echo "${PIPESTATUS[@]}"
+(exit 2) | (exit 3)
+echo "${PIPESTATUS[0]} ${PIPESTATUS[1]} $?"
+echo hi | cat > /dev/null
+echo "${PIPESTATUS[@]}"
+=== pipeline_with_builtins_in_subshell
+x=outer
+echo a | { x=inner; cat; }
+echo "$x"
+shopt -s lastpipe 2>/dev/null
+set +m 2>/dev/null
+echo b | { read -r y; }
+echo "[$y]"
+=== pipeline_negation_and_time
+time_out=$( { time true; } 2>&1 | wc -l | tr -d ' ')
+echo "$time_out"
+TIMEFORMAT='%R'
+t=$( { time true; } 2>&1 )
+echo "$t" | grep -c '^[0-9]*\.[0-9]*$'
+=== subshell_isolation
+x=1
+( x=2; cd /; echo "in: $x $PWD" )
+echo "out: $x"
+( exit 3 ); echo "rc=$?"
+(( y = 5 )); ( (( y = 6 )) ); echo $y
+( set -e; false; echo no ); echo "rc=$?"
+=== subshell_nested_and_grouping
+( ( echo nested ) )
+( echo a; ( echo b ); echo c )
+{ echo g1; { echo g2; }; }
+x=$( ( echo sub1; echo sub2 ) | wc -l )
+echo $x
+=== group_commands_share_state
+{ x=1; y=2; }
+echo "$x $y"
+{ cd /; }
+echo "$PWD"
+{ echo a; echo b; } | wc -l | tr -d ' '
+=== background_and_wait
+sleep 0.1 &
+pid=$!
+wait $pid
+echo "rc=$?"
+( sleep 0.1; exit 3 ) &
+wait $!
+echo "rc=$?"
+echo bg > bg.txt &
+wait
+cat bg.txt
+=== wait_with_multiple_jobs
+( exit 1 ) & p1=$!
+( exit 2 ) & p2=$!
+wait $p1; echo "p1=$?"
+wait $p2; echo "p2=$?"
+wait; echo "all=$?"
+wait 99999 2>&1; echo "bad=$?"
+=== wait_n_and_jobs
+( sleep 0.1; exit 4 ) &
+( sleep 0.3; exit 5 ) &
+wait -n; echo "first=$?"
+wait -n; echo "second=$?"
+wait -n 2>&1; echo "none=$?"
+=== background_variables_and_pid
+sleep 0.05 &
+echo "[$!]" | grep -c '^\[[0-9][0-9]*\]$'
+wait
+echo "$$" | grep -c '^[0-9][0-9]*$'
+echo "$BASHPID" | grep -c '^[0-9][0-9]*$'
+( echo "$$ $BASHPID" | awk '{print ($1 != $2)}' )
+=== jobs_builtin_noninteractive
+sleep 0.2 &
+jobs > jobs.txt
+sed 's/[0-9][0-9]*/N/g' jobs.txt
+wait
+jobs
+echo "rc=$?"
+=== kill_and_signals
+sleep 5 &
+p=$!
+kill $p
+wait $p 2>/dev/null
+echo "rc=$?"
+sleep 5 & p=$!
+kill -9 $p
+wait $p 2>/dev/null
+echo "rc=$?"
+kill -0 $$ && echo alive
+kill -l | head -c 20 | tr '\n' ' '; echo
+kill -l 9 15
+=== trap_signals
+trap 'echo got USR1' USR1
+kill -USR1 $$
+echo after
+trap 'echo got TERM' TERM
+kill -TERM $$
+echo after2
+trap - USR1 TERM
+trap -p
+=== trap_ignore_and_reset
+trap '' INT
+trap -p INT
+trap - INT
+trap -p INT
+trap 'echo exit' EXIT
+trap -p EXIT
+trap -p
+=== trap_exit_forms
+trap 'echo bye' EXIT
+echo hello
+exit 5
+=== trap_exit_in_function_and_subshell
+f() { trap 'echo f_exit' EXIT; echo in f; }
+f
+echo main
+( trap 'echo sub_exit' EXIT; echo in sub )
+echo end
+=== trap_err_forms
+trap 'echo "ERR $?"' ERR
+false
+true
+(exit 3)
+echo done
+=== trap_debug_forms
+trap 'echo "DEBUG $BASH_COMMAND"' DEBUG
+echo one
+x=1
+trap - DEBUG
+echo two
+=== trap_return_forms
+f() { echo in f; }
+trap 'echo RETURN fired' RETURN
+f
+trap - RETURN
+f
+=== trap_with_special_chars_and_commands
+trap 'echo "a b" "c"; echo $((1+1))' EXIT
+trap "echo 'single' \"double\"" USR2
+kill -USR2 $$
+=== trap_list_and_names
+trap -l | head -3
+trap 'x' SIGUSR1 2>&1
+trap -p USR1
+trap 'y' 0
+trap -p EXIT
+trap - EXIT
+=== trap_status_preservation
+trap 'echo "in trap: $?"; false' USR1
+true
+kill -USR1 $$
+echo "after trap: $?"
+false
+kill -USR1 $$
+echo "after trap2: $?"
+=== trap_in_loop_and_subshell_inheritance stderr=ignore
+trap 'echo handled' USR1
+( kill -USR1 $BASHPID; echo sub_after )
+trap
+=== eval_basics
+eval 'echo hello'
+eval echo a b c
+eval 'x=5; echo $x'
+echo "$x"
+cmd='echo $((1+2))'
+eval "$cmd"
+eval 'for i in 1 2; do echo $i; done'
+eval ''
+echo "rc=$?"
+=== eval_quoting_and_expansion
+v='a b'
+eval echo $v
+eval echo "$v"
+eval 'echo "$v"'
+eval "echo \"\$v\""
+eval echo '$v'
+eval 'echo $(echo nested)'
+=== eval_status_and_return
+eval 'true'; echo $?
+eval 'false'; echo $?
+eval 'exit 7' ; echo "not reached"
+=== eval_with_builtin_assignments
+eval 'a=1 b=2'
+echo "$a $b"
+eval "$(printf 'declare -A m=([k]=v)')"
+echo "${m[k]}"
+name=dyn
+eval "$name=value"
+echo "$dyn"
+eval "arr_$name=(1 2 3)"
+echo "${arr_dyn[@]}"
+=== exec_forms
+echo before
+exec echo replaced
+echo not_reached
+=== exec_with_redirects_only
+exec 3>&1
+echo via3 >&3
+exec 3>&-
+exec echo > /dev/null
+echo "still alive"
+=== exec_in_subshell_and_pipeline
+( exec echo sub_exec; echo no )
+echo "main continues"
+echo piped | exec cat
+echo "after pipe"
+=== exec_argv0_and_clear_env
+exec -a custom sh -c 'echo "$0"'
+=== exec_c_clear_env
+export FOO=bar
+exec -c env | grep -c FOO || echo "no env"
+=== source_basics
+printf 'x=from_source\necho "in source: $1 $#"\nfunc() { echo func; }\n' > lib.sh
+source lib.sh a b
+echo "$x"
+func
+. ./lib.sh
+echo "$#"
+=== source_return_and_status
+printf 'echo before\nreturn 7\necho after\n' > r.sh
+. ./r.sh
+echo "rc=$?"
+printf 'false\n' > f.sh
+. ./f.sh
+echo "rc=$?"
+=== source_path_search
+mkdir bin
+printf 'echo found in PATH\n' > bin/lib2.sh
+PATH=$PWD/bin:$PATH
+. lib2.sh
+source lib2.sh
+=== source_positional_restore
+set -- orig1 orig2
+printf 'echo "inside: $*"; shift\n' > p.sh
+. ./p.sh
+echo "after no args: $*"
+. ./p.sh x y z
+echo "after with args: $*"
+=== source_functions_and_traps
+printf 'trap "echo src_trap" EXIT\nf() { echo f_from_src; }\n' > t.sh
+. ./t.sh
+f
+echo end
+=== source_with_syntax_error_and_continue
+printf 'echo ok\nif then\n' > bad.sh
+. ./bad.sh
+echo "rc=$?"
+echo continues
+=== source_nested_and_bash_source
+printf 'echo "inner ${BASH_SOURCE[0]} ${#BASH_SOURCE[@]}"\n' > inner.sh
+printf 'echo "outer ${BASH_SOURCE[0]}"\n. ./inner.sh\n' > outer.sh
+. ./outer.sh
+echo "main ${BASH_SOURCE[0]##*/}"
+=== source_dollar_zero_and_funcname
+printf 'echo "$0 ${FUNCNAME[0]-none}"\n' > z.sh
+. ./z.sh
+f() { . ./z.sh; }
+f
+=== command_builtin_forms
+command echo hi
+command -v echo
+command -v nonexistent_xyz; echo "rc=$?"
+command -V echo
+f() { :; }
+command -v f
+command -V f
+alias ll=ls 2>/dev/null
+command -p echo p
+=== type_builtin_forms
+type echo
+type -t echo
+type -t if
+type -t ls | head -1
+type -t nonexistent_xyz; echo "rc=$?"
+f() { :; }
+type -t f
+type -a echo | head -2
+type -p ls | head -1
+type -P echo
+alias zz=ls
+shopt -s expand_aliases
+type -t zz
+=== hash_builtin
+hash -r
+hash ls
+hash | head -2 | sed 's/^ *[0-9]* *//'
+hash -d ls
+hash -p /bin/ls myls
+hash -t myls
+echo "rc=$?"
+hash nonexistent_xyz 2>&1; echo "rc=$?"
+=== alias_basics
+shopt -s expand_aliases
+alias greet='echo hello'
+greet world
+alias | grep -c greet
+alias greet
+unalias greet
+greet 2>&1 | head -1
+alias a1='echo 1' a2='echo 2'
+a1; a2
+unalias -a
+alias | wc -l | tr -d ' '
+=== alias_expansion_rules
+shopt -s expand_aliases
+alias say='echo'
+say one
+alias two='say two'
+two
+alias chain='say '
+alias word=chained
+chain word
+x=say
+$x not_expanded 2>&1 | head -1
+alias q='echo "quoted $1"'
+q arg
+=== alias_in_scripts_and_functions
+shopt -s expand_aliases
+alias sayhi='echo hi'
+f() { sayhi; }
+f
+alias sayhi='echo changed'
+f
+sayhi
+=== alias_not_expanded_without_shopt
+alias a1='echo aliased'
+a1 2>&1 | head -1
+shopt -s expand_aliases
+a1 2>&1 | head -1
+=== let_and_declare_misc
+declare -i i=3
+declare -p i
+declare -r c=1
+declare -p c
+declare +i i
+declare -p i
+declare -x X=1
+declare -p X
+declare -l L=ABC
+declare -p L
+declare -u U=abc
+declare -p U
+=== declare_print_forms
+declare v='a b'
+declare -p v
+w="it's"
+declare -p w
+x=$'tab\t'
+declare -p x
+e=
+declare -p e
+unset u
+declare -p u 2>&1
+declare -p PATH | cut -c1-20
+=== readonly_forms
+readonly r=1
+readonly -p | grep ' r='
+readonly r2
+declare -p r2
+echo "[${r2-unset}]"
+r2=x 2>&1
+echo "rc=$?"
+unset r 2>&1
+echo "rc=$?"
+=== export_forms
+export E1=a E2
+export -p | grep -E 'E1|E2'
+export -n E1
+export -p | grep -E 'E1|E2'
+unset E1
+export | grep -c '^declare -x E1'
+=== unset_forms
+a=1 b=2
+unset a b
+echo "[${a-u}${b-u}]"
+f() { :; }
+unset -f f
+declare -F f; echo "rc=$?"
+arr=(1 2 3)
+unset arr[1]
+echo "${arr[@]}"
+unset -v arr
+echo "[${arr[@]-u}]"
+=== shift_forms
+set -- 1 2 3 4 5
+shift; echo "$@"
+shift 2; echo "$@"
+shift 0; echo "$@"
+shift 5 2>/dev/null; echo "rc=$? $@"
+shift 2; echo "rc=$? [$@]"
+=== set_positional_forms
+set -- a b c
+echo "$# $@"
+set --
+echo "$#"
+set -- -x 2>/dev/null; echo "$-" | grep -c x
+set +x
+set -- -- a
+echo "$# $1"
+set a b
+echo "$# $1"
+=== set_options_forms
+set -o | grep -E '^(errexit|nounset|pipefail|noglob|braceexpand)' | tr -s ' \t' ' '
+set -o pipefail
+set -o | grep pipefail | tr -s ' \t' ' '
+set +o pipefail
+set -o noglob
+echo "$-" | grep -c f
+set +o noglob
+set -eu
+echo "$-" | grep -o '[eu]' | sort | tr -d '\n'; echo
+=== set_o_output_reusable
+set +o | grep -E 'errexit|pipefail' 
+set -e
+set +o | grep errexit
+=== shopt_forms
+shopt -s nullglob
+shopt nullglob
+shopt -q nullglob; echo "rc=$?"
+shopt -u nullglob
+shopt -q nullglob; echo "rc=$?"
+shopt -p nullglob
+shopt -s extglob nocaseglob
+shopt -p extglob nocaseglob
+shopt -o errexit
+shopt -s -o errexit
+shopt -o errexit
+=== times_and_misc_builtins
+times | wc -l | tr -d ' '
+: ignored args
+true; echo $?
+false; echo $?
+umask | grep -c '^0'
+umask 077
+umask
+umask -S
+umask 022
+=== pwd_cd_forms
+cd /
+pwd
+cd /usr
+pwd
+cd -
+pwd
+echo "$OLDPWD"
+cd /usr/../etc
+pwd
+pwd -P
+mkdir -p d/e
+ln -s d lnk
+cd lnk/e
+pwd
+pwd -P
+cd -P ..
+pwd
+=== cd_cdpath_and_home
+HOME=/usr
+cd
+pwd
+cd ~
+pwd
+mkdir -p /tmp
+cd /
+CDPATH=/usr
+cd bin
+pwd
+CDPATH=
+cd /
+=== dirs_pushd_popd
+cd /
+pushd /usr >/dev/null
+pushd /etc >/dev/null
+dirs
+dirs -p
+popd >/dev/null
+pwd
+popd >/dev/null
+pwd
+popd 2>&1 | head -1
+=== getopts_basic
+f() {
+  local OPTIND=1 opt
+  while getopts "ab:c" opt; do
+    case $opt in
+      a) echo "a";;
+      b) echo "b=$OPTARG";;
+      c) echo "c";;
+      \?) echo "invalid";;
+    esac
+  done
+  shift $((OPTIND-1))
+  echo "rest: $*"
+}
+f -a -b val -c rest1 rest2
+f -ab val
+f -bval
+f -- -a
+f x -a
+=== getopts_error_modes
+f() {
+  local OPTIND=1 opt
+  while getopts ":a:b" opt; do
+    case $opt in
+      a) echo "a=$OPTARG";;
+      b) echo b;;
+      :) echo "missing arg for $OPTARG";;
+      \?) echo "invalid $OPTARG";;
+    esac
+  done
+}
+f -a
+f -x
+f -b -z -a v
+g() { local OPTIND=1 o; while getopts "a:" o; do echo "o=$o"; done; }
+g -x 2>&1
+g -a 2>&1
+=== getopts_optind_and_reset
+set -- -a -b arg
+while getopts "ab" o; do echo "o=$o OPTIND=$OPTIND"; done
+echo "final OPTIND=$OPTIND"
+OPTIND=1
+set -- -a
+getopts a o; echo "$o $OPTIND"
+getopts a o; echo "rc=$? $o $OPTIND"
+=== getopts_with_explicit_args
+getopts "ab:" o -a -b val; echo "$o $OPTIND"
+getopts "ab:" o -a -b val; echo "$o $OPTARG $OPTIND"
+=== printf_basic
+printf 'hello\n'
+printf '%s\n' world
+printf '%s %s\n' a b
+printf '%s\n' a b c
+printf '%s-%s\n' a
+printf '\n'
+printf '%d\n' 42
+printf '[%5d] [%-5d] [%05d]\n' 42 42 42
+printf '%c%c\n' abc xyz
+=== printf_number_formats
+printf '%d %i %u\n' 10 -10 10
+printf '%x %X %o %b\n' 255 255 8 '\x41\n'
+printf '%e %f %g\n' 1.5 1.5 1.5
+printf '%5.2f|%-8.3f|%08.2f\n' 3.14159 2.5 -1.5
+printf '%.3s|%10s|%-10s|\n' abcdef abc abc
+printf '%+d % d\n' 5 5
+printf '%#x %#o\n' 255 8
+printf '%d\n' 0x1f 010 "'a" 
+printf '%s\n' "$(printf '%d' 3000000000)"
+=== printf_escapes_and_specials
+printf 'a\tb\\n\n'
+printf '%s\n' 'a\tb'
+printf '%b\n' 'a\tb\\n'
+printf '\101\x42C\n'
+printf '%%\n'
+printf '%5%|\n'
+printf 'no newline'
+echo
+printf '%q\n' 'a b' "it's" '$x' ''
+printf '%q %q\n' abc 'a"b'
+=== printf_reuse_and_missing_args
+printf '%s,' a b c; echo
+printf '%s %s\n' 1 2 3
+printf '%d\n'
+printf '%s|\n'
+printf '[%s][%d]\n'
+printf -- '-%s-\n' x
+printf '%s\n' ''
+=== printf_v_and_time
+printf -v var '%s-%s' a b
+echo "$var"
+printf -v 'arr[1]' '%d' 7
+echo "${arr[1]}"
+printf '%(%Y)T\n' 0 | grep -c '^19'
+printf '%(%s)T\n' 100
+printf -v t '%(%H:%M)T' 3600
+echo "$t" | grep -c '^[0-9][0-9]:[0-9][0-9]$'
+=== printf_errors_and_status
+printf '%d\n' abc 2>&1; echo "rc=$?"
+printf '%d\n' 12abc 2>&1; echo "rc=$?"
+printf '%z\n' 2>&1; echo "rc=$?"
+printf '%s\n' 2>&1; echo "rc=$?"
+printf '%.2d\n' 5
+printf '%*d|\n' 5 42
+printf '%-*d|\n' 5 42
+=== echo_forms
+echo
+echo -n no newline; echo
+echo -e 'a\tb\nc'
+echo -E 'a\tb'
+echo -ne 'x\c'; echo y
+echo -- -n
+echo -n -e 'a\n'
+echo -x
+echo - -
+echo '\n'
+echo "a  b"   c
+=== echo_special_args
+echo -e '\x41\0101B\U00000043'
+echo -e 'a\\b'
+echo -e '\e[1m' | od -c | head -1
+echo -en '\0'
+echo | od -c | head -1
+=== read_basic
+printf 'a b c\n' | { read -r x y z; echo "$x|$y|$z"; }
+printf 'a b c d\n' | { read -r x y; echo "$x|$y"; }
+printf 'a\n' | { read -r x y; echo "$x|$y|"; }
+printf '  lead trail  \n' | { read -r x; echo "[$x]"; }
+printf 'line\n' | { read; echo "[$REPLY]"; }
+printf 'a\\\nb\n' | { read x; echo "[$x]"; }
+printf 'a\\\nb\n' | { read -r x; echo "[$x]"; }
+=== read_ifs_forms
+printf 'a:b:c\n' | { IFS=: read -r x y z; echo "$x|$y|$z"; }
+printf 'a::c\n' | { IFS=: read -r x y z; echo "$x|$y|$z"; }
+printf ':a\n' | { IFS=: read -r x y; echo "[$x]|[$y]"; }
+printf 'a b\n' | { IFS= read -r x; echo "[$x]"; }
+printf '  a b  \n' | { IFS=' ' read -r x y; echo "[$x][$y]"; }
+printf 'a, b\n' | { IFS=', ' read -r x y; echo "[$x][$y]"; }
+=== read_options
+printf 'abcdef' | { read -n 3 x; echo "[$x]"; }
+printf 'abcdef' | { read -N 4 x; echo "[$x]"; }
+printf 'a,b,c' | { read -d , x; echo "[$x]"; }
+printf 'line1\nline2\n' | { read -d '' x; echo "[$x]"; }
+read -t 0.1 x < /dev/null; echo "rc=$?"
+printf 'x\n' | { read -p 'prompt: ' v 2>&1; echo "[$v]"; }
+printf 'secret\n' | { read -s v; echo "[$v]"; }
+=== read_status_and_eof
+printf 'no newline' | { read -r x; echo "rc=$? [$x]"; }
+printf '' | { read -r x; echo "rc=$? [$x]"; }
+printf 'a\n' | { read -r x; echo "rc=$?"; read -r x; echo "rc=$?"; }
+=== read_from_fd_and_here
+exec 3<<EOF
+fd line
+EOF
+read -u 3 x
+echo "[$x]"
+read x <<< "herestring"
+echo "$x"
+read -r a b <<< "1 2 3"
+echo "$a|$b"
+=== read_into_array_and_names
+printf 'a b c\n' | { read -a arr; echo "${#arr[@]} ${arr[1]}"; }
+printf 'a b c\n' | { read -r 'arr2[1]' rest; echo "${arr2[1]} $rest"; }
+printf 'x y\n' | { read -r v w; declare -p v w; }
+=== mapfile_options
+printf '1\n2\n3\n4\n5\n' | { mapfile -t -s 1 -n 3 a; echo "${a[@]}"; }
+printf 'a\nb\n' | { mapfile -t -c 1 -C 'echo cb' a; echo "${a[@]}"; }
+printf 'x\n' | { mapfile -u 0 -t a; echo "${a[@]}"; }
+=== mapfile_delimiters_and_empty
+printf 'a\0b\0' | { mapfile -d '' -t a; echo "${#a[@]} ${a[0]} ${a[1]}"; }
+printf '' | { mapfile -t a; echo "${#a[@]}"; }
+printf '\n\n' | { mapfile -t a; echo "${#a[@]}"; }
+=== ulimit_and_misc
+ulimit -n | grep -c '^[0-9]*$'
+ulimit -c
+(ulimit -c 0; ulimit -c)
+=== help_and_enable
+enable -n echo
+type echo 2>&1 | head -1
+enable echo
+type echo | head -1
+enable -a | head -2
+help cd | head -1
+=== caller_and_bash_commands
+f() { caller 0; }
+f
+echo "${BASH_COMMAND-none}"
+echo "$BASH_SUBSHELL"
+( echo "$BASH_SUBSHELL" )
+( ( echo "$BASH_SUBSHELL" ) )
+echo "${#BASH_ALIASES[@]} ${#BASH_CMDS[@]}"
+=== bash_command_variable
+echo first
+echo "$BASH_COMMAND"
+f() { echo "$BASH_COMMAND"; }
+f
+=== env_and_special_vars_listing
+echo "${PWD##*/}" | grep -c .
+echo "$OLDPWD" | wc -c | tr -d ' '
+echo "$SHLVL"
+echo "$HOME" | grep -c .
+echo "${UID}" | grep -c '^[0-9]'
+echo "${EUID}" | grep -c '^[0-9]'
+echo "$HOSTTYPE" | grep -c .
+echo "$OSTYPE"
+echo "${PIPESTATUS[0]}"
+echo "$IFS" | od -c | head -1
+echo "$PS4"
+echo "${PS1-unset}|${PS2-unset}"
+echo "${LINES-u} ${COLUMNS-u}"
+=== command_not_found_handle
+command_not_found_handle() { echo "handler: $1"; return 42; }
+nonexistent_cmd_xyz arg
+echo "rc=$?"
+unset -f command_not_found_handle
+nonexistent_cmd_xyz 2>&1
+echo "rc=$?"
+=== set_x_tracing
+set -x
+echo traced
+x=1
+f() { echo in f; }
+f
+set +x
+echo untraced
+=== set_x_formats
+exec 2>&1
+set -x
+echo 'a b' "c d" $'e\tf'
+x='sp ace'
+echo $x "$x"
+for i in 1 2; do echo $i; done
+[[ a == a ]]
+(( 1 + 1 ))
+set +x
+=== set_x_with_ps4
+exec 2>&1
+PS4='TRACE:${LINENO}: '
+set -x
+echo one
+echo two
+set +x
+=== set_x_in_subshell_and_cmdsub
+exec 2>&1
+set -x
+v=$(echo inner)
+( echo sub )
+echo "$v"
+set +x
+=== set_v_verbose
+exec 2>&1
+set -v
+echo verbose line
+x=1
+set +v
+echo quiet
+=== set_n_noexec
+set -n
+echo not executed
+set +n 2>&1
+echo "runs?"
+=== set_a_allexport
+set -a
+EXPORTED=1
+set +a
+NOT_EXPORTED=2
+sh -c 'echo "[$EXPORTED] [$NOT_EXPORTED]"'
+=== set_k_keyword
+set -k
+echo a=b c
+set +k
+=== set_b_and_h_p_t_options
+set -h; echo "$-" | grep -c h
+set +h; echo "$-" | grep -c h
+set -t 2>&1 | head -1
+=== set_C_noclobber_and_E_T_P
+set -C; echo "$-" | grep -c C
+set +C
+set -P
+cd /
+mkdir -p r/real; ln -s r/real lnk2
+cd lnk2; pwd
+set +P
+=== set_posix_mode_differences
+set -o posix
+echo "${POSIXLY_CORRECT+set}"
+f() { echo posix_f; }
+f
+set +o posix
+=== shell_options_in_dollar_dash
+echo "$-" | tr -d 'hB'
+set -eu
+echo "$-" | tr -d 'hB'
+set +eu
+set -f
+echo "$-" | tr -d 'hB'
+=== lineno_and_source_in_multiple_places
+echo "${BASH_SOURCE[0]##*/} ${BASH_LINENO[0]}"
+f() { echo "${BASH_SOURCE[0]##*/} ${BASH_LINENO[0]} ${FUNCNAME[0]}"; }
+f
+=== comments_and_blank_lines
+# comment only
+echo a # trailing comment
+echo "b # not a comment"
+echo c#notcomment
+echo d \# escaped
+: # colon
+echo e
+=== compound_command_line_forms
+if true; then echo one; fi; echo two
+for i in 1; do echo $i; done; echo after
+while false; do :; done; echo wh
+{ echo a; }; echo b
+( echo c ); echo d
+case x in x) echo e;; esac; echo f
+[[ 1 == 1 ]] && echo g
+(( 1 )) && echo h
+=== newline_and_semicolon_edge_cases
+echo a;
+echo b ; echo c ;
+;;

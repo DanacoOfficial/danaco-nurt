@@ -1,0 +1,8 @@
+case.sh: line 1: bind: warning: line editing not enabled
+readline: nosuch: no key sequence terminator
+case.sh: line 3: bind: warning: line editing not enabled
+readline: "unterminated: abort: no closing `"' in key binding
+case.sh: line 5: bind: warning: line editing not enabled
+case.sh: line 7: bind: warning: line editing not enabled
+case.sh: line 8: bind: warning: line editing not enabled
+readline: nosuchvar: unknown variable name

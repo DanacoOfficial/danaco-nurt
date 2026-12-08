@@ -1,0 +1,2 @@
+complete -W 'x' -D
+complete -W 'y' -E

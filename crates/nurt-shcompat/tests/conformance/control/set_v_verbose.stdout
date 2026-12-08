@@ -1,0 +1,5 @@
+echo verbose line
+verbose line
+x=1
+set +v
+quiet

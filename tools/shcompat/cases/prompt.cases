@@ -1,0 +1,116 @@
+=== prompt_ps0 mode=stdin flags=--norc,-i
+PS0='ps0:\# '
+echo one
+PS0=
+echo two
+=== prompt_ps0_unset_and_empty mode=stdin flags=--norc,-i
+PS0=
+echo a
+unset PS0
+echo b
+=== prompt_dirtrim mode=stdin flags=--norc,-i
+mkdir -p a/b/c/d
+cd a/b/c/d
+PS1='\w> '
+PROMPT_DIRTRIM=2
+true
+PROMPT_DIRTRIM=1
+true
+PROMPT_DIRTRIM=4
+true
+PROMPT_DIRTRIM=0
+true
+PROMPT_DIRTRIM=x
+true
+unset PROMPT_DIRTRIM
+true
+=== prompt_dirtrim_basename mode=stdin flags=--norc,-i
+mkdir -p a/b/c
+cd a/b/c
+PROMPT_DIRTRIM=1
+PS1='\W> '
+true
+=== prompt_dirtrim_root mode=stdin flags=--norc,-i
+cd /usr/share
+PS1='\w> '
+PROMPT_DIRTRIM=1
+true
+cd /
+true
+cd
+true
+=== prompt_command_variants mode=stdin flags=--norc,-i
+PROMPT_COMMAND='echo pc'
+true
+PROMPT_COMMAND=('echo one' 'echo two')
+true
+PROMPT_COMMAND=()
+true
+unset PROMPT_COMMAND
+true
+=== prompt_command_status mode=stdin flags=--norc,-i
+PROMPT_COMMAND='echo "status=$?"'
+false
+true
+=== prompt_numbers mode=stdin flags=--norc,-i
+PS1='[\!:\#] '
+true
+true
+history -d 1
+true
+=== prompt_escapes_plain mode=stdin flags=--norc,-i
+PS1='\s|\v|\V|\$|\\|\a|\e[0m|\101|\n|'
+true
+=== prompt_jobs mode=stdin flags=--norc,-i
+PS1='\j> '
+true
+{ sleep 0.2 & } 2>/dev/null
+disown
+true
+=== prompt_ps1_expansions mode=stdin flags=--norc,-i
+V=expanded
+PS1='${V} $((1+2)) $(echo cmd) '
+true
+shopt -u promptvars
+true
+=== prompt_ps2_multiline mode=stdin flags=--norc,-i
+PS2='cont> '
+for i in 1 2; do
+echo $i
+done
+echo "a
+b"
+echo x \
+y
+=== prompt_ps4_trace mode=stdin flags=--norc,-i
+PS4='+[$LINENO] '
+set -x
+echo traced
+set +x
+=== prompt_default_ps1 mode=stdin flags=--norc,-i
+true
+=== prompt_empty_ps1 mode=stdin flags=--norc,-i
+PS1=
+true
+unset PS1
+true
+=== prompt_exit_message mode=stdin flags=--norc,-i
+true
+exit 3
+=== prompt_logout_message mode=stdin flags=--norc,-i,-l
+true
+logout
+=== prompt_exit_in_subshell mode=stdin flags=--norc,-i
+( exit 3 )
+echo after=$?
+=== prompt_ignoreeof_message mode=stdin flags=--norc,-i
+set -o ignoreeof
+true
+=== prompt_interactive_comments mode=stdin flags=--norc,-i
+echo a # comment
+shopt -u interactive_comments
+echo b # comment
+=== prompt_status_in_loop mode=stdin flags=--norc,-i
+false
+echo $?
+echo $?

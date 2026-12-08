@@ -1,0 +1,2 @@
+case.sh: line 1: kill: (99999999) - No such process
+case.sh: line 3: kill: NOSUCH: invalid signal specification

@@ -1,0 +1,15 @@
+function
+alias
+builtin
+keyword
+file
+echo is a shell builtin
+echo is /bin/echo
+echo is /bin/echo
+f is a function
+f () 
+{ 
+    :
+}
+ls
+rc=1

@@ -1,0 +1,12 @@
+
+no newline
+a	b
+c
+a\tb
+xy
+-- -n
+a
+-x
+- -
+\n
+a  b c

@@ -6,7 +6,7 @@
 // Responsibility:   Reading of the command line of the shell into a request.
 // Dependencies:     dialect, request
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of the command line of the shell into a request.
@@ -35,7 +35,7 @@ pub enum CommandLine {
 fn version_text(dialect: Dialect) -> String {
     match dialect {
         Dialect::Bash => format!(
-            "GNU bash, version 5.2.37(1)-release ({}-pc-linux-gnu)\nCopyright (C) 2026 Danaco Holding Group Sp. z o.o.\n",
+            "GNU bash, version 5.3.9(1)-release ({}-pc-linux-gnu)\nCopyright (C) 2026 Danaco Holding Group Sp. z o.o.\n",
             std::env::consts::ARCH
         ),
         Dialect::Sh => "sh (Danaco Nurt)\n".to_owned(),
@@ -125,6 +125,10 @@ pub fn parse_command_line(
             .rsplit('/')
             .next()
             .is_some_and(|base| base.starts_with('-')),
+        restricted: program
+            .rsplit('/')
+            .next()
+            .is_some_and(|base| base.trim_start_matches('-') == "rbash"),
         ..ShellOptions::default()
     };
     let mut command_string = false;
@@ -142,7 +146,8 @@ pub fn parse_command_line(
                 "verbose" => options.verbose = true,
                 "norc" => options.no_rc = true,
                 "noprofile" => options.no_profile = true,
-                "noediting" | "restricted" | "debugger" | "dump-strings" | "dump-po-strings"
+                "restricted" => options.restricted = true,
+                "noediting" | "debugger" | "dump-strings" | "dump-po-strings"
                 | "rpm-requires" => {}
                 "rcfile" | "init-file" => {
                     index += 1;
@@ -183,6 +188,7 @@ pub fn parse_command_line(
                 'n' => options.noexec = on,
                 'v' => options.verbose = on,
                 'a' => options.allexport = on,
+                'r' if on => options.restricted = true,
                 'b' | 'h' | 'm' | 'B' | 'H' | 'P' | 'T' | 'E' | 'p' | 't' | 'k' | 'r' | 'D' => {}
                 'o' => {
                     index += 1;

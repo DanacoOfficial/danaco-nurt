@@ -1,0 +1,4 @@
+bin
+ls is /usr/bin/ls
+/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+/TMP/bin/bash: line 1: hash: ls: not found

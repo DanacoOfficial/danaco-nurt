@@ -1,0 +1,23 @@
+case.sh: line 1: bind: warning: line editing not enabled
+case.sh: line 2: bind: warning: line editing not enabled
+case.sh: line 3: bind: warning: line editing not enabled
+case.sh: line 4: bind: warning: line editing not enabled
+case.sh: line 5: bind: warning: line editing not enabled
+case.sh: line 6: bind: warning: line editing not enabled
+case.sh: line 7: bind: warning: line editing not enabled
+readline: editing-mode: could not set value to `foo'
+case.sh: line 8: bind: warning: line editing not enabled
+readline: bell-style: could not set value to `loud'
+case.sh: line 9: bind: warning: line editing not enabled
+case.sh: line 10: bind: warning: line editing not enabled
+case.sh: line 11: bind: warning: line editing not enabled
+case.sh: line 12: bind: warning: line editing not enabled
+case.sh: line 13: bind: warning: line editing not enabled
+case.sh: line 14: bind: warning: line editing not enabled
+case.sh: line 15: bind: warning: line editing not enabled
+case.sh: line 16: bind: warning: line editing not enabled
+case.sh: line 17: bind: warning: line editing not enabled
+case.sh: line 18: bind: warning: line editing not enabled
+case.sh: line 19: bind: warning: line editing not enabled
+case.sh: line 20: bind: warning: line editing not enabled
+case.sh: line 21: bind: warning: line editing not enabled

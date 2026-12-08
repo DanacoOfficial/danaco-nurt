@@ -1,0 +1,60 @@
+f7 () 
+{ 
+    a > o 2>&1;
+    b < i;
+    { 
+        c
+    } > o2;
+    ( d ) 2> e;
+    x=1 y=2 cmd arg;
+    arr=(1 2 3)
+}
+-----
+f8 () 
+{ 
+    cat <<-'EOT'
+text $x
+EOT
+
+}
+-----
+f9 () 
+{ 
+    function inner () 
+    { 
+        echo i
+    };
+    inner
+}
+-----
+f10 () 
+{ 
+    echo ten
+}
+-----
+f11 () 
+{ 
+    echo spaced words 'q  q' "d  d"
+}
+-----
+f12 () 
+{ 
+    if a; then
+        if b; then
+            c;
+        fi;
+    fi
+}
+-----
+f13 () 
+{ 
+    a;
+    b;
+    c
+}
+-----
+f14 () 
+{ 
+    echo $(date; echo x) `uname` ${v:-d} ${#v} $((1+2))
+}
+-----

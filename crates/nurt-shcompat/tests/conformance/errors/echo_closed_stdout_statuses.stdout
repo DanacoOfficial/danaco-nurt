@@ -1,0 +1,4 @@
+echo 1
+printf 1
+pwd 1
+true 0

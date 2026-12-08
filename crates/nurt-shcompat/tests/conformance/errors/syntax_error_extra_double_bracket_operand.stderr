@@ -1,0 +1,3 @@
+case.sh: line 1: unexpected token `b', conditional binary operator expected
+case.sh: line 1: syntax error near `b'
+case.sh: line 1: `[[ a b ]]'

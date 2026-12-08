@@ -1,0 +1,2 @@
+case.sh: line 1: trap: NOSUCHSIG: invalid signal specification
+case.sh: line 3: trap: NOSUCHSIG: invalid signal specification

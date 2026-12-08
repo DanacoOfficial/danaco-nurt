@@ -1,0 +1,2 @@
+xz y
+declare -a b=([0]="plain" [1]="extra")

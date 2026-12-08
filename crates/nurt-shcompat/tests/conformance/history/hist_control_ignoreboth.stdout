@@ -1,0 +1,8 @@
+a
+a
+b
+c
+    1  HISTCONTROL=ignoreboth
+    2  echo a
+    3  echo c
+    4  history

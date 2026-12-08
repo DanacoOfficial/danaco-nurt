@@ -1,0 +1,2 @@
+case.sh: line 5: unexpected EOF while looking for matching `)'
+case.sh: line 7: unexpected argument to conditional binary operator

@@ -1,0 +1,4 @@
+data
+case.sh: line 4: read: 5: invalid file descriptor: Bad file descriptor
+rc=1
+rc=1

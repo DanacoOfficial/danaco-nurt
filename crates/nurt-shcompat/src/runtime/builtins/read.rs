@@ -6,14 +6,16 @@
 // Responsibility:   The builtins `read`, `mapfile` and `getopts`.
 // Dependencies:     expand, shell, sys
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The builtins `read`, `mapfile` and `getopts`.
 
 use std::collections::BTreeMap;
 
-use super::{assign_reference, is_valid_reference};
+use super::{assign_reference, invalid_option, is_valid_reference, print_usage};
+use crate::dialect::Dialect;
+use crate::expand::quote_for_reuse;
 use crate::flow::Flow;
 use crate::runtime::shell::Shell;
 use crate::runtime::sys;
@@ -128,8 +130,7 @@ fn parse_read_options<'a>(
                     }
                 },
                 (other, _) => {
-                    shell.builtin_error(name, &format!("-{other}: invalid option"));
-                    return Err(2);
+                    return Err(invalid_option(shell, name, other));
                 }
             }
         }
@@ -154,6 +155,10 @@ fn read_record(options: &ReadOptions) -> (Vec<Unit>, bool, bool) {
         if !options.exact && Some(byte) == options.delimiter {
             terminated = true;
             break;
+        }
+        // Bash drops NUL bytes from the input silently.
+        if byte == 0 {
+            continue;
         }
         if !options.raw && byte == b'\\' {
             match sys::read_byte(options.fd) {
@@ -238,6 +243,23 @@ fn split_fields(units: &[Unit], ifs: &str, count: usize) -> Vec<String> {
         while end > pos && is_space(units[end - 1].0) && !units[end - 1].1 {
             end -= 1;
         }
+        // A single delimiter that ends the remainder is dropped; with more
+        // delimiters in it the remainder stays as it is.
+        let delimiters = units[pos..end]
+            .iter()
+            .filter(|(c, quoted)| !quoted && is_other(*c))
+            .count();
+        if count != usize::MAX
+            && delimiters == 1
+            && end > pos
+            && !units[end - 1].1
+            && is_other(units[end - 1].0)
+        {
+            end -= 1;
+            while end > pos && is_space(units[end - 1].0) && !units[end - 1].1 {
+                end -= 1;
+            }
+        }
         fields.push(units[pos..end].iter().map(|(c, _)| *c).collect());
     }
     fields
@@ -253,6 +275,16 @@ pub(crate) fn read(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
         Ok(parsed) => parsed,
         Err(status) => return Ok(status),
     };
+    if !sys::is_open(options.fd) {
+        shell.builtin_error(
+            name,
+            &format!(
+                "{}: invalid file descriptor: Bad file descriptor",
+                options.fd
+            ),
+        );
+        return Ok(1);
+    }
     for variable in names {
         if !is_valid_reference(variable) {
             shell.builtin_error(name, &format!("`{variable}': not a valid identifier"));
@@ -336,6 +368,8 @@ pub(crate) fn mapfile(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
     let mut skip = 0_usize;
     let mut strip = false;
     let mut fd = 0;
+    let mut callback: Option<String> = None;
+    let mut quantum = 5000_usize;
     let mut index = 0;
     while let Some(argument) = args.get(index) {
         let Some(letters) = argument.strip_prefix('-') else {
@@ -379,11 +413,9 @@ pub(crate) fn mapfile(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
                 'O' => origin = value.trim().parse().ok(),
                 's' => skip = value.trim().parse().unwrap_or(0),
                 'u' => fd = value.trim().parse().unwrap_or(0),
-                'C' | 'c' => {}
-                other => {
-                    shell.builtin_error(name, &format!("-{other}: invalid option"));
-                    return Ok(2);
-                }
+                'C' => callback = Some(value),
+                'c' => quantum = value.trim().parse().unwrap_or(5000).max(1),
+                other => return Ok(invalid_option(shell, name, other)),
             }
         }
         index += 1;
@@ -423,6 +455,13 @@ pub(crate) fn mapfile(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
             if terminated && !strip {
                 line.push(char::from(delimiter.unwrap_or(b'\n')));
             }
+            if let Some(command) = &callback
+                && (stored + 1).is_multiple_of(quantum)
+            {
+                // The callback gets the index of the element and the line.
+                let text = format!("{command} {position} {}", quote_for_reuse(&line));
+                shell.run_script_text(&text, false)?;
+            }
             map.insert(position, line);
             position += 1;
             stored += 1;
@@ -443,11 +482,29 @@ pub(crate) fn mapfile(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
 
 /// The builtin `getopts`.
 pub(crate) fn getopts(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
+    if let Some(option) = args
+        .first()
+        .and_then(|argument| argument.strip_prefix('-'))
+        .and_then(|letters| letters.chars().next())
+        .filter(|letter| *letter != '-')
+    {
+        return Ok(invalid_option(shell, name, option));
+    }
     if args.len() < 2 {
-        shell.builtin_error(name, "usage: getopts optstring name [arg ...]");
+        if shell.state.dialect == Dialect::Bash {
+            print_usage(shell, name);
+        } else {
+            shell.builtin_error(name, "usage: getopts optstring name [arg ...]");
+        }
         return Ok(2);
     }
+    if !is_valid_reference(&args[1]) {
+        shell.builtin_error(name, &format!("`{}': not a valid identifier", args[1]));
+        return Ok(1);
+    }
     let silent = args[0].starts_with(':');
+    // `OPTERR=0` turns the messages off.
+    let opterr_off = shell.state.vars.get_scalar("OPTERR").as_deref() == Some("0");
     let spec: String = args[0].trim_start_matches(':').to_owned();
     let variable = args[1].clone();
     let params: Vec<String> = if args.len() > 2 {
@@ -466,8 +523,8 @@ pub(crate) fn getopts(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
     let finish = |shell: &mut Shell, optind: usize, position: usize, value: &str| -> Flow<i32> {
         shell.state.getopts_position = position;
         let _ = shell.state.vars.set_scalar("OPTIND", optind.to_string());
-        assign_reference(shell, &variable, value.to_owned(), false)?;
-        Ok(0)
+        let assigned = assign_reference(shell, &variable, value.to_owned(), false)?;
+        Ok(if assigned { 0 } else { 2 })
     };
     let Some(argument) = params.get(optind - 1).cloned() else {
         finish(shell, optind, 0, "?")?;
@@ -496,7 +553,7 @@ pub(crate) fn getopts(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
     let Some(found) = found else {
         if silent {
             let _ = shell.state.vars.set_scalar("OPTARG", option.to_string());
-        } else {
+        } else if !opterr_off {
             shell.err_text(&format!(
                 "{}: illegal option -- {option}\n",
                 shell.state.arg0
@@ -507,7 +564,7 @@ pub(crate) fn getopts(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
         } else {
             (optind, next)
         };
-        return finish(shell, new_optind, new_position, "?").map(|_| 0);
+        return finish(shell, new_optind, new_position, "?");
     };
     let takes_argument = spec[found + option.len_utf8()..].starts_with(':');
     if !takes_argument {
@@ -532,10 +589,12 @@ pub(crate) fn getopts(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
         let _ = shell.state.vars.set_scalar("OPTARG", option.to_string());
         return finish(shell, optind + 1, 0, ":");
     }
-    shell.err_text(&format!(
-        "{}: option requires an argument -- {option}\n",
-        shell.state.arg0
-    ));
+    if !opterr_off {
+        shell.err_text(&format!(
+            "{}: option requires an argument -- {option}\n",
+            shell.state.arg0
+        ));
+    }
     finish(shell, optind + 1, 0, "?")
 }
 

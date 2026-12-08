@@ -1,0 +1,4 @@
+int
+after
+trap -- 'echo bye' EXIT
+bye

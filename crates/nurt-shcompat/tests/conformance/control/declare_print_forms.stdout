@@ -1,0 +1,6 @@
+declare -- v="a b"
+declare -- w="it's"
+declare -- x=$'tab\t'
+declare -- e=""
+case.sh: line 10: declare: u: not found
+declare -x PATH="/us

@@ -1,0 +1,419 @@
+=== output_redirect_basic
+echo hello > out.txt
+cat out.txt
+echo again > out.txt
+cat out.txt
+echo more >> out.txt
+cat out.txt
+echo "$(<out.txt)"
+=== input_redirect_basic
+printf 'a\nb\n' > in.txt
+cat < in.txt
+while read -r l; do echo "got $l"; done < in.txt
+wc -l < in.txt | tr -d ' '
+=== stderr_redirect
+ls /nonexistent_dir_xyz 2> err.txt
+echo "rc=$?"
+wc -c < err.txt | tr -d ' ' | grep -c '^[1-9]'
+ls /nonexistent_dir_xyz 2>/dev/null
+echo ok
+=== stderr_to_stdout_orders
+f() { echo out; echo err >&2; }
+f 2>&1 | cat
+f > /dev/null 2>&1; echo "[$?]"
+f 2>&1 >/dev/null | cat
+f >/dev/null 2>&1 | cat
+=== ampersand_redirects
+f() { echo out; echo err >&2; }
+f &> both.txt
+sort both.txt
+f &>> both.txt
+sort both.txt | uniq -c | sed 's/^ *//'
+f >& both2.txt
+sort both2.txt
+=== fd_numbers_and_duplication
+exec 3> three.txt
+echo to3 >&3
+echo more3 >&3
+exec 3>&-
+cat three.txt
+exec 4< three.txt
+read -r line <&4
+echo "read: $line"
+exec 4<&-
+echo hi >&1
+echo err >&2 2>/dev/null
+=== fd_close_and_error
+echo test >&9
+echo "rc=$?"
+exec 5>&-
+echo "closed 5 ok"
+exec 6<&-
+=== fd_variable_allocation
+exec {fd}> alloc.txt
+echo "fd >= 10: $(( fd >= 10 ))"
+echo data >&$fd
+exec {fd}>&-
+cat alloc.txt
+exec {in}< alloc.txt
+read -r x <&$in
+echo "x=$x"
+exec {in}<&-
+=== fd_move_forms
+exec 3> mv.txt
+exec 4>&3-
+echo via4 >&4
+exec 4>&-
+cat mv.txt
+echo "3 closed: $(echo x >&3 2>&1 | head -c 0; echo done)"
+=== read_write_open
+echo initial > rw.txt
+exec 3<> rw.txt
+read -r a <&3
+echo "$a"
+echo appended >&3
+exec 3>&-
+cat rw.txt
+=== noclobber_and_force
+set -C
+echo a > nc.txt
+echo b > nc.txt 2>/dev/null; echo "rc=$?"
+echo c >| nc.txt
+cat nc.txt
+echo d >> nc.txt
+cat nc.txt
+set +C
+echo e > nc.txt
+cat nc.txt
+=== redirect_to_dev_null_and_zero
+echo hidden > /dev/null
+head -c 4 < /dev/zero | od -An -tx1 | tr -d ' \n'; echo
+cat < /dev/null; echo "rc=$?"
+=== redirect_order_matters
+f() { echo out; echo err >&2; }
+f 2>&1 >/dev/null | cat
+f >/dev/null 2>&1; echo "none above"
+f 2>/dev/null >&2 | cat
+=== redirect_on_compound_commands
+{ echo a; echo b; } > grp.txt
+cat grp.txt
+( echo c; echo d ) >> grp.txt
+cat grp.txt
+if true; then echo e; fi > if.txt
+cat if.txt
+for i in 1 2; do echo $i; done > for.txt
+cat for.txt
+while read -r l; do echo "r:$l"; done < for.txt
+case x in x) echo case_out;; esac > case.txt
+cat case.txt
+=== redirect_on_function_definition_and_call
+f() { echo in_f; } > f_out.txt
+f
+cat f_out.txt
+g() { cat; }
+echo piped | g
+g < f_out.txt
+=== redirect_with_expansions
+d=out_dir
+mkdir $d
+n=file
+echo x > $d/$n.txt
+echo y > "$d/${n}2.txt"
+cat $d/*.txt | sort
+echo z > $(echo cmd_sub.txt)
+cat cmd_sub.txt
+=== redirect_to_tilde_and_special
+HOME=$PWD
+echo tilde > ~/t.txt
+cat t.txt
+echo mid > a~b.txt
+ls a~b.txt
+=== heredoc_basic
+cat <<EOF
+line one
+line two
+EOF
+cat <<EOF
+$((1+2)) $(echo cmd) ${HOME:+home} \$escaped \\ back
+EOF
+=== heredoc_quoted_delimiters
+x=val
+cat <<'EOF'
+$x $(echo no) \n
+EOF
+cat <<"EOF"
+$x `echo no`
+EOF
+cat <<\EOF
+$x
+EOF
+cat <<E"O"F
+$x
+EOF
+=== heredoc_tab_stripping
+cat <<-EOF
+	tab indented
+		two tabs
+	EOF
+x=1
+cat <<-EOF
+	$x
+EOF
+=== heredoc_in_functions_and_pipes
+f() { cat <<EOF
+in function $1
+EOF
+}
+f arg
+cat <<EOF | tr a-z A-Z
+piped heredoc
+EOF
+=== heredoc_multiple_on_one_line
+cat <<A; cat <<B
+first
+A
+second
+B
+cat <<A <<B
+a text
+A
+b text
+B
+=== heredoc_with_redirects
+cat <<EOF > hd.txt
+to file
+EOF
+cat hd.txt
+cat <<EOF >> hd.txt
+appended
+EOF
+cat hd.txt
+cat 3<<EOF <&3
+fd three
+EOF
+=== heredoc_delimiter_edge_cases
+cat <<EOF
+
+blank lines above and below
+
+EOF
+cat <<EOF
+EOF
+echo after
+cat <<'END OF'
+spaced delimiter
+END OF
+=== heredoc_expansion_details
+a='x y'
+cat <<EOF
+$a "$a" '$a' ${a// /_} $(echo "$a") `echo $a`
+\$a \` \" \\ \z
+EOF
+=== heredoc_with_embedded_command_substitution_heredoc
+cat <<EOF
+$(cat <<INNER
+inner text
+INNER
+)
+EOF
+=== heredoc_unusual_content
+cat <<'EOF'
+#!/bin/sh
+case $1 in a) echo "x";; esac
+EOF
+cat <<EOF
+EOF_not_end
+EOF
+=== heredoc_variable_assignment_from_cat
+v=$(cat <<EOF
+line1
+line2
+EOF
+)
+echo "[$v]"
+read -r -d '' w <<EOF
+text
+EOF
+echo "[$w]"
+=== herestring_basic
+cat <<< hello
+cat <<< "multi word"
+x=val
+cat <<< "$x"
+cat <<< $x
+cat <<< ''
+tr a-z A-Z <<< lower
+=== herestring_with_expansions
+a=(1 2 3)
+cat <<< "${a[@]}"
+cat <<< "$((1+1))"
+cat <<< ${a[*]}
+read -r p q <<< "one two"
+echo "$q $p"
+=== herestring_and_pipes
+echo data | cat <<< override
+cat <<< one <<< two
+=== process_substitution_input
+cat <(echo from_ps)
+diff <(echo a) <(echo a) && echo same
+diff <(echo a) <(echo b) > /dev/null || echo different
+while read -r l; do echo "got $l"; done < <(printf '1\n2\n')
+echo done
+=== process_substitution_output
+echo data > >(cat)
+sleep 0.1
+printf 'a\nb\n' | tee >(wc -l > count.txt) > /dev/null
+sleep 0.2
+cat count.txt | tr -d ' '
+=== process_substitution_filename_form
+echo <(true) | grep -c '^/dev/fd/'
+f() { echo "arg: $1" | grep -c '^arg: /dev/fd/'; }
+f <(true)
+x=<(true)
+echo "$x" | grep -c '^<'
+=== process_substitution_multiple_and_nested
+paste <(echo a) <(echo b)
+cat <(cat <(echo nested))
+sort <(printf 'b\na\n') <(printf 'd\nc\n')
+=== process_substitution_in_loops
+for f in <(echo one) <(echo two); do cat "$f"; done
+=== redirect_failure_cases
+cat < /nonexistent_file 2>&1
+echo "rc=$?"
+echo x > /nonexistent_dir/f 2>&1
+echo "rc=$?"
+{ echo a; } > /nonexistent_dir/f 2>&1
+echo "rc=$?"
+echo still
+=== redirect_to_directory_and_readonly
+mkdir d
+echo x > d 2>&1
+echo "rc=$?"
+cat < d 2>&1
+echo "rc=$?"
+=== redirect_with_noclobber_on_special_files
+set -C
+echo ok > /dev/null
+echo "rc=$?"
+echo ok >| /dev/null
+echo "rc=$?"
+=== redirect_exec_persistent_stdout
+exec > ex.txt
+echo captured
+echo more
+exec >&2
+exec 1>/dev/null
+echo dropped
+=== redirect_exec_stdin
+printf 'l1\nl2\n' > in.txt
+exec < in.txt
+read -r a
+read -r b
+echo "$a $b"
+=== redirect_exec_with_stderr
+exec 2> e.txt
+ls /nonexistent_xyz
+exec 2>&1
+cat e.txt | grep -c nonexistent
+=== redirect_in_subshell_and_cmdsub
+( echo sub > sub.txt )
+cat sub.txt
+x=$(echo a; echo b >&2) 2>/dev/null
+echo "$x"
+y=$( { echo in; echo err >&2; } 2>&1 )
+echo "$y"
+=== redirect_pipeline_with_stderr
+f() { echo out; echo err >&2; }
+f 2>&1 | wc -l | tr -d ' '
+f |& wc -l | tr -d ' '
+f 2>/dev/null | wc -l | tr -d ' '
+=== redirect_fd_on_builtin
+echo a >&2 2>/dev/null
+printf '%s\n' x 1>&2 2>/dev/null
+echo b 2>&1 1>&2 | cat
+=== redirect_tee_and_append_patterns
+echo one | tee t1.txt > /dev/null
+echo two | tee -a t1.txt > /dev/null
+cat t1.txt
+=== redirect_numbers_greater_than_9
+exec 10> ten.txt
+echo ten >&10
+exec 10>&-
+cat ten.txt
+exec 11< ten.txt
+read -r z <&11
+echo "$z"
+exec 11<&-
+=== redirect_clobber_symlink_and_devices
+echo a > /dev/stdout
+echo b > /dev/stderr 2>/dev/null
+echo c 2>&1 > /dev/stdout
+=== redirect_dev_tcp_failure
+exec 3<> /dev/tcp/127.0.0.1/1 2>&1
+echo "rc=$?"
+=== redirect_word_with_space_or_empty
+echo x > "a file.txt"
+cat "a file.txt"
+echo x > '' 2>&1
+echo "rc=$?"
+=== redirect_leading_fd_forms
+echo a 1>o1.txt
+echo b 2>o2.txt >&2
+cat o1.txt
+cat o2.txt
+echo c 1>> o1.txt
+cat o1.txt
+=== redirect_fd_before_word_ambiguity
+echo 2>&1
+echo 2 >&1
+echo "2">&1
+=== redirect_zero_length_and_truncate
+: > empty.txt
+wc -c < empty.txt | tr -d ' '
+echo data > t.txt
+: > t.txt
+wc -c < t.txt | tr -d ' '
+> t2.txt
+test -f t2.txt && echo created
+=== redirect_variable_expansion_errors
+echo x > $UNSET_VAR_XYZ 2>&1
+echo "rc=$?"
+set -- a b
+echo x > $@ 2>&1
+echo "rc=$?"
+=== heredoc_in_loop_and_functions
+for i in 1 2; do
+  cat <<EOF
+loop $i
+EOF
+done
+f() {
+  while read -r l; do echo "f:$l"; done <<EOF
+a
+b
+EOF
+}
+f
+=== heredoc_followed_by_commands_on_same_line
+cat <<EOF && echo after
+body
+EOF
+if true; then cat <<EOF
+in if
+EOF
+fi
+=== heredoc_with_backslash_newline
+cat <<EOF
+line \
+continued
+EOF
+cat <<'EOF'
+line \
+literal
+EOF
+=== heredoc_arithmetic_and_special_params
+set -- p q
+cat <<EOF
+$# $1 $2 $@ $*
+$((2*3)) $0
+EOF

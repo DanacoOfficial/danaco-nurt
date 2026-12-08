@@ -1,0 +1,6 @@
+case.sh: line 4: compopt: _EmptycmD_: no completion specification
+case.sh: line 6: compopt: bogus: invalid option name
+case.sh: line 8: compopt: -z: invalid option
+compopt: usage: compopt [-o|+o option] [-DEI] [name ...]
+case.sh: line 10: compopt: -o: option requires an argument
+compopt: usage: compopt [-o|+o option] [-DEI] [name ...]

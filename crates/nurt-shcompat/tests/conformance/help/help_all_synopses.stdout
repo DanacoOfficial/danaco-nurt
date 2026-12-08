@@ -1,0 +1,26 @@
+79
+Shell commands matching keyword `*'
+
+!: ! PIPELINE
+%: job_spec [&]
+(( ... )): (( expression ))
+.: . [-p path] filename [arguments]
+:: :
+[: [ arg... ]
+[[ ... ]]: [[ expression ]]
+alias: alias [-p] [name[=value] ... ]
+bg: bg [job_spec ...]
+bind: bind [-lpsvPSVX] [-m keymap] [-f filename] [-q name] [-u name] [-r keyseq] [-x keyseq:shell-command] [keyseq:readline-function or readline-command]
+break: break [n]
+builtin: builtin [shell-builtin [arg ...]]
+caller: caller [expr]
+case: case WORD in [PATTERN [| PATTERN]...) COMMANDS ;;]... esac
+cd: cd [-L|[-P [-e]]] [-@] [dir]
+command: command [-pVv] command [arg ...]
+compgen: compgen [-V varname] [-abcdefgjksuv] [-o option] [-A action] [-G globpat] [-W wordlist] [-F function] [-C command] [-X filterpat] [-P prefix] [-S suffix] [word]
+complete: complete [-abcdefgjksuv] [-pr] [-DEI] [-o option] [-A action] [-G globpat] [-W wordlist] [-F function] [-C command] [-X filterpat] [-P prefix] [-S suffix] [name ...]
+until - Execute commands as long as a test does not succeed.
+variables - Common shell variable names and usage.
+wait - Wait for job completion and return exit status.
+while - Execute commands as long as a test succeeds.
+{ ... } - Group commands as a unit.

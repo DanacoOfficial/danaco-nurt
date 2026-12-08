@@ -1,0 +1,4 @@
+got usr1
+after
+trap -- 'echo bye' EXIT
+bye

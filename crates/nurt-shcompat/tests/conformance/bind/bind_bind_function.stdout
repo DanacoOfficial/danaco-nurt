@@ -1,0 +1,6 @@
+kill-line can be invoked via "\C-a", "\C-k".
+abort can be invoked via "\C-g", "\C-w", "\C-x\C-g", "\e\C-g".
+abort can be invoked via "\C-g", "\C-w", "\C-x\C-g", "\e\C-g", "\ez".
+abort can be invoked via "\C-g", "\C-m", "\C-w", "\C-x\C-g", "\e\C-g", ...
+abort can be invoked via "\C-g", "\C-m", "\C-w", "\C-x\C-g", "\e\C-g", ...
+forward-word can be invoked via "\e[1;3C", "\e[1;5C", "\ef".

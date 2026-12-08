@@ -1,0 +1,11 @@
+st=0 3 b
+st=1 0
+declare -a arr=()
+st=2
+st=1
+st=2
+st=1
+declare -a arr2=()
+declare -a arr3=([0]="xay")
+st=2
+st=1

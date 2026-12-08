@@ -1,0 +1,1 @@
+case.sh: line 1: continue: only meaningful in a `for', `while', or `until' loop

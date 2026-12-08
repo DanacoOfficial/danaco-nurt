@@ -1,0 +1,6 @@
+declare -ar BASH_VERSINFO=([0]
+declare -a PIPESTATUS=([0]="0" [1]="0")
+declare -a FUNCNAME
+declare -a BASH_ARGC=([0]="0")
+declare -i RAN
+declare -i SEC

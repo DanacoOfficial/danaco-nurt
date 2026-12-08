@@ -1,0 +1,7 @@
+st=0
+"\C-t" "echo hi"
+"\C-t" "echo hi"
+"\C-u" "echo \"two words\""
+st=1
+st=1
+st=1

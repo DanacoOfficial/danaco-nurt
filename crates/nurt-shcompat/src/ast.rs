@@ -6,7 +6,7 @@
 // Responsibility:   Syntax tree of POSIX sh and bash programs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Syntax tree of POSIX sh and bash programs.
@@ -97,6 +97,8 @@ pub struct SimpleCommand {
     pub redirects: Vec<Redirect>,
     /// Line of the command, counted from 1.
     pub line: u32,
+    /// The command as it was written, for `BASH_COMMAND`.
+    pub text: String,
 }
 
 /// An assignment `name=value`, `name+=value`, `name[i]=value` or `name=(...)`.
@@ -279,6 +281,8 @@ pub enum CondExpr {
     And(Box<CondExpr>, Box<CondExpr>),
     /// `a || b`
     Or(Box<CondExpr>, Box<CondExpr>),
+    /// `( expression )`
+    Group(Box<CondExpr>),
 }
 
 /// A redirection.
@@ -339,20 +343,40 @@ pub struct HereDoc {
     pub delimiter: String,
     /// The body; filled when the parser reads the lines that follow.
     pub body: Rc<RefCell<Word>>,
+    /// The text of the body as it was written, without the delimiter line.
+    pub raw: Rc<RefCell<String>>,
+    /// The delimiter as it was written, with its quotes.
+    pub raw_delimiter: String,
 }
 
 /// A word: a sequence of parts that expand to zero or more fields.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Word {
     /// The parts in order.
     pub parts: Vec<WordPart>,
+    /// The text of the word as it was written, when the parser kept it; the
+    /// listing of a function uses it.
+    pub raw: Option<String>,
+}
+
+impl PartialEq for Word {
+    fn eq(&self, other: &Self) -> bool {
+        self.parts == other.parts
+    }
 }
 
 impl Word {
     /// Creates a word from `parts`.
     #[must_use]
     pub const fn new(parts: Vec<WordPart>) -> Self {
-        Self { parts }
+        Self { parts, raw: None }
+    }
+
+    /// Keeps the text that the word was written as.
+    #[must_use]
+    pub fn with_raw(mut self, raw: impl Into<String>) -> Self {
+        self.raw = Some(raw.into());
+        self
     }
 
     /// Creates a word of one unquoted literal.
@@ -360,6 +384,7 @@ impl Word {
     pub fn literal(text: impl Into<String>) -> Self {
         Self {
             parts: vec![WordPart::Literal(text.into())],
+            raw: None,
         }
     }
 
@@ -387,6 +412,59 @@ impl Word {
             }
         }
         Some(text)
+    }
+
+    /// Returns the word as it was written, as far as the tree keeps it: the
+    /// text of the error messages that name a word, such as `ambiguous redirect`.
+    #[must_use]
+    pub fn source_text(&self) -> String {
+        let mut text = String::new();
+        for part in &self.parts {
+            match part {
+                WordPart::Literal(s) => text.push_str(s),
+                WordPart::SingleQuoted(s) => {
+                    text.push('\'');
+                    text.push_str(s);
+                    text.push('\'');
+                }
+                WordPart::Escaped(s) => {
+                    text.push('\\');
+                    text.push_str(s);
+                }
+                WordPart::AnsiC(s) => {
+                    text.push_str("$'");
+                    text.push_str(s);
+                    text.push('\'');
+                }
+                WordPart::DoubleQuoted(inner) => {
+                    text.push('"');
+                    text.push_str(&Self::new(inner.clone()).source_text());
+                    text.push('"');
+                }
+                WordPart::Param(expansion) => {
+                    if matches!(expansion.op, ParamOp::Value) && expansion.subscript.is_none() {
+                        text.push('$');
+                        text.push_str(&expansion.name);
+                    } else {
+                        text.push_str("${");
+                        text.push_str(&expansion.name);
+                        text.push('}');
+                    }
+                }
+                WordPart::CommandSub(_) => text.push_str("$(...)"),
+                WordPart::Arith(_) => text.push_str("$((...))"),
+                WordPart::ProcessSub { output, .. } => {
+                    text.push_str(if *output { ">(...)" } else { "<(...)" });
+                }
+                WordPart::Tilde(prefix) => {
+                    text.push('~');
+                    text.push_str(prefix);
+                }
+                WordPart::ArrayLiteral { name, .. } => text.push_str(name),
+                WordPart::BadSubstitution(source) => text.push_str(source),
+            }
+        }
+        text
     }
 
     /// Returns the text of a word made of unquoted literals only.
@@ -451,6 +529,9 @@ pub enum WordPart {
         /// The elements.
         elements: Vec<ArrayElement>,
     },
+    /// A `${...}` expression that is not valid. Bash reports it when the word
+    /// is expanded, not when the text is read; the field is the source text.
+    BadSubstitution(String),
 }
 
 /// A parameter expansion `$name` or `${...}`.
@@ -462,6 +543,9 @@ pub struct ParamExp {
     pub subscript: Option<Subscript>,
     /// Whether the form is `${!name}`.
     pub indirect: bool,
+    /// Whether the parameter was written in braces; it decides the text of
+    /// the error for an unbound positional parameter.
+    pub braced: bool,
     /// The operation.
     pub op: ParamOp,
 }
@@ -543,6 +627,14 @@ pub enum ParamOp {
         offset: Word,
         /// The length expression.
         length: Option<Word>,
+    },
+    /// `${name~}` and `${name~~}`: swaps the case of the first or of every
+    /// character.
+    ToggleCase {
+        /// Whether every character is changed.
+        all: bool,
+        /// Restricts the change to characters that match.
+        pattern: Option<Word>,
     },
     /// `${name^}`, `${name^^}`, `${name,}` and `${name,,}`
     CaseChange {

@@ -1,0 +1,12 @@
+1
+2
+3
+4
+5
+    1  echo 1
+    2  echo 4
+    3  echo 5
+    4  history -d 2-3
+    5  history
+st=1
+st=1

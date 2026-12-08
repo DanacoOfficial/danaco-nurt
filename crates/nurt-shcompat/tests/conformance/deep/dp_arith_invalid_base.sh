@@ -1,0 +1,5 @@
+echo $((65#1)) 2>&1; echo "rc=$?"
+echo $((1#1)) 2>&1; echo "rc=$?"
+echo $((2#2)) 2>&1; echo "rc=$?"
+echo $((0x)) 2>&1; echo "rc=$?"
+echo $((1.5)) 2>&1; echo "rc=$?"

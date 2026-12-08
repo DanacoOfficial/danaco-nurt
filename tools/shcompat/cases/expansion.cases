@@ -1,0 +1,650 @@
+=== default_forms_unset
+unset v
+printf '[%s]\n' "${v:-d}" "${v-d}" "${v:+a}" "${v+a}"
+echo "${v:=assigned}" "$v"
+unset v
+echo "${v=assigned}" "$v"
+=== default_forms_empty
+v=
+printf '[%s]\n' "${v:-d}" "${v-d}" "${v:+a}" "${v+a}"
+echo "${v:=assigned}" "$v"
+v=
+echo "${v=kept}" "[$v]"
+=== default_forms_set
+v=val
+printf '[%s]\n' "${v:-d}" "${v-d}" "${v:+a}" "${v+a}"
+echo "${v:=other}" "${v=other}" "$v"
+=== default_with_expansions_in_word
+x=1
+unset v
+printf '[%s]\n' "${v:-$x-$((x+1))-$(echo cmd)}" "${v:-a b}" ${v:-a b}
+=== default_word_quoting
+unset v
+printf '[%s]\n' "${v:-'single'}" "${v:-"double"}" ${v:-"a b"} "${v:-\$x}"
+=== error_forms_in_subshell
+unset v
+( : "${v:?no v}" ) 2>&1
+( : "${v?}" ) 2>&1
+v=
+( : "${v:?empty v}" ) 2>&1
+( : "${v?not triggered}" ) 2>&1; echo "rc=$?"
+=== assign_forms_positional_error
+set -- a
+( echo "${1:=x}" ) 2>&1
+( echo "${2:=x}" ) 2>&1
+=== length_forms
+v=hello
+a=(x yy zzz)
+echo "${#v}" "${#a[@]}" "${#a[1]}" "${#a[*]}"
+set -- a bb ccc
+echo "${#}" "${#@}" "${#*}" "${#1}" "${#2}"
+unset u
+echo "${#u}"
+=== length_of_multibyte_in_c_locale
+v=héllo
+echo "${#v}"
+=== substring_basic
+v=0123456789
+echo "${v:3}" "${v:3:4}" "${v: -3}" "${v: -3:2}" "${v:0:0}" "${v:10}" "${v:11}"
+echo "${v:2:-2}" "${v: -5:-2}"
+=== substring_arithmetic_offsets
+v=0123456789
+i=2 j=3
+echo "${v:i}" "${v:i:j}" "${v:i+1:j*2}" "${v:$((i*2))}"
+=== substring_positional
+set -- a b c d e
+printf '[%s]\n' "${@:2}" 
+printf '[%s]\n' "${@:2:2}"
+printf '[%s]\n' "${@: -2}"
+printf '[%s]\n' "${*:3}"
+printf '[%s]\n' "${@:0:2}"
+=== substring_array
+a=(a b c d e)
+printf '[%s]\n' "${a[@]:1:2}" "${a[@]: -2}" "${a[@]:3}"
+echo "${a[2]:0:1}"
+=== substring_on_unset
+unset v
+echo "[${v:1:2}]" "[${v:-x}]"
+=== trim_prefix
+v=path/to/file.tar.gz
+echo "${v#*/}" "${v##*/}" "${v#path}" "${v#x}" "${v##*.}" "${v#*.}"
+=== trim_suffix
+v=path/to/file.tar.gz
+echo "${v%.*}" "${v%%.*}" "${v%/*}" "${v%%/*}" "${v%x}" "${v%.gz}"
+=== trim_patterns_bracket_and_question
+v=abc123def
+echo "${v#[a-c]}" "${v##[a-c]*[0-9]}" "${v%[d-f]}" "${v%%[0-9]*}" "${v#???}" "${v%???}"
+=== trim_with_quoted_pattern
+v='a*b*c'
+echo "${v#*\*}" "${v##*\*}" "${v#"a*"}" "${v%"*c"}"
+=== trim_array_elements
+a=(one.txt two.txt three.md)
+printf '[%s]\n' "${a[@]%.*}" "${a[@]#*e}"
+set -- x.c y.c
+printf '[%s]\n' "${@%.c}"
+=== trim_extglob
+shopt -s extglob
+v=aaabbb
+echo "${v#+(a)}" "${v%+(b)}" "${v##@(a|b)*(a)}"
+=== replace_first_and_all
+v=hello-world-hello
+echo "${v/hello/X}" "${v//hello/X}" "${v/o/0}" "${v//o/0}" "${v/#hello/X}" "${v/%hello/X}" "${v/%world/X}"
+=== replace_with_empty_and_delete
+v=a.b.c
+echo "${v/./}" "${v//./}" "${v//.}" "${v/x/y}" "[${v//[a-c]/}]"
+=== replace_patterns
+v=foo123bar456
+echo "${v//[0-9]/#}" "${v//[0-9]*/X}" "${v/*[0-9]/X}" "${v/?oo/X}" "${v//\?/Q}"
+=== replace_slash_and_special_characters
+v=a/b/c
+echo "${v//\//-}" "${v//\//\/}" "${v/\//|}" "${v//[\/]/_}"
+=== replace_ampersand_patsub
+shopt -u patsub_replacement 2>/dev/null
+v=abc
+echo "${v/b/[&]}" 
+shopt -s patsub_replacement 2>/dev/null
+echo "${v/b/[&]}" "${v/b/[\&]}"
+=== replace_on_arrays
+a=(apple banana cherry)
+printf '[%s]\n' "${a[@]/a/A}" "${a[@]//a/A}" "${a[@]/#a/X}" "${a[@]/%y/Y}"
+=== replace_in_positional
+set -- foo bar
+printf '[%s]\n' "${@/o/0}" "${*//a/A}"
+=== replace_empty_pattern
+v=abc
+echo "${v/}" "${v//}" "${v/b}" "[${v/#/X}]" "[${v/%/X}]"
+=== case_modification
+v=hello world
+echo "${v^}" "${v^^}" "${v,}" "${v,,}" 
+w=HELLO
+echo "${w,}" "${w,,}" "${w^}" "${w^^}"
+=== case_modification_with_pattern
+v=hello
+echo "${v^^[el]}" "${v^[h]}" "${v^[x]}" "${v^^?}" 
+w=HELLO
+echo "${w,,[EL]}" "${w,[H]}"
+=== case_modification_arrays
+a=(one Two tHREE)
+printf '[%s]\n' "${a[@]^}" "${a[@],,}" "${a[@]^^}"
+=== transform_quote_forms
+v="it's a \"test\""
+echo "${v@Q}"
+w=$'tab\there'
+echo "${w@Q}" "${w@E}"
+x='a b'
+echo "${x@Q}"
+=== transform_escape_and_prompt
+v='a\tb\n'
+printf '[%s]\n' "${v@E}"
+p='[\$] \\ done'
+echo "${p@P}"
+=== transform_assignment_and_attributes
+declare -i n=5
+declare -r r=1
+declare -x e=2
+declare -a arr=(1 2)
+declare -A map=([k]=v)
+echo "${n@a}" "${r@a}" "${e@a}" "${arr@a}" "${map@a}"
+echo "${n@A}"
+echo "${arr@A}"
+echo "${map@A}"
+=== transform_case_forms
+v=hello
+echo "${v@U}" "${v@u}" "${v@L}"
+W=WORLD
+echo "${W@L}" "${W@u}"
+=== transform_on_arrays
+a=(a 'b c' d)
+echo "${a[@]@Q}"
+printf '[%s]\n' "${a[@]@U}"
+echo "${a[@]@K}"
+declare -A m=([x]=1 [y]=2)
+echo "${m[@]@K}" | tr ' ' '\n' | sort | tr '\n' ' '; echo
+=== transform_invalid
+v=x
+echo "${v@Z}"
+echo "after $?"
+=== indirect_expansion
+a=target
+ptr=a
+echo "${!ptr}"
+b=(x y z)
+ptr2='b[1]'
+echo "${!ptr2}"
+set -- first second
+n=2
+echo "${!n}"
+echo "${!#}"
+=== indirect_with_operators
+a=hello
+ptr=a
+echo "${!ptr:1:3}" "${!ptr^^}" "${!ptr/l/L}" "${!ptr#h}" "${!ptr:-d}" "${#ptr}"
+unset z
+ptr=z
+echo "${!ptr:-default}"
+=== names_with_prefix
+foo_a=1 foo_b=2 bar=3
+echo ${!foo_*}
+echo ${!foo_@}
+for n in "${!foo_@}"; do echo "n=$n"; done
+=== array_keys
+a=(x y z)
+declare -A m=([k1]=a [k2]=b)
+echo "${!a[@]}"
+echo "${!m[@]}" | tr ' ' '\n' | sort | tr '\n' ' '; echo
+unset a
+a[5]=q a[9]=r
+echo "${!a[@]}"
+=== special_params_at_star
+set -- "a b" c ""
+printf '[%s]\n' "$@"
+printf '[%s]\n' "$*"
+printf '[%s]\n' $@
+printf '[%s]\n' $*
+printf '[%s]\n' "${@}" "${*}"
+=== star_with_ifs
+set -- a b c
+IFS=:
+printf '[%s]\n' "$*" "${*}" $*
+IFS=
+printf '[%s]\n' "$*"
+unset IFS
+printf '[%s]\n' "$*"
+IFS=', '
+printf '[%s]\n' "$*"
+=== at_in_other_words
+set -- a b c
+printf '[%s]\n' "x$@y" "[$@]" "$@$@" "-$@-"
+set --
+printf '[%s]\n' "x$@y" "$@" "[$@]"
+=== empty_at_removed
+set --
+printf '[%s]\n' "$@" "$@" a "$@"
+echo "count: $#"
+f() { echo $#; }
+f "$@" "$@"
+f "$@" ""
+=== positional_params_and_shift
+set -- a b c d e f g h i j k
+echo "$1 $9 ${10} ${11} $#"
+shift 2
+echo "$1 $#"
+set -- 
+echo "[$1] $#"
+=== dollar_zero_and_hash_forms
+echo "$0" "$#"
+f() { echo "$0 $#"; }
+f x y
+=== dollar_question_forms
+true; echo $?
+false; echo $?
+(exit 7); echo "$? ${?}"
+echo $((?+1))
+=== dollar_dash_flags
+echo "$-" | tr -d 'hB' | grep -c . 
+set -f
+case "$-" in *f*) echo has_f;; esac
+set +f
+case "$-" in *f*) echo has_f;; *) echo no_f;; esac
+=== dollar_underscore
+echo hello world
+echo "$_"
+ls /nonexistent_dir_xyz 2>/dev/null
+echo "$_"
+: first second
+echo "$_"
+=== word_splitting_default_ifs
+v='  a  b   c  '
+printf '[%s]\n' $v
+printf '[%s]\n' "$v"
+v=$'a\tb\nc'
+printf '[%s]\n' $v
+=== word_splitting_custom_ifs
+IFS=:
+v='a:b::c:'
+printf '[%s]\n' $v
+v=':a'
+printf '[%s]\n' $v
+IFS=': '
+v='a : b'
+printf '[%s]\n' $v
+v='a  :  :b'
+printf '[%s]\n' $v
+=== word_splitting_ifs_empty_and_unset
+v='a b c'
+IFS=
+printf '[%s]\n' $v
+unset IFS
+printf '[%s]\n' $v
+IFS=x
+v=axbxc
+printf '[%s]\n' $v ${v//x/ }
+=== word_splitting_not_in_assignments
+v='a   b'
+x=$v
+echo "[$x]"
+y=$v$v
+echo "[$y]"
+case $v in 'a   b') echo matched;; esac
+[[ $v == 'a   b' ]] && echo dbl
+=== word_splitting_of_command_substitution
+printf '[%s]\n' $(echo a  b   c)
+printf '[%s]\n' "$(echo a  b   c)"
+printf '[%s]\n' $(printf 'x\ny\n')
+printf '[%s]\n' $(echo) end
+=== word_splitting_mixed_with_literals
+v='1 2'
+printf '[%s]\n' pre${v}post "pre${v}post" pre$v post$v
+=== empty_unquoted_removed
+e=
+printf '[%s]\n' $e a $e b "$e" ''
+echo $e$e | wc -c
+=== quoting_forms
+echo 'single $x "q"' "double \$x \"q\" \\ \` end" plain\ space \$x
+echo "a"b'c'"d"
+echo ""'' x
+=== backslash_newline_continuation
+echo one \
+two
+echo "in \
+dquote"
+echo 'in \
+squote'
+=== ansi_c_quoting
+echo $'a\tb' $'new\nline' $'\x41\101é' $'\'quoted\'' $'back\\slash' $'\e[0m' | od -c | head -3
+echo $'a\0b' | od -c | head -2
+echo $'\cA' | od -c | head -2
+=== ansi_c_in_double_quotes_is_literal
+echo "$'a\tb'"
+x=1
+echo "$"x '$'x
+=== locale_translation_quotes
+echo $"hello"
+echo "$"
+=== tilde_expansion
+HOME=/home/test
+echo ~ ~/x "~" '~' ~root x~ a~b
+cd / ; OLDPWD=/old
+echo ~+ ~-
+x=~/dir
+echo "$x"
+y=a:~/b:~/c
+echo "$y"
+export z=~/q
+echo "$z"
+=== tilde_in_assignment_words_and_after_equals
+HOME=/h
+echo a=~ --x=~/y
+declare v=~/z
+echo "$v"
+=== tilde_unknown_user
+echo ~nonexistent_user_xyz ~root
+=== brace_expansion_lists
+echo {a,b,c} x{1,2}y {a,b}{1,2} {,a} {a,} {a,,b}
+echo {a,b}{c,d}{e,f}
+echo pre{A,B{1,2},C}post
+=== brace_expansion_sequences
+echo {1..5} {5..1} {a..e} {e..a} {1..10..3} {10..1..3} {01..05} {-2..2} {a..e..2}
+echo {A..C}{1..2}
+echo {001..003} {1..1} {a..a}
+=== brace_expansion_not_expanded
+echo {a} {} {a,b {a,b}} a{b a\{b,c\} {1..a} {a..1x} {,} "{a,b}" '{a,b}'
+echo $'{a,b}'
+=== brace_expansion_with_variables
+x=A
+echo {$x,b}
+echo {1..3}$x
+n=3
+echo {1..$n}
+echo ${x}{1,2}
+=== brace_expansion_off
+set +B
+echo {a,b}
+set -B
+echo {a,b}
+=== glob_basic
+mkdir -p d; cd d
+touch a1 a2 b1 .hidden 'sp ace' x.txt y.md
+echo *
+echo a*
+echo ?1
+echo [ab]1
+echo [!a]*
+echo [^a]*
+echo .*
+echo *.txt *.md
+echo "*"
+echo '*'
+echo \*
+=== glob_dotglob_and_nullglob
+mkdir g; cd g
+touch .a b
+shopt -s dotglob
+echo *
+shopt -u dotglob
+shopt -s nullglob
+echo nomatch*
+printf '[%s]\n' nomatch*
+shopt -u nullglob
+echo nomatch*
+=== glob_failglob
+shopt -s failglob
+echo nomatch* 2>&1
+echo "rc=$?"
+echo still here
+=== glob_nocaseglob_and_nocasematch
+touch Abc abc
+shopt -s nocaseglob
+echo ab*
+shopt -u nocaseglob
+echo ab*
+=== glob_extglob
+shopt -s extglob
+touch a ab abc b
+echo @(a|b)
+echo ?(a)b
+echo +(a|b)
+echo *(a)
+echo !(a)
+echo a!(b)
+echo !(a|b)*
+=== glob_globstar
+mkdir -p t/a/b t/c
+touch t/f1 t/a/f2 t/a/b/f3 t/c/f4
+shopt -s globstar
+echo t/**
+echo t/**/f*
+echo **/f3
+shopt -u globstar
+echo t/**/f*
+=== glob_noglob_set_f
+touch a b
+set -f
+echo *
+set +f
+echo *
+=== glob_ignore
+touch a.c b.c a.h
+GLOBIGNORE='*.h'
+echo *
+GLOBIGNORE='a*'
+echo *
+unset GLOBIGNORE
+echo *
+=== glob_in_quotes_and_variables
+touch f1 f2
+v='*'
+echo $v
+echo "$v"
+echo ${v}
+w='f?'
+echo $w
+echo "$w"
+=== glob_bracket_expressions
+touch a b c 1 2 -
+echo [a-b]
+echo [[:alpha:]]
+echo [[:digit:]]
+echo [!a-b]
+echo []a]
+echo [a-]
+echo [[:upper:][:digit:]]
+=== glob_sorting_and_case
+touch B a A b _x 1
+echo *
+=== glob_slash_patterns
+mkdir -p x/y
+touch x/f x/y/g
+echo x/*
+echo */*
+echo x/y/*
+echo */y
+echo x/*/g
+echo ./x/*
+=== glob_no_match_literal
+echo [z]* ?? "a*"
+echo nomatch/*
+=== glob_dotdot_not_matched
+mkdir sub; touch sub/.h sub/v
+cd sub
+echo .*
+echo .[!.]*
+echo ..?*
+=== command_substitution_basic
+echo $(echo hi) `echo there`
+echo "$(echo a; echo b)"
+echo "[$(printf 'x\n\n\n')]"
+echo "[$(printf '\n\nx')]"
+echo $(echo "a   b")
+=== command_substitution_nested
+echo $(echo $(echo deep))
+echo "$(echo "$(echo "x y")")"
+echo `echo \`echo inner\``
+echo $(echo ")")
+echo $(case x in x) echo case;; esac)
+=== command_substitution_status_and_scope
+x=1
+v=$(x=2; echo $x)
+echo "$x $v"
+v=$(exit 3)
+echo "rc=$?"
+echo "$(exit 4)$?"
+=== command_substitution_from_file
+printf 'line1\nline2\n' > f.txt
+echo "$(<f.txt)"
+v=$(<f.txt)
+echo "[$v]"
+echo $(<nonexistent_file.txt) end
+=== command_substitution_quotes_and_specials
+echo "$(echo '"quoted"')"
+echo "$(echo \")"
+echo "$(echo 'a$b')"
+x=val
+echo "$(echo "$x")" "$(echo '$x')"
+echo "`echo "$x"`"
+echo "`echo '\$x'`"
+=== command_substitution_comment_inside
+echo $(echo a # comment )
+)
+echo "$(
+echo b
+# comment
+echo c
+)"
+=== command_substitution_with_heredoc
+echo "$(cat <<EOF
+text $((1+1))
+EOF
+)"
+=== command_substitution_in_assignment_word
+x=a$(echo b)c
+echo "$x"
+y=$(echo 'p q')$(echo ' r')
+echo "$y"
+=== arithmetic_expansion_basic
+echo $((1+2)) $(( 3 * 4 )) $((10/3)) $((10%3)) $((2**10)) $((-5)) $((+5)) $((!0)) $((~0))
+x=5
+echo $((x+1)) $((x*x)) $(($x+1)) $((x++)) $x $((++x)) $x $((x--)) $((--x))
+=== arithmetic_expansion_nested_and_quoted
+echo "$((1+2))" '$((1+2))' $((1+$((2+3)))) $(( $(echo 4) + 1 ))
+x='1+2'
+echo $((x)) $(($x*2))
+=== arithmetic_old_bracket_form
+echo $[1+2] $[2*3]
+=== literal_dollar_forms
+echo $ $. '$' "$" "a$" $1x a$
+echo "$"x "\$"
+=== variable_name_boundaries
+a=1 ab=2
+echo $a $ab ${a}b $a-b $a.b "$a:b" $a_ ${a}_
+=== multiple_assignments_and_prefix
+a=1 b=$a c=$b
+echo "$a $b $c"
+x=1 y=2 env | grep -c '^[xy]=' 
+v=outer
+v=inner sh -c 'echo $v'
+echo $v
+f() { echo "in f: $v"; }
+v=temp f
+echo "after: $v"
+=== assignment_with_command_substitution_and_split
+x=$(echo a b c)
+echo "$x"
+set -- $x
+echo $#
+=== export_and_environment
+export A=1 B
+B=2
+sh -c 'echo "$A $B"'
+unset A
+sh -c 'echo "[$A] $B"'
+export -n B
+sh -c 'echo "[$B]"'
+=== append_assignment
+s=a
+s+=b
+echo "$s"
+n=1
+declare -i n
+n+=2
+echo "$n"
+a=(1 2)
+a+=(3 4)
+a+=5
+echo "${a[@]}" "${#a[@]}"
+=== unset_and_default_interplay
+x=1
+unset x
+echo "[${x-unset}]" "[${x:-null}]"
+x=
+echo "[${x-unset}]" "[${x:-null}]"
+unset -v x
+x+=abc
+echo "$x"
+=== nameref_variables
+v=target
+declare -n r=v
+echo "$r"
+r=changed
+echo "$v"
+echo "${!r}"
+unset r
+echo "[$r] $v"
+=== special_variables_randomish
+RANDOM=42
+a=$RANDOM
+RANDOM=42
+b=$RANDOM
+[ "$a" = "$b" ] && echo same_seed
+echo $((RANDOM < 32768))
+echo "${SECONDS}" | grep -c '^[0-9]*$'
+echo "${EPOCHSECONDS}" | grep -c '^[0-9][0-9]*$'
+=== bash_version_variables
+echo "${BASH_VERSINFO[0]}"
+case "$BASH_VERSION" in 5.*) echo five;; esac
+echo "${#BASH_VERSINFO[@]}"
+echo "${BASH:+set}"
+echo "$SHELL" | wc -c | tr -d ' ' | grep -c '^[0-9]'
+=== ifs_and_read_interplay
+IFS=,
+set -- a,b c,d
+echo "$*"
+echo "$@"
+IFS=' '
+=== quoted_at_with_ifs_and_empty_elements
+set -- a '' b
+printf '[%s]\n' "$@"
+printf '[%s]\n' $@
+IFS=:
+printf '[%s]\n' "$*"
+=== expansion_order
+x='$y' y=Y
+echo $x "$x"
+eval echo $x
+a='b c'
+printf '[%s]\n' ${a} "${a}" ${a:+$a} "${a:+$a}"
+=== here_string_and_expansion
+x=val
+cat <<< "$x ${x^^} $((1+1))"
+cat <<< $x
+=== parameter_expansion_errors_in_substring_of_array_elements
+a=(a b c)
+echo "${a[1]:1}" "[${a[1]:5}]" "${a[@]:5}" "[${a[@]:1:0}]"
+=== special_expansion_of_at_in_assignment
+set -- a b c
+x="$@"
+echo "$x"
+y=$@
+echo "$y"
+z="$*"
+echo "$z"
+=== case_pattern_expansion
+x='a*'
+case abc in $x) echo unquoted_match;; esac
+case abc in "$x") echo quoted_match;; *) echo quoted_nomatch;; esac
+case 'a*' in "$x") echo literal_match;; esac
+=== unquoted_expansion_with_backslash
+x='a\ b'
+printf '[%s]\n' $x "$x"
+y='a\\b'
+echo $y "$y"

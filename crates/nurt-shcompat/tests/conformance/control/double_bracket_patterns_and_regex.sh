@@ -1,0 +1,9 @@
+[[ abc =~ ^a.c$ ]] && echo match
+[[ abc =~ ^b ]] || echo nomatch
+[[ "a b" =~ ^a\ b$ ]] && echo escaped_space
+re='^([a-z]+)-([0-9]+)$'
+[[ foo-42 =~ $re ]] && echo "${BASH_REMATCH[0]} ${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"
+[[ foo =~ (o)(o) ]] && echo "${#BASH_REMATCH[@]} ${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+[[ abc =~ "b" ]] && echo quoted_regex_literal
+[[ a.c =~ "a.c" ]] && echo lit1
+[[ abc =~ "a.c" ]] || echo lit2

@@ -1,0 +1,7 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ echo [$HISTSIZE][$HISTFILESIZE][$HISTCMD][$HISTCONTROL]
+bash-5.3$ echo "[${HISTFILE##*/}]"
+bash-5.3$ set -o | grep -E 'histexpand|history'
+bash-5.3$ echo $HISTCMD
+bash-5.3$ exit

@@ -1,0 +1,8 @@
+complete -W 'y' -I
+complete -F df -D
+complete -W 'x' -E
+complete -F df -D
+complete -W 'x' -E
+complete -W 'y' -I
+complete -F df -D
+st=0

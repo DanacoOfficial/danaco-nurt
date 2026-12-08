@@ -6,7 +6,7 @@
 // Responsibility:   The builtins that declare variables: export, readonly, local, declare and unset.
 // Dependencies:     expand, shell, vars
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The builtins that declare variables: `export`, `readonly`, `local`,
@@ -15,7 +15,8 @@
 use std::collections::BTreeMap;
 
 use super::{
-    assign_array_text, assign_reference, is_array_assignment, split_assignment, split_reference,
+    assign_array_text, assign_reference, invalid_option, is_array_assignment, print_usage,
+    split_assignment, split_reference,
 };
 use crate::dialect::Dialect;
 use crate::expand::{arithmetic, quote_for_reuse};
@@ -173,13 +174,13 @@ fn attribute_letters(variable: &Variable) -> String {
     }
     for (letter, on) in [
         ('i', variable.integer),
-        ('l', variable.lower),
         ('n', variable.nameref),
         ('r', variable.readonly),
         ('t', variable.trace),
-        ('u', variable.upper),
-        ('c', variable.capitalize),
         ('x', variable.exported),
+        ('c', variable.capitalize),
+        ('l', variable.lower),
+        ('u', variable.upper),
     ] {
         if on {
             letters.push(letter);
@@ -198,6 +199,12 @@ pub(crate) fn declaration(name: &str, variable: &Variable) -> String {
     };
     match &variable.value {
         None => format!("declare {flags} {name}"),
+        Some(Value::Indexed(map)) if variable.unassigned && map.is_empty() => {
+            format!("declare {flags} {name}")
+        }
+        Some(Value::Assoc(pairs)) if variable.unassigned && pairs.is_empty() => {
+            format!("declare {flags} {name}")
+        }
         Some(Value::Scalar(text)) => format!("declare {flags} {name}={}", quote_value(text)),
         Some(Value::Indexed(map)) => {
             let items: Vec<String> = map
@@ -207,8 +214,8 @@ pub(crate) fn declaration(name: &str, variable: &Variable) -> String {
             format!("declare {flags} {name}=({})", items.join(" "))
         }
         Some(Value::Assoc(pairs)) => {
-            let items: Vec<String> = pairs
-                .iter()
+            let items: Vec<String> = crate::vars::assoc_in_order(pairs)
+                .into_iter()
                 .map(|(key, text)| format!("[{}]={}", quote_key(key), quote_value(text)))
                 .collect();
             format!("declare {flags} {name}=({} )", items.join(" "))
@@ -216,14 +223,51 @@ pub(crate) fn declaration(name: &str, variable: &Variable) -> String {
     }
 }
 
-fn print_function(shell: &Shell, name: &str, names_only: bool) -> bool {
-    let Some(source) = shell.function_sources.get(name) else {
+/// Returns the line of `declare -p` for a variable that the shell computes
+/// when it is read, such as `RANDOM`.
+fn special_declaration(shell: &mut Shell, name: &str) -> Option<String> {
+    let integer = matches!(
+        name,
+        "RANDOM" | "SRANDOM" | "SECONDS" | "BASHPID" | "HISTCMD"
+    );
+    let plain = matches!(
+        name,
+        "LINENO" | "EPOCHSECONDS" | "EPOCHREALTIME" | "BASH_COMMAND" | "BASH_SUBSHELL"
+    );
+    if integer || plain {
+        let value = shell.state.get_var(name).unwrap_or_default();
+        let flags = if integer { "-i" } else { "--" };
+        return Some(format!("declare {flags} {name}={}", quote_value(&value)));
+    }
+    match name {
+        "FUNCNAME" => Some("declare -a FUNCNAME".to_owned()),
+        "BASH_ARGV" => Some("declare -a BASH_ARGV=()".to_owned()),
+        "BASH_ARGC" => Some(if shell.source_names.is_empty() {
+            "declare -a BASH_ARGC=()".to_owned()
+        } else {
+            "declare -a BASH_ARGC=([0]=\"0\")".to_owned()
+        }),
+        _ => None,
+    }
+}
+
+/// Prints a function: its listing, or with `names_only` its name; `in_list`
+/// is set when all functions are listed, which gives the form `declare -f NAME`.
+pub(crate) fn print_function(shell: &Shell, name: &str, names_only: bool, in_list: bool) -> bool {
+    let Some(body) = shell.functions.get(name) else {
         return false;
     };
     if names_only {
-        shell.out(&format!("declare -f {name}\n"));
+        if in_list {
+            shell.out(&format!("declare -f {name}\n"));
+        } else {
+            shell.out(&format!("{name}\n"));
+        }
     } else {
-        shell.out(&format!("{name} () \n{source}\n"));
+        shell.out(&format!(
+            "{}\n",
+            crate::format::function_listing(name, body)
+        ));
     }
     true
 }
@@ -241,6 +285,22 @@ fn list_variables(shell: &Shell, wanted: &Wanted, mode: Mode) {
             _ => true,
         };
         if !wanted_here || !wanted.matches(&variable) {
+            continue;
+        }
+        if shell.state.dialect == Dialect::Sh && matches!(mode, Mode::Export | Mode::Readonly) {
+            // dash lists them as `export NAME='value'`.
+            let word = if mode == Mode::Export {
+                "export"
+            } else {
+                "readonly"
+            };
+            match variable.value.as_ref().and_then(Value::scalar) {
+                Some(text) => shell.out(&format!(
+                    "{word} {name}='{}'\n",
+                    text.replace('\'', "'\\''")
+                )),
+                None => shell.out(&format!("{word} {name}\n")),
+            }
             continue;
         }
         if mode == Mode::Declare && !wanted.print && !wanted.any_attribute() {
@@ -264,8 +324,8 @@ pub(crate) fn declaration_plain(name: &str, variable: &Variable) -> String {
             format!("{name}=({})", items.join(" "))
         }
         Some(Value::Assoc(pairs)) => {
-            let items: Vec<String> = pairs
-                .iter()
+            let items: Vec<String> = crate::vars::assoc_in_order(pairs)
+                .into_iter()
                 .map(|(key, text)| format!("[{}]={}", quote_key(key), double_quote(text)))
                 .collect();
             format!("{name}=({} )", items.join(" "))
@@ -319,6 +379,7 @@ fn apply_attributes(shell: &mut Shell, name: &str, wanted: &Wanted, early: bool)
         }
         if wanted.array && variable.value.is_none() {
             variable.value = Some(Value::Indexed(BTreeMap::new()));
+            variable.unassigned = true;
         } else if wanted.array
             && let Some(Value::Scalar(text)) = variable.value.clone()
         {
@@ -337,7 +398,10 @@ fn apply_attributes(shell: &mut Shell, name: &str, wanted: &Wanted, early: bool)
                         map.into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
                     ));
                 }
-                None => variable.value = Some(Value::Assoc(Vec::new())),
+                None => {
+                    variable.value = Some(Value::Assoc(Vec::new()));
+                    variable.unassigned = true;
+                }
             }
         }
     } else if let Some(on) = wanted.readonly {
@@ -345,6 +409,11 @@ fn apply_attributes(shell: &mut Shell, name: &str, wanted: &Wanted, early: bool)
     }
 }
 
+/// Shared body of `declare`, `typeset`, `local`, `readonly` and `export`.
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the function handles the options and the operands of the declaration builtins one after another"
+)]
 fn declare_core(shell: &mut Shell, name: &str, args: &[String], mode: Mode) -> Flow<i32> {
     if mode == Mode::Local && shell.frames.is_empty() {
         shell.builtin_error(name, "can only be used in a function");
@@ -354,6 +423,7 @@ fn declare_core(shell: &mut Shell, name: &str, args: &[String], mode: Mode) -> F
         Ok(parsed) => parsed,
         Err(message) => {
             shell.builtin_error(name, &message);
+            print_usage(shell, name);
             return Ok(2);
         }
     };
@@ -377,8 +447,12 @@ fn declare_core(shell: &mut Shell, name: &str, args: &[String], mode: Mode) -> F
             match shell.state.vars.snapshot(argument) {
                 Some(variable) => shell.out(&format!("{}\n", declaration(argument, &variable))),
                 None => {
-                    shell.builtin_error(name, &format!("{argument}: not found"));
-                    status = 1;
+                    if let Some(text) = special_declaration(shell, argument) {
+                        shell.out(&format!("{text}\n"));
+                    } else {
+                        shell.builtin_error(name, &format!("{argument}: not found"));
+                        status = 1;
+                    }
                 }
             }
         }
@@ -388,6 +462,14 @@ fn declare_core(shell: &mut Shell, name: &str, args: &[String], mode: Mode) -> F
         || (mode == Mode::Declare && !wanted.global && !shell.frames.is_empty());
     let mut status = 0;
     for argument in rest {
+        if mode == Mode::Local && argument == "-" {
+            // `local -` restores the options of the shell when the function returns.
+            let options = shell.state.options.clone();
+            if let Some(frame) = shell.frames.last_mut() {
+                frame.saved_options = Some(options);
+            }
+            continue;
+        }
         let (reference, append, value) = split_assignment(argument);
         let (variable_name, subscript) = split_reference(reference);
         if !is_valid_name(variable_name) || (subscript.is_some() && value.is_none()) {
@@ -395,10 +477,73 @@ fn declare_core(shell: &mut Shell, name: &str, args: &[String], mode: Mode) -> F
             status = 1;
             continue;
         }
+        if local
+            && !shell.state.vars.is_local(variable_name)
+            && shell
+                .state
+                .vars
+                .get(variable_name)
+                .is_some_and(|variable| variable.readonly)
+        {
+            shell.builtin_error(name, &format!("{variable_name}: readonly variable"));
+            status = 1;
+            continue;
+        }
         if local && !shell.state.vars.is_local(variable_name) {
             shell.state.vars.declare_local(variable_name);
         }
         let variable_name = variable_name.to_owned();
+        if value.is_some()
+            && shell
+                .state
+                .vars
+                .get(&variable_name)
+                .is_some_and(|variable| variable.readonly)
+        {
+            // `declare` and `local` name the builtin in the message; `export`
+            // and `readonly` do not.
+            if matches!(mode, Mode::Export | Mode::Readonly) {
+                shell.error(&format!("{variable_name}: readonly variable"));
+            } else {
+                shell.builtin_error(name, &format!("{variable_name}: readonly variable"));
+            }
+            status = 1;
+            continue;
+        }
+        let kind = shell
+            .state
+            .vars
+            .get(&variable_name)
+            .and_then(|existing| existing.value.as_ref())
+            .map(|value| match value {
+                Value::Scalar(_) => 's',
+                Value::Indexed(_) => 'i',
+                Value::Assoc(_) => 'a',
+            });
+        if wanted.assoc && kind == Some('i') {
+            shell.builtin_error(
+                name,
+                &format!("{variable_name}: cannot convert indexed to associative array"),
+            );
+            status = 1;
+            continue;
+        }
+        if wanted.array && kind == Some('a') {
+            shell.builtin_error(
+                name,
+                &format!("{variable_name}: cannot convert associative to indexed array"),
+            );
+            status = 1;
+            continue;
+        }
+        if wanted.nameref == Some(true) && value == Some(variable_name.as_str()) {
+            shell.builtin_error(
+                name,
+                &format!("{variable_name}: nameref variable self references not allowed"),
+            );
+            status = 1;
+            continue;
+        }
         apply_attributes(shell, &variable_name, &wanted, true);
         if let Some(text) = value {
             let assigned = if is_array_assignment(argument) {
@@ -447,17 +592,32 @@ fn declare_functions(
         }
         return status;
     }
+    if mode == Mode::Readonly && !rest.is_empty() {
+        let mut status = 0;
+        for function in rest {
+            if shell.functions.contains_key(function) {
+                shell.readonly_functions.insert(function.clone());
+            } else {
+                shell.builtin_error(name, &format!("{function}: not a function"));
+                status = 1;
+            }
+        }
+        return status;
+    }
     if rest.is_empty() {
         let mut names: Vec<String> = shell.functions.keys().cloned().collect();
         names.sort();
         for function in names {
-            print_function(shell, &function, wanted.function_names);
+            if mode == Mode::Readonly && !shell.readonly_functions.contains(&function) {
+                continue;
+            }
+            print_function(shell, &function, wanted.function_names, true);
         }
         return 0;
     }
     let mut status = 0;
     for function in rest {
-        if !print_function(shell, function, wanted.function_names) {
+        if !print_function(shell, function, wanted.function_names, false) {
             status = 1;
         }
     }
@@ -491,6 +651,8 @@ pub(crate) fn declare(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
 )]
 pub(crate) fn unset(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     let mut functions = false;
+    let mut namerefs = false;
+    let mut variables_only = false;
     let mut index = 0;
     while let Some(argument) = args.get(index) {
         if argument == "--" {
@@ -506,11 +668,15 @@ pub(crate) fn unset(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32>
         for letter in letters.chars() {
             match letter {
                 'f' => functions = true,
-                'v' | 'n' => functions = false,
-                other => {
-                    shell.builtin_error(name, &format!("-{other}: invalid option"));
-                    return Ok(2);
+                'v' => {
+                    functions = false;
+                    variables_only = true;
                 }
+                'n' => {
+                    functions = false;
+                    namerefs = true;
+                }
+                other => return Ok(invalid_option(shell, name, other)),
             }
         }
         index += 1;
@@ -518,20 +684,67 @@ pub(crate) fn unset(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32>
     let mut status = 0;
     for argument in &args[index..] {
         if functions {
+            if shell.readonly_functions.contains(argument) {
+                shell.builtin_error(
+                    name,
+                    &format!("{argument}: cannot unset: readonly function"),
+                );
+                status = 1;
+                continue;
+            }
             shell.functions.remove(argument);
             shell.function_sources.remove(argument);
             shell.exported_functions.remove(argument);
             continue;
         }
         let (variable_name, subscript) = split_reference(argument);
+        if namerefs
+            && subscript.is_none()
+            && shell
+                .state
+                .vars
+                .snapshot(variable_name)
+                .is_some_and(|variable| variable.nameref)
+        {
+            // `unset -n` removes the name reference, not its target.
+            if let Err(message) = shell.state.vars.unset_exact(variable_name) {
+                shell.builtin_error(name, &message);
+                status = 1;
+            }
+            continue;
+        }
         if !is_valid_name(variable_name) {
-            shell.builtin_error(name, &format!("`{argument}': not a valid identifier"));
-            status = 1;
+            if variables_only || shell.state.dialect != Dialect::Bash {
+                shell.builtin_error(name, &format!("`{argument}': not a valid identifier"));
+                status = 1;
+            } else {
+                // Without `-v` bash takes a name that is no identifier for
+                // the name of a function and succeeds when there is none.
+                shell.functions.remove(argument);
+                shell.function_sources.remove(argument);
+                shell.exported_functions.remove(argument);
+            }
             continue;
         }
         match subscript {
             Some(sub) if sub == "@" || sub == "*" => {
-                if let Err(message) = shell.state.vars.unset(variable_name) {
+                let emptied = match shell
+                    .state
+                    .vars
+                    .get(variable_name)
+                    .and_then(|variable| variable.value.as_ref())
+                {
+                    Some(Value::Indexed(_)) => Some(Value::Indexed(BTreeMap::new())),
+                    Some(Value::Assoc(_)) => Some(Value::Assoc(Vec::new())),
+                    _ => None,
+                };
+                // The elements go and the array stays.
+                if let Some(empty) = emptied {
+                    if let Err(message) = shell.state.vars.set_value(variable_name, empty) {
+                        shell.builtin_error(name, &message);
+                        status = 1;
+                    }
+                } else if let Err(message) = shell.state.vars.unset(variable_name) {
                     shell.builtin_error(name, &message);
                     status = 1;
                 }

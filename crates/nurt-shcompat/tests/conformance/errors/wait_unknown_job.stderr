@@ -1,0 +1,2 @@
+case.sh: line 1: wait: pid 99999 is not a child of this shell
+case.sh: line 3: wait: %9: no such job

@@ -1,0 +1,16 @@
+a () 
+{ 
+    echo a
+}
+b () 
+{ 
+    echo b
+}
+a () 
+{ 
+    echo a
+}
+b () 
+{ 
+    echo b
+}

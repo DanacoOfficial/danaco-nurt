@@ -1,0 +1,9 @@
+missing arg for a
+invalid x
+b
+invalid z
+a=v
+case.sh: illegal option -- x
+o=?
+case.sh: option requires an argument -- a
+o=?

@@ -1,0 +1,3 @@
+hi
+case.sh: line 1: builtin: nonexistent_xyz: not a shell builtin
+rc=1

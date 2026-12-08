@@ -1,0 +1,407 @@
+=== function_basic_and_args
+f() { echo "$# [$1] [$2] [$*]"; }
+f
+f a
+f a 'b c' d
+f "" x
+=== function_definition_forms
+f() { echo f; }
+function g { echo g; }
+function h() { echo h; }
+i() ( echo i_subshell )
+j() if true; then echo j; fi
+k() for x in 1 2; do echo k$x; done
+f; g; h; i; j; k
+=== function_return_values
+f() { return 3; }
+f; echo $?
+g() { return; }
+false; g; echo $?
+h() { true; return; }
+h; echo $?
+i() { return 256; }
+i; echo $?
+j() { return -1; }
+j; echo $?
+=== function_return_in_nested_constructs
+f() {
+  for i in 1 2 3; do
+    if [ $i = 2 ]; then return 7; fi
+    echo $i
+  done
+  echo never
+}
+f; echo "rc=$?"
+g() { while true; do return 5; done; }
+g; echo "rc=$?"
+h() { { return 6; }; echo no; }
+h; echo "rc=$?"
+=== function_return_in_subshell_and_pipeline
+f() { ( return 4 ); echo "after subshell $?"; }
+f
+g() { echo x | { read -r v; return 9; }; echo "pipe rc $?"; }
+g
+=== function_local_basic
+x=global
+f() { local x=local; echo "in: $x"; }
+f
+echo "out: $x"
+g() { local y; echo "[${y-unset}]"; y=set; echo "$y"; }
+g
+echo "[${y-unset}]"
+=== function_local_shadowing_and_nesting
+x=0
+outer() { local x=1; inner; echo "outer: $x"; }
+inner() { echo "inner sees: $x"; x=2; local x=3; echo "inner local: $x"; }
+outer
+echo "global: $x"
+=== function_local_unset_dynamic_scope
+x=global
+f() { local x=local; unset x; echo "[${x-unset}]"; g; }
+g() { echo "g sees [${x-unset}]"; }
+f
+echo "$x"
+=== function_local_options
+f() {
+  local -i n=5
+  n+=2
+  local -a arr=(1 2)
+  local -A map=([k]=v)
+  local -r ro=1
+  local -x ex=exported
+  echo "$n ${arr[1]} ${map[k]} $ro"
+  sh -c 'echo "env: $ex"'
+  local -l lower=ABC
+  local -u upper=abc
+  echo "$lower $upper"
+}
+f
+=== function_local_without_function_error
+local x=1 2>&1
+echo "rc=$?"
+=== function_local_with_assignment_forms
+f() {
+  local a=1 b=$a c
+  echo "[$a] [$b] [${c-unset}]"
+  local d=$(echo sub)
+  echo "$d"
+  local e="x y"
+  echo "$e"
+}
+f
+=== function_recursion
+fact() { if (( $1 <= 1 )); then echo 1; else echo $(( $1 * $(fact $(( $1 - 1 ))) )); fi; }
+fact 6
+fib() { local n=$1; if (( n < 2 )); then echo $n; else echo $(( $(fib $((n-1))) + $(fib $((n-2))) )); fi; }
+fib 10
+count() { (( $1 > 0 )) && { echo $1; count $(( $1 - 1 )); }; }
+count 3
+=== function_redefinition_and_unset
+f() { echo one; }
+f
+f() { echo two; }
+f
+unset -f f
+f 2>&1 | head -1
+echo "rc=$?"
+g() { echo g; }
+declare -f g
+unset f g
+=== function_declare_f_output
+f() {
+  echo "a"; if true; then echo b; fi
+  for i in 1 2; do echo $i; done
+}
+declare -f f
+declare -F f
+declare -F | grep -c ' f$'
+type f
+=== function_declare_f_various_bodies
+a() { :; }
+b() { echo "q's \"d\""; }
+c() { case $1 in x) echo x;; *) echo other;; esac; }
+d() { while read -r l; do echo "$l"; done < /dev/null; }
+e() { ( subshell ); { group; }; }
+g() { x=$(echo hi); y=`echo bye`; echo $((1+2)); }
+h() { cat <<EOF
+heredoc $1
+EOF
+}
+declare -f a b c d e g h
+=== function_with_redirects_and_pipes
+f() { echo out; echo err >&2; } 
+f 2>/dev/null
+f > o.txt 2>&1
+sort o.txt
+f 2>&1 | sort
+=== function_exit_status_propagation
+f() { false; }
+g() { f; echo "g got $?"; return 2; }
+g; echo "main got $?"
+h() { return 0; }
+h && echo and_ok
+f || echo or_ok
+=== function_positional_isolation
+set -- main1 main2
+f() { echo "in f: $1 $#"; set -- changed; echo "changed: $1"; }
+f arg1
+echo "after: $1 $#"
+g() { shift; echo "$@"; }
+g a b c
+echo "$@"
+=== function_special_params_inside
+f() { echo "$0|$#|$*|$@|${FUNCNAME[0]}|${FUNCNAME[1]-top}"; }
+f a b
+g() { f x; }
+g
+=== function_funcname_and_callers
+a() { b; }
+b() { c; }
+c() { echo "${FUNCNAME[@]}"; echo "${#FUNCNAME[@]}"; }
+a
+echo "[${FUNCNAME[@]}]"
+f() { echo "${FUNCNAME[0]} ${BASH_LINENO[0]} ${BASH_SOURCE[0]##*/}"; }
+f
+=== function_caller_builtin
+f() { caller; caller 0; }
+f
+g() { f; }
+g
+=== function_export_f
+f() { echo exported f; }
+export -f f
+bash -c 'f' 2>&1
+bash -c 'declare -F f' 2>&1
+export -nf f
+bash -c 'f' 2>&1 | head -1
+=== function_named_like_builtin_and_command
+echo() { printf 'my echo: %s\n' "$*"; }
+echo hi
+builtin echo real
+command echo also real
+unset -f echo
+echo plain
+=== function_with_unusual_names
+a-b() { echo dash; }
+a.b() { echo dot; }
+a:b() { echo colon; }
+a-b; a.b; a:b
+1x() { echo digit; }
+1x
+=== function_in_pipeline_runs_in_subshell
+x=outer
+f() { x=inner; echo "in f: $x"; }
+f | cat
+echo "after pipe: $x"
+echo | f
+echo "after right: $x"
+=== function_def_inside_function
+outer() { inner() { echo inner; }; }
+type inner 2>&1 | head -1
+outer
+inner
+=== function_returning_via_global_and_echo
+get() { RESULT="value from $1"; }
+get a
+echo "$RESULT"
+say() { echo "output $1"; }
+v=$(say b)
+echo "[$v]"
+=== function_default_args_and_shift_loop
+f() {
+  local opt
+  while [ $# -gt 0 ]; do
+    case $1 in
+      -a) echo "flag a";;
+      -b) shift; echo "b=$1";;
+      --) shift; break;;
+      *) echo "other $1";;
+    esac
+    shift
+  done
+  echo "rest: $*"
+}
+f -a -b val x -- y z
+=== function_array_arguments
+f() { local -n ref=$1; ref+=(new); }
+a=(1 2)
+f a
+echo "${a[@]}"
+g() { printf '[%s]\n' "$@"; }
+g "${a[@]}"
+=== function_nameref_arguments
+inc() { local -n n=$1; (( n++ )); }
+v=5
+inc v
+inc v
+echo "$v"
+swap() { local -n a=$1 b=$2; local t=$a; a=$b; b=$t; }
+x=1 y=2
+swap x y
+echo "$x $y"
+=== function_trap_return
+f() { trap 'echo returning' RETURN; echo body; }
+f
+echo after
+g() { trap 'echo ret g' RETURN; h; }
+h() { echo in h; }
+g
+=== function_return_trap_and_functrace
+set -T
+f() { trap 'echo ret' RETURN; echo in f; }
+f
+set +T
+=== function_with_set_e_inside
+f() { set -e; false; echo not_reached; }
+f; echo "rc=$?"
+echo "after f"
+=== function_with_set_u_inside
+f() { set -u; echo "$undefined_xyz"; echo not_reached; }
+( f ) 2>&1
+echo "rc=$?"
+=== function_def_with_redirect_applied_at_call
+f() { echo "to file"; } > fr.txt
+f
+cat fr.txt
+=== function_variable_assign_prefix
+f() { echo "v=$v"; }
+v=temp f
+echo "after: [$v]"
+g() { v=changed; }
+v=orig g
+echo "after g: $v"
+=== function_prefix_assignment_with_export
+f() { sh -c 'echo "child: $PV"'; }
+PV=prefix f
+echo "[${PV-unset}]"
+=== function_definition_error_cases
+f( { echo x; } 2>&1
+echo "rc=$?"
+=== function_unset_local_and_global
+x=g
+f() { local x=l; unset x; echo "1:[${x-u}]"; x=again; echo "2:$x"; }
+f
+echo "3:$x"
+=== function_too_deep_recursion_limit
+f() { (( $1 > 0 )) && f $(( $1 - 1 )); return 0; }
+f 200
+echo "ok 200"
+=== function_with_eval_inside
+f() { eval "local v=$1"; echo "$v"; }
+f 5
+g() { eval 'return 3'; echo no; }
+g; echo "rc=$?"
+=== function_string_return_with_printf_v
+f() { local -n out=$1; printf -v out '%s-%s' a b; }
+f res
+echo "$res"
+=== function_aliases_not_expanded_in_definition
+shopt -s expand_aliases
+alias say='echo aliased'
+f() { say hello; }
+unalias say
+f 2>&1 | head -1
+=== function_subshell_body_isolation
+x=1
+f() ( x=2; echo "sub $x" )
+f
+echo "main $x"
+=== function_command_builtin_bypass
+f() { echo function; }
+command f 2>&1 | head -1
+f
+type -t f
+=== function_in_command_substitution_state
+n=0
+inc() { n=$((n+1)); echo $n; }
+v=$(inc)
+echo "$v $n"
+inc > /dev/null
+echo "$n"
+=== function_named_main_and_exit
+main() { echo in main; exit 3; echo no; }
+main
+echo "not reached"
+=== function_failglob_unrelated_and_empty_body_error
+f() { } 2>&1
+echo "rc=$?"
+=== function_definition_in_if_and_conditionals
+if true; then
+  f() { echo conditional; }
+fi
+f
+[ -n "$(declare -F f)" ] && echo defined
+=== function_local_in_loop_and_conditions
+f() {
+  for i in 1 2; do local v=$i; done
+  echo "$v $i"
+}
+f
+echo "[${v-u}] [${i-u}]"
+=== declare_f_layout_control
+f1() { if a; then b; elif c; then d; else e; fi; }
+f2() { case $x in a|b) echo ab;; c) echo c;& d) echo d;;& *) :;; esac; }
+f3() { while a | b; do c; done; until d; do e; done; }
+f4() { for ((i=0;i<3;i++)); do echo $i; done; select s in a b; do echo $s; done; }
+f5() { [[ -n $x && $y == z ]] && echo yes; (( x++ )); (( y = 2 )); }
+f6() { a && b || c; d & e; ! f; time g; }
+for n in f1 f2 f3 f4 f5 f6; do declare -f $n; echo "-----"; done
+=== declare_f_layout_redirects
+f7() { a > o 2>&1; b < i; { c; } > o2; ( d ) 2> e; x=1 y=2 cmd arg; arr=(1 2 3); }
+f8() { cat <<-'EOT'
+	text $x
+	EOT
+}
+f9() { inner() { echo i; }; inner; }
+function f10 { echo ten; }
+f11() { echo   spaced    words   'q  q'  "d  d"; }
+f12() { if a; then if b; then c; fi; fi; }
+f13() { a;
+b;
+
+c; }
+f14() { echo $(date; echo x) `uname` ${v:-d} ${#v} $((1+2)); }
+for n in f7 f8 f9 f10 f11 f12 f13 f14; do declare -f $n; echo "-----"; done
+=== declare_f_layout_nested
+f15() { for i in a b c; do for j in 1 2; do echo $i$j; done; done; }
+f16() { { a; b; } | c; (a; b) | c; }
+f17() { case x in x) ;; esac; case x in (y) a;; esac; }
+f18() { while true; do break; done; for i; do continue; done; }
+f19() { coproc cat; echo x | cat; a |& b; }
+f20() { while read -r a; do echo "$a"; done < in > out; }
+for n in f15 f16 f17 f18 f19 f20; do declare -f $n; echo "-----"; done
+=== declare_f_layout_misc
+f1() { if a; then b; else c; fi; }
+f2() { case x in x) ;; y) a; b;; esac; }
+f4() { cat <<EOF
+x
+EOF
+echo after; }
+f6() { a & b & }
+f7() { a; b & }
+f8() { if a; then b & fi; }
+f9() { echo "a  b" >&2; echo 2>&1; }
+f10() ( echo sub )
+f11() if a; then b; fi
+f12() { echo a; } > file
+f14() { echo a \
+  b; }
+f15() { [[ $a == b* ]]; [[ ! -f x || -d y ]]; [[ ( a == b ) ]]; [[ x =~ ^a ]]; }
+f16() { echo ${a[@]} "${b[*]}" $'x\ty'; }
+f17() { a=1 b=$a; declare -a arr=(x y); local z; }
+for n in f1 f2 f4 f6 f7 f8 f9 f10 f11 f12 f14 f15 f16 f17; do declare -f $n | cat -A; echo "-----"; done
+=== declare_f_exported_and_type
+f() { echo "in f"; }
+export -f f
+type f
+declare -f f > saved.txt
+unset -f f
+. saved.txt
+f
+=== declare_F_forms
+f() { :; }
+g() { :; }
+declare -F
+declare -F f
+declare -F nonexistent; echo "rc=$?"
+declare -f nonexistent; echo "rc=$?"

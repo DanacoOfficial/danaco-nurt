@@ -1,0 +1,10 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ echo one two
+bash-5.3$ history -p '!!' '!echo:s/one/1/' hello
+bash-5.3$ echo st=$?
+bash-5.3$ history -p '!zzz'
+bash: history: !zzz: history expansion failed
+bash-5.3$ echo st=$?
+bash-5.3$ history
+bash-5.3$ exit

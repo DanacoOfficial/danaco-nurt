@@ -1,0 +1,2 @@
+shell: -c: line 1: syntax error near unexpected token `then'
+shell: -c: line 1: `echo before; if then fi'
