@@ -329,14 +329,17 @@ their own version numbers, described in the specification.
   `branding/readme/record-undo-demo.py`) and the section "Installation" with
   the commands of the installation instructions on the website (installation
   scripts, package managers, release archives) before "Building from source".
-- Continuous integration on GitHub Actions has two levels. The workflow
-  `quick.yml` ("Quick checks") runs on every pull request and on every push to
-  `main` and to the `release-*` branches, and takes at most about 2 minutes.
-  Its jobs are Format, Commit messages and sign-off (pull requests only),
-  Shell scripts (ShellCheck), Workflow files (actionlint) and Dependency
-  policy (`cargo deny check bans licenses sources`, without the advisories);
-  it does not compile the code and does not run Clippy or tests. The full run
-  runs the same checks as the local checks of a release: repository hygiene,
+- The checks have two levels. The Danaco program `danaco-project-verify`
+  (engine `danaco_verify`) verifies pull requests, commits, branches and merges
+  locally: the git hooks `pre-commit` and `pre-push` in `.githooks`
+  (`core.hooksPath=.githooks`), the script `tools/verify/verify.py`, the
+  configuration `.github/verify.json` (mode `report`) and the exceptions in
+  `.github/verify-exceptions.tsv`. The agent runs it by hand with
+  `danaco-project-verify --level pre-push` (or with the MCP tool
+  ProjectVerify), and after the level `full` or `release` it posts the commit
+  status `danaco/verification` (`--post-status`). On GitHub remain
+  `branch-policy.yml`, the workflows that publish packages and the full run.
+  The full run runs the same checks as the local checks of a release: repository hygiene,
   ShellCheck, actionlint, the commit check of `origin/main..HEAD`, formatting,
   Clippy with `-D warnings`, the tests of the workspace on Linux, Windows and
   macOS, the coverage, the differential tests, the documentation build, the
@@ -344,9 +347,10 @@ their own version numbers, described in the specification.
   clean-machine acceptance of the Node.js host on Linux
   (`tests/acceptance/linux/node.sh`). The workflows `ci.yml`, `bindings-*`,
   `integrations-*` and `bench-oracles` start only on request
-  (`workflow_dispatch`): once, on the head of the branch `release-X.Y.Z`,
-  before the release is merged into `main`
-  (`gh workflow run <file> --ref release-X.Y.Z`). A push, a pull request, a
+  (`workflow_dispatch`): once, at the release, on the head of the branch
+  `release-X.Y.Z` (`gh workflow run <file> --ref release-X.Y.Z`). The run goes
+  in parallel with the release and does not hold it; a defect that its result
+  shows is fixed by a new pull request. A push, a pull request, a
   merge group and a schedule no longer start them; the daily run at 04:17 UTC
   and `NURT_PROPTEST_FULL=1` in continuous integration are removed, and
   `NURT_PROPTEST_FULL=1` stays available for a local run. A new security
@@ -363,10 +367,10 @@ their own version numbers, described in the specification.
   except their `Module` and `Responsibility` lines.
 - The conventions of branches and releases, `tools/release/README.md`,
   `tools/release/full-check.sh`, `CONTRIBUTING.md` and the quality pages of
-  the website (English and Polish) describe the two levels of continuous
-  integration: the quick checks of every pull request and of every push to
-  `main` and to the `release-*` branches, and the full run that is started
-  manually once for a release. They name the jobs of `ci.yml` instead of the
+  the website (English and Polish) describe the two levels of checks: the
+  local verification by `danaco-project-verify` of pull requests, commits,
+  branches and merges, and the full run that is started manually once for a
+  release and runs in parallel with it. They name the jobs of `ci.yml` instead of the
   removed `hygiene.yml`.
 - Criterion C18 of the Node host records the size of the executable without
   a limit: the gate of a growth of at most 12 000 000 bytes relative to 0.1.5

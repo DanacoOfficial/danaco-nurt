@@ -42,7 +42,7 @@ Komunikaty commitów stosują Conventional Commits 1.0.0: `<typ>(<zakres>)[!]: <
 feat(journal): record the pre-image of truncated files
 ```
 
-Każdy commit niesie podpis Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <zakres>` sprawdza temat i stopkę każdego commitu w zakresie i kończy się kodem 1, gdy jakikolwiek commit jest nieprawidłowy. Zadanie Commit messages and sign-off w `quick.yml` uruchamia go przy każdym pull requeście poza pull requestami bota zależności, a zadanie o tej samej nazwie w `ci.yml` uruchamia go dla `origin/main..HEAD` w pełnym przebiegu wydania. Skrypt pomija commity wymienione w `tools/ci/commits-allow.txt`, opublikowane, zanim objęły je kontrole.
+Każdy commit niesie podpis Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <zakres>` sprawdza temat i stopkę każdego commitu w zakresie i kończy się kodem 1, gdy jakikolwiek commit jest nieprawidłowy. Lokalna weryfikacja `danaco-project-verify` uruchamia go dla commitów każdego pull requestu (hooki `pre-commit` i `pre-push` w `.githooks`), a zadanie o tej samej nazwie w `ci.yml` uruchamia go dla `origin/main..HEAD` w pełnym przebiegu wydania. Skrypt pomija commity wymienione w `tools/ci/commits-allow.txt`, opublikowane, zanim objęły je kontrole.
 
 ## Nagłówki licencyjne
 
@@ -50,7 +50,7 @@ Licencja produktu jest podana tylko w `LICENSE` (Apache-2.0). Pliki źródłowe 
 
 ## Kontrole automatyczne
 
-`tools/ci/repo-hygiene.sh` ma trzy grupy kontroli, uruchamiane przez zadanie Repository content przepływu `ci.yml` jako trzy kroki w pełnym przebiegu wydania; zadania Shell scripts, Workflow files oraz Commit messages and sign-off, które istnieją w `ci.yml` i w szybkich kontrolach `quick.yml`, sprawdzają skrypty powłoki przez ShellCheck, pliki przepływów przez `actionlint` i commity. Skrypt uruchamia pojedynczą kontrolę lub grupę z `--only` i wypisuje je z `--list`; lista wyjątków `tools/ci/hygiene-allow.txt` ma wiersze postaci `<kontrola> <glob>`.
+`tools/ci/repo-hygiene.sh` ma trzy grupy kontroli, uruchamiane przez zadanie Repository content przepływu `ci.yml` jako trzy kroki w pełnym przebiegu wydania; zadania Shell scripts, Workflow files oraz Commit messages and sign-off przepływu `ci.yml` sprawdzają skrypty powłoki przez ShellCheck, pliki przepływów przez `actionlint` i commity. Skrypt uruchamia pojedynczą kontrolę lub grupę z `--only` i wypisuje je z `--list`; lista wyjątków `tools/ci/hygiene-allow.txt` ma wiersze postaci `<kontrola> <glob>`.
 
 | Grupa | Kontrole |
 |---|---|
@@ -62,7 +62,7 @@ Kontrole `content`, `style` i `headers` wersji 0.1.8 zakończyły się powodzeni
 
 ## Przegląd kodu i ciągła integracja
 
-Pull request jest scalany tylko wtedy, gdy te polecenia kończą się powodzeniem. Sprawdzają je dwa poziomy CI: szybkie kontrole `quick.yml` działają przy każdym pull requeście i przy każdym wypchnięciu do `main` oraz do gałęzi `release-*`, trwają najwyżej około 2 minut i uruchamiają polecenie formatowania, politykę zależności bez zaleceń bezpieczeństwa, ShellCheck, `actionlint` i kontrolę commitów; pełny przebieg wydania uruchamia polecenia formatowania, lintu i testów na Linuksie, macOS i Windows:
+Pull request jest scalany tylko wtedy, gdy te polecenia kończą się powodzeniem. Sprawdzają je dwa poziomy kontroli: weryfikacja lokalna, którą program Danaco `danaco-project-verify` wykonuje przez hooki git w `.githooks` i którą agent uruchamia ręcznie poleceniem `danaco-project-verify --level pre-push` (konfiguracja `.github/verify.json`, tryb `report`, wyjątki w `.github/verify-exceptions.tsv`; po poziomie `full` albo `release` wysyła status commita `danaco/verification` z opcją `--post-status`), oraz pełny przebieg wydania w GitHub Actions, uruchamiany ręcznie raz i działający równolegle z wydaniem, który uruchamia polecenia formatowania, lintu i testów na Linuksie, macOS i Windows:
 
 ```sh
 cargo fmt --all --check

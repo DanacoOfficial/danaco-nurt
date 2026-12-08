@@ -95,17 +95,18 @@ are allowed on it without checks, for as long as its pull request into
 2. The work branches are merged into `release-X.Y.Z` by pull requests. Each
    pull request passes the checks of
    [CONTRIBUTING.md](../../CONTRIBUTING.md#checks-before-a-pull-request) and
-   the quick checks of continuous integration (`quick.yml`), which also run
-   on the push that merges it into `release-X.Y.Z`.
+   the local verification of `danaco-project-verify`
+   (`danaco-project-verify --level pre-push`), which the git hooks in
+   `.githooks` also run on the commit and on the push.
 3. When the work is complete, the release commit is merged into
    `release-X.Y.Z` by a pull request: the version in `Cargo.toml` and the other version fields,
    the file headers of the changed files, and the section `[X.Y.Z]` of
    [CHANGELOG.md](../../CHANGELOG.md) made from `[Unreleased]`.
-4. The full check and the full run of continuous integration pass for the
-   head of `release-X.Y.Z`. The full check is
+4. The full check passes for the head of `release-X.Y.Z`. The full check is
    [tools/release/full-check.sh](../../tools/release/full-check.sh) (see
    [The full check](#the-full-check)); its summary has no `FAIL`. The full
-   run is started manually, once, on that head.
+   run of continuous integration is started manually, once, on that head;
+   it runs in parallel with the release and does not hold it.
 5. The release artifacts are built from that commit and signed, as
    [tools/release/README.md](../../tools/release/README.md) describes, and
    checked: sums, signatures, a run on each supported system.
@@ -129,16 +130,20 @@ published without the merge into `main`.
 
 ## The full check
 
-Continuous integration has two levels.
+The checks have two levels.
 
-The quick checks, the workflow [quick.yml](../../.github/workflows/quick.yml)
-("Quick checks"), run on every pull request and on every push to `main` and to
-the `release-*` branches, that is, when a fix is merged, and take at most
-about 2 minutes. Their jobs are Format, Commit messages and sign-off (pull
-requests only), Shell scripts, Workflow files and Dependency policy (`cargo
-deny check bans licenses sources`, without the advisories). They do not
-compile the code, do not run Clippy or tests, and do not run the repository
-content and file header checks.
+The local verification is done by the Danaco program `danaco-project-verify`
+(engine `danaco_verify`), which checks pull requests, commits, branches and
+merges on the machine of the contributor. The git hooks `pre-commit` and
+`pre-push` in `.githooks` start it (`core.hooksPath=.githooks`), the script
+`tools/verify/verify.py` is its entry point, the configuration is
+`.github/verify.json` (mode `report`) and the accepted exceptions are in
+`.github/verify-exceptions.tsv`. The agent runs it by hand with
+`danaco-project-verify --level pre-push` (or with the MCP tool ProjectVerify),
+and after the level `full` or `release` it posts the commit status
+`danaco/verification` (`--post-status`). On GitHub remain the workflow
+`branch-policy.yml`, the workflows that publish packages
+(`release: published`) and the full run below.
 
 The full run runs only for a release. It consists of the whole workflow
 [ci.yml](../../.github/workflows/ci.yml): the hygiene scan, ShellCheck,
@@ -147,8 +152,10 @@ the tests on Linux, macOS and Windows, the coverage, the differential tests,
 the documentation build, the dependency policy with the security advisories,
 the cross-target checks and the acceptance run of the Node.js host, and of the
 workflows of the bindings, of the integrations and of the benchmark oracles.
-The workflows are started only manually (`workflow_dispatch`), once, on the
-head of `release-X.Y.Z`, before the release is merged into `main`:
+The workflows are started only manually (`workflow_dispatch`), once, at the
+release, on the head of `release-X.Y.Z`. The run goes in parallel with the
+release and does not hold it; a defect that its result shows is fixed by a new
+pull request:
 
 ```sh
 gh workflow run ci.yml --ref release-X.Y.Z
