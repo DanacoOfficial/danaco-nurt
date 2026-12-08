@@ -6,7 +6,7 @@
 // Responsibility:   Tests of process control with the `proc_fixture` test program.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of process control with the `proc_fixture` test program.
@@ -419,6 +419,50 @@ fn busy_program_without_output_is_not_stalled() {
     assert_eq!(end.killed_by, None);
     assert_eq!(end.exit_code, Some(0));
     assert!(end.usage.cpu_time >= Duration::from_millis(500));
+}
+
+/// A program that waits for a file lock held by another process writes
+/// nothing and uses no processor time, and is not stalled: it waits for
+/// something outside its tree.
+#[cfg(target_os = "linux")]
+#[test]
+fn program_waiting_for_a_file_lock_is_not_stalled() {
+    use std::io::{BufRead, BufReader};
+    use std::process::{Command, Stdio};
+
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos());
+    let path = std::env::temp_dir()
+        .join(format!("nurt-lock-wait-{}-{nanos}", std::process::id()))
+        .to_string_lossy()
+        .into_owned();
+    let mut holder = Command::new(fixture())
+        .args(["hold-lock", &path, "2500"])
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("the lock holder starts");
+    let mut line = String::new();
+    BufReader::new(holder.stdout.take().expect("the output is piped"))
+        .read_line(&mut line)
+        .expect("the lock holder reports");
+    assert_eq!(line.trim(), "held");
+
+    let begin = Instant::now();
+    let mut started = start(request(
+        &["lock-wait", &path],
+        ProcessLimits {
+            idle_timeout: Some(Duration::from_millis(500)),
+            ..limits()
+        },
+    ));
+    let end = finish(&mut started);
+    holder.wait().expect("the lock holder ends");
+    std::fs::remove_file(&path).ok();
+
+    assert_eq!(end.killed_by, None, "{end:?}");
+    assert_eq!(end.exit_code, Some(0));
+    assert!(begin.elapsed() >= Duration::from_millis(1500));
 }
 
 #[test]

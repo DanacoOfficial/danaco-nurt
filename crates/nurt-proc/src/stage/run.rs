@@ -745,11 +745,17 @@ fn run_single<'a>(
             RunWait::Finished(mut result) => {
                 let again = causes.len() < usize::try_from(policy.retries).unwrap_or(usize::MAX)
                     && retry::cause(policy, &launch.request.command, &result).is_some();
-                if !again
-                    && result.end.killed_by.is_none()
-                    && let Some(prepared) = scan.take()
-                {
-                    result.track = prepared.finish(ctx, tx)?;
+                if !again && let Some(prepared) = scan.take() {
+                    // A program that a limit ended may have changed files as
+                    // well: they are recorded, so that the rollback of the
+                    // entry that holds this run restores them. The end of the
+                    // program is reported below, so a scan that the end
+                    // itself cut short is not an error of its own.
+                    match prepared.finish(ctx, tx) {
+                        Ok(track) => result.track = track,
+                        Err(error) if result.end.killed_by.is_none() => return Err(error),
+                        Err(_) => {}
+                    }
                 }
                 let mut exec = exec_record(&launch.request, &result, launch.info.platform);
                 if let Some(error) = record::deadline_error(ctx, &result.end, &exec)

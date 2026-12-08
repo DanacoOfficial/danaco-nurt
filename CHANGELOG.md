@@ -22,6 +22,12 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `idle_timeout` of `run` no longer ends a program that waits for a file lock
+  that another process holds, or sits in an uninterruptible disk wait: such a
+  program is not idle, and `timeout` still ends it (Linux). A `run` inside
+  `steps` that a limit ended records the files it changed before the entry is
+  rolled back, so the rollback restores them.
+
 - A `.nurt-rescue` directory is no longer created next to a file of the user
   when the trash of the volume cannot keep its previous content: the content
   goes to the directory beside the trash of the volume or to the state

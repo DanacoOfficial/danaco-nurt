@@ -6,7 +6,7 @@
 // Responsibility:   Process group measurement through `/proc` and memory limits through a delegated cgroup v2.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process group measurement through `/proc` and memory limits through a
@@ -25,7 +25,7 @@ use std::io::Write;
 use std::os::fd::{AsRawFd, RawFd};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use nurt_contracts::error::Result;
@@ -46,8 +46,24 @@ const CGROUP_RELEASE_POLL: Duration = Duration::from_millis(10);
 /// Nanoseconds in one second.
 const NANOS_PER_SECOND: u64 = 1_000_000_000;
 
+/// File that lists the file locks of the system, with the processes that wait
+/// for them.
+const LOCKS_FILE: &str = "/proc/locks";
+
+/// Position of the marker `->` of a waiting entry in a line of `/proc/locks`.
+const LOCK_MARKER: usize = 1;
+
+/// Position of the process identifier of a waiting entry in a line of
+/// `/proc/locks`, after the marker, the class, the kind and the mode.
+const LOCK_WAITER: usize = 5;
+
+/// State of a process in uninterruptible sleep, which is where a process waits
+/// for a disk or a network file system.
+const STATE_DISK_WAIT: char = 'D';
+
 /// Positions in `/proc/<pid>/stat`, counted from the field after the
 /// command name.
+const STAT_STATE: usize = 0;
 const STAT_PGRP: usize = 2;
 const STAT_UTIME: usize = 11;
 const STAT_STIME: usize = 12;
@@ -62,6 +78,9 @@ pub(super) struct Membership {
     clock_ticks: u64,
     page_size: u64,
     seen_cpu: Mutex<HashMap<u32, Duration>>,
+    /// A member of the group waited for a lock or for the disk at the last
+    /// measurement.
+    waiting: AtomicBool,
 }
 
 impl Membership {
@@ -78,7 +97,16 @@ impl Membership {
             clock_ticks: u64::try_from(clock_ticks).unwrap_or(0),
             page_size: u64::try_from(page_size).unwrap_or(0),
             seen_cpu: Mutex::new(HashMap::new()),
+            waiting: AtomicBool::new(false),
         }
+    }
+
+    /// A member of the group waited, at the last measurement, for a file lock
+    /// that another process holds or for the disk. Such a program is not
+    /// stalled: it waits for something outside the tree, and the time limit
+    /// of the run still ends it.
+    pub(super) fn waiting(&self) -> bool {
+        self.waiting.load(Ordering::Relaxed)
     }
 
     /// The kernel enforces the memory limit.
@@ -106,6 +134,8 @@ impl Membership {
     pub(super) fn sample(&self, pgid: libc::pid_t) -> Result<ResourceUsage> {
         let entries = fs::read_dir("/proc").map_err(|error| io_error("read /proc", &error))?;
         let mut rss_pages: u64 = 0;
+        let mut members: Vec<u32> = Vec::new();
+        let mut disk_wait = false;
         let mut seen = self
             .seen_cpu
             .lock()
@@ -128,6 +158,8 @@ impl Membership {
                 continue;
             }
             rss_pages = rss_pages.saturating_add(member.rss_pages);
+            members.push(pid);
+            disk_wait |= member.state == STATE_DISK_WAIT;
             let cpu = self.ticks(member.cpu_ticks);
             let entry = seen.entry(pid).or_insert(cpu);
             *entry = (*entry).max(cpu);
@@ -138,6 +170,11 @@ impl Membership {
         if let Some(cgroup_cpu) = self.cpu_time() {
             cpu_time = cpu_time.max(cgroup_cpu);
         }
+        let lock_wait = !disk_wait
+            && fs::read_to_string(LOCKS_FILE)
+                .is_ok_and(|locks| members.iter().any(|pid| waits_for_lock(&locks, *pid)));
+        self.waiting
+            .store(disk_wait || lock_wait, Ordering::Relaxed);
         Ok(ResourceUsage {
             cpu_time,
             max_rss: rss_pages.saturating_mul(self.page_size),
@@ -179,6 +216,7 @@ impl Membership {
 /// Fields of `/proc/<pid>/stat` used for measurement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct StatFields {
+    state: char,
     pgrp: libc::pid_t,
     cpu_ticks: u64,
     rss_pages: u64,
@@ -196,9 +234,24 @@ fn parse_stat(stat: &str) -> Option<StatFields> {
             .and_then(|field| field.parse::<u64>().ok())
     };
     Some(StatFields {
+        state: fields.get(STAT_STATE)?.chars().next()?,
         pgrp: fields.get(STAT_PGRP)?.parse().ok()?,
         cpu_ticks: number(STAT_UTIME)?.saturating_add(number(STAT_STIME)?),
         rss_pages: number(STAT_RSS)?,
+    })
+}
+
+/// Whether `locks`, the text of `/proc/locks`, lists the process `pid` as
+/// one that waits for a lock. A waiting entry has `->` after its number:
+/// `3: -> FLOCK  ADVISORY  WRITE 4242 08:01:131 0 EOF`.
+fn waits_for_lock(locks: &str, pid: u32) -> bool {
+    locks.lines().any(|line| {
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        fields.get(LOCK_MARKER) == Some(&"->")
+            && fields
+                .get(LOCK_WAITER)
+                .and_then(|field| field.parse::<u32>().ok())
+                == Some(pid)
     })
 }
 
@@ -331,11 +384,34 @@ mod tests {
         assert_eq!(
             parse_stat(stat),
             Some(StatFields {
+                state: 'S',
                 pgrp: 4240,
                 cpu_ticks: 10,
                 rss_pages: 25,
             })
         );
+    }
+
+    #[test]
+    fn the_state_of_a_process_is_read_after_the_command_name() {
+        let stat = "4242 (flock) D 1 4240 4240 0 -1 4194560 100 0 0 0 0 0 0 0 20 0 1 0 5 4096 25";
+        assert_eq!(parse_stat(stat).map(|fields| fields.state), Some('D'));
+    }
+
+    #[test]
+    fn only_a_waiting_entry_of_the_lock_table_names_a_waiting_process() {
+        let locks = "1: FLOCK  ADVISORY  WRITE 4242 08:01:131 0 EOF\n\
+                     1: -> FLOCK  ADVISORY  WRITE 4243 08:01:131 0 EOF\n\
+                     2: POSIX  ADVISORY  READ 4244 08:01:77 128 191\n\
+                     2: -> POSIX  ADVISORY  WRITE 4245 08:01:77 0 EOF\n\
+                     3: OFDLCK ADVISORY  WRITE -1 08:01:99 0 EOF\n";
+        assert!(waits_for_lock(locks, 4243));
+        assert!(waits_for_lock(locks, 4245));
+        assert!(!waits_for_lock(locks, 4242), "the holder does not wait");
+        assert!(!waits_for_lock(locks, 4244));
+        assert!(!waits_for_lock(locks, 1));
+        assert!(!waits_for_lock("", 4243));
+        assert!(!waits_for_lock("garbage\n->\n1: ->", 4243));
     }
 
     #[test]
@@ -358,6 +434,7 @@ mod tests {
             clock_ticks: 100,
             page_size: 4096,
             seen_cpu: Mutex::new(HashMap::new()),
+            waiting: AtomicBool::new(false),
         };
         assert_eq!(membership.ticks(250), Duration::from_millis(2500));
     }
@@ -369,6 +446,7 @@ mod tests {
             clock_ticks,
             page_size: 4096,
             seen_cpu: Mutex::new(HashMap::new()),
+            waiting: AtomicBool::new(false),
         };
         assert_eq!(membership(100).ticks(0), Duration::ZERO);
         assert_eq!(membership(100).ticks(99), Duration::from_millis(990));

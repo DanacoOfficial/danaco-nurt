@@ -284,7 +284,7 @@ pub(crate) fn limit_error(
             ErrorCode::Timeout,
             "idle",
             format!(
-                "the program wrote no output and used no processor time{}; raise `idle_timeout`",
+                "the program wrote no output, used no processor time and waited for no lock or disk{}; raise `idle_timeout`",
                 limit_text(idle_timeout)
             ),
         ),
