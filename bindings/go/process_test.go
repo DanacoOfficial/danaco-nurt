@@ -101,7 +101,10 @@ func TestRunAppliesClientDefaultsAndOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, _ := echoedEnvelope(t, resp)["options"].(map[string]any)
+	got, ok := echoedEnvelope(t, resp)["options"].(map[string]any)
+	if !ok {
+		t.Fatalf("options of the envelope = %v, want an object", echoedEnvelope(t, resp)["options"])
+	}
 	want := map[string]any{"limit": 10.0, "diff_context": 0.0, "timeout": "1500ms", "session": "s-client", "language": "pl", "trace": true}
 	for k, v := range want {
 		if got[k] != v {
@@ -113,7 +116,10 @@ func TestRunAppliesClientDefaultsAndOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, _ = echoedEnvelope(t, resp)["options"].(map[string]any)
+	got, ok = echoedEnvelope(t, resp)["options"].(map[string]any)
+	if !ok {
+		t.Fatalf("options of the envelope = %v, want an object", echoedEnvelope(t, resp)["options"])
+	}
 	if got["session"] != "s-request" {
 		t.Fatalf("session = %v, want the session of the request", got["session"])
 	}

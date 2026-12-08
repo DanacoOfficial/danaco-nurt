@@ -80,7 +80,11 @@ func (e *CallError) Error() string {
 }
 
 func argError(msg string) *CallError {
-	record, _ := json.Marshal(map[string]any{"status": Arg, "code": "NURT_E_ARG", "message": msg})
+	record, err := json.Marshal(map[string]any{"status": Arg, "code": "NURT_E_ARG", "message": msg})
+	if err != nil {
+		// The record is optional; without it the error keeps its status.
+		return &CallError{Status: Arg}
+	}
 	return &CallError{Status: Arg, Record: record}
 }
 
