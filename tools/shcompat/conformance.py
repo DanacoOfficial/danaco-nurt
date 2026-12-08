@@ -249,7 +249,7 @@ def run_case(case, command, candidate=None):
         # test is, so that its messages and `$0` do not hold the path.
         executable = arguments[0]
         arguments = [os.path.basename(executable)] + arguments[1:]
-        process = subprocess.Popen(
+        with subprocess.Popen(
             arguments,
             executable=executable,
             cwd=directory,
@@ -258,14 +258,14 @@ def run_case(case, command, candidate=None):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             start_new_session=True,
-        )
-        try:
-            out, err = process.communicate(stdin_text.encode("utf-8"), timeout=TIMEOUT)
-        except subprocess.TimeoutExpired:
-            os.killpg(process.pid, signal.SIGKILL)
-            out, err = process.communicate()
-            return out.decode("utf-8", "replace"), "TIMEOUT\n", 124
-        status = process.returncode
+        ) as process:
+            try:
+                out, err = process.communicate(stdin_text.encode("utf-8"), timeout=TIMEOUT)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+                out, err = process.communicate()
+                return out.decode("utf-8", "replace"), "TIMEOUT\n", 124
+            status = process.returncode
         if status < 0:
             status = 128 - status
         return normalize(out, directory), normalize(err, directory), status

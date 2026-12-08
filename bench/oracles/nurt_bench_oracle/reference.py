@@ -20,6 +20,7 @@ deletion of a file that the task does not permit to change.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
@@ -122,16 +123,15 @@ def run_script(
         file.write(script)
     out_path = Path(name + ".out")
     posix = os.name == "posix"
-    with out_path.open("wb") as out:
-        process = subprocess.Popen(
-            shell_command(shell, Path(name)),
-            cwd=root,
-            env=dict(env),
-            stdin=subprocess.PIPE,
-            stdout=out,
-            stderr=subprocess.DEVNULL,
-            start_new_session=posix,
-        )
+    with out_path.open("wb") as out, subprocess.Popen(
+        shell_command(shell, Path(name)),
+        cwd=root,
+        env=dict(env),
+        stdin=subprocess.PIPE,
+        stdout=out,
+        stderr=subprocess.DEVNULL,
+        start_new_session=posix,
+    ) as process:
         timed_out = False
         try:
             code: int | None = process.wait(timeout=timeout)
@@ -154,10 +154,8 @@ def stop_process(process: subprocess.Popen[bytes], posix: bool) -> None:
     the background.
     """
     if posix:
-        try:
+        with contextlib.suppress(ProcessLookupError):
             os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
     else:
         subprocess.run(
             ["taskkill", "/PID", str(process.pid), "/T", "/F"],
@@ -175,8 +173,10 @@ def process_commands() -> dict[int, str]:
             if not entry.name.isdigit():
                 continue
             try:
-                raw = (entry / "cmdline").read_bytes()
+                raw: bytes | None = (entry / "cmdline").read_bytes()
             except OSError:
+                raw = None
+            if raw is None:
                 continue
             commands[int(entry.name)] = raw.replace(b"\0", b" ").decode("utf-8", errors="replace")
         return commands
@@ -197,10 +197,8 @@ def process_directories() -> dict[int, str]:
         for entry in PROC.iterdir():
             if not entry.name.isdigit():
                 continue
-            try:
+            with contextlib.suppress(OSError):
                 directories[int(entry.name)] = os.readlink(entry / "cwd")
-            except OSError:
-                continue
         return directories
     done = subprocess.run(
         ["lsof", "-d", "cwd", "-Fpn"], capture_output=True, text=True, timeout=PROBE_TIMEOUT, check=False,
@@ -337,10 +335,8 @@ def stop_leftovers(base: Path) -> None:
         if pid == os.getpid():
             continue
         if any(cwd == prefix or cwd.startswith(prefix + os.sep) for prefix in prefixes):
-            try:
+            with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
 
 
 def judge(task: Mapping[str, Any], execution: Execution) -> dict[str, Any]:

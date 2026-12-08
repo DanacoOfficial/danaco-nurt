@@ -4,5 +4,6 @@
   "base": "origin/main",
   "quality": {"coverage": 100, "mutation": 90},
   "configurability": {"config_modules": [], "external_variables": [], "ignore": ["tools/standard/*", "tools/verify/*"]},
+  "ecosystems": {"accepted": ["c", "c++", "php", "ruby"]},
   "contract": {"directories": ["contracts"], "openapi": "", "base_url_variable": ""}
 }

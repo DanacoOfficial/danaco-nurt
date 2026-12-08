@@ -28,6 +28,7 @@ Exit status: 0 when every scenario gives the same lines, 1 otherwise.
 """
 
 import argparse
+import contextlib
 import fcntl
 import os
 import pty
@@ -351,15 +352,11 @@ def run(command, name, steps):
                 with open(os.path.join(directory, step[1]), "w", encoding="utf-8") as handle:
                     handle.write(step[2])
         read(None, 0.5)
-        try:
+        with contextlib.suppress(OSError):
             os.write(master, b"\n")
-        except OSError:
-            pass
         read(None, 0.3)
-        try:
+        with contextlib.suppress(ProcessLookupError):
             os.kill(process, signal.SIGHUP)
-        except ProcessLookupError:
-            pass
         waited = False
         for _ in range(30):
             done, status = os.waitpid(process, os.WNOHANG)
@@ -368,11 +365,9 @@ def run(command, name, steps):
                 break
             time.sleep(0.05)
         if not waited:
-            try:
+            with contextlib.suppress(ProcessLookupError, ChildProcessError):
                 os.kill(process, signal.SIGKILL)
                 os.waitpid(process, 0)
-            except (ProcessLookupError, ChildProcessError):
-                pass
         os.close(master)
         return "".join(output)
     finally:

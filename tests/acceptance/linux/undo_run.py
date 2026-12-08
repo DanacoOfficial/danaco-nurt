@@ -240,15 +240,14 @@ def lock_wait(binary, session, d):
     write_file(work + "/in.txt", "inside\n")
     write_file(lock, "")
     before = snapshot([work])
-    holder = subprocess.Popen(["flock", lock, "sleep", "6"])
-    time.sleep(1)
-    program = 'run ["sh", "-c", "flock %s sh -c \\"echo done > %s/done.txt\\""] cwd: "%s" idle_timeout: 2s wait: forever' % (
-        lock,
-        work,
-        work,
-    )
-    change = nurt(binary, session, program)
-    holder.wait()
+    with subprocess.Popen(["flock", lock, "sleep", "6"]):
+        time.sleep(1)
+        program = 'run ["sh", "-c", "flock %s sh -c \\"echo done > %s/done.txt\\""] cwd: "%s" idle_timeout: 2s wait: forever' % (
+            lock,
+            work,
+            work,
+        )
+        change = nurt(binary, session, program)
     problem = failure(change)
     if problem:
         return "run: " + problem

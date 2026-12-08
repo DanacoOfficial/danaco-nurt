@@ -21,6 +21,7 @@ the engine behind ``nurt serve`` answers independently of the language front end
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
@@ -180,6 +181,7 @@ class LibraryStubTest(unittest.TestCase):
                         raise AssertionError("unexpected response")
             except BaseException as exc:  # noqa: BLE001 - reported to the test thread
                 failures.append(exc)
+                raise
 
         threads = [threading.Thread(target=work) for _ in range(THREADS)]
         for thread in threads:
@@ -361,6 +363,7 @@ class ServeProcessTest(unittest.TestCase):
                     versions.append(nurt.info()["formats"])
             except BaseException as exc:  # noqa: BLE001 - reported to the test thread
                 failures.append(exc)
+                raise
 
         threads = [threading.Thread(target=work) for _ in range(THREADS)]
         for thread in threads:
@@ -377,10 +380,8 @@ class ServeProcessTest(unittest.TestCase):
         connection = nurt._backend._connection  # noqa: SLF001 - the test ends the child process
         connection.process.kill()
         connection.process.wait()
-        try:
+        with contextlib.suppress(NurtError):
             nurt.info()
-        except NurtError:
-            pass
         self.assertIn("formats", nurt.info())
 
 

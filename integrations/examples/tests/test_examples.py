@@ -199,6 +199,7 @@ class SemanticKernelExampleTest(unittest.TestCase):
 
         class MockAgent:
             async def get_response(self, messages):
+                await asyncio.sleep(0)
                 return SimpleNamespace(content=f"answer to {messages}")
 
         self.assertEqual(asyncio.run(agent.run_agent(MockAgent(), "task")), "answer to task")
