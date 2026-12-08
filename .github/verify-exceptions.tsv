@@ -1,0 +1,8 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Wyjątki testu konfigurowalności (poziom 5 pełnej weryfikacji). Kolumny rozdzielone tabulatorem:
+# reguła (albo *), wzorzec ścieżki (fnmatch), fragment treści ustalenia (może być pusty), uzasadnienie (obowiązkowe).
+# Wiersz bez uzasadnienia jest błędem weryfikacji. Reguły: absolute-path, url, ip-address, host, account-name, port, magic-number,
+# default-outside-config, variable-undocumented, variable-unused.
