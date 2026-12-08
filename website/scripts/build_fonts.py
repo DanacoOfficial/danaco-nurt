@@ -4,7 +4,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           website/scripts/build_fonts.py
-# Responsibility:   Implements build_fonts.
+# Responsibility:   Writes the subset web fonts of the site, cut down to the characters the site needs, into the assets directory.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          0.1.8, 2026-12-08

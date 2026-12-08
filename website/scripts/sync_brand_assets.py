@@ -4,7 +4,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           website/scripts/sync_brand_assets.py
-# Responsibility:   Implements sync_brand_assets.
+# Responsibility:   Copies the brand files that the site publishes from the production pack of the identity into the public directory.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          0.1.8, 2026-12-08

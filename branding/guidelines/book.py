@@ -4,7 +4,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           branding/guidelines/book.py
-# Responsibility:   Implements book.
+# Responsibility:   Writes the identity guidelines of Danaco Nurt as a PDF: the edition 0.1.0 on pages of 1280 x 720, and the edition 0.1.1 through book_production.py.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          0.1.8, 2026-12-08
