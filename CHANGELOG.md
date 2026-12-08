@@ -329,26 +329,45 @@ their own version numbers, described in the specification.
   `branding/readme/record-undo-demo.py`) and the section "Installation" with
   the commands of the installation instructions on the website (installation
   scripts, package managers, release archives) before "Building from source".
-- Continuous integration on GitHub Actions runs the same checks as the local
-  checks of a release. Every pull request, including a pull request from a
-  fork, runs repository hygiene, ShellCheck, actionlint, the commit check,
-  formatting, Clippy with `-D warnings`, the tests of the workspace on Linux,
-  Windows and macOS, the documentation build, the dependency policy, the
-  cross-target checks and the clean-machine acceptance of the Node.js host on
-  Linux (`tests/acceptance/linux/node.sh`) instead of deferring them to the
-  merge queue. The workflows of the bindings, of the integrations and of the
-  benchmark oracles run for a pull request that changes their paths. All
-  workflows use the toolchain of `rust-toolchain.toml`, a cache of the cargo
-  registry and of the build directory, a `concurrency` group that cancels an
-  older run of the same pull request, and read-only permissions. The
-  workflow `hygiene.yml` is merged into `ci.yml`.
+- Continuous integration on GitHub Actions has two levels. The workflow
+  `quick.yml` ("Quick checks") runs on every pull request and on every push to
+  `main` and to the `release-*` branches, and takes at most about 2 minutes.
+  Its jobs are Format, Commit messages and sign-off (pull requests only),
+  Shell scripts (ShellCheck), Workflow files (actionlint) and Dependency
+  policy (`cargo deny check bans licenses sources`, without the advisories);
+  it does not compile the code and does not run Clippy or tests. The full run
+  runs the same checks as the local checks of a release: repository hygiene,
+  ShellCheck, actionlint, the commit check of `origin/main..HEAD`, formatting,
+  Clippy with `-D warnings`, the tests of the workspace on Linux, Windows and
+  macOS, the coverage, the differential tests, the documentation build, the
+  dependency policy with the advisories, the cross-target checks and the
+  clean-machine acceptance of the Node.js host on Linux
+  (`tests/acceptance/linux/node.sh`). The workflows `ci.yml`, `bindings-*`,
+  `integrations-*` and `bench-oracles` start only on request
+  (`workflow_dispatch`): once, on the head of the branch `release-X.Y.Z`,
+  before the release is merged into `main`
+  (`gh workflow run <file> --ref release-X.Y.Z`). A push, a pull request, a
+  merge group and a schedule no longer start them; the daily run at 04:17 UTC
+  and `NURT_PROPTEST_FULL=1` in continuous integration are removed, and
+  `NURT_PROPTEST_FULL=1` stays available for a local run. A new security
+  advisory stops the full run. The trigger `release: published` stays in the
+  workflows that publish packages (`bindings-python`, `bindings-dotnet`,
+  `bindings-java`, `integrations-containers`, `integrations-devcontainer` and
+  `integrations-vscode`). All workflows use the toolchain of
+  `rust-toolchain.toml`, a cache of the cargo registry and of the build
+  directory, a `concurrency` group that cancels an older run of the same
+  branch, and read-only permissions. The workflow `hygiene.yml` is merged into
+  `ci.yml`.
 - The source copies of the workflows in `bindings/*/ci`, `integrations/*/ci`
   and `bench/oracles/ci` equal the installed files in `.github/workflows`
   except their `Module` and `Responsibility` lines.
 - The conventions of branches and releases, `tools/release/README.md`,
-  `tools/release/full-check.sh` and the quality pages of the website (English
-  and Polish) state that every pull request runs the whole `ci.yml` and name
-  its jobs instead of the removed `hygiene.yml`.
+  `tools/release/full-check.sh`, `CONTRIBUTING.md` and the quality pages of
+  the website (English and Polish) describe the two levels of continuous
+  integration: the quick checks of every pull request and of every push to
+  `main` and to the `release-*` branches, and the full run that is started
+  manually once for a release. They name the jobs of `ci.yml` instead of the
+  removed `hygiene.yml`.
 - Criterion C18 of the Node host records the size of the executable without
   a limit: the gate of a growth of at most 12 000 000 bytes relative to 0.1.5
   is removed from `spec/node.md`, `bench/suites/gates.toml` and the acceptance
@@ -481,6 +500,9 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- The Go binding ships the current `NOTICE` of the repository, which names
+  the undici bundle of the Node host; the lint job of `bindings-go.yml`
+  compares the two files.
 - Clippy passes on Windows: the test of the Node-API exports of
   `nurt.exe` reads the PE export table with a function that returns an error
   instead of calling `panic!` and `expect`.

@@ -13,12 +13,13 @@
 #
 # Full check of a release branch.
 #
-# Every pull request runs the whole workflow ci.yml, and the workflows of the
-# bindings run for a pull request that changes their paths. This script repeats
-# those checks on the head of the release branch, adds the refresh of the
-# patterns and the checks of every binding, and records one result for one
-# commit. The release branch is merged into main only after this script has
-# passed on its head: a check that fails after the merge fails on main.
+# The workflow ci.yml and the workflows of the bindings, of the integrations and
+# of the benchmark oracles run only on request (workflow_dispatch), once, on the
+# head of the release branch, before the release is merged into main. This
+# script repeats their checks on that head, adds the refresh of the patterns and
+# the checks of every binding, and records one result for one commit. The
+# release branch is merged into main only after this script has passed on its
+# head: a check that fails after the merge fails on main.
 #
 # The script runs the steps below in this order, each in the repository, and
 # continues after a failed step so that one run shows every failure. Each step

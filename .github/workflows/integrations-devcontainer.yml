@@ -11,24 +11,13 @@
 
 name: devcontainer-feature
 
-# The jobs offline and feature run for a push and for a pull request, including
-# a pull request from a fork, that changes the Feature. The job publish runs only
-# for a release. The event pull_request gives a fork a read-only token and no
-# secrets.
+# The workflow runs only on request (workflow_dispatch): once, on the head of
+# the release branch, before the release is merged into main.
+# The event release publishes the packages of a published release.
 on:
-  push:
-    branches: [main, "release-*"]
-    paths:
-      - integrations/devcontainer/**
-      - .github/workflows/integrations-devcontainer.yml
-  pull_request:
-    branches: [main, "release-*"]
-    paths:
-      - integrations/devcontainer/**
-      - .github/workflows/integrations-devcontainer.yml
+  workflow_dispatch:
   release:
     types: [published]
-  workflow_dispatch:
 
 permissions:
   contents: read

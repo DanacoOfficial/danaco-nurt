@@ -70,11 +70,13 @@ applies to the same branches and adds the required checks. On a protected
 branch of this repository:
 
 - a change arrives only by a pull request; a direct push is rejected;
-- a pull request is merged only after the required checks of continuous
-  integration pass (Format, Clippy and Test on Linux, macOS and Windows,
-  Documentation, Dependency policy, Repository content, Shell scripts,
-  Workflow files, Commit messages and sign-off), and only when the branch is
-  up to date with its base.
+- a pull request is merged only after the required checks pass (the quick
+  checks of continuous integration: Format, Dependency policy, Shell scripts,
+  Workflow files, Commit messages and sign-off, and Branch policy), and only
+  when the branch is up to date with its base. The compilation, Clippy, the
+  tests and the other jobs of the full run are not checks of a pull request:
+  they run once for the release, as [The full check](#the-full-check)
+  describes.
 
 The ruleset does not block the deletion of a protected branch, the rewrite
 of its history, or a merge with unresolved review threads. The creation of a
@@ -93,15 +95,17 @@ are allowed on it without checks, for as long as its pull request into
 2. The work branches are merged into `release-X.Y.Z` by pull requests. Each
    pull request passes the checks of
    [CONTRIBUTING.md](../../CONTRIBUTING.md#checks-before-a-pull-request) and
-   continuous integration on Linux, macOS and Windows.
+   the quick checks of continuous integration (`quick.yml`), which also run
+   on the push that merges it into `release-X.Y.Z`.
 3. When the work is complete, the release commit is merged into
    `release-X.Y.Z` by a pull request: the version in `Cargo.toml` and the other version fields,
    the file headers of the changed files, and the section `[X.Y.Z]` of
    [CHANGELOG.md](../../CHANGELOG.md) made from `[Unreleased]`.
-4. The full check and continuous integration pass for the head of
-   `release-X.Y.Z`. The full check is
+4. The full check and the full run of continuous integration pass for the
+   head of `release-X.Y.Z`. The full check is
    [tools/release/full-check.sh](../../tools/release/full-check.sh) (see
-   [The full check](#the-full-check)); its summary has no `FAIL`.
+   [The full check](#the-full-check)); its summary has no `FAIL`. The full
+   run is started manually, once, on that head.
 5. The release artifacts are built from that commit and signed, as
    [tools/release/README.md](../../tools/release/README.md) describes, and
    checked: sums, signatures, a run on each supported system.
@@ -125,17 +129,46 @@ published without the merge into `main`.
 
 ## The full check
 
-Every pull request runs the whole workflow
+Continuous integration has two levels.
+
+The quick checks, the workflow [quick.yml](../../.github/workflows/quick.yml)
+("Quick checks"), run on every pull request and on every push to `main` and to
+the `release-*` branches, that is, when a fix is merged, and take at most
+about 2 minutes. Their jobs are Format, Commit messages and sign-off (pull
+requests only), Shell scripts, Workflow files and Dependency policy (`cargo
+deny check bans licenses sources`, without the advisories). They do not
+compile the code, do not run Clippy or tests, and do not run the repository
+content and file header checks.
+
+The full run runs only for a release. It consists of the whole workflow
 [ci.yml](../../.github/workflows/ci.yml): the hygiene scan, ShellCheck,
-actionlint, the commit check, the formatting, Clippy, the tests on Linux,
-macOS and Windows, the documentation build, the dependency policy, the
-cross-target checks and the acceptance run of the Node.js host. The workflows
-of the bindings, of the integrations and of the benchmark oracles run for a
-pull request that changes their paths. The full check repeats these checks
-locally on the head of the release branch, adds the refresh of the patterns
-and the checks of every binding whatever paths the release changes, and
-records the result in one summary, so that the release is merged into `main`
-with the evidence of one run on one commit. The release 0.1.5 merged with a
+actionlint, the commit check of `origin/main..HEAD`, the formatting, Clippy,
+the tests on Linux, macOS and Windows, the coverage, the differential tests,
+the documentation build, the dependency policy with the security advisories,
+the cross-target checks and the acceptance run of the Node.js host, and of the
+workflows of the bindings, of the integrations and of the benchmark oracles.
+The workflows are started only manually (`workflow_dispatch`), once, on the
+head of `release-X.Y.Z`, before the release is merged into `main`:
+
+```sh
+gh workflow run ci.yml --ref release-X.Y.Z
+```
+
+The same command with the file name of each workflow of the bindings
+(`bindings-*.yml`), of the integrations (`integrations-*.yml`) and of the
+benchmark oracles (`bench-oracles.yml`) starts it. A pull request, a push, a
+merge group and a schedule start none of these workflows, and a new security
+advisory stops the run. The workflows that publish packages (`bindings-python`,
+`bindings-dotnet`, `bindings-java`, `integrations-containers`,
+`integrations-devcontainer` and `integrations-vscode`) also run when a release
+is published. The property tests with their full number of cases run locally
+with `NURT_PROPTEST_FULL=1`.
+
+The full check repeats the checks of the full run locally on the head of the
+release branch, adds the refresh of the patterns and the checks of every
+binding whatever paths the release changes, and records the result in one
+summary, so that the release is merged into `main` with the evidence of one
+run on one commit. The release 0.1.5 merged with a
 stale `bindings/python/src/nurt/types.py`, and the workflow `python-binding`
 failed on `main`; the hygiene job `Repository content` exceeded its time limit
 there as well.
@@ -154,7 +187,7 @@ golden, corpus, hash and tool definition patterns, which must change nothing),
 `docgen-repository`, `deny`, `advisories`, `hygiene-content`, `hygiene-style`,
 `hygiene-headers`, `commits` (`origin/main..HEAD`), `shell-scripts`,
 `actionlint`, `release-tests`, then the checks that the binding workflows run
-for a pull request that changes their paths (`bindings-python-types`, `bindings-python-test`,
+(`bindings-python-types`, `bindings-python-test`,
 `bindings-python-mypy`, `bindings-python-ruff`, `bindings-node`, `bindings-go`,
 `bindings-dotnet`, `bindings-java`) and `generated-files`, which fails when a
 `--check` option of a generator is used in `tools`, in the workflows or in
@@ -165,7 +198,7 @@ only when no step failed. A step is skipped only when a tool that it needs is
 not installed, and the summary names the tool; the person who merges accepts
 every `SKIP` or installs the tool and runs the step again.
 
-A new workflow that runs after a merge, a new generated file with a `--check`
+A new workflow of the full run of a release, a new generated file with a `--check`
 option and a new bindings workflow are added to the script in the same pull
 request; `packaging/tests/test_full_check.py` fails otherwise.
 

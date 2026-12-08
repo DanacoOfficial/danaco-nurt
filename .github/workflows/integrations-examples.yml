@@ -11,20 +11,9 @@
 
 name: integration-examples
 
-# The workflow runs for a push and for a pull request, including a pull request
-# from a fork, that changes the examples. The event pull_request gives a fork a
-# read-only token and no secrets.
+# The workflow runs only on request (workflow_dispatch): once, on the head of
+# the release branch, before the release is merged into main.
 on:
-  push:
-    branches: [main, "release-*"]
-    paths:
-      - "integrations/examples/**"
-      - ".github/workflows/integrations-examples.yml"
-  pull_request:
-    branches: [main, "release-*"]
-    paths:
-      - "integrations/examples/**"
-      - ".github/workflows/integrations-examples.yml"
   workflow_dispatch:
 
 permissions:

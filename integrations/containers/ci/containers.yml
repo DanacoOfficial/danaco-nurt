@@ -11,28 +11,17 @@
 
 name: containers
 
-# The lint job runs for a push and for a pull request, including a pull request
-# from a fork, that changes the image definitions. The job publish runs only for
-# a release or a manual dispatch. The event pull_request gives a fork a
-# read-only token and no secrets.
+# The workflow runs only on request (workflow_dispatch): once, on the head of
+# the release branch, before the release is merged into main.
+# The event release publishes the packages of a published release.
 on:
-  push:
-    branches: [main, "release-*"]
-    paths:
-      - integrations/containers/**
-      - .github/workflows/integrations-containers.yml
-  pull_request:
-    branches: [main, "release-*"]
-    paths:
-      - integrations/containers/**
-      - .github/workflows/integrations-containers.yml
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       version:
         description: Release version to package, without the v prefix.
         required: true
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -78,7 +67,7 @@ jobs:
 
   publish:
     name: Build and publish
-    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

@@ -11,21 +11,9 @@
 
 name: setup-nurt
 
-# The jobs lint and test run for a push and for a pull request, including a
-# pull request from a fork, that changes the action. The job install runs only
-# for a manual dispatch, because it downloads a published release. The event
-# pull_request gives a fork a read-only token and no secrets.
+# The workflow runs only on request (workflow_dispatch): once, on the head of
+# the release branch, before the release is merged into main.
 on:
-  push:
-    branches: [main, "release-*"]
-    paths:
-      - integrations/setup-nurt/**
-      - .github/workflows/integrations-setup-nurt.yml
-  pull_request:
-    branches: [main, "release-*"]
-    paths:
-      - integrations/setup-nurt/**
-      - .github/workflows/integrations-setup-nurt.yml
   workflow_dispatch:
     inputs:
       version:

@@ -5,7 +5,7 @@ section: quality
 order: 8
 eyebrow: Jakość
 lead: "Zasady dotyczące kodu, commitów i plików w repozytorium oraz automatyczne kontrole ich przestrzegania."
-updated: 2026-12-07
+updated: 2026-12-08
 related: [quality/supply-chain, project/contributing, quality/testing]
 keywords: [clippy, rustfmt, conventional commits, DCO, higiena, nagłówki, CI, przegląd]
 ---
@@ -42,7 +42,7 @@ Komunikaty commitów stosują Conventional Commits 1.0.0: `<typ>(<zakres>)[!]: <
 feat(journal): record the pre-image of truncated files
 ```
 
-Każdy commit niesie podpis Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <zakres>` sprawdza temat i stopkę każdego commitu w zakresie i kończy się kodem 1, gdy jakikolwiek commit jest nieprawidłowy. Zadanie Commit messages and sign-off w `ci.yml` uruchamia go przy każdym pull requeście poza pull requestami bota zależności. Skrypt pomija commity wymienione w `tools/ci/commits-allow.txt`, opublikowane, zanim objęły je kontrole.
+Każdy commit niesie podpis Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <zakres>` sprawdza temat i stopkę każdego commitu w zakresie i kończy się kodem 1, gdy jakikolwiek commit jest nieprawidłowy. Zadanie Commit messages and sign-off w `quick.yml` uruchamia go przy każdym pull requeście poza pull requestami bota zależności, a zadanie o tej samej nazwie w `ci.yml` uruchamia go dla `origin/main..HEAD` w pełnym przebiegu wydania. Skrypt pomija commity wymienione w `tools/ci/commits-allow.txt`, opublikowane, zanim objęły je kontrole.
 
 ## Nagłówki licencyjne
 
@@ -50,7 +50,7 @@ Licencja produktu jest podana tylko w `LICENSE` (Apache-2.0). Pliki źródłowe 
 
 ## Kontrole automatyczne
 
-`tools/ci/repo-hygiene.sh` ma trzy grupy kontroli, uruchamiane przez zadanie Repository content przepływu `ci.yml` jako trzy kroki; zadania Shell scripts, Workflow files oraz Commit messages and sign-off tego przepływu sprawdzają skrypty powłoki przez ShellCheck, pliki przepływów przez `actionlint` i commity. Skrypt uruchamia pojedynczą kontrolę lub grupę z `--only` i wypisuje je z `--list`; lista wyjątków `tools/ci/hygiene-allow.txt` ma wiersze postaci `<kontrola> <glob>`.
+`tools/ci/repo-hygiene.sh` ma trzy grupy kontroli, uruchamiane przez zadanie Repository content przepływu `ci.yml` jako trzy kroki w pełnym przebiegu wydania; zadania Shell scripts, Workflow files oraz Commit messages and sign-off, które istnieją w `ci.yml` i w szybkich kontrolach `quick.yml`, sprawdzają skrypty powłoki przez ShellCheck, pliki przepływów przez `actionlint` i commity. Skrypt uruchamia pojedynczą kontrolę lub grupę z `--only` i wypisuje je z `--list`; lista wyjątków `tools/ci/hygiene-allow.txt` ma wiersze postaci `<kontrola> <glob>`.
 
 | Grupa | Kontrole |
 |---|---|
@@ -62,7 +62,7 @@ Kontrole `content`, `style` i `headers` wersji 0.1.8 zakończyły się powodzeni
 
 ## Przegląd kodu i ciągła integracja
 
-Pull request jest scalany tylko wtedy, gdy te polecenia kończą się powodzeniem; CI uruchamia polecenia formatowania, lintu i testów na Linuksie, macOS i Windows:
+Pull request jest scalany tylko wtedy, gdy te polecenia kończą się powodzeniem. Sprawdzają je dwa poziomy CI: szybkie kontrole `quick.yml` działają przy każdym pull requeście i przy każdym wypchnięciu do `main` oraz do gałęzi `release-*`, trwają najwyżej około 2 minut i uruchamiają polecenie formatowania, politykę zależności bez zaleceń bezpieczeństwa, ShellCheck, `actionlint` i kontrolę commitów; pełny przebieg wydania uruchamia polecenia formatowania, lintu i testów na Linuksie, macOS i Windows:
 
 ```sh
 cargo fmt --all --check
@@ -75,7 +75,7 @@ bash tools/ci/repo-hygiene.sh
 bash tools/ci/check-commits.sh origin/main..HEAD
 ```
 
-Przepływ [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/workflows/ci.yml) ma zadania Format, Clippy, Test (trzy systemy operacyjne), Coverage, Documentation, Dependency policy oraz kontrolę czterech dalszych celów, a także codzienny przebieg zaplanowany. Pokrycie jest mierzone przez `cargo-llvm-cov`: co najmniej 80 procent wierszy dla przestrzeni roboczej i 90 procent dla `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` i `nurt-ffi`. Przebieg zaplanowany ustawia `NURT_PROPTEST_FULL=1` dla testów własności (100 000 przypadków dla większości własności). Przepływy `bindings-*`, `integrations-*`, `bench-oracles`, `packaging` i `release` obejmują powiązania, integracje, benchmarki i pakiety.
+Przepływ [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/workflows/ci.yml) ma zadania Format, Clippy, Test (trzy systemy operacyjne), Coverage, Documentation, Dependency policy, kontrolę czterech dalszych celów oraz Acceptance Node.js (Linux). Uruchamia się go ręcznie (`workflow_dispatch`), raz, na szczycie gałęzi `release-X.Y.Z`, przed scaleniem wydania do `main`; nie uruchamiają go pull request, wypchnięcie, grupa scalania ani harmonogram, a nowe ostrzeżenie bezpieczeństwa zatrzymuje przebieg. Pokrycie jest mierzone przez `cargo-llvm-cov`: co najmniej 80 procent wierszy dla przestrzeni roboczej i 90 procent dla `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` i `nurt-ffi`. Testy własności z pełną liczbą przypadków (100 000 dla większości własności) działają lokalnie z `NURT_PROPTEST_FULL=1`. Przepływy `bindings-*`, `integrations-*` i `bench-oracles` obejmują powiązania, integracje i benchmarki i są uruchamiane ręcznie w ten sam sposób; przepływy `packaging` i `release` obejmują pakiety.
 
 Przegląd: opiekun przegląda każdy pull request; commity są scalane bez zmian, więc każdy musi spełniać reguły commitów i podpisu ([`CONTRIBUTING.md`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CONTRIBUTING.md)). Pull request dotyczy jednej zmiany, a zmiany widoczne dla użytkownika są zapisywane w sekcji `Unreleased` dziennika zmian.
 

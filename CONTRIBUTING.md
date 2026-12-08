@@ -158,8 +158,20 @@ The rules are summarised here and described in
 
 ## Checks before a pull request
 
-A pull request is merged only when all of the following succeed. Continuous
-integration runs them on Linux, macOS and Windows.
+A pull request is merged only when all of the following succeed. Two levels of
+continuous integration check them. The workflow `quick.yml` ("Quick checks")
+runs on every pull request and on every push to `main` and to the `release-*`
+branches, takes at most about 2 minutes, and has the jobs `Format`,
+`Commit messages and sign-off` (pull requests only), `Shell scripts`,
+`Workflow files` and `Dependency policy` (`cargo deny check bans licenses
+sources`, without the advisories). It does not compile the code and does not
+run Clippy or tests. The full run (`ci.yml` and the workflows of the bindings,
+of the integrations and of the benchmark oracles) compiles, lints and tests on
+Linux, macOS and Windows. It is started manually, once, on the head of the
+branch `release-X.Y.Z`, before the release is merged into `main`
+(`gh workflow run <file> --ref release-X.Y.Z`); a pull request, a push, a merge
+group and a schedule do not start it. The local check `tools/release/full-check.sh`
+runs the same checks before that run.
 
 ```sh
 cargo fmt --all --check
@@ -177,8 +189,8 @@ language and style, and file headers.
 
 Property tests (`proptest`) generate a few hundred cases per property in a
 regular run, so that every test of `nurt-syntax` takes less than 30 seconds in a
-debug build. The scheduled nightly run of `ci.yml` sets `NURT_PROPTEST_FULL=1`
-and generates the full number of cases (100 000 for most properties).
+debug build. A local run with `NURT_PROPTEST_FULL=1` generates the full number
+of cases (100 000 for most properties); `ci.yml` sets `NURT_PROPTEST_FULL=0`.
 `PROPTEST_CASES=<n>` overrides the number in both runs:
 
 ```sh
@@ -194,17 +206,13 @@ coverage is 80% for the workspace and 90% for the crates `nurt-contracts`,
 cargo llvm-cov nextest --workspace --locked --fail-under-lines 80
 ```
 
-Continuous integration builds the tests of each system once into a nextest
-archive and runs them in three parts on three runners
-(`cargo nextest run --archive-file <archive> --partition count:<part>/3`); the
-job `Test (<system>)` reports the build and the three parts together. On Linux
-the archive is built with coverage instrumentation, the parts write the
-coverage profiles, and the job `Coverage` merges them into one report, in which
-the critical crates are counted over the tests of the whole workspace. A pull
-request runs the job `Test changed crates`: the tests of the packages that it
-changes and of every package that depends on them
-(`bash tools/ci/changed-packages.sh origin/<base>` prints the selection); the
-full run follows after the merge into the release branch.
+In the full run of a release the job `Test (<system>)` builds the command-line
+program and runs the tests of the whole workspace with `cargo nextest` and the
+documentation tests with `cargo test --doc` on each system. The job `Coverage`
+measures the line coverage of the workspace and of the critical crates in one
+instrumented run. `bash tools/ci/changed-packages.sh origin/<base>` prints the
+packages that a change affects and the packages that depend on them, for a
+local selection of tests.
 
 ## Pull requests
 
