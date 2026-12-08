@@ -16,6 +16,7 @@
 # conflicts with the option -target of zig. Set CC_x86_64_unknown_linux_musl to
 # the path of this script; the linker stays the default cc. The executable of
 # zig is taken from ZIG and is "zig" when ZIG is unset.
+set -eu
 for argument in "$@"; do
     shift
     case $argument in

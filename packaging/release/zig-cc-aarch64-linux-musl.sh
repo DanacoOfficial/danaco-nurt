@@ -16,6 +16,7 @@
 # linker options -Wl,--fix-cortex-a53-843419 (rejected by zig) and -Wl,-O1
 # (deprecated, zig warns) that rustc adds. The executable of zig is taken from
 # ZIG and is "zig" when ZIG is unset.
+set -eu
 for argument in "$@"; do
     shift
     case $argument in

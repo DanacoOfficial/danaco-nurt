@@ -13,6 +13,7 @@
 #
 # Archiver of the cross-built Linux targets: runs "zig ar". The executable of zig
 # is taken from ZIG and is "zig" when ZIG is unset.
+set -eu
 exec "${ZIG:-zig}" ar "$@"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
