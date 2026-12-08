@@ -6,7 +6,7 @@
 // Responsibility:   Installation of extension packages from archives, addresses, Git repositories and registries, with the lock file.
 // Dependencies:     nurt_contracts, nurt_core, nurt_ext
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Installation of extension packages from archives, addresses, Git

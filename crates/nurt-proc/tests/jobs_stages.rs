@@ -6,7 +6,7 @@
 // Responsibility:   Job commands through the public interface of the crate.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Job commands through the public interface of the crate.

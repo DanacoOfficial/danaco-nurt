@@ -6,7 +6,7 @@
 // Responsibility:   Completion and hover from the command catalog and the help.
 // Dependencies:     lsp_types, nurt_bind, nurt_contracts, nurt_help, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Completion and hover from the command catalog and the help.

@@ -6,7 +6,7 @@
 // Responsibility:   Functions that read facts of the running program: `pid`, `parent_pid`, `hostname`, `elapsed` and `env`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Functions that read facts of the running program: `pid`, `parent_pid`,

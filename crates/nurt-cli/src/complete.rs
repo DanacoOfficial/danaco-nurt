@@ -6,7 +6,7 @@
 // Responsibility:   Vocabulary of the interactive session: completion and highlighting of a program line.
 // Dependencies:     nurt_core, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Vocabulary of the interactive session: completion and highlighting of a

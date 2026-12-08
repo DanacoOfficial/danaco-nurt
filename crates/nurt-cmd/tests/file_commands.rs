@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the internal file commands and of cd, pushd and popd.
 // Dependencies:     tempfile
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `dir`, `type`, `copy`, `move`, `del`, `ren`, `md`, `rd`,

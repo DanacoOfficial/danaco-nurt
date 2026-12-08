@@ -6,7 +6,7 @@
 // Responsibility:   Construction of a plan from a bound document.
 // Dependencies:     nurt_catalog, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Construction of a plan from a bound document.

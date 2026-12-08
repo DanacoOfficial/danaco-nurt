@@ -6,7 +6,7 @@
 # Responsibility:   Tests of tools/release/full-check.sh: the list of steps, the coverage of the workflows of the bindings, the arguments, the log files, the summary and the exit code.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the full check of a release branch, tools/release/full-check.sh.

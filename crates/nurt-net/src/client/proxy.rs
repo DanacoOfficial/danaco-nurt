@@ -6,7 +6,7 @@
 // Responsibility:   Selection of the proxy server of a request.
 // Dependencies:     nurt_contracts, url
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of the proxy server of a request.

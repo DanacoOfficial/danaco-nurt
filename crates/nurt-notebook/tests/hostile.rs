@@ -6,7 +6,7 @@
 // Responsibility:   Notebooks from untrusted sources: malformed and truncated text, wrong types, unknown members that must survive an edit, and addressing at the boundaries.
 // Dependencies:     nurt_contracts, support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Notebooks from untrusted sources: malformed and truncated text, wrong

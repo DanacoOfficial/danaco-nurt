@@ -6,7 +6,7 @@
 // Responsibility:   The validated parameters of the logs command and the stores that answer them with a stream of events and notices.
 // Dependencies:     globset, nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log queries.

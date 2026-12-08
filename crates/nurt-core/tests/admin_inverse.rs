@@ -6,7 +6,7 @@
 // Responsibility:   The programs that undo firewall, network, clock and CIM changes are valid programs: they parse and bind against the catalog on the system they are made for.
 // Dependencies:     nurt_bind, nurt_contracts, nurt_syntax, nurt_sys
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The programs that undo firewall, network, clock and CIM changes are

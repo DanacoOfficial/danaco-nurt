@@ -6,7 +6,7 @@
 // Responsibility:   Report of a scenario run and evaluation of the `fields` assertions.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Report of a scenario run and evaluation of the `fields` assertions.

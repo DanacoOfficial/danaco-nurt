@@ -6,7 +6,7 @@
 // Responsibility:   Byte-range edits and the guards that bound every change to its target.
 // Dependencies:     apply, diff, nurt_contracts, report
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Byte-range edits and the guards that bound every change to its target.

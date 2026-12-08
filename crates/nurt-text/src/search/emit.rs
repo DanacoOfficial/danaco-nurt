@@ -6,7 +6,7 @@
 // Responsibility:   Delivery of hits to the sink of the caller, with `max_per_file` and the counters of a search.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Delivery of hits to the sink of the caller, with `max_per_file` and the

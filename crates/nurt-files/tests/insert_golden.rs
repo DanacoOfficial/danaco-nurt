@@ -6,7 +6,7 @@
 // Responsibility:   Examples of the page of `insert` and the behaviour of `insert` on the virtual file system: every form, line endings, entity tags and the transaction protocol.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of the page of `insert` and the behaviour of `insert` on the

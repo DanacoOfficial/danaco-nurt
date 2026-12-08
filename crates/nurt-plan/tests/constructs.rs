@@ -6,7 +6,7 @@
 // Responsibility:   Planning of the control constructs.
 // Dependencies:     common, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning of the control constructs: the plan keeps the structure, every

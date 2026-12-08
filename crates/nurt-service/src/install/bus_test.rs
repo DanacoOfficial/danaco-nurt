@@ -6,7 +6,7 @@
 // Responsibility:   Peer-to-peer D-Bus server with the systemd and login1 objects used by the installer, for tests without a system bus.
 // Dependencies:     zbus
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Peer-to-peer D-Bus server with the systemd and login1 objects used by the

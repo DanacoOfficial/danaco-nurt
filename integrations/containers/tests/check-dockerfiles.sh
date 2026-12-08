@@ -7,7 +7,7 @@
 # Responsibility:   Static checks of the image definitions: labels, license files, build arguments, absence of compilation steps and the non-root user.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Static checks of the image definitions: labels, license files, build

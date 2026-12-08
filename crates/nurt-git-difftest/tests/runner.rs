@@ -6,7 +6,7 @@
 // Responsibility:   Checks of the test runner with the `git` program.
 // Dependencies:     nurt_contracts, russh
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks of the test runner with the `git` program: the corpus, the

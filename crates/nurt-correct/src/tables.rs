@@ -6,7 +6,7 @@
 // Responsibility:   Correction tables built into the executable and their revision `corr_rev`.
 // Dependencies:     sha2, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction tables built into the executable and their revision

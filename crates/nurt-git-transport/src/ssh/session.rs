@@ -6,7 +6,7 @@
 // Responsibility:   SSH sessions: the runtime thread, host key checking, `ProxyJump` hops and public key authentication.
 // Dependencies:     nurt_contracts, russh
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! SSH sessions: the runtime thread, host key checking, `ProxyJump` hops

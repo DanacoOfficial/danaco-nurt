@@ -6,7 +6,7 @@
 // Responsibility:   Execution of tasks: one run per task and seed, each in its own temporary directory, recorded as a run log.
 // Dependencies:     sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of tasks: one run per task and seed, each in its own

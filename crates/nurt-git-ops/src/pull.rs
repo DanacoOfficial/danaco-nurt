@@ -6,7 +6,7 @@
 // Responsibility:   The `git.pull` command.
 // Dependencies:     decide, message, native, params, settings, stage, steps
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.pull` command.

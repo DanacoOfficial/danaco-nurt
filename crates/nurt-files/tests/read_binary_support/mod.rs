@@ -6,7 +6,7 @@
 // Responsibility:   Helpers of the tests of `read` on content that is not text.
 // Dependencies:     image, nurt_archive, nurt_contracts, nurt_testkit, pdf_extract
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Helpers of the tests of `read` on content that is not text: PDF

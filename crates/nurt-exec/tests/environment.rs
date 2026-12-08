@@ -6,7 +6,7 @@
 // Responsibility:   Environments of an execution: without a journal and with extensions of the stage contexts.
 // Dependencies:     common, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Environments of an execution: without a journal and with extensions of

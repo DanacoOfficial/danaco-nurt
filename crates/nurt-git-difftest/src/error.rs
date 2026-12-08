@@ -6,7 +6,7 @@
 // Responsibility:   Failures of the test runner itself, as opposed to differences found by a scenario.
 // Dependencies:     thiserror
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Failures of the test runner itself, as opposed to differences found by a

@@ -6,7 +6,7 @@
 // Responsibility:   Environment of one execution.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_testkit, nurt_types, rayon
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Environment of one execution.

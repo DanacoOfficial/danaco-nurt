@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('fs_event_wrap') binding: the FSEvent class behind fs.watch.
 // Dependencies:     nurt_js, notify, crate::loop_api, crate::bindings::fs
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `fs_event_wrap` binding behind `fs.watch`.

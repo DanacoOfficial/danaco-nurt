@@ -6,7 +6,7 @@
 // Responsibility:   Writes of repository files that respect the lock files of `git`.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Writes of repository files that respect the lock files of `git`.

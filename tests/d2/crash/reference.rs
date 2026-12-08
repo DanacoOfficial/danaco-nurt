@@ -6,7 +6,7 @@
 // Responsibility:   Reference replacement protocol used to test the harness itself.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reference replacement protocol used to test the harness itself.

@@ -6,7 +6,7 @@
 // Responsibility:   Selection of the transport for a repository URL.
 // Dependencies:     bstr, gix_transport, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of the transport for a repository URL.

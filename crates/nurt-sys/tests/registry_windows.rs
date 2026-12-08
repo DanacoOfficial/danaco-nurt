@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `registry:` provider on the registry of a running Windows system.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `registry:` provider on the registry of a running Windows

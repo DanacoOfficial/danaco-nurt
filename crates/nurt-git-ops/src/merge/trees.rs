@@ -6,7 +6,7 @@
 // Responsibility:   Three-way merge of trees and commits.
 // Dependencies:     bstr, gix, gix_hash, gix_merge, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Three-way merge of trees and commits.

@@ -6,7 +6,7 @@
 // Responsibility:   Differential tests of `nurt_text::diff` against `diff -u`.
 // Dependencies:     nurt_text, support_corpus, support_diff
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Differential tests of `nurt_text::diff` against `diff -u`.

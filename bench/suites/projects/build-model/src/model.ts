@@ -6,7 +6,7 @@
 // Responsibility:   Types and generic helpers of the model project that the TypeScript compiler checks in the build scenario.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 export interface Entity {
