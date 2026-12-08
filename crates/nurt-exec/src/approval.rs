@@ -6,7 +6,7 @@
 // Responsibility:   Approval of changes that reach the thresholds of a large change.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Approval of changes that reach the thresholds of a large change.
@@ -210,16 +210,31 @@ fn refusal(
         ));
     }
     let reason = reasons.join("; ");
+    // An external effect alone says nothing about `undo`: a service that is
+    // started is stopped again by it. Only the effects that the catalog or the
+    // plan mark irreversible cannot be undone.
+    let irreversible = verdict.is_some_and(|verdict| {
+        verdict
+            .reasons
+            .iter()
+            .any(|reason| matches!(reason, Reason::IrreversibleEffect))
+    });
+    let cannot_undo = if irreversible {
+        "; the change cannot be undone"
+    } else {
+        ""
+    };
     Error::new(
         ErrorCode::ApprovalRequired,
         format!(
-            "`{command}` needs approval (zone: {zone}): {reason}; nothing was changed by this effect and its plan is shown; repeat the same program with the call option approve: true (a field of the request or the argument `approve` of the MCP tool; command line: --approve; not a parameter written inside the program) to apply it",
+            "`{command}` needs approval (zone: {zone}): {reason}{cannot_undo}; nothing was changed by this effect and its plan is shown; repeat the same program with the call option approve: true (a field of the request or the argument `approve` of the MCP tool; command line: --approve; not a parameter written inside the program) to apply it",
         ),
     )
     .with_problem("approval_required")
     .with_detail("command", json!(command))
     .with_detail("zone", json!(zone))
     .with_detail("reason", json!(reason))
+    .with_detail("irreversible", json!(irreversible))
     .with_detail("outside", json!(verdict.map_or(0, |verdict| verdict.outside)))
     .with_detail("targets", json!(total.targets))
     .with_detail("bytes", json!(total.bytes))
@@ -327,6 +342,52 @@ mod tests {
         assert_eq!(error.details["approve"]["flag"], "--approve");
         assert_eq!(error.details["targets"], 6000);
         assert_eq!(error.details["effect_targets"], 10);
+        assert_eq!(error.details["irreversible"], false);
+        assert!(!error.message.contains("cannot be undone"));
+    }
+
+    #[test]
+    fn the_refusal_of_an_irreversible_effect_says_that_it_cannot_be_undone() {
+        let sizes = Sizes {
+            total: Extent {
+                targets: 1,
+                bytes: 0,
+            },
+            own: Extent {
+                targets: 1,
+                bytes: 0,
+            },
+        };
+        let limits = Limits {
+            targets: 0,
+            bytes: 0,
+        };
+        let verdict = Verdict {
+            reasons: vec![Reason::ExternalEffect, Reason::IrreversibleEffect],
+            outside: 0,
+        };
+        let error = refusal("run", sizes, limits, false, Some(&verdict));
+        assert!(
+            error
+                .message
+                .contains("; the change cannot be undone; nothing was changed"),
+            "{}",
+            error.message
+        );
+        assert_eq!(error.details["irreversible"], true);
+        for reason in [
+            Reason::ExternalEffect,
+            Reason::ElevatedRights,
+            Reason::OutsidePath("/data/x".to_owned()),
+        ] {
+            let verdict = Verdict {
+                reasons: vec![reason],
+                outside: 1,
+            };
+            let error = refusal("write", sizes, limits, false, Some(&verdict));
+            assert!(!error.message.contains("cannot be undone"));
+            assert_eq!(error.details["irreversible"], false);
+        }
     }
 }
 

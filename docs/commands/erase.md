@@ -41,7 +41,9 @@ keeps no state between them.
    scans the targets, runs the checks and removes nothing. A call without
    `confirm` fails with `E_CONFIRM`, which carries the numbers of files,
    directories and links, the total size, the largest entries, a sample of the
-   paths, the token, and in the `fix` the complete call with `confirm`. The
+   paths, the token, `irreversible: true`, and in the `fix` the complete call
+   with `confirm`; the message says that `undo` cannot bring the targets back.
+   The
    `fix` names the targets one by one, also for a program that gets them from
    `find`, as long as there are at most 100 of them; the token is the same, so
    the repeated program may be the original one with `confirm` added.

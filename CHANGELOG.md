@@ -20,6 +20,18 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Changed
+
+- `run` adds the paths that its command line names outside `watch` to the
+  watched scope, so that `undo` restores them; a removing or overwriting
+  program that names a system directory or a tree of more than 2000 entries is
+  announced as irreversible and needs the approval. The preview has the field
+  `outside_watch`, and the note `detection_scope` says that changes outside
+  `watch` are not recorded and cannot be undone.
+- `E_APPROVAL_REQUIRED` says that the change cannot be undone and carries
+  `irreversible: true` for an irreversible effect; the confirmation of `erase`
+  says that `undo` cannot bring the targets back.
+
 ### Fixed
 
 - `idle_timeout` of `run` no longer ends a program that waits for a file lock

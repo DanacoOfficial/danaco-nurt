@@ -6,7 +6,7 @@
 // Responsibility:   The `run` command and tool runs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `run` command and tool runs.
@@ -23,6 +23,7 @@
 
 mod coproc;
 mod line;
+mod named;
 mod params;
 mod pipe;
 mod record;
@@ -38,7 +39,7 @@ use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::journal::MutationTx;
-use nurt_contracts::report::{Notable, NotableEntry};
+use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, NotableEntry};
 use nurt_contracts::services::EnvVar;
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
@@ -99,6 +100,9 @@ struct PlannedLaunch {
     argv: Vec<String>,
     info: LaunchInfo,
     request: RunRequest,
+    /// Paths named in the command line that a program which removes or
+    /// overwrites them may change and that no watch records.
+    unrecorded: Vec<std::path::PathBuf>,
 }
 
 /// Private state passed from the plan step to the apply step.
@@ -290,6 +294,12 @@ impl EffectStage for RunStage {
                 plan.irreversible.push(entry);
             }
         }
+        for launch in &launches {
+            if launch.unrecorded.is_empty() {
+                continue;
+            }
+            plan.irreversible.push(unrecorded_entry(&launch.unrecorded));
+        }
         Ok(plan.with_state(RunPlan {
             command,
             launches,
@@ -341,6 +351,32 @@ impl EffectStage for RunStage {
         }
     }
 }
+
+/// Entry of the plan for a program that removes or overwrites paths outside the
+/// watched directories that are too large or protected to be recorded: the
+/// call needs an approval, because `undo` cannot bring the change back.
+fn unrecorded_entry(paths: &[std::path::PathBuf]) -> IrreversibleEntry {
+    let listed: Vec<String> = paths
+        .iter()
+        .take(UNRECORDED_LISTED)
+        .map(|path| path.display().to_string())
+        .collect();
+    IrreversibleEntry {
+        count: u64::try_from(paths.len()).ok(),
+        detail: Some(format!(
+            "the program changes {} outside the watched directories, which are too large or protected to be recorded: the change is not saved and `undo` cannot bring it back",
+            listed.join(", ")
+        )),
+        ..IrreversibleEntry::new(Irreversible::PreviousContentNotKept)
+    }
+}
+
+/// Number of paths that the entry of an unrecorded change lists.
+const UNRECORDED_LISTED: usize = 5;
+
+/// What the preview of a run says about the files outside `watch`.
+const OUTSIDE_WATCH: &str =
+    "changes made by the program outside `watch` are not recorded and cannot be undone";
 
 /// Classifier of external effects with the patterns of
 /// `run.irreversible_patterns`.
@@ -542,12 +578,21 @@ fn plan_launch(
         settings.answers.clone(),
     );
     spawn.descriptors.clone_from(&settings.descriptors);
+    let outside = named::outside(&command, &settings.cwd, &settings.track.watch);
+    let unrecorded = if outside.unrecorded_destruction(&command) {
+        outside.skipped.clone()
+    } else {
+        Vec::new()
+    };
+    let mut track = settings.track.clone();
+    track.preserve.extend(outside.tracked.iter().cloned());
+    track.watch.extend(outside.tracked);
     let request = RunRequest {
         command,
         program: launch.program.clone(),
         env_keys: settings.env_keys(),
         spawn,
-        track: settings.track.clone(),
+        track,
         view: settings.view.clone(),
         kind: RunKind::Run,
         label: settings.label.clone(),
@@ -563,6 +608,7 @@ fn plan_launch(
         argv: launch.argv(),
         info,
         request,
+        unrecorded,
     })
 }
 
@@ -676,7 +722,8 @@ fn preview(launch: &PlannedLaunch, settings: &Settings, batched: bool) -> Record
         .with(
             "watch",
             Value::List(
-                settings
+                launch
+                    .request
                     .track
                     .watch
                     .iter()
@@ -687,7 +734,8 @@ fn preview(launch: &PlannedLaunch, settings: &Settings, batched: bool) -> Record
         .with(
             "track_changes",
             Value::Enum(track_mode_name(settings.track.mode).to_owned()),
-        );
+        )
+        .with("outside_watch", Value::Text(OUTSIDE_WATCH.to_owned()));
     if batched {
         preview = preview
             .with("batch", Value::from(launch.no))
