@@ -6,7 +6,7 @@
 // Responsibility:   Detection by scanning before and after.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection by scanning before and after.
@@ -175,6 +175,25 @@ fn ignored_names_are_not_scanned() {
     });
     assert!(outcome.changes.is_empty());
     assert!(tx.declared.is_empty());
+}
+
+#[test]
+fn trash_directories_are_not_scanned_and_do_not_hide_other_changes() {
+    let h = Harness::new();
+    h.write("a.txt", "alpha");
+    h.write("nurt.trash/1/blob", "kept");
+    h.write(".nurt/state", "x");
+    let mut tx = RecordingTx::new();
+    let outcome = h.run(&h.spec(TrackMode::Scan), &mut tx, |h| {
+        h.write("a.txt", "alpha rewritten");
+        h.write("nurt.trash/1/blob", "changed");
+        h.write("nurt.trash/2/blob", "created");
+        h.write(".nurt/state", "changed");
+    });
+    assert_eq!(
+        h.actions(&outcome),
+        vec![("a.txt".to_owned(), ChangeAction::Modify)]
+    );
 }
 
 #[test]
