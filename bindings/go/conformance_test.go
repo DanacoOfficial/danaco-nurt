@@ -264,7 +264,7 @@ func verify(exp caseExpect, out outcome) []string {
 	fail := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
 
 	var callErr *Error
-	isCallErr := errors.As(out.err, &callErr)
+	isCallErr := errors.As(out.err, &callErr) && callErr != nil
 	switch {
 	case exp.InvocationError != "" && !isCallErr:
 		fail("want invocation error %s, got %v", exp.InvocationError, out.err)
