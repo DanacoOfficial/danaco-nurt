@@ -61,8 +61,8 @@ suite("extension", () => {
   });
 
   test("restarts without a running server when the server is disabled", async () => {
-    await vscode.commands.executeCommand("nurt.restartServer");
-  });
+    await assert.doesNotReject(Promise.resolve(vscode.commands.executeCommand("nurt.restartServer")));
+    });
 
   test("formats a file with the executable from nurt.path", async function () {
     if (process.platform === "win32") {
