@@ -20,6 +20,15 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Fixed
+
+- A `.nurt-rescue` directory is no longer created next to a file of the user
+  when the trash of the volume cannot keep its previous content: the content
+  goes to the directory beside the trash of the volume or to the state
+  directory. The directory and its `tmp` directory are removed with the last
+  file in them, and `remove` and `erase` accept an empty `.nurt-rescue`
+  directory left by an earlier version, also inside a tree.
+
 ## [0.1.8] - 2026-12-06
 
 ### Added

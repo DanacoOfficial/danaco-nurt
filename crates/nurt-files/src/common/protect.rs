@@ -6,7 +6,7 @@
 // Responsibility:   Refusal of the protected paths for the commands that remove, move or overwrite.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Refusal of the protected paths for the commands that remove, move or
@@ -57,6 +57,14 @@ pub(crate) fn check_target(ctx: &ExecCtx, path: &AbsPath) -> Result<()> {
 /// that a link to a protected path, or a path through such a link, is refused
 /// as the protected path itself.
 pub(crate) fn lexical(ctx: &ExecCtx, path: &AbsPath) -> Result<()> {
+    let refused = by_list(ctx, path);
+    if refused.is_err() && leftover_rescue(ctx, path) {
+        return Ok(());
+    }
+    refused
+}
+
+fn by_list(ctx: &ExecCtx, path: &AbsPath) -> Result<()> {
     listed(ctx, path)?;
     if let Some(fs) = ctx.fs()
         && let Ok(real) = fs.real_path(path)
@@ -65,6 +73,62 @@ pub(crate) fn lexical(ctx: &ExecCtx, path: &AbsPath) -> Result<()> {
         listed(ctx, &real)?;
     }
     Ok(())
+}
+
+/// Name of the directory that holds content rescued by the trash.
+const RESCUE_DIR: &str = ".nurt-rescue";
+
+/// Deepest directory level that the check of a rescue directory enters.
+const RESCUE_DEPTH: usize = 4;
+
+/// Whether `path` is a rescue directory that holds no file: what older
+/// versions left behind after the content they kept was released. It is not
+/// a trash of content, so it may be removed like any directory.
+pub(crate) fn is_empty_rescue_dir(fs: &dyn Fs, path: &AbsPath) -> bool {
+    path.file_name().and_then(|name| name.to_str()) == Some(RESCUE_DIR)
+        && holds_only_directories(fs, path, 0)
+}
+
+fn holds_only_directories(fs: &dyn Fs, path: &AbsPath, depth: usize) -> bool {
+    if depth > RESCUE_DEPTH {
+        return false;
+    }
+    if !fs
+        .metadata(path, Follow::NoFollow)
+        .is_ok_and(|meta| meta.kind == FileKind::Directory)
+    {
+        return false;
+    }
+    let Ok(listing) = fs.read_dir(path) else {
+        return false;
+    };
+    for entry in listing {
+        let Ok(entry) = entry else {
+            return false;
+        };
+        let Some(child) = entry
+            .name
+            .to_str()
+            .and_then(|name| path.join_name(name).ok())
+        else {
+            return false;
+        };
+        if !holds_only_directories(fs, &child, depth + 1) {
+            return false;
+        }
+    }
+    true
+}
+
+/// Whether `path` is an empty rescue directory whose parent is not protected.
+fn leftover_rescue(ctx: &ExecCtx, path: &AbsPath) -> bool {
+    let Some(fs) = ctx.fs() else {
+        return false;
+    };
+    is_empty_rescue_dir(fs, path)
+        && path
+            .parent()
+            .is_some_and(|parent| by_list(ctx, &parent).is_ok())
 }
 
 /// The refusal by the list of protected paths for the path as given.

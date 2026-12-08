@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Documents erase. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # erase
@@ -71,7 +71,7 @@ the `problem` of the error names the check, and nothing is removed.
 | `mount_point` | a mount point |
 | `home` | the home directory of the account, and every directory that holds it |
 | `system_path` | a system directory and everything below it, as `system_path` of the report defines them |
-| `trash` | the state directory of the product, a directory that holds it, a path in a directory named `.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash` or `.nurt-rescue`, and a tree that holds such a directory |
+| `trash` | the state directory of the product, a directory that holds it, a path in a directory named `.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash` or `.nurt-rescue`, and a tree that holds such a directory; a `.nurt-rescue` directory that holds no file is not refused, nor is a tree that holds one |
 | `relative_path` | a relative path; it fails with `E_PATH_RELATIVE` |
 
 Symbolic links and junctions are not followed: a link is removed as a link and

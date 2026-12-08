@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the cascade of preservation paths and of the alert of content that could not be kept.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the cascade of preservation paths and of the alert of content
@@ -478,11 +478,38 @@ fn a_rolled_back_operation_releases_what_the_cascade_kept() {
     assert_eq!(fixture.read(&file), b"old");
     let rescue_dir = fixture.fs.path(&format!("vol-b/{RESCUE_DIR}"));
     let leftovers: Vec<_> = std::fs::read_dir(rescue_dir.as_path())
-        .unwrap()
+        .into_iter()
+        .flatten()
         .filter_map(Result::ok)
         .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
         .collect();
     assert!(leftovers.is_empty(), "{leftovers:?}");
+    assert!(
+        !rescue_dir.as_path().exists(),
+        "the rescue directory was left empty"
+    );
+}
+
+#[test]
+fn no_rescue_directory_appears_next_to_a_target_in_a_directory_of_the_user() {
+    let fixture = Fixture::new();
+    let ctx = fixture.ctx();
+    let file = fixture.fs.path("vol-b/tree/inner/b.txt");
+    std::fs::create_dir_all(file.as_path().parent().unwrap()).unwrap();
+    fixture.write(&file, b"old");
+    break_journal(&fixture, "vol-b");
+
+    let handle = overwrite(&ctx, &file, b"new");
+
+    assert_eq!(fixture.read(&file), b"new");
+    assert!(handle.targets[0].irreversible.is_none(), "{handle:?}");
+    for directory in ["vol-b/tree/inner", "vol-b/tree"] {
+        let beside = fixture.fs.path(&format!("{directory}/{RESCUE_DIR}"));
+        assert!(
+            !beside.as_path().exists(),
+            "{directory} holds a rescue directory"
+        );
+    }
 }
 
 #[test]
@@ -513,6 +540,11 @@ fn expiry_releases_the_content_the_entry_names() {
         .unwrap();
 
     assert!(!fixture.exists(&kept), "the purged entry left its content");
+    let rescue_dir = fixture.fs.path(&format!("vol-b/{RESCUE_DIR}"));
+    assert!(
+        !rescue_dir.as_path().exists(),
+        "the purged entry left its rescue directory"
+    );
 }
 
 #[test]

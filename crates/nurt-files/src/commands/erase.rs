@@ -6,7 +6,7 @@
 // Responsibility:   `erase`: permanent removal of files and directory trees without the journal, after a preview and a confirmation token.
 // Dependencies:     nurt_contracts, nurt_report, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `erase`: permanent removal of files and directory trees without the
@@ -888,15 +888,14 @@ impl<'a> Scanner<'a> {
                 }
                 Err(error) => return Err(error.into()),
             };
-            if is_journal_name(&entry.name) {
-                let found = child(path, &entry.name)?;
+            let found = child(path, &entry.name)?;
+            if is_journal_name(&entry.name) && !protect::is_empty_rescue_dir(self.fs, &found) {
                 return Err(protected(
                     &found,
                     "journal",
                     "is a trash directory inside a target",
                 ));
             }
-            let found = child(path, &entry.name)?;
             let meta = match self.fs.metadata(&found, Follow::NoFollow) {
                 Ok(meta) => meta,
                 Err(error) if error.kind == FsErrorKind::NotFound => continue,
@@ -1426,6 +1425,45 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
         assert_eq!(error.problem.as_deref(), Some("journal"));
         assert!(test.fs().exists(&abs("/data/vol/a.bin")));
+    }
+
+    #[test]
+    fn an_empty_rescue_directory_left_by_an_older_version_is_erased_with_its_tree() {
+        let test = TestContext::new();
+        file(&test, "/data/vol/a.bin", b"a");
+        dir(&test, "/data/vol/sub/.nurt-rescue/tmp");
+        let tree = abs("/data/vol");
+        let token = token(&test, &[&tree]);
+        let ctx = test.ctx();
+        erase_in(&test, &ctx, &confirmed(&[&tree], &token), None).unwrap();
+        assert!(!test.fs().exists(&tree));
+    }
+
+    #[test]
+    fn an_empty_rescue_directory_is_erased_as_a_target() {
+        let test = TestContext::new();
+        dir(&test, "/data/vol/sub/.nurt-rescue/tmp");
+        let leftover = abs("/data/vol/sub/.nurt-rescue");
+        let token = token(&test, &[&leftover]);
+        let ctx = test.ctx();
+        erase_in(&test, &ctx, &confirmed(&[&leftover], &token), None).unwrap();
+        assert!(!test.fs().exists(&leftover));
+        assert!(test.fs().exists(&abs("/data/vol/sub")));
+    }
+
+    #[test]
+    fn a_rescue_directory_that_holds_content_is_still_refused() {
+        let test = TestContext::new();
+        file(&test, "/data/vol/sub/.nurt-rescue/0001.blob", b"kept");
+        for target in ["/data/vol", "/data/vol/sub/.nurt-rescue"] {
+            let error = run(&Erase, &test, &args(&[&abs(target)]), None).unwrap_err();
+            assert_eq!(error.code(), ErrorCode::InvalidValue, "{target}");
+            assert_eq!(error.problem.as_deref(), Some("journal"), "{target}");
+        }
+        assert!(
+            test.fs()
+                .exists(&abs("/data/vol/sub/.nurt-rescue/0001.blob"))
+        );
     }
 
     #[test]
