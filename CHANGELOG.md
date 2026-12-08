@@ -822,6 +822,10 @@ their own version numbers, described in the specification.
 - The step `shell-scripts` of `tools/release/full-check.sh` checks the shell
   scripts that the hygiene workflow checks: the frozen copies under
   `tests/corpus/scripts` are left out, as in the workflow.
+- `undo` of a move across volumes over an existing file gives the source its
+  moved content and the destination the content that the move replaced. The
+  restore looks up the record of each address by its role, so the preserved
+  content of the destination no longer lands in the source.
 
 ## [0.1.7] - 2026-12-04
 

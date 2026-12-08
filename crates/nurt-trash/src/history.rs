@@ -6,7 +6,7 @@
 // Responsibility:   Journal entries as seen by `history`, `undo`, `redo` and `trash.pin`.
 // Dependencies:     nurt_contracts, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal entries as seen by `history`, `undo`, `redo` and `trash.pin`.
@@ -421,6 +421,21 @@ pub(crate) fn record_index(parts: &[StoredPart]) -> RecordIndex<'_> {
         }
     }
     index
+}
+
+/// Record of target `index` in the given role, with the directory of its
+/// part. A rename across volumes keeps one record per role under one index,
+/// so the role decides which preserved content belongs to which address.
+pub(crate) fn record_for(
+    parts: &[StoredPart],
+    index: TargetIndex,
+    role: TargetRole,
+) -> Option<(&EntryLayout, &TargetRecord)> {
+    parts.iter().find_map(|part| {
+        part.manifest
+            .target(index, role)
+            .map(|record| (&part.entry, record))
+    })
 }
 
 /// Preserved content of one target.
@@ -891,6 +906,50 @@ mod tests {
         assert_eq!(entry.files, 1);
         assert_eq!(entry.bytes, 1131);
         assert_eq!(summary(&entry), "1 renamed");
+    }
+
+    #[test]
+    fn the_record_of_a_rename_across_volumes_is_found_by_its_role() {
+        use nurt_contracts::journal::TargetAction;
+
+        use super::{StoredPart, record_for, record_index};
+        use crate::layout::EntryLayout;
+        use crate::manifest::tests::sample;
+        use crate::manifest::{Items, StateRecord, TargetRole};
+
+        let mut manifest = sample();
+        let mut source = manifest.targets[0].clone();
+        source.action = TargetAction::Rename {
+            to: abs("/mnt/b/file"),
+            replace: true,
+        };
+        source.role = TargetRole::Source;
+        source.before.blob = Some("source-blob".to_owned());
+        let mut destination = source.clone();
+        destination.role = TargetRole::Destination;
+        destination.before.blob = Some("destination-blob".to_owned());
+        let index = source.index;
+        manifest.targets = vec![source, destination];
+        let part = StoredPart {
+            root: abs("/mnt/a/nurt.trash"),
+            entry: EntryLayout::new(abs("/mnt/a/nurt.trash/entry")),
+            manifest,
+            state: StateRecord::new(EntryState::Committed),
+            items: Items::default(),
+        };
+        let parts = [part];
+        let blob = |role| {
+            record_for(&parts, index, role).and_then(|(_, record)| record.before.blob.clone())
+        };
+        assert_eq!(blob(TargetRole::Source).as_deref(), Some("source-blob"));
+        assert_eq!(
+            blob(TargetRole::Destination).as_deref(),
+            Some("destination-blob")
+        );
+        assert_eq!(blob(TargetRole::Whole), None);
+        // The index alone names one of the two records, which is why the
+        // restore of an address looks its record up by role.
+        assert!(record_index(&parts).contains_key(&index));
     }
 
     #[test]
