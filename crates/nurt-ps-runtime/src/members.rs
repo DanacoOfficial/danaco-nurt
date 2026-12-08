@@ -132,7 +132,9 @@ impl NetInstance for MemberCollection {
         _cx: &mut dyn CallContext,
     ) -> Result<Option<Value>, RuntimeError> {
         Ok(match name.to_ascii_lowercase().as_str() {
-            "count" | "length" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(self.items.len()))),
+            "count" | "length" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                self.items.len(),
+            ))),
             _ => None,
         })
     }
@@ -468,7 +470,9 @@ impl Interp {
         };
         if let Some(items) = enumerable {
             if lower == "count" || lower == "length" {
-                return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(items.len()))));
+                return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    items.len(),
+                ))));
             }
             let mut results = Vec::new();
             for item in items {
@@ -495,9 +499,9 @@ impl Interp {
                 }
                 _ => None,
             };
-            return Ok(Some(Value::Int32(
-                enumerated.map_or(1, |items| num_traits::AsPrimitive::<i32>::as_(items.len())),
-            )));
+            return Ok(Some(Value::Int32(enumerated.map_or(1, |items| {
+                num_traits::AsPrimitive::<i32>::as_(items.len())
+            }))));
         }
         Ok(None)
     }
@@ -672,7 +676,10 @@ impl Interp {
             Some(value) => self.text_of(value).to_ascii_lowercase(),
             None => "default".to_owned(),
         };
-        let limit = args.get(2).and_then(int_of).map(|n| num_traits::AsPrimitive::<usize>::as_(n.max(0)));
+        let limit = args
+            .get(2)
+            .and_then(int_of)
+            .map(|n| num_traits::AsPrimitive::<usize>::as_(n.max(0)));
         let items = self.elements_of(target);
         let mut matched = Vec::new();
         let mut rest = Vec::new();
@@ -897,11 +904,15 @@ impl Interp {
     fn index_position(&mut self, index: &Value) -> Option<i64> {
         match index {
             Value::String(_) | Value::Bool(_) => None,
-            other => int_of(other).map(num_traits::AsPrimitive::<i64>::as_).or_else(|| match other {
-                Value::Double(d) => Some(num_traits::AsPrimitive::<i64>::as_(d.round_ties_even())),
-                Value::Char(c) => Some(i64::from(*c)),
-                _ => None,
-            }),
+            other => int_of(other)
+                .map(num_traits::AsPrimitive::<i64>::as_)
+                .or_else(|| match other {
+                    Value::Double(d) => {
+                        Some(num_traits::AsPrimitive::<i64>::as_(d.round_ties_even()))
+                    }
+                    Value::Char(c) => Some(i64::from(*c)),
+                    _ => None,
+                }),
         }
     }
 
@@ -914,8 +925,10 @@ impl Interp {
             ))),
             Value::Array(array) => self.index_sequence(&array.to_vec(), index, false),
             Value::String(text) => {
-                let chars: Vec<Value> =
-                    text.chars().map(|c| Value::Char(num_traits::AsPrimitive::<u16>::as_(c as u32))).collect();
+                let chars: Vec<Value> = text
+                    .chars()
+                    .map(|c| Value::Char(num_traits::AsPrimitive::<u16>::as_(c as u32)))
+                    .collect();
                 self.index_sequence(&chars, index, true)
             }
             Value::Hashtable(table) => {
@@ -990,7 +1003,10 @@ impl Interp {
             if resolved < 0 || resolved >= length {
                 Value::Null
             } else {
-                items.get(resolved as usize).cloned().unwrap_or(Value::Null)
+                items
+                    .get(num_traits::AsPrimitive::<usize>::as_(resolved))
+                    .cloned()
+                    .unwrap_or(Value::Null)
             }
         };
         match index {
@@ -1077,7 +1093,11 @@ impl Interp {
                     Some(element) => self.convert_value(&value, element)?,
                     None => value,
                 };
-                if let Some(slot) = array.items.write().get_mut(resolved as usize) {
+                if let Some(slot) = array
+                    .items
+                    .write()
+                    .get_mut(num_traits::AsPrimitive::<usize>::as_(resolved))
+                {
                     *slot = stored;
                 }
                 Ok(())

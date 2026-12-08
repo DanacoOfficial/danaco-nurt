@@ -465,13 +465,16 @@ impl Module for VersionModule {
             ("tostring", 0) => Ok(Some(Value::string(self.obj_text(obj, cx)))),
             ("tostring", 1) => {
                 let count = to_i64(cx, &arg(args, 0))?;
-                let available = component_count(&v.parts) as i64;
+                let available = num_traits::AsPrimitive::<i64>::as_(component_count(&v.parts));
                 if !(0..=4).contains(&count) || count > available {
                     return Err(RuntimeError::argument(
                         "Specified argument was out of the range of valid values. (Parameter 'fieldCount')",
                     ));
                 }
-                Ok(Some(Value::string(version_text(&v.parts, num_traits::AsPrimitive::<usize>::as_(count)))))
+                Ok(Some(Value::string(version_text(
+                    &v.parts,
+                    num_traits::AsPrimitive::<usize>::as_(count),
+                ))))
             }
             _ => Ok(None),
         }
@@ -658,7 +661,9 @@ impl Module for SemVerModule {
                 let mut build = String::new();
                 for (i, arg) in rest.iter().enumerate() {
                     match i {
-                        0 | 1 => numbers.push(num_traits::AsPrimitive::<i32>::as_(to_i64(cx, arg)?)),
+                        0 | 1 => {
+                            numbers.push(num_traits::AsPrimitive::<i32>::as_(to_i64(cx, arg)?))
+                        }
                         2 => pre = text_arg(cx, arg),
                         _ => build = text_arg(cx, arg),
                     }

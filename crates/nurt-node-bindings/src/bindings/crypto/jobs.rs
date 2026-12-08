@@ -19,14 +19,14 @@
 
 use std::rc::Rc;
 
-use nurt_js::{CallInfo, ErrorKind, JsResult, Scope, ScopeExt, Thrown, Value, ValueKind};
 use num_bigint::BigUint;
+use nurt_js::{CallInfo, ErrorKind, JsResult, Scope, ScopeExt, Thrown, Value, ValueKind};
 
 use super::cipher;
-use super::other_keys;
 use super::keys::{
     self, Asymmetric, Curve, KEY_PRIVATE, KEY_PUBLIC, KEY_SECRET, KeyData, Material, on_curve,
 };
+use super::other_keys;
 use super::sign::{self, RsaCipherOptions, RsaDirection};
 use super::{Digest, Hmac, data_bytes, wrapped};
 use crate::bindings::fs::codec;
@@ -52,7 +52,11 @@ fn bytes(scope: &mut dyn Scope, value: Value) -> JsResult<Vec<u8>> {
 }
 
 fn text(scope: &mut dyn Scope, value: Value) -> JsResult<Option<String>> {
-    if matches!(scope.kind(value), ValueKind::String) { Ok(Some(scope.to_rust_string(value)?)) } else { Ok(None) }
+    if matches!(scope.kind(value), ValueKind::String) {
+        Ok(Some(scope.to_rust_string(value)?))
+    } else {
+        Ok(None)
+    }
 }
 
 fn number(scope: &mut dyn Scope, value: Value) -> Option<f64> {
@@ -65,7 +69,8 @@ fn operation_failed(message: &str) -> Thrown {
 
 /// The key data of a `KeyObjectHandle` argument.
 fn handle_key(scope: &mut dyn Scope, value: Value) -> JsResult<KeyData> {
-    keys::handle_data(scope, value)?.ok_or_else(|| errors::invalid_arg_type(scope, "key", &["KeyObjectHandle"], value))
+    keys::handle_data(scope, value)?
+        .ok_or_else(|| errors::invalid_arg_type(scope, "key", &["KeyObjectHandle"], value))
 }
 
 fn random(length: usize) -> JsResult<Vec<u8>> {
@@ -77,13 +82,23 @@ fn random(length: usize) -> JsResult<Vec<u8>> {
 // The key derivation follows.
 
 /// HKDF of RFC 5869.
-pub(crate) fn hkdf(name: &str, key: &[u8], salt: &[u8], info: &[u8], length: usize) -> Option<Vec<u8>> {
+pub(crate) fn hkdf(
+    name: &str,
+    key: &[u8],
+    salt: &[u8],
+    info: &[u8],
+    length: usize,
+) -> Option<Vec<u8>> {
     let digest = Digest::new(name)?;
     let size = digest.clone().finish().len();
     if length > 255 * size {
         return None;
     }
-    let salt = if salt.is_empty() { vec![0_u8; size] } else { salt.to_vec() };
+    let salt = if salt.is_empty() {
+        vec![0_u8; size]
+    } else {
+        salt.to_vec()
+    };
     let mut extract = Hmac::new(digest.clone(), &salt);
     extract.update(key);
     let prk = extract.finish();
@@ -119,14 +134,27 @@ pub(crate) fn hkdf_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<N
     let length = call.arg(scope, 5);
     let length = num_traits::AsPrimitive::<usize>::as_(number(scope, length).unwrap_or(0.0));
     if Digest::new(&hash).is_none() {
-        return Err(errors::node_error(ErrorKind::TypeError, "ERR_CRYPTO_INVALID_DIGEST", format!("Invalid digest: {hash}")));
+        return Err(errors::node_error(
+            ErrorKind::TypeError,
+            "ERR_CRYPTO_INVALID_DIGEST",
+            format!("Invalid digest: {hash}"),
+        ));
     }
     Ok(Box::new(move |scope| {
         if Digest::new(&hash).is_some_and(|digest| digest.is_xof()) {
-            return Err(errors::node_error(ErrorKind::Error, "ERR_OSSL_XOF_DIGESTS_NOT_ALLOWED", "HKDF derivation failed"));
+            return Err(errors::node_error(
+                ErrorKind::Error,
+                "ERR_OSSL_XOF_DIGESTS_NOT_ALLOWED",
+                "HKDF derivation failed",
+            ));
         }
-        let out = hkdf(&hash, &key, &salt, &info, length)
-            .ok_or_else(|| errors::node_error(ErrorKind::RangeError, "ERR_CRYPTO_INVALID_KEYLEN", "Invalid key length"))?;
+        let out = hkdf(&hash, &key, &salt, &info, length).ok_or_else(|| {
+            errors::node_error(
+                ErrorKind::RangeError,
+                "ERR_CRYPTO_INVALID_KEYLEN",
+                "Invalid key length",
+            )
+        })?;
         scope.new_array_buffer_from_vec(out)
     }))
 }
@@ -141,12 +169,28 @@ pub(crate) fn scrypt_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult
         let value = call.arg(scope, index);
         scope.as_number(value).unwrap_or(0.0)
     });
-    let (r, p, length) = (r as u32, p as u32, length as usize);
-    let invalid = || errors::node_error(ErrorKind::RangeError, "ERR_CRYPTO_INVALID_SCRYPT_PARAMS", "Invalid scrypt params");
-    if n < 2.0 || n.fract() != 0.0 || num_traits::AsPrimitive::<u64>::as_(n).count_ones() != 1 || r == 0 || p == 0 {
+    let (r, p, length) = (
+        num_traits::AsPrimitive::<u32>::as_(r),
+        num_traits::AsPrimitive::<u32>::as_(p),
+        num_traits::AsPrimitive::<usize>::as_(length),
+    );
+    let invalid = || {
+        errors::node_error(
+            ErrorKind::RangeError,
+            "ERR_CRYPTO_INVALID_SCRYPT_PARAMS",
+            "Invalid scrypt params",
+        )
+    };
+    if n < 2.0
+        || n.fract() != 0.0
+        || num_traits::AsPrimitive::<u64>::as_(n).count_ones() != 1
+        || r == 0
+        || p == 0
+    {
         return Err(invalid());
     }
-    let log_n = num_traits::AsPrimitive::<u8>::as_(num_traits::AsPrimitive::<u64>::as_(n).trailing_zeros());
+    let log_n =
+        num_traits::AsPrimitive::<u8>::as_(num_traits::AsPrimitive::<u64>::as_(n).trailing_zeros());
     let memory = 128.0 * n * f64::from(r) + 128.0 * f64::from(r) * f64::from(p);
     if memory > maxmem {
         return Err(errors::node_error(
@@ -185,7 +229,8 @@ pub(crate) fn hmac_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<N
         mac.update(&data);
         let result = mac.finish();
         if verify {
-            let valid = signature.is_some_and(|signature| cipher::constant_time_equal(&signature, &result));
+            let valid =
+                signature.is_some_and(|signature| cipher::constant_time_equal(&signature, &result));
             Ok(scope.boolean(valid))
         } else {
             scope.new_array_buffer_from_vec(result)
@@ -217,7 +262,13 @@ pub(crate) fn aes_cipher_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
     Ok(Box::new(move |scope| {
         let failed = || operation_failed("Cipher job failed");
         let out = match kind {
-            0 => cipher::aes_ctr(&key, &iv, num_traits::AsPrimitive::<u32>::as_(length.unwrap_or(64.0)), &data).ok_or_else(failed)?,
+            0 => cipher::aes_ctr(
+                &key,
+                &iv,
+                num_traits::AsPrimitive::<u32>::as_(length.unwrap_or(64.0)),
+                &data,
+            )
+            .ok_or_else(failed)?,
             1 => {
                 if encrypt {
                     cipher::aes_cbc_encrypt(&key, &iv, &data)
@@ -248,7 +299,10 @@ pub(crate) fn aes_cipher_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
 
 /// `new ChaCha20Poly1305CipherJob(mode, cipherMode, key, data, iv,
 /// additionalData)`.
-pub(crate) fn chacha_cipher_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<NativeWork> {
+pub(crate) fn chacha_cipher_job(
+    scope: &mut dyn Scope,
+    call: &CallInfo<'_>,
+) -> JsResult<NativeWork> {
     let direction = call.arg(scope, 1);
     let encrypt = number(scope, direction) == Some(WEB_ENCRYPT);
     let key = call.arg(scope, 2);
@@ -283,9 +337,20 @@ pub(crate) fn rsa_cipher_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
     let label = call.arg(scope, 6);
     let label = undefined_or_bytes(scope, label)?.unwrap_or_default();
     Ok(Box::new(move |scope| {
-        let options = RsaCipherOptions { padding: sign::PADDING_OAEP, oaep_hash: hash, mgf1_hash: None, label };
-        let asymmetric = key.asymmetric().ok_or_else(|| operation_failed("Not an RSA key"))?;
-        let direction = if encrypt { RsaDirection::PublicEncrypt } else { RsaDirection::PrivateDecrypt };
+        let options = RsaCipherOptions {
+            padding: sign::PADDING_OAEP,
+            oaep_hash: hash,
+            mgf1_hash: None,
+            label,
+        };
+        let asymmetric = key
+            .asymmetric()
+            .ok_or_else(|| operation_failed("Not an RSA key"))?;
+        let direction = if encrypt {
+            RsaDirection::PublicEncrypt
+        } else {
+            RsaDirection::PrivateDecrypt
+        };
         let out = sign::rsa_cipher(asymmetric, direction, &data, &options)?;
         scope.new_array_buffer_from_vec(out)
     }))
@@ -309,9 +374,17 @@ pub(crate) fn remember_crypto_key_class(scope: &mut dyn Scope, class: Value) -> 
 }
 
 /// A new `CryptoKey` of `data`.
-fn crypto_key(scope: &mut dyn Scope, data: KeyData, algorithm: Value, usages: Value, extractable: Value) -> JsResult<Value> {
+fn crypto_key(
+    scope: &mut dyn Scope,
+    data: KeyData,
+    algorithm: Value,
+    usages: Value,
+    extractable: Value,
+) -> JsResult<Value> {
     let Some(class) = scope.host_data_as::<CryptoKeyClass>(CRYPTO_KEY_CLASS_KEY) else {
-        return Err(errors::invalid_state("the class CryptoKey was not registered"));
+        return Err(errors::invalid_state(
+            "the class CryptoKey was not registered",
+        ));
     };
     let Some(constructor) = scope.persistent_get(class.class) else {
         return Err(errors::invalid_state("the class CryptoKey was released"));
@@ -337,7 +410,11 @@ enum PairOutput {
     Web([nurt_js::Persistent; 4]),
 }
 
-fn pair_output(scope: &mut dyn Scope, call: &CallInfo<'_>, first: usize) -> JsResult<(bool, PairOutput)> {
+fn pair_output(
+    scope: &mut dyn Scope,
+    call: &CallInfo<'_>,
+    first: usize,
+) -> JsResult<(bool, PairOutput)> {
     let mode = call.arg(scope, 0);
     if number(scope, mode) == Some(2.0) {
         let mut kept = Vec::with_capacity(4);
@@ -346,13 +423,30 @@ fn pair_output(scope: &mut dyn Scope, call: &CallInfo<'_>, first: usize) -> JsRe
             kept.push(scope.persist(value, 1)?);
         }
         let &[algorithm, public_usages, private_usages, extractable] = kept.as_slice() else {
-            return Err(errors::invalid_state("the key pair arguments are incomplete"));
+            return Err(errors::invalid_state(
+                "the key pair arguments are incomplete",
+            ));
         };
-        return Ok((true, PairOutput::Web([algorithm, public_usages, private_usages, extractable])));
+        return Ok((
+            true,
+            PairOutput::Web([algorithm, public_usages, private_usages, extractable]),
+        ));
     }
-    let values: Vec<Value> = (first..first + 6).map(|index| call.arg(scope, index)).collect();
-    let &[public_format, public_kind, private_format, private_kind, cipher_value, passphrase_value] = values.as_slice() else {
-        return Err(errors::invalid_state("the key pair arguments are incomplete"));
+    let values: Vec<Value> = (first..first + 6)
+        .map(|index| call.arg(scope, index))
+        .collect();
+    let &[
+        public_format,
+        public_kind,
+        private_format,
+        private_kind,
+        cipher_value,
+        passphrase_value,
+    ] = values.as_slice()
+    else {
+        return Err(errors::invalid_state(
+            "the key pair arguments are incomplete",
+        ));
     };
     let public = match (number(scope, public_format), number(scope, public_kind)) {
         (Some(format), Some(kind)) => Some((format, kind)),
@@ -371,7 +465,11 @@ fn pair_output(scope: &mut dyn Scope, call: &CallInfo<'_>, first: usize) -> JsRe
     Ok((false, PairOutput::Node(PairEncoding { public, private })))
 }
 
-fn encode_key(scope: &mut dyn Scope, data: KeyData, encoding: Option<PrivateEncoding>) -> JsResult<Value> {
+fn encode_key(
+    scope: &mut dyn Scope,
+    data: KeyData,
+    encoding: Option<PrivateEncoding>,
+) -> JsResult<Value> {
     let Some((format, kind, cipher, passphrase)) = encoding else {
         return keys::new_handle(scope, data);
     };
@@ -380,7 +478,13 @@ fn encode_key(scope: &mut dyn Scope, data: KeyData, encoding: Option<PrivateEnco
         keys::write_jwk(scope, &data, target)?;
         return Ok(target);
     }
-    let out = keys::export_asymmetric(&data, format, kind, cipher.as_deref(), passphrase.as_deref())?;
+    let out = keys::export_asymmetric(
+        &data,
+        format,
+        kind,
+        cipher.as_deref(),
+        passphrase.as_deref(),
+    )?;
     if format == keys::FORMAT_PEM {
         scope.string(&String::from_utf8_lossy(&out))
     } else {
@@ -389,26 +493,56 @@ fn encode_key(scope: &mut dyn Scope, data: KeyData, encoding: Option<PrivateEnco
 }
 
 fn finish_pair(scope: &mut dyn Scope, key: Asymmetric, output: PairOutput) -> JsResult<Value> {
-    let public = KeyData { kind: KEY_PUBLIC, material: Material::Asymmetric(key.to_public()) };
-    let private = KeyData { kind: KEY_PRIVATE, material: Material::Asymmetric(key) };
+    let public = KeyData {
+        kind: KEY_PUBLIC,
+        material: Material::Asymmetric(key.to_public()),
+    };
+    let private = KeyData {
+        kind: KEY_PRIVATE,
+        material: Material::Asymmetric(key),
+    };
     match output {
         PairOutput::Node(encoding) => {
-            let public = encode_key(scope, public, encoding.public.map(|(format, kind)| (format, kind, None, None)))?;
+            let public = encode_key(
+                scope,
+                public,
+                encoding
+                    .public
+                    .map(|(format, kind)| (format, kind, None, None)),
+            )?;
             let private = encode_key(scope, private, encoding.private)?;
             scope.new_array_from(&[public, private])
         }
         PairOutput::Web(kept) => {
             let mut values = Vec::with_capacity(4);
             for handle in kept {
-                values.push(scope.persistent_get(handle).unwrap_or_else(|| scope.undefined()));
+                values.push(
+                    scope
+                        .persistent_get(handle)
+                        .unwrap_or_else(|| scope.undefined()),
+                );
                 scope.persistent_delete(handle);
             }
             let extractable = scope_true(scope);
-            let &[algorithm, public_usages, private_usages, private_extractable] = values.as_slice() else {
-                return Err(errors::invalid_state("the key pair arguments were released"));
+            let &[
+                algorithm,
+                public_usages,
+                private_usages,
+                private_extractable,
+            ] = values.as_slice()
+            else {
+                return Err(errors::invalid_state(
+                    "the key pair arguments were released",
+                ));
             };
             let public = crypto_key(scope, public, algorithm, public_usages, extractable)?;
-            let private = crypto_key(scope, private, algorithm, private_usages, private_extractable)?;
+            let private = crypto_key(
+                scope,
+                private,
+                algorithm,
+                private_usages,
+                private_extractable,
+            )?;
             let result = scope.new_object()?;
             scope.set_named(result, "publicKey", public)?;
             scope.set_named(result, "privateKey", private)?;
@@ -422,13 +556,25 @@ fn scope_true(scope: &mut dyn Scope) -> Value {
 }
 
 /// A new RSA key.
-pub(crate) fn generate_rsa(bits: usize, exponent: u64, pss: Option<keys::PssParams>) -> JsResult<Asymmetric> {
+pub(crate) fn generate_rsa(
+    bits: usize,
+    exponent: u64,
+    pss: Option<keys::PssParams>,
+) -> JsResult<Asymmetric> {
     let mut rng = getrandom::SysRng;
     let exponent = rsa::BoxedUint::from(exponent);
-    let private = rsa::PrivateKey::new_with_exp(&mut rng, bits, exponent)
-        .map_err(|_| keys::ossl_error("ERR_OSSL_BN_BITS_TOO_SMALL", "error:1C80006C:Provider routines::key size too small"))?;
+    let private = rsa::PrivateKey::new_with_exp(&mut rng, bits, exponent).map_err(|_| {
+        keys::ossl_error(
+            "ERR_OSSL_BN_BITS_TOO_SMALL",
+            "error:1C80006C:Provider routines::key size too small",
+        )
+    })?;
     let public = private.to_public_key();
-    Ok(Asymmetric::Rsa { public: Rc::new(public), private: Some(Rc::new(private)), pss })
+    Ok(Asymmetric::Rsa {
+        public: Rc::new(public),
+        private: Some(Rc::new(private)),
+        pss,
+    })
 }
 
 /// A new EC key on `curve`.
@@ -465,16 +611,29 @@ pub(crate) fn rsa_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
         let mgf1 = mgf1.and_then(|name| sign::canonical_digest(&name).map(str::to_owned));
         let params = keys::PssParams {
             mgf1_hash: mgf1.or_else(|| hash.clone()),
-            salt_length: salt.or_else(|| hash.as_deref().map(|name| num_traits::AsPrimitive::<u32>::as_(sign::hash(name, &[]).len()))),
+            salt_length: salt.or_else(|| {
+                hash.as_deref()
+                    .map(|name| num_traits::AsPrimitive::<u32>::as_(sign::hash(name, &[]).len()))
+            }),
             hash,
         };
         (Some(params), 7)
     } else {
-        (if pss_variant { Some(keys::PssParams::default()) } else { None }, 4)
+        (
+            if pss_variant {
+                Some(keys::PssParams::default())
+            } else {
+                None
+            },
+            4,
+        )
     };
     let (_, output) = pair_output(scope, call, first)?;
     if bits < 512 {
-        return Err(keys::ossl_error("ERR_OSSL_BN_BITS_TOO_SMALL", "error:1C80006C:Provider routines::key size too small"));
+        return Err(keys::ossl_error(
+            "ERR_OSSL_BN_BITS_TOO_SMALL",
+            "error:1C80006C:Provider routines::key size too small",
+        ));
     }
     Ok(Box::new(move |scope| {
         let key = generate_rsa(bits, exponent, pss)?;
@@ -483,7 +642,11 @@ pub(crate) fn rsa_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
 }
 
 fn invalid_curve() -> Thrown {
-    errors::node_error(ErrorKind::TypeError, "ERR_CRYPTO_INVALID_CURVE", "Invalid EC curve name")
+    errors::node_error(
+        ErrorKind::TypeError,
+        "ERR_CRYPTO_INVALID_CURVE",
+        "Invalid EC curve name",
+    )
 }
 
 /// `new EcKeyPairGenJob(mode, namedCurve, paramEncoding, ...encoding)`.
@@ -507,7 +670,8 @@ pub(crate) fn named_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
     if other_keys::is_named(&lower) {
         let (_, output) = pair_output(scope, call, 2)?;
         return Ok(Box::new(move |scope| {
-            let key = other_keys::generate_named(&lower).unwrap_or_else(|| Err(keys::unsupported()))?;
+            let key =
+                other_keys::generate_named(&lower).unwrap_or_else(|| Err(keys::unsupported()))?;
             finish_pair(scope, Asymmetric::Other(key), output)
         }));
     }
@@ -520,8 +684,14 @@ pub(crate) fn named_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
     }
     let (_, output) = pair_output(scope, call, 2)?;
     Ok(Box::new(move |scope| {
-        let seed: [u8; 32] = random(32)?.try_into().map_err(|_| operation_failed("random generator"))?;
-        let raw = if lower == "ed25519" { "ed25519" } else { "x25519" };
+        let seed: [u8; 32] = random(32)?
+            .try_into()
+            .map_err(|_| operation_failed("random generator"))?;
+        let raw = if lower == "ed25519" {
+            "ed25519"
+        } else {
+            "x25519"
+        };
         let key = keys::raw_private(raw, &seed)?;
         finish_pair(scope, key, output)
     }))
@@ -534,7 +704,11 @@ pub(crate) fn dsa_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
     let modulus = num_traits::AsPrimitive::<u64>::as_(number(scope, modulus).unwrap_or(0.0));
     let divisor = call.arg(scope, 2);
     let divisor = number(scope, divisor).unwrap_or(-1.0);
-    let divisor = if divisor < 0.0 { if modulus >= 2048 { 256 } else { 224 } } else { num_traits::AsPrimitive::<u64>::as_(divisor) };
+    let divisor = if divisor < 0.0 {
+        if modulus >= 2048 { 256 } else { 224 }
+    } else {
+        num_traits::AsPrimitive::<u64>::as_(divisor)
+    };
     let (_, output) = pair_output(scope, call, 3)?;
     Ok(Box::new(move |scope| {
         let key = other_keys::generate_dsa(modulus, divisor)?;
@@ -548,7 +722,11 @@ pub(crate) fn dh_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResul
     let first = call.arg(scope, 1);
     if let Some(group) = text(scope, first)? {
         let Some((prime, generator)) = other_keys::dh_group(&group) else {
-            return Err(errors::node_error(ErrorKind::Error, "ERR_CRYPTO_UNKNOWN_DH_GROUP", "Unknown DH group"));
+            return Err(errors::node_error(
+                ErrorKind::Error,
+                "ERR_CRYPTO_UNKNOWN_DH_GROUP",
+                "Unknown DH group",
+            ));
         };
         let (_, output) = pair_output(scope, call, 2)?;
         return Ok(Box::new(move |scope| {
@@ -557,9 +735,15 @@ pub(crate) fn dh_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResul
         }));
     }
     let length = number(scope, first);
-    let prime = if length.is_some() { None } else { Some(BigUint::from_bytes_be(&bytes(scope, first)?)) };
+    let prime = if length.is_some() {
+        None
+    } else {
+        Some(BigUint::from_bytes_be(&bytes(scope, first)?))
+    };
     let generator = call.arg(scope, 2);
-    let generator = BigUint::from(num_traits::AsPrimitive::<u64>::as_(number(scope, generator).unwrap_or(2.0)));
+    let generator = BigUint::from(num_traits::AsPrimitive::<u64>::as_(
+        number(scope, generator).unwrap_or(2.0),
+    ));
     let (_, output) = pair_output(scope, call, 3)?;
     Ok(Box::new(move |scope| {
         let prime = match prime {
@@ -584,10 +768,19 @@ pub(crate) fn dh_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResul
 }
 
 /// `new KEMEncapsulateJob(mode, key...)`: the shared key and the ciphertext.
-pub(crate) fn kem_encapsulate_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<NativeWork> {
+pub(crate) fn kem_encapsulate_job(
+    scope: &mut dyn Scope,
+    call: &CallInfo<'_>,
+) -> JsResult<NativeWork> {
     let mode = call.arg(scope, 0);
     let web = number(scope, mode) == Some(2.0);
-    let arguments = [call.arg(scope, 1), call.arg(scope, 2), call.arg(scope, 3), call.arg(scope, 4), call.arg(scope, 5)];
+    let arguments = [
+        call.arg(scope, 1),
+        call.arg(scope, 2),
+        call.arg(scope, 3),
+        call.arg(scope, 4),
+        call.arg(scope, 5),
+    ];
     let key = keys::key_from_arguments(scope, arguments, KEY_PUBLIC)?;
     Ok(Box::new(move |scope| {
         let Some(Asymmetric::Other(key)) = key.asymmetric() else {
@@ -609,10 +802,19 @@ pub(crate) fn kem_encapsulate_job(scope: &mut dyn Scope, call: &CallInfo<'_>) ->
 }
 
 /// `new KEMDecapsulateJob(mode, key..., ciphertext)`: the shared key.
-pub(crate) fn kem_decapsulate_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<NativeWork> {
+pub(crate) fn kem_decapsulate_job(
+    scope: &mut dyn Scope,
+    call: &CallInfo<'_>,
+) -> JsResult<NativeWork> {
     let mode = call.arg(scope, 0);
     let web = number(scope, mode) == Some(2.0);
-    let arguments = [call.arg(scope, 1), call.arg(scope, 2), call.arg(scope, 3), call.arg(scope, 4), call.arg(scope, 5)];
+    let arguments = [
+        call.arg(scope, 1),
+        call.arg(scope, 2),
+        call.arg(scope, 3),
+        call.arg(scope, 4),
+        call.arg(scope, 5),
+    ];
     let key = keys::key_from_arguments(scope, arguments, KEY_PRIVATE)?;
     let ciphertext = call.arg(scope, 6);
     let ciphertext = bytes(scope, ciphertext)?;
@@ -621,7 +823,11 @@ pub(crate) fn kem_decapsulate_job(scope: &mut dyn Scope, call: &CallInfo<'_>) ->
             return Err(keys::unsupported());
         };
         let shared = other_keys::decapsulate(key, &ciphertext)?;
-        if web { scope.new_array_buffer_from_vec(shared) } else { codec::make_buffer(scope, shared) }
+        if web {
+            scope.new_array_buffer_from_vec(shared)
+        } else {
+            codec::make_buffer(scope, shared)
+        }
     }))
 }
 
@@ -639,13 +845,20 @@ pub(crate) fn secret_key_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
         }
     }
     Ok(Box::new(move |scope| {
-        let data = KeyData { kind: KEY_SECRET, material: Material::Secret(random(length / 8)?) };
+        let data = KeyData {
+            kind: KEY_SECRET,
+            material: Material::Secret(random(length / 8)?),
+        };
         if kept.is_empty() {
             return keys::new_handle(scope, data);
         }
         let mut values = Vec::with_capacity(3);
         for handle in kept {
-            values.push(scope.persistent_get(handle).unwrap_or_else(|| scope.undefined()));
+            values.push(
+                scope
+                    .persistent_get(handle)
+                    .unwrap_or_else(|| scope.undefined()),
+            );
             scope.persistent_delete(handle);
         }
         let &[algorithm, usages, extractable] = values.as_slice() else {
@@ -663,22 +876,52 @@ pub(crate) fn shared_secret(private: &Asymmetric, public: &Asymmetric) -> JsResu
         errors::node_error(
             ErrorKind::Error,
             "ERR_CRYPTO_INCOMPATIBLE_KEY",
-            format!("Incompatible key types for Diffie-Hellman: {} and {}", private.type_name(), public.type_name()),
+            format!(
+                "Incompatible key types for Diffie-Hellman: {} and {}",
+                private.type_name(),
+                public.type_name()
+            ),
         )
     };
     match (private, public) {
-        (Asymmetric::Ec { curve, secret: Some(secret), .. }, Asymmetric::Ec { curve: other, point, .. }) => {
+        (
+            Asymmetric::Ec {
+                curve,
+                secret: Some(secret),
+                ..
+            },
+            Asymmetric::Ec {
+                curve: other,
+                point,
+                ..
+            },
+        ) => {
             if curve != other {
                 return Err(incompatible());
             }
             ecdh(*curve, secret, point).ok_or_else(|| {
-                errors::node_error(ErrorKind::Error, "ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY", "Public key is not valid for specified curve")
+                errors::node_error(
+                    ErrorKind::Error,
+                    "ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY",
+                    "Public key is not valid for specified curve",
+                )
             })
         }
-        (Asymmetric::X25519 { secret: Some(secret), .. }, Asymmetric::X25519 { public, .. }) => {
-            let shared = curve25519_dalek::montgomery::MontgomeryPoint(*public).mul_clamped(*secret).to_bytes();
+        (
+            Asymmetric::X25519 {
+                secret: Some(secret),
+                ..
+            },
+            Asymmetric::X25519 { public, .. },
+        ) => {
+            let shared = curve25519_dalek::montgomery::MontgomeryPoint(*public)
+                .mul_clamped(*secret)
+                .to_bytes();
             if shared.iter().all(|byte| *byte == 0) {
-                return Err(keys::ossl_error("ERR_OSSL_FAILED_DURING_DERIVATION", "error:1C80006F:Provider routines::failed during derivation"));
+                return Err(keys::ossl_error(
+                    "ERR_OSSL_FAILED_DURING_DERIVATION",
+                    "error:1C80006F:Provider routines::failed during derivation",
+                ));
             }
             Ok(shared.to_vec())
         }
@@ -701,9 +944,21 @@ pub(crate) fn ecdh(curve: Curve, secret: &[u8], point: &[u8]) -> Option<Vec<u8>>
 
 /// `new DHBitsJob(mode, publicKey..., privateKey...)`.
 pub(crate) fn dh_bits_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<NativeWork> {
-    let public = [call.arg(scope, 1), call.arg(scope, 2), call.arg(scope, 3), call.arg(scope, 4), call.arg(scope, 5)];
+    let public = [
+        call.arg(scope, 1),
+        call.arg(scope, 2),
+        call.arg(scope, 3),
+        call.arg(scope, 4),
+        call.arg(scope, 5),
+    ];
     let public = keys::key_from_arguments(scope, public, KEY_PUBLIC)?;
-    let private = [call.arg(scope, 6), call.arg(scope, 7), call.arg(scope, 8), call.arg(scope, 9), call.arg(scope, 10)];
+    let private = [
+        call.arg(scope, 6),
+        call.arg(scope, 7),
+        call.arg(scope, 8),
+        call.arg(scope, 9),
+        call.arg(scope, 10),
+    ];
     let private = keys::key_from_arguments(scope, private, KEY_PRIVATE)?;
     Ok(Box::new(move |scope| {
         let (Some(private), Some(public)) = (private.asymmetric(), public.asymmetric()) else {
@@ -717,9 +972,9 @@ pub(crate) fn dh_bits_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResul
 // The prime numbers follow.
 
 const SMALL_PRIMES: [u32; 54] = [
-    2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103,
-    107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197, 199, 211, 223,
-    227, 229, 233, 239, 241, 251,
+    2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97,
+    101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193,
+    197, 199, 211, 223, 227, 229, 233, 239, 241, 251,
 ];
 
 fn random_below(limit: &BigUint) -> BigUint {
@@ -768,13 +1023,22 @@ pub(crate) fn is_probable_prime(candidate: &BigUint, rounds: usize) -> bool {
 /// A random prime of `bits` bits; with `safe` also `(p - 1) / 2` is prime;
 /// with `add` the prime satisfies `p mod add == rem` (`rem` defaults to 1,
 /// or 3 for a safe prime).
-pub(crate) fn generate_prime(bits: u64, safe: bool, add: Option<&BigUint>, rem: Option<&BigUint>) -> Option<BigUint> {
+pub(crate) fn generate_prime(
+    bits: u64,
+    safe: bool,
+    add: Option<&BigUint>,
+    rem: Option<&BigUint>,
+) -> Option<BigUint> {
     if bits < 2 {
         return None;
     }
     let one = BigUint::from(1_u32);
     let top = &one << (bits - 1);
-    let default_rem = if safe { BigUint::from(3_u32) } else { one.clone() };
+    let default_rem = if safe {
+        BigUint::from(3_u32)
+    } else {
+        one.clone()
+    };
     loop {
         let bytes = random(num_traits::AsPrimitive::<usize>::as_(bits).div_ceil(8)).ok()?;
         let mut candidate = BigUint::from_bytes_be(&bytes) % (&one << bits);
@@ -817,11 +1081,19 @@ pub(crate) fn random_prime_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> Js
     if let Some(add) = &add
         && add.bits() > bits
     {
-        return Err(errors::node_error(ErrorKind::RangeError, "ERR_OUT_OF_RANGE", "invalid options.add"));
+        return Err(errors::node_error(
+            ErrorKind::RangeError,
+            "ERR_OUT_OF_RANGE",
+            "invalid options.add",
+        ));
     }
     Ok(Box::new(move |scope| {
-        let prime = generate_prime(bits, safe, add.as_ref(), rem.as_ref())
-            .ok_or_else(|| keys::ossl_error("ERR_OSSL_BN_BITS_TOO_SMALL", "error:0300009B:bignum routines::bits too small"))?;
+        let prime = generate_prime(bits, safe, add.as_ref(), rem.as_ref()).ok_or_else(|| {
+            keys::ossl_error(
+                "ERR_OSSL_BN_BITS_TOO_SMALL",
+                "error:0300009B:bignum routines::bits too small",
+            )
+        })?;
         scope.new_array_buffer_from_vec(prime.to_bytes_be())
     }))
 }
@@ -831,7 +1103,11 @@ pub(crate) fn check_prime_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsR
     let candidate = call.arg(scope, 1);
     let candidate = big_from_value(scope, candidate)?.unwrap_or_default();
     let checks = call.arg(scope, 2);
-    let checks = num_traits::AsPrimitive::<usize>::as_(number(scope, checks).filter(|checks| *checks > 0.0).unwrap_or(20.0));
+    let checks = num_traits::AsPrimitive::<usize>::as_(
+        number(scope, checks)
+            .filter(|checks| *checks > 0.0)
+            .unwrap_or(20.0),
+    );
     Ok(Box::new(move |scope| {
         let prime = is_probable_prime(&candidate, checks);
         Ok(scope.boolean(prime))
@@ -866,7 +1142,12 @@ fn dh_check(prime: &BigUint, generator: &BigUint) -> u32 {
     flags
 }
 
-fn dh_new(scope: &mut dyn Scope, this: Value, prime: BigUint, generator: BigUint) -> JsResult<Value> {
+fn dh_new(
+    scope: &mut dyn Scope,
+    this: Value,
+    prime: BigUint,
+    generator: BigUint,
+) -> JsResult<Value> {
     let verify = dh_check(&prime, &generator);
     let state = DhState {
         prime,
@@ -890,15 +1171,27 @@ pub(crate) fn dh_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
     let prime = match number(scope, size) {
         Some(bits) => {
             if bits < 2.0 {
-                return Err(keys::ossl_error("ERR_OSSL_BN_BITS_TOO_SMALL", "error:0300009B:bignum routines::bits too small"));
+                return Err(keys::ossl_error(
+                    "ERR_OSSL_BN_BITS_TOO_SMALL",
+                    "error:0300009B:bignum routines::bits too small",
+                ));
             }
-            generate_prime(num_traits::AsPrimitive::<u64>::as_(bits), true, None, None)
-                .ok_or_else(|| keys::ossl_error("ERR_OSSL_BN_BITS_TOO_SMALL", "error:0300009B:bignum routines::bits too small"))?
+            generate_prime(num_traits::AsPrimitive::<u64>::as_(bits), true, None, None).ok_or_else(
+                || {
+                    keys::ossl_error(
+                        "ERR_OSSL_BN_BITS_TOO_SMALL",
+                        "error:0300009B:bignum routines::bits too small",
+                    )
+                },
+            )?
         }
         None => big_from_value(scope, size)?.unwrap_or_default(),
     };
     if generator < BigUint::from(2_u32) {
-        return Err(keys::ossl_error("ERR_OSSL_DH_BAD_GENERATOR", "error:05000065:Diffie-Hellman routines::bad generator"));
+        return Err(keys::ossl_error(
+            "ERR_OSSL_DH_BAD_GENERATOR",
+            "error:05000065:Diffie-Hellman routines::bad generator",
+        ));
     }
     dh_new(scope, call.this, prime, generator)
 }
@@ -907,8 +1200,15 @@ pub(crate) fn dh_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
 pub(crate) fn dh_group_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let name = call.arg(scope, 0);
     let name = scope.to_rust_string(name)?;
-    let Some((_, hex)) = super::dh_groups::GROUPS.iter().find(|group| group.0 == name) else {
-        return Err(errors::node_error(ErrorKind::Error, "ERR_CRYPTO_UNKNOWN_DH_GROUP", "Unknown DH group"));
+    let Some((_, hex)) = super::dh_groups::GROUPS
+        .iter()
+        .find(|group| group.0 == name)
+    else {
+        return Err(errors::node_error(
+            ErrorKind::Error,
+            "ERR_CRYPTO_UNKNOWN_DH_GROUP",
+            "Unknown DH group",
+        ));
     };
     let prime = BigUint::parse_bytes(hex.as_bytes(), 16).unwrap_or_default();
     dh_new(scope, call.this, prime, BigUint::from(2_u32))
@@ -930,7 +1230,14 @@ pub(crate) fn dh_generate_keys(scope: &mut dyn Scope, call: &CallInfo<'_>) -> Js
         let private = random_below(&limit) + BigUint::from(1_u32);
         *state.private.borrow_mut() = Some(private);
     }
-    let public = state.generator.modpow(state.private.borrow().as_ref().unwrap_or(&BigUint::default()), &state.prime);
+    let public = state.generator.modpow(
+        state
+            .private
+            .borrow()
+            .as_ref()
+            .unwrap_or(&BigUint::default()),
+        &state.prime,
+    );
     *state.public.borrow_mut() = Some(public.clone());
     codec::make_buffer(scope, public.to_bytes_be())
 }
@@ -942,10 +1249,18 @@ pub(crate) fn dh_compute_secret(scope: &mut dyn Scope, call: &CallInfo<'_>) -> J
     let key = BigUint::from_bytes_be(&bytes(scope, key)?);
     let one = BigUint::from(1_u32);
     if key <= one || key >= &state.prime - &one {
-        return Err(errors::node_error(ErrorKind::Error, "ERR_CRYPTO_INVALID_KEYTYPE", "Supplied key is too small"));
+        return Err(errors::node_error(
+            ErrorKind::Error,
+            "ERR_CRYPTO_INVALID_KEYTYPE",
+            "Supplied key is too small",
+        ));
     }
     let Some(private) = state.private.borrow().clone() else {
-        return Err(errors::node_error(ErrorKind::Error, "ERR_CRYPTO_INVALID_STATE", "Not initialized"));
+        return Err(errors::node_error(
+            ErrorKind::Error,
+            "ERR_CRYPTO_INVALID_STATE",
+            "Not initialized",
+        ));
     };
     let secret = key.modpow(&private, &state.prime);
     let length = num_traits::AsPrimitive::<usize>::as_(state.prime.bits()).div_ceil(8);
@@ -966,7 +1281,11 @@ pub(crate) fn dh_get(scope: &mut dyn Scope, call: &CallInfo<'_>, which: u8) -> J
         None => Err(errors::node_error(
             ErrorKind::Error,
             "ERR_CRYPTO_INVALID_STATE",
-            if which == 2 { "No public key - did you forget to generate one?" } else { "No private key - did you forget to generate one?" },
+            if which == 2 {
+                "No public key - did you forget to generate one?"
+            } else {
+                "No private key - did you forget to generate one?"
+            },
         )),
     }
 }
@@ -1001,7 +1320,11 @@ pub(crate) fn ecdh_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
     let name = call.arg(scope, 0);
     let name = scope.to_rust_string(name)?;
     let curve = Curve::from_name(&name).ok_or_else(invalid_curve)?;
-    let state = EcdhState { curve, secret: std::cell::RefCell::new(None), point: std::cell::RefCell::new(None) };
+    let state = EcdhState {
+        curve,
+        secret: std::cell::RefCell::new(None),
+        point: std::cell::RefCell::new(None),
+    };
     scope.wrap(call.this, Rc::new(state))?;
     Ok(call.this)
 }
@@ -1022,7 +1345,11 @@ pub(crate) fn ecdh_compute_secret(scope: &mut dyn Scope, call: &CallInfo<'_>) ->
     let key = call.arg(scope, 0);
     let key = bytes(scope, key)?;
     let Some(secret) = state.secret.borrow().clone() else {
-        return Err(errors::node_error(ErrorKind::Error, "ERR_CRYPTO_INVALID_STATE", "Not initialized"));
+        return Err(errors::node_error(
+            ErrorKind::Error,
+            "ERR_CRYPTO_INVALID_STATE",
+            "Not initialized",
+        ));
     };
     match ecdh(state.curve, &secret, &key) {
         Some(shared) => codec::make_buffer(scope, shared),
@@ -1036,7 +1363,11 @@ pub(crate) fn ecdh_get_public_key(scope: &mut dyn Scope, call: &CallInfo<'_>) ->
     let form = call.arg(scope, 0);
     let form = num_traits::AsPrimitive::<u32>::as_(number(scope, form).unwrap_or(4.0));
     let Some(point) = state.point.borrow().clone() else {
-        return Err(errors::node_error(ErrorKind::Error, "ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY", "Failed to get ECDH public key"));
+        return Err(errors::node_error(
+            ErrorKind::Error,
+            "ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY",
+            "Failed to get ECDH public key",
+        ));
     };
     let out = keys::ec_point_form(state.curve, &point, form)?;
     codec::make_buffer(scope, out)
@@ -1046,7 +1377,11 @@ pub(crate) fn ecdh_get_public_key(scope: &mut dyn Scope, call: &CallInfo<'_>) ->
 pub(crate) fn ecdh_get_private_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = this_ecdh(scope, call)?;
     let Some(secret) = state.secret.borrow().clone() else {
-        return Err(errors::node_error(ErrorKind::Error, "ERR_CRYPTO_INVALID_STATE", "Failed to get ECDH private key"));
+        return Err(errors::node_error(
+            ErrorKind::Error,
+            "ERR_CRYPTO_INVALID_STATE",
+            "Failed to get ECDH private key",
+        ));
     };
     codec::make_buffer(scope, secret)
 }
@@ -1057,7 +1392,11 @@ pub(crate) fn ecdh_set_private_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -
     let key = call.arg(scope, 0);
     let key = bytes(scope, key)?;
     let Ok(Asymmetric::Ec { point, secret, .. }) = keys::ec_from_secret(state.curve, &key) else {
-        return Err(errors::node_error(ErrorKind::Error, "ERR_CRYPTO_INVALID_KEYTYPE", "Private key is not valid for specified curve."));
+        return Err(errors::node_error(
+            ErrorKind::Error,
+            "ERR_CRYPTO_INVALID_KEYTYPE",
+            "Private key is not valid for specified curve.",
+        ));
     };
     *state.secret.borrow_mut() = secret;
     *state.point.borrow_mut() = Some(point);
@@ -1099,7 +1438,10 @@ mod tests {
     use super::*;
 
     fn hex(text: &str) -> Vec<u8> {
-        (0..text.len()).step_by(2).map(|index| u8::from_str_radix(&text[index..index + 2], 16).unwrap()).collect()
+        (0..text.len())
+            .step_by(2)
+            .map(|index| u8::from_str_radix(&text[index..index + 2], 16).unwrap())
+            .collect()
     }
 
     #[test]
@@ -1110,7 +1452,9 @@ mod tests {
         let okm = hkdf("sha256", &ikm, &salt, &info, 42).unwrap();
         assert_eq!(
             okm,
-            hex("3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865")
+            hex(
+                "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865"
+            )
         );
     }
 
@@ -1121,7 +1465,9 @@ mod tests {
         scrypt::scrypt(b"", b"", &params, &mut out).unwrap();
         assert_eq!(
             out.to_vec(),
-            hex("77d6576238657b203b19ca42c18a0497f16b4844e3074ae8dfdffa3fede21442fcd0069ded0948f8326a753a0fc81f17e8d3e0fb2e0d3628cf35e20c38d18906")
+            hex(
+                "77d6576238657b203b19ca42c18a0497f16b4844e3074ae8dfdffa3fede21442fcd0069ded0948f8326a753a0fc81f17e8d3e0fb2e0d3628cf35e20c38d18906"
+            )
         );
     }
 
@@ -1139,7 +1485,10 @@ mod tests {
     fn ecdh_agrees_on_both_sides() {
         let a = generate_ec(Curve::P256).unwrap();
         let b = generate_ec(Curve::P256).unwrap();
-        assert_eq!(shared_secret(&a, &b.to_public()).unwrap(), shared_secret(&b, &a.to_public()).unwrap());
+        assert_eq!(
+            shared_secret(&a, &b.to_public()).unwrap(),
+            shared_secret(&b, &a.to_public()).unwrap()
+        );
     }
 }
 

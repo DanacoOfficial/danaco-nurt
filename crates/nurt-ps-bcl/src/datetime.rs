@@ -80,7 +80,10 @@ fn add_ticks(dt: PsDateTime, delta: i128) -> Result<PsDateTime, RuntimeError> {
     if !(0..=i128::from(MAX_TICKS)).contains(&total) {
         return Err(unrepresentable());
     }
-    Ok(PsDateTime::new(num_traits::AsPrimitive::<i64>::as_(total), dt.kind()))
+    Ok(PsDateTime::new(
+        num_traits::AsPrimitive::<i64>::as_(total),
+        dt.kind(),
+    ))
 }
 
 fn units_to_ticks(
@@ -338,7 +341,9 @@ impl Module for DateTimeModule {
                 if !(1..=12).contains(&m) {
                     return Err(arg_range("month"));
                 }
-                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(days_in_month(y, m)))))
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    days_in_month(y, m),
+                ))))
             }
             ("isleapyear", 1) => {
                 let y = to_i64(cx, &arg(args, 0))?;
@@ -375,7 +380,8 @@ impl Module for DateTimeModule {
             }
             ("fromoadate", 1) => {
                 let days = to_f64(cx, &arg(args, 0))?;
-                let ticks = oa_base() + (days * TICKS_PER_DAY as f64).round() as i64;
+                let ticks = oa_base()
+                    + num_traits::AsPrimitive::<i64>::as_((days * TICKS_PER_DAY as f64).round());
                 if !(0..=MAX_TICKS).contains(&ticks) {
                     return Err(arg_range("d"));
                 }
@@ -423,7 +429,9 @@ impl Module for DateTimeModule {
             "hour" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.hour)),
             "minute" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.minute)),
             "second" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.second)),
-            "millisecond" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.frac / TICKS_PER_MS)),
+            "millisecond" => {
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.frac / TICKS_PER_MS))
+            }
             "microsecond" => Value::Int32(((p.frac / 10) % 1000) as i32),
             "nanosecond" => Value::Int32(num_traits::AsPrimitive::<i32>::as_((p.frac % 10) * 100)),
             "ticks" => Value::Int64(dt.ticks),
@@ -844,7 +852,9 @@ impl Module for DateTimeOffsetModule {
             "hour" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.hour)),
             "minute" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.minute)),
             "second" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.second)),
-            "millisecond" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.frac / TICKS_PER_MS)),
+            "millisecond" => {
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.frac / TICKS_PER_MS))
+            }
             "ticks" => Value::Int64(d.local),
             "utcticks" => Value::Int64(d.utc()),
             "dayofweek" => enum_value("System.DayOfWeek", i128::from(p.dow)),
@@ -1110,7 +1120,9 @@ fn span_from(
             "TimeSpan overflowed because the duration is too long.",
         ));
     }
-    Ok(PsTimeSpan::from_ticks(num_traits::AsPrimitive::<i64>::as_(ticks)))
+    Ok(PsTimeSpan::from_ticks(num_traits::AsPrimitive::<i64>::as_(
+        ticks,
+    )))
 }
 
 fn span_total(

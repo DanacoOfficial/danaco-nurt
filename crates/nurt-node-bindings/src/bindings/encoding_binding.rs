@@ -87,7 +87,9 @@ fn encode_into(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let input = call.arg(scope, 0);
     let units = units(scope, input)?;
     let destination = call.arg(scope, 1);
-    let room = scope.view_info(destination).map_or(0, |info| info.byte_length);
+    let room = scope
+        .view_info(destination)
+        .map_or(0, |info| info.byte_length);
     let (bytes, read) = encode_prefix(&units, room);
     let written = bytes.len();
     scope.with_bytes(destination, &mut |target: &mut [u8]| {
@@ -103,8 +105,8 @@ fn encode_into(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
             if let Some((read_slot, rest)) = slots.split_first_chunk_mut::<4>()
                 && let Some(written_slot) = rest.first_chunk_mut::<4>()
             {
-                *read_slot = (read as u32).to_ne_bytes();
-                *written_slot = (written as u32).to_ne_bytes();
+                *read_slot = num_traits::AsPrimitive::<u32>::as_(read).to_ne_bytes();
+                *written_slot = num_traits::AsPrimitive::<u32>::as_(written).to_ne_bytes();
             }
         });
     }
@@ -160,8 +162,14 @@ mod tests {
         let units: Vec<u16> = "a€\u{1F600}".encode_utf16().collect();
         assert_eq!(encode_prefix(&units, 3), (b"a".to_vec(), 1));
         assert_eq!(encode_prefix(&units, 4), ("a€".as_bytes().to_vec(), 2));
-        assert_eq!(encode_prefix(&units, 8), ("a€\u{1F600}".as_bytes().to_vec(), 4));
-        assert_eq!(encode_prefix(&[0xdc00], 3), ("\u{fffd}".as_bytes().to_vec(), 1));
+        assert_eq!(
+            encode_prefix(&units, 8),
+            ("a€\u{1F600}".as_bytes().to_vec(), 4)
+        );
+        assert_eq!(
+            encode_prefix(&[0xdc00], 3),
+            ("\u{fffd}".as_bytes().to_vec(), 1)
+        );
     }
 }
 

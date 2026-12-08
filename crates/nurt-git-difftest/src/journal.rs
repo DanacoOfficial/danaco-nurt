@@ -427,7 +427,9 @@ impl RecordingTx<'_> {
         if let Some(parent) = path.parent() {
             self.create_parents(parent).map_err(io_to_error(parent))?;
         }
-        let staged = self.staged.remove(&(position as u32));
+        let staged = self
+            .staged
+            .remove(&num_traits::AsPrimitive::<u32>::as_(position));
         let record = self.record(position)?;
         let destination = record.destination.as_ref().map(|(to, _)| to.clone());
         let before = &record.before;
@@ -1385,8 +1387,11 @@ mod tests {
         }
         tx.preserve(&targets).unwrap();
         for index in 0..targets.len() {
-            tx.apply(TargetIndex(num_traits::AsPrimitive::<u32>::as_(index)), Mutation::Remove)
-                .unwrap();
+            tx.apply(
+                TargetIndex(num_traits::AsPrimitive::<u32>::as_(index)),
+                Mutation::Remove,
+            )
+            .unwrap();
         }
         tx.commit().unwrap();
         assert!(!work.join("tree").exists());

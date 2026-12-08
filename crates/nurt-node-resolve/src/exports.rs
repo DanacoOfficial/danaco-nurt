@@ -114,7 +114,7 @@ fn is_invalid_segment(segment: &str, empty_counts: bool) -> bool {
                 char::from(*low).to_digit(16),
             )
         {
-            decoded.push((high * 16 + low) as u8);
+            decoded.push(num_traits::AsPrimitive::<u8>::as_(high * 16 + low));
             index += 3;
             continue;
         }

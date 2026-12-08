@@ -234,7 +234,7 @@ impl Module for IpModule {
             [array @ Value::Array(_)] => ip_value(address_from_bytes(&to_bytes(cx, array)?)?),
             [single] => {
                 let number = crate::util::to_i64(cx, single)?;
-                let octets = (number as u32).to_le_bytes();
+                let octets = num_traits::AsPrimitive::<u32>::as_(number).to_le_bytes();
                 ip_value(IpAddr::V4(Ipv4Addr::from(octets)))
             }
             _ => Err(no_ctor(&ty.name)),
