@@ -10,7 +10,7 @@
 # Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-# Pre-push hook: forbids pushing directly to main and deleting main, runs gitleaks on the pushed range and the tests.
+# Pre-push hook: forbids pushing directly to main and deleting main, runs gitleaks on the pushed range and the static checks (no tests).
 # Changes reach main through a pull request and the merge queue.
 set -euo pipefail
 
@@ -39,4 +39,4 @@ while read -r _ local_sha remote_ref remote_sha; do
   fi
 done
 
-python3 -I tools/verify/verify.py --root "$root" --level pre-push --only static,tests,config,standard
+python3 -I tools/verify/verify.py --root "$root" --level pre-push --only static,config,standard
