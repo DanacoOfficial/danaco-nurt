@@ -42,6 +42,12 @@ const DEFAULT_KEY: &[u8] = b"danaco-nurt-securestring-default";
 
 /// Registers the cmdlets of the module.
 pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
+    register_convertto_securestring(registry, platform);
+    register_get_executionpolicy(registry, platform);
+}
+
+/// Performs the step of `register` that covers `ConvertTo-SecureString`.
+fn register_convertto_securestring(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "ConvertTo-SecureString",
         MODULE_SECURITY,
@@ -77,7 +83,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), from_secure_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Get-ExecutionPolicy`.
+fn register_get_executionpolicy(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-ExecutionPolicy",
         MODULE_SECURITY,
@@ -142,7 +151,9 @@ fn key_bytes(value: Option<Value>) -> Result<Vec<u8>, RuntimeError> {
     let mut bytes = Vec::new();
     for item in crate::values::items_of(&value) {
         match crate::values::num_i64(&item) {
-            Some(number) if (0..=255).contains(&number) => bytes.push(num_traits::AsPrimitive::<u8>::as_(number)),
+            Some(number) if (0..=255).contains(&number) => {
+                bytes.push(num_traits::AsPrimitive::<u8>::as_(number))
+            }
             _ => {
                 return Err(RuntimeError::argument(
                     "Cannot convert the key to bytes: every element must be a number from 0 to 255.",

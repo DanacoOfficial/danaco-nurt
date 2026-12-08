@@ -32,6 +32,15 @@ const NET_MODULE: &str = "NetTCPIP";
 
 /// Registers the cmdlets of the module.
 pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
+    register_get_computerinfo(registry, platform);
+    register_stop_computer(registry, platform);
+    register_set_timezone(registry, platform);
+    register_set_clipboard(registry, platform);
+    register_resolve_dnsname(registry, platform);
+}
+
+/// Performs the step of `register` that covers `Get-ComputerInfo`.
+fn register_get_computerinfo(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-ComputerInfo",
         MODULE,
@@ -59,7 +68,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), restart_computer_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Stop-Computer`.
+fn register_stop_computer(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Stop-Computer",
         MODULE,
@@ -89,7 +101,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), get_time_zone_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Set-TimeZone`.
+fn register_set_timezone(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Set-TimeZone",
         MODULE,
@@ -123,7 +138,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), clipboard_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Set-Clipboard`.
+fn register_set_clipboard(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Set-Clipboard",
         MODULE,
@@ -159,7 +177,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), test_connection_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Resolve-DnsName`.
+fn register_resolve_dnsname(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Resolve-DnsName",
         NET_MODULE,
@@ -232,7 +253,9 @@ fn computer_info_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) 
         ("CsUserName".to_owned(), text_or_null(&record, "user")),
         (
             "CsNumberOfLogicalProcessors".to_owned(),
-            Value::Int32(num_traits::AsPrimitive::<i32>::as_(ji64(&record, "cpus").unwrap_or(0))),
+            Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                ji64(&record, "cpus").unwrap_or(0),
+            )),
         ),
         (
             "CsTotalPhysicalMemory".to_owned(),
@@ -248,7 +271,9 @@ fn computer_info_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) 
         (
             "OsFreePhysicalMemory".to_owned(),
             match free {
-                Some(bytes) => Value::UInt64(num_traits::AsPrimitive::<u64>::as_(bytes.max(0) / 1024)),
+                Some(bytes) => {
+                    Value::UInt64(num_traits::AsPrimitive::<u64>::as_(bytes.max(0) / 1024))
+                }
                 None => Value::Null,
             },
         ),
@@ -401,14 +426,19 @@ fn test_connection_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args
                     "System.Object",
                 ],
                 vec![
-                    ("Ping", Value::Int32(num_traits::AsPrimitive::<i32>::as_(index) + 1)),
+                    (
+                        "Ping",
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(index) + 1),
+                    ),
                     ("Source", Value::from(source.as_str())),
                     ("Destination", Value::from(target.as_str())),
                     ("Address", Value::from(address.as_str())),
                     (
                         "Latency",
                         match (ok, latency) {
-                            (true, Some(ms)) => Value::Int64(num_traits::AsPrimitive::<i64>::as_(ms.round())),
+                            (true, Some(ms)) => {
+                                Value::Int64(num_traits::AsPrimitive::<i64>::as_(ms.round()))
+                            }
                             _ => Value::Int64(0),
                         },
                     ),
@@ -488,7 +518,10 @@ fn resolve_dns_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) ->
                     Value::from(jstr(&record, "name").unwrap_or_else(|| name.clone())),
                 ),
                 ("Type", Value::from(record_type)),
-                ("TTL", Value::Int32(num_traits::AsPrimitive::<i32>::as_(ttl_seconds))),
+                (
+                    "TTL",
+                    Value::Int32(num_traits::AsPrimitive::<i32>::as_(ttl_seconds)),
+                ),
                 ("Section", Value::from("Answer")),
             ];
             properties.extend(extra);
@@ -549,7 +582,10 @@ fn test_net_connection_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &
                         &["System.Net.NetworkInformation.PingReply", "System.Object"],
                         vec![
                             ("Status", Value::from("Success")),
-                            ("RoundtripTime", Value::Int64(num_traits::AsPrimitive::<i64>::as_(ms.round()))),
+                            (
+                                "RoundtripTime",
+                                Value::Int64(num_traits::AsPrimitive::<i64>::as_(ms.round())),
+                            ),
                         ],
                     ),
                     None => Value::Null,
