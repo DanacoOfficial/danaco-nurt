@@ -8,7 +8,7 @@ commands: [list, find, read, write, search, copy, move, remove, create, rename, 
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/powershell-migration.md -->
-<!-- Responsibility:   Documents powershell-migration. -->
+<!-- Responsibility:   Guide: habits from PowerShell and how Nurt corrects, translates or rejects them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-05 -->

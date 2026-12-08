@@ -3,7 +3,7 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/cookbook/README.md -->
-<!-- Responsibility:   Documents Cookbook. -->
+<!-- Responsibility:   Index of the cookbook: recipes by category, each with a problem, a program and the expected result. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-05 -->

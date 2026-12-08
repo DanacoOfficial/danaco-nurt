@@ -7,7 +7,7 @@ order: 4
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/site/language.md -->
-<!-- Responsibility:   Documents Language. -->
+<!-- Responsibility:   Summary of the rules of the Nurt language that the documentation uses: programs, pipelines and values. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-05 -->

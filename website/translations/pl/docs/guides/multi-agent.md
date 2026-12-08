@@ -8,7 +8,7 @@ commands: [read, info, write, replace, edit, set, history, undo]
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/multi-agent.md -->
-<!-- Responsibility:   Documents multi-agent. -->
+<!-- Responsibility:   Guide: several agents or sessions changing the same files without overwriting each other. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-05 -->

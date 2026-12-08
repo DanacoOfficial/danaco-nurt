@@ -8,7 +8,7 @@ commands: [find, filter, select, count, summarize, group, first, sort, run, sear
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/large-results.md -->
-<!-- Responsibility:   Documents large-results. -->
+<!-- Responsibility:   Guide: keeping large results small with paging, field selection, counting, summaries and saved output. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.5, 2026-11-30 -->

@@ -8,7 +8,7 @@ commands: [read, lines, search, replace, insert, edit, remove, write, assert]
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/text-editing.md -->
-<!-- Responsibility:   Documents text-editing. -->
+<!-- Responsibility:   Guide: reading, searching, replacing, inserting and removing text in files. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.5, 2026-11-30 -->

@@ -7,7 +7,7 @@ title: Git
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/cookbook/git.md -->
-<!-- Responsibility:   Documents Git. -->
+<!-- Responsibility:   Cookbook recipes for git: status, history, branches and commits with the `git.*` commands. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.5, 2026-11-30 -->

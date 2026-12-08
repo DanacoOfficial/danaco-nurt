@@ -8,7 +8,7 @@ commands: [run, jobs, stop, retry, assert, sleep]
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/running-programs.md -->
-<!-- Responsibility:   Documents running-programs. -->
+<!-- Responsibility:   Guide: running external programs, waiting for them, reading their output and recording their changes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-05 -->

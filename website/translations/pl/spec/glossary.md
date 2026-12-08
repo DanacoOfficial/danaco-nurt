@@ -3,7 +3,7 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           spec/glossary.md -->
-<!-- Responsibility:   Documents Glossary. -->
+<!-- Responsibility:   Glossary of the terms with a fixed meaning in the specification and the documentation; each term is defined only here. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-05 -->

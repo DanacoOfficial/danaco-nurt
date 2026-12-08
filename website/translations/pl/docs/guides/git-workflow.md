@@ -8,7 +8,7 @@ commands: [git.status, git.diff, git.log, git.stage, git.commit, git.review, git
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/git-workflow.md -->
-<!-- Responsibility:   Documents git-workflow. -->
+<!-- Responsibility:   Guide: working with git repositories through the built-in git.* commands. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-05 -->
