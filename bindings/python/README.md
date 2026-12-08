@@ -3,10 +3,10 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           bindings/python/README.md -->
-<!-- Responsibility:   Documents nurt. -->
+<!-- Responsibility:   Package page of the Python binding of Danaco Nurt: installation and use of the client. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt

@@ -1,0 +1,7 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ echo one !#
+echo one echo one 
+bash-5.3$ echo x !# y
+echo x echo x  y
+bash-5.3$ exit

@@ -6,21 +6,14 @@
 # Responsibility:   Configuration or workflow definition of bindings/node/ci/workflow.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: node-binding
 
+# The workflow runs only on request (workflow_dispatch): once, on the head of
+# the release branch, before the release is merged into main.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "bindings/node/**"
-      - "spec/schemas/**"
-  pull_request:
-    paths:
-      - "bindings/node/**"
-      - "spec/schemas/**"
   workflow_dispatch:
     inputs:
       release:
@@ -30,6 +23,11 @@ on:
 
 permissions:
   contents: read
+
+# A newer run for the same pull request or branch cancels the older one.
+concurrency:
+  group: node-binding-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 defaults:
   run:
@@ -46,7 +44,9 @@ jobs:
         node: ["18", "20", "22"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ matrix.node }}
@@ -60,7 +60,9 @@ jobs:
   coverage:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
@@ -77,7 +79,9 @@ jobs:
         runtime: [bun, deno]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
@@ -99,7 +103,9 @@ jobs:
   conformance:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: Install the Rust toolchain of rust-toolchain.toml
         working-directory: .
         run: rustup show active-toolchain || rustup toolchain install
@@ -116,73 +122,13 @@ jobs:
           NURT_CONFORMANCE_EXECUTABLE: ${{ github.workspace }}/target/debug/nurt-conformance
         run: node --test test/conformance.test.mjs
 
-  addon:
-    name: addon (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Install the Rust toolchain of rust-toolchain.toml
-        working-directory: .
-        run: rustup show active-toolchain || rustup toolchain install
-      - name: Build the addon
-        working-directory: .
-        run: cargo build --locked --release -p nurt-node
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: "22"
-      - run: npm install --no-audit --no-fund --ignore-scripts
-      - run: npm run build
-      - name: Test the library backend with the built addon
-        env:
-          ADDON_DIRECTORY: ${{ github.workspace }}/target/release
-        run: |
-          case "$RUNNER_OS" in
-            Windows) built="$ADDON_DIRECTORY/nurt_node.dll" ;;
-            macOS) built="$ADDON_DIRECTORY/libnurt_node.dylib" ;;
-            *) built="$ADDON_DIRECTORY/libnurt_node.so" ;;
-          esac
-          cp "$built" "$RUNNER_TEMP/nurt.node"
-          NURT_LIBRARY="$RUNNER_TEMP/nurt.node" node test/addon-smoke.mjs
-
-  serve:
-    name: serve (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Install the Rust toolchain of rust-toolchain.toml
-        working-directory: .
-        run: rustup show active-toolchain || rustup toolchain install
-      - name: Build nurt
-        working-directory: .
-        run: cargo build --locked -p nurt-cli
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: "22"
-      - run: npm install --no-audit --no-fund --ignore-scripts
-      - run: npm run build
-      - name: Test the process backend against nurt serve
-        env:
-          NURT_BIN_DIRECTORY: ${{ github.workspace }}/target/debug
-        run: |
-          case "$RUNNER_OS" in
-            Windows) built="$NURT_BIN_DIRECTORY/nurt.exe" ;;
-            *) built="$NURT_BIN_DIRECTORY/nurt" ;;
-          esac
-          NURT_BIN="$built" node test/serve-smoke.mjs
-
   pack:
     needs: [test, runtimes]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"

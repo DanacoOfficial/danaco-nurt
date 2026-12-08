@@ -6,7 +6,7 @@
 // Responsibility:   Default detection of conflicts and the checks before the first change, with an effect that declares its targets without an expected state.
 // Dependencies:     nurt_contracts, nurt_exec, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Default detection of conflicts and the checks before the first change,

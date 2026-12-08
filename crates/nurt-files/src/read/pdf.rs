@@ -6,7 +6,7 @@
 // Responsibility:   Text and metadata of PDF documents.
 // Dependencies:     nurt_contracts, pdf_extract
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text and metadata of PDF documents.
@@ -404,7 +404,7 @@ fn tidy(text: &str) -> String {
     let first = lines.iter().position(|line| !line.is_empty());
     let last = lines.iter().rposition(|line| !line.is_empty());
     match (first, last) {
-        (Some(first), Some(last)) => lines[first..=last].join("\n"),
+        (Some(first), Some(last)) => lines.get(first..=last).unwrap_or_default().join("\n"),
         _ => String::new(),
     }
 }
@@ -505,7 +505,11 @@ impl LayoutOutput {
         let mut rows: Vec<Vec<Glyph>> = Vec::new();
         for glyph in self.glyphs {
             match rows.last_mut() {
-                Some(row) if (row[0].y - glyph.y).abs() <= row[0].size * ROW_TOLERANCE => {
+                Some(row)
+                    if row.first().is_some_and(|head| {
+                        (head.y - glyph.y).abs() <= head.size * ROW_TOLERANCE
+                    }) =>
+                {
                     row.push(glyph);
                 }
                 _ => rows.push(vec![glyph]),
@@ -515,7 +519,9 @@ impl LayoutOutput {
         let mut previous: Option<(f64, f64)> = None;
         for mut row in rows {
             row.sort_by(|a, b| a.x.total_cmp(&b.x));
-            let (baseline, size) = (row[0].y, row[0].size);
+            let Some((baseline, size)) = row.first().map(|head| (head.y, head.size)) else {
+                continue;
+            };
             if let Some((previous_baseline, previous_size)) = previous {
                 text.push('\n');
                 if previous_baseline - baseline > previous_size * PARAGRAPH_GAP {
@@ -546,9 +552,11 @@ fn layout_row(row: &[Glyph], left: f64, cell: f64) -> String {
     for glyph in row {
         let starts_word = previous_end.is_none_or(|end| glyph.x - end > glyph.size * WORD_GAP);
         if starts_word {
-            let target = ((glyph.x - left) / cell)
-                .round()
-                .clamp(0.0, MAX_LAYOUT_COLUMNS) as usize;
+            let target = num_traits::AsPrimitive::<usize>::as_(
+                ((glyph.x - left) / cell)
+                    .round()
+                    .clamp(0.0, MAX_LAYOUT_COLUMNS),
+            );
             if target > column {
                 line.extend(std::iter::repeat_n(' ', target - column));
                 column = target;
@@ -627,7 +635,7 @@ mod tests {
                         .iter()
                         .position(|(letter, _)| *letter == ch)
                         .unwrap();
-                    FIRST_POLISH_CODE + index as u8
+                    FIRST_POLISH_CODE + num_traits::AsPrimitive::<u8>::as_(index)
                 }
             })
             .collect()
@@ -678,7 +686,10 @@ mod tests {
         }
         let mut tree = Dictionary::new();
         tree.set("Type", name("Pages"));
-        tree.set("Count", Object::Integer(kids.len() as i64));
+        tree.set(
+            "Count",
+            Object::Integer(num_traits::AsPrimitive::<i64>::as_(kids.len())),
+        );
         tree.set("Kids", Object::Array(kids));
         tree.set("Resources", Object::Dictionary(resources));
         tree.set(
@@ -887,7 +898,7 @@ mod tests {
                 }
                 Ok(document) => {
                     for page in 1..=document.page_count() {
-                        let _ = document.page_text(page, PdfTextMode::Text);
+                        document.page_text(page, PdfTextMode::Text).ok();
                     }
                 }
             }

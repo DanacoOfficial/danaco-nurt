@@ -6,7 +6,7 @@
 // Responsibility:   File system events (inotify, FSEvents, `ReadDirectoryChangesW`) that narrow the scan after a run to the touched paths.
 // Dependencies:     notify, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system events (inotify, FSEvents, `ReadDirectoryChangesW`) that
@@ -54,6 +54,10 @@ const BARRIER_STALE: Duration = Duration::from_secs(24 * 60 * 60);
 /// of a run does not grow with their number.
 const BARRIER_SWEEP_MAX: usize = 64;
 
+/// How many times the creation of a barrier directory is tried when another
+/// watch removes the private directory in the meantime.
+const BARRIER_CREATE_TRIES: usize = 8;
+
 /// Distinguishes the barrier directories of one process.
 static BARRIER_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
@@ -65,6 +69,11 @@ struct EventLog {
     lost: bool,
     /// Name of the barrier file; events of this path are not changes.
     barrier: OsString,
+    /// Barrier directory, as created and as resolved by the system: events
+    /// below it are not changes. FSEvents of macOS reports the creation of
+    /// the directory itself, under its resolved path (`/private/var/...` for
+    /// `/var/...`).
+    barrier_dirs: Vec<PathBuf>,
     /// Whether an event of the barrier file arrived.
     barrier_seen: bool,
 }
@@ -79,7 +88,7 @@ impl EventLog {
                 for path in event.paths {
                     if path.file_name() == Some(self.barrier.as_os_str()) {
                         self.barrier_seen = true;
-                    } else {
+                    } else if !self.barrier_dirs.iter().any(|dir| path.starts_with(dir)) {
                         self.touched.insert(path);
                     }
                 }
@@ -119,11 +128,11 @@ fn private_to_process(meta: &fs::Metadata) -> bool {
     meta.is_dir()
 }
 
-/// Private directory of the account that holds the barrier directories,
+/// Private directory below `base` that holds the barrier directories,
 /// created when it is missing; `None` when it cannot be created or when the
 /// name is taken by a link, a file or a directory of another account.
-fn barrier_parent() -> Option<PathBuf> {
-    let parent = std::env::temp_dir().join(BARRIER_PARENT);
+fn barrier_parent(base: &std::path::Path) -> Option<PathBuf> {
+    let parent = base.join(BARRIER_PARENT);
     match create_private_dir(&parent) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
@@ -181,23 +190,39 @@ impl BarrierDir {
     /// the temporary directory of the system, after removing the remainders
     /// of processes that ended without removing theirs.
     fn create() -> Option<Self> {
-        let parent = barrier_parent()?;
-        let now = SystemTime::now();
-        sweep_stale(&parent, now);
-        let nanos = now
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |after| after.as_nanos());
-        let unique = format!(
-            "{BARRIER_PREFIX}-{}-{}-{nanos}",
-            std::process::id(),
-            BARRIER_SEQUENCE.fetch_add(1, Ordering::Relaxed),
-        );
-        let path = parent.join(&unique);
-        create_private_dir(&path).ok()?;
-        Some(Self {
-            path,
-            file: OsString::from(format!("{unique}.mark")),
-        })
+        Self::create_in(&std::env::temp_dir())
+    }
+
+    /// Creates a new directory in the private directory below `base`. The last
+    /// barrier directory that ends takes the private directory with it, so it
+    /// can be created again while another watch removes it; the creation is
+    /// tried again then.
+    fn create_in(base: &std::path::Path) -> Option<Self> {
+        for _ in 0..BARRIER_CREATE_TRIES {
+            let parent = barrier_parent(base)?;
+            let now = SystemTime::now();
+            sweep_stale(&parent, now);
+            let nanos = now
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |after| after.as_nanos());
+            let unique = format!(
+                "{BARRIER_PREFIX}-{}-{}-{nanos}",
+                std::process::id(),
+                BARRIER_SEQUENCE.fetch_add(1, Ordering::Relaxed),
+            );
+            let path = parent.join(&unique);
+            match create_private_dir(&path) {
+                Ok(()) => {
+                    return Some(Self {
+                        path,
+                        file: OsString::from(format!("{unique}.mark")),
+                    });
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(_) => return None,
+            }
+        }
+        None
     }
 
     /// Writes the barrier file, which the watcher reports after every event
@@ -209,7 +234,13 @@ impl BarrierDir {
 
 impl Drop for BarrierDir {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
+        fs::remove_dir_all(&self.path).ok();
+        // The private directory goes with the last barrier directory: a run
+        // leaves nothing in the temporary directory. `remove_dir` fails while
+        // another watch still has a directory in it, and that is intended.
+        if let Some(parent) = self.path.parent() {
+            fs::remove_dir(parent).ok();
+        }
     }
 }
 
@@ -236,8 +267,15 @@ impl EventWatch {
     /// tells [`EventWatch::finish`] that delivery is complete.
     pub(super) fn start(roots: &[AbsPath]) -> Option<Self> {
         let barrier = BarrierDir::create()?;
+        let mut barrier_dirs = vec![barrier.path.clone()];
+        barrier_dirs.extend(
+            fs::canonicalize(&barrier.path)
+                .ok()
+                .filter(|resolved| *resolved != barrier.path),
+        );
         let log = Arc::new(Mutex::new(EventLog {
             barrier: barrier.file.clone(),
+            barrier_dirs,
             ..EventLog::default()
         }));
         let sink = Arc::clone(&log);
@@ -319,77 +357,8 @@ impl EventWatch {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn root(dir: &tempfile::TempDir) -> AbsPath {
-        AbsPath::new(dir.path().to_owned()).expect("an absolute path")
-    }
-
-    #[test]
-    fn delivery_is_confirmed_and_the_barrier_is_not_a_change() {
-        let dir = tempfile::tempdir().unwrap();
-        let watch = EventWatch::start(&[root(&dir)]).expect("the watch starts");
-        let barrier = watch.barrier_dir().to_owned();
-        assert!(barrier.is_dir());
-        fs::write(dir.path().join("changed.txt"), "x").unwrap();
-        let touched = watch.finish().expect("events are delivered");
-        assert!(touched.iter().any(|path| path.ends_with("changed.txt")));
-        assert!(
-            !touched
-                .iter()
-                .any(|path| path.to_string_lossy().contains(BARRIER_PREFIX))
-        );
-        assert!(!barrier.exists());
-    }
-
-    #[test]
-    fn the_barrier_directory_is_removed_when_the_watch_is_dropped() {
-        let dir = tempfile::tempdir().unwrap();
-        let watch = EventWatch::start(&[root(&dir)]).expect("the watch starts");
-        let barrier = watch.barrier_dir().to_owned();
-        drop(watch);
-        assert!(!barrier.exists());
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_stale_barrier_directory_is_removed_and_a_recent_one_is_kept() {
-        let parent = tempfile::tempdir().unwrap();
-        let stale = parent.path().join(format!("{BARRIER_PREFIX}-1-0-0"));
-        let recent = parent.path().join(format!("{BARRIER_PREFIX}-2-0-0"));
-        let other = parent.path().join("other");
-        for dir in [&stale, &recent, &other] {
-            fs::create_dir(dir).unwrap();
-        }
-        let later = SystemTime::now() + BARRIER_STALE + Duration::from_secs(60);
-        fs::File::open(&recent)
-            .unwrap()
-            .set_modified(later)
-            .unwrap();
-        sweep_stale(parent.path(), later);
-        assert!(!stale.exists());
-        assert!(recent.exists());
-        assert!(other.exists());
-    }
-
-    #[test]
-    fn the_barrier_directories_lie_in_the_private_directory_of_the_account() {
-        let dir = tempfile::tempdir().unwrap();
-        let watch = EventWatch::start(&[root(&dir)]).expect("the watch starts");
-        let parent = watch.barrier_dir().parent().unwrap().to_owned();
-        assert_eq!(parent, std::env::temp_dir().join(BARRIER_PARENT));
-        assert!(private_to_process(&fs::symlink_metadata(&parent).unwrap()));
-    }
-
-    #[test]
-    fn events_without_the_barrier_are_not_trusted() {
-        let dir = tempfile::tempdir().unwrap();
-        let watch = EventWatch::start(&[root(&dir)]).expect("the watch starts");
-        fs::remove_dir_all(watch.barrier_dir()).unwrap();
-        assert_eq!(watch.finish(), None);
-    }
-}
+#[path = "tests/watch_events.rs"]
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

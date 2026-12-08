@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/create.md -->
+<!-- Responsibility:   Documents create.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # create
 
@@ -53,7 +60,7 @@ komunikat wskazuje potoki nazwane systemu, czyli obiekty przestrzeni nazw
 wymaga `privilege: elevated`; bez tego system odmawia z błędem `E_PRIVILEGE`.
 Dokładny `mode` jest ustawiany przez `/proc/self/fd` w systemie Linux; bez
 `/proc` polecenie kończy się niepowodzeniem i usuwa nowy węzeł. Oba rodzaje są
-zapisywane w dzienniku jako utworzone pliki, a `undo` je usuwa. `info` i `list`
+zapisywane w koszu jako utworzone pliki, a `undo` je usuwa. `info` i `list`
 zgłaszają taki wpis z typem `fifo` lub `device`; węzeł urządzenia zgłasza także
 `major` i `minor`. Parametrów `kind`, `major`, `minor` i `mode` nie można
 łączyć z innymi typami, a `temporary` nie można łączyć z `fifo` ani `device`.
@@ -140,3 +147,7 @@ create "/home/user/tmp" type: file temporary: true
 ## Powiązane {#related}
 
 `write`, `copy`, `move`, `remove`, `attributes`, `list`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

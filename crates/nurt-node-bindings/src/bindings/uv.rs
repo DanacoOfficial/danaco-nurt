@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('uv') binding: error names, messages and codes.
 // Dependencies:     nurt_js, crate::uv, crate::errors, crate::environment
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `uv` binding.
@@ -44,7 +44,7 @@ fn error_code(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<i32> {
     if number < f64::from(i32::MIN) {
         return Err(errors::out_of_range("err", ">= -2147483648", &format!("{number}")));
     }
-    Ok(number as i32)
+    Ok(num_traits::AsPrimitive::<i32>::as_(number))
 }
 
 fn errname(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {

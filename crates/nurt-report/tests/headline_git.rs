@@ -6,7 +6,7 @@
 // Responsibility:   First line of the result of a repository operation and of a review.
 // Dependencies:     nurt_contracts, nurt_report
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! First line of the result of a repository operation and of a review: a

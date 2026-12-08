@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/node/src/native.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { accessSync, constants, statSync } from "node:fs";
@@ -231,7 +231,7 @@ export class NativeChannel implements Channel {
 
   terminate(error: NurtError): void {
     this.#closed = true;
-    for (const running of [...this.#running]) {
+    for (const running of Array.from(this.#running)) {
       running.reject(error);
       running.cancel();
     }

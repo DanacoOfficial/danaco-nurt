@@ -7,6 +7,13 @@ since: 0.1.6
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/directory.find.md -->
+<!-- Responsibility:   Documents directory.find.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # directory.find
 
@@ -57,7 +64,7 @@ Połączenie opisują `server`, `tls`, `auth`, `bind_user`, `bind_password`, `ve
 | `tls` | `enum(ldaps\|starttls\|none)` | `ldaps` | Zabezpieczenie transportu: TLS od pierwszego bajtu, przejście przez StartTLS albo brak; hasło jest wysyłane tylko przez TLS. |
 | `auth` | `enum(auto\|simple\|kerberos\|ntlm)` | `auto` | Uwierzytelnienie; auto używa Kerberos bez hasła i prostego wiązania z hasłem. |
 | `bind_user` | `text` | brak | Nazwa wiążąca dla uwierzytelnienia prostego i NTLM, nazwa wyróżniona lub user@domain; NURT_DIRECTORY_USER, gdy pominięte. |
-| `bind_password` | `text` | brak | Hasło wiązania; maskowane w dzienniku i raporcie; NURT_DIRECTORY_PASSWORD, gdy pominięte. |
+| `bind_password` | `text` | brak | Hasło wiązania; maskowane w koszu i raporcie; NURT_DIRECTORY_PASSWORD, gdy pominięte. |
 | `verify_tls` | `bool` | `true` | Weryfikuje certyfikat TLS serwera. |
 | `context` | `text` | brak | Kontekst nazw (nazwa bazowa domeny), od którego zaczyna się wyszukiwanie; domyślny kontekst nazw serwera, gdy pominięte. |
 
@@ -133,3 +140,7 @@ directory.find kind: computer filter: "(operatingSystem=Windows Server*)" server
 ## Uwagi {#notes}
 
 `directory.find` obsługuje przede wszystkim Active Directory: filtry rodzajów używają `objectCategory`, a `state` używa `userAccountControl`, `lockoutTime`, `pwdLastSet`, `accountExpires` i `lastLogonTimestamp`. Na innym serwerze LDAP polecenia działają z atrybutami, które serwer posiada; `filter` i `properties` sięgają do każdego z nich. `lastLogonTimestamp` jest replikowany z opóźnieniem do czternastu dni, więc `inactive` jest miarą zgrubną.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -7,12 +7,12 @@
 # Responsibility:   Tests for SemVer comparison, range matching and version resolution.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.8, 2026-11-28
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Tests for SemVer comparison, range matching and version resolution.
 
-set -uo pipefail
+set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=harness.sh
 source "$here/harness.sh"
@@ -23,7 +23,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 check_cmp() {
-  assert_eq "semver_cmp $1 $2" "$3" "$(semver_cmp "$1" "$2")"
+  substitution_1=$(semver_cmp "$1" "$2")
+  assert_eq "semver_cmp $1 $2" "$3" "${substitution_1}"
 }
 
 check_cmp 1.2.3 1.2.3 0
@@ -109,12 +110,18 @@ cat >"$work/releases.json" <<'JSON'
 JSON
 
 extract_versions "$work/releases.json" >"$work/versions.txt"
-assert_eq 'extracts SemVer tags only' 7 "$(wc -l <"$work/versions.txt" | tr -d ' ')"
-assert_eq 'select latest ignores pre-releases' 2.0.0 "$(select_version "$work/versions.txt" latest)"
-assert_eq 'select caret range' 1.10.0 "$(select_version "$work/versions.txt" '^1.2.0')"
-assert_eq 'select tilde range' 1.2.10 "$(select_version "$work/versions.txt" '~1.2.0')"
-assert_eq 'select partial version' 1.10.0 "$(select_version "$work/versions.txt" 1)"
-assert_eq 'select bounded range' 1.9.4 "$(select_version "$work/versions.txt" '>=1.3.0 <1.10.0')"
+substitution_2=$(wc -l <"$work/versions.txt" | tr -d ' ')
+assert_eq 'extracts SemVer tags only' 7 "${substitution_2}"
+substitution_3=$(select_version "$work/versions.txt" latest)
+assert_eq 'select latest ignores pre-releases' 2.0.0 "${substitution_3}"
+substitution_4=$(select_version "$work/versions.txt" '^1.2.0')
+assert_eq 'select caret range' 1.10.0 "${substitution_4}"
+substitution_5=$(select_version "$work/versions.txt" '~1.2.0')
+assert_eq 'select tilde range' 1.2.10 "${substitution_5}"
+substitution_6=$(select_version "$work/versions.txt" 1)
+assert_eq 'select partial version' 1.10.0 "${substitution_6}"
+substitution_7=$(select_version "$work/versions.txt" '>=1.3.0 <1.10.0')
+assert_eq 'select bounded range' 1.9.4 "${substitution_7}"
 assert_fails 'select fails without a match' select_version "$work/versions.txt" '>=3.0.0'
 
 NURT_RELEASES_URL=$(file_url "$work/releases.json")

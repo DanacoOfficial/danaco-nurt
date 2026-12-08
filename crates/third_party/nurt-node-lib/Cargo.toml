@@ -1,0 +1,41 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           crates/third_party/nurt-node-lib/Cargo.toml
+# Responsibility:   Package manifest of the JavaScript library of Node.js and its registry.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+[package]
+name = "nurt-node-lib"
+description = "JavaScript library of Node.js, embedded as bytecode or text, with the registry of built-in modules."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# Embeds the text of lib/ instead of the bytecode, for debugging: the stack
+# traces and `Function.prototype.toString` of the built-in modules show the
+# original source, and `process.binding('natives')` lists it. The build script
+# does not start an engine in this mode.
+source = []
+
+[build-dependencies]
+nurt-js = { path = "../../nurt-js", version = "0.1.6" }
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

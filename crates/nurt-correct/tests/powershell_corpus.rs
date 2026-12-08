@@ -6,7 +6,7 @@
 // Responsibility:   The PowerShell correction corpus and the consistency of the PowerShell translation table with the command catalog.
 // Dependencies:     nurt_contracts, nurt_syntax, serde_json, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The PowerShell correction corpus and the consistency of the PowerShell
@@ -16,6 +16,7 @@
 //! the workspace is translated in a live call and compared with its expected
 //! reaction. All differences of one run are reported together.
 
+#![allow(clippy::indexing_slicing)]
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 

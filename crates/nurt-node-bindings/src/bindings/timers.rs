@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('timers') binding: the timer handle and the immediate queue.
 // Dependencies:     nurt_js, crate::environment, crate::loop_api, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `timers` binding.
@@ -23,7 +23,7 @@
 //!   immediates exist.
 //!
 //! Exports: `setupTimers`, `scheduleTimer`, `toggleTimerRef`,
-//! `toggleImmediateRef`, `getLibuvNow`, `immediateInfo` and `timerInfo`.
+//! `toggleImmediateRef`, `getLibuvNow`, `immediateInfo` and `timeoutInfo`.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -111,13 +111,13 @@ fn fire_timers(scope: &mut dyn Scope, timers: &TimersState) -> JsResult<()> {
             return Err(thrown);
         }
     };
-    let expiry = scope.as_number(result).unwrap_or(0.0) as i64;
+    let expiry = num_traits::AsPrimitive::<i64>::as_(scope.as_number(result).unwrap_or(0.0));
     let Some(timer) = timers.timer_handle() else {
         return Ok(());
     };
     if expiry != 0 {
         let remaining = expiry.abs() - i64::try_from(timers.now()).unwrap_or(i64::MAX);
-        timers.schedule(if remaining > 0 { remaining as u64 } else { 1 });
+        timers.schedule(if remaining > 0 { num_traits::AsPrimitive::<u64>::as_(remaining) } else { 1 });
         if expiry > 0 {
             timers.lp.handle_ref(timer);
         } else {
@@ -180,7 +180,7 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
     lp.handle_start(check);
     scope.set_host_data(STATE_KEY, timers);
     scope.set_named(exports, "immediateInfo", immediate_info)?;
-    scope.set_named(exports, "timerInfo", timer_info)?;
+    scope.set_named(exports, "timeoutInfo", timer_info)?;
     scope.set_method(exports, "setupTimers", 2, setup_timers)?;
     scope.set_method(exports, "scheduleTimer", 1, schedule_timer)?;
     scope.set_method(exports, "toggleTimerRef", 1, toggle_timer_ref)?;
@@ -210,7 +210,7 @@ fn schedule_timer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
         return Err(errors::invalid_arg_type(scope, "duration", &["number"], duration_value));
     };
     let timers = state(scope)?;
-    let delay = if duration.is_finite() && duration > 1.0 { duration as u64 } else { 1 };
+    let delay = if duration.is_finite() && duration > 1.0 { num_traits::AsPrimitive::<u64>::as_(duration) } else { 1 };
     timers.schedule(delay);
     Ok(scope.undefined())
 }

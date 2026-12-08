@@ -6,7 +6,7 @@
 // Responsibility:   Test doubles for the `code.rename` and `code.languages` tests.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test doubles for the `code.rename` and `code.languages` tests: a file
@@ -16,7 +16,7 @@
 
 // Each test target uses a subset of these helpers.
 #![allow(dead_code)]
-
+#![allow(clippy::indexing_slicing)]
 use std::ffi::OsString;
 use std::io::{Cursor, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -301,7 +301,7 @@ impl JournalLog {
                     std::fs::write(path, bytes).unwrap();
                 }
                 None => {
-                    let _ = std::fs::remove_file(path);
+                    std::fs::remove_file(path).ok();
                 }
             }
         }
@@ -606,8 +606,8 @@ fn position(text: &str, offset: usize) -> TextPosition {
     let line = before.matches('\n').count() + 1;
     let line_start = before.rfind('\n').map_or(0, |n| n + 1);
     TextPosition {
-        line: line as u32,
-        column: text[line_start..offset].chars().count() as u32 + 1,
+        line: num_traits::AsPrimitive::<u32>::as_(line),
+        column: num_traits::AsPrimitive::<u32>::as_(text[line_start..offset].chars().count()) + 1,
     }
 }
 
@@ -812,7 +812,10 @@ impl CodeService for ToyCode {
             found.push(reference(text, *start, *end, role, SpanClass::Code));
         }
         for region in &lexed.spans {
-            let (from, to) = (region.bytes.start as usize, region.bytes.end as usize);
+            let (from, to) = (
+                num_traits::AsPrimitive::<usize>::as_(region.bytes.start),
+                num_traits::AsPrimitive::<usize>::as_(region.bytes.end),
+            );
             for (offset, _) in text[from..to].match_indices(name) {
                 let start = from + offset;
                 if whole_word(text, start, name) {

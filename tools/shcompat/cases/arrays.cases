@@ -1,0 +1,377 @@
+=== indexed_create_and_read
+a=(one two three)
+echo "${a[0]}" "${a[1]}" "${a[2]}" "${a[3]}" "${a[-1]}" "${a[-3]}"
+echo "${a[@]}" "${a[*]}" "${#a[@]}"
+a[5]=six
+echo "${a[@]}" "${#a[@]}" "${!a[@]}"
+=== indexed_assignment_forms
+a=(1 2 3)
+a[1]=x
+a+=(4)
+a+=([10]=ten)
+a[${#a[@]}]=last
+declare -p a
+b=([2]=c [0]=a [1]=b)
+declare -p b
+c=(x [5]=y z)
+declare -p c
+=== indexed_quoting_and_splitting
+v='a b'
+a=($v "$v" '$v' "$(echo x y)" $(echo p q))
+printf '[%s]\n' "${a[@]}"
+echo "${#a[@]}"
+=== indexed_empty_and_unset
+a=()
+echo "${#a[@]}" "[${a[@]}]" "[${a[0]}]"
+declare -p a
+a[2]=x
+echo "${#a[@]}"
+unset 'a[2]'
+echo "${#a[@]}"
+declare -p a
+unset a
+declare -p a 2>&1
+=== indexed_negative_subscripts
+a=(a b c d)
+echo "${a[-1]}" "${a[-2]}" "${a[-4]}" "[${a[-5]}]"
+a[-1]=D
+echo "${a[@]}"
+unset 'a[-2]'
+echo "${a[@]}" "${!a[@]}"
+=== indexed_sparse
+a[3]=x a[7]=y
+echo "${!a[@]}" "${#a[@]}"
+for i in "${!a[@]}"; do echo "$i=${a[$i]}"; done
+a[1]=z
+echo "${a[@]}"
+=== indexed_arithmetic_subscripts
+a=(zero one two three)
+i=1
+echo "${a[i]}" "${a[i+1]}" "${a[$((i*2))]}" "${a[i++]}" "$i"
+a[i+1]=new
+echo "${a[@]}"
+=== indexed_slices_and_lengths
+a=(a bb ccc dddd)
+echo "${#a[0]}" "${#a[3]}" "${#a[@]}"
+echo "${a[@]:1}" "${a[@]:1:2}" "${a[@]: -2:1}"
+printf '[%s]\n' "${a[@]:2}"
+=== indexed_at_vs_star_quoting
+a=("x y" z)
+printf '[%s]\n' "${a[@]}"
+printf '[%s]\n' "${a[*]}"
+printf '[%s]\n' ${a[@]}
+printf '[%s]\n' ${a[*]}
+IFS=-
+printf '[%s]\n' "${a[*]}"
+=== indexed_in_for_loops
+a=(a 'b c' d)
+for x in "${a[@]}"; do echo "[$x]"; done
+for x in ${a[@]}; do echo "[$x]"; done
+for i in "${!a[@]}"; do echo "$i:${a[i]}"; done
+=== indexed_copy_and_pass
+a=(1 '2 3' 4)
+b=("${a[@]}")
+b[0]=X
+echo "${a[@]}|${b[@]}"
+f() { local -a l=("$@"); echo "${#l[@]}"; }
+f "${a[@]}"
+c=${a[@]}
+echo "$c"
+=== indexed_declare_forms
+declare -a a
+echo "${#a[@]}"
+declare -a b=(1 2)
+declare -p a b
+typeset -a c=(x)
+declare -p c
+declare -a d=([3]=x)
+declare -p d
+=== indexed_string_to_array_forms
+s='a:b:c'
+IFS=: read -ra parts <<< "$s"
+declare -p parts
+IFS=: parts2=($s)
+declare -p parts2
+echo "[$IFS]" | od -c | head -1
+=== indexed_scalar_and_array_overlap
+s=scalar
+echo "${s[0]}" "${s[1]}" "${#s[@]}"
+s[1]=x
+declare -p s
+a=(x y)
+echo "$a" "${a}" "$a[1]"
+a=z
+declare -p a
+=== indexed_unset_whole_vs_element
+a=(1 2 3)
+unset a[1]
+declare -p a
+unset 'a[@]'
+declare -p a 2>&1
+b=(1 2 3)
+unset b
+declare -p b 2>&1
+=== indexed_element_with_attributes
+declare -i n=0
+n[0]=1+1
+n[1]=2*3
+declare -p n
+declare -u u
+u[0]=abc
+echo "${u[0]}"
+declare -r r=(1 2)
+r[0]=x 2>&1 | head -1
+=== indexed_readonly_and_local
+f() {
+  local -a l=(1 2 3)
+  l[1]=x
+  echo "${l[@]}"
+}
+f
+declare -p l 2>&1
+readonly -a ro=(1 2)
+ro[0]=9
+echo "rc=$? ${ro[@]}"
+=== indexed_mapfile_and_readarray
+printf 'a\nb\nc\n' | { mapfile -t arr; declare -p arr; }
+printf 'a\nb\nc\n' | { mapfile arr; declare -p arr; }
+printf 'a\nb\nc\nd\n' | { mapfile -t -n 2 arr; declare -p arr; }
+printf 'a\nb\nc\nd\n' | { mapfile -t -s 1 -n 2 arr; declare -p arr; }
+printf 'a\nb\n' | { mapfile -t -O 3 arr; declare -p arr; }
+printf 'a,b,c' | { mapfile -d , -t arr; declare -p arr; }
+printf 'x\ny\n' | { readarray -t r2; echo "${r2[@]}"; }
+=== indexed_read_array_option
+echo 'a b  c' | { read -a w; declare -p w; }
+echo 'a:b:c' | { IFS=: read -a w; declare -p w; }
+echo '' | { read -a w; declare -p w; }
+=== indexed_printf_into_array_element
+printf -v 'a[2]' '%s' hello
+declare -p a
+printf -v a[0] '%d' 42
+declare -p a
+=== indexed_numeric_keys_bases
+a[010]=x a[0x10]=y a[2+3]=z
+declare -p a
+=== indexed_compare_in_conditions
+a=(x y)
+[[ ${a[1]} == y ]] && echo yes
+[ "${#a[@]}" -eq 2 ] && echo two
+[[ -v a[1] ]] && echo set1
+[[ -v a[5] ]] || echo unset5
+=== indexed_append_to_element_and_scalar_to_array
+a=(x y)
+a[0]+=z
+echo "${a[@]}"
+b=plain
+b+=(extra)
+declare -p b
+=== indexed_loop_building
+a=()
+for i in 1 2 3; do a+=("item $i"); done
+printf '[%s]\n' "${a[@]}"
+a=("${a[@]:1}")
+echo "${#a[@]}"
+=== indexed_compound_in_function_scope
+f() { arr=(1 2 3); }
+f
+echo "${arr[@]}"
+g() { local arr=(a b); echo "${arr[@]}"; }
+g
+echo "${arr[@]}"
+=== indexed_exported_array
+export a=(1 2) 2>&1
+declare -p a
+sh -c 'echo "[$a]"'
+=== indexed_array_in_arithmetic
+a=(10 20 30)
+echo $((a[0] + a[1])) $((a[2]*2)) $(( a[1] > a[0] ))
+(( a[0]++ ))
+echo "${a[0]}"
+(( a[3] = a[0] + 1 ))
+echo "${a[@]}"
+=== indexed_ifs_array_expansion
+IFS=,
+a=(x y z)
+echo "${a[*]}"
+echo "${a[@]}"
+set -- "${a[@]}"
+echo "$*"
+=== indexed_pattern_ops_on_elements
+a=(file1.txt file2.log)
+echo "${a[0]%.txt}" "${a[1]/log/LOG}" "${a[@]^^}"
+=== indexed_declare_f_and_array_names
+a=(1) b=(2)
+declare -a | grep -c '^declare -a [ab]='
+echo ${!a[@]} ${!b[@]}
+=== indexed_negative_index_in_assignment_error
+a=(1 2)
+a[-3]=x
+echo "rc=$?"
+echo "${a[@]}"
+=== indexed_large_index
+a[100]=x
+echo "${#a[@]} ${!a[@]}"
+a[1000000]=y
+echo "${#a[@]}"
+=== assoc_basic
+declare -A m
+m[one]=1
+m[two]=2
+m[three]=3
+echo "${m[one]}" "${m[two]}" "${#m[@]}"
+for k in $(printf '%s\n' "${!m[@]}" | sort); do echo "$k=${m[$k]}"; done
+=== assoc_compound_assignment
+declare -A m=([a]=1 [b]=2 ["c d"]=3)
+for k in "${!m[@]}"; do echo "$k=${m[$k]}"; done | sort
+declare -A n
+n=([x]=1 [y]=2)
+echo "${#n[@]}"
+=== assoc_keys_and_values
+declare -A m=([k1]=v1 [k2]=v2)
+printf '%s\n' "${!m[@]}" | sort
+printf '%s\n' "${m[@]}" | sort
+echo "${#m[@]}"
+=== assoc_quoting_of_keys
+declare -A m
+k='a b'
+m[$k]=1
+m["x*y"]=2
+m['$z']=3
+m[]=4 2>&1
+for key in "${!m[@]}"; do printf '[%s]=%s\n' "$key" "${m[$key]}"; done | sort
+echo "${m[a b]}" "${m[x*y]}"
+=== assoc_unset_and_exists
+declare -A m=([a]=1 [b]=2)
+unset 'm[a]'
+echo "${#m[@]}" "${m[a]-gone}"
+[[ -v m[b] ]] && echo has_b
+[[ -v m[a] ]] || echo no_a
+unset m
+declare -p m 2>&1
+=== assoc_default_and_empty_values
+declare -A m=([e]= [s]=x)
+echo "[${m[e]-unset}]" "[${m[e]:-null}]" "[${m[missing]-unset}]" "[${m[s]:+set}]"
+echo "${#m[@]}"
+=== assoc_append_and_arith
+declare -A m=([n]=1)
+m[n]+=2
+echo "${m[n]}"
+(( m[n]++ ))
+echo "${m[n]}"
+m[sum]=$(( m[n] + 1 ))
+echo "${m[sum]}"
+=== assoc_declare_p_forms
+declare -A m=([a]=1)
+declare -p m
+declare -A n
+declare -p n
+declare -Ar ro=([z]=1)
+declare -p ro
+=== assoc_in_functions_and_passing
+f() { local -A l=([x]=1); l[y]=2; echo "${#l[@]}"; }
+f
+declare -p l 2>&1
+declare -A g=([a]=b)
+h() { echo "${g[a]}"; g[c]=d; }
+h
+echo "${g[c]}"
+=== assoc_numeric_and_expression_keys
+declare -A m
+m[1+1]=x
+m[2]=y
+m[02]=z
+echo "${#m[@]}"
+for k in "${!m[@]}"; do echo "[$k]=${m[$k]}"; done | sort
+=== assoc_assignment_without_declare_is_indexed
+unset m
+m[key]=1
+declare -p m
+=== assoc_conversion_errors
+a=(1 2)
+declare -A a 2>&1
+echo "rc=$?"
+declare -A m
+declare -a m 2>&1
+echo "rc=$?"
+=== assoc_bad_assignments
+declare -A m
+m=(a b) 2>&1
+echo "rc=$?"
+m=([a]=1 b) 2>&1
+echo "rc=$?"
+declare -p m
+=== assoc_iteration_with_read
+declare -A m=([a]=1 [b]=2)
+while IFS= read -r k; do echo "$k->${m[$k]}"; done < <(printf '%s\n' "${!m[@]}" | sort)
+=== assoc_transformations
+declare -A m=([a]=x [b]=y)
+echo "${m[a]^^}" "${m[@]@U}" | tr ' ' '\n' | sort | tr '\n' ' '; echo
+echo "${m[a]/x/z}" "${#m[a]}"
+=== assoc_subscript_with_variable
+declare -A m=([foo]=bar)
+k=foo
+echo "${m[$k]}" "${m[${k}]}" "${m["$k"]}" "${m[foo]}"
+=== assoc_from_command_substitution
+declare -A m
+while read -r k v; do m[$k]=$v; done <<'EOF'
+alpha 1
+beta 2
+EOF
+echo "${m[alpha]} ${m[beta]} ${#m[@]}"
+=== assoc_check_empty_array_expansion
+declare -A m
+echo "[${m[@]}]" "${#m[@]}"
+for k in "${!m[@]}"; do echo never; done
+echo done
+=== assoc_associative_array_copy
+declare -A a=([x]=1 [y]=2)
+declare -A b
+for k in "${!a[@]}"; do b[$k]=${a[$k]}; done
+echo "${#b[@]} ${b[x]} ${b[y]}"
+=== assoc_unset_element_special_chars
+declare -A m=(["a b"]=1 ["c]d"]=2)
+unset 'm[a b]'
+echo "${#m[@]}"
+=== array_expansion_mixed_with_text
+a=(1 2 3)
+echo "pre-${a[@]}-post"
+echo "pre-${a[*]}-post"
+printf '[%s]\n' "pre-${a[@]}-post"
+=== array_elements_with_newlines_and_empty
+a=('' 'x
+y' ' ')
+printf '[%s]\n' "${a[@]}"
+echo "${#a[@]}"
+=== array_length_of_scalar_and_unset
+unset u
+echo "${#u[@]}" "${#u}"
+s=abc
+echo "${#s[@]}" "${#s}"
+=== array_in_conditions_and_case
+a=(foo bar)
+case "${a[0]}" in foo) echo matched;; esac
+[[ "${a[*]}" == "foo bar" ]] && echo star_match
+=== array_keys_after_modifications
+a=(a b c d e)
+unset 'a[1]' 'a[3]'
+echo "${!a[@]}"
+a+=(f)
+echo "${!a[@]}"
+a=("${a[@]}")
+echo "${!a[@]}"
+=== array_declare_global_in_function
+f() { declare -g -a G=(1 2); declare L=(3 4); }
+f
+echo "${G[@]}"
+echo "${L[@]}"
+=== array_element_default_expansions
+a=(x)
+echo "${a[0]:-d}" "${a[1]:-d}" "${a[1]:=set}" "${a[1]}" "${a[2]:+alt}" "${a[0]:+alt}"
+=== array_positional_conversion
+set -- p q r
+a=("$@")
+echo "${#a[@]}"
+set -- "${a[@]:1}"
+echo "$@"
+b=($@)
+echo "${#b[@]}"

@@ -1,0 +1,6 @@
+echo: found
+ls: found
+nonexistent_cmd_xyz: missing
+builtin
+file
+keyword

@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of deny.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Dependency policy checked by cargo-deny (`cargo deny --locked check`).
@@ -81,14 +81,11 @@ exceptions = [
   # available from crates.io and is not modified.
   { allow = ["MPL-2.0"], crate = "uluru" },
   { allow = ["MPL-2.0"], crate = "option-ext" },
-  # LLVM libFuzzer runtime (University of Illinois/NCSA license); linked only
-  # into fuzzing targets, never into distributed artifacts.
-  { allow = ["NCSA"], crate = "libfuzzer-sys" },
 ]
 
 [licenses.private]
 # Crates of this workspace are not published and are licensed by the
-# workspace manifest. The vendored crate crates/jaq-json (jaq-json 2.0.3 with a
+# workspace manifest. The vendored crate crates/third_party/jaq-json (jaq-json 2.0.3 with a
 # limit on repeated strings) is licensed under MIT, not by the workspace
 # manifest; it is not marked as unpublished, so its license is checked against
 # the list above like that of any other dependency.
@@ -113,11 +110,13 @@ deny = [
 ]
 
 [sources]
-# Dependencies are taken from crates.io only.
+# Dependencies are taken from crates.io, with one exception: the Danaco fork of
+# rquickjs, which carries the patched rquickjs-sys that the workspace selects
+# through `[patch.crates-io]` in Cargo.toml.
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-allow-git = []
+allow-git = ["https://github.com/DanacoGroup/rquickjs"]
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

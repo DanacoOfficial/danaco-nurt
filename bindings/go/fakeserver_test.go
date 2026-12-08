@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/fakeserver_test.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -138,7 +138,12 @@ func (s *fakeServer) replyError(id json.RawMessage, code int, msg string) {
 
 func (s *fakeServer) initialize(req fakeRequest, mode string) {
 	var p initializeParams
-	_ = json.Unmarshal(req.Params, &p)
+	if len(req.Params) > 0 {
+		if err := json.Unmarshal(req.Params, &p); err != nil {
+			s.replyError(req.ID, -32602, "invalid initialize params: "+err.Error())
+			return
+		}
+	}
 	s.events = p.Capabilities.Events
 	protocol, abi := protocolName, uint32(abiRequired)
 	switch mode {
@@ -163,7 +168,12 @@ func (s *fakeServer) cancel(req fakeRequest) {
 	var p struct {
 		RequestID json.RawMessage `json:"request_id"`
 	}
-	_ = json.Unmarshal(req.Params, &p)
+	if len(req.Params) > 0 {
+		if err := json.Unmarshal(req.Params, &p); err != nil {
+			s.replyError(req.ID, -32602, "invalid cancel params: "+err.Error())
+			return
+		}
+	}
 	key := string(p.RequestID)
 	s.mu.Lock()
 	s.cancelled = append(s.cancelled, key)
@@ -185,7 +195,12 @@ func response(rep map[string]any, text string) map[string]any {
 
 func (s *fakeServer) handle(req fakeRequest, stop <-chan struct{}) {
 	var p map[string]any
-	_ = json.Unmarshal(req.Params, &p)
+	if len(req.Params) > 0 {
+		if err := json.Unmarshal(req.Params, &p); err != nil {
+			s.replyError(req.ID, -32602, "invalid params: "+err.Error())
+			return
+		}
+	}
 	str := func(k string) string {
 		v, _ := p[k].(string)
 		return v

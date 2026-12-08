@@ -6,7 +6,7 @@
 // Responsibility:   Test doubles and fixture builders shared by the integration tests.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test doubles and fixture builders shared by the integration tests.
@@ -59,7 +59,9 @@ impl TestClock {
 
 impl Clock for TestClock {
     fn now(&self) -> WallTime {
-        WallTime::from_unix_nanos(EPOCH_NANOS + self.start.elapsed().as_nanos() as i128)
+        WallTime::from_unix_nanos(
+            EPOCH_NANOS + num_traits::AsPrimitive::<i128>::as_(self.start.elapsed().as_nanos()),
+        )
     }
 
     fn monotonic(&self) -> Duration {
@@ -432,12 +434,17 @@ impl HeaderBuilder {
     pub(crate) const INT32: u32 = 4;
 
     pub(crate) fn strings(mut self, tag: u32, kind: u32, values: &[&str]) -> Self {
-        let offset = self.data.len() as u32;
+        let offset = num_traits::AsPrimitive::<u32>::as_(self.data.len());
         for value in values {
             self.data.extend(value.as_bytes());
             self.data.push(0);
         }
-        self.entries.push((tag, kind, offset, values.len() as u32));
+        self.entries.push((
+            tag,
+            kind,
+            offset,
+            num_traits::AsPrimitive::<u32>::as_(values.len()),
+        ));
         self
     }
 
@@ -445,19 +452,23 @@ impl HeaderBuilder {
         while !self.data.len().is_multiple_of(4) {
             self.data.push(0);
         }
-        let offset = self.data.len() as u32;
+        let offset = num_traits::AsPrimitive::<u32>::as_(self.data.len());
         for value in values {
             self.data.extend(value.to_be_bytes());
         }
-        self.entries
-            .push((tag, Self::INT32, offset, values.len() as u32));
+        self.entries.push((
+            tag,
+            Self::INT32,
+            offset,
+            num_traits::AsPrimitive::<u32>::as_(values.len()),
+        ));
         self
     }
 
     pub(crate) fn build(self) -> Vec<u8> {
         let mut out = Vec::new();
-        out.extend((self.entries.len() as u32).to_be_bytes());
-        out.extend((self.data.len() as u32).to_be_bytes());
+        out.extend(num_traits::AsPrimitive::<u32>::as_(self.entries.len()).to_be_bytes());
+        out.extend(num_traits::AsPrimitive::<u32>::as_(self.data.len()).to_be_bytes());
         for (tag, kind, offset, count) in &self.entries {
             for value in [tag, kind, offset, count] {
                 out.extend(value.to_be_bytes());

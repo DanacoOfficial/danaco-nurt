@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/git.stash.md -->
+<!-- Responsibility:   Documents git.stash.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.stash
 
@@ -24,7 +31,7 @@ nowy wpis schowka i resetuje je do `HEAD`. Wpis ma strukturę używaną przez
 nieśledzonych plików (bez rodzica) oraz rewizję drzewa roboczego z rodzicami
 `HEAD`, rewizją indeksu i rewizją nieśledzonych plików. Jego komunikat to
 `WIP on <branch>: <commit> <subject>` albo `On <branch>: <message>` przy
-`message`. `refs/stash` wskazuje nowy wpis, a jego dziennik odwołań przechowuje
+`message`. `refs/stash` wskazuje nowy wpis, a jego kosz odwołań przechowuje
 listę. Przy `paths` zapisywane i resetowane są tylko zmiany pod podanymi
 plikami lub katalogami; `exclude` pomija ścieżki pasujące do wzorca (wzorzec bez
 `/` pasuje do nazwy pliku). Gdy nie ma zmian, nic nie jest zapisywane.
@@ -38,7 +45,7 @@ konfliktu oznaczone `Updated upstream` i `Stashed changes`, indeks zawiera
 etapy konfliktu, `pop` zachowuje wpis, a polecenie kończy się błędem
 `E_GIT_CONFLICT` po zastosowaniu zmiany.
 
-`drop` usuwa jeden wpis, a `clear` usuwa wszystkie przez przepisanie dziennika
+`drop` usuwa jeden wpis, a `clear` usuwa wszystkie przez przepisanie kosza
 odwołań `refs/stash`; odłożone obiekty pozostają w repozytorium. `list` i
 `show` tylko odczytują.
 
@@ -73,7 +80,7 @@ uruchamiane.
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Dokładna poprzednia zawartość zmienionych plików i odwołania usuniętych wpisów schowka są przechowywane w dzienniku. |
+| Warunki odwracalności | Dokładna poprzednia zawartość zmienionych plików i odwołania usuniętych wpisów schowka są przechowywane w koszu. |
 
 | Akcja | Skutek | Odwracalność | Uwaga |
 |---|---|---|---|
@@ -138,3 +145,7 @@ git.stash "/home/user/repo" action: drop stash: "stash@{1}"
 ## Powiązane {#related}
 
 `git.reset`, `git.restore`, `git.status`, `git.checkpoint`, `undo`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

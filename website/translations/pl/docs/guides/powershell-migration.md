@@ -8,10 +8,10 @@ commands: [list, find, read, write, search, copy, move, remove, create, rename, 
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/powershell-migration.md -->
-<!-- Responsibility:   Documents powershell-migration. -->
+<!-- Responsibility:   Guide: habits from PowerShell and how Nurt corrects, translates or rejects them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # migracja z PowerShell {#powershell-migration}
@@ -103,7 +103,7 @@ Zadanie harmonogramu jest harmonogramem Nurt (polecenia `schedule`). `Start-Sche
 
 ## Warunki, pętle, funkcje i parametry {#conditions-loops-functions-and-parameters}
 
-Skrypt jest tłumaczony instrukcja po instrukcji. Cmdlety instrukcji tłumaczą poprawki, a instrukcje sterujące wokół nich (`if`, `foreach`, `for`, `while`, `do`, `switch`, `try`, `trap`, `function`, `return`, `exit`, wczytanie kropką i `Import-Module`) reguły tej sekcji, więc `nurt migrate` nie potrzebuje dla nich `run ["pwsh", …]`. Warunek jest tłumaczony z jego tekstu: zmienne, liczby z `KB`, `MB` i `GB`, napisy, `Test-Path`, `$LASTEXITCODE`, `$?` oraz operatory `-eq -ne -gt -ge -lt -le -and -or -not -match -notmatch -in`; składowa (`$x.Length`), metoda i polecenie inne niż `Test-Path` w warunku nie mają tłumaczenia, a błąd wskazuje daną część. `for` jest tłumaczone dla liczb całkowitych (`for ($i = 1; $i -le 10; $i += 2)`). W `catch` zmienne `$_` i `$_.Exception.Message` są zmienną `e` i `e.message`. Każda konstrukcja jest jednym wpisem dziennika i działa w trybie wszystko albo nic, czego nie dają `try`/`catch` ani `$ErrorActionPreference = "Stop"`.
+Skrypt jest tłumaczony instrukcja po instrukcji. Cmdlety instrukcji tłumaczą poprawki, a instrukcje sterujące wokół nich (`if`, `foreach`, `for`, `while`, `do`, `switch`, `try`, `trap`, `function`, `return`, `exit`, wczytanie kropką i `Import-Module`) reguły tej sekcji, więc `nurt migrate` nie potrzebuje dla nich `run ["pwsh", …]`. Warunek jest tłumaczony z jego tekstu: zmienne, liczby z `KB`, `MB` i `GB`, napisy, `Test-Path`, `$LASTEXITCODE`, `$?` oraz operatory `-eq -ne -gt -ge -lt -le -and -or -not -match -notmatch -in`; składowa (`$x.Length`), metoda i polecenie inne niż `Test-Path` w warunku nie mają tłumaczenia, a błąd wskazuje daną część. `for` jest tłumaczone dla liczb całkowitych (`for ($i = 1; $i -le 10; $i += 2)`). W `catch` zmienne `$_` i `$_.Exception.Message` są zmienną `e` i `e.message`. Każda konstrukcja jest jednym wpisem kosza i działa w trybie wszystko albo nic, czego nie dają `try`/`catch` ani `$ErrorActionPreference = "Stop"`.
 
 ## Warunki i pętle {#conditions-and-loops}
 
@@ -306,9 +306,9 @@ Kod wyjścia wynosi 0 po powodzeniu, 1 po błędzie kończącym albo gdy ostatni
 | zadania | `Start-Job`, `Start-ThreadJob`, `ForEach-Object -Parallel`, `Receive-Job`, `Wait-Job` |
 | zdalne wykonanie | `Invoke-Command -ComputerName`, `New-PSSession` i `Enter-PSSession` przez natywne polecenia zdalne Nurt po SSH |
 
-## Dziennik skryptu {#the-journal-of-a-script}
+## Kosz skryptu {#the-journal-of-a-script}
 
-Cmdlety plików, procesów i usług działają przez silnik Nurt. Każda zmiana wprowadzona przez skrypt trafia do dziennika operacji, dlatego `nurt undo` przywraca na przykład plik usunięty przez `pwsh -Command "Remove-Item /tmp/x.txt"`, a `-WhatIf` oblicza skutek przez `preview` bez wprowadzania zmian.
+Cmdlety plików, procesów i usług działają przez silnik Nurt. Każda zmiana wprowadzona przez skrypt trafia do logu operacji, dlatego `nurt undo` przywraca na przykład plik usunięty przez `pwsh -Command "Remove-Item /tmp/x.txt"`, a `-WhatIf` oblicza skutek przez `preview` bez wprowadzania zmian.
 
 ## Ograniczenia {#limits}
 

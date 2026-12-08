@@ -1,0 +1,6 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ echo a
+bash-5.3$ HISTTIMEFORMAT='[%Y] '
+bash-5.3$ history 2 | sed 's/[0-9][0-9][0-9][0-9]\]/YEAR]/'
+bash-5.3$ exit

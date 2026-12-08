@@ -6,7 +6,7 @@
 // Responsibility:   Files of a database declared to the operation journal.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Files of a database declared to the operation journal.
@@ -46,6 +46,11 @@ pub(super) struct FileState {
 }
 
 impl FileState {
+    /// Whether the file exists.
+    pub(super) fn exists(&self) -> bool {
+        self.exists
+    }
+
     /// Size in bytes; zero for a missing file.
     pub(super) fn len(&self) -> u64 {
         self.len
@@ -60,11 +65,11 @@ pub(super) struct DatabaseFiles {
 }
 
 impl DatabaseFiles {
-    /// Locates the files of the database at `request.path`. Symbolic links
-    /// are resolved, because SQLite names the journal files after the file
-    /// the link points to.
+    /// Locates the files of the database at `request.path`, which a change
+    /// may create. Symbolic links are resolved, because SQLite names the
+    /// journal files after the file the link points to.
     pub(super) fn locate(request: &SqlRequest) -> Result<Self> {
-        let database = resolve(&request.path).map_err(|e| error::file_error(&e, request))?;
+        let database = resolve_new(&request.path).map_err(|e| error::file_error(&e, request))?;
         Self::around(database, &request.display)
     }
 
@@ -100,6 +105,16 @@ impl DatabaseFiles {
         change.size_before = before.exists.then(|| Size::from_bytes(before.len));
         change.size_after = after.exists.then(|| Size::from_bytes(after.len));
         change
+    }
+
+    /// Removes the files that did not exist in `before`: what a failed
+    /// change created.
+    pub(super) fn remove_created(&self, before: &[FileState]) {
+        for (path, state) in self.paths.iter().zip(before) {
+            if !state.exists {
+                fs::remove_file(path.as_path()).ok();
+            }
+        }
     }
 
     /// `true` when both name the same database file.

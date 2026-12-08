@@ -6,13 +6,14 @@
 // Responsibility:   Pipelines `find |> filter |> count` and `find |> remove` through the protocol server, on an engine over a virtual file system.
 // Dependencies:     nurt_ffi, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pipelines `find |> filter |> count` and `find |> remove` through the
 //! protocol server, on an engine over a virtual file system.
 
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
@@ -108,7 +109,9 @@ impl Read for Lockstep {
 
 impl BufRead for Lockstep {
     fn fill_buf(&mut self) -> io::Result<&[u8]> {
-        if self.current.position() as usize >= self.current.get_ref().len() {
+        if num_traits::AsPrimitive::<usize>::as_(self.current.position())
+            >= self.current.get_ref().len()
+        {
             if let Some(id) = self.awaited.take() {
                 self.wire.wait_for_reply(id);
             }

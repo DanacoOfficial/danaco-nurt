@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('blob') binding: in-memory blob handles, readers and the object URL store.
 // Dependencies:     nurt_js, crate::environment, crate::errors, crate::uv
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `blob` binding.
@@ -50,7 +50,7 @@ struct BlobData {
 
 impl BlobData {
     fn range(&self) -> &[u8] {
-        &self.bytes[self.start..self.end]
+        self.bytes.get(self.start..self.end).unwrap_or_default()
     }
 }
 
@@ -166,9 +166,9 @@ fn slice(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let start = call.arg(scope, 0);
     let end = call.arg(scope, 1);
     let length = data.range().len();
-    let start = (scope.as_number(start).unwrap_or(0.0).max(0.0) as usize).min(length);
+    let start = num_traits::AsPrimitive::<usize>::as_(scope.as_number(start).unwrap_or(0.0).max(0.0)).min(length);
     let end =
-        (scope.as_number(end).unwrap_or(length as f64).max(0.0) as usize).clamp(start, length);
+        num_traits::AsPrimitive::<usize>::as_(scope.as_number(end).unwrap_or(length as f64).max(0.0)).clamp(start, length);
     make_handle(
         scope,
         Rc::new(BlobData {

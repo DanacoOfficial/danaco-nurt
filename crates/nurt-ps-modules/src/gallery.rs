@@ -6,7 +6,7 @@
 // Responsibility:   Find-Module, Install-Module and Save-Module on the PowerShell Gallery API.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Find-Module`, `Install-Module` and `Save-Module` on the PowerShell
@@ -586,13 +586,13 @@ impl GalleryInstance {
                 .run_program(&program, &GatewayOptions::default())
                 .map(|_| ())
         });
-        let _ = std::fs::remove_file(&package);
+        std::fs::remove_file(&package).ok();
         result?;
         remove_package_metadata(target);
         if has_module_file(target, &entry.name) {
             Ok(())
         } else {
-            let _ = std::fs::remove_dir_all(target);
+            std::fs::remove_dir_all(target).ok();
             Err(RuntimeError::invalid_operation(format!(
                 "The package of module '{}' {} does not contain a module file.",
                 entry.name, entry.version
@@ -627,7 +627,7 @@ impl GalleryInstance {
         let file = self.config.temp_file("xml");
         let result = download(gateway, url, &file)
             .and_then(|()| std::fs::read_to_string(&file).map_err(|error| io_error(&file, &error)));
-        let _ = std::fs::remove_file(&file);
+        std::fs::remove_file(&file).ok();
         result
     }
 }
@@ -661,9 +661,9 @@ fn remove_package_metadata(target: &Path) {
         let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
         let path = entry.path();
         if (name == "_rels" || name == "package") && path.is_dir() {
-            let _ = std::fs::remove_dir_all(&path);
+            std::fs::remove_dir_all(&path).ok();
         } else if name == "[content_types].xml" || name.ends_with(".nuspec") {
-            let _ = std::fs::remove_file(&path);
+            std::fs::remove_file(&path).ok();
         }
     }
 }

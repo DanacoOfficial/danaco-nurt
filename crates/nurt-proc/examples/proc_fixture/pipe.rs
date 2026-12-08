@@ -6,7 +6,7 @@
 // Responsibility:   Modes for the tests of byte pipes between programs and of redirections.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Modes for the tests of byte pipes between programs and of redirections.
@@ -24,6 +24,7 @@
 //! | `fd-read` | number | writes the content of the descriptor with that number to standard output |
 //! | `fd-open` | number | exits with 0 when the descriptor with that number is open, with 3 when it is not |
 
+#![allow(clippy::indexing_slicing)]
 use std::io::{Read, Write};
 use std::process::ExitCode;
 use std::time::Duration;

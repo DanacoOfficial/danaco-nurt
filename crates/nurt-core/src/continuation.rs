@@ -6,7 +6,7 @@
 // Responsibility:   Kept remainders of shortened results and the parts that `next` reads.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Kept remainders of shortened results and the parts that `next` reads.
@@ -172,7 +172,7 @@ impl Backend {
     fn remove(&self, name: &str) {
         match self {
             Self::Disk(dir) => {
-                let _ = fs::remove_file(dir.join(name));
+                fs::remove_file(dir.join(name)).ok();
             }
             Self::Memory(files) => {
                 lock(files).remove(name);
@@ -262,7 +262,7 @@ impl ContinuationStore {
         let backend = match dir {
             Some(dir) => {
                 let dir = dir.join(CONTINUATION_DIR);
-                let _ = fs::create_dir_all(&dir);
+                fs::create_dir_all(&dir).ok();
                 Backend::Disk(dir)
             }
             None => Backend::Memory(Mutex::new(BTreeMap::new())),
@@ -574,12 +574,6 @@ impl ContinuationStore {
                         "this continuation has no cut lines to read whole",
                     ));
                 }
-                let fits = count_of(rest.chars().count()) <= whole_limit(take);
-                let take = if query.count.is_none() && fits {
-                    u64::MAX
-                } else {
-                    take
-                };
                 let (part, consumed) = split_text(rest, take);
                 body.shown = body.shown.saturating_add(consumed);
                 body.remaining = count_signed(rest.chars().count());
@@ -979,10 +973,10 @@ struct Fetched {
     next: Option<String>,
 }
 
-/// Most characters of a text that are given whole where a part has `part`
-/// characters: the part and half of it. A text or a rest that is a little
-/// longer than a part costs less whole than cut, because the cut adds the
-/// summary line and one more call.
+/// Most records that are given whole where a page has `part` records: the page
+/// and half of it. A result that is a little longer than a page costs less
+/// whole than cut, because the cut adds one more call. The text of a response
+/// has no such margin: it is given in parts of exactly the budget.
 pub(crate) fn whole_limit(part: u64) -> u64 {
     part.saturating_add(part / 2)
 }
@@ -1390,7 +1384,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rest_up_to_a_part_and_half_of_it_is_given_whole() {
+    fn a_rest_is_given_in_parts_of_exactly_the_budget_and_a_page_has_a_margin() {
         assert_eq!(whole_limit(500), 750);
         assert_eq!(whole_limit(100_000), 150_000);
         assert_eq!(whole_limit(3), 4);
@@ -1408,8 +1402,11 @@ mod tests {
             )
             .unwrap();
         let part = read(&store, "").unwrap();
-        assert_eq!(part.text.as_deref(), Some(within));
-        assert_eq!(part.continuation.unwrap().remaining, 0);
+        assert_eq!(part.text.as_deref(), Some("0123456789"));
+        assert_eq!(part.continuation.unwrap().remaining, 4);
+        let last = read(&store, "").unwrap();
+        assert_eq!(last.text.as_deref(), Some("abcd"));
+        assert_eq!(last.continuation.unwrap().remaining, 0);
         assert!(store.is_empty());
 
         let longer = "0123456789\nabcde";
@@ -1595,12 +1592,14 @@ mod tests {
     fn count_all_and_the_default_size_decide_the_part() {
         let store = ContinuationStore::new(None);
         let config = ContinuationConfig::default();
-        let _ = store.register(
-            records_request(11, 400, 10),
-            &registration("p", 10),
-            &config,
-            at(0),
-        );
+        store
+            .register(
+                records_request(11, 400, 10),
+                &registration("p", 10),
+                &config,
+                at(0),
+            )
+            .ok();
         let query = |count, all| NextQuery {
             count,
             all,
@@ -1623,18 +1622,22 @@ mod tests {
     fn two_continuations_are_read_alternately_and_the_latest_is_the_default() {
         let store = ContinuationStore::new(None);
         let config = ContinuationConfig::default();
-        let _ = store.register(
-            records_request(11, 100, 10),
-            &registration("one", 10),
-            &config,
-            at(0),
-        );
-        let _ = store.register(
-            records_request(1011, 1100, 10),
-            &registration("two", 10),
-            &config,
-            at(0),
-        );
+        store
+            .register(
+                records_request(11, 100, 10),
+                &registration("one", 10),
+                &config,
+                at(0),
+            )
+            .ok();
+        store
+            .register(
+                records_request(1011, 1100, 10),
+                &registration("two", 10),
+                &config,
+                at(0),
+            )
+            .ok();
         let numbers = |text: &str| -> Vec<i64> {
             read(&store, text)
                 .unwrap()
@@ -1660,12 +1663,14 @@ mod tests {
         let store = ContinuationStore::new(None);
         let mut config = ContinuationConfig::default();
         config.max_age = DurationSetting::from_secs(60);
-        let _ = store.register(
-            records_request(2, 9, 1),
-            &registration("find /srv", 1),
-            &config,
-            at(0),
-        );
+        store
+            .register(
+                records_request(2, 9, 1),
+                &registration("find /srv", 1),
+                &config,
+                at(0),
+            )
+            .ok();
         assert!(
             store
                 .read(&NextQuery::default(), None, None, &config, at(60))
@@ -1685,12 +1690,14 @@ mod tests {
         let mut config = ContinuationConfig::default();
         config.max_count = 2;
         for number in 0..3 {
-            let _ = store.register(
-                records_request(1, 5, 1),
-                &registration(&format!("call {number}"), 1),
-                &config,
-                at(0),
-            );
+            store
+                .register(
+                    records_request(1, 5, 1),
+                    &registration(&format!("call {number}"), 1),
+                    &config,
+                    at(0),
+                )
+                .ok();
         }
         assert_eq!(store.len(), 2);
         let error = read(&store, "c1").unwrap_err();
@@ -1725,12 +1732,14 @@ mod tests {
     fn the_end_of_a_session_removes_what_is_kept() {
         let store = ContinuationStore::new(None);
         let config = ContinuationConfig::default();
-        let _ = store.register(
-            records_request(1, 5, 1),
-            &registration("x", 1),
-            &config,
-            at(0),
-        );
+        store
+            .register(
+                records_request(1, 5, 1),
+                &registration("x", 1),
+                &config,
+                at(0),
+            )
+            .ok();
         store.end_session(None);
         assert!(store.is_empty());
         assert!(read(&store, "c1").is_err());
@@ -1741,12 +1750,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let config = ContinuationConfig::default();
         let first = ContinuationStore::new(Some(dir.path().to_path_buf()));
-        let _ = first.register(
-            records_request(11, 90, 10),
-            &registration("list /d", 10),
-            &config,
-            at(0),
-        );
+        first
+            .register(
+                records_request(11, 90, 10),
+                &registration("list /d", 10),
+                &config,
+                at(0),
+            )
+            .ok();
         let second = ContinuationStore::new(Some(dir.path().to_path_buf()));
         let part = read(&second, "").unwrap();
         assert_eq!(part.records.len(), 10);
@@ -1812,12 +1823,14 @@ mod tests {
         std::fs::write(&path, &content).unwrap();
         let store = ContinuationStore::new(None);
         let config = ContinuationConfig::default();
-        let _ = store.register(
-            lines_request(&path, 11, 490, Vec::new()),
-            &registration("run", 60),
-            &config,
-            at(0),
-        );
+        store
+            .register(
+                lines_request(&path, 11, 490, Vec::new()),
+                &registration("run", 60),
+                &config,
+                at(0),
+            )
+            .ok();
         let mut joined = String::new();
         loop {
             let part = read(&store, "").unwrap();
@@ -1846,7 +1859,9 @@ mod tests {
         let mut request = lines_request(&path, 7, 6, vec![2, 5]);
         request.cut_lines = 2;
         request.remaining = 0;
-        let _ = store.register(request, &registration("run", 6), &config, at(0));
+        store
+            .register(request, &registration("run", 6), &config, at(0))
+            .ok();
         let query = NextQuery {
             full: true,
             ..NextQuery::default()
@@ -1903,7 +1918,9 @@ mod tests {
             remaining: -1,
             cut_lines: 0,
         };
-        let _ = store.register(request, &registration("logs", 10), &config, at(0));
+        store
+            .register(request, &registration("logs", 10), &config, at(0))
+            .ok();
         let mut seen = Vec::new();
         let mut arrived = 100;
         loop {
@@ -1937,16 +1954,18 @@ mod tests {
             remaining: -1,
             cut_lines: 0,
         };
-        let _ = store.register(
-            request,
-            &Registration {
-                part: 1,
-                options: None,
-                ..Registration::default()
-            },
-            &config,
-            at(0),
-        );
+        store
+            .register(
+                request,
+                &Registration {
+                    part: 1,
+                    options: None,
+                    ..Registration::default()
+                },
+                &config,
+                at(0),
+            )
+            .ok();
         let error = store
             .read(&NextQuery::default(), None, Some(&journal), &config, at(0))
             .unwrap_err();
@@ -2375,7 +2394,7 @@ mod lock_tests {
 
     impl ResumeRunner for Gated {
         fn resume(&self, program: &str, resume: ResumeOverride) -> StageResult<ResumedPart> {
-            let _ = self.started.send(());
+            self.started.send(()).ok();
             lock(&self.release)
                 .recv_timeout(Duration::from_secs(30))
                 .expect("the test releases the query");

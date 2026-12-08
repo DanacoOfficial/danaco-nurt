@@ -6,7 +6,7 @@
 // Responsibility:   Structure of shell commands: lists, and-or chains, pipelines and simple commands with redirections.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Structure of shell commands: lists, and-or chains, pipelines and simple
@@ -240,13 +240,30 @@ impl Parser<'_> {
         }
     }
 
+    /// The span of the token at the cursor, the span of the last token when
+    /// the cursor is past the end.
+    fn span_at_cursor(&self) -> Span {
+        self.tokens
+            .get(self.pos)
+            .or_else(|| self.tokens.last())
+            .map_or(
+                Span {
+                    line: 1,
+                    column: 1,
+                    end_line: 1,
+                    end_column: 1,
+                },
+                |token| token.span,
+            )
+    }
+
     fn next_kind(&self, offset: usize) -> Option<&PosixTokenKind> {
         self.tokens.get(self.pos + offset).map(|token| &token.kind)
     }
 
     /// Consumes the rest of the input as one compound command.
     fn compound(&mut self, keyword: &str) -> Command {
-        let start = self.tokens[self.pos].span;
+        let start = self.span_at_cursor();
         let end = self.tokens.last().map_or(start, |token| token.span);
         self.pos = self.tokens.len();
         Command::Compound {
@@ -256,7 +273,7 @@ impl Parser<'_> {
     }
 
     fn simple(&mut self) -> Result<Command, SyntaxError> {
-        let start = self.tokens[self.pos].span;
+        let start = self.span_at_cursor();
         let mut span = start;
         let mut assignments = Vec::new();
         let mut words: Vec<Located<Word>> = Vec::new();

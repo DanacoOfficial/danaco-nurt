@@ -1,0 +1,538 @@
+=== dp_declare_p_quoting
+a='it'"'"'s "q" $x `y` \ back'; declare -p a
+b=$'line1\nline2\ttab'; declare -p b
+c=; declare -p c
+declare -a d=('x y' "z'w" ''); declare -p d
+declare -A e=(['k 1']='v"2' [k2]=$'n\nl'); declare -p e
+unset f; declare f; declare -p f
+=== dp_declare_p_flags
+declare -r ro=1; declare -x ex=2; declare -i in=3; declare -l lo=ABC; declare -u up=abc
+declare -p ro ex in lo up
+declare -rx rx=1; declare -p rx
+declare -ar ra=(1); declare -p ra
+declare -n nr=ro; declare -p nr
+=== dp_arith_overflow_and_bases
+echo $((9223372036854775807 + 1))
+echo $((-9223372036854775807 - 2))
+echo $((1 << 63)) $((1 << 64)) $((-1 >> 1))
+echo $((7 / -2)) $((-7 / 2)) $((7 % -3)) $((-7 % 3))
+echo $((64#@ + 64#_ + 36#zz + 2#1111))
+echo $((0x7fffffffffffffff)) $((0xffffffffffffffff))
+echo $((2 ** 62)) $((2 ** 63)) $((2 ** 64))
+echo $((5 > 3 && 2 > 1 || 0))
+echo $((~0 & 0xff)) $((^3))
+=== dp_arith_invalid_base
+echo $((65#1)) 2>&1; echo "rc=$?"
+echo $((1#1)) 2>&1; echo "rc=$?"
+echo $((2#2)) 2>&1; echo "rc=$?"
+echo $((0x)) 2>&1; echo "rc=$?"
+echo $((1.5)) 2>&1; echo "rc=$?"
+=== dp_dynamic_vars
+echo $((UID == $(id -u)))
+echo $((EUID == UID))
+echo "${#GROUPS[@]}" | grep -c '^[0-9]*$'
+echo "$OSTYPE" | grep -c .
+echo "${BASH_VERSINFO[0]}" | grep -c '^[0-9]*$'
+echo "$((EPOCHSECONDS > 1600000000))"
+echo "$EPOCHREALTIME" | grep -c '^[0-9]*[.][0-9]*$'
+echo $(( $(date +%s) - EPOCHSECONDS < 5 ))
+echo "${HOSTNAME:+set}"
+echo "$HOSTTYPE" | grep -c .
+=== dp_wait_job_specs
+sleep 0.05 & sleep 0.05 &
+jobs | wc -l
+wait %1; echo "rc=$?"
+wait %2; echo "rc=$?"
+wait %9 2>&1; echo "rc=$?"
+kill %9 2>&1; echo "rc=$?"
+=== dp_break_continue_errors
+break 2>&1; echo "rc=$?"
+continue 2>&1; echo "rc=$?"
+for i in 1; do break 0 2>&1; echo "rc=$?"; done
+for i in 1; do break x 2>&1; echo "rc=$?"; done
+for i in 1 2; do for j in 1; do break 5; done; echo "after inner $i"; done
+echo end
+=== dp_return_outside_function
+return 2>&1; echo "rc=$?"
+return 5 2>&1; echo "rc=$?"
+=== dp_redirect_errors
+echo hi > /nonexistent_dir/f 2>&1; echo "rc=$?"
+cat < /nonexistent_file_q 2>&1; echo "rc=$?"
+echo hi >&9 2>&1; echo "rc=$?"
+echo hi > /dev/full 2>&1; echo "rc=$?"
+exec 3< /nonexistent_file_q 2>&1; echo "rc=$?"
+echo hi 2>&1 > /dev/null; echo "rc=$?"
+: > /nonexistent_dir/x 2>&1; echo "rc=$?"
+=== dp_redirect_order_and_dup
+echo a 2>&1 >out.txt | cat; cat out.txt
+{ echo err >&2; echo out; } 2>&1 >/dev/null | cat
+echo x >&1 >&2 2>/dev/null; echo "rc=$?"
+exec 3>&1; echo to3 >&3; exec 3>&-
+echo a 1>&2 2>&1 | cat
+=== dp_redirect_numeric_fds
+exec 10>ten.txt; echo hi >&10; exec 10>&-; cat ten.txt
+exec 11<<<"line"; read -u 11 v; echo "$v"; exec 11<&-
+echo x 1>&2 2>/dev/null
+exec 12>&1; echo viafd12 >&12; exec 12>&-
+: 20>&1; echo "rc=$?"
+=== dp_rw_redirect_and_append
+printf 'abc\n' > rw.txt
+exec 5<>rw.txt
+read -u 5 a; echo "$a"
+echo more >&5
+exec 5>&-
+cat rw.txt
+echo x &>> both.txt; echo y &>> both.txt; cat both.txt
+=== dp_here_string_variants
+cat <<< "a b"
+cat <<< 'single $x'
+x=1; cat <<< "$x $((x+1))"
+cat <<< $'a\tb'
+cat <<< ""
+tr a-z A-Z <<< "multi
+line"
+=== dp_heredoc_tricks
+x=5
+cat <<EOF
+$x ${x:-d} $((x*2)) $(echo cmd) `echo bt`
+\$x \\ \` \"quote\"
+line with trailing backslash \
+continued
+EOF
+cat <<'EOF'
+literal $x \\ \`
+EOF
+cat <<"EOF"
+also literal $x
+EOF
+cat <<\EOF
+backslash-quoted $x
+EOF
+=== dp_heredoc_in_command_substitution
+v=$(cat <<EOF
+in subst
+EOF
+)
+echo "$v"
+w=$(cat <<'EOF'
+a $b
+EOF
+); echo "$w"
+echo "$(cat <<EOF
+x
+EOF
+) end"
+=== dp_heredoc_pipelines_and_lists
+cat <<A | tr a-z A-Z
+one
+A
+cat <<A && cat <<B
+first
+A
+second
+B
+{ cat; } <<EOF
+group
+EOF
+( cat ) <<EOF
+sub
+EOF
+if cat <<EOF
+cond
+EOF
+then echo yes; fi
+=== dp_parse_forms
+for i in 1 2
+do echo $i
+done
+while false
+do :
+done
+if true
+then echo t
+fi
+case x in
+x) echo x ;;
+esac
+{ echo a; echo b; }
+function f
+{
+  echo f
+}
+f
+=== dp_parse_arith_vs_subshell
+(( 1 + 1 )); echo $?
+( (echo nested) )
+((echo a) | cat)
+( ( echo x ) )
+x=$(( (1+2) * 3 )); echo $x
+echo $(( 1 )) $((2))
+=== dp_parse_case_edge
+case a in a) echo 1;; esac
+case a in (a) echo 2;; esac
+case a in a|b) echo 3;; esac
+case a in
+  a) echo 4
+  ;;
+  b) echo no
+esac
+case "" in "") echo empty;; esac
+case a in a) ;; esac; echo "rc=$?"
+case esac in esac) echo kw;; esac
+=== dp_parse_word_forms
+echo a"b"'c'd
+echo "a"'b'"c"
+echo a\ b
+echo \$HOME '$HOME' "\$HOME"
+echo {a,b}c
+echo $'a\nb' | wc -l
+echo "$(echo "inner")"
+echo `echo ${HOME:+x}`
+echo ~root | grep -c root
+=== dp_parse_function_forms
+f(){ echo 1; }; f
+g () { echo 2; }; g
+function h { echo 3; }; h
+function i() { echo 4; }; i
+j() { echo 5; } >/dev/null; j; echo "after j"
+k() ( echo 6 ); k
+l() [[ 1 -eq 1 ]]; l && echo 7
+=== dp_assignment_forms
+a=1 b=2; echo $a $b
+c+=x; c+=y; echo $c
+d[2]=x; d[5]=y; echo "${d[@]}"
+e=(); e+=(1 2); e+=3; echo "${e[@]}"
+f="a b" g=$f; echo "$g"
+h=$(echo hi) i=`echo ho`; echo $h $i
+j=1 k=$j; echo "[$k]"
+l=~; echo "${l:+tilde}"
+m=a:~; echo "${m:+tilde}"
+=== dp_assignment_prefix_with_functions_and_builtins
+f() { echo "in f: ${V-unset}"; }
+V=1 f
+echo "after f: ${V-unset}"
+V=2 true; echo "after true: ${V-unset}"
+V=3 export W=1; echo "${V-unset} ${W}"
+V=4 eval 'echo "eval sees $V"'; echo "${V-unset}"
+set -o posix
+V=5 f
+echo "posix after f: ${V-unset}"
+=== dp_quote_at_star_ifs
+set -- "a b" c d
+IFS=:
+echo "$*"; echo "$@"; echo $*
+printf '[%s]' "$*"; echo
+printf '[%s]' $*; echo
+IFS=
+echo "$*"; printf '[%s]' $*; echo
+unset IFS
+a=(x "y z"); echo "${a[*]}"; printf '[%s]' "${a[@]}"; echo
+IFS=,; echo "${a[*]}"
+=== dp_array_subscript_arith
+a=(10 20 30 40)
+i=1; echo "${a[i]} ${a[i+1]} ${a[$((i+2))]} ${a[-1]}"
+a[i+2]=x; echo "${a[@]}"
+a[2*1]=y; echo "${a[@]}"
+((a[0]++)); echo "${a[0]}"
+j=0; a[j++]=A; a[j++]=B; echo "${a[@]} $j"
+echo "${a[ 1 ]}"
+declare -A m; m[a b]=1; m["c"]=2; echo "${m[a b]} ${m[c]}"
+=== dp_array_slices
+a=(a b c d e f)
+echo "${a[@]:1:2} | ${a[@]:4} | ${a[@]: -2} | ${a[@]: -3:2} | ${a[@]:2:0}"
+b=([1]=x [3]=y [5]=z)
+echo "${b[@]:1:2} | ${b[@]:2}"
+s=abcdef
+echo "${s:1:2} ${s: -3} ${s:2} ${s:0:-1} ${s: -3:-1}"
+set -- 1 2 3 4
+echo "${@:2} ${@:2:2} ${@: -1} ${@:0:2}"
+=== dp_glob_ignore_vars
+touch a.txt b.txt c.log
+GLOBIGNORE='*.log'; echo *
+GLOBIGNORE='a*:b*'; echo *
+GLOBIGNORE=; echo *
+unset GLOBIGNORE; echo *
+=== dp_glob_dotglob_interplay
+touch .a .b c
+echo *
+echo .*
+echo .[!.]*
+shopt -s dotglob; echo *
+shopt -s nullglob; echo .z* | wc -c
+=== dp_glob_escape_and_quote
+touch 'a*' 'a b' ab
+echo a\*
+echo "a*"
+echo 'a*'
+echo a*
+p='a*'; echo $p
+echo "$p"
+echo [a]b
+echo [\*]*
+=== dp_glob_in_assignments_and_case
+touch f1 f2
+v=f*; echo "$v"
+a=(f*); echo "${a[@]}"
+case f1 in f*) echo case_ok;; esac
+for x in f*; do echo $x; done
+[[ f1 == f* ]] && echo dbl_ok
+echo f? f[12] f[!1]
+=== dp_bash_env_startup
+echo 'echo from_bash_env' > env.sh
+BASH_ENV=$PWD/env.sh bash -c 'echo main' 2>&1
+echo 'echo from_bash_env_file' > env2.sh
+cat > top.sh <<'EOF'
+echo top
+EOF
+BASH_ENV=$PWD/env2.sh bash top.sh
+=== dp_source_errors
+. /nonexistent_file_q 2>&1; echo "rc=$?"
+. 2>&1; echo "rc=$?"
+source 2>&1; echo "rc=$?"
+echo 'exit 7' > e.sh; ( . ./e.sh ); echo "rc=$?"
+echo 'false' > f.sh; . ./f.sh; echo "rc=$?"
+=== dp_trap_wait_interrupt
+trap 'echo got_usr1' USR1
+sleep 0.3 &
+pid=$!
+( sleep 0.05; kill -USR1 $$ ) &
+wait $pid; echo "rc=$?"
+wait
+=== dp_trap_in_functions_and_subshells
+trap 'echo parent_trap' USR1
+f() { kill -USR1 $$; echo after_in_f; }
+f
+( kill -USR1 $BASHPID; echo sub_after )
+g() { trap 'echo func_trap' USR1; }
+g
+kill -USR1 $$
+=== dp_exit_in_trap
+trap 'echo trap1; exit 3' EXIT
+echo main
+false
+=== dp_exit_trap_override_status
+trap 'exit 9' EXIT
+exit 2
+=== dp_exit_in_function_and_subshell
+f() { echo in_f; exit 4; echo no; }
+( f ); echo "sub rc=$?"
+f; echo not_reached
+=== dp_lastpipe_scoping
+echo hi | read a; echo "[$a]"
+shopt -s lastpipe
+echo hi | read b; echo "[$b]"
+echo x y | { read p q; echo "$q"; }
+=== dp_cd_symlink_pwd
+mkdir -p real/sub; ln -s real link
+cd link; pwd; pwd -P; echo "$PWD" | sed 's#.*/##'
+cd sub; pwd; cd ..; pwd
+cd -P . ; pwd | sed 's#.*/##'
+cd /; cd "$OLDPWD" >/dev/null; pwd | sed 's#.*/##'
+=== dp_type_variants
+f() { :; }
+alias a=true
+shopt -s expand_aliases
+type -t f a cd if ls nonexistent_zz
+type -a echo | head -3 | sed 's#/.*bin/#/bin/#'
+type f
+type -p ls | sed 's#.*/##'
+type -P cd; echo "rc=$?"
+=== dp_hash_builtin
+hash -r
+hash ls 2>&1; echo "rc=$?"
+hash -t ls | sed 's#.*/##'
+hash nonexistent_zz 2>&1; echo "rc=$?"
+hash -d ls; hash -t ls 2>&1; echo "rc=$?"
+hash -p /bin/echo myecho; hash -t myecho
+=== dp_enable_and_builtin
+enable -n echo
+echo hi 2>&1 | head -1
+builtin echo viabuiltin
+enable echo
+echo again
+builtin nonexistent_zz 2>&1; echo "rc=$?"
+enable -a | grep -c '^enable '
+=== dp_command_p_and_v
+command -p ls / > /dev/null; echo "rc=$?"
+PATH=/nonexistent; command -v ls; echo "rc=$?"
+command -p echo viap
+command -v echo
+unset PATH; command -v echo
+=== dp_exec_failures
+exec /nonexistent_cmd_q 2>&1; echo "rc=$?"
+( exec /nonexistent_cmd_q ) 2>&1; echo "rc=$?"
+touch noexec; ( exec ./noexec ) 2>&1; echo "rc=$?"
+shopt -s execfail; exec /nonexistent_cmd_q 2>&1; echo "rc=$?"
+=== dp_ulimit_formats
+ulimit -S -n | grep -c '^[0-9]*$'
+ulimit -H -c > /dev/null; echo "rc=$?"
+ulimit -a | sed 's/ [^ ]*$//'
+ulimit -z 2>&1 | head -1
+=== dp_printf_c_locale_bytes
+printf '%s|' é ü; echo
+printf '%3s|%-3s|' é é; echo
+printf '%.1s|' é | od -c | head -1
+printf '%c' é | od -c | head -1
+echo -n é | wc -c
+x=é; echo "${#x}"
+=== dp_read_ifs_handling
+printf 'a  b   c\n' | { IFS=' ' read -r x y z; echo "$x|$y|$z"; }
+printf ':a::b:\n' | { IFS=: read -r x y z w; echo "$x|$y|$z|$w"; }
+printf 'a b c d\n' | { read -r x y; echo "$x|$y"; }
+printf '  lead\n' | { read -r x; echo "[$x]"; }
+printf '  lead\n' | { IFS= read -r x; echo "[$x]"; }
+printf 'a\tb\n' | { IFS=$'\t' read -r x y; echo "$x|$y"; }
+printf 'a:b\n' | { IFS=: read -ra arr; echo "${#arr[@]} ${arr[1]}"; }
+printf 'x\n' | { read; echo "[$REPLY]"; }
+=== dp_read_backslash_and_delims
+printf 'a\\ b c\n' | { read x y; echo "$x|$y"; }
+printf 'a\\ b c\n' | { read -r x y; echo "$x|$y"; }
+printf 'line1\\\nline2\n' | { read x; echo "$x"; }
+printf 'a,b;c\n' | { IFS=',;' read x y z; echo "$x $y $z"; }
+printf 'abc' | { read -n 2 x; echo "$x"; }
+printf 'abc\n' | { read -N 2 x; echo "$x"; }
+printf 'a b\n' | { read -d ' ' x; echo "$x"; }
+=== dp_set_dash_dash_and_options
+set -- -a -b
+echo "$#"
+set -- -- x
+echo "$#:$1"
+set +- 2>&1; echo "rc=$?"
+set -o 2>&1 | head -1 | cut -c1-12
+set +o 2>&1 | head -1 | cut -c1-12
+=== dp_function_export_import_env
+f() { echo imported; }
+export -f f
+/usr/bin/env | grep -c '^BASH_FUNC_f%%='
+bash -c 'f' 2>&1
+=== dp_getopts_extended
+OPTERR=0
+set -- -x -a
+while getopts "a" o; do echo "o=$o"; done
+OPTIND=1
+set -- -a -- -b
+while getopts "ab" o; do echo "o=$o"; done; echo "OPTIND=$OPTIND"
+OPTIND=1; set -- -ab
+getopts "ab" o; echo "$o $OPTIND"; getopts "ab" o; echo "$o $OPTIND"
+f() { OPTIND=1; local o; while getopts "x:" o; do echo "f:$o:$OPTARG"; done; }
+f -x val
+=== dp_funcname_nested_and_source
+cat > s.sh <<'EOF'
+echo "src: ${FUNCNAME[*]-none} ${BASH_SOURCE[*]##*/}"
+g() { echo "g: ${FUNCNAME[*]} ${BASH_SOURCE[*]##*/}"; }
+g
+EOF
+f() { . ./s.sh; }
+f
+. ./s.sh
+=== dp_caller_builtin
+f() { caller; caller 0; caller 1; echo "rc=$?"; }
+g() { f; }
+g
+caller; echo "rc=$?"
+=== dp_xtrace_formats flags=-x
+a='x y'; b=
+echo "$a" $b '' "z"
+[[ -n $a ]]
+(( 1 + 1 ))
+for i in 1 2; do :; done
+case $a in x*) :;; esac
+f() { local v=1; return 0; }
+f
+v=$(echo sub)
+echo $'tab\t'
+=== dp_xtrace_ps4_custom
+PS4='[$LINENO]> '
+set -x
+echo a
+f() { echo in; }
+f
+set +x
+PS4='+ '
+set -x
+: "$((1+2))"
+=== dp_noclobber_forms
+set -o noclobber
+echo a > f
+echo b > f 2>&1; echo "rc=$?"
+echo c >| f; cat f
+echo d >> f; cat f
+echo e <> f; echo "rc=$?"
+set +o noclobber
+echo g > f; cat f
+=== dp_case_modification_vars
+declare -u U; U=abc; echo $U; U+=def; echo $U
+declare -l L=ABC; echo $L
+declare -c C; C='hello world'; echo $C
+x=hello; echo "${x^} ${x^^} ${x^^[l]} ${x,,} ${x~} ${x~~}"
+y=HELLO; echo "${y,} ${y,,} ${y,,[LO]} ${y~~}"
+=== dp_special_param_expansion
+set -- a b c
+echo "${#}" "${#@}" "${#*}" "${##}"
+echo "${@:2:1}" "${*:2:1}" "${@:1:0}"
+echo "${@/b/X}" "${@^^}"
+echo "${!#}" "${!1-unset}"
+echo "$#${@}$*"
+echo "${-+set}" "${?}" "${$+set}" "${!+set}"
+=== dp_indirect_expansion
+a=b; b=c; echo "${!a}"
+arr=(x y); ref='arr[1]'; echo "${!ref}"
+ref2='arr[@]'; echo "${!ref2}"
+set -- p q; n=2; echo "${!n}"
+x=HOME; echo "${!x}" | grep -c .
+declare -n nr=a; echo "$nr" "${!nr}"
+echo "${!b-unset}"
+=== dp_namerefs_deeper
+declare -n r1=v; v=val; echo "$r1"; r1=new; echo "$v"
+f() { local -n r=$1; r+=x; }
+t=a; f t; echo "$t"
+declare -n r2=arr[1]; arr=(1 2 3); echo "$r2"; r2=9; echo "${arr[@]}"
+unset -n r1; echo "[${r1-unset}] $v"
+declare -n loop=loop 2>&1; echo "rc=$?"
+declare -p r2 2>&1 | head -1
+=== dp_local_edge
+f() { local a=1 b=2; local c=$a$b; echo $c; }
+f
+g() { local -r r=1; echo $r; r=2 2>&1; }
+g
+h() { local x; x=5; echo $x; }
+h; echo "[${x-unset}]"
+i() { local -i n=2+3; echo $n; local -a arr=(1 2); echo ${#arr[@]}; }
+i
+j() { local a; local a; echo ok; }
+j
+k() { local - ; set -f; echo "k noglob: $-" | grep -c f; }
+k; echo "$-" | grep -c f
+=== dp_unset_edge
+a=(1 2 3); unset a[1]; echo "${!a[@]}"
+unset a; echo "[${a-unset}]"
+declare -A m=([x]=1); unset m; echo "[${m-unset}]"
+f() { :; }; unset f; type f >/dev/null 2>&1 && echo still
+v=1; f2() { unset v; echo "[${v-unset}]"; }; f2; echo "[${v-unset}]"
+g() { local v=2; unset v; echo "[${v-unset}]"; }; v=3; g; echo "$v"
+=== dp_patsub_quoting
+x=abc
+echo "${x/b/[&]}" "${x/b/\&}" "${x/b/'&'}" "${x/b/\\&}"
+y='&'; echo "${x/b/$y}" "${x/b/"$y"}"
+echo ${x/b/[&]} ${x/b/\&} ${x/b/'&'}
+echo "${x//[ac]/<&>}" "${x/#a/&&}" "${x/%c/&&}"
+shopt -u patsub_replacement
+echo "${x/b/[&]}" "${x/b/\&}" "${x/b/\\&}"
+=== dp_eval_and_quoting_deep
+x='a b'
+eval "y=$x" 2>&1; echo "[$y]"
+eval "y='$x'"; echo "[$y]"
+eval 'echo "$x"'
+eval echo '$x'
+eval "echo \$((1+2))"
+q="it's"; eval "echo '${q//\'/\'\\\'\'}'"
+eval 'f() { echo defined_in_eval; }'; f
+eval 'a=1; b=2'; echo $a$b
+eval ''; echo "rc=$?"
+eval 'return 3' 2>&1; echo "rc=$?"
+=== dp_time_posix_format
+TIMEFORMAT='%R %U %S'
+{ time true; } 2>&1 | wc -w
+time -p true 2>&1 | wc -l
+TIMEFORMAT='%lR'; { time true; } 2>&1 | grep -c 'm.*s$'
+TIMEFORMAT='no_fields'; { time true; } 2>&1

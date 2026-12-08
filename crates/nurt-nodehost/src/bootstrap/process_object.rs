@@ -6,7 +6,7 @@
 // Responsibility:   Creation of the process object before the bootstrap scripts run.
 // Dependencies:     nurt_js, nurt_node_bindings
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Creation of the `process` object.
@@ -73,7 +73,7 @@ fn raw_debug(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         parts.push(scope.to_rust_string(argument)?);
     }
     let mut stream = std::io::stderr().lock();
-    let _ = writeln!(stream, "{}", parts.join(" "));
+    writeln!(stream, "{}", parts.join(" ")).ok();
     Ok(scope.undefined())
 }
 

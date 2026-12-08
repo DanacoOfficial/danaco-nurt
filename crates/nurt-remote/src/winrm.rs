@@ -6,7 +6,7 @@
 // Responsibility:   A program run on a Windows host through WinRM (WS-Management over HTTPS).
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A program run on a Windows host through WinRM (WS-Management over HTTPS).
@@ -510,14 +510,14 @@ impl<'a> Winrm<'a> {
     /// Asks the host to end the command; a failure is not reported, because
     /// the run already ends with an error.
     fn terminate(&self, shell: &str, command: &str) {
-        let _ = self.call(
+        self.call(
             &format!("{SHELL_ACTION}/Signal"),
             Some(shell),
             &[],
             &format!(
                 "<rsp:Signal CommandId=\"{command}\"><rsp:Code>{SHELL_ACTION}/signal/terminate</rsp:Code></rsp:Signal>"
             ),
-        );
+        ).ok();
     }
 }
 

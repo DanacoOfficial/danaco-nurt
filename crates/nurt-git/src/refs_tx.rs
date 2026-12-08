@@ -6,7 +6,7 @@
 // Responsibility:   Reference transactions with reflog entries written through a mutation transaction.
 // Dependencies:     bstr, gix_ref, nurt_contracts, reflog
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reference transactions with reflog entries written through a mutation transaction.
@@ -41,6 +41,7 @@ mod plan;
 mod read;
 mod reflog;
 #[cfg(test)]
+#[path = "refs_tx/journal_test.rs"]
 pub(crate) mod test_journal;
 #[cfg(test)]
 mod tests;

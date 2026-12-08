@@ -1,0 +1,4 @@
+src: source f main s.sh case.sh case.sh
+g: g source f main s.sh s.sh case.sh case.sh
+src: none s.sh case.sh
+g: g source main s.sh s.sh case.sh

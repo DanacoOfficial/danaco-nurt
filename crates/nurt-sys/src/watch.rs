@@ -6,7 +6,7 @@
 // Responsibility:   The command watch: events of the file system as records.
 // Dependencies:     nurt_contracts, notify, globset
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The command `watch`: events of the file system as records.
@@ -462,7 +462,7 @@ fn start<'a>(spec: Spec, ctx: &'a ExecCtx) -> Result<Events<'a>> {
     ctx.checkpoint()?;
     let (sender, receiver) = mpsc::channel();
     let mut watcher = notify::recommended_watcher(move |event| {
-        let _ = sender.send(event);
+        sender.send(event).ok();
     })
     .map_err(|error| Error::new(ErrorCode::Io, format!("cannot start the watch: {error}")))?;
     for path in &spec.paths {

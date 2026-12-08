@@ -6,7 +6,7 @@
 // Responsibility:   `convert`: explicit change of the encoding, the line endings or the byte order mark of text files.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `convert`: explicit change of the encoding, the line endings or the byte
@@ -272,7 +272,7 @@ impl Settings {
             return Err(stale_error(&planned.path, &planned.etag, Some(&current)));
         };
         Ok(FileOp::write(planned.path.clone(), converted.bytes)
-            .expect(Expect::Etag(planned.etag.clone()))
+            .expecting(Expect::Etag(planned.etag.clone()))
             .size_hint(planned.size))
     }
 }

@@ -6,7 +6,7 @@
 // Responsibility:   User and group databases on Linux and macOS.
 // Dependencies:     libc
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! User and group databases on Linux and macOS.
@@ -160,10 +160,9 @@ fn members(mut list: *mut *mut c_char) -> Vec<String> {
     if list.is_null() {
         return names;
     }
-    // SAFETY: `gr_mem` is a null-terminated array of null-terminated strings
-    // owned by the library entry, valid until the next enumeration call. The
-    // library of macOS does not align the array to the size of a pointer, so
-    // the elements are read without an alignment requirement.
+    // SAFETY: `gr_mem` is a null-terminated array of null-terminated strings owned by the
+    // library entry, valid until the next enumeration call; macOS does not align the array
+    // to a pointer, so the elements are read with `read_unaligned`.
     unsafe {
         loop {
             let item = list.read_unaligned();

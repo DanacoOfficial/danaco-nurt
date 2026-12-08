@@ -6,7 +6,7 @@
 // Responsibility:   JSON codec of syntax trees.
 // Dependencies:     Child, nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! JSON codec of syntax trees.
@@ -600,7 +600,7 @@ fn node_members(kind: &str) -> Option<&'static [&'static str]> {
         "map" => &["t", "entries", "span"],
         "spread" => &["t", "x", "span"],
         "field" => &["t", "name", "of", "span"],
-        "call" => &["t", "fn", "args", "span"],
+        "call" => &["t", "fn", "args", "names", "span"],
         "un" => &["t", "op", "x", "span"],
         "bin" => &["t", "op", "l", "r", "span"],
         "range" => &["t", "lo", "hi", "span"],

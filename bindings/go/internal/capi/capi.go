@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/internal/capi/capi.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //go:build nurt_cgo
@@ -80,7 +80,11 @@ func (e *CallError) Error() string {
 }
 
 func argError(msg string) *CallError {
-	record, _ := json.Marshal(map[string]any{"status": Arg, "code": "NURT_E_ARG", "message": msg})
+	record, err := json.Marshal(map[string]any{"status": Arg, "code": "NURT_E_ARG", "message": msg})
+	if err != nil {
+		// The record is optional; without it the error keeps its status.
+		return &CallError{Status: Arg}
+	}
 	return &CallError{Status: Arg, Record: record}
 }
 

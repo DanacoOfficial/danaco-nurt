@@ -7,10 +7,10 @@ order: 9
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/site/integration.md -->
-<!-- Responsibility:   Documents Integration. -->
+<!-- Responsibility:   Describes the four ways in which a host program calls Danaco Nurt and the tool name that a model sees. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Integration
 

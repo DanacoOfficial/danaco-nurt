@@ -6,7 +6,7 @@
 // Responsibility:   Assembly of reports: targets, summary, operation number, listing, notable effects and irreversibility.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of reports: targets, summary, operation number, listing,
@@ -14,7 +14,7 @@
 
 // Assertions in tests unwrap results and panic on unexpected values.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 use nurt_contracts::config::ReportConfig;
 use nurt_contracts::env::Os;
 use nurt_contracts::error::{Error, ErrorCode};
@@ -126,6 +126,24 @@ fn preview_drops_the_operation_number_and_keeps_notable_effects() {
 }
 
 #[test]
+fn a_recorded_operation_without_a_listed_target_keeps_its_number() {
+    // `git.reset` with `soft` moves a reference: the journal records an entry,
+    // no file is listed, and `undo` needs the number.
+    let ctx = ctx();
+    let report = ReportBuilder::changing(&ctx, "git.reset", ReportStatus::Ok)
+        .lists_targets(false)
+        .op(12)
+        .build()
+        .unwrap();
+    assert_eq!(report.op, Some(12));
+    let planned = ReportBuilder::changing(&ctx, "git.reset", ReportStatus::Planned)
+        .op(12)
+        .build()
+        .unwrap();
+    assert_eq!(planned.op, None);
+}
+
+#[test]
 fn plan_stopped_for_approval_lists_the_changes_with_its_error() {
     // A large change that the executor did not apply: the status stays
     // `planned`, the changes are listed, and the error tells how to approve.
@@ -220,6 +238,34 @@ fn a_command_without_a_list_of_targets_does_not_report_nothing_matched() {
         .build()
         .unwrap();
     assert_eq!(untold.notable[0].code, Notable::NothingMatched);
+}
+
+#[test]
+fn stated_targets_count_as_targets_when_no_change_is_listed() {
+    let ctx = ctx();
+    let report = ReportBuilder::changing(&ctx, "trash.pin", ReportStatus::Ok)
+        .effect(EffectKind::Local)
+        .lists_targets(false)
+        .stated_targets(2)
+        .stated_targets(1)
+        .build()
+        .unwrap();
+    assert_eq!(
+        report.targets.as_ref().map(|targets| targets.count),
+        Some(3)
+    );
+    assert!(report.notable.is_empty());
+
+    // Listed changes count by themselves; the stated number is not added.
+    let listed = ReportBuilder::changing(&ctx, "remove", ReportStatus::Ok)
+        .change(modified("/work/a.txt", 10, 12, 1))
+        .stated_targets(5)
+        .build()
+        .unwrap();
+    assert_eq!(
+        listed.targets.as_ref().map(|targets| targets.count),
+        Some(1)
+    );
 }
 
 #[test]
@@ -386,7 +432,7 @@ fn operation_record_gives_number_and_journal_reasons() {
         id: 33,
         irreversible: vec![IrreversibleEntry {
             count: Some(3),
-            ..IrreversibleEntry::new(Irreversible::JournalEntriesExpired)
+            ..IrreversibleEntry::new(Irreversible::TrashEntriesExpired)
         }],
         ..Operation::default()
     };
@@ -403,7 +449,7 @@ fn operation_record_gives_number_and_journal_reasons() {
         reasons,
         vec![
             Irreversible::ExternalEffect,
-            Irreversible::JournalEntriesExpired
+            Irreversible::TrashEntriesExpired
         ]
     );
 }
@@ -489,7 +535,7 @@ fn reports_carry_nothing_about_undo() {
             .changes((0..250).map(|index| {
                 TargetChange::file(Change {
                     size_before: Some(Size::from_bytes(10)),
-                    irreversible: Some(Irreversible::JournalInactive),
+                    irreversible: Some(Irreversible::TrashInactive),
                     ..Change::new(
                         format!("/srv/app/build/{index}.o").as_str(),
                         ChangeAction::Delete,
@@ -548,8 +594,10 @@ const ENTRIES: [EntryKind; 4] = [
 ];
 
 fn random_change(sequence: &mut Sequence, index: u64) -> TargetChange {
-    let action = ACTIONS[sequence.below(ACTIONS.len() as u64) as usize];
-    let entry = ENTRIES[sequence.below(ENTRIES.len() as u64) as usize];
+    let action =
+        ACTIONS[num_traits::AsPrimitive::<usize>::as_(sequence.below(ACTIONS.len() as u64))];
+    let entry =
+        ENTRIES[num_traits::AsPrimitive::<usize>::as_(sequence.below(ENTRIES.len() as u64))];
     let path = format!("/srv/p{}/f{index}", sequence.below(7));
     let change = Change {
         from: (action == ChangeAction::Rename).then(|| Path::new(format!("/srv/old/{index}"))),

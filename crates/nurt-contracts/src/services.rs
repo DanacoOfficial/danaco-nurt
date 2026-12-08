@@ -6,7 +6,7 @@
 // Responsibility:   Services shared between command crates of different domains.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Services shared between command crates of different domains.
@@ -82,16 +82,22 @@ const MAX_ID_LEN: usize = 64;
 
 const fn is_valid_id(text: &str) -> bool {
     let bytes = text.as_bytes();
-    if bytes.is_empty() || bytes.len() > MAX_ID_LEN || !bytes[0].is_ascii_lowercase() {
+    if bytes.len() > MAX_ID_LEN {
         return false;
     }
-    let mut i = 1;
-    while i < bytes.len() {
-        let b = bytes[i];
+    let [first, rest @ ..] = bytes else {
+        return false;
+    };
+    if !first.is_ascii_lowercase() {
+        return false;
+    }
+    let mut rest = rest;
+    while let [b, tail @ ..] = rest {
+        let b = *b;
         if !(b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-' || b == b'+') {
             return false;
         }
-        i += 1;
+        rest = tail;
     }
     true
 }

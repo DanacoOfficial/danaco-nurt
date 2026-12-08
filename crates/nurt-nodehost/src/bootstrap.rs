@@ -6,7 +6,7 @@
 // Responsibility:   The bootstrap sequence of Node: per-context scripts, process object, realm.js, node.js, web globals, switches, process.env.
 // Dependencies:     nurt_js, nurt_node_bindings, nurt_nodehost::bootstrap::env, nurt_nodehost::bootstrap::process_object
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The bootstrap sequence of Node on the runtime of the host.
@@ -178,14 +178,20 @@ pub fn read_exit_state(scope: &mut dyn Scope, exit_fields: Value) -> JsResult<Ex
     let mut raw = [0u8; builtins::EXIT_FIELD_COUNT * 4];
     let found = scope.with_bytes(exit_fields, &mut |data: &mut [u8]| {
         let length = data.len().min(raw.len());
-        raw[..length].copy_from_slice(&data[..length]);
+        if let (Some(target), Some(source)) = (raw.get_mut(..length), data.get(..length)) {
+            target.copy_from_slice(source);
+        }
     });
     if !found {
         return Err(errors::invalid_state("the exit state array has no bytes"));
     }
     let field = |index: usize| {
         let start = index * 4;
-        i32::from_ne_bytes([raw[start], raw[start + 1], raw[start + 2], raw[start + 3]])
+        let bytes = raw
+            .get(start..start + 4)
+            .and_then(|chunk| <[u8; 4]>::try_from(chunk).ok())
+            .unwrap_or_default();
+        i32::from_ne_bytes(bytes)
     };
     let has_code = field(builtins::EXIT_FIELD_HAS_EXIT_CODE) != 0;
     Ok(ExitState {
@@ -229,8 +235,14 @@ fn get_linked_binding(scope: &mut dyn Scope, call: &nurt_js::CallInfo<'_>) -> Js
 
 /// Runs `internal/bootstrap/realm` with `process`.
 fn run_realm(scope: &mut dyn Scope, process: Value) -> JsResult<Value> {
-    let linked = scope.function_from("getLinkedBinding", 1, get_linked_binding)?;
     let internal = scope.function_from("getInternalBinding", 1, get_internal_binding)?;
+    run_realm_with(scope, process, internal)
+}
+
+/// Runs `internal/bootstrap/realm` with `process` and the function
+/// `getInternalBinding` that the caller supplies.
+fn run_realm_with(scope: &mut dyn Scope, process: Value, internal: Value) -> JsResult<Value> {
+    let linked = scope.function_from("getLinkedBinding", 1, get_linked_binding)?;
     let primordials = primordials_value(scope)?;
     let function = builtins::compile_builtin(scope, REALM_SCRIPT)?;
     let receiver = scope.undefined();
@@ -277,6 +289,22 @@ fn install_env(scope: &mut dyn Scope, process: Value) -> JsResult<()> {
     scope
         .define_property(process, PropertyKey::Name("env"), &descriptor)
         .map(|_| ())
+}
+
+/// Runs the per-context scripts and `internal/bootstrap/realm` on a context
+/// whose `process` object the host of the node personality built.
+///
+/// `internal_binding` is the function `getInternalBinding` of the realm; the
+/// host passes its own, so that the library and the host share the bindings
+/// that both use. After the call the loaders of the library are available
+/// through `builtins::internal_loaders`.
+pub fn run_host_realm(
+    scope: &mut dyn Scope,
+    process: Value,
+    internal_binding: Value,
+) -> JsResult<()> {
+    builtins::initialize_per_context(scope)?;
+    run_realm_with(scope, process, internal_binding).map(|_| ())
 }
 
 /// Runs the bootstrap sequence on the context that `scope` belongs to.

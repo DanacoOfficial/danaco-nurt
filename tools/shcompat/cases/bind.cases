@@ -1,0 +1,182 @@
+=== bind_list_functions
+bind -l | head -5
+bind -l | wc -l
+bind -l | tail -2
+=== bind_print_emacs
+bind -p | head -12
+bind -p | wc -l
+bind -p | tail -4
+bind -p | grep -c 'not bound'
+=== bind_print_summary
+bind -P | head -8
+bind -P | wc -l
+bind -P | grep -E 'self-insert|backward-char|not bound' | head -6
+=== bind_variables
+bind -v | head -4
+bind -v | wc -l
+bind -V | head -3
+bind -V | tail -3
+=== bind_macros_empty
+bind -s
+bind -S
+bind -X
+echo st=$?
+=== bind_macros_define
+bind '"\C-xz": "mac\"ro\e[A\C-b"'
+bind -s
+bind -S
+bind '"\C-xy": "other"'
+bind -s
+=== bind_keymaps
+for m in emacs emacs-standard emacs-meta emacs-ctlx vi vi-move vi-command vi-insert; do echo "$m $(bind -m $m -p | grep -vc '^#') $(bind -m $m -P | wc -l)"; done
+bind -m emacs-meta -p | head -6
+bind -m emacs-ctlx -p | head -6
+bind -m vi-insert -p | head -6
+bind -m vi-command -p | grep -v '^#' | head -6
+=== bind_keymap_invalid
+bind -m nosuch -p
+echo st=$?
+bind -m nosuch 'a: abort'
+echo st=$?
+=== bind_query
+bind -q abort
+echo st=$?
+bind -q self-insert
+bind -q nosuch
+echo st=$?
+bind -q backward-char
+bind -q accept-line
+bind -q alias-expand-line
+echo st=$?
+=== bind_bind_function
+bind '"\C-a": kill-line'
+bind -q kill-line
+bind 'Control-w: abort'
+bind -q abort
+bind '"\M-z": abort'
+bind -q abort
+bind 'RET: abort'
+bind -q abort
+bind '"abc": abort'
+bind -q abort
+bind '"\e[1;5C": forward-word'
+bind -q forward-word
+=== bind_bind_errors
+bind 'nosuch'
+echo st=$?
+bind '"unterminated: abort'
+echo st=$?
+bind '"\C-a": nosuchfunction'
+echo st=$?
+bind -q kill-line
+bind 'set nosuchvar on'
+echo st=$?
+=== bind_unbind
+bind -u abort
+bind -q abort
+echo st=$?
+bind -u nosuch
+echo st=$?
+bind -r '\C-a'
+bind -q beginning-of-line
+bind -r '\C-q'
+echo st=$?
+bind -r 'nokey'
+echo st=$?
+=== bind_set_variables
+bind 'set editing-mode vi'
+bind -v | grep -E 'editing-mode|keymap'
+bind 'set editing-mode emacs'
+bind -v | grep -E 'editing-mode|keymap'
+bind 'set bell-style none'
+bind -V | grep bell
+bind 'set editing-mode foo'
+bind 'set bell-style loud'
+bind 'set completion-query-items 5x'
+bind -V | grep query
+bind 'set show-all-if-ambiguous on'
+bind -v | grep ambiguous
+bind 'set show-all-if-ambiguous'
+bind -v | grep ambiguous
+bind 'set mark-directories 1'
+bind 'set mark-directories 0'
+bind -v | grep mark-directories
+bind 'set comment-begin ;;'
+bind -v | grep comment
+bind 'set keymap vi-command'
+bind -v | grep keymap
+=== bind_vi_mode_current_map
+bind 'set editing-mode vi'
+bind -p | grep -c '^"'
+bind -P | grep 'vi-movement-mode'
+bind -q vi-movement-mode
+=== bind_x_commands
+bind -x '"\C-t":echo hi'
+echo st=$?
+bind -X
+bind -x '"\C-u":  echo "two words"'
+bind -X
+bind -x 'bad'
+echo st=$?
+bind -x '"\C-t"'
+echo st=$?
+bind -x '"unterminated:cmd'
+echo st=$?
+=== bind_file
+printf '%s\n' '# comment' 'set bell-style none' '"\C-a": kill-line' 'Control-b: abort' '' '$if mode=emacs' 'set mark-directories off' '$else' 'set mark-directories on' '$endif' '$if mode=vi' 'set enable-keypad on' '$endif' 'bogus line' 'set unknownvar 1' > rc
+bind -f rc
+echo st=$?
+bind -V | grep -E 'bell|mark-dir|keypad'
+bind -q kill-line
+bind -q abort
+=== bind_file_missing
+bind -f /nonexistent/inputrc
+echo st=$?
+bind -f
+echo st=$?
+=== bind_file_include
+printf 'set bell-style visible\n' > inc
+printf '$include %s/inc\n' "$PWD" > rc
+bind -f rc
+bind -V | grep bell
+=== bind_invalid_options
+bind -z
+echo st=$?
+bind -m
+echo st=$?
+bind -q
+echo st=$?
+bind -f
+echo st=$?
+=== bind_combined_flags
+bind -lp | head -2
+bind -vV | head -2
+bind -pP | head -3
+bind -ps | head -3
+=== bind_no_arguments
+bind
+echo st=$?
+=== bind_dashdash
+bind -- '"\C-a": kill-line'
+bind -q kill-line
+=== bind_function_in_other_map
+bind -m vi-insert '"\C-a": kill-line'
+bind -m vi-insert -q kill-line
+bind -q kill-line
+bind -m emacs-ctlx '"\C-z": abort'
+bind -q abort
+=== bind_many_keys_listing
+bind -m emacs '"a": abort'
+bind -m emacs '"b": abort'
+bind -m emacs '"c": abort'
+bind -q abort
+bind -P | grep '^abort'
+=== bind_ctrl_forms
+bind '"\C-?": abort'
+bind '"\d": abort'
+bind '"\177": abort'
+bind '"\x7f": abort'
+bind -q abort
+bind '"\C-@": abort'
+bind '"\0": abort'
+bind -q abort

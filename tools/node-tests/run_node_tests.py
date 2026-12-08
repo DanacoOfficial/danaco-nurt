@@ -7,7 +7,7 @@
 # Responsibility:   Runs the selected tests of nodejs/node (target T2) with nurt node and writes tests/node/status.toml.
 # Dependencies:     python3 (standard library only)
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Runs the upstream tests of Node.js with the ``node`` personality of Nurt.
@@ -18,7 +18,7 @@ Usage::
                       [--timeout SECONDS] [--filter TEXT]
 
 ``--node-src`` is a checkout of ``nodejs/node`` at the tag that matches
-``crates/nurt-node-lib/NODE_VERSION``. The subset of target T2 is the files
+``crates/third_party/nurt-node-lib/NODE_VERSION``. The subset of target T2 is the files
 ``test/parallel/test-<module>-*.js`` and ``test/es-module/test-*.js`` for the
 modules below, without the tests that the rules of the specification exclude:
 tests whose ``// Flags:`` line asks for ``--expose-internals``, ``--inspect``,
@@ -94,7 +94,7 @@ def run_one(nurt, path, timeout):
     options = " ".join(flags).split()
     command = [nurt, "node", *options, path.name]
     try:
-        completed = subprocess.run(command, cwd=path.parent, capture_output=True, timeout=timeout,
+        completed = subprocess.run(command, cwd=path.parent, capture_output=True, timeout=timeout, check=False,
                                    env={**os.environ, "NODE_TEST_DIR": str(path.parent.parent)})
     except subprocess.TimeoutExpired:
         return "timeout"

@@ -7,6 +7,13 @@ since: 0.1.6
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/environment.set.md -->
+<!-- Responsibility:   Documents environment.set.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # environment.set
 
@@ -28,7 +35,7 @@ environment.set <name> <value> [name: value]...
 
 W systemie Windows dostawca rejestru powiadamia działające programy komunikatem `WM_SETTINGCHANGE`, a `expand: true` zapisuje wartość jako `REG_EXPAND_SZ`, więc odwołania takie jak `%USERPROFILE%` pozostają nierozwinięte. W pliku pierwszy wiersz zmiennej staje się nowym wierszem, pozostałe wiersze zmiennej są usuwane, a nowa zmienna jest dopisywana na końcu. Wartość, którą zmienna już ma, niczego nie zmienia, a raport niesie notę `unchanged`.
 
-Zmiana jest jednym celem dziennika, wartością rejestru albo plikiem, więc `undo` przywraca poprzednią wartość albo poprzednią treść pliku. Programy, które już działają, zachowują swoje środowisko.
+Zmiana jest jednym celem kosza, wartością rejestru albo plikiem, więc `undo` przywraca poprzednią wartość albo poprzednią treść pliku. Programy, które już działają, zachowują swoje środowisko.
 
 ## Parametry {#parameters}
 
@@ -86,3 +93,7 @@ environment.set "TOOLS" "%USERPROFILE%\\tools" expand: true
 ## Powiązane {#related}
 
 `environment`, `environment.unset`, `session`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

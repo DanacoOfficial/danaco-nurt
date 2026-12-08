@@ -6,7 +6,7 @@
 // Responsibility:   The approval that a call carries: policy, variable and the decision of a call.
 // Dependencies:     stage
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The approval that a call carries.

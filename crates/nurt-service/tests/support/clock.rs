@@ -6,7 +6,7 @@
 // Responsibility:   Clock whose time moves only when the test or a long sleep moves it.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Clock whose time moves only when the test or a long sleep moves it.

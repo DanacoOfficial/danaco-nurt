@@ -2,6 +2,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           branding/guidelines/letters.py
+# Responsibility:   Draws the letters of the name Danaco Nurt on a construction grid from straight stems and circular arcs of one stroke width.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.8, 2026-12-08
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Draw the letters of the name "Danaco Nurt" on a construction grid.
 
 The name has nine different letters: D, a, n, c, o, N, u, r and t. They are
@@ -301,7 +308,6 @@ def main(argv):
 
 
 def board():
-    rows = []
     specs = [
         ("two weights 0.85 / 1.35", (0.85, 1.35)),
         ("two weights 0.75 / 1.45", (0.75, 1.45)),

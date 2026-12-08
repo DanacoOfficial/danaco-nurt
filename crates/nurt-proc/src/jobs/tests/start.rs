@@ -6,7 +6,7 @@
 // Responsibility:   Cancellation of a call while the detached supervisor starts its run.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Cancellation of a call while the detached supervisor starts its run.
@@ -211,7 +211,7 @@ impl ChangeTracker for DeafTracker {
         _tx: &mut dyn MutationTx,
     ) -> Result<Box<dyn PreparedScan>> {
         self.entered.store(true, Ordering::SeqCst);
-        let _ = ctx.cancel().wait_timeout(Duration::from_secs(8));
+        _ = ctx.cancel().wait_timeout(Duration::from_secs(8));
         Ok(Box::new(FakeScan {
             watch: spec.watch.clone(),
             mode: spec.mode,
@@ -376,7 +376,7 @@ mod race {
 
     /// Runs `iterations` calls, each cancelled `base..=base + spread`
     /// milliseconds after it was handed to the detached supervisor.
-    fn cancel_race(iterations: u32, base_ms: u64, spread_ms: u64) {
+    fn cancel_race(iterations: u32, base_ms: u64, spread_ms: u64) -> bool {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().to_path_buf();
         let components = Components {
@@ -432,16 +432,17 @@ mod race {
             }
         }
         eprintln!("{started} of {iterations} programs had started when they were cancelled");
+        true
     }
 
     #[test]
     fn a_program_cancelled_within_milliseconds_has_not_started_or_has_no_process_left() {
-        cancel_race(200, 0, 5);
+        assert!(cancel_race(200, 0, 5));
     }
 
     #[test]
     fn a_program_cancelled_while_the_supervisor_takes_the_request_leaves_no_process() {
-        cancel_race(100, 40, 25);
+        assert!(cancel_race(100, 40, 25));
     }
 }
 

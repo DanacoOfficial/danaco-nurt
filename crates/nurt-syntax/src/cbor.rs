@@ -6,7 +6,7 @@
 // Responsibility:   Deterministic CBOR encoding of syntax trees (RFC 8949, section 4.2).
 // Dependencies:     ciborium, nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Deterministic CBOR encoding of syntax trees (RFC 8949, section 4.2).
@@ -240,8 +240,11 @@ fn normalize_map(
         keyed.push((encoded, key, value));
     }
     keyed.sort_by(|left, right| left.0.cmp(&right.0));
-    if let Some(pair) = keyed.windows(2).find(|pair| pair[0].0 == pair[1].0) {
-        let name = pair[0].1.as_text().unwrap_or_default();
+    if let Some(first) = keyed.windows(2).find_map(|pair| match pair {
+        [first, second] if first.0 == second.0 => Some(first),
+        _ => None,
+    }) {
+        let name = first.1.as_text().unwrap_or_default();
         return Err(violation(
             pointer,
             format!("duplicate map key `{name}`; keep a single member"),
@@ -410,7 +413,10 @@ impl<'a> Reader<'a> {
             .checked_add(count)
             .filter(|end| *end <= self.input.len())
             .ok_or_else(|| at_byte(self.offset, TRUNCATED))?;
-        let bytes = &self.input[self.offset..end];
+        let bytes = self
+            .input
+            .get(self.offset..end)
+            .ok_or_else(|| at_byte(self.offset, TRUNCATED))?;
         self.offset = end;
         Ok(bytes)
     }
@@ -426,7 +432,10 @@ impl<'a> Reader<'a> {
         let info = initial & INFO_MASK;
         let argument = match info {
             0..info::ONE_BYTE => Some(u64::from(info)),
-            info::ONE_BYTE => Some(u64::from(self.take(1)?[0])),
+            info::ONE_BYTE => {
+                let [byte] = self.array::<1>()?;
+                Some(u64::from(byte))
+            }
             info::TWO_BYTES => Some(u64::from(u16::from_be_bytes(self.array()?))),
             info::FOUR_BYTES => Some(u64::from(u32::from_be_bytes(self.array()?))),
             info::EIGHT_BYTES => Some(u64::from_be_bytes(self.array()?)),

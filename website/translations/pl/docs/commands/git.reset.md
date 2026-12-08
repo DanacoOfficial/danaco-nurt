@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/git.reset.md -->
+<!-- Responsibility:   Documents git.reset.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.reset
 
@@ -30,9 +37,9 @@ Przesuwa bieżącą gałąź albo odłączony `HEAD` na rewizję wskazaną przez
   śledzonych są odrzucane, a nieśledzony plik stojący na drodze pliku
   śledzonego z rewizji jest nadpisywany. Pozostałe pliki nieśledzone zostają.
 
-Poprzednia rewizja `HEAD` jest zapisywana w `ORIG_HEAD`. Dziennik odwołań
+Poprzednia rewizja `HEAD` jest zapisywana w `ORIG_HEAD`. Kosz odwołań
 gałęzi otrzymuje wpis `reset: moving to <revision>`, gdy gałąź się przesuwa;
-dziennik odwołań `HEAD` otrzymuje ten sam wpis. Pliki stanu trwającego
+kosz odwołań `HEAD` otrzymuje ten sam wpis. Pliki stanu trwającego
 scalania, cherry-pick lub revert (`MERGE_HEAD`, `MERGE_MSG`, `MERGE_MODE`,
 `MERGE_RR`, `AUTO_MERGE`, `SQUASH_MSG`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`)
 są usuwane. Skonfigurowane sterowniki filtrów nie są uruchamiane; stosowane są
@@ -60,7 +67,7 @@ wbudowane konwersje końców wierszy, `ident` i kodowania drzewa roboczego.
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Poprzednie odwołanie i dokładna poprzednia zawartość każdego zmienionego pliku są przechowywane w dzienniku. |
+| Warunki odwracalności | Poprzednie odwołanie i dokładna poprzednia zawartość każdego zmienionego pliku są przechowywane w koszu. |
 
 ## Przykłady {#examples}
 
@@ -101,3 +108,7 @@ git.reset "/home/user/repo" revision: "origin/main" mode: hard
 ## Powiązane {#related}
 
 `git.restore`, `git.switch`, `git.stash`, `git.log`, `undo`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

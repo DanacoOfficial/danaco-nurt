@@ -6,7 +6,7 @@
 # Responsibility:   Script test_check_dependencies_ps1.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of tools/ci/check-dependencies.ps1 with a stand-in for objdump."""
@@ -19,7 +19,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import support
+import packaging_support as support
 
 SCRIPT = support.PACKAGING.parent / "tools" / "ci" / "check-dependencies.ps1"
 POWERSHELL = shutil.which("pwsh")

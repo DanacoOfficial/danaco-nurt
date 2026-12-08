@@ -6,7 +6,7 @@
 // Responsibility:   Basic builtins: echo, printf, cd, pwd, exit, return, loops control and arithmetic.
 // Dependencies:     expand, printf, shell, sys
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Basic builtins: `echo`, `printf`, `cd`, `pwd`, `exit`, `return`, the control
@@ -15,9 +15,9 @@
 use std::io;
 
 use super::printf::{decode_backslashes, format};
-use super::{assign_reference, invalid_option, parse_flags};
+use super::{assign_reference, invalid_option, is_valid_reference, parse_flags, print_usage};
 use crate::dialect::Dialect;
-use crate::expand::arithmetic;
+use crate::expand::arithmetic_prefixed;
 use crate::flow::{Flow, Interrupt};
 use crate::prompt::{format_seconds, now_seconds};
 use crate::runtime::exec::os_message;
@@ -40,7 +40,7 @@ pub(crate) fn false_command(_shell: &mut Shell, _name: &str, _args: &[String]) -
 }
 
 /// The builtin `echo`.
-pub(crate) fn echo(shell: &mut Shell, _name: &str, args: &[String]) -> Flow<i32> {
+pub(crate) fn echo(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     let bash = shell.state.dialect == Dialect::Bash;
     let mut newline = true;
     let mut escapes = !bash || shell.state.options.shopt("xpg_echo");
@@ -65,7 +65,7 @@ pub(crate) fn echo(shell: &mut Shell, _name: &str, args: &[String]) -> Flow<i32>
         }
         start += 1;
     }
-    let text = args[start..].join(" ");
+    let text = args.get(start..).unwrap_or_default().join(" ");
     let mut bytes = if escapes {
         let (decoded, stopped) = decode_backslashes(&text, false);
         if stopped {
@@ -78,8 +78,7 @@ pub(crate) fn echo(shell: &mut Shell, _name: &str, args: &[String]) -> Flow<i32>
     if newline {
         bytes.push(b'\n');
     }
-    shell.out_bytes(&bytes);
-    Ok(0)
+    Ok(shell.out_status(name, &bytes))
 }
 
 /// The builtin `printf`.
@@ -90,7 +89,7 @@ pub(crate) fn printf_command(shell: &mut Shell, name: &str, args: &[String]) -> 
         match rest.get(1) {
             Some(target) => {
                 variable = Some(target.clone());
-                rest = &rest[2..];
+                rest = rest.get(2..).unwrap_or_default();
             }
             None => {
                 shell.builtin_error(name, "-v: option requires an argument");
@@ -99,16 +98,27 @@ pub(crate) fn printf_command(shell: &mut Shell, name: &str, args: &[String]) -> 
         }
     }
     if rest.first().is_some_and(|a| a == "--") {
-        rest = &rest[1..];
+        rest = rest.get(1..).unwrap_or_default();
     }
     let Some(template) = rest.first() else {
-        shell.builtin_error(name, "usage: printf [-v var] format [arguments]");
+        if shell.state.dialect == Dialect::Bash {
+            print_usage(shell, name);
+        } else {
+            shell.builtin_error(name, "usage: printf format [argument ...]");
+        }
         return Ok(2);
     };
+    if let Some(target) = &variable
+        && !is_valid_reference(target)
+    {
+        shell.builtin_error(name, &format!("`{target}': not a valid identifier"));
+        return Ok(2);
+    }
     let time = |pattern: &str, seconds: Option<i64>| {
         format_seconds(pattern, seconds.unwrap_or_else(now_seconds))
     };
-    let formatted = format(template, &rest[1..], &time);
+    let utf8 = shell.state.locale_is_utf8();
+    let formatted = format(template, rest.get(1..).unwrap_or_default(), &time, utf8);
     for message in &formatted.errors {
         shell.builtin_error(name, message);
     }
@@ -119,7 +129,12 @@ pub(crate) fn printf_command(shell: &mut Shell, name: &str, args: &[String]) -> 
                 return Ok(1);
             }
         }
-        None => shell.out_bytes(&formatted.bytes),
+        None => {
+            let written = shell.out_status(name, &formatted.bytes);
+            if formatted.status == 0 {
+                return Ok(written);
+            }
+        }
     }
     Ok(formatted.status)
 }
@@ -193,12 +208,15 @@ pub(crate) fn pwd(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     } else {
         logical_directory(shell)
     };
-    shell.out(&format!("{text}\n"));
-    Ok(0)
+    Ok(shell.out_status(name, format!("{text}\n").as_bytes()))
 }
 
 /// The builtin `cd`.
 pub(crate) fn cd(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
+    if shell.state.options.restricted {
+        shell.builtin_error(name, "restricted");
+        return Ok(1);
+    }
     let (flags, rest) = match parse_flags(args, "LPe@") {
         Ok(parsed) => parsed,
         Err(letter) => return Ok(invalid_option(shell, name, letter)),
@@ -210,6 +228,14 @@ pub(crate) fn cd(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
         .map_or(shell.state.options.physical, |f| *f == 'P');
     if rest.len() > 1 {
         shell.builtin_error(name, "too many arguments");
+        return Ok(if shell.state.dialect == Dialect::Bash {
+            2
+        } else {
+            1
+        });
+    }
+    if shell.state.dialect == Dialect::Bash && rest.first().is_some_and(String::is_empty) {
+        shell.builtin_error(name, "null directory");
         return Ok(1);
     }
     let mut announce = false;
@@ -264,7 +290,11 @@ pub(crate) fn cd(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     }
     let message = last_error.map_or_else(String::new, |error| os_message(&error));
     shell.builtin_error(name, &format!("{target}: {message}"));
-    Ok(1)
+    Ok(if shell.state.dialect == Dialect::Bash {
+        1
+    } else {
+        2
+    })
 }
 
 fn parse_status(text: &str) -> Option<i32> {
@@ -273,13 +303,32 @@ fn parse_status(text: &str) -> Option<i32> {
 
 /// The builtins `exit` and `logout`.
 pub(crate) fn exit(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
+    // The builtin `exit` of an interactive bash says that it leaves, except in a
+    // subshell; `logout` says nothing.
+    if name == "exit"
+        && shell.state.options.interactive
+        && shell.subshell_level == 0
+        && shell.state.dialect == crate::dialect::Dialect::Bash
+    {
+        shell.err_text(if shell.state.options.login {
+            "logout\n"
+        } else {
+            "exit\n"
+        });
+    }
+    if shell.state.options.login
+        && shell.subshell_level == 0
+        && shell.state.dialect == crate::dialect::Dialect::Bash
+    {
+        shell.run_logout = true;
+    }
     let status = match args.first() {
         None => shell.state.status,
         Some(argument) => match parse_status(argument) {
             Some(status) => {
                 if args.len() > 1 {
                     shell.builtin_error(name, "too many arguments");
-                    return Ok(1);
+                    return Ok(2);
                 }
                 status
             }
@@ -298,6 +347,10 @@ pub(crate) fn return_command(shell: &mut Shell, name: &str, args: &[String]) -> 
         shell.builtin_error(name, "can only `return' from a function or sourced script");
         return Ok(2);
     }
+    if args.len() > 1 {
+        shell.builtin_error(name, "too many arguments");
+        return Ok(2);
+    }
     let status = match args.first() {
         None => shell.state.status,
         Some(argument) => match parse_status(argument) {
@@ -311,58 +364,89 @@ pub(crate) fn return_command(shell: &mut Shell, name: &str, args: &[String]) -> 
     Err(Interrupt::Return(status))
 }
 
-fn loop_count(shell: &mut Shell, name: &str, args: &[String]) -> Result<u32, i32> {
+/// Reads the count of `break` and `continue`. The inner result is the status
+/// when the builtin does not leave a loop; a count that is no number ends the
+/// shell, as it does in bash.
+fn loop_count(shell: &mut Shell, name: &str, args: &[String]) -> Flow<Result<u32, i32>> {
+    if shell.loop_depth == 0 {
+        shell.builtin_error(name, "only meaningful in a `for', `while', or `until' loop");
+        return Ok(Err(0));
+    }
     let count = match args.first() {
         None => 1,
         Some(argument) => match argument.trim().parse::<i64>() {
             Ok(number) if number >= 1 => u32::try_from(number).unwrap_or(u32::MAX),
             Ok(_) => {
                 shell.builtin_error(name, &format!("{argument}: loop count out of range"));
-                return Err(1);
+                return Ok(Err(1));
             }
             Err(_) => {
                 shell.builtin_error(name, &format!("{argument}: numeric argument required"));
-                return Err(1);
+                return Err(Interrupt::Exit(2));
             }
         },
     };
-    if shell.loop_depth == 0 {
-        shell.builtin_error(name, "only meaningful in a `for', `while', or `until' loop");
-        return Err(0);
+    if args.len() > 1 {
+        shell.builtin_error(name, "too many arguments");
+        return Ok(Err(2));
     }
-    Ok(count.min(shell.loop_depth))
+    Ok(Ok(count.min(shell.loop_depth)))
 }
 
 /// The builtin `break`.
 pub(crate) fn break_command(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
-    match loop_count(shell, name, args) {
+    match loop_count(shell, name, args)? {
         Ok(count) => Err(Interrupt::Break(count)),
+        // A count out of range ends all the loops, with the status 1.
+        Err(1) if shell.loop_depth > 0 && shell.state.dialect == Dialect::Bash => {
+            shell.state.status = 1;
+            Err(Interrupt::Break(shell.loop_depth))
+        }
         Err(status) => Ok(status),
     }
 }
 
 /// The builtin `continue`.
 pub(crate) fn continue_command(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
-    match loop_count(shell, name, args) {
+    match loop_count(shell, name, args)? {
         Ok(count) => Err(Interrupt::Continue(count)),
+        Err(1) if shell.loop_depth > 0 && shell.state.dialect == Dialect::Bash => {
+            shell.state.status = 1;
+            Err(Interrupt::Continue(shell.loop_depth))
+        }
         Err(status) => Ok(status),
     }
 }
 
 /// The builtin `shift`.
 pub(crate) fn shift(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
+    let bash = shell.state.dialect == Dialect::Bash;
     let count = match args.first() {
         None => 1,
-        Some(argument) => match argument.trim().parse::<usize>() {
+        Some(argument) => match argument.trim().parse::<i64>() {
             Ok(number) => number,
             Err(_) => {
                 shell.builtin_error(name, &format!("{argument}: numeric argument required"));
-                return Ok(1);
+                return Ok(if bash { 2 } else { 1 });
             }
         },
     };
-    if count > shell.state.positional.len() {
+    if args.len() > 1 {
+        shell.builtin_error(name, "too many arguments");
+        return Ok(if bash { 2 } else { 1 });
+    }
+    let Ok(count) = usize::try_from(count) else {
         shell.builtin_error(name, &format!("{count}: shift count out of range"));
+        return Ok(1);
+    };
+    if count > shell.state.positional.len() {
+        if !bash || shell.state.options.shopt("shift_verbose") {
+            shell.builtin_error(name, &format!("{count}: shift count out of range"));
+        }
+        if !bash && !shell.state.options.interactive {
+            // A POSIX shell ends after an error of a special builtin.
+            return Err(Interrupt::Exit(2));
+        }
         return Ok(1);
     }
     shell.state.positional.drain(..count);
@@ -395,8 +479,9 @@ pub(crate) fn let_command(shell: &mut Shell, name: &str, args: &[String]) -> Flo
         return Ok(1);
     }
     let mut value = 0;
+    let prefix = format!("{name}: ");
     for argument in args {
-        match arithmetic(shell, argument) {
+        match arithmetic_prefixed(shell, argument, &prefix) {
             Ok(result) => value = result,
             Err(Interrupt::Discard(_)) => return Ok(1),
             Err(other) => return Err(other),

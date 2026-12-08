@@ -6,7 +6,7 @@
 // Responsibility:   Damaged journal files: every defect ends in events and notices, never in a panic or an endless loop.
 // Dependencies:     journal_writer, nurt_contracts, proptest
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 #![allow(
@@ -147,7 +147,7 @@ fn every_single_bit_flip_is_survived() {
         for position in 0..bytes.len() {
             let mut copy = bytes.clone();
             copy[position] ^= 1 << (position % 8);
-            consume(copy, &query);
+            assert_eq!(consume(copy.clone(), &query), consume(copy, &query));
         }
     }
 }

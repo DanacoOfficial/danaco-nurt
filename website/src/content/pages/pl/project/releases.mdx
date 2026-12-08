@@ -1,11 +1,11 @@
 ---
 title: Wydania
-description: "Historia wydań Danaco Nurt od 0.1.0 z 22 listopada 2026 do 0.1.7 z 4 grudnia 2026, z opisem zmian i weryfikacją pobranych plików."
+description: "Historia wydań Danaco Nurt od 0.1.0 z 22 listopada 2026 do 0.1.8 z 6 grudnia 2026, z opisem zmian i weryfikacją pobranych plików."
 section: project
 order: 1
 eyebrow: Projekt
-lead: "Siedem wydań od 22 listopada do 4 grudnia 2026, każde z opisem nowych funkcji, zmian i poprawek. Numer wersji 0.1.4 nie został użyty."
-updated: 2026-12-04
+lead: "Osiem wydań od 22 listopada do 6 grudnia 2026, każde z opisem nowych funkcji, zmian i poprawek. Numer wersji 0.1.4 nie został użyty."
+updated: 2026-12-06
 related: [project/status, project/versioning, quality/supply-chain]
 keywords: [wydania, dziennik zmian, archiwa, sumy kontrolne, podpis]
 ---
@@ -19,56 +19,80 @@ keywords: [wydania, dziennik zmian, archiwa, sumy kontrolne, podpis]
 <Timeline
   items={[
     {
+      label: '2026-12-06',
+      title: 'Wersja 0.1.8',
+      text: 'Dziennik staje się dwoma magazynami, logiem operacji nurt.log i koszem nurt.trash, które nurt setup umieszcza w katalogach systemowych. git.init, podpisane rewizje git.merge, git.rebase i git.pull, argumenty nazwane w wywołaniach funkcji wewnątrz wyrażeń, argument params narzędzia nurt oraz jeden limit tekstu każdej odpowiedzi.',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md',
+      current: true,
+    },
+    {
       label: '2026-12-04',
       title: 'Wersja 0.1.7',
       text: 'Plik wykonywalny uruchamia pliki wsadowe, skrypty PowerShell, programy Node.js i pakiety npm bez cmd.exe, PowerShella, .NET i Node.js na komputerze oraz zastępuje sh i bash. Nowe grupy dla TCP i UDP, zdalnych hostów, Active Directory, IIS, Hyper-V i Microsoft Defender; programy łączone potokami i przekierowaniami bez powłoki.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CHANGELOG.md',
-      current: true,
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md',
     },
     {
       label: '2026-12-03',
       title: 'Wersja 0.1.6',
       text: 'Wydanie poprawek do 0.1.5: ścieżki chronione odrzucane także przez dowiązania i przy podniesionych uprawnieniach, żaden efekt w argumencie potoku nie omija zatwierdzenia, zatwierdzanie połączeń z adresami lokalnymi, błąd typu przy porównaniu wartości różnych typów, cofnięcie z force zachowujące późniejsze zmiany innych wierszy oraz pomoc po polsku.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md',
     },
     {
       label: '2026-11-30',
       title: 'Wersja 0.1.5',
       text: 'Trwałe usuwanie poleceniem erase, sesje z katalogiem bazowym, znacznikami, podsumowaniem i cofnięciem całej sesji, receptury, project.check, verify obejmujące kilka kroków, zatwierdzanie dużych zmian i zmian poza projektem, kontrola wolnego miejsca oraz pierwszy wiersz z werdyktem w każdym wyniku.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md',
     },
     {
       label: '2026-11-29',
       title: 'Wersja 0.1.3',
       text: 'Odpowiedzi podawane w częściach, które czyta dalej polecenie next, katalog bazowy sesji interaktywnej, sygnatura polecenia w błędach jego wywołania oraz krótsze wyniki read, lines i info.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md',
     },
     {
       label: '2026-11-28',
       title: 'Wersja 0.1.2',
-      text: 'Kreator instalacji dla Windows, wyszukiwanie i zamiana wyrażeniem regularnym w czasie proporcjonalnym do liczby dopasowań, kontrola statyczna przyjmująca każdy poprawny literał, dziennik działający na woluminie danych macOS oraz około czterokrotnie mniejsze archiwum biblioteki dla musl. Wydanie ma archiwa dla Linuksa i Windows; dla macOS program buduje się ze źródeł.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CHANGELOG.md',
+      text: 'Kreator instalacji dla Windows, wyszukiwanie i zamiana wyrażeniem regularnym w czasie proporcjonalnym do liczby dopasowań, kontrola statyczna przyjmująca każdy poprawny literał, kosz działający na woluminie danych macOS oraz około czterokrotnie mniejsze archiwum biblioteki dla musl. Wydanie ma archiwa dla Linuksa i Windows; dla macOS program buduje się ze źródeł.',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md',
     },
     {
       label: '2026-11-27',
       title: 'Wersja 0.1.1',
-      text: 'Konstrukcje sterujące, polecenia administracyjne, podniesienie uprawnień, polecenie next, krótka odpowiedź polecenia run, szybszy dziennik przy wielu małych plikach, zaktualizowane zależności i statyczne łączenie liblzma w Linuksie.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CHANGELOG.md',
+      text: 'Konstrukcje sterujące, polecenia administracyjne, podniesienie uprawnień, polecenie next, krótka odpowiedź polecenia run, szybszy kosz przy wielu małych plikach, zaktualizowane zależności i statyczne łączenie liblzma w Linuksie.',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md',
     },
     {
       label: '2026-11-22',
       title: 'Wersja 0.1.0',
-      text: 'Pierwsze wydanie: silnik, język, katalog poleceń, dziennik, program wiersza poleceń, serwer Model Context Protocol, serwer języka i interfejs C.',
+      text: 'Pierwsze wydanie: silnik, język, katalog poleceń, kosz, program wiersza poleceń, serwer Model Context Protocol, serwer języka i interfejs C.',
       href: 'https://github.com/DanacoOfficial/danaco-nurt/releases/tag/v0.1.0',
     },
   ]}
 />
 
-[Dziennik zmian](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CHANGELOG.md) stosuje Keep a Changelog 1.1.0 i Semantic Versioning 2.0.0.
+[Dziennik zmian](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md) stosuje Keep a Changelog 1.1.0 i Semantic Versioning 2.0.0.
+
+## Wersja 0.1.8
+
+Wydanie 0.1.8 ma datę 2026-12-06.
+
+**Dodano: dwa magazyny zamiast jednego dziennika.** Log operacji `nurt.log` przechowuje sekwencję, indeks operacji i blokadę konta; kosz `nurt.trash` przechowuje wpisy z poprzednią zawartością, po jednym na wolumin. Po `sudo nurt setup` leżą w `/var/lib/nurt.log/<uid>`, `/var/lib/nurt.trash/<uid>` i `<mount>/.nurt.trash/<uid>`; bez niego w `.nurt/nurt.log` i `.nurt/nurt.trash` w najwyższym zapisywalnym katalogu woluminu. Poleceniami magazynu są [`log.status`](/pl/docs/commands/log.status/) oraz `trash.space`, `trash.limits`, `trash.pin` i `trash.purge`, w miejsce poleceń `journal.*`, a kody błędów to `E_LOG_*`.
+
+**Dodano: polecenia i język.**
+
+- [`git.init`](/pl/docs/commands/git.init/) tworzy repozytorium w nowym katalogu albo w istniejącym katalogu bez repozytorium; cofnięcie usuwa nowy katalog albo tylko `.git` istniejącego.
+- `git.merge`, `git.rebase` i `git.pull` przyjmują `sign` i podpisują tworzone rewizje ścieżką podpisu `git.commit`; działają programy podpisu Git dla SSH i X.509.
+- Wywołanie funkcji wewnątrz wyrażenia przyjmuje argumenty nazwane po pozycyjnych, `+` łączy tekst z liczbą albo wartością logiczną, a `text(value)` jest nazwą `to_text(value)`.
+- Narzędzie `nurt` przyjmuje argument `params` z wartościami parametrów programu, który zaczyna się od `params { … }`.
+- [`sql`](/pl/docs/commands/sql/) tworzy plik bazy danych, gdy zmiana wskazuje plik, który nie istnieje, a `log.status` przyjmuje `scope` (`session`, `account`, `all_accounts`).
+
+**Zmieniono.** Tekst odpowiedzi ma jeden limit, `output.budget_chars`, domyślnie 4000 znaków; dłuższy tekst jest ucinany, a [`next`](/pl/docs/commands/next/) podaje resztę. `info` ścieżki, która nie istnieje, daje wpis z `exists: false`. Ostrzeżenie `irreversible` to jeden krótki wiersz na przyczynę, uwaga `deprecated_shell` pojawia się raz na sesję, a krótkie sygnatury `help` pokazują parametry wymagane i grupy parametrów wzajemnie wykluczających się.
+
+**Poprawiono.** Między innymi: `git.diff` i `diff` zapisują różnice w formacie unified, który czytają `git apply` i `patch`; `git.commit` podpisuje programem wskazanym przez `gpg.program`, tak jak wywołuje go git; widok tekstowy `search` pokazuje cały wiersz każdego dopasowania; `if_match: @c.etag` bierze pole nazwanego wyniku; klucz mapy można zapisać wielkimi literami; w macOS program na terminalu zatrzymuje się po Ctrl-Z i wznawia po `fg`.
 
 ## Wersja 0.1.7
 
-**Dodano: interpretery innych powłok i środowisk uruchomieniowych.** Jeden plik wykonywalny przyjmuje rolę programu według nazwy, pod którą zostaje uruchomiony, zmiennej `NURT_PERSONALITY` albo podpolecenia `nurt`. Zmiany plików wykonane przez `cmd`, `pwsh` i polecenia npm zmieniające projekt trafiają do dziennika Nurt, a zmiany `node` wtedy, gdy `NURT_NODE_JOURNAL=on`, więc `nurt undo` je cofa.
+**Dodano: interpretery innych powłok i środowisk uruchomieniowych.** Jeden plik wykonywalny przyjmuje rolę programu według nazwy, pod którą zostaje uruchomiony, zmiennej `NURT_PERSONALITY` albo podpolecenia `nurt`. Zmiany plików wykonane przez `cmd`, `pwsh` i polecenia npm zmieniające projekt trafiają do kosza Nurt, a zmiany `node` wtedy, gdy `NURT_NODE_UNDO=on`, więc `nurt undo` je cofa.
 
 - `cmd` i `cmd.exe` uruchamiają pliki wsadowe i wiersze poleceń według reguł `cmd.exe`: przełączniki do `/C` i `/K` z ich regułą cudzysłowów, `for` we wszystkich postaciach, opóźnione rozwijanie zmiennych, polecenia plikowe oraz wiersze poleceń, które zapisują npm, Python, MSBuild i `vcvarsall.bat`. Kreator instalacji dla Windows rejestruje nazwę `cmd.exe` i typy plików `.bat` i `.cmd`, a z opcją `--replace-cmd` uruchamia Nurt w miejsce `cmd.exe` przez Image File Execution Options ([pliki wsadowe](/pl/docs/guide/cmd/)).
 - `pwsh` i `powershell` uruchamiają skrypty, moduły oraz wywołania `-Command`, `-File` i `-EncodedCommand` języka PowerShell 7.5 bez PowerShella i bez .NET w systemach Linux, macOS i Windows. Cmdlety plików, procesów i usług działają przez silnik, więc `-WhatIf` jest podglądem, a `nurt undo` cofa skrypt. Interpreter emuluje najczęściej używane typy .NET, a cmdlety modułów administracyjnych, takich jak `ScheduledTasks`, `NetSecurity`, `Storage`, `ActiveDirectory`, `Hyper-V` i `IISAdministration`, wywołują natywne polecenia Nurt ([przewodnik PowerShell](/pl/docs/guides/powershell-migration/)).
@@ -95,12 +119,12 @@ Wydanie 0.1.6 ma datę 2026-12-03. Poprawia wydanie 0.1.5 i nie dodaje poleceń.
 
 **Poprawiono.**
 
-- Ścieżki chronione: `remove`, `erase`, `move`, `rename` i `copy` odrzucają korzeń systemu plików, katalog domowy każdego konta, katalogi systemowe, katalog stanu i katalogi dziennika błędem `E_INVALID_VALUE`, także z `approve` i z `privilege: elevated` oraz przez dowiązanie do takiej ścieżki. `rm -rf /`, `rm -rf ~` i podobne polecenia powłoki kończą się tym samym błędem zamiast tłumaczenia na `remove`.
+- Ścieżki chronione: `remove`, `erase`, `move`, `rename` i `copy` odrzucają korzeń systemu plików, katalog domowy każdego konta, katalogi systemowe, katalog stanu i katalogi kosza błędem `E_INVALID_VALUE`, także z `approve` i z `privilege: elevated` oraz przez dowiązanie do takiej ścieżki. `rm -rf /`, `rm -rf ~` i podobne polecenia powłoki kończą się tym samym błędem zamiast tłumaczenia na `remove`.
 - Bezpieczeństwo: efekt w argumencie potoku, na przykład `run` w `check:` polecenia `verify`, nie omija już zatwierdzenia; jest oceniany i liczony tak jak efekt głównego potoku.
 - [`http.request`](/pl/docs/commands/http.request/) i [`http.download`](/pl/docs/commands/http.download/) wymagają zatwierdzenia połączenia z adresem lokalnym, ocenianym po rozwiązaniu nazwy i przy każdym przekierowaniu.
 - `==` i `!=` między wartościami różnych rodzin typów dają `E_TYPE`, tak jak `<` i `>`, zamiast cichego `false` albo `true`; `summarize` odrzuca typy mieszane, a nowe funkcje `int` i `number` przekształcają tekst.
 - [`undo`](/pl/docs/commands/undo/) z `on_conflict: force` cofa w pliku tekstowym zmienionym później tylko zmiany operacji (scalanie trójstronne); `on_conflict: restore` przywraca cały plik. `undo` i `redo` pokazują różnicę przywracanej zawartości.
-- `run`, od którego zależą inne etapy, jest oczekiwany do końca, a pliki, które zmienia wewnątrz `steps`, trafiają do wpisu dziennika `steps`.
+- `run`, od którego zależą inne etapy, jest oczekiwany do końca, a pliki, które zmienia wewnątrz `steps`, trafiają do wpisu kosza `steps`.
 - `help` z `language: pl` odpowiada po polsku na pytania o przewodniki, kody błędów i wyszukiwanie.
 - Wykrywanie kodowania nie odczytuje już UTF-8 z kilkoma błędnymi bajtami jako kodowania jednobajtowego; `git.review` znajduje tajne klucze i tokeny sesji AWS; korekta konstrukcji bash tłumaczy dokumenty w miejscu (here-document), `xargs`, `while read` i `grep -o | sort | uniq -c`.
 
@@ -112,15 +136,15 @@ Wydanie 0.1.5 ma datę 2026-11-30. Wydania 0.1.4 nie było; po wersji 0.1.3 nast
 
 **Dodano.**
 
-- [`erase`](/pl/docs/commands/erase/) trwale usuwa pliki i drzewa katalogów bez zachowywania ich w dzienniku, aby szybko zwolnić miejsce na dysku. Wywołanie bez `confirm` niczego nie usuwa i kończy się błędem `E_CONFIRM` z licznikami, największymi pozycjami i tokenem potwierdzenia; wywołanie z tokenem usuwa cele, jeśli się nie zmieniły. `erase` odmawia usunięcia korzenia systemu plików, punktów montowania, katalogu domowego, ścieżek systemowych i dziennika. `remove` działa bez zmian.
-- [`session`](/pl/docs/commands/session/) zachowuje między wywołaniami katalog bazowy, zmienne środowiskowe i aktywne środowisko wirtualne. [`session.mark`](/pl/docs/commands/session.mark/) nazywa punkt sesji, [`session.changes`](/pl/docs/commands/session.changes/) wymienia wypadkową zmianę każdego pliku zmienionego w sesji, a [`session.summary`](/pl/docs/commands/session.summary/) zapisuje ją jako Markdown albo JSON. [`undo`](/pl/docs/commands/undo/) przyjmuje `session: true` i `since: <operacja albo znacznik>` i cofa całą sesję albo zadanie jako jeden wpis dziennika, który przywraca `redo`. Operacje trwającej sesji pozostają odwracalne bez względu na ich wiek i liczbę.
-- [`recipe`](/pl/docs/commands/recipe/) zapisuje program pod nazwą jako recepturę i uruchamia go ponownie z limitami, zatwierdzeniami, dziennikiem i raportem programu napisanego przez wywołującego.
+- [`erase`](/pl/docs/commands/erase/) trwale usuwa pliki i drzewa katalogów bez zachowywania ich w koszu, aby szybko zwolnić miejsce na dysku. Wywołanie bez `confirm` niczego nie usuwa i kończy się błędem `E_CONFIRM` z licznikami, największymi pozycjami i tokenem potwierdzenia; wywołanie z tokenem usuwa cele, jeśli się nie zmieniły. `erase` odmawia usunięcia korzenia systemu plików, punktów montowania, katalogu domowego, ścieżek systemowych i kosza. `remove` działa bez zmian.
+- [`session`](/pl/docs/commands/session/) zachowuje między wywołaniami katalog bazowy, zmienne środowiskowe i aktywne środowisko wirtualne. [`session.mark`](/pl/docs/commands/session.mark/) nazywa punkt sesji, [`session.changes`](/pl/docs/commands/session.changes/) wymienia wypadkową zmianę każdego pliku zmienionego w sesji, a [`session.summary`](/pl/docs/commands/session.summary/) zapisuje ją jako Markdown albo JSON. [`undo`](/pl/docs/commands/undo/) przyjmuje `session: true` i `since: <operacja albo znacznik>` i cofa całą sesję albo zadanie jako jeden wpis kosza, który przywraca `redo`. Operacje trwającej sesji pozostają odwracalne bez względu na ich wiek i liczbę.
+- [`recipe`](/pl/docs/commands/recipe/) zapisuje program pod nazwą jako recepturę i uruchamia go ponownie z limitami, zatwierdzeniami, koszem i raportem programu napisanego przez wywołującego.
 - [`project.check`](/pl/docs/commands/project.check/) formatuje, buduje, sprawdza linterem i testuje projekt w jednym wywołaniu i zwraca jeden werdykt: dwa wiersze przy powodzeniu albo nieudany krok z pierwszymi diagnostykami.
 - [`verify`](/pl/docs/commands/verify/) jako ostatnia instrukcja bloku `steps` albo skryptu sprawdza wszystkie wcześniejsze kroki jako jedną transakcję. Bez `check` uruchamia budowę, linter i testy każdego projektu, który zawiera zmieniony plik; nieudana kontrola wycofuje wszystkie zmiany z błędem `E_ROLLED_BACK`.
 - [`code.read`](/pl/docs/commands/code.read/) zwraca definicję symbolu z zakresem wierszy, a [`code.edit`](/pl/docs/commands/code.edit/) zastępuje, wstawia albo usuwa definicję wskazaną nazwą. [`git.resolve`](/pl/docs/commands/git.resolve/) rozstrzyga konflikty zatrzymanego scalania albo zmiany bazy dla całego pliku albo fragment po fragmencie.
 - Zatwierdzanie dużych i ryzykownych zmian: opcja wywołania `approve` zatwierdza zmianę, która osiąga `scope.approve_targets` albo `scope.approve_bytes`, a reguła stref ryzyka (`scope.zones`) wymaga zatwierdzenia zapisu, usunięcia albo przeniesienia poza projektem i katalogiem tymczasowym oraz efektu zewnętrznego albo nieodwracalnego, takiego jak `git.push`. Zmiana wymagająca zatwierdzenia kończy się błędem `E_APPROVAL_REQUIRED` z poprawką `fix`, która ją powtarza.
 - Wolne miejsce: zmiana, która nie mieści się w wolnym miejscu woluminu, jest odrzucana przed pierwszym zapisem z błędem `E_NO_SPACE`, a uwaga `low_space` zgłasza zapis zostawiający mniej niż `space.warn_below` (domyślnie `1gib`).
-- Każda odmowa zawiera gotowy program w `fix` albo przyjmowane wartości w `expected`. Podgląd `journal.purge` zwraca plan tego, co zostanie zwolnione, i operacji, których nie będzie już można cofnąć. `find` domyślnie pomija zawartość katalogów `.git`, `.hg` i `.svn`.
+- Każda odmowa zawiera gotowy program w `fix` albo przyjmowane wartości w `expected`. Podgląd `trash.purge` zwraca plan tego, co zostanie zwolnione, i operacji, których nie będzie już można cofnąć. `find` domyślnie pomija zawartość katalogów `.git`, `.hg` i `.svn`.
 - Serwer MCP może wysyłać `job.started` i `job.finished` zadania, które trwa dłużej niż jego wywołanie (`mcp.notify_jobs`), a `jobs` zakończonego zadania zwraca werdykt, diagnostyki i koniec wyjścia.
 
 **Zmieniono.**
@@ -128,9 +152,9 @@ Wydanie 0.1.5 ma datę 2026-11-30. Wydania 0.1.4 nie było; po wersji 0.1.3 nast
 - Pierwszym wierszem każdego wyniku tekstowego jest werdykt `OK`, `ERROR` albo `DECISION`, a po nim polecenie, podsumowanie zmian, kody ostrzeżeń i następny krok. Postać JSON otrzymuje pole `verdict`.
 - Parametr `mode` polecenia [`write`](/pl/docs/commands/write/) jest opcjonalny i ma wartość domyślną `auto`: istniejący plik jest zastępowany z ostrzeżeniem `overwrote_existing` i operacją do cofnięcia w pierwszym wierszu.
 - `erase` jest poleceniem i nie jest już poprawiane na `remove`.
-- Uruchomienie silnika nie kalibruje już modelu kosztów woluminów dziennika przy każdym wywołaniu.
+- Uruchomienie silnika nie kalibruje już modelu kosztów woluminów kosza przy każdym wywołaniu.
 
-**Poprawiono.** `analyze.format` można cofnąć; `find` nie zwraca już przeszukiwanego katalogu; konflikt `git.merge` albo `git.rebase` zostawia repozytorium w stanie zatrzymanym, więc działają `continue` i `abort`; `run` nie zwija już wierszy różniących się tylko liczbami; operacja nie wykonuje się już bez wpisu dziennika, gdy dwa katalogi stanu współdzielące dziennik woluminu biorą w tej samej chwili ten sam numer operacji.
+**Poprawiono.** `analyze.format` można cofnąć; `find` nie zwraca już przeszukiwanego katalogu; konflikt `git.merge` albo `git.rebase` zostawia repozytorium w stanie zatrzymanym, więc działają `continue` i `abort`; `run` nie zwija już wierszy różniących się tylko liczbami; operacja nie wykonuje się już bez wpisu kosza, gdy dwa katalogi stanu współdzielące kosz woluminu biorą w tej samej chwili ten sam numer operacji.
 
 **Bezpieczeństwo.** Kreator instalacji dla Windows przekazuje procesowi z uprawnieniami administratora sumę SHA-256 pliku zadania, a proces sprawdza ją, zanim cokolwiek zmieni. Wydania do 0.1.3 włącznie tego pliku nie sprawdzają.
 
@@ -157,23 +181,23 @@ Wydanie 0.1.5 ma datę 2026-11-30. Wydania 0.1.4 nie było; po wersji 0.1.3 nast
 **Poprawiono.**
 
 - Wyszukiwanie i zamiana wyrażeniem regularnym wyznaczają granice wiersza dopasowania na podstawie samego dopasowania. 20 000 dopasowań w wierszu o długości 60 000 bajtów jest zamieniane w około 0,1 s zamiast 2,5 s.
-- `nurt check` przyjmuje poprawny program, którego argumentem jest czas trwania, rozmiar, wyrażenie regularne, chwila ze strefą albo mapa literałów (`sleep 500ms`, `journal.limits age: 5m`), oraz polecenie, którego argument jest obliczany przed uruchomieniem etapu.
+- `nurt check` przyjmuje poprawny program, którego argumentem jest czas trwania, rozmiar, wyrażenie regularne, chwila ze strefą albo mapa literałów (`sleep 500ms`, `trash.limits age: 5m`), oraz polecenie, którego argument jest obliczany przed uruchomieniem etapu.
 - Wariant C wypisuje program z podpotokiem w warunku `when` albo `while`, w źródle `each` albo w opcjach pętli, a parametr `bool` zapisany samym słowem wypisuje jako `persistent=true`.
 - Rodzaje rekordów `program_card`, `program_location` i `program_category` deklarują pola, które polecenia `program.*` dodają do swoich rekordów, więc `select`, `filter`, `sort` i `evaluate` je przyjmują.
-- Uruchomienie `nurt` kończy się poprawnie, gdy inny proces trzyma blokadę wpisu dziennika, który ma wygasnąć.
-- macOS: dziennik działa dla ścieżek woluminu danych. Wolumin zgłasza punkt montowania, który zawiera jego ścieżki, więc katalogi woluminu służą jako kotwice dziennika.
+- Uruchomienie `nurt` kończy się poprawnie, gdy inny proces trzyma blokadę wpisu kosza, który ma wygasnąć.
+- macOS: kosz działa dla ścieżek woluminu danych. Wolumin zgłasza punkt montowania, który zawiera jego ścieżki, więc katalogi woluminu służą jako kotwice kosza.
 - macOS: `max_memory` obowiązuje przy każdym uruchomieniu programu. Limit przestrzeni adresowej (`RLIMIT_AS`) jest stosowany w Linuksie; w macOS mierzona jest pamięć rezydentna.
 - macOS: lista członków grupy jest czytana bez zakładania wyrównania `gr_mem`, a wstrzymanie, wznowienie i zatrzymanie programu, którego grupa procesów się zakończyła, kończą się bez `EPERM`.
 - macOS: śledzenie zmian w `nurt-proc` czeka na dostarczenie zdarzeń FSEvents, zanim je odczyta, a usługa przyjmuje połączenie, którego druga strona już się rozłączyła.
 - Windows: `nurt` włącza obsługę sekwencji sterujących w konsoli innej niż Windows Terminal, więc kolory i baner są tam rysowane, oraz czyta programy i pliki konfiguracji zapisane w UTF-16 albo ze znacznikiem kolejności bajtów, tak jak zapisują je edytory Windows i Windows PowerShell.
-- Dziennik: gdy odtwarzanie dziennika przy starcie się nie powiedzie, program startuje, programy tylko czytające działają, a zmiana jest zgłaszana jako nieodwracalna; przerwana operacja, której katalog docelowy usunięto, kończy wycofywanie w pierwszym przebiegu.
+- Kosz: gdy odtwarzanie kosza przy starcie się nie powiedzie, program startuje, programy tylko czytające działają, a zmiana jest zgłaszana jako nieodwracalna; przerwana operacja, której katalog docelowy usunięto, kończy wycofywanie w pierwszym przebiegu.
 - Git: śledzony plik zmieniony w tej samej sekundzie, w której zapisano indeks, jest zgłaszany przez `git status` po tym, jak polecenie `nurt` przepisze indeks.
 - Dokumentacja: 24 przykłady poprawiono na programy, które język przyjmuje, a 35 przykładów używa ścieżek bezwzględnych.
 
 **Zmieniono.**
 
 - Archiwum `nurt-lib` celów musl jest około czterokrotnie mniejsze: archiwum `x86_64-unknown-linux-musl` maleje z 235 MB do 63 MB, z tymi samymi eksportowanymi funkcjami.
-- Unix: proces z podniesionymi uprawnieniami, który zapisuje dziennik konta, wskazuje każdy wpis względem deskryptora sprawdzonego katalogu (`openat` z `O_NOFOLLOW`, `renameat`, `unlinkat`), więc katalogu dziennika nie da się podmienić na dowiązanie między sprawdzeniem a zapisem.
+- Unix: proces z podniesionymi uprawnieniami, który zapisuje kosz konta, wskazuje każdy wpis względem deskryptora sprawdzonego katalogu (`openat` z `O_NOFOLLOW`, `renameat`, `unlinkat`), więc katalogu kosza nie da się podmienić na dowiązanie między sprawdzeniem a zapisem.
 - Katalog: `package.install`, `package.remove`, `package.upgrade`, `start`, `enable` i `disable` mają klasyfikację `reversible_if_preserved` z uwagą podającą warunek; `undo` przywraca je operacją odwrotną od wersji 0.1.1.
 - `nurt serve --socket <path>` jest opcją zarezerwowaną, która kończy się kodem wyjścia 3; host łączy się przez `nurt serve --stdio`.
 - Zgodność: przypadki powiązań są zgodne ze specyfikacją i z `nurt serve`; wszystkie 23 przypadki przechodzą w Pythonie i Node, a 22 w Go, i zestaw `conformance/tools/test_suite.py` przechodzi.
@@ -187,16 +211,16 @@ Wydanie 0.1.5 ma datę 2026-11-30. Wydania 0.1.4 nie było; po wersji 0.1.3 nast
 - Potoki nazwane i pliki urządzeń w poleceniu `create` w Linuksie i macOS; `undo` je usuwa.
 - Polecenia administracyjne dla zapory sieciowej, sieci, zegara, kont, grup, montowań, jądra, zasilania i dysków, każde z raportem stanu przed i po oraz z odwrotnością dla `undo`, gdy zmiana jest odwracalna ([przewodnik administracji](/pl/docs/guides/administration/)).
 - Wywołania metod `windows.cim`.
-- Podniesienie uprawnień z parametrami `privilege` i `as_user` oraz z backendami `self`, `sudo`, `doas` i `run0`; wpisy z podniesionymi uprawnieniami w dzienniku konta.
+- Podniesienie uprawnień z parametrami `privilege` i `as_user` oraz z backendami `self`, `sudo`, `doas` i `run0`; wpisy z podniesionymi uprawnieniami w koszu konta.
 - Polecenie [`next`](/pl/docs/commands/next/) i pole `continuation` do czytania reszty skróconej odpowiedzi.
 - Tłumaczenie warunków, pętli, funkcji i parametrów skryptów bash na konstrukcje języka ([przewodnik migracji](/pl/docs/guides/bash-migration/)).
 
 **Zmieniono.**
 
 - Konstrukcje sterujące `when`, `each`, `repeat until`, `while`, `steps`, `define` i `params` oraz drzewo składniowe w wersji 1.1; dokumenty wersji 1.0 są czytane bez zmian.
-- `sql` przyjmuje każdą instrukcję: instrukcja zmieniająca dane zapisuje plik bazy do dziennika jako pierwszy.
+- `sql` przyjmuje każdą instrukcję: instrukcja zmieniająca dane zapisuje plik bazy do kosza jako pierwszy.
 - Odpowiedź polecenia `run` jest domyślnie krótka, a `run.spool_max` ma domyślnie wartość `1gib`.
-- Dziennik obsługuje operację na tysiącach małych plików kilka razy szybciej. Manifesty operacji z co najmniej 256 celami mają wersję formatu 2; dzienniki zapisane przez 0.1.0 są czytane bez zmian.
+- Kosz obsługuje operację na tysiącach małych plików kilka razy szybciej. Manifesty operacji z co najmniej 256 celami mają wersję formatu 2; kosze zapisane przez 0.1.0 są czytane bez zmian.
 - W Linuksie plik wykonywalny i biblioteka łączą liblzma statycznie, a program działa w systemie bez `liblzma.so.5`.
 - Baner startowy sesji interaktywnej pokazuje znak Danaco Nurt w srebrze `#DDE1E6` i złocie `#C9A15A`.
 
@@ -212,14 +236,14 @@ Pierwsze wydanie z datą 2026-11-22. Dodano:
 - katalog poleceń i dokumenty specyfikacji;
 - język z trzema wariantami składni, poprawianie programów, pomoc oraz migrację programów Bash i PowerShell;
 - silnik ze strukturalnymi raportami zmian w postaci tekstu, JSON i Markdown;
-- dziennik cofania z odzyskiwaniem, limitami retencji i zapytaniami o historię;
-- program wiersza poleceń z podpoleceniami `exec`, `check`, `script`, `repl`, `serve`, `journal`, `mcp`, `lsp`, `migrate`, `service` i `ext`;
+- kosz cofania z odzyskiwaniem, limitami retencji i zapytaniami o historię;
+- program wiersza poleceń z podpoleceniami `exec`, `check`, `script`, `repl`, `serve`, `trash`, `mcp`, `lsp`, `migrate`, `service` i `ext`;
 - serwer Model Context Protocol, serwer języka, interfejs C (`libnurt`, `nurt.h`) i powiązania dla kilku języków;
 - pakowanie dla Linuksa, macOS i Windows oraz podpis OpenPGP pliku `checksums.txt` i tagu wydania.
 
 ## Archiwa
 
-Definicje pakowania w [packaging/](https://github.com/DanacoOfficial/danaco-nurt/tree/v0.1.7/packaging) nazywają archiwum programu `nurt-<version>-<target>`, a archiwum biblioteki `nurt-lib-<version>-<target>`. Archiwa wydania 0.1.7 mają postać `.tar.gz` dla Linuksa oraz `.zip` dla Windows.
+Definicje pakowania w [packaging/](https://github.com/DanacoOfficial/danaco-nurt/tree/v0.1.8/packaging) nazywają archiwum programu `nurt-<version>-<target>`, a archiwum biblioteki `nurt-lib-<version>-<target>`. Archiwa wydania 0.1.8 mają postać `.tar.gz` dla Linuksa oraz `.zip` dla Windows.
 
 | Cel | Postać |
 |---|---|
@@ -232,7 +256,7 @@ Archiwum programu dla Linuksa zawiera `nurt`, dowiązania `sh`, `bash`, `pwsh`, 
 
 ## Weryfikacja pobranego pliku
 
-Każde wydanie ma plik `checksums.txt` z sumami SHA-256 archiwów oraz odłączony podpis OpenPGP `checksums.txt.asc`. Kluczem jest `Danaco Nurt (Danaco Holding Group Sp. z o.o.)`, odcisk `5BEC C5F4 067A 8392 8961 8DB7 65E3 E606 1204 E0FC`, opublikowany jako `packaging/release/danaco-nurt.asc`.
+Wydanie ma plik `checksums.txt` z sumami SHA-256 archiwów oraz odłączony podpis OpenPGP `checksums.txt.asc`. Kluczem jest `Danaco Nurt (Danaco Holding Group Sp. z o.o.)`, odcisk `5BEC C5F4 067A 8392 8961 8DB7 65E3 E606 1204 E0FC`, opublikowany jako `packaging/release/danaco-nurt.asc`.
 
 ```sh
 gpg --import danaco-nurt.asc
@@ -240,8 +264,10 @@ gpg --verify checksums.txt.asc checksums.txt
 sha256sum --check checksums.txt
 ```
 
-Tag każdego wydania jest podpisany tym samym kluczem (`git tag -v`), a `nurt.exe` ma podpis Authenticode. `install.sh` i `install.ps1` sprawdzają sumę SHA-256 przed instalacją; `install.sh` sprawdza także podpis `checksums.txt`, gdy otrzyma klucz publiczny w opcji `--public-key`. Pełna procedura jest w [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/SECURITY.md) i na stronie [łańcuch dostaw](/pl/quality/supply-chain/).
+Tagi od `v0.1.5` są podpisane tym samym kluczem (`git tag -v`); tagi od `v0.1.0` do `v0.1.3` mają podpis klucza rewizji Danaco Official. `nurt.exe` i kreator instalacji mają podpis Authenticode. `install.sh` i `install.ps1` sprawdzają sumę SHA-256 przed instalacją; `install.sh` sprawdza także podpis `checksums.txt`, gdy otrzyma klucz publiczny w opcji `--public-key`. Pełna procedura jest w [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/SECURITY.md) i na stronie [łańcuch dostaw](/pl/quality/supply-chain/).
 
 ## Kanały publikacji
 
 Wydanie jest publikowane jako wydanie GitHub repozytorium pod tagiem `v<version>`: [github.com/DanacoOfficial/danaco-nurt/releases](https://github.com/DanacoOfficial/danaco-nurt/releases). Strona [stan bieżący](/pl/project/status/) podaje wersję, systemy i interfejsy.
+
+Historia `main` została przepisana 6 grudnia 2026 bez zmiany plików. Tagi `v0.1.5`, `v0.1.6` i `v0.1.7` opublikowanych wydań wskazują rewizje, z których zbudowano te wydania, a które leżą poza nową historią; te same drzewa w historii `main` mają tagi `main/v0.1.5`, `main/v0.1.6` i `main/v0.1.7`.

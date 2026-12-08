@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.scripts.check-i18n
+// Module:           website/scripts/check-i18n.mjs
 // Responsibility:   Checks that the Polish pages are a translation of the English pages: the same set of files, the same front matter fields that must agree, the same structure (headings, code blocks, components) and the right language prefix in internal links.
 // Dependencies:     node:fs, yaml
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -111,3 +114,7 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(`i18n check: ${english.size} English pages, ${polish.size} Polish pages, no problems`);
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

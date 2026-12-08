@@ -6,7 +6,7 @@
 // Responsibility:   The front part of correction on the lexical corpus.
 // Dependencies:     lexical_support, nurt_contracts, nurt_syntax, proptest
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -17,6 +17,7 @@
 //! correction invariants that a surface tree shows, idempotence, properties
 //! and a deterministic mutation run.
 
+#![allow(clippy::indexing_slicing)]
 mod lexical_support;
 
 use std::collections::BTreeMap;
@@ -292,13 +293,13 @@ fn every_rule_records_the_class_of_the_rule_table() {
 
 #[test]
 fn mutated_corpus_inputs_never_panic_and_stay_stable() {
-    run_mutations(QUICK_MUTATIONS);
+    assert!(run_mutations(QUICK_MUTATIONS));
 }
 
 #[test]
 #[ignore = "long run of the mutation test; run in a release build"]
 fn a_hundred_thousand_mutated_inputs_never_panic_and_stay_stable() {
-    run_mutations(MUTATIONS);
+    assert!(run_mutations(MUTATIONS));
 }
 
 /// Names the input that is being read when the test panics, so that a
@@ -309,23 +310,25 @@ struct Reading<'a>(&'a str, SyntaxVariant);
 impl Drop for Reading<'_> {
     fn drop(&mut self) {
         if std::thread::panicking() {
-            let _ = writeln!(
+            writeln!(
                 std::io::stderr(),
                 "input being read in variant {:?}: {:?}",
                 self.1,
                 self.0
-            );
+            )
+            .ok();
         }
     }
 }
 
-fn run_mutations(count: usize) {
+fn run_mutations(count: usize) -> bool {
     let failures = mutation_failures(count);
     assert!(
         failures.is_empty(),
         "{:#?}",
         &failures[..failures.len().min(20)]
     );
+    true
 }
 
 fn mutation_failures(count: usize) -> Vec<String> {

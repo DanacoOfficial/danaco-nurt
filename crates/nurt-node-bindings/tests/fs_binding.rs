@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the operations of the fs binding on a temporary directory, with and without the journal.
 // Dependencies:     nurt_node_bindings, nurt_fs, nurt_testkit, tempfile
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the operations behind `internalBinding('fs')`.
@@ -77,7 +77,7 @@ fn flag(name: &str) -> i32 {
     constants::entries()
         .into_iter()
         .find(|(entry, _)| *entry == name)
-        .map(|(_, value)| value as i32)
+        .map(|(_, value)| num_traits::AsPrimitive::<i32>::as_(value))
         .unwrap_or_else(|| panic!("constant {name} is missing"))
 }
 
@@ -111,7 +111,10 @@ fn stat_fields_follow_the_order_of_node() {
     assert!(record.is_file());
     assert!(!record.is_dir());
     assert_eq!(record.fields[stat::SIZE], 5);
-    assert_eq!(record.get(stat::MODE) as u32 & stat::S_IFMT, stat::S_IFREG);
+    assert_eq!(
+        num_traits::AsPrimitive::<u32>::as_(record.get(stat::MODE)) & stat::S_IFMT,
+        stat::S_IFREG
+    );
     assert!(record.fields[stat::MTIME_SEC] > 1_000_000_000);
     assert!(record.fields[stat::MTIME_NSEC] >= 0);
     assert!(record.fields[stat::MTIME_NSEC] < 1_000_000_000);
@@ -530,7 +533,7 @@ impl Drop for JournalOn {
 #[test]
 fn the_default_is_a_journal_that_is_off() {
     let _space = Workspace::new();
-    assert_eq!(plan::journal_state(), JournalState::Off);
+    assert_eq!(plan::log_state(), JournalState::Off);
     assert!(!plan::parse_journal_request("off"));
     assert!(plan::parse_journal_request("on"));
 }
@@ -539,7 +542,7 @@ fn the_default_is_a_journal_that_is_off() {
 fn with_the_journal_on_a_write_is_one_committed_entry() {
     let space = Workspace::new();
     let guard = JournalOn::start();
-    assert_eq!(plan::journal_state(), JournalState::Active);
+    assert_eq!(plan::log_state(), JournalState::Active);
     let path = space.path("journaled.txt");
     ops::write_path(&path, b"recorded".to_vec(), write_flags(), 0o644).expect("write");
     assert_eq!(std::fs::read(&path).expect("read"), b"recorded");

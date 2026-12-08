@@ -6,7 +6,7 @@
 # Responsibility:   Script test_conformance.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Runner of the binding cases ``conformance/bindings/*.json`` (``nurt-binding-cases/1``).
@@ -29,7 +29,7 @@ import unittest
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Tuple
 
-import support
+import binding_support as support
 
 from nurt import Execution, Nurt, NurtError, NurtLanguageError, Response
 

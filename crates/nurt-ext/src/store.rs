@@ -6,7 +6,7 @@
 // Responsibility:   Installation, removal and listing of extensions.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Installation, removal and listing of extensions.
@@ -272,7 +272,7 @@ impl ExtStore {
         if let Err(problem) = switch_in(&staging, &target, &previous) {
             // The staging directory is still there when the switch failed
             // before it was renamed; the error of the switch is the one to report.
-            let _ = remove_if_present(&staging);
+            remove_if_present(&staging).ok();
             return Err(problem);
         }
         Ok(InstalledExt {

@@ -6,7 +6,7 @@
 // Responsibility:   Translation of the common-command list in script mode.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of the common-command list in script mode.
@@ -34,7 +34,7 @@ fn common_commands_translate_in_script_mode() {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d1/migrate/common-500/bash.txt");
+    .join("../../tests/d1/corpus/migrate/common-500/bash.txt");
     let text = std::fs::read_to_string(path).expect("the list of common commands");
     let mut translated = 0;
     let mut failed = Vec::new();

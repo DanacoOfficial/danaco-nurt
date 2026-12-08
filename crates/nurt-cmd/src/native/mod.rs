@@ -6,7 +6,7 @@
 // Responsibility:   Native replacements of Windows console programs run by the batch interpreter.
 // Dependencies:     glob, text
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native replacements of Windows console programs.
@@ -77,7 +77,7 @@ impl NativeIo<'_> {
     /// Reads standard input to its end; a read error ends the input.
     pub(crate) fn read_all(&mut self) -> Vec<u8> {
         let mut data = Vec::new();
-        let _ = self.stdin.read_to_end(&mut data);
+        self.stdin.read_to_end(&mut data).ok();
         data
     }
 }
@@ -147,7 +147,7 @@ pub(crate) fn split_arguments(raw: &str) -> Vec<String> {
     let mut arguments = Vec::new();
     let mut index = 0;
     loop {
-        while index < length && matches!(chars[index], ' ' | '\t') {
+        while chars.get(index).is_some_and(|c| matches!(c, ' ' | '\t')) {
             index += 1;
         }
         if index >= length {
@@ -155,15 +155,14 @@ pub(crate) fn split_arguments(raw: &str) -> Vec<String> {
         }
         let mut current = String::new();
         let mut quoted = false;
-        while index < length {
-            let character = chars[index];
+        while let Some(&character) = chars.get(index) {
             if character == '\\' {
                 let mut count = 0;
-                while index < length && chars[index] == '\\' {
+                while chars.get(index) == Some(&'\\') {
                     count += 1;
                     index += 1;
                 }
-                if index < length && chars[index] == '"' {
+                if chars.get(index) == Some(&'"') {
                     current.extend(std::iter::repeat_n('\\', count / 2));
                     if count % 2 == 1 {
                         current.push('"');
@@ -173,7 +172,7 @@ pub(crate) fn split_arguments(raw: &str) -> Vec<String> {
                     current.extend(std::iter::repeat_n('\\', count));
                 }
             } else if character == '"' {
-                if quoted && index + 1 < length && chars[index + 1] == '"' {
+                if quoted && chars.get(index + 1) == Some(&'"') {
                     current.push('"');
                     index += 2;
                 } else {

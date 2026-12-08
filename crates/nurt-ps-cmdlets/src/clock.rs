@@ -6,7 +6,7 @@
 // Responsibility:   Calendar arithmetic, local time offset and .NET and strftime date formatting.
 // Dependencies:     nurt_ps_runtime, jiff
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Calendar arithmetic on the ticks of [`PsDateTime`], the offset of the
@@ -88,8 +88,8 @@ pub(crate) fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let year = yoe + era * 400;
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
     let mp = (5 * doy + 2) / 153;
-    let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let month = (if mp < 10 { mp + 3 } else { mp - 9 }) as u32;
+    let day = num_traits::AsPrimitive::<u32>::as_(doy - (153 * mp + 2) / 5 + 1);
+    let month = num_traits::AsPrimitive::<u32>::as_(if mp < 10 { mp + 3 } else { mp - 9 });
     let year = if month <= 2 { year + 1 } else { year };
     (year, month, day)
 }
@@ -122,15 +122,15 @@ pub(crate) fn civil_of(ticks: i64) -> Civil {
     let (year, month, day) = civil_from_days(unix_days);
     let seconds_in_day = in_day / TICKS_PER_SECOND;
     let fraction = in_day % TICKS_PER_SECOND;
-    let weekday = (unix_days + 4).rem_euclid(7) as u32;
-    let yday = (unix_days - days_from_civil(year, 1, 1) + 1) as u32;
+    let weekday = num_traits::AsPrimitive::<u32>::as_((unix_days + 4).rem_euclid(7));
+    let yday = num_traits::AsPrimitive::<u32>::as_(unix_days - days_from_civil(year, 1, 1) + 1);
     Civil {
         year,
         month,
         day,
-        hour: (seconds_in_day / 3600) as u32,
-        minute: ((seconds_in_day % 3600) / 60) as u32,
-        second: (seconds_in_day % 60) as u32,
+        hour: num_traits::AsPrimitive::<u32>::as_(seconds_in_day / 3600),
+        minute: num_traits::AsPrimitive::<u32>::as_((seconds_in_day % 3600) / 60),
+        second: num_traits::AsPrimitive::<u32>::as_(seconds_in_day % 60),
         fraction,
         weekday,
         yday,
@@ -154,7 +154,10 @@ pub(crate) fn ticks_of(
 /// The current time as a UTC date.
 pub(crate) fn now_utc() -> PsDateTime {
     match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
-        Ok(elapsed) => PsDateTime::from_unix(elapsed.as_secs() as i64, elapsed.subsec_nanos()),
+        Ok(elapsed) => PsDateTime::from_unix(
+            num_traits::AsPrimitive::<i64>::as_(elapsed.as_secs()),
+            elapsed.subsec_nanos(),
+        ),
         Err(_) => PsDateTime::from_unix(0, 0),
     }
 }
@@ -222,12 +225,29 @@ pub(crate) fn parse_iso(text: &str) -> Option<PsDateTime> {
             None
         }
     };
-    if bytes[4] != b'-' || bytes[7] != b'-' || (bytes[10] != b'T' && bytes[10] != b' ') {
+    let [
+        _,
+        _,
+        _,
+        _,
+        b'-',
+        _,
+        _,
+        b'-',
+        _,
+        _,
+        b'T' | b' ',
+        _,
+        _,
+        b':',
+        _,
+        _,
+        b':',
+        ..,
+    ] = bytes
+    else {
         return None;
-    }
-    if bytes[13] != b':' || bytes[16] != b':' {
-        return None;
-    }
+    };
     let year = digits(0, 4)?;
     let month = digits(5, 7)?;
     let day = digits(8, 10)?;
@@ -242,7 +262,12 @@ pub(crate) fn parse_iso(text: &str) -> Option<PsDateTime> {
     {
         return None;
     }
-    if day > i64::from(days_in_month(year, month as u32)) {
+    if day
+        > i64::from(days_in_month(
+            year,
+            num_traits::AsPrimitive::<u32>::as_(month),
+        ))
+    {
         return None;
     }
     let mut position = 19;
@@ -250,7 +275,7 @@ pub(crate) fn parse_iso(text: &str) -> Option<PsDateTime> {
     if bytes.get(position) == Some(&b'.') {
         let start = position + 1;
         let mut end = start;
-        while end < bytes.len() && bytes[end].is_ascii_digit() {
+        while bytes.get(end).is_some_and(u8::is_ascii_digit) {
             end += 1;
         }
         if end == start {
@@ -277,7 +302,7 @@ pub(crate) fn parse_iso(text: &str) -> Option<PsDateTime> {
         _ => return None,
     };
     let zone = &rest[1..];
-    let (hours, minutes) = if zone.len() == 5 && zone.as_bytes()[2] == b':' {
+    let (hours, minutes) = if zone.len() == 5 && zone.as_bytes().get(2) == Some(&b':') {
         (
             zone[0..2].parse::<i64>().ok()?,
             zone[3..5].parse::<i64>().ok()?,
@@ -326,9 +351,25 @@ pub(crate) fn zone_offset(date: PsDateTime) -> i64 {
     }
 }
 
+/// The full name of the day of the week at `index`, counted from Sunday.
+fn day_name(index: usize) -> &'static str {
+    DAY_NAMES.get(index).copied().unwrap_or_default()
+}
+
+/// The full name of the month at `index`, counted from January.
+fn month_name(index: usize) -> &'static str {
+    MONTH_NAMES.get(index).copied().unwrap_or_default()
+}
+
+/// The first three characters of a name of a day or a month.
+fn abbreviated(name: &str) -> &str {
+    name.get(..3).unwrap_or(name)
+}
+
 fn run_length(chars: &[char], index: usize) -> usize {
     let mut count = 1;
-    while index + count < chars.len() && chars[index + count] == chars[index] {
+    let first = chars.get(index);
+    while first.is_some() && chars.get(index + count) == first {
         count += 1;
     }
     count
@@ -359,20 +400,18 @@ fn standard_pattern(format: char) -> Option<&'static str> {
 pub(crate) fn format_net(date: PsDateTime, format: &str) -> String {
     let chars: Vec<char> = format.chars().collect();
     let mut value = date;
-    let pattern: String = if chars.len() == 1 {
-        match standard_pattern(chars[0]) {
+    let pattern: String = match chars.as_slice() {
+        [single] => match standard_pattern(*single) {
             Some(pattern) => {
-                if chars[0] == 'U' {
+                if *single == 'U' {
                     value = to_utc(date);
                 }
                 pattern.to_owned()
             }
-            None => format!("%{}", chars[0]),
-        }
-    } else if chars.is_empty() {
-        "MM/dd/yyyy HH:mm:ss".to_owned()
-    } else {
-        format.to_owned()
+            None => format!("%{single}"),
+        },
+        [] => "MM/dd/yyyy HH:mm:ss".to_owned(),
+        _ => format.to_owned(),
     };
     custom_format(value, &pattern)
 }
@@ -382,8 +421,7 @@ fn custom_format(date: PsDateTime, pattern: &str) -> String {
     let chars: Vec<char> = pattern.chars().collect();
     let mut out = String::new();
     let mut index = 0;
-    while index < chars.len() {
-        let character = chars[index];
+    while let Some(&character) = chars.get(index) {
         let count = run_length(&chars, index);
         match character {
             'y' => {
@@ -399,8 +437,8 @@ fn custom_format(date: PsDateTime, pattern: &str) -> String {
                 match count {
                     1 => out.push_str(&civil.month.to_string()),
                     2 => out.push_str(&format!("{:02}", civil.month)),
-                    3 => out.push_str(&MONTH_NAMES[(civil.month - 1) as usize][..3]),
-                    _ => out.push_str(MONTH_NAMES[(civil.month - 1) as usize]),
+                    3 => out.push_str(abbreviated(month_name((civil.month - 1) as usize))),
+                    _ => out.push_str(month_name((civil.month - 1) as usize)),
                 }
                 index += count;
             }
@@ -408,8 +446,8 @@ fn custom_format(date: PsDateTime, pattern: &str) -> String {
                 match count {
                     1 => out.push_str(&civil.day.to_string()),
                     2 => out.push_str(&format!("{:02}", civil.day)),
-                    3 => out.push_str(&DAY_NAMES[civil.weekday as usize][..3]),
-                    _ => out.push_str(DAY_NAMES[civil.weekday as usize]),
+                    3 => out.push_str(abbreviated(day_name(civil.weekday as usize))),
+                    _ => out.push_str(day_name(civil.weekday as usize)),
                 }
                 index += count;
             }
@@ -511,8 +549,8 @@ fn custom_format(date: PsDateTime, pattern: &str) -> String {
             '\'' | '"' => {
                 let quote = character;
                 index += 1;
-                while index < chars.len() && chars[index] != quote {
-                    out.push(chars[index]);
+                while let Some(&quoted) = chars.get(index).filter(|c| **c != quote) {
+                    out.push(quoted);
                     index += 1;
                 }
                 index += 1;
@@ -538,14 +576,12 @@ pub(crate) fn format_ufmt(date: PsDateTime, format: &str) -> String {
     let chars: Vec<char> = format.chars().collect();
     let mut out = String::new();
     let mut index = 0;
-    while index < chars.len() {
-        let character = chars[index];
-        if character != '%' || index + 1 >= chars.len() {
+    while let Some(&character) = chars.get(index) {
+        let Some(&specifier) = chars.get(index + 1).filter(|_| character == '%') else {
             out.push(character);
             index += 1;
             continue;
-        }
-        let specifier = chars[index + 1];
+        };
         index += 2;
         let hour12 = if civil.hour.is_multiple_of(12) {
             12
@@ -553,15 +589,15 @@ pub(crate) fn format_ufmt(date: PsDateTime, format: &str) -> String {
             civil.hour % 12
         };
         let text = match specifier {
-            'A' => DAY_NAMES[civil.weekday as usize].to_owned(),
-            'a' => DAY_NAMES[civil.weekday as usize][..3].to_owned(),
-            'B' => MONTH_NAMES[(civil.month - 1) as usize].to_owned(),
-            'b' | 'h' => MONTH_NAMES[(civil.month - 1) as usize][..3].to_owned(),
+            'A' => day_name(civil.weekday as usize).to_owned(),
+            'a' => abbreviated(day_name(civil.weekday as usize)).to_owned(),
+            'B' => month_name((civil.month - 1) as usize).to_owned(),
+            'b' | 'h' => abbreviated(month_name((civil.month - 1) as usize)).to_owned(),
             'C' => format!("{:02}", civil.year / 100),
             'c' => format!(
                 "{} {} {:>2} {:02}:{:02}:{:02} {}",
-                &DAY_NAMES[civil.weekday as usize][..3],
-                &MONTH_NAMES[(civil.month - 1) as usize][..3],
+                abbreviated(day_name(civil.weekday as usize)),
+                abbreviated(month_name((civil.month - 1) as usize)),
                 civil.day,
                 civil.hour,
                 civil.minute,

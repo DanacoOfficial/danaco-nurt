@@ -4,10 +4,10 @@ description: "Danaco Nurt for AI labs and agent platforms: one tool, program val
 section: ai
 order: 1
 eyebrow: AI
-lead: "One tool with a published definition, a structured report of every execution, and a journal that allows every file change to be rolled back."
+lead: "One tool with a published definition, a structured report of every execution, and a trash that allows every file change to be rolled back."
 updated: 2026-11-28
 related: [ai/model-labs, ai/agent-engines, ai/training-packages, ai/benchmark, product/ai-agents]
-keywords: [AI labs, agent engines, tool definition, MCP, training data, benchmark, journal, undo]
+keywords: [AI labs, agent engines, tool definition, MCP, training data, benchmark, trash, undo]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
@@ -16,7 +16,7 @@ keywords: [AI labs, agent engines, tool definition, MCP, training data, benchmar
 
 ## Benefits of deploying Danaco Nurt
 
-Danaco Nurt replaces the set of shell tools available to a model with a single tool. The `nurt` program executes programs written in the Nurt language, in which a program is a pipeline of commands that process records; the engine verifies the program, applies the changes, records them in the journal and returns a report. This section is intended for AI model developers and for builders of agents and agent platforms. Each of the benefits below follows from a product property described on the referenced page.
+Danaco Nurt replaces the set of shell tools available to a model with a single tool. The `nurt` program executes programs written in the Nurt language, in which a program is a pipeline of commands that process records; the engine verifies the program, applies the changes, records them in the trash and returns a report. This section is intended for AI model developers and for builders of agents and agent platforms. Each of the benefits below follows from a product property described on the referenced page.
 
 <CardGrid columns={2}>
   <Card title="One tool, one definition" icon="terminal" href="/ai/agent-engines/">
@@ -28,8 +28,8 @@ Danaco Nurt replaces the set of shell tools available to a model with a single t
   <Card title="Structured change report" icon="file-text" href="/product/effect-reports/">
     Every execution returns a `nurt-report/1` report in text, JSON, Markdown or compact format, with paging and a size limit. The next part of a large result is returned by the `next` call.
   </Card>
-  <Card title="Reversibility of faulty changes" icon="undo-2" href="/product/journal-and-undo/">
-    Every file change is recorded in the journal together with the previous content, which the `undo` command restores. A faulty change made by an agent is rolled back with a single command.
+  <Card title="Reversibility of faulty changes" icon="undo-2" href="/product/trash-and-undo/">
+    Every file change is recorded in the trash together with the previous content, which the `undo` command restores. A faulty change made by an agent is rolled back with a single command.
   </Card>
   <Card title="Program and privilege control" icon="shield-check" href="/ai/agent-engines/">
     The host application reads the results of `check` and `preview` before execution and applies its own policy to the effect type, paths, network addresses and external programs. Elevated privileges are specified with the call parameter `privilege`.
@@ -51,7 +51,7 @@ The command catalog is the single source of the language definition. The engine 
 
 The effect of a program is known before its execution. The `check` method returns the strongest effect type (`read`, `local`, `external` or `process`), the weakest reversibility, and the paths, network addresses and external programs named in the program. The `run` method with the parameter `preview: true` determines the objects that the program will change. On the basis of this data, the host application makes its decision before calling `run`.
 
-The result of an execution takes the form of structured data. The report contains the status (`ok`, `planned`, `partial`, `failed`), the objects, the changes, the irreversible changes and, in the event of failure, an error with a code and a proposed fix. The journal records every file change as an entry that can be rolled back with the `undo` command, and the call parameter `session` assigns the entry to an agent. Agents working simultaneously in one project detect each other's changes on the basis of the `etag` value of every read.
+The result of an execution takes the form of structured data. The report contains the status (`ok`, `planned`, `partial`, `failed`), the objects, the changes, the irreversible changes and, in the event of failure, an error with a code and a proposed fix. The trash records every file change as an entry that can be rolled back with the `undo` command, and the call parameter `session` assigns the entry to an agent. Agents working simultaneously in one project detect each other's changes on the basis of the `etag` value of every read.
 
 ## Installation
 

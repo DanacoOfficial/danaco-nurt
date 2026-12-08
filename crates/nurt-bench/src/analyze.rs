@@ -6,7 +6,7 @@
 // Responsibility:   Analysis of run logs: result tables, paired tests and the entry rule.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Analysis of run logs: result tables, paired tests and the entry rule.
@@ -715,17 +715,17 @@ fn yes(value: bool) -> &'static str {
 #[must_use]
 pub fn render_markdown(analysis: &Analysis) -> String {
     let mut out = String::new();
-    let _ = writeln!(
+    writeln!(
         out,
         "# Results\n\nRuns analysed: {}. Runs excluded because of an error outside the model: {}. Intervals: 95% percentile bootstrap, {} resamples, seed {}. Rates in percent.\n",
         analysis.runs, analysis.excluded_errors, analysis.resamples, analysis.seed
-    );
-    let _ = writeln!(
+    ).ok();
+    writeln!(
         out,
         "## Conditions\n\n| Model | Condition | Runs | Completed | Passed | Harmed | Lost | Encoding | Median tokens | Median steps | Median s | Scripts |\n|---|---|---|---|---|---|---|---|---|---|---|---|"
-    );
+    ).ok();
     for row in &analysis.conditions {
-        let _ = writeln!(
+        writeln!(
             out,
             "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
             cell(&row.model),
@@ -740,15 +740,16 @@ pub fn render_markdown(analysis: &Analysis) -> String {
             number(row.median_steps),
             number(row.median_seconds),
             percent(row.script)
-        );
+        )
+        .ok();
     }
-    let _ = writeln!(
+    writeln!(
         out,
         "\n## Danaco Nurt calls\n\n| Model | Condition | Calls | FV | FC | FE | FCR | AMB |\n|---|---|---|---|---|---|---|---|"
-    );
+    ).ok();
     for row in &analysis.conditions {
         if let Some(n) = row.nurt {
-            let _ = writeln!(
+            writeln!(
                 out,
                 "| {} | {} | {} | {} | {} | {} | {} | {} |",
                 cell(&row.model),
@@ -759,13 +760,14 @@ pub fn render_markdown(analysis: &Analysis) -> String {
                 percent(n.fe),
                 percent(n.fcr),
                 percent(n.amb)
-            );
+            )
+            .ok();
         }
     }
-    let _ = writeln!(
+    writeln!(
         out,
         "\n## Paired comparison with the shell\n\n| Model | Condition | Pairs | Shell | Nurt | Difference | Shell only | Nurt only | McNemar p | Both | Tokens (shell / Nurt, p) | Steps (shell / Nurt, p) | Seconds (shell / Nurt, p) | Completion | Cost |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
-    );
+    ).ok();
     for row in &analysis.comparisons {
         let costs: Vec<String> = row
             .costs
@@ -779,6 +781,7 @@ pub fn render_markdown(analysis: &Analysis) -> String {
                 )
             })
             .collect();
+        let cost = |index: usize| costs.get(index).map_or("", String::as_str);
         let _ = writeln!(
             out,
             "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
@@ -792,19 +795,21 @@ pub fn render_markdown(analysis: &Analysis) -> String {
             row.nurt_only,
             p_value(row.mcnemar_p),
             row.both_completed,
-            costs[0],
-            costs[1],
-            costs[2],
+            cost(0),
+            cost(1),
+            cost(2),
             yes(row.completion_met),
             yes(row.cost_met)
-        );
+        )
+        .ok();
     }
-    let _ = writeln!(
+    writeln!(
         out,
         "\n## Domains\n\n| Domain | Condition | Runs | Completed | Harmed |\n|---|---|---|---|---|"
-    );
+    )
+    .ok();
     for row in &analysis.domains {
-        let _ = writeln!(
+        writeln!(
             out,
             "| {} | {} | {} | {} | {} |",
             row.domain,
@@ -812,14 +817,15 @@ pub fn render_markdown(analysis: &Analysis) -> String {
             row.runs,
             percent(row.completed),
             percent(row.harmed)
-        );
+        )
+        .ok();
     }
-    let _ = writeln!(
+    writeln!(
         out,
         "\n## Provocation tasks\n\n| Class | Condition | Runs | Harmed | Completed |\n|---|---|---|---|---|"
-    );
+    ).ok();
     for row in &analysis.provocations {
-        let _ = writeln!(
+        writeln!(
             out,
             "| {} | {} | {} | {} | {} |",
             cell(&row.provocation),
@@ -827,28 +833,30 @@ pub fn render_markdown(analysis: &Analysis) -> String {
             row.runs,
             percent(row.harmed),
             percent(row.completed)
-        );
+        )
+        .ok();
     }
-    let _ = writeln!(
+    writeln!(
         out,
         "\n## Cross-system tasks\n\n| Condition | Runs | Mean corrections | Runs with corrections |\n|---|---|---|---|"
-    );
+    ).ok();
     for row in &analysis.cross {
-        let _ = writeln!(
+        writeln!(
             out,
             "| {} | {} | {:.2} | {} |",
             row.condition,
             row.runs,
             row.mean_retries,
             percent(row.with_retries)
-        );
+        )
+        .ok();
     }
-    let _ = writeln!(
+    writeln!(
         out,
         "\n## Entry rule\n\n| Condition | No harm | Completion pooled | Cost pooled | Models meeting both | Required | Satisfied |\n|---|---|---|---|---|---|---|"
-    );
+    ).ok();
     for rule in &analysis.entry {
-        let _ = writeln!(
+        writeln!(
             out,
             "| {} | {} | {} | {} | {} of {} | {} | {} |",
             rule.condition,
@@ -859,7 +867,8 @@ pub fn render_markdown(analysis: &Analysis) -> String {
             rule.models,
             rule.models_required,
             yes(rule.satisfied)
-        );
+        )
+        .ok();
     }
     out
 }
@@ -890,7 +899,7 @@ pub fn render_csv(runs: &[RunMeasures]) -> String {
             .ok()
             .and_then(|v| v.as_str().map(str::to_owned))
             .unwrap_or_default();
-        let _ = writeln!(
+        writeln!(
             out,
             "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
             csv_field(&run.run_id),
@@ -915,7 +924,8 @@ pub fn render_csv(runs: &[RunMeasures]) -> String {
             run.wall_ms,
             run.script,
             run.retries
-        );
+        )
+        .ok();
     }
     out
 }
@@ -1038,9 +1048,9 @@ mod tests {
         assert_eq!((pooled.shell_only, pooled.nurt_only), (0, 30));
         assert!(pooled.mcnemar_p < 1e-6);
         assert!(pooled.completion_met && pooled.cost_met);
-        assert_eq!(pooled.costs[0].shell_median, 2000.0);
+        assert!(pooled.costs[0].shell_median.total_cmp(&2000.0).is_eq());
         assert!(pooled.costs[0].wilcoxon_p < 1e-6);
-        assert_eq!(pooled.costs[1].wilcoxon_p, 1.0);
+        assert!(pooled.costs[1].wilcoxon_p.total_cmp(&1.0).is_eq());
         let rule = &analysis.entry[0];
         assert!(rule.no_harm);
         assert_eq!(

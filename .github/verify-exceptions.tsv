@@ -1,0 +1,1180 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Exceptions of the configurability test (level 5 of the full verification). Columns are separated by a tab:
+# rule (or *), path pattern (fnmatch), fragment of the text of the finding (may be empty), justification (required).
+# A line without a justification is a verification error. Rules: absolute-path, url, ip-address, host, account-name, port, magic-number,
+# default-outside-config, variable-undocumented, variable-unused.
+url	integrations/setup-nurt/scripts/lib.sh	api.github.com	Default of the release listing of the action; the environment variable NURT_RELEASES_URL replaces it.
+absolute-path	conformance/tools/generate_correction.py		Sample paths inside the seed programs of the correction corpus; the corpus is compared byte for byte, so the paths are data under test, not settings.
+absolute-path	branding/readme/record-undo-demo.py	/home/user/demo	Directory shown in the recorded terminal; it is text of the demo, not a path that the script opens.
+magic-number	branding/readme/record-undo-demo.py	nretries	Value inside the text of the sample configuration shown in the recording.
+magic-number	branding/readme/record-undo-demo.py	limit	Value of the command line shown in the recording; the text is part of the demo.
+ip-address	conformance/tools/generate_correction.py		Addresses reserved for documentation (RFC 5737) and a public resolver inside the seed programs; the corpus is compared byte for byte, so they are data under test.
+magic-number	conformance/tools/generate_correction.py	limit	Value of a parameter inside a seed program of the corpus; it is data under test, not a limit of the generator.
+size-literal	bindings/go/internal/rpc/frame.go	maxHeaderBytes	Bound of the header block of a frame of the protocol nurt-rpc/1; it is part of the wire format, not a setting.
+magic-number	bindings/go/process.go	shutdownTimeout	Time allowed for the shutdown handshake of the client; the time limit of a request is a parameter of the call.
+size-literal	bindings/go/process.go	stderrTailBytes	Length of the tail of the standard error that the client keeps for the messages of errors; it bounds a diagnostic buffer.
+magic-number	bindings/node/src/connection.ts	MAX_INCOMING_MESSAGE_BYTES	Largest message of the protocol nurt-rpc/1 that the client accepts; the limit is part of the protocol.
+magic-number	bindings/python/src/nurt/_client.py	EVENT_DRAIN_TIMEOUT	Longest wait of the client for the events that follow a response; the time limit of a request is a parameter of the call.
+magic-number	bindings/python/src/nurt/_process.py	SHUTDOWN_TIMEOUT	Time allowed for the shutdown handshake of the client; the time limit of a request is a parameter of the call.
+magic-number	bench/oracles/nurt_bench_oracle/reference.py	PROBE_TIMEOUT	Time limit of a probe of the process table in the test tool of the oracles; the tool has fixed limits.
+magic-number	conformance/tools/journal_cases.py	limit	Value of a parameter inside the text of a program under test; it is data of the case, not a limit of the tool.
+magic-number	conformance/tools/parity_safety.py	limit	Value of a parameter inside the text of a program under test; it is data of the case, not a limit of the tool.
+absolute-path	crates/nurt-bind/src/cast.rs	/home/user/app/data.db	Sample path inside a text shown to the user as an example of a placeholder; the program does not open it.
+absolute-path	crates/nurt-bind/src/correct.rs	/srv/app	Sample path in a unit test of the quoting of texts; it is data under test.
+variable-read-outside-config	crates/nurt-cli/build.rs	CARGO_CFG_TARGET	Variables that Cargo sets for a build script; their names and values are defined by Cargo.
+variable-name	crates/nurt-cli/build.rs	CARGO_CFG_TARGET	Variables that Cargo sets for a build script; their names and values are defined by Cargo.
+default-outside-config	crates/nurt-cli/build.rs	CARGO_CFG_TARGET	Variables that Cargo sets for a build script; their names and values are defined by Cargo.
+*	*/tests/*		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+*	*/testdata/*		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+*	*/fixtures/*		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+*	*/benches/*		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-archive/src/safety.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-bench/src/probe.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-bench/src/replacement/classify.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-bench/src/suite/expand.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-bench/src/tool.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-bind/src/bare.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-bind/src/path.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-bind/src/pipe.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-bind/src/signature.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/app.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/complete.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/integrations/journal.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/integrations/migrate.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/integrations/serve.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/interpreters.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/login.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/npm_journal.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/output.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/params.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/repl.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/shell/compat.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/shell/completion.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/shell/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/shell/persist.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/shell/posix.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/shell/scan.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cmd/src/builtins/system.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cmd/src/launch/native.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cmd/src/launch/start.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cmd/src/launch/words.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cmd/src/native/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cmd/src/pattern.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-code/src/commands/session_summary.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-code/src/summary.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-conformance/src/fixture.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-conformance/src/normalize.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-conformance/src/pointer.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-contracts/src/protect.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-contracts/src/record.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-contracts/src/sql_text.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-contracts/src/stage.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-core/src/cursor.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-core/src/elevated.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-core/src/elevation.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-core/src/engine.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-core/src/error.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-core/src/imports.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-core/src/inverse.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-core/src/language.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-core/src/readcache.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-core/src/recipe/expand.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-core/src/recipe/store.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-core/src/shell_notice.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/bash/detect.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/bash/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/bash/program.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/bash/protect.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/bash/session.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/candidates.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/lexical/front.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/lexical/literal.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/lexical/paths.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/lexical/scan.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/lexical/tokens.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/lexical/tree.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/normalize/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/policy.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/powershell/convert.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/powershell/detect.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/powershell/lex.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/powershell/syntax.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-correct/src/shellrc.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-crashfs/src/crash.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-crashfs/src/inject.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-crashfs/src/oracle.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-crashfs/src/points.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-doc/src/commands/query.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-doc/src/commands/set.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-doc/src/formats/env/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-doc/src/formats/ini/profile.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-doc/src/formats/ini/value.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-doc/src/formats/properties/escape.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-doc/src/formats/yaml/style.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-doc/src/jq/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-doc/src/registry/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-doc/src/sql/error.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-doc/src/sql/guard.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-doc/src/sql/journal.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-doc/src/sql/names.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-doc/src/sql/target.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-doc/src/testing/journal.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-docgen/src/cheatsheet.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-docgen/src/check.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-docgen/src/cookbook.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-docgen/src/examples.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-docgen/src/page.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-docgen/src/tasks.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-exec/src/approval.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-exec/src/eval.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-exec/src/executor/construct.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-exec/src/facts.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-exec/src/forecast.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-exec/src/preflight.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-exec/src/space.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-exec/src/zones.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-ext/src/manifest.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-ext/src/package.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-ext/src/policy.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-ext/src/store.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-ffi/src/engine_backend.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-ffi/src/stub.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/archive/list.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/archive/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/attributes.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/compress.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/conflict.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/convert.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/copy.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/create.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/diff.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/edit.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/hash.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/info.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/insert.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/lines.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/list.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/move_entries.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/notebook/cells.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/notebook/edit.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/notebook/export.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/notebook/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/read/cache.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/read/text.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/remove.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/rename.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/replace.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/search.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/validate.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/commands/write.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/common/entry.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/common/etag.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/common/mutation.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/common/notable.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/common/params.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/common/path.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/common/text.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/details/content.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-files/src/registry_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-fs/src/account.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-fs/src/archive.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-fs/src/audit.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-fs/src/key.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-fs/src/linux/mountinfo.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-fs/src/macos/errno.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-fs/src/path.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-fs/src/windows/path.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-fs/src/windows/reparse.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-fs/src/windows/volume.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git-difftest/src/normalize.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git-difftest/src/process.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git-difftest/src/runner.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git-difftest/src/scenario.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git-difftest/src/ssh.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git-ops/src/push.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git-transport/src/connect.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git-transport/src/credentials/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git-transport/src/ssh/channel.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git-transport/src/ssh/known_hosts.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git-transport/src/ssh/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git-transport/src/ssh/target.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git/src/checkpoint/support.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git/src/clone/layout.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git/src/diff/command.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git/src/fetch/head.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git/src/fetch/remote.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git/src/hooks.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git/src/repo/error.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git/src/revwalk/fixture_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git/src/revwalk/repo.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git/src/stage/command.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git/src/status.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git/src/testutil/mod_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-git/src/worktree.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-help/src/consistency.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-help/src/translate.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-interp-host/src/command_line.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-interp-host/src/invocation.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-interp-host/src/personality.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-langserver/src/analysis.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-langserver/src/context.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-lspclient/src/sync/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-mcp/src/tool_schema.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-migrate/src/translate.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-net/src/client.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-net/src/html/select.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-net/src/interfaces.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-net/src/serve/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-node-bindings/src/bindings/fs/ops.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-node-bindings/src/bindings/url.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-node-bindings/src/sockets.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-plan/src/address.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-plan/src/effect.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-proc/src/classify/argv.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-proc/src/os/windows.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-proc/src/session_state.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-proc/src/spawn/internal.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-proc/src/stage/run/named.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-proc/src/stage/run/record.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-proc/src/terminal/windows/tests.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-proc/src/track/disposable.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-proc/src/track/watch_events.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-programs/src/help.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-programs/src/index.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-ps-bcl/src/unit_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-ps-cmdlets/src/management/common.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-ps-cmdlets/src/management/pathcmds.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-ps-cmdlets/src/objects.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-ps/src/options.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-report/src/assemble/bulk.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-report/src/fold.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-report/src/options.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-report/src/rules/hits.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-report/src/rules/notable.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-report/src/session.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-report/src/shape.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-report/src/tree.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-service/src/install/detect.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-service/src/install/macos.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-service/src/install/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-service/src/module.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-service/src/paths.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-shcompat/src/dialect.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-shcompat/src/request.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-space/src/heartbeat.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-space/src/probe.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-space/src/service.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-syntax/src/lex/foreign.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-syntax/src/parse/c.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-syntax/src/print/literal.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/accounts/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/admin/native_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/admin/support_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/admin/sys.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/admin/sys_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/cim/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/defender/plan.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/defender/stage.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/defender/undo.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/environment/persistent.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/hyperv/plan.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/hyperv/stage.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/hyperv/undo.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/iis/request.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/package/index/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/package/installed.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/package/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/package/root.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/processes/procfs.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/processes/support_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/registry/path.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/services/linux.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/services/linux/mock_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/services/macos/launchctl.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/services/windows/scm.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/sleep.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-syslog/src/journald/mapping.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-syslog/src/journald/store.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-syslog/src/unified/oslog.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-testkit/src/golden/case.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-testkit/src/paths.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-text/src/patch.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-tooldef/src/arguments.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/commands/changes.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/commands/history.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/commands/limits.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/commands/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/commands/purge.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/commands/space.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/commands/status.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/commands/support_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/commands/undo.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/commands/view.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/conflict.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/history.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/integrity.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/layout.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/manifest.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/pin.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/recovery.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/retention/ctx.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/retention/expiry.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/retention/limits.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/retention/resolve.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/retention/tomb.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/salvage.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/seq.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/undo.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/volumes/anchor.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/volumes/command_log.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/volumes/eligibility.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/volumes/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/volumes/registry.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-trash/src/volumes/relocate.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-types/src/path.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-verify/src/analyze/scope.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-verify/src/progress/check.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-verify/src/progress/history.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-verify/src/progress/track.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt/src/request.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	packaging/windows-installer/src/core/cli.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	packaging/windows-installer/src/core/engine_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	packaging/windows-installer/src/core/error.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	packaging/windows-installer/src/core/journal.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	packaging/windows-installer/src/core/location.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	packaging/windows-installer/src/core/payload.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	packaging/windows-installer/src/terminal.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	packaging/windows-installer/src/textedit.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+default-outside-config	packaging/windows-installer/src/core/engine_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+domain	crates/nurt-doc/src/formats/plist/ascii/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+domain	crates/nurt-files/src/commands/file_types.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+domain	crates/nurt-git-transport/src/credentials/store.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+domain	crates/nurt-git-transport/src/ssh/known_hosts.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+domain	crates/nurt-git-transport/src/ssh/pattern.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+domain	crates/nurt-sys/src/admin/network/dns.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+domain	crates/nurt-sys/src/iis/stage.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+host	crates/nurt-doc/src/formats/toml/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+host	crates/nurt-net/src/serve/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+host	crates/nurt-node-bindings/src/bindings/cares_wrap.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-bench/src/model/http.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-bench/src/model/openai.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-cli/src/integrations/mcp.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-cli/src/shell/completion.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-conformance/src/execute.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-conformance/src/fake.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-conformance/src/pointer.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-ext/src/manifest.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-git-difftest/src/runner.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-git-ops/src/push/http_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-git-ops/src/push/ssh_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-git-transport/src/http/server_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-net/src/check.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-net/src/client/address.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-net/src/client/local.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-net/src/client/resolve.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-net/src/dns.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-net/src/ping/unix.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-net/src/serve/http_wire.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-net/src/serve/mapping.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-net/src/serve/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-net/src/serve/runtime.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-net/src/serve/tls.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-net/src/ws_client.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-node-bindings/src/bindings/cares_wrap.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-node-bindings/src/bindings/crypto/der.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-node-bindings/src/bindings/crypto/sign.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-node-bindings/src/bindings/os.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-node-bindings/src/dns_client.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-node-bindings/src/sockets.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-sys/src/admin/firewall/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-sys/src/admin/firewall/model.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-sys/src/admin/firewall/nftables.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-sys/src/admin/firewall/windows.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-sys/src/admin/native/dbus.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-sys/src/admin/native/netlink.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-sys/src/admin/native_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-sys/src/admin/network/dns.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-sys/src/admin/network/route.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-sys/src/admin/support_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-sys/src/admin/undo.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+ip-address	crates/nurt-types/src/idna.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-archive/src/decompress.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-archive/src/extract.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-bench/src/agent.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-bench/src/model/http.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-bench/src/protocol.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-cli/src/args.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-code/src/symbols/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-core/src/events.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-doc/src/formats/json/corpus_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-doc/src/service/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-exec/src/env.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-exec/src/events.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-files/src/commands/archive/list.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-files/src/commands/compress.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-files/src/commands/hash.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-files/src/commands/list.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-files/src/common/text.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-files/src/read/compressed.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-fs/src/macos/space.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-git/src/checkpoint.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-git/src/log.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-git/src/registry.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-lspclient/src/sync/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-net/src/check.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-net/src/serve/runtime.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-net/src/socket.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-node-bindings/src/h2engine.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-proc/src/classify/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-remote/src/ssh.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-report/src/shape.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-space/src/measure.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-sys/src/cim/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-syslog/src/merge.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-text/src/search/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-tooldef/src/options.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-trash/src/manifest.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-trash/src/retention/ctx.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-trash/src/retention/expiry.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-trash/src/retention/limits.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-trash/src/undo.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+magic-number	crates/nurt-verify/src/project/result.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+port	crates/nurt-doc/src/formats/ini/format.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+port	crates/nurt-doc/src/formats/toml/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+port	crates/nurt-sys/src/admin/firewall/firewalld.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+port	crates/nurt-sys/src/admin/firewall/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+size-literal	crates/nurt-files/src/common/etag.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+size-literal	crates/nurt-fs/src/linux/mountinfo.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+size-literal	crates/nurt-fs/src/windows/meta.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+size-literal	crates/nurt-proc/src/os/linux.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+size-literal	crates/nurt-trash/src/manifest.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-bench/src/model/http.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-bench/src/model/openai.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-conformance/src/execute.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-conformance/src/fake.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-conformance/src/pointer.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-conformance/src/runner.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-contracts/src/report.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-doc/src/formats/env/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-doc/src/formats/plist/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-doc/src/formats/plist/xml.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-ext/src/package.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-git-difftest/src/normalize.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-git-difftest/src/runner.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-git-ops/src/push.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-git-ops/src/push/http_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-git-transport/src/connect.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-git-transport/src/credentials/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-git-transport/src/credentials/store.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-git-transport/src/http/backend.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-git-transport/src/http/failure.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-git-transport/src/http/redirect.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-git-transport/src/http/server_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-git-transport/src/http/urlmatch.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-git/src/clone/layout.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-git/src/fetch/error.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-net/src/cache.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-net/src/check.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-net/src/client.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-net/src/client/address.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-net/src/html/blocks.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-net/src/http/download.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-net/src/http/request.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-net/src/serve/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-node-bindings/src/bindings/url.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-npm/src/cli.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-plan/src/address.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-ps-cmdlets/src/utility/strings.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-remote/src/tls.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+url	crates/nurt-sys/src/package/index/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-conformance/src/runner.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-core/src/frontend.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-correct/src/bash/table.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-directory/src/lib.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-doc/src/formats/json/corpus_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-langserver/src/assist.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-migrate/src/segment/differential_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-net/src/lib.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-proc/src/spawn/windows_cmd.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-proc/src/terminal/windows/tests.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-programs/src/lib.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-sched/src/lib.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-sys/src/cim/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-sys/src/host/support_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-sys/src/lib.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-sys/src/sleep.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-sys/src/watch.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-syslog/src/lib.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	crates/nurt-trash/src/commands/support_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-name	packaging/windows-installer/src/core/engine_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-conformance/src/runner.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-core/src/frontend.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-correct/src/bash/table.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-directory/src/lib.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-doc/src/formats/json/corpus_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-langserver/src/assist.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-migrate/src/segment/differential_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-net/src/lib.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-proc/src/spawn/windows_cmd.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-proc/src/terminal/windows/tests.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-programs/src/lib.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-sched/src/lib.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-sys/src/cim/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-sys/src/host/support_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-sys/src/lib.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-sys/src/sleep.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-sys/src/watch.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-syslog/src/lib.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	crates/nurt-trash/src/commands/support_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+variable-read-outside-config	packaging/windows-installer/src/core/engine_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+*	crates/third_party/*		External code kept unchanged from its source: its literals are not settings of the product
+*	*/test/*		Test data and fixtures of the component: addresses, paths and names are inputs under test, not settings
+*	*.test.*		Test data and fixtures of the component: addresses, paths and names are inputs under test, not settings
+*	*/tests.rs		Test data and fixtures of the component: addresses, paths and names are inputs under test, not settings
+*	*_test.*		Test data and fixtures of the component: addresses, paths and names are inputs under test, not settings
+*	*/__tests__/*		Test data and fixtures of the component: addresses, paths and names are inputs under test, not settings
+ip-address	*	1.3.101.	Object identifier of an algorithm (RFC 8410), not an address
+ip-address	*	2.5.4.	Object identifier of an X.509 attribute (X.520), not an address
+ip-address	*	192.0.2.	Address reserved for documentation by RFC 5737
+ip-address	*	198.51.100.	Address reserved for documentation by RFC 5737
+ip-address	*	203.0.113.	Address reserved for documentation by RFC 5737
+ip-address	*	127.	Loopback address fixed by RFC 1122
+ip-address	*	0.0.0.0	Wildcard address fixed by RFC 1122
+host	*	localhost	Loopback name fixed by RFC 6761
+url	*	example.test	Name reserved for tests by RFC 6761
+url	*	example.com	Name reserved for documentation by RFC 2606
+url	*	localhost	Loopback name fixed by RFC 6761
+url	*	127.0.0.1	Loopback address fixed by RFC 1122
+url	*	schemas.microsoft.com	XML namespace identifier fixed by the format, not an endpoint
+url	*	www.apple.com	Document type identifier of the property list format, not an endpoint
+url	*	www.w3.org	XML namespace identifier fixed by the format, not an endpoint
+url	*	json-schema.org	Schema identifier fixed by the format, not an endpoint
+domain	*	iTerm.app	Terminal identifier reported by the terminal in the environment variable TERM_PROGRAM
+domain	*	other.org	Illustrative domain of an example
+domain	*	example.	Name reserved for documentation by RFC 2606
+domain	*	gitlab.com	Illustrative host of a credential example for the helper of the protocol
+account-name	*	user	Illustrative account name of an example
+default-outside-config	*	PATH	Standard variable of the operating system, defined by POSIX
+default-outside-config	*	TMPDIR	Standard variable of the operating system, defined by POSIX
+default-outside-config	*	HOME	Standard variable of the operating system, defined by POSIX
+default-outside-config	*	SOURCE_DATE_EPOCH	Standard variable of reproducible builds
+absolute-path	*	 /etc	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /usr	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /var	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /run	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /tmp	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /proc	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /sys	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /dev	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /bin	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /lib	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /root	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /mnt	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /boot	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	/srv/	Illustrative path of an example: the product operates on paths, so its text and samples name them
+absolute-path	*	/home/user	Illustrative path of an example: the product operates on paths, so its text and samples name them
+absolute-path	*	/opt/nurt	Illustrative path of an example: the product operates on paths, so its text and samples name them
+absolute-path	*	/home/	Illustrative path of an example: the product operates on paths, so its text and samples name them
+absolute-path	*	/data	Illustrative path of an example: the product operates on paths, so its text and samples name them
+absolute-path	*	/work	Illustrative path of an example: the product operates on paths, so its text and samples name them
+absolute-path	*	/workspace	Illustrative path of an example: the product operates on paths, so its text and samples name them
+absolute-path	*	/app	Illustrative path of an example: the product operates on paths, so its text and samples name them
+absolute-path	*	/Users/user	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/Users/{name}	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/Users/{}	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/$$bin/nurt\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/$bin/nurt	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/100%%/nurt\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/100%/nurt	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/a\\nb/nurt\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/a\nb/nurt	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/b	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/git	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/gitconfig	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/homebrew	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/homebrew/etc/gitconfig	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/media/catalog.json	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/other/nurt	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/x/bar	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/srv	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\100%%cd:~,%\run.bat	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\100%\run.bat	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\Tools\build.cmd	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\Users\user	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\Users\user\AppData\Local\Microsoft\WindowsApps\wt.exe	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\Users\user\Programs\Nurt\bin	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\Users\user\a;b\bin	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\Windows	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\Windows\System32\cmd.exe	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\Windows\System32\cmd.exe,0	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Data\\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Data\\a	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\ProgramData	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\ProgramData\\Nurt\\nurt.toml	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\ProgramData\\chocolatey	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Tools	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Tools\\x.exe	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Users\\user	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Users\\user\\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Windows	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Windows\\System32	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Windows\\System32;c:\\WINDOWS\\system32\\;;relative\\bin;D:\\Tools	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Windows\\Temp	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\\\proj\\\\src\\\\\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\cats\\Media_1	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\dir\\file.exe	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\logs\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\work\\x\\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\a	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\a.bat	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\dir\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\Win\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\Win\System32\cmd.exe	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Data	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Data\\Nurt\\nurt.toml	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Tools	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Tools\\Nurt	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Tools\\Nurt\\bin	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Tools\\bin	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Users\\user\\AppData\\Local	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Users\\user\\AppData\\Local\\Nurt	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Users\\user\\AppData\\Roaming	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Users\\user\\AppData\\Roaming\\Nurt\\nurt.toml	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\x	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	Z:\\no-such-drive\\x.lnk	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	c:\\a;c:\\b	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	c:\\a;c:\\b:*.exe	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	c:\\windows;c:\\windows\\system32:*.dll\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+default-outside-config	*	ANTHROPIC_MODEL	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	GEMINI_MODEL	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	LANGCHAIN_MODEL	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	NURT_BRAND_FONTS	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	NURT_EXECUTABLE	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	NURT_TOOL_FORMAT	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	OPENAI_MODEL	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	PROCESSOR_IDENTIFIER	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	SITE_BASE	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	SystemRoot	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+magic-number	*	 w ACCEPT_POLL_MS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w AFTER_CONTENT_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w BATCH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w BATCH_MIN_TARGETS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w BATCH_PER_THREAD	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w BUSY_RETRIES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w CACHE_TIMEOUT_SECONDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w CACHE_TTL_NS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w CAPTURE_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w CATEGORY_QUERY_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w CELL_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w CHECKPOINT_INTERVAL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w CHECK_INTERVAL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w COMMIT_INTERVAL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w COMPLEXITY_MAX_DEFAULT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DATA_MIN_COMPACT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DATA_MIN_REGULAR	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_DIFF_MAX_HUNKS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_DIFF_MAX_LINES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_HISTORY_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_CONNECTIONS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_DATA_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_EFFECT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_FIELDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_HEADER_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_INFLIGHT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_LINE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_MESSAGE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_OLD_SPACE_MIB	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_OPEN_FILES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_READ	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_REDIRECTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_REPAIRS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_RESPONSE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_THREADS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_OUTPUT_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_QUERY_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_RENAME_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_SETTINGS_MAX_CONCURRENT_STREAMS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_SETTINGS_MAX_FRAME_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_SETTINGS_MAX_HEADER_LIST_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_STEP_TIMEOUT_SECONDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_THREADPOOL_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_TIMEOUT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_TIMEOUT_SECONDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DRAIN_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DUPLICATION_MIN_LINES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w ERROR_SERVICE_REQUEST_TIMEOUT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w EXACT_ONLY_MAX_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w EXAMPLE_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w EXPECTED_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w FETCH_RETRIES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w FIX_MAX_PATHS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w FLUSH_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w FORMAT_MAX_OUTPUT_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w GATEWAY_TIMEOUT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w HDD_WORKERS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w HELP_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w HELP_MAX_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w HISTORY_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w HOLDERS_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w INLINE_CONTENT_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w INLINE_MAX_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w INLINE_MIN_TARGETS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w Intervals	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w JOB_OBJECT_MSG_JOB_MEMORY_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w KIND_POOL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w K_TOTAL_RESOURCE_LIMIT_COUNT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w LINE_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAXIMUM_TIMEOUT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ABBREVIATION	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ACCOUNT_NAME_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ADVERTISEMENT_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ALIASES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ALIAS_CHAIN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ALTERNATIVES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ANCESTORS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ANSWER_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ARCHIVE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ARITHMETIC_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ATTEMPTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_BLOCK_INDENT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_BODY	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_BODY_FILE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_BOUND_NAME_SEGMENTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_BRACED_HEX_DIGITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CALL_FLOATS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CALL_WORDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CANDIDATES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CAPTURE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CATEGORY_ALIASES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CHAIN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CHANGED_FILES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CHUNK_LINE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CLOSE_REASON	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_COMMAND_NAME_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_COMMON_LINES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_COMPUTER_NAME_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CONFLICTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CONTENT_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CONTEXT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_COUNTED_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DATA	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DEREF_CHAIN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DERIVATION_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DESCRIPTION	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DESCRIPTOR	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DETAIL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DIFFERENCES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DIGEST_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DISTANCE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DOCUMENT_CANDIDATES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DOUBLINGS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DOWNLOAD_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_EDITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ELEMENT_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ENTITY	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ENTITY_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ENTRIES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ENTRY_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ERRORS_LISTED	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_EXPANSION_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_EXPECTED	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_EXPECTED_SHOWN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FAT_ARCHES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FAT_ARCHS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FIELD	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FIELD_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FIELD_NAME	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FILE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FILTER_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FINDINGS_DEFAULT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FIND_CONTEXT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FIXES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FOUND_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FRACTION_DIGITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_GENERATED_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_GROUP_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_HANDSHAKE_HEAD	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_HEADERS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_HEADER_LINE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_HEADER_VALUE_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_HEADING_LEVEL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_HEAD_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_HEARTBEAT_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_IDENTIFIER_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_IDENTIFIER_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ID_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ID_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_IMAGE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_IMPLICIT_KEY_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_IMPORT_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_INCLUDES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_INDENT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_INDENT_STEP	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_INDEX_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_INFLIGHT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_INITIAL_WINDOW_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_INPUT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_INTEGER_DIGITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ISSUES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_KEPT_STATUSES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_KEY_CANDIDATES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_KEY_NAME	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LANGUAGES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LENGTH_DIFFERENCE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LICENSE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINE_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINE_EDITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINE_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINE_WIDTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINKS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINK_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINK_HOPS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINK_TARGET	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LISTED	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LISTED_DIFFERENCES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LISTED_HEADINGS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LISTENERS_DEFAULT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_MARKS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_MAX_FRAME_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_MERGE_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_MESSAGE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_MESSAGE_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_METADATA_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_MINUTE_INTERVAL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NAME	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NAMEREF_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NAMES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NAME_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NAME_DISTANCE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NAME_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NAME_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NAME_UNITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NESTING	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NESTING_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NICENESS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NOTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NOT_FOR	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NUMBER_RACES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_OCTAL_DIGITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_OFFSET_MINUTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PARENTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PARTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PASSWORD_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PATH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PLATFORMS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PREPARE_ROUNDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PROCESSORS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PROGRAMS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PROPOSALS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_QUERIES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_QUERY_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RAW_STRING_HASHES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RECORD	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_REDIRECTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_REEXPORT_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_REF_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RELATED	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RELPATH_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_REMOTE_MESSAGE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_REPAIRS_PER_PROGRAM	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_REPEATS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_REPORT_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RESERVED_ELEMENTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RESOURCE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RESPONSE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RETRIES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ROUND_DIGITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ROW	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RULE_NUMBER	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SCAN_THREADS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SEARCH_RESULTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SECOND	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SECTIONS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SEEDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SERVERS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SERVER_TEXT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SESSION_ID_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SET	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SETLOCAL_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SHARED_PATHS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SID_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SIZE_FRACTION_DIGITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SMALL_FILE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SOCKET_PATH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_STATUS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_STDERR	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_STEPS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SUBJECT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SUGGESTIONS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SYMBOL_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SYMREF_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SYNONYM_GROUPS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TABLE_COLUMNS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TAGS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TAIL_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TERMS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TEXT_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_THREADPOOL_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TIMEOUT_SECONDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TOKEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TOKENS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TRANSLATION_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TREE_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TURNS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TYPE_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_UNICODE_ESCAPE_DIGITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_UNPACKED_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_URL_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_UTF8_TAIL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_VALUE_ATTEMPTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_VARIABLE_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_VERSION	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_WARNINGS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_WEST_OFFSET_MINUTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_WHEN_TO_USE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_WORDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_WORKERS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MEMORY_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MEMORY_LIMIT_KB	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MERGE_READ_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MESSAGE_MAX_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_ABBREVIATION	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_CACHED_BLOCKS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_CLIP_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_ENTRY_FIELDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_ENTRY_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_EXAMPLES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_EXCLUSIVE_GROUP_MEMBERS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_EXPENSIVE_COST	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_FENCE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_HASH_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_HASH_PREFIX	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_HEADER_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_MARKER	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_MAX_FRAME_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_MEMORY_MB	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_OFFERED_DISTANCE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_PARAMETER_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_PREFIX	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_PREFIX_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_PROVIDER_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_RELATED_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_SEARCH_WORD	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_STATUS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MOVED_MAX_CANDIDATES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MOVED_MIN_LINES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NAME_INDEX_MIN_ENTRIES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NAME_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NAME_MAX_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NAME_MAX_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NEXT_TIMEOUT_MS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NGHTTP2_SETTINGS_MAX_CONCURRENT_STREAMS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NGHTTP2_SETTINGS_MAX_FRAME_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NGHTTP2_SETTINGS_MAX_HEADER_LIST_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NOTICE_MAX_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w ONE_EDIT_MAX_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w OUTPUT_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w OWNED_JOBS_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w PAD_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w PATH_MAX_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w PENDING_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w PRESERVE_BATCH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w PYTHON_FIXED_MAX_POINT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w QUERY_MAX_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w QUERY_MIN_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w RACY_MAX_BYTES_DEFAULT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w RANDOM_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w RATIO_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w REASON_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w RENAME_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w REPLY_TIMEOUT_SECONDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w REQUEST_TIMEOUT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w RETRY_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w RULE_MIN_WIDTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w SAMPLE_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w SEARCH_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w SHRINK_MIN_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w SIMILAR_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w SOURCE_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w SSD_WORKERS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w STEM_MIN_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w STEM_MIN_PREFIX	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w STEP_TIMEOUT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w SUBJECT_MAX_MIN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w TEMP_HINT_MAX_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w THREADS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w TIMEOUT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w TIMEOUT_MAX	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w TIMEOUT_STATUS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w UNSETTLED_TOP_LEVEL_AWAIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w UTF16_MAX_OPPOSITE_ZERO_RATIO	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w UTF16_MIN_ZERO_RATIO	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w UTF8_MAX_SEQUENCE_TAIL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w VERSION_MAX_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w WAIT_POLL_MILLIS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w WALK_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w WORD_MIN_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w XZ_MEMORY_LIMIT_KIB	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w accountExpires	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w busy_timeout	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w connection_limit	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w interval	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w limit	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w lineStartDelay	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_bytes	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_count	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_expanded	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_field_bytes	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_fields	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_file_bytes_text	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_limit	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_line	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_message_bytes	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_output_tokens	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_per_file	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_ratio	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_records	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_redirects	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_restarts	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_size	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_workers	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w min_depth	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w ntimeout	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w outputDelay	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w pauseDelay	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w retries	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w staggerLimit	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w threads	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w timeout	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w timeout_seconds	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w typingDelay	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w wordLimit	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w workers	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+size-literal	*	 w kodzie	Named constant with one definition: the unit factor of a size, not an operator setting
+variable-name	*	ANTHROPIC_MODEL	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	CARGO_CFG_TARGET_OS	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	CARGO_MANIFEST_DIR	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	COLUMNS	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	COMPUTERNAME	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	ComSpec	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	EDITOR	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	GEMINI_MODEL	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	HOSTNAME	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	ICON_SOURCE	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	LANGCHAIN_MODEL	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	LOCALAPPDATA	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NODE_CHANNEL_FD	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NODE_CHANNEL_SERIALIZATION_MODE	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NODE_DEBUG	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NODE_EXTRA_CA_CERTS	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NO_COLOR	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NPM_CONFIG_USERCONFIG	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_AGENT_COMMANDS	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_BIN	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_BRAND_FONTS	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_EXECUTABLE	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_RC	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_REQUIRE_RESOURCES	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_SETUP_FORCE_WORKER	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_SETUP_PAYLOAD	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_TOOL_FORMAT	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	OPENAI_MODEL	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	OUT_DIR	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	PATHEXT	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	PROCESSOR_IDENTIFIER	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	SITE_BASE	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	SITE_MODE	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	SITE_URL	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	SOURCE_DATE_EPOCH	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	SUDO_UID	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	SUDO_USER	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	SystemRoot	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	USERDOMAIN	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	USERNAME	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	USERPROFILE	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	UV_THREADPOOL_SIZE	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	VISUAL	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	XDG_STATE_HOME	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	_	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-read-outside-config	*	ANTHROPIC_MODEL	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	CARGO_CFG_TARGET_OS	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	CARGO_MANIFEST_DIR	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	COLUMNS	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	COMPUTERNAME	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	ComSpec	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	EDITOR	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	GEMINI_MODEL	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	HOSTNAME	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	ICON_SOURCE	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	LANGCHAIN_MODEL	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	LOCALAPPDATA	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NODE_CHANNEL_FD	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NODE_CHANNEL_SERIALIZATION_MODE	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NODE_DEBUG	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NODE_EXTRA_CA_CERTS	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NO_COLOR	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_AGENT_COMMANDS	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_BIN	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_BRAND_FONTS	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_EXECUTABLE	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_RC	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_REQUIRE_RESOURCES	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_SETUP_FORCE_WORKER	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_SETUP_PAYLOAD	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_TOOL_FORMAT	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	OPENAI_MODEL	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	OUT_DIR	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	PATHEXT	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	PROCESSOR_IDENTIFIER	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	SITE_BASE	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	SOURCE_DATE_EPOCH	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	SUDO_UID	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	SUDO_USER	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	SystemRoot	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	USERDOMAIN	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	USERNAME	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	USERPROFILE	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	UV_THREADPOOL_SIZE	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	VISUAL	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	XDG_STATE_HOME	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	_	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+domain	*	iis.app	Name fixed by the platform that the code probes, not a deployment setting
+domain	*	internetbeacon.msedge.net	Name fixed by the platform that the code probes, not a deployment setting
+url	*	http://[	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	http://p.test:3128	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	http://schemas.dmtf.org	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	http://{address}	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	http://{text}	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	http://{}	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://[	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://[fe80	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://api.anthropic.com	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://api.indexnow.org	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://api.openai.com	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://dummy.test	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://generativelanguage.googleapis.com	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://h:5986	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://nodejs.org	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://nurt.danaco-group.pl	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://site.invalid${page}	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://www.powershellgallery.com	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://{host}	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	ws://{}	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+*	*_tests.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+*	*/tests.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings

@@ -6,7 +6,7 @@
 // Responsibility:   Errors and warnings of known tools found in program output.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors and warnings of known tools found in program output.
@@ -78,6 +78,9 @@ impl Tool {
 pub(super) struct Tally {
     seen: bool,
     errors: u64,
+    /// Of the errors, the tests that failed; only `pytest` tells them from
+    /// the errors outside a test.
+    failed: u64,
     warnings: u64,
     listed: Vec<ExecDiagnostic>,
     index: HashMap<(Option<String>, String), usize>,
@@ -99,14 +102,28 @@ impl Tally {
     /// Counts an error. The first [`MAX_ERRORS_LISTED`] distinct errors, by
     /// code and message, are kept; the same error reported again only raises
     /// the count of the listed one.
-    pub(super) fn error(&mut self, mut found: ExecDiagnostic) {
+    pub(super) fn error(&mut self, found: ExecDiagnostic) {
         self.seen = true;
         self.errors += 1;
+        self.list(found);
+    }
+
+    /// Counts a failed test: an error that is also counted as a failure.
+    pub(super) fn failure(&mut self, found: ExecDiagnostic) {
+        self.seen = true;
+        self.errors += 1;
+        self.failed += 1;
+        self.list(found);
+    }
+
+    /// Lists the error unless it is a repetition of a listed one.
+    fn list(&mut self, mut found: ExecDiagnostic) {
         found.message = one_line(&found.message);
         found.file = found.file.map(|file| one_line(&file));
         let key = (found.code.clone(), found.message.clone());
-        if let Some(&at) = self.index.get(&key) {
-            let entry = &mut self.listed[at];
+        if let Some(&at) = self.index.get(&key)
+            && let Some(entry) = self.listed.get_mut(at)
+        {
             entry.count = Some(entry.count.unwrap_or(1) + 1);
         } else if self.listed.len() < MAX_ERRORS_LISTED {
             self.index.insert(key, self.listed.len());
@@ -115,8 +132,9 @@ impl Tally {
     }
 
     /// Replaces the counts the tool reports itself in a summary line.
-    pub(super) fn totals(&mut self, errors: u64, warnings: Option<u64>) {
+    pub(super) fn totals(&mut self, errors: u64, failed: u64, warnings: Option<u64>) {
         self.errors = self.errors.max(errors);
+        self.failed = self.failed.max(failed);
         if let Some(warnings) = warnings {
             self.warnings = warnings;
         }
@@ -137,38 +155,40 @@ impl Collector {
         if line.is_empty() {
             return;
         }
-        let _ = cargo::observe(
-            &mut self.cargo,
-            &mut self.tallies[Tool::Cargo.index()],
-            line,
-        ) || pytest::observe(
-            &mut self.pytest,
-            &mut self.tallies[Tool::Pytest.index()],
-            line,
-        ) || tsc::observe(&mut self.tallies[Tool::Tsc.index()], line)
-            || gcc::observe(&mut self.tallies[Tool::Gcc.index()], line)
-            || go::observe(&mut self.tallies[Tool::Go.index()], line);
+        // The tallies are in the order of `Tool::ALL`.
+        let [cargo_tally, pytest_tally, tsc_tally, gcc_tally, go_tally] = &mut self.tallies;
+        let _ = cargo::observe(&mut self.cargo, cargo_tally, line)
+            || pytest::observe(&mut self.pytest, pytest_tally, line)
+            || tsc::observe(tsc_tally, line)
+            || gcc::observe(gcc_tally, line)
+            || go::observe(go_tally, line);
     }
 
     /// The numbers and the first errors of the tool with the most findings,
     /// or `None` when no known format was seen.
     pub(super) fn finish(mut self) -> Option<ExecDiagnostics> {
-        cargo::finish(&mut self.cargo, &mut self.tallies[Tool::Cargo.index()]);
-        pytest::finish(&mut self.pytest, &mut self.tallies[Tool::Pytest.index()]);
+        let [cargo_tally, pytest_tally, ..] = &mut self.tallies;
+        cargo::finish(&mut self.cargo, cargo_tally);
+        pytest::finish(&mut self.pytest, pytest_tally);
         let best = Tool::ALL
             .into_iter()
-            .filter(|tool| self.tallies[tool.index()].seen)
+            .filter(|tool| {
+                self.tallies
+                    .get(tool.index())
+                    .is_some_and(|tally| tally.seen)
+            })
             .max_by_key(|tool| {
-                let tally = &self.tallies[tool.index()];
-                (
-                    tally.errors + tally.warnings,
-                    std::cmp::Reverse(tool.index()),
-                )
+                let findings = self
+                    .tallies
+                    .get(tool.index())
+                    .map_or(0, |tally| tally.errors + tally.warnings);
+                (findings, std::cmp::Reverse(tool.index()))
             })?;
-        let tally = std::mem::take(&mut self.tallies[best.index()]);
+        let tally = std::mem::take(self.tallies.get_mut(best.index())?);
         Some(ExecDiagnostics {
             tool: best.name().to_owned(),
             errors: tally.errors,
+            failed: (tally.failed > 0).then_some(tally.failed),
             warnings: tally.warnings,
             first: tally.listed,
         })

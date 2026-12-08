@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.scripts.reviewContrast
+// Module:           website/scripts/review-contrast.cjs
 // Responsibility:   Measures the contrast of every visible text of the given pages against its ground, in the light and in the dark theme, and lists the texts below the level AA of WCAG (4.5 : 1, and 3 : 1 for large text). A ground that is an image or a gradient is not measured; the solid colours behind the text are. The variable REVIEW_WIDTH sets the width of the window (1440 by default); where the header shows the menu button, the menu is opened before the measurement.
 // Dependencies:     puppeteer-core supplied by the environment (not a dependency of the package)
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 const puppeteer = require('puppeteer-core');
 
@@ -41,7 +44,7 @@ function measure() {
       }
     }
     const canvas = parse(getComputedStyle(document.documentElement).colorScheme.includes('dark') ? '#000' : '#fff').rgb;
-    return layers.reverse().reduce((below, layer) => over(layer.rgb, layer.alpha, below), canvas);
+    return layers.toReversed().reduce((below, layer) => over(layer.rgb, layer.alpha, below), canvas);
   };
   const found = {};
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -104,3 +107,7 @@ function measure() {
   await browser.close();
   console.log(`pages=${addresses.length} width=${width} themes=2 kinds of text below the level=${kinds}`);
 })();
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

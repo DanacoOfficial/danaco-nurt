@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the JSON-RPC 2.0 message model: construction, classification, JSON form and display of identifiers and errors.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the JSON-RPC 2.0 message model: construction, classification,

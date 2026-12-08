@@ -1,7 +1,7 @@
 ---
 command: erase
 group: core
-summary: Permanently remove files and directory trees without keeping them in the journal, after a preview and a confirmation.
+summary: Permanently remove files and directory trees without keeping them in the trash, after a preview and a confirmation.
 since: 0.1.5
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -9,10 +9,10 @@ since: 0.1.5
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/erase.md -->
-<!-- Responsibility:   Documents erase. -->
+<!-- Responsibility:   Reference of the `erase` command: permanently remove files and directory trees without keeping them in the trash, after a preview and a confirmation. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # erase
@@ -27,11 +27,11 @@ entry |> erase [name: value]...
 ## Description
 
 `erase` removes files, symbolic links and directory trees permanently. It
-does not keep what it removes: nothing is moved into the journal and nothing
+does not keep what it removes: nothing is moved into the trash and nothing
 is copied, so the disk space is freed at once and a tree of hundreds of
 thousands of files is removed at the speed of the file system. Use it to clear
 a full disk. Use `remove` for everything that should stay recoverable;
-`remove` keeps its targets in the journal, `undo` brings them back, and
+`remove` keeps its targets in the trash, `undo` brings them back, and
 `remove` is not changed by `erase`.
 
 Because nothing can be brought back, the call has two steps and the engine
@@ -41,7 +41,9 @@ keeps no state between them.
    scans the targets, runs the checks and removes nothing. A call without
    `confirm` fails with `E_CONFIRM`, which carries the numbers of files,
    directories and links, the total size, the largest entries, a sample of the
-   paths, the token, and in the `fix` the complete call with `confirm`. The
+   paths, the token, `irreversible: true`, and in the `fix` the complete call
+   with `confirm`; the message says that `undo` cannot bring the targets back.
+   The
    `fix` names the targets one by one, also for a program that gets them from
    `find`, as long as there are at most 100 of them; the token is the same, so
    the repeated program may be the original one with `confirm` added.
@@ -71,7 +73,7 @@ the `problem` of the error names the check, and nothing is removed.
 | `mount_point` | a mount point |
 | `home` | the home directory of the account, and every directory that holds it |
 | `system_path` | a system directory and everything below it, as `system_path` of the report defines them |
-| `journal` | the state directory of the product, a directory that holds it, a path in a directory named `.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash`, `.nurt-journal` (earlier releases) or `.nurt-rescue`, and a tree that holds such a directory |
+| `trash` | the state directory of the product, a directory that holds it, a path in a directory named `.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash` or `.nurt-rescue`, and a tree that holds such a directory; a `.nurt-rescue` directory that holds no file is not refused, nor is a tree that holds one |
 | `relative_path` | a relative path; it fails with `E_PATH_RELATIVE` |
 
 Symbolic links and junctions are not followed: a link is removed as a link and
@@ -94,21 +96,22 @@ is counted as `unreadable` in the preview already, and the token covers it.
 
 | | `remove` | `erase` |
 |---|---|---|
-| Content | kept in the journal | not kept |
-| `undo` | brings it back | fails with `E_JOURNAL_NOOP` |
-| Disk space | not freed until the journal is purged | freed at once |
+| Content | kept in the trash | not kept |
+| `undo` | brings it back | fails with `E_LOG_NOOP` |
+| Disk space | not freed until the trash is purged | freed at once |
 | Confirmation | none | preview and token |
 | Protected targets | reported as notable effects | refused |
 | Records | `entry`, `line`, `match`, `item`, `node`, `job`, registry | `entry` |
 
-### Journal
+### Trash
 
-The journal records only the operation: the command `erase`, the targets, the
+The trash records only the operation: the command `erase`, the targets, the
 counters, the size and the session. The entry carries the irreversible marker
 `previous_content_not_kept` for every target, with the complete description
-that the content was deliberately not kept. The report carries the same
-markers, merged when many targets share the reason, and the summary of files
-removed and bytes freed. `undo` of that entry fails with `E_JOURNAL_NOOP` and
+that the content was deliberately not kept. The JSON report and the verbosity
+`detailed` carry the same markers, once for each target; the text shows one
+line with the number of files, and the summary of files removed and bytes
+freed. `undo` of that entry fails with `E_LOG_NOOP` and
 the `problem` `not_kept_on_request`; it does not report success.
 
 | Notable code | Meaning |
@@ -146,7 +149,7 @@ counts `erased` (units), `files`, `directories`, `links`, `bytes` (freed),
 | Effect | `local` |
 | Reversibility | `irreversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | Erased files and directories are not kept anywhere and `undo` cannot bring them back; the journal records only the operation. |
+| Reversibility conditions | Erased files and directories are not kept anywhere and `undo` cannot bring them back; the log records only the operation. |
 
 ## Examples
 
@@ -193,17 +196,17 @@ erase "/home/user/build-cache" one_filesystem: false on_missing: error confirm: 
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `E_CONFIRM` | no `confirm`, or the token does not match the targets as they are now; nothing was removed | repeat the call with the token of the error, after reading the numbers |
-| `E_INVALID_VALUE` | the target is the root, a mount point, the home directory, a system path or a journal directory; `problem` names the check | name a narrower target |
+| `E_INVALID_VALUE` | the target is the root, a mount point, the home directory, a system path or a trash directory; `problem` names the check | name a narrower target |
 | `E_PATH_RELATIVE` | a relative path | give the absolute path |
 | `E_NOT_FOUND` | a path does not exist with `on_missing: error` | check the path or use `on_missing: skip` |
 | `E_MISSING_PARAM` | the source form has no path | give `path` |
 | `E_TYPE` | an input record that is not an `entry` | pass records of `list`, `find` or `info` |
 | `E_IO` | the scan of a directory failed for a reason other than permission; nothing was removed | check the file system and repeat the preview |
-| `E_JOURNAL_NOOP` | `undo` of an `erase` entry; `problem` is `not_kept_on_request` | restore from a backup |
+| `E_LOG_NOOP` | `undo` of an `erase` entry; `problem` is `not_kept_on_request` | restore from a backup |
 
 ## Related
 
-`remove`, `undo`, `find`, `list`, `info`, `journal.purge`.
+`remove`, `undo`, `find`, `list`, `info`, `trash.purge`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

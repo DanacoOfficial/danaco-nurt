@@ -6,7 +6,7 @@
 // Responsibility:   Mixed scripts compared byte for byte with the expected program file and reports.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mixed scripts compared byte for byte with the expected program file and
@@ -27,7 +27,7 @@ use crate::mock::MockTranslator;
 const REGENERATE_VARIABLE: &str = "NURT_REGENERATE_MIGRATE";
 
 /// Directory of the migration test data, relative to the crate.
-const DATA_DIRECTORY: &str = "../../tests/d1/migrate";
+const DATA_DIRECTORY: &str = "../../tests/d1/corpus/migrate";
 
 pub(crate) fn data_directory() -> PathBuf {
     Path::new(
@@ -71,7 +71,7 @@ fn check_script(
     extension: &str,
     language: ScriptLanguage,
     translator: &MockTranslator,
-) {
+) -> bool {
     let directory = data_directory().join("mock");
     let script = format!("{name}.{extension}");
     let source = match fs::read_to_string(directory.join(&script)) {
@@ -92,6 +92,7 @@ fn check_script(
         &directory.join(format!("{name}.txt")),
         &migration.report.to_text(),
     );
+    true
 }
 
 #[test]
@@ -158,7 +159,12 @@ fn bash_mixed_script_matches_expected_output() {
             &["B34", "B29"],
         )
         .unbound("background: true");
-    check_script("bash-mixed", "sh", ScriptLanguage::Bash, &mock);
+    assert!(check_script(
+        "bash-mixed",
+        "sh",
+        ScriptLanguage::Bash,
+        &mock
+    ));
 }
 
 #[test]
@@ -212,7 +218,12 @@ fn powershell_mixed_script_matches_expected_output() {
                 "run [\"git\", \"status --short\"] wait: forever",
             ],
         );
-    check_script("powershell-mixed", "ps1", ScriptLanguage::PowerShell, &mock);
+    assert!(check_script(
+        "powershell-mixed",
+        "ps1",
+        ScriptLanguage::PowerShell,
+        &mock
+    ));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

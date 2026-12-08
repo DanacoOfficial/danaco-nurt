@@ -6,7 +6,7 @@
 // Responsibility:   Equality and the total order of values.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Equality and the total order of values.
@@ -273,7 +273,7 @@ fn compare_int_float(int: i64, float: f64) -> Ordering {
     }
     let whole = float.trunc();
     // The float lies in [-2^63, 2^63), so its integer part converts exactly.
-    let whole_int = whole as i64;
+    let whole_int = num_traits::AsPrimitive::<i64>::as_(whole);
     int.cmp(&whole_int)
         .then_with(|| whole.partial_cmp(&float).unwrap_or(Ordering::Equal))
 }

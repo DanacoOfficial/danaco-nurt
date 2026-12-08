@@ -7,6 +7,13 @@ since: 0.1.6
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/directory.remove.md -->
+<!-- Responsibility:   Documents directory.remove.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # directory.remove
 
@@ -37,7 +44,7 @@ Obiekt wskazuje `name`: nazwa, nazwa wyróżniona, GUID lub SID; nazwa pasująca
 | `tls` | `enum(ldaps\|starttls\|none)` | `ldaps` | Zabezpieczenie transportu: TLS od pierwszego bajtu, przejście przez StartTLS albo brak; hasło jest wysyłane tylko przez TLS. |
 | `auth` | `enum(auto\|simple\|kerberos\|ntlm)` | `auto` | Uwierzytelnienie; auto używa Kerberos bez hasła i prostego wiązania z hasłem. |
 | `bind_user` | `text` | brak | Nazwa wiążąca dla uwierzytelnienia prostego i NTLM, nazwa wyróżniona lub user@domain; NURT_DIRECTORY_USER, gdy pominięte. |
-| `bind_password` | `text` | brak | Hasło wiązania; maskowane w dzienniku i raporcie; NURT_DIRECTORY_PASSWORD, gdy pominięte. |
+| `bind_password` | `text` | brak | Hasło wiązania; maskowane w koszu i raporcie; NURT_DIRECTORY_PASSWORD, gdy pominięte. |
 | `verify_tls` | `bool` | `true` | Weryfikuje certyfikat TLS serwera. |
 | `context` | `text` | brak | Kontekst nazw (nazwa bazowa domeny), w którym szukany jest obiekt; domyślny kontekst nazw serwera, gdy pominięte. |
 
@@ -95,3 +102,7 @@ directory.remove "SRV01" kind: computer
 ## Uwagi {#notes}
 
 Aby wyłączyć konto z użycia bez utraty jego identyfikatora, wyłącz je za pomocą `directory.account` i przenieś do kontenera kont wycofanych za pomocą `directory.modify`; obie zmiany można cofnąć.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

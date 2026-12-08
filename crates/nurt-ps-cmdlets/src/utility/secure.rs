@@ -6,7 +6,7 @@
 // Responsibility:   SecureString objects, ConvertTo-SecureString, ConvertFrom-SecureString and the execution policy cmdlets.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `SecureString` objects, `ConvertTo-SecureString`,
@@ -42,6 +42,12 @@ const DEFAULT_KEY: &[u8] = b"danaco-nurt-securestring-default";
 
 /// Registers the cmdlets of the module.
 pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
+    register_convertto_securestring(registry, platform);
+    register_get_executionpolicy(registry, platform);
+}
+
+/// Performs the step of `register` that covers `ConvertTo-SecureString`.
+fn register_convertto_securestring(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "ConvertTo-SecureString",
         MODULE_SECURITY,
@@ -77,7 +83,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), from_secure_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Get-ExecutionPolicy`.
+fn register_get_executionpolicy(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-ExecutionPolicy",
         MODULE_SECURITY,
@@ -111,7 +120,7 @@ pub fn secure_string(text: &str) -> Value {
     object.insert_type_name("System.Security.SecureString");
     object.set_member(PsMember::NoteProperty {
         name: "Length".to_owned(),
-        value: Value::Int32(text.chars().count() as i32),
+        value: Value::Int32(num_traits::AsPrimitive::<i32>::as_(text.chars().count())),
     });
     object.set_member(PsMember::NoteProperty {
         name: HIDDEN.to_owned(),
@@ -142,7 +151,9 @@ fn key_bytes(value: Option<Value>) -> Result<Vec<u8>, RuntimeError> {
     let mut bytes = Vec::new();
     for item in crate::values::items_of(&value) {
         match crate::values::num_i64(&item) {
-            Some(number) if (0..=255).contains(&number) => bytes.push(number as u8),
+            Some(number) if (0..=255).contains(&number) => {
+                bytes.push(num_traits::AsPrimitive::<u8>::as_(number))
+            }
             _ => {
                 return Err(RuntimeError::argument(
                     "Cannot convert the key to bytes: every element must be a number from 0 to 255.",
@@ -186,27 +197,22 @@ pub(crate) fn sha256(data: &[u8]) -> [u8; 32] {
         message.push(0);
     }
     message.extend_from_slice(&bit_length.to_be_bytes());
-    for chunk in message.chunks(64) {
+    for chunk in message.as_chunks::<64>().0 {
         let mut w = [0u32; 64];
-        for index in 0..16 {
-            w[index] = u32::from_be_bytes([
-                chunk[4 * index],
-                chunk[4 * index + 1],
-                chunk[4 * index + 2],
-                chunk[4 * index + 3],
-            ]);
+        for (slot, bytes) in w.iter_mut().zip(chunk.as_chunks::<4>().0) {
+            *slot = u32::from_be_bytes(*bytes);
         }
         for index in 16..64 {
-            let s0 = w[index - 15].rotate_right(7)
-                ^ w[index - 15].rotate_right(18)
-                ^ (w[index - 15] >> 3);
-            let s1 = w[index - 2].rotate_right(17)
-                ^ w[index - 2].rotate_right(19)
-                ^ (w[index - 2] >> 10);
-            w[index] = w[index - 16]
+            let word = |back: usize| w.get(index - back).copied().unwrap_or_default();
+            let s0 = word(15).rotate_right(7) ^ word(15).rotate_right(18) ^ (word(15) >> 3);
+            let s1 = word(2).rotate_right(17) ^ word(2).rotate_right(19) ^ (word(2) >> 10);
+            let next = word(16)
                 .wrapping_add(s0)
-                .wrapping_add(w[index - 7])
+                .wrapping_add(word(7))
                 .wrapping_add(s1);
+            if let Some(slot) = w.get_mut(index) {
+                *slot = next;
+            }
         }
         let mut a = state[0];
         let mut b = state[1];
@@ -216,14 +222,14 @@ pub(crate) fn sha256(data: &[u8]) -> [u8; 32] {
         let mut f = state[5];
         let mut g = state[6];
         let mut h = state[7];
-        for index in 0..64 {
+        for (constant, word) in ROUND_CONSTANTS.iter().zip(w.iter()) {
             let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
             let choice = (e & f) ^ (!e & g);
             let t1 = h
                 .wrapping_add(s1)
                 .wrapping_add(choice)
-                .wrapping_add(ROUND_CONSTANTS[index])
-                .wrapping_add(w[index]);
+                .wrapping_add(*constant)
+                .wrapping_add(*word);
             let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
             let majority = (a & b) ^ (a & c) ^ (b & c);
             let t2 = s0.wrapping_add(majority);
@@ -246,8 +252,8 @@ pub(crate) fn sha256(data: &[u8]) -> [u8; 32] {
         state[7] = state[7].wrapping_add(h);
     }
     let mut digest = [0u8; 32];
-    for (index, word) in state.iter().enumerate() {
-        digest[4 * index..4 * index + 4].copy_from_slice(&word.to_be_bytes());
+    for (bytes, word) in digest.as_chunks_mut::<4>().0.iter_mut().zip(state.iter()) {
+        *bytes = word.to_be_bytes();
     }
     digest
 }
@@ -272,17 +278,30 @@ fn tag_of(key: &[u8], text: &[u8]) -> [u8; 8] {
     block.extend_from_slice(key);
     block.extend_from_slice(text);
     let digest = sha256(&block);
-    let mut tag = [0u8; 8];
-    tag.copy_from_slice(&digest[..8]);
-    tag
+    digest.first_chunk::<8>().copied().unwrap_or_default()
+}
+
+/// Initialization vector of one sealed text: 16 bytes of the random source of
+/// the operating system. The shared generator of the cmdlets, which
+/// `Get-Random -SetSeed` makes repeatable, is used only when the system source
+/// fails.
+fn random_iv() -> [u8; 16] {
+    let half = || {
+        getrandom::u64()
+            .unwrap_or_else(|_| next_u64())
+            .to_le_bytes()
+    };
+    let (first, second) = (half(), half());
+    let mut iv = [0u8; 16];
+    for (slot, byte) in iv.iter_mut().zip(first.iter().chain(second.iter())) {
+        *slot = *byte;
+    }
+    iv
 }
 
 /// Encrypts text with the given key bytes.
 pub(crate) fn seal(text: &str, key: &[u8]) -> String {
-    let mut iv = [0u8; 16];
-    for chunk in iv.chunks_mut(8) {
-        chunk.copy_from_slice(&next_u64().to_le_bytes()[..chunk.len()]);
-    }
+    let iv = random_iv();
     let plain = text.as_bytes();
     let stream = keystream(key, &iv, plain.len());
     let mut payload = Vec::with_capacity(24 + plain.len());

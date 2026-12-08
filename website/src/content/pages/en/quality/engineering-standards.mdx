@@ -5,7 +5,7 @@ section: quality
 order: 8
 eyebrow: Quality
 lead: "Rules for code, commits and files in the repository, and the automated checks that enforce them."
-updated: 2026-12-04
+updated: 2026-12-08
 related: [quality/supply-chain, project/contributing, quality/testing]
 keywords: [clippy, rustfmt, conventional commits, DCO, hygiene, headers, CI, review]
 ---
@@ -21,7 +21,7 @@ The rules are in the conventions [code style](/docs/conventions/code-style/) and
 - Rust edition 2024 on a toolchain pinned in `rust-toolchain.toml` (channel 1.98.1, with `rustfmt` and `clippy`). Formatting uses `rustfmt.toml`: maximum width 100, Unix line endings.
 - Lints are set once in `[workspace.lints]` and inherited by every crate: `unsafe_code = "deny"`, `missing_docs`, `unreachable_pub`, and clippy warnings for `unwrap_used`, `expect_used`, `panic`, `dbg_macro`, `print_stdout`, `print_stderr`, `todo`, `unimplemented` and `cognitive_complexity`. The threshold of `clippy.toml` is a cognitive complexity of 15 per function. Tests use `unwrap`, `expect`, `panic!`, `print!` and `dbg!`.
 - Production code returns the error types of `nurt-contracts`; each error carries a stable code. A lint is suppressed on the smallest item and always with a `reason`.
-- `unsafe` is allowed only in the crates that call operating system or foreign interfaces by definition, and every block has a `// SAFETY:` comment. A method is disallowed in `clippy.toml`: only the journal creates transaction scopes (`TxScope::new_for_journal`).
+- `unsafe` is allowed only in the crates that call operating system or foreign interfaces by definition, and every block has a `// SAFETY:` comment. A method is disallowed in `clippy.toml`: only the trash creates transaction scopes (`TxScope::new_for_trash`).
 - Every public item has rustdoc, library crates deny `missing_docs`, documentation examples run as tests, and the documentation builds with warnings as errors.
 - Comments state what the code does not show. There is no commented-out code, no history comment, no unfinished-work marker and no placeholder macro. Library code does not print; diagnostics use `tracing`.
 
@@ -39,10 +39,10 @@ Commit messages follow Conventional Commits 1.0.0: `<type>(<scope>)[!]: <summary
 | footers | `BREAKING CHANGE:` with `!` after the scope; `Refs:` or `Closes:`; `Signed-off-by:` matching the author |
 
 ```text
-feat(journal): record the pre-image of truncated files
+feat(trash): record the pre-image of truncated files
 ```
 
-Every commit carries the sign-off of the Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <range>` checks the subject and the trailer of each commit in a range and exits with 1 when any commit is invalid. The job `commits` of `hygiene.yml` runs it on every pull request except those of the dependency bot. The script skips the commits listed in `tools/ci/commits-allow.txt`, which were published before the checks applied to them.
+Every commit carries the sign-off of the Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <range>` checks the subject and the trailer of each commit in a range and exits with 1 when any commit is invalid. The local verification of `danaco-project-verify` runs it on the commits of every pull request (hooks `pre-commit` and `pre-push` in `.githooks`), and the job of the same name in `ci.yml` runs it on `origin/main..HEAD` in the full run of a release. The script skips the commits listed in `tools/ci/commits-allow.txt`, which were published before the checks applied to them.
 
 ## Licence headers
 
@@ -50,7 +50,7 @@ The licence of the product is stated only in `LICENSE` (Apache-2.0). Source file
 
 ## Automated checks
 
-`tools/ci/repo-hygiene.sh` has three groups of checks, run by the job `content` of the workflow `hygiene.yml` as three steps; the other jobs of that workflow check shell scripts with ShellCheck, workflow files with `actionlint`, and commits. The script runs a single check or a group with `--only` and lists them with `--list`; the allow list `tools/ci/hygiene-allow.txt` holds lines of the form `<check> <glob>`.
+`tools/ci/repo-hygiene.sh` has three groups of checks, run by the job Repository content of the workflow `ci.yml` as three steps, in the full run of a release; the jobs Shell scripts, Workflow files and Commit messages and sign-off of `ci.yml` check shell scripts with ShellCheck, workflow files with `actionlint`, and commits. The script runs a single check or a group with `--only` and lists them with `--list`; the allow list `tools/ci/hygiene-allow.txt` holds lines of the form `<check> <glob>`.
 
 | Group | Checks |
 |---|---|
@@ -58,11 +58,11 @@ The licence of the product is stated only in `LICENSE` (Apache-2.0). Source file
 | `style` | `promotional-word`, `hedging`, `reader-address`, `boilerplate` (headings and introductions), `tool-mention`, `emoji`, `allow-attribute` (lint suppressions without a reason), `history-comment`, `placeholder-macro` |
 | `headers` | `producer-header` (missing header), `spdx-line` (per-file licence identifier lines), `tool-mark` |
 
-The checks `content`, `style` and `headers` of version 0.1.7 passed (4 December 2026).
+The checks `content`, `style` and `headers` of version 0.1.8 passed (6 December 2026).
 
 ## Code review and continuous integration
 
-A pull request is merged only when these commands succeed; CI runs the formatting, lint and test commands on Linux, macOS and Windows:
+A pull request is merged only when these commands succeed. Two levels of checks apply: the local verification, which the Danaco program `danaco-project-verify` runs through the git hooks in `.githooks` and which the agent starts by hand with `danaco-project-verify --level pre-push` (configuration `.github/verify.json`, mode `report`, exceptions in `.github/verify-exceptions.tsv`; after the level `full` or `release` it posts the commit status `danaco/verification` with `--post-status`), and the full run of a release on GitHub Actions, started manually once and running in parallel with the release, which runs the formatting, lint and test commands on Linux, macOS and Windows:
 
 ```sh
 cargo fmt --all --check
@@ -75,8 +75,8 @@ bash tools/ci/repo-hygiene.sh
 bash tools/ci/check-commits.sh origin/main..HEAD
 ```
 
-The workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/ci.yml) has the jobs Format, Clippy, Test (three operating systems), Coverage, Documentation, Dependency policy and a check of four more targets, and a daily scheduled run. Coverage is measured with `cargo-llvm-cov`: at least 80 percent of lines for the workspace and 90 percent for `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-journal`, `nurt-fs` and `nurt-ffi`. The scheduled run sets `NURT_PROPTEST_FULL=1` for property tests (100,000 cases for most properties). The workflows `bindings-*`, `integrations-*`, `bench-oracles`, `packaging` and `release` cover the bindings, integrations, benchmarks and packages.
+The workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/workflows/ci.yml) has the jobs Format, Clippy, Test (three operating systems), Coverage, Documentation, Dependency policy, a check of four more targets and Acceptance Node.js (Linux). It is started manually (`workflow_dispatch`), once, on the head of the branch `release-X.Y.Z`, before the release is merged into `main`; a pull request, a push, a merge group and a schedule do not start it, and a new security advisory stops the run. Coverage is measured with `cargo-llvm-cov`: at least 80 percent of lines for the workspace and 90 percent for `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` and `nurt-ffi`. The property tests run the full number of cases (100,000 for most properties) locally with `NURT_PROPTEST_FULL=1`. The workflows `bindings-*`, `integrations-*` and `bench-oracles` cover the bindings, integrations and benchmarks and are started manually in the same way; the workflows `packaging` and `release` cover the packages.
 
-Review: a maintainer reviews every pull request; commits are merged as they are, so each one must pass the commit and sign-off rules ([`CONTRIBUTING.md`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CONTRIBUTING.md)). A pull request stays on one change, and user-visible changes are recorded in the `Unreleased` section of the changelog.
+Review: a maintainer reviews every pull request; commits are merged as they are, so each one must pass the commit and sign-off rules ([`CONTRIBUTING.md`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CONTRIBUTING.md)). A pull request stays on one change, and user-visible changes are recorded in the `Unreleased` section of the changelog.
 
 See [supply chain and releases](/quality/supply-chain/) for dependency and signing rules, and [contributing](/project/contributing/) for the process.

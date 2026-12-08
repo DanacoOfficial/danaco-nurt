@@ -6,7 +6,7 @@
 // Responsibility:   Cmdlets of jobs, modules and objects: Start-Job, Import-Module, Get-Member.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The remaining cmdlets of the language core: jobs (`Start-Job`,
@@ -183,7 +183,7 @@ fn wait_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         .get("Timeout")
         .and_then(crate::convert::int_of)
         .filter(|n| *n >= 0)
-        .map(|n| (n as u64) * 1000);
+        .map(|n| num_traits::AsPrimitive::<u64>::as_(n) * 1000);
     let any = flag(cx, "Any");
     let ip = interp_of(cx)?;
     let jobs = ip.select_jobs(&values, &ids, &names);
@@ -197,7 +197,11 @@ fn wait_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
                     break 'outer;
                 }
             }
-            if jobs.is_empty() || timeout.is_some_and(|t| start.elapsed().as_millis() as u64 >= t) {
+            if jobs.is_empty()
+                || timeout.is_some_and(|t| {
+                    num_traits::AsPrimitive::<u64>::as_(start.elapsed().as_millis()) >= t
+                })
+            {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
@@ -696,8 +700,17 @@ fn add_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
 
 /// Registers the jobs, modules and object cmdlets.
 pub(crate) fn register_more(registry: &mut CommandRegistry, platform: Platform) {
+    register_more_start_job(registry, platform);
+    register_more_start_threadjob(registry, platform);
+    register_more_import_module(registry, platform);
+    register_more_remove_module(registry, platform);
+    register_more_export_modulemember(registry, platform);
+    register_more_get_member(registry, platform);
+}
+
+/// Performs the step of `register_more` that covers `Start-Job`.
+fn register_more_start_job(registry: &mut CommandRegistry, platform: Platform) {
     const CORE: &str = "Microsoft.PowerShell.Core";
-    const UTILITY: &str = "Microsoft.PowerShell.Utility";
     add(
         registry,
         platform,
@@ -723,6 +736,11 @@ pub(crate) fn register_more(registry: &mut CommandRegistry, platform: Platform) 
         ),
         || only_process(start_job),
     );
+}
+
+/// Performs the step of `register_more` that covers `Start-ThreadJob`.
+fn register_more_start_threadjob(registry: &mut CommandRegistry, platform: Platform) {
+    const CORE: &str = "Microsoft.PowerShell.Core";
     add(
         registry,
         platform,
@@ -822,6 +840,11 @@ pub(crate) fn register_more(registry: &mut CommandRegistry, platform: Platform) 
         ),
         || only_process(stop_job),
     );
+}
+
+/// Performs the step of `register_more` that covers `Import-Module`.
+fn register_more_import_module(registry: &mut CommandRegistry, platform: Platform) {
+    const CORE: &str = "Microsoft.PowerShell.Core";
     add(
         registry,
         platform,
@@ -851,6 +874,11 @@ pub(crate) fn register_more(registry: &mut CommandRegistry, platform: Platform) 
         ),
         || only_process(import_module),
     );
+}
+
+/// Performs the step of `register_more` that covers `Remove-Module`.
+fn register_more_remove_module(registry: &mut CommandRegistry, platform: Platform) {
+    const CORE: &str = "Microsoft.PowerShell.Core";
     add(
         registry,
         platform,
@@ -887,6 +915,11 @@ pub(crate) fn register_more(registry: &mut CommandRegistry, platform: Platform) 
         ),
         || only_process(get_module),
     );
+}
+
+/// Performs the step of `register_more` that covers `Export-ModuleMember`.
+fn register_more_export_modulemember(registry: &mut CommandRegistry, platform: Platform) {
+    const CORE: &str = "Microsoft.PowerShell.Core";
     add(
         registry,
         platform,
@@ -924,6 +957,11 @@ pub(crate) fn register_more(registry: &mut CommandRegistry, platform: Platform) 
         ),
         || only_process(new_module),
     );
+}
+
+/// Performs the step of `register_more` that covers `Get-Member`.
+fn register_more_get_member(registry: &mut CommandRegistry, platform: Platform) {
+    const UTILITY: &str = "Microsoft.PowerShell.Utility";
     add(
         registry,
         platform,

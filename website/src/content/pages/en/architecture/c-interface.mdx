@@ -5,7 +5,7 @@ section: architecture
 order: 4
 eyebrow: Architecture
 lead: "The nurt-ffi module exposes the engine through a C ABI, and the language bindings use either this library or a nurt serve process."
-updated: 2026-12-04
+updated: 2026-12-06
 related: [architecture/protocols, architecture/engine, product/integrations]
 keywords: [libnurt, nurt.h, ABI, bindings, extensions, wasm]
 ---
@@ -44,17 +44,17 @@ The exported functions fall into groups: version and information (`nurt_abi_vers
 | `NURT_E_CANCELLED` | 2 | `nurt_exec_wait`: ended by cancellation |
 | `NURT_E_ARG` | 3 | null pointer, text that is not UTF-8, or invalid JSON |
 | `NURT_E_ABI` | 4 | incompatible interface version |
-| `NURT_E_IO` | 5 | configuration, journal, state directory or extension cannot be read |
+| `NURT_E_IO` | 5 | configuration, trash, state directory or extension cannot be read |
 | `NURT_E_INTERNAL` | 6 | internal failure, including a caught panic |
 
 ## Version numbers
 
-The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers, separate from the product version 0.1.7; a change between 0.x versions is recorded in the changelog.
+The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers, separate from the product version 0.1.8; a change between 0.x versions is recorded in the changelog.
 
 | Interface | Version | Rule |
 |---|---|---|
 | C ABI | `NURT_ABI_MAJOR` 1, `NURT_ABI_MINOR` 0 | `nurt_abi_version()` returns `(major << 16) \| minor`. A binding calls `nurt_abi_check(NURT_ABI_VERSION)` once; it fails with `NURT_E_ABI` when the major versions differ or the library is older than the header. Within one major version the interface only grows. |
-| Formats | `nurt: "1.0"` in the request, the response and the report; `nurt: "1.1"` in the syntax trees | Within major version 1 only optional members and new node kinds or values are added. A reader accepts a minor version that is not newer than its own. |
+| Formats | `nurt: "1.0"` in the request, the response and the report; `nurt: "1.2"` in the syntax trees | Within major version 1 only optional members and new node kinds or values are added. A reader accepts a minor version that is not newer than its own. |
 | Serve protocol | `nurt-rpc/1` | See [protocols](/architecture/protocols/). |
 | Extension interface | `nurt:ext@1.0` | A manifest is accepted when its major version equals that of the host and its minor version is not newer. |
 

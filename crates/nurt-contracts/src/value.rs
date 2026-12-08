@@ -6,7 +6,7 @@
 // Responsibility:   Values, units and dynamic records of the language.
 // Dependencies:     indexmap, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values, units and dynamic records of the language.
@@ -709,11 +709,11 @@ record_kinds! {
     Branch = "branch",
     /// Scheduled task (`schedule.list`).
     Schedule = "schedule",
-    /// Entry of the operation journal (`history`).
+    /// Entry of the operation log (`history`).
     Operation = "operation",
     /// Response that an HTTP request received (`http.request`).
     Response = "response",
-    /// Volume as seen by the journal (`journal.space`).
+    /// Volume as seen by the trash (`trash.space`).
     Volume = "volume",
     /// Description of an installed program (`program.search`).
     ProgramCard = "program_card",
@@ -730,9 +730,9 @@ record_kinds! {
     Effect = "effect",
     /// Value in the Windows registry (`read "registry:/…"`).
     RegistryValue = "registry_value",
-    /// State and limits of the operation journal (`journal.status`,
-    /// `journal.limits`).
-    JournalState = "journal_state",
+    /// State and limits of the operation log (`log.status`,
+    /// `trash.limits`).
+    JournalState = "log_state",
     /// Result of an expression (`evaluate`).
     Value = "value",
     /// Group of records (`group`).
@@ -1687,7 +1687,8 @@ impl Bytes {
             // A chunk of n bytes is written as n + 1 digits followed by padding.
             let significant = chunk.len() + 1;
             for index in 0..BASE64_GROUP_DIGITS {
-                let shift = (BASE64_GROUP_DIGITS - 1 - index) as u32 * BASE64_DIGIT_BITS;
+                let shift = num_traits::AsPrimitive::<u32>::as_(BASE64_GROUP_DIGITS - 1 - index)
+                    * BASE64_DIGIT_BITS;
                 text.push(if index < significant {
                     base64_digit(group >> shift)
                 } else {
@@ -1753,7 +1754,7 @@ fn decode_base64(text: &[u8]) -> Option<Vec<u8>> {
         for &byte in chunk.get(..BASE64_GROUP_DIGITS - padding)? {
             group = (group << BASE64_DIGIT_BITS) | base64_value(byte)?;
         }
-        group <<= BASE64_DIGIT_BITS * padding as u32;
+        group <<= BASE64_DIGIT_BITS * num_traits::AsPrimitive::<u32>::as_(padding);
         let decoded = group.to_be_bytes();
         bytes.extend_from_slice(decoded.get(1..=BASE64_GROUP_BYTES - padding)?);
     }

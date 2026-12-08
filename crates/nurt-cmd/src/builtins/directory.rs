@@ -6,7 +6,7 @@
 // Responsibility:   The internal commands cd, chdir, pushd and popd.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The internal commands `cd`, `chdir`, `pushd` and `popd`.
@@ -72,7 +72,7 @@ pub(crate) fn cd(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -> 
     let text = text.trim_end_matches([' ', '\t']);
     if text.is_empty() {
         let current = std::env::current_dir().unwrap_or_default();
-        let _ = invocation.io.write_line(1, &shown_directory(&current));
+        invocation.io.write_line(1, &shown_directory(&current)).ok();
         return interpreter.finish_keep();
     }
     if change_directory(interpreter, text) {
@@ -89,7 +89,10 @@ pub(crate) fn pushd(interpreter: &mut Interpreter, invocation: &Invocation<'_>) 
     let text = text.trim_end_matches([' ', '\t']);
     if text.is_empty() {
         for directory in interpreter.directory_stack.iter().rev() {
-            let _ = invocation.io.write_line(1, &shown_directory(directory));
+            invocation
+                .io
+                .write_line(1, &shown_directory(directory))
+                .ok();
         }
         return interpreter.finish_keep();
     }

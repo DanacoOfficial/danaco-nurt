@@ -6,7 +6,7 @@
 # Responsibility:   Script pipeline_test.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Pipeline test of libnurt through ctypes: programs of the form
@@ -36,7 +36,7 @@ class Buf(ctypes.Structure):
 failures = []
 
 
-def check(condition, what, response=None):
+def check_that(condition, what, response=None):
     if not condition:
         failures.append(what)
         print("check failed: %s\n%s" % (what, json.dumps(response)), file=sys.stderr)
@@ -96,31 +96,31 @@ def deletions(report):
 def test_count(lib):
     e = Engine(lib)
     report = e.run(COUNT_LARGE)
-    check(report["status"] == "ok", "count status", report)
-    check(counted(report) == [2], "two files are larger than 150 bytes", report)
-    check(not report.get("changes"), "counting changes nothing", report)
+    check_that(report["status"] == "ok", "count status", report)
+    check_that(counted(report) == [2], "two files are larger than 150 bytes", report)
+    check_that(not report.get("changes"), "counting changes nothing", report)
     e.close()
 
 
 def test_remove_with_preview(lib):
     e = Engine(lib)
     report = e.run(REMOVE_ALL, preview=True)
-    check(report["status"] == "planned", "preview status", report)
-    check(len(deletions(report)) == 3, "preview plans three deletions", report)
-    check("op" not in report, "preview has no operation", report)
-    check(len(e.paths()) == 3, "preview keeps the files")
+    check_that(report["status"] == "planned", "preview status", report)
+    check_that(len(deletions(report)) == 3, "preview plans three deletions", report)
+    check_that("op" not in report, "preview has no operation", report)
+    check_that(len(e.paths()) == 3, "preview keeps the files")
     e.close()
 
 
 def test_remove_without_preview(lib):
     e = Engine(lib)
     report = e.run(REMOVE_LARGE)
-    check(report["status"] == "ok", "remove status", report)
-    check(len(deletions(report)) == 2, "two deletions", report)
-    check("op" in report, "operation number", report)
-    check(e.paths() == ["/data/a.log"], "only the small file remains", e.paths())
-    check(len(deletions(e.run(REMOVE_ALL))) == 1, "one file left to delete")
-    check(counted(e.run(COUNT_LARGE)) == [0], "nothing is left to count")
+    check_that(report["status"] == "ok", "remove status", report)
+    check_that(len(deletions(report)) == 2, "two deletions", report)
+    check_that("op" in report, "operation number", report)
+    check_that(e.paths() == ["/data/a.log"], "only the small file remains", e.paths())
+    check_that(len(deletions(e.run(REMOVE_ALL))) == 1, "one file left to delete")
+    check_that(counted(e.run(COUNT_LARGE)) == [0], "nothing is left to count")
     e.close()
 
 

@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-correct/tables/bash.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-correction-table/1"
@@ -102,7 +102,7 @@ message = "command substitution has a translation only as a whole argument whose
 help = "help corrections"
 
 [messages.tail_follow]
-message = "Nurt 0.1.7 has no command that follows a file: `read` returns the lines present now; run the program as a job with `run [\"tail\", \"-f\", \"<absolute path>\"] background: true` and read it with `jobs`"
+message = "Nurt has no command that follows a file: `read` returns the lines present now; run the program as a job with `run [\"tail\", \"-f\", \"<absolute path>\"] background: true` and read it with `jobs`"
 help = "help run"
 
 [messages.command_substitution_in_text]
@@ -1603,6 +1603,21 @@ output = "effect"
 option = [{ flags = ["--depth"], value = "int", args = "depth: $value:int" }]
 
 [[entry]]
+name = "git init"
+rule = "B38"
+class = "C"
+help = "git.init"
+min = 1
+max = 1
+template = "git.init $1"
+output = "effect"
+option = [
+  { flags = ["-b", "--initial-branch"], value = "text", args = "initial_branch: $value:text" },
+  { flags = ["--bare"], args = "bare: true" },
+  { flags = ["-q", "--quiet"] },
+]
+
+[[entry]]
 name = "git restore"
 rule = "B38"
 class = "C"
@@ -2752,7 +2767,8 @@ output = "exec"
 change = [
   "analyze.format", "archive.create", "archive.extract", "attributes", "code.rename", "compress",
   "convert", "copy", "create", "decompress", "disable", "edit", "enable", "git.branch",
-  "git.checkpoint", "git.clone", "git.commit", "git.fetch", "git.merge", "git.pull", "git.push",
+  "git.checkpoint", "git.clone", "git.commit", "git.fetch", "git.init", "git.merge", "git.pull",
+  "git.push",
   "git.rebase", "git.reset", "git.restore", "git.stage", "git.stash", "git.switch", "git.tag",
   "git.worktree", "http.download", "http.request", "insert", "move", "notebook.clear_outputs",
   "notebook.copy", "notebook.export", "notebook.insert", "notebook.move", "notebook.normalize",
@@ -2981,6 +2997,9 @@ assert = [
 ]
 "git.clone" = [
   "url", "to", "depth", "branch", "bare",
+]
+"git.init" = [
+  "path", "initial_branch", "bare",
 ]
 "git.switch" = [
   "repo", "branch", "create", "checkpoint",

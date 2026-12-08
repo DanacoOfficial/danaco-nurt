@@ -6,7 +6,7 @@
 // Responsibility:   Fuzz target of the JSON decoders.
 // Dependencies:     libfuzzer_sys
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fuzz target of the JSON decoders.
@@ -29,16 +29,26 @@ fuzz_target!(|data: &[u8]| {
     if let Ok(document) = decode_surface(text)
         && validate_surface(&document).is_ok()
     {
-        let bytes = cbor::encode(&document).expect("a decoded surface tree encodes");
+        let Ok(bytes) = cbor::encode(&document) else {
+            panic!("a decoded surface tree encodes");
+        };
         assert_eq!(cbor::decode_surface(&bytes).ok(), Some(document.clone()));
-        ast_hash(&document).expect("a decoded surface tree has a hash");
+        assert!(
+            ast_hash(&document).is_ok(),
+            "a decoded surface tree has a hash"
+        );
     }
     if let Ok(document) = decode_bound(text)
         && validate_bound(&document).is_ok()
     {
-        let bytes = cbor::encode(&document).expect("a decoded bound tree encodes");
+        let Ok(bytes) = cbor::encode(&document) else {
+            panic!("a decoded bound tree encodes");
+        };
         assert_eq!(cbor::decode_bound(&bytes).ok(), Some(document.clone()));
-        ast_hash(&document).expect("a decoded bound tree has a hash");
+        assert!(
+            ast_hash(&document).is_ok(),
+            "a decoded bound tree has a hash"
+        );
     }
 });
 

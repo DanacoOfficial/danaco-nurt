@@ -6,7 +6,7 @@
 // Responsibility:   Builder of programs of the Nurt command language.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Builder of programs of the Nurt command language.

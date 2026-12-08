@@ -6,7 +6,7 @@
 // Responsibility:   Check of the owner and of the permissions of a startup file before it is read.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Check of the owner and of the permissions of a startup file.
@@ -108,7 +108,8 @@ fn verify(
     Ok(())
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 #[allow(clippy::unwrap_used, reason = "tests report a failure by panicking")]
 mod tests {
     use std::os::unix::fs::{MetadataExt, PermissionsExt};

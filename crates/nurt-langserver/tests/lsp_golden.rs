@@ -6,7 +6,7 @@
 // Responsibility:   Sessions over every program file of the golden sets in three variants.
 // Dependencies:     lsp_support, nurt_contracts, nurt_syntax, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sessions over every program file of the golden sets in three variants.
@@ -18,7 +18,7 @@
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 mod lsp_support;
 
 use std::fs;
@@ -226,7 +226,7 @@ fn check_commands(
     checked
 }
 
-fn check_variant(variant: Variant) {
+fn check_variant(variant: Variant) -> bool {
     let files = golden_files(variant);
     assert!(
         files.len() >= MIN_FILES,
@@ -281,21 +281,22 @@ fn check_variant(variant: Variant) {
         "{variant:?}: only {checked} stages checked"
     );
     client.shutdown().unwrap();
+    true
 }
 
 #[test]
 fn golden_programs_of_variant_a_are_served_without_diagnostics() {
-    check_variant(Variant::A);
+    assert!(check_variant(Variant::A));
 }
 
 #[test]
 fn golden_programs_of_variant_b_are_served_without_diagnostics() {
-    check_variant(Variant::B);
+    assert!(check_variant(Variant::B));
 }
 
 #[test]
 fn golden_programs_of_variant_c_are_served_without_diagnostics() {
-    check_variant(Variant::C);
+    assert!(check_variant(Variant::C));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

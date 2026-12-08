@@ -6,7 +6,7 @@
 // Responsibility:   Properties of replacements, line changes and templates.
 // Dependencies:     nurt_contracts, proptest
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Properties of replacements, line changes and templates.
@@ -103,11 +103,11 @@ proptest! {
         let removed = words[first..=last].join("\n");
         let changes = [
             Change::DeleteLines(
-                Range::new(Some(first as i64 + 1), Some(last as i64 + 1)).unwrap(),
+                Range::new(Some(num_traits::AsPrimitive::<i64>::as_(first) + 1), Some(num_traits::AsPrimitive::<i64>::as_(last) + 1)).unwrap(),
             ),
             Change::Insert(InsertChange {
                 text: removed,
-                line: Some(first as i64 + 1),
+                line: Some(num_traits::AsPrimitive::<i64>::as_(first) + 1),
                 position: Position::Before,
             }),
         ];

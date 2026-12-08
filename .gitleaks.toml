@@ -1,0 +1,36 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .gitleaks.toml
+# Responsibility:   Allowlist of gitleaks: test fixtures with throw-away keys and the public IndexNow key.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.8, 2026-12-07
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+title = "Danaco Nurt gitleaks"
+
+[extend]
+useDefault = true
+
+# Every path below holds data that is public by design or generated for tests:
+# throw-away SSH and PEM keys of the signing scenarios and of the crypto tests,
+# recorded agent transcripts, parity fixtures and the public IndexNow key of the
+# website (the same value is served as a file in website/public/).
+[allowlist]
+description = "Test fixtures with throw-away keys and the public IndexNow key"
+paths = [
+  '''^crates/nurt-git-difftest/scenarios/sign/.*\.toml$''',
+  '''^crates/nurt-node-bindings/src/bindings/crypto/keys\.rs$''',
+  '''^crates/nurt-git/src/review/tests\.rs$''',
+  '''^crates/nurt-net/src/serve/websocket\.rs$''',
+  '''^crates/nurt-files/tests/parity/fixtures\.toml$''',
+  '''^tests/corpus/agent-commands/.*\.jsonl$''',
+  '''^tests/d5/data/.*\.json$''',
+  '''^website/config/seo\.ts$''',
+]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

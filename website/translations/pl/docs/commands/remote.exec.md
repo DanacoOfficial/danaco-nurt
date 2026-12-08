@@ -7,6 +7,13 @@ since: 0.1.6
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/remote.exec.md -->
+<!-- Responsibility:   Documents remote.exec.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # remote.exec
 
@@ -32,7 +39,7 @@ Nurt nie wie, co polecenie zmienia na zdalnym hoście, więc wywołanie jest prz
 | `command` | `text` | wymagany | Wiersz poleceń dla powłoki zdalnego hosta. |
 | `via` | `enum(ssh\|winrm)` | `ssh` | Transport: program ssh systemu albo WinRM przez HTTPS. |
 | `user` | `text` | brak | Konto na hoście; NURT_REMOTE_USER, gdy pominięte; dla ssh konto logowania, gdy pominięto oba. |
-| `password` | `text` | brak | Hasło dla WinRM; maskowane w dzienniku i raporcie; NURT_REMOTE_PASSWORD, gdy pominięte. ssh nie pyta o hasło: użyj klucza. |
+| `password` | `text` | brak | Hasło dla WinRM; maskowane w koszu i raporcie; NURT_REMOTE_PASSWORD, gdy pominięte. ssh nie pyta o hasło: użyj klucza. |
 | `domain` | `text` | brak | Domena konta dla WinRM; pusta dla konta lokalnego. |
 | `auth` | `enum(ntlm\|basic)` | `ntlm` | Uwierzytelnienie WinRM: NTLM albo Basic, gdy usługa na to pozwala. |
 | `port` | `int` | brak | Port; 22 dla ssh i 5986 dla WinRM, gdy pominięty. |
@@ -92,3 +99,7 @@ remote.exec "web01" "hostname" |> select stdout
 ## Powiązane {#related}
 
 `remote.run` uruchamia na hoście program języka i zwraca rekordy.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

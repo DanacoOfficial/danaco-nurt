@@ -6,7 +6,7 @@
 // Responsibility:   The public session: construction, running scripts, output and exit codes.
 // Dependencies:     nurt_ps_syntax, indexmap, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The PowerShell session.
@@ -241,6 +241,7 @@ impl Interp {
             host,
             scopes: vec![global],
             frames: vec![Frame::new(Arc::from(""), None, "")],
+            spare_frame: Frame::new(Arc::from(""), None, ""),
             aliases: IndexMap::new(),
             drives: Interp::initial_drives(platform),
             location: PsLocation {
@@ -275,6 +276,12 @@ impl Interp {
     }
 
     fn init_variables(&mut self) {
+        self.init_variables_psversiontable();
+        self.init_variables_profile();
+    }
+
+    /// Performs the step of `init_variables` that covers `PSVersionTable`.
+    fn init_variables_psversiontable(&mut self) {
         let platform = self.shared.platform;
         let constant = VarOptions {
             constant: true,
@@ -388,6 +395,10 @@ impl Interp {
             Value::Object(Arc::new(context)),
             read_only,
         );
+    }
+
+    /// Performs the step of `init_variables` that covers `PROFILE`.
+    fn init_variables_profile(&mut self) {
         let profile = self.profile_path();
         self.set_global("PROFILE", Value::from(profile), VarOptions::default());
         if let Some(loader) = self.shared.module_loader.clone()

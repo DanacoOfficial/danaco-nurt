@@ -1,0 +1,2 @@
+case.sh: line 1: [: a: integer expected
+case.sh: line 5: [: a: unary operator expected

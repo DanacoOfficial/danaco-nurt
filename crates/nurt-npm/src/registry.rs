@@ -6,7 +6,7 @@
 // Responsibility:   The client of the npm registry: package documents, tarballs and the cache.
 // Dependencies:     ureq, url, serde_json, crate::config, crate::integrity, crate::semver
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The client of the registry.
@@ -295,7 +295,7 @@ impl Registry {
         if let Some(parent) = file.parent()
             && std::fs::create_dir_all(parent).is_ok()
         {
-            let _ = std::fs::write(&file, &data);
+            std::fs::write(&file, &data).ok();
         }
         Ok(data)
     }

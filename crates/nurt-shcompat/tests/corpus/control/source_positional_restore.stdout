@@ -1,0 +1,4 @@
+inside: orig1 orig2
+after no args: orig2
+inside: x y z
+after with args: orig2

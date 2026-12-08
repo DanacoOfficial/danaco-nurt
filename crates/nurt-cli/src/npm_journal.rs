@@ -6,7 +6,7 @@
 // Responsibility:   The journaled run of the npm commands that change the files of a project.
 // Dependencies:     nurt-npm, nurt-core, nurt-contracts, nurt-interp-host
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The journaled run of the npm commands that change a project.
@@ -85,8 +85,8 @@ fn replay(file: Option<&str>, stream: &mut dyn Write) {
     if let Some(path) = file
         && let Ok(content) = std::fs::read(path)
     {
-        let _ = stream.write_all(&content);
-        let _ = stream.flush();
+        stream.write_all(&content).ok();
+        stream.flush().ok();
     }
 }
 

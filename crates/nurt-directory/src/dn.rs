@@ -6,7 +6,7 @@
 // Responsibility:   Distinguished names: escaping, splitting, parents and the conversion between domain names and base names.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Distinguished names: escaping, splitting, parents and the conversion
@@ -199,7 +199,7 @@ pub fn parent(dn: &str) -> Result<String> {
     if parts.is_empty() {
         return Err(invalid(dn, "the name is empty"));
     }
-    Ok(parts[1..].join(","))
+    Ok(parts.get(1..).unwrap_or_default().join(","))
 }
 
 /// The first relative name of `dn` as the attribute type and the value, both
@@ -258,8 +258,10 @@ pub fn unescape(value: &str) -> String {
     let bytes = value.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut at = 0;
-    while at < bytes.len() {
-        if bytes[at] == b'\\' && at + 1 < bytes.len() {
+    while let Some(&byte) = bytes.get(at) {
+        if byte == b'\\'
+            && let Some(&next) = bytes.get(at + 1)
+        {
             // Two hex digits only: `from_str_radix` would also read `+b`.
             let pair = bytes
                 .get(at + 1..at + 3)
@@ -270,11 +272,11 @@ pub fn unescape(value: &str) -> String {
                 out.push(byte);
                 at += 3;
             } else {
-                out.push(bytes[at + 1]);
+                out.push(next);
                 at += 2;
             }
         } else {
-            out.push(bytes[at]);
+            out.push(byte);
             at += 1;
         }
     }
@@ -371,86 +373,14 @@ pub fn is_within(dn: &str, ancestor: &str) -> bool {
         })
     };
     match (normalize(dn), normalize(ancestor)) {
-        (Some(child), Some(root)) if child.len() >= root.len() => {
-            child[child.len() - root.len()..] == root[..]
-        }
+        (Some(child), Some(root)) => child.ends_with(&root),
         _ => false,
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rdn_values_are_escaped_and_unescaped_symmetrically() {
-        for value in [
-            "plain",
-            "Smith, John",
-            "a+b",
-            "x;y",
-            "<z>",
-            "q\"q",
-            "back\\slash",
-        ] {
-            let escaped = escape_rdn_value(value);
-            assert_eq!(unescape(&escaped), value, "{escaped}");
-        }
-        assert_eq!(escape_rdn_value(" lead"), "\\ lead");
-        assert_eq!(escape_rdn_value("trail "), "trail\\ ");
-        assert_eq!(escape_rdn_value(" "), "\\ ");
-    }
-
-    #[test]
-    fn filter_values_hide_the_special_characters() {
-        assert_eq!(escape_filter_value("*)(uid=*"), "\\2a\\29\\28uid=\\2a");
-        assert_eq!(escape_filter_pattern("*)(uid=*"), "*\\29\\28uid=*");
-        assert_eq!(escape_filter_value("a\\b"), "a\\5cb");
-    }
-
-    #[test]
-    fn splitting_respects_escaped_commas() {
-        let parts = split("CN=Doe\\, Jane,OU=Staff,DC=corp,DC=example").unwrap();
-        assert_eq!(parts.len(), 4);
-        assert_eq!(parts[0], "CN=Doe\\, Jane");
-        assert!(split("").unwrap().is_empty());
-        assert!(split("CN=a,").is_err());
-        assert!(split("CN=a\\").is_err());
-        assert!(split("=a").is_err());
-    }
-
-    #[test]
-    fn parent_and_rdn_follow_the_first_part() {
-        let dn = "CN=Doe\\, Jane,OU=Staff,DC=corp";
-        assert_eq!(parent(dn).unwrap(), "OU=Staff,DC=corp");
-        let (attribute, value) = rdn(dn).unwrap();
-        assert_eq!(attribute, "CN");
-        assert_eq!(unescape(&value), "Doe, Jane");
-        assert!(parent("").is_err());
-    }
-
-    #[test]
-    fn domains_and_bases_convert_both_ways() {
-        let base = base_of_domain("corp.example.com.").unwrap();
-        assert_eq!(base, "DC=corp,DC=example,DC=com");
-        assert_eq!(domain_of(&base).unwrap(), "corp.example.com");
-        assert!(base_of_domain("").is_err());
-        assert!(base_of_domain("a b.com").is_err());
-    }
-
-    #[test]
-    fn containment_ignores_case_and_spaces() {
-        assert!(is_within("CN=a,OU=b,DC=c", "OU=B, DC=C"));
-        assert!(is_within("DC=c", "DC=c"));
-        assert!(!is_within("DC=c", "OU=b,DC=c"));
-    }
-
-    #[test]
-    fn hex_escapes_decode_to_bytes() {
-        assert_eq!(unescape("a\\2Cb"), "a,b");
-        assert_eq!(unescape("\\c3\\a9"), "\u{e9}");
-    }
-}
+#[path = "tests/dn.rs"]
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

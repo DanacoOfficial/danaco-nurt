@@ -1,0 +1,3 @@
+case.sh: line 1: unset: PATH: cannot unset: readonly variable
+case.sh: line 3: PATH: readonly variable
+case.sh: line 5: declare: PATH: readonly variable

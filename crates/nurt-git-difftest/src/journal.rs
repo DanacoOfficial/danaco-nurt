@@ -6,7 +6,7 @@
 // Responsibility:   Recording journal of mutation transactions on the real file system, which detects writes outside a transaction.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recording journal: mutation transactions on the real file system that keep
@@ -260,13 +260,13 @@ impl RecordingTx<'_> {
 
     fn fail_and_restore(&mut self, error: Error) -> Error {
         self.failed = true;
-        let _ = self.restore_changed();
+        self.restore_changed().ok();
         error
     }
 
     fn restore_changed(&mut self) -> Result<Vec<PathBuf>, (PathBuf, io::Error)> {
         for path in std::mem::take(&mut self.staged).into_values() {
-            let _ = fs::remove_file(path);
+            fs::remove_file(path).ok();
         }
         let changed: Vec<TargetRecord> = self
             .targets
@@ -386,8 +386,26 @@ impl RecordingTx<'_> {
         Ok(position)
     }
 
+    fn record(&self, position: usize) -> ContractResult<&TargetRecord> {
+        self.targets.get(position).ok_or_else(|| {
+            Error::new(
+                ErrorCode::Internal,
+                format!("no record of the target {position}"),
+            )
+        })
+    }
+
+    fn record_mut(&mut self, position: usize) -> ContractResult<&mut TargetRecord> {
+        self.targets.get_mut(position).ok_or_else(|| {
+            Error::new(
+                ErrorCode::Internal,
+                format!("no record of the target {position}"),
+            )
+        })
+    }
+
     fn check_expect(&mut self, position: usize) -> ContractResult<()> {
-        let target = &self.targets[position];
+        let target = self.record(position)?;
         if target.changed {
             return Ok(());
         }
@@ -405,16 +423,16 @@ impl RecordingTx<'_> {
     }
 
     fn perform(&mut self, position: usize, mutation: Mutation) -> ContractResult<()> {
-        let path = self.targets[position].path.clone();
+        let path = self.record(position)?.path.clone();
         if let Some(parent) = path.parent() {
             self.create_parents(parent).map_err(io_to_error(parent))?;
         }
-        let staged = self.staged.remove(&(position as u32));
-        let destination = self.targets[position]
-            .destination
-            .as_ref()
-            .map(|(to, _)| to.clone());
-        let before = &self.targets[position].before;
+        let staged = self
+            .staged
+            .remove(&num_traits::AsPrimitive::<u32>::as_(position));
+        let record = self.record(position)?;
+        let destination = record.destination.as_ref().map(|(to, _)| to.clone());
+        let before = &record.before;
         let mode = before.mode.filter(|_| before.kind == Some(FileKind::File));
         perform_mutation(
             &path,
@@ -476,7 +494,7 @@ impl MutationTx for RecordingTx<'_> {
         self.ensure_open()?;
         let position = self.target(target)?;
         if !matches!(
-            self.targets[position].spec.action,
+            self.record(position)?.spec.action,
             TargetAction::Create | TargetAction::Modify | TargetAction::Replace
         ) {
             let error = self.journal.violation(format!(
@@ -485,7 +503,7 @@ impl MutationTx for RecordingTx<'_> {
             ));
             return Err(self.fail_and_restore(error));
         }
-        let path = self.targets[position].path.clone();
+        let path = self.record(position)?.path.clone();
         let dir = path.parent().unwrap_or(Path::new("/")).to_path_buf();
         self.create_parents(&dir).map_err(io_to_error(&dir))?;
         let staged = dir.join(format!(".nurt-stage-{}-{}", self.op.0, target.0));
@@ -499,20 +517,20 @@ impl MutationTx for RecordingTx<'_> {
     fn apply(&mut self, target: TargetIndex, mutation: Mutation) -> ContractResult<Applied> {
         self.ensure_open()?;
         let position = self.target(target)?;
-        if let Err(message) = check_mutation(&self.targets[position].spec.action, &mutation) {
+        if let Err(message) = check_mutation(&self.record(position)?.spec.action, &mutation) {
             let error = self
                 .journal
                 .violation(format!("target {}: {message}", target.0));
             return Err(self.fail_and_restore(error));
         }
         self.check_expect(position)?;
-        self.targets[position].changed = true;
+        self.record_mut(position)?.changed = true;
         self.changed_any = true;
         if let Err(error) = self.perform(position, mutation) {
             return Err(self.fail_and_restore(error));
         }
-        let after = after_state(&self.targets[position].path);
-        self.targets[position].after = Some(after.clone());
+        let after = after_state(&self.record(position)?.path);
+        self.record_mut(position)?.after = Some(after.clone());
         Ok(Applied {
             index: target,
             after,
@@ -531,15 +549,16 @@ impl MutationTx for RecordingTx<'_> {
                 return Err(self.fail_and_restore(error));
             };
             let position = self.target(index)?;
-            if self.targets[position].spec.action != TargetAction::ExternalWrite {
+            if self.record(position)?.spec.action != TargetAction::ExternalWrite {
                 let error = self
                     .journal
                     .violation(format!("target {} is not an external write", index.0));
                 return Err(self.fail_and_restore(error));
             }
-            let after = after_state(&self.targets[position].path);
-            self.targets[position].changed = true;
-            self.targets[position].after = Some(after.clone());
+            let after = after_state(&self.record(position)?.path);
+            let record = self.record_mut(position)?;
+            record.changed = true;
+            record.after = Some(after.clone());
             self.changed_any = true;
             applied.push(Applied { index, after });
         }
@@ -563,7 +582,7 @@ impl MutationTx for RecordingTx<'_> {
     fn commit(mut self: Box<Self>) -> ContractResult<OpHandle> {
         self.ensure_open()?;
         for path in std::mem::take(&mut self.staged).into_values() {
-            let _ = fs::remove_file(path);
+            fs::remove_file(path).ok();
         }
         let changed: Vec<TargetRecord> = self
             .targets
@@ -651,7 +670,7 @@ fn restore_all(
         restore(&target.path, &target.saved).map_err(|error| (target.path.clone(), error))?;
     }
     for dir in created_dirs.iter().rev() {
-        let _ = fs::remove_dir(dir);
+        fs::remove_dir(dir).ok();
     }
     Ok(())
 }
@@ -1368,8 +1387,11 @@ mod tests {
         }
         tx.preserve(&targets).unwrap();
         for index in 0..targets.len() {
-            tx.apply(TargetIndex(index as u32), Mutation::Remove)
-                .unwrap();
+            tx.apply(
+                TargetIndex(num_traits::AsPrimitive::<u32>::as_(index)),
+                Mutation::Remove,
+            )
+            .unwrap();
         }
         tx.commit().unwrap();
         assert!(!work.join("tree").exists());

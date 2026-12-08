@@ -6,7 +6,7 @@
 // Responsibility:   Parsers of the syntax variants A, B and C.
 // Dependencies:     nurt_contracts, repair
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsers of the syntax variants A, B and C.
@@ -125,9 +125,9 @@ pub fn parse(
     // more numerous: a program that passes only the first count would encode
     // to a document the decoders reject.
     if let Some(index) = crate::validate::first_statement_too_deep(&document) {
-        let span = match &document.program.statements[index] {
-            Statement::Let(binding) => binding.span,
-            Statement::Pipeline(pipeline) => pipeline.span,
+        let span = match document.program.statements.get(index) {
+            Some(Statement::Let(binding)) => binding.span,
+            Some(Statement::Pipeline(pipeline)) => pipeline.span,
             _ => None,
         };
         return Err(error::too_deep_at(span.unwrap_or(Span {
@@ -429,7 +429,7 @@ impl<'a> Parser<'a> {
     ///
     /// Returns `E_SYNTAX` when the current token has another kind, or the
     /// lexical error of the next token.
-    pub(crate) fn expect(
+    pub(crate) fn expect_token(
         &mut self,
         kind: &TokenKind,
         context: LexContext,
@@ -632,7 +632,7 @@ impl<'a> Parser<'a> {
             return Err(error::bad_let_name(self));
         }
         let name = self.bump(LexContext::Value)?;
-        self.expect(&TokenKind::Eq, LexContext::Value, "`=`")?;
+        self.expect_token(&TokenKind::Eq, LexContext::Value, "`=`")?;
         let pipeline = if self.starts_value_expression() {
             self.parse_value_binding(syntax)?
         } else {
@@ -775,7 +775,7 @@ impl<'a> Parser<'a> {
         let name = self.bump(LexContext::Operator)?;
         let target = self.slice(&name).to_owned();
         self.bump(LexContext::Operator)?;
-        self.expect(&TokenKind::Eq, LexContext::Value, "`=`")?;
+        self.expect_token(&TokenKind::Eq, LexContext::Value, "`=`")?;
         let operand = expr::ExprParser::new(syntax).parse_expression(self)?;
         let span = join(name.span, operand.span);
         let current = Expr::Ref(Ref {
@@ -793,6 +793,7 @@ impl<'a> Parser<'a> {
             Compound::Function(function) => Expr::Call {
                 function: function.to_owned(),
                 args: vec![current, operand.value],
+                names: Vec::new(),
                 span: Some(span),
             },
         };
@@ -907,7 +908,9 @@ impl<'a> Parser<'a> {
         let mut fields = Vec::new();
         while self.at(&TokenKind::Dot) && !self.current.space_before {
             self.bump(LexContext::Value)?;
-            if self.current.kind != TokenKind::Ident || self.current.space_before {
+            // A field is a name or the index of an item of a list (`@c.0.etag`).
+            let index = self.current.kind == TokenKind::Int;
+            if (self.current.kind != TokenKind::Ident && !index) || self.current.space_before {
                 return Err(self.unexpected(&["field name after `.`"]));
             }
             last = self.bump(LexContext::Operator)?;

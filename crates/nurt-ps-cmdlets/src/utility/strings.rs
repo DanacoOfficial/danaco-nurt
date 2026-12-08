@@ -6,7 +6,7 @@
 // Responsibility:   ConvertFrom-StringData, Join-String, ConvertTo-Html, ConvertFrom-Markdown and Show-Markdown.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `ConvertFrom-StringData`, `Join-String`, `ConvertTo-Html`,
@@ -28,6 +28,13 @@ const MODULE: &str = "Microsoft.PowerShell.Utility";
 
 /// Registers the cmdlets of the module.
 pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
+    register_convertfrom_stringdata(registry, platform);
+    register_convertto_html(registry, platform);
+    register_show_markdown(registry, platform);
+}
+
+/// Performs the step of `register` that covers `ConvertFrom-StringData`.
+fn register_convertfrom_stringdata(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "ConvertFrom-StringData",
         MODULE,
@@ -63,7 +70,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed(Vec::<Value>::new(), collect_input, join_done)
     });
+}
 
+/// Performs the step of `register` that covers `ConvertTo-Html`.
+fn register_convertto_html(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "ConvertTo-Html",
         MODULE,
@@ -102,7 +112,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), markdown_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Show-Markdown`.
+fn register_show_markdown(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Show-Markdown",
         MODULE,
@@ -362,8 +375,8 @@ fn inline_markdown(text: &str) -> String {
     let mut out = String::new();
     let chars: Vec<char> = escaped.chars().collect();
     let mut index = 0;
-    while index < chars.len() {
-        let rest: String = chars[index..].iter().collect();
+    while let Some(&current) = chars.get(index) {
+        let rest: String = chars.get(index..).unwrap_or_default().iter().collect();
         if let Some(after) = rest.strip_prefix("**")
             && let Some(end) = after.find("**")
         {
@@ -396,7 +409,7 @@ fn inline_markdown(text: &str) -> String {
             index += 1 + label.chars().count() + 2 + target.chars().count() + 1;
             continue;
         }
-        out.push(chars[index]);
+        out.push(current);
         index += 1;
     }
     out

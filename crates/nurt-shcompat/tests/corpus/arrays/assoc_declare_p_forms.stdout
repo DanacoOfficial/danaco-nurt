@@ -1,0 +1,3 @@
+declare -A m=([a]="1" )
+declare -A n
+declare -Ar ro=([z]="1" )

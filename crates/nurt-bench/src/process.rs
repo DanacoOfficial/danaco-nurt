@@ -6,7 +6,7 @@
 // Responsibility:   Child processes with a time limit and captured output.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Child processes with a time limit and captured output.
@@ -136,7 +136,7 @@ pub fn run(spec: &ProcessSpec) -> Result<ProcessOutput> {
         .map_err(|error| BenchError::Process(format!("cannot start {}: {error}", spec.program)))?;
     if let (Some(data), Some(mut stdin)) = (spec.stdin.clone(), child.stdin.take()) {
         thread::spawn(move || {
-            let _ = stdin.write_all(&data);
+            stdin.write_all(&data).ok();
         });
     }
     let stdout = child.stdout.take().map(spawn_reader);
@@ -167,7 +167,7 @@ fn wait(child: &mut Child, timeout: Duration) -> Result<(Option<i32>, bool)> {
         }
         if Instant::now() >= deadline {
             kill_tree(child);
-            let _ = child.wait();
+            child.wait().ok();
             return Ok((None, true));
         }
         thread::sleep(POLL_INTERVAL);
@@ -178,7 +178,7 @@ fn wait(child: &mut Child, timeout: Duration) -> Result<(Option<i32>, bool)> {
 /// tree (Windows).
 pub fn kill_tree(child: &mut Child) {
     if !kill_tree_by_id(child.id()) {
-        let _ = child.kill();
+        child.kill().ok();
     }
 }
 
@@ -221,7 +221,8 @@ fn spawn_reader(mut source: impl Read + Send + 'static) -> Receiver<Vec<u8>> {
                         continue;
                     }
                     kept += take;
-                    if sender.send(buffer[..take].to_vec()).is_err() {
+                    let chunk = buffer.get(..take).unwrap_or_default().to_vec();
+                    if sender.send(chunk).is_err() {
                         break;
                     }
                 }

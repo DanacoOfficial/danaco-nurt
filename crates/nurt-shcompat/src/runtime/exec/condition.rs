@@ -6,7 +6,7 @@
 // Responsibility:   Evaluation of the conditional expression `[[ ... ]]`.
 // Dependencies:     expand, pattern, shell, testexpr
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Evaluation of the conditional expression `[[ ... ]]`.
@@ -16,8 +16,8 @@ use std::collections::BTreeMap;
 use regex::RegexBuilder;
 
 use crate::ast::CondExpr;
-use crate::expand::{arithmetic, expand_pattern, expand_regex, expand_word};
-use crate::flow::Flow;
+use crate::expand::{arithmetic, arithmetic_prefixed, expand_pattern, expand_regex, expand_word};
+use crate::flow::{Flow, Interrupt};
 use crate::pattern::Pattern;
 use crate::runtime::builtins;
 use crate::runtime::shell::Shell;
@@ -31,8 +31,10 @@ impl Shell {
         match expression {
             CondExpr::Word(word) => {
                 let text = expand_word(self, word)?;
+                self.trace_text(&format!("[[ {text} ]]"));
                 Ok(i32::from(text.is_empty()))
             }
+            CondExpr::Group(inner) => self.eval_cond(inner),
             CondExpr::Not(inner) => Ok(match self.eval_cond(inner)? {
                 0 => 1,
                 1 => 0,
@@ -55,6 +57,7 @@ impl Shell {
             }
             CondExpr::Unary { op, arg } => {
                 let text = expand_word(self, arg)?;
+                self.trace_text(&format!("[[ {op} {text} ]]"));
                 Ok(i32::from(!self.cond_unary(op, &text)))
             }
             CondExpr::Binary { op, lhs, rhs } => self.cond_binary(op, lhs, rhs),
@@ -126,6 +129,7 @@ impl Shell {
             "==" | "=" | "!=" => {
                 let left = expand_word(self, lhs)?;
                 let pattern = expand_pattern(self, rhs)?;
+                self.trace_text(&format!("[[ {left} {op} {pattern} ]]"));
                 let nocase = self.state.options.shopt("nocasematch");
                 let matched = Pattern::parse(&pattern, true, nocase).matches(&left);
                 Ok(i32::from(matched == (op == "!=")))
@@ -149,8 +153,18 @@ impl Shell {
             _ => {
                 let left_text = expand_word(self, lhs)?;
                 let right_text = expand_word(self, rhs)?;
-                let left = arithmetic(self, &left_text)?;
-                let right = arithmetic(self, &right_text)?;
+                self.trace_text(&format!("[[ {left_text} {op} {right_text} ]]"));
+                // An error in an operand makes the test fail; the script goes on.
+                let left = match arithmetic_prefixed(self, &left_text, "[[: ") {
+                    Ok(value) => value,
+                    Err(Interrupt::Discard(_)) => return Ok(1),
+                    Err(other) => return Err(other),
+                };
+                let right = match arithmetic_prefixed(self, &right_text, "[[: ") {
+                    Ok(value) => value,
+                    Err(Interrupt::Discard(_)) => return Ok(1),
+                    Err(other) => return Err(other),
+                };
                 match compare_numbers(op, left, right) {
                     Some(result) => Ok(i32::from(!result)),
                     None => {
@@ -180,17 +194,17 @@ impl Shell {
                             )
                         })
                         .collect();
-                    let _ = self
-                        .state
+                    self.state
                         .vars
-                        .set_value("BASH_REMATCH", Value::Indexed(groups));
+                        .set_value("BASH_REMATCH", Value::Indexed(groups))
+                        .ok();
                     Ok(0)
                 }
                 None => {
-                    let _ = self
-                        .state
+                    self.state
                         .vars
-                        .set_value("BASH_REMATCH", Value::Indexed(BTreeMap::new()));
+                        .set_value("BASH_REMATCH", Value::Indexed(BTreeMap::new()))
+                        .ok();
                     Ok(1)
                 }
             },

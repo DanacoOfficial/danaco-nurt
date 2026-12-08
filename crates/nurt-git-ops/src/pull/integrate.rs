@@ -6,7 +6,7 @@
 // Responsibility:   Local integration of the fetched heads in the transaction of the transfer.
 // Dependencies:     bstr, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Local integration of the fetched heads in the transaction of the
@@ -25,6 +25,7 @@ use nurt_contracts::journal::{Expect, MutationTx};
 use nurt_contracts::stage::ExecCtx;
 use nurt_git::apply::{ApplyContext, StateFilePlan, apply_plan};
 use nurt_git::repo::GitRepo;
+use nurt_git_transport::sign::{CommitSigning, SignMode};
 
 use super::settings::FfPolicy;
 use super::steps::{FetchOutcome, LocalOutcome};
@@ -67,6 +68,8 @@ pub(crate) struct MergeInput<'a> {
     pub(crate) reflog_action: &'a str,
     /// The current branch has no commit: the reflog says `initial pull`.
     pub(crate) initial: bool,
+    /// Whether a merge commit is signed (`sign` of the call).
+    pub(crate) sign: SignMode,
 }
 
 fn fast_forward(policy: FfPolicy) -> FastForward {
@@ -139,6 +142,13 @@ fn merge_request(repo: &GitRepo, input: &MergeInput<'_>, ctx: &ExecCtx) -> Resul
     request.fast_forward = fast_forward(input.fast_forward);
     request.message = Some(input.message.clone());
     request.reflog_action = Some(input.reflog_action.to_owned());
+    request.signing = CommitSigning::for_call(
+        input.sign,
+        repo.gix().config_snapshot().plumbing(),
+        ctx,
+        repo.gix().workdir(),
+        &format!("{} <{}>", request.committer.name, request.committer.email),
+    )?;
     Ok(request)
 }
 
@@ -290,6 +300,7 @@ mod tests {
             fast_forward: FfPolicy::Allow,
             reflog_action: "pull",
             initial: false,
+            sign: SignMode::Auto,
         };
         let error = merge_request(&repo, &input, &ctx).unwrap_err();
         assert_eq!(error.code, nurt_contracts::error::ErrorCode::Internal);

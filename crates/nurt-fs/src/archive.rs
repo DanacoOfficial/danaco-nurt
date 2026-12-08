@@ -6,7 +6,7 @@
 // Responsibility:   Read-only provider exposing archive contents as paths.
 // Dependencies:     nurt_contracts, nurt_testkit, proptest
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Read-only provider exposing archive contents as paths.
@@ -939,7 +939,7 @@ mod tests {
         ("top.bin", b"\x00\x01\x02"),
     ];
 
-    fn check_list_and_read(provider: &ArchiveProvider, archive: &str) {
+    fn check_list_and_read(provider: &ArchiveProvider, archive: &str) -> bool {
         let root = address(&format!("archive:{archive}!"));
         let children = provider.list(&root.to_key()).expect("list");
         let names: Vec<(String, bool)> = children
@@ -971,6 +971,7 @@ mod tests {
         assert_eq!(reader.seek(SeekFrom::End(-7)).expect("seek"), 6);
         assert_eq!(reader.meta().expect("meta").size, 13);
         check_values_and_errors(provider, archive);
+        true
     }
 
     fn check_values_and_errors(provider: &ArchiveProvider, archive: &str) {
@@ -1020,7 +1021,7 @@ mod tests {
             zip::CompressionMethod::Zstd,
         ] {
             let provider = provider_with("/a.zip", &zip_bytes(method, MEMBERS));
-            check_list_and_read(&provider, "/a.zip");
+            assert!(check_list_and_read(&provider, "/a.zip"));
         }
     }
 
@@ -1253,7 +1254,7 @@ mod tests {
                     for entry in entries.into_iter().filter(|entry| entry.kind == FileKind::File) {
                         let target = ArchiveAddress { archive: p(name), inner: entry.path };
                         if let Ok(mut reader) = provider.open(&target) {
-                            let _ = reader.read_to_end(&mut Vec::new());
+                            reader.read_to_end(&mut Vec::new()).ok();
                         }
                     }
                 }

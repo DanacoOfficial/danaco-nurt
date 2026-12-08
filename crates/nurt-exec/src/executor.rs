@@ -6,7 +6,7 @@
 // Responsibility:   Execution of plans.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_plan, nurt_testkit, rayon, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of plans.
@@ -154,6 +154,26 @@ struct Stages {
     args: Vec<BoundArgs>,
     ctxs: Vec<ExecCtx>,
     impls: Vec<OnceLock<Arc<dyn StageImpl>>>,
+}
+
+impl Stages {
+    fn args_at(&self, index: usize) -> Result<&BoundArgs> {
+        self.args
+            .get(index)
+            .ok_or_else(|| internal(format!("no arguments for stage {index}")))
+    }
+
+    fn ctx_at(&self, index: usize) -> Result<&ExecCtx> {
+        self.ctxs
+            .get(index)
+            .ok_or_else(|| internal(format!("no context for stage {index}")))
+    }
+}
+
+fn stage_at(stages: &[PlannedStage], index: usize) -> Result<&PlannedStage> {
+    stages
+        .get(index)
+        .ok_or_else(|| internal(format!("no stage {index}")))
 }
 
 /// Measures the time spent per step.
@@ -596,7 +616,7 @@ impl<'e> Execution<'e> {
     /// When the execution stopped before the last statement, names the
     /// statements that did not run in the error that ended it.
     fn name_skipped(&self, outcome: &mut Outcome, next: usize) {
-        let skipped = &self.plan.statements[next.min(self.plan.statements.len())..];
+        let skipped = self.plan.statements.get(next..).unwrap_or_default();
         if outcome.error.is_none() || skipped.is_empty() {
             return;
         }
@@ -781,9 +801,9 @@ impl<'e> Execution<'e> {
         mut input: StageInput<'a>,
     ) -> Result<StageInput<'a>> {
         for index in indexes {
-            let stage = &stages[index];
+            let stage = stage_at(stages, index)?;
             let step = stage.step;
-            let ctx = &state.ctxs[index];
+            let ctx = state.ctx_at(index)?;
             ctx.checkpoint().map_err(|error| at_step(error, step))?;
             let chosen = self
                 .implementation(
@@ -802,12 +822,12 @@ impl<'e> Execution<'e> {
                         stage.command(),
                         &implementation.descriptor().input,
                     );
-                    read.execute(&state.args[index], guarded, ctx)
+                    read.execute(state.args_at(index)?, guarded, ctx)
                 }
                 Chosen::Split(split) => execute_split(
                     split,
                     stage.command(),
-                    &state.args[index],
+                    state.args_at(index)?,
                     ctx,
                     self.max_records(),
                 ),
@@ -876,10 +896,14 @@ impl<'e> Execution<'e> {
             Ok(planned) => planned,
             Err(error) => return outcome.fail(error),
         };
-        let effect_stage = &stages[effect_index];
+        let (Some(effect_stage), Some(effect_args)) =
+            (stages.get(effect_index), state.args.get(effect_index))
+        else {
+            return outcome.fail(internal(format!("no state for stage {effect_index}")));
+        };
         limit_context(&mut plan.changes, self.ctx.options().diff_context());
         let mut report = EffectReport::planned(effect_stage.command(), &plan);
-        if self.preview || stage_previews(&state.args[effect_index]) {
+        if self.preview || stage_previews(effect_args) {
             outcome.status = ReportStatus::Planned;
             outcome.result = ResultData::from_records(plan.preview);
             outcome.effect = Some(report);
@@ -948,7 +972,7 @@ impl<'e> Execution<'e> {
         index: usize,
         input: StageInput<'_>,
     ) -> Result<(Effect, EffectPlan)> {
-        let stage = &stages[index];
+        let stage = stage_at(stages, index)?;
         let selection = resolve(
             &self.env.registry,
             stage.command(),
@@ -960,8 +984,8 @@ impl<'e> Execution<'e> {
         plan_effect(
             selection,
             stage.command(),
-            &state.args[index],
-            &state.ctxs[index],
+            state.args_at(index)?,
+            state.ctx_at(index)?,
         )
         .map_err(|error| at_step(error, ExecStep::Plan))
     }
@@ -978,20 +1002,17 @@ impl<'e> Execution<'e> {
         {
             let mut shared = self.shared.lock().unwrap_or_else(PoisonError::into_inner);
             if let Some(tx) = shared.as_mut() {
-                let ctx = state.ctxs[index].for_stage(StageFrame {
+                let ctx = state.ctx_at(index)?.for_stage(StageFrame {
                     step: ExecStep::Apply,
                     ..stage.frame()
                 });
-                return apply_effect_in(effect, &state.args[index], plan, tx.as_mut(), &ctx);
+                return apply_effect_in(effect, state.args_at(index)?, plan, tx.as_mut(), &ctx);
             }
         }
         let journal = self.env.journal.as_deref().ok_or_else(|| {
             Error::new(
                 ErrorCode::StageFailed,
-                format!(
-                    "`{}` needs the journal to change the world",
-                    stage.command()
-                ),
+                format!("`{}` needs the trash to change the world", stage.command()),
             )
             .with_stage(ExecStep::Apply)
         })?;
@@ -1003,12 +1024,12 @@ impl<'e> Execution<'e> {
         );
         let budget = (stage.phase() == Phase::Run).then_some(self.preserve_budget);
         let bulk = plan.bulk || plan.changes.len() > 1;
-        let ctx = state.ctxs[index].for_stage(StageFrame {
+        let ctx = state.ctx_at(index)?.for_stage(StageFrame {
             step: ExecStep::Apply,
             ..stage.frame()
         });
         let request = program.begin_request(stage.command(), document, &ctx, bulk, budget);
-        apply_effect(effect, &state.args[index], plan, journal, request, &ctx)
+        apply_effect(effect, state.args_at(index)?, plan, journal, request, &ctx)
     }
 
     /// Runs the stages after the effect (`5a`) and `verify` (`6`).
@@ -1039,9 +1060,11 @@ impl<'e> Execution<'e> {
             outcome.effect = Some(report);
             return;
         }
-        let (verify, after): (Vec<usize>, Vec<usize>) = later
-            .into_iter()
-            .partition(|&index| stages[index].step == ExecStep::Verify);
+        let (verify, after): (Vec<usize>, Vec<usize>) = later.into_iter().partition(|&index| {
+            stages
+                .get(index)
+                .is_some_and(|stage| stage.step == ExecStep::Verify)
+        });
         let effect_records = records.clone();
         if after.is_empty() {
             outcome.result = records;
@@ -1065,7 +1088,9 @@ impl<'e> Execution<'e> {
         }
         for index in verify {
             let input = verify_input(&effect_records, &report);
-            let verify_stage = &stages[index].stage;
+            let Some(verify_stage) = stages.get(index).map(|planned| &planned.stage) else {
+                continue;
+            };
             let checked = clock.time(ExecStep::Verify, || {
                 if verify_block::has_check(verify_stage) {
                     self.chain(stages, state, [index], input.into_input())

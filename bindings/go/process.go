@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/process.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -268,8 +268,13 @@ func (b *processBackend) close() error {
 	}
 	if !p.ended() {
 		ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-		_, _ = p.conn.Call(ctx, "shutdown", struct{}{})
+		_, err := p.conn.Call(ctx, "shutdown", struct{}{})
 		cancel()
+		if err != nil {
+			// The server did not acknowledge the shutdown, so it is not
+			// waited for: the process is ended at once.
+			p.kill()
+		}
 	}
 	_ = p.stdin.Close()
 	select {
@@ -304,7 +309,7 @@ func (b *processBackend) call(ctx context.Context, method string, params any) (j
 	case <-ctx.Done():
 		p.conn.Abandon(call)
 		p.release()
-		_ = p.conn.Post("cancel", cancelParams{RequestID: call.ID})
+		p.postCancel(call.ID)
 		return nil, contextError(ctx.Err())
 	}
 }
@@ -571,7 +576,21 @@ func (p *serverProcess) ended() bool {
 }
 
 func (p *serverProcess) kill() {
-	_ = p.cmd.Process.Kill()
+	err := p.cmd.Process.Kill()
+	if err != nil && !errors.Is(err, os.ErrProcessDone) && p.stderr != nil {
+		// The failure is kept in the tail that completes error messages; the
+		// tail buffer never returns a write error.
+		p.stderr.Write([]byte("nurt-go: killing the server process failed: " + err.Error() + "\n"))
+	}
+}
+
+// Asks the server to cancel an abandoned request. A request that cannot be
+// written means the stream to a live server is broken, so the process is
+// ended; the next call starts a new one.
+func (p *serverProcess) postCancel(id int64) {
+	if err := p.conn.Post("cancel", cancelParams{RequestID: id}); err != nil && !p.ended() {
+		p.kill()
+	}
 }
 
 // The process is reaped only after the reader has reached the end of its
@@ -810,7 +829,7 @@ func (x *processExec) close() {
 		case <-x.call.Done():
 		default:
 			x.p.conn.Abandon(x.call)
-			_ = x.p.conn.Post("cancel", cancelParams{RequestID: x.call.ID})
+			x.p.postCancel(x.call.ID)
 		}
 		close(x.closed)
 	})

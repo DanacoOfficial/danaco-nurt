@@ -6,7 +6,7 @@
 # Responsibility:   Script test_release_scripts.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.8, 2026-11-28
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of tools/release: the result table of the scenarios and the arguments of the scripts."""
@@ -16,8 +16,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import ClassVar
 
-import support
+import packaging_support as support
 
 RELEASE = support.PACKAGING.parent / "tools" / "release"
 sys.path.insert(0, str(RELEASE))
@@ -52,13 +53,12 @@ class ParseResultsTest(unittest.TestCase):
             "T01\tPASS\t \n",
             "T01\tPASS\tfine\nT01\tFAIL\tagain\n",
         ):
-            with self.subTest(text=text):
-                with self.assertRaises(scenario_table.ResultError):
-                    scenario_table.parse_results(text)
+            with self.subTest(text=text), self.assertRaises(scenario_table.ResultError):
+                scenario_table.parse_results(text)
 
 
 class RenderTest(unittest.TestCase):
-    RESULTS = [("T01", "PASS", "a"), ("2.11", "FAIL", "b"), ("T05", "SKIP", "c")]
+    RESULTS: ClassVar[list] = [("T01", "PASS", "a"), ("2.11", "FAIL", "b"), ("T05", "SKIP", "c")]
 
     def test_the_summary_counts_every_status(self):
         self.assertEqual(scenario_table.summarize(self.RESULTS), {"PASS": 1, "FAIL": 1, "SKIP": 1})

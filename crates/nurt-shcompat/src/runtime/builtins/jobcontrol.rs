@@ -6,7 +6,7 @@
 // Responsibility:   The builtins for jobs and processes: wait, kill, jobs, fg, bg, disown and suspend.
 // Dependencies:     jobs, shell, sys
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The builtins for jobs and processes: `wait`, `kill`, `jobs`, `fg`, `bg`,
@@ -36,12 +36,43 @@ pub(crate) fn signal_listing() -> String {
     out
 }
 
-/// Waits for a child and returns its status; `None` when the process is not a
-/// child of the shell.
-fn wait_for_pid(shell: &mut Shell, pid: i32) -> Flow<Option<i32>> {
+/// The outcome of waiting for one process.
+enum Waited {
+    /// The process ended with this status.
+    Status(i32),
+    /// The process is not a child of the shell.
+    NotChild,
+    /// A signal with a trap came; the status is 128 plus its number.
+    Interrupted(i32),
+}
+
+/// Runs the traps of the signals that arrived while the shell waits and
+/// returns the status that `wait` gives when one of them had a trap.
+fn interrupted_by_trap(shell: &mut Shell) -> Flow<Option<i32>> {
+    if !sys::has_pending() {
+        return Ok(None);
+    }
+    let mut first = None;
+    for signal in sys::take_pending() {
+        let command = shell
+            .traps
+            .get(&crate::runtime::shell::TrapKey::Signal(signal))
+            .cloned();
+        if let Some(command) = command
+            && !command.is_empty()
+        {
+            first.get_or_insert(signal);
+            shell.run_trap_command(&command, true)?;
+        }
+    }
+    Ok(first.map(|signal| 128 + signal))
+}
+
+/// Waits for a child and returns its outcome.
+fn wait_for_pid(shell: &mut Shell, pid: i32) -> Flow<Waited> {
     if let Some(status) = shell.jobs.finished_status(pid) {
         shell.jobs.forget_status(pid);
-        return Ok(Some(status));
+        return Ok(Waited::Status(status));
     }
     loop {
         match sys::wait_pid(pid, false, false) {
@@ -50,19 +81,21 @@ fn wait_for_pid(shell: &mut Shell, pid: i32) -> Flow<Option<i32>> {
                 match state {
                     ChildState::Exited(_) | ChildState::Signaled(_) => {
                         shell.jobs.forget_status(pid);
-                        return Ok(Some(sys::status_of(state)));
+                        return Ok(Waited::Status(sys::status_of(state)));
                     }
                     ChildState::Stopped(_) | ChildState::Continued => {}
                 }
             }
             Ok(None) => {}
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {
-                shell.run_pending_traps()?;
+                if let Some(status) = interrupted_by_trap(shell)? {
+                    return Ok(Waited::Interrupted(status));
+                }
             }
             Err(_) => {
                 let status = shell.jobs.finished_status(pid);
                 shell.jobs.forget_status(pid);
-                return Ok(status);
+                return Ok(status.map_or(Waited::NotChild, Waited::Status));
             }
         }
     }
@@ -87,7 +120,9 @@ pub(crate) fn wait(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
                     }
                     Ok(None) => {}
                     Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {
-                        shell.run_pending_traps()?;
+                        if let Some(status) = interrupted_by_trap(shell)? {
+                            return Ok(status);
+                        }
                     }
                     Err(_) => return Ok(127),
                 }
@@ -98,11 +133,14 @@ pub(crate) fn wait(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
                 Ok(Some((pid, state))) => shell.jobs.record(pid, state),
                 Ok(None) => {}
                 Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {
-                    shell.run_pending_traps()?;
+                    if let Some(status) = interrupted_by_trap(shell)? {
+                        return Ok(status);
+                    }
                 }
                 Err(_) => break,
             }
         }
+        shell.jobs.mark_finished_notified();
         shell.jobs.remove_notified();
         return Ok(0);
     }
@@ -133,14 +171,16 @@ pub(crate) fn wait(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
         };
         for pid in pids {
             match wait_for_pid(shell, pid)? {
-                Some(result) => status = result,
-                None => {
+                Waited::Status(result) => status = result,
+                Waited::Interrupted(result) => return Ok(result),
+                Waited::NotChild => {
                     shell.builtin_error(name, &format!("pid {pid} is not a child of this shell"));
                     status = 127;
                 }
             }
         }
     }
+    shell.jobs.mark_finished_notified();
     shell.jobs.remove_notified();
     Ok(status)
 }
@@ -205,7 +245,7 @@ pub(crate) fn kill(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
             _ => break,
         }
     }
-    let targets = &args[index..];
+    let targets = args.get(index..).unwrap_or_default();
     if listing {
         if targets.is_empty() {
             shell.out(&signal_listing());
@@ -234,7 +274,10 @@ pub(crate) fn kill(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
         return Ok(status);
     }
     if targets.is_empty() {
-        shell.builtin_error(name, "usage: kill [-s sigspec | -n signum | -sigspec] pid | jobspec ... or kill -l [sigspec]");
+        // The usage line has no name of the script and no line number.
+        shell.err_text(&format!(
+            "{name}: usage: kill [-s sigspec | -n signum | -sigspec] pid | jobspec ... or kill -l [sigspec]\n"
+        ));
         return Ok(2);
     }
     let mut status = 0;
@@ -352,7 +395,7 @@ pub(crate) fn jobs(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
         } else {
             ""
         };
-        let text = format!("{:<24}{}{suffix}", state_text(job.state), job.command);
+        let text = format!("{:<27}{}{suffix}", state_text(job.state), job.command);
         if flags.contains(&'l') {
             shell.out(&format!("[{}]{marker} {} {text}\n", job.id, job.group));
         } else {
@@ -382,11 +425,11 @@ fn resume_job(shell: &mut Shell, name: &str, args: &[String], foreground: bool) 
     shell.jobs.make_current(id);
     if foreground {
         shell.out(&format!("{}\n", job.command));
-        let _ = sys::tcsetpgrp(0, job.group);
+        sys::tcsetpgrp(0, job.group).ok();
     } else {
         shell.out(&format!("[{}]+ {} &\n", job.id, job.command));
     }
-    let _ = sys::kill(-job.group, libc::SIGCONT);
+    sys::kill(-job.group, libc::SIGCONT).ok();
     if let Some(entry) = shell.jobs.get_mut(id) {
         entry.state = JobState::Running;
     }
@@ -418,7 +461,7 @@ fn resume_job(shell: &mut Shell, name: &str, args: &[String], foreground: bool) 
             }
         }
     }
-    let _ = sys::tcsetpgrp(0, sys::getpgrp());
+    sys::tcsetpgrp(0, sys::getpgrp()).ok();
     if shell
         .jobs
         .get(id)

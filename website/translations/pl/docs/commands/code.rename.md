@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/code.rename.md -->
+<!-- Responsibility:   Documents code.rename.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # code.rename
 
@@ -88,7 +95,7 @@ z podsumowaniem planu: `plan` (identyfikator), `from`, `to`, `source`, `server`,
 `confidence` (`semantic` dla edycji serwera, `identifier` dla analizy
 składniowej), `root`, `files`, `total`, `alarms` i `leftovers`.
 
-Wykonanie zapisuje każdy plik w jednej operacji dziennika, razem z tworzeniem,
+Wykonanie zapisuje każdy plik w jednej operacji kosza, razem z tworzeniem,
 zmianą nazwy i usuwaniem plików żądanymi przez serwer. Plik zmieniony po
 odczytaniu kończy się błędem `E_STALE` przed zapisaniem czegokolwiek, a plik,
 którego plan nie odczytał, nigdy nie jest zmieniany bez tego sprawdzenia.
@@ -188,3 +195,7 @@ code.symbols "loadConfig" path: ["/srv/app/src"] kind: method match: exact |> co
 
 `code.references`, `code.symbols`, `code.diagnostics`, `undo`,
 `help skill: "refactoring"`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -6,7 +6,7 @@
 // Responsibility:   Refusal of a write that does not fit on its volume, before the first change.
 // Dependencies:     nurt_contracts, nurt_exec, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Refusal of a write that does not fit on its volume, before the first
@@ -45,7 +45,10 @@ fn world_with_files(names: &[&str]) -> (World, Vec<String>) {
 }
 
 fn write_of(file: &str, size: i64) -> Record {
-    entry(file, size).with("before", Value::Int(ORIGINAL.len() as i64))
+    entry(file, size).with(
+        "before",
+        Value::Int(num_traits::AsPrimitive::<i64>::as_(ORIGINAL.len())),
+    )
 }
 
 fn run(world: &World, records: Vec<Record>) -> Outcome {
@@ -179,7 +182,10 @@ fn an_overwrite_needs_only_its_growth() {
 fn a_shrinking_write_is_never_refused() {
     let (world, files) = world_with_files(&["a.txt"]);
     let big = world.file("big.txt");
-    let record = entry(&big, 2).with("before", Value::Int(ORIGINAL.len() as i64));
+    let record = entry(&big, 2).with(
+        "before",
+        Value::Int(num_traits::AsPrimitive::<i64>::as_(ORIGINAL.len())),
+    );
     let outcome = run(&world, vec![record]);
     assert!(outcome.is_ok(), "{:?}", outcome.error);
     assert_eq!(world.content(&big).len(), 2);

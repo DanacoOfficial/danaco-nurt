@@ -6,7 +6,7 @@
 // Responsibility:   The changes of `move` and `rename` satisfy the rules of the report.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The changes of `move` and `rename` satisfy the rules of the report: the
@@ -107,9 +107,15 @@ fn the_helper_accepts_changes_without_a_rename() {
         Change::new("/srv/a.txt", ChangeAction::Modify),
         Change::new("/srv/b.txt", ChangeAction::Create),
     ];
-    support_report::assert_plan_valid("write", &changes);
-    support_report::assert_changes_valid("write", &changes);
-    support_report::assert_changes_valid("write", &[]);
+    let accepted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        support_report::assert_plan_valid("write", &changes);
+        support_report::assert_changes_valid("write", &changes);
+        support_report::assert_changes_valid("write", &[]);
+    }));
+    assert!(
+        accepted.is_ok(),
+        "the helper accepts changes without a rename"
+    );
 }
 
 #[test]

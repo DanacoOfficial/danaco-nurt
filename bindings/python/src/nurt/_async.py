@@ -6,7 +6,7 @@
 # Responsibility:   Script _async.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Client for :mod:`asyncio`.
@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
+from contextlib import AbstractAsyncContextManager
 from typing import Any, AsyncIterator, Callable, Dict, Mapping, Optional, TypeVar
 
 from ._client import Config, EventCallback, Execution, HistoryQuery, Nurt
@@ -31,7 +32,7 @@ T = TypeVar("T")
 _END = object()
 
 
-class AsyncExecution:
+class AsyncExecution(AbstractAsyncContextManager["AsyncExecution"]):
     """Execution started by :meth:`AsyncNurt.start`.
 
     Events are delivered to ``on_event`` in the event loop thread or, without
@@ -95,14 +96,11 @@ class AsyncExecution:
                 return
             yield event
 
-    async def __aenter__(self) -> AsyncExecution:
-        return self
-
     async def __aexit__(self, *_: object) -> None:
         await self.close()
 
 
-class AsyncNurt:
+class AsyncNurt(AbstractAsyncContextManager["AsyncNurt"]):
     """Client of the Danaco Nurt engine for :mod:`asyncio`.
 
     The arguments and methods are those of :class:`nurt.Nurt`; every method
@@ -193,11 +191,11 @@ class AsyncNurt:
         return await _in_executor(self._nurt.schema, which)
 
     async def history(self, query: HistoryQuery = None) -> Dict[str, Any]:
-        """Return journal history; see :meth:`nurt.Nurt.history`."""
+        """Return trash history; see :meth:`nurt.Nurt.history`."""
         return await _in_executor(self._nurt.history, query)
 
     async def space(self, volume: Optional[str] = None) -> Dict[str, Any]:
-        """Return free space and journal usage; see :meth:`nurt.Nurt.space`."""
+        """Return free space and trash usage; see :meth:`nurt.Nurt.space`."""
         return await _in_executor(self._nurt.space, volume)
 
     async def info(self) -> Dict[str, Any]:
@@ -207,9 +205,6 @@ class AsyncNurt:
     async def close(self) -> None:
         """Release the engine; idempotent."""
         await _in_executor(self._nurt.close)
-
-    async def __aenter__(self) -> AsyncNurt:
-        return self
 
     async def __aexit__(self, *_: object) -> None:
         await self.close()

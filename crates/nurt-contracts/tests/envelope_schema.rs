@@ -6,7 +6,7 @@
 // Responsibility:   Schemas of the request envelope and the response.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Schemas of the request envelope and the response.
@@ -48,7 +48,7 @@ fn published() -> Value {
     read_json(&spec_dir().join("schemas/nurt-request-1.schema.json"))
 }
 
-fn check_snapshot(file: &str, generated: &Value) {
+fn check_snapshot(file: &str, generated: &Value) -> bool {
     let path = spec_dir().join("golden/request/schema").join(file);
     if std::env::var_os("NURT_BLESS").is_some_and(|value| value == "1") {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -66,6 +66,7 @@ fn check_snapshot(file: &str, generated: &Value) {
         "{} differs from the schema generated from the Rust types; review the change and run the tests with NURT_BLESS=1 to approve it",
         path.display()
     );
+    true
 }
 
 fn generated_request() -> Value {
@@ -95,12 +96,18 @@ fn codes<T: Copy>(all: &[T], as_str: fn(T) -> &'static str) -> BTreeSet<String> 
 
 #[test]
 fn generated_request_schema_equals_the_approved_snapshot() {
-    check_snapshot("request.generated.json", &generated_request());
+    assert!(check_snapshot(
+        "request.generated.json",
+        &generated_request()
+    ));
 }
 
 #[test]
 fn generated_response_schema_equals_the_approved_snapshot() {
-    check_snapshot("response.generated.json", &generated_response());
+    assert!(check_snapshot(
+        "response.generated.json",
+        &generated_response()
+    ));
 }
 
 #[test]

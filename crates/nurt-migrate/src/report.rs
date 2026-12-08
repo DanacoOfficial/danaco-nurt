@@ -6,7 +6,7 @@
 // Responsibility:   Migration report in text and JSON form.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Migration report in text and JSON form.
@@ -220,20 +220,21 @@ impl Item {
     }
 
     fn write_text(&self, text: &mut String) {
-        let _ = write!(
+        write!(
             text,
             "{}:{} {}",
             self.line,
             self.column,
             self.status.as_str()
-        );
+        )
+        .ok();
         if let Some(code) = self.code {
-            let _ = write!(text, ": {}", code.as_str());
+            write!(text, ": {}", code.as_str()).ok();
             if let Some(reason) = self.reason {
-                let _ = write!(text, " ({})", reason.as_str());
+                write!(text, " ({})", reason.as_str()).ok();
             }
         } else if !self.rules.is_empty() {
-            let _ = write!(text, ": {}", self.rules.join(", "));
+            write!(text, ": {}", self.rules.join(", ")).ok();
         }
         text.push('\n');
         write_detail(text, "source", &self.source);
@@ -370,7 +371,7 @@ impl MigrationReport {
     pub fn to_text(&self) -> String {
         let summary = self.summary();
         let mut text = format!("script {} ({})\n", self.script, self.language);
-        let _ = writeln!(
+        writeln!(
             text,
             "statements {}: translated {}, assumption {}, impossible {}, error {}",
             summary.statements,
@@ -378,15 +379,16 @@ impl MigrationReport {
             summary.assumption,
             summary.impossible,
             summary.error,
-        );
+        )
+        .ok();
         for item in &self.items {
             item.write_text(&mut text);
         }
         if let Some(untranslated) = &self.untranslated {
-            let _ = writeln!(text, "untranslated: {untranslated}");
+            writeln!(text, "untranslated: {untranslated}").ok();
         }
         if let Some(base) = &self.base {
-            let _ = writeln!(text, "base: {}", json!(base));
+            writeln!(text, "base: {}", json!(base)).ok();
         }
         text
     }
@@ -398,9 +400,9 @@ fn write_detail(text: &mut String, label: &str, value: &str) {
     let indent = " ".repeat(DETAIL_INDENT.len() + label.len() + 2);
     for (index, line) in value.lines().enumerate() {
         if index == 0 {
-            let _ = writeln!(text, "{DETAIL_INDENT}{label}: {line}");
+            writeln!(text, "{DETAIL_INDENT}{label}: {line}").ok();
         } else {
-            let _ = writeln!(text, "{indent}{line}");
+            writeln!(text, "{indent}{line}").ok();
         }
     }
 }

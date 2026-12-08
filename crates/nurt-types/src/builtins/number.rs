@@ -6,7 +6,7 @@
 // Responsibility:   Numeric functions: remainder, power, quotient, bit operations, the conditional `choose` and the conversions to numbers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Numeric functions: remainder, power, quotient, bit operations, the
@@ -158,7 +158,7 @@ fn whole(function: &str, float: f64) -> Result<Value> {
         return Err(overflow(&context(function), "int"));
     }
     // The value is a whole number in [-2^63, 2^63), so the conversion is exact.
-    Ok(Value::Int(float as i64))
+    Ok(Value::Int(num_traits::AsPrimitive::<i64>::as_(float)))
 }
 
 /// A bit operation on two integers.

@@ -6,7 +6,7 @@
 // Responsibility:   Fingerprint of the state of the code.
 // Dependencies:     ignore, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fingerprint of the state of the code.
@@ -173,7 +173,7 @@ fn file_hash(path: &Path) -> Option<String> {
         if read == 0 {
             break;
         }
-        hasher.update(&buffer[..read]);
+        hasher.update(buffer.get(..read).unwrap_or_default());
     }
     Some(hex::encode(hasher.finalize()))
 }

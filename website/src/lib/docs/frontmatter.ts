@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.lib.docs.frontmatter
+// Module:           website/src/lib/docs/frontmatter.ts
 // Responsibility:   Reading of a documentation file: the YAML front matter (with a line-by-line reading for files whose front matter is not strict YAML), the title, the description and the body without the header comments.
 // Dependencies:     yaml
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { parse } from 'yaml';
 
@@ -50,7 +53,7 @@ function stripFrontMatter(text: string): { front: Record<string, unknown>; rest:
   let parsed: unknown;
   try {
     parsed = parse(match[1]);
-  } catch (error) {
+  } catch {
     parsed = parseLenient(match[1]);
   }
   const front = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
@@ -113,3 +116,7 @@ export function readSource(text: string, stem: string): SourceFile {
     (typeof front.description === 'string' && front.description) || (typeof front.summary === 'string' && typeof front.command === 'string' ? `${front.command}: ${front.summary}` : '') || firstParagraph(body);
   return { front, title, description, body };
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

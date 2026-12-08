@@ -6,7 +6,7 @@
 // Responsibility:   Comparison of suite results with the gate files `nurt-bench-gates/1` and the fact files `nurt-bench-facts/1`.
 // Dependencies:     measure, serde, toml
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Comparison of suite results with the gate files `nurt-bench-gates/1` and
@@ -396,14 +396,14 @@ pub fn render_medians(results: &[SuiteResult], reference: &str) -> String {
                 }
             }
         }
-        let _ = writeln!(text, "### {suite}\n");
+        writeln!(text, "### {suite}\n").ok();
         let mut header = String::from("| scenario |");
         let mut rule = String::from("|---|");
         for member in &members {
-            let _ = write!(header, " {} |", member.subject);
+            write!(header, " {} |", member.subject).ok();
             rule.push_str("---|");
         }
-        let _ = writeln!(text, "{header}\n{rule}");
+        writeln!(text, "{header}\n{rule}").ok();
         for scenario in scenarios {
             let base = median_ms(results, suite, reference, scenario);
             let mut row = format!("| {scenario} |");
@@ -412,9 +412,9 @@ pub fn render_medians(results: &[SuiteResult], reference: &str) -> String {
                     .scenarios
                     .iter()
                     .find(|candidate| candidate.id == scenario);
-                let _ = write!(row, " {} |", cell(found, base, member.subject == reference));
+                write!(row, " {} |", cell(found, base, member.subject == reference)).ok();
             }
-            let _ = writeln!(text, "{row}");
+            writeln!(text, "{row}").ok();
         }
         text.push('\n');
     }
@@ -436,11 +436,12 @@ pub fn render_gates(outcomes: &[Outcome]) -> String {
         let value = outcome
             .value
             .map_or_else(|| "-".to_owned(), |value| format!("{value:.2}"));
-        let _ = writeln!(
+        writeln!(
             text,
             "| {} | {} | {verdict} | {value} | {} | {} |",
             outcome.gate, outcome.subject, outcome.limit, outcome.detail
-        );
+        )
+        .ok();
     }
     text
 }
@@ -457,7 +458,7 @@ pub fn render_facts(facts: &FactsFile) -> String {
         let seconds = fact
             .build_seconds
             .map_or_else(|| "-".to_owned(), |value| format!("{value:.0}"));
-        let _ = writeln!(
+        writeln!(
             text,
             "| {} | {} | {} | {} | {seconds} | {} | {} | {} |",
             fact.name,
@@ -467,7 +468,8 @@ pub fn render_facts(facts: &FactsFile) -> String {
             number(fact.test262_passed),
             number(fact.test262_failed),
             number(fact.test262_skipped),
-        );
+        )
+        .ok();
     }
     text
 }

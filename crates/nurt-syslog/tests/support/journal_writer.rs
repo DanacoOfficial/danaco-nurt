@@ -6,7 +6,7 @@
 // Responsibility:   Writer of systemd journal files for tests.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Writer of systemd journal files for tests.
@@ -21,6 +21,7 @@
 //! the options and the entries, so equal input gives equal bytes.
 
 #![allow(
+    clippy::indexing_slicing,
     dead_code,
     unreachable_pub,
     reason = "test crates and fuzz targets include the writer as a private module and each uses a different part of it"
@@ -236,7 +237,7 @@ impl Writer {
     /// Empty file with its hash tables.
     pub fn new(options: Options) -> Self {
         let mut writer = Self {
-            buf: vec![0; HEADER_SIZE as usize],
+            buf: vec![0; num_traits::AsPrimitive::<usize>::as_(HEADER_SIZE)],
             next_seqnum: options.first_seqnum,
             options,
             field_table: 0,
@@ -247,11 +248,17 @@ impl Writer {
             frozen: None,
         };
         let field_size = 16 + writer.options.field_buckets * 16;
-        writer.field_table =
-            writer.append(KIND_FIELD_HASH_TABLE, 0, &vec![0; field_size as usize - 16]) + 16;
+        writer.field_table = writer.append(
+            KIND_FIELD_HASH_TABLE,
+            0,
+            &vec![0; num_traits::AsPrimitive::<usize>::as_(field_size) - 16],
+        ) + 16;
         let data_size = 16 + writer.options.data_buckets * 16;
-        writer.data_table =
-            writer.append(KIND_DATA_HASH_TABLE, 0, &vec![0; data_size as usize - 16]) + 16;
+        writer.data_table = writer.append(
+            KIND_DATA_HASH_TABLE,
+            0,
+            &vec![0; num_traits::AsPrimitive::<usize>::as_(data_size) - 16],
+        ) + 16;
         writer
     }
 
@@ -315,17 +322,17 @@ impl Writer {
     }
 
     fn put_u64(&mut self, offset: u64, value: u64) {
-        let at = offset as usize;
+        let at = num_traits::AsPrimitive::<usize>::as_(offset);
         self.buf[at..at + 8].copy_from_slice(&value.to_le_bytes());
     }
 
     fn put_u32(&mut self, offset: u64, value: u32) {
-        let at = offset as usize;
+        let at = num_traits::AsPrimitive::<usize>::as_(offset);
         self.buf[at..at + 4].copy_from_slice(&value.to_le_bytes());
     }
 
     fn get_u64(&self, offset: u64) -> u64 {
-        let at = offset as usize;
+        let at = num_traits::AsPrimitive::<usize>::as_(offset);
         u64::from_le_bytes(self.buf[at..at + 8].try_into().unwrap())
     }
 
@@ -434,7 +441,8 @@ impl Writer {
             } else {
                 chain.capacity * 2
             };
-            let body = vec![0; (8 + capacity * self.item_size()) as usize];
+            let body =
+                vec![0; num_traits::AsPrimitive::<usize>::as_(8 + capacity * self.item_size())];
             let array = self.append(KIND_ENTRY_ARRAY, 0, &body);
             self.current.n_entry_arrays += 1;
             if chain.first == 0 {
@@ -535,7 +543,7 @@ impl Writer {
             incompatible |= FLAG_COMPACT;
         }
         let arena = self.buf.len() as u64 - HEADER_SIZE;
-        let header = &mut self.buf[..HEADER_SIZE as usize];
+        let header = &mut self.buf[..num_traits::AsPrimitive::<usize>::as_(HEADER_SIZE)];
         header[..8].copy_from_slice(b"LPKSHHRH");
         header[8..12].copy_from_slice(&COMPATIBLE_TAIL_ENTRY_BOOT_ID.to_le_bytes());
         header[12..16].copy_from_slice(&incompatible.to_le_bytes());

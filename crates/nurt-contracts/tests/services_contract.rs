@@ -6,13 +6,14 @@
 // Responsibility:   Contract tests of the shared services: object safety, the registry, identifiers and the serialized form of the data types.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Contract tests of the shared services: object safety, the registry,
 //! identifiers and the serialized form of the data types.
 
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
@@ -41,22 +42,28 @@ use nurt_contracts::services::{
 use nurt_contracts::stage::CancelToken;
 use nurt_contracts::value::{Record, Value};
 
-fn assert_service<T: ?Sized + Send + Sync>() {}
+fn assert_service<T: ?Sized + Send + Sync>() -> bool {
+    let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
+    true
+}
 
 #[test]
 fn service_traits_are_object_safe_and_thread_safe() {
-    assert_service::<dyn DocService>();
-    assert_service::<dyn CodeService>();
-    assert_service::<dyn ProcessHost>();
-    assert_service::<dyn FileListService>();
-    assert_service::<dyn GitQueryService>();
-    assert_service::<dyn TextCodecService>();
-    assert_service::<dyn FileHolderService>();
-    assert_service::<dyn ReviewRuleProvider>();
-    assert_service::<dyn SyntaxPattern>();
-    assert_service::<Services>();
-    fn assert_send<T: ?Sized + Send>() {}
-    assert_send::<dyn ServiceChild>();
+    assert!(assert_service::<dyn DocService>());
+    assert!(assert_service::<dyn CodeService>());
+    assert!(assert_service::<dyn ProcessHost>());
+    assert!(assert_service::<dyn FileListService>());
+    assert!(assert_service::<dyn GitQueryService>());
+    assert!(assert_service::<dyn TextCodecService>());
+    assert!(assert_service::<dyn FileHolderService>());
+    assert!(assert_service::<dyn ReviewRuleProvider>());
+    assert!(assert_service::<dyn SyntaxPattern>());
+    assert!(assert_service::<Services>());
+    fn assert_send<T: ?Sized + Send>() -> bool {
+        let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
+        true
+    }
+    assert!(assert_send::<dyn ServiceChild>());
 }
 
 fn span(start: u64, end: u64) -> TextSpan {

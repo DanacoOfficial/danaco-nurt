@@ -6,7 +6,7 @@
 // Responsibility:   Process trees of Windows: one job object per run.
 // Dependencies:     nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process trees of Windows: one job object per run.
@@ -468,6 +468,11 @@ impl Tree {
         })
     }
 
+    /// The system gives no list of the processes that wait for a lock.
+    pub(crate) fn waiting(&self) -> bool {
+        false
+    }
+
     /// Limit the job reported since the start.
     pub(crate) fn limit_hit(&self) -> Option<LimitHit> {
         let mut limit = self
@@ -568,7 +573,9 @@ impl Tree {
             if status != 0 && assigned <= capacity {
                 let listed = usize::try_from(list.NumberOfProcessIdsInList).unwrap_or(0);
                 let first = header / entry;
-                return Ok(buffer[first..first + listed.min(capacity)]
+                return Ok(buffer
+                    .get(first..first + listed.min(capacity))
+                    .unwrap_or_default()
                     .iter()
                     .filter_map(|id| u32::try_from(*id).ok())
                     .collect());
@@ -591,7 +598,7 @@ fn console_has(pid: u32) -> bool {
     // SAFETY: the buffer holds `capacity` writable identifiers.
     let count = unsafe { GetConsoleProcessList(ids.as_mut_ptr(), capacity) };
     let count = usize::try_from(count).unwrap_or(0).min(ids.len());
-    ids[..count].contains(&pid)
+    ids.get(..count).is_some_and(|listed| listed.contains(&pid))
 }
 
 /// Process named by identifier and start time. The handle keeps the
@@ -656,10 +663,9 @@ impl Target {
             Signal::Kill => self.terminate(),
             Signal::Terminate | Signal::Interrupt | Signal::Hangup => {
                 let sent = console_has(self.pid) && {
-                    // SAFETY: plain call; the group identifier is the process
-                    // identifier, which names a group only for a process
-                    // created with `CREATE_NEW_PROCESS_GROUP`; otherwise the
-                    // call fails.
+                    // SAFETY: plain call; the group identifier is the process identifier, which
+                    // names a group only for a process created with
+                    // `CREATE_NEW_PROCESS_GROUP`; otherwise the call fails.
                     unsafe { GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, self.pid) != 0 }
                 };
                 if sent {
@@ -1230,8 +1236,12 @@ fn runtime_table(extra: &[ExtraHandle]) -> io::Result<Vec<u8>> {
     for file in extra {
         let index = usize::try_from(file.number)
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "descriptor too large"))?;
-        flags[index] = file.flags;
-        handles[index] = raw(&file.handle) as isize;
+        if let Some(slot) = flags.get_mut(index) {
+            *slot = file.flags;
+        }
+        if let Some(slot) = handles.get_mut(index) {
+            *slot = raw(&file.handle) as isize;
+        }
     }
     let mut table = Vec::with_capacity(4 + count + count * std::mem::size_of::<isize>());
     table.extend_from_slice(&i32::try_from(count).unwrap_or(i32::MAX).to_le_bytes());
@@ -1377,6 +1387,12 @@ fn create_on_console(
     let mut startup: STARTUPINFOEXW = unsafe { std::mem::zeroed() };
     startup.StartupInfo.cb = u32::try_from(std::mem::size_of::<STARTUPINFOEXW>()).unwrap_or(0);
     startup.lpAttributeList = attributes.as_ptr();
+    // Invalid standard handles keep the program from taking over the
+    // redirected handles of this process; it then uses the pseudoconsole.
+    startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    startup.StartupInfo.hStdInput = INVALID_HANDLE_VALUE;
+    startup.StartupInfo.hStdOutput = INVALID_HANDLE_VALUE;
+    startup.StartupInfo.hStdError = INVALID_HANDLE_VALUE;
     let flags =
         CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT | priority;
     // SAFETY: `PROCESS_INFORMATION` is a plain structure written by the call.

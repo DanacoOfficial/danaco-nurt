@@ -6,7 +6,7 @@
 // Responsibility:   The builtins `test` and `[`.
 // Dependencies:     set, shell, testexpr
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The builtins `test` and `[`.
@@ -89,18 +89,52 @@ impl Evaluator<'_> {
             return Ok(value);
         }
         if self.remaining() >= 3 && self.is_binary(1) {
-            let operator = self.tokens[self.pos + 1].clone();
-            let right = self.tokens[self.pos + 2].clone();
+            let operator = self.peek(1).map(str::to_owned).unwrap_or_default();
+            let right = self.peek(2).map(str::to_owned).unwrap_or_default();
             self.pos += 3;
             return self.binary(&token, &operator, &right);
         }
         if UNARY_OPERATORS.contains(&token.as_str()) && self.remaining() >= 2 {
-            let argument = self.tokens[self.pos + 1].clone();
+            let argument = self.peek(1).map(str::to_owned).unwrap_or_default();
             self.pos += 2;
             return self.unary(&token, &argument);
         }
         self.pos += 1;
         Ok(!token.is_empty())
+    }
+
+    /// Evaluates exactly two arguments by the rules of bash: a leading `!`
+    /// negates the second argument, otherwise the first must be a unary operator.
+    fn two_arguments(&mut self, first: &str, second: &str) -> TestResult {
+        if first == "!" {
+            return Ok(second.is_empty());
+        }
+        if UNARY_OPERATORS.contains(&first) {
+            return self.unary(first, second);
+        }
+        Err(format!("{first}: unary operator expected"))
+    }
+
+    /// Evaluates exactly three arguments by the rules of bash: a binary
+    /// operator in the middle wins, then `-a` and `-o` join two strings, then a
+    /// leading `!` or a pair of parentheses.
+    fn three_arguments(&mut self, first: &str, second: &str, third: &str) -> TestResult {
+        if BINARY_OPERATORS.contains(&second) {
+            return self.binary(first, second, third);
+        }
+        if second == "-a" {
+            return Ok(!first.is_empty() && !third.is_empty());
+        }
+        if second == "-o" {
+            return Ok(!first.is_empty() || !third.is_empty());
+        }
+        if first == "!" {
+            return self.two_arguments(second, third).map(|value| !value);
+        }
+        if first == "(" && third == ")" {
+            return Ok(!second.is_empty());
+        }
+        Err(format!("{second}: binary operator expected"))
     }
 
     fn unary(&mut self, operator: &str, argument: &str) -> TestResult {
@@ -128,10 +162,8 @@ impl Evaluator<'_> {
             ">" => left > right,
             "-nt" | "-ot" | "-ef" => file_compare(operator, left, right).unwrap_or(false),
             _ => {
-                let a = parse_integer(left)
-                    .ok_or_else(|| format!("{left}: integer expression expected"))?;
-                let b = parse_integer(right)
-                    .ok_or_else(|| format!("{right}: integer expression expected"))?;
+                let a = parse_integer(left).ok_or_else(|| format!("{left}: integer expected"))?;
+                let b = parse_integer(right).ok_or_else(|| format!("{right}: integer expected"))?;
                 compare_numbers(operator, a, b)
                     .ok_or_else(|| format!("{operator}: binary operator expected"))?
             }
@@ -151,6 +183,8 @@ fn evaluate(shell: &mut Shell, name: &str, tokens: &[String]) -> i32 {
     };
     let outcome = match tokens {
         [single] => Ok(!single.is_empty()),
+        [first, second] => evaluator.two_arguments(first, second),
+        [first, second, third] => evaluator.three_arguments(first, second, third),
         _ => evaluator.or().and_then(|value| {
             if evaluator.pos < tokens.len() {
                 Err("too many arguments".to_owned())
@@ -176,8 +210,8 @@ pub(crate) fn test(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
 
 /// The builtin `[`.
 pub(crate) fn bracket(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
-    match args.last() {
-        Some(last) if last == "]" => Ok(evaluate(shell, name, &args[..args.len() - 1])),
+    match args.split_last() {
+        Some((last, init)) if last == "]" => Ok(evaluate(shell, name, init)),
         _ => {
             shell.builtin_error(name, "missing `]'");
             Ok(2)

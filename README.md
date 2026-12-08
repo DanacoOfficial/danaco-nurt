@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Danaco Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <picture>
@@ -19,6 +19,12 @@
 Danaco Nurt is a command shell and language where every change can be undone,
 built for people and AI agents. One tool for Linux, Windows and macOS.
 
+[![Version 0.1.8](https://img.shields.io/badge/version-0.1.8-blue)](https://github.com/DanacoOfficial/danaco-nurt/releases)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![CI status](https://github.com/DanacoOfficial/danaco-nurt/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DanacoOfficial/danaco-nurt/actions/workflows/ci.yml)
+
+Maintainer: Dariusz Naharnowicz ([@DanacoGroup](https://github.com/DanacoGroup))
+
 Website and documentation: [nurt.danaco-group.pl](https://nurt.danaco-group.pl/).
 
 `nurt` (pronounced *NOORT*) is a command shell with its own language for
@@ -27,14 +33,20 @@ processes and the operating system. Programs are pipelines of typed records;
 each program is checked before it runs, and each run is described by a
 structured report of its effects.
 
+<img src="branding/readme/undo.gif" width="720" alt="Terminal recording of nurt 0.1.8: nurt replace changes mode = production to mode = staging in app.conf and reports an operation identifier; nurt history lists the operation; nurt undo with that identifier restores mode = production, which nurt read confirms.">
+
+The recording shows a change to a file, the operation in the history and its
+undo. The script `branding/readme/record-undo-demo.py` runs the commands with
+the `nurt` executable and produces the animation.
+
 ## Status
 
-The current version is 0.1.7; the first release was 0.1.0. The language front
-end, the engine, the command catalog, the undo journal, the command line
+The current version is 0.1.8; the first release was 0.1.0. The language front
+end, the engine, the command catalog, the undo log, the command line
 program, the Model Context Protocol server, the language server, the C
 interface and the interpreters that run batch files, PowerShell scripts,
 Node.js programs and npm packages under the names `cmd`, `pwsh`, `node`, `npm`
-and `npx` are implemented and work together. Release 0.1.7 provides archives
+and `npx` are implemented and work together. Release 0.1.8 provides archives
 for Linux (glibc and musl, x86_64 and aarch64) and Windows (MSVC, x86_64 and
 aarch64); macOS is built from source. The
 release is not stable: the language, the syntax tree, the command catalog, the
@@ -63,7 +75,7 @@ changes of each release are listed in the [changelog](CHANGELOG.md).
   correction.
 - Each run returns a report of its effects in text, JSON or Markdown form; the
   report schema is published in the `spec` directory.
-- File changes are recorded in a journal and can be reviewed and undone.
+- File changes are recorded in a trash and can be reviewed and undone.
 - The engine is a Rust library with a C interface (`libnurt`, `nurt.h`), used
   by the command line program and by the Model Context Protocol server.
 
@@ -78,6 +90,86 @@ find "/home/user/project" glob: "**/*.go"
   |> sort size order: desc
   |> first 20
 ```
+
+## Installation
+
+The commands below are taken from the installation instructions on the website:
+[Installation](https://nurt.danaco-group.pl/docs/guide/installation/) and
+[Platforms and installation](https://nurt.danaco-group.pl/product/platforms/).
+Release 0.1.8 provides archives for Linux and Windows; on macOS, build the
+program from source (see [Building from source](#building-from-source)).
+
+### Linux and macOS
+
+```sh
+curl -fsSL https://nurt.danaco-group.pl/install.sh | sh
+```
+
+The script installs `nurt` into `$HOME/.local/bin` without elevated privileges
+and verifies the SHA-256 checksum of the archive against `checksums.txt`. For a
+system-wide installation run it as root with `--bin-dir /usr/local/bin`.
+
+### Windows
+
+```powershell
+irm https://nurt.danaco-group.pl/install.ps1 | iex
+```
+
+The script installs `nurt.exe` into `%LOCALAPPDATA%\Programs\Nurt\bin` for the
+current user and adds the directory to the user `PATH`; administrator
+privileges are not required. To install for all users, start PowerShell as
+administrator and set the scope before the call:
+
+```powershell
+$env:NURT_SCOPE = 'machine'
+irm https://nurt.danaco-group.pl/install.ps1 | iex
+```
+
+Every release also contains a setup wizard for each Windows architecture,
+`nurt-<version>-<target>-setup.exe`. The parameter `/S` runs it without a
+window.
+
+### Package managers
+
+| System | Command |
+|---|---|
+| Debian, Ubuntu | `apt install nurt` after adding the repository (below) |
+| Fedora, RHEL | `dnf install nurt` |
+| macOS, Linux | `brew install DanacoOfficial/tap/nurt` |
+| Windows | `winget install Danaco.Nurt` |
+| Windows | `scoop install nurt` |
+| Windows | `choco install nurt` |
+
+Add the apt repository before the first `apt install`:
+
+```sh
+sudo install -d /etc/apt/keyrings
+sudo curl -fsSL https://nurt.danaco-group.pl/danaco-nurt.asc -o /etc/apt/keyrings/danaco-nurt.asc
+sudo curl -fsSL https://raw.githubusercontent.com/DanacoOfficial/danaco-nurt/main/packaging/apt-repo/nurt.sources \
+    -o /etc/apt/sources.list.d/nurt.sources
+sudo apt update
+sudo apt install nurt
+```
+
+### Release archives
+
+The [GitHub releases](https://github.com/DanacoOfficial/danaco-nurt/releases)
+contain the archives `nurt-<version>-<target>` (`.tar.gz` for Linux, `.zip` for
+Windows) for the targets `x86_64-unknown-linux-gnu`,
+`aarch64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`,
+`aarch64-unknown-linux-musl`, `x86_64-pc-windows-msvc` and
+`aarch64-pc-windows-msvc`, together with the file `checksums.txt` (SHA-256) and
+its signature `checksums.txt.asc`.
+
+Check the installed program with:
+
+```sh
+nurt --version
+```
+
+The full instructions, including the verification of signatures, the options of
+the installation scripts and the setup wizard, are on the website:
+[nurt.danaco-group.pl/docs/guide/installation/](https://nurt.danaco-group.pl/docs/guide/installation/).
 
 ## Building from source
 
@@ -110,7 +202,7 @@ cargo test --workspace --locked
 | Path | Content |
 |---|---|
 | `crates/` | Rust crates of the engine, the command line program and the libraries |
-| `spec/` | Specification: language, syntax tree, schemas, reports, journal |
+| `spec/` | Specification: language, syntax tree, schemas, reports, trash |
 | `catalog/` | Command catalog (signatures and descriptions of commands) |
 | `docs/` | User and integrator documentation, contribution conventions |
 | `tables/` | Data tables used by the engine and its tests |

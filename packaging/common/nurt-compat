@@ -7,8 +7,10 @@
 # Responsibility:   Registers and unregisters the names of the compatibility interpreters of nurt in the system of a Linux package.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
+
+set -eu
 
 # Registers the names sh, bash, pwsh, powershell, node, npm and npx for the
 # package of nurt.
@@ -33,8 +35,6 @@
 #
 # Environment (for tests): NURT_COMPAT_LIBDIR, NURT_COMPAT_BINDIR,
 # NURT_COMPAT_ALTERNATIVES (name of the alternatives tool, or "none").
-
-set -eu
 
 libdir=${NURT_COMPAT_LIBDIR:-/usr/lib/nurt}
 bindir=${NURT_COMPAT_BINDIR:-/usr/bin}
@@ -61,7 +61,8 @@ register_name() {
     if [ ! -e "$target" ] && [ ! -L "$target" ]; then
         return 0
     fi
-    if [ -L "$link" ] && [ "$(readlink "$link")" = "$target" ]; then
+    substitution_1=$(readlink "$link") || true
+    if [ -L "$link" ] && [ "${substitution_1}" = "$target" ]; then
         return 0
     fi
     managed=0
@@ -92,7 +93,8 @@ unregister_name() {
     if [ -n "$alternatives" ]; then
         "$alternatives" --remove "$name" "$target" >/dev/null 2>&1 || true
     fi
-    if [ -L "$link" ] && [ "$(readlink "$link")" = "$target" ]; then
+    substitution_2=$(readlink "$link") || true
+    if [ -L "$link" ] && [ "${substitution_2}" = "$target" ]; then
         rm -f "$link"
     fi
 }

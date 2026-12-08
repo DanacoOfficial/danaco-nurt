@@ -4,9 +4,9 @@
 //
 // Module:           tests/d2/crash/journal_prior.rs
 // Responsibility:   Journal steps shared by the undo, reclaim and scale corpora.
-// Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_journal
+// Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal steps shared by the undo, reclaim and scale corpora.
@@ -38,9 +38,12 @@ use nurt_contracts::journal::{
 use nurt_crashfs::crash::CrashFs;
 use nurt_crashfs::oracle::{Change, OpOutcome, TreeSnapshot, Violation, check_history};
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints, SeededFailpoints};
-use nurt_journal::layout::{self, BLOBS_DIR, DIR_NAME, JournalLayout, OPS_DIR, REAP_DIR};
-use nurt_journal::rescue::RESCUE_DIR;
-use nurt_journal::store::{EntryCatalog, HeldItem, Journal};
+use nurt_trash::layout::{self, BLOBS_DIR, JournalLayout, OPS_DIR, REAP_DIR};
+
+// Name of the trash directory in the crash tests.
+const DIR_NAME: &str = "nurt.trash";
+use nurt_trash::rescue::RESCUE_DIR;
+use nurt_trash::store::{EntryCatalog, HeldItem, Journal};
 
 use crate::journal::{STATE_DIR, journal, journal_dir};
 use crate::support::volume_root;

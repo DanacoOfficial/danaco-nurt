@@ -6,7 +6,7 @@
 // Responsibility:   Order, implicit conversions and arithmetic of values.
 // Dependencies:     nurt_contracts, proptest
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Order, implicit conversions and arithmetic of values.
@@ -51,9 +51,10 @@ fn assert_code(error: &Error, code: ErrorCode) {
     assert_eq!(error.code, code, "{error}");
 }
 
-fn assert_problem(error: &Error, problem: &str) {
+fn assert_problem(error: &Error, problem: &str) -> bool {
     assert_eq!(error.code, ErrorCode::InvalidValue, "{error}");
     assert_eq!(error.problem.as_deref(), Some(problem), "{error}");
+    true
 }
 
 #[test]
@@ -400,7 +401,7 @@ fn reports_overflow_and_division_by_zero() {
         neg(&duration(i64::MIN)),
     ];
     for result in overflowing {
-        assert_problem(&result.unwrap_err(), "overflow");
+        assert!(assert_problem(&result.unwrap_err(), "overflow"));
     }
     let by_zero = [
         div(&Value::Int(1), &Value::Int(0)),
@@ -412,7 +413,7 @@ fn reports_overflow_and_division_by_zero() {
         div(&duration(1), &duration(0)),
     ];
     for result in by_zero {
-        assert_problem(&result.unwrap_err(), "division_by_zero");
+        assert!(assert_problem(&result.unwrap_err(), "division_by_zero"));
     }
 }
 
@@ -420,8 +421,8 @@ fn reports_overflow_and_division_by_zero() {
 fn rejects_operands_outside_the_arithmetic_rules() {
     let cases = [
         (
-            add(&Value::from("a"), &Value::Int(1)),
-            serde_json::json!(["text"]),
+            add(&Value::from("a"), &Value::List(Vec::new())),
+            serde_json::json!(["text", "int", "number", "bool"]),
         ),
         (
             mul(&size(1), &size(1)),

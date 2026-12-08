@@ -6,7 +6,7 @@
 // Responsibility:   Built-in functions of the expression language.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Built-in functions of the expression language.
@@ -77,6 +77,7 @@ pub const FUNCTIONS: &[&str] = &[
     "to_int",
     "to_number",
     "to_text",
+    "text",
     "format",
     "substring",
     "strip_prefix",
@@ -357,7 +358,7 @@ fn int(args: &Args) -> Result<Value> {
         Value::Null => return Ok(Value::Null),
         Value::Int(int) => Some(*int),
         Value::Number(float) if float.fract() == 0.0 && float.abs() <= MAX_INT as f64 => {
-            Some(*float as i64)
+            Some(num_traits::AsPrimitive::<i64>::as_(*float))
         }
         Value::Number(float) if float.is_finite() => {
             return Err(invalid_argument(
@@ -422,7 +423,7 @@ fn float_to_int(float: f64) -> Result<Value> {
         return Err(overflow("`round`", "int"));
     }
     // The value is a whole number in [-2^63, 2^63), so the conversion is exact.
-    Ok(Value::Int(float as i64))
+    Ok(Value::Int(num_traits::AsPrimitive::<i64>::as_(float)))
 }
 
 /// `min` and `max`: over the arguments, or over the items of a single list

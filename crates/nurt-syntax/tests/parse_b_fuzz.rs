@@ -6,7 +6,7 @@
 // Responsibility:   Deterministic mutation test of the call notation parser (variant B).
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Deterministic mutation test of the call notation parser (variant B).
@@ -19,7 +19,7 @@
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 use std::fs;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
@@ -141,7 +141,7 @@ fn mutate(text: &mut Vec<char>, sequence: &mut Sequence) {
     }
 }
 
-fn check(input: &str) {
+fn check(input: &str) -> bool {
     let outcome = catch_unwind(AssertUnwindSafe(|| {
         parse(input, Variant::B, &ParseOptions::default())
     }));
@@ -154,6 +154,7 @@ fn check(input: &str) {
             .unwrap_or_else(|error| panic!("{input:?}: tree does not decode: {error}"));
         assert_eq!(decoded, document, "{input:?}");
     }
+    true
 }
 
 #[test]
@@ -179,7 +180,7 @@ fn mutated_golden_programs_never_panic() {
 fn every_prefix_of_golden_programs_is_handled() {
     for program in golden_programs() {
         for end in 0..=program.len() {
-            check(&program[..end].iter().collect::<String>());
+            assert!(check(&program[..end].iter().collect::<String>()));
         }
     }
 }

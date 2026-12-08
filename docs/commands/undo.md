@@ -1,7 +1,7 @@
 ---
 command: undo
 group: core
-summary: Undo operations from the journal.
+summary: Undo operations from the log.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -9,10 +9,10 @@ since: 0.1.0
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/undo.md -->
-<!-- Responsibility:   Documents undo. -->
+<!-- Responsibility:   Reference of the `undo` command: undo operations from the log. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # undo
@@ -26,7 +26,7 @@ undo [<id>] [name: value]...
 ## Description
 
 `undo` restores the state that preceded one or more operations recorded in
-the journal. It repairs a mistake; it does not replace checking the result of
+the trash. It repairs a mistake; it does not replace checking the result of
 an operation before relying on it.
 
 Exactly one form selects the operations:
@@ -52,7 +52,7 @@ another session, which is listed in `skipped`; `all_sessions` does not apply to
 them. `since` names the point by an operation number or by the name of a mark
 set with `session.mark`; the operations after the mark are the task. A
 time in `since` applies only with `file`. The undo is one operation of the
-journal, so `redo` brings the whole session or task back; the first line of the
+trash, so `redo` brings the whole session or task back; the first line of the
 text gives the number of the entry and the call (`OK undo · 1 file · 3b freed ·
 redo 22240`), and gives no `redo` when the undo left items that it could not
 restore. A call without a
@@ -64,7 +64,7 @@ list every effect of the undo and change nothing: the files that return to an
 earlier state with the state each returns to (`changes`), the items that cannot
 be restored with the operation and the reason (`irreversible`, released for
 space or never kept), the differences between the current state and the
-journal, which an undo with `on_conflict: report` would fail with, the
+trash, which an undo with `on_conflict: report` would fail with, the
 operations of other sessions that stay as they are and the operations of the
 range that expired. The result record counts them in `summary` and lists them in
 `after`: `sources`, `conflicts`, `unavailable`, `skipped` and `expired`. A
@@ -79,7 +79,7 @@ A call written `undo op: N` or `undo operation: N` is corrected to `undo id: N`
 (rule L06) and runs; the correction is listed in the result.
 
 Before anything is written, every item of the whole selection is compared
-with the state the journal recorded after the operation: content hash, kind,
+with the state the trash recorded after the operation: content hash, kind,
 size and permission bits, absence of deleted entries, the content preserved
 for overwritten and deleted files, and later operations that changed the same
 items. A difference changes nothing and consumes no operation number;
@@ -87,12 +87,12 @@ items. A difference changes nothing and consumes no operation number;
 
 | `on_conflict` | Behaviour |
 |---|---|
-| `report` | fails with `E_JOURNAL_CONFLICT` listing every difference; fails with `E_JOURNAL_PARTIAL` when an operation has items released for space |
-| `force` | undoes anyway; the current content of every item is kept in the new journal entry; differences are listed in `forced`; released items are skipped as with `partial`. A text file that changed after the operation gets only the changes of the operation undone: the lines the operation changed return to their previous text and every later change stays (three-way merge of the content before the operation, the content after it and the content now). When a later change touches a line the operation changed, or the file is binary or its content after the operation was not kept (files over 64 KiB and entries written before 0.1.5), the undo fails with `E_JOURNAL_CONFLICT`, lists the lines in `overlaps` and changes nothing |
+| `report` | fails with `E_LOG_CONFLICT` listing every difference; fails with `E_LOG_PARTIAL` when an operation has items released for space |
+| `force` | undoes anyway; the current content of every item is kept in the new trash entry; differences are listed in `forced`; released items are skipped as with `partial`. A text file that changed after the operation gets only the changes of the operation undone: the lines the operation changed return to their previous text and every later change stays (three-way merge of the content before the operation, the content after it and the content now). When a later change touches a line the operation changed, or the file is binary or its content after the operation was not kept (files over 64 KiB and entries written before 0.1.5), the undo fails with `E_LOG_CONFLICT`, lists the lines in `overlaps` and changes nothing |
 | `restore` | as `force`, but restores the whole file to its state before the operation, so the later changes of the file are removed; the plan and the preview warn with `restores the whole file; removes later changes: N lines` |
-| `include_later` | also undoes, latest first, the later operations that changed the same items, and the later operations of those, until no later change remains; fails with `E_JOURNAL_EXPIRED` when one of them expired; with `to` it behaves as `report`, since a range is already undone latest first |
+| `include_later` | also undoes, latest first, the later operations that changed the same items, and the later operations of those, until no later change remains; fails with `E_TRASH_EXPIRED` when one of them expired; with `to` it behaves as `report`, since a range is already undone latest first |
 | `partial` | undoes the remaining items of operations with items released for space and lists the released items in `unavailable`; differences are reported as with `report` |
-| `abort` | fails with `E_JOURNAL_CONFLICT` reporting only the number of differences, or with `E_JOURNAL_PARTIAL` |
+| `abort` | fails with `E_LOG_CONFLICT` reporting only the number of differences, or with `E_LOG_PARTIAL` |
 
 An operation is in the state `partial` when some of its items were released
 to free disk space or were undone individually with `file` or `paths`; the
@@ -128,7 +128,7 @@ restore; the other forms are previewed without items.
 
 | Property | Value |
 |---|---|
-| Category | `journal` |
+| Category | `log` |
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
@@ -189,20 +189,20 @@ undo session: true preview: true
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_JOURNAL_NOOP` | the operation does not exist, is already undone or still in progress, a path is not an item of the operation, or nothing is left to undo | list operations with `history` |
+| `E_LOG_NOOP` | the operation does not exist, is already undone or still in progress, a path is not an item of the operation, or nothing is left to undo | list operations with `history` |
 | `E_INVALID_VALUE` | the arguments mix forms: more than one of `id`, `to`, `file` and `session`, `since` as a time without `file`, `paths` without `id`, an empty `paths`, or `all_sessions` without `to`; or the call of a session form has no session | use one form of the synopsis and set the request option `session` |
 | `E_NOT_FOUND` | `since` names a mark that the session does not have | list the marks with `session.mark` |
-| `E_JOURNAL_EXPIRED` | an operation of the selection expired; nothing changed; `expired` lists them | select later operations |
-| `E_JOURNAL_CONFLICT` | items changed after the operation; nothing changed; `conflicts` lists every difference. With `on_conflict: force`, `overlaps` lists the files with later changes that touch the changes of the operation (the lines of the current file in `lines`) or that cannot be merged (`reason`: `overlap`, `not_text`, `content_not_kept`, `several_operations`) | use one of the programs in `fix`, or `on_conflict: force`, `restore` or `include_later` |
-| `E_JOURNAL_PARTIAL` | items of the operation were released for space; nothing changed | `on_conflict: partial` |
-| `E_JOURNAL_CORRUPT` | an operation failed its integrity check; its data is kept for salvage | `nurt journal salvage` |
-| `E_UNSUPPORTED` | an item cannot be restored by the journal (a rename across volumes or over an existing entry); nothing changed | restore the item from the data listed by `history N details: true`, or undo the other items with `paths` |
+| `E_TRASH_EXPIRED` | an operation of the selection expired; nothing changed; `expired` lists them | select later operations |
+| `E_LOG_CONFLICT` | items changed after the operation; nothing changed; `conflicts` lists every difference. With `on_conflict: force`, `overlaps` lists the files with later changes that touch the changes of the operation (the lines of the current file in `lines`) or that cannot be merged (`reason`: `overlap`, `not_text`, `content_not_kept`, `several_operations`) | use one of the programs in `fix`, or `on_conflict: force`, `restore` or `include_later` |
+| `E_LOG_PARTIAL` | items of the operation were released for space; nothing changed | `on_conflict: partial` |
+| `E_TRASH_CORRUPT` | an operation failed its integrity check; its data is kept for salvage | `nurt trash salvage` |
+| `E_UNSUPPORTED` | an item cannot be restored from the trash (its previous state was not kept, or it is a rename of a provider key); nothing changed | restore the item from the data listed by `history N details: true`, or undo the other items with `paths` |
 | `E_STALE` | an item changed while the undo ran; the undo was rolled back | repeat the undo |
 | `E_ROLLBACK_FAILED` | an undo that failed could not restore every item; `failed` lists them | restore the listed paths |
 
 ## Related
 
-`redo`, `history`, `session.mark`, `session.changes`, `journal.pin`, `journal.status`, `help skill: "journal"`.
+`redo`, `history`, `session.mark`, `session.changes`, `trash.pin`, `log.status`, `help skill: "trash"`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

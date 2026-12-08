@@ -6,7 +6,7 @@
 // Responsibility:   Node by node checks of the surface tree and the bound tree: the JSON form of every expression kind, rejected members, spans and the hash form.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Node by node checks of the surface tree and the bound tree: the JSON form
@@ -182,9 +182,23 @@ fn every_expression_kind_has_its_json_form() {
                     v: 3_600_000,
                     span: None,
                 }],
+                names: Vec::new(),
                 span: None,
             },
             json!({"t": "call", "fn": "ago", "args": [{"t": "dur", "v": 3_600_000}]}),
+        ),
+        (
+            Expr::Call {
+                function: "scale".to_owned(),
+                args: vec![int(3), int(2)],
+                names: vec!["factor".to_owned()],
+                span: None,
+            },
+            json!({
+                "t": "call", "fn": "scale",
+                "args": [{"t": "int", "v": 3}, {"t": "int", "v": 2}],
+                "names": ["factor"]
+            }),
         ),
         (
             Expr::Field {

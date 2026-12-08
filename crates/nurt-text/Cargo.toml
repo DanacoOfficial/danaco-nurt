@@ -26,11 +26,9 @@ workspace = true
 
 [dependencies]
 nurt-contracts = { workspace = true }
-nurt-types = { workspace = true }
 encoding_rs = { workspace = true }
 chardetng = { workspace = true }
 oem_cp = { workspace = true }
-codepage = { workspace = true }
 regex = { workspace = true }
 fancy-regex = { workspace = true }
 grep-searcher = { workspace = true }
@@ -44,8 +42,7 @@ sha1 = { workspace = true }
 md-5 = { workspace = true }
 blake3 = { workspace = true }
 crc32fast = { workspace = true }
-unicode-normalization = { workspace = true }
-unicode-width = { workspace = true }
+num-traits = { workspace = true }
 
 [dev-dependencies]
 proptest = { workspace = true }

@@ -7,7 +7,7 @@
 # Responsibility:   Scenarios of the acceptance check of nurt as the login shell of an account, run on a clean Debian 13 machine.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Scenarios M4 of the acceptance check of nurt as the login shell of an
@@ -23,7 +23,7 @@
 # script needs a key of root in /root/.ssh/id_ed25519 (it is created when
 # missing) and starts `sshd` when nothing listens on port 22.
 
-set -u
+set -eu
 
 account=${1:-nurttest}
 shell=/usr/bin/nurt

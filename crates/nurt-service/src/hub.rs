@@ -6,7 +6,7 @@
 // Responsibility:   Connections of the control channel and delivery of module events.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connections of the control channel and delivery of module events.
@@ -177,7 +177,7 @@ mod tests {
 
     impl Write for Gated {
         fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
-            let _ = self.0.recv();
+            self.0.recv().ok();
             Ok(buffer.len())
         }
 

@@ -7,7 +7,7 @@
 # Responsibility:   Builds the Debian packages nurt, libnurt1 and libnurt-dev from a release archive of the glibc Linux target.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Builds the Debian packages nurt, libnurt1 and libnurt-dev from a release
@@ -56,11 +56,11 @@ lib_artifact=
 while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || usage
     case $1 in
-        --artifact) artifact=$2 ;;
-        --lib-artifact) lib_artifact=$2 ;;
-        --version) version=$2 ;;
-        --arch) arch=$2 ;;
-        --output) output=$2 ;;
+        --artifact) artifact="$2" ;;
+        --lib-artifact) lib_artifact="$2" ;;
+        --version) version="$2" ;;
+        --arch) arch="$2" ;;
+        --output) output="$2" ;;
         *) usage ;;
     esac
     shift 2
@@ -77,7 +77,7 @@ esac
 
 case $version in
     *-*) deb_version=$(printf '%s' "$version" | sed 's/-/~/') ;;
-    *) deb_version=$version ;;
+    *) deb_version="$version" ;;
 esac
 
 work=$(mktemp -d)
@@ -97,7 +97,8 @@ unpack() {
     tar -xzf "$source_path" -C "$work/$slot"
     unpacked=$work/$slot
     entries=$(ls -A "$unpacked")
-    if [ "$(printf '%s\n' "$entries" | wc -l)" -eq 1 ] && [ -d "$unpacked/$entries" ]; then
+    substitution_1=$(printf '%s\n' "$entries" | wc -l) || true
+    if [ "${substitution_1}" -eq 1 ] && [ -d "$unpacked/$entries" ]; then
         unpacked=$unpacked/$entries
     fi
     printf '%s\n' "$unpacked"

@@ -6,7 +6,7 @@
 // Responsibility:   Process-level crash runner.
 // Dependencies:     nurt_fs, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process-level crash runner.
@@ -183,9 +183,9 @@ fn wait_for_marker(child: &mut Child, timeout: Duration) -> io::Result<()> {
     thread::spawn(move || {
         let found = find_marker(&mut stdout);
         let ready = found.is_ok();
-        let _ = sender.send(found);
+        sender.send(found).ok();
         if ready {
-            let _ = io::copy(&mut stdout, &mut io::sink());
+            io::copy(&mut stdout, &mut io::sink()).ok();
         }
     });
     match receiver.recv_timeout(timeout) {
@@ -216,7 +216,7 @@ fn find_marker(stdout: &mut impl Read) -> io::Result<()> {
             Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
             Err(err) => return Err(err),
         };
-        window.extend_from_slice(&chunk[..read]);
+        window.extend_from_slice(chunk.get(..read).unwrap_or_default());
         if window
             .windows(READY_MARKER.len())
             .any(|part| part == READY_MARKER)

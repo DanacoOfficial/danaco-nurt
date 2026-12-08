@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/internal/rpc/conn_test.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package rpc
@@ -218,7 +218,10 @@ func TestCallReturnsContextErrorAndIgnoresLateResponse(t *testing.T) {
 }
 
 func TestSendLimitRejectsLargeRequest(t *testing.T) {
-	c, _ := newPair(t, nil)
+	c, p := newPair(t, nil)
+	if p == nil {
+		t.Fatal("newPair returned no peer")
+	}
 	c.SetSendLimit(32)
 	_, err := c.Call(context.Background(), "run", map[string]string{"program": "a long program text that exceeds the limit"})
 	if !errors.Is(err, ErrMessageTooLarge) {

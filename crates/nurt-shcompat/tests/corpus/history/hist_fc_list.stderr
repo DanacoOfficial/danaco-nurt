@@ -1,0 +1,15 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ echo a
+bash-5.3$ echo b
+bash-5.3$ echo c
+bash-5.3$ fc -l
+bash-5.3$ fc -ln
+bash-5.3$ fc -lr
+bash-5.3$ fc -l 1 2
+bash-5.3$ fc -l 2
+bash-5.3$ fc -l -2
+bash-5.3$ fc -l -3 -2
+bash-5.3$ fc -l echo
+bash-5.3$ fc -l 3 1
+bash-5.3$ exit

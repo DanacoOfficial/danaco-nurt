@@ -1,0 +1,4 @@
+declare -x E1="a"
+declare -x E2
+declare -x E2
+0

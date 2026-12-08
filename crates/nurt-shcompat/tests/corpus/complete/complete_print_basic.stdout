@@ -1,0 +1,2 @@
+complete -W 'a b c' foo
+st=0

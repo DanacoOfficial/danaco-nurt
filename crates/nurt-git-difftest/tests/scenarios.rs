@@ -6,7 +6,7 @@
 // Responsibility:   Runs the differential scenarios below `scenarios/`.
 // Dependencies:     nurt_contracts, nurt_git, nurt_git_ops
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runs the differential scenarios below `scenarios/`.
@@ -123,7 +123,7 @@ fn main() -> ExitCode {
     let (scenarios, errors) = match load_all(&root) {
         Ok(loaded) => loaded,
         Err(error) => {
-            let _ = writeln!(out, "cannot list scenarios: {error}");
+            writeln!(out, "cannot list scenarios: {error}").ok();
             return ExitCode::FAILURE;
         }
     };
@@ -135,7 +135,7 @@ fn main() -> ExitCode {
     let catalog = match Catalog::git() {
         Ok(catalog) => catalog,
         Err(error) => {
-            let _ = writeln!(out, "{error}");
+            writeln!(out, "{error}").ok();
             return ExitCode::FAILURE;
         }
     };
@@ -151,47 +151,50 @@ fn main() -> ExitCode {
     }
     if args.list {
         for scenario in &selected {
-            let _ = writeln!(out, "{}: test", scenario.id);
+            writeln!(out, "{}: test", scenario.id).ok();
         }
         return ExitCode::SUCCESS;
     }
     let git = match GitProgram::locate() {
         Availability::Ready(git) => git,
         Availability::Missing => {
-            let _ = writeln!(
+            writeln!(
                 out,
                 "skipping {} differential scenarios: git is not on the search path",
                 selected.len()
-            );
+            )
+            .ok();
             return report_without_git(&mut out, &invalid, args.require_git);
         }
         Availability::TooOld(version) => {
-            let _ = writeln!(
+            writeln!(
                 out,
                 "skipping {} differential scenarios: git {version} is older than {MINIMUM_VERSION}",
                 selected.len()
-            );
+            )
+            .ok();
             return report_without_git(&mut out, &invalid, args.require_git);
         }
     };
     let table = match commands() {
         Ok(table) => table,
         Err(error) => {
-            let _ = writeln!(out, "cannot register the stage implementations: {error}");
+            writeln!(out, "cannot register the stage implementations: {error}").ok();
             return ExitCode::FAILURE;
         }
     };
-    let _ = writeln!(
+    writeln!(
         out,
         "running {} differential scenarios with git {}; nurt side: {}",
         selected.len(),
         git.version(),
         table.names().collect::<Vec<_>>().join(", ")
-    );
+    )
+    .ok();
     let runner = match Runner::new(git, table, args.options) {
         Ok(runner) => runner,
         Err(error) => {
-            let _ = writeln!(out, "{error}");
+            writeln!(out, "{error}").ok();
             return ExitCode::FAILURE;
         }
     };
@@ -210,11 +213,12 @@ fn report_without_git(
     require_git: bool,
 ) -> ExitCode {
     if require_git {
-        let _ = writeln!(
+        writeln!(
             out,
             "no supported git program is available and the run requires one \
              (--require-git or {REQUIRE_GIT_VARIABLE}=1)"
-        );
+        )
+        .ok();
         let _ = report(out, &[], invalid);
         return ExitCode::FAILURE;
     }
@@ -227,7 +231,7 @@ fn report(
     invalid: &[String],
 ) -> ExitCode {
     let summary = Summary { outcomes, invalid };
-    let _ = write!(out, "{summary}");
+    write!(out, "{summary}").ok();
     if summary.success() {
         ExitCode::SUCCESS
     } else {

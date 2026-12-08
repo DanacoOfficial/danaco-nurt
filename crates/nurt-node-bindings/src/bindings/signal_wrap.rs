@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('signal_wrap') binding: the Signal handle that process.on('SIGxxx') uses.
 // Dependencies:     nurt_js, crate::environment, crate::errors, crate::loop_api, crate::uv
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `signal_wrap` binding.
@@ -70,7 +70,7 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
     let start = native_fn(move |scope: &mut dyn Scope, call: &CallInfo<'_>| {
         let record = state(scope, call.this)?;
         let number = call.arg(scope, 0);
-        let signum = scope.to_number(number)? as i32;
+        let signum = num_traits::AsPrimitive::<i32>::as_(scope.to_number(number)?);
         release(scope, &start_loop, &record);
         let object = scope.persist(call.this, 1)?;
         let callback: SignalCallback = Rc::new(move |scope: &mut dyn Scope, signum: i32| {

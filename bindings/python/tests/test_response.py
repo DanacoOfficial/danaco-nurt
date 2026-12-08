@@ -6,7 +6,7 @@
 # Responsibility:   Script test_response.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Access to the members of a response."""
@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import unittest
 
-import support  # noqa: F401  (puts the package on the import path)
+import binding_support as support  # noqa: F401  (puts the package on the import path)
 
 from nurt._response import Response
 

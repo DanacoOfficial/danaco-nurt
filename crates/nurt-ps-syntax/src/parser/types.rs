@@ -6,7 +6,7 @@
 // Responsibility:   Type names, attributes, parameters, classes, enums and using statements of the PowerShell parser.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Type names, attributes, parameter lists, `class` and `enum` definitions
@@ -164,7 +164,7 @@ impl<'a> Parser<'a> {
         if self.peek_kind(Mode::Expression) == TokenKind::LParen {
             self.bump(Mode::Expression);
             let (positional_arguments, named_arguments) = self.parse_attribute_arguments();
-            self.expect(
+            self.expect_token(
                 Mode::Expression,
                 TokenKind::RBracket,
                 "EndSquareBracketExpectedAtEndOfAttribute",
@@ -177,7 +177,7 @@ impl<'a> Parser<'a> {
                 named_arguments,
             }));
         }
-        self.expect(
+        self.expect_token(
             Mode::Expression,
             TokenKind::RBracket,
             "EndSquareBracketExpectedAtEndOfType",
@@ -251,7 +251,7 @@ impl<'a> Parser<'a> {
             }
         }
         self.no_comma = saved_comma;
-        self.expect(
+        self.expect_token(
             Mode::Expression,
             TokenKind::RParen,
             "MissingEndParenthesisInAttribute",
@@ -514,7 +514,7 @@ impl<'a> Parser<'a> {
             } else {
                 self.parse_class_members(&name, &mut members);
             }
-            self.expect(
+            self.expect_token(
                 Mode::Expression,
                 TokenKind::RCurly,
                 "MissingEndCurlyBrace",
@@ -701,7 +701,7 @@ impl<'a> Parser<'a> {
         let saved = std::mem::replace(&mut self.no_comma, false);
         let parameters = self.parse_parameters();
         self.skip_newlines();
-        self.expect(
+        self.expect_token(
             Mode::Expression,
             TokenKind::RParen,
             "MissingEndParenthesisInMethodDeclaration",
@@ -750,7 +750,7 @@ impl<'a> Parser<'a> {
         self.bump(Mode::Expression);
         let saved = std::mem::replace(&mut self.no_comma, false);
         let mut body = self.parse_script_block(false, TokenKind::RCurly);
-        self.expect(
+        self.expect_token(
             Mode::Expression,
             TokenKind::RCurly,
             "MissingEndCurlyBrace",

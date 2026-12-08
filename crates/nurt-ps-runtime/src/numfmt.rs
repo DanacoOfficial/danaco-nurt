@@ -6,7 +6,7 @@
 // Responsibility:   .NET compatible text of numbers, dates and time spans.
 // Dependencies:     rust_decimal
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! .NET compatible text of numbers, dates and time spans.
@@ -77,7 +77,7 @@ fn layout_digits(negative: bool, digits: &str, exponent: i32, high: i32) -> Stri
         text.push(if exponent < 0 { '-' } else { '+' });
         text.push_str(&format!("{:02}", exponent.abs()));
     } else if exponent >= 0 {
-        let integer_length = exponent as usize + 1;
+        let integer_length = num_traits::AsPrimitive::<usize>::as_(exponent) + 1;
         if digits.len() <= integer_length {
             text.push_str(digits);
             for _ in digits.len()..integer_length {
@@ -199,16 +199,22 @@ impl Dec {
         }
         let mut digits: Vec<u8> = self.int.bytes().collect();
         digits.extend(self.frac.bytes().take(places));
-        let round_up = self.frac.as_bytes()[places] >= b'5';
+        let round_up = self
+            .frac
+            .as_bytes()
+            .get(places)
+            .is_some_and(|digit| *digit >= b'5');
         let mut carry = round_up;
         let mut index = digits.len();
         while carry && index > 0 {
             index -= 1;
-            if digits[index] == b'9' {
-                digits[index] = b'0';
-            } else {
-                digits[index] += 1;
-                carry = false;
+            if let Some(digit) = digits.get_mut(index) {
+                if *digit == b'9' {
+                    *digit = b'0';
+                } else {
+                    *digit += 1;
+                    carry = false;
+                }
             }
         }
         if carry {
@@ -217,23 +223,23 @@ impl Dec {
         let split = digits.len() - places;
         Dec {
             negative: self.negative,
-            int: String::from_utf8_lossy(&digits[..split]).into_owned(),
-            frac: String::from_utf8_lossy(&digits[split..]).into_owned(),
+            int: String::from_utf8_lossy(digits.get(..split).unwrap_or_default()).into_owned(),
+            frac: String::from_utf8_lossy(digits.get(split..).unwrap_or_default()).into_owned(),
         }
     }
 
     /// Multiplies by ten to the `places`.
     pub(crate) fn shifted(&self, places: i32) -> Dec {
         let mut all = format!("{}{}", self.int, self.frac);
-        let mut point = self.int.len() as i32 + places;
+        let mut point = num_traits::AsPrimitive::<i32>::as_(self.int.len()) + places;
         while point < 0 {
             all.insert(0, '0');
             point += 1;
         }
-        while point as usize > all.len() {
+        while num_traits::AsPrimitive::<usize>::as_(point) > all.len() {
             all.push('0');
         }
-        let (int, frac) = all.split_at(point as usize);
+        let (int, frac) = all.split_at(num_traits::AsPrimitive::<usize>::as_(point));
         let trimmed = int.trim_start_matches('0');
         Dec {
             negative: self.negative,
@@ -295,7 +301,7 @@ impl Num {
     fn default_text(self) -> String {
         match self {
             Num::Int(value, _, _) => value.to_string(),
-            Num::Float(value, true) => single_to_string(value as f32),
+            Num::Float(value, true) => single_to_string(num_traits::AsPrimitive::<f32>::as_(value)),
             Num::Float(value, false) => double_to_string(value),
             Num::Dec(value) => value.to_string(),
         }
@@ -351,7 +357,12 @@ fn general_text(number: Num, precision: usize, upper: bool) -> String {
     while digits.len() > 1 && digits.ends_with('0') {
         digits.pop();
     }
-    let text = layout_digits(negative, &digits, exponent, precision as i32);
+    let text = layout_digits(
+        negative,
+        &digits,
+        exponent,
+        num_traits::AsPrimitive::<i32>::as_(precision),
+    );
     if upper { text } else { text.replace('E', "e") }
 }
 
@@ -403,7 +414,7 @@ pub(crate) fn format_number(spec: &str, number: Num) -> Result<String, String> {
             } else {
                 (1u128 << bits) - 1
             };
-            let masked = (value as u128) & mask;
+            let masked = num_traits::AsPrimitive::<u128>::as_(value) & mask;
             let mut text = if letter == 'X' {
                 format!("{masked:X}")
             } else {
@@ -478,13 +489,13 @@ fn parse_custom_section(section: &str) -> CustomSection {
     // Tokens are stored as characters; a literal is kept as `\u{1}` followed
     // by the literal character so that digit placeholders stay unambiguous.
     while index < chars.len() {
-        let c = chars[index];
+        let c = char_at(&chars, index);
         let target_is_fraction = parsed.has_point;
         match c {
             '\'' | '"' => {
                 index += 1;
-                while index < chars.len() && chars[index] != c {
-                    let literal = chars[index];
+                while index < chars.len() && char_at(&chars, index) != c {
+                    let literal = char_at(&chars, index);
                     if target_is_fraction {
                         parsed.fraction.push('\u{1}');
                         parsed.fraction.push(literal);
@@ -498,7 +509,7 @@ fn parse_custom_section(section: &str) -> CustomSection {
             '\\' => {
                 index += 1;
                 if index < chars.len() {
-                    let literal = chars[index];
+                    let literal = char_at(&chars, index);
                     if target_is_fraction {
                         parsed.fraction.push('\u{1}');
                         parsed.fraction.push(literal);
@@ -511,7 +522,9 @@ fn parse_custom_section(section: &str) -> CustomSection {
             '.' if !parsed.has_point => parsed.has_point = true,
             ',' if !parsed.has_point => {
                 let digits_before = parsed.integer.iter().any(|t| *t == '0' || *t == '#');
-                let next_is_digit = chars[index + 1..]
+                let next_is_digit = chars
+                    .get(index + 1..)
+                    .unwrap_or_default()
                     .iter()
                     .find(|n| **n != ',')
                     .is_some_and(|n| *n == '0' || *n == '#');
@@ -597,7 +610,8 @@ fn format_custom_number(spec: &str, number: Num) -> Result<String, String> {
     } else {
         (0, negative)
     };
-    let section = parse_custom_section(&sections[section_index]);
+    let section =
+        parse_custom_section(sections.get(section_index).map_or("", |text| text.as_ref()));
     let mut value = dec.clone();
     value.negative = false;
     value = value.shifted(section.percent * 2 - section.scale_thousands * 3);
@@ -617,11 +631,11 @@ fn format_custom_number(spec: &str, number: Num) -> Result<String, String> {
     let mut tokens: Vec<(bool, char)> = Vec::new();
     let mut index = 0;
     while index < section.integer.len() {
-        if section.integer[index] == '\u{1}' && index + 1 < section.integer.len() {
-            tokens.push((true, section.integer[index + 1]));
+        if char_at(&section.integer, index) == '\u{1}' && index + 1 < section.integer.len() {
+            tokens.push((true, char_at(&section.integer, index + 1)));
             index += 2;
         } else {
-            tokens.push((false, section.integer[index]));
+            tokens.push((false, char_at(&section.integer, index)));
             index += 1;
         }
     }
@@ -667,9 +681,9 @@ fn format_custom_number(spec: &str, number: Num) -> Result<String, String> {
         let mut fraction_digits = rounded.frac.chars();
         let mut index = 0;
         while index < section.fraction.len() {
-            let c = section.fraction[index];
+            let c = char_at(&section.fraction, index);
             if c == '\u{1}' && index + 1 < section.fraction.len() {
-                pieces.push((section.fraction[index + 1], None));
+                pieces.push((char_at(&section.fraction, index + 1), None));
                 index += 2;
                 continue;
             }
@@ -725,10 +739,10 @@ fn civil_from_days(days_since_unix: i64) -> (i32, u32, u32) {
     let year = yoe + era * 400;
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
     let mp = (5 * doy + 2) / 153;
-    let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    let day = num_traits::AsPrimitive::<u32>::as_(doy - (153 * mp + 2) / 5 + 1);
+    let month = num_traits::AsPrimitive::<u32>::as_(if mp < 10 { mp + 3 } else { mp - 9 });
     let year = if month <= 2 { year + 1 } else { year };
-    (year as i32, month, day)
+    (num_traits::AsPrimitive::<i32>::as_(year), month, day)
 }
 
 fn days_from_civil(year: i32, month: u32, day: u32) -> i64 {
@@ -773,12 +787,12 @@ pub(crate) fn civil_from_ticks(ticks: i64) -> Civil {
         year,
         month,
         day,
-        hour: (seconds / 3600) as u32,
-        minute: ((seconds / 60) % 60) as u32,
-        second: (seconds % 60) as u32,
-        sub_ticks: (in_day % TICKS_PER_SECOND) as u32,
-        weekday: ((days + 1).rem_euclid(7)) as u32,
-        day_of_year: (days - jan_first + 1) as u32,
+        hour: num_traits::AsPrimitive::<u32>::as_(seconds / 3600),
+        minute: num_traits::AsPrimitive::<u32>::as_((seconds / 60) % 60),
+        second: num_traits::AsPrimitive::<u32>::as_(seconds % 60),
+        sub_ticks: num_traits::AsPrimitive::<u32>::as_(in_day % TICKS_PER_SECOND),
+        weekday: num_traits::AsPrimitive::<u32>::as_((days + 1).rem_euclid(7)),
+        day_of_year: num_traits::AsPrimitive::<u32>::as_(days - jan_first + 1),
     }
 }
 
@@ -799,7 +813,7 @@ pub(crate) fn ticks_from_civil(
         || hour > 23
         || minute > 59
         || second > 59
-        || sub_ticks >= TICKS_PER_SECOND as u32
+        || sub_ticks >= num_traits::AsPrimitive::<u32>::as_(TICKS_PER_SECOND)
     {
         return None;
     }
@@ -808,14 +822,25 @@ pub(crate) fn ticks_from_civil(
     Some(days * TICKS_PER_DAY + seconds * TICKS_PER_SECOND + i64::from(sub_ticks))
 }
 
+/// Character of `chars` at `index`, or NUL when `index` is out of range.
+fn char_at(chars: &[char], index: usize) -> char {
+    chars.get(index).copied().unwrap_or_default()
+}
+
 /// Name of month `month` (1-12).
 pub(crate) fn month_name(month: u32) -> &'static str {
-    MONTH_NAMES[(month.clamp(1, 12) - 1) as usize]
+    MONTH_NAMES
+        .get((month.clamp(1, 12) - 1) as usize)
+        .copied()
+        .unwrap_or_default()
 }
 
 /// Name of weekday `weekday` (0 is Sunday).
 pub(crate) fn day_name(weekday: u32) -> &'static str {
-    DAY_NAMES[(weekday % 7) as usize]
+    DAY_NAMES
+        .get((weekday % 7) as usize)
+        .copied()
+        .unwrap_or_default()
 }
 
 fn standard_date_pattern(letter: char) -> Option<&'static str> {
@@ -870,9 +895,9 @@ pub(crate) fn format_datetime(
     let mut text = String::new();
     let mut index = 0;
     while index < chars.len() {
-        let c = chars[index];
+        let c = char_at(&chars, index);
         let mut run = 1;
-        while index + run < chars.len() && chars[index + run] == c {
+        while index + run < chars.len() && char_at(&chars, index + run) == c {
             run += 1;
         }
         match c {
@@ -995,8 +1020,8 @@ pub(crate) fn format_datetime(
             }
             '\'' | '"' => {
                 index += 1;
-                while index < chars.len() && chars[index] != c {
-                    text.push(chars[index]);
+                while index < chars.len() && char_at(&chars, index) != c {
+                    text.push(char_at(&chars, index));
                     index += 1;
                 }
                 index += 1;
@@ -1004,7 +1029,7 @@ pub(crate) fn format_datetime(
             '\\' => {
                 index += 1;
                 if index < chars.len() {
-                    text.push(chars[index]);
+                    text.push(char_at(&chars, index));
                     index += 1;
                 }
             }
@@ -1104,9 +1129,9 @@ pub(crate) fn format_timespan(spec: &str, ticks: i64) -> Result<String, String> 
             }
             let mut index = 0;
             while index < chars.len() {
-                let c = chars[index];
+                let c = char_at(&chars, index);
                 let mut run = 1;
-                while index + run < chars.len() && chars[index + run] == c {
+                while index + run < chars.len() && char_at(&chars, index + run) == c {
                     run += 1;
                 }
                 match c {
@@ -1127,15 +1152,15 @@ pub(crate) fn format_timespan(spec: &str, ticks: i64) -> Result<String, String> 
                     '\\' => {
                         index += 1;
                         if index < chars.len() {
-                            text.push(chars[index]);
+                            text.push(char_at(&chars, index));
                         }
                         index += 1;
                         continue;
                     }
                     '\'' | '"' => {
                         index += 1;
-                        while index < chars.len() && chars[index] != c {
-                            text.push(chars[index]);
+                        while index < chars.len() && char_at(&chars, index) != c {
+                            text.push(char_at(&chars, index));
                             index += 1;
                         }
                         index += 1;

@@ -6,7 +6,7 @@
 // Responsibility:   State of a shell: variables, options, parameters and special variables.
 // Dependencies:     dialect, vars
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! State of a shell: variables, options, parameters and special variables.
@@ -25,10 +25,31 @@ pub(crate) const DEFAULT_IFS: &str = " \t\n";
 const DEFAULT_PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 
 /// Version of bash that the interpreter reports in `BASH_VERSION`.
-const BASH_VERSION: &str = "5.2.37(1)-release";
+const BASH_VERSION: &str = "5.3.9(1)-release";
+
+/// The default of `BASH_LOADABLES_PATH` in bash 5.3.
+const BASH_LOADABLES_PATH: &str =
+    "/usr/local/lib/bash:/usr/lib/bash:/opt/local/lib/bash:/usr/pkg/lib/bash:/opt/pkg/lib/bash:.";
+
+/// Returns the login shell of the user with the number `uid`, as the password
+/// file names it; `/bin/sh` when it has none.
+fn login_shell(uid: u32) -> String {
+    std::fs::read_to_string("/etc/passwd")
+        .ok()
+        .and_then(|text| {
+            text.lines().find_map(|line| {
+                let fields: Vec<&str> = line.split(':').collect();
+                (fields.get(2).and_then(|field| field.parse::<u32>().ok()) == Some(uid))
+                    .then(|| fields.get(6).map(|shell| (*shell).to_owned()))
+                    .flatten()
+            })
+        })
+        .filter(|shell| !shell.is_empty())
+        .unwrap_or_else(|| "/bin/sh".to_owned())
+}
 
 /// The `BASH_VERSINFO` fields that do not depend on the machine.
-const BASH_VERSINFO: [&str; 5] = ["5", "2", "37", "1", "release"];
+const BASH_VERSINFO: [&str; 5] = ["5", "3", "9", "1", "release"];
 
 /// The largest value of `RANDOM`.
 const RANDOM_LIMIT: u64 = 32768;
@@ -63,6 +84,10 @@ pub(crate) struct Options {
     pub(crate) privileged: bool,
     pub(crate) ignoreeof: bool,
     pub(crate) command_string: bool,
+    /// The commands come from the standard input (`-s`, or no script and no `-c`).
+    pub(crate) stdin_commands: bool,
+    /// The shell is restricted (`-r`, `--restricted`, the name `rbash`).
+    pub(crate) restricted: bool,
     shopts: BTreeSet<String>,
 }
 
@@ -82,6 +107,8 @@ impl Options {
                 "globskipdots",
                 "hostcomplete",
                 "interactive_comments",
+                "set:interactive-comments",
+                "patsub_replacement",
                 "progcomp",
                 "promptvars",
                 "sourcepath",
@@ -113,6 +140,8 @@ impl Options {
             privileged: false,
             ignoreeof: false,
             command_string: false,
+            stdin_commands: false,
+            restricted: false,
             shopts,
         }
     }
@@ -124,6 +153,10 @@ impl Options {
 
     /// Sets or clears the `shopt` option `name`.
     pub(crate) fn set_shopt(&mut self, name: &str, on: bool) {
+        // A restricted shell cannot turn its restriction off.
+        if self.restricted && name == "restricted_shell" {
+            return;
+        }
         if on {
             self.shopts.insert(name.to_owned());
         } else {
@@ -141,9 +174,30 @@ impl Options {
     }
 
     /// Returns the value of `$-`.
-    pub(crate) fn flags(&self) -> String {
+    pub(crate) fn flags(&self, dialect: Dialect) -> String {
+        if dialect == Dialect::Sh {
+            // Dash lists only its own options, in its own order.
+            let table = [
+                ('e', self.errexit),
+                ('f', self.noglob),
+                ('i', self.interactive),
+                ('n', self.noexec),
+                ('s', self.stdin_commands),
+                ('x', self.xtrace),
+                ('v', self.verbose),
+                ('C', self.noclobber),
+                ('a', self.allexport),
+                ('u', self.nounset),
+            ];
+            return table
+                .iter()
+                .filter(|(_, on)| *on)
+                .map(|(letter, _)| *letter)
+                .collect();
+        }
         let table = [
             ('a', self.allexport),
+            ('b', self.shopt("set:notify")),
             ('e', self.errexit),
             ('f', self.noglob),
             ('h', self.hashall),
@@ -152,6 +206,7 @@ impl Options {
             ('m', self.monitor),
             ('n', self.noexec),
             ('p', self.privileged),
+            ('r', self.restricted),
             ('t', self.onecmd),
             ('u', self.nounset),
             ('v', self.verbose),
@@ -159,9 +214,11 @@ impl Options {
             ('B', self.braceexpand),
             ('C', self.noclobber),
             ('E', self.errtrace),
-            ('T', self.functrace),
+            ('H', self.shopt("set:histexpand")),
             ('P', self.physical),
+            ('T', self.functrace),
             ('c', self.command_string),
+            ('s', self.stdin_commands),
         ];
         table
             .iter()
@@ -192,6 +249,28 @@ pub(crate) struct State {
     /// Position inside the current argument for `getopts`; assigning `OPTIND`
     /// resets it.
     pub(crate) getopts_position: usize,
+    /// The name of the sourced file that runs, which replaces `arg0` in the
+    /// error messages; `None` outside `source`.
+    pub(crate) source_name: Option<String>,
+    /// The word that follows the name in a syntax error: `-c` for a command
+    /// string, `eval` for the text of `eval`, empty otherwise.
+    pub(crate) syntax_label: String,
+    /// Set when a fatal expansion error, such as an unbound variable, ended the
+    /// shell; a command string then ends with status 127.
+    pub(crate) fatal_expansion: bool,
+    /// The line of the command that a running trap interrupted; `LINENO`
+    /// keeps this value while the trap runs.
+    pub(crate) trap_line: Option<u32>,
+    /// Set by an error that ends the abandoned command and also ends the shell
+    /// under `set -e`, for example a bad substitution or a failed assignment.
+    pub(crate) abort_under_errexit: bool,
+    /// The line of the first command of the text that runs next: the line of
+    /// the `eval` that runs it, otherwise 1.
+    pub(crate) next_text_line: u32,
+    /// `BASH_COMMAND`: the text of the command that runs.
+    pub(crate) bash_command: String,
+    /// `BASH_SUBSHELL`: how many subshells deep the shell is.
+    pub(crate) bash_subshell: u32,
     /// Number of jobs for the prompt escape `\j`.
     pub(crate) job_count: usize,
     /// Number of the next history entry for the prompt escape `\!`.
@@ -238,6 +317,14 @@ impl State {
             last_argument: String::new(),
             line: 0,
             getopts_position: 0,
+            source_name: None,
+            syntax_label: String::new(),
+            fatal_expansion: false,
+            trap_line: None,
+            abort_under_errexit: false,
+            next_text_line: 1,
+            bash_command: String::new(),
+            bash_subshell: 0,
             job_count: 0,
             history_number: 1,
             command_number: 1,
@@ -261,12 +348,6 @@ impl State {
         }
         if !self.vars.is_set("PS4") {
             self.set_plain("PS4", "+ ");
-        }
-        if !self.vars.is_set("PS2") {
-            self.set_plain("PS2", "> ");
-        }
-        if !self.vars.is_set("PS1") {
-            self.set_plain("PS1", if bash { "\\s-\\v\\$ " } else { "$ " });
         }
         self.set_plain("OPTIND", "1");
         let cwd = std::env::current_dir()
@@ -315,6 +396,39 @@ impl State {
             self.set_plain("HOSTTYPE", std::env::consts::ARCH);
             self.set_plain("OSTYPE", os_type());
             self.set_plain("MACHTYPE", &machine_type());
+            // Variables that bash sets when it starts and the environment lacks.
+            if !self.vars.is_set("SHELL") {
+                self.set_plain("SHELL", &login_shell(user_id(false)));
+            }
+            if !self.vars.is_set("TERM") {
+                self.set_plain("TERM", "dumb");
+            }
+            self.set_plain("OPTERR", "1");
+            for name in ["OPTIND", "PPID", "UID", "EUID"] {
+                self.vars.attributes_mut(name).integer = true;
+            }
+            if self.vars.get("OLDPWD").is_none() {
+                // Bash exports `OLDPWD` before it has a value.
+                self.vars.insert_raw(
+                    "OLDPWD",
+                    Variable {
+                        exported: true,
+                        ..Variable::default()
+                    },
+                );
+            }
+            let groups = supplementary_groups();
+            if !groups.is_empty() {
+                self.vars.insert_raw(
+                    "GROUPS",
+                    Variable {
+                        value: Some(Value::Indexed(groups)),
+                        ..Variable::default()
+                    },
+                );
+            }
+            self.set_plain("COMP_WORDBREAKS", " \t\n\"'@><=;|&(:");
+            self.set_plain("BASH_LOADABLES_PATH", BASH_LOADABLES_PATH);
             self.set_plain(
                 "BASH",
                 &std::env::current_exe()
@@ -322,6 +436,12 @@ impl State {
                     .unwrap_or_else(|_| "/bin/bash".to_owned()),
             );
         }
+    }
+
+    /// Returns whether the locale of the shell encodes characters in UTF-8,
+    /// which decides whether `${#x}` counts characters or bytes.
+    pub(crate) fn locale_is_utf8(&self) -> bool {
+        self.vars.utf8_locale()
     }
 
     /// Returns the value of `IFS`, or the default when it is unset.
@@ -341,36 +461,91 @@ impl State {
 
     /// Formats an error message as the shell prints it, with the name and the line.
     pub(crate) fn format_error(&self, message: &str) -> String {
+        let name = self.source_name.as_deref().unwrap_or(&self.arg0);
         if self.options.interactive {
-            format!("{}: {message}\n", self.arg0)
+            format!("{name}: {message}\n")
         } else {
-            format!("{}: line {}: {message}\n", self.arg0, self.line)
+            format!("{name}: line {}: {message}\n", self.line)
         }
+    }
+
+    /// Formats a syntax error: every line of `message` gets the prefix, the
+    /// label (`-c` or `eval`) and the line, and the input line follows in quotes.
+    pub(crate) fn format_syntax_error(
+        &self,
+        line: u32,
+        message: &str,
+        context: Option<&str>,
+    ) -> String {
+        let name = self.source_name.as_deref().unwrap_or(&self.arg0);
+        let label = if self.syntax_label.is_empty() {
+            String::new()
+        } else {
+            format!("{}: ", self.syntax_label)
+        };
+        let mut text = String::new();
+        for part in message.split('\n') {
+            // A part may carry its own line number: `\u{1}N\u{1}message`.
+            let (shown, part) = match part
+                .strip_prefix('\u{1}')
+                .and_then(|rest| rest.split_once('\u{1}'))
+            {
+                Some((number, rest)) => (number.parse().unwrap_or(line), rest),
+                None => (line, part),
+            };
+            text.push_str(&format!("{name}: {label}line {shown}: {part}\n"));
+        }
+        if let Some(context) = context {
+            text.push_str(&format!("{name}: {label}line {line}: `{context}'\n"));
+        }
+        text
     }
 
     /// Writes an error message to standard error.
     pub(crate) fn report(&self, message: &str) {
         let text = self.format_error(message);
-        let _ = std::io::stderr().write_all(text.as_bytes());
+        std::io::stderr().write_all(text.as_bytes()).ok();
     }
 
     /// Returns the value of a variable that the shell computes, or `None` when
     /// `name` is not one of them.
     pub(crate) fn dynamic_variable(&mut self, name: &str) -> Option<String> {
         match name {
-            "RANDOM" => Some(self.next_random().to_string()),
-            "SRANDOM" => Some(self.next_random_wide().to_string()),
-            "SECONDS" => {
+            "RANDOM" if self.dialect == Dialect::Bash => Some(self.next_random().to_string()),
+            "SRANDOM" if self.dialect == Dialect::Bash => Some(self.next_random_wide().to_string()),
+            "SECONDS" if self.dialect == Dialect::Bash => {
                 let elapsed = i64::try_from(self.started.elapsed().as_secs()).unwrap_or(i64::MAX);
                 Some(elapsed.saturating_add(self.seconds_offset).to_string())
             }
-            "LINENO" => Some(self.line.to_string()),
+            "LINENO" => Some(self.trap_line.unwrap_or(self.line).to_string()),
             "EPOCHSECONDS" => Some(epoch().as_secs().to_string()),
             "EPOCHREALTIME" => {
                 let now = epoch();
                 Some(format!("{}.{:06}", now.as_secs(), now.subsec_micros()))
             }
             "BASHPID" => Some(std::process::id().to_string()),
+            "SHELLOPTS" if self.dialect == Dialect::Bash => {
+                Some(crate::runtime::builtins::shellopts_text(&self.options))
+            }
+            "BASHOPTS" if self.dialect == Dialect::Bash => {
+                Some(crate::runtime::builtins::bashopts_text(&self.options))
+            }
+            "HISTCMD" if self.dialect == Dialect::Bash => Some(
+                if self.options.interactive {
+                    self.history_number
+                } else {
+                    0
+                }
+                .to_string(),
+            ),
+            "_" if self.dialect == Dialect::Bash => Some(self.last_argument.clone()),
+            "BASH_ARGV0" if self.dialect == Dialect::Bash => Some(self.arg0.clone()),
+            "BASH_SUBSHELL" if self.dialect == Dialect::Bash => {
+                Some(self.bash_subshell.to_string())
+            }
+            "BASH_COMMAND" if self.dialect == Dialect::Bash && !self.bash_command.is_empty() => {
+                Some(self.bash_command.clone())
+            }
             _ => None,
         }
     }
@@ -429,6 +604,23 @@ fn same_directory(candidate: &str, actual: &str) -> bool {
         (Ok(a), Ok(b)) => a == b,
         _ => false,
     }
+}
+
+/// Returns the groups of the process as the elements of `GROUPS`, in the order
+/// that the system gives them.
+fn supplementary_groups() -> std::collections::BTreeMap<i64, String> {
+    let Ok(status) = std::fs::read_to_string("/proc/self/status") else {
+        return std::collections::BTreeMap::new();
+    };
+    status
+        .lines()
+        .find_map(|line| line.strip_prefix("Groups:"))
+        .map(|list| {
+            (0..)
+                .zip(list.split_whitespace().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn os_type() -> &'static str {
@@ -532,11 +724,11 @@ mod tests {
     #[test]
     fn formats_option_flags() {
         let mut options = Options::new(Dialect::Bash);
-        assert_eq!(options.flags(), "hB");
+        assert_eq!(options.flags(Dialect::Bash), "hB");
         options.errexit = true;
         options.nounset = true;
-        assert_eq!(options.flags(), "ehuB");
-        assert_eq!(Options::new(Dialect::Sh).flags(), "h");
+        assert_eq!(options.flags(Dialect::Bash), "ehuB");
+        assert_eq!(Options::new(Dialect::Sh).flags(Dialect::Sh), "");
     }
 
     #[test]

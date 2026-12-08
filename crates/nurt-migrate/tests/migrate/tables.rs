@@ -6,7 +6,7 @@
 // Responsibility:   Migration with the habit tables of the correction crate.
 // Dependencies:     nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Migration with the habit tables of the correction crate.
@@ -114,13 +114,16 @@ fn table(file: &str) -> String {
 
 #[test]
 fn table_scripts_match_expected_output() {
+    let mut compared = 0_usize;
     for (directory, extension, language) in SUITES {
         for path in scripts(directory, extension) {
+            compared += 1;
             let migration = run(&read(&path), language, &name(&path));
             assert_matches_file(&path.with_extension("nurt"), &migration.nurt);
             assert_matches_file(&path.with_extension("json"), &migration.report.to_json());
         }
     }
+    assert!(compared > 0);
 }
 
 #[test]

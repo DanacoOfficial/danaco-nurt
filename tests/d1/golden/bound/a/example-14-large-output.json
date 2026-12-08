@@ -1,8 +1,8 @@
 {
   "nurt": "1.2",
   "bound": "1.2",
-  "catalog_rev": "sha256:994bc4cbfafd249c8000af1305fad0e64debe76e9621ef9ffd656fe4321e44a9",
-  "corr_rev": "sha256:38f02e7e7c9247b7bb3d66d3cdbb52d76831526d4d89e3a4d34eb35ccb203c16",
+  "catalog_rev": "sha256:25ced295e133fb7206f77dc12e02a0870884c6d023627cad1ac2955a5bfa348b",
+  "corr_rev": "sha256:0e50d5fb395b84bbf71e9a3a8f0a18ffa8180b76675da1077113c571ecae918c",
   "program": {
     "statements": [
       {
@@ -174,7 +174,7 @@
               "name": "max_bytes",
               "value": {
                 "t": "int",
-                "v": 4096
+                "v": 1048576
               },
               "default": true
             },

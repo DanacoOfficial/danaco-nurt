@@ -6,7 +6,7 @@
 // Responsibility:   The `logs` command.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `logs` command.
@@ -410,13 +410,13 @@ fn same_subject(left: &LogNotice, right: &LogNotice) -> bool {
 fn describe(notice: &LogNotice) -> String {
     let mut text = notice.code.as_str().to_owned();
     if let Some(path) = &notice.path {
-        let _ = write!(text, " `{path}`");
+        write!(text, " `{path}`").ok();
     }
     if let Some(detail) = &notice.detail {
-        let _ = write!(text, ": {detail}");
+        write!(text, ": {detail}").ok();
     }
     if let Some(count) = notice.count {
-        let _ = write!(text, " ({count})");
+        write!(text, " ({count})").ok();
     }
     text
 }

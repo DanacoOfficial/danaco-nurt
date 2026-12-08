@@ -1,0 +1,3 @@
+complete -F fn1 cmd1
+complete -o nospace -F fn1 cmd2
+fn1

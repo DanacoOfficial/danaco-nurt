@@ -6,7 +6,7 @@
 // Responsibility:   Console, volume, version and registry calls of the system commands behind safe functions.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Console, volume, version and registry calls of the system commands.
@@ -59,7 +59,7 @@ fn text_of(buffer: &[u16]) -> String {
         .iter()
         .position(|unit| *unit == 0)
         .unwrap_or(buffer.len());
-    String::from_utf16_lossy(&buffer[..length])
+    String::from_utf16_lossy(buffer.get(..length).unwrap_or_default())
 }
 
 /// Sets the title of the console window.

@@ -6,7 +6,7 @@
 // Responsibility:   Distance checks on the command catalog.
 // Dependencies:     toml_edit
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Distance checks on the command catalog: pairs of close names, parameters
@@ -14,6 +14,7 @@
 //! of a name lookup on the full comparison set.
 
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     reason = "helpers of the test read repository fixtures; a malformed fixture fails the test"
 )]
@@ -118,7 +119,7 @@ fn command_entries(commands: &[Command]) -> Vec<NameEntry> {
 #[test]
 fn commands_have_four_pairs_at_distance_one_and_thirty_seven_at_two() {
     let commands = catalog();
-    assert_eq!(commands.len(), 228);
+    assert_eq!(commands.len(), 229);
     let pairs = close_pairs(&command_entries(&commands), 2);
     let at = |distance| -> Vec<String> {
         pairs

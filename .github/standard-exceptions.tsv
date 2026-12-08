@@ -1,0 +1,73 @@
+# Exceptions to the check of the project standard (layer 1): rule, path pattern, justification; columns are separated by a tab.
+# The rule is an identifier (for example naming.case), a group with an asterisk (naming.*) or an asterisk. The pattern is a glob; `directory/**` covers the tree.
+# A line without a justification is a configuration error. An exception is entered only for a file that cannot be changed (a requirement of a tool, external code).
+host.paths	tests/*	Illustrative absolute paths: Nurt is a console for files and programs, so its examples, tests, specifications and documentation name paths by definition
+host.paths	conformance/*	Illustrative absolute paths: Nurt is a console for files and programs, so its examples, tests, specifications and documentation name paths by definition
+host.paths	spec/*	Illustrative absolute paths: Nurt is a console for files and programs, so its examples, tests, specifications and documentation name paths by definition
+host.paths	docs/*	Illustrative absolute paths: Nurt is a console for files and programs, so its examples, tests, specifications and documentation name paths by definition
+host.paths	bindings/*	Illustrative absolute paths: Nurt is a console for files and programs, so its examples, tests, specifications and documentation name paths by definition
+host.paths	integrations/*	Illustrative absolute paths: Nurt is a console for files and programs, so its examples, tests, specifications and documentation name paths by definition
+host.paths	editors/*	Illustrative absolute paths: Nurt is a console for files and programs, so its examples, tests, specifications and documentation name paths by definition
+host.paths	bench/*	Illustrative absolute paths: Nurt is a console for files and programs, so its examples, tests, specifications and documentation name paths by definition
+host.paths	branding/*	Illustrative absolute paths: Nurt is a console for files and programs, so its examples, tests, specifications and documentation name paths by definition
+host.paths	website/*	Illustrative absolute paths: Nurt is a console for files and programs, so its examples, tests, specifications and documentation name paths by definition
+host.paths	crates/*	Illustrative absolute paths: Nurt is a console for files and programs, so its examples, tests, specifications and documentation name paths by definition
+host.paths	packaging/*	Illustrative absolute paths: Nurt is a console for files and programs, so its examples, tests, specifications and documentation name paths by definition
+host.paths	tools/*	Illustrative absolute paths: Nurt is a console for files and programs, so its examples, tests, specifications and documentation name paths by definition
+host.paths	.github/*	Illustrative absolute paths: Nurt is a console for files and programs, so its examples, tests, specifications and documentation name paths by definition
+host.paths	deploy/*	Illustrative absolute paths: Nurt is a console for files and programs, so its examples, tests, specifications and documentation name paths by definition
+host.paths	examples/*	Illustrative absolute paths: Nurt is a console for files and programs, so its examples, tests, specifications and documentation name paths by definition
+host.paths	contracts/*	Illustrative absolute paths: Nurt is a console for files and programs, so its examples, tests, specifications and documentation name paths by definition
+headers.required	tests/*	Input of a test, a golden file or an external suite: a header comment would change what the test reads and its result
+headers.required	crates/third_party/*	Input of a test, a golden file or an external suite: a header comment would change what the test reads and its result
+headers.required	crates/*/tests/*	Input of a test, a golden file or an external suite: a header comment would change what the test reads and its result
+headers.required	crates/*/scenarios/*	Input of a test, a golden file or an external suite: a header comment would change what the test reads and its result
+headers.required	conformance/*	Input of a test, a golden file or an external suite: a header comment would change what the test reads and its result
+headers.required	spec/golden/*	Input of a test, a golden file or an external suite: a header comment would change what the test reads and its result
+headers.required	website/training/*	Input of a test, a golden file or an external suite: a header comment would change what the test reads and its result
+naming.case	tests/d5/*	Names fixed by external test suites and corpora that are used by their original names
+naming.case	conformance/cases/*	Case names are the identifiers of the conformance suite and are referenced by those names
+naming.case	website/src/components/*	Astro components are named in PascalCase by the convention of the framework
+naming.case	website/src/pages/*	Astro routes and layouts follow the naming of the framework
+naming.case	website/src/layouts/*	Astro routes and layouts follow the naming of the framework
+naming.case	crates/nurt-ps-modules/*	PowerShell module and test names are fixed by the module system
+naming.case	crates/nurt-ps-pester/*	PowerShell module and Pester test names are fixed by the module system
+naming.case	crates/third_party/*	External code kept under its original names
+naming.case	crates/nurt-shcompat/tests/*	Names of the shell compatibility corpus follow the original suites
+naming.case	bindings/dotnet/*	Names fixed by the conventions of the .NET tooling
+naming.case	packaging/*	Names fixed by the package manager manifests and installer tooling
+naming.case	bench/protocol/*	Names of the established document types of the benchmark protocol
+naming.case	bench/data/*	Names of the established document types of the benchmark data
+naming.case	tests/corpus/*	Names fixed by external corpora
+host.paths	*.md	Illustrative absolute paths in documents of a console for files: the examples name paths by definition
+transient.name	*copy*	copy is the name of a Nurt command and of its examples, not a working name
+transient.name	tests/*	Names of test inputs and golden files fixed by external suites and by the commands under test
+transient.name	spec/*	Names of the golden files of the specification are derived from the examples
+docs.phase-document	website/translations/pl/docs/reference/serve-protocol.md	The document describes the wire protocol of the product, not the course of work
+naming.case	tests/shcompat/REPORT.md	Report file written by the conformance runner under this name
+naming.case	crates/nurt-syslog/tests/fixtures/*	Fixture names are fixed by the journal format under test
+naming.case	branding/raster/social-card@2x.png	The suffix @2x is the convention of the platforms that read the image
+naming.case	website/public/social/social-card@2x.png	The suffix @2x is the convention of the platforms that read the image
+naming.case	conformance/VERSION	Name of the version marker read by the conformance tooling
+naming.case	editors/textmate/nurt.tmLanguage.json	The extension tmLanguage.json is required by TextMate and VS Code
+naming.case	integrations/vscode/test/runTest.ts	The name runTest.ts is the convention of the VS Code extension test harness
+naming.language	tests/corpus/scripts/external/*	Name of an external corpus script
+layout.root-entries	.config	Top-level component of the product or a configuration file that the tool reads only from the root of the repository
+layout.root-entries	.oxlintrc.json	Top-level component of the product or a configuration file that the tool reads only from the root of the repository
+layout.root-entries	bench	Top-level component of the product or a configuration file that the tool reads only from the root of the repository
+layout.root-entries	bindings	Top-level component of the product or a configuration file that the tool reads only from the root of the repository
+layout.root-entries	branding	Top-level component of the product or a configuration file that the tool reads only from the root of the repository
+layout.root-entries	catalog	Top-level component of the product or a configuration file that the tool reads only from the root of the repository
+layout.root-entries	clippy.toml	Top-level component of the product or a configuration file that the tool reads only from the root of the repository
+layout.root-entries	conformance	Top-level component of the product or a configuration file that the tool reads only from the root of the repository
+layout.root-entries	deny.toml	Top-level component of the product or a configuration file that the tool reads only from the root of the repository
+layout.root-entries	editors	Top-level component of the product or a configuration file that the tool reads only from the root of the repository
+layout.root-entries	examples	Top-level component of the product or a configuration file that the tool reads only from the root of the repository
+layout.root-entries	integrations	Top-level component of the product or a configuration file that the tool reads only from the root of the repository
+layout.root-entries	packaging	Top-level component of the product or a configuration file that the tool reads only from the root of the repository
+layout.root-entries	spec	Top-level component of the product or a configuration file that the tool reads only from the root of the repository
+layout.root-entries	tables	Top-level component of the product or a configuration file that the tool reads only from the root of the repository
+layout.root-entries	website	Top-level component of the product or a configuration file that the tool reads only from the root of the repository
+transient.name	crates/*/tests/*	Names of test inputs fixed by the commands under test
+naming.case	website/training/*	Names of training data sets follow the established document type of datasets
+transient.name	crates/nurt-js-test262	test262 is the name of the ECMAScript conformance suite

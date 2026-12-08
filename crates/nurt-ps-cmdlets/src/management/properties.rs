@@ -6,7 +6,7 @@
 // Responsibility:   Get-ItemProperty, Get-ItemPropertyValue, Set-ItemProperty, New-ItemProperty and Remove-ItemProperty.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The item property cmdlets. The properties of a file system item are the
@@ -36,6 +36,13 @@ const MODULE: &str = "Microsoft.PowerShell.Management";
 
 /// Registers the cmdlets of the module.
 pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
+    register_get_itemproperty(registry, platform);
+    register_set_itemproperty(registry, platform);
+    register_remove_itemproperty(registry, platform);
+}
+
+/// Performs the step of `register` that covers `Get-ItemProperty`.
+fn register_get_itemproperty(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-ItemProperty",
         MODULE,
@@ -71,7 +78,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), get_property_value_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Set-ItemProperty`.
+fn register_set_itemproperty(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Set-ItemProperty",
         MODULE,
@@ -118,7 +128,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), new_property_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Remove-ItemProperty`.
+fn register_remove_itemproperty(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Remove-ItemProperty",
         MODULE,
@@ -194,7 +207,9 @@ fn registry_value_of(record: &serde_json::Value) -> Value {
                 .iter()
                 .map(|item| match item {
                     serde_json::Value::String(text) => Value::from(text.as_str()),
-                    serde_json::Value::Number(n) => Value::Byte(n.as_u64().unwrap_or(0) as u8),
+                    serde_json::Value::Number(n) => {
+                        Value::Byte(num_traits::AsPrimitive::<u8>::as_(n.as_u64().unwrap_or(0)))
+                    }
                     _ => Value::Null,
                 })
                 .collect(),

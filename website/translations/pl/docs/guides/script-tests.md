@@ -6,6 +6,13 @@ commands: [assert, verify, find, create, write, undo]
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/guides/script-tests.md -->
+<!-- Responsibility:   Documents script-tests.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # script-tests
 
@@ -43,7 +50,7 @@ Asercjami są etapy języka. `assert` stwierdza jeden warunek dotyczący rekord�
 
 ## Piaskownica i cofanie {#sandbox-and-undo}
 
-Każdy test ma piaskownicę. Nowy katalog jest opcją wywołania `base` testu, więc ścieżka względna, taka jak `"out/a.log"`, prowadzi do niego, a katalog jest usuwany po zakończeniu testu, niezależnie od wyniku. Sesja dziennika testu jest cofana przez `undo session: true`, więc zmiana, którą test wykonał pod ścieżką bezwzględną, także jest cofana, w granicach dziennika; skutek, którego nie można cofnąć, jak żądanie zmieniające zdalny system, nie jest. Test, który zapisuje poza piaskownicą, powinien to mówić w swojej nazwie.
+Każdy test ma piaskownicę. Nowy katalog jest opcją wywołania `base` testu, więc ścieżka względna, taka jak `"out/a.log"`, prowadzi do niego, a katalog jest usuwany po zakończeniu testu, niezależnie od wyniku. Sesja kosza testu jest cofana przez `undo session: true`, więc zmiana, którą test wykonał pod ścieżką bezwzględną, także jest cofana, w granicach kosza; skutek, którego nie można cofnąć, jak żądanie zmieniające zdalny system, nie jest. Test, który zapisuje poza piaskownicą, powinien to mówić w swojej nazwie.
 
 ## Uruchamianie {#running}
 

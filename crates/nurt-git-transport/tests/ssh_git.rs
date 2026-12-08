@@ -6,7 +6,7 @@
 // Responsibility:   Fetch and push over SSH against the `git` program.
 // Dependencies:     bstr, gix, gix_transport, nurt_contracts, russh, tokio
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fetch and push over SSH against the `git` program.
@@ -21,7 +21,7 @@
 // Test code: a failed `unwrap` fails the test, and the reference `git` program
 // is started directly because the tests compare against it.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::disallowed_methods)]
-
+#![allow(clippy::indexing_slicing)]
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -264,14 +264,14 @@ async fn relay(channel: Channel<Msg>, mut child: Child) {
     let stdout = child.stdout.take();
     std::thread::spawn(move || {
         drain(stdout, &output_tx, Output::Stdout);
-        let _ = stderr_thread.join();
+        stderr_thread.join().ok();
         let status = child
             .wait()
             .ok()
             .and_then(|status| status.code())
             .and_then(|code| u32::try_from(code).ok())
             .unwrap_or(EXIT_FAILURE);
-        let _ = output_tx.send(Output::Exit(status));
+        output_tx.send(Output::Exit(status)).ok();
     });
     tokio::spawn(async move {
         while let Some(message) = reader.wait().await {
@@ -291,9 +291,9 @@ async fn relay(channel: Channel<Msg>, mut child: Child) {
             Output::Stdout(bytes) => writer.data_bytes(bytes).await,
             Output::Stderr(bytes) => writer.extended_data_bytes(STDERR, bytes).await,
             Output::Exit(status) => {
-                let _ = writer.exit_status(status).await;
-                let _ = writer.eof().await;
-                let _ = writer.close().await;
+                writer.exit_status(status).await.ok();
+                writer.eof().await.ok();
+                writer.close().await.ok();
                 return;
             }
         };
@@ -346,10 +346,10 @@ impl GitServer {
 impl Drop for GitServer {
     fn drop(&mut self) {
         if let Some(stop) = self.stop.take() {
-            let _ = stop.send(());
+            stop.send(()).ok();
         }
         if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+            thread.join().ok();
         }
     }
 }
@@ -388,7 +388,7 @@ async fn serve(
                 let config = Arc::clone(&config);
                 tokio::spawn(async move {
                     if let Ok(session) = server::run_stream(config, stream, handler).await {
-                        let _ = session.await;
+                        session.await.ok();
                     }
                 });
             }

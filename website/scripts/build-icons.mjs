@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.scripts.build-icons
+// Module:           website/scripts/build-icons.mjs
 // Responsibility:   Writes the icon data module of the site from the Lucide icon set (ISC license) for the icons named in config/icons.ts.
 // Dependencies:     node:fs, the Iconify JSON file of the Lucide set (path given as the first argument or in ICON_SOURCE).
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -54,3 +57,7 @@ const output = resolve(root, 'src/components/base/icon-data.ts');
 mkdirSync(dirname(output), { recursive: true });
 writeFileSync(output, [...header, ...lines, '};', ''].join('\n'));
 console.log(`${output} written (${names.length} icons)`);
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -1,0 +1,5 @@
+'a b' a b a b s='a b' 
+'x' 'y z'
+k "v"  declare -a arr=([0]="x" [1]="y z")
+i
+'it'\''s'

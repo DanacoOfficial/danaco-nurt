@@ -6,7 +6,7 @@
 // Responsibility:   Leftmost-first scanning of a byte slice with every pattern of a set.
 // Dependencies:     memchr
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Leftmost-first scanning of a byte slice with every pattern of a set.
@@ -122,11 +122,16 @@ impl<'s, 'h> Scanner<'s, 'h> {
 
     fn fill(&mut self) {
         for index in 0..self.slots.len() {
-            if matches!(self.slots[index], Slot::Unknown) {
-                let source = self.sources[index];
-                self.slots[index] = self
-                    .search(source, self.pos)
-                    .map_or(Slot::Exhausted, Slot::Found);
+            let (Some(Slot::Unknown), Some(&source)) =
+                (self.slots.get(index), self.sources.get(index))
+            else {
+                continue;
+            };
+            let found = self
+                .search(source, self.pos)
+                .map_or(Slot::Exhausted, Slot::Found);
+            if let Some(slot) = self.slots.get_mut(index) {
+                *slot = found;
             }
         }
     }
@@ -210,7 +215,7 @@ impl<'s, 'h> Scanner<'s, 'h> {
         let mut start = self.line_bounds(from).0;
         while start < haystack.len() {
             let end = self.line_bounds(start).1;
-            let line = &haystack[start..end];
+            let line = span(haystack, start, end);
             if let Some(found) = self.find(source, line, from.saturating_sub(start), line.len()) {
                 return Some(RawMatch {
                     start: found.start + start,
@@ -241,10 +246,15 @@ pub(super) fn line_end(haystack: &[u8], pos: usize) -> usize {
         .map_or(haystack.len(), |at| pos + at)
 }
 
+/// The bytes `start..end` of `haystack`; empty when the range is invalid.
+pub(super) fn span(haystack: &[u8], start: usize, end: usize) -> &[u8] {
+    haystack.get(start..end).unwrap_or_default()
+}
+
 /// Content of the line `start..end` without a `\r` that precedes its line
 /// break.
 pub(super) fn content(haystack: &[u8], start: usize, end: usize) -> &[u8] {
-    let line = &haystack[start..end];
+    let line = span(haystack, start, end);
     if end < haystack.len() {
         line.strip_suffix(b"\r").unwrap_or(line)
     } else {
@@ -314,7 +324,7 @@ impl Locator<'_, '_> {
         let (line, first) = if self.multiline {
             let start = line_start(haystack, found.start).max(self.hit_start);
             (
-                self.hit_line + count_lines(&haystack[self.hit_start..found.start]),
+                self.hit_line + count_lines(span(haystack, self.hit_start, found.start)),
                 start,
             )
         } else {
@@ -327,7 +337,7 @@ impl Locator<'_, '_> {
                 column: 1,
             };
         }
-        let column = cursor.column + char_count(&haystack[cursor.offset..found.start]) as u64;
+        let column = cursor.column + char_count(span(haystack, cursor.offset, found.start)) as u64;
         *cursor = ColumnCursor {
             line_start: first,
             offset: found.start,
@@ -338,15 +348,15 @@ impl Locator<'_, '_> {
         } else if self.multiline {
             let last = found.end - 1;
             let last_start = line_start(haystack, last).max(first);
-            let end_line = line + count_lines(&haystack[found.start..last]);
+            let end_line = line + count_lines(span(haystack, found.start, last));
             (
                 end_line,
-                1 + char_count(&haystack[last_start..found.end]) as u64,
+                1 + char_count(span(haystack, last_start, found.end)) as u64,
             )
         } else {
             (
                 line,
-                column + char_count(&haystack[found.start..found.end]) as u64,
+                column + char_count(span(haystack, found.start, found.end)) as u64,
             )
         };
         Match {

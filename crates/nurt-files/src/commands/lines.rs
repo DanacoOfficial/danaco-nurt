@@ -6,7 +6,7 @@
 // Responsibility:   The `lines` command: the lines of a file, or of input content, as `line` records.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `lines` command: the lines of a file, or of input content, as `line`
@@ -492,7 +492,7 @@ impl StageLines<'_> {
 
     fn open_entry(&mut self, record: &Record) -> Result<Option<FileLines>> {
         let kind = Entry::try_from(record.clone()).map(|entry| entry.kind);
-        if matches!(kind, Ok(EntryType::Directory)) {
+        if matches!(kind, Ok(Some(EntryType::Directory))) {
             return Ok(None);
         }
         let path = record_path(record, self.ctx)?;

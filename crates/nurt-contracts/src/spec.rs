@@ -6,7 +6,7 @@
 // Responsibility:   Command and parameter specifications loaded from `catalog/*.toml`.
 // Dependencies:     schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command and parameter specifications loaded from `catalog/*.toml`.
@@ -596,7 +596,7 @@ impl<'a> TypeParser<'a> {
         TypeParseError::new(kind, self.pos)
     }
 
-    fn expect(&mut self, wanted: char, expected: &'static str) -> Result<(), TypeParseError> {
+    fn expect_char(&mut self, wanted: char, expected: &'static str) -> Result<(), TypeParseError> {
         self.skip_space();
         if self.peek_char() == Some(wanted) {
             self.pos += wanted.len_utf8();
@@ -647,7 +647,7 @@ impl<'a> TypeParser<'a> {
                 let inner = if self.peek_char() == Some('<') {
                     self.pos += 1;
                     let inner = self.parse_union(depth + 1)?;
-                    self.expect('>', "'>'")?;
+                    self.expect_char('>', "'>'")?;
                     inner
                 } else {
                     ParamType::Scalar(ScalarType::Any)
@@ -674,7 +674,7 @@ impl<'a> TypeParser<'a> {
     }
 
     fn parse_stream(&mut self) -> Result<ParamType, TypeParseError> {
-        self.expect('<', "'<'")?;
+        self.expect_char('<', "'<'")?;
         self.skip_space();
         let start = self.pos;
         let record = self.word();
@@ -682,12 +682,12 @@ impl<'a> TypeParser<'a> {
             self.pos = start;
             return Err(self.unexpected("a record kind"));
         }
-        self.expect('>', "'>'")?;
+        self.expect_char('>', "'>'")?;
         Ok(ParamType::Stream(record.to_owned()))
     }
 
     fn parse_enum(&mut self) -> Result<ParamType, TypeParseError> {
-        self.expect('(', "'('")?;
+        self.expect_char('(', "'('")?;
         let mut values: Vec<String> = Vec::new();
         loop {
             self.skip_space();
@@ -990,7 +990,7 @@ fn unit_kind(text: &str) -> Option<DefaultKind> {
         None
     } else if units.iter().all(|unit| DURATION_UNITS.contains(unit)) {
         Some(DefaultKind::Duration)
-    } else if units.len() == 1 && SIZE_UNITS.contains(&units[0]) {
+    } else if matches!(units.as_slice(), [unit] if SIZE_UNITS.contains(unit)) {
         Some(DefaultKind::Size)
     } else {
         None
@@ -1062,7 +1062,7 @@ pub struct ParamSpec {
     #[serde(default, skip_serializing_if = "is_false")]
     pub waits: bool,
     /// The value is confidential (credentials in an address or a header); it
-    /// is masked in the journal, the report and the printed bound tree.
+    /// is masked in the log, the report and the printed bound tree.
     #[serde(default, skip_serializing_if = "is_false")]
     pub secret: bool,
     /// A default of this parameter decides the effect of a changing command,

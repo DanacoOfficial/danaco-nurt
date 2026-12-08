@@ -6,7 +6,7 @@
 // Responsibility:   Decoding of CBOR: the JSON data model, the rejected items, the nesting limit, length headers and the strict decoders.
 // Dependencies:     hash_support, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Decoding of CBOR: the JSON data model, the rejected items, the nesting

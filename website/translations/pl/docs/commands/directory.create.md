@@ -7,6 +7,13 @@ since: 0.1.6
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/directory.create.md -->
+<!-- Responsibility:   Documents directory.create.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # directory.create
 
@@ -31,7 +38,7 @@ Nazwa wyróżniona jest nazwą obiektu w kontenerze: `CN=<name>` dla użytkownik
 
 `attributes` ustawia dalsze atrybuty i zastępuje domyślny o tej samej nazwie, na przykład `sAMAccountName`, `userPrincipalName`, `description` lub `mail`; atrybuty `objectClass`, `objectGUID`, `objectSid`, `unicodePwd`, `userPassword`, `distinguishedName`, `memberOf` i `member` nie są w ten sposób zapisywane.
 
-Użytkownik jest tworzony jako wyłączony, ponieważ serwer katalogu odmawia włączenia konta bez hasła. Z `password` polecenie ustawia hasło w drugiej operacji przez TLS i włącza konto (`enabled: false` pozostawia je wyłączone); hasło jest wysyłane tylko przez połączenie szyfrowane, jest maskowane w dzienniku i raporcie i nigdy nie jest zachowywane dla `undo`. Bez `password` raport informuje, że konto pozostaje wyłączone, i wskazuje `directory.password` oraz `directory.account` jako następne kroki.
+Użytkownik jest tworzony jako wyłączony, ponieważ serwer katalogu odmawia włączenia konta bez hasła. Z `password` polecenie ustawia hasło w drugiej operacji przez TLS i włącza konto (`enabled: false` pozostawia je wyłączone); hasło jest wysyłane tylko przez połączenie szyfrowane, jest maskowane w koszu i raporcie i nigdy nie jest zachowywane dla `undo`. Bez `password` raport informuje, że konto pozostaje wyłączone, i wskazuje `directory.password` oraz `directory.account` jako następne kroki.
 
 Połączenie opisują `server`, `tls`, `auth`, `bind_user`, `bind_password`, `verify_tls` i `context`, jak dla `directory.find`; `undo` zmiany sięga do tego samego serwera i używa tych samych danych logowania ze środowiska.
 
@@ -43,7 +50,7 @@ Połączenie opisują `server`, `tls`, `auth`, `bind_user`, `bind_password`, `ve
 | `name` | `text` | wymagany | Nazwa nowego obiektu; nazwa konta użytkownika lub grupy, chyba że sAMAccountName podano w attributes. |
 | `container` | `text` | brak | Nazwa wyróżniona kontenera; CN=Users dla użytkowników i grup, CN=Computers dla komputerów oraz kontekst dla jednostek, gdy pominięte. |
 | `attributes` | `map<any>` | brak | Dalsze atrybuty według nazwy: tekst, liczba całkowita, wartość logiczna lub lista z nich; zastępują wartości domyślne polecenia. |
-| `password` | `text` | brak | Początkowe hasło użytkownika lub komputera; konto jest wtedy włączane. Maskowane w dzienniku i raporcie. |
+| `password` | `text` | brak | Początkowe hasło użytkownika lub komputera; konto jest wtedy włączane. Maskowane w koszu i raporcie. |
 | `enabled` | `bool` | brak | Czy konto użytkownika jest włączone; true, gdy podano hasło, a konto bez hasła pozostaje wyłączone. |
 | `group_scope` | `enum(global\|domain_local\|universal)` | `global` | Zakres nowej grupy. |
 | `security` | `bool` | `true` | Nowa grupa jest grupą zabezpieczeń; false tworzy grupę dystrybucyjną. |
@@ -51,7 +58,7 @@ Połączenie opisują `server`, `tls`, `auth`, `bind_user`, `bind_password`, `ve
 | `tls` | `enum(ldaps\|starttls\|none)` | `ldaps` | Zabezpieczenie transportu: TLS od pierwszego bajtu, przejście przez StartTLS albo brak; hasło jest wysyłane tylko przez TLS. |
 | `auth` | `enum(auto\|simple\|kerberos\|ntlm)` | `auto` | Uwierzytelnienie; auto używa Kerberos bez hasła i prostego wiązania z hasłem. |
 | `bind_user` | `text` | brak | Nazwa wiążąca dla uwierzytelnienia prostego i NTLM, nazwa wyróżniona lub user@domain; NURT_DIRECTORY_USER, gdy pominięte. |
-| `bind_password` | `text` | brak | Hasło wiązania; maskowane w dzienniku i raporcie; NURT_DIRECTORY_PASSWORD, gdy pominięte. |
+| `bind_password` | `text` | brak | Hasło wiązania; maskowane w koszu i raporcie; NURT_DIRECTORY_PASSWORD, gdy pominięte. |
 | `verify_tls` | `bool` | `true` | Weryfikuje certyfikat TLS serwera. |
 | `context` | `text` | brak | Kontekst nazw (nazwa bazowa domeny) nowego obiektu; domyślny kontekst nazw serwera, gdy pominięte. |
 
@@ -128,3 +135,7 @@ directory.create kind: user name: "carol" preview: true
 ## Uwagi {#notes}
 
 Gdy operacja hasła nowego użytkownika zawiedzie po utworzeniu obiektu, polecenie kończy się błędem serwera i podaje, że część zmiany została zastosowana; konto istnieje jako wyłączone, a `directory.password` powtarza drugi krok.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

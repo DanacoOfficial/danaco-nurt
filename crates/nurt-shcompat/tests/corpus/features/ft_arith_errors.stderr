@@ -1,0 +1,5 @@
+case.sh: line 1: 1/0: division by 0 (error token is "0")
+case.sh: line 2: 08: value too great for base (error token is "08")
+case.sh: line 3: 1 +: arithmetic syntax error: operand expected (error token is "+")
+case.sh: line 4: a b: arithmetic syntax error in expression (error token is "b")
+case.sh: line 6: 2#12: value too great for base (error token is "2#12")

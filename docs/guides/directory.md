@@ -8,10 +8,10 @@ commands: [directory.find, directory.create, directory.modify, directory.remove,
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/directory.md -->
-<!-- Responsibility:   Documents directory. -->
+<!-- Responsibility:   Guide: administering Active Directory and other LDAP directories without PowerShell: users, groups, computers, memberships and accounts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # directory
@@ -31,7 +31,7 @@ Every command takes the same parameters. `server` is a host name, `host:port` or
 | `kerberos` | The ticket of the signed-in user (SSPI on Windows, GSSAPI elsewhere) | Windows, or a build with the feature `gssapi` |
 | `ntlm` | NTLM with a name and a password | Not built into this release; the call fails with `E_UNSUPPORTED` |
 
-The name and the password can be given once for a session in the environment: `NURT_DIRECTORY_USER` and `NURT_DIRECTORY_PASSWORD`. A password that a call carries is masked in the journal and the report, and the journal never keeps it. An `undo` reaches the same server with the same mode of authentication and reads the credentials from the environment again.
+The name and the password can be given once for a session in the environment: `NURT_DIRECTORY_USER` and `NURT_DIRECTORY_PASSWORD`. A password that a call carries is masked in the log and the report, and the trash never keeps it. An `undo` reaches the same server with the same mode of authentication and reads the credentials from the environment again.
 
 ## From PowerShell to Nurt
 

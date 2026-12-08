@@ -6,7 +6,7 @@
 // Responsibility:   Installed extensions in the command registry of the process.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_ext
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Installed extensions in the command registry of the process.
@@ -76,7 +76,7 @@ pub(crate) fn register_installed(
     {
         for extension in wasm {
             if let Ok(runtime) = host.load(extension) {
-                let _ = register(registry, extension, Arc::new(runtime));
+                register(registry, extension, Arc::new(runtime)).ok();
             }
         }
     }

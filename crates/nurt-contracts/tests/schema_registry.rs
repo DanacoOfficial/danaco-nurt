@@ -6,7 +6,7 @@
 // Responsibility:   Tests that `nurt_contracts::schema` publishes every file of `spec/schemas/` and that the schemas accept and reject the expected documents.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests that `nurt_contracts::schema` publishes every file of `spec/schemas/`
@@ -101,9 +101,12 @@ fn every_schema_has_draft_and_stable_id() {
 
 #[test]
 fn every_schema_compiles() {
+    let mut compiled = 0_usize;
     for (name, _) in schema::ALL {
         validator(name);
+        compiled += 1;
     }
+    assert_eq!(compiled, schema::ALL.len());
 }
 
 fn revision() -> String {

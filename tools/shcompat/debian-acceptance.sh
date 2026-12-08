@@ -7,7 +7,7 @@
 # Responsibility:   Acceptance scenario on Debian 13: bash and dash are removed and Nurt serves as /bin/sh and /bin/bash.
 # Dependencies:     bash, dpkg-deb, apt-get, systemctl, git, make, nurt binary
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #
@@ -162,7 +162,7 @@ phase_install() {
   local nurt=""
   while [ "$#" -gt 0 ]; do
     case $1 in
-      --nurt) nurt=$2; shift 2 ;;
+      --nurt) nurt="$2"; shift 2 ;;
       *) die "unknown option $1" ;;
     esac
   done
@@ -188,8 +188,10 @@ nurt_real=""
 check_links() {
   local name
   for name in /bin/sh /bin/bash /usr/bin/sh /usr/bin/bash; do
-    [ "$(readlink -f "$name")" = "$nurt_real" ] || {
-      printf '%s resolves to %s, not to %s\n' "$name" "$(readlink -f "$name")" "$nurt_real"
+    substitution_1=$(readlink -f "$name")
+    [ "${substitution_1}" = "$nurt_real" ] || {
+      substitution_2=$(readlink -f "$name")
+      printf '%s resolves to %s, not to %s\n' "$name" "${substitution_2}" "$nurt_real"
       return 1
     }
   done
@@ -295,7 +297,8 @@ check_cron() {
     waited=$((waited + 5))
   done
   rm -f /etc/cron.d/nurt-accept
-  [ "$(cat "$marker" 2>/dev/null)" = cron-ran ]
+  substitution_3=$(cat "$marker" 2>/dev/null)
+  [ "${substitution_3}" = cron-ran ]
 }
 
 check_make() {
@@ -312,7 +315,9 @@ two:
 EOF
   printf "all: bash\n\nbash:\n\t@arr=(a b c); echo \$\${#arr[@]} > bash.txt\n" >"$dir/Makefile.bash"
   (cd "$dir" && make >/dev/null && make -f Makefile.bash SHELL=/bin/bash >/dev/null) || return 1
-  [ "$(cat "$dir/one.txt")" = one-2 ] && [ "$(cat "$dir/bash.txt")" = 3 ]
+  substitution_4=$(cat "$dir/one.txt")
+  substitution_5=$(cat "$dir/bash.txt")
+  [ "${substitution_4}" = one-2 ] && [ "${substitution_5}" = 3 ]
   local status=$?
   rm -rf "$dir"
   return "$status"
@@ -361,7 +366,7 @@ run_scenarios() {
     status=$?
     case $status in
       0) passed=$((passed + 1)); log "PASS  scenario $scenario" ;;
-      77) skipped=$((skipped + 1)); log "SKIP  scenario $scenario ($(tail -n 1 "$STATE_DIR/$scenario.out"))" ;;
+      77) skipped=$((skipped + 1)); reason=$(tail -n 1 "$STATE_DIR/$scenario.out"); log "SKIP  scenario $scenario ($reason)" ;;
       *)
         failures=$((failures + 1))
         log "FAIL  scenario $scenario"
@@ -376,7 +381,7 @@ phase_verify() {
   tests=$(cd "$(dirname "$0")/../../tests/shcompat/integration" 2>/dev/null && pwd)
   while [ "$#" -gt 0 ]; do
     case $1 in
-      --tests) tests=$2; shift 2 ;;
+      --tests) tests="$2"; shift 2 ;;
       *) die "unknown option $1" ;;
     esac
   done
@@ -425,7 +430,8 @@ phase_restore() {
 phase=${1:-}
 [ -n "$phase" ] || die "usage: debian-acceptance.sh install|verify|restore [options]"
 shift
-mkdir -p "$(dirname "$LOG")"
+substitution_6=$(dirname "$LOG")
+mkdir -p "${substitution_6}"
 case $phase in
   install) phase_install "$@" ;;
   verify) phase_verify "$@" ;;

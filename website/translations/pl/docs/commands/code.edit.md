@@ -7,6 +7,13 @@ since: 0.1.5
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/code.edit.md -->
+<!-- Responsibility:   Documents code.edit.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # code.edit
 
@@ -42,7 +49,7 @@ względne:
 | `remove` | definicja, atrybuty i komentarze dokumentacyjne nad nią oraz jeden pusty wiersz wokół niej są usuwane; `with` nie jest podawane |
 
 Plik jest zapisywany tak, jak zapisuje go `edit`, przez transakcję wykonawcy:
-podgląd pokazuje zmianę, jedna operacja dziennika ją przechowuje, a jedno `undo`
+podgląd pokazuje zmianę, jedna operacja kosza ją przechowuje, a jedno `undo`
 przywraca plik; plik jest zadeklarowany ze znacznikiem jednostki, z którym go
 odczytano, a `if_match` lub zmiana wprowadzona w międzyczasie kończy się błędem
 `E_STALE`. Zakończenia wierszy pliku są zachowywane: w pliku, którego wszystkie
@@ -147,3 +154,7 @@ code.edit "/home/user/app/src/shapes.py" "area" action: replace_body with: "retu
 
 `code.read`, `code.rename`, `code.outline`, `edit`, `replace`, `insert`,
 `undo`, `steps`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

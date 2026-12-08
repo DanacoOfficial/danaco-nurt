@@ -6,7 +6,7 @@
 // Responsibility:   Bounds of change detection: entry cap, time budget, time limit of the run, file system root, other volumes and cancellation.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Bounds of change detection: entry cap, time budget, time limit of the run,
@@ -481,7 +481,7 @@ fn a_listing_that_panics_ends_the_scan_instead_of_blocking_the_other_threads() {
                 },
             )
         }));
-        let _ = sender.send(outcome.is_err());
+        sender.send(outcome.is_err()).ok();
     });
     let panicked = receiver
         .recv_timeout(Duration::from_secs(30))

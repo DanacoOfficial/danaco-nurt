@@ -1,0 +1,5 @@
+o=a arg=
+o=b arg=val
+o=c arg=
+rest1 rest2
+o=?

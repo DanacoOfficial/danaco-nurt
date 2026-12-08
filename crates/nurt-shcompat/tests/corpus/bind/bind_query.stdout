@@ -1,0 +1,8 @@
+abort can be invoked via "\C-g", "\C-x\C-g", "\e\C-g".
+st=0
+self-insert can be invoked via " ", "!", "\"", "#", "$", ...
+st=1
+backward-char can be invoked via "\C-b", "\eOD", "\e[D".
+accept-line can be invoked via "\C-j", "\C-m".
+alias-expand-line is not bound to any keys.
+st=1

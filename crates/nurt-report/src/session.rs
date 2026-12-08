@@ -6,7 +6,7 @@
 // Responsibility:   Compact text of the records of `session.changes` and `session.mark`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Compact text of the records of `session.changes` and `session.mark`.
@@ -17,7 +17,7 @@
 //! and the number of operations of each file; the hash of the content is left
 //! out and the detailed text gives its first digits. The line of
 //! `session.mark` names the mark and the operation it follows, and the line of
-//! `journal.limits` names the limits it set and their scope. The records
+//! `trash.limits` names the limits it set and their scope. The records
 //! themselves, and so the JSON, are not changed.
 
 use nurt_contracts::record::Change;
@@ -29,7 +29,7 @@ use crate::units::plural;
 
 const CHANGES: &str = "session.changes";
 const MARK: &str = "session.mark";
-const LIMITS: &str = "journal.limits";
+const LIMITS: &str = "trash.limits";
 const MINUS: char = '\u{2212}';
 const EN_DASH: char = '\u{2013}';
 
@@ -141,7 +141,7 @@ pub(crate) fn mark_parts(report: &Report) -> Option<Vec<String>> {
     })
 }
 
-/// The row of a `journal.limits` call that set limits: the limits it gave, as
+/// The row of a `trash.limits` call that set limits: the limits it gave, as
 /// the configuration writes them, the scope and the entries that expire.
 fn limits_row(report: &Report) -> Option<&Record> {
     if !is_command(report, LIMITS) {
@@ -153,7 +153,7 @@ fn limits_row(report: &Report) -> Option<&Record> {
     }
 }
 
-/// What the first line of a `journal.limits` result says when the call set
+/// What the first line of a `trash.limits` result says when the call set
 /// limits: each limit it gave, the scope and the entries that expire.
 pub(crate) fn limits_parts(report: &Report) -> Option<Vec<String>> {
     let row = limits_row(report)?;
@@ -362,3 +362,7 @@ mod tests {
         assert!(changes_table(&other, false).is_none());
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

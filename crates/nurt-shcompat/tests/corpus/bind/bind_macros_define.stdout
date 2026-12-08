@@ -1,0 +1,4 @@
+"\C-xz": "mac\"ro\e[A\C-b"
+\C-xz outputs mac\"ro\e[A\C-b
+"\C-xy": "other"
+"\C-xz": "mac\"ro\e[A\C-b"

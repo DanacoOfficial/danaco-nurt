@@ -10,7 +10,7 @@ order: 3
 <!-- Responsibility:   Documents First steps. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # First steps
 
@@ -40,7 +40,7 @@ The call parameter `preview: true` runs a changing program without changing anyt
 
 ## Reading the report
 
-A program that changes files returns an effect report: the status, the number of the operation in the journal, the targets, the changes and any unusual effects. [Effect report](effect-report.md) lists the fields.
+A program that changes files returns an effect report: the status, the number of the operation in the log, the targets, the changes and any unusual effects. [Effect report](effect-report.md) lists the fields.
 
 ```nurt example
 replace /oldName\(/ "newName(" in: ["/home/user/app/src"] glob: "**/*.go"
@@ -48,13 +48,13 @@ replace /oldName\(/ "newName(" in: ["/home/user/app/src"] glob: "**/*.go"
 
 ## Undoing a change
 
-Every operation that changes files is recorded in the journal. `history` lists the operations and `undo` reverses one of them.
+Every operation that changes files is recorded in the trash. `history` lists the operations and `undo` reverses one of them.
 
 ```nurt example
 undo 18
 ```
 
-See [Journal and undo](journal.md) for conflicts, retention and the operations that cannot be reversed.
+See [Trash and undo](trash.md) for conflicts, retention and the operations that cannot be reversed.
 
 ## Getting help
 

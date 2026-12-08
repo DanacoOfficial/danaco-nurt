@@ -3,7 +3,7 @@
   "status": "failed",
   "kind": "undo",
   "error": {
-    "code": "E_JOURNAL_CONFLICT",
+    "code": "E_LOG_CONFLICT",
     "message": "a file changed after operation 18; nothing changed",
     "found": "/srv/app/src/a.go",
     "expected": "sha256:9f8e7d6c",

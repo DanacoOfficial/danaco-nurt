@@ -6,7 +6,7 @@
 // Responsibility:   The native interfaces of Windows used by the administration commands: the system clock.
 // Dependencies:     nurt_contracts, windows-sys
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The native interfaces of Windows used by the administration commands: the
@@ -274,7 +274,8 @@ fn users_group_name() -> Option<String> {
     };
     // SAFETY: `sid` was allocated by `ConvertStringSidToSidW`.
     unsafe { LocalFree(sid) };
-    (found != 0).then(|| String::from_utf16_lossy(&name[..name_length as usize]))
+    (found != 0)
+        .then(|| String::from_utf16_lossy(name.get(..name_length as usize).unwrap_or_default()))
 }
 
 fn read_account(name: &str) -> NativeResult<Option<AccountState>> {

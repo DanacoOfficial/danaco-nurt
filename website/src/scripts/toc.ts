@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.scripts.toc
+// Module:           website/src/scripts/toc.ts
 // Responsibility:   Marks the table of contents entry of the heading that is in view while the page is read.
 // Dependencies:     none.
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('.toc a[href^="#"]'));
 const targets = links
@@ -33,3 +36,7 @@ if (targets.length > 0 && 'IntersectionObserver' in window) {
   );
   targets.forEach((target) => observer.observe(target));
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -7,6 +7,13 @@ since: 0.1.5
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/session.md -->
+<!-- Responsibility:   Documents session.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # session
 
@@ -48,17 +55,17 @@ a następnie `session env: {"B": "2"}` zachowuje obie zmienne. `reset: true` naj
 zapomina stan. Katalog podany w `base` lub `venv` musi istnieć; względny jest
 traktowany względem parametru wywołania `base`. Bez parametrów polecenie pokazuje
 stan i niczego nie zmienia; z parametrami zmienia ustawienia sesji, które są
-przechowywane poza dziennikiem. Widok tekstowy pokazuje `base` i `venv` w
+przechowywane poza koszem. Widok tekstowy pokazuje `base` i `venv` w
 całości, także gdy `base` jest katalogiem bazowym wywołania.
 
 Wynikiem jest jeden rekord z sesją, `base`, `venv`, `env_keys` (nazwy zmiennych;
 nazwa z początkowym `-` jest zmienną, która jest usuwana), `limits` (ustawione
 limity jako teksty `name=value`) i `changed`. Wartości
-zmiennych nigdy nie są częścią wyniku, raportu, zdarzenia ani dziennika, które
+zmiennych nigdy nie są częścią wyniku, raportu, zdarzenia ani kosza, które
 zawierają tylko nazwy; plik stanu jest czytelny tylko dla konta silnika, a jego
 nazwa jest skrótem identyfikatora sesji. Wynik `run` nie powtarza stanu sesji.
 
-Stan sesji nie przechodzi na inną sesję i nie jest zapisywany w dzienniku; nie
+Stan sesji nie przechodzi na inną sesję i nie jest zapisywany w koszu; nie
 można go cofnąć, a usuwa go `reset: true`. Wywołanie bez sesji kończy się błędem
 `E_MISSING_PARAM`.
 
@@ -94,7 +101,7 @@ można go cofnąć, a usuwa go `reset: true`. Wywołanie bez sesji kończy się 
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Z parametrami zmienia ustawienia sesji w katalogu stanu, poza dziennikiem; reset: true albo nowe wartości je przywracają. |
+| Warunki odwracalności | Z parametrami zmienia ustawienia sesji w katalogu stanu, poza koszem; reset: true albo nowe wartości je przywracają. |
 
 ## Przykłady {#examples}
 
@@ -143,3 +150,7 @@ session max_open_files: 4096 core_dump: false
 ## Powiązane {#related}
 
 `run`, `jobs`, `history`, `limits`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

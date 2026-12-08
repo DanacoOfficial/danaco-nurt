@@ -6,7 +6,7 @@
 // Responsibility:   Native functions, classes, finalizers and external memory of the engine facade.
 // Dependencies:     std, crate::scope, crate::value, crate::error
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native functions, classes, finalizers and external memory.
@@ -248,44 +248,44 @@ impl ClassSpec {
 /// can call into JavaScript, but the object it belongs to no longer exists.
 pub type Finalizer = Box<dyn FnOnce(&mut dyn Scope)>;
 
-/// Memory that the host owns and that an `ArrayBuffer` exposes without a copy.
-///
-/// # Safety
-///
-/// The slice that [`ExternalBytes::bytes`] returns must keep the same address
-/// and the same length for the whole life of the value, and the memory must
-/// stay valid until the value is dropped. The engine calls `bytes` once, when
-/// it creates the buffer, and drops the value when the buffer is collected or
-/// detached. `Drop` runs inside the collector, so it must not call into
-/// JavaScript; code that needs a scope uses [`Finalizer`] through
-/// [`Scope::add_finalizer`](crate::Scope::add_finalizer).
 #[allow(
     unsafe_code,
     reason = "the trait states the address stability that the backend relies on when it hands the memory to the engine"
 )]
+/// Memory that the host owns and that an `ArrayBuffer` exposes without a copy.
+///
+/// The engine calls `bytes` once, when it creates the buffer, and drops the
+/// value when the buffer is collected or detached. `Drop` runs inside the
+/// collector, so it must not call into JavaScript; code that needs a scope
+/// uses [`Finalizer`] through
+/// [`Scope::add_finalizer`](crate::Scope::add_finalizer).
+///
+/// # Safety
+///
+/// The slice from [`ExternalBytes::bytes`] keeps its address and length and stays valid until drop.
 pub unsafe trait ExternalBytes: 'static {
     /// The memory region of the buffer.
     fn bytes(&mut self) -> &mut [u8];
 }
 
-// SAFETY: a `Vec<u8>` keeps its heap block at a fixed address until it is
-// dropped or grown, and the engine does not grow it.
 #[allow(
     unsafe_code,
     reason = "implements the unsafe marker trait for an owner with stable storage"
 )]
+// SAFETY: a `Vec<u8>` keeps its heap block at a fixed address until it is
+// dropped or grown, and the engine does not grow it.
 unsafe impl ExternalBytes for Vec<u8> {
     fn bytes(&mut self) -> &mut [u8] {
         self.as_mut_slice()
     }
 }
 
-// SAFETY: a boxed slice keeps its heap block at a fixed address until it is
-// dropped.
 #[allow(
     unsafe_code,
     reason = "implements the unsafe marker trait for an owner with stable storage"
 )]
+// SAFETY: a boxed slice keeps its heap block at a fixed address until it is
+// dropped.
 unsafe impl ExternalBytes for Box<[u8]> {
     fn bytes(&mut self) -> &mut [u8] {
         self

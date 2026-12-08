@@ -6,7 +6,7 @@
 // Responsibility:   Generic in-memory store with indexes and change notification for the model project.
 // Dependencies:     model
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { Entity, Predicate, Result, failure, success } from "./model";
@@ -90,7 +90,7 @@ export class Store<T extends Entity> {
   }
 
   private emit(event: StoreEvent<T>): void {
-    for (const listener of [...this.listeners]) {
+    for (const listener of this.listeners.slice()) {
       listener(event);
     }
   }

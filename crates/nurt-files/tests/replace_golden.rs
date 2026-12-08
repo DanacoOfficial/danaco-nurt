@@ -6,7 +6,7 @@
 // Responsibility:   Examples of the page of `replace` and the behaviour of `replace` on the virtual file system.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of the page of `replace` and the behaviour of `replace` on

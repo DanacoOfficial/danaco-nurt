@@ -7,6 +7,13 @@ since: 0.1.5
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/project.check.md -->
+<!-- Responsibility:   Documents project.check.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # project.check
 
@@ -38,7 +45,7 @@ dostarczanej z programem; ten sam katalog zawsze daje ten sam plan.
 
 Kroki są wykonywane w kolejności `format`, `build`, `lint`, `test`, niezależnie
 od kolejności w `steps`. `format` przepisuje pliki, które zmieniłyby dostępne
-formatery; poprzednia zawartość jest zachowywana w dzienniku. `changed_only`
+formatery; poprzednia zawartość jest zachowywana w koszu. `changed_only`
 zawęża `format` i `lint` do plików zmienionych w repozytorium.
 
 `commands` zastępuje krok poleceniem wywołania, według nazwy kroku. Polecenie
@@ -207,7 +214,7 @@ project.check
 Sprawdzenie tylko budowania i testów, z uruchomieniem testów nawet wtedy, gdy budowanie zawodzi.
 
 ```nurt example
-project.check steps: ["build", "test"] stop_on: never
+project.check steps: [build, test] stop_on: never
 ```
 
 Sprawdzenie katalogu bez rozpoznanego projektu poleceniami jego pliku makefile.
@@ -236,3 +243,7 @@ replace /oldName/ "newName" in: ["/home/user/app/src/main.go"] |> verify (projec
 ## Powiązane {#related}
 
 `test.run`, `analyze.check`, `analyze.format`, `verify`, `jobs`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

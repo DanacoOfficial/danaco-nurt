@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.scripts.motion.session
+// Module:           website/src/scripts/motion/session.ts
 // Responsibility:   Plays the terminal session of the home page: the input lines are typed character by character, the output lines appear one by one, and the play starts when the window enters the view and stops while it is out of view. The button of the window plays the session again.
 // Dependencies:     none.
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 const typingDelay = 26;
 const outputDelay = 70;
@@ -159,3 +162,7 @@ export function startSessions(): void {
     observer.observe(root);
   }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

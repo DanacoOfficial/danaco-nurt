@@ -6,7 +6,7 @@
 // Responsibility:   Modes for the tests of process trees, limits, signals and suspension.
 // Dependencies:     nix, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Modes for the tests of process trees, limits, signals and suspension.
@@ -23,6 +23,8 @@
 //! | `copy-input` | none | copies standard input to standard output |
 //! | `print-both` | none | prints `out` to standard output and `err` to standard error |
 //! | `raise` | signal number | sends the signal to itself (Unix) |
+//! | `hold-lock` | path, milliseconds | takes an exclusive `flock` on the file, prints `held`, sleeps (Unix) |
+//! | `lock-wait` | path | waits for an exclusive `flock` on the file without output and ends when it gets it (Unix) |
 
 use std::io::{Read, Write};
 use std::process::{Command, ExitCode, Stdio};
@@ -48,6 +50,8 @@ pub(crate) fn run(mode: &str, args: &[String]) -> Option<ExitCode> {
         "copy-input" => Some(copy_input()),
         "print-both" => Some(print_both()),
         "raise" => raise(args),
+        "hold-lock" => hold_lock(args),
+        "lock-wait" => lock_wait(args),
         _ => return None,
     };
     Some(code.unwrap_or(ExitCode::from(BAD_ARGUMENTS)))
@@ -55,6 +59,43 @@ pub(crate) fn run(mode: &str, args: &[String]) -> Option<ExitCode> {
 
 fn number(args: &[String], index: usize) -> Option<u64> {
     args.get(index)?.parse().ok()
+}
+
+/// Opens `path` and takes an exclusive lock on it; blocks while another
+/// process holds the lock.
+#[cfg(unix)]
+fn lock(path: &str) -> Option<nix::fcntl::Flock<std::fs::File>> {
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(path)
+        .ok()?;
+    nix::fcntl::Flock::lock(file, nix::fcntl::FlockArg::LockExclusive).ok()
+}
+
+#[cfg(unix)]
+fn hold_lock(args: &[String]) -> Option<ExitCode> {
+    let millis = number(args, 1)?;
+    let _held = lock(args.first()?)?;
+    say("held");
+    Some(sleep(millis))
+}
+
+#[cfg(unix)]
+fn lock_wait(args: &[String]) -> Option<ExitCode> {
+    let _held = lock(args.first()?)?;
+    Some(ExitCode::SUCCESS)
+}
+
+#[cfg(not(unix))]
+fn hold_lock(_args: &[String]) -> Option<ExitCode> {
+    None
+}
+
+#[cfg(not(unix))]
+fn lock_wait(_args: &[String]) -> Option<ExitCode> {
+    None
 }
 
 fn sleep(millis: u64) -> ExitCode {

@@ -1,0 +1,5 @@
+0
+declare -a a
+declare -a b=([0]="1" [1]="2")
+declare -a c=([0]="x")
+declare -a d=([3]="x")

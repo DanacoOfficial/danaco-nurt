@@ -6,7 +6,7 @@
 // Responsibility:   Fixtures shared by the Windows back end tests.
 // Dependencies:     nurt_contracts, tempfile, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixtures shared by the Windows back end tests: temporary directories,
@@ -314,7 +314,9 @@ pub(crate) mod descriptor {
 
         pub(crate) fn build(&self) -> Vec<u8> {
             let mut out = vec![0_u8; DESCRIPTOR_HEADER_LEN];
-            out[0] = DESCRIPTOR_REVISION;
+            if let Some(revision) = out.first_mut() {
+                *revision = DESCRIPTOR_REVISION;
+            }
             let mut control = SE_SELF_RELATIVE;
             if let Some(sid) = self.owner {
                 set_offset(&mut out, OWNER_OFFSET_AT);
@@ -333,7 +335,9 @@ pub(crate) mod descriptor {
                 set_offset(&mut out, DACL_OFFSET_AT);
                 out.extend(acl(aces));
             }
-            out[2..4].copy_from_slice(&control.to_le_bytes());
+            if let Some(slot) = out.get_mut(2..4) {
+                slot.copy_from_slice(&control.to_le_bytes());
+            }
             out
         }
     }
@@ -341,7 +345,9 @@ pub(crate) mod descriptor {
     /// Records the current end of `out` as the offset stored at `at`.
     fn set_offset(out: &mut [u8], at: usize) {
         let offset = u32::try_from(out.len()).expect("descriptor below 4 GiB");
-        out[at..at + 4].copy_from_slice(&offset.to_le_bytes());
+        if let Some(slot) = out.get_mut(at..at + 4) {
+            slot.copy_from_slice(&offset.to_le_bytes());
+        }
     }
 
     /// ACL with the given entries; SIDs are multiples of four bytes, so every

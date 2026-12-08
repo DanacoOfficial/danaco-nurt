@@ -7,6 +7,13 @@ since: 0.1.6
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/iis.pool.md -->
+<!-- Responsibility:   Documents iis.pool.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # iis.pool
 
@@ -24,7 +31,7 @@ iis.pool <action> <name> [name: value]...
 
 `remove` usuwa pulę. Pula, której używa aplikacja albo którą wskazują ustawienia domyślne witryn, nie jest usuwana: polecenie kończy się `E_INVALID_VALUE` i wskazuje aplikacje.
 
-Zmiana jest zmianą celu `iis:pool:<name>`. Plik przechodzi przez dziennik, a `undo` go przywraca. Bez `config` polecenie wymaga systemu Windows.
+Zmiana jest zmianą celu `iis:pool:<name>`. Plik przechodzi przez kosz, a `undo` go przywraca. Bez `config` polecenie wymaga systemu Windows.
 
 ## Parametry {#parameters}
 
@@ -50,7 +57,7 @@ Zmiana jest zmianą celu `iis:pool:<name>`. Plik przechodzi przez dziennik, a `u
 | Skutek | `local` |
 | Odwracalność | `reversible_if_preserved` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | `undo` przywraca plik konfiguracji z dziennika. Pula, której używa aplikacja albo ustawienia domyślne witryn, nie jest usuwana. |
+| Warunki odwracalności | `undo` przywraca plik konfiguracji z kosza. Pula, której używa aplikacja albo ustawienia domyślne witryn, nie jest usuwana. |
 
 ## Przykłady {#examples}
 
@@ -85,3 +92,7 @@ iis.pool remove "Legacy"
 ## Powiązane {#related}
 
 `iis.list kind: pool` wylistowuje pule, `iis.app` przypisuje pulę aplikacji, `iis.state` recykluje pulę.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

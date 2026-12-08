@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.scripts.motion.mark-scene
+// Module:           website/src/scripts/motion/mark-scene.ts
 // Responsibility:   The three-dimensional mark of the home page drawn with WebGL on a transparent ground: the two chevrons extruded from the path data of the identity, in brushed metal under a studio environment. The colours are the mark colours of the current theme and follow a change of theme. The chevrons part and close again in a slow cycle (a change and its undo) and turn towards the pointer. The scene renders only while it is in view and the page is visible. The scene is built in short portions with pauses between them and its shaders are compiled asynchronously, so that no long task blocks the page while the mark is prepared.
 // Dependencies:     three (MIT), website.src.components.brand.brand-data
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import {
   ACESFilmicToneMapping,
@@ -227,3 +230,7 @@ export async function startMarkScene(): Promise<void> {
     stage.classList.add('is-live');
   }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -6,7 +6,7 @@
 // Responsibility:   Printing of expressions: precedence, parentheses, lists, maps and keys.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Printing of expressions: precedence, parentheses, lists, maps and keys.
@@ -319,8 +319,9 @@ impl Printer {
             Expr::Call {
                 function,
                 args,
+                names,
                 span,
-            } => self.call(function, args, *span, ctx, out),
+            } => self.call(function, (args, names), *span, ctx, out),
             Expr::Un { op, x, span } => self.unary(*op, x, *span, ctx, out),
             Expr::Bin { op, l, r, span } => {
                 if bin_precedence(*op).is_none() {
@@ -414,11 +415,11 @@ impl Printer {
         }
         let mut text = String::new();
         if let Some(lo) = lo {
-            let _ = write!(text, "{lo}");
+            write!(text, "{lo}").ok();
         }
         text.push_str("..");
         if let Some(hi) = hi {
-            let _ = write!(text, "{hi}");
+            write!(text, "{hi}").ok();
         }
         out.push(&text);
     }
@@ -476,8 +477,19 @@ impl Printer {
         }
     }
 
-    fn call(&mut self, function: &str, args: &[Expr], span: Option<Span>, ctx: Ctx, out: &mut Out) {
+    /// Prints a call; `arguments` holds the arguments and the names of the
+    /// last ones.
+    fn call(
+        &mut self,
+        function: &str,
+        arguments: (&[Expr], &[String]),
+        span: Option<Span>,
+        ctx: Ctx,
+        out: &mut Out,
+    ) {
+        let (args, names) = arguments;
         if function == "format"
+            && names.is_empty()
             && let Some(text) = interpolated_call(args)
         {
             out.push(&text);
@@ -486,11 +498,26 @@ impl Printer {
         if !literal::is_identifier(function) {
             self.unprintable("call", NAME_PROBLEM, span);
         }
+        if names.len() > args.len() {
+            self.unprintable(
+                "call",
+                "has more argument names than arguments; give every name an argument",
+                span,
+            );
+        }
+        let first_named = args.len().saturating_sub(names.len());
         out.push(function);
         out.push("(");
         for (index, arg) in args.iter().enumerate() {
             if index > 0 {
                 out.push(", ");
+            }
+            if let Some(name) = index.checked_sub(first_named).and_then(|n| names.get(n)) {
+                if !literal::is_identifier(name) {
+                    self.unprintable("call", NAME_PROBLEM, span);
+                }
+                out.push(name);
+                out.push(": ");
             }
             self.expr(arg, PREC_ANY, ctx.deeper(), out);
         }
@@ -663,13 +690,13 @@ impl Printer {
                     path.push_str(&spelled);
                 }
                 KeySeg::Index(position) => {
-                    let _ = write!(path, "[{position}]");
+                    write!(path, "[{position}]").ok();
                 }
                 KeySeg::Wild { wild } => path.push_str(wildcard(*wild, index > 0)),
                 KeySeg::Filter { filter } => {
                     let mut condition = Out::default();
                     self.expr(filter, PREC_ANY, ctx.flat().deeper(), &mut condition);
-                    let _ = write!(path, "[?{}]", condition.text);
+                    write!(path, "[?{}]", condition.text).ok();
                 }
                 _ => self.unprintable("key", UNKNOWN_PROBLEM, span),
             }

@@ -5,7 +5,7 @@ section: project
 order: 4
 eyebrow: Project
 lead: "Changes are accepted as pull requests and merged once they meet the repository guidelines."
-updated: 2026-12-03
+updated: 2026-12-08
 related: [project/support, project/license, quality/engineering-standards, project/status]
 keywords: [contributing, pull request, DCO, conventional commits, code of conduct]
 ---
@@ -16,7 +16,7 @@ keywords: [contributing, pull request, DCO, conventional commits, code of conduc
 
 ## Guidelines
 
-The rules of the repository are in [CONTRIBUTING.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CONTRIBUTING.md). The conventions are in `docs/conventions`:
+The rules of the repository are in [CONTRIBUTING.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CONTRIBUTING.md). The conventions are in `docs/conventions`:
 
 | Topic | Document |
 |---|---|
@@ -24,14 +24,14 @@ The rules of the repository are in [CONTRIBUTING.md](https://github.com/DanacoOf
 | Code style | [Code style](/docs/conventions/code-style/) |
 | Names | [Naming conventions](/docs/conventions/naming/) |
 | Licenses, headers and dependencies | [Licensing conventions](/docs/conventions/licensing/) |
-| Behaviour of participants | [CODE_OF_CONDUCT.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CODE_OF_CONDUCT.md) |
+| Behaviour of participants | [CODE_OF_CONDUCT.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CODE_OF_CONDUCT.md) |
 
 All participants follow the Code of Conduct, which is the Contributor Covenant 2.1. Conduct that violates it is reported to `support@danaco-group.pl`.
 
 ## Opening an issue first
 
 - Search the existing issues before opening a new one.
-- For a defect, give the version, the operating system, a minimal program that reproduces the problem and the actual and expected results. The [bug report form](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/ISSUE_TEMPLATE/bug_report.yml) asks for the same items.
+- For a defect, give the version, the operating system, a minimal program that reproduces the problem and the actual and expected results. The [bug report form](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/ISSUE_TEMPLATE/bug_report.yml) asks for the same items.
 - For a new command, parameter, record type or a change of the language, open an issue that describes the use case before writing code. Changes of the language, the syntax tree, the report format and the C interface follow the compatibility rules on the [versioning](/project/versioning/) page.
 - Security vulnerabilities are reported privately; see [Support and contact](/project/support/).
 
@@ -51,7 +51,7 @@ Commit messages follow Conventional Commits 1.0.0:
 [footers]
 ```
 
-`type` is one of `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `style`, `chore`, `revert`. `scope` is the name of the affected crate without the `nurt-` prefix (for example `journal` or `git-ops`) or an area such as `workspace`, `deps`, `ci`, `spec`, `catalog`, `docs` or `release`. The summary is imperative, starts with a lowercase letter, has no final period and has at most 72 characters. A breaking change is marked with `!` and described in a `BREAKING CHANGE:` footer. The script `tools/ci/check-commits.sh` checks the messages of a pull request.
+`type` is one of `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `style`, `chore`, `revert`. `scope` is the name of the affected crate without the `nurt-` prefix (for example `trash` or `git-ops`) or an area such as `workspace`, `deps`, `ci`, `spec`, `catalog`, `docs` or `release`. The summary is imperative, starts with a lowercase letter, has no final period and has at most 72 characters. A breaking change is marked with `!` and described in a `BREAKING CHANGE:` footer. The script `tools/ci/check-commits.sh` checks the messages of a pull request.
 
 ## Building and testing
 
@@ -66,7 +66,7 @@ cargo test --workspace --locked
 
 ## Pull request requirements
 
-A pull request is merged only when all of the following succeed; continuous integration runs them on Linux, macOS and Windows.
+A pull request is merged only when all of the following succeed; pull requests, commits, branches and merges are checked locally by the Danaco program `danaco-project-verify` (git hooks `pre-commit` and `pre-push` in `.githooks`, configuration `.github/verify.json` in mode `report`, exceptions in `.github/verify-exceptions.tsv`; run it by hand with `danaco-project-verify --level pre-push`), and the full run of continuous integration on Linux, macOS and Windows is started manually once for a release, on the head of the branch `release-X.Y.Z`; it runs in parallel with the release and does not hold it, and a defect that its result shows is fixed by a new pull request.
 
 ```sh
 cargo fmt --all --check
@@ -81,7 +81,7 @@ bash tools/ci/check-commits.sh origin/main..HEAD
 
 Further requirements from CONTRIBUTING.md and the pull request template:
 
-- minimum line coverage of 80% for the workspace and 90% for `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-journal`, `nurt-fs` and `nurt-ffi`, measured with `cargo-llvm-cov`;
+- minimum line coverage of 80% for the workspace and 90% for `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` and `nurt-ffi`, measured with `cargo-llvm-cov`;
 - no `unwrap`, `expect` or `panic!` in production code; `unsafe` code only in the crates that call operating system interfaces, each block with a `// SAFETY:` comment; every public item documented;
 - every source file in a format with comments starts with the producer header and carries no per-file license identifier;
 - new dependencies are declared in `[workspace.dependencies]`, use an allowed license and are justified in the pull request;

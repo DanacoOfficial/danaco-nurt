@@ -6,7 +6,7 @@
 // Responsibility:   The three modes of an fs call (sync, callback, promise) and the conversion of replies to values.
 // Dependencies:     nurt_js, crate::loop_api, crate::bindings::fs::{ops, codec, stat, errmap}
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The modes of a call of the `fs` binding.
@@ -124,7 +124,7 @@ fn names_array(scope: &mut dyn Scope, names: &[Vec<u8>], encoding: Encoding) -> 
     for (index, name) in names.iter().enumerate() {
         let handles = scope.handle_scope_open();
         let value = encode_bytes(scope, name, encoding)?;
-        let stored = scope.set(array, nurt_js::PropertyKey::Index(index as u32), value);
+        let stored = scope.set(array, nurt_js::PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(index)), value);
         scope.handle_scope_close(handles);
         stored?;
     }
@@ -178,10 +178,10 @@ pub(crate) fn deliver(
                 let handles = scope.handle_scope_open();
                 let text = encode_bytes(scope, name, encoding)?;
                 let kind = scope.number(f64::from(*kind));
-                let first = scope.set(array, nurt_js::PropertyKey::Index((index * 2) as u32), text);
+                let first = scope.set(array, nurt_js::PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(index * 2)), text);
                 let second = scope.set(
                     array,
-                    nurt_js::PropertyKey::Index((index * 2 + 1) as u32),
+                    nurt_js::PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(index * 2 + 1)),
                     kind,
                 );
                 scope.handle_scope_close(handles);

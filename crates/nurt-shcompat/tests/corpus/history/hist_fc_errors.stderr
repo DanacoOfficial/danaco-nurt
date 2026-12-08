@@ -1,0 +1,17 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ echo a
+bash-5.3$ fc -l zzz
+bash: fc: no command found
+bash-5.3$ echo st=$?
+bash-5.3$ fc -l 99
+bash-5.3$ echo st=$?
+bash-5.3$ fc -x
+bash: fc: -x: invalid option
+fc: usage: fc [-e ename] [-lnr] [first] [last] or fc -s [pat=rep] [command]
+bash-5.3$ echo st=$?
+bash-5.3$ fc -e
+bash: fc: -e: option requires an argument
+fc: usage: fc [-e ename] [-lnr] [first] [last] or fc -s [pat=rep] [command]
+bash-5.3$ echo st=$?
+bash-5.3$ exit

@@ -6,7 +6,7 @@
 // Responsibility:   Packages of extensions: sources, registry index, digests, signatures, archives and the lock file.
 // Dependencies:     flate2, hex, nurt_contracts, semver, serde, sha2, ssh_key, tar, toml
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Packages of extensions.
@@ -626,7 +626,7 @@ pub fn install_archive(store: &ExtStore, bytes: &[u8], replace: bool) -> Result<
     let installed = unpack_archive(bytes, &temporary)
         .and_then(|()| find_extension_root(&temporary))
         .and_then(|found| store.install(&found, replace));
-    let _ = fs::remove_dir_all(&temporary);
+    fs::remove_dir_all(&temporary).ok();
     installed
 }
 

@@ -6,7 +6,7 @@
 // Responsibility:   The `session.summary` stage: a markdown summary of the changes of a session, composed from data only, and its structured form.
 // Dependencies:     nurt_contracts, globset
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `session.summary` stage: a markdown summary of the changes of a
@@ -223,7 +223,7 @@ impl ReadStage for SessionSummary {
         let store = ctx.journal().ok_or_else(|| {
             Error::new(
                 ErrorCode::StageFailed,
-                format!("the execution context of `{COMMAND}` has no journal store"),
+                format!("the execution context of `{COMMAND}` has no operation store"),
             )
         })?;
         let session = match parsed.agent.as_deref() {

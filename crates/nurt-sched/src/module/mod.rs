@@ -6,7 +6,7 @@
 // Responsibility:   Interface between the background service and its modules.
 // Dependencies:     nurt_contracts, schedule, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface between the background service and its modules.
@@ -239,7 +239,7 @@ pub struct RunContextRequest {
     pub schedule: String,
     /// Run number within the schedule.
     pub run: u64,
-    /// Session recorded in the journal, `schedule:<id>`.
+    /// Session recorded in the log, `schedule:<id>`.
     pub session: String,
     /// Base directory saved when the schedule was created.
     pub base: Option<String>,

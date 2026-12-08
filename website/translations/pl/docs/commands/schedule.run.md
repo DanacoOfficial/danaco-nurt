@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/schedule.run.md -->
+<!-- Responsibility:   Documents schedule.run.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # schedule.run
 
@@ -22,7 +29,9 @@ schedule.run <id>
 
 Przy działającej usłudze w tle usługa wykonuje uruchomienie jako operację sesji `schedule:<id>`, zapisuje je w historii z `trigger: manual` i wraca po jego zakończeniu. Trwające uruchomienie tego samego harmonogramu, zaplanowane lub ręczne, powoduje niepowodzenie polecenia z błędem `E_JOB_STATE`; blokadę współdzielą usługa i każdy proces konsoli.
 
-Bez usługi proces wywołujący sam wykonuje akcję rodzaju `pipeline`, w bieżącej sesji; takie uruchomienie nie jest zapisywane w historii. Akcje innych rodzajów działają tylko w usłudze.
+Bez usługi proces wywołujący sam wykonuje akcję rodzaju `pipeline`, w bieżącej sesji, i zapisuje uruchomienie w historii z `trigger: manual`, więc `schedule.history` je wyświetla. Akcje innych rodzajów działają tylko w usłudze.
+
+Harmonogram wskazuje identyfikator albo etykieta. Etykieta, która nazywa więcej niż jeden harmonogram, kończy się błędem `E_PARAM_CONFLICT` z identyfikatorami; wtedy podaj identyfikator.
 
 Definicja, której akcja nie zgadza się już ze skrótem integralności, nie jest uruchamiana.
 
@@ -30,7 +39,7 @@ Definicja, której akcja nie zgadza się już ze skrótem integralności, nie je
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `id` | `text` | wymagany | Harmonogram do uruchomienia. |
+| `id` | `text` | wymagany | Identyfikator albo etykieta harmonogramu do uruchomienia. |
 
 ## Wejście i wyjście {#input-and-output}
 
@@ -83,4 +92,8 @@ Błędy samej akcji, takie jak `E_TIMEOUT`, są zwracane tak, jak zgłaszają je
 
 ## Powiązane {#related}
 
-`schedule.history` wyświetla uruchomienia wykonane przez usługę; `schedule.create` z `run_now: true` uruchamia nowy harmonogram przy tworzeniu.
+`schedule.history` wyświetla uruchomienia wykonane przez usługę i ręczne uruchomienia konsoli; `schedule.create` z `run_now: true` uruchamia nowy harmonogram przy tworzeniu.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

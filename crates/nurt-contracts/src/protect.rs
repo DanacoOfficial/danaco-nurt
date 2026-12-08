@@ -6,7 +6,7 @@
 // Responsibility:   Protected paths: the directories that no command changes as a whole.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Protected paths: the directories that no command changes as a whole.
@@ -24,7 +24,7 @@
 //! | `root` | the root of a file system: `/`, and the root of every drive on Windows |
 //! | `home` | the home directory of the account and every parent of it; the home directory of any account (`/root`, `/home/NAME`, `/Users/NAME`, `C:\Users\NAME`) |
 //! | `system_path` | a system directory (below) and its direct children where it only holds system directories |
-//! | `journal` | the state directory of the product, every parent of it, what lies in it, and a directory named like a journal (`.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash`, `.nurt-journal` of earlier releases, `.nurt-rescue`) |
+//! | `journal` | the state directory of the product, every parent of it, what lies in it, and a directory named like a journal (`.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash`, `.nurt-rescue`) |
 //! | `mount_point` | the root of a mount (checked by the command, which sees the file system) |
 //!
 //! System directories: on Unix `/bin /boot /dev /etc /lib /lib32 /lib64
@@ -45,14 +45,12 @@ use crate::env::Os;
 use crate::error::{Error, ErrorCode};
 
 /// Names of the directories of the journal of the product.
-const JOURNAL_NAMES: [&str; 8] = [
+const JOURNAL_NAMES: [&str; 6] = [
     ".nurt",
     ".nurt.noindex",
     ".nurt.trash",
     "nurt.log",
     "nurt.trash",
-    ".nurt-journal",
-    ".nurt-journal.noindex",
     ".nurt-rescue",
 ];
 
@@ -141,7 +139,7 @@ impl Protection {
 
     const JOURNAL: Self = Self {
         problem: "journal",
-        why: "is, holds or lies in a journal directory of the product",
+        why: "is, holds or lies in a trash directory of the product",
     };
 
     /// The error `E_INVALID_VALUE` of a refused `path`. It has no `fix` and
@@ -278,6 +276,17 @@ fn system(os: Option<Os>, canon: &Canon, fold: bool) -> Option<Protection> {
     }
 }
 
+/// Whether `name` is the name of a trash directory of the product (`.nurt`,
+/// `.nurt.trash`, `nurt.trash` and the others). A change tracker never enters
+/// such a directory and never reports what changes in it: the changes there
+/// are the trash of the operation itself.
+#[must_use]
+pub fn is_trash_name(name: &str) -> bool {
+    JOURNAL_NAMES
+        .iter()
+        .any(|known| known.eq_ignore_ascii_case(name))
+}
+
 /// The state directory of the product, a parent of it, what lies in it, and a
 /// directory named like a journal.
 fn journal(facts: &Facts<'_>, canon: &Canon, fold: bool) -> Option<Protection> {
@@ -296,182 +305,9 @@ fn journal(facts: &Facts<'_>, canon: &Canon, fold: bool) -> Option<Protection> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
+#[path = "tests/protect.rs"]
+mod tests;
 
-    fn problem(os: Option<Os>, home: Option<&str>, path: &str) -> Option<&'static str> {
-        let facts = Facts {
-            os,
-            home,
-            state_dir: Some("/data/state/nurt"),
-        };
-        protection(&facts, path).map(|found| found.problem)
-    }
-
-    #[test]
-    fn roots_of_every_system_are_protected() {
-        for path in ["/", "//", "/.", "/etc/..", "C:/", "C:\\", "d:", "D:\\."] {
-            assert_eq!(problem(None, None, path), Some("root"), "{path}");
-        }
-    }
-
-    #[test]
-    fn unix_system_directories_and_their_container_children() {
-        for path in [
-            "/bin",
-            "/boot",
-            "/dev",
-            "/etc",
-            "/lib",
-            "/lib32",
-            "/lib64",
-            "/libx32",
-            "/opt",
-            "/proc",
-            "/run",
-            "/sbin",
-            "/srv",
-            "/sys",
-            "/usr",
-            "/var",
-            "/mnt",
-            "/media",
-            "/snap",
-            "/home",
-            "/etc/",
-            "/etc/.",
-            "/usr/../etc",
-            "/usr/lib",
-            "/var/lib",
-            "/mnt/disk",
-            "/snap/core",
-        ] {
-            assert_eq!(
-                problem(Some(Os::Linux), None, path),
-                Some("system_path"),
-                "{path}"
-            );
-        }
-        for path in ["/root", "/root/", "/home/alice"] {
-            assert_eq!(problem(Some(Os::Linux), None, path), Some("home"), "{path}");
-        }
-        for path in [
-            "/etc/hosts",
-            "/etc/ssh/sshd_config",
-            "/opt/app",
-            "/srv/site",
-            "/usr/lib/x/y",
-            "/home/alice/notes.txt",
-            "/data/etc",
-            "/ETC",
-            "/root/notes.txt",
-        ] {
-            assert_eq!(problem(Some(Os::Linux), None, path), None, "{path}");
-        }
-    }
-
-    #[test]
-    fn macos_lists() {
-        for path in [
-            "/System",
-            "/Library",
-            "/Applications",
-            "/private",
-            "/Volumes",
-            "/library/caches",
-            "/Volumes/Disk",
-            "/Users",
-        ] {
-            assert_eq!(
-                problem(Some(Os::Macos), None, path),
-                Some("system_path"),
-                "{path}"
-            );
-        }
-        assert_eq!(problem(Some(Os::Macos), None, "/Users/alice"), Some("home"));
-        assert_eq!(
-            problem(Some(Os::Macos), None, "/Applications/App.app"),
-            None
-        );
-    }
-
-    #[test]
-    fn windows_lists() {
-        for path in [
-            "C:/Windows",
-            "c:\\windows\\System32",
-            "C:/Program Files",
-            "C:/Program Files (x86)",
-            "C:/ProgramData",
-            "C:/Users",
-        ] {
-            assert_eq!(
-                problem(Some(Os::Windows), None, path),
-                Some("system_path"),
-                "{path}"
-            );
-        }
-        assert_eq!(
-            problem(Some(Os::Windows), None, "C:/Users/alice"),
-            Some("home")
-        );
-        assert_eq!(
-            problem(Some(Os::Windows), None, "C:/Windows/notepad.exe/x"),
-            None
-        );
-        assert_eq!(
-            problem(Some(Os::Windows), None, "C:/Program Files/App"),
-            None
-        );
-        assert_eq!(problem(Some(Os::Windows), None, "D:/Windows"), None);
-        assert_eq!(problem(Some(Os::Windows), None, "/etc"), None);
-    }
-
-    #[test]
-    fn the_home_directory_and_its_parents_are_protected_but_not_what_is_in_it() {
-        let home = Some("/data/accounts/alice");
-        for path in [
-            "/data/accounts/alice",
-            "/data/accounts",
-            "/data",
-            "/data/accounts/alice/",
-        ] {
-            assert_eq!(problem(Some(Os::Linux), home, path), Some("home"), "{path}");
-        }
-        for path in [
-            "/data/accounts/alice/notes.txt",
-            "/data/accounts/bob",
-            "/data/other",
-        ] {
-            assert_eq!(problem(Some(Os::Linux), home, path), None, "{path}");
-        }
-    }
-
-    #[test]
-    fn the_journal_is_protected_wherever_it_lies() {
-        for path in [
-            "/data/state/nurt",
-            "/data/state",
-            "/data/state/nurt/x",
-            "/work/project/.nurt-journal",
-            "/work/project/.nurt-rescue/x",
-        ] {
-            assert_eq!(
-                problem(Some(Os::Linux), None, path),
-                Some("journal"),
-                "{path}"
-            );
-        }
-    }
-
-    #[test]
-    fn the_error_names_the_path_and_the_check_and_offers_no_fix() {
-        let error = protection(&Facts::default(), "/etc").unwrap().error("/etc");
-        assert_eq!(error.code(), ErrorCode::InvalidValue);
-        assert_eq!(error.problem.as_deref(), Some("system_path"));
-        assert_eq!(error.found.as_deref(), Some("/etc"));
-        assert!(error.fix.is_empty());
-        assert!(error.next_steps.is_empty());
-        assert!(error.message.contains("`/etc`"));
-    }
-}
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

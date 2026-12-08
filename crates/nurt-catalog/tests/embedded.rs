@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the catalog data files shipped with the product.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the catalog data files shipped with the product.
@@ -35,11 +35,11 @@ fn catalog_dir() -> std::path::PathBuf {
 }
 
 #[test]
-fn embedded_catalog_has_228_commands_in_20_groups() {
+fn embedded_catalog_has_229_commands_in_22_groups() {
     let registry = Registry::load_embedded().unwrap();
-    assert_eq!(registry.len(), 228);
-    assert_eq!(registry.index().total, 228);
-    assert_eq!(registry.groups().count(), 20);
+    assert_eq!(registry.len(), 229);
+    assert_eq!(registry.index().total, 229);
+    assert_eq!(registry.groups().count(), 22);
     assert!(!registry.is_empty());
 }
 
@@ -207,13 +207,16 @@ fn require_command_and_group_report_unknown_names() {
 fn debug_output_counts_commands() {
     let registry = Registry::load_embedded().unwrap();
     let text = format!("{registry:?}");
-    assert!(text.contains("commands: 228"), "{text}");
+    assert!(text.contains("commands: 229"), "{text}");
 }
 
 #[test]
 fn registry_is_shareable_between_threads() {
-    fn assert_send_sync<T: Send + Sync>() {}
-    assert_send_sync::<Registry>();
+    fn assert_send_sync<T: Send + Sync>() -> bool {
+        let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
+        true
+    }
+    assert!(assert_send_sync::<Registry>());
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

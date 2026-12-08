@@ -1,0 +1,8 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ V=expanded
+bash-5.3$ PS1='${V} $((1+2)) $(echo cmd) '
+expanded 3 cmd true
+expanded 3 cmd shopt -u promptvars
+${V} $((1+2)) $(echo cmd) true
+${V} $((1+2)) $(echo cmd) exit

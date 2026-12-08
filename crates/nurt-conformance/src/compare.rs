@@ -6,7 +6,7 @@
 // Responsibility:   Comparison of expected and actual values and `ast_hash`.
 // Dependencies:     nurt_contracts, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Comparison of expected and actual values and `ast_hash`.
@@ -172,7 +172,7 @@ fn float_is(float: f64, integer: i128) -> bool {
     float.is_finite()
         && float.fract() == 0.0
         && float.abs() < EXACT_FLOAT_LIMIT
-        && (float as i128) == integer
+        && num_traits::AsPrimitive::<i128>::as_(float) == integer
 }
 
 /// Compares two numbers by value: integers and integral floating point

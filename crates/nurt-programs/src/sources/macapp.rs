@@ -6,7 +6,7 @@
 // Responsibility:   MacOS application bundles.
 // Dependencies:     nurt_contracts, plist
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! macOS application bundles.
@@ -295,7 +295,13 @@ impl StringsParser {
                 {
                     self.at += 1;
                 }
-                Some(self.chars[start..self.at].iter().collect())
+                Some(
+                    self.chars
+                        .get(start..self.at)
+                        .unwrap_or_default()
+                        .iter()
+                        .collect(),
+                )
             }
             _ => None,
         }
@@ -358,7 +364,7 @@ fn name_is(field: Option<&[u8]>, name: &[u8]) -> bool {
             .iter()
             .position(|byte| *byte == 0)
             .unwrap_or(field.len());
-        &field[..end] == name
+        field.get(..end) == Some(name)
     })
 }
 
@@ -677,12 +683,14 @@ mod tests {
         image[..4].copy_from_slice(&MH_MAGIC_64.to_le_bytes());
         image[16..20].copy_from_slice(&1u32.to_le_bytes());
         image[32..36].copy_from_slice(&LC_SEGMENT_64.to_le_bytes());
-        image[36..40].copy_from_slice(&(command_size as u32).to_le_bytes());
+        image[36..40]
+            .copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(command_size).to_le_bytes());
         image[40..46].copy_from_slice(b"__TEXT");
         image[96..100].copy_from_slice(&declared.to_le_bytes());
         image[section..section + name.len()].copy_from_slice(name);
         image[section + 40..section + 48].copy_from_slice(&(payload.len() as u64).to_le_bytes());
-        image[section + 48..section + 52].copy_from_slice(&(data_offset as u32).to_le_bytes());
+        image[section + 48..section + 52]
+            .copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(data_offset).to_le_bytes());
         image.extend(payload);
         image
     }

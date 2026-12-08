@@ -7,7 +7,7 @@
 # Responsibility:   Scenario: the installer script of rustup answers --help under the interpreter.
 # Dependencies:     common.sh, curl or wget (when the script is not given)
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #
@@ -18,7 +18,8 @@
 #
 # Environment: NURT (required), WORKDIR (optional), RUSTUP_INIT_SH (optional).
 
-. "$(dirname "$0")/common.sh"
+substitution_1=$(dirname "$0")
+. "${substitution_1}/common.sh"
 
 script=${RUSTUP_INIT_SH:-}
 if [ -z "$script" ]; then
@@ -36,11 +37,13 @@ fi
 [ -s "$script" ] || skip "the script is empty"
 
 "$NURT" sh -n "$script" 2>"$WORKDIR/syntax.err" ||
-  failure "sh -n fails: $(head -n 1 "$WORKDIR/syntax.err")"
+  substitution_2=$(head -n 1 "$WORKDIR/syntax.err")
+  failure "sh -n fails: ${substitution_2}"
 
 "$NURT" sh "$script" --help >"$WORKDIR/nurt.out" 2>"$WORKDIR/nurt.err"
 nurt_status=$?
-[ "$nurt_status" -eq 0 ] || failure "--help exits with $nurt_status: $(head -n 1 "$WORKDIR/nurt.err")"
+substitution_3=$(head -n 1 "$WORKDIR/nurt.err")
+[ "$nurt_status" -eq 0 ] || failure "--help exits with $nurt_status: ${substitution_3}"
 grep -q 'rustup-init' "$WORKDIR/nurt.out" || failure "the help text does not mention rustup-init"
 grep -q 'USAGE\|Usage' "$WORKDIR/nurt.out" || failure "the help text has no usage section"
 

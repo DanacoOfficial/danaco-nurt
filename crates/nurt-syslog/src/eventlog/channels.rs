@@ -6,7 +6,7 @@
 // Responsibility:   Channels of the Windows event log.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Channels of the Windows event log.
@@ -61,18 +61,19 @@ pub fn nearest(name: &str, available: &[String]) -> Vec<String> {
 /// Levenshtein distance between two sequences of characters.
 fn edit_distance(left: &[char], right: &[char]) -> usize {
     let mut previous: Vec<usize> = (0..=right.len()).collect();
-    let mut current = vec![0; right.len() + 1];
     for (row, left_char) in left.iter().enumerate() {
-        current[0] = row + 1;
+        let mut current = Vec::with_capacity(previous.len());
+        current.push(row + 1);
         for (column, right_char) in right.iter().enumerate() {
-            let substitution = previous[column] + usize::from(left_char != right_char);
-            let deletion = previous[column + 1] + 1;
-            let insertion = current[column] + 1;
-            current[column + 1] = substitution.min(deletion).min(insertion);
+            let diagonal = previous.get(column).copied().unwrap_or(0);
+            let above = previous.get(column + 1).copied().unwrap_or(0);
+            let before = current.last().copied().unwrap_or(0);
+            let substitution = diagonal + usize::from(left_char != right_char);
+            current.push(substitution.min(above + 1).min(before + 1));
         }
-        std::mem::swap(&mut previous, &mut current);
+        previous = current;
     }
-    previous[right.len()]
+    previous.last().copied().unwrap_or(0)
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

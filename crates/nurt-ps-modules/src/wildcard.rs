@@ -6,7 +6,7 @@
 // Responsibility:   PowerShell wildcard matching for module and command names.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! PowerShell wildcard matching for module and command names.
@@ -69,8 +69,8 @@ fn match_chars(pattern: &[char], text: &[char]) -> bool {
     let mut pattern_at = 0usize;
     let mut text_at = 0usize;
     let mut star: Option<(usize, usize)> = None;
-    while text_at < text.len() {
-        match step(pattern, pattern_at, text[text_at]) {
+    while let Some(&current) = text.get(text_at) {
+        match step(pattern, pattern_at, current) {
             Step::Star => {
                 star = Some((pattern_at, text_at));
                 pattern_at += 1;
@@ -99,17 +99,19 @@ fn match_chars(pattern: &[char], text: &[char]) -> bool {
 /// Returns whether the character is in the set and the position after the
 /// closing bracket; `None` when the set is not closed.
 fn bracket(pattern: &[char], start: usize, character: char) -> Option<(bool, usize)> {
-    let close = (start + 2..pattern.len()).find(|index| pattern[*index] == ']')?;
+    let close = (start + 2..pattern.len()).find(|index| pattern.get(*index) == Some(&']'))?;
     let mut index = start + 1;
     let mut matched = false;
     while index < close {
-        if index + 2 < close && pattern[index + 1] == '-' {
-            if pattern[index] <= character && character <= pattern[index + 2] {
+        let low = pattern.get(index).copied().unwrap_or_default();
+        if index + 2 < close && pattern.get(index + 1) == Some(&'-') {
+            let high = pattern.get(index + 2).copied().unwrap_or_default();
+            if low <= character && character <= high {
                 matched = true;
             }
             index += 3;
         } else {
-            if pattern[index] == character {
+            if low == character {
                 matched = true;
             }
             index += 1;

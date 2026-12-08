@@ -9,10 +9,10 @@ since: 0.1.0
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/info.md -->
-<!-- Responsibility:   Documents info. -->
+<!-- Responsibility:   Reference of the `info` command: describe paths, including paths that do not exist. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # info
@@ -27,8 +27,10 @@ info <path>... [name: value]...
 
 `info` produces one `entry` record per path, in the order given. A path that
 does not exist, or whose parent is not a directory, gives an entry with
-`exists: false`, `size` zero and the Unix epoch as `modified`; it is not an
-error.
+`exists: false` and only the path and name fields: it has no `type`, `size`,
+`modified`, `stem` or `extension`, because a missing entry has no type or time
+and its name is no evidence of an extension. It is not an error. The text view
+shows only `path` and `exists` of such an entry.
 
 An existing entry carries the path and name fields, `type`, `size`, the
 times, `mode` in octal, `readonly`, `hidden`, `links`, `etag`, the account

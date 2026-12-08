@@ -6,7 +6,7 @@
 // Responsibility:   Server side of `git-upload-pack` with protocol version 2, run in a thread of the client process.
 // Dependencies:     bstr, gix, gix_packetline
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Server side of `git-upload-pack` with protocol version 2, run in a

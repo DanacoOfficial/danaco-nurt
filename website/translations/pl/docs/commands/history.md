@@ -1,12 +1,19 @@
 ---
 command: history
 group: core
-summary: Wyświetla operacje dziennika.
+summary: Wyświetla operacje kosza.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/history.md -->
+<!-- Responsibility:   Documents history.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # history
 
@@ -18,7 +25,7 @@ history [<id>] [name: value]...
 
 ## Opis {#description}
 
-`history` wyświetla operacje zapisane w dzienniku konta, które należą do
+`history` wyświetla operacje zapisane w koszu konta, które należą do
 bieżącej sesji, od najnowszej: kolejność wynika z numeru operacji (`id`,
 malejąco), a nigdy z zegara ściennego, więc pozostaje monotoniczna, nawet gdy
 zegar systemowy cofnie się. Odczyty, podglądy i nieudane operacje wycofane,
@@ -42,7 +49,7 @@ Unicode na woluminach niewrażliwych na wielkość liter); operacje wygasłe nie
 przechowują listy elementów i nigdy nie pasują do `path` ani `deleted`. Bez
 `limit` wyświetlanych jest najwyżej 20 operacji.
 
-Dziennik jest wspólny dla wszystkich sesji konta. Bez `agent` i `all_sessions`
+Kosz jest wspólny dla wszystkich sesji konta. Bez `agent` i `all_sessions`
 `history` wyświetla tylko operacje sesji, która wykonuje wywołanie.
 `all_sessions: true` wyświetla operacje każdej sesji. `agent` wybiera operacje
 jednej wskazanej sesji; sesja identyfikuje agenta, więc model może zapytać, co
@@ -57,14 +64,14 @@ które nie niesie identyfikatora sesji, wyświetla każdą sesję, tak jak robi�
 rekordu pokazuje sesję, która zapisała operację; operacje zapisane bez sesji
 są wyświetlane wyłącznie z `all_sessions: true`.
 
-Przy `details: true` i `id` operacja, której nie ma w dzienniku albo która jest
-wciąż zapisywana, kończy się błędem `E_JOURNAL_NOOP` zamiast pustego wyniku.
+Przy `details: true` i `id` operacja, której nie ma w koszu albo która jest
+wciąż zapisywana, kończy się błędem `E_LOG_NOOP` zamiast pustego wyniku.
 Przy `details: true` każdy wyświetlany rekord zawiera także `items`, czyli cele
 operacji; lista jest pusta dla operacji `expired`, a bez `details` pole jest
 nieobecne.
 
 Wynik podaje, czy operację można cofnąć, nigdy do kiedy; limity przechowywania i
-stan dziennika raportuje `journal.status`.
+stan kosza raportuje `log.status`.
 
 ## Parametry {#parameters}
 
@@ -103,7 +110,7 @@ postaci JSON i pojawiają się w tekście przy szczegółowości `detailed` albo
 
 | Właściwość | Wartość |
 |---|---|
-| Kategoria | `journal` |
+| Kategoria | `log` |
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |
@@ -134,7 +141,7 @@ Wyświetl operacje, które zmieniły jeden plik:
 history path: "/home/user/app/main.go"
 ```
 
-Opisz operację 18; wywołanie kończy się błędem, gdy operacji nie ma w dzienniku:
+Opisz operację 18; wywołanie kończy się błędem, gdy operacji nie ma w koszu:
 
 ```nurt example
 history 18 details: true
@@ -158,11 +165,15 @@ OK history · matched 90 · shown 20 · more: next
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_JOURNAL_NOOP` | przy `details: true` operacji `id` nie ma w dzienniku albo jest wciąż zapisywana | wyświetl operacje bez `id` |
+| `E_LOG_NOOP` | przy `details: true` operacji `id` nie ma w koszu albo jest wciąż zapisywana | wyświetl operacje bez `id` |
 | `E_INVALID_VALUE` | `limit` lub numer operacji jest mniejszy niż 1 | podaj liczbę co najmniej 1 |
 | `E_INVALID_VALUE` | podano jednocześnie `agent` i `all_sessions` | podaj tylko jeden z nich |
-| `E_IO` | nie można odczytać indeksu dziennika | sprawdź katalog stanu konta |
+| `E_IO` | nie można odczytać indeksu kosza | sprawdź katalog stanu konta |
 
 ## Powiązane {#related}
 
-`undo`, `redo`, `journal.status`, `journal.pin`.
+`undo`, `redo`, `log.status`, `trash.pin`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

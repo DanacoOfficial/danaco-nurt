@@ -8,10 +8,10 @@ commands: [read, info, write, replace, edit, set, history, undo]
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/multi-agent.md -->
-<!-- Responsibility:   Documents multi-agent. -->
+<!-- Responsibility:   Guide: several agents or sessions changing the same files without overwriting each other. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # wielu agentów {#multi-agent}
@@ -46,9 +46,9 @@ Odczyt następujący po `E_STALE` zwraca bieżącą zawartość. `read` z parame
 read "/srv/app/config.toml" unchanged_since: "a41f9c"
 ```
 
-## Sesje i dziennik {#sessions-and-the-journal}
+## Sesje i kosz {#sessions-and-the-journal}
 
-Parametr wywołania `session` nazywa sesję wywołania. Dziennik rejestruje sesję każdej operacji, a `history` wyświetla operacje wszystkich sesji; `undo` cofa wyłącznie operacje bieżącej sesji, chyba że podano `all_sessions: true`. Cofnięcie operacji, której pliki zostały zmienione przez inną sesję, zgłasza konflikt zamiast odrzucać cudzą zmianę; zob. przewodnik `journal-undo`.
+Parametr wywołania `session` nazywa sesję wywołania. Kosz rejestruje sesję każdej operacji, a `history` wyświetla operacje wszystkich sesji; `undo` cofa wyłącznie operacje bieżącej sesji, chyba że podano `all_sessions: true`. Cofnięcie operacji, której pliki zostały zmienione przez inną sesję, zgłasza konflikt zamiast odrzucać cudzą zmianę; zob. przewodnik `trash-undo`.
 
 ```nurt
 history limit: 20

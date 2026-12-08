@@ -1,0 +1,7 @@
+rc=0
+ls
+case.sh: line 4: hash: nonexistent_zz: not found
+rc=1
+case.sh: line 5: hash: ls: not found
+rc=1
+/bin/echo

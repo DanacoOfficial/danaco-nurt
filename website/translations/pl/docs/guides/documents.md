@@ -8,10 +8,10 @@ commands: [read, set, query, sql, write, diff, find]
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/documents.md -->
-<!-- Responsibility:   Documents documents. -->
+<!-- Responsibility:   Guide: reading and changing JSON, YAML, TOML, XML, INI, CSV and other structured files by key. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # dokumenty {#documents}
@@ -43,7 +43,7 @@ Zapis, który wprowadza nowy błąd składni do znanego formatu, jest wycofywany
 
 ## Bazy danych {#databases}
 
-`sql` wykonuje instrukcje na pliku bazy danych SQLite. Wywołanie, którego instrukcje tylko odczytują dane, otwiera bazę danych w trybie tylko do odczytu. Instrukcja, która cokolwiek zmienia, otwiera ją do zapisu, a zmiana jest rejestrowana w dzienniku jak każda inna zmiana: plik bazy danych oraz jego pliki `-wal`, `-shm` i `-journal` są najpierw zachowywane, a `undo` je przywraca. Parametr `write: true` jest opcjonalny; `write: false` utrzymuje wywołanie w trybie tylko do odczytu. `BEGIN`, `COMMIT` i `END` łączą się z transakcją wywołania, `ROLLBACK` kończy ją błędem `E_ROLLED_BACK`, a `ATTACH`, `VACUUM INTO`, `VACUUM`, `load_extension` oraz pragmy `temp_store_directory` i `data_store_directory` są dozwolone (zob. stronę polecenia).
+`sql` wykonuje instrukcje na pliku bazy danych SQLite. Wywołanie, którego instrukcje tylko odczytują dane, otwiera bazę danych w trybie tylko do odczytu. Instrukcja, która cokolwiek zmienia, otwiera ją do zapisu, a zmiana jest rejestrowana w koszu jak każda inna zmiana: plik bazy danych oraz jego pliki `-wal`, `-shm` i `-journal` są najpierw zachowywane, a `undo` je przywraca. Parametr `write: true` jest opcjonalny; `write: false` utrzymuje wywołanie w trybie tylko do odczytu. `BEGIN`, `COMMIT` i `END` łączą się z transakcją wywołania, `ROLLBACK` kończy ją błędem `E_ROLLED_BACK`, a `ATTACH`, `VACUUM INTO`, `VACUUM`, `load_extension` oraz pragmy `temp_store_directory` i `data_store_directory` są dozwolone (zob. stronę polecenia).
 
 ```nurt
 sql "/srv/app/app.db" "select id, name from users where active = 1 limit 5"

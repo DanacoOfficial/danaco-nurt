@@ -6,7 +6,7 @@
 // Responsibility:   The QuickJS scope: frame, handle table access, exceptions and helpers.
 // Dependencies:     std, rquickjs (qjs), crate, crate::quickjs::state, crate::quickjs::classes
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The QuickJS scope: one execution frame with access to the handle table.
@@ -266,7 +266,10 @@ impl QjsScope {
                 self.clear_exception();
                 return None;
             }
-            let bytes = std::slice::from_raw_parts(ptr as *const u8, len as usize);
+            let bytes = std::slice::from_raw_parts(
+                ptr as *const u8,
+                num_traits::AsPrimitive::<usize>::as_(len),
+            );
             let text = String::from_utf8_lossy(bytes).into_owned();
             JS_FreeCString(self.ctx, ptr);
             Some(text)
@@ -342,7 +345,7 @@ impl QjsScope {
                 self.ctx,
                 function.raw(),
                 object,
-                argv.len() as c_int,
+                num_traits::AsPrimitive::<c_int>::as_(argv.len()),
                 argv.as_mut_ptr(),
             ));
             if result.is_exception() {
@@ -538,7 +541,7 @@ impl QjsScope {
                 ctor: constructor,
             });
             JS_SetOpaque(object, Box::into_raw(payload) as *mut c_void);
-            let flags = JS_PROP_CONFIGURABLE as c_int;
+            let flags = num_traits::AsPrimitive::<c_int>::as_(JS_PROP_CONFIGURABLE);
             let name_atom = AtomGuard {
                 ctx: self.ctx,
                 atom: JS_NewAtom(self.ctx, c"name".as_ptr()),
@@ -579,8 +582,8 @@ impl QjsScope {
         is_construct: bool,
     ) -> JSValue {
         let callee = self.push_dup(func_obj);
-        let mut args = Vec::with_capacity(argc.max(0) as usize);
-        for index in 0..argc.max(0) as usize {
+        let mut args = Vec::with_capacity(num_traits::AsPrimitive::<usize>::as_(argc.max(0)));
+        for index in 0..num_traits::AsPrimitive::<usize>::as_(argc.max(0)) {
             // SAFETY: the engine passes `argc` valid values at `argv`.
             let value = unsafe { *argv.add(index) };
             args.push(self.push_dup(value));

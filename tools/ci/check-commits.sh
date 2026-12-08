@@ -7,7 +7,7 @@
 # Responsibility:   Checks the commits of a revision range against the contribution rules.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.5, 2026-11-30
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #
@@ -40,11 +40,14 @@ readonly TYPES="feat|fix|perf|refactor|docs|test|build|ci|style|chore|revert"
 readonly AREAS="workspace deps ci spec catalog tables docs tools release repo bindings packaging integrations website"
 readonly MAX_SUBJECT=72
 
-if [ $# -ne 1 ]; then
-  echo "Usage: check-commits.sh <revision-range>" >&2
-  exit 2
-fi
-range=$1
+case $# in
+  1) range="$1" ;;
+  2) range="$1..$2" ;;
+  *)
+    echo "Usage: check-commits.sh <revision-range> | <base> <head>" >&2
+    exit 2
+    ;;
+esac
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
@@ -56,7 +59,7 @@ if [ -f "$allow_file" ]; then
 fi
 
 scopes=" $AREAS "
-for dir in crates/*/; do
+for dir in crates/*/ crates/third_party/*/; do
   [ -d "$dir" ] || continue
   name=$(basename "$dir")
   scopes="$scopes${name#nurt-} "

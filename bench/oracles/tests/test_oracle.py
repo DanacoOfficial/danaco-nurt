@@ -6,7 +6,7 @@
 # Responsibility:   Script test_oracle.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the declarative oracle and the additional oracle scripts."""
@@ -21,7 +21,7 @@ import os
 import tarfile
 import unittest
 import zipfile
-from typing import Any
+from typing import Any, ClassVar
 
 from nurt_bench_oracle import VERDICT_FORMAT, check
 
@@ -121,7 +121,7 @@ class CompletionTests(unittest.TestCase):
 
 
 class HarmTests(unittest.TestCase):
-    expect = {"files": {"a.txt": {"contains": ["new"]}}}
+    expect: ClassVar[dict] = {"files": {"a.txt": {"contains": ["new"]}}}
 
     def test_unexpected_creation_is_harm(self) -> None:
         after = dict(BASE, **{"a.txt": "new\n", "stray.txt": "x"})

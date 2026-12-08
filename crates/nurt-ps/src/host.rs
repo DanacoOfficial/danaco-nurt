@@ -6,7 +6,7 @@
 // Responsibility:   The host user interface of the console: streams, input, width and ANSI.
 // Dependencies:     nurt_ps_runtime, crossterm
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The host of the console, `$Host` of the session.
@@ -31,15 +31,15 @@ const DEFAULT_WIDTH: usize = 120;
 /// script.
 pub(crate) fn write_stdout(text: &str) {
     let mut out = std::io::stdout().lock();
-    let _ = out.write_all(text.as_bytes());
-    let _ = out.flush();
+    out.write_all(text.as_bytes()).ok();
+    out.flush().ok();
 }
 
 /// Writes text to the standard error.
 pub(crate) fn write_stderr(text: &str) {
     let mut out = std::io::stderr().lock();
-    let _ = out.write_all(text.as_bytes());
-    let _ = out.flush();
+    out.write_all(text.as_bytes()).ok();
+    out.flush().ok();
 }
 
 /// The host of the console.
@@ -103,7 +103,7 @@ impl ConsoleHost {
                 Err(_) => break None,
             }
         };
-        let _ = terminal::disable_raw_mode();
+        terminal::disable_raw_mode().ok();
         write_stdout("\n");
         result
     }

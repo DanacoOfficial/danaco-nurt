@@ -6,7 +6,7 @@
 // Responsibility:   Tests of `network.resolve` against a DNS server on the loopback interface.
 // Dependencies:     exec_ctx, hickory_resolver, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `network.resolve` against a DNS server on the loopback
@@ -18,6 +18,7 @@
 //! full over TCP.
 
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::panic,
     reason = "test helpers fail the test on an unexpected result"
@@ -107,7 +108,7 @@ impl Drop for FakeDns {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         for thread in self.threads.drain(..) {
-            let _ = thread.join();
+            thread.join().ok();
         }
     }
 }
@@ -119,7 +120,7 @@ fn serve_udp(socket: &UdpSocket, stop: &AtomicBool) {
             continue;
         };
         if let Some(answer) = answer(&buffer[..length], false) {
-            let _ = socket.send_to(&answer, peer);
+            socket.send_to(&answer, peer).ok();
         }
     }
 }
@@ -141,7 +142,9 @@ fn serve_tcp(listener: &TcpListener, stop: &AtomicBool) {
         }
         if let Some(answer) = answer(&query, true) {
             let length = u16::try_from(answer.len()).unwrap().to_be_bytes();
-            let _ = stream.write_all(&[length.as_slice(), &answer].concat());
+            stream
+                .write_all(&[length.as_slice(), &answer].concat())
+                .ok();
         }
     }
 }

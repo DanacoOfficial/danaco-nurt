@@ -6,7 +6,7 @@
 // Responsibility:   Building blocks shared by the stages of the file, content, archive and notebook commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Building blocks shared by the stages of the file, content, archive and
@@ -27,7 +27,7 @@
 //! [`EffectStage::apply`](nurt_contracts::stage::EffectStage::apply). An
 //! effect stage observes every target in the plan step
 //! ([`etag::observe`]), declares it with the observed state as its
-//! expectation ([`etag::Observed::expect`]) and applies its change
+//! expectation ([`etag::Observed::expectation`]) and applies its change
 //! ([`mutation::apply_changes`], [`text::write_text_preserving`]); the journal
 //! checks the expectation atomically with the change.
 
@@ -43,6 +43,7 @@ pub mod protect;
 pub mod text;
 
 #[cfg(test)]
+#[path = "fixture_test.rs"]
 mod fixture;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -6,7 +6,7 @@
 # Responsibility:   Package manifest of the native bindings and the event loop of the Node layer.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [package]
@@ -26,7 +26,7 @@ workspace = true
 
 [dependencies]
 nurt-js = { path = "../nurt-js", version = "0.1.6" }
-nurt-node-lib = { path = "../nurt-node-lib", version = "0.1.6" }
+nurt-node-lib = { path = "../third_party/nurt-node-lib", version = "0.1.6" }
 libc = { workspace = true }
 mio = { version = "1.2.5", default-features = false, features = ["os-poll", "os-ext", "net"] }
 thiserror = { workspace = true }
@@ -37,13 +37,46 @@ url = { workspace = true, features = ["expose_internals"] }
 md-5 = { workspace = true }
 sha1 = { workspace = true }
 sha2 = { workspace = true }
-getrandom = { workspace = true }
+getrandom = { workspace = true, features = ["sys_rng"] }
+aes = { workspace = true }
+chacha20 = "0.10.2"
+ghash = "0.6.0"
+poly1305 = "0.9.1"
+rsa = { version = "0.10.0", default-features = false, features = ["std", "getrandom", "hazmat"] }
+p256 = { version = "0.14.0", default-features = false, features = ["ecdsa", "ecdh", "std"] }
+p384 = { version = "0.14.0", default-features = false, features = ["ecdsa", "ecdh", "std"] }
+p521 = { version = "0.14.0", default-features = false, features = ["ecdsa", "ecdh", "std"] }
+ed25519-dalek = "3.0.0"
+curve25519-dalek = "5.1.0"
+scrypt = { version = "0.12.0", default-features = false }
+ml-kem = { version = "0.3.4", default-features = false }
+aws-lc-rs = { version = "1.19.0", features = ["unstable"] }
+aws-lc-sys = "0.47.0"
+dsa = { version = "0.7.0", default-features = false, features = ["hazmat"] }
+ed448-goldilocks = { version = "=0.14.0-pre.15", features = ["signing"] }
+crypto-bigint = "0.7.11"
+argon2 = { version = "0.6.0", default-features = false, features = ["alloc"] }
+blake2 = { version = "0.11.0", default-features = false }
+keccak = "0.2.2"
+num-bigint = { workspace = true }
 flate2 = { workspace = true }
 crc32fast = { workspace = true }
+rusqlite = { workspace = true }
+rustls = { workspace = true }
+rustls-native-certs = { workspace = true }
+x509-parser = { workspace = true }
+wasmtime = { workspace = true }
+h2 = { workspace = true }
+http = { workspace = true }
+bytes = { workspace = true }
+tokio = { workspace = true }
+hickory-resolver = { workspace = true }
+num-traits = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
 nurt-testkit = { workspace = true }
+rcgen = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
 signal-hook = "0.3.18"
@@ -52,8 +85,12 @@ signal-hook = "0.3.18"
 ctrlc = { workspace = true }
 windows-sys = { workspace = true, features = [
   "Win32_Foundation",
+  "Win32_Networking_WinSock",
+  "Win32_Security",
   "Win32_Storage_FileSystem",
   "Win32_System_Console",
+  "Win32_System_IO",
+  "Win32_System_Pipes",
   "Win32_System_ProcessStatus",
   "Win32_System_Registry",
   "Win32_System_SystemInformation",

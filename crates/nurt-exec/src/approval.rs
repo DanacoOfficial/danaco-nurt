@@ -6,7 +6,7 @@
 // Responsibility:   Approval of changes that reach the thresholds of a large change.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Approval of changes that reach the thresholds of a large change.
@@ -33,6 +33,7 @@ use std::sync::{Mutex, PoisonError};
 
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::record::Change;
+use nurt_contracts::report::IrreversibleEntry;
 use nurt_contracts::report::tree_counts;
 use nurt_contracts::stage::{EffectPlan, ExecCtx};
 use nurt_plan::PlannedStage;
@@ -144,13 +145,14 @@ pub(crate) fn required(
     let by_targets = limits.targets > 0 && total.targets >= limits.targets;
     let by_bytes = limits.bytes > 0 && total.bytes >= limits.bytes;
     if (by_targets || by_bytes || verdict.is_some()) && !policy_of(ctx).is_granted() {
-        return Some(refusal(
+        let error = refusal(
             command,
             Sizes { total, own },
             limits,
             by_targets || by_bytes,
             verdict.as_ref(),
-        ));
+        );
+        return Some(with_irreversible(error, &plan.irreversible));
     }
     *sum = Some(total);
     None
@@ -210,16 +212,31 @@ fn refusal(
         ));
     }
     let reason = reasons.join("; ");
+    // An external effect alone says nothing about `undo`: a service that is
+    // started is stopped again by it. Only the effects that the catalog or the
+    // plan mark irreversible cannot be undone.
+    let irreversible = verdict.is_some_and(|verdict| {
+        verdict
+            .reasons
+            .iter()
+            .any(|reason| matches!(reason, Reason::IrreversibleEffect))
+    });
+    let cannot_undo = if irreversible {
+        "; the change cannot be undone"
+    } else {
+        ""
+    };
     Error::new(
         ErrorCode::ApprovalRequired,
         format!(
-            "`{command}` needs approval (zone: {zone}): {reason}; nothing was changed by this effect and its plan is shown; repeat the same program with the call option approve: true (a field of the request or the argument `approve` of the MCP tool; command line: --approve; not a parameter written inside the program) to apply it",
+            "`{command}` needs approval (zone: {zone}): {reason}{cannot_undo}; nothing was changed by this effect and its plan is shown; repeat the same program with the call option approve: true (a field of the request or the argument `approve` of the MCP tool; command line: --approve; not a parameter written inside the program) to apply it",
         ),
     )
     .with_problem("approval_required")
     .with_detail("command", json!(command))
     .with_detail("zone", json!(zone))
     .with_detail("reason", json!(reason))
+    .with_detail("irreversible", json!(irreversible))
     .with_detail("outside", json!(verdict.map_or(0, |verdict| verdict.outside)))
     .with_detail("targets", json!(total.targets))
     .with_detail("bytes", json!(total.bytes))
@@ -237,98 +254,26 @@ fn refusal(
     )
 }
 
-#[cfg(test)]
-mod tests {
-    use nurt_contracts::record::ChangeAction;
-    use nurt_contracts::value::Size;
-
-    use super::*;
-
-    fn change(before: Option<u64>, after: Option<u64>) -> Change {
-        let mut change = Change::new("/data/a.txt", ChangeAction::Modify);
-        change.size_before = before.map(Size::from_bytes);
-        change.size_after = after.map(Size::from_bytes);
-        change
+/// Names the irreversible effects of the plan in the refusal, so that the
+/// caller sees what cannot be undone before it approves.
+fn with_irreversible(mut error: Error, entries: &[IrreversibleEntry]) -> Error {
+    if entries.is_empty() {
+        return error;
     }
-
-    #[test]
-    fn the_extent_counts_targets_and_the_larger_size_of_each() {
-        let changes = [
-            change(Some(10), Some(50)),
-            change(Some(70), Some(20)),
-            change(None, None),
-        ];
-        assert_eq!(
-            extent(&changes),
-            Extent {
-                targets: 3,
-                bytes: 120
-            }
-        );
-    }
-
-    #[test]
-    fn no_changes_have_no_extent() {
-        assert_eq!(
-            extent(&[]),
-            Extent {
-                targets: 0,
-                bytes: 0
-            }
-        );
-    }
-
-    #[test]
-    fn the_policy_reads_true_and_false_values_in_any_case() {
-        for text in ["1", "true", "TRUE", " yes "] {
-            assert_eq!(ApprovalPolicy::parse(text), Some(ApprovalPolicy::Granted));
-        }
-        for text in ["0", "false", "No"] {
-            assert_eq!(ApprovalPolicy::parse(text), Some(ApprovalPolicy::Required));
-        }
-        for text in ["", "2", "on", "bulk"] {
-            assert_eq!(ApprovalPolicy::parse(text), None, "{text}");
-        }
-    }
-
-    #[test]
-    fn the_refusal_names_the_way_to_approve() {
-        let error = refusal(
-            "remove",
-            Sizes {
-                total: Extent {
-                    targets: 6000,
-                    bytes: 3 << 30,
-                },
-                own: Extent {
-                    targets: 10,
-                    bytes: 20,
-                },
-            },
-            Limits {
-                targets: 5000,
-                bytes: 0,
-            },
-            true,
-            None,
-        );
-        assert_eq!(error.code(), ErrorCode::ApprovalRequired);
-        assert_eq!(error.problem.as_deref(), Some("approval_required"));
-        assert!(error.message.contains("(zone: free)"), "{}", error.message);
-        assert!(
-            error
-                .message
-                .contains("from 5000 targets a change needs approval")
-        );
-        assert!(error.message.contains("--approve"));
-        assert_eq!(error.details["zone"], "free");
-        assert_eq!(error.details["approve"]["env"]["NURT_APPROVE"], "1");
-        assert_eq!(error.details["approve"]["option"]["approve"], true);
-        assert_eq!(error.details["approve"]["flag"], "--approve");
-        assert_eq!(error.details["targets"], 6000);
-        assert_eq!(error.details["effect_targets"], 10);
-    }
+    let named: Vec<String> = entries
+        .iter()
+        .map(|entry| match &entry.detail {
+            Some(detail) => format!("{}: {detail}", entry.reason),
+            None => entry.reason.to_string(),
+        })
+        .collect();
+    error.message = format!("{}; cannot be undone: {}", error.message, named.join("; "));
+    error.with_detail("irreversible", json!(entries))
 }
+
+#[cfg(test)]
+#[path = "tests/approval.rs"]
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

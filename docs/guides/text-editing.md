@@ -8,10 +8,10 @@ commands: [read, lines, search, replace, insert, edit, remove, write, assert]
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/text-editing.md -->
-<!-- Responsibility:   Documents text-editing. -->
+<!-- Responsibility:   Guide: reading, searching, replacing, inserting and removing text in files. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # text-editing

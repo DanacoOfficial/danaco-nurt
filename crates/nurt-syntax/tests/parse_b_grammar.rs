@@ -6,7 +6,7 @@
 // Responsibility:   Grammar of the call notation (variant B): stages, argument lists, the meaning of `name(…)` by position and sub-pipelines as arguments.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Grammar of the call notation (variant B): stages, argument lists, the
@@ -14,7 +14,7 @@
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 use nurt_contracts::ast::strip_for_hash;
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_syntax::parse::{ParseOptions, Variant, parse};
@@ -48,8 +48,9 @@ fn error_code(text: &str) -> ErrorCode {
     Error::from(error).code()
 }
 
-fn assert_same_tree(text: &str, equivalent: &str) {
+fn assert_same_tree(text: &str, equivalent: &str) -> bool {
     assert_eq!(statements(text), statements(equivalent), "{text:?}");
+    true
 }
 
 fn stage(name: &str, args: Value) -> Value {
@@ -100,7 +101,10 @@ fn keyword_is_rejected_as_command_name() {
 
 #[test]
 fn space_between_command_and_parenthesis_is_accepted() {
-    assert_same_tree("find (\"/a\") |> count ()", "find(\"/a\") |> count()");
+    assert!(assert_same_tree(
+        "find (\"/a\") |> count ()",
+        "find(\"/a\") |> count()"
+    ));
 }
 
 #[test]
@@ -126,29 +130,29 @@ fn named_argument_may_be_a_keyword() {
 
 #[test]
 fn trailing_comma_is_accepted() {
-    assert_same_tree(
+    assert!(assert_same_tree(
         "find(\"/a\", glob: \"*.go\",)",
         "find(\"/a\", glob: \"*.go\")",
-    );
-    assert_same_tree("filter(size > 1,)", "filter(size > 1)");
+    ));
+    assert!(assert_same_tree("filter(size > 1,)", "filter(size > 1)"));
 }
 
 #[test]
 fn argument_list_may_span_several_lines() {
-    assert_same_tree(
+    assert!(assert_same_tree(
         "find(\n  \"/a\",\n  glob: \"*.go\",\n)\n|> count()",
         "find(\"/a\", glob: \"*.go\") |> count()",
-    );
-    assert_same_tree("find(\n\"/a\"\n)", "find(\"/a\")");
-    assert_same_tree("count(\n)", "count()");
+    ));
+    assert!(assert_same_tree("find(\n\"/a\"\n)", "find(\"/a\")"));
+    assert!(assert_same_tree("count(\n)", "count()"));
 }
 
 #[test]
 fn comments_and_blank_lines_are_ignored() {
-    assert_same_tree(
+    assert!(assert_same_tree(
         "\n# list\nfind(\"/a\", # root\n  glob: \"*\")\n\n|> count() # total\n",
         "find(\"/a\", glob: \"*\") |> count()",
-    );
+    ));
 }
 
 #[test]
@@ -308,10 +312,10 @@ fn parenthesized_call_is_single_stage_sub_pipeline() {
 
 #[test]
 fn parenthesized_pipeline_is_sub_pipeline() {
-    assert_same_tree(
+    assert!(assert_same_tree(
         "verify((run([\"go\"]) |> assert(exit_code: 0)))",
         "verify(run([\"go\"]) |> assert(exit_code: 0))",
-    );
+    ));
 }
 
 #[test]
@@ -338,9 +342,11 @@ fn group_name_without_parentheses_is_field() {
 }
 
 #[test]
-fn call_inside_expression_keeps_named_arguments_invalid() {
-    assert_eq!(error_code("filter([f(a: 1)])"), ErrorCode::Syntax);
-    assert_eq!(error_code("filter(f(a: 1) + 1)"), ErrorCode::Syntax);
+fn call_inside_expression_takes_named_arguments() {
+    for text in ["filter([f(a: 1)])", "filter(f(a: 1) + 1)"] {
+        parse(text, Variant::B, &ParseOptions::default())
+            .unwrap_or_else(|error| panic!("{text:?}: {error:?}"));
+    }
 }
 
 #[test]
@@ -367,9 +373,9 @@ fn let_statement_binds_pipeline() {
 
 #[test]
 fn statements_are_separated_by_line_breaks() {
-    let tree = statements("history()\n\n\njournal.space()\n");
+    let tree = statements("history()\n\n\ntrash.space()\n");
     assert_eq!(tree.as_array().unwrap().len(), 2);
-    assert_eq!(error_code("history() journal.space()"), ErrorCode::Syntax);
+    assert_eq!(error_code("history() trash.space()"), ErrorCode::Syntax);
 }
 
 #[test]

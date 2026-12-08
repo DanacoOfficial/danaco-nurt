@@ -8,10 +8,10 @@ commands: [run, jobs, stop, retry, assert, sleep]
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/running-programs.md -->
-<!-- Responsibility:   Documents running-programs. -->
+<!-- Responsibility:   Guide: running external programs, waiting for them, reading their output and recording their changes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # uruchamianie programów {#running-programs}
@@ -47,7 +47,7 @@ Program, który kończy się kodem niezerowym, nie jest błędem `run`: kod jest
 
 ## Wykrywanie zmian {#detecting-changes}
 
-Pliki, które program zmienia, są wykrywane tylko w ścieżkach wskazanych przez `watch`; wartością domyślną jest katalog roboczy programu. `track_changes` wybiera `scan`, `events`, `auto` lub `none`. Zmiana dokonana przez program jest rejestrowana w dzienniku, a gdy jej poprzedniego stanu nie udało się zachować, jest oznaczana jako nieodwracalna.
+Pliki, które program zmienia, są wykrywane tylko w ścieżkach wskazanych przez `watch`; wartością domyślną jest katalog roboczy programu. `track_changes` wybiera `scan`, `events`, `auto` lub `none`. Zmiana dokonana przez program jest rejestrowana w koszu, a gdy jej poprzedniego stanu nie udało się zachować, jest oznaczana jako nieodwracalna.
 
 ```nurt
 run ["./build.sh"] cwd: "/srv/app" watch: ["/srv/app/dist"] track_changes: scan

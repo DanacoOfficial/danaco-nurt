@@ -6,7 +6,7 @@
 // Responsibility:   Normalized state of repositories, read with the `git` program.
 // Dependencies:     sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Normalized state of repositories, read with the `git` program.
@@ -198,7 +198,16 @@ impl<'a> Normalizer<'a> {
                 baseline.tips.insert(repo, BTreeSet::new());
                 continue;
             }
-            let view = self.view(&dir)?;
+            // A directory that the operation turns into a repository, as the
+            // one of `git init` in an existing directory, has no objects yet.
+            let view = match self.view(&dir) {
+                Ok(view) => view,
+                Err(_) if !holds_repository(&dir) => {
+                    baseline.tips.insert(repo, BTreeSet::new());
+                    continue;
+                }
+                Err(error) => return Err(error),
+            };
             let tips = self.tips(&view)?.into_iter().map(|(_, oid)| oid).collect();
             baseline.tips.insert(repo, tips);
         }
@@ -462,9 +471,11 @@ impl<'a> Normalizer<'a> {
         }
         let index_file = view.git_dir.join("index");
         if let Ok(bytes) = std::fs::read(&index_file)
-            && let Some(version) = bytes.get(4..8)
+            && let Some(version) = bytes
+                .get(4..8)
+                .and_then(|raw| <[u8; 4]>::try_from(raw).ok())
         {
-            let version = u32::from_be_bytes([version[0], version[1], version[2], version[3]]);
+            let version = u32::from_be_bytes(version);
             state.insert("version".to_owned(), version.to_string());
         }
         let listing = self.run(&view.dir, &["ls-files", "-s", "--debug", "-z"])?;
@@ -831,6 +842,12 @@ fn locate(repo_root: &Path, repo: Option<&str>) -> PathBuf {
     }
 }
 
+/// Whether `dir` holds a repository: the `.git` entry of a working tree, or
+/// the `HEAD` file and the `objects` directory of a bare repository.
+fn holds_repository(dir: &Path) -> bool {
+    dir.join(".git").exists() || (dir.join("HEAD").is_file() && dir.join("objects").is_dir())
+}
+
 fn worktree(view: &RepoView) -> Result<SectionState> {
     if view.bare {
         return Ok(SectionState::new());
@@ -916,15 +933,15 @@ fn parse_debug_listing(bytes: &[u8]) -> Vec<(String, u32)> {
         let Some(end) = rest.iter().position(|byte| *byte == 0) else {
             break;
         };
-        let header = String::from_utf8_lossy(&rest[..end]).into_owned();
-        rest = &rest[end + 1..];
+        let header = String::from_utf8_lossy(rest.get(..end).unwrap_or_default()).into_owned();
+        rest = rest.get(end + 1..).unwrap_or_default();
         let mut flags = 0;
         while rest.starts_with(b"  ") {
             let line_end = rest
                 .iter()
                 .position(|byte| *byte == b'\n')
                 .unwrap_or(rest.len());
-            let line = String::from_utf8_lossy(&rest[..line_end]);
+            let line = String::from_utf8_lossy(rest.get(..line_end).unwrap_or_default());
             if let Some(value) = line.split("flags: ").nth(1) {
                 flags = u32::from_str_radix(value.trim(), 16).unwrap_or(0);
             }
@@ -944,19 +961,19 @@ fn parse_batch(bytes: &[u8]) -> Result<HashMap<String, ObjectRecord>, String> {
             .iter()
             .position(|byte| *byte == b'\n')
             .ok_or("object header without a line end")?;
-        let header = String::from_utf8_lossy(&rest[..end]).into_owned();
-        rest = &rest[end + 1..];
+        let header = String::from_utf8_lossy(rest.get(..end).unwrap_or_default()).into_owned();
+        rest = rest.get(end + 1..).unwrap_or_default();
         let fields: Vec<&str> = header.split(' ').collect();
-        if fields.len() != 3 {
+        let [id, kind, size] = fields.as_slice() else {
             continue;
-        }
-        let size: usize = fields[2]
+        };
+        let size: usize = size
             .parse()
             .map_err(|_| format!("object header `{header}` has an invalid size"))?;
         let body = rest.get(..size).ok_or("object content is truncated")?;
         rest = rest.get(size + 1..).unwrap_or_default();
-        if matches!(fields[1], "commit" | "tag") {
-            objects.insert(fields[0].to_owned(), parse_object(fields[1], body));
+        if matches!(*kind, "commit" | "tag") {
+            objects.insert((*id).to_owned(), parse_object(kind, body));
         }
     }
     Ok(objects)
@@ -967,7 +984,7 @@ fn parse_object(kind: &str, body: &[u8]) -> ObjectRecord {
         .windows(2)
         .position(|pair| pair == b"\n\n")
         .unwrap_or(body.len());
-    let head = String::from_utf8_lossy(&body[..split]);
+    let head = String::from_utf8_lossy(body.get(..split).unwrap_or_default());
     let message = body.get(split + 2..).unwrap_or_default().to_vec();
     let mut headers: Vec<(String, String)> = Vec::new();
     for line in head.lines() {
@@ -1011,13 +1028,13 @@ fn replace_oids(text: &str, mut label: impl FnMut(&str) -> Option<String>) -> St
     let mut out = String::with_capacity(text.len());
     let mut start = 0;
     let mut index = 0;
-    while index < bytes.len() {
-        if !is_lower_hex(bytes[index]) {
+    while let Some(&byte) = bytes.get(index) {
+        if !is_lower_hex(byte) {
             index += 1;
             continue;
         }
         let run_start = index;
-        while index < bytes.len() && is_lower_hex(bytes[index]) {
+        while bytes.get(index).is_some_and(|byte| is_lower_hex(*byte)) {
             index += 1;
         }
         let run = &text[run_start..index];

@@ -6,7 +6,7 @@
 # Responsibility:   Script test_deb.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of packaging/deb/build-deb.sh and packaging/apt-repo/mkrepo.py."""
@@ -19,7 +19,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import support
+import packaging_support as support
 
 BUILD = support.PACKAGING / "deb" / "build-deb.sh"
 EPOCH = "1798000000"
@@ -169,7 +169,7 @@ class DebBuildTest(unittest.TestCase):
     def test_build_is_reproducible(self):
         first = self.build("first")
         second = self.build("second")
-        for one, two in zip(first, second):
+        for one, two in zip(first, second, strict=False):
             self.assertEqual(
                 hashlib.sha256(one.read_bytes()).hexdigest(),
                 hashlib.sha256(two.read_bytes()).hexdigest(),

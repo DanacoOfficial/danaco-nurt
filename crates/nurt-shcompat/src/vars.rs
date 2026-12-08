@@ -6,7 +6,7 @@
 // Responsibility:   Shell variables: scalars, indexed and associative arrays, attributes and scopes.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Shell variables: scalars, indexed and associative arrays, attributes and scopes.
@@ -23,8 +23,66 @@ pub(crate) enum Value {
     Scalar(String),
     /// An indexed array; indexes may be sparse.
     Indexed(BTreeMap<i64, String>),
-    /// An associative array in order of insertion.
+    /// An associative array; the pairs are kept in order of insertion and
+    /// listed in the order of the hash table of bash.
     Assoc(Vec<(String, String)>),
+}
+
+/// Initial number of buckets of the hash table of an associative array in bash.
+const ASSOC_BUCKETS: usize = 1024;
+
+/// The hash function of the tables of bash: FNV-1 over the bytes taken as
+/// signed characters.
+fn bash_hash(key: &str) -> u32 {
+    let mut hash: u32 = 2_166_136_261;
+    for byte in key.bytes() {
+        hash = hash.wrapping_mul(16_777_619);
+        // The byte is extended as a signed `char` is.
+        hash ^= u32::from_ne_bytes(i32::from(i8::from_ne_bytes([byte])).to_ne_bytes());
+    }
+    hash
+}
+
+/// Returns the pairs of an associative array in the order in which bash lists
+/// them: by bucket of its hash table, the newest entry of a bucket first. The
+/// pairs are given in order of insertion.
+pub(crate) fn assoc_in_order(pairs: &[(String, String)]) -> Vec<&(String, String)> {
+    let keys: Vec<&str> = pairs.iter().map(|(key, _)| key.as_str()).collect();
+    table_order(&keys, ASSOC_BUCKETS)
+        .into_iter()
+        .filter_map(|index| pairs.get(index))
+        .collect()
+}
+
+/// Returns the indexes of `keys`, given in order of insertion, in the order in
+/// which a hash table of bash with `buckets` initial buckets lists them.
+pub(crate) fn table_order(keys: &[&str], buckets: usize) -> Vec<usize> {
+    let mut size = buckets;
+    let mut table: Vec<Vec<usize>> = vec![Vec::new(); size];
+    let slot =
+        |key: &str, size: usize| usize::try_from(bash_hash(key)).unwrap_or_default() & (size - 1);
+    for (index, key) in keys.iter().enumerate() {
+        if let Some(chain) = table.get_mut(slot(key, size)) {
+            chain.insert(0, index);
+        }
+        // The table grows fourfold when it holds twice as many entries as buckets.
+        if index + 1 >= size * 2 {
+            let grown = size * 4;
+            let mut next: Vec<Vec<usize>> = vec![Vec::new(); grown];
+            for chain in &table {
+                for &member in chain {
+                    if let Some(key) = keys.get(member)
+                        && let Some(target) = next.get_mut(slot(key, grown))
+                    {
+                        target.insert(0, member);
+                    }
+                }
+            }
+            table = next;
+            size = grown;
+        }
+    }
+    table.into_iter().flatten().collect()
 }
 
 impl Value {
@@ -45,7 +103,10 @@ impl Value {
         match self {
             Self::Scalar(text) => vec![text.clone()],
             Self::Indexed(map) => map.values().cloned().collect(),
-            Self::Assoc(pairs) => pairs.iter().map(|(_, value)| value.clone()).collect(),
+            Self::Assoc(pairs) => assoc_in_order(pairs)
+                .into_iter()
+                .map(|(_, value)| value.clone())
+                .collect(),
         }
     }
 
@@ -55,7 +116,10 @@ impl Value {
         match self {
             Self::Scalar(_) => vec!["0".to_owned()],
             Self::Indexed(map) => map.keys().map(i64::to_string).collect(),
-            Self::Assoc(pairs) => pairs.iter().map(|(key, _)| key.clone()).collect(),
+            Self::Assoc(pairs) => assoc_in_order(pairs)
+                .into_iter()
+                .map(|(key, _)| key.clone())
+                .collect(),
         }
     }
 
@@ -107,6 +171,9 @@ pub(crate) struct Variable {
     pub(crate) nameref: bool,
     /// `declare -t`
     pub(crate) trace: bool,
+    /// An array that `declare` made without a value; bash lists it without `=()`
+    /// until something is assigned.
+    pub(crate) unassigned: bool,
 }
 
 impl Variable {
@@ -119,17 +186,33 @@ impl Variable {
         }
     }
 
-    fn convert_case(&self, text: String) -> String {
+    /// Applies the case attributes to `text`; outside a UTF-8 locale only the
+    /// ASCII letters change.
+    fn convert_case(&self, text: String, utf8: bool) -> String {
+        let upper = |s: &str| {
+            if utf8 {
+                s.to_uppercase()
+            } else {
+                s.to_ascii_uppercase()
+            }
+        };
+        let lower = |s: &str| {
+            if utf8 {
+                s.to_lowercase()
+            } else {
+                s.to_ascii_lowercase()
+            }
+        };
         if self.upper {
-            text.to_uppercase()
+            upper(&text)
         } else if self.lower {
-            text.to_lowercase()
+            lower(&text)
         } else if self.capitalize {
             let mut chars = text.chars();
             match chars.next() {
                 Some(first) => {
-                    let mut result: String = first.to_uppercase().collect();
-                    result.push_str(&chars.as_str().to_lowercase());
+                    let mut result = upper(&first.to_string());
+                    result.push_str(&lower(chars.as_str()));
                     result
                 }
                 None => text,
@@ -178,13 +261,17 @@ impl Variables {
             .rposition(|scope| scope.contains_key(name));
         match (saved, in_scope) {
             (Some(variable), Some(index)) => {
-                self.scopes[index].insert(name.to_owned(), variable);
+                if let Some(scope) = self.scopes.get_mut(index) {
+                    scope.insert(name.to_owned(), variable);
+                }
             }
             (Some(variable), None) => {
                 self.globals.insert(name.to_owned(), variable);
             }
             (None, Some(index)) => {
-                self.scopes[index].remove(name);
+                if let Some(scope) = self.scopes.get_mut(index) {
+                    scope.remove(name);
+                }
             }
             (None, None) => {
                 self.globals.remove(name);
@@ -231,7 +318,10 @@ impl Variables {
             .iter()
             .rposition(|scope| scope.contains_key(name));
         match in_scope {
-            Some(index) => self.scopes[index].get_mut(name),
+            Some(index) => self
+                .scopes
+                .get_mut(index)
+                .and_then(|scope| scope.get_mut(name)),
             None => self.globals.get_mut(name),
         }
     }
@@ -263,10 +353,50 @@ impl Variables {
 
     /// Returns the value of `$name`: the scalar or element 0 of an array.
     pub(crate) fn get_scalar(&self, name: &str) -> Option<String> {
+        if let Some((base, subscript)) = self.element_reference(name) {
+            return match self.get(&base).and_then(|variable| variable.value.as_ref()) {
+                Some(Value::Assoc(_)) => self.element_by_key(&base, &subscript),
+                _ => self.element_by_index(&base, subscript.trim().parse().unwrap_or(0)),
+            };
+        }
         self.get(name)
             .and_then(|variable| variable.value.as_ref())
             .and_then(Value::scalar)
             .map(str::to_owned)
+    }
+
+    /// Splits the target of a name reference that designates an array element
+    /// (`declare -n e='arr[1]'`) into the array name and the subscript text.
+    fn element_reference(&self, name: &str) -> Option<(String, String)> {
+        let resolved = self.resolve(name);
+        let open = resolved.find('[')?;
+        let inner = resolved.strip_suffix(']')?;
+        if open == 0 {
+            return None;
+        }
+        Some((resolved[..open].to_owned(), inner[open + 1..].to_owned()))
+    }
+
+    /// Applies the case attributes (`-u`, `-l`) of the variable to `text`.
+    pub(crate) fn apply_case(&self, name: &str, text: String) -> String {
+        match self.get(name) {
+            Some(variable) => variable.convert_case(text, self.utf8_locale()),
+            None => text,
+        }
+    }
+
+    /// Returns whether the locale in the variables `LC_ALL`, `LC_CTYPE` and
+    /// `LANG` encodes characters in UTF-8.
+    pub(crate) fn utf8_locale(&self) -> bool {
+        for name in ["LC_ALL", "LC_CTYPE", "LANG"] {
+            if let Some(value) = self.get_scalar(name)
+                && !value.is_empty()
+            {
+                let upper = value.to_ascii_uppercase();
+                return upper.contains("UTF-8") || upper.contains("UTF8");
+            }
+        }
+        false
     }
 
     /// Returns the largest index of the indexed array `name`.
@@ -316,10 +446,12 @@ impl Variables {
             .scopes
             .iter()
             .rposition(|scope| scope.contains_key(&resolved));
-        match scope_index {
-            Some(index) => self.scopes[index].entry(resolved).or_default(),
-            None => self.globals.entry(resolved).or_default(),
+        if let Some(index) = scope_index
+            && let Some(scope) = self.scopes.get_mut(index)
+        {
+            return scope.entry(resolved).or_default();
         }
+        self.globals.entry(resolved).or_default()
     }
 
     fn check_writable(&self, name: &str) -> Result<(), String> {
@@ -336,9 +468,21 @@ impl Variables {
     ///
     /// Returns the message `NAME: readonly variable` when the variable is read-only.
     pub(crate) fn set_scalar(&mut self, name: &str, value: String) -> Result<(), String> {
+        if let Some((base, subscript)) = self.element_reference(name) {
+            return if matches!(
+                self.get(&base).and_then(|variable| variable.value.as_ref()),
+                Some(Value::Assoc(_))
+            ) {
+                self.set_key(&base, &subscript, value)
+            } else {
+                self.set_index(&base, subscript.trim().parse().unwrap_or(0), value)
+            };
+        }
         self.check_writable(name)?;
+        let utf8 = self.utf8_locale();
         let variable = self.entry(name);
-        let value = variable.convert_case(value);
+        variable.unassigned = false;
+        let value = variable.convert_case(value, utf8);
         match &mut variable.value {
             Some(Value::Indexed(map)) => {
                 map.insert(0, value);
@@ -376,8 +520,10 @@ impl Variables {
         value: String,
     ) -> Result<(), String> {
         self.check_writable(name)?;
+        let utf8 = self.utf8_locale();
         let variable = self.entry(name);
-        let value = variable.convert_case(value);
+        variable.unassigned = false;
+        let value = variable.convert_case(value, utf8);
         match &mut variable.value {
             Some(Value::Indexed(map)) => {
                 map.insert(index, value);
@@ -405,8 +551,10 @@ impl Variables {
     /// Returns an error message for a read-only variable.
     pub(crate) fn set_key(&mut self, name: &str, key: &str, value: String) -> Result<(), String> {
         self.check_writable(name)?;
+        let utf8 = self.utf8_locale();
         let variable = self.entry(name);
-        let value = variable.convert_case(value);
+        variable.unassigned = false;
+        let value = variable.convert_case(value, utf8);
         match &mut variable.value {
             Some(Value::Assoc(pairs)) => set_pair(pairs, key, value),
             slot => {
@@ -426,6 +574,7 @@ impl Variables {
     pub(crate) fn set_value(&mut self, name: &str, value: Value) -> Result<(), String> {
         self.check_writable(name)?;
         let variable = self.entry(name);
+        variable.unassigned = false;
         variable.value = Some(value);
         Ok(())
     }
@@ -464,11 +613,30 @@ impl Variables {
     /// Returns the message `NAME: cannot unset: readonly variable`.
     pub(crate) fn unset(&mut self, name: &str) -> Result<(), String> {
         let resolved = self.resolve(name);
+        self.unset_exact(&resolved)
+    }
+
+    /// Removes the variable `name` itself: `unset -n` removes a name
+    /// reference and not its target.
+    ///
+    /// # Errors
+    ///
+    /// Returns the message `NAME: cannot unset: readonly variable`.
+    pub(crate) fn unset_exact(&mut self, resolved: &str) -> Result<(), String> {
+        let resolved = resolved.to_owned();
         if self
             .find(&resolved)
             .is_some_and(|variable| variable.readonly)
         {
             return Err(format!("{resolved}: cannot unset: readonly variable"));
+        }
+        if let Some(scope) = self.scopes.last_mut()
+            && let Some(variable) = scope.get_mut(&resolved)
+        {
+            // A local variable stays declared but unset, so that the global
+            // value of the same name does not show through.
+            *variable = Variable::default();
+            return Ok(());
         }
         for scope in self.scopes.iter_mut().rev() {
             if scope.remove(&resolved).is_some() {
@@ -533,6 +701,7 @@ impl Variables {
                 variable
                     .value
                     .as_ref()
+                    .filter(|value| matches!(value, Value::Scalar(_)))
                     .and_then(Value::scalar)
                     .map(|value| (name.to_owned(), value.to_owned()))
             })

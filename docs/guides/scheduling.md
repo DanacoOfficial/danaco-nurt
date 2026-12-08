@@ -8,10 +8,10 @@ commands: [schedule.create, schedule.list, schedule.run, schedule.pause, schedul
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/scheduling.md -->
-<!-- Responsibility:   Documents scheduling. -->
+<!-- Responsibility:   Guide: running pipelines on a schedule with cron expressions, intervals and times. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # scheduling
@@ -52,7 +52,7 @@ schedule.run "backup"
 
 ## History
 
-`schedule.history` lists past runs with their result and the journal operation of the changes they made. A change made by a scheduled run can be undone like any other change.
+`schedule.history` lists past runs with their result and the log operation of the changes they made. A change made by a scheduled run can be undone like any other change.
 
 ```nurt
 schedule.history "backup" limit: 10

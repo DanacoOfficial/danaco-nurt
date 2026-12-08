@@ -5,7 +5,7 @@ section: architecture
 order: 4
 eyebrow: Architektura
 lead: "Moduł nurt-ffi udostępnia silnik przez ABI języka C, a powiązania językowe korzystają z tej biblioteki albo z procesu nurt serve."
-updated: 2026-12-04
+updated: 2026-12-06
 related: [architecture/protocols, architecture/engine, product/integrations]
 keywords: [libnurt, nurt.h, ABI, powiązania, rozszerzenia, wasm]
 ---
@@ -44,17 +44,17 @@ Eksportowane funkcje tworzą grupy: wersja i informacje (`nurt_abi_version`, `nu
 | `NURT_E_CANCELLED` | 2 | `nurt_exec_wait`: zakończone anulowaniem |
 | `NURT_E_ARG` | 3 | wskaźnik pusty, tekst niebędący UTF-8 albo nieprawidłowy JSON |
 | `NURT_E_ABI` | 4 | niezgodna wersja interfejsu |
-| `NURT_E_IO` | 5 | nie można odczytać konfiguracji, dziennika, katalogu stanu ani rozszerzenia |
+| `NURT_E_IO` | 5 | nie można odczytać konfiguracji, kosza, katalogu stanu ani rozszerzenia |
 | `NURT_E_INTERNAL` | 6 | awaria wewnętrzna, w tym przechwycona panika |
 
 ## Numery wersji
 
-Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji, odrębne od wersji produktu 0.1.7; zmiana między wersjami 0.x jest zapisywana w dzienniku zmian.
+Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji, odrębne od wersji produktu 0.1.8; zmiana między wersjami 0.x jest zapisywana w dzienniku zmian.
 
 | Interfejs | Wersja | Reguła |
 |---|---|---|
 | ABI języka C | `NURT_ABI_MAJOR` 1, `NURT_ABI_MINOR` 0 | `nurt_abi_version()` zwraca `(major << 16) \| minor`. Powiązanie wywołuje raz `nurt_abi_check(NURT_ABI_VERSION)`; kończy się ono błędem `NURT_E_ABI`, gdy główne wersje się różnią albo biblioteka jest starsza od nagłówka. W obrębie jednej głównej wersji interfejs tylko rośnie. |
-| Formaty | `nurt: "1.0"` w żądaniu, odpowiedzi i raporcie; `nurt: "1.1"` w drzewach składni | W obrębie głównej wersji 1 dodawane są tylko opcjonalne składowe oraz nowe rodzaje węzłów lub wartości. Czytnik przyjmuje wersję podrzędną nie nowszą od własnej. |
+| Formaty | `nurt: "1.0"` w żądaniu, odpowiedzi i raporcie; `nurt: "1.2"` w drzewach składni | W obrębie głównej wersji 1 dodawane są tylko opcjonalne składowe oraz nowe rodzaje węzłów lub wartości. Czytnik przyjmuje wersję podrzędną nie nowszą od własnej. |
 | Protokół serve | `nurt-rpc/1` | Zobacz [protokoły](/pl/architecture/protocols/). |
 | Interfejs rozszerzeń | `nurt:ext@1.0` | Manifest jest przyjmowany, gdy jego główna wersja równa się wersji hosta, a wersja podrzędna nie jest nowsza. |
 

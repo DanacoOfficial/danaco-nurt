@@ -6,7 +6,7 @@
 // Responsibility:   Text forms of command signatures, written in variant A of the syntax.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text forms of command signatures, written in variant A of the syntax.
@@ -113,6 +113,114 @@ pub fn compact(spec: &StageSpec, named_limit: usize) -> String {
     parts.join(" ")
 }
 
+/// Marker at the end of a short signature that leaves out named parameters.
+pub const MORE_MARK: &str = "…";
+
+/// Named parameters of a command that a short signature always shows,
+/// because a call that leaves them out is not what the command is for.
+const KEY_PARAMS: &[(&str, &[&str])] = &[
+    ("run", &["background", "show", "tail", "watch"]),
+    ("git.commit", &["message", "paths", "all", "staged"]),
+];
+
+/// Named parameters of a command in the order a short signature shows them,
+/// with the number of those it always shows.
+///
+/// The order is: the key parameters of the command (the first `forced`),
+/// the required parameters, the members of each exclusive group, one group
+/// after the other, and the rest in catalog order.
+#[must_use]
+pub fn priority_params(spec: &StageSpec) -> (Vec<&ParamSpec>, usize) {
+    fn is_used(used: &[bool], index: usize) -> bool {
+        used.get(index).copied().unwrap_or(false)
+    }
+    fn mark_used(used: &mut [bool], index: usize) {
+        if let Some(slot) = used.get_mut(index) {
+            *slot = true;
+        }
+    }
+    let named: Vec<&ParamSpec> = named_params(spec).collect();
+    let mut order: Vec<usize> = Vec::with_capacity(named.len());
+    let mut used = vec![false; named.len()];
+    let keys = KEY_PARAMS
+        .iter()
+        .find(|(command, _)| *command == spec.name)
+        .map_or(&[][..], |(_, keys)| *keys);
+    for key in keys {
+        if let Some(index) = named.iter().position(|param| param.name == *key) {
+            order.push(index);
+            mark_used(&mut used, index);
+        }
+    }
+    let forced = order.len();
+    for (index, param) in named.iter().enumerate() {
+        if !is_used(&used, index) && param.required && param.exclusive_group.is_none() {
+            order.push(index);
+            mark_used(&mut used, index);
+        }
+    }
+    for (index, param) in named.iter().enumerate() {
+        let Some(group) = param.exclusive_group.as_deref() else {
+            continue;
+        };
+        if is_used(&used, index) {
+            continue;
+        }
+        for (member, other) in named.iter().enumerate() {
+            if !is_used(&used, member) && other.exclusive_group.as_deref() == Some(group) {
+                order.push(member);
+                mark_used(&mut used, member);
+            }
+        }
+    }
+    for (index, taken) in used.iter().enumerate() {
+        if !taken {
+            order.push(index);
+        }
+    }
+    (
+        order
+            .into_iter()
+            .filter_map(|index| named.get(index).copied())
+            .collect(),
+        forced,
+    )
+}
+
+/// Short signature: the command name, the positional parameters and the
+/// named parameters in the order of [`priority_params`]. It shows at least
+/// `named_limit` of them and every key parameter, never cuts an exclusive
+/// group, and ends with [`MORE_MARK`] when it leaves a parameter out.
+#[must_use]
+pub fn short(spec: &StageSpec, named_limit: usize) -> String {
+    let (ordered, forced) = priority_params(spec);
+    let mut shown = named_limit.max(forced).min(ordered.len());
+    while shown > 0 && shown < ordered.len() {
+        match (
+            ordered
+                .get(shown - 1)
+                .and_then(|param| param.exclusive_group.as_deref()),
+            ordered
+                .get(shown)
+                .and_then(|param| param.exclusive_group.as_deref()),
+        ) {
+            (Some(last), Some(next)) if last == next => shown += 1,
+            _ => break,
+        }
+    }
+    let mut parts = vec![spec.name.clone()];
+    parts.extend(
+        spec.positional()
+            .into_iter()
+            .map(|param| positional_label(param, param.required)),
+    );
+    parts.extend(ordered.iter().take(shown).map(|param| named_label(param)));
+    if shown < ordered.len() {
+        parts.push(MORE_MARK.to_owned());
+    }
+    parts.join(" ")
+}
+
 /// Signature of a command for an error about the form of its call: the
 /// compact signature with every named parameter and its default or values
 /// when that has at most [`USAGE_CHARS`] characters, else the command name,
@@ -211,7 +319,7 @@ pub const fn category_name(category: Category) -> &'static str {
         Category::Change => "change",
         Category::Run => "run",
         Category::System => "system",
-        Category::Journal => "journal",
+        Category::Log => "log",
         Category::Help => "help",
     }
 }
@@ -282,214 +390,8 @@ pub fn wrap(items: &[String], indent: &str, width: usize) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use nurt_contracts::spec::CatalogFile;
-
-    const FILE: &str = r#"
-format = "nurt-catalog/1"
-group = "core"
-summary = "Core commands."
-
-[[command]]
-name = "list"
-category = "source"
-reversibility = "read"
-effect = "read"
-implementation = "builtin"
-input = ["none"]
-output = ["entry"]
-summary = "List the entries of a directory."
-
-[[command.param]]
-name = "path"
-type = "path"
-position = 1
-required = true
-summary = "Directory."
-
-[[command.param]]
-name = "type"
-type = "enum(file|directory|any)"
-default = "any"
-values = ["file", "directory", "any"]
-summary = "Kind of entry."
-
-[[command.param]]
-name = "hidden"
-type = "bool"
-default = "true"
-summary = "Include hidden entries."
-
-[[command.param]]
-name = "depth"
-type = "int"
-summary = "Depth."
-"#;
-
-    const FORMS: &str = r#"
-format = "nurt-catalog/1"
-group = "core"
-summary = "Core commands."
-
-[[command]]
-name = "read"
-category = "source"
-reversibility = "read"
-effect = "read"
-implementation = "builtin"
-input = ["none", "entry"]
-output = ["entry"]
-summary = "Read file content."
-
-[[command.param]]
-name = "path"
-type = "path"
-position = 1
-summary = "File."
-
-[[command.param]]
-name = "ranges"
-type = "list<path>"
-position = 2
-repeated = true
-required = true
-summary = "Line ranges."
-
-[[command.form]]
-name = "source"
-input = ["none"]
-positional = ["path", "ranges"]
-required = ["path"]
-summary = "Read a file."
-
-[[command.form]]
-name = "stage"
-input = ["entry"]
-positional = ["ranges"]
-summary = "Read the input files."
-
-[[command]]
-name = "push"
-category = "change"
-reversibility = "irreversible"
-effect = "external"
-implementation = "builtin"
-input = ["none"]
-output = ["entry"]
-summary = "Push."
-"#;
-
-    fn list() -> StageSpec {
-        let file: CatalogFile = toml::from_str(FILE).unwrap();
-        file.commands.into_iter().next().unwrap()
-    }
-
-    fn with_forms() -> Vec<StageSpec> {
-        let file: CatalogFile = toml::from_str(FORMS).unwrap();
-        file.commands
-    }
-
-    #[test]
-    fn required_positional_parameter_is_capitalised_and_marked() {
-        let spec = list();
-        assert_eq!(positional_label(&spec.params[0], true), "PATH*");
-        assert_eq!(positional_label(&spec.params[0], false), "PATH");
-    }
-
-    #[test]
-    fn enumeration_hint_lists_the_default_first() {
-        let spec = list();
-        assert_eq!(value_hint(&spec.params[1]), "any|file|directory");
-    }
-
-    #[test]
-    fn literal_default_and_missing_default_are_shown() {
-        let spec = list();
-        assert_eq!(named_label(&spec.params[2]), "hidden:true");
-        assert_eq!(named_label(&spec.params[3]), "depth:");
-    }
-
-    #[test]
-    fn compact_signature_limits_the_named_parameters() {
-        let spec = list();
-        assert_eq!(compact(&spec, 0), "list PATH*");
-        assert_eq!(
-            compact(&spec, 2),
-            "list PATH* type:any|file|directory hidden:true"
-        );
-    }
-
-    #[test]
-    fn command_without_forms_has_one_usage() {
-        let usages = usages(&list());
-        assert_eq!(usages.len(), 1);
-        assert_eq!(usages[0].text, "list PATH*");
-    }
-
-    #[test]
-    fn wrap_breaks_lines_at_the_width() {
-        let items: Vec<String> = ["aaaa", "bbbb", "cccc"].map(str::to_owned).to_vec();
-        assert_eq!(wrap(&items, "  ", 11), "  aaaa bbbb\n  cccc");
-    }
-
-    #[test]
-    fn effect_text_states_reversibility() {
-        assert_eq!(effect_text(&list()), "reads only");
-    }
-
-    #[test]
-    fn effect_text_of_a_reading_command_with_a_note_does_not_claim_reads_only() {
-        let mut command = list();
-        command.reversibility_note = Some("With parameters it changes the settings.".to_owned());
-        assert_eq!(
-            effect_text(&command),
-            "reads by default; With parameters it changes the settings."
-        );
-        assert!(effect_text_in(&command, Language::Pl).starts_with("domy\u{15b}lnie tylko odczyt"));
-    }
-
-    #[test]
-    fn effect_text_states_an_external_irreversible_effect() {
-        assert_eq!(
-            effect_text(&with_forms()[1]),
-            "acts outside the local file system; irreversible"
-        );
-    }
-
-    #[test]
-    fn usages_of_a_command_with_forms_name_the_forms_and_the_input_prefix() {
-        let specs = with_forms();
-        let usages = usages(&specs[0]);
-        assert_eq!(usages.len(), 2);
-        assert_eq!(usages[0].form, "source");
-        assert_eq!(usages[0].text, "read PATH* RANGES…");
-        assert_eq!(usages[1].form, "stage");
-        assert_eq!(usages[1].text, "… |> read RANGES…");
-        assert_eq!(usages[1].summary, "Read the input files.");
-    }
-
-    #[test]
-    fn repeated_required_positional_parameter_has_both_marks() {
-        let specs = with_forms();
-        assert_eq!(positional_label(&specs[0].params[1], true), "RANGES…*");
-        assert_eq!(compact(&specs[0], 0), "read PATH RANGES…*");
-    }
-
-    #[test]
-    fn category_names_are_the_names_of_the_catalog() {
-        assert_eq!(category_name(Category::Source), "source");
-        assert_eq!(category_name(Category::Journal), "journal");
-        assert_eq!(category_name(Category::Help), "help");
-    }
-
-    #[test]
-    fn wrap_keeps_an_item_longer_than_the_width_on_one_line() {
-        let items = vec!["abcdefghijkl".to_owned(), "x".to_owned()];
-        assert_eq!(wrap(&items, "", 5), "abcdefghijkl\nx");
-        assert_eq!(wrap(&[], "  ", 10), "");
-    }
-}
+#[path = "tests/signature.rs"]
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

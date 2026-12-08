@@ -6,7 +6,7 @@
 // Responsibility:   Short texts used in the `detail` field of notable entries.
 // Dependencies:     nurt_contracts, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Short texts used in the `detail` field of notable entries.
@@ -32,7 +32,7 @@ pub(crate) fn count_noun(count: u64, singular: &str, plural: &str) -> String {
 
 /// Ratio between 0 and 1 as a whole percentage, rounded down.
 pub(crate) fn percent(ratio: f64) -> u64 {
-    (ratio.clamp(0.0, 1.0) * PERCENT).floor() as u64
+    num_traits::AsPrimitive::<u64>::as_((ratio.clamp(0.0, 1.0) * PERCENT).floor())
 }
 
 #[cfg(test)]

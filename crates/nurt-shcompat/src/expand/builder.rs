@@ -6,7 +6,7 @@
 // Responsibility:   Assembly of the fields of an expanded word and word splitting.
 // Dependencies:     pattern
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of the fields of an expanded word and word splitting.
@@ -51,6 +51,21 @@ impl Field {
             .collect()
     }
 
+    /// Returns the field as the replacement of `${name/pattern/replacement}`:
+    /// a quoted `&` or backslash is escaped, so that it stays literal.
+    pub(super) fn replacement(&self) -> String {
+        self.pieces
+            .iter()
+            .map(|piece| {
+                if piece.quoted {
+                    piece.text.replace('\\', "\\\\").replace('&', "\\&")
+                } else {
+                    piece.text.clone()
+                }
+            })
+            .collect()
+    }
+
     /// Returns the field as a regular expression: quoted text matches itself.
     pub(super) fn regex(&self) -> String {
         self.pieces
@@ -65,11 +80,11 @@ impl Field {
             .collect()
     }
 
-    /// Returns whether an unquoted part of the field contains a wildcard.
+    /// Returns whether an unquoted part of the field contains a wildcard; a
+    /// bracket expression counts when its brackets stand in different parts, as
+    /// in `[${set}]`.
     pub(super) fn has_wildcard(&self, extglob: bool) -> bool {
-        self.pieces
-            .iter()
-            .any(|piece| !piece.quoted && has_wildcard(&piece.text, extglob))
+        has_wildcard(&self.pattern(), extglob)
     }
 }
 

@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/ports.md -->
+<!-- Responsibility:   Documents ports.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # ports
 
@@ -36,7 +43,11 @@ stan `none`. `pid` i `process` wskazują proces, który trzyma gniazdo.
 | Windows | `GetExtendedTcpTable`, `GetExtendedUdpTable` | identyfikator procesu z wiersza tablicy |
 
 W systemie Linux proces trzymający gniazdo innego konta jest znany tylko
-koncie uprzywilejowanemu; takie gniazda mają pusty `pid`. W systemie macOS
+koncie uprzywilejowanemu; takie gniazda mają `pid` i `process` równe `null`, a
+każdy rekord ma oba pola, więc `filter pid != null` i `select pid process`
+działają na wszystkich wierszach. Gniazda procesów własnego konta mają oba pola
+wypełnione. Konto uprzywilejowane (`privilege: elevated`) odczytuje właścicieli
+wszystkich gniazd. W systemie macOS
 gniazda procesów innych kont są wyświetlane tylko dla konta uprzywilejowanego.
 W obu przypadkach raport zawiera jedną uwagę `source_unavailable` z liczbą
 dotkniętych gniazd lub procesów. Stany TCP są odwzorowywane na `listen`,
@@ -104,3 +115,7 @@ OK ports · matched 85 · shown 50 · more: next
 ## Powiązane {#related}
 
 `processes`, `network.interfaces`, `open_files`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

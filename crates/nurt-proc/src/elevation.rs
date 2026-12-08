@@ -6,7 +6,7 @@
 // Responsibility:   Elevation backends: the programs that run `nurt elevated-exec` with the rights of the administrator.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Elevation backends: the programs that run `nurt elevated-exec` with the
@@ -385,11 +385,14 @@ pub fn run_backend(
     let program = locate(backend, path).ok_or(Refusal::NotInstalled)?;
     let line = command_line(backend, &program, executable, as_user)
         .ok_or(Refusal::Failed("no program".to_owned()))?;
-    let mut command = Command::new(&line[0]);
+    let Some((head, arguments)) = line.split_first() else {
+        return Err(Refusal::Failed("no program".to_owned()));
+    };
+    let mut command = Command::new(head);
     command
         .env_clear()
         .envs(backend_environment(std::env::vars()))
-        .args(&line[1..])
+        .args(arguments)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -400,7 +403,7 @@ pub fn run_backend(
     let payload = request.to_vec();
     let writer = thread::spawn(move || {
         if let Some(stdin) = stdin.as_mut() {
-            let _ = stdin.write_all(&payload);
+            stdin.write_all(&payload).ok();
         }
         drop(stdin);
     });
@@ -409,14 +412,14 @@ pub fn run_backend(
     let out = thread::spawn(move || {
         let mut buffer = Vec::new();
         if let Some(stdout) = stdout.as_mut() {
-            let _ = stdout.take(MAX_RESPONSE).read_to_end(&mut buffer);
+            stdout.take(MAX_RESPONSE).read_to_end(&mut buffer).ok();
         }
         buffer
     });
     let err = thread::spawn(move || {
         let mut buffer = Vec::new();
         if let Some(stderr) = stderr.as_mut() {
-            let _ = stderr.take(1 << 20).read_to_end(&mut buffer);
+            stderr.take(1 << 20).read_to_end(&mut buffer).ok();
         }
         buffer
     });
@@ -425,8 +428,8 @@ pub fn run_backend(
         match child.try_wait() {
             Ok(Some(status)) => break Ok(status),
             Ok(None) if started.elapsed() >= timeout => {
-                let _ = child.kill();
-                let _ = child.wait();
+                child.kill().ok();
+                child.wait().ok();
                 break Err(Refusal::Failed(format!(
                     "{backend} did not finish within {} s",
                     timeout.as_secs()
@@ -436,7 +439,7 @@ pub fn run_backend(
             Err(error) => break Err(Refusal::Failed(error.to_string())),
         }
     };
-    let _ = writer.join();
+    writer.join().ok();
     let stdout = out.join().unwrap_or_default();
     let stderr = String::from_utf8_lossy(&err.join().unwrap_or_default()).into_owned();
     status?;

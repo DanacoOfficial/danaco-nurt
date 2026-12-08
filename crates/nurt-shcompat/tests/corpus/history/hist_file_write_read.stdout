@@ -1,0 +1,18 @@
+a
+b
+echo a
+echo b
+history -w histfile
+    1  history -r histfile
+    2  echo a
+    3  echo b
+    4  history -w histfile
+    5  history
+c
+echo a
+echo b
+history -w histfile
+history -w histfile
+history
+echo c
+history -a histfile

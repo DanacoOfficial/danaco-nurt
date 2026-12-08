@@ -6,16 +6,16 @@
 # Responsibility:   Configuration or catalog data of Cargo.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/nurt", "crates/nurt-*", "crates/third_party/*"]
 exclude = ["packaging/windows-installer"]
 
 [workspace.package]
-version = "0.1.7"
+version = "0.1.8"
 edition = "2024"
 rust-version = "1.98"
 license = "Apache-2.0"
@@ -32,6 +32,7 @@ rust_2018_idioms = { level = "warn", priority = -1 }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+indexing_slicing = "warn"
 unwrap_used = "warn"
 expect_used = "warn"
 panic = "warn"
@@ -48,65 +49,66 @@ private_intra_doc_links = "warn"
 
 [workspace.dependencies]
 # Workspace crates.
-nurt-contracts = { path = "crates/nurt-contracts", version = "0.1.7" }
-nurt-types = { path = "crates/nurt-types", version = "0.1.7" }
-nurt-catalog = { path = "crates/nurt-catalog", version = "0.1.7" }
-nurt-syntax = { path = "crates/nurt-syntax", version = "0.1.7" }
-nurt-correct = { path = "crates/nurt-correct", version = "0.1.7" }
-nurt-bind = { path = "crates/nurt-bind", version = "0.1.7" }
-nurt-help = { path = "crates/nurt-help", version = "0.1.7" }
-nurt-langserver = { path = "crates/nurt-langserver", version = "0.1.7" }
-nurt-migrate = { path = "crates/nurt-migrate", version = "0.1.7" }
-nurt-fs = { path = "crates/nurt-fs", version = "0.1.7" }
-nurt-journal = { path = "crates/nurt-journal", version = "0.1.7" }
-nurt-space = { path = "crates/nurt-space", version = "0.1.7" }
-nurt-plan = { path = "crates/nurt-plan", version = "0.1.7" }
-nurt-exec = { path = "crates/nurt-exec", version = "0.1.7" }
-nurt-report = { path = "crates/nurt-report", version = "0.1.7" }
-nurt-core = { path = "crates/nurt-core", version = "0.1.7" }
-nurt-ffi = { path = "crates/nurt-ffi", version = "0.1.7" }
-nurt-cli = { path = "crates/nurt-cli", version = "0.1.7" }
-nurt-ext = { path = "crates/nurt-ext", version = "0.1.7" }
-nurt-testkit = { path = "crates/nurt-testkit", version = "0.1.7" }
-nurt-files = { path = "crates/nurt-files", version = "0.1.7" }
-nurt-text = { path = "crates/nurt-text", version = "0.1.7" }
-nurt-archive = { path = "crates/nurt-archive", version = "0.1.7" }
-nurt-notebook = { path = "crates/nurt-notebook", version = "0.1.7" }
-nurt-doc = { path = "crates/nurt-doc", version = "0.1.7" }
-nurt-code = { path = "crates/nurt-code", version = "0.1.7" }
-nurt-lspclient = { path = "crates/nurt-lspclient", version = "0.1.7" }
-nurt-git = { path = "crates/nurt-git", version = "0.1.7" }
-nurt-git-ops = { path = "crates/nurt-git-ops", version = "0.1.7" }
-nurt-git-transport = { path = "crates/nurt-git-transport", version = "0.1.7" }
-nurt-git-difftest = { path = "crates/nurt-git-difftest", version = "0.1.7" }
-nurt-proc = { path = "crates/nurt-proc", version = "0.1.7" }
-nurt-cmd = { path = "crates/nurt-cmd", version = "0.1.7" }
-nurt-verify = { path = "crates/nurt-verify", version = "0.1.7" }
-nurt-sys = { path = "crates/nurt-sys", version = "0.1.7" }
-nurt-syslog = { path = "crates/nurt-syslog", version = "0.1.7" }
-nurt-net = { path = "crates/nurt-net", version = "0.1.7" }
-nurt-sched = { path = "crates/nurt-sched", version = "0.1.7" }
-nurt-directory = { path = "crates/nurt-directory", version = "0.1.7" }
-nurt-remote = { path = "crates/nurt-remote", version = "0.1.7" }
-nurt-programs = { path = "crates/nurt-programs", version = "0.1.7" }
-nurt-service = { path = "crates/nurt-service", version = "0.1.7" }
-nurt-mcp = { path = "crates/nurt-mcp", version = "0.1.7" }
-nurt-conformance = { path = "crates/nurt-conformance", version = "0.1.7" }
-nurt-bench = { path = "crates/nurt-bench", version = "0.1.7" }
-nurt-tooldef = { path = "crates/nurt-tooldef", version = "0.1.7" }
-nurt-docgen = { path = "crates/nurt-docgen", version = "0.1.7" }
-nurt-interp-host = { path = "crates/nurt-interp-host", version = "0.1.7" }
-nurt-shcompat = { path = "crates/nurt-shcompat", version = "0.1.7" }
-nurt = { path = "crates/nurt", version = "0.1.7" }
-nurt-ps-syntax = { path = "crates/nurt-ps-syntax", version = "0.1.7" }
-nurt-ps-runtime = { path = "crates/nurt-ps-runtime", version = "0.1.7" }
-nurt-ps-cmdlets = { path = "crates/nurt-ps-cmdlets", version = "0.1.7" }
-nurt-ps-modules = { path = "crates/nurt-ps-modules", version = "0.1.7" }
-nurt-ps-pester = { path = "crates/nurt-ps-pester", version = "0.1.7" }
-nurt-ps-bcl = { path = "crates/nurt-ps-bcl", version = "0.1.7" }
-nurt-ps = { path = "crates/nurt-ps", version = "0.1.7" }
-nurt-nodehost = { path = "crates/nurt-nodehost", version = "0.1.7" }
-nurt-npm = { path = "crates/nurt-npm", version = "0.1.7" }
+nurt-contracts = { path = "crates/nurt-contracts", version = "0.1.8" }
+nurt-types = { path = "crates/nurt-types", version = "0.1.8" }
+nurt-catalog = { path = "crates/nurt-catalog", version = "0.1.8" }
+nurt-syntax = { path = "crates/nurt-syntax", version = "0.1.8" }
+nurt-correct = { path = "crates/nurt-correct", version = "0.1.8" }
+nurt-bind = { path = "crates/nurt-bind", version = "0.1.8" }
+nurt-help = { path = "crates/nurt-help", version = "0.1.8" }
+nurt-langserver = { path = "crates/nurt-langserver", version = "0.1.8" }
+nurt-migrate = { path = "crates/nurt-migrate", version = "0.1.8" }
+nurt-fs = { path = "crates/nurt-fs", version = "0.1.8" }
+nurt-log = { path = "crates/nurt-log", version = "0.1.8" }
+nurt-trash = { path = "crates/nurt-trash", version = "0.1.8" }
+nurt-space = { path = "crates/nurt-space", version = "0.1.8" }
+nurt-plan = { path = "crates/nurt-plan", version = "0.1.8" }
+nurt-exec = { path = "crates/nurt-exec", version = "0.1.8" }
+nurt-report = { path = "crates/nurt-report", version = "0.1.8" }
+nurt-core = { path = "crates/nurt-core", version = "0.1.8" }
+nurt-ffi = { path = "crates/nurt-ffi", version = "0.1.8" }
+nurt-cli = { path = "crates/nurt-cli", version = "0.1.8" }
+nurt-ext = { path = "crates/nurt-ext", version = "0.1.8" }
+nurt-testkit = { path = "crates/nurt-testkit", version = "0.1.8" }
+nurt-files = { path = "crates/nurt-files", version = "0.1.8" }
+nurt-text = { path = "crates/nurt-text", version = "0.1.8" }
+nurt-archive = { path = "crates/nurt-archive", version = "0.1.8" }
+nurt-notebook = { path = "crates/nurt-notebook", version = "0.1.8" }
+nurt-doc = { path = "crates/nurt-doc", version = "0.1.8" }
+nurt-code = { path = "crates/nurt-code", version = "0.1.8" }
+nurt-lspclient = { path = "crates/nurt-lspclient", version = "0.1.8" }
+nurt-git = { path = "crates/nurt-git", version = "0.1.8" }
+nurt-git-ops = { path = "crates/nurt-git-ops", version = "0.1.8" }
+nurt-git-transport = { path = "crates/nurt-git-transport", version = "0.1.8" }
+nurt-git-difftest = { path = "crates/nurt-git-difftest", version = "0.1.8" }
+nurt-proc = { path = "crates/nurt-proc", version = "0.1.8" }
+nurt-cmd = { path = "crates/nurt-cmd", version = "0.1.8" }
+nurt-verify = { path = "crates/nurt-verify", version = "0.1.8" }
+nurt-sys = { path = "crates/nurt-sys", version = "0.1.8" }
+nurt-syslog = { path = "crates/nurt-syslog", version = "0.1.8" }
+nurt-net = { path = "crates/nurt-net", version = "0.1.8" }
+nurt-sched = { path = "crates/nurt-sched", version = "0.1.8" }
+nurt-directory = { path = "crates/nurt-directory", version = "0.1.8" }
+nurt-remote = { path = "crates/nurt-remote", version = "0.1.8" }
+nurt-programs = { path = "crates/nurt-programs", version = "0.1.8" }
+nurt-service = { path = "crates/nurt-service", version = "0.1.8" }
+nurt-mcp = { path = "crates/nurt-mcp", version = "0.1.8" }
+nurt-conformance = { path = "crates/nurt-conformance", version = "0.1.8" }
+nurt-bench = { path = "crates/nurt-bench", version = "0.1.8" }
+nurt-tooldef = { path = "crates/nurt-tooldef", version = "0.1.8" }
+nurt-docgen = { path = "crates/nurt-docgen", version = "0.1.8" }
+nurt-interp-host = { path = "crates/nurt-interp-host", version = "0.1.8" }
+nurt-shcompat = { path = "crates/nurt-shcompat", version = "0.1.8" }
+nurt = { path = "crates/nurt", version = "0.1.8" }
+nurt-ps-syntax = { path = "crates/nurt-ps-syntax", version = "0.1.8" }
+nurt-ps-runtime = { path = "crates/nurt-ps-runtime", version = "0.1.8" }
+nurt-ps-cmdlets = { path = "crates/nurt-ps-cmdlets", version = "0.1.8" }
+nurt-ps-modules = { path = "crates/nurt-ps-modules", version = "0.1.8" }
+nurt-ps-pester = { path = "crates/nurt-ps-pester", version = "0.1.8" }
+nurt-ps-bcl = { path = "crates/nurt-ps-bcl", version = "0.1.8" }
+nurt-ps = { path = "crates/nurt-ps", version = "0.1.8" }
+nurt-nodehost = { path = "crates/nurt-nodehost", version = "0.1.8" }
+nurt-npm = { path = "crates/nurt-npm", version = "0.1.8" }
 
 # Text, search and encodings.
 regex = "1.13.2"
@@ -176,7 +178,7 @@ csv = "1.4.0"
 plist = "1.10.4"
 jaq-core = "3.1.2"
 jaq-std = "3.0.4"
-jaq-json = { path = "crates/jaq-json", version = "2.0.3" }
+jaq-json = { path = "crates/third_party/jaq-json", version = "2.0.3" }
 rusqlite = { version = "0.43.0", features = ["bundled", "hooks", "load_extension"] }
 rust-ini = "0.21.3"
 
@@ -218,7 +220,7 @@ mime_guess = "2.0.5"
 # The text extraction of pdf-extract is a crate of this workspace, because the
 # release of pdf-extract requires lopdf 0.42 and with it the unmaintained
 # ttf-parser crate.
-pdf-extract = { package = "nurt-pdf-extract", path = "crates/nurt-pdf-extract", version = "0.12.1" }
+pdf-extract = { package = "nurt-pdf-extract", path = "crates/third_party/nurt-pdf-extract", version = "0.12.1" }
 # Without the chrono clock: documents are read, not created with a date.
 lopdf = { version = "0.47.0", default-features = false, features = ["rayon"] }
 adobe-cmap-parser = "0.4.1"
@@ -331,6 +333,10 @@ hickory-resolver = "0.26.3"
 url = "2.5.9"
 percent-encoding = "2.3.2"
 x509-parser = "0.18.1"
+# HTTP/2 of the Node layer (`http2.connect`, `http2.createServer`); `http` is the
+# type crate of its interface and was already in the lock file.
+h2 = "0.4.20"
+http = "1.1"
 
 # Time and scheduling.
 jiff = "1.0.2"
@@ -354,7 +360,7 @@ getrandom = "0.4.3"
 fastrand = "2.5.0"
 
 # Extensions.
-wasmtime = "51.0.0"
+wasmtime = "51.0.1"
 libloading = "0.9.1"
 
 # Concurrency and core utilities.
@@ -364,6 +370,7 @@ parking_lot = "0.12.5"
 # Numbers of the PowerShell interpreter: [decimal] and [bigint].
 rust_decimal = "1.36.0"
 num-bigint = "0.4.8"
+num-traits = "0.2.19"
 indexmap = { version = "2.14.2", features = ["serde"] }
 smallvec = "1.16.6"
 bytes = "1.12.2"
@@ -421,11 +428,27 @@ arbitrary = { version = "1.5.0", features = ["derive"] }
 libfuzzer-sys = "0.4.13"
 rcgen = { version = "0.14.10", default-features = false, features = ["aws_lc_rs", "pem"] }
 
+# The engine QuickJS-NG of rquickjs-sys 0.15.0 with the referrer of `import()`
+# in eval and Function code taken from the script that creates the code
+# (ECMA-262 PerformEval, CreateDynamicFunction). The fork carries one commit on
+# top of rquickjs 0.15.0; the fix is proposed upstream in quickjs-ng/quickjs#1988.
+[patch.crates-io]
+rquickjs-sys = { git = "https://github.com/DanacoGroup/rquickjs", rev = "baf82e6264c3e35ae64a2f768e2c6daf37996e55" }
+
 [profile.dev]
 debug = "line-tables-only"
 
+# Dependencies carry no debug information: the build directory and the CI
+# cache are smaller and linking is shorter; the packages of the workspace keep
+# the line tables for backtraces.
+[profile.dev.package."*"]
+debug = 0
+
 [profile.test]
 debug = "line-tables-only"
+
+[profile.test.package."*"]
+debug = 0
 
 [profile.release]
 lto = "thin"

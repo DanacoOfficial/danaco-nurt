@@ -6,7 +6,7 @@
 // Responsibility:   Language front end assembled from the language crates.
 // Dependencies:     nurt_bind, nurt_catalog, nurt_contracts, nurt_correct, nurt_help, nurt_syntax, serde_json
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Language front end assembled from the language crates.

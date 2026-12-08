@@ -5,6 +5,13 @@ summary: Usługi systemowe, dostawca rejestru, CIM, zapora sieciowa, trasy, DNS 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/groups/administration.md -->
+<!-- Responsibility:   Documents administration.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Grupa administration
 
@@ -20,7 +27,7 @@ Rejestr systemu Windows nie jest poleceniem tej grupy. Jest dostawcą ścieżek:
 `registry:/HKCU/Software/Example` adresuje klucz, a
 `registry:/HKCU/Software/Example/Mode` wartość, i działają na nich polecenia
 plikowe grupy core (`list`, `find`, `read`, `write`, `remove`, `copy`,
-`move`). Poprzednia wartość jest zachowana w dzienniku operacji, więc zmianę
+`move`). Poprzednia wartość jest zachowana w logu operacji, więc zmianę
 rejestru wykonaną za pomocą `write` można cofnąć.
 
 | Zadanie | Polecenie | Grupa |
@@ -109,7 +116,7 @@ więc `start`, `restart`, `enable` i `disable` są ostatnim etapem, który cokol
 zmienia: `services name: "nginx"
 |> restart` wybiera w kroku odczytu i uruchamia ponownie w kroku zastosowania.
 
-Zmiana stanu usługi jest skutkiem poza systemem plików. Dziennik operacji
+Zmiana stanu usługi jest skutkiem poza systemem plików. Log operacji
 zapisuje stan przed i po; `undo` uruchamia polecenie przeciwne dla `start`,
 `enable` i `disable`, a usługa, której stanu sprzed zmiany nie przywraca żadne
 polecenie, pozostaje nieodwracalna. `restart` nie ma odwrotności. Katalog
@@ -145,13 +152,13 @@ wywołania:
 | `firewall.remove` | `firewall.allow` lub `firewall.deny` każdej usuniętej reguły |
 | `network.route_add` | `network.route_remove` trasy |
 | `network.route_remove` | `network.route_add` każdej usuniętej trasy |
-| `network.dns_set` | `network.dns_set` z poprzednimi serwerami i domenami; zmiana `/etc/resolv.conf` jest przywracana przez dziennik |
+| `network.dns_set` | `network.dns_set` z poprzednimi serwerami i domenami; zmiana `/etc/resolv.conf` jest przywracana przez kosz |
 | `clock.timezone_set` | `clock.timezone_set` z poprzednią strefą |
 | `clock.ntp` | `clock.ntp` z poprzednim stanem |
 | `clock.set` | nieodwracalne |
 
 Zmiana, którą system już zawiera (istniejąca reguła, ta sama strefa), jest
-zgłaszana jako `unchanged`, nie otwiera wpisu dziennika i nie uruchamia
+zgłaszana jako `unchanged`, nie otwiera wpisu kosza i nie uruchamia
 żadnego programu. Podgląd odczytuje system i wylicza skutki, niczego nie
 zmieniając.
 
@@ -257,7 +264,7 @@ services name: "cups" |> disable
 ```
 
 Odczyt wartości rejestru, a następnie jej zmiana; poprzednia wartość
-pozostaje w dzienniku:
+pozostaje w koszu:
 
 ```nurt example
 read "registry:/HKCU/Software/Example/Mode"
@@ -292,13 +299,13 @@ wyprowadza polecenie odwrotne z tych stanów:
 | Polecenie | Cofnięcie |
 |---|---|
 | `accounts.create` | `accounts.remove` z `keep_home: true` |
-| `accounts.remove` | `accounts.create` z zapisanymi wartościami; katalog domowy wraca z dziennikiem |
+| `accounts.remove` | `accounts.create` z zapisanymi wartościami; katalog domowy wraca z koszem |
 | `accounts.modify` | `accounts.modify` z zapisanymi wartościami |
 | `accounts.password` | nieodwracalne |
 | `groups.create`, `groups.remove` | parami; usunięta grupa wraca ze swoimi członkami |
 | `groups.add_member`, `groups.remove_member` | parami |
-| `mount`, `unmount` | parami; `/etc/fstab` jest przywracany przez dziennik |
-| `sysctl.set` | `sysctl.set` z poprzednią wartością; plik `persistent` jest przywracany przez dziennik |
+| `mount`, `unmount` | parami; `/etc/fstab` jest przywracany przez kosz |
+| `sysctl.set` | `sysctl.set` z poprzednią wartością; plik `persistent` jest przywracany przez kosz |
 | `modules.load`, `modules.unload` | parami |
 | `power.restart`, `power.shutdown` | `power.cancel`, gdy zaplanowane; nieodwracalne, gdy natychmiastowe |
 | `power.cancel`, `disks.partition`, `disks.format` | nieodwracalne |
@@ -309,3 +316,7 @@ uprawnieniami, a `undo` uruchamia odwrotność przez ten sam backend.
 `disks.partition` i `disks.format` odmawiają pracy na zamontowanej partycji i
 wyliczają w swoim podglądzie partycje, systemy plików, punkty montowania oraz
 rozmiar danych, które zostaną utracone.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

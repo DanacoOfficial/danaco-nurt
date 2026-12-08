@@ -1,0 +1,3 @@
+declare -- x=$'a\nb'
+declare -- y="q\"uote\$"
+declare -- z="it's"

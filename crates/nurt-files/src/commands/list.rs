@@ -6,7 +6,7 @@
 // Responsibility:   `list`: the entries of a directory, and the listing shared with `find`.
 // Dependencies:     globset, nurt_contracts, nurt_testkit, unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `list`: the entries of a directory, and the listing shared with `find`.
@@ -340,7 +340,7 @@ impl Selection {
 
     fn ranked(&self, mut record: Entry) -> Option<Entry> {
         if let Some(names) = &self.names
-            && (record.kind != EntryType::File || !names.accepts(&record.name))
+            && (record.kind != Some(EntryType::File) || !names.accepts(&record.name))
         {
             return None;
         }
@@ -902,14 +902,17 @@ fn compare_key(key: SortKey, a: &Entry, b: &Entry) -> Ordering {
 }
 
 fn listed_size(entry: &Entry) -> Size {
-    entry.total_size.unwrap_or(entry.size)
+    entry
+        .total_size
+        .or(entry.size)
+        .unwrap_or_else(|| Size::from_bytes(0))
 }
 
-fn type_rank(kind: EntryType) -> u8 {
+fn type_rank(kind: Option<EntryType>) -> u8 {
     match kind {
-        EntryType::Directory => 0,
-        EntryType::File => 1,
-        EntryType::Link => 2,
+        Some(EntryType::Directory) => 0,
+        Some(EntryType::File) => 1,
+        Some(EntryType::Link) => 2,
         _ => 3,
     }
 }
@@ -1281,7 +1284,7 @@ mod tests {
         assert!(listed.entries.iter().all(|entry| entry.depth == Some(1)));
         assert_eq!(listed.render, None);
         let docs = &listed.entries[2];
-        assert_eq!(docs.kind, EntryType::Directory);
+        assert_eq!(docs.kind, Some(EntryType::Directory));
         assert_eq!(docs.path.as_str(), abs("/app/docs").to_language_string());
         assert!(docs.etag.is_some());
         assert!(listed.notes.is_empty());
@@ -1485,7 +1488,7 @@ mod tests {
         let listed = run(&test, &args("/app", &[(TYPE, choice_value("link"))])).unwrap();
         assert_eq!(relatives(&listed), ["code"]);
         let link = &listed.entries[0];
-        assert_eq!(link.kind, EntryType::Link);
+        assert_eq!(link.kind, Some(EntryType::Link));
         assert_eq!(link.link_type, Some(LinkType::Symbolic));
         assert_eq!(
             link.link_target
@@ -1822,9 +1825,9 @@ mod tests {
                 .find(|entry| entry.name == name)
                 .unwrap()
         };
-        assert_eq!(find("p").kind, EntryType::Fifo);
+        assert_eq!(find("p").kind, Some(EntryType::Fifo));
         assert_eq!((find("p").major, find("p").minor), (None, None));
-        assert_eq!(find("null").kind, EntryType::Device);
+        assert_eq!(find("null").kind, Some(EntryType::Device));
         assert_eq!((find("null").major, find("null").minor), (Some(1), Some(3)));
     }
 }

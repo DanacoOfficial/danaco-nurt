@@ -6,7 +6,7 @@
 // Responsibility:   Connection to a server that speaks `nurt-rpc/1`.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connection to a server that speaks `nurt-rpc/1`.
@@ -293,7 +293,8 @@ impl ProcessConnection {
     /// Sends `shutdown`, closes standard input and waits for the process.
     pub fn shutdown(mut self) {
         // The process is killed in `drop` when it does not end by itself.
-        let _ = self.call(method::SHUTDOWN, &Value::Object(serde_json::Map::new()));
+        self.call(method::SHUTDOWN, &Value::Object(serde_json::Map::new()))
+            .ok();
         self.writer = None;
         let _ = self.wait_for_exit();
     }
@@ -408,8 +409,8 @@ impl Connection for ProcessConnection {
 impl Drop for ProcessConnection {
     fn drop(&mut self) {
         // The process may already have ended; both results are irrelevant.
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        self.child.kill().ok();
+        self.child.wait().ok();
     }
 }
 

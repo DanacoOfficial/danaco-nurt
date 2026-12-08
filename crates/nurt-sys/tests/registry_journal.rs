@@ -6,7 +6,7 @@
 // Responsibility:   Journal scenarios of the `registry:` provider on the in-memory registry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal scenarios of the `registry:` provider on the in-memory registry.
@@ -17,6 +17,7 @@
 //! including value types and bytes.
 
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
@@ -164,9 +165,12 @@ fn registry_list_keys_as_directory_entries_with_modified() {
     let RegistryItem::Key(entry) = &items[0] else {
         panic!("keys come first");
     };
-    assert_eq!(entry.kind, EntryType::Directory);
+    assert_eq!(entry.kind, Some(EntryType::Directory));
     assert_eq!(entry.name, "Child");
-    assert_eq!(entry.modified, Instant::from_unix_nanos(WRITE_TIME_NANOS));
+    assert_eq!(
+        entry.modified,
+        Some(Instant::from_unix_nanos(WRITE_TIME_NANOS))
+    );
     assert_eq!(entry.path.as_str(), "registry:/HKCU/software/EXAMPLE/Child");
     let RegistryItem::Value(default) = &items[1] else {
         panic!("values follow the keys");
@@ -232,7 +236,7 @@ fn registry_find_does_not_follow_links() {
             _ => None,
         })
         .unwrap();
-    assert_eq!(link_entry.kind, EntryType::Link);
+    assert_eq!(link_entry.kind, Some(EntryType::Link));
     assert_eq!(link_entry.depth, Some(2));
     assert_eq!(
         link_entry.link_target.as_ref().unwrap().as_str(),
@@ -537,7 +541,7 @@ fn registry_snapshot_too_large_marks_irreversible() {
     assert_eq!(preimage.irreversible.len(), 1);
     assert_eq!(
         preimage.irreversible[0].reason,
-        Irreversible::TooLargeForJournal
+        Irreversible::TooLargeForTrash
     );
     assert_eq!(
         preimage.irreversible[0].path.as_deref(),

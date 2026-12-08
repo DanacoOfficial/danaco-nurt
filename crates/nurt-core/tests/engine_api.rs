@@ -6,7 +6,7 @@
 // Responsibility:   Public interface of the engine.
 // Dependencies:     nurt_contracts, nurt_sys, nurt_testkit, serde_json, tempfile
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Public interface of the engine: envelope rules and defaults, sessions,
@@ -210,9 +210,12 @@ fn in_session(request: Request, session: &str) -> Request {
 
 #[test]
 fn engine_and_handles_are_shared_between_threads() {
-    fn shared<T: Send + Sync>() {}
-    shared::<Engine>();
-    shared::<ExecHandle>();
+    fn shared<T: Send + Sync>() -> bool {
+        let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
+        true
+    }
+    assert!(shared::<Engine>());
+    assert!(shared::<ExecHandle>());
 }
 
 #[test]
@@ -434,7 +437,7 @@ fn ambiguous_programs_offer_candidates_until_they_expire() {
 #[test]
 fn sessions_are_recorded_and_checked() {
     let h = harness();
-    let _ = h.engine.run(&in_session(Request::program(FIND), "s-1"));
+    _ = h.engine.run(&in_session(Request::program(FIND), "s-1"));
     assert_eq!(h.engine.sessions().active(h.clock.now()), 1);
     let invalid = h.engine.run(&in_session(Request::program(FIND), "a\nb"));
     assert_eq!(error_of(&invalid).code, ErrorCode::Arg);
@@ -590,7 +593,7 @@ fn journal_queries_need_a_journal() {
             .unwrap()
             .is_empty()
     );
-    let _ = h.engine.space(None);
+    h.engine.space(None).ok();
     let bare = Engine::open(
         EngineConfig::new(Arc::new(VirtualClock::new()), Arc::new(TestHost::linux()))
             .with_sources(ConfigSources::isolated())

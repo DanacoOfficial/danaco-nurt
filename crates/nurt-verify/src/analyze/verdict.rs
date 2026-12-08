@@ -6,7 +6,7 @@
 // Responsibility:   Ordering of findings, counts, verdict and selection of the findings returned to the caller.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Ordering of findings, counts, verdict and selection of the findings
@@ -105,9 +105,10 @@ fn listed(checks: &[AnalysisCheck]) -> Vec<String> {
     checks
         .iter()
         .filter_map(|check| {
-            let reason = match check.status {
-                CheckStatus::Missing => "no tool to run it",
-                CheckStatus::Skipped => "skipped",
+            let reason = match (&check.status, &check.message) {
+                (CheckStatus::Missing, _) => "no tool to run it".to_owned(),
+                (CheckStatus::Skipped, Some(message)) => format!("skipped, {message}"),
+                (CheckStatus::Skipped, None) => "skipped".to_owned(),
                 _ => return None,
             };
             Some(match &check.tool {
@@ -167,8 +168,10 @@ pub(crate) fn order_findings(findings: Vec<Finding>) -> Vec<Finding> {
     for finding in findings {
         match slots.get(&identity(&finding)) {
             Some(&slot) => {
-                if severity_rank(finding.severity) < severity_rank(unique[slot].severity) {
-                    unique[slot] = finding;
+                if let Some(existing) = unique.get_mut(slot)
+                    && severity_rank(finding.severity) < severity_rank(existing.severity)
+                {
+                    *existing = finding;
                 }
             }
             None => {

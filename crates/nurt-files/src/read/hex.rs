@@ -6,7 +6,7 @@
 // Responsibility:   Hexadecimal dump of content in the layout of `xxd`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Hexadecimal dump of content in the layout of `xxd`.
@@ -66,7 +66,7 @@ impl HexRow {
 
     /// Bytes of the row; fewer than [`BYTES_PER_ROW`] only in the last row.
     pub fn bytes(&self) -> &[u8] {
-        &self.bytes[..self.len]
+        self.bytes.get(..self.len).unwrap_or(&self.bytes)
     }
 }
 
@@ -151,7 +151,10 @@ impl<R: Read> HexRows<R> {
     fn fill(&mut self, buffer: &mut [u8; BYTES_PER_ROW]) -> io::Result<usize> {
         let mut filled = 0;
         while filled < BYTES_PER_ROW {
-            match self.reader.read(&mut buffer[filled..]) {
+            let Some(room) = buffer.get_mut(filled..) else {
+                break;
+            };
+            match self.reader.read(room) {
                 Ok(0) => break,
                 Ok(read) => filled += read,
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}

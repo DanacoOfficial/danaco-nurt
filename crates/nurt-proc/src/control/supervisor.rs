@@ -6,7 +6,7 @@
 // Responsibility:   Supervision of one started tree.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Supervision of one started tree.
@@ -278,6 +278,7 @@ impl Supervised {
             attachment,
             sink: Arc::clone(&self.sink),
             input,
+            leader: self.tree.pid(),
             stopped: Box::new(move || probe.has_stopped()),
             exited: Box::new(move || exit_state.lock().exited),
         };
@@ -302,6 +303,9 @@ impl Supervised {
             state.collected |= collect;
             drop(state);
             shared.changed.notify_all();
+            // The pump of an attached program learns of the end from the
+            // state above; this wakes it instead of leaving it to its timer.
+            terminal::notify_state_change();
             if collect {
                 tree.finish().ok();
             }
@@ -366,6 +370,9 @@ impl Supervised {
             let usage = self.tree.sample()?;
             self.record_peak(usage);
             self.watchdog.observe_usage(active, usage);
+            if self.tree.waiting() {
+                self.watchdog.observe_wait(active);
+            }
             self.next_sample = self
                 .watchdog
                 .sample_interval()
@@ -696,7 +703,9 @@ fn copy_output(
         match reader.read(&mut buffer) {
             Ok(0) => break,
             Ok(count) => {
-                if accepting && let Err(error) = sink.write(stream, &buffer[..count]) {
+                if accepting
+                    && let Err(error) = sink.write(stream, buffer.get(..count).unwrap_or_default())
+                {
                     if sink.consumer_gone() {
                         // The receiver ended: closing the stream cuts the
                         // program off from its output, as a closed pipe does.

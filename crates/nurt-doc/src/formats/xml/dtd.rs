@@ -6,7 +6,7 @@
 // Responsibility:   Document type declaration and its internal subset.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Document type declaration and its internal subset.
@@ -455,7 +455,7 @@ impl<'a> Parser<'a> {
         found
     }
 
-    fn expect(&mut self, token: &str, context: &str) -> Result<()> {
+    fn expect_token(&mut self, token: &str, context: &str) -> Result<()> {
         if self.eat(token) {
             Ok(())
         } else {
@@ -532,7 +532,7 @@ impl<'a> Parser<'a> {
     }
 
     fn doctype(&mut self) -> Result<()> {
-        self.expect("<!DOCTYPE", "at the start of the document type declaration")?;
+        self.expect_token("<!DOCTYPE", "at the start of the document type declaration")?;
         self.require_space("after `<!DOCTYPE`")?;
         self.dtd.root = self.name("for the root element")?.to_owned();
         if self.skip_space() && matches!(self.peek(), Some('S' | 'P')) {
@@ -547,7 +547,7 @@ impl<'a> Parser<'a> {
             self.pos += 1;
             self.skip_space();
         }
-        self.expect(">", "at the end of the document type declaration")?;
+        self.expect_token(">", "at the end of the document type declaration")?;
         if self.pos != self.text.len() {
             return Err(self.error("unexpected text after the document type declaration"));
         }
@@ -621,7 +621,7 @@ impl<'a> Parser<'a> {
     fn parameter_reference(&mut self) -> Result<()> {
         self.pos += 1;
         self.name("in the parameter entity reference")?;
-        self.expect(";", "after the parameter entity name")?;
+        self.expect_token(";", "after the parameter entity name")?;
         self.dtd.unread_declarations = true;
         if !self.dtd.standalone {
             self.processing = false;
@@ -698,7 +698,7 @@ impl<'a> Parser<'a> {
             self.external_entity(parameter)?
         };
         self.skip_space();
-        self.expect(">", "at the end of the entity declaration")?;
+        self.expect_token(">", "at the end of the entity declaration")?;
         if !parameter && self.processing {
             let span = self.base + start..self.base + self.pos;
             self.dtd.add_entity(EntityDecl {
@@ -790,7 +790,7 @@ impl<'a> Parser<'a> {
         self.name("for the element")?;
         self.require_space("after the element name")?;
         if !self.eat("EMPTY") && !self.eat("ANY") {
-            self.expect("(", "or `EMPTY` or `ANY` for the content model")?;
+            self.expect_token("(", "or `EMPTY` or `ANY` for the content model")?;
             self.skip_space();
             if self.eat("#PCDATA") {
                 self.mixed_content()?;
@@ -799,7 +799,7 @@ impl<'a> Parser<'a> {
             }
         }
         self.skip_space();
-        self.expect(">", "at the end of the element declaration")
+        self.expect_token(">", "at the end of the element declaration")
     }
 
     fn mixed_content(&mut self) -> Result<()> {
@@ -815,7 +815,7 @@ impl<'a> Parser<'a> {
                 }
                 return Ok(());
             }
-            self.expect("|", "between names of mixed content")?;
+            self.expect_token("|", "between names of mixed content")?;
             self.skip_space();
             self.name("in mixed content")?;
             names = true;
@@ -883,7 +883,7 @@ impl<'a> Parser<'a> {
         self.require_space("after the notation name")?;
         self.external_id(true)?;
         self.skip_space();
-        self.expect(">", "at the end of the notation declaration")
+        self.expect_token(">", "at the end of the notation declaration")
     }
 
     fn attlist_declaration(&mut self) -> Result<()> {
@@ -921,7 +921,7 @@ impl<'a> Parser<'a> {
         }
         if self.eat("NOTATION") {
             self.require_space("after `NOTATION`")?;
-            self.expect("(", "after `NOTATION`")?;
+            self.expect_token("(", "after `NOTATION`")?;
             return Ok(AttributeType::Notation(self.enumeration(true)?));
         }
         if self.eat("(") {
@@ -944,7 +944,7 @@ impl<'a> Parser<'a> {
             if self.eat(")") {
                 return Ok(values);
             }
-            self.expect("|", "between enumerated values")?;
+            self.expect_token("|", "between enumerated values")?;
         }
     }
 

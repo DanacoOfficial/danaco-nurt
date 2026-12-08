@@ -26,7 +26,6 @@ workspace = true
 
 [dependencies]
 nurt-contracts = { workspace = true }
-nurt-types = { workspace = true }
 ast-grep-core = { workspace = true }
 globset = { workspace = true }
 ignore = { workspace = true }
@@ -36,7 +35,6 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 similar = { workspace = true }
-thiserror = { workspace = true }
 tree-sitter = { workspace = true }
 tree-sitter-bash = { workspace = true }
 tree-sitter-c = { workspace = true }
@@ -49,7 +47,6 @@ tree-sitter-java = { workspace = true }
 tree-sitter-javascript = { workspace = true }
 tree-sitter-json = { workspace = true }
 tree-sitter-kotlin-ng = { workspace = true }
-tree-sitter-language = { workspace = true }
 tree-sitter-md = { workspace = true, features = ["parser"] }
 tree-sitter-php = { workspace = true }
 tree-sitter-powershell = { workspace = true }
@@ -61,11 +58,10 @@ tree-sitter-toml-ng = { workspace = true }
 tree-sitter-typescript = { workspace = true }
 tree-sitter-xml = { workspace = true }
 tree-sitter-yaml = { workspace = true }
+num-traits = { workspace = true }
 
 [dev-dependencies]
-insta = { workspace = true }
 nurt-testkit = { workspace = true }
-proptest = { workspace = true }
 tempfile = { workspace = true }
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

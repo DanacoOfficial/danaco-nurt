@@ -9,10 +9,10 @@ since: 0.1.6
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/renice.md -->
-<!-- Responsibility:   Documents renice. -->
+<!-- Responsibility:   Reference of the `renice` command: change the scheduling priority of running jobs or processes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # renice

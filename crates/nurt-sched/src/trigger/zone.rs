@@ -6,7 +6,7 @@
 // Responsibility:   Time zones of schedules.
 // Dependencies:     jiff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Time zones of schedules.
@@ -88,8 +88,11 @@ fn edit_distance(a: &str, b: &str) -> usize {
     for (i, left) in a.chars().enumerate() {
         let mut current = vec![i + 1];
         for (j, right) in b.iter().enumerate() {
-            let substitution = previous[j] + usize::from(left != *right);
-            current.push(substitution.min(previous[j + 1] + 1).min(current[j] + 1));
+            let diagonal = previous.get(j).copied().unwrap_or(0);
+            let above = previous.get(j + 1).copied().unwrap_or(0);
+            let before = current.last().copied().unwrap_or(0);
+            let substitution = diagonal + usize::from(left != *right);
+            current.push(substitution.min(above + 1).min(before + 1));
         }
         previous = current;
     }

@@ -33,7 +33,6 @@ windows = { workspace = true, features = [
 
 [dependencies]
 nurt-contracts = { workspace = true }
-nurt-types = { workspace = true }
 zstd = { workspace = true }
 lz4_flex = { workspace = true }
 lzma-rust2 = { workspace = true }
@@ -41,11 +40,10 @@ siphasher = { workspace = true }
 quick-xml = { workspace = true }
 regex = { workspace = true }
 globset = { workspace = true }
-jiff = { workspace = true }
-serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 indexmap = { workspace = true }
+num-traits = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
@@ -55,7 +53,6 @@ proptest = { workspace = true }
 objc2 = { workspace = true }
 objc2-foundation = { workspace = true }
 objc2-os-log = { workspace = true }
-block2 = { workspace = true }
 macos-unifiedlogs = { workspace = true }
 libc = { workspace = true }
 

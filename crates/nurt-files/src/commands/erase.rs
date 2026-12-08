@@ -6,7 +6,7 @@
 // Responsibility:   `erase`: permanent removal of files and directory trees without the journal, after a preview and a confirmation token.
 // Dependencies:     nurt_contracts, nurt_report, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `erase`: permanent removal of files and directory trees without the
@@ -85,14 +85,12 @@ const SAMPLE: usize = 5;
 /// Names of the directories of the journal of the product; a tree that holds
 /// one of them is never erased, because its removal would destroy the journal
 /// of the volume.
-const JOURNAL_NAMES: [&str; 8] = [
+const JOURNAL_NAMES: [&str; 6] = [
     ".nurt",
     ".nurt.noindex",
     ".nurt.trash",
     "nurt.log",
     "nurt.trash",
-    ".nurt-journal",
-    ".nurt-journal.noindex",
     ".nurt-rescue",
 ];
 
@@ -349,7 +347,7 @@ impl EraseState {
         let irreversible = (!self.scan.items.is_empty()).then(|| IrreversibleEntry {
             count: Some(count(self.scan.items.len())),
             detail: Some(format!(
-                "`erase` removes {} permanently: their content is deliberately not kept in the journal or anywhere else, so `undo` cannot bring it back.",
+                "`erase` removes {} permanently: their content is deliberately not kept in the trash or anywhere else, so `undo` cannot bring it back.",
                 self.scan.totals.text()
             )),
             ..IrreversibleEntry::new(Irreversible::PreviousContentNotKept)
@@ -388,7 +386,7 @@ fn tree_change_flags(item: &Item) -> Option<Vec<String>> {
 /// still hold at the removal.
 fn target_of(item: &Item) -> TargetSpec {
     FileOp::remove(item.path.clone())
-        .expect(Expect::Etag(item.etag.clone()))
+        .expecting(Expect::Etag(item.etag.clone()))
         .size_hint(item.totals.bytes)
         .target
 }
@@ -439,7 +437,7 @@ fn remove_items(scan: &Scan, tx: &mut dyn MutationTx, ctx: &ExecCtx) -> Result<R
 /// rolled back, which leaves the transaction usable for the next unit.
 fn remove_one(item: &Item, tx: &mut dyn MutationTx) -> Result<Change> {
     let operation = FileOp::remove(item.path.clone())
-        .expect(Expect::Etag(item.etag.clone()))
+        .expecting(Expect::Etag(item.etag.clone()))
         .size_hint(item.totals.bytes);
     tx.savepoint();
     let attempt = (|| {
@@ -450,7 +448,7 @@ fn remove_one(item: &Item, tx: &mut dyn MutationTx) -> Result<Change> {
             .ok_or_else(|| {
                 Error::new(
                     ErrorCode::StageFailed,
-                    "the journal declared no target for the removal",
+                    "the trash declared no target for the removal",
                 )
             })?;
         let applied = tx.apply(kept.index, operation.mutation.clone())?;
@@ -566,7 +564,7 @@ fn confirm_error(state: &EraseState, given: Option<&str>) -> Error {
         )
     } else {
         format!(
-            "`erase` would permanently remove {summary} without keeping them in the journal; nothing was removed; repeat the call with `confirm: \"{}\"` to remove them",
+            "`erase` would permanently remove {summary} without keeping them in the trash, so `undo` cannot bring them back; nothing was removed; repeat the call with `confirm: \"{}\"` to remove them",
             state.token
         )
     };
@@ -582,6 +580,7 @@ fn confirm_error(state: &EraseState, given: Option<&str>) -> Error {
             "confirmation_required"
         })
         .with_detail("token", Json::from(state.token.clone()))
+        .with_detail("irreversible", Json::from(true))
         .with_detail("files", Json::from(scan.totals.files))
         .with_detail("directories", Json::from(scan.totals.directories))
         .with_detail("links", Json::from(scan.totals.links))
@@ -890,15 +889,14 @@ impl<'a> Scanner<'a> {
                 }
                 Err(error) => return Err(error.into()),
             };
-            if is_journal_name(&entry.name) {
-                let found = child(path, &entry.name)?;
+            let found = child(path, &entry.name)?;
+            if is_journal_name(&entry.name) && !protect::is_empty_rescue_dir(self.fs, &found) {
                 return Err(protected(
                     &found,
                     "journal",
-                    "is a journal directory inside a target",
+                    "is a trash directory inside a target",
                 ));
             }
-            let found = child(path, &entry.name)?;
             let meta = match self.fs.metadata(&found, Follow::NoFollow) {
                 Ok(meta) => meta,
                 Err(error) if error.kind == FsErrorKind::NotFound => continue,
@@ -1372,7 +1370,7 @@ mod tests {
             ("/etc", "system_path"),
             ("/etc/hosts", "system_path"),
             ("/usr/local/share/x", "system_path"),
-            ("/data/.nurt-journal", "journal"),
+            ("/data/.nurt.trash", "journal"),
             ("/data/vol/.nurt-rescue/x", "journal"),
         ] {
             let target = abs(path);
@@ -1423,11 +1421,63 @@ mod tests {
     fn a_tree_that_holds_a_journal_directory_is_refused() {
         let test = TestContext::new();
         file(&test, "/data/vol/a.bin", b"a");
-        dir(&test, "/data/vol/sub/.nurt-journal");
+        dir(&test, "/data/vol/sub/.nurt.trash");
         let error = run(&Erase, &test, &args(&[&abs("/data/vol")]), None).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);
         assert_eq!(error.problem.as_deref(), Some("journal"));
         assert!(test.fs().exists(&abs("/data/vol/a.bin")));
+    }
+
+    #[test]
+    fn the_preview_says_that_undo_cannot_bring_the_targets_back() {
+        let test = TestContext::new();
+        let cache = tree(&test);
+        let error = preview(&test, &[&cache]);
+        assert!(
+            error.message.contains("`undo` cannot bring them back"),
+            "{}",
+            error.message
+        );
+        assert_eq!(error.details.get("irreversible"), Some(&Json::from(true)));
+    }
+
+    #[test]
+    fn an_empty_rescue_directory_left_by_an_older_version_is_erased_with_its_tree() {
+        let test = TestContext::new();
+        file(&test, "/data/vol/a.bin", b"a");
+        dir(&test, "/data/vol/sub/.nurt-rescue/tmp");
+        let tree = abs("/data/vol");
+        let token = token(&test, &[&tree]);
+        let ctx = test.ctx();
+        erase_in(&test, &ctx, &confirmed(&[&tree], &token), None).unwrap();
+        assert!(!test.fs().exists(&tree));
+    }
+
+    #[test]
+    fn an_empty_rescue_directory_is_erased_as_a_target() {
+        let test = TestContext::new();
+        dir(&test, "/data/vol/sub/.nurt-rescue/tmp");
+        let leftover = abs("/data/vol/sub/.nurt-rescue");
+        let token = token(&test, &[&leftover]);
+        let ctx = test.ctx();
+        erase_in(&test, &ctx, &confirmed(&[&leftover], &token), None).unwrap();
+        assert!(!test.fs().exists(&leftover));
+        assert!(test.fs().exists(&abs("/data/vol/sub")));
+    }
+
+    #[test]
+    fn a_rescue_directory_that_holds_content_is_still_refused() {
+        let test = TestContext::new();
+        file(&test, "/data/vol/sub/.nurt-rescue/0001.blob", b"kept");
+        for target in ["/data/vol", "/data/vol/sub/.nurt-rescue"] {
+            let error = run(&Erase, &test, &args(&[&abs(target)]), None).unwrap_err();
+            assert_eq!(error.code(), ErrorCode::InvalidValue, "{target}");
+            assert_eq!(error.problem.as_deref(), Some("journal"), "{target}");
+        }
+        assert!(
+            test.fs()
+                .exists(&abs("/data/vol/sub/.nurt-rescue/0001.blob"))
+        );
     }
 
     #[test]
@@ -1727,3 +1777,7 @@ mod tests {
         assert_eq!(quote(r#"a"b\c"#), r#""a\"b\\c""#);
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

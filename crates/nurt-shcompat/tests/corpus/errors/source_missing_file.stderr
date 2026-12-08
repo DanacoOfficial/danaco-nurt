@@ -1,0 +1,2 @@
+case.sh: line 1: ./nonexistent_file.sh: No such file or directory
+case.sh: line 3: nonexistent_file.sh: No such file or directory

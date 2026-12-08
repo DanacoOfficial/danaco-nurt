@@ -5,7 +5,7 @@ section: project
 order: 4
 eyebrow: Projekt
 lead: "Zmiany są przyjmowane jako pull requesty i scalane po spełnieniu zasad repozytorium."
-updated: 2026-12-03
+updated: 2026-12-08
 related: [project/support, project/license, quality/engineering-standards, project/status]
 keywords: [współtworzenie, pull request, DCO, conventional commits, kodeks postępowania]
 ---
@@ -16,7 +16,7 @@ keywords: [współtworzenie, pull request, DCO, conventional commits, kodeks pos
 
 ## Zasady
 
-Zasady repozytorium są w [CONTRIBUTING.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CONTRIBUTING.md). Konwencje są w `docs/conventions`:
+Zasady repozytorium są w [CONTRIBUTING.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CONTRIBUTING.md). Konwencje są w `docs/conventions`:
 
 | Temat | Dokument |
 |---|---|
@@ -24,14 +24,14 @@ Zasady repozytorium są w [CONTRIBUTING.md](https://github.com/DanacoOfficial/da
 | Styl kodu | [Code style](/pl/docs/conventions/code-style/) |
 | Nazwy | [Naming conventions](/pl/docs/conventions/naming/) |
 | Licencje, nagłówki i zależności | [Licensing conventions](/pl/docs/conventions/licensing/) |
-| Zachowanie uczestników | [CODE_OF_CONDUCT.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CODE_OF_CONDUCT.md) |
+| Zachowanie uczestników | [CODE_OF_CONDUCT.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CODE_OF_CONDUCT.md) |
 
 Wszyscy uczestnicy stosują Kodeks postępowania, którym jest Contributor Covenant 2.1. Zachowania naruszające go zgłasza się na adres `support@danaco-group.pl`.
 
 ## Zgłoszenie przed zmianą
 
 - Przed otwarciem nowego zgłoszenia przeszukaj istniejące.
-- W przypadku błędu podaj wersję, system operacyjny, minimalny program odtwarzający problem oraz wynik rzeczywisty i oczekiwany. [Formularz zgłoszenia błędu](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/ISSUE_TEMPLATE/bug_report.yml) pyta o te same pozycje.
+- W przypadku błędu podaj wersję, system operacyjny, minimalny program odtwarzający problem oraz wynik rzeczywisty i oczekiwany. [Formularz zgłoszenia błędu](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/ISSUE_TEMPLATE/bug_report.yml) pyta o te same pozycje.
 - W przypadku nowego polecenia, parametru, typu rekordu lub zmiany języka otwórz zgłoszenie opisujące przypadek użycia, zanim napiszesz kod. Zmiany języka, drzewa składni, formatu raportu i interfejsu C podlegają zasadom zgodności ze strony [wersjonowanie](/pl/project/versioning/).
 - Podatności bezpieczeństwa zgłasza się prywatnie; zob. [Wsparcie i kontakt](/pl/project/support/).
 
@@ -51,7 +51,7 @@ Komunikaty rewizji stosują Conventional Commits 1.0.0:
 [footers]
 ```
 
-`type` to jedno z: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `style`, `chore`, `revert`. `scope` to nazwa zmienianego modułu bez przedrostka `nurt-` (na przykład `journal` lub `git-ops`) albo obszar, taki jak `workspace`, `deps`, `ci`, `spec`, `catalog`, `docs` lub `release`. Streszczenie ma tryb rozkazujący, zaczyna się małą literą, nie kończy się kropką i ma co najwyżej 72 znaki. Zmianę łamiącą zgodność oznacza się znakiem `!` i opisuje w stopce `BREAKING CHANGE:`. Skrypt `tools/ci/check-commits.sh` sprawdza komunikaty pull requesta.
+`type` to jedno z: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `style`, `chore`, `revert`. `scope` to nazwa zmienianego modułu bez przedrostka `nurt-` (na przykład `trash` lub `git-ops`) albo obszar, taki jak `workspace`, `deps`, `ci`, `spec`, `catalog`, `docs` lub `release`. Streszczenie ma tryb rozkazujący, zaczyna się małą literą, nie kończy się kropką i ma co najwyżej 72 znaki. Zmianę łamiącą zgodność oznacza się znakiem `!` i opisuje w stopce `BREAKING CHANGE:`. Skrypt `tools/ci/check-commits.sh` sprawdza komunikaty pull requesta.
 
 ## Budowanie i testowanie
 
@@ -66,7 +66,7 @@ cargo test --workspace --locked
 
 ## Wymagania wobec pull requestu
 
-Pull request jest scalany dopiero wtedy, gdy wszystkie poniższe kontrole się powiodą; ciągła integracja uruchamia je w Linuksie, macOS i Windows.
+Pull request jest scalany dopiero wtedy, gdy wszystkie poniższe kontrole się powiodą; pull requesty, commity, gałęzie i scalenia kontroluje lokalnie program Danaco `danaco-project-verify` (hooki git `pre-commit` i `pre-push` w `.githooks`, konfiguracja `.github/verify.json` w trybie `report`, wyjątki w `.github/verify-exceptions.tsv`; ręcznie uruchamia go polecenie `danaco-project-verify --level pre-push`), a pełny przebieg ciągłej integracji w Linuksie, macOS i Windows jest uruchamiany ręcznie raz dla wydania, na szczycie gałęzi `release-X.Y.Z`; działa równolegle z wydaniem i go nie wstrzymuje, a usterkę, którą pokazuje jego wynik, naprawia się nowym pull requestem.
 
 ```sh
 cargo fmt --all --check
@@ -81,7 +81,7 @@ bash tools/ci/check-commits.sh origin/main..HEAD
 
 Dalsze wymagania z CONTRIBUTING.md i z szablonu pull requesta:
 
-- minimalne pokrycie wierszy 80% dla przestrzeni roboczej i 90% dla `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-journal`, `nurt-fs` i `nurt-ffi`, mierzone przez `cargo-llvm-cov`;
+- minimalne pokrycie wierszy 80% dla przestrzeni roboczej i 90% dla `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` i `nurt-ffi`, mierzone przez `cargo-llvm-cov`;
 - żadnych `unwrap`, `expect` ani `panic!` w kodzie produkcyjnym; kod `unsafe` tylko w modułach wywołujących interfejsy systemu operacyjnego, każdy blok z komentarzem `// SAFETY:`; każdy publiczny element udokumentowany;
 - każdy plik źródłowy w formacie z komentarzami zaczyna się od nagłówka producenta i nie zawiera identyfikatora licencji w pliku;
 - nowe zależności są deklarowane w `[workspace.dependencies]`, mają dozwoloną licencję i są uzasadnione w pull requeście;

@@ -6,7 +6,7 @@
 // Responsibility:   Test framework detection, commands and output parsers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test framework detection, commands and output parsers.
@@ -135,8 +135,10 @@ pub(crate) struct ParseError {
 }
 
 #[cfg(test)]
+#[path = "corpus_test.rs"]
 mod corpus_tests;
 #[cfg(test)]
+#[path = "external_test.rs"]
 mod external_tests;
 #[cfg(test)]
 mod tests;

@@ -6,7 +6,7 @@
 // Responsibility:   The `code.hover` stage.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.hover` stage.
@@ -158,7 +158,7 @@ pub fn first_sentence(text: &str) -> String {
                     .is_none_or(|next| next.is_whitespace())
         });
     let sentence: String = match end {
-        Some(end) => characters[..=end].iter().collect(),
+        Some(end) => characters.get(..=end).unwrap_or_default().iter().collect(),
         None => flat,
     };
     shared::clip(&sentence, shared::SENTENCE_MAX)

@@ -1,0 +1,7 @@
+st=0
+enable-keypad is set to `off'
+mark-directories is set to `off'
+prefer-visible-bell is set to `on'
+bell-style is set to `none'
+kill-line can be invoked via "\C-a", "\C-k".
+abort can be invoked via "\C-b", "\C-g", "\C-x\C-g", "\e\C-g".

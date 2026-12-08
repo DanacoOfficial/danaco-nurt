@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('stream_wrap') binding and the stream core shared by TTY, Pipe and TCP handles.
 // Dependencies:     nurt_js, crate::environment, crate::loop_api, crate::uv, crate::bindings::buffer
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `stream_wrap` binding and the stream handles.
@@ -21,6 +21,7 @@
 //! | 1 `kArrayBufferOffset` | offset of the chunk in its `ArrayBuffer` (always 0) |
 //! | 2 `kBytesWritten` | bytes of the last write |
 //! | 3 `kLastWriteErr` | error of the last write, 0 on success |
+//! | 4 `kLastWriteWasAsync` | whether the last write is still pending (always 0) |
 //!
 //! Writes complete synchronously: a write method returns 0 or a negative error
 //! code and never a `WriteWrap`, which `afterWriteDispatched` accepts. Reading
@@ -29,6 +30,13 @@
 //! alive, and chunks that arrive after `readStop` wait for the next
 //! `readStart`. `shutdown` ends the writing side and returns 1 (done
 //! synchronously). `close(callback)` calls the callback in the pending phase.
+//!
+//! The write methods accept the optional third argument of `Pipe` handles of
+//! the IPC kind, a handle to send over the channel. Sending handles is not
+//! implemented: a write with a handle throws `ERR_METHOD_NOT_IMPLEMENTED`.
+//! On Unix a socket (the channel of a forked child) is an `Endpoint::Unix`;
+//! closing it shuts both directions down, so the reading thread and the peer
+//! see the end of the stream even while a duplicate of the descriptor lives.
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -47,10 +55,11 @@ use crate::uv;
 
 /// Host data key of `streamBaseState`.
 const STATE_KEY: &str = "stream.state";
-const READ_BYTES_OR_ERROR: usize = 0;
-const ARRAY_BUFFER_OFFSET: usize = 1;
-const BYTES_WRITTEN: usize = 2;
-const LAST_WRITE_ERROR: usize = 3;
+pub(crate) const READ_BYTES_OR_ERROR: usize = 0;
+pub(crate) const ARRAY_BUFFER_OFFSET: usize = 1;
+pub(crate) const BYTES_WRITTEN: usize = 2;
+pub(crate) const LAST_WRITE_ERROR: usize = 3;
+pub(crate) const LAST_WRITE_WAS_ASYNC: usize = 4;
 const STATE_FIELDS: usize = 5;
 /// Size of one read.
 const READ_CHUNK: usize = 64 * 1024;
@@ -63,6 +72,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_number(exports, "kArrayBufferOffset", ARRAY_BUFFER_OFFSET as f64)?;
     scope.set_number(exports, "kBytesWritten", BYTES_WRITTEN as f64)?;
     scope.set_number(exports, "kLastWriteErr", LAST_WRITE_ERROR as f64)?;
+    scope.set_number(exports, "kLastWriteWasAsync", LAST_WRITE_WAS_ASYNC as f64)?;
     for name in ["ShutdownWrap", "WriteWrap"] {
         let class = scope.new_class(ClassSpec::new(name, 0, native_fn(|_scope, call| Ok(call.this))))?;
         scope.set_named(exports, name, class)?;
@@ -108,6 +118,12 @@ pub(crate) enum Endpoint {
     File(std::fs::File),
     /// A TCP connection.
     Tcp(std::net::TcpStream),
+    /// A Unix domain socket: the channel between a process and its child.
+    #[cfg(unix)]
+    Unix(std::os::unix::net::UnixStream),
+    /// A Windows named pipe opened for overlapped I/O; clones share the pipe.
+    #[cfg(windows)]
+    Pipe(std::sync::Arc<crate::windows_pipe::Pipe>),
     /// A standard stream of the process (0, 1 or 2) through the standard
     /// library, which writes Unicode to a Windows console.
     Standard(i32),
@@ -118,6 +134,10 @@ impl Endpoint {
         Ok(match self {
             Endpoint::File(file) => Endpoint::File(file.try_clone()?),
             Endpoint::Tcp(stream) => Endpoint::Tcp(stream.try_clone()?),
+            #[cfg(unix)]
+            Endpoint::Unix(stream) => Endpoint::Unix(stream.try_clone()?),
+            #[cfg(windows)]
+            Endpoint::Pipe(pipe) => Endpoint::Pipe(pipe.clone()),
             Endpoint::Standard(fd) => Endpoint::Standard(*fd),
         })
     }
@@ -126,6 +146,10 @@ impl Endpoint {
         match self {
             Endpoint::File(file) => file.read(buffer),
             Endpoint::Tcp(stream) => stream.read(buffer),
+            #[cfg(unix)]
+            Endpoint::Unix(stream) => stream.read(buffer),
+            #[cfg(windows)]
+            Endpoint::Pipe(pipe) => pipe.read(buffer),
             Endpoint::Standard(0) => std::io::stdin().read(buffer),
             Endpoint::Standard(_) => Ok(0),
         }
@@ -138,6 +162,10 @@ impl Endpoint {
                 file.flush()
             }
             Endpoint::Tcp(stream) => stream.write_all(data),
+            #[cfg(unix)]
+            Endpoint::Unix(stream) => stream.write_all(data),
+            #[cfg(windows)]
+            Endpoint::Pipe(pipe) => pipe.write_all(data),
             Endpoint::Standard(2) => {
                 let mut stream = std::io::stderr().lock();
                 stream.write_all(data)?;
@@ -152,8 +180,32 @@ impl Endpoint {
     }
 
     fn shutdown(&mut self) {
-        if let Endpoint::Tcp(stream) = self {
-            let _ = stream.shutdown(std::net::Shutdown::Write);
+        match self {
+            Endpoint::Tcp(stream) => {
+                stream.shutdown(std::net::Shutdown::Write).ok();
+            }
+            #[cfg(unix)]
+            Endpoint::Unix(stream) => {
+                stream.shutdown(std::net::Shutdown::Write).ok();
+            }
+            #[cfg(windows)]
+            Endpoint::Pipe(pipe) => pipe.shutdown(),
+            _ => {}
+        }
+    }
+
+    /// Ends both directions of a Unix socket, which wakes a thread blocked in
+    /// a read and lets the peer see the end of the stream; cancels the
+    /// operations of a Windows named pipe.
+    #[cfg_attr(not(any(unix, windows)), allow(clippy::unused_self, reason = "only sockets and pipes are shut down on close"))]
+    fn hang_up(&self) {
+        #[cfg(unix)]
+        if let Endpoint::Unix(stream) = self {
+            stream.shutdown(std::net::Shutdown::Both).ok();
+        }
+        #[cfg(windows)]
+        if let Endpoint::Pipe(pipe) = self {
+            pipe.hang_up();
         }
     }
 }
@@ -278,7 +330,7 @@ fn emit(scope: &mut dyn Scope, this: Value, state: &StreamState, event: ReadEven
     match event {
         ReadEvent::Data(bytes) => {
             state.bytes_read.set(state.bytes_read.get() + bytes.len() as f64);
-            set_state(scope, READ_BYTES_OR_ERROR, bytes.len() as i32)?;
+            set_state(scope, READ_BYTES_OR_ERROR, num_traits::AsPrimitive::<i32>::as_(bytes.len()))?;
             set_state(scope, ARRAY_BUFFER_OFFSET, 0)?;
             let buffer = scope.new_array_buffer_from_vec(bytes)?;
             scope.call(callback, this, &[buffer])?;
@@ -355,7 +407,7 @@ fn start_reader(scope: &mut dyn Scope, this: Value, state: &StreamState) -> JsRe
             loop {
                 let event = match reader.read(&mut buffer) {
                     Ok(0) => ReadEvent::End,
-                    Ok(count) => ReadEvent::Data(buffer[..count].to_vec()),
+                    Ok(count) => ReadEvent::Data(buffer.get(..count).unwrap_or_default().to_vec()),
                     Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
                     Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => ReadEvent::End,
                     Err(error) => ReadEvent::Error(uv::from_io_error(&error)),
@@ -422,7 +474,7 @@ fn write_bytes(scope: &mut dyn Scope, state: &StreamState, data: &[u8]) -> JsRes
     match result {
         Ok(()) => {
             state.bytes_written.set(state.bytes_written.get() + data.len() as f64);
-            set_state(scope, BYTES_WRITTEN, data.len() as i32)?;
+            set_state(scope, BYTES_WRITTEN, num_traits::AsPrimitive::<i32>::as_(data.len()))?;
             set_state(scope, LAST_WRITE_ERROR, 0)?;
             Ok(scope.number(0.0))
         }
@@ -463,8 +515,23 @@ fn encoding_named(name: &str) -> EncodingId {
     }
 }
 
+/// Fails when a write passes a handle to send over an IPC channel (the
+/// third argument), which is not implemented.
+fn reject_send_handle(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<()> {
+    let handle = call.arg(scope, 2);
+    if matches!(scope.kind(handle), ValueKind::Object) {
+        return Err(crate::errors::node_error(
+            nurt_js::ErrorKind::Error,
+            "ERR_METHOD_NOT_IMPLEMENTED",
+            "The send(message, handle) method is not implemented: handles cannot be sent over the IPC channel",
+        ));
+    }
+    Ok(())
+}
+
 fn write_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
+    reject_send_handle(scope, call)?;
     let data = call.arg(scope, 1);
     let Some(bytes) = view_bytes(scope, data) else {
         return Err(crate::errors::invalid_arg_type(scope, "buffer", &["Buffer", "TypedArray", "DataView"], data));
@@ -474,6 +541,7 @@ fn write_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 fn write_string(scope: &mut dyn Scope, call: &CallInfo<'_>, encoding: EncodingId) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
+    reject_send_handle(scope, call)?;
     let data = call.arg(scope, 1);
     let bytes = string_bytes(scope, data, encoding)?;
     write_bytes(scope, &state, &bytes)
@@ -526,7 +594,9 @@ pub(crate) fn close_stream(scope: &mut dyn Scope, state: &StreamState, callback:
         return Ok(());
     }
     state.reading.set(false);
-    state.endpoint.borrow_mut().take();
+    if let Some(endpoint) = state.endpoint.borrow_mut().take() {
+        endpoint.hang_up();
+    }
     state.queue.borrow_mut().clear();
     let environment = Environment::from_scope(scope)?;
     let core = environment.loop_core().clone();
@@ -560,7 +630,7 @@ fn close(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
-fn set_referenced(scope: &mut dyn Scope, call: &CallInfo<'_>, referenced: bool) -> JsResult<Value> {
+pub(crate) fn set_referenced(scope: &mut dyn Scope, call: &CallInfo<'_>, referenced: bool) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
     state.referenced.set(referenced);
     if let Some(id) = state.loop_handle.get() {

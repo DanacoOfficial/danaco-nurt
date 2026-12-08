@@ -6,7 +6,7 @@
 // Responsibility:   Culture data and the System.Globalization types.
 // Dependencies:     nurt-ps-runtime, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Cultures and the `System.Globalization` types.
@@ -592,9 +592,12 @@ impl Module for CultureModule {
         args: &[Value],
         cx: &mut dyn CallContext,
     ) -> MemberResult {
-        match (name, args.len()) {
-            ("getcultureinfo" | "createspecificculture" | "getcultureinfobyietflanguagetag", 1) => {
-                let text = text_arg(cx, &args[0]);
+        match (name, args) {
+            (
+                "getcultureinfo" | "createspecificculture" | "getcultureinfobyietflanguagetag",
+                [first],
+            ) => {
+                let text = text_arg(cx, first);
                 let found = by_name(&text).ok_or_else(|| culture_not_found(&text))?;
                 Ok(Some(culture_value(found)?))
             }
@@ -764,10 +767,13 @@ impl Module for TextInfoModule {
         args: &[Value],
         cx: &mut dyn CallContext,
     ) -> MemberResult {
-        if args.len() != 1 || !matches!(name, "totitlecase" | "toupper" | "tolower") {
+        let [first] = args else {
+            return Ok(None);
+        };
+        if !matches!(name, "totitlecase" | "toupper" | "tolower") {
             return Ok(None);
         }
-        if let Value::Char(unit) = &args[0] {
+        if let Value::Char(unit) = first {
             let text = String::from_utf16_lossy(&[*unit]);
             let changed = if name == "toupper" {
                 text.to_uppercase()
@@ -777,7 +783,7 @@ impl Module for TextInfoModule {
             let units: Vec<u16> = changed.encode_utf16().collect();
             return Ok(Some(Value::Char(units.first().copied().unwrap_or(*unit))));
         }
-        let text = text_arg(cx, &args[0]);
+        let text = text_arg(cx, first);
         let result = match name {
             "totitlecase" => title_case(&text),
             "toupper" => text.to_uppercase(),

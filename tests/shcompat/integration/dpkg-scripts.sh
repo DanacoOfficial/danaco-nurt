@@ -7,7 +7,7 @@
 # Responsibility:   Scenario: the maintainer scripts of installed Debian packages parse under the interpreter.
 # Dependencies:     common.sh, dpkg
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #
@@ -21,7 +21,8 @@
 # Environment: NURT (required), WORKDIR (optional), DPKG_INFO (default
 # /var/lib/dpkg/info).
 
-. "$(dirname "$0")/common.sh"
+substitution_1=$(dirname "$0")
+. "${substitution_1}/common.sh"
 
 info=${DPKG_INFO:-/var/lib/dpkg/info}
 [ -d "$info" ] || skip "$info does not exist"
@@ -31,7 +32,7 @@ files=$(find "$info" -type f \( -name '*.postinst' -o -name '*.preinst' -o -name
 [ -n "$files" ] || skip "no maintainer scripts in $info"
 
 # shellcheck disable=SC2086
-check_syntax $files
+check_syntax "$files"
 finish
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

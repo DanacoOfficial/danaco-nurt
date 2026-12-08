@@ -1,0 +1,1 @@
+case.sh: line 1: /bin/true: restricted: cannot specify `/' in command names

@@ -9,10 +9,10 @@ since: 0.1.0
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/create.md -->
-<!-- Responsibility:   Documents create. -->
+<!-- Responsibility:   Reference of the `create` command: create files, directories, links, junctions, named pipes, device nodes or temporary entries. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # create
@@ -55,7 +55,7 @@ on Linux and macOS only; on Windows they fail with `E_OS_ONLY`, and for a
 pipe the message points to the named pipes of the system, which are objects
 of the `\\.\pipe\` namespace created by the program that serves them. A
 device node needs `privilege: elevated`; without it the system refuses with
-`E_PRIVILEGE`. An exact `mode` is set through `/proc/self/fd` on Linux; without `/proc` the command fails and removes the new node. Both are journaled as created files, and `undo` removes them.
+`E_PRIVILEGE`. An exact `mode` is set through `/proc/self/fd` on Linux; without `/proc` the command fails and removes the new node. Both are recorded as created files, and `undo` removes them.
 `info` and `list` report such an entry with the type `fifo` or `device`;
 a device node also reports `major` and `minor`. `kind`, `major`, `minor`
 and `mode` cannot be combined with other types, and `temporary` cannot be

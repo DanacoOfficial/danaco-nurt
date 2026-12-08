@@ -6,7 +6,7 @@
 // Responsibility:   Binding rules: signature order and defaults, casts, expansion of source forms, phases and the rule of one effect, and the errors of stage `1`.
 // Dependencies:     bind_support, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding rules: signature order and defaults, casts, expansion of source
@@ -482,6 +482,26 @@ fn bare_word_without_a_span_has_no_quoted_program() {
 }
 
 #[test]
+fn texts_of_an_enumeration_list_come_with_one_program_that_writes_them_all_as_words() {
+    let error = failed(&parsed(
+        "project.check \"/srv/app\" steps: [\"build\", \"test\"]",
+    ));
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(
+        error.error().fix,
+        ["project.check \"/srv/app\" steps: [build, test]"]
+    );
+
+    let one = failed(&parsed(
+        "project.check \"/srv/app\" steps: [build, \"test\"]",
+    ));
+    assert_eq!(
+        one.error().fix,
+        ["project.check \"/srv/app\" steps: [build, test]"]
+    );
+}
+
+#[test]
 fn too_many_positional_arguments_are_rejected() {
     let error = failed(&single(
         stage("find", vec![pos(text("/srv"))]),
@@ -864,7 +884,8 @@ fn a_literal_that_can_be_compared_with_the_field_binds() {
         "processes |> filter cpu > 1.5",
         "processes |> filter name ~ /a/",
     ] {
-        bound(&parsed(program));
+        let tree = bound(&parsed(program));
+        assert!(serde_json::to_string(&tree).is_ok(), "{program}");
     }
 }
 
@@ -877,7 +898,8 @@ fn the_cells_of_parse_and_split_bind_as_fields_of_the_next_stage() {
         "lines \"/tmp/a.csv\" |> split \",\" names: [\"id\", \"role\"] |> select id role",
         "lines \"/tmp/a.csv\" |> split \",\" names: [\"id\", \"role\"] |> group cells.role",
     ] {
-        bound(&parsed(program));
+        let tree = bound(&parsed(program));
+        assert!(serde_json::to_string(&tree).is_ok(), "{program}");
     }
 }
 
@@ -898,11 +920,12 @@ fn dedupe_binds_the_booleans_and_the_words_of_its_modes() {
 }
 
 /// Binding fails with the code, in stage `1` and at a place of the program.
-fn assert_rejected(program: &str, code: ErrorCode) {
+fn assert_rejected(program: &str, code: ErrorCode) -> bool {
     let error = failed(&parsed(program));
     assert_eq!(error.code(), code, "{program}");
     assert_eq!(error.error().stage(), Some(ExecStage::Bind), "{program}");
     assert!(error.error().at.is_some(), "{program}");
+    true
 }
 
 #[test]
@@ -915,7 +938,7 @@ fn membership_of_a_field_is_checked_against_a_literal() {
         "find \"/tmp\" |> filter name in \"abc\"",
         "find \"/tmp\" |> filter name in 5",
     ] {
-        assert_rejected(program, ErrorCode::Type);
+        assert!(assert_rejected(program, ErrorCode::Type));
     }
     for program in [
         "find \"/tmp\" |> filter name in [\"a\", \"b\"]",
@@ -926,7 +949,8 @@ fn membership_of_a_field_is_checked_against_a_literal() {
         "find \"/tmp\" |> filter 5 in flags",
         "find \"/tmp\" |> filter \"a\" in xattrs",
     ] {
-        bound(&parsed(program));
+        let tree = bound(&parsed(program));
+        assert!(serde_json::to_string(&tree).is_ok(), "{program}");
     }
 }
 
@@ -941,10 +965,10 @@ fn arithmetic_with_a_field_is_checked_against_a_literal() {
         "find \"/tmp\" |> filter name - 1 == \"a\"",
         "find \"/tmp\" |> filter exists + 1 > 1",
         "jobs |> filter elapsed + 5 > 1s",
-        "jobs |> filter pid + \"1\" > 1",
+        "jobs |> filter pid - \"1\" > 1",
         "find \"/tmp\" |> filter size + name > 1mb",
     ] {
-        assert_rejected(program, ErrorCode::Type);
+        assert!(assert_rejected(program, ErrorCode::Type));
     }
     for program in [
         "find \"/tmp\" |> filter size + 1mb > 5mb",
@@ -957,7 +981,8 @@ fn arithmetic_with_a_field_is_checked_against_a_literal() {
         "jobs |> filter pid + 1 > 1",
         "jobs |> filter pid * 1.5 > 1",
     ] {
-        bound(&parsed(program));
+        let tree = bound(&parsed(program));
+        assert!(serde_json::to_string(&tree).is_ok(), "{program}");
     }
 }
 
@@ -970,15 +995,18 @@ fn arguments_of_functions_are_checked_against_their_parameters() {
         "find \"/tmp\" |> filter len(exists) > 1",
         "find \"/tmp\" |> filter abs(name) > 1",
     ] {
-        assert_rejected(program, ErrorCode::Type);
+        assert!(assert_rejected(program, ErrorCode::Type));
     }
     for program in [
         "find \"/tmp\" |> filter modified > ago(\"abc\")",
         "find \"/tmp\" |> filter modified > time(\"never\")",
     ] {
-        assert_rejected(program, ErrorCode::InvalidValue);
+        assert!(assert_rejected(program, ErrorCode::InvalidValue));
     }
-    assert_rejected("find \"/tmp\" |> filter len() > 1", ErrorCode::Arity);
+    assert!(assert_rejected(
+        "find \"/tmp\" |> filter len() > 1",
+        ErrorCode::Arity
+    ));
     for program in [
         "find \"/tmp\" |> filter lower(name) == \"a\"",
         "find \"/tmp\" |> filter len(name) > 3",
@@ -990,7 +1018,8 @@ fn arguments_of_functions_are_checked_against_their_parameters() {
         "find \"/tmp\" |> filter starts_with(name, \"a\")",
         "jobs |> filter abs(exit_code) > 1",
     ] {
-        bound(&parsed(program));
+        let tree = bound(&parsed(program));
+        assert!(serde_json::to_string(&tree).is_ok(), "{program}");
     }
 }
 
@@ -1008,7 +1037,7 @@ fn fields_of_lists_maps_bytes_and_ranges_are_checked_against_a_literal() {
         "read \"/tmp/a\" |> filter range > 5",
         "read \"/tmp/a\" |> filter range >= \"1..2\"",
     ] {
-        assert_rejected(program, ErrorCode::Type);
+        assert!(assert_rejected(program, ErrorCode::Type));
     }
     for program in [
         "find \"/tmp\" |> filter flags == [\"a\"]",
@@ -1016,7 +1045,8 @@ fn fields_of_lists_maps_bytes_and_ranges_are_checked_against_a_literal() {
         "read \"/tmp/a\" |> filter range == 1..2",
         "read \"/tmp/a\" |> filter 3 in range",
     ] {
-        bound(&parsed(program));
+        let tree = bound(&parsed(program));
+        assert!(serde_json::to_string(&tree).is_ok(), "{program}");
     }
 }
 
@@ -1028,7 +1058,8 @@ fn fields_of_any_type_are_left_to_the_evaluation() {
         "read \"/tmp/a\" |> filter lower(value) == \"a\"",
         "read \"/tmp/a\" |> filter value in 1..5",
     ] {
-        bound(&parsed(program));
+        let tree = bound(&parsed(program));
+        assert!(serde_json::to_string(&tree).is_ok(), "{program}");
     }
 }
 

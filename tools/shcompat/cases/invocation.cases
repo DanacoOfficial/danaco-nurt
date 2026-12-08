@@ -1,0 +1,253 @@
+=== inv_version sut=1
+bash --version | head -1
+echo st=$?
+bash --version >/dev/null; echo st=$?
+bash -c 'echo $BASH_VERSION; echo "${BASH_VERSINFO[@]}"; echo ${BASH_VERSINFO[0]}'
+=== inv_help sut=1
+bash --help | head -4
+echo st=$?
+=== inv_c_arguments sut=1
+bash -c 'echo "$0" "$1" "$2" "$#"' name a b
+bash -c 'echo "$0" "$#"'
+bash -c 'echo "$@"' x 1 2 3
+bash -c
+echo st=$?
+bash -c 'exit 7'; echo st=$?
+bash -c 'exit 300'; echo st=$?
+{ bash -c 'kill -9 $$'; } 2>/dev/null; echo st=$?
+=== inv_exit_codes sut=1
+bash nosuchscript; echo st=$?
+mkdir d; bash d; echo st=$?
+printf 'exit 5\n' > s; bash s; echo st=$?
+printf 'echo x\nif\n' > bad; bash bad; echo st=$?
+bash -n bad; echo st=$?
+bash -c 'if'; echo st=$?
+bash -c 'echo ok; nosuchcmd'; echo st=$?
+printf '#!/bin/nosuchinterp\necho x\n' > t; chmod +x t; ./t; echo st=$?
+printf 'echo x\n' > u; ./u; echo st=$?
+=== inv_options_dollar_dash sut=1
+bash -c 'echo $-'
+bash -e -c 'echo $-'
+bash -ex -c 'echo $-' 2>/dev/null
+bash -eu -c 'echo $-'
+bash -i -c 'echo $-' 2>/dev/null
+bash -f -c 'echo $-'
+bash -a -c 'echo $-'
+bash -C -c 'echo $-'
+bash -B -c 'echo $-'
+bash +B -c 'echo $-'
+bash -H -c 'echo $-'
+bash -k -c 'echo $-'
+bash -p -c 'echo $-'
+bash -u -c 'echo $-'
+bash -v -c 'echo $-' 2>/dev/null
+bash -n -c 'echo $-' 2>/dev/null
+bash -T -c 'echo $-' 2>/dev/null
+bash -E -c 'echo $-' 2>/dev/null
+bash -h -c 'echo $-' 2>/dev/null
+bash -m -c 'echo $-' 2>/dev/null
+bash -b -c 'echo $-' 2>/dev/null
+bash -t -c 'echo $-' < /dev/null 2>/dev/null
+bash -r -c 'echo $-' 2>/dev/null
+=== inv_option_names sut=1
+bash -o errexit -c 'echo $-'
+bash -o pipefail -c 'false | true; echo $?'
+bash +o pipefail -c 'false | true; echo $?'
+bash -o nosuch -c : 2>&1; echo st=$?
+bash -o posix -c 'echo $-; echo ${POSIXLY_CORRECT-unset}'
+bash --posix -c 'echo ${POSIXLY_CORRECT-unset}; set -o | grep posix'
+bash -o | head -3
+bash +o | head -3
+bash -O extglob -c 'shopt extglob'
+bash +O extglob -c 'shopt extglob'
+bash -O nosuch -c : 2>&1; echo st=$?
+bash -Z 2>&1 | head -3
+echo st=$?
+bash --nosuch 2>&1 | head -3
+=== inv_noexec_verbose sut=1
+bash -n -c 'echo not run'
+bash -v -c 'echo run' 2>&1
+bash -x -c 'echo run; x=1' 2>&1
+bash -c 'set -x; echo a' 2>&1
+bash --verbose -c 'echo b' 2>&1
+bash --noediting -c 'echo c'
+bash --noprofile --norc -c 'echo d'
+bash --debug -c 'echo e' 2>&1 | head -3
+=== inv_stdin_script sut=1
+printf 'echo from stdin $0 $1\nexit 3\n' | bash -s a b
+echo st=$?
+printf 'echo %s\n' one two | bash
+printf 'echo one\n' | bash -s -- -x
+printf 'echo $#\n' | bash -s -x -- a
+=== inv_script_file sut=1
+printf 'echo $0 $1 $# ${BASH_SOURCE[0]}\n' > s
+bash s a b
+bash ./s
+bash -- s x
+bash -x s 2>&1
+cd /; bash "$OLDPWD/s" z
+=== inv_shebang sut=1
+printf '#!%s/bin/bash\necho bash $0 $1 ${BASH_VERSION%%.*}\n' "$PWD" > s1
+printf '#!%s/bin/sh\necho sh $0 $1 ${BASH_VERSION-nobash}\n' "$PWD" > s2
+printf '#!%s/bin/bash -x\necho traced\n' "$PWD" > s3
+printf '#!/usr/bin/env bash\necho env bash ${BASH_VERSION%%.*}\n' > s4
+chmod +x s1 s2 s3 s4
+./s1 a
+./s2 b
+./s3 2>&1
+PATH=$PWD/bin:$PATH ./s4
+=== inv_sh_name_is_posix sut=1
+sh -c 'echo $0'
+sh -c 'echo ${BASH_VERSION-nobash}'
+sh -c 'echo {a,b}'
+sh -c 'echo $((1+2))'
+sh -c 'x=(1 2); echo ${x[1]}' 2>/dev/null; echo st=$?
+sh -c 'echo $-'
+sh -c 'set -o' | head -3
+sh -c 'type echo' 2>&1
+sh -c 'read -p x y' 2>/dev/null </dev/null; echo st=$?
+sh -c 'echo $RANDOM' 2>&1 | head -c 20; echo
+sh -c 'f() { echo in; }; f'
+sh -c 'echo `echo sub`'
+sh -c 'echo ${#}' 
+sh -c 'trap "echo bye" EXIT'
+=== inv_bash_name sut=1
+bash -c 'echo $0'
+bash -c 'shopt -q login_shell; echo $?'
+bash -l -c 'shopt -q login_shell; echo $?'
+bash --login -c 'shopt -q login_shell; echo $?'
+bash -c 'echo "$SHLVL"'
+SHLVL=5 bash -c 'echo "$SHLVL"'
+bash -c 'bash -c "echo \$SHLVL"'
+=== inv_rbash_name sut=1
+rbash -c 'echo $-; cd /; echo st=$?' 2>&1
+rbash -c 'echo hi > f; echo st=$?' 2>&1
+rbash -c '/bin/echo hi; echo st=$?' 2>&1
+rbash -c 'PATH=/x; echo st=$?' 2>&1
+rbash -c 'shopt restricted_shell' 2>&1
+bash -r -c 'echo restricted; exec ls' 2>&1
+bash --restricted -c 'echo restricted2; set +r' 2>&1
+=== inv_login_files sut=1
+printf 'echo profile-ran\n' > .profile
+printf 'echo bash_profile-ran\n' > .bash_profile
+printf 'echo bashrc-ran\n' > .bashrc
+echo -- login
+bash --login -c 'echo main' < /dev/null
+echo -- noprofile
+bash --login --noprofile -c 'echo main' < /dev/null
+echo -- bashrc-interactive
+bash -i -c 'echo main' < /dev/null 2>/dev/null
+echo -- norc
+bash -i --norc -c 'echo main' < /dev/null 2>/dev/null
+echo -- plain
+bash -c 'echo main' < /dev/null
+=== inv_login_file_order sut=1
+printf 'echo profile-ran\n' > .profile
+printf 'echo login-ran\n' > .bash_login
+echo -- login_and_profile
+bash --login -c 'echo main' < /dev/null
+rm .bash_login
+echo -- only_profile
+bash --login -c 'echo main' < /dev/null
+printf 'echo bash_profile-ran\n' > .bash_profile
+echo -- bash_profile_first
+bash --login -c 'echo main' < /dev/null
+=== inv_logout_file sut=1
+printf 'echo logout-ran\n' > .bash_logout
+echo -- c-login
+bash --login --noprofile -c ':' < /dev/null
+echo -- c-login-exit
+bash --login --noprofile -c 'exit 3' < /dev/null
+echo st=$?
+echo -- interactive-login
+printf 'exit\n' | bash --login --noprofile -i 2>/dev/null
+echo -- interactive-login-eof
+printf 'echo hi\n' | bash --login --noprofile -i 2>/dev/null
+echo -- interactive-nologin
+printf 'exit\n' | bash --noprofile --norc -i 2>/dev/null
+echo -- stdin-login
+echo ':' | bash --login --noprofile
+echo -- trap-order
+bash --login --noprofile -c 'trap "echo exit-trap" EXIT; exit' < /dev/null
+=== inv_rcfile sut=1
+printf 'echo custom-rc\n' > myrc
+bash -i --rcfile myrc -c 'echo main' < /dev/null 2>/dev/null
+bash -i --init-file myrc -c 'echo main' < /dev/null 2>/dev/null
+bash --rcfile myrc -c 'echo main' < /dev/null
+bash -i --rcfile nosuchrc -c 'echo main' < /dev/null 2>&1
+=== inv_bash_env sut=1
+printf 'echo env-file-ran $0\n' > envf
+BASH_ENV=$PWD/envf bash -c 'echo main'
+BASH_ENV=$PWD/nosuch bash -c 'echo main' 2>&1
+BASH_ENV='$PWD/envf' bash -c 'echo main'
+BASH_ENV=$PWD/envf bash -i -c 'echo main' < /dev/null 2>/dev/null
+BASH_ENV=$PWD/envf sh -c 'echo main'
+BASH_ENV=$PWD/envf bash --posix -c 'echo main'
+=== inv_sh_env_file sut=1
+printf 'echo sh-env-ran\n' > envf
+ENV=$PWD/envf sh -c 'echo main'
+ENV=$PWD/envf sh -i -c 'echo main' < /dev/null 2>/dev/null
+=== inv_shellopts_import sut=1
+SHELLOPTS=xtrace bash -c 'echo hi' 2>&1
+SHELLOPTS=errexit:nounset bash -c 'echo $-; false; echo not'
+SHELLOPTS=nosuch bash -c 'echo ok' 2>&1
+BASHOPTS=extglob bash -c 'shopt extglob'
+bash -c 'echo $SHELLOPTS; echo $BASHOPTS'
+bash -ex -c 'echo $SHELLOPTS' 2>/dev/null
+=== inv_execution_string sut=1
+bash -c 'echo "[$BASH_EXECUTION_STRING]"'
+printf 'echo [${BASH_EXECUTION_STRING-unset}]\n' > s
+bash s
+=== inv_bash_argv0 sut=1
+bash -c 'echo $BASH_ARGV0; BASH_ARGV0=renamed; echo $0' arg0
+bash -c 'echo ${BASH_ARGC[@]-} ${#BASH_SOURCE[@]}'
+=== inv_special_vars sut=1
+bash -c 'echo $PPID | grep -c "^[0-9][0-9]*$"; echo $$ | grep -c "^[0-9][0-9]*$"'
+bash -c 'echo "${BASH:+set}" "${BASH##*/}"'
+bash -c 'echo $_'
+bash -c 'echo a; echo $_'
+bash -c 'echo ${HOSTTYPE} ${OSTYPE} ${MACHTYPE}'
+bash -c 'echo $UID $EUID | wc -w'
+bash -c 'echo ${GROUPS[0]:+ok}'
+bash -c 'echo "$PWD" | grep -c "^/"'
+bash -c 'echo $OLDPWD-unset${OLDPWD-x}'
+bash -c 'cd /; echo $OLDPWD | grep -c "^/"'
+bash -c 'echo "$IFS" | od -c | head -1'
+bash -c 'echo $PS4 | od -c | head -1'
+bash -c 'echo $OPTIND $OPTERR'
+bash -c 'echo ${LINENO}'
+bash -c 'echo ${SECONDS}'
+bash -c 'echo ${PIPESTATUS[@]-none}'
+bash -c 'echo $HISTCMD'
+=== inv_env_clean sut=1
+env -i /usr/bin/env | wc -l
+env -i "$PWD/bin/bash" -c 'echo "[$PATH]"'
+env -i "$PWD/bin/bash" -c 'compgen -v | tr "\n" " "'
+env -i "$PWD/bin/bash" -c 'declare -p | cut -d= -f1 | tr "\n" ";"'
+env -i "$PWD/bin/bash" -c 'export -p'
+env -i "$PWD/bin/sh" -c 'echo "[$PATH]"'
+env -i HOME=/h "$PWD/bin/bash" -c 'echo ~; echo $HOME'
+env -i "$PWD/bin/bash" -c 'echo ~'
+=== inv_unset_path sut=1
+env -i "$PWD/bin/bash" -c 'ls /' 2>&1 | head -1
+env -i "$PWD/bin/bash" -c 'type ls' 2>&1
+env -i "$PWD/bin/bash" -c 'echo "$PATH"; hash -t ls 2>&1'
+=== inv_hash_and_command sut=1
+bash -c 'command -v bash; type -t bash; type -P bash' | sed "s|$PWD|PWD|"
+bash -c 'help cd | head -1'
+=== inv_version_pretty sut=1
+bash --version | head -1
+bash --version | tail -1
+bash -c 'echo ${BASH_VERSINFO[3]} ${BASH_VERSINFO[4]} ${BASH_VERSINFO[5]}'
+=== inv_pipe_stdin_interactive_detection sut=1
+echo 'echo [$-]' | bash
+echo 'echo [$-]' | bash -s
+echo 'echo [$-]; echo $PS1' | bash -i 2>/dev/null
+=== inv_exec_replace sut=1
+bash -c 'exec bash -c "echo replaced \$0 \$1" x y'
+bash -c 'exec -a custom bash -c "echo \$0"' 2>&1
+bash -c 'exec -c env | wc -l'
+bash -c 'exec -l bash -c "shopt -q login_shell; echo \$?"' 2>&1
+=== inv_subshell_levels sut=1
+bash -c 'echo $BASH_SUBSHELL; (echo $BASH_SUBSHELL; (echo $BASH_SUBSHELL))'
+bash -c 'echo $SHLVL; (echo $SHLVL)'

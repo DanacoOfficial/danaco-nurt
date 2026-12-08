@@ -6,7 +6,7 @@
 // Responsibility:   Starting a program with the handles of the interpreter, pumping its output and waiting for its exit code.
 // Dependencies:     interp, os, launch::words
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Starting a program.
@@ -90,7 +90,7 @@ impl Running {
             wait_forwarding(&mut self.child)
         };
         for pump in self.pumps.drain(..) {
-            let _ = pump.join();
+            pump.join().ok();
         }
         let code = status.map_or(LEVEL_FAILURE, os::exit_code);
         if code == os::STATUS_CONTROL_C_EXIT {
@@ -105,12 +105,14 @@ impl Running {
         let Self {
             mut child, pumps, ..
         } = self;
-        let _ = thread::Builder::new().spawn(move || {
-            let _ = child.wait();
-            for pump in pumps {
-                let _ = pump.join();
-            }
-        });
+        thread::Builder::new()
+            .spawn(move || {
+                child.wait().ok();
+                for pump in pumps {
+                    pump.join().ok();
+                }
+            })
+            .ok();
     }
 }
 
@@ -140,7 +142,10 @@ fn pump_output<R: Read>(mut source: R, io: &Io, handle: u8) {
         match source.read(&mut buffer) {
             Ok(0) => break,
             Ok(count) => {
-                if io.write_bytes(handle, &buffer[..count]).is_err() {
+                if io
+                    .write_bytes(handle, buffer.get(..count).unwrap_or_default())
+                    .is_err()
+                {
                     break;
                 }
             }
@@ -158,7 +163,10 @@ fn pump_input<W: Write>(mut sink: W, io: &Io) {
         match io.read_some(0, &mut buffer) {
             Ok(0) | Err(_) => break,
             Ok(count) => {
-                if sink.write_all(&buffer[..count]).is_err() {
+                if sink
+                    .write_all(buffer.get(..count).unwrap_or_default())
+                    .is_err()
+                {
                     break;
                 }
             }
@@ -274,7 +282,9 @@ pub(crate) fn spawn(
         && let Some(stdin) = child.stdin.take()
     {
         let source = io.clone();
-        let _ = thread::Builder::new().spawn(move || pump_input(stdin, &source));
+        thread::Builder::new()
+            .spawn(move || pump_input(stdin, &source))
+            .ok();
     }
     if let Some(reader) = merged_reader {
         let target = io.clone();

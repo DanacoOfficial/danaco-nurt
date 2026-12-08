@@ -1,0 +1,6 @@
+2 main case.sh
+echo "${BASH_COMMAND-none}"
+0
+1
+2
+0 0

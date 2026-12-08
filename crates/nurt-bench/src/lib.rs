@@ -6,7 +6,7 @@
 // Responsibility:   Runner, statistical analysis and data set tools of the Danaco Nurt benchmark.
 // Dependencies:     condition, error
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runner, statistical analysis and data set tools of the Danaco Nurt
@@ -56,6 +56,7 @@ pub mod variants;
 
 #[cfg(test)]
 #[cfg(unix)]
+#[path = "end_to_end_test.rs"]
 mod end_to_end;
 
 pub use condition::Condition;

@@ -16,7 +16,6 @@ import io
 
 import identity as I
 import mark as M
-import spec as S
 import text as T
 from geom import fmt, segments_to_d
 from raster import svg_to_file

@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('spawn_sync') binding: spawnSync, execSync and execFileSync.
 // Dependencies:     nurt_js, crate::bindings::process_wrap, crate::uv
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `spawn_sync` binding.
@@ -76,7 +76,7 @@ fn collect<R: Read + Send + 'static>(
             match reader.read(&mut chunk) {
                 Ok(0) | Err(_) => break,
                 Ok(count) => {
-                    out.extend_from_slice(&chunk[..count]);
+                    out.extend_from_slice(chunk.get(..count).unwrap_or_default());
                     let sum = total.fetch_add(count, Ordering::Relaxed) + count;
                     if limit.is_some_and(|limit| sum > limit) {
                         exceeded.store(true, Ordering::Relaxed);
@@ -118,8 +118,8 @@ fn spawn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let timeout = number_field(scope, options, "timeout")?.filter(|ms| *ms > 0.0);
     let max_buffer = number_field(scope, options, "maxBuffer")?
         .filter(|bytes| bytes.is_finite() && *bytes > 0.0)
-        .map(|bytes| bytes as usize);
-    let kill_signal = number_field(scope, options, "killSignal")?.unwrap_or(15.0) as i32;
+        .map(num_traits::AsPrimitive::<usize>::as_);
+    let kill_signal = num_traits::AsPrimitive::<i32>::as_(number_field(scope, options, "killSignal")?.unwrap_or(15.0));
     let mut flags = 0_u32;
     let hide = field(scope, options, "windowsHide")?;
     if scope.to_boolean(hide) {
@@ -147,7 +147,7 @@ fn spawn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     if let Some(mut stdin) = child.stdin.take() {
         let data = input.unwrap_or_default();
         std::thread::spawn(move || {
-            let _ = stdin.write_all(&data);
+            stdin.write_all(&data).ok();
         });
     }
     let total = Arc::new(AtomicUsize::new(0));
@@ -170,7 +170,7 @@ fn spawn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
             error_code = Some(
                 uv::code_of_name(if timed_out { "ETIMEDOUT" } else { "ENOBUFS" }).unwrap_or(uv::UV_UNKNOWN),
             );
-            let _ = crate::sys::kill(pid as i32, kill_signal);
+            let _ = crate::sys::kill(num_traits::AsPrimitive::<i32>::as_(pid), kill_signal);
             break child.wait().ok();
         }
         std::thread::sleep(Duration::from_millis(2));

@@ -1,0 +1,5 @@
+case.sh: line 3: declare: b: readonly variable
+rc=1
+case.sh: line 4: unset: a: cannot unset: readonly variable
+rc=1
+rc=1

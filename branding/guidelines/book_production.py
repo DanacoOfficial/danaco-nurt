@@ -2,6 +2,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           branding/guidelines/book_production.py
+# Responsibility:   Writes the identity guidelines of Danaco Nurt, edition 0.1.1, as a PDF of 1600 x 900 pages from the boards of the design pack.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.8, 2026-12-08
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Write the identity guidelines of Danaco Nurt, edition 0.1.1, as a PDF of 1600 x 900 pages.
 
 The edition describes the production identity 1.0.0 as shipped in release 0.1.1.
@@ -325,7 +332,7 @@ def small_sizes(b):
         ["S32", "32 to 47 px", "4.00 px", "2.00 px", "x = 48 and 48"],
         ["Main", "from 48 px", "5.50 px at 48 px", "2.75 px at 48 px", "x = 49.7 and 46.3"],
     ]
-    y = table(b, MX, 650, [200, 260, 320, 320, 308], rows, size=13, first_bold=True)
+    table(b, MX, 650, [200, 260, 320, 320, 308], rows, size=13, first_bold=True)
     label(b, MX + 760, 622, "No interlock in the small drawings: a fraction of a pixel would blur. Square ends, outer apex rounded, inner apex sharp.", 12)
 
 
@@ -397,7 +404,7 @@ def layouts(b):
     ]
     widths = [560, 380, 420]
     x = MX
-    for (layout, name, text, minimum), w in zip(specs, widths):
+    for (layout, name, text, minimum), w in zip(specs, widths, strict=False):
         logo_in(b, layout, "color-dark", x, 215, w, 320, pad=0.16)
         b.text(x, 572, name, 18, WHITE, 600)
         para(b, x, 600, text, w - 20, 14)
@@ -531,13 +538,13 @@ def pairings(b):
     x, y = MX, 215
     b.rect(x, y, sum(widths), 40, fill="#15171A")
     cx = x
-    for h, w in zip(head, widths):
+    for h, w in zip(head, widths, strict=False):
         b.text(cx + 12, y + 26, h, 13, GOLD, 600)
         cx += w
     y += 40
     for row in data:
         cx = x
-        for i, (cell, w) in enumerate(zip(row, widths)):
+        for i, (cell, w) in enumerate(zip(row, widths, strict=False)):
             if i == 0:
                 b.text(cx + 12, y + 28, cell, 14, WHITE, 600, family="GeistMono")
             else:
@@ -762,7 +769,7 @@ def banner(b):
     draw_banner(b, ox, oy, cw, ch, BANNER_BLOCKS, BANNER_BLOCKS_ROLES, True)
     tx = ox + (26 + BANNER_GAP) * cw
     size = cw / MONO_ADVANCE
-    for row, (line, weight, colour) in zip(TEXT_ROWS, banner_text()):
+    for row, (line, weight, colour) in zip(TEXT_ROWS, banner_text(), strict=False):
         b.text(tx, oy + row * ch + ch * 0.7, line, size, colour, weight, family="GeistMono")
     label(b, ox, oy + 15 * ch + 34, "Half blocks: 26 columns x 15 rows (26 x 30 pixels). The left chevron is silver, the right chevron is gold. The text starts three columns after the drawing, on rows 3, 5, 7, 9 and 11.", 13)
     para(b, MX, 730, "The banner is written only to an interactive terminal; scripts, pipes and the protocol server receive nothing. Text lines: the name (bold where styling is enabled), the sentence of the product, the version line, the hint and the copyright line.", 1300, 14.5)

@@ -6,7 +6,7 @@
 // Responsibility:   Expressions of the PowerShell parser.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Expressions: operators with the precedence of PowerShell, member access,
@@ -666,7 +666,7 @@ impl<'a> Parser<'a> {
             self.parse_pipeline_base()
         };
         self.skip_newlines();
-        self.expect(
+        self.expect_token(
             Mode::Expression,
             TokenKind::RParen,
             "MissingEndParenthesisInExpression",
@@ -764,7 +764,7 @@ impl<'a> Parser<'a> {
                 self.bump(Mode::Expression);
             }
         }
-        self.expect(
+        self.expect_token(
             Mode::Expression,
             TokenKind::RCurly,
             "MissingEndCurlyBrace",
@@ -781,7 +781,7 @@ impl<'a> Parser<'a> {
         let open = self.bump(Mode::Expression);
         let saved = std::mem::replace(&mut self.no_comma, false);
         let mut block = self.parse_script_block(false, TokenKind::RCurly);
-        self.expect(
+        self.expect_token(
             Mode::Expression,
             TokenKind::RCurly,
             "MissingEndCurlyBrace",
@@ -912,7 +912,7 @@ impl<'a> Parser<'a> {
             self.error_expression(next.span.start)
         };
         self.skip_newlines();
-        self.expect(
+        self.expect_token(
             Mode::Expression,
             TokenKind::RBracket,
             "MissingEndSquareBracket",
@@ -1059,7 +1059,7 @@ impl<'a> Parser<'a> {
             }
         }
         self.no_comma = saved;
-        self.expect(
+        self.expect_token(
             Mode::Expression,
             TokenKind::RParen,
             "MissingEndParenthesisInMethodCall",

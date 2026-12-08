@@ -1,0 +1,9 @@
+val
+new
+ax
+2
+1 9 3
+[unset] new
+case.sh: line 6: declare: loop: nameref variable self references not allowed
+rc=1
+declare -n r2="arr[1]"

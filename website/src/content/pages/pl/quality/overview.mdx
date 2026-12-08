@@ -5,7 +5,7 @@ section: quality
 order: 1
 eyebrow: Jakość
 lead: "Zakres kontroli, metody weryfikacji i wyniki dla bieżącego wydania."
-updated: 2026-12-04
+updated: 2026-12-08
 toc: true
 related: [quality/testing, quality/conformance, quality/performance, project/status]
 keywords: [jakość, testy, zgodność, lint, polityka zależności, pokrycie]
@@ -17,7 +17,7 @@ keywords: [jakość, testy, zgodność, lint, polityka zależności, pokrycie]
 
 ## Kontrole i wyniki
 
-Każda zmiana w Danaco Nurt przechodzi przez przepływy w `.github/workflows` oraz skrypty w `tools/ci` i `tools/release`. Przepływy formatują kod i sprawdzają go lintem, budują i testują przestrzeń roboczą na Linuksie, macOS i Windows, mierzą pokrycie wierszy, budują dokumentację, oceniają politykę zależności, sprawdzają zawartość repozytorium i komunikaty commitów oraz uruchamiają zestawy testów powiązań językowych, integracji, pakietów i benchmarku zadań. Przepływ wydania weryfikuje sumy kontrolne archiwów, podpisuje je i instaluje opublikowane pakiety na czystych systemach.
+Kontrole Danaco Nurt są zdefiniowane w przepływach `.github/workflows` oraz w skryptach `tools/ci` i `tools/release`. Kontrole działają na dwóch poziomach: lokalna weryfikacja pull requestów, commitów, gałęzi i scaleń programem Danaco `danaco-project-verify` oraz pełny przebieg w GitHub Actions raz dla wydania, uruchamiany ręcznie na szczycie gałęzi wydania i działający równolegle z wydaniem. Skrypt `tools/release/full-check.sh` wykonuje lokalnie te same kontrole co ten pełny przebieg, a testy przestrzeni roboczej są uruchamiane w systemach Linux i Windows. Poniższe wyniki pochodzą z kontroli wydania 0.1.8. Pełny przebieg formatuje kod i sprawdza go lintem, budują i testują przestrzeń roboczą na Linuksie, macOS i Windows, mierzą pokrycie wierszy, budują dokumentację, oceniają politykę zależności, sprawdzają zawartość repozytorium i komunikaty commitów oraz uruchamiają zestawy testów powiązań językowych, integracji, pakietów i benchmarku zadań. Przepływ wydania weryfikuje sumy kontrolne archiwów, podpisuje je i instaluje opublikowane pakiety na czystych systemach.
 
 Zadanie Test buduje przestrzeń roboczą z `--all-targets`, uruchamia każdy test przez `cargo nextest`, a testy dokumentacji przez `cargo test --doc`. Zadanie Clippy uruchamia `cargo clippy --workspace --all-targets --locked -- -D warnings` na trzech systemach operacyjnych, więc ostrzeżenie jest niepowodzeniem. Zadanie Coverage uruchamia sześć modułów krytycznych, a potem całą przestrzeń roboczą pod `cargo llvm-cov` z progiem niepowodzenia dla każdego z tych przebiegów. Zadanie Dependency policy uruchamia `cargo deny` dla zakazów, licencji, źródeł i zaleceń bezpieczeństwa. Każde polecenie używa `--locked`, więc budowa korzysta z wersji zapisanych w `Cargo.lock`.
 
@@ -33,18 +33,18 @@ Przestrzeń robocza ma <Fact id="crates" inline /> modułów, a specyfikacja <Fa
 
 | Kontrola | Co weryfikuje | Gdzie jest zdefiniowana | Wynik |
 |---|---|---|---|
-| Testy przestrzeni roboczej | zachowanie modułów, poziom jednostkowy i integracyjny | `ci.yml`, zadanie Test; `tests/` i `crates/*/tests` | 20 102 zaliczonych (wersja 0.1.7, Linux, 4 grudnia 2026) |
-| Testy różnicowe względem git | polecenia `git.*` dają stan, który daje `git`, a ich cofnięcie przywraca stan początkowy | moduł `nurt-git-difftest` | 775 z 775 zgodnych (wersja 0.1.7, 4 grudnia 2026) |
-| Scenariusze na czystym systemie | archiwa wydania działają na minimalnym Debianie 13 | `tools/release/scenarios.sh`, `clean-linux-check.sh` | 19 scenariuszy zaliczonych z archiwum `gnu` (wersja 0.1.7, Debian 13, 4 grudnia 2026) |
+| Testy przestrzeni roboczej | zachowanie modułów, poziom jednostkowy i integracyjny | `ci.yml`, zadanie Test; `tests/` i `crates/*/tests` | 19 274 zaliczone (wersja 0.1.8, Linux, 6 grudnia 2026) |
+| Testy różnicowe względem git | polecenia `git.*` dają stan, który daje `git`, a ich cofnięcie przywraca stan początkowy | moduł `nurt-git-difftest` | 778 z 778 zgodnych (wersja 0.1.8, 6 grudnia 2026) |
+| Scenariusze na czystym systemie | archiwa wydania działają na minimalnym Debianie 13 | `tools/release/scenarios.sh`, `clean-linux-check.sh` | 18 z 19 scenariuszy linuksowych zaliczonych (T12, cofnięcie 3000 plików, przekroczył limit 60 s) z archiwum `gnu` (wersja 0.1.8, Debian 13, 6 grudnia 2026) |
 | Pokrycie wierszy | udział wierszy wykonywanych przez testy | `ci.yml`, zadanie Coverage | zadanie wymaga 80 procent dla przestrzeni roboczej i 90 procent dla sześciu modułów krytycznych |
-| Lint i format | formatowanie, ostrzeżenia kompilatora i clippy | `ci.yml`, zadania Format i Clippy | `fmt` i `clippy -D warnings` bez uwag w Linuksie (wersja 0.1.7, 4 grudnia 2026) |
+| Lint i format | formatowanie, ostrzeżenia kompilatora i clippy | `ci.yml`, zadania Format i Clippy | `fmt` bez zmian; `clippy -D warnings` bez ostrzeżeń na Linuksie i Windows (wersja 0.1.8, 6 grudnia 2026) |
 | Kontrola celów krzyżowych | moduł kontraktów kompiluje się dla czterech dalszych celów | `ci.yml`, zadanie Check | `cargo check -p nurt-contracts` dla aarch64 Linux, Windows MSVC i obu celów macOS |
-| Polityka zależności | licencje, zakazy, źródła i zalecenia bezpieczeństwa | `deny.toml`, `ci.yml`, zadanie Dependency policy | zaliczona, bez ustaleń (wersja 0.1.7, 4 grudnia 2026) |
-| Budowa dokumentacji | rustdoc bez ostrzeżeń; strony poleceń zgodne z katalogiem; każdy przykład z dokumentacji przechodzi kontrolę | `ci.yml`, zadanie Documentation, moduł `nurt-docgen` | zaliczona (wersja 0.1.7, Linux, 4 grudnia 2026) |
-| Higiena repozytorium | zawartość, język, styl i nagłówki plików | `tools/ci/repo-hygiene.sh`, `hygiene.yml` | zaliczona (wersja 0.1.7, 4 grudnia 2026) |
-| Komunikaty commitów | tematy, treści i podpis `Signed-off-by` commitów zgodne z konwencją | `tools/ci/check-commits.sh`, `hygiene.yml` | stosowana do każdego commitu pull requestu |
-| Testy pakietów | instalatory, pakiety i manifesty | `packaging/tests`, `packaging.yml` | 42 testy skryptów wydania zaliczone (wersja 0.1.7, 4 grudnia 2026) |
-| Benchmark zadań | zadania i weryfikatory `nurt-bench` mają poprawną postać | `bench/`, `bench-oracles.yml` | 648 zadań zweryfikowanych, 122 testy weryfikatorów zaliczone, 3 pominięte (wersja 0.1.7, 4 grudnia 2026) |
+| Polityka zależności | licencje, zakazy, źródła i zalecenia bezpieczeństwa | `deny.toml`, `ci.yml`, zadanie Dependency policy | zaliczona, bez ustaleń (wersja 0.1.8, 6 grudnia 2026) |
+| Budowa dokumentacji | rustdoc bez ostrzeżeń; strony poleceń zgodne z katalogiem; każdy przykład z dokumentacji przechodzi kontrolę | `ci.yml`, zadanie Documentation, moduł `nurt-docgen` | zaliczona (wersja 0.1.8, Linux, 6 grudnia 2026) |
+| Higiena repozytorium | zawartość, język, styl i nagłówki plików | `tools/ci/repo-hygiene.sh`, `ci.yml`, zadanie Repository content | zaliczona (wersja 0.1.8, 6 grudnia 2026) |
+| Komunikaty commitów | tematy, treści i podpis `Signed-off-by` commitów zgodne z konwencją | `tools/ci/check-commits.sh`, `ci.yml`, zadanie Commit messages and sign-off | stosowana do każdego commitu przez lokalną weryfikację (`danaco-project-verify`) oraz do commitów gałęzi wydania przez pełny przebieg |
+| Testy pakietów | instalatory, pakiety i manifesty | `packaging/tests`, `packaging.yml` | 275 testów skryptów wydania zaliczonych, 1 pominięty (wersja 0.1.8, 6 grudnia 2026) |
+| Benchmark zadań | zadania i weryfikatory `nurt-bench` mają poprawną postać | `bench/`, `bench-oracles.yml` | 648 zadań zweryfikowanych, 122 testy weryfikatorów zaliczone, 3 pominięte (wersja 0.1.8, 6 grudnia 2026) |
 
 ## Poziomy testów
 
@@ -52,15 +52,17 @@ Przestrzeń robocza ma <Fact id="crates" inline /> modułów, a specyfikacja <Fa
 2. **Testy różnicowe względem git** uruchamiają każdy scenariusz `git.*` programem `git` i poleceniem Nurt oraz porównują powstałe repozytoria; zobacz [zgodność](/pl/quality/conformance/).
 3. **Zgodność powiązań językowych** uruchamia zapisane przypadki przez program `nurt-conformance` względem każdego powiązania.
 4. **Scenariusze na czystym systemie** uruchamiają zbudowane archiwa, a nie drzewo źródeł.
-5. **Lint, format, pokrycie i polityka zależności** działają przy każdej zmianie w przepływach.
+5. **Lint, format, pokrycie i polityka zależności** działają w pełnym przebiegu wydania; lokalna weryfikacja (`danaco-project-verify`) sprawdza też każdy commit i każde wypchnięcie, zanim opuści maszynę.
 6. **Kontrole budowy dokumentacji** utrzymują strony w `docs/commands` zgodne z katalogiem.
 7. **Benchmark zadań** porównuje Danaco Nurt z bashem i PowerShell 7 jako narzędzie agenta AI; [wydajność](/pl/quality/performance/) opisuje zestaw zadań.
 
 ## Ciągła integracja
 
-Przepływ `ci.yml` działa przy wypchnięciach do `main`, pull requestach, grupach scalania oraz codziennie o 04:17 UTC. Jego zadania to Format, Clippy i Test (Clippy i Test na Linuksie, macOS i Windows), Coverage, Documentation, Dependency policy oraz Check dla czterech dodatkowych celów. Przebieg codzienny ustawia `NURT_PROPTEST_FULL=1`, więc testy własności generują pełną liczbę przypadków.
+Obowiązują dwa poziomy kontroli. Pierwszy to weryfikacja lokalna. Program Danaco `danaco-project-verify` (silnik `danaco_verify`) kontroluje pull requesty, commity, gałęzie i scalenia na maszynie autora zmiany. Uruchamiają go hooki git `pre-commit` i `pre-push` w katalogu `.githooks` (`core.hooksPath=.githooks`), punktem wejścia jest skrypt `tools/verify/verify.py`, konfiguracja to `.github/verify.json` (tryb `report`), a przyjęte wyjątki są w `.github/verify-exceptions.tsv`. Agent uruchamia go ręcznie poleceniem `danaco-project-verify --level pre-push` (lub narzędziem MCP ProjectVerify), a po poziomie `full` albo `release` wysyła status commita `danaco/verification` (`--post-status`). W GitHub zostają przepływ `branch-policy.yml`, przepływy publikujące pakiety (`release: published`) oraz pełny przebieg opisany niżej.
 
-Przepływ `hygiene.yml` uruchamia trzy grupy kontroli zawartości, ShellCheck dla każdego skryptu powłoki i `actionlint` dla plików przepływów, a przy pull requestach sprawdza komunikaty commitów i podpis `Signed-off-by` każdego commitu. Przepływy `bindings-go`, `bindings-node`, `bindings-python`, `bindings-dotnet` i `bindings-java` budują i testują każde powiązanie na Linuksie, macOS i Windows (oraz na Linuksie aarch64 dla wszystkich poza Go) i sprawdzają je narzędziami jego języka: `gofmt`, `go vet` i `staticcheck` dla Go, `mypy` i `ruff` dla Pythona. Przepływ `bench-oracles.yml` waliduje zadania benchmarku i uruchamia rozwiązania wzorcowe w bashu na Linuksie oraz w PowerShell na Windows.
+Pełny przebieg wydania obejmuje kompilację, testy i Clippy. Uruchamia się go ręcznie (`workflow_dispatch`), raz, przy wydaniu, na szczycie gałęzi `release-X.Y.Z`, poleceniem `gh workflow run <plik> --ref release-X.Y.Z`. Działa równolegle z wydaniem i go nie wstrzymuje; usterkę, którą pokazuje jego wynik, naprawia się nowym pull requestem. Przepływ `ci.yml` ma zadania Repository content, Shell scripts, Workflow files, Commit messages and sign-off, Format, Clippy i Test (Clippy i Test na Linuksie, macOS i Windows), Coverage, Differential tests, Documentation, Dependency policy, Check dla czterech dodatkowych celów oraz Acceptance Node.js (Linux). Przepływy powiązań, integracji i weryfikatorów benchmarku uruchamia się w ten sam sposób. Pull request, wypchnięcie, grupa scalania ani harmonogram nie uruchamiają żadnego z tych przepływów. Nowe ostrzeżenie bezpieczeństwa zatrzymuje pełny przebieg. Testy własności z pełną liczbą przypadków działają lokalnie z `NURT_PROPTEST_FULL=1`.
+
+Zadanie Repository content uruchamia trzy grupy kontroli zawartości, zadanie Shell scripts uruchamia ShellCheck dla każdego skryptu powłoki, zadanie Workflow files uruchamia `actionlint` dla plików przepływów, a zadanie Commit messages and sign-off sprawdza komunikaty commitów i podpis `Signed-off-by` każdego commitu z zakresu `origin/main..HEAD`. Przepływy `bindings-go`, `bindings-node`, `bindings-python`, `bindings-dotnet` i `bindings-java` budują i testują każde powiązanie na Linuksie, macOS i Windows (oraz na Linuksie aarch64 dla wszystkich poza Go) i sprawdzają je narzędziami jego języka: `gofmt`, `go vet` i `staticcheck` dla Go, `mypy` i `ruff` dla Pythona. Przepływ `bench-oracles.yml` waliduje zadania benchmarku i uruchamia rozwiązania wzorcowe w bashu na Linuksie oraz w PowerShell na Windows.
 
 Przepływ `packaging.yml` uruchamia testy pakietów, ShellCheck dla instalatorów, budowę pakietów Debian i RPM, `lintian` dla pakietów Debian oraz instalację pakietów w czystych kontenerach. Przepływy `integrations-*` obejmują obrazy kontenerów, funkcję kontenera deweloperskiego, przykłady, akcję instalacyjną i rozszerzenie VS Code. Przepływ `release.yml` publikuje pakiety po powodzeniu `sha256sum --check --strict checksums.txt` i `tools/ci/check-dependencies.sh`. Akcje używane w przepływach są przypięte do skrótów commitów, a przepływy działają z dostępem do odczytu zawartości repozytorium.
 

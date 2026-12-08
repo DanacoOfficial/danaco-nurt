@@ -6,7 +6,7 @@
 // Responsibility:   Properties of the call notation parser (variant B).
 // Dependencies:     nurt_contracts, proptest, roundtrip_support, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Properties of the call notation parser (variant B): no panic on any
@@ -402,14 +402,14 @@ proptest! {
 
     #[test]
     fn parser_never_panics_on_any_text(text in any::<String>()) {
-        let _ = parse(&text, Variant::B, &ParseOptions::default());
+        parse(&text, Variant::B, &ParseOptions::default()).ok();
     }
 
     #[test]
     fn parser_never_panics_on_call_notation_alphabet(
         text in "[a-z0-9_ .,:=|>@()\\[\\]{}\"/#\n+*!~<-]{0,48}"
     ) {
-        let _ = parse(&text, Variant::B, &ParseOptions::default());
+        parse(&text, Variant::B, &ParseOptions::default()).ok();
     }
 
     #[test]

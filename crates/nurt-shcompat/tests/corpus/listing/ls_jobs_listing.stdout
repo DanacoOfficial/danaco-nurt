@@ -1,0 +1,7 @@
+[1]-  Running                    sleep 5 &
+[2]+  Running                    sleep 6 &
+[1]- PID Running                    sleep 5 &
+[2]+ PID Running                    sleep 6 &
+2
+2
+0

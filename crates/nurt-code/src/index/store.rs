@@ -6,7 +6,7 @@
 // Responsibility:   Storage of symbol indexes in the state directory.
 // Dependencies:     serde, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Storage of symbol indexes in the state directory.
@@ -127,7 +127,7 @@ pub(crate) fn save(
     });
     let renamed = written.and_then(|()| rename_over(&temporary, file));
     if renamed.is_err() {
-        let _ = fs::remove_file(&temporary);
+        fs::remove_file(&temporary).ok();
     }
     renamed
 }

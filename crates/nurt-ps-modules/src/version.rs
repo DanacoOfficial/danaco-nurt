@@ -6,7 +6,7 @@
 // Responsibility:   Module versions with the ordering of System.Version.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Module versions with the ordering of `System.Version`.
@@ -50,7 +50,7 @@ impl ModuleVersion {
             if piece.is_empty() || !piece.bytes().all(|byte| byte.is_ascii_digit()) {
                 return None;
             }
-            parts[count] = piece.parse::<i64>().ok()?;
+            *parts.get_mut(count)? = piece.parse::<i64>().ok()?;
             count += 1;
         }
         if count < 2 {

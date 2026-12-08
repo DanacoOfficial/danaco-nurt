@@ -6,7 +6,7 @@
 // Responsibility:   Components of the design: buttons, cards, choices, checks, the field of a folder, the progress of chevrons, the log and the chips.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Components of the design (section 6 of `design/installer/installer.md`).

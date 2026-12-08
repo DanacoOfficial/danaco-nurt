@@ -9,10 +9,10 @@ since: 0.1.0
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/sleep.md -->
-<!-- Responsibility:   Documents sleep. -->
+<!-- Responsibility:   Reference of the `sleep` command: wait for a duration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # sleep
@@ -40,7 +40,7 @@ waited in `actual`, both in milliseconds. When the program does not set
 wait longer than the default limit of `run` is not cut short; an explicit
 `timeout` of the program always applies.
 
-The command changes nothing. It opens no journal operation and has no entry
+The command changes nothing. It opens no log operation and has no entry
 in the operation history. The time waited is reported as a progress event with
 the waited milliseconds as `done` and the requested milliseconds as `total`.
 A check of the program (`nurt_check`) reports `waits: true` and the requested

@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the module loaders: require, module, the CommonJS wrapper, ES modules, import(), import.meta, require(esm), -e, -r and --import.
 // Dependencies:     nurt_interp_host, nurt_nodehost
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the loaders of the node personality. Each test writes a small
@@ -28,7 +28,7 @@ type Files<'a> = &'a [(&'a str, &'a str)];
 
 fn project(name: &str, files: Files<'_>) -> PathBuf {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("loaders-{name}"));
-    let _ = std::fs::remove_dir_all(&root);
+    std::fs::remove_dir_all(&root).ok();
     for (relative, content) in files {
         let target = root.join(relative);
         std::fs::create_dir_all(target.parent().unwrap()).unwrap();

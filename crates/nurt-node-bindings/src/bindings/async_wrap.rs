@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('async_wrap') binding: the async id stack, the hook counters and the provider table.
 // Dependencies:     nurt_js, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `async_wrap` binding.
@@ -163,8 +163,10 @@ pub fn promise_hooks(scope: &mut dyn Scope) -> PromiseHooks {
         return PromiseHooks::default();
     };
     let mut get = |index: usize| {
-        state.promise_hooks[index]
-            .get()
+        state
+            .promise_hooks
+            .get(index)
+            .and_then(Cell::get)
             .and_then(|handle| scope.persistent_get(handle))
     };
     PromiseHooks {
@@ -192,8 +194,8 @@ fn read_u32(scope: &mut dyn Scope, handle: Persistent, index: u32) -> JsResult<u
     let mut out = 0u32;
     scope.with_bytes(array, &mut |bytes: &mut [u8]| {
         let at = index as usize * 4;
-        if let Some(chunk) = bytes.get(at..at + 4) {
-            out = u32::from_ne_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+        if let Some(chunk) = bytes.get(at..).and_then(<[u8]>::first_chunk::<4>) {
+            out = u32::from_ne_bytes(*chunk);
         }
     });
     Ok(out)
@@ -383,11 +385,11 @@ fn register_destroy_hook(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult
         Box::new(move |scope: &mut dyn Scope| {
             if let Some(flag) = scope.persistent_get(flag) {
                 let truth = scope.boolean(true);
-                let _ = scope.set_named(flag, "destroyed", truth);
+                scope.set_named(flag, "destroyed", truth).ok();
             }
             scope.persistent_delete(flag);
             if let Ok(record) = state(scope) {
-                let _ = call_destroy(scope, &record, async_id);
+                call_destroy(scope, &record, async_id).ok();
             }
         }),
     )?;
@@ -409,7 +411,9 @@ fn push_async_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Va
         scope.with_bytes(stack, &mut |bytes: &mut [u8]| old = bytes.to_vec());
         scope.with_bytes(grown, &mut |bytes: &mut [u8]| {
             let size = old.len().min(bytes.len());
-            bytes[..size].copy_from_slice(&old[..size]);
+            if let (Some(target), Some(source)) = (bytes.get_mut(..size), old.get(..size)) {
+                target.copy_from_slice(source);
+            }
         });
         let handle = scope.persist(grown, 1)?;
         let previous = record.stack.replace(handle);
@@ -423,7 +427,7 @@ fn push_async_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Va
     let previous_trigger = read_f64(scope, ids, K_TRIGGER_ASYNC_ID);
     write_f64(scope, stack, offset * 2, previous_execution);
     write_f64(scope, stack, offset * 2 + 1, previous_trigger);
-    write_u32(scope, record.fields, K_STACK_LENGTH, offset as u32 + 1)?;
+    write_u32(scope, record.fields, K_STACK_LENGTH, num_traits::AsPrimitive::<u32>::as_(offset) + 1)?;
     write_f64(scope, ids, K_EXECUTION_ASYNC_ID, async_id);
     write_f64(scope, ids, K_TRIGGER_ASYNC_ID, trigger_id);
     Ok(scope.undefined())
@@ -439,7 +443,7 @@ fn pop_async_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     }
     let ids = view(scope, record.id_fields)?;
     if read_u32(scope, record.fields, K_CHECK)? > 0
-        && read_f64(scope, ids, K_EXECUTION_ASYNC_ID) != async_id
+        && read_f64(scope, ids, K_EXECUTION_ASYNC_ID).total_cmp(&async_id).is_ne()
     {
         // Node ends the process with this message; the emulation throws it
         // as a plain `Error`, so that the script sees the same text.
@@ -457,7 +461,7 @@ fn pop_async_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     let previous_trigger = read_f64(scope, stack, 2 * offset + 1);
     write_f64(scope, ids, K_EXECUTION_ASYNC_ID, previous_execution);
     write_f64(scope, ids, K_TRIGGER_ASYNC_ID, previous_trigger);
-    write_u32(scope, record.fields, K_STACK_LENGTH, offset as u32)?;
+    write_u32(scope, record.fields, K_STACK_LENGTH, num_traits::AsPrimitive::<u32>::as_(offset))?;
     Ok(scope.boolean(offset > 0))
 }
 
@@ -469,7 +473,7 @@ fn execution_async_resource(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRes
     if index < 0.0 {
         return Ok(scope.undefined());
     }
-    scope.get(resources, PropertyKey::Index(index as u32))
+    scope.get(resources, PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(index)))
 }
 
 fn clear_async_id_stack(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
@@ -486,11 +490,11 @@ fn clear_async_id_stack(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult
 
 fn set_promise_hooks(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let record = state(scope)?;
-    for index in 0..4 {
+    for (index, hook) in record.promise_hooks.iter().enumerate() {
         let value = call.arg(scope, index);
         if scope.kind(value) == ValueKind::Function {
-            keep(scope, &record.promise_hooks[index], value)?;
-        } else if let Some(previous) = record.promise_hooks[index].take() {
+            keep(scope, hook, value)?;
+        } else if let Some(previous) = hook.take() {
             scope.persistent_delete(previous);
         }
     }

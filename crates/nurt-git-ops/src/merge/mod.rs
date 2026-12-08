@@ -6,7 +6,7 @@
 // Responsibility:   The `git.merge` command and three-way merge of trees.
 // Dependencies:     command, conflict, driver, finish, message, source, stage, trees
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.merge` command and three-way merge of trees.
@@ -29,6 +29,7 @@ mod conflict;
 mod driver;
 mod finish;
 #[cfg(test)]
+#[path = "fixture_test.rs"]
 mod fixture;
 mod message;
 mod source;
@@ -36,6 +37,7 @@ mod stage;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+#[path = "command_test.rs"]
 mod tests_command;
 mod trees;
 

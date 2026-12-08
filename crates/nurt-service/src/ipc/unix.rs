@@ -6,7 +6,7 @@
 // Responsibility:   Unix socket transport of the control channel.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Unix socket transport of the control channel.
@@ -52,12 +52,12 @@ impl SocketListener {
         let staging_dir = path.with_file_name(STAGING_DIR);
         // A directory left by a service that was killed; it holds no file
         // of value, and a link in its place is removed, not followed.
-        let _ = fs::remove_dir_all(&staging_dir);
+        fs::remove_dir_all(&staging_dir).ok();
         DirBuilder::new()
             .mode(OWNER_ONLY_DIR)
             .create(&staging_dir)?;
         let bound = Self::bind_in(&staging_dir, path);
-        let _ = fs::remove_dir_all(&staging_dir);
+        fs::remove_dir_all(&staging_dir).ok();
         bound
     }
 
@@ -103,24 +103,24 @@ impl Listener for SocketListener {
         // and a client that polls and gives up early would keep the loop from
         // ever reaching a live connection. A write to the closed peer fails
         // on its own.
-        let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
+        stream.set_write_timeout(Some(WRITE_TIMEOUT)).ok();
         let writer = stream.try_clone()?;
         let closer = stream.try_clone()?;
         Ok(Accepted {
             reader: Box::new(stream),
             writer: Box::new(writer),
             closer: Box::new(move || {
-                let _ = closer.shutdown(Shutdown::Both);
+                closer.shutdown(Shutdown::Both).ok();
             }),
         })
     }
 
     fn wake(&self) {
-        let _ = UnixStream::connect(&self.path);
+        UnixStream::connect(&self.path).ok();
     }
 
     fn remove(&self) {
-        let _ = fs::remove_file(&self.path);
+        fs::remove_file(&self.path).ok();
     }
 }
 

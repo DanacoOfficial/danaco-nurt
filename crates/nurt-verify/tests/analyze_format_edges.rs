@@ -6,7 +6,7 @@
 // Responsibility:   Edge cases of `analyze.format`: tools that do not format, programs that are not installed, formatters without files in scope and very large rewrites.
 // Dependencies:     analyze_support, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Edge cases of `analyze.format`: tools that do not format, programs that
@@ -75,7 +75,10 @@ fn format_previews_a_large_rewrite_as_removed_and_added_lines_up_to_the_sample_l
         .file(".prettierrc", "{}")
         .file("src/big.ts", &before)
         .install("prettier");
-    let values = [("sample_lines", Value::Int(SAMPLE_LINES as i64))];
+    let values = [(
+        "sample_lines",
+        Value::Int(num_traits::AsPrimitive::<i64>::as_(SAMPLE_LINES)),
+    )];
     let planned = plan(
         &workspace.context(),
         "analyze.format",

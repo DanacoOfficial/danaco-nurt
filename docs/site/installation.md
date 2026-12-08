@@ -7,10 +7,10 @@ order: 2
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/site/installation.md -->
-<!-- Responsibility:   Documents Installation. -->
+<!-- Responsibility:   Installation of Danaco Nurt: the executable for each operating system, the supported systems and the ways to install it. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Installation
 
@@ -41,8 +41,8 @@ The setup program for Windows requires Windows 10 version 1809 (build 17763) or 
 | GitHub release | `github.com/DanacoOfficial/danaco-nurt` | archives and `checksums.txt` |
 | Container image | `ghcr.io/danacoofficial/nurt` | published by the workflow `integrations-containers.yml` |
 | winget | `Danaco.Nurt` | submitted by the workflow `release.yml` |
-| NuGet (library binding) | `Danaco.Nurt` | planned; the repository has no publishing step |
-| Maven (library binding) | `pl.danaco-group:nurt` | planned; the repository has no publishing step |
+| NuGet (library binding) | `Danaco.Nurt` | not published; the repository has no publishing step |
+| Maven (library binding) | `pl.danaco-group:nurt` | not published; the repository has no publishing step |
 
 Every release publishes SHA-256 sums of its artifacts. The installers `install.sh` and `install.ps1` verify the sum before they place the executable.
 
@@ -89,10 +89,10 @@ Every change is recorded in the journal `setup-journal.jsonl` in the installatio
 The silent mode installs without a window:
 
 ```text
-nurt-0.1.7-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.7-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.7-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
-nurt-0.1.7-x86_64-pc-windows-msvc-setup.exe /S --undo
+nurt-0.1.8-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.8-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.8-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
+nurt-0.1.8-x86_64-pc-windows-msvc-setup.exe /S --undo
 ```
 
 | Switch | Effect |

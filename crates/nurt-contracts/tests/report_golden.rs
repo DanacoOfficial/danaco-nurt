@@ -6,7 +6,7 @@
 // Responsibility:   Golden reports in `spec/golden/report/`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Golden reports in `spec/golden/report/`: every file validates against the
@@ -192,10 +192,10 @@ fn golden_reports_cover_every_group_of_error_codes() {
         (
             "journal",
             &[
-                "E_JOURNAL_NOOP",
-                "E_JOURNAL_EXPIRED",
-                "E_JOURNAL_CONFLICT",
-                "E_JOURNAL_PARTIAL",
+                "E_LOG_NOOP",
+                "E_TRASH_EXPIRED",
+                "E_LOG_CONFLICT",
+                "E_LOG_PARTIAL",
             ],
         ),
     ];
@@ -210,8 +210,8 @@ fn golden_reports_cover_every_group_of_error_codes() {
         );
     }
     assert!(
-        found.contains("E_JOURNAL_PARTIAL"),
-        "no golden report for E_JOURNAL_PARTIAL"
+        found.contains("E_LOG_PARTIAL"),
+        "no golden report for E_LOG_PARTIAL"
     );
 }
 

@@ -6,7 +6,7 @@
 // Responsibility:   Process group measurement on macOS.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process group measurement on macOS.
@@ -97,6 +97,11 @@ impl Membership {
 
     /// The kernel does not enforce the memory limit of a group.
     pub(super) fn enforces_memory(&self) -> bool {
+        false
+    }
+
+    /// The system gives no list of the processes that wait for a lock.
+    pub(super) fn waiting(&self) -> bool {
         false
     }
 

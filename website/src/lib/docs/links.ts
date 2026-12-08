@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.lib.docs.links
+// Module:           website/src/lib/docs/links.ts
 // Responsibility:   Rewriting of the links of an imported documentation file: links between documents become pages of the site, other repository links become links to the repository.
 // Dependencies:     website.config.site
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { repository } from '../../../config/site';
 
@@ -69,3 +72,7 @@ export function rewriteLinks(markdown: string, sourcePath: string, urls: UrlMap)
     })
     .join('\n');
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -6,7 +6,7 @@
 // Responsibility:   Files of a new clone that `git clone` writes itself: the configuration, `packed-refs`, `HEAD`, the branch and its reflogs.
 // Dependencies:     bstr, gix, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Files of a new clone that `git clone` writes itself: the configuration,
@@ -235,7 +235,10 @@ pub(super) fn head_target(
         Some(name) => name.to_owned(),
         None => match (&remote_head.id, refs.is_empty()) {
             (Some(id), _) => return HeadTarget::Detached(*id),
-            (None, false) => return HeadTarget::Detached(refs[0].peeled),
+            (None, false) => match refs.first() {
+                Some(first) => return HeadTarget::Detached(first.peeled),
+                None => DEFAULT_BRANCH.to_owned(),
+            },
             (None, true) => DEFAULT_BRANCH.to_owned(),
         },
     };

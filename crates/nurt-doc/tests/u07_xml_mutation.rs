@@ -6,7 +6,7 @@
 // Responsibility:   Property tests of the XML parser and editor on mutated corpus files.
 // Dependencies:     nurt_contracts, proptest
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Property tests of the XML parser and editor on mutated corpus files.
@@ -19,7 +19,7 @@
 
 // Helpers outside `#[test]` functions fail the test on invalid fixtures.
 #![allow(clippy::unwrap_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -136,7 +136,7 @@ proptest! {
             Ok(tree) => {
                 prop_assert_eq!(tree.text(), text.as_str());
                 check_ranges(&tree);
-                let _ = tree.to_value();
+                tree.to_value().ok();
                 let root = KeyPath::parse(&tree.canonical_key(nurt_doc::formats::xml::Target::Element(tree.root()))).unwrap();
                 let added = KeyPath::parse(&format!("{root}.mutation-check")).unwrap();
                 if let Ok(change) = tree.set(&added, &Value::Text("v".into()), true) {

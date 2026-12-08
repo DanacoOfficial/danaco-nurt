@@ -8,10 +8,10 @@ commands: [services, logs, processes, ports, disks, host, environment, accounts,
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/administration.md -->
-<!-- Responsibility:   Documents administration. -->
+<!-- Responsibility:   Guide: inspecting and administering a system: services, logs, processes, packages, accounts and disks. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # administracja {#administration}
@@ -24,9 +24,9 @@ Polecenia administracyjne odczytują stan systemu, a w niektórych przypadkach g
 
 Praca wymagająca uprawnień administratora przyjmuje parametr wywołania `privilege`: `account` (wartość domyślna) uruchamia z uprawnieniami konta, `elevated` uruchamia z uprawnieniami administratora, a `auto` uruchamia z uprawnieniami konta i powtarza cały etap jednokrotnie z `elevated`, gdy cel kończy się błędem `E_PERMISSION` lub `E_PRIVILEGE`, zanim jakakolwiek zmiana zostanie zachowana. `as_user: "NAME"` uruchamia operację jako inne konto w systemach Linux i macOS. Oba parametry zapisuje się na etapie (`write "/etc/hosts" "..." privilege: elevated`), podaje w żądaniu albo ustawia w wierszu poleceń przez `--privilege` i `--as-user`; klucz konfiguracji `privilege.default` ustawia wartość dla wywołań, które żadnej nie podają. Nurt uruchamia `sudo`, `doas` lub `run0` (albo działa w tym samym procesie, gdy już jest administratorem), wysyła drzewo składni programu, nigdy tekst powłoki, i nigdy nie pyta o hasło: backend, który pytałby o hasło, jest zgłaszany jako `password_required`. Raport operacji podaje `elevated: true`, `backend` oraz, dla `auto`, `elevation_reason`. Gdy żaden backend nie może wykonać operacji, wywołanie kończy się błędem `E_PRIVILEGE`; jego szczegół `backend` wymienia każdy backend wraz z wynikiem, a `next_steps` wskazuje dalszy sposób postępowania. Silnik osadzający wyłącza podwyższanie uprawnień przez `privilege.allowed = false`.
 
-## Wpisy z podwyższonymi uprawnieniami w dzienniku {#elevated-entries-in-the-journal}
+## Wpisy z podwyższonymi uprawnieniami w koszu {#elevated-entries-in-the-journal}
 
-Wpisy z podwyższonymi uprawnieniami znajdują się w dzienniku konta, a konto ma dostęp do ich kopii; `undo N` i `redo N` takiego wpisu przywracają cele przez ten sam backend; `undo` i `redo` bez numeru, które przywracałyby wpis z podwyższonymi uprawnieniami, kończą się błędem `E_PRIVILEGE` i następnym krokiem `undo N privilege: elevated`. Proces z podwyższonymi uprawnieniami zapisuje dziennik konta z uprawnieniami konta w systemach Linux i macOS; w systemie Windows backend `self` jest tym samym kontem.
+Wpisy z podwyższonymi uprawnieniami znajdują się w koszu konta, a konto ma dostęp do ich kopii; `undo N` i `redo N` takiego wpisu przywracają cele przez ten sam backend; `undo` i `redo` bez numeru, które przywracałyby wpis z podwyższonymi uprawnieniami, kończą się błędem `E_PRIVILEGE` i następnym krokiem `undo N privilege: elevated`. Proces z podwyższonymi uprawnieniami zapisuje kosz konta z uprawnieniami konta w systemach Linux i macOS; w systemie Windows backend `self` jest tym samym kontem.
 
 ## Cofnięcie zmian poza systemem plików {#undo-of-changes-outside-the-file-system}
 
@@ -42,7 +42,7 @@ Zmiany poza systemem plików są cofane przez operacje odwrotne, które silnik w
 
 `enable` i `disable` są cofane tylko dla typów uruchamiania `disabled` i `automatic`; inne typy uruchamiania czynią wpis nieodwracalnym, a powód podaje raport. Wersja pakietu, której repozytorium już nie oferuje, czyni nieodwracalnym wyłącznie ten pakiet.
 
-`undo N` uruchamia operacje odwrotne wpisu `N`; `undo` bez numeru uruchamia je dla wpisu, który wybiera dziennik: najnowszego wpisu sesji, który nie jest cofnięciem. Operacje odwrotne zapisują własne wpisy. Taki wpis jest cofnięciem: `undo` bez numeru go nie cofa i kończy się błędem `E_JOURNAL_NOOP`, a `undo` z jego numerem przywraca stan sprzed cofnięcia.
+`undo N` uruchamia operacje odwrotne wpisu `N`; `undo` bez numeru uruchamia je dla wpisu, który wybiera kosz: najnowszego wpisu sesji, który nie jest cofnięciem. Operacje odwrotne zapisują własne wpisy. Taki wpis jest cofnięciem: `undo` bez numeru go nie cofa i kończy się błędem `E_LOG_NOOP`, a `undo` z jego numerem przywraca stan sprzed cofnięcia.
 
 Nieodwracalne są `restart`, `stop` procesu oraz `run`: pliki zmienione przez program uruchomiony przez `run` z `privilege: elevated` nie są zachowywane, o czym informuje raport.
 
@@ -99,7 +99,7 @@ W systemie Linux polecenia dla parametrów jądra, montowań, modułów jądra, 
 
 ## Powrót do programu {#fallback-to-the-program}
 
-Interfejs jest wykrywany przy starcie operacji. System bez niego (brak `/proc/sys`, brak magistrali systemowej, jądro bez `fsopen(2)`) nie jest błędem: polecenie uruchamia program, a raport zawiera notę `native_fallback` ze szczegółem `fallback: program` i przyczyną. Moduł wymieniony w konfiguracji `modprobe`, montowanie wymagające programu pomocniczego montowania (`mount.nfs`, `mount.cifs`, `mount.fuse`), urządzenia pętlowego, opcji propagacji albo wykrycia typu systemu plików zawsze trafiają do programu, ponieważ tę konfigurację stosuje tylko program. Odmowa samego interfejsu (brak uprawnień, wartość, której jądro nie przyjmuje) kończy polecenie tak, jak odmowa programu, błędem `E_PERMISSION` lub `E_PRIVILEGE`; program nie jest próbowany po raz drugi. Dziennik, `undo` i `preview: true` działają jak dotąd: zapisane stany i operacje odwrotne nie zależą od sposobu wykonania zmiany.
+Interfejs jest wykrywany przy starcie operacji. System bez niego (brak `/proc/sys`, brak magistrali systemowej, jądro bez `fsopen(2)`) nie jest błędem: polecenie uruchamia program, a raport zawiera notę `native_fallback` ze szczegółem `fallback: program` i przyczyną. Moduł wymieniony w konfiguracji `modprobe`, montowanie wymagające programu pomocniczego montowania (`mount.nfs`, `mount.cifs`, `mount.fuse`), urządzenia pętlowego, opcji propagacji albo wykrycia typu systemu plików zawsze trafiają do programu, ponieważ tę konfigurację stosuje tylko program. Odmowa samego interfejsu (brak uprawnień, wartość, której jądro nie przyjmuje) kończy polecenie tak, jak odmowa programu, błędem `E_PERMISSION` lub `E_PRIVILEGE`; program nie jest próbowany po raz drugi. Kosz, `undo` i `preview: true` działają jak dotąd: zapisane stany i operacje odwrotne nie zależą od sposobu wykonania zmiany.
 
 ## Programy, które pozostają {#programs-that-stay}
 
@@ -107,7 +107,7 @@ Konta, grupy, partycje, systemy plików, zapora i menedżery pakietów pozostaj�
 
 ## Dyski {#disks}
 
-`disks` wyświetla zamontowane woluminy wraz z ich pojemnością i wolnym miejscem. Polecenie `journal.space` podaje, ile z tego miejsca zajmuje dziennik.
+`disks` wyświetla zamontowane woluminy wraz z ich pojemnością i wolnym miejscem. Polecenie `trash.space` podaje, ile z tego miejsca zajmuje kosz.
 
 ```nurt
 disks |> filter free < 10gib
@@ -115,7 +115,7 @@ disks |> filter free < 10gib
 
 ## Natywne polecenia administracyjne {#native-administration-commands}
 
-Każde z poniższych poleceń zmienia system, przyjmuje `privilege`, zgłasza swój skutek i zapisuje poprzedni stan w dzienniku. Operacja odwrotna to operacja, którą wykonuje `undo`. Polecenia są ładowane z grupą `administration` opisu narzędzia, więc sesja, która nie administruje systemem, ich nie zawiera.
+Każde z poniższych poleceń zmienia system, przyjmuje `privilege`, zgłasza swój skutek i zapisuje poprzedni stan w koszu. Operacja odwrotna to operacja, którą wykonuje `undo`. Polecenia są ładowane z grupą `administration` opisu narzędzia, więc sesja, która nie administruje systemem, ich nie zawiera.
 
 | Grupa | Polecenia | Systemy | Operacja odwrotna |
 |---|---|---|---|
@@ -140,7 +140,7 @@ Polecenia sieci, zegara, usług i obiektów zarządzania systemu Windows podlega
 
 ## Trwałość i podglądy {#persistence-and-previews}
 
-Hasło podaje się jako odwołanie do sekretu silnika, nigdy jako tekst; dziennik go nie przechowuje. `mount` z `persistent: true` zapisuje `/etc/fstab` lub jednostkę montowania systemd, a `sysctl.set` z `persistent: true` zapisuje `/etc/sysctl.d/90-nurt.conf`; oba pliki są rejestrowane w dzienniku jak każdy plik, więc `undo` je przywraca. Podgląd `disks.partition` i `disks.format` wyświetla urządzenie, jego partycje, systemy plików i punkty montowania oraz rozmiar danych, które zostałyby utracone.
+Hasło podaje się jako odwołanie do sekretu silnika, nigdy jako tekst; kosz go nie przechowuje. `mount` z `persistent: true` zapisuje `/etc/fstab` lub jednostkę montowania systemd, a `sysctl.set` z `persistent: true` zapisuje `/etc/sysctl.d/90-nurt.conf`; oba pliki są rejestrowane w koszu jak każdy plik, więc `undo` je przywraca. Podgląd `disks.partition` i `disks.format` wyświetla urządzenie, jego partycje, systemy plików i punkty montowania oraz rozmiar danych, które zostałyby utracone.
 
 ```nurt
 accounts.create "deploy" shell: "/bin/bash" groups: ["www-data"] privilege: elevated
@@ -149,7 +149,7 @@ groups.add_member "www-data" "backup" privilege: elevated
 
 ## Kilka zmian jako jedna operacja {#several-changes-as-one-operation}
 
-Zmiana systemu rzadko jest jednym poleceniem. `steps` wykonuje kilka potoków zmieniających jako jeden wpis dziennika, w trybie wszystko albo nic; krok oznaczony jako nieodwracalny (restart, program uruchomiony przez `run`, `power.restart`) jest wymieniany przed startem, a po późniejszym niepowodzeniu jest zgłaszany jako niewycofany.
+Zmiana systemu rzadko jest jednym poleceniem. `steps` wykonuje kilka potoków zmieniających jako jeden wpis kosza, w trybie wszystko albo nic; krok oznaczony jako nieodwracalny (restart, program uruchomiony przez `run`, `power.restart`) jest wymieniany przed startem, a po późniejszym niepowodzeniu jest zgłaszany jako niewycofany.
 
 ```nurt
 steps {

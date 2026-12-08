@@ -6,7 +6,7 @@
 // Responsibility:   Golden surface trees of the specification: the reference tasks, the examples and the extra programs, compared with their spans and their `ast_hash`.
 // Dependencies:     parse_a_support, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Golden surface trees of the specification: the reference tasks, the
@@ -59,7 +59,7 @@ fn recorded_source<'a>(expected: &'a Value, file: &'a str) -> &'a str {
     }
 }
 
-fn assert_golden(prefix: &str, expected_count: usize) {
+fn assert_golden(prefix: &str, expected_count: usize) -> bool {
     let programs = golden_programs(&[prefix]);
     assert_eq!(
         programs.len(),
@@ -95,21 +95,22 @@ fn assert_golden(prefix: &str, expected_count: usize) {
         }
     }
     assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+    true
 }
 
 #[test]
 fn reference_tasks_match_their_golden_trees() {
-    assert_golden("task-", TASKS);
+    assert!(assert_golden("task-", TASKS));
 }
 
 #[test]
 fn examples_match_their_golden_trees() {
-    assert_golden("example-", EXAMPLES);
+    assert!(assert_golden("example-", EXAMPLES));
 }
 
 #[test]
 fn extra_programs_match_their_golden_trees() {
-    assert_golden("extra-", 2);
+    assert!(assert_golden("extra-", 2));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

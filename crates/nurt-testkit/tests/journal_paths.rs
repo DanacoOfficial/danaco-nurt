@@ -6,7 +6,7 @@
 // Responsibility:   Mutations, expectations, restoring and failure paths of the pass-through and keeping journals, and the fixed-answer admission.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mutations, expectations, restoring and failure paths of the pass-through
@@ -111,6 +111,8 @@ fn every_store_query_of_both_journals_is_answered_and_recorded() {
     let purge = PurgeRequest {
         volume: None,
         selector: PurgeSelector::All,
+        scope: nurt_contracts::journal::JournalScope::AllAccounts,
+        session: None,
     };
     let redo = RedoRequest {
         undo_entry: None,
@@ -774,6 +776,7 @@ fn admission_answers_are_fixed_and_recorded() {
         size_budget: None,
         oversize_keep: false,
         op_size_limit: None,
+        protected: Vec::new(),
     };
     assert_eq!(admission.admit(&request), AdmissionDecision::Keep);
     assert_eq!(admission.requests().len(), 1);

@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('os') binding: system information for the os module.
 // Dependencies:     nurt_js, libc, windows-sys, crate::environment, crate::uv
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `os` binding.
@@ -205,7 +205,7 @@ fn get_user_info(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> 
 
 fn get_priority(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let pid = call.arg(scope, 0);
-    let pid = scope.to_number(pid)? as i32;
+    let pid = num_traits::AsPrimitive::<i32>::as_(scope.to_number(pid)?);
     match priority(pid) {
         Ok(value) => Ok(scope.number(f64::from(value))),
         Err(error) => fail_with(scope, call, 1, &error, "uv_os_getpriority"),
@@ -214,9 +214,9 @@ fn get_priority(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 fn set_priority(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let pid = call.arg(scope, 0);
-    let pid = scope.to_number(pid)? as i32;
+    let pid = num_traits::AsPrimitive::<i32>::as_(scope.to_number(pid)?);
     let value = call.arg(scope, 1);
-    let value = scope.to_number(value)? as i32;
+    let value = num_traits::AsPrimitive::<i32>::as_(scope.to_number(value)?);
     match change_priority(pid, value) {
         Ok(()) => Ok(scope.number(0.0)),
         Err(error) => {
@@ -267,13 +267,15 @@ fn c_text(field: &[libc::c_char]) -> String {
     let bytes: Vec<u8> = field
         .iter()
         .take_while(|c| **c != 0)
-        .map(|c| *c as u8)
+        .map(|c| num_traits::AsPrimitive::<u8>::as_(*c))
         .collect();
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
 #[cfg(unix)]
 fn os_information() -> [String; 4] {
+    // SAFETY: `utsname` holds only integer character arrays, for which all-zero bytes
+    // are a valid value; `uname` overwrites them.
     let mut name: libc::utsname = unsafe { std::mem::zeroed() };
     // SAFETY: `uname` fills the structure that the call owns.
     if unsafe { libc::uname(&mut name) } != 0 {
@@ -310,7 +312,7 @@ fn registry_text(name: &str) -> Option<String> {
         return None;
     }
     let units = (size as usize / 2).saturating_sub(1).min(buffer.len());
-    Some(String::from_utf16_lossy(&buffer[..units]))
+    Some(String::from_utf16_lossy(buffer.get(..units).unwrap_or_default()))
 }
 
 #[cfg(windows)]
@@ -376,6 +378,7 @@ fn hostname() -> std::io::Result<String> {
 fn password_entry() -> Option<(f64, f64, String, String, String)> {
     // SAFETY: `getuid` has no preconditions.
     let uid = unsafe { libc::getuid() };
+    // SAFETY: an all-zero `passwd` is a valid value of the C structure.
     let mut entry: libc::passwd = unsafe { std::mem::zeroed() };
     let mut buffer = vec![0 as libc::c_char; 16 * 1024];
     let mut found: *mut libc::passwd = std::ptr::null_mut();
@@ -447,6 +450,8 @@ fn uptime() -> Option<f64> {
 
 #[cfg(all(unix, not(target_os = "linux")))]
 fn uptime() -> Option<f64> {
+    // SAFETY: `timeval` holds only integers, for which all-zero bytes are a valid value;
+    // `sysctlbyname` overwrites it.
     let mut boot: libc::timeval = unsafe { std::mem::zeroed() };
     let mut size = std::mem::size_of::<libc::timeval>();
     let name = c"kern.boottime";
@@ -536,6 +541,8 @@ fn total_memory() -> u64 {
 #[cfg(windows)]
 fn memory_status() -> Option<windows_sys::Win32::System::SystemInformation::MEMORYSTATUSEX> {
     use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    // SAFETY: `MEMORYSTATUSEX` holds only integers, for which all-zero bytes are a valid
+    // value; `dwLength` is set right below and `GlobalMemoryStatusEx` fills the rest.
     let mut status: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
     status.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
     // SAFETY: the structure is initialized with its length as the call requires.
@@ -623,7 +630,7 @@ fn cpu_model() -> String {
     if status != 0 {
         return "unknown".to_owned();
     }
-    String::from_utf8_lossy(&buffer[..size.min(buffer.len())])
+    String::from_utf8_lossy(buffer.get(..size.min(buffer.len())).unwrap_or_default())
         .trim_end_matches('\0')
         .to_owned()
 }
@@ -670,16 +677,21 @@ fn hardware_address(_name: &str) -> String {
 
 #[cfg(unix)]
 fn interface_addresses() -> Vec<Address> {
-    let mut list: *mut libc::ifaddrs = std::ptr::null_mut();
-    // SAFETY: `getifaddrs` allocates the list that `freeifaddrs` releases below.
-    if unsafe { libc::getifaddrs(&mut list) } != 0 {
+    let mut head = std::mem::MaybeUninit::<*mut libc::ifaddrs>::uninit();
+    // SAFETY: `head` is a valid location for the list pointer; on success the
+    // list is released below with `freeifaddrs`.
+    if unsafe { libc::getifaddrs(head.as_mut_ptr()) } != 0 {
         return Vec::new();
     }
+    // SAFETY: a successful `getifaddrs` has written the head of the list,
+    // which is null when the list is empty.
+    let list = unsafe { head.assume_init() };
     let mut out = Vec::new();
     let mut cursor = list;
-    while !cursor.is_null() {
-        // SAFETY: `cursor` walks the list returned by `getifaddrs`.
-        let entry = unsafe { &*cursor };
+    // SAFETY: `cursor` is null or an element of the list returned by
+    // `getifaddrs`, which stays valid until `freeifaddrs`; `as_ref` yields
+    // `None` for the null end of the list.
+    while let Some(entry) = unsafe { cursor.as_ref() } {
         cursor = entry.ifa_next;
         let up = entry.ifa_flags & (libc::IFF_UP as u32) != 0;
         if !up {
@@ -722,7 +734,7 @@ fn priority(pid: i32) -> std::io::Result<i32> {
     // SAFETY: errno is reset first so that a result of -1 can be told apart from an error.
     unsafe {
         *errno_location() = 0;
-        let value = libc::getpriority(libc::PRIO_PROCESS, pid as libc::id_t);
+        let value = libc::getpriority(libc::PRIO_PROCESS, num_traits::AsPrimitive::<libc::id_t>::as_(pid));
         if value == -1 && *errno_location() != 0 {
             return Err(std::io::Error::last_os_error());
         }
@@ -731,12 +743,22 @@ fn priority(pid: i32) -> std::io::Result<i32> {
 }
 
 #[cfg(target_os = "linux")]
+/// Address of `errno` of the calling thread.
+///
+/// # Safety
+///
+/// The caller uses the pointer on the current thread only.
 unsafe fn errno_location() -> *mut libc::c_int {
     // SAFETY: the caller uses the pointer on the current thread only.
     unsafe { libc::__errno_location() }
 }
 
 #[cfg(all(unix, not(target_os = "linux")))]
+/// Address of `errno` of the calling thread.
+///
+/// # Safety
+///
+/// The caller uses the pointer on the current thread only.
 unsafe fn errno_location() -> *mut libc::c_int {
     // SAFETY: the caller uses the pointer on the current thread only.
     unsafe { libc::__error() }
@@ -745,7 +767,7 @@ unsafe fn errno_location() -> *mut libc::c_int {
 #[cfg(unix)]
 fn change_priority(pid: i32, value: i32) -> std::io::Result<()> {
     // SAFETY: `setpriority` has no memory arguments.
-    if unsafe { libc::setpriority(libc::PRIO_PROCESS, pid as libc::id_t, value) } != 0 {
+    if unsafe { libc::setpriority(libc::PRIO_PROCESS, num_traits::AsPrimitive::<libc::id_t>::as_(pid), value) } != 0 {
         return Err(std::io::Error::last_os_error());
     }
     Ok(())

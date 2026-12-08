@@ -6,7 +6,7 @@
 // Responsibility:   File system of a process that runs with elevated rights and keeps the journal of an ordinary account (Unix systems).
 // Dependencies:     account_secure, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system of a process that runs with elevated rights and keeps the
@@ -24,8 +24,7 @@
 //!
 //! - **File system identity** (Linux, the default there). A call that concerns
 //!   a path of the account (the directories of the journal `.nurt`,
-//!   `.nurt.trash`, `nurt.log` and `nurt.trash`, those of earlier releases
-//!   `.nurt-journal`, and the
+//!   `.nurt.trash`, `nurt.log` and `nurt.trash`, and the
 //!   state directory of the account) runs with the file system user and group
 //!   (`fsuid`, `fsgid`) of the calling thread set to the account, so the
 //!   kernel checks every component of the path, a link included, with the
@@ -309,6 +308,31 @@ impl AccountFs {
     }
 
     /// Whether `path` is handled through descriptors.
+    /// Wraps the handle of a file of the account so that metadata applied to
+    /// it never gives the file to another user. A copy of a file of the
+    /// administrator that lands in the journal keeps its permission bits, times
+    /// and attributes, but belongs to the account: the account reads the copy
+    /// when it undoes the change, and nobody else can.
+    fn kept_by_account(
+        &self,
+        path: &AbsPath,
+        handle: Box<dyn WriteHandle>,
+    ) -> Box<dyn WriteHandle> {
+        #[cfg(target_os = "linux")]
+        let by_identity = self.mode == Mode::FsIdentity;
+        #[cfg(not(target_os = "linux"))]
+        let by_identity = false;
+        if by_identity && self.mine(path) {
+            Box::new(AccountHandle {
+                inner: handle,
+                uid: self.identity.uid,
+                gid: self.identity.gid,
+            })
+        } else {
+            handle
+        }
+    }
+
     fn secure(&self, path: &AbsPath) -> bool {
         self.mode == Mode::Descriptors && self.mine(path)
     }
@@ -541,7 +565,8 @@ impl AccountFs {
             if read == 0 {
                 break;
             }
-            self.write_as_account(dst, &mut *to, &block[..read])?;
+            let chunk = block.get(..read).unwrap_or_default();
+            self.write_as_account(dst, &mut *to, chunk)?;
             total += read as u64;
         }
         self.sync_as_account(dst, &mut *to)?;
@@ -694,6 +719,51 @@ impl FileLock for FdLock {
     }
 }
 
+/// Write handle of a file of the account in the mode of the file system
+/// identity: metadata is applied with the account as owner and group.
+struct AccountHandle {
+    inner: Box<dyn WriteHandle>,
+    uid: u32,
+    gid: u32,
+}
+
+impl Write for AccountHandle {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.inner.write(buf)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+impl Seek for AccountHandle {
+    fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
+        self.inner.seek(pos)
+    }
+}
+
+impl WriteHandle for AccountHandle {
+    fn path(&self) -> &AbsPath {
+        self.inner.path()
+    }
+
+    fn sync(&mut self, durability: Durability) -> FsResult<()> {
+        self.inner.sync(durability)
+    }
+
+    fn set_length(&mut self, length: u64) -> FsResult<()> {
+        self.inner.set_length(length)
+    }
+
+    fn apply_meta(&mut self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
+        let mut owned = meta.clone();
+        owned.basic.uid = Some(self.uid);
+        owned.basic.gid = Some(self.gid);
+        self.inner.apply_meta(&owned)
+    }
+}
+
 /// Write handle of a file that was created through a descriptor.
 struct FdWriter {
     file: std::fs::File,
@@ -842,7 +912,7 @@ impl Fs for AccountFs {
             loop {
                 match handle.read(&mut buffer) {
                     Ok(0) => break,
-                    Ok(read) => hasher.update(&buffer[..read]),
+                    Ok(read) => hasher.update(buffer.get(..read).unwrap_or_default()),
                     Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
                     Err(error) => return Err(io_error(&error, "content_hash", path.as_path())),
                 }
@@ -956,6 +1026,7 @@ impl FsWrite for AccountFs {
         self.at("create_temp_in", dir, || {
             self.inner.create_temp_in(scope, dir, name_hint)
         })
+        .map(|handle| self.kept_by_account(dir, handle))
     }
 
     fn create_new(&self, scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
@@ -963,6 +1034,7 @@ impl FsWrite for AccountFs {
             return self.create_secure("create_new", path);
         }
         self.at("create_new", path, || self.inner.create_new(scope, path))
+            .map(|handle| self.kept_by_account(path, handle))
     }
 
     fn open_in_place(&self, scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
@@ -978,6 +1050,7 @@ impl FsWrite for AccountFs {
         self.at("open_in_place", path, || {
             self.inner.open_in_place(scope, path)
         })
+        .map(|handle| self.kept_by_account(path, handle))
     }
 
     fn open_stream_write(
@@ -1286,6 +1359,73 @@ mod tests {
         }
     }
 
+    /// Handle that records the metadata it is asked to apply.
+    struct Recording {
+        path: AbsPath,
+        applied: std::sync::Arc<std::sync::Mutex<Vec<ExtendedMeta>>>,
+    }
+
+    impl Write for Recording {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl Seek for Recording {
+        fn seek(&mut self, _pos: SeekFrom) -> std::io::Result<u64> {
+            Ok(0)
+        }
+    }
+
+    impl WriteHandle for Recording {
+        fn path(&self) -> &AbsPath {
+            &self.path
+        }
+
+        fn sync(&mut self, _durability: Durability) -> FsResult<()> {
+            Ok(())
+        }
+
+        fn set_length(&mut self, _length: u64) -> FsResult<()> {
+            Ok(())
+        }
+
+        fn apply_meta(&mut self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
+            self.applied.lock().unwrap().push(meta.clone());
+            Ok(MetaTransferReport::default())
+        }
+    }
+
+    #[test]
+    fn metadata_applied_to_a_file_of_the_account_keeps_the_account_as_owner() {
+        let applied = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let path = AbsPath::new("/home/user/.local/state/nurt/.nurt/ops/1/blobs/0.blob").unwrap();
+        let mut handle = AccountHandle {
+            inner: Box::new(Recording {
+                path: path.clone(),
+                applied: applied.clone(),
+            }),
+            uid: 1000,
+            gid: 1000,
+        };
+        let source = tempfile::NamedTempFile::new().unwrap();
+        let source_path = AbsPath::new(source.path()).unwrap();
+        let mut meta = crate::linux::LinuxFs::default()
+            .extended_metadata(&source_path, Follow::NoFollow)
+            .unwrap();
+        meta.basic.uid = Some(0);
+        meta.basic.gid = Some(0);
+        handle.apply_meta(&meta).unwrap();
+        let seen = applied.lock().unwrap();
+        assert_eq!(seen[0].basic.uid, Some(1000));
+        assert_eq!(seen[0].basic.gid, Some(1000));
+        assert_eq!(seen[0].basic.mode, meta.basic.mode);
+    }
+
     #[test]
     fn only_a_mount_point_of_the_administrator_takes_the_journal_of_an_account() {
         assert!(administrator_dir(Path::new("/")));
@@ -1300,8 +1440,8 @@ mod tests {
     fn journal_directories_and_the_state_directory_belong_to_the_account() {
         let who = identity();
         let path = |text: &str| AbsPath::new(text).unwrap();
-        assert!(is_account_path(&who, &path("/.nurt-journal/ops/1/op.json")));
-        assert!(is_account_path(&who, &path("/home/user/.nurt-journal")));
+        assert!(is_account_path(&who, &path("/.nurt/ops/1/op.json")));
+        assert!(is_account_path(&who, &path("/home/user/.nurt")));
         assert!(is_account_path(
             &who,
             &path("/home/user/.local/state/nurt/user-config.toml")
@@ -1345,7 +1485,7 @@ mod tests {
             state_dir: AbsPath::new(&state).unwrap(),
         };
         let fs = AccountFs::new(crate::system_fs(), who);
-        let journal = AbsPath::new(state.join(".nurt-journal")).unwrap();
+        let journal = AbsPath::new(state.join(".nurt")).unwrap();
         fs.create_dir(&scope(), &journal, 0o700).unwrap();
         let copy = journal.join_name("blob").unwrap();
         let source = AbsPath::new(&secret).unwrap();
@@ -1358,8 +1498,8 @@ mod tests {
         // the administrator may write is not followed with more rights.
         let outside = dir.path().join("outside");
         std::fs::create_dir(&outside).unwrap();
-        std::os::unix::fs::symlink(&outside, state.join(".nurt-journal/link")).unwrap();
-        let through = AbsPath::new(state.join(".nurt-journal/link/planted")).unwrap();
+        std::os::unix::fs::symlink(&outside, state.join(".nurt/link")).unwrap();
+        let through = AbsPath::new(state.join(".nurt/link/planted")).unwrap();
         assert!(fs.create_new(&scope(), &through).is_err());
         assert!(!outside.join("planted").exists());
     }
@@ -1386,7 +1526,7 @@ mod tests {
         let state = dir.path().join("state");
         std::fs::create_dir(&state).unwrap();
         let fs = descriptor_fs(&state);
-        let journal = AbsPath::new(state.join(".nurt-journal")).unwrap();
+        let journal = AbsPath::new(state.join(".nurt")).unwrap();
         fs.create_dir(&scope(), &journal, 0o700).unwrap();
         let file = journal.join_name("entry.json").unwrap();
         let mut handle = fs.create_new(&scope(), &file).unwrap();
@@ -1430,9 +1570,9 @@ mod tests {
         let outside = dir.path().join("outside");
         std::fs::create_dir(&state).unwrap();
         std::fs::create_dir(&outside).unwrap();
-        std::os::unix::fs::symlink(&outside, state.join(".nurt-journal")).unwrap();
+        std::os::unix::fs::symlink(&outside, state.join(".nurt")).unwrap();
         let fs = descriptor_fs(&state);
-        let planted = AbsPath::new(state.join(".nurt-journal/planted")).unwrap();
+        let planted = AbsPath::new(state.join(".nurt/planted")).unwrap();
         assert!(fs.create_new(&scope(), &planted).is_err());
         assert!(
             fs.create_dir(&scope(), &planted, 0o700).is_err(),
@@ -1474,7 +1614,7 @@ mod tests {
             state_dir: AbsPath::new(&state).unwrap(),
         };
         let fs = AccountFs::new(crate::system_fs(), who).with_descriptors();
-        let journal = AbsPath::new(state.join(".nurt-journal")).unwrap();
+        let journal = AbsPath::new(state.join(".nurt")).unwrap();
         fs.create_dir(&scope(), &journal, 0o700).unwrap();
         let copy = journal.join_name("blob").unwrap();
         let source = AbsPath::new(&secret).unwrap();
@@ -1490,8 +1630,8 @@ mod tests {
 
         let outside = dir.path().join("outside");
         std::fs::create_dir(&outside).unwrap();
-        std::os::unix::fs::symlink(&outside, state.join(".nurt-journal/link")).unwrap();
-        let through = AbsPath::new(state.join(".nurt-journal/link/planted")).unwrap();
+        std::os::unix::fs::symlink(&outside, state.join(".nurt/link")).unwrap();
+        let through = AbsPath::new(state.join(".nurt/link/planted")).unwrap();
         assert!(fs.create_new(&scope(), &through).is_err());
         assert!(fs.create_dir(&scope(), &through, 0o700).is_err());
         assert!(!outside.join("planted").exists());
@@ -1551,7 +1691,7 @@ mod tests {
             if descriptors {
                 fs = fs.with_descriptors();
             }
-            let journal = AbsPath::new(state.join(".nurt-journal")).unwrap();
+            let journal = AbsPath::new(state.join(".nurt")).unwrap();
             fs.create_dir(&scope(), &journal, 0o700).unwrap();
             let blob = journal.join_name("blob").unwrap();
             let target = AbsPath::new(dir.path().join("target")).unwrap();
@@ -1579,20 +1719,20 @@ mod tests {
         }
     }
 
-    /// State directory whose `.nurt-journal/ops` is a link to a directory
+    /// State directory whose `.nurt/ops` is a link to a directory
     /// outside it, as the account can leave it between the check of a chain
     /// and a call: the file system, the planted path of a file, the directory
     /// outside and the path of the journal directory.
     fn planted_link(root: &Path) -> (AccountFs, AbsPath, PathBuf, PathBuf) {
         let state = root.join("state");
         let outside = root.join("outside");
-        std::fs::create_dir_all(state.join(".nurt-journal")).unwrap();
+        std::fs::create_dir_all(state.join(".nurt")).unwrap();
         std::fs::create_dir_all(outside.join("tree")).unwrap();
         for name in ["file", "other"] {
             std::fs::write(outside.join(name), b"outside").unwrap();
         }
         std::fs::write(outside.join("tree/leaf"), b"outside").unwrap();
-        let ops = state.join(".nurt-journal/ops");
+        let ops = state.join(".nurt/ops");
         std::os::unix::fs::symlink(&outside, &ops).unwrap();
         let file = AbsPath::new(ops.join("file")).unwrap();
         (descriptor_fs(&state), file, outside, ops)
@@ -1687,7 +1827,7 @@ mod tests {
     fn descriptors_read_move_and_remove_inside_the_journal() {
         let root = tempfile::tempdir().unwrap();
         let state = root.path().join("state");
-        let ops = state.join(".nurt-journal/ops");
+        let ops = state.join(".nurt/ops");
         std::fs::create_dir_all(&ops).unwrap();
         std::fs::write(ops.join("file"), b"inside").unwrap();
         let fs = descriptor_fs(&state);
@@ -1765,7 +1905,7 @@ mod tests {
     fn descriptors_change_metadata_and_restore_it_on_the_open_entry() {
         let root = tempfile::tempdir().unwrap();
         let state = root.path().join("state");
-        let ops = state.join(".nurt-journal/ops");
+        let ops = state.join(".nurt/ops");
         std::fs::create_dir_all(&ops).unwrap();
         let file = ops.join("file");
         std::fs::write(&file, b"inside").unwrap();
@@ -1815,7 +1955,7 @@ mod tests {
     fn descriptors_make_a_named_pipe_with_the_requested_mode() {
         let root = tempfile::tempdir().unwrap();
         let state = root.path().join("state");
-        let ops = state.join(".nurt-journal/ops");
+        let ops = state.join(".nurt/ops");
         std::fs::create_dir_all(&ops).unwrap();
         let fs = descriptor_fs(&state);
         let pipe = AbsPath::new(ops.join("pipe")).unwrap();

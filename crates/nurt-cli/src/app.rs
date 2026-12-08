@@ -6,7 +6,7 @@
 // Responsibility:   Entry of the command line: input and output streams, engine source and the dispatcher of invocations.
 // Dependencies:     crossterm, nurt_contracts, nurt_core
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entry of the command line: input and output streams, engine source and
@@ -308,8 +308,8 @@ fn session(io: &mut Io<'_>, source: &dyn EngineSource) -> u8 {
         Err(error) => {
             let code = report(&error, io);
             if window_is_ours {
-                let _ = writeln!(io.err, "{CLOSE_NOTICE}");
-                let _ = io.input.read_line(&mut String::new());
+                writeln!(io.err, "{CLOSE_NOTICE}").ok();
+                io.input.read_line(&mut String::new()).ok();
             }
             code
         }
@@ -332,9 +332,9 @@ fn keep_window_after_panic() {
     std::panic::set_hook(Box::new(move |info| {
         write_message(info);
         if std::thread::current().name() == Some(MAIN_THREAD) {
-            let _ = crossterm::terminal::disable_raw_mode();
-            let _ = writeln!(io::stderr(), "{CLOSE_NOTICE}");
-            let _ = io::stdin().read_line(&mut String::new());
+            crossterm::terminal::disable_raw_mode().ok();
+            writeln!(io::stderr(), "{CLOSE_NOTICE}").ok();
+            io::stdin().read_line(&mut String::new()).ok();
         }
     }));
 }

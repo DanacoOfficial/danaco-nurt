@@ -6,7 +6,7 @@
 // Responsibility:   Files of the schedule store.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Files of the schedule store.
@@ -189,7 +189,7 @@ impl Store {
             .join(format!("{STATE_FILE}.{}.tmp", std::process::id()));
         let written = write_synced(&temporary, &bytes).and_then(|()| fs::rename(&temporary, &path));
         if let Err(error) = written {
-            let _ = fs::remove_file(&temporary);
+            fs::remove_file(&temporary).ok();
             return Err(io(&path, &error));
         }
         Ok(())

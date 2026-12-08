@@ -6,7 +6,7 @@
 // Responsibility:   Conversion of the records of the Nurt engine to PowerShell objects with the properties of the .NET types.
 // Dependencies:     nurt_ps_runtime, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion of the records of the Nurt engine to PowerShell objects with
@@ -41,7 +41,7 @@ pub fn native_path(platform: Platform, path: &str) -> String {
 #[must_use]
 pub fn path_root(path: &str) -> String {
     let bytes = path.as_bytes();
-    if bytes.len() >= 2 && bytes[1] == b':' && bytes[0].is_ascii_alphabetic() {
+    if matches!(bytes, [letter, b':', ..] if letter.is_ascii_alphabetic()) {
         return format!("{}:\\", path[..1].to_owned());
     }
     if path.starts_with('/') || path.starts_with('\\') {
@@ -561,8 +561,14 @@ fn match_value(span: &MatchSpan) -> Value {
             "System.Object",
         ],
         vec![
-            ("Index", Value::Int32(span.index as i32)),
-            ("Length", Value::Int32(span.length as i32)),
+            (
+                "Index",
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(span.index)),
+            ),
+            (
+                "Length",
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(span.length)),
+            ),
             ("Value", Value::from(span.value.clone())),
             ("Success", Value::Bool(true)),
             ("Name", Value::from("0")),
@@ -597,8 +603,14 @@ fn match_value(span: &MatchSpan) -> Value {
             ("Groups", Value::array(groups)),
             ("Success", Value::Bool(true)),
             ("Name", Value::from("0")),
-            ("Index", Value::Int32(span.index as i32)),
-            ("Length", Value::Int32(span.length as i32)),
+            (
+                "Index",
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(span.index)),
+            ),
+            (
+                "Length",
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(span.length)),
+            ),
             ("Value", Value::from(span.value.clone())),
         ],
     )
@@ -656,7 +668,10 @@ pub fn match_info_object(
         &["Microsoft.PowerShell.Commands.MatchInfo", "System.Object"],
         vec![
             ("IgnoreCase", Value::Bool(ignore_case)),
-            ("LineNumber", Value::Int32(line_number as i32)),
+            (
+                "LineNumber",
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(line_number)),
+            ),
             ("Line", Value::from(line)),
             ("Filename", Value::from(filename)),
             ("Path", path_value),
@@ -748,7 +763,10 @@ pub fn group_info_object(name: &str, group: Vec<Value>, values: Vec<Value>) -> V
     custom_typed(
         &["Microsoft.PowerShell.Commands.GroupInfo", "System.Object"],
         vec![
-            ("Count", Value::Int32(group.len() as i32)),
+            (
+                "Count",
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(group.len())),
+            ),
             ("Name", Value::from(name)),
             ("Group", Value::array(group)),
             ("Values", Value::array(values)),
@@ -766,7 +784,10 @@ pub fn group_info_no_element(name: &str, count: usize, values: Vec<Value>) -> Va
             "System.Object",
         ],
         vec![
-            ("Count", Value::Int32(count as i32)),
+            (
+                "Count",
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(count)),
+            ),
             ("Name", Value::from(name)),
             ("Values", Value::array(values)),
         ],
@@ -776,7 +797,9 @@ pub fn group_info_no_element(name: &str, count: usize, values: Vec<Value>) -> Va
 /// A `TimeSpan` of whole seconds, for uptimes.
 #[must_use]
 pub fn seconds_span(seconds: f64) -> Value {
-    Value::TimeSpan(PsTimeSpan::from_ticks((seconds * 10_000_000.0) as i64))
+    Value::TimeSpan(PsTimeSpan::from_ticks(num_traits::AsPrimitive::<i64>::as_(
+        seconds * 10_000_000.0,
+    )))
 }
 
 /// The values of a JSON array as texts.

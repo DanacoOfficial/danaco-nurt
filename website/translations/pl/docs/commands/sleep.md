@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/sleep.md -->
+<!-- Responsibility:   Documents sleep.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # sleep
 
@@ -32,7 +39,7 @@ jego limit czasu jest podnoszony do najdłuższego `sleep`, jaki zawiera, więc
 oczekiwanie dłuższe niż domyślny limit `run` nie jest ucinane; jawny `timeout`
 programu zawsze obowiązuje.
 
-Polecenie niczego nie zmienia. Nie otwiera operacji dziennika i nie ma wpisu w
+Polecenie niczego nie zmienia. Nie otwiera operacji kosza i nie ma wpisu w
 historii operacji. Odczekany czas jest zgłaszany jako zdarzenie postępu, z
 odczekanymi milisekundami jako `done` i żądanymi milisekundami jako `total`.
 Sprawdzenie programu (`nurt_check`) zgłasza `waits: true` i żądany czas
@@ -95,3 +102,7 @@ schedule.run "s1"
 `schedule.create` i `schedule.run` używają `sleep` w akcji harmonogramu. `run`
 uruchamia program i czeka na niego za pomocą parametru `wait`. Strona grupy
 `system` wylicza pozostałe polecenia grupy.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -6,7 +6,7 @@
 // Responsibility:   The client [`Nurt`], its [`Builder`] and asynchronous [`Execution`]s.
 // Dependencies:     serde_json, the
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The client [`Nurt`], its [`Builder`] and asynchronous [`Execution`]s.
@@ -615,12 +615,15 @@ impl fmt::Debug for Execution {
 mod tests {
     use super::*;
 
-    fn assert_send_sync<T: Send + Sync>() {}
+    fn assert_send_sync<T: Send + Sync>() -> bool {
+        let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
+        true
+    }
 
     #[test]
     fn client_is_shared_between_threads() {
-        assert_send_sync::<Nurt>();
-        assert_send_sync::<Builder>();
+        assert!(assert_send_sync::<Nurt>());
+        assert!(assert_send_sync::<Builder>());
     }
 
     #[test]

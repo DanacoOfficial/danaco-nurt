@@ -1,0 +1,11 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ cd /usr/share
+bash-5.3$ PS1='\w> '
+/usr/share> PROMPT_DIRTRIM=1
+.../share> true
+.../share> cd /
+/> true
+/> cd
+~> true
+~> exit

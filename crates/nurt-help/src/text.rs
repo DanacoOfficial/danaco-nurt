@@ -6,7 +6,7 @@
 // Responsibility:   Fixed texts of the help and of the description layers, in English and Polish.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixed texts of the help and of the description layers, in English and
@@ -177,8 +177,8 @@ const CONSTRUCTS: Block = Block {
         },
         Line {
             priority: 1,
-            en: "Each construct is one journal entry, typed before any effect; preview: true shows the branch and every iteration.",
-            pl: "Każda konstrukcja to jeden wpis dziennika, sprawdzany pod względem typów przed skutkiem; preview: true pokazuje gałąź i każdy przebieg.",
+            en: "Each construct is one log entry, typed before any effect; preview: true shows the branch and every iteration.",
+            pl: "Każda konstrukcja to jeden wpis logu, sprawdzany pod względem typów przed skutkiem; preview: true pokazuje gałąź i każdy przebieg.",
         },
     ],
 };
@@ -225,8 +225,8 @@ const RULES: Block = Block {
         },
         Line {
             priority: 1,
-            en: "8. Limits: the console does not prevent logic errors of the programs you run; changes made by run are detected only under `watch` (default: the working directory of the program) and may be marked irreversible.",
-            pl: "8. Ograniczenia: konsola nie zapobiega błędom logicznym uruchamianych programów; zmiany wykonane przez run są wykrywane tylko w `watch` (domyślnie katalog roboczy programu) i mogą być oznaczone jako nieodwracalne.",
+            en: "8. Limits: the console does not prevent logic errors of the programs you run; changes made by run are detected only under `watch` (default: the working directory of the program) and may be marked irreversible. run finds a program in PATH of the environment it gives (inherited, run.env_defaults, session, env; with elevated rights /usr/sbin:/usr/bin:/sbin:/bin). A run with an external effect (git push, kubectl apply…) or elevated rights starts only with approve: true; otherwise E_APPROVAL_REQUIRED and nothing runs.",
+            pl: "8. Ograniczenia: konsola nie zapobiega błędom logicznym uruchamianych programów; zmiany wykonane przez run są wykrywane tylko w `watch` (domyślnie katalog roboczy programu) i mogą być oznaczone jako nieodwracalne. run szuka programu w PATH środowiska, które mu przekazuje (dziedziczone, run.env_defaults, sesja, env; z podniesionymi uprawnieniami /usr/sbin:/usr/bin:/sbin:/bin). run ze skutkiem zewnętrznym (git push, kubectl apply…) albo z podniesionymi uprawnieniami startuje tylko z approve: true; inaczej E_APPROVAL_REQUIRED i nic nie jest uruchamiane.",
         },
     ],
 };
@@ -236,8 +236,8 @@ pub(crate) const HEAD: &[Block] = &[INTRO, PROGRAM, CONSTRUCTS, RULES];
 /// Heading of the command section of the core layer.
 pub(crate) const COMMANDS_LEGEND: Line = Line {
     priority: 0,
-    en: "CORE COMMANDS (UPPER = positional, * = required, … = list; name:value = default; name:a|b = enumeration, default first; name: = no default)",
-    pl: "POLECENIA RDZENIA (WERSALIKI = pozycyjny, * = wymagany, … = lista; name:value = wartość domyślna; name:a|b = wyliczenie, domyślna pierwsza; name: = bez wartości domyślnej)",
+    en: "CORE COMMANDS (UPPER = positional, * = required, … = list; name:value = default; name:a|b = enumeration, default first; name: = no default; … at the end = more parameters, see help \"name\")",
+    pl: "POLECENIA RDZENIA (WERSALIKI = pozycyjny, * = wymagany, … = lista; name:value = wartość domyślna; name:a|b = wyliczenie, domyślna pierwsza; name: = bez wartości domyślnej; … na końcu = więcej parametrów, patrz help \"name\")",
 };
 
 /// Headings of the subsections of the command section.
@@ -263,8 +263,8 @@ const CALLS: Block = Block {
     lines: &[
         Line {
             priority: 2,
-            en: "CALL PARAMETERS: preview (only targets and effect), base (directory for relative paths), limit=50, cursor, fields, format=text|json|markdown|compact, verbosity=quiet|normal|detailed, diff=none|stat|unified, max_chars, save_to, timeout, session, language.",
-            pl: "PARAMETRY WYWOŁANIA: preview (tylko cele i skutek), base (katalog dla ścieżek względnych), limit=50, cursor, fields, format=text|json|markdown|compact, verbosity=quiet|normal|detailed, diff=none|stat|unified, max_chars, save_to, timeout, session, language.",
+            en: "CALL PARAMETERS: preview (only targets and effect), approve (apply a change that needs an approval), base (directory for relative paths), limit=50, cursor, fields, format=text|json|markdown|compact, verbosity=quiet|normal|detailed, diff=none|stat|unified, max_chars, save_to, timeout, session, language.",
+            pl: "PARAMETRY WYWOŁANIA: preview (tylko cele i skutek), approve (zastosuj zmianę wymagającą zatwierdzenia), base (katalog dla ścieżek względnych), limit=50, cursor, fields, format=text|json|markdown|compact, verbosity=quiet|normal|detailed, diff=none|stat|unified, max_chars, save_to, timeout, session, language.",
         },
         Line {
             priority: 2,
@@ -350,7 +350,7 @@ const LABELS_EN: Labels = Labels {
     intro: &[
         "A program is a pipeline: a source, then stages joined by |>.",
         r#"  find "/home/user/app" glob: "**/*.log" |> remove"#,
-        "Changes to files are recorded in the journal: history lists the operations and undo reverts one.",
+        "Changes to files are recorded in the log and the trash: history lists the operations and undo reverts one.",
         "Add preview: true to see the targets and the effect before anything changes.",
     ],
     closing: &[
@@ -380,7 +380,7 @@ const LABELS_PL: Labels = Labels {
     intro: &[
         "Program jest potokiem: źródło, a po nim etapy połączone znakiem |>.",
         r#"  find "/home/user/app" glob: "**/*.log" |> remove"#,
-        "Zmiany plików są zapisywane w dzienniku: history wypisuje operacje, a undo cofa jedną z nich.",
+        "Zmiany plików są zapisywane w logu i koszu: history wypisuje operacje, a undo cofa jedną z nich.",
         "Parametr preview: true pokazuje cele i skutek, zanim cokolwiek się zmieni.",
     ],
     closing: &[

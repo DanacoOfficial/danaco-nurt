@@ -6,7 +6,7 @@
 // Responsibility:   The operations of the fs binding on owned data, usable on the loop and on the thread pool.
 // Dependencies:     std, nurt_fs, crate::bindings::fs::{plan, fdio, stat, errmap, codec}
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The operations of the `fs` binding.
@@ -288,7 +288,7 @@ pub fn extensionless_format(path: &Path) -> i64 {
     };
     let mut signature = [0u8; 4];
     let read = fdio::read(fd, &mut signature, Some(0));
-    let _ = fdio::close(fd);
+    fdio::close(fd).ok();
     match read {
         Ok(4) if signature == [0x00, 0x61, 0x73, 0x6d] => 1,
         _ => 0,
@@ -366,7 +366,7 @@ pub fn write_fd_many(fd: i32, chunks: &[Vec<u8>], position: Option<u64>) -> OpRe
         while written < chunk.len() {
             let count = write_fd(
                 fd,
-                &chunk[written..],
+                chunk.get(written..).unwrap_or_default(),
                 at.map(|start| start + written as u64),
             )?;
             if count == 0 {
@@ -457,7 +457,7 @@ pub fn read_file_job(path: &Path, open_flags: i32, limit: u64) -> OpResult<Reply
     let meta = match fdio::fstat(fd) {
         Ok(meta) => meta,
         Err(error) => {
-            let _ = fdio::close(fd);
+            fdio::close(fd).ok();
             return Err(fd_failure(&error, "fstat"));
         }
     };
@@ -544,7 +544,7 @@ fn random_suffix() -> String {
     static COUNTER: AtomicU64 = AtomicU64::new(0x9e37_79b9_7f4a_7c15);
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_nanos() as u64);
+        .map_or(0, |elapsed| num_traits::AsPrimitive::<u64>::as_(elapsed.as_nanos()));
     let mut state = nanos
         ^ (u64::from(std::process::id()) << 32)
         ^ COUNTER.fetch_add(0x9e37_79b9_7f4a_7c15, Ordering::Relaxed);
@@ -553,7 +553,7 @@ fn random_suffix() -> String {
         state ^= state << 13;
         state ^= state >> 7;
         state ^= state << 17;
-        text.push(char::from(TEMP_SYMBOLS[(state % 62) as usize]));
+        text.push(char::from(TEMP_SYMBOLS.get((state % 62) as usize).copied().unwrap_or(b'0')));
     }
     text
 }
@@ -767,7 +767,7 @@ pub fn simplified(path: PathBuf) -> PathBuf {
     }
     if let Some(rest) = text.strip_prefix(r"\\?\") {
         let bytes = rest.as_bytes();
-        if bytes.len() >= 2 && bytes[1] == b':' {
+        if bytes.get(1) == Some(&b':') {
             return PathBuf::from(rest);
         }
     }
@@ -917,7 +917,7 @@ pub fn read_dir_recursive(path: &Path, encoding: Encoding, with_types: bool) -> 
             }
         let entries =
             scan_dir(&directory).map_err(|error| io_failure(&error, "scandir", &directory))?;
-        counts.push(entries.len() as u32);
+        counts.push(num_traits::AsPrimitive::<u32>::as_(entries.len()));
         dirs.push(relative.clone());
         for (name, kind) in entries {
             let child_relative = join_relative(&relative, &name);
@@ -976,14 +976,14 @@ pub fn legacy_main_resolve(package: &Path, main: Option<&str>) -> Option<i64> {
         let initial = text_of(&package.join(main));
         for (index, extension) in EXTENSIONS.iter().take(7).enumerate() {
             if is_file(&format!("{initial}{extension}")) {
-                return Some(index as i64);
+                return Some(num_traits::AsPrimitive::<i64>::as_(index));
             }
         }
     }
     let fallback = text_of(&package.join("index"));
     for (index, extension) in EXTENSIONS.iter().enumerate().skip(7) {
         if is_file(&format!("{fallback}{extension}")) {
-            return Some(index as i64);
+            return Some(num_traits::AsPrimitive::<i64>::as_(index));
         }
     }
     None

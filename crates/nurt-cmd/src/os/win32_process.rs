@@ -6,7 +6,7 @@
 // Responsibility:   Process, console and shell calls of the Windows API behind safe functions.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process creation in a console of its own, the Ctrl+C handler, the code
@@ -231,10 +231,9 @@ pub(crate) fn start_in_console(request: &StartRequest<'_>) -> io::Result<OwnedPr
     let directory_pointer = directory
         .as_ref()
         .map_or(std::ptr::null(), |text| text.as_ptr());
-    // SAFETY: the application name, the directory and the environment block
-    // are NUL-terminated and outlive the call; the command line is a
-    // writable NUL-terminated buffer, as the function requires; the
-    // structures are initialised; the security attributes may be null.
+    // SAFETY: the application name, directory and environment block are NUL-terminated
+    // and outlive the call; the command line is a writable NUL-terminated buffer, as
+    // the function requires; the structures are initialised; the attributes may be null.
     let created = unsafe {
         CreateProcessW(
             application.as_ptr(),

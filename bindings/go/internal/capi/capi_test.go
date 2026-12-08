@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/internal/capi/capi_test.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //go:build nurt_cgo
@@ -148,6 +148,9 @@ func TestStatusMatrixForInvalidArguments(t *testing.T) {
 
 	_, err = e.Space(invalidUTF8)
 	expectStatus(t, "nurt_space", err, Arg)
+	if t.Failed() {
+		t.FailNow()
+	}
 }
 
 func TestStatusMatrixForValidCalls(t *testing.T) {
@@ -185,6 +188,9 @@ func TestStatusMatrixForValidCalls(t *testing.T) {
 
 	_, err = e.Space("")
 	expectStatus(t, "nurt_space", err, OK)
+	if t.Failed() {
+		t.FailNow()
+	}
 }
 
 func TestExecutionStatuses(t *testing.T) {
@@ -285,6 +291,9 @@ func TestNULByteIsRejectedBeforeTheCall(t *testing.T) {
 	e := openEngine(t)
 	_, _, err := e.Parse("info\x00more", variantA)
 	expectStatus(t, "nurt_parse", err, Arg)
+	if t.Failed() {
+		t.FailNow()
+	}
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

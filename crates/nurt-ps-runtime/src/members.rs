@@ -6,7 +6,7 @@
 // Responsibility:   Member access, method calls, indexing and the intrinsic members.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Member access.
@@ -29,7 +29,7 @@ use crate::interp::{Flow, Interp, R, rt_err};
 use crate::lang_types::plain_type_direct;
 use crate::psobject::{PsMember, PsObject};
 use crate::types::{MemberInfo, MemberKind, TypeRef};
-use crate::value::{PsArray, Value, fold_case};
+use crate::value::{PsArray, Value, arg, fold_case};
 
 fn property_not_found(name: &str, settable: bool) -> RuntimeError {
     let message = if settable {
@@ -132,7 +132,9 @@ impl NetInstance for MemberCollection {
         _cx: &mut dyn CallContext,
     ) -> Result<Option<Value>, RuntimeError> {
         Ok(match name.to_ascii_lowercase().as_str() {
-            "count" | "length" => Some(Value::Int32(self.items.len() as i32)),
+            "count" | "length" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                self.items.len(),
+            ))),
             _ => None,
         })
     }
@@ -144,7 +146,7 @@ impl NetInstance for MemberCollection {
         cx: &mut dyn CallContext,
     ) -> Result<Option<Value>, RuntimeError> {
         if name.eq_ignore_ascii_case("match") && args.len() == 1 {
-            let pattern = cx.to_text(&args[0]);
+            let pattern = cx.to_text(&arg(args, 0));
             let found: Vec<Value> = self
                 .items
                 .iter()
@@ -468,7 +470,9 @@ impl Interp {
         };
         if let Some(items) = enumerable {
             if lower == "count" || lower == "length" {
-                return Ok(Some(Value::Int32(items.len() as i32)));
+                return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    items.len(),
+                ))));
             }
             let mut results = Vec::new();
             for item in items {
@@ -495,9 +499,9 @@ impl Interp {
                 }
                 _ => None,
             };
-            return Ok(Some(Value::Int32(
-                enumerated.map_or(1, |items| items.len() as i32),
-            )));
+            return Ok(Some(Value::Int32(enumerated.map_or(1, |items| {
+                num_traits::AsPrimitive::<i32>::as_(items.len())
+            }))));
         }
         Ok(None)
     }
@@ -625,10 +629,14 @@ impl Interp {
             return Ok(ty.construct(&args, self)?);
         }
         if name.eq_ignore_ascii_case("equals") && args.len() == 2 {
-            return Ok(Value::Bool(self.values_equal(&args[0], &args[1], true)));
+            return Ok(Value::Bool(self.values_equal(
+                &arg(&args, 0),
+                &arg(&args, 1),
+                true,
+            )));
         }
         if name.eq_ignore_ascii_case("referenceequals") && args.len() == 2 {
-            let same = match (&args[0], &args[1]) {
+            let same = match (&arg(&args, 0), &arg(&args, 1)) {
                 (Value::Array(a), Value::Array(b)) => a.same(b),
                 (Value::Hashtable(a), Value::Hashtable(b)) => Arc::ptr_eq(&a.data, &b.data),
                 (Value::Object(a), Value::Object(b)) => Arc::ptr_eq(a, b),
@@ -668,7 +676,10 @@ impl Interp {
             Some(value) => self.text_of(value).to_ascii_lowercase(),
             None => "default".to_owned(),
         };
-        let limit = args.get(2).and_then(int_of).map(|n| n.max(0) as usize);
+        let limit = args
+            .get(2)
+            .and_then(int_of)
+            .map(|n| num_traits::AsPrimitive::<usize>::as_(n.max(0)));
         let items = self.elements_of(target);
         let mut matched = Vec::new();
         let mut rest = Vec::new();
@@ -718,7 +729,9 @@ impl Interp {
             "last" => {
                 let count = limit.unwrap_or(1);
                 let start = matched.len().saturating_sub(count);
-                Ok(Value::array(matched[start..].to_vec()))
+                Ok(Value::array(
+                    matched.get(start..).unwrap_or_default().to_vec(),
+                ))
             }
             "split" => {
                 if let Some(count) = limit
@@ -748,7 +761,7 @@ impl Interp {
         let mut results = Vec::new();
         match args.first() {
             Some(Value::ScriptBlock(block)) => {
-                let extra: Vec<Value> = args[1..].to_vec();
+                let extra: Vec<Value> = args.get(1..).unwrap_or_default().to_vec();
                 for item in items {
                     let output =
                         self.invoke_script_block_values(block, Some(item), extra.clone())?;
@@ -764,7 +777,11 @@ impl Interp {
                 let name = self.text_of(other);
                 for item in items {
                     if args.len() > 1 {
-                        results.push(self.invoke_member(&item, &name, args[1..].to_vec())?);
+                        results.push(self.invoke_member(
+                            &item,
+                            &name,
+                            args.get(1..).unwrap_or_default().to_vec(),
+                        )?);
                     } else if let Some(found) = self.try_get_member(&item, &name)? {
                         results.push(found);
                     }
@@ -844,7 +861,7 @@ impl Interp {
                 }
             }
             "equals" if args.len() == 1 => {
-                return Ok(Value::Bool(self.values_equal(target, &args[0], true)));
+                return Ok(Value::Bool(self.values_equal(target, &arg(&args, 0), true)));
             }
             "gethashcode" if args.is_empty() => {
                 let text = self.text_of(target);
@@ -887,11 +904,15 @@ impl Interp {
     fn index_position(&mut self, index: &Value) -> Option<i64> {
         match index {
             Value::String(_) | Value::Bool(_) => None,
-            other => int_of(other).map(|n| n as i64).or_else(|| match other {
-                Value::Double(d) => Some(d.round_ties_even() as i64),
-                Value::Char(c) => Some(i64::from(*c)),
-                _ => None,
-            }),
+            other => int_of(other)
+                .map(num_traits::AsPrimitive::<i64>::as_)
+                .or_else(|| match other {
+                    Value::Double(d) => {
+                        Some(num_traits::AsPrimitive::<i64>::as_(d.round_ties_even()))
+                    }
+                    Value::Char(c) => Some(i64::from(*c)),
+                    _ => None,
+                }),
         }
     }
 
@@ -904,8 +925,10 @@ impl Interp {
             ))),
             Value::Array(array) => self.index_sequence(&array.to_vec(), index, false),
             Value::String(text) => {
-                let chars: Vec<Value> =
-                    text.chars().map(|c| Value::Char(c as u32 as u16)).collect();
+                let chars: Vec<Value> = text
+                    .chars()
+                    .map(|c| Value::Char(num_traits::AsPrimitive::<u16>::as_(c as u32)))
+                    .collect();
                 self.index_sequence(&chars, index, true)
             }
             Value::Hashtable(table) => {
@@ -970,7 +993,7 @@ impl Interp {
     }
 
     fn index_sequence(&mut self, items: &[Value], index: &Value, is_text: bool) -> R<Value> {
-        let length = items.len() as i64;
+        let length = num_traits::AsPrimitive::<i64>::as_(items.len());
         let pick = |position: i64| -> Value {
             let resolved = if position < 0 {
                 position + length
@@ -980,7 +1003,10 @@ impl Interp {
             if resolved < 0 || resolved >= length {
                 Value::Null
             } else {
-                items[resolved as usize].clone()
+                items
+                    .get(num_traits::AsPrimitive::<usize>::as_(resolved))
+                    .cloned()
+                    .unwrap_or(Value::Null)
             }
         };
         match index {
@@ -1048,7 +1074,7 @@ impl Interp {
                         )));
                     }
                 };
-                let length = array.len() as i64;
+                let length = num_traits::AsPrimitive::<i64>::as_(array.len());
                 let resolved = if position < 0 {
                     position + length
                 } else {
@@ -1067,7 +1093,13 @@ impl Interp {
                     Some(element) => self.convert_value(&value, element)?,
                     None => value,
                 };
-                array.items.write()[resolved as usize] = stored;
+                if let Some(slot) = array
+                    .items
+                    .write()
+                    .get_mut(num_traits::AsPrimitive::<usize>::as_(resolved))
+                {
+                    *slot = stored;
+                }
                 Ok(())
             }
             Value::Hashtable(table) => {

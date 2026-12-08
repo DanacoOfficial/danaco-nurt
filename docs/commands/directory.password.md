@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents directory.password. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # directory.password
@@ -27,7 +27,7 @@ directory.password <name> <value> [name: value]...
 
 `directory.password` sets a new password for an account of an LDAP directory, as `Set-ADAccountPassword -Reset` does. The password is written to the attribute `unicodePwd`, which a directory server accepts only over an encrypted connection, so the command refuses `tls: none` before it connects.
 
-The reset is irreversible and the preview says so: the previous password is not stored in the directory and cannot be restored. The new password is the secret `value`: it is masked in the journal and in the report, it is not part of the debug output of the plan and it is not kept for `undo`. A password that the policy of the domain refuses (length, complexity, history, minimum age) is refused by the server and the message of the server is returned.
+The reset is irreversible and the preview says so: the previous password is not stored in the directory and cannot be restored. The new password is the secret `value`: it is masked in the log and in the report, it is not part of the debug output of the plan and it is not kept for `undo`. A password that the policy of the domain refuses (length, complexity, history, minimum age) is refused by the server and the message of the server is returned.
 
 `must_change: true` makes the user change the password at the next sign-in (`pwdLastSet` is set to zero in the same operation). `unlock: true` lifts a lockout at the same time. The account is named by `name`: a name, a distinguished name, a GUID or a SID; it must be a user or a computer.
 
@@ -38,7 +38,7 @@ The connection is described by `server`, `tls`, `auth`, `bind_user`, `bind_passw
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `name` | `text` | required | Name, distinguished name, GUID or SID of the account. |
-| `value` | `text` | required | New password; masked in the journal and the report. |
+| `value` | `text` | required | New password; masked in the log and the report. |
 | `kind` | `enum(user\|computer\|any)` | `user` | Kind of the account. |
 | `must_change` | `bool` | `false` | The user must change the password at the next sign-in. |
 | `unlock` | `bool` | `false` | Lift a lockout of the account at the same time. |
@@ -46,7 +46,7 @@ The connection is described by `server`, `tls`, `auth`, `bind_user`, `bind_passw
 | `tls` | `enum(ldaps\|starttls\|none)` | `ldaps` | Transport security: TLS from the first byte, an upgrade with StartTLS, or none; a password is sent only over TLS. |
 | `auth` | `enum(auto\|simple\|kerberos\|ntlm)` | `auto` | Authentication; auto uses Kerberos without a password and a simple bind with one. |
 | `bind_user` | `text` | none | Name that binds for simple and NTLM authentication, a distinguished name or user@domain; NURT_DIRECTORY_USER when omitted. |
-| `bind_password` | `text` | none | Password of the bind; masked in the journal and the report; NURT_DIRECTORY_PASSWORD when omitted. |
+| `bind_password` | `text` | none | Password of the bind; masked in the log and the report; NURT_DIRECTORY_PASSWORD when omitted. |
 | `verify_tls` | `bool` | `true` | Verify the TLS certificate of the server. |
 | `context` | `text` | none | Naming context (base name of the domain) where the account is looked up; the default naming context of the server when omitted. |
 
@@ -64,7 +64,7 @@ The connection is described by `server`, `tls`, `auth`, `bind_user`, `bind_passw
 | Effect | `external` |
 | Reversibility | `irreversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | Irreversible: the previous password is not stored in the directory. The password is sent only over TLS and is masked in the journal and the report. |
+| Reversibility conditions | Irreversible: the previous password is not stored in the directory. The password is sent only over TLS and is masked in the log and the report. |
 
 ## Examples
 

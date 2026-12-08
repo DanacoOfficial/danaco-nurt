@@ -1,13 +1,13 @@
 ---
 title: Nurt for AI agents
-description: "Integrating the nurt tool with AI agents through the Model Context Protocol, a JSON-RPC server or a C library, with the change report and journal."
+description: "Integrating the nurt tool with AI agents through the Model Context Protocol, a JSON-RPC server or a C library, with the change report and trash."
 section: product
 order: 7
 eyebrow: Product
 lead: "One nurt tool, three integration methods, and a structured report of every call that the agent platform processes automatically."
-updated: 2026-12-04
-related: [product/effect-reports, product/journal-and-undo, architecture/protocols, product/integrations, ai/overview]
-keywords: [agents, MCP, JSON-RPC, tool definition, policy, journal]
+updated: 2026-12-06
+related: [product/effect-reports, product/trash-and-undo, architecture/protocols, product/integrations, ai/overview]
+keywords: [agents, MCP, JSON-RPC, tool definition, policy, trash]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
@@ -41,7 +41,7 @@ The available formats are `anthropic`, `openai`, `openai-strict`, `openai-respon
 
 A call contains exactly one of the fields `program`, `ast`, `cursor` or `accept`, together with call options such as `preview`, `base`, `limit`, `fields` and `session`. The application passes a report with a populated `error` field to the model as a tool error, so that the model can read the `fix` field and correct the call.
 
-A correction that concerns the object of a change requires a decision by the caller: the program `remvoe "/home/user/app/build"` returns the error `E_AMBIGUOUS` with ranked proposals, and the call `{"accept": "c1"}` executes the selected proposal exactly as listed. A program in which several pipelines make changes ends with the error `E_ONE_EFFECT`, and the first proposal places these pipelines in a `steps { … }` block, which forms one journal entry executed atomically ([tool calls](/docs/integrators/tool-calls/), [language](/docs/guide/language/)).
+A correction that concerns the object of a change requires a decision by the caller: the program `remvoe "/home/user/app/build"` returns the error `E_AMBIGUOUS` with ranked proposals, and the call `{"accept": "c1"}` executes the selected proposal exactly as listed. A program in which several pipelines make changes ends with the error `E_ONE_EFFECT`, and the first proposal places these pipelines in a `steps { … }` block, which forms one trash entry executed atomically ([tool calls](/docs/integrators/tool-calls/), [language](/docs/guide/language/)).
 
 A result exceeding the `limit` value contains the field `report.next_cursor`; reading the next page never re-executes a modifying program. A response shortened by the program contains the `continuation` field and ends with the hint `more: next`; the `next` call returns the next part without re-executing the program. Retained parts of a result expire after one hour by default, and a reference to an expired part ends with the error `E_CONTINUATION_EXPIRED` ([handling large results](/docs/guides/large-results/)).
 
@@ -56,7 +56,7 @@ The server implemented in `crates/nurt-mcp` provides three tools and read-only r
 | `nurt_help` | built-in help as text |
 | resources | `nurt://help/{topic}`, `nurt://schema/{name}`, `nurt://describe/core`, `nurt://describe/group/{name}` |
 
-The server supports four protocol versions, from `2024-11-05` to `2025-11-25`. Progress is reported in `notifications/progress` notifications, and the `notifications/cancelled` notification stops the running program. The HTTP transport listens on `127.0.0.1` by default and supports optional bearer token authentication ([module README](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/crates/nurt-mcp/README.md)).
+The server supports four protocol versions, from `2024-11-05` to `2025-11-25`. Progress is reported in `notifications/progress` notifications, and the `notifications/cancelled` notification stops the running program. The HTTP transport listens on `127.0.0.1` by default and supports optional bearer token authentication ([module README](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/crates/nurt-mcp/README.md)).
 
 ## The JSON-RPC server
 
@@ -91,9 +91,9 @@ An application that executes programs on another computer applies its policy loc
 
 Requests, responses, reports and syntax trees contain the field `nurt: "MAJOR.MINOR"`; a minor version introduces only optional fields, and a reading program ignores unknown optional fields. The language, the syntax tree, the command catalog, the report format and the C interface have separate version numbers, and changes between 0.x versions are described in the changelog. Since version 0.1.1, the syntax tree `nurt-ast/1` has version 1.1, and documents of version 1.0 are read without modification. The application checks the major version of the `nurt-rpc/1` protocol and reads the list of features from the response to `initialize`. It is recommended to pin the major version and to verify the integration with the `nurt-conformance` test suite ([versioning](/docs/integrators/versioning/)).
 
-## The change report and the journal
+## The change report and the trash
 
-Since version 0.1.5, the first line of every text result contains the verdict `OK`, `ERROR` or `DECISION`, followed by the command name, a summary of the changes, warning codes and the next step; in JSON format, the verdict is stored in the `verdict` field. The result of every execution is the report `nurt-report/1`, which contains the status (`ok`, `planned`, `partial`, `failed`), the objects, the changes, the irreversible changes, and an error with a fixed code and a proposed correction ([change reports](/product/effect-reports/)). Every file change is recorded in the journal together with the previous content, and the number `op` in the report identifies the entry that the `undo` command rolls back. Effects outside the file system, such as `git.push`, are marked as irreversible in the report ([journal and rollback](/product/journal-and-undo/)).
+Since version 0.1.5, the first line of every text result contains the verdict `OK`, `ERROR` or `DECISION`, followed by the command name, a summary of the changes, warning codes and the next step; in JSON format, the verdict is stored in the `verdict` field. The result of every execution is the report `nurt-report/1`, which contains the status (`ok`, `planned`, `partial`, `failed`), the objects, the changes, the irreversible changes, and an error with a fixed code and a proposed correction ([change reports](/product/effect-reports/)). Every file change is recorded in the trash together with the previous content, and the number `op` in the report identifies the entry that the `undo` command rolls back. Effects outside the file system, such as `git.push`, are marked as irreversible in the report ([trash and rollback](/product/trash-and-undo/)).
 
 ## Multiple agents in one project
 

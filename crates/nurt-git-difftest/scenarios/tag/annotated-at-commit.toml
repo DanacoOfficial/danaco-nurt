@@ -11,4 +11,3 @@ args = ["tag", "-a", "old", "-m", "old release", "HEAD~2"]
 [nurt]
 command = "git.tag"
 params = { name = "old", revision = "HEAD~2", message = "old release" }
-

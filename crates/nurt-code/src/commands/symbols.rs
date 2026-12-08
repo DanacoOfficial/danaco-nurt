@@ -6,7 +6,7 @@
 // Responsibility:   The `code.symbols` stage.
 // Dependencies:     globset, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.symbols` stage.
@@ -86,6 +86,8 @@ impl CodeSymbols {
 struct Options {
     matchers: Vec<NameMatcher>,
     roots: Vec<PathBuf>,
+    /// The roots with their links resolved, in the order of `roots`.
+    canonical_roots: Vec<PathBuf>,
     glob: Option<GlobMatcher>,
     filter: SourceFilter,
     skip_tests: bool,
@@ -116,9 +118,15 @@ impl Options {
             None => MatchMode::Fuzzy,
         };
         let (filter, skip_tests) = filter_args(args)?;
+        let roots = roots(args, ctx)?;
+        let canonical_roots = roots
+            .iter()
+            .map(|root| std::fs::canonicalize(root).unwrap_or_else(|_| root.clone()))
+            .collect();
         Ok(Self {
             matchers: matchers(args.value("name"), mode)?,
-            roots: roots(args, ctx)?,
+            roots,
+            canonical_roots,
             glob: glob_arg(args)?,
             filter,
             skip_tests,
@@ -207,8 +215,33 @@ fn roots(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<PathBuf>> {
     }
     given
         .iter()
-        .map(|text| shared::resolve_path(ctx, text))
+        .map(|text| {
+            let path = shared::resolve_path(ctx, text)?;
+            // A path that names nothing is an error, not an empty answer.
+            if ctx.fs().is_some() {
+                match is_directory(ctx, &path) {
+                    Ok(_) => {}
+                    Err(error)
+                        if error.code() == ErrorCode::NotFound && has_glob_syntax(text) =>
+                    {
+                        return Err(Error::new(
+                            ErrorCode::InvalidValue,
+                            format!(
+                                "`path` takes files and directories, not the pattern `{text}`; narrow the search with `glob`"
+                            ),
+                        ));
+                    }
+                    Err(error) => return Err(error),
+                }
+            }
+            Ok(path)
+        })
         .collect()
+}
+
+/// Whether `text` uses the characters of a glob pattern.
+fn has_glob_syntax(text: &str) -> bool {
+    text.contains(['*', '?', '[', '{'])
 }
 
 fn glob_arg(args: &BoundArgs) -> Result<Option<GlobMatcher>> {
@@ -305,6 +338,13 @@ impl CodeSymbols {
     fn run(&self, ctx: &ExecCtx, options: &Options) -> Result<Vec<Record>> {
         let served = self.server_symbols(ctx, options)?;
         let (mut found, searched) = match served {
+            // A server indexes the files it opened, so its empty answer under
+            // `source: auto` does not say the symbol is absent: syntax
+            // analysis of the roots answers then.
+            Some(found) if found.is_empty() && options.source == Source::Auto => {
+                shared::note_fallback(ctx, "the language server found no symbol");
+                self.syntax_symbols(ctx, options)?
+            }
             Some(found) => (found, Vec::new()),
             None => self.syntax_symbols(ctx, options)?,
         };
@@ -374,7 +414,21 @@ impl CodeSymbols {
         let mut found = Vec::new();
         for symbol in symbols {
             let path = symbol.location.path.clone();
-            let Some(root) = options.roots.iter().find(|root| path.starts_with(root)) else {
+            // A server names canonical paths, so a root that reaches its files
+            // through a link is compared in both forms.
+            let Some(root) =
+                options
+                    .roots
+                    .iter()
+                    .zip(&options.canonical_roots)
+                    .find_map(|(root, canonical)| {
+                        if path.starts_with(root) {
+                            Some(root)
+                        } else {
+                            path.starts_with(canonical).then_some(canonical)
+                        }
+                    })
+            else {
                 continue;
             };
             let language = self.registry.detect_by_name(&path);

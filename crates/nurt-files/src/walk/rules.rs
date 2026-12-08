@@ -6,7 +6,7 @@
 // Responsibility:   Ignore file read in every directory.
 // Dependencies:     ignore, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::io::Read;
@@ -254,7 +254,9 @@ fn build_rules(root: &Path, source: &AbsPath, bytes: &[u8]) -> Option<Gitignore>
     for line in String::from_utf8_lossy(bytes).lines() {
         // Git skips a pattern it cannot parse and applies the remaining
         // ones, so the error of a single line is dropped here as well.
-        let _ = builder.add_line(Some(source.as_path().to_path_buf()), &nfc_text(line));
+        builder
+            .add_line(Some(source.as_path().to_path_buf()), &nfc_text(line))
+            .ok();
     }
     builder.build().ok().filter(|rules| !rules.is_empty())
 }

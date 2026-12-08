@@ -1,0 +1,8 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ shopt -s lithist
+bash-5.3$ for i in 1; do
+> echo $i
+> done
+bash-5.3$ history
+bash-5.3$ exit

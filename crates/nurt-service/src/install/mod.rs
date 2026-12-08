@@ -6,7 +6,7 @@
 // Responsibility:   Installation and removal of the service with the service manager of the operating system.
 // Dependencies:     detect, nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Installation and removal of the service with the service manager of the
@@ -30,6 +30,7 @@ mod macos;
 mod task_scheduler;
 #[cfg(test)]
 #[cfg(target_os = "linux")]
+#[path = "bus_test.rs"]
 mod test_bus;
 #[cfg(test)]
 mod test_host;
@@ -535,11 +536,11 @@ pub(crate) fn write_file(path: &Path, bytes: &[u8]) -> Result<(), Error> {
         .open(&temp)
         .and_then(|mut file| file.write_all(bytes));
     if let Err(error) = written {
-        let _ = fs::remove_file(&temp);
+        fs::remove_file(&temp).ok();
         return Err(io_error(&temp, &error));
     }
     fs::rename(&temp, path).map_err(|error| {
-        let _ = fs::remove_file(&temp);
+        fs::remove_file(&temp).ok();
         io_error(path, &error)
     })
 }

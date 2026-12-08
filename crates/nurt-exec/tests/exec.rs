@@ -6,7 +6,7 @@
 // Responsibility:   Execution of plans with mock commands on a virtual file system and a recording journal; `assert`, `verify` and `count` are the record stages of the crate.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_plan, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of plans with mock commands on a virtual file system and a
@@ -14,6 +14,7 @@
 //! of the crate.
 
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
@@ -238,7 +239,7 @@ impl EffectStage for Writer {
             .ok_or_else(|| Error::new(ErrorCode::Internal, "the plan has no targets"))?;
         let ops = targets
             .into_iter()
-            .map(|(path, etag, content)| FileOp::write(path, content).expect(Expect::Etag(etag)))
+            .map(|(path, etag, content)| FileOp::write(path, content).expecting(Expect::Etag(etag)))
             .collect();
         apply_ops(tx, ops)?;
         let effect = Record::new(RecordKind::Effect)

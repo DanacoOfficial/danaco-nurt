@@ -24,15 +24,200 @@ of the product and reproducing the content of this NOTICE file.
 This product includes third-party components distributed under their own
 licenses. The license of each component is recorded in its package metadata.
 
-The crate crates/nurt-pdf-extract contains the source of pdf-extract 0.12.1,
+The crate crates/third_party/nurt-pdf-extract contains the source of pdf-extract 0.12.1,
 https://github.com/jrmuizel/pdf-extract, Copyright (c) Jeff Muizelaar and the
 contributors of pdf-extract, distributed under the MIT license. The license
-text is in crates/nurt-pdf-extract/LICENSE-MIT. The source was changed to use
+text is in crates/third_party/nurt-pdf-extract/LICENSE-MIT. The source was changed to use
 lopdf 0.47 instead of lopdf 0.42.
 
-The directory crates/jaq-json holds a modified copy of the crate jaq-json 2.0.3,
+The directory crates/third_party/jaq-json holds a modified copy of the crate jaq-json 2.0.3,
 Copyright Michael Färber, distributed under the MIT license (the text is in
-crates/jaq-json/LICENSE; the changes are listed in crates/jaq-json/NOTICE).
+crates/third_party/jaq-json/LICENSE; the changes are listed in crates/third_party/jaq-json/NOTICE).
+
+The file crates/third_party/nurt-node-lib/lib/internal/deps/undici/undici.js is the bundle
+of undici shipped with Node.js v26.14.0 (the file deps/undici/undici.js of
+https://github.com/nodejs/node, tag v26.14.0, SHA-256
+cf59d63bd9815167f97176c4901fe6641c4754ed9d10fb7357facd8bf1e4dfe4), copied
+without changes. It provides fetch and WebSocket. undici is licensed as follows:
+
+  MIT License
+
+  Copyright (c) Matteo Collina and Undici contributors
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+The directory crates/third_party/nurt-node-lib/lib holds the JavaScript library of Node.js
+v26.14.0 (the directory lib/ of https://github.com/nodejs/node, tag v26.14.0),
+copied without changes of the files and of their license headers. The pinned
+version is in crates/third_party/nurt-node-lib/NODE_VERSION. Node.js is licensed for use as
+follows (the text below is the part of the file LICENSE of Node.js that covers
+Node.js itself; the externally maintained libraries under deps/ of Node.js are
+not part of this product, except undici, described in the next paragraph):
+
+  Copyright Node.js contributors. All rights reserved.
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to
+  deal in the Software without restriction, including without limitation the
+  rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+  sell copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+  IN THE SOFTWARE.
+
+This license applies to parts of Node.js originating from the
+https://github.com/joyent/node repository:
+
+  Copyright Joyent, Inc. and other Node contributors. All rights reserved.
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to
+  deal in the Software without restriction, including without limitation the
+  rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+  sell copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+  IN THE SOFTWARE.
+
+Six files of that directory originate from other projects and keep their
+license notices, which Node.js lists in its file LICENSE:
+
+- crates/third_party/nurt-node-lib/lib/punycode.js (Punycode.js, MIT license):
+
+  Copyright Mathias Bynens <https://mathiasbynens.be/>
+
+  Permission is hereby granted, free of charge, to any person obtaining
+  a copy of this software and associated documentation files (the
+  "Software"), to deal in the Software without restriction, including
+  without limitation the rights to use, copy, modify, merge, publish,
+  distribute, sublicense, and/or sell copies of the Software, and to
+  permit persons to whom the Software is furnished to do so, subject to
+  the following conditions:
+
+  The above copyright notice and this permission notice shall be
+  included in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+  EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+  NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+  LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+  OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+  WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+- crates/third_party/nurt-node-lib/lib/internal/freeze_intrinsics.js (adapted from
+  SES/Caja, Copyright (C) 2011 Google Inc. and Copyright (C) 2018 Agoric,
+  Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0).
+
+- crates/third_party/nurt-node-lib/lib/internal/fs/rimraf.js (rimraf, ISC license):
+
+  The ISC License
+
+  Copyright (c) Isaac Z. Schlueter and Contributors
+
+  Permission to use, copy, modify, and/or distribute this software for any
+  purpose with or without fee is hereby granted, provided that the above
+  copyright notice and this permission notice appear in all copies.
+
+  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
+  IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+- crates/third_party/nurt-node-lib/lib/internal/fs/cp (node-fs-extra, MIT license):
+
+  (The MIT License)
+
+  Copyright (c) 2011-2017 JP Richardson
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the 'Software'), to
+  deal in the Software without restriction, including without limitation the
+  rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+  sell copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+  IN THE SOFTWARE.
+
+- crates/third_party/nurt-node-lib/lib/internal/process/finalization.js (on-exit-leak-free,
+  MIT license, Copyright (c) 2021 Matteo Collina) and
+  crates/third_party/nurt-node-lib/lib/internal/streams/fast-utf8-stream.js (sonic-boom,
+  MIT license, Copyright (c) 2017 Matteo Collina), each under the terms:
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+The directory tests/corpus holds third-party data under their own licenses.
+The example commands in tests/corpus/agent-commands/tldr.jsonl come from the
+pages of tldr-pages, https://github.com/tldr-pages/tldr, Copyright (c) 2014 and
+later the tldr-pages team and contributors, distributed under the Creative
+Commons Attribution 4.0 International License (the text is in
+tests/corpus/licenses/tldr-pages-LICENSE.md); the placeholders of the pages are
+replaced by their content. The commands and scripts from Terminal-Bench,
+https://github.com/laude-institute/terminal-bench, are distributed under the
+Apache License 2.0 (tests/corpus/licenses/terminal-bench-LICENSE). The scripts
+below tests/corpus/scripts/external keep their license files and the origin
+recorded in tests/corpus/scripts/external/SOURCES.tsv.
 
 The Linux and macOS binaries link the library liblzma of XZ Utils 5.8.4
 statically (the crate liblzma-sys 0.4.9 with the feature "static" builds the

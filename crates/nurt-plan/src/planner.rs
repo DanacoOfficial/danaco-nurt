@@ -6,7 +6,7 @@
 // Responsibility:   Construction of a plan from a bound document.
 // Dependencies:     nurt_catalog, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Construction of a plan from a bound document.
@@ -361,6 +361,8 @@ fn violation_error(stages: &Stages<'_>, violation: Violation) -> Error {
     let list = &stages.list;
     let name = |index: usize| list.get(index).map_or("", |stage| stage.name.as_str());
     let span_of = |index: usize| list.get(index).and_then(|stage| stage.span);
+    let before = |end: usize| list.get(..end).unwrap_or_default();
+    let from = |start: usize| list.get(start..).unwrap_or_default();
     match violation {
         Violation::EffectInLet { stage } => one_effect(
             format!(
@@ -380,8 +382,8 @@ fn violation_error(stages: &Stages<'_>, violation: Violation) -> Error {
         ),
         Violation::SecondEffect { first, second } => {
             let next_steps = [
-                stages.text(&list[..second]),
-                stages.text(&[&list[..first], &list[second..]].concat()),
+                stages.text(before(second)),
+                stages.text(&[before(first), from(second)].concat()),
             ];
             one_effect(
                 format!(
@@ -401,7 +403,7 @@ fn violation_error(stages: &Stages<'_>, violation: Violation) -> Error {
                 AFTER_EFFECT.join(", ")
             ),
             span_of(stage),
-            stages.text(&list[..stage]).into_iter().collect(),
+            stages.text(before(stage)).into_iter().collect(),
         ),
         Violation::AfterVerify { verify, stage } => one_effect(
             format!(
@@ -410,7 +412,7 @@ fn violation_error(stages: &Stages<'_>, violation: Violation) -> Error {
                 name(verify)
             ),
             span_of(stage),
-            stages.text(&list[..stage]).into_iter().collect(),
+            stages.text(before(stage)).into_iter().collect(),
         ),
         Violation::Malformed { stage, message } => {
             malformed(message, span_of(stage).or(stages.span))
@@ -787,7 +789,9 @@ fn split_let(error: Error, statements: &[BoundStatement], position: usize) -> Er
     if error.code() != ErrorCode::OneEffect {
         return error;
     }
-    let steps: Option<Vec<String>> = statements[position..]
+    let steps: Option<Vec<String>> = statements
+        .get(position..)
+        .unwrap_or_default()
         .iter()
         .enumerate()
         .map(|(offset, statement)| match statement {

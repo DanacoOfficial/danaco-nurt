@@ -6,7 +6,7 @@
 // Responsibility:   Processes of the operating system.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Processes of the operating system.
@@ -44,6 +44,7 @@ pub(crate) mod procargs;
 #[cfg(any(target_os = "linux", all(test, unix)))]
 pub(crate) mod procfs;
 #[cfg(test)]
+#[path = "support_test.rs"]
 pub(crate) mod testing;
 #[cfg(test)]
 mod tests;

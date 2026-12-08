@@ -1,0 +1,10 @@
+printf 'a\tb\\n\n'
+printf '%s\n' 'a\tb'
+printf '%b\n' 'a\tb\\n'
+printf '\101\x42C\n'
+printf '%%\n'
+printf '%5%|\n'
+printf 'no newline'
+echo
+printf '%q\n' 'a b' "it's" '$x' ''
+printf '%q %q\n' abc 'a"b'

@@ -7,6 +7,13 @@ since: 0.1.6
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/iis.site.md -->
+<!-- Responsibility:   Documents iis.site.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # iis.site
 
@@ -24,7 +31,7 @@ iis.site <action> <name> [name: value]...
 
 `remove` usuwa element witryny wraz z jej aplikacjami i powiązaniami. Katalogi witryny pozostają na dysku.
 
-Zmiana jest zmianą celu `iis:site:<name>`. Plik przechodzi przez dziennik: `undo` go przywraca, a IIS wczytuje go ponownie. Polecenie wymaga prawa zapisu pliku; `privilege: elevated` uruchamia je jako administrator. Bez `config` polecenie wymaga systemu Windows.
+Zmiana jest zmianą celu `iis:site:<name>`. Plik przechodzi przez kosz: `undo` go przywraca, a IIS wczytuje go ponownie. Polecenie wymaga prawa zapisu pliku; `privilege: elevated` uruchamia je jako administrator. Bez `config` polecenie wymaga systemu Windows.
 
 ## Parametry {#parameters}
 
@@ -56,7 +63,7 @@ Zmiana jest zmianą celu `iis:site:<name>`. Plik przechodzi przez dziennik: `und
 | Skutek | `local` |
 | Odwracalność | `reversible_if_preserved` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | `undo` przywraca plik konfiguracji z dziennika. Katalogi usuniętej witryny pozostają na dysku. |
+| Warunki odwracalności | `undo` przywraca plik konfiguracji z kosza. Katalogi usuniętej witryny pozostają na dysku. |
 
 ## Przykłady {#examples}
 
@@ -98,3 +105,7 @@ iis.site remove "shop"
 ## Powiązane {#related}
 
 `iis.list` pokazuje wynik, `iis.binding` dodaje powiązania, `iis.app` dodaje aplikacje, `iis.pool` tworzy pule, `iis.state` uruchamia i zatrzymuje.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -6,7 +6,7 @@
 // Responsibility:   Reading rows as a lazy stream.
 // Dependencies:     nurt_contracts, rusqlite
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading rows as a lazy stream.
@@ -72,7 +72,7 @@ fn produce(database: &Database, request: &SqlRequest, sender: &SyncSender<Result
     };
     if let Err(error) = database.run(request, &mut sink) {
         // The consumer may already be gone; the error then has no reader.
-        let _ = sender.send(Err(error));
+        sender.send(Err(error)).ok();
     }
 }
 

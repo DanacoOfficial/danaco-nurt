@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.data.facts
+// Module:           website/src/data/facts.ts
 // Responsibility:   The numbers the site quotes: counted from the repository at build time or measured in a recorded run, each with a short label (for a measurement the version, the platform and the date). Pages use the Fact component, so that a number is written in one place only.
 // Dependencies:     node:fs, website.config.site
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -84,7 +87,7 @@ export const facts: Record<FactId, Fact> = {
     href: '/docs/guide/',
   },
   optionalGroups: {
-    value: '19',
+    value: '21',
     kind: 'stated',
     label: { en: 'optional command groups', pl: 'opcjonalnych grup poleceń' },
     source: { en: 'documentation index, docs/site/index.md', pl: 'indeks dokumentacji, docs/site/index.md' },
@@ -105,24 +108,24 @@ export const facts: Record<FactId, Fact> = {
     href: '/docs/specification/',
   },
   tests: {
-    value: format(20102),
+    value: format(19274),
     kind: 'measured',
     label: { en: 'tests passed in the workspace run', pl: 'testów zaliczonych w przebiegu przestrzeni roboczej' },
-    source: { en: 'version 0.1.7, Linux, 4 December 2026', pl: 'wersja 0.1.7, Linux, 4 grudnia 2026' },
+    source: { en: 'version 0.1.8, Linux, 6 December 2026', pl: 'wersja 0.1.8, Linux, 6 grudnia 2026' },
     href: '/quality/testing/',
   },
   gitComparisons: {
-    value: '775',
+    value: '778',
     kind: 'measured',
     label: { en: 'comparisons with git agree', pl: 'porównań z gitem zgodnych' },
-    source: { en: 'nurt-git-difftest, version 0.1.7', pl: 'nurt-git-difftest, wersja 0.1.7' },
+    source: { en: 'nurt-git-difftest, version 0.1.8', pl: 'nurt-git-difftest, wersja 0.1.8' },
     href: '/quality/conformance/',
   },
   scenarios: {
-    value: '19',
+    value: '18',
     kind: 'measured',
     label: { en: 'end-to-end scenarios passed on a clean system', pl: 'scenariuszy end-to-end zaliczonych na czystym systemie' },
-    source: { en: 'release archives, version 0.1.7, Debian 13', pl: 'archiwa wydania, wersja 0.1.7, Debian 13' },
+    source: { en: 'release archives, version 0.1.8, Debian 13', pl: 'archiwa wydania, wersja 0.1.8, Debian 13' },
     href: '/quality/testing/',
   },
   platforms: {
@@ -168,3 +171,7 @@ export const facts: Record<FactId, Fact> = {
     href: '/project/license/',
   },
 };
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -6,7 +6,7 @@
 // Responsibility:   Invocation of native programs from a pipeline.
 // Dependencies:     std::process
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native programs.
@@ -67,7 +67,9 @@ impl NetInstance for NativeBytes {
         _cx: &mut dyn CallContext,
     ) -> Result<Option<Value>, RuntimeError> {
         Ok(match name.to_ascii_lowercase().as_str() {
-            "length" | "count" => Some(Value::Int32(self.data.len() as i32)),
+            "length" | "count" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                self.data.len(),
+            ))),
             _ => None,
         })
     }
@@ -287,13 +289,13 @@ impl NativeStage {
         if with_input && let Some(mut stdin) = child.stdin.take() {
             let data = std::mem::take(&mut self.input);
             std::thread::spawn(move || {
-                let _ = stdin.write_all(&data);
+                stdin.write_all(&data).ok();
             });
         }
         let stderr_reader = child.stderr.take().map(|mut stderr| {
             std::thread::spawn(move || {
                 let mut collected = Vec::new();
-                let _ = stderr.read_to_end(&mut collected);
+                stderr.read_to_end(&mut collected).ok();
                 collected
             })
         });
@@ -304,7 +306,7 @@ impl NativeStage {
             let mut reader = BufReader::new(stdout);
             if self.raw_output {
                 let mut data = Vec::new();
-                let _ = reader.read_to_end(&mut data);
+                reader.read_to_end(&mut data).ok();
                 if let Err(flow) = out.emit(ip, NativeBytes::value(data)) {
                     stopped = Some(flow);
                 }
@@ -331,7 +333,7 @@ impl NativeStage {
         if stopped.is_some()
             && let Some(child) = self.child.as_mut()
         {
-            let _ = child.kill();
+            child.kill().ok();
         }
         let status = match self.child.as_mut() {
             Some(child) => child.wait().ok(),
@@ -410,7 +412,7 @@ impl StageRun for NativeStage {
 
     fn abort(&mut self, _ip: &mut Interp) {
         if let Some(child) = self.child.as_mut() {
-            let _ = child.kill();
+            child.kill().ok();
         }
     }
 

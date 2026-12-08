@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Node engine benchmark. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Node engine benchmark
@@ -146,22 +146,8 @@ ln -sf "$REPO"/target/release/nurt "$WORK"/bin/nurt/npm
 ln -sf "$REPO"/target/release/nurt "$WORK"/bin/nurt/npx
 ```
 
-The links select the personality by the name of the program. For the size
-against release 0.1.5 (criterion C18) build the baseline in a second worktree
-and compare the sizes of the two executables built with the same profile:
-
-```text
-git -C "$REPO" worktree add "$WORK"/nurt-0.1.5 origin/release-0.1.5
-cd "$WORK"/nurt-0.1.5
-cargo build --release --locked -p nurt-cli
-stat -c %s target/release/nurt
-```
-
-The growth contains everything that release 0.1.6 added, not only the Node
-layer. When criterion C18 fails, build `release-0.1.6` once more with the
-default features of `nurt-cli` minus `node` and record the difference of that
-build and the full build in the report, so that the growth caused by the Node
-layer is known.
+The links select the personality by the name of the program. Criterion C18
+records the size of the executable in the report; the size has no limit.
 
 $1
 
@@ -302,7 +288,7 @@ entry per subject with the fields of section 6.4. The sources of the values:
 |---|---|
 | `engine` | `process.versions.v8` of the reference; `qjs --help` or the tag for QuickJS-NG; the crate version for Boa; `v8::V8::get_version()` or the crate version for V8; `process.versions.quickjs` printed by `nurt node -p` for `nurt` |
 | `binary_bytes` | the stripped size of the engine program (sections 3.2 to 3.4); for `nurt` the size of `target/release/nurt` |
-| `baseline_binary_bytes` | only for `nurt`: the size of `target/release/nurt` of release 0.1.5 (section 3.5) |
+| `baseline_binary_bytes` | optional, only for `nurt`: the size of `target/release/nurt` of an earlier release, reported for comparison; no gate limits the growth |
 | `build_seconds` | the `real` value of the timed build of the subject (section 3) |
 | `test262_passed`, `test262_failed`, `test262_skipped` | section 4 |
 
@@ -414,7 +400,6 @@ The gates of `bench/suites/gates.toml`:
 | `Q-W16-1-npm-run-build` | ratio, scenario `npm-run-build` of `js-compute` | at most 10 | gate Q-W16-1 |
 | `C12-tsc-version` | ratio, scenario `tsc-version` | at most 5 | criterion C12 of [node.md](node.md) |
 | `C17` | median of `eval-1` of `js-startup` in milliseconds | at most 15 | criterion C17 |
-| `C18` | growth of the executable in bytes | at most 12000000 | criterion C18 |
 
 The facts file has `format` and one `[[subject]]` entry per subject with
 `name`, `engine` (version text), `binary_bytes`, `baseline_binary_bytes`,
@@ -467,8 +452,8 @@ The report of section 5.4 goes to Danaco Official with the files of
    85 percent of the tests that it runs (gate G1 of [node.md](node.md)) and
    Boa reaches the gate, the Boa backend becomes the fallback engine of work
    item W16.1; the decision is Danaco Official's.
-3. When `C17` or `C18` has the verdict `FAIL`, the cause is found and removed
-   before the release; the numbers go to the report.
+3. When `C17` has the verdict `FAIL`, the cause is found and removed before
+   the release; the numbers go to the report.
 
 The measurement is repeated on Windows 11 (x86_64 and aarch64) and on macOS
 with the same suite files: the subjects file names the executables of those

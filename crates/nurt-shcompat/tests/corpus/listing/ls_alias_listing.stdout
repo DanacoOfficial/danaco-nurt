@@ -1,0 +1,8 @@
+alias a='echo 1'
+alias b='it'\''s'
+alias c='"q"'
+alias a='echo 1'
+alias b='it'\''s'
+alias c='"q"'
+alias a='echo 1'
+rc=1

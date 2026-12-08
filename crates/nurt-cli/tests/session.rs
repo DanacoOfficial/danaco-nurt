@@ -6,7 +6,7 @@
 // Responsibility:   Invocations of the command line on an engine with a front end of recorded trees and virtual components.
 // Dependencies:     nurt_contracts, nurt_core, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Invocations of the command line on an engine with a front end of recorded
@@ -337,7 +337,7 @@ fn catalog_lists_the_groups_and_help_topics_report_the_missing_components() {
 fn doctor_lists_the_checks_of_the_installation() {
     let outcome = call(&["doctor"]);
     assert_eq!(outcome.code, 0);
-    for name in ["version", "state directory", "journal"] {
+    for name in ["version", "state directory", "trash"] {
         assert!(outcome.out.contains(name), "{name}");
     }
     for name in nurt_cli::args::SUBCOMMANDS {
@@ -943,7 +943,7 @@ fn doctor_lists_the_features_of_the_build() {
         ("lsp", cfg!(feature = "lsp")),
         ("migrate", cfg!(feature = "migrate")),
         ("service", cfg!(feature = "service")),
-        ("journal", cfg!(feature = "journal")),
+        ("trash", cfg!(feature = "trash")),
     ] {
         assert_eq!(row.contains(feature), linked, "{feature}: {row}");
     }
@@ -1007,7 +1007,7 @@ fn editor_lines_are_created_for_an_engine_catalog() {
     let temp = tempfile::tempdir().unwrap();
     let engine = source(&temp).open().unwrap();
     let vocabulary = Vocabulary::from_engine(&engine);
-    let _ = EditorLines::without_history(&vocabulary);
+    _ = EditorLines::without_history(&vocabulary);
     assert!(EditorLines::new(&vocabulary, temp.path().join("history.txt")).is_ok());
 }
 

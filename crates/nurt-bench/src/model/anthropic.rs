@@ -6,7 +6,7 @@
 // Responsibility:   Adapter of the Anthropic Messages API.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Adapter of the Anthropic Messages API.
@@ -127,8 +127,14 @@ pub(crate) fn decode(body: &Value) -> std::result::Result<ChatResponse, String> 
         text,
         tool_calls,
         usage: Usage {
-            input: body["usage"]["input_tokens"].as_u64().unwrap_or_default(),
-            output: body["usage"]["output_tokens"].as_u64().unwrap_or_default(),
+            input: body
+                .pointer("/usage/input_tokens")
+                .and_then(serde_json::Value::as_u64)
+                .unwrap_or_default(),
+            output: body
+                .pointer("/usage/output_tokens")
+                .and_then(serde_json::Value::as_u64)
+                .unwrap_or_default(),
         },
         stop,
     })
@@ -150,7 +156,9 @@ impl ModelClient for AnthropicClient {
             "messages": [{"role": "user", "content": text}],
         });
         let response = self.http.post(&url, &self.headers(), &body)?;
-        Ok(response["input_tokens"].as_u64())
+        Ok(response
+            .get("input_tokens")
+            .and_then(serde_json::Value::as_u64))
     }
 
     fn set_time_limit(&mut self, remaining: std::time::Duration) {

@@ -3,10 +3,10 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           integrations/examples/swe-agent/README.md -->
-<!-- Responsibility:   Documents SWE-agent. -->
+<!-- Responsibility:   Example tool bundle that gives SWE-agent the `nurt` command. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # SWE-agent

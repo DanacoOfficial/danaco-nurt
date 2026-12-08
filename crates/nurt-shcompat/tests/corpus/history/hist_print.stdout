@@ -1,0 +1,10 @@
+one two
+echo one two
+echo 1 two
+hello
+st=0
+st=1
+    1  echo one two
+    2  echo st=$?
+    3  echo st=$?
+    4  history

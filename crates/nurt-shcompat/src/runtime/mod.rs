@@ -4,9 +4,9 @@
 //
 // Module:           nurt-shcompat::runtime
 // Responsibility:   The part of the interpreter that runs commands: processes, builtins and the entry point.
-// Dependencies:     builtins, entry, exec, jobs, shell, sys, testexpr
+// Dependencies:     builtins, completion, entry, exec, history, jobs, shell, sys, testexpr
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The part of the interpreter that runs commands: processes, builtins and the
@@ -15,10 +15,13 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub(crate) mod builtins;
+pub(crate) mod completion;
 pub(crate) mod entry;
 pub(crate) mod exec;
+pub(crate) mod history;
 pub(crate) mod interactive;
 pub(crate) mod jobs;
+pub(crate) mod readline;
 pub(crate) mod shell;
 pub(crate) mod sys;
 pub(crate) mod testexpr;

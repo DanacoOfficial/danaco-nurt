@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the navigation and diagnostics stages of the code group.
 // Dependencies:     nurt_contracts, u14_support
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the navigation and diagnostics stages of the code group:
@@ -21,7 +21,7 @@
 // The fixtures and the shared test doubles fail the test on a setup error
 // by unwrapping or panicking; clippy exempts only `#[test]` functions.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 mod u14_support;
 
 use std::path::{Path, PathBuf};
@@ -743,6 +743,47 @@ fn definition_replaces_an_empty_server_answer_by_syntax_analysis() {
         fallback_details(&ctx),
         vec!["the language server found no definition".to_owned()]
     );
+}
+
+#[test]
+fn a_column_beyond_the_end_of_the_line_is_a_range_error() {
+    let project = Project::new();
+    let script = Script {
+        definition: Ok(Vec::new()),
+        ..Script::unavailable()
+    }
+    .shared();
+    let stage = CodeDefinition::new(Some(script.clone()));
+    // Line 5 of `main.py` is `    return scale(5)`, 19 characters.
+    for column in [0, 21, 500] {
+        let error = failure(run(
+            &stage,
+            &definition_args(
+                &project,
+                "main.py",
+                &[("line", Value::Int(5)), ("column", Value::Int(column))],
+            ),
+            &plain_context(),
+        ));
+        assert_eq!(error.code(), ErrorCode::InvalidValue, "column {column}");
+        if column > 0 {
+            assert!(error.message.contains("19 characters"), "{}", error.message);
+        }
+    }
+    assert!(script.asked_at.lock().unwrap().is_empty());
+    // The position after the last character is valid, as a cursor takes it.
+    let ctx = plain_context();
+    run(
+        &stage,
+        &definition_args(
+            &project,
+            "main.py",
+            &[("line", Value::Int(5)), ("column", Value::Int(20))],
+        ),
+        &ctx,
+    )
+    .unwrap();
+    assert_eq!(script.asked_at.lock().unwrap().len(), 1);
 }
 
 #[test]

@@ -7,6 +7,13 @@ since: 0.1.1
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/next.md -->
+<!-- Responsibility:   Documents next.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # next
 
@@ -30,7 +37,7 @@ części, gdy ten wiersz kończy się w drugiej połowie części, a w przeciwny
 między dwoma znakami; kończy się wierszem podsumowania:
 
 ```text
-[466 of 1025 chars, 12 of 26 lines; next part: next, the rest: next all]
+[466 of 1025 chars, 12 of 26 lines; more: next, the rest: next all]
 ```
 
 `next` podaje następną część tego tekstu albo całą resztę, gdy reszta ma do
@@ -127,7 +134,7 @@ Kontynuacja należy do sesji, która ją utworzyła: inna sesja otrzymuje
 zachowywany; odpowiedź nie ma `continuation`, a uwaga wyjaśnia powód.
 
 `next` jest poleceniem odczytu: niczego nie zmienia, nie zapisuje wpisu
-dziennika i nie kosztuje skutku w `E_ONE_EFFECT`. Odpowiedź zawiera własne
+kosza i nie kosztuje skutku w `E_ONE_EFFECT`. Odpowiedź zawiera własne
 `continuation` z tym samym `id`, dopóki coś pozostaje; ostatnia część ma
 `remaining: 0` i nie ma wskazówki. Czas życia i miejsce zachowanych wyników
 ustalają `continuation.max_age` (1 godzina), `continuation.max_count` (50) i
@@ -193,3 +200,7 @@ next all |> count
 ## Powiązane {#related}
 
 `run`, `search`, `find`, `list`, `logs`, `help skill: "large-results"`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

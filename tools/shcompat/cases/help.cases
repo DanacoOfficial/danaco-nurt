@@ -1,0 +1,153 @@
+=== help_one_topic
+help cd
+echo st=$?
+help echo
+help ':'
+help '['
+help true
+=== help_prefix
+help sh
+help ec
+=== help_glob
+help 'e*'  | head -20
+help -d 'e*'
+help -s 'e*'
+help -d '?c*'
+help -s '[ab]*'
+=== help_many_dsm
+help -d cd pwd
+help -s cd pwd
+help -m cd pwd | head -30
+=== help_d_s_m_single
+help -d cd
+help -s cd
+help -m cd
+help -ds cd
+help -dm cd
+help -sm cd
+help -ms cd
+=== help_no_args
+help
+echo st=$?
+=== help_no_args_flags
+help -d | head -5
+help -s | head -5
+help -m | head -5
+=== help_no_match
+help nosuch
+echo st=$?
+help nosuch cd
+echo st=$?
+help -d nosuch
+echo st=$?
+help -s 'nosuch*'
+echo st=$?
+=== help_invalid_option
+help -z
+echo st=$?
+help -dz cd
+echo st=$?
+=== help_dashdash
+help -- cd
+help -- -d
+echo st=$?
+=== help_keywords
+help if
+help '[['
+help '(('
+help for
+help 'for (('
+help '{'
+help '%'
+help '!'
+help while
+help function
+=== help_help
+help help
+help -d help
+=== help_compound_topics
+help -d '((' '[[' '{' '%' '.' ':' '!'
+help -s '((' '[[' '{' '%' '.' ':' '!'
+=== help_empty_pattern
+help '' | wc -l
+help -d '' | wc -l
+help -s '' | head -5
+=== help_variables_topic
+help variables | head -12
+help -d variables
+=== help_all_synopses
+help -s '*' | wc -l
+help -s '*' | head -20
+help -d '*' | tail -5
+=== builtin_help_option
+cd --help; echo st=$?
+pwd --help | head -2; echo st=$?
+echo --help; echo st=$?
+printf --help | head -2; echo st=$?
+true --help; echo st=$?
+false --help; echo st=$?
+: --help; echo st=$?
+test --help; echo st=$?
+[ --help ]; echo st=$?
+export --help | head -1; echo st=$?
+exit --help | head -1; echo st=$?
+=== builtin_help_with_builtin_prefix
+builtin cd --help | head -1
+builtin echo --help
+command pwd --help | head -1
+=== builtin_help_second_argument
+cd x --help 2>&1 | head -2
+echo st=$?
+pwd -L --help 2>&1 | head -2
+=== builtin_help_disabled_and_functions
+f() { echo "in f: $1"; }
+f --help
+enable -n cd
+type cd
+=== builtin_help_declare_family
+declare --help | head -1
+typeset --help | head -1
+local --help | head -1
+readonly --help | head -1
+=== builtin_help_job_control
+jobs --help | head -1
+fg --help | head -1
+bg --help | head -1
+wait --help | head -1
+kill --help | head -1
+disown --help | head -1
+suspend --help | head -1
+=== builtin_help_misc
+source --help | head -1
+. --help | head -1
+eval --help | head -1
+exec --help | head -1
+trap --help | head -1
+umask --help | head -1
+ulimit --help | head -1
+hash --help | head -1
+type --help | head -1
+alias --help | head -1
+unalias --help | head -1
+set --help | head -1
+shopt --help | head -1
+getopts --help | head -1
+read --help | head -1
+mapfile --help | head -1
+readarray --help | head -1
+=== builtin_help_new_builtins
+history --help | head -1
+fc --help | head -1
+bind --help | head -1
+complete --help | head -1
+compgen --help | head -1
+compopt --help | head -1
+caller --help | head -1
+help --help | head -1
+logout --help | head -1
+times --help | head -1
+let --help | head -1
+enable --help | head -1
+dirs --help | head -1
+pushd --help | head -1
+popd --help | head -1

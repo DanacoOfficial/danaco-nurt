@@ -6,7 +6,7 @@
 // Responsibility:   Keeping the previous content of files before a run.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Keeping the previous content of files before a run: declared targets of
@@ -57,7 +57,7 @@ pub(super) struct Kept {
     pub(super) index: u32,
     /// How the journal kept the content.
     pub(super) mode: PreserveMode,
-    /// Bytes held by the journal.
+    /// Bytes held by the log.
     pub(super) bytes: u64,
     /// Content hash before the run, `sha256:…`.
     pub(super) hash_before: Option<String>,
@@ -213,7 +213,7 @@ impl Keeper<'_> {
                 return Ok(());
             }
             let take = usize::try_from(room).unwrap_or(usize::MAX).min(batch.len());
-            self.declare(&batch[..take])?;
+            self.declare(batch.get(..take).unwrap_or(batch))?;
             room = room.saturating_sub(u64::try_from(take).unwrap_or(u64::MAX));
             if take < batch.len() {
                 self.preimage.shortfall = Some(Shortfall::Limit);

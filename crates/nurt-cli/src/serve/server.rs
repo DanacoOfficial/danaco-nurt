@@ -6,7 +6,7 @@
 // Responsibility:   Connection of the server: reading, dispatch, execution and writing.
 // Dependencies:     nurt_contracts, nurt_core, nurt_ffi, nurt_testkit, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connection of the server: reading, dispatch, execution and writing.
@@ -574,7 +574,7 @@ impl<'scope, 'env> Connection<'scope, 'env> {
             }
             if let Some(id) = id {
                 // The receiver is gone only when the output of the server failed.
-                let _ = sender.send(protocol::reply(id, outcome));
+                sender.send(protocol::reply(id, outcome)).ok();
             }
         }));
     }
@@ -588,7 +588,7 @@ impl<'scope, 'env> Connection<'scope, 'env> {
         }
         for worker in self.workers.drain(..) {
             // The thread of a request catches the panics of the engine.
-            let _ = worker.join();
+            worker.join().ok();
         }
         if let End::Shutdown(Some(id)) = end {
             self.send(protocol::result_message(id.clone(), Value::Null));
@@ -603,7 +603,7 @@ impl<'scope, 'env> Connection<'scope, 'env> {
 
     fn send(&self, message: Value) {
         // The receiver is gone only when the output of the server failed.
-        let _ = self.sender.send(message);
+        self.sender.send(message).ok();
     }
 
     fn lock(&self) -> MutexGuard<'env, Inflight> {

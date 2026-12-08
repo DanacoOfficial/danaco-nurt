@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/git.worktree.md -->
+<!-- Responsibility:   Documents git.worktree.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.worktree
 
@@ -23,7 +30,7 @@ pusty.
 Rejestracja jest zapisywana w `.git/worktrees/<name>/` z plikami `HEAD`,
 `ORIG_HEAD`, `commondir`, `gitdir`, `index` i `logs/HEAD`, tak jak zapisuje je
 `git worktree add`, a nowy katalog otrzymuje plik `.git` wskazujący na
-rejestrację. Dzienniki odwołań `HEAD` i nowej gałęzi są zapisywane zgodnie z
+rejestrację. Kosze odwołań `HEAD` i nowej gałęzi są zapisywane zgodnie z
 `core.logAllRefUpdates`, a przy wartości `false` nie są zapisywane. `<name>` to
 ostatni składnik `path`; gdy nazwa jest zajęta, dopisywana jest najmniejsza
 liczba, która czyni ją unikalną (`wt`, `wt1`, `wt2`).
@@ -37,7 +44,7 @@ wyewidencjonowuje tę gałąź, a każda inna wartość `start_point` jest
 wyewidencjonowywana w stanie odłączonym: `HEAD` zawiera rewizję, a rekord ma
 `detached: true`. Istniejąca gałąź jest wyewidencjonowywana i nie może być
 wyewidencjonowana w innym drzewie roboczym. Brakująca gałąź jest tworzona na
-`start_point` albo na `HEAD`, z komunikatem dziennika
+`start_point` albo na `HEAD`, z komunikatem kosza
 `branch: Created from <start_point>`. Pliki rewizji są zapisywane w nowym
 katalogu i odnotowywane w jego indeksie. Sterowniki filtrów zawartości nie są
 uruchamiane.
@@ -79,7 +86,7 @@ nie blokują usunięcia. Gałąź nie jest usuwana.
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Remove przenosi katalog drzewa roboczego do dziennika przed wyrejestrowaniem go. |
+| Warunki odwracalności | Remove przenosi katalog drzewa roboczego do kosza przed wyrejestrowaniem go. |
 
 | Akcja | Skutek | Odwracalność | Uwaga |
 |---|---|---|---|
@@ -130,3 +137,7 @@ git.worktree "/home/user/repo" action: remove path: "/home/user/repo-hotfix" for
 ## Powiązane {#related}
 
 `git.switch`, `git.branch`, `git.checkpoint`, `undo`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -6,7 +6,7 @@
 // Responsibility:   `head`, `tail` and `grep` after a program as the parameters `head`, `tail` and `filter` of `run`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `head`, `tail` and `grep` after a program as the parameters `head`,

@@ -7,6 +7,13 @@ since: 0.1.6
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/iis.binding.md -->
+<!-- Responsibility:   Documents iis.binding.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # iis.binding
 
@@ -24,7 +31,7 @@ Powiązanie to trójka `address:port:host` protokołu, tak jak zapisuje ją IIS:
 
 Powiązanie `https` wskazuje certyfikat w magazynie hosta; to polecenie nie wiąże certyfikatu.
 
-Zmiana jest zmianą celu `iis:binding:<site>/<protocol>/<address:port:host>`. Plik przechodzi przez dziennik, a `undo` go przywraca. Bez `config` polecenie wymaga systemu Windows.
+Zmiana jest zmianą celu `iis:binding:<site>/<protocol>/<address:port:host>`. Plik przechodzi przez kosz, a `undo` go przywraca. Bez `config` polecenie wymaga systemu Windows.
 
 ## Parametry {#parameters}
 
@@ -52,7 +59,7 @@ Zmiana jest zmianą celu `iis:binding:<site>/<protocol>/<address:port:host>`. Pl
 | Skutek | `local` |
 | Odwracalność | `reversible_if_preserved` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | `undo` przywraca plik konfiguracji z dziennika. |
+| Warunki odwracalności | `undo` przywraca plik konfiguracji z kosza. |
 
 ## Przykłady {#examples}
 
@@ -87,3 +94,7 @@ iis.binding remove "shop" port: 80 host: "www.shop.example.com"
 ## Powiązane {#related}
 
 `iis.site` tworzy witrynę z jej pierwszym powiązaniem, `iis.list kind: binding` wylistowuje powiązania.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -6,7 +6,7 @@
 // Responsibility:   Cmdlets of the language core: pipeline, streams, variables, locations.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cmdlets that belong to the language itself.
@@ -240,16 +240,21 @@ impl ForEachObject {
         let mut begin_blocks = begin;
         let mut end_blocks = end;
         let listed = &self.blocks;
-        if begin_blocks.is_empty() && end_blocks.is_empty() && listed.len() >= 2 {
-            begin_blocks.push(listed[0].clone());
-            if listed.len() == 2 {
-                process.push(listed[1].clone());
-            } else {
-                process.extend(listed[1..listed.len() - 1].iter().cloned());
-                end_blocks.push(listed[listed.len() - 1].clone());
+        match listed.as_slice() {
+            [first, middle @ ..]
+                if begin_blocks.is_empty() && end_blocks.is_empty() && !middle.is_empty() =>
+            {
+                begin_blocks.push(first.clone());
+                match middle {
+                    [] => {}
+                    [only] => process.push(only.clone()),
+                    [inner @ .., last] => {
+                        process.extend(inner.iter().cloned());
+                        end_blocks.push(last.clone());
+                    }
+                }
             }
-        } else {
-            process.extend(listed.iter().cloned());
+            _ => process.extend(listed.iter().cloned()),
         }
         (begin_blocks, process, end_blocks)
     }
@@ -334,7 +339,9 @@ impl CmdletInstance for ForEachObject {
                 ));
             };
             let throttle = match cx.bound().get("ThrottleLimit").cloned() {
-                Some(value) => crate::convert::int_of(&value).unwrap_or(5) as usize,
+                Some(value) => num_traits::AsPrimitive::<usize>::as_(
+                    crate::convert::int_of(&value).unwrap_or(5),
+                ),
                 None => 5,
             };
             let items = std::mem::take(&mut self.parallel_items);
@@ -586,7 +593,7 @@ fn write_progress_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         cx.bound()
             .get(name)
             .and_then(crate::convert::int_of)
-            .map_or(default, |n| n as i32)
+            .map_or(default, num_traits::AsPrimitive::<i32>::as_)
     };
     let record = ProgressRecord {
         activity_id: int(cx, "Id", 0),
@@ -635,7 +642,7 @@ fn out_string_finish(cx: &mut dyn CmdletContext, items: Vec<Value>) -> Result<()
         .bound()
         .get("Width")
         .and_then(crate::convert::int_of)
-        .map(|n| n as usize);
+        .map(num_traits::AsPrimitive::<usize>::as_);
     let stream = flag(cx, "Stream");
     let no_newline = flag(cx, "NoNewline");
     let ip = interp_of(cx)?;
@@ -690,7 +697,7 @@ fn column_from_spec(cx: &mut dyn CmdletContext, spec: &Value) -> Column {
             let width = table
                 .get_str("Width")
                 .and_then(|v| crate::convert::int_of(&v))
-                .map(|n| n as usize);
+                .map(num_traits::AsPrimitive::<usize>::as_);
             let right = text(cx, "Alignment").map(|a| a.eq_ignore_ascii_case("right"));
             Column {
                 header,
@@ -735,7 +742,7 @@ fn format_options(cx: &mut dyn CmdletContext, kind: ViewKind) -> FormatOptions {
             .bound()
             .get("Column")
             .and_then(crate::convert::int_of)
-            .map(|n| n as usize),
+            .map(num_traits::AsPrimitive::<usize>::as_),
     }
 }
 

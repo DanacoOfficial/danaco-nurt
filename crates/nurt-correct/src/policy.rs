@@ -6,7 +6,7 @@
 // Responsibility:   Policy that decides whether a correction is applied.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Policy that decides whether a correction is applied.
@@ -507,7 +507,7 @@ fn strip_current(path: &str) -> &str {
 
 fn has_drive(path: &str) -> bool {
     let bytes = path.as_bytes();
-    bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
+    matches!(bytes, [letter, b':', ..] if letter.is_ascii_alphabetic())
 }
 
 fn is_absolute(path: &str) -> bool {
@@ -564,9 +564,20 @@ impl SurfaceFacts {
         let renames = command_renames(input.corrections);
         let mut facts = Self::default();
         for pipeline in surface_pipelines(&document.program.statements) {
-            let names = surface_stages(pipeline)
-                .map(|stage| rename(&renames, &stage.name))
-                .collect();
+            let mut names: Vec<String> = Vec::new();
+            for stage in surface_stages(pipeline) {
+                let name = rename(&renames, &stage.name);
+                // The binder moves a `run` that reads the output of the
+                // previous `run` into the pipe of that `run`, so both are
+                // one changing stage.
+                if name == "run"
+                    && names.last().is_some_and(|last| last == "run")
+                    && is_pipe_link(stage)
+                {
+                    continue;
+                }
+                names.push(name);
+            }
             facts.pipelines.push(names);
             facts.walk_pipeline(pipeline);
         }
@@ -610,7 +621,7 @@ impl SurfaceFacts {
     /// makes the conversion exact.
     fn add_number(&mut self, value: f64) {
         if value.fract() == 0.0 && value.abs() < I64_LIMIT {
-            self.ints.push(value as i64);
+            self.ints.push(num_traits::AsPrimitive::<i64>::as_(value));
         }
     }
 
@@ -645,7 +656,12 @@ const I64_LIMIT: f64 = 9_223_372_036_854_775_808.0;
 fn surface_pipelines(statements: &[Statement]) -> Vec<&Pipeline> {
     let mut found = Vec::new();
     match verified_script_head(statements) {
-        Some(head) => collect_surface(&statements[head..statements.len() - 1], &mut found),
+        Some(head) => collect_surface(
+            statements
+                .get(head..statements.len().saturating_sub(1))
+                .unwrap_or_default(),
+            &mut found,
+        ),
         None => collect_surface(statements, &mut found),
     }
     found
@@ -711,6 +727,15 @@ fn rename(renames: &HashMap<String, String>, name: &str) -> String {
         .get(&fold(name))
         .cloned()
         .unwrap_or_else(|| name.to_owned())
+}
+
+/// Whether `stage` gives `input: stdin`, so that after a `run` it is the next
+/// program of a pipe.
+fn is_pipe_link(stage: &Stage) -> bool {
+    stage.args.iter().any(|arg| {
+        arg.name.as_deref() == Some("input")
+            && matches!(&arg.value, Expr::Ident { v, .. } | Expr::Text { v, .. } if v == "stdin")
+    })
 }
 
 /// Statement index of a value and whether it belongs to the head stage of

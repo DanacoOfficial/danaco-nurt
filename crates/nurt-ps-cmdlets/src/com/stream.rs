@@ -6,7 +6,7 @@
 // Responsibility:   The TextStream object of Scripting.FileSystemObject.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `TextStream` object of `Scripting.FileSystemObject`.
@@ -114,7 +114,7 @@ impl Drop for TextStream {
     fn drop(&mut self) {
         let mut state = self.state.lock();
         if !state.closed && state.mode == Mode::Write {
-            let _ = flush(&mut state);
+            flush(&mut state).ok();
         }
     }
 }
@@ -410,7 +410,7 @@ impl Node for TextStream {
         let mut state = self.state.lock();
         if !state.closed {
             if state.mode == Mode::Write {
-                let _ = flush(&mut state);
+                flush(&mut state).ok();
             }
             state.closed = true;
         }

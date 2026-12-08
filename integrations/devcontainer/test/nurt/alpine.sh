@@ -7,7 +7,7 @@
 # Responsibility:   Scenario "alpine": the executable runs on a musl based image.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.8, 2026-11-28
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Scenario "alpine": the executable runs on a musl based image.
@@ -15,7 +15,7 @@
 # The image has no bash, and the test library of the dev container CLI is a bash
 # script, so the scenario runs its check itself; the exit code is the result.
 
-set -e
+set -eu
 
 version="$(nurt version)"
 printf '%s\n' "$version"

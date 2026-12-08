@@ -6,7 +6,7 @@
 // Responsibility:   Hunks of a unified difference in the layout of Git.
 // Dependencies:     bstr, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Hunks of a unified difference in the layout of Git.
@@ -386,17 +386,34 @@ impl<'a> TextDiff<'a> {
         groups
     }
 
+    /// The line of the old text at `index`, empty for an index past the end.
+    fn old_line(&self, index: usize) -> &'a [u8] {
+        self.old.get(index).copied().unwrap_or_default()
+    }
+
+    /// The line of the new text at `index`, empty for an index past the end.
+    fn new_line(&self, index: usize) -> &'a [u8] {
+        self.new.get(index).copied().unwrap_or_default()
+    }
+
     fn group_from(&self, first: usize, layout: &Layout, funcs: &FuncMatcher) -> Group {
         let context = layout.context as usize;
         let join = 2 * context + layout.inter_hunk_context as usize;
         let mut last = first;
-        while let Some(next) = self.changes.get(last + 1) {
-            if next.old.start - self.changes[last].old.end > join {
+        while let (Some(current), Some(next)) = (self.changes.get(last), self.changes.get(last + 1))
+        {
+            if next.old.start - current.old.end > join {
                 break;
             }
             last += 1;
         }
-        let head = &self.changes[first];
+        let Some(head) = self.changes.get(first) else {
+            return Group {
+                changes: first..first,
+                old: 0..0,
+                new: 0..0,
+            };
+        };
         let mut old_start = head.old.start.saturating_sub(context);
         let mut new_start = head.new.start.saturating_sub(context);
         if layout.function_context
@@ -422,7 +439,9 @@ impl<'a> TextDiff<'a> {
     ) -> (usize, usize, usize) {
         let context = layout.context as usize;
         loop {
-            let tail = &self.changes[last];
+            let Some(tail) = self.changes.get(last) else {
+                return (self.old.len(), self.new.len(), last);
+            };
             let after = context
                 .min(self.old.len() - tail.old.end)
                 .min(self.new.len() - tail.new.end);
@@ -441,7 +460,7 @@ impl<'a> TextDiff<'a> {
             };
             let probe = next.old.start.min(self.old.len().saturating_sub(1));
             let separated = probe.saturating_sub(context) > old_end
-                && (old_end + 1..=probe).any(|index| funcs.is_function(self.old[index]));
+                && (old_end + 1..=probe).any(|index| funcs.is_function(self.old_line(index)));
             if separated {
                 return (old_end, new_end, last);
             }
@@ -452,7 +471,10 @@ impl<'a> TextDiff<'a> {
     fn function_start(&self, head: &Change, funcs: &FuncMatcher) -> Option<usize> {
         let mut probe = head.old.start;
         if probe >= self.old.len() {
-            let whole_function_added = self.new[head.new.start..]
+            let whole_function_added = self
+                .new
+                .get(head.new.start..)
+                .unwrap_or_default()
                 .iter()
                 .any(|line| funcs.is_function(line));
             if whole_function_added {
@@ -461,7 +483,9 @@ impl<'a> TextDiff<'a> {
             probe = self.old.len().checked_sub(1)?;
         }
         let mut start = funcs.find_backward(&self.old, probe).unwrap_or(0);
-        while start > 0 && !is_blank(self.old[start - 1]) && !funcs.is_function(self.old[start - 1])
+        while start > 0
+            && !is_blank(self.old_line(start - 1))
+            && !funcs.is_function(self.old_line(start - 1))
         {
             start -= 1;
         }
@@ -469,10 +493,10 @@ impl<'a> TextDiff<'a> {
     }
 
     fn function_end(&self, from: usize, funcs: &FuncMatcher) -> usize {
-        let found = (from..self.old.len()).find(|&index| funcs.is_function(self.old[index]));
+        let found = (from..self.old.len()).find(|&index| funcs.is_function(self.old_line(index)));
         match found {
             Some(mut end) => {
-                while end > 0 && is_blank(self.old[end - 1]) {
+                while end > 0 && is_blank(self.old_line(end - 1)) {
                     end -= 1;
                 }
                 end
@@ -484,21 +508,21 @@ impl<'a> TextDiff<'a> {
     fn emit(&self, path: &BString, index: usize, group: &Group, funcs: &FuncMatcher) -> Hunk {
         let mut lines = Vec::new();
         let mut new_pos = group.new.start;
-        for change in &self.changes[group.changes.clone()] {
+        for change in self.changes.get(group.changes.clone()).unwrap_or_default() {
             while new_pos < change.new.start {
-                push_line(&mut lines, LineKind::Context, self.new[new_pos]);
+                push_line(&mut lines, LineKind::Context, self.new_line(new_pos));
                 new_pos += 1;
             }
-            for line in &self.old[change.old.clone()] {
+            for line in self.old.get(change.old.clone()).unwrap_or_default() {
                 push_line(&mut lines, LineKind::Removed, line);
             }
-            for line in &self.new[change.new.clone()] {
+            for line in self.new.get(change.new.clone()).unwrap_or_default() {
                 push_line(&mut lines, LineKind::Added, line);
             }
             new_pos = change.new.end;
         }
         while new_pos < group.new.end {
-            push_line(&mut lines, LineKind::Context, self.new[new_pos]);
+            push_line(&mut lines, LineKind::Context, self.new_line(new_pos));
             new_pos += 1;
         }
         let header = group
@@ -506,7 +530,7 @@ impl<'a> TextDiff<'a> {
             .start
             .checked_sub(1)
             .and_then(|start| funcs.find_backward(&self.old, start))
-            .and_then(|found| funcs.function_text(self.old[found]))
+            .and_then(|found| funcs.function_text(self.old_line(found)))
             .filter(|text| !text.is_empty())
             .map(BString::from);
         Hunk {

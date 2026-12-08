@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/process_test.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -101,7 +101,10 @@ func TestRunAppliesClientDefaultsAndOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, _ := echoedEnvelope(t, resp)["options"].(map[string]any)
+	got, ok := echoedEnvelope(t, resp)["options"].(map[string]any)
+	if !ok {
+		t.Fatalf("options of the envelope = %v, want an object", echoedEnvelope(t, resp)["options"])
+	}
 	want := map[string]any{"limit": 10.0, "diff_context": 0.0, "timeout": "1500ms", "session": "s-client", "language": "pl", "trace": true}
 	for k, v := range want {
 		if got[k] != v {
@@ -113,7 +116,10 @@ func TestRunAppliesClientDefaultsAndOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, _ = echoedEnvelope(t, resp)["options"].(map[string]any)
+	got, ok = echoedEnvelope(t, resp)["options"].(map[string]any)
+	if !ok {
+		t.Fatalf("options of the envelope = %v, want an object", echoedEnvelope(t, resp)["options"])
+	}
 	if got["session"] != "s-request" {
 		t.Fatalf("session = %v, want the session of the request", got["session"])
 	}
@@ -478,6 +484,9 @@ func TestClosedClientRejectsCalls(t *testing.T) {
 func TestUnknownBackendIsRejected(t *testing.T) {
 	_, err := New(context.Background(), ClientOptions{Backend: "remote"})
 	wantStatus(t, err, StatusArg)
+	if t.Failed() {
+		t.FailNow()
+	}
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

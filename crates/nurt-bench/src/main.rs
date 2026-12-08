@@ -6,7 +6,7 @@
 // Responsibility:   Command line of the Danaco Nurt benchmark.
 // Dependencies:     clap
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command line of the Danaco Nurt benchmark.
@@ -212,11 +212,11 @@ struct PairsArgs {
 }
 
 fn say(text: &str) {
-    let _ = writeln!(std::io::stdout().lock(), "{text}");
+    writeln!(std::io::stdout().lock(), "{text}").ok();
 }
 
 fn note(text: &str) {
-    let _ = writeln!(std::io::stderr().lock(), "{text}");
+    writeln!(std::io::stderr().lock(), "{text}").ok();
 }
 
 fn select(tasks: Vec<TaskFile>, filters: &[String]) -> Vec<TaskFile> {

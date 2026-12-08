@@ -6,7 +6,7 @@
 // Responsibility:   Firewalld backend: ports and rich rules of a zone, runtime and permanent.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! firewalld backend: ports and rich rules of a zone, runtime and permanent.
@@ -64,19 +64,16 @@ fn spec_args(rule: &Rule, verb: &str) -> Vec<String> {
     }
 }
 
-fn calls(rule: &Rule, verb: &str) -> Vec<Call> {
-    [false, true]
-        .into_iter()
-        .map(|permanent| {
-            let mut args = Vec::new();
-            if permanent {
-                args.push("--permanent".to_owned());
-            }
-            args.extend(zone_args(rule));
-            args.extend(spec_args(rule, verb));
-            Call::owned("firewall-cmd", args)
-        })
-        .collect()
+fn calls(rule: &Rule, verb: &str) -> [Call; 2] {
+    [false, true].map(|permanent| {
+        let mut args = Vec::new();
+        if permanent {
+            args.push("--permanent".to_owned());
+        }
+        args.extend(zone_args(rule));
+        args.extend(spec_args(rule, verb));
+        Call::owned("firewall-cmd", args)
+    })
 }
 
 /// Rule of one entry of `--list-ports` such as `8000-8100/tcp`.
@@ -213,7 +210,8 @@ impl Backend for Firewalld {
         let calls = calls(rule, "add");
         tool.ok(&calls[0])?;
         if let Err(error) = tool.ok(&calls[1]) {
-            let _ = tool.run(&Call::owned("firewall-cmd", calls_remove_runtime(rule)));
+            tool.run(&Call::owned("firewall-cmd", calls_remove_runtime(rule)))
+                .ok();
             return Err(error);
         }
         Ok(())

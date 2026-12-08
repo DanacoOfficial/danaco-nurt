@@ -1,0 +1,3 @@
+declare -a a=([0]="1" [2]="3")
+declare -a a=()
+case.sh: line 8: declare: b: not found

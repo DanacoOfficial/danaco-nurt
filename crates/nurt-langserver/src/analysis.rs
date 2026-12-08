@@ -6,7 +6,7 @@
 // Responsibility:   Diagnostics, quick fixes and formatting of a document.
 // Dependencies:     ScalarType, lsp_types, nurt_bind, nurt_contracts, nurt_correct, nurt_syntax, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Diagnostics, quick fixes and formatting of a document.
@@ -293,15 +293,16 @@ fn correction_diagnostic(correction: &Correction, range: Range) -> Diagnostic {
     let class = tag(serde_json::to_value(correction.class));
     let mut message = String::new();
     if !correction.id.is_empty() {
-        let _ = write!(message, "{} ", correction.id);
+        write!(message, "{} ", correction.id).ok();
     }
-    let _ = write!(
+    write!(
         message,
         "{} {class}: {} → {} ({})",
         correction.rule, correction.from, correction.to, correction.kind
-    );
+    )
+    .ok();
     if !correction.alternatives.is_empty() {
-        let _ = write!(message, "; also: {}", correction.alternatives.join(", "));
+        write!(message, "; also: {}", correction.alternatives.join(", ")).ok();
     }
     let severity = if correction.class == Class::Certain {
         DiagnosticSeverity::HINT
@@ -332,25 +333,26 @@ fn error_message(error: &Error) -> String {
     match &error.expected {
         Some(Value::Array(items)) => {
             let shown: Vec<String> = items.iter().map(shown).collect();
-            let _ = write!(message, "\nexpected: {}", shown.join(", "));
+            write!(message, "\nexpected: {}", shown.join(", ")).ok();
         }
         Some(other) => {
-            let _ = write!(message, "\nexpected: {}", shown(other));
+            write!(message, "\nexpected: {}", shown(other)).ok();
         }
         None => {}
     }
     for fix in &error.fix {
-        let _ = write!(message, "\nfix: {fix}");
+        write!(message, "\nfix: {fix}").ok();
     }
     for candidate in &error.candidates {
-        let _ = write!(
+        write!(
             message,
             "\ncandidate {}: {}",
             candidate.rank, candidate.program
-        );
+        )
+        .ok();
     }
     for step in &error.next_steps {
-        let _ = write!(message, "\nnext step: {step}");
+        write!(message, "\nnext step: {step}").ok();
     }
     message
 }

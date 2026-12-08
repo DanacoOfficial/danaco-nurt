@@ -6,7 +6,7 @@
 // Responsibility:   Recursive-descent parser of PowerShell source text.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recursive-descent parser of PowerShell source text.
@@ -193,7 +193,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Consumes a token of `kind` or records the error `id`.
-    pub(crate) fn expect(
+    pub(crate) fn expect_token(
         &mut self,
         mode: Mode,
         kind: TokenKind,
@@ -377,8 +377,7 @@ fn strip_prefix_ignore_case<'t>(text: &'t str, prefix: &str) -> Option<&'t str> 
 fn read_requirement(text: &str, out: &mut ScriptRequirements) {
     let words: Vec<&str> = text.split_whitespace().collect();
     let mut i = 0usize;
-    while i < words.len() {
-        let word = words[i].to_ascii_lowercase();
+    while let Some(word) = words.get(i).map(|word| word.to_ascii_lowercase()) {
         let value = words.get(i + 1).copied().unwrap_or("");
         match word.as_str() {
             "-version" => {
@@ -396,8 +395,8 @@ fn read_requirement(text: &str, out: &mut ScriptRequirements) {
             "-modules" => {
                 let mut list = String::new();
                 i += 1;
-                while i < words.len() && !words[i].starts_with('-') {
-                    list.push_str(words[i]);
+                while let Some(item) = words.get(i).filter(|item| !item.starts_with('-')) {
+                    list.push_str(item);
                     i += 1;
                 }
                 for item in list.split(',').filter(|item| !item.is_empty()) {

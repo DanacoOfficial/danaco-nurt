@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('module_wrap') binding: module status and phase constants, the loader callbacks, the module registry and the ModuleWrap class on the module host of the engine.
 // Dependencies:     nurt_js, crate::environment, crate::errors, crate::esm_scan
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `module_wrap` binding.
@@ -534,7 +534,7 @@ fn link(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
     let mut links = Vec::with_capacity(length);
     for (index, request) in record.requests.iter().enumerate() {
-        let item = scope.get(list, PropertyKey::Index(index as u32))?;
+        let item = scope.get(list, PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(index)))?;
         let target = record_of(scope, item)?;
         links.push((request.specifier.clone(), target.url.clone()));
     }

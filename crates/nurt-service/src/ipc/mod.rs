@@ -6,7 +6,7 @@
 // Responsibility:   Control channel of the service.
 // Dependencies:     nurt_contracts, protocol, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Control channel of the service: a Unix socket `service.sock` in the
@@ -186,11 +186,11 @@ fn accept_loop(
                     .name(format!("nurt-service-{client}"))
                     .spawn(move || serve_connection(&client, accepted, &hub, &*control));
                 if spawned.is_err() {
-                    let _ = stop.wait_timeout(ACCEPT_RETRY);
+                    _ = stop.wait_timeout(ACCEPT_RETRY);
                 }
             }
             Err(_) => {
-                let _ = stop.wait_timeout(ACCEPT_RETRY);
+                _ = stop.wait_timeout(ACCEPT_RETRY);
             }
         }
     }
@@ -215,7 +215,7 @@ fn serve_connection(client: &str, accepted: Accepted, hub: &Hub, control: &dyn C
                         protocol::ERR_LINE_TOO_LONG,
                         "the request exceeds 65536 bytes; the connection is closed",
                     );
-                    let _ = write_line(&writer, &protocol::failure_line(&Value::Null, &error));
+                    write_line(&writer, &protocol::failure_line(&Value::Null, &error)).ok();
                     break;
                 }
                 Ok(LineRead::Eof) | Err(_) => break,

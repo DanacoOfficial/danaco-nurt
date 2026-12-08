@@ -1,0 +1,3 @@
+kill-line can be invoked via "\C-a".
+kill-line can be invoked via "\C-k".
+abort can be invoked via "\C-g", "\C-x\C-g", "\C-x\C-z", "\e\C-g".

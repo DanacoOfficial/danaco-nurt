@@ -6,7 +6,7 @@
 // Responsibility:   One start of pwsh: the options, the profile, the script, the loop and the exit code.
 // Dependencies:     nurt_ps_runtime, nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! One start of the `pwsh` personality.
@@ -53,7 +53,7 @@ struct Script {
 /// Reads the whole standard input.
 fn read_stdin() -> String {
     let mut bytes = Vec::new();
-    let _ = std::io::stdin().lock().read_to_end(&mut bytes);
+    std::io::stdin().lock().read_to_end(&mut bytes).ok();
     String::from_utf8_lossy(&bytes).into_owned()
 }
 

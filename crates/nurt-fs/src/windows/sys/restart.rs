@@ -6,7 +6,7 @@
 // Responsibility:   Processes holding files, from the Restart Manager.
 // Dependencies:     nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Processes holding files, from the Restart Manager.
@@ -105,7 +105,9 @@ pub(crate) fn holders(paths: &[&WidePath]) -> Vec<Holder> {
         match status {
             ERROR_SUCCESS => {
                 let returned = usize::try_from(returned).unwrap_or(0).min(infos.len());
-                return infos[..returned]
+                return infos
+                    .get(..returned)
+                    .unwrap_or_default()
                     .iter()
                     .map(|info| Holder {
                         pid: info.Process.dwProcessId,

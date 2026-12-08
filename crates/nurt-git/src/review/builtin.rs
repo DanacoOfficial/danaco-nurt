@@ -6,7 +6,7 @@
 // Responsibility:   Built-in content rules of `git.review`: a table of data, matched against added lines.
 // Dependencies:     nurt_contracts, regex, serde, toml
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Built-in content rules of `git.review`.
@@ -192,11 +192,12 @@ pub(crate) fn parse_table(text: &str) -> Result<Vec<ContentRule>, TableError> {
 }
 
 #[expect(
-    clippy::expect_used,
+    clippy::panic,
     reason = "the table is a constant checked by the tests of this module"
 )]
-static BUILTIN: LazyLock<Vec<ContentRule>> =
-    LazyLock::new(|| parse_table(RULES).expect("valid table of review rules"));
+static BUILTIN: LazyLock<Vec<ContentRule>> = LazyLock::new(|| {
+    parse_table(RULES).unwrap_or_else(|error| panic!("invalid table of review rules: {error:?}"))
+});
 
 /// The built-in rules, in the order of the table.
 pub(crate) fn builtin() -> &'static [ContentRule] {
@@ -398,7 +399,7 @@ mod tests {
         assert!(entropy(b"Zq8rT4vXm2LpW9sD") > 3.9);
         assert!(entropy(b"aaaaaaaaaaaaaaaa") < 0.1);
         assert!(entropy(b"passwordpassword") < 3.2);
-        assert_eq!(entropy(b""), 0.0);
+        assert!(entropy(b"").total_cmp(&0.0).is_eq());
     }
 
     #[test]

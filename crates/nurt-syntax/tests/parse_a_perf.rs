@@ -6,7 +6,7 @@
 // Responsibility:   Timing of the variant A parser on the golden programs.
 // Dependencies:     parse_a_support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Timing of the variant A parser on the golden programs. Run in release
@@ -59,7 +59,7 @@ fn measure(texts: &[&str], warm_up: usize, iterations: usize, run: impl Fn(&str)
     samples.sort_unstable();
     let at = |fraction: f64| {
         let last = samples.len().saturating_sub(1);
-        let index = (fraction * last as f64).round() as usize;
+        let index = num_traits::AsPrimitive::<usize>::as_((fraction * last as f64).round());
         samples.get(index).copied().unwrap_or_default()
     };
     Summary {

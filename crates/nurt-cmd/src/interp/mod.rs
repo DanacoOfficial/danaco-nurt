@@ -6,7 +6,7 @@
 // Responsibility:   Execution of batch files and cmd command lines: frames, operators, redirections and ERRORLEVEL.
 // Dependencies:     builtins, env, expand, limits, parse, reader
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of batch files and `cmd` command lines.
@@ -444,13 +444,15 @@ impl Interpreter {
             let produced = &mut produced;
             let interpreter = &mut *self;
             let builder = std::thread::Builder::new().stack_size(LARGE_STACK_BYTES);
-            let _ = builder.spawn_scoped(scope, move || {
-                if let Some(work) = pending.take() {
-                    interpreter.large_stack = true;
-                    *produced = Some(work(interpreter));
-                    interpreter.large_stack = false;
-                }
-            });
+            builder
+                .spawn_scoped(scope, move || {
+                    if let Some(work) = pending.take() {
+                        interpreter.large_stack = true;
+                        *produced = Some(work(interpreter));
+                        interpreter.large_stack = false;
+                    }
+                })
+                .ok();
         });
         match (produced, pending) {
             (Some(value), _) => value,
@@ -525,9 +527,9 @@ impl Interpreter {
     /// redirection changes, in the form `+<depth> <text>`.
     fn trace(&self, text: &str) {
         if self.tracing() {
-            let _ = self
-                .console
-                .write_line(2, &format!("+{} {}", self.frames.len(), text.trim()));
+            self.console
+                .write_line(2, &format!("+{} {}", self.frames.len(), text.trim()))
+                .ok();
         }
     }
 
@@ -626,7 +628,7 @@ impl Interpreter {
         }
         let prompt = self.prompt_text();
         let shown = text.trim_start_matches([' ', '\t']);
-        let _ = self.io.write_line(1, &format!("{prompt}{shown}"));
+        self.io.write_line(1, &format!("{prompt}{shown}")).ok();
     }
 
     /// Executes a command and everything it holds.

@@ -6,7 +6,7 @@
 // Responsibility:   Execution of file system changes through nurt-fs, with or without the Nurt journal.
 // Dependencies:     std, nurt_contracts, nurt_fs, crate::bindings::fs::{errmap, fdio}
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of the changes that `fs` makes.
@@ -16,7 +16,7 @@
 //! the others) describes the change as a list of [`Step`] values and hands it
 //! to [`execute`]. The list is the unit of one journal entry.
 //!
-//! * With `NURT_NODE_JOURNAL=on` and a journal store installed with
+//! * With `NURT_NODE_UNDO=on` and a journal store installed with
 //!   [`install_journal_store`], the steps become one transaction of the
 //!   journal: the previous state of every target is kept, the changes are
 //!   applied by `nurt-fs` and the entry is committed, so `nurt undo` can
@@ -67,7 +67,7 @@ use crate::uv;
 
 /// Name of the variable that turns the journal on for the file system
 /// binding: `on` (or `1`, `true`, `yes`) records every change in the journal.
-pub const JOURNAL_VARIABLE: &str = "NURT_NODE_JOURNAL";
+pub const JOURNAL_VARIABLE: &str = "NURT_NODE_UNDO";
 
 /// Command name under which the entries of the binding appear in the journal.
 pub const JOURNAL_COMMAND: &str = "node";
@@ -100,7 +100,7 @@ pub fn install_journal_store(store: Arc<dyn JournalStore>) -> bool {
     STORE.set(reference).is_ok()
 }
 
-/// Overrides the value of `NURT_NODE_JOURNAL`: `Some(true)` requests the
+/// Overrides the value of `NURT_NODE_UNDO`: `Some(true)` requests the
 /// journal, `Some(false)` turns it off, `None` returns to the variable.
 pub fn override_journal_request(request: Option<bool>) {
     let value = match request {
@@ -111,7 +111,7 @@ pub fn override_journal_request(request: Option<bool>) {
     OVERRIDE.store(value, Ordering::SeqCst);
 }
 
-/// `true` for the values of `NURT_NODE_JOURNAL` that request the journal.
+/// `true` for the values of `NURT_NODE_UNDO` that request the journal.
 pub fn parse_journal_request(value: &str) -> bool {
     matches!(
         value.trim().to_ascii_lowercase().as_str(),
@@ -128,7 +128,7 @@ fn journal_requested() -> bool {
 }
 
 /// State of the journal for the next change.
-pub fn journal_state() -> JournalState {
+pub fn log_state() -> JournalState {
     if !journal_requested() {
         JournalState::Off
     } else if STORE.get().is_some() {
@@ -307,7 +307,7 @@ fn effective_mode(mode: u32) -> u32 {
 
 #[allow(
     clippy::disallowed_methods,
-    reason = "without a journal the binding changes files directly through nurt-fs, which needs a scope that no transaction supplies"
+    reason = "without a trash the binding changes files directly through nurt-fs, which needs a scope that no transaction supplies"
 )]
 fn direct_scope() -> TxScope {
     TxScope::new_for_journal(OpId(0), ScopePurpose::Operation)
@@ -452,9 +452,10 @@ fn step_ops(fs: &dyn FsWrite, step: &Step) -> Result<Vec<FileOp>, i32> {
         Step::RemoveFile { path } => {
             let target = abs(path)?;
             if let Some(meta) = probe(fs, &target, Follow::NoFollow)?
-                && meta.kind == FileKind::Directory {
-                    return Err(named("EISDIR"));
-                }
+                && meta.kind == FileKind::Directory
+            {
+                return Err(named("EISDIR"));
+            }
             FileOp::remove(target)
         }
         Step::RemoveDir { path } => {
@@ -486,10 +487,10 @@ fn step_ops(fs: &dyn FsWrite, step: &Step) -> Result<Vec<FileOp>, i32> {
             }
         }
         Step::Symlink { target, link, kind } => {
-            FileOp::create_link(abs(link)?, target.clone(), *kind).expect(Expect::Absent)
+            FileOp::create_link(abs(link)?, target.clone(), *kind).expecting(Expect::Absent)
         }
         Step::HardLink { existing, new } => {
-            FileOp::create_hard_link(abs(new)?, abs(existing)?).expect(Expect::Absent)
+            FileOp::create_hard_link(abs(new)?, abs(existing)?).expecting(Expect::Absent)
         }
         Step::Chmod { path, mode } => FileOp::set_meta(
             abs(path)?,
@@ -520,7 +521,7 @@ fn step_ops(fs: &dyn FsWrite, step: &Step) -> Result<Vec<FileOp>, i32> {
 }
 
 fn seconds_to_ns(seconds: f64) -> i64 {
-    (seconds * 1e9).round() as i64
+    num_traits::AsPrimitive::<i64>::as_((seconds * 1e9).round())
 }
 
 fn directory_has_entries(fs: &dyn FsWrite, path: &AbsPath) -> Result<bool, i32> {
@@ -555,9 +556,10 @@ fn run_direct_step(fs: &dyn FsWrite, scope: &TxScope, step: &Step) -> Result<(),
         Step::RemoveFile { path } => {
             let target = abs(path)?;
             if let Some(meta) = probe(fs, &target, Follow::NoFollow)?
-                && meta.kind == FileKind::Directory {
-                    return Err(named("EISDIR"));
-                }
+                && meta.kind == FileKind::Directory
+            {
+                return Err(named("EISDIR"));
+            }
             fs.remove_file(scope, &target).map_err(fs_fail)
         }
         Step::RemoveDir { path } => {
@@ -700,9 +702,10 @@ fn direct_copy(
             .map_err(fs_fail);
     }
     if let Some(existing) = destination
-        && existing.kind == FileKind::Directory {
-            return Err(named("EISDIR"));
-        }
+        && existing.kind == FileKind::Directory
+    {
+        return Err(named("EISDIR"));
+    }
     let directory = dst.parent().ok_or_else(|| named("EINVAL"))?;
     let temporary = unique_name(dst);
     let staged = directory
@@ -720,7 +723,7 @@ fn direct_copy(
         )
         .and_then(|()| fs.rename(scope, &staged, dst, RenameMode::Replace));
     if let Err(error) = replace {
-        let _ = fs.remove_file(scope, &staged);
+        fs.remove_file(scope, &staged).ok();
         return Err(fs_errno(&error));
     }
     Ok(())
@@ -753,11 +756,13 @@ fn files_to_create(steps: &[Step]) -> Vec<(PathBuf, u32)> {
         } = step
         {
             let wanted = *mode & 0o7777;
-            if open_flags & flags::O_CREAT != 0 && wanted != 0o666
+            if open_flags & flags::O_CREAT != 0
+                && wanted != 0o666
                 && let Ok(absolute) = absolute_path(path)
-                    && std::fs::symlink_metadata(&absolute).is_err() {
-                        created.push((absolute, wanted));
-                    }
+                && std::fs::symlink_metadata(&absolute).is_err()
+            {
+                created.push((absolute, wanted));
+            }
         }
     }
     created
@@ -771,7 +776,7 @@ fn apply_created_modes(created: &[(PathBuf, u32)]) {
     for (path, mode) in created {
         use std::os::unix::fs::PermissionsExt;
         let wanted = effective_mode(*mode);
-        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(wanted));
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(wanted)).ok();
     }
     #[cfg(not(unix))]
     let _ = created;
@@ -836,7 +841,7 @@ pub fn begin_open_write(path: &Path, open_flags: i32) -> Option<PendingWrite> {
 
 /// Gives up the entry of an open that failed; nothing was changed.
 pub fn abort_open_write(pending: PendingWrite) {
-    let _ = pending.tx.rollback(RollbackReason::TargetFailed);
+    pending.tx.rollback(RollbackReason::TargetFailed).ok();
 }
 
 /// Keeps the entry of an open file until its descriptor is closed.
@@ -856,7 +861,7 @@ fn finish_pending(mut pending: PendingWrite) {
         declared: Some(TargetIndex(0)),
     };
     if pending.tx.observe_external(&[change]).is_ok() {
-        let _ = pending.tx.commit();
+        pending.tx.commit().ok();
     }
 }
 

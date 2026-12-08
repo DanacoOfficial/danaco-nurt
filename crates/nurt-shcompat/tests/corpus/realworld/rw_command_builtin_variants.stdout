@@ -1,0 +1,8 @@
+echo
+cd is a shell builtin
+rc=1
+keyword
+file
+builtin
+ls
+function

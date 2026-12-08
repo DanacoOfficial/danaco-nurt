@@ -6,7 +6,7 @@
 // Responsibility:   WMI queries through COM.
 // Dependencies:     nurt_contracts, windows
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! WMI queries through COM.
@@ -308,10 +308,9 @@ fn enumerate(object: &IWbemClassObject, depth: usize) -> Result<Vec<RawProperty>
         let mut variant = OwnedVariant::new();
         let mut cim_type = 0_i32;
         let mut flavor = 0_i32;
-        // SAFETY: all output arguments are valid for writes; the name and
-        // the variant are owned by `BSTR` and `OwnedVariant`. At the end of
-        // the enumeration the call succeeds with `WBEM_S_NO_MORE_DATA` and
-        // leaves the name empty.
+        // SAFETY: all output arguments are valid for writes; the name and the variant are
+        // owned by `BSTR` and `OwnedVariant`. At the end of the enumeration the call succeeds
+        // with `WBEM_S_NO_MORE_DATA` and leaves the name empty.
         unsafe {
             object.Next(
                 0,
@@ -415,11 +414,12 @@ fn read_variant(variant: &OwnedVariant, depth: usize) -> Result<RawValue> {
 
 /// Reads element `index` of a one-dimensional array into `T`.
 ///
+/// `T` must take ownership of the copy made by `SafeArrayGetElement` (`BSTR`,
+/// interfaces and `VARIANT` release it on drop).
+///
 /// # Safety
 ///
-/// `array` must be a valid array whose elements have the layout of `T`,
-/// and `T` must take ownership of the copy made by `SafeArrayGetElement`
-/// (`BSTR`, interfaces and `VARIANT` release it on drop).
+/// `array` is a valid array whose elements have the layout of `T`, and `T` owns its copy.
 unsafe fn element<T: Default>(array: *const SAFEARRAY, index: i32) -> Result<T> {
     let mut value = T::default();
     // SAFETY: guaranteed by the caller; `value` is valid for writes of `T`.

@@ -7,10 +7,12 @@
 # Responsibility:   Minimal assertion harness shared by the setup-nurt tests.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Minimal assertion harness shared by the setup-nurt tests.
+
+set -euo pipefail
 
 TESTS_RUN=0
 TESTS_FAILED=0
@@ -57,7 +59,7 @@ fail_test() {
 
 assert_eq() {
   local name=$1 expected=$2 actual=$3
-  if [[ $expected == "$actual" ]]; then
+  if [[ "$expected" == "$actual" ]]; then
     pass_test "$name"
   else
     fail_test "$name" "expected: $expected" "actual:   $actual"
@@ -85,7 +87,7 @@ assert_fails() {
 }
 
 assert_file() {
-  if [[ -f $2 ]]; then
+  if [[ -f "$2" ]]; then
     pass_test "$1"
   else
     fail_test "$1" "missing file: $2"
@@ -93,7 +95,7 @@ assert_file() {
 }
 
 assert_no_file() {
-  if [[ ! -e $2 ]]; then
+  if [[ ! -e "$2" ]]; then
     pass_test "$1"
   else
     fail_test "$1" "unexpected path: $2"
@@ -102,7 +104,7 @@ assert_no_file() {
 
 assert_contains() {
   local name=$1 needle=$2 haystack=$3
-  if [[ $haystack == *"$needle"* ]]; then
+  if [[ "$haystack" == *"$needle"* ]]; then
     pass_test "$name"
   else
     fail_test "$name" "missing text: $needle" "in: $haystack"

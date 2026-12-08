@@ -7,6 +7,13 @@ since: 0.1.1
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/firewall.remove.md -->
+<!-- Responsibility:   Documents firewall.remove.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # firewall.remove
 
@@ -86,9 +93,13 @@ firewall.remove 8080 backend: nftables table: "nurt" privilege: elevated
 |---|---|---|
 | `E_NOT_FOUND` | Żadna reguła nie pasuje. | Wyświetl reguły poleceniem `firewall.rules`. |
 | `E_INVALID_VALUE` | `port`, `source` lub `zone` jest nieprawidłowe. | Zapisz port od 1 do 65535, adres w postaci CIDR albo zwykłą nazwę. |
-| `E_PRIVILEGE` | Program systemowy odmówił zmiany z powodu braku uprawnień. | Powtórz wywołanie z `privilege: elevated`. |
+| `E_PRIVILEGE` | Program systemowy odmówił zmiany z powodu braku uprawnień. | Powtórz wywołanie z `privilege: elevated`. Wywołanie z `preview: true`, które nie może odczytać reguł, nadal zwraca plan, ze stanem przed oznaczonym jako `unverified`. |
 | `E_EXTERNAL_MISSING` | Nie znaleziono programu systemowego, który to potrafi. | Zainstaluj program albo wskaż `backend`. |
 
 ## Powiązane {#related}
 
 `firewall.rules`, `firewall.allow`, `firewall.deny`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

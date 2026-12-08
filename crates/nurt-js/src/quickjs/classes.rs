@@ -6,7 +6,7 @@
 // Responsibility:   Engine classes of the backend: native functions and host data objects.
 // Dependencies:     std, rquickjs (qjs), crate, crate::quickjs::state, crate::quickjs::scope
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Engine classes of the backend.
@@ -149,7 +149,8 @@ unsafe extern "C" fn native_call(
             );
         }
         let callback = (*payload).cb.clone();
-        let is_construct = (flags & JS_CALL_FLAG_CONSTRUCTOR as c_int) != 0;
+        let is_construct =
+            (flags & num_traits::AsPrimitive::<c_int>::as_(JS_CALL_FLAG_CONSTRUCTOR)) != 0;
         let mut scope = QjsScope::enter(shared, ctx);
         let outcome = catch_unwind(AssertUnwindSafe(|| {
             scope.run_native(callback, func_obj, this_val, argc, argv, is_construct)

@@ -6,7 +6,7 @@
 // Responsibility:   Record of one start of a compatibility interpreter.
 // Dependencies:     os, personality
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Record of one start of a compatibility interpreter.
@@ -106,7 +106,7 @@ impl Invocation {
         Some(Invocation {
             personality,
             program: first.clone(),
-            args: self.args[1..].to_vec(),
+            args: self.args.get(1..).unwrap_or_default().to_vec(),
             raw_command_line: self.raw_command_line.as_deref().map(shift_raw),
         })
     }

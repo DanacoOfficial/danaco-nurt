@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.scripts.motion.reveal
+// Module:           website/src/scripts/motion/reveal.ts
 // Responsibility:   Entrance of elements as they scroll into view: each target receives the class is-visible once, and siblings of one group receive a growing delay so that a row of cards enters in sequence.
 // Dependencies:     website.src.scripts.motion.targets
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { revealSelectors } from './targets';
 
@@ -47,3 +50,7 @@ export function startReveal(): void {
 
   targets.forEach((target) => observer.observe(target));
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

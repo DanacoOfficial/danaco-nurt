@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/git.checkpoint.md -->
+<!-- Responsibility:   Documents git.checkpoint.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.checkpoint
 
@@ -64,7 +71,7 @@ stosowane.
 |---|---|---|---|
 | `repo` | `path` | wymagany | Repozytorium lub ścieżka wewnątrz niego. |
 | `action` | `enum(create\|list\|compare\|restore\|delete)` | wymagany | Operacja na punktach kontrolnych. |
-| `label` | `text` | brak | Etykieta nowego punktu kontrolnego. |
+| `label` | `text` | brak | Etykieta nowego punktu kontrolnego; z `compare`, `restore` i `delete` etykieta punktu kontrolnego, którego użyć zamiast `checkpoint_id`. Etykieta, której nie ma żaden punkt, kończy się błędem `E_NOT_FOUND`, etykieta kilku punktów błędem `E_ARG` (`ambiguous_label`) z ich wymienieniem; `label` razem z `checkpoint_id` kończy się błędem `E_INVALID_VALUE`. |
 | `checkpoint_id` | `text \| list<text>` | brak | Punkt kontrolny do porównania lub przywrócenia albo punkty kontrolne do usunięcia. |
 | `against` | `text` | drzewo robocze | Z compare: wersja lub punkt kontrolny, z którym porównujemy. |
 | `stat` | `bool` | `false` | Z compare: tylko zmienione pliki z liczbą dodanych i usuniętych wierszy. |
@@ -154,3 +161,7 @@ git.checkpoint "/home/user/repo" action: delete keep: 10
 ## Powiązane {#related}
 
 `git.stash`, `git.diff`, `git.restore`, `undo`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

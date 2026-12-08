@@ -1,0 +1,11 @@
+echo is a shell builtin
+builtin
+keyword
+file
+rc=1
+function
+echo is a shell builtin
+echo is /usr/bin/echo
+/usr/bin/ls
+/usr/bin/echo
+alias

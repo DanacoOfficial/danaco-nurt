@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.data.docs-descriptions
+// Module:           website/src/data/docs-descriptions.ts
 // Responsibility:   Descriptions for search engines of the documentation pages whose source file has no description of its own and whose first paragraph is longer than a search result shows. Each description states what the page holds in at most 160 characters; the key is the address of the English page, and a language without an entry keeps the description taken from the source.
 // Dependencies:     website.config.i18n
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { Locale } from '../../config/i18n';
 
@@ -37,6 +40,10 @@ export const docsDescriptions: Record<string, Partial<Record<Locale, string>>> =
     en: 'The session.summary command of Danaco Nurt writes a short Markdown summary of what a session changed, built only from the journal and ready for a report.',
     pl: 'Polecenie session.summary w Danaco Nurt tworzy krótkie podsumowanie w Markdown tego, co zmieniła sesja, wyłącznie z danych dziennika, gotowe do raportu.',
   },
+  '/docs/commands/sql/': {
+    en: 'The sql command of Danaco Nurt runs SQL statements on an SQLite database file; a statement that changes data makes the call a change.',
+    pl: 'Polecenie sql w Danaco Nurt wykonuje instrukcje SQL na pliku bazy SQLite; instrukcja, która zmienia dane, czyni z wywołania zmianę.',
+  },
   '/docs/conventions/licensing/': {
     en: 'Licensing of Danaco Nurt: the Apache License 2.0 in LICENSE, the NOTICE file in every distribution and contributions under the Developer Certificate of Origin.',
     pl: 'Licencjonowanie Danaco Nurt: Apache License 2.0 w pliku LICENSE, plik NOTICE w każdej dystrybucji i wkłady zgodne z Developer Certificate of Origin.',
@@ -52,6 +59,9 @@ export const docsDescriptions: Record<string, Partial<Record<Locale, string>>> =
   '/docs/integrators/': {
     en: 'Reference for hosts that give an AI agent the nurt tool: agent runtimes, SDK integrations, editors and services that run Danaco Nurt for a model.',
     pl: 'Opis dla hostów, które dają agentowi AI narzędzie nurt: środowisk agentów, integracji z SDK, edytorów i usług uruchamiających Danaco Nurt dla modelu.',
+  },
+  '/docs/integrators/tool-calls/': {
+    pl: 'Jak wywołanie narzędzia nurt staje się żądaniem: program, ast, cursor, accept i params na najwyższym poziomie, pozostałe argumenty w options.',
   },
   '/docs/integrators/versioning/': {
     en: 'How hosts stay compatible with Danaco Nurt: minor and major versions of the formats, pinning the major version and testing with nurt-conformance.',
@@ -120,3 +130,7 @@ export const docsDescriptions: Record<string, Partial<Record<Locale, string>>> =
     pl: 'Drzewa składni Danaco Nurt: tekst programu staje się drzewem nurt-ast/1, a po powiązaniu z katalogiem drzewem nurt-bound/1; Nurt wykonuje drzewo, nie tekst.',
   },
 };
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -58,14 +58,7 @@ windows-sys = { workspace = true, features = [
 
 [dependencies]
 nurt-contracts = { workspace = true }
-nurt-types = { workspace = true }
-camino = { workspace = true }
-dunce = { workspace = true }
 reflink-copy = { workspace = true }
-fs4 = { workspace = true }
-filetime = { workspace = true }
-file-id = { workspace = true }
-same-file = { workspace = true }
 unicode-normalization = { workspace = true }
 serde = { workspace = true }
 sha2 = { workspace = true }
@@ -73,6 +66,7 @@ zip = { workspace = true, optional = true }
 tar = { workspace = true, optional = true }
 flate2 = { workspace = true, optional = true }
 zstd = { workspace = true, optional = true }
+num-traits = { workspace = true }
 
 [dev-dependencies]
 nurt-testkit = { workspace = true }

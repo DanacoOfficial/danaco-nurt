@@ -6,7 +6,7 @@
 // Responsibility:   Binding of programs, statements and pipelines.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of programs, statements and pipelines.
@@ -493,6 +493,20 @@ impl<'a> Binder<'a> {
                 .args
                 .iter_mut()
                 .any(|arg| unquote(&mut arg.value, span, value))
+        })
+    }
+
+    /// Returns the program with every text of `written` (its span and value)
+    /// replaced by the bare word of its value, printed in variant A; `None`
+    /// when one of the texts is not found.
+    pub(crate) fn program_unquoting_all(&self, written: &[(Span, String)]) -> Option<String> {
+        self.program_edited(|stage| {
+            written.iter().all(|(span, value)| {
+                stage
+                    .args
+                    .iter_mut()
+                    .any(|arg| unquote(&mut arg.value, *span, value))
+            })
         })
     }
 

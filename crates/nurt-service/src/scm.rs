@@ -6,7 +6,7 @@
 // Responsibility:   Start of the service by the Windows service control manager.
 // Dependencies:     nurt_contracts, windows_service
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Start of the service by the Windows service control manager.

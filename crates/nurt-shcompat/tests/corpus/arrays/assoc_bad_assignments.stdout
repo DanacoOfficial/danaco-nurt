@@ -1,0 +1,3 @@
+rc=0
+rc=1
+declare -A m=([a]="1" )

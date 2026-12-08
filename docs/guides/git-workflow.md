@@ -8,10 +8,10 @@ commands: [git.status, git.diff, git.log, git.stage, git.commit, git.review, git
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/git-workflow.md -->
-<!-- Responsibility:   Documents git-workflow. -->
+<!-- Responsibility:   Guide: working with git repositories through the built-in git.* commands. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git-workflow
@@ -44,7 +44,7 @@ git.commit "/srv/app" message: "fix: parser" paths: ["/srv/app/a.go"]
 
 ## Checkpoints and undo
 
-`git.checkpoint` keeps a snapshot of the working tree and index outside the branches, and `action: restore` returns to it. Operations that change local state, such as commit, switch, merge, rebase, reset and stash, are recorded in the journal; `undo` reverts a commit or a merge by moving the branch back to its previous revision.
+`git.checkpoint` keeps a snapshot of the working tree and index outside the branches, and `action: restore` returns to it. Operations that change local state, such as commit, switch, merge, rebase, reset and stash, are recorded in the trash; `undo` reverts a commit or a merge by moving the branch back to its previous revision.
 
 ```nurt
 git.checkpoint "/srv/app" action: create label: "before-refactoring"

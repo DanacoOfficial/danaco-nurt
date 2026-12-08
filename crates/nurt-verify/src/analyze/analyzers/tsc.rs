@@ -6,7 +6,7 @@
 // Responsibility:   Parser of `tsc --pretty false` output.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parser of `tsc --pretty false` output.
@@ -16,19 +16,13 @@ use std::sync::LazyLock;
 
 use nurt_contracts::record::{Finding, FindingKind, FindingSeverity};
 
-use crate::analyze::output::{Place, ToolOutput, finding, local_path};
+use crate::analyze::output::{Place, ToolOutput, constant_pattern, finding, local_path};
 
 /// Tool name in findings.
 pub(crate) const TOOL: &str = "tsc";
 
-#[allow(
-    clippy::expect_used,
-    reason = "the pattern is a constant checked by the tests"
-)]
-static DIAGNOSTIC: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r"^(.+?)\((\d+),(\d+)\): (error|warning) (TS\d+): (.+)$")
-        .expect("constant pattern")
-});
+static DIAGNOSTIC: LazyLock<regex::Regex> =
+    LazyLock::new(|| constant_pattern(r"^(.+?)\((\d+),(\d+)\): (error|warning) (TS\d+): (.+)$"));
 
 /// Diagnostics of the type checker.
 pub(crate) fn parse(output: &ToolOutput, dir: &Path) -> Vec<Finding> {

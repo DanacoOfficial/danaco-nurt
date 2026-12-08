@@ -7,7 +7,7 @@
 # Responsibility:   Downloads the pinned revision of the Oils spec tests and verifies its checksum.
 # Dependencies:     curl or wget, sha256sum, tar
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #
@@ -43,7 +43,8 @@ fail() {
 target=$1
 if [ -e "$target" ]; then
   [ -d "$target" ] || fail "$target is not a directory" 2
-  if [ -n "$(ls -A "$target")" ]; then
+  substitution_1=$(ls -A "$target") || true
+  if [ -n "${substitution_1}" ]; then
     fail "$target is not empty" 2
   fi
 else

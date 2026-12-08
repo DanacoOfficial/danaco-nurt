@@ -6,7 +6,7 @@
 // Responsibility:   Saved programs, called recipes: the command `recipe` and its files.
 // Dependencies:     expand, stage, store
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Saved programs, called recipes.

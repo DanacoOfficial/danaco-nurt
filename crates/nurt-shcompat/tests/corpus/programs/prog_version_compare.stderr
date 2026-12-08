@@ -1,0 +1,8 @@
+case.sh: line 4: ((: 1.2.3 > 1.2.4 : arithmetic syntax error: invalid arithmetic operator (error token is ".2.3 > 1.2.4 ")
+case.sh: line 5: ((: 1.2.3 < 1.2.4 : arithmetic syntax error: invalid arithmetic operator (error token is ".2.3 < 1.2.4 ")
+case.sh: line 4: ((: 2.0 > 1.9.9 : arithmetic syntax error: invalid arithmetic operator (error token is ".0 > 1.9.9 ")
+case.sh: line 5: ((: 2.0 < 1.9.9 : arithmetic syntax error: invalid arithmetic operator (error token is ".0 < 1.9.9 ")
+case.sh: line 4: ((: 1.0 > 1.0.0 : arithmetic syntax error: invalid arithmetic operator (error token is ".0 > 1.0.0 ")
+case.sh: line 5: ((: 1.0 < 1.0.0 : arithmetic syntax error: invalid arithmetic operator (error token is ".0 < 1.0.0 ")
+case.sh: line 4: ((: 10.1 > 9.99 : arithmetic syntax error: invalid arithmetic operator (error token is ".1 > 9.99 ")
+case.sh: line 5: ((: 10.1 < 9.99 : arithmetic syntax error: invalid arithmetic operator (error token is ".1 < 9.99 ")

@@ -1,6 +1,6 @@
 ---
 command: session.changes
-group: journal
+group: session
 summary: List the files changed in a session with the number of operations, the lines added and removed, and one difference per file.
 since: 0.1.5
 ---
@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Documents session.changes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # session.changes
@@ -26,7 +26,7 @@ session.changes [name: value]...
 ## Description
 
 `session.changes` answers the question "what did this session change" in one
-call. It reads the journal entries of the session and lists every file the
+call. It reads the trash entries of the session and lists every file the
 session changed, once, ordered by path: the net change from the state the file
 had before the first operation of the session to the state it has now. A file
 that was changed and changed back is not listed. Nothing is changed, no
@@ -39,7 +39,7 @@ Each file is one `change` record with these fields:
 | `path`, `action` | the file and its net change: `create`, `modify`, `delete` or `rename` |
 | `from`, `to` | the source and the destination of a moved file |
 | `operations` | the number of operations of the session that touched the file |
-| `added`, `removed` | lines added and removed between the first and the current content; absent for binary content, for a file larger than 4 MiB and when the journal did not keep the previous content |
+| `added`, `removed` | lines added and removed between the first and the current content; absent for binary content, for a file larger than 4 MiB and when the trash did not keep the previous content |
 | `size_before`, `size_after`, `hash_before`, `hash_after` | size and content hash before the first operation and now |
 | `flags` | notes about the change, listed below |
 | `diff` | with `diff: true`, one unified difference per file |
@@ -53,12 +53,12 @@ The flags are `changed_outside_nurt` (the current content differs from the
 content the last operation of the session left, so a program or a person
 changed the file after the session: the counts and the difference describe the
 current content), `binary`, `too_large_to_compare`, `previous_content_not_kept`
-(the journal could not keep the previous content, so no counts are given) and
+(the trash could not keep the previous content, so no counts are given) and
 `directory`.
 
 The first record of the stream describes the whole result: `summary` counts the
 operations, the files and the files by action, the files changed outside the
-journal and the operations of the range that expired, and `after` names the
+trash and the operations of the range that expired, and `after` names the
 session, the first and the last operation and the expired operations. Files
 that expired operations changed are missing from the list, which this record
 makes visible; a session is kept whatever its age while it is active
@@ -71,7 +71,7 @@ on the clock of the system.
 The text is compact. The first line counts the result (`OK session.changes ·
 3 files · 3 created · +9 −0 · ops 22101–22104`: the files and how many were
 created, modified, deleted and renamed, the lines added and removed, the files
-changed outside the journal and the operations that expired when there are any,
+changed outside the trash and the operations that expired when there are any,
 and the first and the last operation). A table follows with the columns `path`,
 `action`, `size`, `added`, `removed` and `operations`, and `flags` and `from`
 when a file has them; the size is the size after the change, or before it for a
@@ -111,7 +111,7 @@ cannot be read fails the call with `E_IO`.
 
 | Property | Value |
 |---|---|
-| Category | `journal` |
+| Category | `log` |
 | Effect | `read` |
 | Reversibility | `read` |
 | Implementation | `builtin` |
@@ -154,11 +154,11 @@ session.changes agent: "agent-a"
 |---|---|---|
 | `E_INVALID_VALUE` | the call has no session and no `agent`, a pattern is not valid, or `since` is empty | set the request option `session` or give `agent` |
 | `E_NOT_FOUND` | the session has no mark of that name | list the marks with `session.mark` |
-| `E_IO` | a file or the content kept by the journal cannot be read | check the file and `journal.status` |
+| `E_IO` | a file or the content kept by the trash cannot be read | check the file and `log.status` |
 
 ## Related
 
-`session.mark`, `session.summary`, `history`, `undo`, `journal.status`.
+`session.mark`, `session.summary`, `history`, `undo`, `log.status`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

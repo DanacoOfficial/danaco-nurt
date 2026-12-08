@@ -7,6 +7,13 @@ since: 0.1.1
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/unmount.md -->
+<!-- Responsibility:   Documents unmount.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # unmount
 
@@ -18,7 +25,7 @@ unmount <target> [name: value]...
 
 ## Opis {#description}
 
-`unmount` odmontowuje punkt montowania za pomocą `umount2(2)` w systemie Linux (programem `umount`, gdy wywołanie jest niedostępne, z notą `native_fallback`), za pomocą `umount` w systemie macOS i `mountvol /D` w systemie Windows. W systemie Linux montowanie jest odczytywane z `/proc/self/mountinfo`. Urządzenie, typ i opcje są odczytywane najpierw. Przy `persistent: true` w systemie Linux wiersz punktu montowania jest usuwany z `/etc/fstab` przez dziennik.
+`unmount` odmontowuje punkt montowania za pomocą `umount2(2)` w systemie Linux (programem `umount`, gdy wywołanie jest niedostępne, z notą `native_fallback`), za pomocą `umount` w systemie macOS i `mountvol /D` w systemie Windows. W systemie Linux montowanie jest odczytywane z `/proc/self/mountinfo`. Urządzenie, typ i opcje są odczytywane najpierw. Przy `persistent: true` w systemie Linux wiersz punktu montowania jest usuwany z `/etc/fstab` przez kosz.
 
 Uprawnienia: polecenie przyjmuje `privilege`; zapisz `privilege: elevated`, gdy konto uruchamiające Nurt nie jest administratorem. Program, który zawodzi z braku uprawnień, kończy polecenie błędem `E_PERMISSION`, a `privilege: auto` powtarza je jednokrotnie z podwyższonymi uprawnieniami. Wpis z podwyższonymi uprawnieniami jest cofany przez ten sam proces z podwyższonymi uprawnieniami.
 
@@ -29,7 +36,7 @@ Uprawnienia: polecenie przyjmuje `privilege`; zapisz `privilege: elevated`, gdy 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
 | `target` | `text` | wymagany | Punkt montowania. |
-| `persistent` | `bool` | `false` | Usuwa montowanie także z /etc/fstab (Linux); plik jest rejestrowany w dzienniku. |
+| `persistent` | `bool` | `false` | Usuwa montowanie także z /etc/fstab (Linux); plik jest rejestrowany w koszu. |
 
 ## Wejście i wyjście {#input-and-output}
 
@@ -81,3 +88,7 @@ unmount "/srv/data" privilege: elevated
 ## Powiązane {#related}
 
 `mount`, `disks`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

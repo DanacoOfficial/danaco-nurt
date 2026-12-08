@@ -6,7 +6,7 @@
 // Responsibility:   The `search` command: search file content for literal text, regular expressions or syntax patterns.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `search` command: search file content for literal text, regular
@@ -138,7 +138,7 @@ fn whole_characters(prefix: &[u8]) -> &[u8] {
         None
     };
     if let Some(big_endian) = big_endian {
-        let units = &prefix[..prefix.len() & !1];
+        let units = prefix.get(..prefix.len() & !1).unwrap_or_default();
         let cut_pair = units.last_chunk::<2>().is_some_and(|bytes| {
             let unit = if big_endian {
                 u16::from_be_bytes(*bytes)
@@ -147,10 +147,14 @@ fn whole_characters(prefix: &[u8]) -> &[u8] {
             };
             (0xD800..0xDC00).contains(&unit)
         });
-        return &units[..units.len() - if cut_pair { 2 } else { 0 }];
+        return units
+            .get(..units.len() - if cut_pair { 2 } else { 0 })
+            .unwrap_or_default();
     }
     match std::str::from_utf8(prefix) {
-        Err(error) if error.error_len().is_none() => &prefix[..error.valid_up_to()],
+        Err(error) if error.error_len().is_none() => {
+            prefix.get(..error.valid_up_to()).unwrap_or_default()
+        }
         _ => prefix,
     }
 }
@@ -1839,7 +1843,7 @@ fn bare_entry(path: &AbsPath) -> Entry {
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default(),
-        kind: EntryType::File,
+        kind: Some(EntryType::File),
         ..Entry::default()
     }
 }

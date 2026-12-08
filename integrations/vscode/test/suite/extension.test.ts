@@ -6,7 +6,7 @@
 // Responsibility:   Source file integrations/vscode/test/suite/extension.test.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import * as assert from "assert";
@@ -61,8 +61,8 @@ suite("extension", () => {
   });
 
   test("restarts without a running server when the server is disabled", async () => {
-    await vscode.commands.executeCommand("nurt.restartServer");
-  });
+    await assert.doesNotReject(Promise.resolve(vscode.commands.executeCommand("nurt.restartServer")));
+    });
 
   test("formats a file with the executable from nurt.path", async function () {
     if (process.platform === "win32") {

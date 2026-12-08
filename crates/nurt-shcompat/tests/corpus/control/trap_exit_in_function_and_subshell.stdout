@@ -1,0 +1,6 @@
+in f
+main
+in sub
+sub_exit
+end
+f_exit

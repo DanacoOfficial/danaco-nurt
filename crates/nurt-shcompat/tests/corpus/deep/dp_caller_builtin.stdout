@@ -1,0 +1,6 @@
+2 case.sh
+2 g case.sh
+3 main case.sh
+rc=0
+0 NULL
+rc=0

@@ -6,7 +6,7 @@
 // Responsibility:   Fuzz target of the CBOR decoders.
 // Dependencies:     libfuzzer_sys
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fuzz target of the CBOR decoders.
@@ -23,14 +23,24 @@ use nurt_syntax::hash::ast_hash;
 fuzz_target!(|data: &[u8]| {
     let _ = read(data);
     if let Ok(document) = decode_surface(data) {
-        let bytes = encode(&document).expect("a decoded surface tree encodes");
+        let Ok(bytes) = encode(&document) else {
+            panic!("a decoded surface tree encodes");
+        };
         assert_eq!(decode_surface(&bytes).ok(), Some(document.clone()));
-        ast_hash(&document).expect("a decoded surface tree has a hash");
+        assert!(
+            ast_hash(&document).is_ok(),
+            "a decoded surface tree has a hash"
+        );
     }
     if let Ok(document) = decode_bound(data) {
-        let bytes = encode(&document).expect("a decoded bound tree encodes");
+        let Ok(bytes) = encode(&document) else {
+            panic!("a decoded bound tree encodes");
+        };
         assert_eq!(decode_bound(&bytes).ok(), Some(document.clone()));
-        ast_hash(&document).expect("a decoded bound tree has a hash");
+        assert!(
+            ast_hash(&document).is_ok(),
+            "a decoded bound tree has a hash"
+        );
     }
 });
 

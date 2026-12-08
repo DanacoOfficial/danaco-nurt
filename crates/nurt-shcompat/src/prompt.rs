@@ -6,7 +6,7 @@
 // Responsibility:   Expansion of the backslash escapes of prompt strings.
 // Dependencies:     state
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Expansion of the backslash escapes of prompt strings.
@@ -33,7 +33,33 @@ struct Moment {
     second: u32,
     weekday: usize,
     day_of_year: u32,
+    epoch: i64,
 }
+
+const WEEKDAY_NAMES: [&str; 7] = [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+];
+
+const MONTH_NAMES: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
 
 fn moment(seconds: i64) -> Moment {
     let days = seconds.div_euclid(SECONDS_PER_DAY);
@@ -70,6 +96,7 @@ fn moment(seconds: i64) -> Moment {
         second: u32::try_from(rest % 60).unwrap_or(0),
         weekday,
         day_of_year: month_start + leap_day + day,
+        epoch: seconds,
     }
 }
 
@@ -114,6 +141,32 @@ fn strftime(format: &str, at: &Moment) -> String {
             'F' => out.push_str(&format!("{}-{:02}-{:02}", at.year, at.month, at.day)),
             'T' => out.push_str(&format!("{:02}:{:02}:{:02}", at.hour, at.minute, at.second)),
             'R' => out.push_str(&format!("{:02}:{:02}", at.hour, at.minute)),
+            'A' => out.push_str(WEEKDAY_NAMES.get(at.weekday).copied().unwrap_or("???")),
+            'B' => out.push_str(
+                MONTH_NAMES
+                    .get(usize::try_from(at.month - 1).unwrap_or(0))
+                    .copied()
+                    .unwrap_or("???"),
+            ),
+            'c' => out.push_str(&strftime("%a %b %e %H:%M:%S %Y", at)),
+            'D' | 'x' => out.push_str(&strftime("%m/%d/%y", at)),
+            'X' => out.push_str(&strftime("%H:%M:%S", at)),
+            'r' => out.push_str(&strftime("%I:%M:%S %p", at)),
+            'P' => out.push_str(if at.hour < 12 { "am" } else { "pm" }),
+            'k' => out.push_str(&format!("{:2}", at.hour)),
+            'l' => out.push_str(&format!("{:2}", twelve_hour(at.hour))),
+            'C' => out.push_str(&format!("{:02}", at.year.div_euclid(100))),
+            'u' => out.push_str(&(if at.weekday == 0 { 7 } else { at.weekday }).to_string()),
+            'w' => out.push_str(&at.weekday.to_string()),
+            's' => out.push_str(&at.epoch.to_string()),
+            'U' => out.push_str(&format!(
+                "{:02}",
+                (at.day_of_year as usize + 6 - at.weekday) / 7
+            )),
+            'W' => out.push_str(&format!(
+                "{:02}",
+                (at.day_of_year as usize + 6 - (at.weekday + 6) % 7) / 7
+            )),
             'Z' => out.push_str("UTC"),
             'z' => out.push_str("+0000"),
             'n' => out.push('\n'),
@@ -151,7 +204,10 @@ fn user_name(state: &State) -> String {
             let uid = effective_uid().to_string();
             passwd.lines().find_map(|line| {
                 let fields: Vec<&str> = line.split(':').collect();
-                (fields.len() > 2 && fields[2] == uid).then(|| fields[0].to_owned())
+                let (Some(&login), Some(&id)) = (fields.first(), fields.get(2)) else {
+                    return None;
+                };
+                (id == uid).then(|| login.to_owned())
             })
         })
         .unwrap_or_else(|| "user".to_owned())
@@ -165,16 +221,54 @@ fn working_directory(state: &State, base_only: bool) -> String {
             Some(name) => name.to_owned(),
         };
     }
-    match state.vars.get_scalar("HOME") {
+    let shown = match state.vars.get_scalar("HOME") {
         Some(home) if !home.is_empty() && pwd == home => "~".to_owned(),
         Some(home) if !home.is_empty() && pwd.starts_with(&format!("{home}/")) => {
             format!("~{}", &pwd[home.len()..])
         }
         _ => pwd,
+    };
+    let keep = state
+        .vars
+        .get_scalar("PROMPT_DIRTRIM")
+        .and_then(|text| text.trim().parse::<usize>().ok())
+        .unwrap_or(0);
+    trim_directories(&shown, keep)
+}
+
+/// Keeps the last `keep` directories of a path and puts `...` in place of the
+/// others, as `PROMPT_DIRTRIM` asks; a leading `~` stays.
+fn trim_directories(path: &str, keep: usize) -> String {
+    if keep == 0 {
+        return path.to_owned();
+    }
+    let (prefix, rest) = match path.strip_prefix("~/") {
+        Some(rest) => ("~/", rest),
+        None => ("", path.trim_start_matches('/')),
+    };
+    let parts: Vec<&str> = rest.split('/').collect();
+    if parts.len() <= keep {
+        return path.to_owned();
+    }
+    let trimmed = format!(
+        "{prefix}.../{}",
+        parts
+            .get(parts.len() - keep..)
+            .unwrap_or_default()
+            .join("/")
+    );
+    // Bash keeps the whole path when the trimmed one is not shorter.
+    if trimmed.len() < path.len() {
+        trimmed
+    } else {
+        path.to_owned()
     }
 }
 
 fn terminal_name() -> String {
+    if !crate::runtime::sys::isatty(0) {
+        return "tty".to_owned();
+    }
     std::fs::read_link("/proc/self/fd/0")
         .ok()
         .and_then(|path| {
@@ -193,8 +287,7 @@ pub(crate) fn expand(state: &State, text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::new();
     let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
+    while let Some(&c) = chars.get(i) {
         i += 1;
         if c != '\\' {
             out.push(c);
@@ -227,8 +320,8 @@ pub(crate) fn expand(state: &State, text: &str) -> String {
             'W' => out.push_str(&working_directory(state, true)),
             '$' => out.push(if effective_uid() == 0 { '#' } else { '$' }),
             's' => out.push_str(state.arg0.rsplit('/').next().unwrap_or("sh")),
-            'v' => out.push_str("5.2"),
-            'V' => out.push_str("5.2.37"),
+            'v' => out.push_str("5.3"),
+            'V' => out.push_str("5.3.9"),
             'j' => out.push_str(&state.job_count.to_string()),
             'l' => out.push_str(&terminal_name()),
             '!' => out.push_str(&state.history_number.to_string()),
@@ -245,9 +338,17 @@ pub(crate) fn expand(state: &State, text: &str) -> String {
             'd' => out.push_str(&strftime("%a %b %d", &at)),
             'D' => {
                 if chars.get(i) == Some(&'{')
-                    && let Some(close) = chars[i..].iter().position(|&ch| ch == '}')
+                    && let Some(close) = chars
+                        .get(i..)
+                        .unwrap_or_default()
+                        .iter()
+                        .position(|&ch| ch == '}')
                 {
-                    let format: String = chars[i + 1..i + close].iter().collect();
+                    let format: String = chars
+                        .get(i + 1..i + close)
+                        .unwrap_or_default()
+                        .iter()
+                        .collect();
                     out.push_str(&strftime(&format, &at));
                     i += close + 1;
                 }
@@ -277,59 +378,8 @@ pub(crate) fn expand(state: &State, text: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{expand, moment, strftime};
-    use crate::dialect::Dialect;
-    use crate::state::State;
-
-    #[test]
-    fn converts_epoch_seconds_to_a_date() {
-        let at = moment(0);
-        assert_eq!((at.year, at.month, at.day, at.weekday), (1970, 1, 1, 4));
-        let at = moment(1_000_000_000);
-        assert_eq!(
-            (at.year, at.month, at.day, at.hour, at.minute),
-            (2001, 9, 9, 1, 46)
-        );
-        let at = moment(951_782_400);
-        assert_eq!(
-            (at.year, at.month, at.day, at.day_of_year),
-            (2000, 2, 29, 60)
-        );
-    }
-
-    #[test]
-    fn formats_time_specifications() {
-        let at = moment(1_000_000_000);
-        assert_eq!(strftime("%Y-%m-%d %H:%M:%S", &at), "2001-09-09 01:46:40");
-        assert_eq!(strftime("%a %b %e %p %j %%", &at), "Sun Sep  9 AM 252 %");
-        assert_eq!(strftime("%F %T %Z", &at), "2001-09-09 01:46:40 UTC");
-    }
-
-    #[test]
-    fn expands_prompt_escapes() {
-        let mut state = State::new(Dialect::Bash, "bash");
-        state
-            .vars
-            .set_scalar("PWD", "/home/user/work".to_owned())
-            .unwrap();
-        state
-            .vars
-            .set_scalar("HOME", "/home/user".to_owned())
-            .unwrap();
-        state
-            .vars
-            .set_scalar("HOSTNAME", "box.example.com".to_owned())
-            .unwrap();
-        state.job_count = 2;
-        assert_eq!(
-            expand(&state, "\\w \\W \\h \\H \\j \\\\ \\101 \\[x\\]"),
-            "~/work work box box.example.com 2 \\ A x"
-        );
-        assert_eq!(expand(&state, "\\s \\v \\q"), "bash 5.2 \\q");
-        assert_eq!(expand(&state, "\\D{%Y}").len(), 4);
-    }
-}
+#[path = "tests/prompt.rs"]
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

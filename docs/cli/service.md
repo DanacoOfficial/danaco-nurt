@@ -9,10 +9,10 @@ since: 0.1.0
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/cli/service.md -->
-<!-- Responsibility:   Documents service. -->
+<!-- Responsibility:   Reference of the `nurt service` command line: synopsis, options and exit codes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # service
@@ -28,11 +28,11 @@ nurt service status
 
 ## Description
 
-The privileged elevation service (`nurt service install --elevation`, `uninstall --elevation`, and its line in `nurt service status`) is not part of release 0.1.7; until it is released the elevation backend `broker` is reported as `not_installed` and elevated calls use `sudo`, `doas` or `run0`.
+The privileged elevation service (`nurt service install --elevation`, `uninstall --elevation`, and its line in `nurt service status`) is not part of release 0.1.8; until it is released the elevation backend `broker` is reported as `not_installed` and elevated calls use `sudo`, `doas` or `run0`.
 
 `service` is a subcommand of the `nurt` program, not a command of the
 pipeline language. The background service hosts the free space module of the
-journal and the schedule module. The journal keeps the previous content of
+trash and the schedule module. The trash keeps the previous content of
 changed files only while the service runs, and schedules fire only while the
 service runs; without it a schedule reports `active: false` with `reason:
 service_not_running`.
@@ -79,7 +79,7 @@ enables lingering through `org.freedesktop.login1.Manager.SetUserLinger` and
 reports the result in `linger`. When the system refuses the request, for
 example because the polkit policy requires an administrator, the
 installation still succeeds with `linger: false` and a note: the service
-starts when the account logs in, and until then the journal keeps no
+starts when the account logs in, and until then the trash keeps no
 previous content and schedules report `service_not_running`. Mode `system`
 does not depend on login sessions.
 
@@ -160,7 +160,7 @@ runs. The other forms print one object.
 
 `run` writes only `service.lock`, `service.hb`, `service.sock` and, through
 the schedule module, `schedules/state.json` in the state directory. These
-files do not pass through the journal. Schedule definitions in
+files do not pass through the trash. Schedule definitions in
 `schedules/definitions/` are changed only by the console.
 
 `install` and `uninstall` change the configuration of the service manager.

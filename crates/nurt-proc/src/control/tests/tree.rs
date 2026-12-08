@@ -6,7 +6,7 @@
 // Responsibility:   The process tree of the operating system, used without the supervisor, and start errors reported before a program runs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The process tree of the operating system, used without the supervisor,

@@ -1,0 +1,364 @@
+=== prog_getopts_cli args=-v,-n,3,-o,out.txt,file1,file2
+#!/bin/bash
+set -eu
+usage() { printf 'usage: %s [-v] [-n count] [-o file] files...\n' "${0##*/}" >&2; exit 2; }
+verbose=0 count=1 out=
+while getopts ":vn:o:h" opt; do
+  case $opt in
+    v) verbose=1;;
+    n) count=$OPTARG;;
+    o) out=$OPTARG;;
+    h) usage;;
+    :) echo "missing argument for -$OPTARG" >&2; usage;;
+    \?) echo "bad option -$OPTARG" >&2; usage;;
+  esac
+done
+shift $((OPTIND - 1))
+[ $# -gt 0 ] || usage
+echo "verbose=$verbose count=$count out=${out:-none} files=$#"
+for f in "$@"; do
+  for ((i = 1; i <= count; i++)); do echo "$f #$i"; done
+done
+=== prog_getopts_cli_error args=-x
+set -u
+usage() { echo "usage error" >&2; exit 2; }
+while getopts ":v" opt; do
+  case $opt in
+    v) echo v;;
+    \?) echo "bad option -$OPTARG" >&2; usage;;
+  esac
+done
+echo not reached
+=== prog_logging_levels
+declare -A LEVELS=([debug]=0 [info]=1 [warn]=2 [error]=3)
+LOG_LEVEL=info
+log() {
+  local level=$1; shift
+  (( ${LEVELS[$level]} >= ${LEVELS[$LOG_LEVEL]} )) || return 0
+  printf '[%-5s] %s\n' "${level^^}" "$*"
+}
+log debug "hidden"; log info "started"; log warn "careful: $((1+1)) things"; log error "boom"
+LOG_LEVEL=debug; log debug "now visible"
+=== prog_temp_dir_cleanup
+set -eu
+work=$(mktemp -d "$PWD/work.XXXXXX")
+cleanup() { rm -rf "$work"; echo "cleaned"; }
+trap cleanup EXIT
+echo data > "$work/file"
+[ -f "$work/file" ] && echo "created $(basename "$work/file")"
+ls "$work" | wc -l | tr -d ' '
+=== prog_string_utils
+trim() { local s=$1; s="${s#"${s%%[![:space:]]*}"}"; s="${s%"${s##*[![:space:]]}"}"; printf '%s' "$s"; }
+reverse() { local s=$1 out= i; for ((i=${#s}-1; i>=0; i--)); do out+=${s:i:1}; done; printf '%s' "$out"; }
+is_palindrome() { [ "$1" = "$(reverse "$1")" ]; }
+echo "[$(trim '   hello world  ')]"
+echo "$(reverse abcdef)"
+for w in level hello racecar; do is_palindrome "$w" && echo "$w yes" || echo "$w no"; done
+s="The Quick Brown Fox"; echo "${s,,}"; echo "${s^^}"
+IFS=' ' read -r -a words <<< "$s"; echo "${#words[@]} words; last=${words[-1]}"
+join_by() { local IFS=$1; shift; echo "$*"; }; join_by , "${words[@]}"
+=== prog_numbers
+gcd() { local a=$1 b=$2 t; while (( b )); do t=$b; b=$((a % b)); a=$t; done; echo $a; }
+fib() { local n=$1 a=0 b=1 i; for ((i=0;i<n;i++)); do printf '%d ' $a; ((b+=a, a=b-a)); done; echo; }
+primes() { local n=$1 i j; for ((i=2;i<=n;i++)); do for ((j=2;j*j<=i;j++)); do ((i%j==0)) && continue 2; done; printf '%d ' $i; done; echo; }
+fact() { local n=$1 r=1; while ((n>1)); do ((r*=n--)); done; echo $r; }
+gcd 48 18; fib 12; primes 40; fact 10
+printf '%d in hex is %x, octal %o, binary ' 255 255 255
+n=10; bin=; while ((n)); do bin=$((n%2))$bin; n=$((n/2)); done; echo $bin
+echo $(( 2**20 )) $(( (1<<10) - 1 ))
+=== prog_word_count_assoc
+declare -A count
+while read -r line; do
+  for w in $line; do w=${w,,}; w=${w//[^a-z]/}; [ -n "$w" ] && ((count[$w]++)); done
+done <<'EOF'
+The quick brown fox. The lazy dog!
+the Fox and the dog; quick, quick.
+EOF
+for w in $(printf '%s\n' "${!count[@]}" | sort); do printf '%-6s %d\n' "$w" "${count[$w]}"; done
+=== prog_file_processing
+mkdir data; cd data
+for i in 3 1 2; do printf 'line %d\nline %d b\n' $i $i > "f$i.txt"; done
+for f in f*.txt; do printf '%s: %d lines, %d words\n' "$f" "$(wc -l < "$f")" "$(wc -w < "$f")"; done
+cat f*.txt | sort | uniq -c | sed 's/^ *//' | head -3
+ls | sort -r | tr '\n' ' '; echo
+total=0; for f in *; do n=$(wc -c < "$f"); total=$((total + n)); done; echo "total bytes: $total"
+=== prog_config_parser
+cat > app.conf <<'EOF'
+# comment
+name = my app
+port=8080
+  debug = true  
+empty =
+[section]
+key=value with = sign
+EOF
+declare -A conf
+while IFS= read -r line || [ -n "$line" ]; do
+  [[ $line =~ ^[[:space:]]*(#|\[|$) ]] && continue
+  key=${line%%=*}; val=${line#*=}
+  key=${key//[[:space:]]/}
+  val=${val#"${val%%[![:space:]]*}"}; val=${val%"${val##*[![:space:]]}"}
+  conf[$key]=$val
+done < app.conf
+for k in $(printf '%s\n' "${!conf[@]}" | sort); do printf '%s=[%s]\n' "$k" "${conf[$k]}"; done
+=== prog_hanoi_recursion
+moves=0
+hanoi() { local n=$1 from=$2 to=$3 via=$4; (( n == 0 )) && return; hanoi $((n-1)) $from $via $to; moves=$((moves+1)); (( n == 3 )) && echo "move disk $n $from->$to"; hanoi $((n-1)) $via $to $from; }
+hanoi 4 A C B; echo "moves=$moves"
+=== prog_permutations
+permute() { local prefix=$1 rest=$2 i; if [ -z "$rest" ]; then echo "$prefix"; return; fi; for ((i=0;i<${#rest};i++)); do permute "$prefix${rest:i:1}" "${rest:0:i}${rest:i+1}"; done; }
+permute "" abc | tr '\n' ' '; echo
+=== prog_stack_queue_arrays
+stack=(); push() { stack+=("$1"); }; pop() { local n=${#stack[@]}; (( n )) || return 1; echo "${stack[n-1]}"; unset 'stack[n-1]'; }
+push a; push b; push c; pop; pop; push d; echo "${stack[@]} (${#stack[@]})"
+queue=(1 2 3); queue+=(4); head=${queue[0]}; queue=("${queue[@]:1}"); echo "$head | ${queue[*]}"
+=== prog_matrix_table
+rows=3 cols=4
+for ((r=1;r<=rows;r++)); do
+  line=
+  for ((c=1;c<=cols;c++)); do line+=$(printf '%4d' $((r*c))); done
+  echo "$line"
+done
+printf '%-8s|%6s|%8s\n' name qty price; printf '%-8s|%6d|%8.2f\n' apple 3 1.5 pear 12 0.25
+=== prog_background_jobs_status
+pids=()
+for n in 0 3 0 5; do ( exit $n ) & pids+=($!); done
+for i in "${!pids[@]}"; do wait "${pids[$i]}"; echo "job $i status $?"; done
+=== prog_state_machine
+state=start
+for ev in go go pause go stop; do
+  case "$state:$ev" in
+    start:go) state=running;;
+    running:pause) state=paused;;
+    paused:go) state=running;;
+    running:stop|paused:stop) state=stopped;;
+    *) echo "ignored $ev in $state";;
+  esac
+  echo "$ev -> $state"
+done
+=== prog_library_source
+cat > lib.sh <<'EOF'
+LIB_VERSION=2
+lib::greet() { local who=${1:-world}; echo "hello, $who (lib v$LIB_VERSION)"; }
+lib::sum() { local t=0 n; for n; do ((t+=n)); done; echo $t; }
+EOF
+source ./lib.sh
+lib::greet; lib::greet bash; lib::sum 1 2 3 4
+declare -F | grep -c 'lib::'
+=== prog_errexit_pipeline_trap
+set -euo pipefail
+trap 'echo "failed at line $LINENO with status $?" >&2; echo cleanup' ERR
+echo start
+grep -q nomatch <<< "text" || echo "grep found nothing"
+false | true
+echo "pipeline ok"
+f() { return 3; }
+f
+echo not reached
+=== prog_template_heredoc
+name=World; items=(apple banana cherry); n=${#items[@]}
+cat <<EOF
+Hello, ${name}!
+You have $n items:
+$(for i in "${!items[@]}"; do printf '  %d. %s\n' $((i+1)) "${items[$i]}"; done)
+Total: $(( n * 2 )) credits
+EOF
+=== prog_dispatch_table
+declare -A handlers=([add]=do_add [mul]=do_mul)
+do_add() { echo $(( $1 + $2 )); }
+do_mul() { echo $(( $1 * $2 )); }
+for cmd in "add 2 3" "mul 4 5" "div 1 2"; do
+  set -- $cmd; op=$1; shift
+  if [[ -n ${handlers[$op]-} ]]; then "${handlers[$op]}" "$@"; else echo "unknown op: $op"; fi
+done
+=== prog_date_formatting
+epoch=86400
+printf '%(%Y-%m-%d)T\n' "$epoch"
+printf '%(%H:%M:%S)T\n' $((epoch + 3661))
+printf '%(%A %B %d)T\n' 0
+d=$(printf '%(%j)T' 1000000); echo "day of year: $d"
+=== prog_retry_loop
+attempt=0 max=5
+try() { attempt=$((attempt+1)); (( attempt >= 3 )); }
+until try; do echo "attempt $attempt failed"; (( attempt >= max )) && break; done
+echo "succeeded after $attempt attempts"
+=== prog_padding_alignment
+pad() { printf '%-*s|%*s|\n' "$1" "$2" "$1" "$3"; }
+pad 8 left right; pad 3 toolong x
+repeat() { local s= i; for ((i=0;i<$2;i++)); do s+=$1; done; printf '%s' "$s"; }
+echo "$(repeat '=-' 5)"; printf '%s\n' "$(repeat x 0)end"
+=== prog_json_builder
+json_escape() { local s=$1; s=${s//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\n'/\\n}; s=${s//$'\t'/\\t}; printf '%s' "$s"; }
+declare -A obj=([name]='Bob "B"' [note]=$'line1\nline2')
+first=1; printf '{'
+for k in $(printf '%s\n' "${!obj[@]}" | sort); do ((first)) || printf ','; first=0; printf '"%s":"%s"' "$k" "$(json_escape "${obj[$k]}")"; done
+printf '}\n'
+=== prog_calculator_loop
+while read -r a op b; do
+  case $op in
+    +) echo $((a + b));;
+    -) echo $((a - b));;
+    '*') echo $((a * b));;
+    /) (( b )) && echo $((a / b)) || echo "division by zero";;
+    %) echo $((a % b));;
+    *) echo "bad op: $op";;
+  esac
+done <<'EOF'
+6 + 3
+10 - 4
+7 * 6
+8 / 0
+9 / 2
+17 % 5
+1 ^ 1
+EOF
+=== prog_bubble_sort_binary_search
+arr=(34 7 23 32 5 62 32 7)
+n=${#arr[@]}
+for ((i=0;i<n;i++)); do for ((j=0;j<n-i-1;j++)); do
+  if (( arr[j] > arr[j+1] )); then t=${arr[j]}; arr[j]=${arr[j+1]}; arr[j+1]=$t; fi
+done; done
+echo "${arr[*]}"
+search() { local lo=0 hi=$((n-1)) mid; while ((lo<=hi)); do mid=$(((lo+hi)/2)); if ((arr[mid]==$1)); then echo "found $1 at $mid"; return 0; elif ((arr[mid]<$1)); then lo=$((mid+1)); else hi=$((mid-1)); fi; done; echo "$1 not found"; return 1; }
+search 23; search 24
+=== prog_fd_juggling
+exec 3>out1.txt 4>out2.txt
+for i in 1 2 3; do echo "line $i" >&3; (( i % 2 )) && echo "odd $i" >&4; done
+exec 3>&- 4>&-
+cat out1.txt; echo ---; cat out2.txt
+exec 5<out1.txt
+while read -r -u 5 l; do echo "read: $l"; done
+exec 5<&-
+=== prog_nameref_array_return
+fill() { local -n out=$1; local i; out=(); for i in "${@:2}"; do out+=("$((i*i))"); done; }
+fill squares 1 2 3 4; echo "${squares[@]}"
+swap() { local -n x=$1 y=$2; local t=$x; x=$y; y=$t; }
+a=1 b=2; swap a b; echo "$a $b"
+declare -A m=([k]=v); copy() { local -n src=$1 dst=$2; local k; for k in "${!src[@]}"; do dst[$k]=${src[$k]}; done; }; declare -A m2; copy m m2; echo "${m2[k]}"
+=== prog_word_frequency_pipeline
+printf 'b a c a b a\n' | tr ' ' '\n' | sort | uniq -c | sort -k1,1nr -k2 | awk '{print $2": "$1}'
+=== prog_tree_walker
+mkdir -p t/a/b t/c; touch t/a/f1 t/a/b/f2 t/c/f3 t/f4
+walk() { local dir=$1 indent=$2 e; for e in "$dir"/*; do [ -e "$e" ] || continue; echo "${indent}${e##*/}"; [ -d "$e" ] && walk "$e" "  $indent"; done; }
+walk t ""
+=== prog_text_wrap
+text="the quick brown fox jumps over the lazy dog and keeps running far away"
+width=20 line=
+for w in $text; do
+  if (( ${#line} + ${#w} + 1 > width )) && [ -n "$line" ]; then echo "$line"; line=$w; else line=${line:+$line }$w; fi
+done
+echo "$line"
+=== prog_version_compare
+vercmp() {
+  local IFS=. a=($1) b=($2) i
+  for ((i=0; i<${#a[@]} || i<${#b[@]}; i++)); do
+    (( ${a[i]:-0} > ${b[i]:-0} )) && { echo ">"; return; }
+    (( ${a[i]:-0} < ${b[i]:-0} )) && { echo "<"; return; }
+  done
+  echo "="
+}
+vercmp 1.2.3 1.2.4; vercmp 2.0 1.9.9; vercmp 1.0 1.0.0; vercmp 10.1 9.99
+=== prog_menu_with_select_and_case
+printf '2\n1\n3\n' | {
+  PS3='> '
+  select choice in start stop quit; do
+    case $choice in start) echo "starting";; stop) echo "stopping";; quit) echo bye; break;; *) echo "invalid: $REPLY";; esac
+  done
+} 2>&1
+=== prog_signal_handling_loop
+count=0
+trap 'count=$((count+1)); echo "got USR1 ($count)"' USR1
+trap 'echo "exiting with count=$count"' EXIT
+for i in 1 2 3; do kill -USR1 $$; done
+echo "loop done"
+=== prog_process_substitution_diff
+printf '%s\n' a b c > l1; printf '%s\n' a x c > l2
+diff <(sort l1) <(sort l2) | head -5
+comm -12 <(sort l1) <(sort l2) | tr '\n' ' '; echo
+while read -r a b; do echo "$a=$b"; done < <(paste -d' ' l1 l2)
+=== prog_array_of_arrays_via_names
+rows=(row1 row2); row1=(1 2 3); row2=(4 5)
+for r in "${rows[@]}"; do declare -n ref=$r; echo "$r: ${#ref[@]} items, sum=$(( ${ref[@]/%/+}0 ))"; done
+=== prog_string_split_functions
+split() { local IFS=$1 s=$2; read -ra parts <<< "$s"; printf '[%s]' "${parts[@]}"; echo; }
+split : "a:b::c"; split , "x,y"; split ' ' "  lead  trail  "
+IFS=, read -r a b c <<< "1,2,3,4,5"; echo "$a|$b|$c"
+=== prog_exit_codes_and_traps
+(
+  trap 'echo cleanup1' EXIT
+  ( trap 'echo cleanup2' EXIT; exit 3 )
+  echo "inner status $?"
+  exit 4
+)
+echo "outer status $?"
+=== prog_stdin_script_input
+n=0; total=0
+while IFS= read -r line; do n=$((n+1)); total=$((total + ${#line})); done
+echo "$n lines, $total chars"
+--- stdin
+alpha
+be
+gamma delta
+=== prog_arithmetic_formatting_table
+for i in 1 2 3 10 100; do printf '%3d %5d %8.3f %s\n' $i $((i*i)) "$(echo "scale=3; $i/7" | bc 2>/dev/null || echo 0)" "$(printf '%x' $i)"; done
+=== prog_function_with_local_traps_and_return_codes
+check() { local rc=0; [ -d "$1" ] || rc=$((rc|1)); [ -r "$1" ] || rc=$((rc|2)); [ -w "$1" ] || rc=$((rc|4)); return $rc; }
+mkdir ok; check ok; echo "ok: $?"; check missing; echo "missing: $?"
+=== prog_glob_and_case_dispatch
+touch a.txt b.md c.sh d
+for f in *; do case $f in *.txt) t=text;; *.md) t=markdown;; *.sh) t=script;; *) t=other;; esac; echo "$f -> $t"; done
+=== prog_here_string_and_read_loops
+IFS=: read -r user pass uid rest <<< "alice:x:1001:more:fields"; echo "$user $uid [$rest]"
+while IFS=, read -r name age; do printf '%s is %d\n' "$name" "$age"; done <<< $'bob,30\ncarol,25'
+=== prog_set_e_with_conditionals
+set -e
+check() { [ "$1" -gt 5 ]; }
+if check 3; then echo big; else echo small; fi
+check 10 && echo "10 is big"
+check 2 || echo "2 is small"
+n=0; while check $((n+3)) || [ $n -lt 4 ]; do n=$((n+1)); [ $n -ge 6 ] && break; done; echo "n=$n"
+echo done
+=== prog_array_functions_slicing
+a=(zero one two three four five)
+echo "${a[@]:2:3}"; echo "${a[@]: -2}"; echo "${#a[@]} ${!a[@]}"
+b=("${a[@]:1:2}" x "${a[@]:4}"); echo "${b[*]}"
+unset 'a[2]'; echo "${a[*]} | ${!a[*]}"
+a=("${a[@]}"); echo "${!a[*]}"
+=== prog_ifs_handling_complex
+data="a:b;c d"
+IFS=':;' read -ra f <<< "$data"; printf '[%s]' "${f[@]}"; echo
+set -- $data; echo $#
+IFS=':;'; set -- $data; echo $# "$1" "$2" "$3"; unset IFS
+echo "$*"; IFS=, ; echo "$*"; echo "$@"
+=== prog_read_loop_with_process_and_counter
+count=0
+while read -r line; do ((count++)); done < <(printf 'a\nb\nc\n')
+echo $count
+count=0
+printf 'a\nb\nc\n' | while read -r line; do ((count++)); done
+echo $count
+=== prog_cd_pushd_popd_stack
+mkdir -p a/b c; base=$PWD
+cd a/b; echo "${PWD#$base}"; cd ../..; echo "${PWD#$base}"
+pushd c > /dev/null; pushd ../a > /dev/null; dirs -p | sed "s|$base|B|"; popd > /dev/null; popd > /dev/null; echo "${PWD#$base}"
+=== prog_command_existence_checks
+for c in echo ls nonexistent_cmd_xyz; do if command -v "$c" > /dev/null 2>&1; then echo "$c: found"; else echo "$c: missing"; fi; done
+type -t cd; type -t ls | head -1; type -t if
+=== prog_quoting_stress
+a='it'"'"'s'; echo "$a"
+b="say \"hi\""; echo "$b"
+c=$'tab\there'; echo "$c"
+d='$HOME `x` \n'; echo "$d"
+printf '%s\n' "a b" 'c d' e\ f
+set -- "one two" three; for x in "$@"; do echo "<$x>"; done; for x in $@; do echo "<$x>"; done
+=== prog_exit_status_table
+for cmd in true false "exit 3" "kill -0 99999999" "test -d /" "[ 1 -eq 2 ]" "nonexistent_xyz"; do ( eval "$cmd" ) 2>/dev/null; echo "$cmd => $?"; done
+=== prog_complex_redirections
+exec 3>&1
+{ echo out; echo err >&2; } 2>&1 >&3 | sed 's/^/ERR: /'
+{ echo out2; echo err2 >&2; } 2>/dev/null
+exec 3>&-
+=== prog_subshell_and_group_pipeline_counts
+n=$( { echo a; echo b; echo c; } | wc -l | tr -d ' '); echo $n
+m=$( (echo x; echo y) | tail -1 ); echo $m
+total=0; for v in $(seq 1 5); do total=$((total + v)); done; echo $total

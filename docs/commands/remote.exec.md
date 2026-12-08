@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents remote.exec. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # remote.exec
@@ -39,7 +39,7 @@ Nurt does not know what the command changes on the remote host, so the call is n
 | `command` | `text` | required | Command line for the shell of the remote host. |
 | `via` | `enum(ssh\|winrm)` | `ssh` | Transport: the ssh program of the system, or WinRM over HTTPS. |
 | `user` | `text` | none | Account on the host; NURT_REMOTE_USER when omitted; for ssh the account of the login when both are omitted. |
-| `password` | `text` | none | Password for WinRM; masked in the journal and the report; NURT_REMOTE_PASSWORD when omitted. ssh asks for no password: use a key. |
+| `password` | `text` | none | Password for WinRM; masked in the log and the report; NURT_REMOTE_PASSWORD when omitted. ssh asks for no password: use a key. |
 | `domain` | `text` | none | Domain of the account for WinRM; empty for a local account. |
 | `auth` | `enum(ntlm\|basic)` | `ntlm` | Authentication of WinRM: NTLM, or Basic when the service allows it. |
 | `port` | `int` | none | Port; 22 for ssh and 5986 for WinRM when omitted. |

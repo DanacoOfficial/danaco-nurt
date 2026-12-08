@@ -1,0 +1,2 @@
+case.sh: 1: nonexistent_xyz_cmd: not found
+case.sh: 3: ./nonexistent_path_xyz: not found

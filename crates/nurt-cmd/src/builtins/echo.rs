@@ -6,7 +6,7 @@
 // Responsibility:   The echo command: text, echo on and off, and the state of echo.
 // Dependencies:     builtins, interp
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `echo` command.
@@ -54,14 +54,17 @@ pub(crate) fn echo(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
         Some(first) if TEXT_PREFIXES.contains(&first) => arguments.get(1..).unwrap_or(""),
         Some(_) => arguments,
     };
-    let _ = invocation.io.write_line(1, text);
+    invocation.io.write_line(1, text).ok();
     interpreter.finish_keep()
 }
 
 /// Writes `ECHO is on.` or `ECHO is off.`.
 fn show_state(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -> Flow {
     let state = if interpreter.echo { "on" } else { "off" };
-    let _ = invocation.io.write_line(1, &format!("ECHO is {state}."));
+    invocation
+        .io
+        .write_line(1, &format!("ECHO is {state}."))
+        .ok();
     interpreter.finish_keep()
 }
 

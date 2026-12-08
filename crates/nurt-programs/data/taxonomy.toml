@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           crates/nurt-programs/data/taxonomy.toml
+# Responsibility:   Configures taxonomy.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.8, 2026-12-08
+# License:          see the LICENSE file or https://www.danaco-group.pl
 # Built-in taxonomy of program categories.
 #
 # Each category has an id, an English title and summary, and translations
@@ -150,3 +157,7 @@ id = "other"
 title = "Other"
 summary = "Programs without a more specific category."
 pl = { title = "Inne", summary = "Programy bez bardziej szczeg\u00F3\u0142owej kategorii." }
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

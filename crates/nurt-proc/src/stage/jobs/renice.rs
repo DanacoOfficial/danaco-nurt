@@ -6,7 +6,7 @@
 // Responsibility:   The `renice` command on job records and the `disown` command.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `renice` command on job records and the `disown` command.
@@ -98,6 +98,14 @@ pub(super) fn priorities(args: &BoundArgs) -> Result<(Option<Priority>, Option<I
 pub(super) fn marker(target: &str) -> IrreversibleEntry {
     IrreversibleEntry {
         detail: Some(format!("priority of {target}")),
+        ..IrreversibleEntry::new(Irreversible::ProcessStateChanged)
+    }
+}
+
+/// Marker of the detaching of a job from its session, which cannot be undone.
+pub(super) fn disown_marker(target: &str) -> IrreversibleEntry {
+    IrreversibleEntry {
+        detail: Some(format!("{target} detached from its session")),
         ..IrreversibleEntry::new(Irreversible::ProcessStateChanged)
     }
 }
@@ -230,7 +238,8 @@ impl EffectStage for Disown {
             change.before = file.record.session.clone();
             change.after = None;
             plan.changes.push(change);
-            plan.irreversible.push(marker(&format!("job {}", job.id)));
+            plan.irreversible
+                .push(disown_marker(&format!("job {}", job.id)));
             ids.push(job.id);
         }
         plan.bulk = ids.len() > 1;
@@ -253,7 +262,7 @@ impl EffectStage for Disown {
                 let applied = error.data().effect_applied || !records.is_empty();
                 error.with_effect_applied(applied)
             })?;
-            let entry = marker(&format!("job {id}"));
+            let entry = disown_marker(&format!("job {id}"));
             tx.mark_irreversible(entry.clone());
             irreversible.push(entry.clone());
             records.push(Record::from(effect(DISOWN, job, entry)));

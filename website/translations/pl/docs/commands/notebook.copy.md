@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/notebook.copy.md -->
+<!-- Responsibility:   Documents notebook.copy.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # notebook.copy
 
@@ -53,7 +60,7 @@ Komórki i składowe, których zmiana nie dotyczy, zachowują swoje bajty:
 kolejność kluczy, wcięcia, zapis liczb, sekwencje ucieczki i układ pliku są
 zachowane, więc różnica pliku pokazuje tylko zmienione komórki. Wywołanie,
 które pozostawia notatnik bez zmian, niczego nie zapisuje i nie tworzy wpisu
-dziennika; jego rekord `effect` ma `targets: 0`.
+kosza; jego rekord `effect` ma `targets: 0`.
 
 ## Przykłady {#examples}
 
@@ -97,3 +104,7 @@ notebook.copy "/home/user/sales.ipynb" from: 9 to: 0
 `notebook.cells` wyświetla komórki i ich identyfikatory; `notebook.ops`
 stosuje kilka zmian w jednym zapisie; `read` pokazuje notatnik jako `content`
 wraz z jego komórkami. `help skill: "notebooks"` opisuje pracę z notatnikami.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

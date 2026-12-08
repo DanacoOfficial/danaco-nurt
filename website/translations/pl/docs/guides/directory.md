@@ -6,6 +6,13 @@ commands: [directory.find, directory.create, directory.modify, directory.remove,
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/guides/directory.md -->
+<!-- Responsibility:   Documents directory.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # directory
 
@@ -24,7 +31,7 @@ Każde polecenie przyjmuje te same parametry. `server` jest nazwą hosta, `host:
 | `kerberos` | Bilet zalogowanego użytkownika (SSPI w systemie Windows, GSSAPI gdzie indziej) | Windows albo kompilacja z funkcją `gssapi` |
 | `ntlm` | NTLM z nazwą i hasłem | Kompilacja z funkcją `ntlm` |
 
-Nazwę i hasło można podać raz dla sesji w środowisku: `NURT_DIRECTORY_USER` i `NURT_DIRECTORY_PASSWORD`. Hasło przekazane w wywołaniu jest maskowane w dzienniku i raporcie, a dziennik nigdy go nie zachowuje. `undo` sięga do tego samego serwera tym samym trybem uwierzytelnienia i ponownie odczytuje dane logowania ze środowiska.
+Nazwę i hasło można podać raz dla sesji w środowisku: `NURT_DIRECTORY_USER` i `NURT_DIRECTORY_PASSWORD`. Hasło przekazane w wywołaniu jest maskowane w koszu i raporcie, a kosz nigdy go nie zachowuje. `undo` sięga do tego samego serwera tym samym trybem uwierzytelnienia i ponownie odczytuje dane logowania ze środowiska.
 
 ## Z PowerShell do Nurt {#from-powershell-to-nurt}
 
@@ -90,3 +97,7 @@ Każda zmiana najpierw odczytuje katalog i sprawdza to, co można sprawdzić: ko
 ## Granice {#limits}
 
 Polecenia zarządzają obiektami katalogu. Exchange, Azure Active Directory i Microsoft Graph nie są częścią Nurt. Zasady grup, replikacja i schemat nie mają polecenia; atrybuty, których używają, można odczytać za pomocą `directory.find properties: ["*"]`. Wyszukiwanie w katalogu globalnym używa `server: "ldaps://dc1.corp.example:3269"`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

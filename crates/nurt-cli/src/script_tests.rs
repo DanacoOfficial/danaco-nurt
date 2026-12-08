@@ -6,7 +6,7 @@
 // Responsibility:   The subcommand `test`: tests of programs written in Nurt, with assertions, a report and an exit code.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The subcommand `test`: tests of programs written in Nurt.
@@ -252,8 +252,8 @@ fn run_case(
         session: Some(session),
         ..RequestOptions::default()
     });
-    let _ = context.engine.run(&undo);
-    let _ = std::fs::remove_dir_all(&sandbox);
+    _ = context.engine.run(&undo);
+    std::fs::remove_dir_all(&sandbox).ok();
     Verdict {
         label,
         passed,

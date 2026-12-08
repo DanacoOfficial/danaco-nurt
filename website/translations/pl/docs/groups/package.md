@@ -5,6 +5,13 @@ summary: Systemowe menedżery pakietów.
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/groups/package.md -->
+<!-- Responsibility:   Documents package.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Grupa package
 
@@ -13,7 +20,7 @@ summary: Systemowe menedżery pakietów.
 Grupa wylistowuje, wyszukuje, instaluje, usuwa i aktualizuje pakiety za
 pomocą menedżera pakietów systemu i zwraca wynik jako rekordy `package`.
 Polecenia nie zastępują menedżera pakietów: to on wykonuje każdą operację, a
-grupa nadaje jego wyjściu postać typowaną i zapisuje zmianę w dzienniku
+grupa nadaje jego wyjściu postać typowaną i zapisuje zmianę w logu
 operacji.
 
 | Zadanie | Polecenie | Grupa |
@@ -70,7 +77,7 @@ które menedżer zgłasza z innym pochodzeniem. Wartość `manager`, której hos
 nie ma, kończy się błędem `E_EXTERNAL_MISSING`.
 
 Instalacja, usunięcie i aktualizacja zmieniają system poza systemem plików.
-Dziennik operacji zapisuje stan przed i po dla każdego pakietu, a `undo`
+Log operacji zapisuje stan przed i po dla każdego pakietu, a `undo`
 uruchamia operację odwrotną: `package.remove` dla pakietu zainstalowanego
 przez polecenie, `package.install` zapisanej wersji dla pakietu usuniętego
 lub zaktualizowanego. Wersja, której repozytorium już nie oferuje, pozostaje
@@ -147,3 +154,7 @@ package.upgrade ["openssl"]
 [Grupa program](program.md) opisuje zainstalowane programy bez menedżera
 pakietów. [Grupa system](system.md) zgłasza hosta, na którym rozstrzyga
 `manager: auto`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

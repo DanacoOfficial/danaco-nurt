@@ -1,0 +1,2 @@
+case.sh: line 1: SHELL: readonly variable
+case.sh: line 3: ENV: readonly variable

@@ -1,0 +1,2 @@
+case.sh: line 1: cd: too many arguments
+case.sh: line 5: exit: too many arguments

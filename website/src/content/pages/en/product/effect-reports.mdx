@@ -1,12 +1,12 @@
 ---
 title: "Change reports"
-description: "The Danaco Nurt change report in text, JSON and Markdown: the published schema, the meaning of the fields and the link to the change journal."
+description: "The Danaco Nurt change report in text, JSON and Markdown: the published schema, the meaning of the fields and the link to the change trash."
 section: product
 order: 6
 eyebrow: Product
 lead: "Every program execution returns a detailed description of the changes made, in a machine-readable format, rather than only a completion status."
 updated: 2026-12-04
-related: [product/journal-and-undo, product/language, product/ai-agents, architecture/protocols]
+related: [product/trash-and-undo, product/language, product/ai-agents, architecture/protocols]
 keywords: [report, effect, json, markdown, schema, run, output, continuation]
 ---
 
@@ -18,7 +18,7 @@ keywords: [report, effect, json, markdown, schema, run, output, continuation]
 
 The report uses the `nurt-report/1` format and describes the changes made, not merely the fact that execution completed. It contains the list of objects, the changed and deleted files with their number and total size, the sizes and content hashes before and after the change, selected differences, a summary of mass operations, and changes that require attention. Empty lists and absent optional fields are omitted, which keeps the report of a typical operation concise.
 
-The report contains the operation number `op`, which links the program execution to its journal entry. All fields are described in the [report specification](/docs/specification/report/).
+The report contains the operation number `op`, which links the program execution to its trash entry. All fields are described in the [report specification](/docs/specification/report/).
 
 ## Report formats
 
@@ -56,7 +56,7 @@ The `nurt-report/1` schema is published in the specification as `schemas/nurt-re
 |---|---|
 | `status` | `ok`, `planned` (preview without changes), `running`, `partial`, `rolled_back` or `failed` |
 | `kind` | the modifying command, or the source command of a reading program |
-| `op` | the journal entry number; absent for read and preview operations and for programs without objects |
+| `op` | the trash entry number; absent for read and preview operations and for programs without objects |
 | `targets`, `summary` | the number of files, directories and bytes; the number of creations, modifications, deletions and replacements |
 | `changes` | the changed objects on the current page, each with an `action` field such as `create`, `modify`, `delete` or `rename`; the `state` field denotes a change outside the file system |
 | `notable` | changes that require attention, by severity (`info`, `notice`, `warning`, `alert`); they are informational and do not stop the program |
@@ -71,9 +71,9 @@ An operation on 200 or more objects (`report.mass_threshold`) is a mass operatio
 
 The verbosity takes the values `quiet`, `normal` (the default) or `detailed`, the `limit` parameter sets the page size (50 by default), and `save_to` writes the full result to the file given in the `result_file` field.
 
-## The report and the change journal
+## The report and the change trash
 
-The report identifies the operation by the number `op`. The state of the entry (`available`, `partial`, `expired` or `undone`) is displayed by the `history` command, and the `irreversible` field lists the changes that `undo` cannot roll back. The reports of the `undo` and `redo` commands are standard change reports. Details are given on the [Journal and rollback](/product/journal-and-undo/) page.
+The report identifies the operation by the number `op`. The state of the entry (`available`, `partial`, `expired` or `undone`) is displayed by the `history` command, and the `irreversible` field lists the changes that `undo` cannot roll back. The reports of the `undo` and `redo` commands are standard change reports. Details are given on the [Trash and rollback](/product/trash-and-undo/) page.
 
 ## Output of `run` and paging
 

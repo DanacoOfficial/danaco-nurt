@@ -6,7 +6,7 @@
 // Responsibility:   Comments bound to elements.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Comments bound to elements.
@@ -35,7 +35,7 @@ impl XmlTree {
             return Vec::new();
         };
         let mut bound = Vec::new();
-        for sibling in siblings[..position].iter().rev() {
+        for sibling in siblings.get(..position).unwrap_or_default().iter().rev() {
             match self.node(*sibling) {
                 Node::Comment(_) => bound.push(*sibling),
                 Node::Text(text) => {
@@ -94,7 +94,7 @@ impl XmlTree {
         let Some(position) = siblings.iter().position(|sibling| *sibling == node) else {
             return end;
         };
-        for sibling in &siblings[position + 1..] {
+        for sibling in siblings.get(position + 1..).unwrap_or_default() {
             match self.node(*sibling) {
                 Node::Comment(comment) => end = comment.span.end,
                 Node::Text(text) => {

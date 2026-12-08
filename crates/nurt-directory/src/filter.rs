@@ -6,7 +6,7 @@
 // Responsibility:   LDAP search filters: building from escaped values, parsing and checking the text of a filter.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! LDAP search filters: building from escaped values, parsing and checking
@@ -234,7 +234,7 @@ impl Parser<'_> {
         self.bytes.get(self.at).copied()
     }
 
-    fn expect(&mut self, byte: u8) -> Result<()> {
+    fn expect_byte(&mut self, byte: u8) -> Result<()> {
         if self.peek() == Some(byte) {
             self.at += 1;
             Ok(())
@@ -244,7 +244,7 @@ impl Parser<'_> {
     }
 
     fn filter(&mut self) -> Result<Node> {
-        self.expect(b'(')?;
+        self.expect_byte(b'(')?;
         self.depth += 1;
         if self.depth > MAX_DEPTH {
             return Err(self.fail("the filter is nested too deeply"));
@@ -272,7 +272,7 @@ impl Parser<'_> {
             Some(_) => self.item()?,
             None => return Err(self.fail("the filter ends")),
         };
-        self.expect(b')')?;
+        self.expect_byte(b')')?;
         self.depth -= 1;
         Ok(node)
     }

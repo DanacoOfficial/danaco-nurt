@@ -6,7 +6,7 @@
 // Responsibility:   Scheduling and I/O priority of service threads.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Scheduling and I/O priority of service threads.
@@ -149,7 +149,8 @@ mod imp {
     }
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
+#[cfg(target_os = "linux")]
 mod tests {
     use super::*;
 

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the branches, the order of a release and the state of main. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Branches and releases
@@ -37,9 +37,28 @@ A work branch holds one change, as a pull request holds one change
 [commit conventions](commits.md) and are signed. The name of the topic
 follows the [naming rules](naming.md).
 
-A pull request whose base is `main` and that is not the merge of a release
-(an update proposed by Dependabot, for example) is retargeted to the open
-branch `release-X.Y.Z` before review.
+The repository has, at every moment, only these branches:
+
+- `main`;
+- exactly one open branch `release-X.Y.Z` of the next release;
+- the short-lived work branches, each the head of an open pull request into
+  `release-X.Y.Z`. A work branch is deleted when its pull request is merged
+  (the repository setting deletes the head branch on merge) or closed.
+
+A branch that is not the head of such a pull request, a second release
+branch and a branch named `release/<name>` are not kept: their change is
+merged by a pull request into `release-X.Y.Z` or the branch is deleted.
+A pull request whose base is `main` and whose head is not `release-X.Y.Z`
+(an update proposed by Dependabot, for example) is retargeted to
+`release-X.Y.Z`.
+
+The workflow [Branch policy](../../.github/workflows/branch-policy.yml) and
+the script [tools/ci/check-branches.sh](../../tools/ci/check-branches.sh)
+enforce these rules: on every pull request (opened, edited, updated) the
+workflow retargets a pull request into `main` to the open release branch and
+then fails when a rule is broken; a daily run and a manual run check the
+branches of the repository. `Branch policy` is a required check of the
+protected branches.
 
 ## Protected and unprotected branches
 
@@ -51,21 +70,22 @@ applies to the same branches and adds the required checks. On a protected
 branch of this repository:
 
 - a change arrives only by a pull request; a direct push is rejected;
-- a pull request is merged only after the required checks of continuous
-  integration pass (Format, Clippy and Test on Linux, macOS and Windows,
-  Documentation, Dependency policy, Repository content, Shell scripts,
-  Workflow files, Commit messages and sign-off), and only when the branch is
-  up to date with its base.
+- a pull request is merged only after the required checks pass (the quick
+  checks of continuous integration: Format, Dependency policy, Shell scripts,
+  Workflow files, Commit messages and sign-off, and Branch policy), and only
+  when the branch is up to date with its base. The compilation, Clippy, the
+  tests and the other jobs of the full run are not checks of a pull request:
+  they run once for the release, as [The full check](#the-full-check)
+  describes.
 
 The ruleset does not block the deletion of a protected branch, the rewrite
 of its history, or a merge with unresolved review threads. The creation of a
 protected branch (a new `release-X.Y.Z` from `main`) does not wait for the
 required checks.
 
-Every other branch is unprotected: work branches, trial changes,
-experimental features and parallel fixes that are not bound to the order of
-a later merge. A push, a rewrite of history and a deletion are allowed on
-them without a pull request and without checks.
+A work branch is unprotected: a push, a rewrite of history and a deletion
+are allowed on it without checks, for as long as its pull request into
+`release-X.Y.Z` is open.
 
 ## Order of a release
 
@@ -75,15 +95,18 @@ them without a pull request and without checks.
 2. The work branches are merged into `release-X.Y.Z` by pull requests. Each
    pull request passes the checks of
    [CONTRIBUTING.md](../../CONTRIBUTING.md#checks-before-a-pull-request) and
-   continuous integration on Linux, macOS and Windows.
+   the local verification of `danaco-project-verify`
+   (`danaco-project-verify --level pre-push`), which the git hooks in
+   `.githooks` also run on the commit and on the push.
 3. When the work is complete, the release commit is merged into
    `release-X.Y.Z` by a pull request: the version in `Cargo.toml` and the other version fields,
    the file headers of the changed files, and the section `[X.Y.Z]` of
    [CHANGELOG.md](../../CHANGELOG.md) made from `[Unreleased]`.
-4. The full check and continuous integration pass for the head of
-   `release-X.Y.Z`. The full check is
+4. The full check passes for the head of `release-X.Y.Z`. The full check is
    [tools/release/full-check.sh](../../tools/release/full-check.sh) (see
-   [The full check](#the-full-check)); its summary has no `FAIL`.
+   [The full check](#the-full-check)); its summary has no `FAIL`. The full
+   run of continuous integration is started manually, once, on that head;
+   it runs in parallel with the release and does not hold it.
 5. The release artifacts are built from that commit and signed, as
    [tools/release/README.md](../../tools/release/README.md) describes, and
    checked: sums, signatures, a run on each supported system.
@@ -97,20 +120,65 @@ them without a pull request and without checks.
      artifacts.
 7. The pull requests merged through the release and the work branches they
    came from are closed and deleted.
+8. The branch `release-X.Y.Z` is deleted after the merge into `main`, and
+   the branch of the next release, `release-X.Y.(Z+1)` unless the next
+   version is decided otherwise, is created from `main` in the same step, so
+   that one release branch is open at every moment.
 
 Nothing is merged into `main` without a release, and no release is
 published without the merge into `main`.
 
 ## The full check
 
-The checks of a pull request finish in seconds. The builds, the tests, the
-documentation, the dependency audit, the hygiene scan and the workflows of the
-bindings (`bindings-*.yml`, which run only after a merge into `main` or a
-release branch) run in full later, so a fault that only they find would
-appear on `main` after the merge. The release 0.1.5 merged with a stale
-`bindings/python/src/nurt/types.py`, and the workflow `python-binding` failed
-on `main`; the hygiene job `Repository content` exceeded its time limit there
-as well.
+The checks have two levels.
+
+The local verification is done by the Danaco program `danaco-project-verify`
+(engine `danaco_verify`), which checks pull requests, commits, branches and
+merges on the machine of the contributor. The git hooks `pre-commit` and
+`pre-push` in `.githooks` start it (`core.hooksPath=.githooks`), the script
+`tools/verify/verify.py` is its entry point, the configuration is
+`.github/verify.json` (mode `report`) and the accepted exceptions are in
+`.github/verify-exceptions.tsv`. The agent runs it by hand with
+`danaco-project-verify --level pre-push` (or with the MCP tool ProjectVerify),
+and after the level `full` or `release` it posts the commit status
+`danaco/verification` (`--post-status`). On GitHub remain the workflow
+`branch-policy.yml`, the workflows that publish packages
+(`release: published`) and the full run below.
+
+The full run runs only for a release. It consists of the whole workflow
+[ci.yml](../../.github/workflows/ci.yml): the hygiene scan, ShellCheck,
+actionlint, the commit check of `origin/main..HEAD`, the formatting, Clippy,
+the tests on Linux, macOS and Windows, the coverage, the differential tests,
+the documentation build, the dependency policy with the security advisories,
+the cross-target checks and the acceptance run of the Node.js host, and of the
+workflows of the bindings, of the integrations and of the benchmark oracles.
+The workflows are started only manually (`workflow_dispatch`), once, at the
+release, on the head of `release-X.Y.Z`. The run goes in parallel with the
+release and does not hold it; a defect that its result shows is fixed by a new
+pull request:
+
+```sh
+gh workflow run ci.yml --ref release-X.Y.Z
+```
+
+The same command with the file name of each workflow of the bindings
+(`bindings-*.yml`), of the integrations (`integrations-*.yml`) and of the
+benchmark oracles (`bench-oracles.yml`) starts it. A pull request, a push, a
+merge group and a schedule start none of these workflows, and a new security
+advisory stops the run. The workflows that publish packages (`bindings-python`,
+`bindings-dotnet`, `bindings-java`, `integrations-containers`,
+`integrations-devcontainer` and `integrations-vscode`) also run when a release
+is published. The property tests with their full number of cases run locally
+with `NURT_PROPTEST_FULL=1`.
+
+The full check repeats the checks of the full run locally on the head of the
+release branch, adds the refresh of the patterns and the checks of every
+binding whatever paths the release changes, and records the result in one
+summary, so that the release is merged into `main` with the evidence of one
+run on one commit. The release 0.1.5 merged with a
+stale `bindings/python/src/nurt/types.py`, and the workflow `python-binding`
+failed on `main`; the hygiene job `Repository content` exceeded its time limit
+there as well.
 
 The rule: **a release is merged into `main` only after the full check has
 passed on the head of `release-X.Y.Z`.** The full check is the script
@@ -126,7 +194,7 @@ golden, corpus, hash and tool definition patterns, which must change nothing),
 `docgen-repository`, `deny`, `advisories`, `hygiene-content`, `hygiene-style`,
 `hygiene-headers`, `commits` (`origin/main..HEAD`), `shell-scripts`,
 `actionlint`, `release-tests`, then the checks that the binding workflows run
-after the merge (`bindings-python-types`, `bindings-python-test`,
+(`bindings-python-types`, `bindings-python-test`,
 `bindings-python-mypy`, `bindings-python-ruff`, `bindings-node`, `bindings-go`,
 `bindings-dotnet`, `bindings-java`) and `generated-files`, which fails when a
 `--check` option of a generator is used in `tools`, in the workflows or in
@@ -137,22 +205,19 @@ only when no step failed. A step is skipped only when a tool that it needs is
 not installed, and the summary names the tool; the person who merges accepts
 every `SKIP` or installs the tool and runs the step again.
 
-A new workflow that runs after a merge, a new generated file with a `--check`
+A new workflow of the full run of a release, a new generated file with a `--check`
 option and a new bindings workflow are added to the script in the same pull
 request; `packaging/tests/test_full_check.py` fails otherwise.
 
 ## Fix of a published release
 
-A defect of the current release is fixed by the same order with the next
-PATCH version: a branch `fix/<topic>`, the branch `release-X.Y.(Z+1)`, the
-release commit, the tag, the merge into `main` and the GitHub Release.
-
-A fix that does not wait for the open release (out of order) goes from its
-unprotected branch `fix/<topic>` to `main` by a pull request with the same
-required checks. The pull request contains the release commit of the next
-PATCH version, and its merge is published as that release in the same step,
-so that `main` stays equal to the current release. The open branch
-`release-X.Y.Z` then takes `main` by a merge and continues unchanged.
+A defect of the current release is fixed by a pull request from a branch
+`fix/<topic>` into the open branch `release-X.Y.Z`. A fix that cannot wait
+for the planned content of that release is published by releasing the open
+branch earlier, by the order above; the work that is not ready stays on its
+pull request and continues in the next release branch. No pull request
+merges a fix into `main` directly, and no second release branch is opened
+beside the open one.
 
 A published tag and a published release are not changed. The fix of a
 defect found after publication is described under `### Fixed` of the section

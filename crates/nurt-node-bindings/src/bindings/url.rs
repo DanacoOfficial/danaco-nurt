@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('url') binding: WHATWG URL parsing, setters and the component offsets of Ada.
 // Dependencies:     nurt_js, url, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `url` binding.
@@ -187,7 +187,7 @@ fn update(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let href = call.arg(scope, 0);
     let href = scope.to_rust_string(href)?;
     let action = call.arg(scope, 1);
-    let action = scope.to_number(action)? as u32;
+    let action = num_traits::AsPrimitive::<u32>::as_(scope.to_number(action)?);
     let value = call.arg(scope, 2);
     let value = scope.to_rust_string(value)?;
     let Ok(mut url) = Url::parse(&href) else {
@@ -210,8 +210,8 @@ pub fn format_url(mut url: Url, fragment: bool, unicode: bool, search: bool, aut
         url.set_query(None);
     }
     if !auth {
-        let _ = url.set_username("");
-        let _ = url.set_password(None);
+        url.set_username("").ok();
+        url.set_password(None).ok();
     }
     let text = url.as_str().to_owned();
     if unicode

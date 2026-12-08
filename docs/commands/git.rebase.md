@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.rebase. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.rebase
@@ -80,6 +80,16 @@ index and the working tree, and replays the remaining commits.
 `action: abort` returns the working tree, the index and `HEAD` to the state
 before the rebase and removes the state files.
 
+The replayed commits, and the commit of `action: continue`, are signed as
+`git.commit` signs: with `sign: true`, or with `sign: auto` (the default) when
+`commit.gpgSign` is set; `sign: false` leaves them unsigned, as
+`git rebase --no-gpg-sign` does. The signature is added to each commit that is
+written, with the author, the author date and the message unchanged. Give
+`sign` again with `action: continue` and `action: skip`: the state of the
+rebase does not keep it. A missing key or program refuses the rebase with
+`E_GIT_SIGN` before anything is written; a preview runs no program and notes
+that the commits would be signed.
+
 Every check that can refuse a rebase runs before the first change: an
 operation in progress, unresolved paths, staged and unstaged changes, and
 untracked files in the way of `onto`. Hooks are not run (`hooks_skipped`),
@@ -92,6 +102,7 @@ and merge driver programs are not started during a rebase.
 | `repo` | `path` | required | Repository or path inside it. |
 | `onto` | `text` | none | Revision to rebase onto; required when action is start. |
 | `action` | `enum(start\|continue\|skip\|abort)` | `start` | Start a rebase, continue it, skip the current commit, or abort it. |
+| `sign` | `bool \| enum(auto)` | `auto` | Sign the replayed commits: auto follows commit.gpgSign, true signs, false does not. Give it again with continue and skip. |
 
 ## Input and output
 
@@ -107,7 +118,8 @@ and merge driver programs are not started during a rebase.
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | The previous references and the exact previous content of every changed file are kept in the journal. |
+| Reversibility conditions | The previous references and the exact previous content of every changed file are kept in the trash. |
+| External use | `user_program`: `gpg`, `gpgsm`, `ssh-keygen`; Runs the program of the signature format when the replayed commits are signed, whether sign is given or commit.gpgSign is set: gpg for OpenPGP, gpgsm for X.509, ssh-keygen when gpg.ssh.program or gpg.ssh.defaultKeyCommand is set for SSH. |
 
 ## Examples
 
@@ -140,7 +152,7 @@ hunks, take the replayed commit's side in the whole file, then continue.
 
 ```nurt example
 git.resolve "/home/user/project" action: list
-git.resolve "/home/user/project" action: resolve path: "src/main.rs" take: theirs
+git.resolve "/home/user/project" action: resolve path: "/home/user/project/src/main.rs" take: theirs
 git.rebase "/home/user/project" action: continue
 ```
 
@@ -165,7 +177,7 @@ git.rebase "/home/user/project" action: abort
 | `E_GIT_IN_PROGRESS` | Another operation is in progress, or no rebase is stopped for `continue`, `skip` and `abort` (`no_rebase_in_progress`). | Conclude or abort the operation in progress. |
 | `E_GIT_REVISION` | `onto` names no commit. | Give an existing branch, tag or commit. |
 | `E_GIT_REF` | `HEAD` has no commit (`unborn_branch`). | Create a first commit. |
-| `E_GIT_SIGN` | `commit.gpgSign` is set; replayed commits cannot be signed. | Set `commit.gpgSign` to `false` for the repository. |
+| `E_GIT_SIGN` | The replayed commits cannot be signed (`no_key`, `agent_unavailable`, `key_locked`, `program_unavailable`, `program_failed`, `unsupported_format`). | Configure `user.signingKey` or start the key agent, or give `sign: false`. |
 | `E_GIT_UNSUPPORTED` | `rebase.updateRefs` is set, `rebase.autoStash` is set with uncommitted changes, the todo list has interactive commands, or the stopped rebase uses the `apply` back end. | Conclude the rebase with Git, or change the setting. |
 | `E_GIT_LOCKED` | `index.lock` or a reference lock exists. | Wait for the other Git process or remove the lock file. |
 | `E_MISSING_PARAM` | `action: start` without `onto`. | Give `onto: "<revision>"`. |

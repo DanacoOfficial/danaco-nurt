@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/library_cgo.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //go:build nurt_cgo
@@ -17,6 +17,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"math"
 	"strconv"
 	"sync"
@@ -65,7 +66,12 @@ func libraryError(err error) error {
 		Detail  json.RawMessage `json:"detail"`
 	}
 	if len(ce.Record) > 0 {
-		_ = json.Unmarshal(ce.Record, &rec)
+		if err := json.Unmarshal(ce.Record, &rec); err != nil {
+			// A record that is not JSON carries no message or detail; the
+			// generic message built below describes the status.
+			rec.Message = ""
+			rec.Detail = nil
+		}
 	}
 	s := Status(ce.Status)
 	msg := rec.Message
@@ -357,7 +363,11 @@ func (x *libraryExec) close() {
 	select {
 	case <-x.done:
 	default:
-		_ = x.x.Cancel()
+		if err := x.x.Cancel(); err != nil {
+			// The call finishes on its own and signals done; the failure
+			// of the cancellation only means that it is not shortened.
+			slog.Warn("nurt-go: cancelling the execution failed", "error", err)
+		}
 		<-x.done
 	}
 	x.x.Free()

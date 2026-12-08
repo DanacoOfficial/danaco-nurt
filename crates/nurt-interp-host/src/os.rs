@@ -6,7 +6,7 @@
 // Responsibility:   Raw command line of the process on Windows.
 // Dependencies:     command_line
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Raw command line of the process on Windows (`GetCommandLineW`); `None` on
@@ -44,10 +44,9 @@ pub(crate) fn raw_command_line() -> Option<OsString> {
 
     use windows_sys::Win32::System::Environment::GetCommandLineW;
 
-    // SAFETY: `GetCommandLineW` has no arguments and returns a pointer to a
-    // null-terminated UTF-16 string owned by the process that stays valid for
-    // the whole life of the process; the loop stops at the terminator and the
-    // slice is built from exactly the units before it.
+    // SAFETY: `GetCommandLineW` takes no arguments and returns a NUL-terminated UTF-16 string
+    // owned by the process for its whole life; the loop stops at the terminator and the slice
+    // covers exactly the units before it.
     let units = unsafe {
         let start = GetCommandLineW();
         if start.is_null() {

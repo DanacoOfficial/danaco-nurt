@@ -1,11 +1,11 @@
 ---
 title: "Architecture overview"
-description: "The Danaco Nurt architecture: from language analysis to the change journal and the interfaces, with the modules of each layer and the repository layout."
+description: "The Danaco Nurt architecture: from language analysis to the change trash and the interfaces, with the modules of each layer and the repository layout."
 section: architecture
 order: 1
 eyebrow: Architecture
 lead: "The Danaco Nurt engine is a Rust library. The command line program, the Model Context Protocol server, the language server and the C interface all use the same engine."
-updated: 2026-12-04
+updated: 2026-12-06
 related: [architecture/engine, architecture/crates, architecture/c-interface]
 keywords: [architecture, crates, layers, repository, engine]
 ---
@@ -16,18 +16,18 @@ keywords: [architecture, crates, layers, repository, engine]
 
 ## System structure
 
-Danaco Nurt is a Cargo workspace. The manifest declares version 0.1.7, edition 2024, the minimum Rust version 1.98 and the license Apache-2.0, and every directory of `crates/` is a member. The workspace lint `unsafe_code` is set to `deny`. A crate that calls operating system interfaces, a foreign library or the JavaScript engine allows it for the crate, the module or the function that makes the call (`nurt-fs` does so at the head of its `lib.rs`); `nurt-types`, for example, forbids unsafe code outright. The workspace lints also require documentation of every public item, report a `pub` item that `lib.rs` does not expose, and flag `unwrap`, `expect`, `panic`, `dbg!`, `todo!` and direct printing in library code.
+Danaco Nurt is a Cargo workspace. The manifest declares version 0.1.8, edition 2024, the minimum Rust version 1.98 and the license Apache-2.0, and every directory of `crates/` is a member. The workspace lint `unsafe_code` is set to `deny`. A crate that calls operating system interfaces, a foreign library or the JavaScript engine allows it for the crate, the module or the function that makes the call (`nurt-fs` does so at the head of its `lib.rs`); `nurt-types`, for example, forbids unsafe code outright. The workspace lints also require documentation of every public item, report a `pub` item that `lib.rs` does not expose, and flag `unwrap`, `expect`, `panic`, `dbg!`, `todo!` and direct printing in library code.
 
 <Stats>
   <Fact id="crates" />
   <Fact id="specFiles" />
 </Stats>
 
-A program travels through the system in one direction. Text is parsed into a syntax tree, the tree is bound to the command catalog and checked, the plan is built, the executor runs the stages and passes records between them, the commands apply changes through the journal, and the report describes the effects. The [engine](/architecture/engine/) page follows one program through these steps. The entry points do not implement the language themselves: the C interface, the protocol server, the command line interface and the integrations all call the same Rust facade, `Engine` of `nurt-core`. A request that arrives through any of them is the same document, `nurt-request/1`, and the answer is the same response, `nurt-response/1`, with the change report `nurt-report/1`.
+A program travels through the system in one direction. Text is parsed into a syntax tree, the tree is bound to the command catalog and checked, the plan is built, the executor runs the stages and passes records between them, the commands apply changes through the trash, and the report describes the effects. The [engine](/architecture/engine/) page follows one program through these steps. The entry points do not implement the language themselves: the C interface, the protocol server, the command line interface and the integrations all call the same Rust facade, `Engine` of `nurt-core`. A request that arrives through any of them is the same document, `nurt-request/1`, and the answer is the same response, `nurt-response/1`, with the change report `nurt-report/1`.
 
 ## Architecture layers
 
-The table names the crates of each functional layer. The crate `nurt-contracts` sits under all of them and holds the shared contracts: syntax trees, records, errors, the stage interface, the report, the journal and the configuration. `nurt-types` holds the values and records of the language.
+The table names the crates of each functional layer. The crate `nurt-contracts` sits under all of them and holds the shared contracts: syntax trees, records, errors, the stage interface, the report, the trash and the configuration. `nurt-types` holds the values and records of the language.
 
 | Layer | Role | Crates |
 |---|---|---|
@@ -36,7 +36,7 @@ The table names the crates of each functional layer. The crate `nurt-contracts` 
 | Executor | streaming pipeline executor and record stages | `nurt-exec` |
 | Command implementations | files, text, archives, notebooks, documents, source code, tests and analysis, programs and jobs, version control, system, network, schedules, installed programs, extensions | `nurt-files`, `nurt-text`, `nurt-archive`, `nurt-notebook`, `nurt-doc`, `nurt-code`, `nurt-lspclient`, `nurt-verify`, `nurt-proc`, `nurt-git`, `nurt-git-ops`, `nurt-git-transport`, `nurt-sys`, `nurt-syslog`, `nurt-net`, `nurt-sched`, `nurt-programs`, `nurt-ext`, `nurt-directory`, `nurt-remote` |
 | Interpreters of other shells and runtimes | `sh` and `bash`, `cmd`, `pwsh`, `node`, `npm` and `npx` under their own names, the selection of the interpreter by the program name | `nurt-interp-host`, `nurt-shcompat`, `nurt-cmd`, `nurt-ps`, `nurt-ps-syntax`, `nurt-ps-runtime`, `nurt-ps-bcl`, `nurt-ps-modules`, `nurt-ps-cmdlets`, `nurt-ps-pester`, `nurt-nodehost`, `nurt-node-bindings`, `nurt-node-lib`, `nurt-node-resolve`, `nurt-node-typescript`, `nurt-js`, `nurt-npm` |
-| Journal and file system | operation journal, free space for the journal, platform file system layer | `nurt-journal`, `nurt-space`, `nurt-fs` |
+| Trash and file system | operation log, free space for the trash, platform file system layer | `nurt-trash`, `nurt-space`, `nurt-fs` |
 | Report | change report model and renderers | `nurt-report` |
 | Engine and service | engine facade, background service | `nurt-core`, `nurt-service` |
 | Command line program | the `nurt` executable and the Rust interface of the product | `nurt-cli`, `nurt` |
@@ -51,8 +51,8 @@ The support and tool crates are `nurt-testkit`, `nurt-conformance`, `nurt-bench`
 The allowed dependencies between workspace crates are data in `tables/crate-graph.toml`. The test `crates/nurt-contracts/tests/workspace_graph.rs` reads every manifest and fails when a crate declares a dependency that the table does not allow, so a new dependency between workspace crates starts with a change of the table. The rules are written in [crate graph and visibility](/docs/architecture/crate-graph/):
 
 - Every crate belongs to one of eight build layers, from the lowest: contract, foundation, base, library, component, host, interface and tool. A crate depends only on crates of the same or a lower layer, and the graph is acyclic.
-- Every crate also belongs to an area: runtime, language, storage, files, structured, process, system, git or integration. Crates of different areas depend on each other only through shared crates such as `nurt-contracts`, `nurt-types`, `nurt-catalog`, `nurt-fs` and `nurt-journal`. The host, interface and tool layers compose crates of all areas.
-- A command that needs a capability of another area calls a service trait defined in `nurt-contracts`, and the host layer passes the implementation in. Changes to files go through the transaction interface of the journal, never around it.
+- Every crate also belongs to an area: runtime, language, storage, files, structured, process, system, git or integration. Crates of different areas depend on each other only through shared crates such as `nurt-contracts`, `nurt-types`, `nurt-catalog`, `nurt-fs` and `nurt-trash`. The host, interface and tool layers compose crates of all areas.
+- A command that needs a capability of another area calls a service trait defined in `nurt-contracts`, and the host layer passes the implementation in. Changes to files go through the transaction interface of the trash, never around it.
 - Items are private by default, shared items inside a crate are `pub(crate)`, and the public interface of a crate is what its `lib.rs` re-exports. Test helpers live in `#[cfg(test)]` modules or in `nurt-testkit`.
 - Only `nurt-ffi` exports C symbols, declared in `crates/nurt-ffi/include/nurt.h`.
 
@@ -61,7 +61,7 @@ The allowed dependencies between workspace crates are data in `tables/crate-grap
 | Path | Content |
 |---|---|
 | `crates/` | Rust crates of the engine, the command line program and the libraries |
-| `spec/` | specification: syntax tree, grammar, records, stages, report, journal, services, supervisor, configuration, errors, schemas |
+| `spec/` | specification: syntax tree, grammar, records, stages, report, trash, services, supervisor, configuration, errors, schemas |
 | `catalog/` | command catalog: signatures and descriptions of commands |
 | `docs/` | user and integrator documentation, reference, architecture and conventions |
 | `tables/` | data tables used by the engine and its tests, among them `crate-graph.toml` |

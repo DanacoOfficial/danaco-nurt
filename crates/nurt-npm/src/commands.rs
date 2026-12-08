@@ -6,7 +6,7 @@
 // Responsibility:   The commands of npm: install, ci, uninstall, update, run, exec, init, view, config, pack, version, ls, prune, audit, outdated.
 // Dependencies:     serde_json, flate2, tar, crate::*
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands of npm.
@@ -596,8 +596,8 @@ impl Run {
             let name = spec::parse(text).name;
             if let Ok(package) = Manifest::read(&package_folder.join(&name)) {
                 let bins = package.bins();
-                if bins.len() == 1 {
-                    return bins[0].0.clone();
+                if let [bin] = bins.as_slice() {
+                    return bin.0.clone();
                 }
             }
         }
@@ -643,7 +643,7 @@ impl Run {
                 .find(|part| !part.is_empty())
                 .unwrap_or(&package);
             let command = bare.rsplit('/').next().unwrap_or(bare).to_owned();
-            return runner.exec(Some(&command), &self.line.args[1..]);
+            return runner.exec(Some(&command), self.line.tail());
         }
         let directory = std::env::current_dir().unwrap_or_default();
         let path = directory.join("package.json");
@@ -721,7 +721,7 @@ impl Run {
             }
         }
         let data = Value::Object(data);
-        let fields = &self.line.args[1..];
+        let fields = self.line.tail();
         let json_out = self.line.flag("json");
         if fields.is_empty() {
             if json_out {
@@ -756,7 +756,7 @@ impl Run {
         };
         match action {
             "get" => {
-                for key in &self.line.args[1..] {
+                for key in self.line.tail() {
                     println!("{}", self.config.get(key).unwrap_or("undefined"));
                 }
                 0
@@ -766,7 +766,7 @@ impl Run {
                     return fail("no configuration file");
                 };
                 let mut pairs = Vec::new();
-                let mut words = self.line.args[1..].iter();
+                let mut words = self.line.tail().iter();
                 while let Some(word) = words.next() {
                     match word.split_once('=') {
                         Some((key, value)) => pairs.push((key.to_owned(), value.to_owned())),
@@ -786,7 +786,7 @@ impl Run {
                 let Some(file) = file else {
                     return fail("no configuration file");
                 };
-                for key in &self.line.args[1..] {
+                for key in self.line.tail() {
                     if let Err(error) = config::write_setting(&file, key, None) {
                         return fail(&error.to_string());
                     }
@@ -910,11 +910,16 @@ impl Run {
         if let Ok(text) = std::fs::read_to_string(&lock_path)
             && let Ok(mut lock) = serde_json::from_str::<Value>(&text)
         {
-            lock["version"] = Value::String(next.clone());
-            if let Some(entry) = lock.pointer_mut("/packages/") {
-                entry["version"] = Value::String(next.clone());
+            if let Some(members) = lock.as_object_mut() {
+                members.insert("version".to_owned(), Value::String(next.clone()));
             }
-            let _ = std::fs::write(&lock_path, manifest::to_json(&lock, "  "));
+            if let Some(entry) = lock
+                .pointer_mut("/packages/")
+                .and_then(Value::as_object_mut)
+            {
+                entry.insert("version".to_owned(), Value::String(next.clone()));
+            }
+            std::fs::write(&lock_path, manifest::to_json(&lock, "  ")).ok();
         }
         if let Err(error) = self.root_lifecycle(&["version"]) {
             return fail(&error);
@@ -1025,8 +1030,8 @@ impl Run {
             };
             let current = actual
                 .visible("", &name)
-                .map(|location| actual.nodes[&location].version.clone())
-                .unwrap_or_else(|| "MISSING".to_owned());
+                .and_then(|location| actual.nodes.get(&location))
+                .map_or_else(|| "MISSING".to_owned(), |node| node.version.clone());
             let wanted = registry
                 .resolve(&parsed.registry_name, range)
                 .map(|r| r.version)
@@ -1107,7 +1112,9 @@ impl Run {
                         .position(|item| *item == severity)
                         .unwrap_or(0);
                     worst = worst.max(rank);
-                    *counts.entry(levels[rank]).or_default() += 1;
+                    if let Some(level) = levels.get(rank) {
+                        *counts.entry(*level).or_default() += 1;
+                    }
                     if !self.line.flag("json") {
                         println!(
                             "{name}  {}\nSeverity: {severity}\n{}\nfix available via `npm update {name}` when a fixed version satisfies the range\n",
@@ -1301,7 +1308,10 @@ fn list_node(
     json_out: &mut Map<String, Value>,
 ) -> usize {
     let branch = if last { "└── " } else { "├── " };
-    let Some(location) = tree.visible(parent, name) else {
+    let Some((location, node)) = tree.visible(parent, name).and_then(|location| {
+        let node = tree.nodes.get(&location)?;
+        Some((location, node))
+    }) else {
         if optional {
             return 0;
         }
@@ -1311,7 +1321,6 @@ fn list_node(
         json_out.insert(name.to_owned(), json!({"required": value, "missing": true}));
         return 1;
     };
-    let node = &tree.nodes[&location];
     let parsed = spec::from_dependency(name, value);
     let invalid = matches!(&parsed.target, Target::Range(range) if !node.link
         && Range::parse(range).is_some_and(|range| Version::parse(&node.version).is_none_or(|version| !range.matches(&version))));
@@ -1352,8 +1361,10 @@ fn list_node(
         }
     }
     let mut entry = json!({"version": node.version, "resolved": node.resolved});
-    if !children.is_empty() {
-        entry["dependencies"] = Value::Object(children);
+    if !children.is_empty()
+        && let Some(members) = entry.as_object_mut()
+    {
+        members.insert("dependencies".to_owned(), Value::Object(children));
     }
     json_out.insert(name.to_owned(), entry);
     problems
@@ -1387,11 +1398,14 @@ pub fn bump(current: &Version, wanted: &str, preid: Option<&str>) -> Option<Stri
             let (head, tail) = text.split_once('-')?;
             let parts: Vec<&str> = tail.split('.').collect();
             match parts.last().and_then(|last| last.parse::<u64>().ok()) {
-                Some(number) if preid.is_empty() || parts[0] == preid => {
+                Some(number)
+                    if preid.is_empty() || parts.first().is_some_and(|first| *first == preid) =>
+                {
                     let mut parts: Vec<String> =
                         parts.iter().map(|part| (*part).to_owned()).collect();
-                    let index = parts.len() - 1;
-                    parts[index] = (number + 1).to_string();
+                    if let Some(last) = parts.last_mut() {
+                        *last = (number + 1).to_string();
+                    }
                     format!("{head}-{}", parts.join("."))
                 }
                 _ if !preid.is_empty() => format!("{head}-{preid}.0"),
@@ -1468,7 +1482,10 @@ pub fn pack_files(project: &Path, root: &Manifest) -> Result<Vec<String>, String
             if parts.iter().any(|part| always_ignored.contains(part)) {
                 return false;
             }
-            let top = parts[0].to_ascii_lowercase();
+            let top = parts
+                .first()
+                .map(|part| part.to_ascii_lowercase())
+                .unwrap_or_default();
             if file == "package.json"
                 || (parts.len() == 1
                     && (top.starts_with("readme")
@@ -1521,17 +1538,19 @@ fn collect_files(base: &Path, folder: &Path, out: &mut Vec<String>) -> std::io::
 #[must_use]
 pub fn glob_match(pattern: &str, text: &str) -> bool {
     fn inner(pattern: &[u8], text: &[u8]) -> bool {
-        match (pattern.first(), text.first()) {
+        match (pattern.split_first(), text.split_first()) {
             (None, None) => true,
-            (Some(b'*'), _) if pattern.get(1) == Some(&b'*') => {
-                let rest = pattern[2..].strip_prefix(b"/").unwrap_or(&pattern[2..]);
-                (0..=text.len()).any(|index| inner(rest, &text[index..]))
+            (Some((b'*', after)), _) if after.first() == Some(&b'*') => {
+                let rest = after.get(1..).unwrap_or_default();
+                let rest = rest.strip_prefix(b"/").unwrap_or(rest);
+                (0..=text.len())
+                    .any(|index| text.get(index..).is_some_and(|tail| inner(rest, tail)))
             }
-            (Some(b'*'), _) => (0..=text.len())
-                .take_while(|index| *index == 0 || text[index - 1] != b'/')
-                .any(|index| inner(&pattern[1..], &text[index..])),
-            (Some(b'?'), Some(c)) if *c != b'/' => inner(&pattern[1..], &text[1..]),
-            (Some(p), Some(c)) if p == c => inner(&pattern[1..], &text[1..]),
+            (Some((b'*', after)), _) => (0..=text.len())
+                .take_while(|index| *index == 0 || text.get(index - 1) != Some(&b'/'))
+                .any(|index| text.get(index..).is_some_and(|tail| inner(after, tail))),
+            (Some((b'?', after)), Some((c, tail))) if *c != b'/' => inner(after, tail),
+            (Some((p, after)), Some((c, tail))) if p == c => inner(after, tail),
             _ => false,
         }
     }

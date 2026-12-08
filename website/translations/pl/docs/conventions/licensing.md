@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Licensing conventions. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Konwencje licencjonowania {#licensing-conventions}
@@ -65,9 +65,9 @@ poniższej liście dozwolonych, jego pochodzenie i licencja nie są podane w kom
 pliku, wymagane przez licencję noty nie są dodane do `NOTICE`, a
 plik nie jest wymieniony z uzasadnieniem w `tools/ci/hygiene-allow.txt`.
 
-Crate `crates/nurt-pdf-extract` jest taką kopią: źródło pdf-extract
+Crate `crates/third_party/nurt-pdf-extract` jest taką kopią: źródło pdf-extract
 0.12.1 (MIT), zbudowane na nowszym wydaniu lopdf, niż pozwala
-wydanie nadrzędne. Tekst jego licencji to `crates/nurt-pdf-extract/LICENSE-MIT`.
+wydanie nadrzędne. Tekst jego licencji to `crates/third_party/nurt-pdf-extract/LICENSE-MIT`.
 
 ## Zależności {#dependencies}
 

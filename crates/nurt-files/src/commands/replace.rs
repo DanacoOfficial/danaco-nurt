@@ -6,7 +6,7 @@
 // Responsibility:   The `replace` command: replacement of text in files, in input lines or content, and of input matches.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `replace` command: replacement of text in files, in input lines or
@@ -546,7 +546,9 @@ fn record_targets(stream: RecordStream<'_>, ctx: &ExecCtx) -> Result<Vec<Target>
             });
             targets.len() - 1
         });
-        let target = &mut targets[slot];
+        let Some(target) = targets.get_mut(slot) else {
+            continue;
+        };
         match (kind, &mut target.work) {
             (RecordKind::Match, Work::Matches(matches)) => {
                 let found = record::Match::try_from(record)?;

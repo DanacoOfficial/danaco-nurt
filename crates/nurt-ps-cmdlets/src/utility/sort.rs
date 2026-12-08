@@ -3,10 +3,10 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-ps-cmdlets::utility::sort
-// Responsibility:   Sort-Object.
+// Responsibility:   Implements the Sort-Object cmdlet: ordering of pipeline objects by properties, with the switches for direction, case and uniqueness.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Sort-Object`.
@@ -165,7 +165,11 @@ fn sort_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) ->
     };
     rows.sort_by(|left, right| {
         for (index, descending) in directions.iter().enumerate() {
-            let order = compare_values(cx, &left.0[index], &right.0[index], case_sensitive);
+            let (Some(left_value), Some(right_value)) = (left.0.get(index), right.0.get(index))
+            else {
+                continue;
+            };
+            let order = compare_values(cx, left_value, right_value, case_sensitive);
             if order != Ordering::Equal {
                 return if *descending { order.reverse() } else { order };
             }
@@ -178,10 +182,8 @@ fn sort_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) ->
             let duplicate = match kept.last() {
                 Some(previous) => {
                     let mut same = true;
-                    for index in 0..row.0.len() {
-                        if compare_values(cx, &previous.0[index], &row.0[index], case_sensitive)
-                            != Ordering::Equal
-                        {
+                    for (before, current) in previous.0.iter().zip(&row.0) {
+                        if compare_values(cx, before, current, case_sensitive) != Ordering::Equal {
                             same = false;
                             break;
                         }
@@ -197,9 +199,9 @@ fn sort_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) ->
         rows = kept;
     }
     if let Some(top) = args.int("Top") {
-        rows.truncate(top.max(0) as usize);
+        rows.truncate(num_traits::AsPrimitive::<usize>::as_(top.max(0)));
     } else if let Some(bottom) = args.int("Bottom") {
-        let count = bottom.max(0) as usize;
+        let count = num_traits::AsPrimitive::<usize>::as_(bottom.max(0));
         if rows.len() > count {
             rows.drain(..rows.len() - count);
         }

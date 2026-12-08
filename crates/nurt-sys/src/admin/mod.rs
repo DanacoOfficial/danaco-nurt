@@ -6,7 +6,7 @@
 // Responsibility:   Native administration commands: accounts, groups, mounts, kernel parameters and modules, power and disks.
 // Dependencies:     inverse, nurt_contracts, stage, tool
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native administration commands: accounts, groups, mounts, kernel
@@ -55,6 +55,7 @@ pub(crate) mod effects;
 pub mod firewall;
 pub mod network;
 #[cfg(test)]
+#[path = "support_test.rs"]
 pub(crate) mod testing;
 mod tool;
 pub mod undo;
@@ -68,6 +69,7 @@ mod kernel;
 mod mounts;
 mod native;
 #[cfg(test)]
+#[path = "native_test.rs"]
 mod native_tests;
 mod power;
 pub(crate) mod stage;
@@ -75,6 +77,7 @@ pub(crate) mod sys;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+#[path = "sys_test.rs"]
 pub(crate) mod testsys;
 
 pub use inverse::{Inverse, inverse};

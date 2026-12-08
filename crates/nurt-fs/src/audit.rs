@@ -6,7 +6,7 @@
 // Responsibility:   Wrapper that detects mutations made outside an active journal entry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Wrapper that detects mutations made outside an active journal entry.
@@ -16,7 +16,7 @@
 //!
 //! | Class | Condition |
 //! |---|---|
-//! | [`WriteClass::Internal`] | every path lies inside a registered internal directory (state directory of the account, `.nurt-journal*` directories); any scope purpose |
+//! | [`WriteClass::Internal`] | every path lies inside a registered internal directory (state directory of the account, `.nurt*` directories); any scope purpose |
 //! | [`WriteClass::Unjournaled`] | every path lies inside a registered directory of a volume without a journal; scope purpose [`ScopePurpose::Operation`] |
 //! | [`WriteClass::Transaction`] | scope purpose [`ScopePurpose::Operation`] and entry state `prepared` or `rolling_back` |
 //! | [`WriteClass::Recovery`] | scope purpose [`ScopePurpose::Recovery`] or [`ScopePurpose::Reclaim`] and entry state `prepared`, `rolling_back` or `expiring` |
@@ -134,7 +134,7 @@ fn classify_user_write(purpose: ScopePurpose, state: Option<EntryState>) -> Opti
 #[allow(clippy::panic, reason = "the audit fails the offending test by design")]
 fn reject(method: &str, targets: &str, scope: &TxScope, state: Option<EntryState>) -> ! {
     panic!(
-        "mutation outside a journal transaction: {method} on {targets} \
+        "mutation outside a trash transaction: {method} on {targets} \
          (operation {}, purpose {:?}, entry state {state:?})",
         scope.op().0,
         scope.purpose()
@@ -629,25 +629,27 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "mutation outside a journal transaction: create_dir")]
+    #[should_panic(expected = "mutation outside a trash transaction: create_dir")]
     fn mutation_of_committed_operation_panics() {
         let fs = audited(&[(1, EntryState::Committed)]);
-        let _ = fs.create_dir(
+        fs.create_dir(
             &scope(1, ScopePurpose::Operation),
             &p("/home/user/project/d"),
             0o755,
-        );
+        )
+        .ok();
     }
 
     #[test]
     #[should_panic(expected = "entry state None")]
     fn mutation_without_entry_panics() {
         let fs = audited(&[]);
-        let _ = fs.remove_tree(
+        fs.remove_tree(
             &scope(9, ScopePurpose::Operation),
             &p("/home/user/project"),
             1,
-        );
+        )
+        .ok();
     }
 
     #[test]
@@ -687,34 +689,37 @@ mod tests {
     fn recovery_on_a_volume_without_journal_panics() {
         let fs = audited(&[]);
         fs.add_unjournaled_root(p("/home/user"));
-        let _ = fs.create_dir(
+        fs.create_dir(
             &scope(2, ScopePurpose::Recovery),
             &p("/home/user/project/d"),
             0o755,
-        );
+        )
+        .ok();
     }
 
     #[test]
     #[should_panic(expected = "purpose Maintenance")]
     fn maintenance_outside_internal_roots_panics() {
         let fs = audited(&[(3, EntryState::Prepared)]);
-        let _ = fs.create_dir(
+        fs.create_dir(
             &scope(3, ScopePurpose::Maintenance),
             &p("/home/user/x"),
             0o755,
-        );
+        )
+        .ok();
     }
 
     #[test]
     #[should_panic(expected = "/home/user/project/a (operation 4, purpose Reclaim")]
     fn move_from_internal_to_user_data_needs_a_transaction() {
         let fs = audited(&[]);
-        let _ = fs.rename(
+        fs.rename(
             &scope(4, ScopePurpose::Reclaim),
             &p("/state/a"),
             &p("/home/user/project/a"),
             RenameMode::Replace,
-        );
+        )
+        .ok();
     }
 
     #[test]
@@ -947,11 +952,13 @@ mod tests {
     fn provider_change_outside_transaction_panics() {
         let oracle = |_: OpId| Some(EntryState::Undone);
         let provider = AuditProvider::new(Arc::new(TableProvider::default()), Arc::new(oracle));
-        let _ = provider.set(
-            &scope(1, ScopePurpose::Operation),
-            &table_key(),
-            &ProviderValue::U32(1),
-        );
+        provider
+            .set(
+                &scope(1, ScopePurpose::Operation),
+                &table_key(),
+                &ProviderValue::U32(1),
+            )
+            .ok();
     }
 }
 

@@ -45,6 +45,7 @@ sysinfo = { workspace = true }
 unicode-normalization = { workspace = true }
 ureq = { workspace = true }
 x509-parser = { workspace = true }
+num-traits = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

@@ -6,7 +6,7 @@
 // Responsibility:   Acceptance of unquoted paths in the places of type `path`.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Acceptance of unquoted paths in the places of type `path`.
@@ -383,3 +383,7 @@ mod tests {
         assert!(quote_path_places("info(/tmp)", SyntaxVariant::B, &catalog(), true).is_none());
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

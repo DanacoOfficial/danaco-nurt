@@ -1,0 +1,4 @@
+case.sh: line 1: help: -z: invalid option
+help: usage: help [-dms] [pattern ...]
+case.sh: line 3: help: -z: invalid option
+help: usage: help [-dms] [pattern ...]

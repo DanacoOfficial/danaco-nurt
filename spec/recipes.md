@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Recipes `nurt-recipes/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Recipes `nurt-recipes/1`
@@ -75,9 +75,9 @@ account that a recipe of the project of the same name hides is listed with
 `shadowed: true` and reached with `scope: account`. `E_NOT_FOUND` lists the
 names that exist.
 
-## 4. Journal
+## 4. Trash
 
-`save` and `remove` are operations of the journal on one file: `save` creates
+`save` and `remove` are operations of the log on one file: `save` creates
 the file (with the missing directories) or replaces its content, `remove`
 replaces the content or, when no recipe is left, deletes the file. `undo`
 restores the file as it was. `list`, `show` and `run` as such change nothing.
@@ -87,7 +87,7 @@ restores the file as it was. `list`, `show` and `run` as such change nothing.
 `recipe` with `action: run` must be the whole program of a call. The engine
 compiles the call, finds the recipe, compiles the program of the recipe with
 the configuration and the call parameters of the call, and runs that program
-in place of the call. Correction, binding, planning, approval, limits, journal
+in place of the call. Correction, binding, planning, approval, limits, trash
 and verdict are those of a program given directly. A call that holds `recipe
 run` as one stage of a larger program, inside a control construct or in the
 argument of another stage is `E_UNSUPPORTED` with `problem: recipe_run_position`

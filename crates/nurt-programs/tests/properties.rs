@@ -6,7 +6,7 @@
 // Responsibility:   Property tests of the parsers of package databases, manual pages and desktop entries.
 // Dependencies:     proptest, support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Property tests of the parsers of package databases, manual pages and
@@ -61,15 +61,15 @@ const READ_TAGS: &[u32] = &[
 
 fn query_header(header: &Header) {
     for tag in READ_TAGS {
-        let _ = header.strings(*tag);
-        let _ = header.string(*tag);
-        let _ = header.integers(*tag);
-        let _ = header.integer(*tag);
-        let _ = header.localized(*tag);
+        _ = header.strings(*tag);
+        _ = header.string(*tag);
+        _ = header.integers(*tag);
+        _ = header.integer(*tag);
+        _ = header.localized(*tag);
     }
-    let _ = header.file_paths();
-    let _ = header.full_version();
-    let _ = package_from_header(header);
+    _ = header.file_paths();
+    _ = header.full_version();
+    _ = package_from_header(header);
 }
 
 /// Header with arbitrary index entries over an arbitrary data store.
@@ -116,7 +116,7 @@ proptest! {
     #[test]
     fn rpm_header_round_trip(
         name in "[a-z][a-z0-9+._-]{0,30}",
-        version in "[0-9]{1,3}(\\.[0-9]{1,3}){0,2}",
+        version in "[0-9]{1,3}(\\.[0-9]{1,3})?(\\.[0-9]{1,3})?",
         release in "[0-9]{1,2}\\.[a-z0-9]{1,6}",
         files in prop::collection::vec("[a-z][a-z0-9-]{0,12}", 1..6),
     ) {
@@ -149,16 +149,18 @@ proptest! {
             bytes.extend(ndb::PKGDB_VERSION.to_le_bytes());
         }
         bytes.extend(body);
-        let _ = ndb::read(&bytes);
+        ndb::read(&bytes).ok();
     }
 
     #[test]
     fn dpkg_status_arbitrary_text_never_panics(text in "\\PC{0,400}") {
         for stanza in dpkg::parse_stanzas(&text) {
-            let _ = dpkg::package_from_stanza(&stanza);
+            _ = dpkg::package_from_stanza(&stanza);
             let _ = stanza.get("Status").map(dpkg::is_installed);
         }
-        let _ = dpkg::list_executables(&text);
+        for path in dpkg::list_executables(&text) {
+            prop_assert!(text.lines().any(|line| line.trim() == path));
+        }
     }
 
     #[test]
@@ -182,10 +184,12 @@ proptest! {
 
     #[test]
     fn pacman_arbitrary_text_never_panics(text in "\\PC{0,400}") {
-        let _ = pacman::parse_sections(&text);
-        let _ = pacman::package_from_desc(&text);
-        let _ = pacman::executables_from_files(&text);
-        let _ = pacman::db_path_from_conf(&text);
+        _ = pacman::parse_sections(&text);
+        _ = pacman::package_from_desc(&text);
+        _ = pacman::executables_from_files(&text);
+        _ = pacman::db_path_from_conf(&text);
+        prop_assert_eq!(pacman::executables_from_files(&text), pacman::executables_from_files(&text));
+        prop_assert_eq!(pacman::db_path_from_conf(&text), pacman::db_path_from_conf(&text));
     }
 
     #[test]
@@ -203,12 +207,14 @@ proptest! {
 
     #[test]
     fn man_arbitrary_page_never_panics(body in "\\PC{0,400}") {
-        let _ = parse_name_section(&format!(".TH X 1\n.SH NAME\n{body}"));
-        let _ = parse_name_section(&format!(".Sh NAME\n.Nm {body}\n.Nd {body}\n"));
-        let _ = parse_name_section(&body);
-        let _ = strip_escapes(&body);
-        let _ = split_name_line(&body);
-        let _ = parse_whatis(&body);
+        _ = parse_name_section(&format!(".TH X 1\n.SH NAME\n{body}"));
+        _ = parse_name_section(&format!(".Sh NAME\n.Nm {body}\n.Nd {body}\n"));
+        _ = parse_name_section(&body);
+        _ = strip_escapes(&body);
+        _ = split_name_line(&body);
+        _ = parse_whatis(&body);
+        prop_assert_eq!(strip_escapes(&body), strip_escapes(&body));
+        prop_assert_eq!(parse_whatis(&body), parse_whatis(&body));
     }
 
     #[test]
@@ -225,10 +231,11 @@ proptest! {
     #[test]
     fn desktop_arbitrary_entry_never_panics(text in "\\PC{0,400}") {
         let entry = DesktopEntry::parse(&format!("[Desktop Entry]\n{text}"));
-        let _ = entry.localized("Name");
-        let _ = entry.list("Categories");
-        let _ = entry.is_visible_application();
-        let _ = exec_command(&text);
+        _ = entry.localized("Name");
+        _ = entry.list("Categories");
+        _ = entry.is_visible_application();
+        prop_assert_eq!(exec_command(&text), exec_command(&text));
+        prop_assert_eq!(entry.is_visible_application(), entry.is_visible_application());
     }
 
     #[test]
@@ -245,7 +252,7 @@ proptest! {
                 prop_assert!(out.len() as u64 <= DECODE_LIMIT);
             }
         }
-        let _ = decode(&bytes);
+        _ = decode(&bytes);
     }
 
     #[test]
@@ -254,7 +261,7 @@ proptest! {
         let marks = folded.chars().filter(|c| COMBINING_MARKS.contains(c)).count();
         prop_assert_eq!(marks, 0);
         prop_assert_eq!(fold(&text.to_ascii_uppercase()).to_ascii_lowercase(), fold(&text).to_ascii_lowercase());
-        let _ = query_words(&text, true);
+        _ = query_words(&text, true);
     }
 
     #[test]

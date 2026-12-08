@@ -1,0 +1,11 @@
++ x=1
++ echo 1 'a b'
++ f
++ echo in_f
++ for i in 1 2
++ :
++ for i in 1 2
++ :
++ [[ 1 == 1 ]]
++ echo yes
++ ((  x + 1  ))

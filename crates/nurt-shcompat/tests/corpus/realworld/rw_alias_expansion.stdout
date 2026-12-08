@@ -1,0 +1,5 @@
+long
+hi
+alias g='echo'
+alias ll='echo long'
+case.sh: line 7: type: ll: not found

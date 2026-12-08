@@ -3,10 +3,10 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/cookbook/README.md -->
-<!-- Responsibility:   Documents Cookbook. -->
+<!-- Responsibility:   Index of the cookbook: recipes by category, each with a problem, a program and the expected result. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Receptury {#cookbook}
@@ -21,7 +21,7 @@ Każda receptura przedstawia problem, program, oczekiwany wynik oraz, gdy to prz
 | [Edycja pojedynczego pliku](edit-single-file.md) | 29 |
 | [Pliki i katalogi](files-and-directories.md) | 31 |
 | [Git](git.md) | 38 |
-| [Dziennik, cofanie i bezpieczeństwo](journal-and-undo.md) | 25 |
+| [Kosz, cofanie i bezpieczeństwo](trash-and-undo.md) | 25 |
 | [Rekordy i przetwarzanie tekstu](records-and-text.md) | 25 |
 | [Uruchamianie programów i zadania w tle](running-programs.md) | 25 |
 | [Wyszukiwanie i odczyt](search-and-read.md) | 25 |

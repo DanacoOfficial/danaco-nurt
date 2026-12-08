@@ -6,7 +6,7 @@
 // Responsibility:   The schedule module of the background service.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The schedule module of the background service.
@@ -350,7 +350,7 @@ impl ScheduleModule {
                 .map(str::to_owned),
             exit_code: body.get("exit_code").and_then(Json::as_i64),
         };
-        let _ = pending.sender.send(ack);
+        pending.sender.send(ack).ok();
         Ok(json!({}))
     }
 }
@@ -548,7 +548,7 @@ impl Shared {
         self.publish(core);
         drop(guard);
         if let Some((waiter, record)) = reply {
-            let _ = waiter.send((record, output));
+            waiter.send((record, output)).ok();
         }
         self.wake();
     }
@@ -760,11 +760,13 @@ fn fired_data(launch: &Launch, token: Option<&str>) -> Json {
         "scheduled_for": launch.scheduled_for,
         "action_kind": launch.definition.action_kind,
     });
-    if let Some(args) = &launch.definition.action_args {
-        data["action_args"] = args.clone();
-    }
-    if let Some(token) = token {
-        data["ack_token"] = Json::String(token.to_owned());
+    if let Some(object) = data.as_object_mut() {
+        if let Some(args) = &launch.definition.action_args {
+            object.insert("action_args".to_owned(), args.clone());
+        }
+        if let Some(token) = token {
+            object.insert("ack_token".to_owned(), Json::String(token.to_owned()));
+        }
     }
     data
 }

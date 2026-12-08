@@ -6,7 +6,7 @@
 // Responsibility:   Pipelines of record stages run by the executor over a counting test source: results and the number of records read from the source.
 // Dependencies:     common, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pipelines of record stages run by the executor over a counting test
@@ -347,7 +347,7 @@ fn rejects_a_condition_that_is_not_boolean() {
 fn rejects_an_unknown_field_in_a_sort_key() {
     let (outcome, _) = run(
         3,
-        vec![transform("sort", vec![arg("by", names(&["owner"]))])],
+        vec![transform("sort", vec![arg("by", names(&["nope"]))])],
     );
     assert_eq!(error_of(&outcome).code(), ErrorCode::UnknownField);
 }

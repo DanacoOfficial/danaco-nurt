@@ -6,7 +6,7 @@
 // Responsibility:   Binding of the fields that the `program` commands add to their records, in `select`, `filter` and `sort`.
 // Dependencies:     bind_support, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of the fields that the `program` commands add to their records:
@@ -31,52 +31,71 @@ fn bind_text(text: &str) -> Result<(), BindError> {
     bind_with(&document, &linux()).map(drop)
 }
 
-fn assert_binds(text: &str) {
+fn assert_binds(text: &str) -> bool {
     if let Err(error) = bind_text(text) {
         panic!("`{text}` does not bind: {error}");
     }
+    true
 }
 
 #[test]
 fn binds_the_version_source_of_program_find() {
-    assert_binds(
+    assert!(assert_binds(
         r#"program.find "python3" "node" versions: true |> select name version version_source"#,
-    );
-    assert_binds(r#"program.find "git" versions: true |> filter version_source == "package""#);
-    assert_binds(r#"program.find "vi" |> select name alias_of"#);
+    ));
+    assert!(assert_binds(
+        r#"program.find "git" versions: true |> filter version_source == "package""#
+    ));
+    assert!(assert_binds(r#"program.find "vi" |> select name alias_of"#));
 }
 
 #[test]
 fn binds_the_guide_fields_of_program_describe() {
-    assert_binds(
+    assert!(assert_binds(
         r#"program.describe "ffmpeg" include_guide: false |> select name guide_sections guide_etag"#,
-    );
+    ));
 }
 
 #[test]
 fn binds_the_alias_fields_of_program_describe() {
-    assert_binds(r#"program.describe "vi" |> select name requested alias_kind path"#);
-    assert_binds(r#"program.describe "vi" |> filter alias_kind == "symlink" |> select name"#);
+    assert!(assert_binds(
+        r#"program.describe "vi" |> select name requested alias_kind path"#
+    ));
+    assert!(assert_binds(
+        r#"program.describe "vi" |> filter alias_kind == "symlink" |> select name"#
+    ));
 }
 
 #[test]
 fn binds_the_query_field_of_program_search() {
-    assert_binds(
+    assert!(assert_binds(
         r#"program.search ["compress files", "edit images"] limit: 1 |> select query name"#,
-    );
-    assert_binds(r#"program.search "pdf merge" source: [path, package] |> select name path score"#);
+    ));
+    assert!(assert_binds(
+        r#"program.search "pdf merge" source: [path, package] |> select name path score"#
+    ));
 }
 
 #[test]
 fn binds_the_added_fields_in_filter_and_sort() {
-    assert_binds(r#"program.search "pdf" |> filter has_guide == true |> sort score order: desc"#);
-    assert_binds(r#"program.search "pdf" |> filter kind == "guide" |> select name instead"#);
-    assert_binds(
+    assert!(assert_binds(
+        r#"program.search "pdf" |> filter has_guide == true |> sort score order: desc"#
+    ));
+    assert!(assert_binds(
+        r#"program.search "pdf" |> filter kind == "guide" |> select name instead"#
+    ));
+    assert!(assert_binds(
         r#"program.describe "ffmpeg" help: true |> select name help help_status executed"#,
-    );
-    assert_binds(r#"program.catalog |> sort name |> select name level"#);
-    assert_binds(r#"program.catalog "video" |> select name level parent summary"#);
-    assert_binds(r#"program.describe "tar" |> select when_to_use not_for example pitfalls man"#);
+    ));
+    assert!(assert_binds(
+        r#"program.catalog |> sort name |> select name level"#
+    ));
+    assert!(assert_binds(
+        r#"program.catalog "video" |> select name level parent summary"#
+    ));
+    assert!(assert_binds(
+        r#"program.describe "tar" |> select when_to_use not_for example pitfalls man"#
+    ));
 }
 
 #[test]

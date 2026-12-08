@@ -6,7 +6,7 @@
 // Responsibility:   Type stripping against expected outputs derived from the strip-only rule.
 // Dependencies:     nurt_node_typescript
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Type stripping against expected outputs derived from the strip-only rule.
@@ -155,17 +155,21 @@ fn assert_layout(name: &str, input: &str, output: &str) {
 }
 
 /// Strips the input of a marked text and compares with the expected output.
-fn assert_case(name: &str, marked: &str) {
+fn assert_case(name: &str, marked: &str) -> bool {
     let case = parse(marked);
     let stripped = strip_types(&case.input, &StripOptions::default())
         .unwrap_or_else(|error| panic!("{name}: {error}"));
     assert_eq!(stripped.code, case.expected, "{name}");
     assert_layout(name, &case.input, &stripped.code);
+    true
 }
 
 #[test]
 fn annotation_and_interface_are_replaced_by_spaces() {
-    assert_case("annotations", include_str!("golden/annotations.marked.ts"));
+    assert!(assert_case(
+        "annotations",
+        include_str!("golden/annotations.marked.ts")
+    ));
 }
 
 #[test]
@@ -182,124 +186,142 @@ fn an_interface_at_the_start_keeps_the_line_of_the_next_statement() {
 
 #[test]
 fn import_type_and_a_typed_binding_are_removed() {
-    assert_case("import type", include_str!("golden/import-type.marked.ts"));
+    assert!(assert_case(
+        "import type",
+        include_str!("golden/import-type.marked.ts")
+    ));
 }
 
 #[test]
 fn commonjs_source_keeps_require_and_module_exports() {
-    assert_case("commonjs", include_str!("golden/commonjs.marked.ts"));
+    assert!(assert_case(
+        "commonjs",
+        include_str!("golden/commonjs.marked.ts")
+    ));
 }
 
 #[test]
 fn module_source_keeps_import_and_export() {
-    assert_case("module", include_str!("golden/module.marked.ts"));
+    assert!(assert_case(
+        "module",
+        include_str!("golden/module.marked.ts")
+    ));
 }
 
 #[test]
 fn generics_are_removed_from_declarations_calls_and_classes() {
-    assert_case("generics", include_str!("golden/generics.marked.ts"));
+    assert!(assert_case(
+        "generics",
+        include_str!("golden/generics.marked.ts")
+    ));
 }
 
 #[test]
 fn as_satisfies_const_and_non_null_are_removed() {
-    assert_case("assertions", include_str!("golden/assertions.marked.ts"));
+    assert!(assert_case(
+        "assertions",
+        include_str!("golden/assertions.marked.ts")
+    ));
 }
 
 #[test]
 fn type_imports_and_exports_are_removed() {
-    assert_case(
+    assert!(assert_case(
         "import and export types",
         include_str!("golden/import-export-types.marked.ts"),
-    );
+    ));
 }
 
 #[test]
 fn class_members_modifiers_and_implements_are_removed() {
-    assert_case("classes", include_str!("golden/classes.marked.ts"));
+    assert!(assert_case(
+        "classes",
+        include_str!("golden/classes.marked.ts")
+    ));
 }
 
 #[test]
 fn a_removed_statement_before_a_parenthesis_gets_a_semicolon() {
-    assert_case("asi", include_str!("golden/asi.marked.ts"));
+    assert!(assert_case("asi", include_str!("golden/asi.marked.ts")));
 }
 
 #[test]
 fn an_abstract_class_loses_the_modifier() {
-    assert_case(
+    assert!(assert_case(
         "abstract",
         "@@(abstract)@@ class Base {\n  describe() {\n    return 'base';\n  }\n}\n",
-    );
+    ));
 }
 
 #[test]
 fn a_declare_statement_is_removed() {
-    assert_case(
+    assert!(assert_case(
         "declare",
         "@@(declare const VERSION: string;)@@\nconsole.log(typeof VERSION);\n",
-    );
+    ));
 }
 
 #[test]
 fn an_optional_parameter_loses_the_marker_and_the_type() {
-    assert_case(
+    assert!(assert_case(
         "optional parameter",
         "function greet(name@@(?: string)@@, punctuation = '!') {\n  return name + punctuation;\n}\n",
-    );
+    ));
 }
 
 #[test]
 fn an_arrow_function_loses_its_type_parameters_and_return_type() {
-    assert_case(
+    assert!(assert_case(
         "arrow",
         "const identity = @@(<T>)@@(value@@(: T)@@)@@(: T)@@ => value;\n",
-    );
+    ));
 }
 
 #[test]
 fn a_namespace_that_holds_only_types_is_removed() {
-    assert_case(
+    assert!(assert_case(
         "type-only namespace",
         "@@(namespace Shapes {\n  export type Id = string;\n})@@\nconsole.log(1);\n",
-    );
+    ));
 }
 
 #[test]
 fn an_inline_type_in_an_export_list_is_removed() {
-    assert_case(
+    assert!(assert_case(
         "export list",
         "const value = 1;\nexport { value, @@(type Shape)@@ };\n",
-    );
+    ));
 }
 
 #[test]
 fn decorators_stay_in_the_output() {
-    assert_case(
+    assert!(assert_case(
         "decorators",
         "function sealed(constructor@@(: Function)@@) {}\n@sealed\nclass Report {\n  title@@(: string)@@;\n}\n",
-    );
+    ));
 }
 
 #[test]
 fn line_terminators_of_windows_files_are_kept() {
-    assert_case(
+    assert!(assert_case(
         "crlf",
         "@@(interface Pair {\r\n  left: string;\r\n})@@\r\nconsole.log(1);\r\n",
-    );
+    ));
 }
 
 #[test]
 fn a_type_with_a_character_outside_the_basic_plane_becomes_two_spaces_for_it() {
     let letter = '\u{10348}';
     let marked = format!("const letter@@(: \"{letter}\")@@ = \"{letter}\";\n");
-    assert_case("astral", &marked);
+    assert!(assert_case("astral", &marked));
 }
 
 #[test]
 fn a_non_ascii_identifier_keeps_the_columns_of_the_following_types() {
-    assert_case(
+    assert!(assert_case(
         "non-ascii identifier",
         "const caf\u{e9}@@(: number)@@ = 1;\nconst \u{3b1}@@(: string)@@ = 'a';\n",
-    );
+    ));
 }
 
 #[test]

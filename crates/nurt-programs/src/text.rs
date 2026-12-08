@@ -6,7 +6,7 @@
 // Responsibility:   Text folding, stop words, sentences, edit distance and decoding of description files.
 // Dependencies:     unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text folding, stop words, sentences, edit distance and decoding of
@@ -179,16 +179,18 @@ pub fn edit_distance(left: &str, right: &str) -> usize {
     for (row, left_char) in left.iter().enumerate() {
         let mut current = Vec::with_capacity(right.len() + 1);
         current.push(row + 1);
-        for (column, right_char) in right.iter().enumerate() {
-            let change = previous[column] + usize::from(left_char != right_char);
-            let value = (previous[column + 1] + 1)
-                .min(current[column] + 1)
-                .min(change);
+        for (pair, right_char) in previous.windows(2).zip(&right) {
+            let [diagonal, above] = pair else {
+                continue;
+            };
+            let beside = current.last().copied().unwrap_or(0);
+            let change = diagonal + usize::from(left_char != right_char);
+            let value = (above + 1).min(beside + 1).min(change);
             current.push(value);
         }
         previous = current;
     }
-    previous[right.len()]
+    previous.get(right.len()).copied().unwrap_or(FAR)
 }
 
 /// Largest edit distance at which a name counts as similar to a requested
@@ -235,7 +237,7 @@ pub fn stem(word: &str) -> Option<String> {
 #[must_use]
 pub fn decode(bytes: &[u8]) -> String {
     if let Some((encoding, bom)) = encoding_rs::Encoding::for_bom(bytes) {
-        let (text, _) = encoding.decode_without_bom_handling(&bytes[bom..]);
+        let (text, _) = encoding.decode_without_bom_handling(bytes.get(bom..).unwrap_or_default());
         return text.into_owned();
     }
     match std::str::from_utf8(bytes) {
@@ -243,7 +245,7 @@ pub fn decode(bytes: &[u8]) -> String {
         // Input cut inside a character, such as a prefix of a file: the part
         // before the cut is UTF-8 when it already holds non-ASCII text.
         Err(error) if error.error_len().is_none() => {
-            let valid = &bytes[..error.valid_up_to()];
+            let valid = bytes.get(..error.valid_up_to()).unwrap_or_default();
             if let Ok(text) = std::str::from_utf8(valid)
                 && !text.is_ascii()
             {

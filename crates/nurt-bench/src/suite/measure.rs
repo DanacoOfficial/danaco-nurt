@@ -6,7 +6,7 @@
 // Responsibility:   Timed runs of the scenarios of a suite and the result files `nurt-bench-suite-result/1`.
 // Dependencies:     process, steps, expand, jiff, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Timed runs of the scenarios of a suite and the result files
@@ -159,13 +159,16 @@ pub fn summarize(samples: &[f64]) -> Option<Summary> {
     sorted.sort_by(f64::total_cmp);
     let count = sorted.len();
     let sum: f64 = sorted.iter().sum();
+    let (Some(&min_ms), Some(&max_ms)) = (sorted.first(), sorted.last()) else {
+        return None;
+    };
     Some(Summary {
         count,
-        min_ms: sorted[0],
+        min_ms,
         median_ms: median(&sorted),
         mean_ms: sum / count as f64,
         p90_ms: nearest_rank(&sorted, 0.9),
-        max_ms: sorted[count - 1],
+        max_ms,
     })
 }
 
@@ -173,24 +176,29 @@ pub fn summarize(samples: &[f64]) -> Option<Summary> {
 fn median(sorted: &[f64]) -> f64 {
     let middle = sorted.len() / 2;
     if sorted.len().is_multiple_of(2) {
-        (sorted[middle - 1] + sorted[middle]) / 2.0
+        (value_at(sorted, middle - 1) + value_at(sorted, middle)) / 2.0
     } else {
-        sorted[middle]
+        value_at(sorted, middle)
     }
+}
+
+/// Element `index` of `sorted`; `NaN` outside the list.
+fn value_at(sorted: &[f64], index: usize) -> f64 {
+    sorted.get(index).copied().unwrap_or(f64::NAN)
 }
 
 /// Nearest-rank percentile of a sorted, non-empty list.
 fn nearest_rank(sorted: &[f64], fraction: f64) -> f64 {
-    let rank = (fraction * sorted.len() as f64).ceil() as usize;
-    sorted[rank.saturating_sub(1).min(sorted.len() - 1)]
+    let rank = num_traits::AsPrimitive::<usize>::as_((fraction * sorted.len() as f64).ceil());
+    value_at(sorted, rank.saturating_sub(1).min(sorted.len() - 1))
 }
 
 fn drain(mut source: impl Read + Send + 'static) -> thread::JoinHandle<Vec<u8>> {
     thread::spawn(move || {
         let mut kept = Vec::new();
         let mut limited = Read::take(&mut source, CAPTURE_LIMIT);
-        let _ = limited.read_to_end(&mut kept);
-        let _ = io::copy(&mut source, &mut io::sink());
+        limited.read_to_end(&mut kept).ok();
+        io::copy(&mut source, &mut io::sink()).ok();
         kept
     })
 }
@@ -211,7 +219,7 @@ fn time_process(spec: &ProcessSpec) -> Result<Timed> {
     let stderr = child.stderr.take().map(drain);
     let (sender, receiver) = mpsc::channel();
     let waiter = thread::spawn(move || {
-        let _ = sender.send(child.wait());
+        sender.send(child.wait()).ok();
     });
     let received = match receiver.recv_timeout(spec.timeout) {
         Ok(status) => Some((status, false)),
@@ -222,7 +230,7 @@ fn time_process(spec: &ProcessSpec) -> Result<Timed> {
         Err(mpsc::RecvTimeoutError::Disconnected) => None,
     };
     let elapsed = started.elapsed();
-    let _ = waiter.join();
+    waiter.join().ok();
     let (status, timed_out) = received
         .ok_or_else(|| BenchError::Process(format!("lost the wait for {}", spec.program)))?;
     let status = status.map_err(|error| {

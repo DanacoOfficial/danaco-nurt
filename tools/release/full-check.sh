@@ -4,19 +4,22 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           tools/release/full-check.sh
-# Responsibility:   Runs the full check of a release branch: every check of the continuous integration, of the hygiene workflow and of the binding workflows that run after a merge into main.
+# Responsibility:   Runs the full check of a release branch: every check of the continuous integration workflow ci.yml and of the binding workflows, plus the refresh of the patterns.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #
 # Full check of a release branch.
 #
-# The pull requests of a release are checked in seconds; the builds, the tests
-# and the workflows of the bindings run in full only after a merge into main.
-# The release branch is therefore merged into main only after this script has
-# passed on its head: a check that fails after the merge fails on main.
+# The workflow ci.yml and the workflows of the bindings, of the integrations and
+# of the benchmark oracles run only on request (workflow_dispatch), once, on the
+# head of the release branch, before the release is merged into main. This
+# script repeats their checks on that head, adds the refresh of the patterns and
+# the checks of every binding, and records one result for one commit. The
+# release branch is merged into main only after this script has passed on its
+# head: a check that fails after the merge fails on main.
 #
 # The script runs the steps below in this order, each in the repository, and
 # continues after a failed step so that one run shows every failure. Each step
@@ -41,7 +44,8 @@
 #   hygiene-style         tools/ci/repo-hygiene.sh --only style
 #   hygiene-headers       tools/ci/repo-hygiene.sh --only headers
 #   commits               tools/ci/check-commits.sh <base>..HEAD
-#   shell-scripts         ShellCheck of every tracked shell script
+#   shell-scripts         ShellCheck of the tracked shell scripts, as in the
+#                         job Shell scripts of ci.yml
 #   actionlint            actionlint of the workflow files
 #   release-tests         the tests of packaging/tests (release scripts, Windows
 #                         resources, setup, manifests)
@@ -160,7 +164,8 @@ if [ -z "$out" ]; then
   short="$(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo unknown)"
   out="${TMPDIR:-/tmp}/nurt-full-check-$short-$(date -u +%Y%m%dT%H%M%SZ)"
 fi
-if [ -e "$out" ] && [ -n "$(ls -A "$out")" ]; then
+substitution_1=$(ls -A "$out")
+if [ -e "$out" ] && [ -n "${substitution_1}" ]; then
   printf '[full-check] error: output directory is not empty: %s\n' "$out" >&2
   exit 2
 fi
@@ -303,9 +308,14 @@ step_commits() {
 
 step_shell_scripts() {
   need shellcheck
-  # The scripts under tests/d1/migrate and tests/d5/code are inputs of the
+  # The scripts under tests/d1/corpus/migrate and tests/d5/corpus/code are inputs of the
   # migration and symbol tests and contain faulty shell code on purpose.
-  git ls-files -z '*.sh' ':!tests/d1/migrate' ':!tests/d5/code' \
+  # The scripts under tests/corpus/scripts are frozen copies of public
+  # scripts and of the scripts of this repository, kept unchanged. The scripts
+  # under crates/nurt-shcompat/tests/corpus are the conformance cases of the
+  # shell compatibility tests and contain faulty shell code on purpose. The
+  # set is the set of the job Shell scripts of ci.yml.
+  git ls-files -z '*.sh' ':!tests/d1/corpus/migrate' ':!tests/d5/corpus/code' ':!tests/corpus/scripts' ':!crates/nurt-shcompat/tests/corpus' \
     | xargs -0 --no-run-if-empty shellcheck --shell=bash
 }
 

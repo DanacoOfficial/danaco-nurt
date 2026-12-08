@@ -7,8 +7,10 @@
 # Responsibility:   Installs the nurt executable of a Danaco Nurt release.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
+
+set -eu
 
 # Installs the nurt executable of a Danaco Nurt release.
 #
@@ -44,8 +46,6 @@
 #   NURT_RELEASES_URL  release location; URL, directory or file:// URL with
 #                      the layout of GitHub releases (default:
 #                      https://github.com/DanacoOfficial/danaco-nurt/releases)
-
-set -eu
 
 releases_url=${NURT_RELEASES_URL:-https://github.com/DanacoOfficial/danaco-nurt/releases}
 version=${NURT_VERSION:-}
@@ -103,10 +103,7 @@ sha256_of() {
 
 # digest_in CHECKSUMS NAME
 digest_in() {
-    awk -v name="$2" '
-        { file = $2; sub(/^\*/, "", file) }
-        file == name { print tolower($1); exit }
-    ' "$1"
+    awk -v name="$2" '{ file = $2; sub(/^\*/, "", file) } file == name { print tolower($1); exit }' "$1"
 }
 
 # detect_targets sets targets to the release targets of this machine, the
@@ -129,7 +126,7 @@ detect_targets() {
                 targets="$arch-unknown-linux-musl $arch-unknown-linux-gnu"
             fi
             ;;
-        Darwin) targets=$arch-apple-darwin ;;
+        Darwin) targets="$arch-apple-darwin" ;;
         *) fail "unsupported operating system: $system" ;;
     esac
 }
@@ -156,9 +153,9 @@ while [ $# -gt 0 ]; do
         --version | --bin-dir | --public-key)
             [ $# -ge 2 ] || usage
             case $1 in
-                --version) version=$2 ;;
-                --bin-dir) bin_dir=$2 ;;
-                --public-key) public_key=$2 ;;
+                --version) version="$2" ;;
+                --bin-dir) bin_dir="$2" ;;
+                --public-key) public_key="$2" ;;
             esac
             shift 2
             ;;
@@ -241,7 +238,8 @@ say "installed nurt $version to $bin_dir/nurt"
 link_interpreters() {
     for name in $interpreter_names; do
         path=$bin_dir/$name
-        if [ -L "$path" ] && [ "$(readlink "$path")" = nurt ]; then
+        substitution_1=$(readlink "$path") || true
+        if [ -L "$path" ] && [ "${substitution_1}" = nurt ]; then
             continue
         fi
         if [ -e "$path" ] || [ -L "$path" ]; then

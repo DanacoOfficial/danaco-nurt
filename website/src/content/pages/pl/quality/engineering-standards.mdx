@@ -5,7 +5,7 @@ section: quality
 order: 8
 eyebrow: Jakość
 lead: "Zasady dotyczące kodu, commitów i plików w repozytorium oraz automatyczne kontrole ich przestrzegania."
-updated: 2026-12-04
+updated: 2026-12-08
 related: [quality/supply-chain, project/contributing, quality/testing]
 keywords: [clippy, rustfmt, conventional commits, DCO, higiena, nagłówki, CI, przegląd]
 ---
@@ -21,7 +21,7 @@ Zasady zawierają konwencje [styl kodu](/pl/docs/conventions/code-style/) i [naz
 - Rust edycja 2024 na łańcuchu narzędzi przypiętym w `rust-toolchain.toml` (kanał 1.98.1, z `rustfmt` i `clippy`). Formatowanie używa `rustfmt.toml`: maksymalna szerokość 100, zakończenia wierszy Unix.
 - Lint jest ustawiony raz w `[workspace.lints]` i dziedziczony przez każdy moduł: `unsafe_code = "deny"`, `missing_docs`, `unreachable_pub` oraz ostrzeżenia clippy dla `unwrap_used`, `expect_used`, `panic`, `dbg_macro`, `print_stdout`, `print_stderr`, `todo`, `unimplemented` i `cognitive_complexity`. Próg `clippy.toml` to złożoność kognitywna 15 na funkcję. Testy używają `unwrap`, `expect`, `panic!`, `print!` i `dbg!`.
 - Kod produkcyjny zwraca typy błędów `nurt-contracts`; każdy błąd niesie stały kod. Lint jest wyłączany na najmniejszym elemencie i zawsze z `reason`.
-- `unsafe` jest dozwolone tylko w modułach, które z definicji wywołują interfejsy systemu operacyjnego lub obce, a każdy blok ma komentarz `// SAFETY:`. Metoda jest zabroniona w `clippy.toml`: tylko dziennik tworzy zakresy transakcji (`TxScope::new_for_journal`).
+- `unsafe` jest dozwolone tylko w modułach, które z definicji wywołują interfejsy systemu operacyjnego lub obce, a każdy blok ma komentarz `// SAFETY:`. Metoda jest zabroniona w `clippy.toml`: tylko kosz tworzy zakresy transakcji (`TxScope::new_for_trash`).
 - Każdy element publiczny ma rustdoc, moduły biblioteczne zabraniają `missing_docs`, przykłady w dokumentacji działają jako testy, a dokumentacja buduje się z ostrzeżeniami jako błędami.
 - Komentarze podają to, czego kod nie pokazuje. Nie ma zakomentowanego kodu, komentarzy o historii, znaczników niedokończonej pracy ani makr zastępczych. Kod biblioteczny niczego nie drukuje; diagnostyka używa `tracing`.
 
@@ -42,7 +42,7 @@ Komunikaty commitów stosują Conventional Commits 1.0.0: `<typ>(<zakres>)[!]: <
 feat(journal): record the pre-image of truncated files
 ```
 
-Każdy commit niesie podpis Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <zakres>` sprawdza temat i stopkę każdego commitu w zakresie i kończy się kodem 1, gdy jakikolwiek commit jest nieprawidłowy. Zadanie `commits` w `hygiene.yml` uruchamia go przy każdym pull requeście poza pull requestami bota zależności. Skrypt pomija commity wymienione w `tools/ci/commits-allow.txt`, opublikowane, zanim objęły je kontrole.
+Każdy commit niesie podpis Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <zakres>` sprawdza temat i stopkę każdego commitu w zakresie i kończy się kodem 1, gdy jakikolwiek commit jest nieprawidłowy. Lokalna weryfikacja `danaco-project-verify` uruchamia go dla commitów każdego pull requestu (hooki `pre-commit` i `pre-push` w `.githooks`), a zadanie o tej samej nazwie w `ci.yml` uruchamia go dla `origin/main..HEAD` w pełnym przebiegu wydania. Skrypt pomija commity wymienione w `tools/ci/commits-allow.txt`, opublikowane, zanim objęły je kontrole.
 
 ## Nagłówki licencyjne
 
@@ -50,7 +50,7 @@ Licencja produktu jest podana tylko w `LICENSE` (Apache-2.0). Pliki źródłowe 
 
 ## Kontrole automatyczne
 
-`tools/ci/repo-hygiene.sh` ma trzy grupy kontroli, uruchamiane przez zadanie `content` przepływu `hygiene.yml` jako trzy kroki; pozostałe zadania tego przepływu sprawdzają skrypty powłoki przez ShellCheck, pliki przepływów przez `actionlint` i commity. Skrypt uruchamia pojedynczą kontrolę lub grupę z `--only` i wypisuje je z `--list`; lista wyjątków `tools/ci/hygiene-allow.txt` ma wiersze postaci `<kontrola> <glob>`.
+`tools/ci/repo-hygiene.sh` ma trzy grupy kontroli, uruchamiane przez zadanie Repository content przepływu `ci.yml` jako trzy kroki w pełnym przebiegu wydania; zadania Shell scripts, Workflow files oraz Commit messages and sign-off przepływu `ci.yml` sprawdzają skrypty powłoki przez ShellCheck, pliki przepływów przez `actionlint` i commity. Skrypt uruchamia pojedynczą kontrolę lub grupę z `--only` i wypisuje je z `--list`; lista wyjątków `tools/ci/hygiene-allow.txt` ma wiersze postaci `<kontrola> <glob>`.
 
 | Grupa | Kontrole |
 |---|---|
@@ -58,11 +58,11 @@ Licencja produktu jest podana tylko w `LICENSE` (Apache-2.0). Pliki źródłowe 
 | `style` | `promotional-word`, `hedging`, `reader-address`, `boilerplate` (nagłówki i wstępy), `tool-mention`, `emoji`, `allow-attribute` (wyłączenia lintu bez uzasadnienia), `history-comment`, `placeholder-macro` |
 | `headers` | `producer-header` (brak nagłówka), `spdx-line` (wiersze z identyfikatorem licencji w pliku), `tool-mark` |
 
-Kontrole `content`, `style` i `headers` wersji 0.1.7 zakończyły się powodzeniem (4 grudnia 2026).
+Kontrole `content`, `style` i `headers` wersji 0.1.8 zakończyły się powodzeniem (6 grudnia 2026).
 
 ## Przegląd kodu i ciągła integracja
 
-Pull request jest scalany tylko wtedy, gdy te polecenia kończą się powodzeniem; CI uruchamia polecenia formatowania, lintu i testów na Linuksie, macOS i Windows:
+Pull request jest scalany tylko wtedy, gdy te polecenia kończą się powodzeniem. Sprawdzają je dwa poziomy kontroli: weryfikacja lokalna, którą program Danaco `danaco-project-verify` wykonuje przez hooki git w `.githooks` i którą agent uruchamia ręcznie poleceniem `danaco-project-verify --level pre-push` (konfiguracja `.github/verify.json`, tryb `report`, wyjątki w `.github/verify-exceptions.tsv`; po poziomie `full` albo `release` wysyła status commita `danaco/verification` z opcją `--post-status`), oraz pełny przebieg wydania w GitHub Actions, uruchamiany ręcznie raz i działający równolegle z wydaniem, który uruchamia polecenia formatowania, lintu i testów na Linuksie, macOS i Windows:
 
 ```sh
 cargo fmt --all --check
@@ -75,8 +75,8 @@ bash tools/ci/repo-hygiene.sh
 bash tools/ci/check-commits.sh origin/main..HEAD
 ```
 
-Przepływ [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/ci.yml) ma zadania Format, Clippy, Test (trzy systemy operacyjne), Coverage, Documentation, Dependency policy oraz kontrolę czterech dalszych celów, a także codzienny przebieg zaplanowany. Pokrycie jest mierzone przez `cargo-llvm-cov`: co najmniej 80 procent wierszy dla przestrzeni roboczej i 90 procent dla `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-journal`, `nurt-fs` i `nurt-ffi`. Przebieg zaplanowany ustawia `NURT_PROPTEST_FULL=1` dla testów własności (100 000 przypadków dla większości własności). Przepływy `bindings-*`, `integrations-*`, `bench-oracles`, `packaging` i `release` obejmują powiązania, integracje, benchmarki i pakiety.
+Przepływ [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/workflows/ci.yml) ma zadania Format, Clippy, Test (trzy systemy operacyjne), Coverage, Documentation, Dependency policy, kontrolę czterech dalszych celów oraz Acceptance Node.js (Linux). Uruchamia się go ręcznie (`workflow_dispatch`), raz, na szczycie gałęzi `release-X.Y.Z`, przed scaleniem wydania do `main`; nie uruchamiają go pull request, wypchnięcie, grupa scalania ani harmonogram, a nowe ostrzeżenie bezpieczeństwa zatrzymuje przebieg. Pokrycie jest mierzone przez `cargo-llvm-cov`: co najmniej 80 procent wierszy dla przestrzeni roboczej i 90 procent dla `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` i `nurt-ffi`. Testy własności z pełną liczbą przypadków (100 000 dla większości własności) działają lokalnie z `NURT_PROPTEST_FULL=1`. Przepływy `bindings-*`, `integrations-*` i `bench-oracles` obejmują powiązania, integracje i benchmarki i są uruchamiane ręcznie w ten sam sposób; przepływy `packaging` i `release` obejmują pakiety.
 
-Przegląd: opiekun przegląda każdy pull request; commity są scalane bez zmian, więc każdy musi spełniać reguły commitów i podpisu ([`CONTRIBUTING.md`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CONTRIBUTING.md)). Pull request dotyczy jednej zmiany, a zmiany widoczne dla użytkownika są zapisywane w sekcji `Unreleased` dziennika zmian.
+Przegląd: opiekun przegląda każdy pull request; commity są scalane bez zmian, więc każdy musi spełniać reguły commitów i podpisu ([`CONTRIBUTING.md`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CONTRIBUTING.md)). Pull request dotyczy jednej zmiany, a zmiany widoczne dla użytkownika są zapisywane w sekcji `Unreleased` dziennika zmian.
 
 Zasady zależności i podpisywania opisuje strona [łańcuch dostaw i wydania](/pl/quality/supply-chain/), a proces — strona [współtworzenie](/pl/project/contributing/).

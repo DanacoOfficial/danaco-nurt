@@ -6,7 +6,7 @@
 // Responsibility:   Errors of expressions that no record can avoid.
 // Dependencies:     jiff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors of expressions that no record can avoid.
@@ -130,12 +130,18 @@ pub fn operation_error(
     let mut values = [value_of(left, tz)?, value_of(right, tz)?];
     let sides = [left, right];
     for at in 0..2 {
-        let (Operand::Literal(expr), Operand::Field(ty)) = (sides[at], sides[1 - at]) else {
+        let (Some(&literal_side), Some(&field_side)) = (sides.get(at), sides.get(1 - at)) else {
+            continue;
+        };
+        let (Operand::Literal(expr), Operand::Field(ty)) = (literal_side, field_side) else {
             continue;
         };
         if is_comparison(op) && is_text_literal(expr) && converts_implicitly(ValueType::Text, ty) {
-            match coerce_in(values[at].clone(), ty, tz) {
-                Ok(converted) => values[at] = converted,
+            let Some(slot) = values.get_mut(at) else {
+                continue;
+            };
+            match coerce_in(slot.clone(), ty, tz) {
+                Ok(converted) => *slot = converted,
                 Err(error) => return Some(error),
             }
         }

@@ -5,7 +5,7 @@ section: quality
 order: 3
 eyebrow: Quality
 lead: "Four kinds of conformance are verified: with Git, with the specification, between the language bindings and the engine, and between the documentation and the command definitions."
-updated: 2026-12-04
+updated: 2026-12-06
 toc: true
 related: [quality/overview, quality/testing, architecture/protocols, project/status]
 keywords: [conformance, git, difftest, spec, bindings, compatible, docgen]
@@ -22,15 +22,15 @@ keywords: [conformance, git, difftest, spec, bindings, compatible, docgen]
   <Fact id="specFiles" />
 </Stats>
 
-The crate `nurt-git-difftest` compares the `git.*` commands with the `git` program. For each scenario the runner prepares a repository and makes two byte-exact copies. It runs the operation with `git` on copy A and with the Nurt command on copy B, then compares the normalized state of both copies. The Nurt operation is then undone through the journal, and copy B must equal the initial state. `git fsck --strict` checks both copies, and a write by the Nurt side outside its journal transaction fails the scenario. Program execution of the Nurt side, such as repository hooks, goes through a process service that starts the programs with the environment of the scenario, and the `git` side runs the same hooks natively.
+The crate `nurt-git-difftest` compares the `git.*` commands with the `git` program. For each scenario the runner prepares a repository and makes two byte-exact copies. It runs the operation with `git` on copy A and with the Nurt command on copy B, then compares the normalized state of both copies. The Nurt operation is then undone through the trash, and copy B must equal the initial state. `git fsck --strict` checks both copies, and a write by the Nurt side outside its trash transaction fails the scenario. Program execution of the Nurt side, such as repository hooks, goes through a process service that starts the programs with the environment of the scenario, and the `git` side runs the same hooks natively.
 
 A scenario is one file `scenarios/<group>/<name>.toml` with the corpus repository, the setup commands, the files to write, a fixed clock, the platforms, and the arguments and the expected exit code of both sides. The repository holds 775 scenarios. The groups are named after the commands: `apply`, `blame`, `branch`, `checkpoint`, `clone`, `commit`, `diff`, `fetch`, `log`, `merge`, `open`, `pull`, `push`, `rebase`, `reset`, `restore`, `review`, `show`, `sign`, `ssh`, `stage`, `stash`, `status`, `switch`, `tag` and `worktree`; the groups `common` and `conflicts` hold the scenarios of the runner. Scenarios cover the transports `http` and `ssh` with a test server, conflicts, and heavy corpus repositories. The run ends with the line `scenarios: <n> total, <n> passed, <n> git side only, <n> skipped, <n> failed, <n> invalid`, and each failure lists the differing keys with the values of both sides.
 
-The run of version 0.1.7 ended with `scenarios: 775 total, 775 passed, 0 git side only, 0 skipped, 0 failed, 0 invalid` (Linux, 4 December 2026). The runner writes a global `git` configuration with `gc.auto = 0` and `maintenance.auto = false` for both sides, so that the maintenance that `git` starts after a commit does not create lock files and packs while a repository is copied or read. The tests require `git` 2.43 or newer. The differential tests of `nurt-files` compare the file commands on Linux with the programs of the system in the same way.
+The run of version 0.1.8 ended with `scenarios: 778 total, 778 passed, 0 git side only, 0 skipped, 0 failed, 0 invalid` (Linux, git 2.53.0, 6 December 2026). The runner writes a global `git` configuration with `gc.auto = 0` and `maintenance.auto = false` for both sides, so that the maintenance that `git` starts after a commit does not create lock files and packs while a repository is copied or read. The tests require `git` 2.43 or newer. The differential tests of `nurt-files` compare the file commands on Linux with the programs of the system in the same way.
 
 ## The specification
 
-The directory `spec/` holds the documents of the language (the catalog, configuration, errors, the journal, the report, the stages, the syntax tree and others), JSON schemas in `spec/schemas` and reference files in `spec/golden`. They are imported into the site as the [specification](/docs/specification/). The golden files are the reference data of the tests of the syntax, the binder and the report, and the conformance cases check the behaviour that the documents state.
+The directory `spec/` holds the documents of the language (the catalog, configuration, errors, the trash, the report, the stages, the syntax tree and others), JSON schemas in `spec/schemas` and reference files in `spec/golden`. They are imported into the site as the [specification](/docs/specification/). The golden files are the reference data of the tests of the syntax, the binder and the report, and the conformance cases check the behaviour that the documents state.
 
 ## Conformance tests
 
@@ -48,7 +48,7 @@ The cases are grouped by kind:
 | `bind` | `bind/` | explicit defaults, expansion of short forms, phases after the effect, `E_ONE_EFFECT`, `check` without effect |
 | `error` | `errors/` | every error code of the language |
 | `exec` | `exec/` | execution of commands on a file system state |
-| `journal` | `journal/` | journal, undo and redo |
+| `trash` | `trash/` | trash, undo and redo |
 | `correction` | `correction/` | correction of program text |
 | `parity` | `parity/` | results equal to those of established tools |
 | `binding` | `bindings/` | the application interface of the language bindings |
@@ -62,7 +62,7 @@ A case is `mandatory` or `optional:<feature>`. An optional case runs when the im
 
 ## Documentation conformance with command definitions
 
-`nurt-docgen check` verifies the documentation against the command catalog. It requires a page for every command and no page without a command, compares the numbers stated in `docs/` with the catalog, and passes every example program through a static checker that binds names, parameters, enumeration values and record kinds. The check is the test `documentation_passes_all_checks` of the workspace (`crates/nurt-docgen/tests/repository.rs`) and passed (version 0.1.7, Linux, 4 December 2026).
+`nurt-docgen check` verifies the documentation against the command catalog. It requires a page for every command and no page without a command, compares the numbers stated in `docs/` with the catalog, and passes every example program through a static checker that binds names, parameters, enumeration values and record kinds. The check is the test `documentation_passes_all_checks` of the workspace (`crates/nurt-docgen/tests/repository.rs`) and passed (version 0.1.8, Linux, 6 December 2026).
 
 ## The compatibility program
 

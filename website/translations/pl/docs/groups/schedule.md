@@ -5,6 +5,13 @@ summary: Harmonogramy potoków.
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/groups/schedule.md -->
+<!-- Responsibility:   Documents schedule.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Grupa schedule
 
@@ -17,7 +24,7 @@ harmonogramu jest program w składni Danaco Nurt, podany jako potok w
 parametrze `action`.
 
 Harmonogramy działają w usłudze w tle instancji (`nurt-service`). Uruchomienie
-jest zwykłą operacją: ma wpis w dzienniku operacji, a skutki jego programu są
+jest zwykłą operacją: ma wpis w logu operacji, a skutki jego programu są
 zgłaszane tak jak skutki programu uruchomionego przez wywołującego. Grupa tylko
 definiuje harmonogramy i je odpytuje; wykonuje je usługa.
 
@@ -26,7 +33,7 @@ definiuje harmonogramy i je odpytuje; wykonuje je usługa.
 | Uruchomienie lub zatrzymanie usługi w tle | `nurt service` | wiersz poleceń |
 | Jednorazowe uruchomienie programu teraz | `run` | core |
 | Cofnięcie skutku zaplanowanego uruchomienia | `undo` | core |
-| Wylistowanie operacji dziennika | `history` | core |
+| Wylistowanie operacji kosza | `history` | core |
 
 ## Polecenia {#commands}
 
@@ -53,7 +60,7 @@ Pole `trigger` jest obiektem z `kind` (`cron`, `every` lub `at`),
 `expression` (wyzwalacz w zapisanej postaci) i `timezone`. Pole `action`
 zawiera kanoniczny tekst programu. Wartościami `exit_state` są `ok`,
 `failed`, `timed_out`, `skipped_overlap`, `missed` i `cancelled`; pole
-`operation` uruchomienia jest numerem jego operacji dziennika.
+`operation` uruchomienia jest numerem jego operacji kosza.
 
 ## Wyzwalacze i czas {#triggers-and-time}
 
@@ -176,3 +183,7 @@ schedule.history limit: 10 |> filter exit_state == "failed"
 
 [Grupa network](network.md) udostępnia żądania, które harmonogramy zwykle
 uruchamiają. [Grupa system](system.md) udostępnia `sleep`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -6,7 +6,7 @@
 // Responsibility:   Installation engine: runs an installation or an undo as stages, writes the journal of every change and rolls back when a stage fails.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Installation engine.
@@ -1973,7 +1973,7 @@ fn entries_of(file: &Path, keep: fn(&Entry) -> bool) -> Vec<Entry> {
 }
 
 #[cfg(test)]
-#[path = "engine_tests.rs"]
+#[path = "engine_test.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

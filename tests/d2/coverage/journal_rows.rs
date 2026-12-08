@@ -6,12 +6,13 @@
 // Responsibility:   Coverage cases of the journal commands and of the parameters common to every command, run against the journal implementation itself.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Coverage cases of the journal commands and of the parameters common to
 //! every command, run against the journal implementation itself.
 
+#![allow(clippy::indexing_slicing)]
 use nurt_contracts::config::{DurationSetting, SizeOrPercent, SizeSetting, StepLimit};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{AbsPath, Follow};
@@ -137,14 +138,14 @@ pub(crate) fn history_changes_nothing(_case: &Case) {
     });
 }
 
-/// `journal.space` changes nothing.
+/// `trash.space` changes nothing.
 pub(crate) fn journal_space_changes_nothing(_case: &Case) {
     reads_change_nothing(&Fixture::standard(), |fixture| {
         fixture.journal.space(None).expect("space is reported");
     });
 }
 
-/// `journal.status` changes nothing.
+/// `log.status` changes nothing.
 pub(crate) fn journal_status_changes_nothing(_case: &Case) {
     reads_change_nothing(&Fixture::standard(), |fixture| {
         fixture.journal.status(None).expect("status is reported");
@@ -166,7 +167,7 @@ fn session_scope() -> LimitsScope {
     LimitsScope::Session(SessionId(SESSION.to_owned()))
 }
 
-/// `journal.limits` without values and with `preview` changes nothing.
+/// `trash.limits` without values and with `preview` changes nothing.
 pub(crate) fn journal_limits_changes_nothing(_case: &Case) {
     reads_change_nothing(&Fixture::standard(), |fixture| {
         let shown = fixture
@@ -424,7 +425,10 @@ pub(crate) fn undo_partial_is_undone_and_redone(_case: &Case) {
     options.space.soft = Some(SizeOrPercent::Size(SizeSetting::from_mib(12)));
     let fixture = Fixture::open(options);
     let small = fixture.seed_file("work/small.txt", BEFORE);
-    let large = fixture.seed_file("work/large.bin", &vec![7; FILE_SIZE as usize]);
+    let large = fixture.seed_file(
+        "work/large.bin",
+        &vec![7; num_traits::AsPrimitive::<usize>::as_(FILE_SIZE)],
+    );
     let op = overwrite(&fixture, &[&small, &large]);
     fixture.seed_file("work/filler.bin", &vec![9; FILLER_SIZE]);
     let other = fixture.seed_file("work/other.txt", BEFORE);
@@ -503,6 +507,8 @@ fn purge(fixture: &Fixture, selector: PurgeSelector) -> Vec<OpId> {
         .purge(&PurgeRequest {
             volume: None,
             selector,
+            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            session: None,
         })
         .expect("entries are purged");
     before.assert_same(&fixture.snapshot(), "purge changes no user data");
@@ -519,7 +525,7 @@ fn three_entries(fixture: &Fixture) -> Vec<OpId> {
         .collect()
 }
 
-/// `journal.purge up_to:` releases entries up to a number; they cannot be
+/// `trash.purge up_to:` releases entries up to a number; they cannot be
 /// undone.
 pub(crate) fn journal_purge_up_to_is_marked_irreversible(_case: &Case) {
     let fixture = Fixture::standard();
@@ -535,7 +541,7 @@ pub(crate) fn journal_purge_up_to_is_marked_irreversible(_case: &Case) {
     );
 }
 
-/// `journal.purge` of all entries releases every entry.
+/// `trash.purge` of all entries releases every entry.
 pub(crate) fn journal_purge_all_is_marked_irreversible(_case: &Case) {
     let fixture = Fixture::standard();
     let ops = three_entries(&fixture);
@@ -545,7 +551,7 @@ pub(crate) fn journal_purge_all_is_marked_irreversible(_case: &Case) {
     assert_eq!(fixture.status().entries_available, 0);
 }
 
-/// `journal.purge id:` releases the named entries without older ones.
+/// `trash.purge id:` releases the named entries without older ones.
 pub(crate) fn journal_purge_id_is_marked_irreversible(_case: &Case) {
     let fixture = Fixture::standard();
     let ops = three_entries(&fixture);
@@ -569,7 +575,7 @@ fn pin(fixture: &Fixture, ids: Vec<OpId>, release: bool) {
     assert_eq!(outcome.changed, ids);
 }
 
-/// `journal.pin` sets the pin marker without a new entry; release clears it.
+/// `trash.pin` sets the pin marker without a new entry; release clears it.
 pub(crate) fn journal_pin_is_undone_and_redone(_case: &Case) {
     let fixture = Fixture::standard();
     let ops = three_entries(&fixture);
@@ -656,7 +662,7 @@ pub(crate) fn journal_limits_user_is_undone_or_marked_irreversible(_case: &Case)
     let written = fixture
         .history()
         .into_iter()
-        .find(|record| record.kind == "journal.limits")
+        .find(|record| record.kind == "trash.limits")
         .expect("the limit write is recorded");
     let undone = fixture
         .journal

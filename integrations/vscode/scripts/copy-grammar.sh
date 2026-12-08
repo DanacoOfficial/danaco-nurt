@@ -7,7 +7,7 @@
 # Responsibility:   Copies the TextMate grammar of Danaco Nurt into the extension.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Copies the TextMate grammar of Danaco Nurt into the extension.
@@ -25,7 +25,7 @@ repository_root=$(cd "$extension_root/../.." && pwd)
 source_file=${NURT_GRAMMAR_SOURCE:-$repository_root/editors/textmate/nurt.tmLanguage.json}
 target_file=${NURT_GRAMMAR_TARGET:-$extension_root/syntaxes/nurt.tmLanguage.json}
 
-if [[ ! -f $source_file ]]; then
+if [[ ! -f "$source_file" ]]; then
   printf 'error: grammar not found: %s\n' "$source_file" >&2
   printf 'the grammar is built with the language server; check out editors/textmate or set NURT_GRAMMAR_SOURCE\n' >&2
   exit 1
@@ -36,7 +36,8 @@ if ! grep -q '"scopeName"[[:space:]]*:[[:space:]]*"source\.nurt"' "$source_file"
   exit 1
 fi
 
-mkdir -p "$(dirname "$target_file")"
+substitution_1=$(dirname "$target_file") || true
+mkdir -p "${substitution_1}"
 cp "$source_file" "$target_file"
 printf 'copied %s to %s\n' "$source_file" "$target_file"
 

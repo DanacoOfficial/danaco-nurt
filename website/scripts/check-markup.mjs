@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.scripts.check-markup
+// Module:           website/scripts/check-markup.mjs
 // Responsibility:   Checks the markup of the built site for four defects a browser hides: an element whose name is not an element of HTML or SVG (text in angle brackets read as a tag, which removes the text from the page), content written after the end of the document, a backtick left in the text of a page (Markdown that was not read), and a description outside 40 to 220 characters on a page outside the documentation. A full check of the markup is the task of an HTML checker; this check needs no program outside the package. An argument names another directory than dist. Elements of HTML that the site does not use and the documentation writes as types (map, object, data) are not in the list.
 // Dependencies:     node:fs, node:path
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -74,3 +77,7 @@ for (const error of errors) {
 }
 console.log(`check-markup: ${files.length} pages checked, ${errors.length} errors`);
 process.exit(errors.length > 0 ? 1 : 0);
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

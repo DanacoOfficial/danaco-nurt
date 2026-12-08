@@ -5,7 +5,7 @@ section: project
 order: 5
 eyebrow: Projekt
 lead: "Kod źródłowy jest udostępniany na licencji Apache-2.0. Nazwy i znaki są własnością Danaco Holding Group Sp. z o.o."
-updated: 2026-12-03
+updated: 2026-12-06
 related: [design/identity, project/contributing, quality/supply-chain, architecture/dependencies]
 keywords: [apache-2.0, notice, osoby trzecie, znak towarowy, fonty, ikony]
 ---
@@ -20,7 +20,7 @@ keywords: [apache-2.0, notice, osoby trzecie, znak towarowy, fonty, ikony]
   <Fact id="license" />
 </Stats>
 
-Danaco Nurt jest licencjonowany na warunkach [Apache License, Version 2.0](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/LICENSE). Posiadaczem praw autorskich jest Danaco Holding Group Sp. z o.o. (Copyright 2026). Wkłady są przyjmowane na tej samej licencji i na podstawie Developer Certificate of Origin 1.1, zgodnie z sekcją 5 Licencji; zob. [Współtworzenie](/pl/project/contributing/).
+Danaco Nurt jest licencjonowany na warunkach [Apache License, Version 2.0](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/LICENSE). Posiadaczem praw autorskich jest Danaco Holding Group Sp. z o.o. (Copyright 2026). Wkłady są przyjmowane na tej samej licencji i na podstawie Developer Certificate of Origin 1.1, zgodnie z sekcją 5 Licencji; zob. [Współtworzenie](/pl/project/contributing/).
 
 Licencja produktu jest podana w pliku `LICENSE`. Pliki źródłowe zaczynają się trzywierszowym nagłówkiem producenta, który wskazuje posiadacza praw autorskich i odsyła do pliku `LICENSE`.
 
@@ -28,18 +28,18 @@ Specyfikacja i zbiory danych są licencjonowane na warunkach CC BY 4.0; strona [
 
 ## Plik NOTICE
 
-[NOTICE](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/NOTICE) jest dołączany do każdej dystrybucji produktu lub dzieł pochodnych (sekcja 4(d) Licencji), a archiwa wydań go zawierają. Podaje prawa autorskie, zasadę dotyczącą nazw i składniki objęte wskazaniem autorstwa:
+[NOTICE](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/NOTICE) jest dołączany do każdej dystrybucji produktu lub dzieł pochodnych (sekcja 4(d) Licencji), a archiwa wydań go zawierają. Podaje prawa autorskie, zasadę dotyczącą nazw i składniki objęte wskazaniem autorstwa:
 
 | Składnik | Gdzie | Licencja |
 |---|---|---|
-| pdf-extract 0.12.1, źródło zmienione tak, by używało lopdf 0.47 | `crates/nurt-pdf-extract` | MIT |
-| jaq-json 2.0.3, zmodyfikowana kopia | `crates/jaq-json` | MIT |
+| pdf-extract 0.12.1, źródło zmienione tak, by używało lopdf 0.47 | `crates/third_party/nurt-pdf-extract` | MIT |
+| jaq-json 2.0.3, zmodyfikowana kopia | `crates/third_party/jaq-json` | MIT |
 | liblzma z XZ Utils 5.8.4, łączona statycznie w Linuksie i macOS | moduł `liblzma-sys` | domena publiczna; 0BSD od wydania 5.6 |
 | środowisko uruchomieniowe Microsoft Visual C++, łączone statycznie w Windows | łańcuch narzędzi MSVC | Microsoft Software License Terms for Visual Studio redistributable files |
 
 ## Komponenty zewnętrzne
 
-Wszystkie zależności są deklarowane w `[workspace.dependencies]`, pochodzą z crates.io i są sprawdzane poleceniem `cargo deny --locked check` względem polityki w [deny.toml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/deny.toml). Polityka:
+Wszystkie zależności są deklarowane w `[workspace.dependencies]`, pochodzą z crates.io i są sprawdzane poleceniem `cargo deny --locked check` względem polityki w [deny.toml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/deny.toml). Polityka:
 
 - **Dozwolone licencje:** `0BSD`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`, `BSD-2-Clause`, `BSD-3-Clause`, `BSL-1.0`, `CC0-1.0`, `ISC`, `MIT`, `MIT-0`, `Unicode-3.0`, `Unlicense` i `Zlib`. Zależność z wyrażeniem zawierającym alternatywy jest przyjmowana, gdy jedna z alternatyw jest dozwolona.
 - **Licencje pojedynczych modułów:** `CDLA-Permissive-2.0` dla `webpki-roots`, `bzip2-1.0.6` dla `libbz2-rs-sys`, `MPL-2.0` dla niezmodyfikowanych modułów pośrednich `uluru` i `option-ext` oraz `NCSA` dla `libfuzzer-sys`, który jest łączony wyłącznie z celami fuzzingu.

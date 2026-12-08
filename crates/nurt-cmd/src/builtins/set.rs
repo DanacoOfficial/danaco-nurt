@@ -6,7 +6,7 @@
 // Responsibility:   The set command: assignment, listing, set /a and set /p.
 // Dependencies:     builtins, env, interp
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `set` command.
@@ -76,7 +76,7 @@ fn unquote_assignment(text: &str) -> &str {
 /// Writes `lines` to the standard output of the command.
 fn write_lines(invocation: &Invocation<'_>, lines: &[String]) {
     for line in lines {
-        let _ = invocation.io.write_line(1, line);
+        invocation.io.write_line(1, line).ok();
     }
 }
 
@@ -109,7 +109,7 @@ impl ArithVariables for EnvironmentVariables<'_> {
     }
 
     fn set(&mut self, name: &str, value: i32) {
-        let _ = self.environment.set(name, &value.to_string());
+        self.environment.set(name, &value.to_string()).ok();
     }
 }
 
@@ -130,7 +130,7 @@ fn arithmetic(interpreter: &mut Interpreter, invocation: &Invocation<'_>, rest: 
         Ok(value) => {
             let in_line = interpreter.frames.last().is_some_and(Frame::is_line);
             if in_line || !expression.contains('=') {
-                let _ = invocation.io.write_line(1, &value.to_string());
+                invocation.io.write_line(1, &value.to_string()).ok();
             }
             interpreter.finish_keep()
         }
@@ -150,7 +150,7 @@ fn prompt_input(interpreter: &mut Interpreter, invocation: &Invocation<'_>, rest
     if name.is_empty() {
         return interpreter.syntax_error();
     }
-    let _ = invocation.io.write_text(1, prompt);
+    invocation.io.write_text(1, prompt).ok();
     match invocation.io.read_line(0) {
         Ok(Some(line)) if !line.is_empty() => match interpreter.env.set(name, &line) {
             Ok(()) => interpreter.finish_keep(),

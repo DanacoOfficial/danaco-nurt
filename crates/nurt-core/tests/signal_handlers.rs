@@ -6,7 +6,7 @@
 // Responsibility:   The handlers `on_signal` run when a signal cancels the program, and `exec` ends the program.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The handlers `on_signal` run when a signal cancels the program, and `exec`
@@ -21,15 +21,22 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use nurt_contracts::envelope::{Request, Response};
 use nurt_contracts::stage::{CancelReason, CancelToken};
 use nurt_core::config::ConfigSources;
 use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
-/// Time the program runs before the signal arrives.
-const BEFORE_SIGNAL: Duration = Duration::from_millis(400);
+/// Longest wait for the program to report that it runs, and the interval at
+/// which the report is looked for. The start of the program takes as long as
+/// the machine needs, so the signal does not arrive after a fixed time but
+/// after the program has registered its handlers.
+const READY_WAIT: Duration = Duration::from_secs(60);
+const READY_POLL: Duration = Duration::from_millis(10);
+
+/// Name of the file that a program writes when its handlers are registered.
+const READY: &str = "ready";
 
 /// The engine over `state`, with `project` declared as the project and a
 /// reserve of 1 MiB, so that a write there is neither a write in the home
@@ -84,18 +91,23 @@ impl World {
         fs::read_to_string(self.root.join(name)).ok()
     }
 
-    /// Runs `program` and cancels it with `reason` while it sleeps, as the
-    /// command line does when the process receives a signal.
+    /// Runs `program`, which writes the file [`READY`] when it sleeps, and
+    /// cancels it with `reason` as soon as the file exists, as the command line
+    /// does when the process receives a signal.
     fn run_until(&self, program: &str, reason: CancelReason) -> Response {
         let cancel = CancelToken::new();
         let signal = cancel.clone();
+        let ready = self.root.join(READY);
         let raiser = thread::spawn(move || {
-            thread::sleep(BEFORE_SIGNAL);
+            let started = Instant::now();
+            while !ready.exists() && started.elapsed() < READY_WAIT {
+                thread::sleep(READY_POLL);
+            }
             signal.cancel(reason);
         });
-        let response = self
-            .engine
-            .run_cancellable(&Request::program(program), &cancel);
+        let mut request = Request::program(program);
+        request.options.script = Some(true);
+        let response = self.engine.run_cancellable(&request, &cancel);
         raiser.join().unwrap();
         response
     }
@@ -111,8 +123,14 @@ fn handlers(world: &World) -> String {
             path = world.at(name),
         ));
     }
+    text.push_str(&ready_line(world));
     text.push_str("sleep 30s\n");
     text
+}
+
+/// The statement with which a program reports that it runs.
+fn ready_line(world: &World) -> String {
+    format!("write \"{}\" \"1\" mode: overwrite\n", world.at(READY))
 }
 
 #[test]
@@ -165,8 +183,9 @@ fn a_program_that_ends_by_itself_runs_no_handler_of_a_signal() {
 fn a_cleanup_of_on_exit_runs_after_a_signal() {
     let world = world();
     let program = format!(
-        "on_exit {{\n    write \"{}\" \"cleaned\" mode: overwrite\n}}\nsleep 30s\n",
-        world.at("out")
+        "on_exit {{\n    write \"{}\" \"cleaned\" mode: overwrite\n}}\n{}sleep 30s\n",
+        world.at("out"),
+        ready_line(&world)
     );
     world.run_until(&program, CancelReason::Hangup);
     assert_eq!(world.read("out").as_deref(), Some("cleaned"));

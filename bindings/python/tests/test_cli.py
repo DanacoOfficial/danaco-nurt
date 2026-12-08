@@ -6,7 +6,7 @@
 # Responsibility:   Script test_cli.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Console script ``nurt`` and ``python -m nurt``."""
@@ -19,7 +19,7 @@ import sys
 import unittest
 from typing import Dict, List
 
-import support
+import binding_support as support
 
 EXIT_USAGE = 2
 EXIT_NOT_FOUND = 127
@@ -35,6 +35,7 @@ def run_console(arguments: List[str], executable: str) -> "subprocess.CompletedP
         text=True,
         env=environment,
         timeout=60,
+        check=False,
     )
 
 

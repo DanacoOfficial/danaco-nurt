@@ -6,7 +6,7 @@
 // Responsibility:   Client side of the control channel.
 // Dependencies:     nurt_contracts, nurt_sched, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Client side of the control channel.
@@ -159,7 +159,7 @@ pub fn ping(paths: &ServicePaths, timeout: Duration) -> io::Result<(u32, Duratio
         .spawn(move || {
             let outcome = ControlClient::connect_limited(&paths, ABANDONED_PING_LIMIT)
                 .and_then(|mut client| client.call(protocol::OP_PING, json!({})));
-            let _ = sender.send(outcome);
+            sender.send(outcome).ok();
         })?;
     let outcome = receiver
         .recv_timeout(timeout)

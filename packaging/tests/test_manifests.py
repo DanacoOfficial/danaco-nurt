@@ -6,7 +6,7 @@
 # Responsibility:   Script test_manifests.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Structural checks of the rendered package manifests.
@@ -24,7 +24,7 @@ import unittest
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
-import support
+import packaging_support as support
 from test_render import checksums_text
 
 VERSION = "1.4.0"
@@ -222,8 +222,10 @@ class ProductDescriptionTest(unittest.TestCase):
             if not path.is_file() or "tests" in path.relative_to(support.PACKAGING).parts:
                 continue
             try:
-                text = path.read_text(encoding="utf-8").lower()
+                text: str | None = path.read_text(encoding="utf-8").lower()
             except UnicodeDecodeError:
+                text = None
+            if text is None:
                 continue
             for phrase in retired:
                 self.assertNotIn(phrase.lower(), text, str(path))

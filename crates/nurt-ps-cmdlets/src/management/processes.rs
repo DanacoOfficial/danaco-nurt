@@ -6,7 +6,7 @@
 // Responsibility:   Process and service cmdlets: Get-Process, Stop-Process, Wait-Process, Start-Process and the service cmdlets.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process and service cmdlets.
@@ -37,6 +37,16 @@ const MODULE: &str = "Microsoft.PowerShell.Management";
 
 /// Registers the cmdlets of the module.
 pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
+    register_get_process(registry, platform);
+    register_wait_process(registry, platform);
+    register_get_service(registry, platform);
+    register_stop_service(registry, platform);
+    register_resume_service(registry, platform);
+    register_new_service(registry, platform);
+}
+
+/// Performs the step of `register` that covers `Get-Process`.
+fn register_get_process(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-Process",
         MODULE,
@@ -84,7 +94,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), stop_process_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Wait-Process`.
+fn register_wait_process(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Wait-Process",
         MODULE,
@@ -132,7 +145,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), start_process_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Get-Service`.
+fn register_get_service(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new("Get-Service", MODULE, "Gets the services on the computer.")
         .aliases(&["gsv"])
         .params(vec![
@@ -163,7 +179,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), start_service_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Stop-Service`.
+fn register_stop_service(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Stop-Service",
         MODULE,
@@ -197,7 +216,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), suspend_service_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Resume-Service`.
+fn register_resume_service(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Resume-Service",
         MODULE,
@@ -237,7 +259,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), set_service_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `New-Service`.
+fn register_new_service(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new("New-Service", MODULE, "Creates a new Windows service.")
         .should_process(ConfirmImpact::Medium)
         .params(vec![
@@ -467,8 +492,8 @@ fn start_process_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) 
     let file = args.text(cx, "FilePath").unwrap_or_default();
     let mut command: Vec<String> = vec![file.clone()];
     let list = args.texts(cx, "ArgumentList");
-    if list.len() == 1 {
-        command.extend(split_arguments(&list[0]));
+    if let [single] = list.as_slice() {
+        command.extend(split_arguments(single));
     } else {
         command.extend(list);
     }

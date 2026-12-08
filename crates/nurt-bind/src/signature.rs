@@ -6,7 +6,7 @@
 // Responsibility:   Binding of one stage to its command signature.
 // Dependencies:     nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of one stage to its command signature.
@@ -511,7 +511,7 @@ impl<'a> Binder<'a> {
                 let Some(source) = param.default_from.as_deref() else {
                     continue;
                 };
-                if values[position].is_some() {
+                if values.get(position).is_some_and(Option::is_some) {
                     continue;
                 }
                 let derived = if source == BASE_PARAMETER {
@@ -520,10 +520,12 @@ impl<'a> Binder<'a> {
                     spec.params
                         .iter()
                         .position(|other| other.name == source)
-                        .and_then(|other| values[other].as_ref())
+                        .and_then(|other| values.get(other).and_then(Option::as_ref))
                         .map(|other| converted(other.value.clone(), &param.ty))
                 };
-                values[position] = derived.map(|value| BoundArg::from_default(&param.name, value));
+                if let Some(slot) = values.get_mut(position) {
+                    *slot = derived.map(|value| BoundArg::from_default(&param.name, value));
+                }
             }
         }
         Ok(())
@@ -573,11 +575,17 @@ impl<'a> Binder<'a> {
                 }
                 continue;
             }
-            let Some(position) = spec.params.iter().position(|param| param.name == name) else {
+            let Some((position, param)) = spec
+                .params
+                .iter()
+                .enumerate()
+                .find(|(_, param)| param.name == name)
+            else {
                 continue;
             };
-            let param = &spec.params[position];
-            if written[position].is_none() && !self.derivable(spec, param, written) {
+            if written.get(position).is_none_or(Option::is_none)
+                && !self.derivable(spec, param, written)
+            {
                 return Err(self.missing_param(stage, spec, param));
             }
         }
@@ -598,7 +606,11 @@ impl<'a> Binder<'a> {
                 .iter()
                 .position(|other| other.name == source)
                 .is_some_and(|other| {
-                    written[other].is_some() || spec.params[other].default.is_some()
+                    written.get(other).is_some_and(Option::is_some)
+                        || spec
+                            .params
+                            .get(other)
+                            .is_some_and(|param| param.default.is_some())
                 }),
         }
     }
@@ -698,6 +710,22 @@ impl<'a> Binder<'a> {
     }
 }
 
+fn written_at<'a, 's>(
+    written: &'a [Option<Written<'s>>],
+    position: usize,
+) -> Option<&'a Written<'s>> {
+    written.get(position).and_then(Option::as_ref)
+}
+
+fn written_entry<'a, 's>(
+    written: &'a mut [Option<Written<'s>>],
+    position: usize,
+) -> Option<&'a mut Written<'s>> {
+    written
+        .get_mut(position)
+        .map(|slot| slot.get_or_insert_with(Written::default))
+}
+
 fn assign_named<'s>(
     stage: &Stage,
     spec: &'s StageSpec,
@@ -709,10 +737,7 @@ fn assign_named<'s>(
     let position = spec.params.iter().position(|param| param.name == name);
     let target = match position {
         Some(position) if accepted.contains(name) => {
-            if written[position]
-                .as_ref()
-                .is_some_and(|given| given.by_name(name))
-            {
+            if written_at(written, position).is_some_and(|given| given.by_name(name)) {
                 return Err(given_twice(spec, name, arg.1));
             }
             position
@@ -723,10 +748,9 @@ fn assign_named<'s>(
             None => return Err(unknown_param(spec, accepted, name, arg.1)),
         },
     };
-    written[target]
-        .get_or_insert_with(Written::default)
-        .args
-        .push(arg);
+    if let Some(entry) = written_entry(written, target) {
+        entry.args.push(arg);
+    }
     Ok(())
 }
 
@@ -744,9 +768,7 @@ fn assign_positional<'s>(
                 .iter()
                 .position(|param| param.name == *name)
                 .is_none_or(|position| {
-                    written[position]
-                        .as_ref()
-                        .is_none_or(|given| !given.by_name(name))
+                    written_at(written, position).is_none_or(|given| !given.by_name(name))
                 })
         })
         .collect();
@@ -765,10 +787,9 @@ fn assign_positional<'s>(
         else {
             continue;
         };
-        written[position]
-            .get_or_insert_with(Written::default)
-            .args
-            .push(*arg);
+        if let Some(entry) = written_entry(written, position) {
+            entry.args.push(*arg);
+        }
     }
     Ok(())
 }
@@ -818,7 +839,7 @@ fn is_written(spec: &StageSpec, written: &[Option<Written<'_>>], name: &str) -> 
     spec.params
         .iter()
         .position(|param| param.name == name)
-        .is_some_and(|position| written[position].is_some())
+        .is_some_and(|position| written.get(position).is_some_and(Option::is_some))
 }
 
 fn check_conflicts(spec: &StageSpec, written: &[Option<Written<'_>>]) -> Result<(), BindError> {
@@ -834,7 +855,7 @@ fn check_conflicts(spec: &StageSpec, written: &[Option<Written<'_>>]) -> Result<
                 .params
                 .iter()
                 .position(|param| param.name == *second)
-                .and_then(|position| written[position].as_ref())
+                .and_then(|position| written_at(written, position))
                 .and_then(|given| given.args.first())
                 .and_then(|(_, arg)| arg.span);
             let names: Vec<String> = members.iter().map(|member| (*member).to_owned()).collect();
@@ -866,16 +887,26 @@ fn resolve_mode(
     else {
         return;
     };
-    let modes = spec.params[mode].ty.enum_values();
-    if written[mode].is_some() || !modes.contains(&LITERAL_MODE) || !modes.contains(&REGEX_MODE) {
+    let Some(mode_param) = spec.params.get(mode) else {
+        return;
+    };
+    let modes = mode_param.ty.enum_values();
+    if written.get(mode).is_some_and(Option::is_some)
+        || !modes.contains(&LITERAL_MODE)
+        || !modes.contains(&REGEX_MODE)
+    {
         return;
     }
-    let resolved = match values[pattern].as_ref().map(|arg| &arg.value) {
+    let resolved = match values
+        .get(pattern)
+        .and_then(Option::as_ref)
+        .map(|arg| &arg.value)
+    {
         Some(BoundExpr::Regex { .. }) => REGEX_MODE,
         Some(BoundExpr::Text { .. }) => LITERAL_MODE,
         _ => return,
     };
-    if let Some(arg) = values[mode].as_mut()
+    if let Some(arg) = values.get_mut(mode).and_then(Option::as_mut)
         && matches!(&arg.value, BoundExpr::Enum { v } if v == AUTO_MODE)
     {
         arg.value = BoundExpr::Enum {
@@ -1314,14 +1345,16 @@ fn expand_flags(stage: &Stage, spec: &StageSpec) -> Option<Stage> {
             continue;
         }
         let edited = changed.get_or_insert_with(|| stage.clone());
-        edited.args[index] = Arg {
-            name: Some(v.clone()),
-            value: Expr::Bool {
-                v: true,
-                span: *span,
-            },
-            span: arg.span,
-        };
+        if let Some(slot) = edited.args.get_mut(index) {
+            *slot = Arg {
+                name: Some(v.clone()),
+                value: Expr::Bool {
+                    v: true,
+                    span: *span,
+                },
+                span: arg.span,
+            };
+        }
     }
     changed
 }
@@ -1373,10 +1406,10 @@ fn path_first(stage: &Stage, spec: &StageSpec, form: Option<&FormSpec>) -> Optio
 /// a filter would hold.
 fn looks_like_path(text: &str) -> bool {
     let bytes = text.as_bytes();
-    let drive = bytes.len() >= 3
-        && bytes[0].is_ascii_alphabetic()
-        && bytes[1] == b':'
-        && matches!(bytes[2], b'/' | b'\\');
+    let drive = matches!(
+        bytes,
+        [letter, b':', b'/' | b'\\', ..] if letter.is_ascii_alphabetic()
+    );
     let rooted = ["/", "~/", "./", "../", ".\\", "..\\"]
         .iter()
         .any(|prefix| text.starts_with(prefix));

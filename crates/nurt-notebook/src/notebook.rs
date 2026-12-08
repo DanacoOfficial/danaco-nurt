@@ -6,7 +6,7 @@
 // Responsibility:   Notebook document: parsing, validation, cell access and lossless output.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Notebook document: parsing, validation, cell access and lossless output.
@@ -348,7 +348,9 @@ impl Notebook {
             .first()
             .map(|c| c.keys().collect())
             .unwrap_or_default();
-        let sorted = template.windows(2).all(|pair| pair[0] <= pair[1]);
+        let sorted = template
+            .windows(2)
+            .all(|pair| matches!(pair, [first, second] if first <= second));
         let mut keys: Vec<String> = map.keys().cloned().collect();
         keys.sort_by_key(|key| {
             let rank = if sorted {
@@ -541,12 +543,15 @@ fn edit_distance(a: &str, b: &str) -> usize {
     for (i, ca) in a.chars().enumerate() {
         let mut current = vec![i + 1];
         for (j, cb) in b.iter().enumerate() {
-            let substitution = previous[j] + usize::from(ca != *cb);
-            current.push(substitution.min(previous[j + 1] + 1).min(current[j] + 1));
+            let diagonal = previous.get(j).copied().unwrap_or(0);
+            let above = previous.get(j + 1).copied().unwrap_or(0);
+            let before = current.last().copied().unwrap_or(0);
+            let substitution = diagonal + usize::from(ca != *cb);
+            current.push(substitution.min(above + 1).min(before + 1));
         }
         previous = current;
     }
-    previous[b.len()]
+    previous.last().copied().unwrap_or(0)
 }
 
 #[cfg(test)]

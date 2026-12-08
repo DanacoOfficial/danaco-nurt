@@ -6,7 +6,7 @@
 // Responsibility:   `patch`: application of a unified or git diff to the files under a root directory, in one transaction.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `patch`: application of a unified or git diff to the files under a root
@@ -199,15 +199,8 @@ impl EffectStage for ApplyPatch {
             .into_iter()
             .map(|step| (step.op, step.change))
             .unzip();
-        let changes: Vec<Change> = if ops.is_empty() {
-            Vec::new()
-        } else {
-            apply_changes(tx, ops)?
-                .into_iter()
-                .zip(&planned)
-                .map(|(applied, planned)| merged_change(applied, planned))
-                .collect()
-        };
+        // The new text is known before the first byte is written, so a rejected
+        // patch leaves the files as they are even without the journal.
         for check in &state.checks {
             check_change(
                 ctx,
@@ -218,6 +211,15 @@ impl EffectStage for ApplyPatch {
                 state.validate,
             )?;
         }
+        let changes: Vec<Change> = if ops.is_empty() {
+            Vec::new()
+        } else {
+            apply_changes(tx, ops)?
+                .into_iter()
+                .zip(&planned)
+                .map(|(applied, planned)| merged_change(applied, planned))
+                .collect()
+        };
         let effect = Effect {
             status: EffectStatus::Ok,
             kind: COMMAND.to_owned(),
@@ -779,7 +781,7 @@ fn pure_rename(
     settings.check(source)?;
     missing_parents(fs, &settings.root, &target.path, dirs)?;
     let op = FileOp::rename(file.path.clone(), target.path.clone(), false)
-        .expect(Expect::Etag(file.etag()))
+        .expecting(Expect::Etag(file.etag()))
         .size_hint(file.size);
     let change = Change {
         flags: flag_list(&arrived.flags),
@@ -837,7 +839,7 @@ fn create_step(path: &AbsPath, text: &str, outcome: &Outcome) -> Step {
 
 fn delete_step(file: &TextFile, outcome: &Outcome) -> Step {
     let op = FileOp::remove(file.path.clone())
-        .expect(Expect::Etag(file.etag()))
+        .expecting(Expect::Etag(file.etag()))
         .size_hint(file.size);
     let hunks = unified_diff(&file.text, "", DIFF_CONTEXT, false);
     let change = with_diff(
@@ -855,7 +857,7 @@ fn mode_step(file: &TextFile, mode: u32, outcome: &Outcome) -> Step {
         mode: Some(mode),
         ..MetaChange::default()
     };
-    let op = FileOp::set_meta(file.path.clone(), change).expect(Expect::Etag(file.etag()));
+    let op = FileOp::set_meta(file.path.clone(), change).expecting(Expect::Etag(file.etag()));
     let change = Change {
         flags: flag_list(&outcome.flags),
         ..planned_change(&op.target)
@@ -881,7 +883,7 @@ fn modify_step(file: &TextFile, text: &str, outcome: &Outcome) -> Result<Step> {
         &flags,
     );
     let op = FileOp::write(file.path.clone(), bytes)
-        .expect(Expect::Etag(file.etag()))
+        .expecting(Expect::Etag(file.etag()))
         .size_hint(file.size);
     Ok(Step { op, change })
 }
@@ -1328,7 +1330,7 @@ mod tests {
         let shifted = diff_text(&[
             "--- g.txt",
             "+++ g.txt",
-            "@@ -1,3 +1,3 @@",
+            "@@ -3,3 +3,3 @@",
             " a",
             "-b",
             "+B",

@@ -29,7 +29,6 @@ differential = []
 
 [dependencies]
 nurt-contracts = { workspace = true }
-nurt-types = { workspace = true }
 nurt-text = { workspace = true }
 nurt-archive = { workspace = true }
 nurt-notebook = { workspace = true }
@@ -39,14 +38,13 @@ regex = { workspace = true }
 fancy-regex = { workspace = true }
 ignore = { workspace = true }
 globset = { workspace = true }
-memmap2 = { workspace = true }
 unicode-normalization = { workspace = true }
 image = { workspace = true }
 kamadak-exif = { workspace = true }
 infer = { workspace = true }
 mime_guess = { workspace = true }
 pdf-extract = { workspace = true }
-lopdf = { workspace = true }
+num-traits = { workspace = true }
 
 [dev-dependencies]
 nurt-testkit = { workspace = true }

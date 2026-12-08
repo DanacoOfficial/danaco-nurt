@@ -6,7 +6,7 @@
 // Responsibility:   Interpreter of batch files and command lines through the public interface.
 // Dependencies:     nurt_cmd, tempfile
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The interpreter through its public interface: a script is given as text
@@ -940,7 +940,7 @@ impl CommandLauncher for Recorder {
             request.arguments.to_owned(),
             request.via_call,
         ));
-        let _ = request.io.write_line(1, "launched");
+        request.io.write_line(1, "launched").ok();
         LaunchOutcome::Finished(3)
     }
 }

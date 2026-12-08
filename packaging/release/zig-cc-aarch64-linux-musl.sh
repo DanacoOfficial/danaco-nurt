@@ -7,7 +7,7 @@
 # Responsibility:   C compiler and linker of the target aarch64-unknown-linux-musl: runs "zig cc".
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #
@@ -16,6 +16,7 @@
 # linker options -Wl,--fix-cortex-a53-843419 (rejected by zig) and -Wl,-O1
 # (deprecated, zig warns) that rustc adds. The executable of zig is taken from
 # ZIG and is "zig" when ZIG is unset.
+set -eu
 for argument in "$@"; do
     shift
     case $argument in

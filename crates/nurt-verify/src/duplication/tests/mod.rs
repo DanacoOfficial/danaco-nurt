@@ -6,7 +6,7 @@
 // Responsibility:   Detection of duplicated blocks on tokens produced by a small lexer that stands in for the code service.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of duplicated blocks on tokens produced by a small lexer that
@@ -114,7 +114,7 @@ fn ignores_block_shorter_than_minimum() {
     let report = detect(&[first, second], DUPLICATION_MIN_LINES);
     assert!(report.findings.is_empty());
     assert_eq!(report.duplicated_lines, 0);
-    assert_eq!(report.percent(), 0.0);
+    assert!((report.percent()).total_cmp(&0.0).is_eq());
 }
 
 #[test]
@@ -124,7 +124,7 @@ fn reports_share_of_duplicated_lines() {
     let report = detect(&[first, second], DUPLICATION_MIN_LINES);
     assert_eq!(report.code_lines, 26);
     assert_eq!(report.duplicated_lines, 26);
-    assert_eq!(report.percent(), 100.0);
+    assert!((report.percent()).total_cmp(&100.0).is_eq());
 }
 
 #[test]
@@ -135,7 +135,7 @@ fn share_counts_distinct_code_as_not_duplicated() {
     let report = detect(&[first, second, distinct], DUPLICATION_MIN_LINES);
     assert_eq!(report.code_lines, 36);
     assert_eq!(report.duplicated_lines, 26);
-    assert_eq!(report.percent(), 72.2);
+    assert!((report.percent()).total_cmp(&72.2).is_eq());
 }
 
 #[test]
@@ -177,7 +177,7 @@ fn skips_dependency_declarations() {
     );
     assert!(report.findings.is_empty());
     assert_eq!(report.code_lines, 0);
-    assert_eq!(report.percent(), 0.0);
+    assert!((report.percent()).total_cmp(&0.0).is_eq());
 }
 
 #[test]

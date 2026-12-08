@@ -6,7 +6,7 @@
 // Responsibility:   Registered format `env`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registered format `env`.
@@ -186,7 +186,7 @@ impl EnvDocument {
         if path.is_empty() {
             return NodeSpec::new(NodeKind::Map, whole);
         }
-        let entry = &self.parsed.entries[*id];
+        let entry = self.parsed.entry(*id);
         let block = block_range(
             &self.parsed.lines,
             &self.parsed.comment_lines,

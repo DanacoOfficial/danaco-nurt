@@ -6,7 +6,7 @@
 // Responsibility:   The command `http.serve`: an HTTP/1.1 and WebSocket server whose requests are answered by pipelines of the call.
 // Dependencies:     nurt_contracts, rustls
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The command `http.serve`: an HTTP/1.1 and WebSocket server whose requests
@@ -133,6 +133,11 @@ impl Engine<'_> {
         }));
     }
 
+    /// Keeps the error of a failed pipeline for the report of the command.
+    fn remember(&self, error: &str) {
+        *locked(&self.shared.last_error) = Some(error.to_owned());
+    }
+
     /// Runs a pipeline of the call on `record` within the time limit of the
     /// handlers and returns the records it produced.
     fn run_pipeline(&self, name: &str, record: Record) -> Result<Vec<Record>> {
@@ -167,6 +172,7 @@ impl Engine<'_> {
             }
             Err(error) => {
                 Counters::bump(&self.shared.counters.failures);
+                self.remember(&format!("{target}: {} {}", error.code(), error.message));
                 self.log(
                     LogLevel::Warn,
                     format!("the handler failed for {target}: {}", error.message),
@@ -185,6 +191,7 @@ impl Engine<'_> {
             Ok(records) => ws_outputs(&records, self.shared.spec.max_message),
             Err(error) => {
                 Counters::bump(&self.shared.counters.failures);
+                self.remember(&format!("websocket: {} {}", error.code(), error.message));
                 self.log(
                     LogLevel::Warn,
                     format!("the WebSocket handler failed: {}", error.message),
@@ -199,7 +206,7 @@ impl Engine<'_> {
             Work::Http(record) => Reply::Http(self.http(record)),
             Work::Ws(record) => Reply::Ws(self.ws(record)),
         };
-        let _ = job.reply.send(reply);
+        job.reply.send(reply).ok();
     }
 
     /// Announces the address and runs the `on_listen` pipeline.
@@ -301,6 +308,12 @@ fn result_record(shared: &Shared, local: SocketAddr, elapsed: Duration, stopped:
             counter(&counters.websocket_connections),
         )
         .with("websocket_messages", counter(&counters.websocket_messages))
+        .with(
+            "last_error",
+            locked(&shared.last_error)
+                .clone()
+                .map_or(Value::Null, Value::Text),
+        )
 }
 
 /// Serves until a stop condition holds and returns the report.
@@ -550,7 +563,7 @@ mod tests {
             .unwrap();
         stream.write_all(request.as_bytes()).unwrap();
         let mut text = String::new();
-        let _ = stream.read_to_string(&mut text);
+        stream.read_to_string(&mut text).ok();
         text
     }
 
@@ -614,7 +627,7 @@ mod tests {
                     Incoming::Text("echo ping".to_owned())
                 );
                 socket.send_close(1000, "").unwrap();
-                let _ = socket.receive();
+                socket.receive().ok();
                 drop(socket);
                 for request in [
                     "GET /hello HTTP/1.1\r\nHost: x\r\n\r\n",

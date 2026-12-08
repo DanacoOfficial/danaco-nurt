@@ -6,7 +6,7 @@
 // Responsibility:   Requests and `code.rename` against installed language servers.
 // Dependencies:     nurt_code, nurt_contracts, u14_support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Requests and `code.rename` against installed language servers.
@@ -22,6 +22,7 @@
 #![cfg(unix)]
 // Tests report failures by panicking and skipped servers on standard error.
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
@@ -240,17 +241,20 @@ impl ServiceChild for RealChild {
     fn kill_tree(&mut self) -> Result<()> {
         if self.child.try_wait().ok().flatten().is_none() {
             let group = format!("-{}", self.child.id());
-            let _ = Command::new("kill").args(["-KILL", "--", &group]).status();
-            let _ = self.child.kill();
+            Command::new("kill")
+                .args(["-KILL", "--", &group])
+                .status()
+                .ok();
+            self.child.kill().ok();
         }
-        let _ = self.child.wait();
+        self.child.wait().ok();
         Ok(())
     }
 }
 
 impl Drop for RealChild {
     fn drop(&mut self) {
-        let _ = self.kill_tree();
+        self.kill_tree().ok();
     }
 }
 
@@ -431,10 +435,10 @@ fn position(root: &Path, (file, line, column): (&str, u32, u32)) -> DocumentPosi
 }
 
 /// Runs every request and the rename against the server of `fixture`.
-fn exercise(fixture: &Fixture) {
+fn exercise(fixture: &Fixture) -> bool {
     if let Some(reason) = unavailable(fixture) {
         eprintln!("skipped: {reason}");
-        return;
+        return true;
     }
     let (_dir, root) = u14_support::project();
     for (path, text) in fixture.files {
@@ -467,6 +471,7 @@ fn exercise(fixture: &Fixture) {
         let empty = std::fs::read_dir(dir).map_or(true, |mut entries| entries.next().is_none());
         assert!(empty, "{} still holds files of the server", dir.display());
     }
+    true
 }
 
 fn check_requests(
@@ -572,27 +577,27 @@ fn check_diagnostics(
 
 #[test]
 fn pyright_langserver_answers_requests_and_renames_when_in_path() {
-    exercise(&PYTHON);
+    assert!(exercise(&PYTHON));
 }
 
 #[test]
 fn typescript_language_server_answers_requests_and_renames_when_in_path() {
-    exercise(&TYPESCRIPT);
+    assert!(exercise(&TYPESCRIPT));
 }
 
 #[test]
 fn gopls_answers_requests_and_renames_when_in_path() {
-    exercise(&GO);
+    assert!(exercise(&GO));
 }
 
 #[test]
 fn rust_analyzer_answers_requests_and_renames_when_in_path() {
-    exercise(&RUST);
+    assert!(exercise(&RUST));
 }
 
 #[test]
 fn clangd_answers_requests_and_renames_when_in_path() {
-    exercise(&C);
+    assert!(exercise(&C));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

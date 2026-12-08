@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of the path parameters of the provider cmdlets.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of the `-Path` and `-LiteralPath` parameters of the provider

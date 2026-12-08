@@ -1,0 +1,1 @@
+case.sh: line 5: nonexistent_file.txt: No such file or directory

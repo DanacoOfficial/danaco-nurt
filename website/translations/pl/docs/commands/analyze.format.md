@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/analyze.format.md -->
+<!-- Responsibility:   Documents analyze.format.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # analyze.format
 
@@ -32,9 +39,9 @@ formatowania.
 Wynik wymienia pliki, każdy z jego ścieżką bezwzględną, tak jak inne polecenia
 zmieniające pliki, i pokazuje do `sample_lines` zmienionych wierszy na plik jako
 wiersze `-old` i `+new`. Poprzednia zawartość każdego pliku jest przechowywana w
-dzienniku, więc `undo` przywraca pliki do stanu sprzed formatowania. Próbki są
+koszu, więc `undo` przywraca pliki do stanu sprzed formatowania. Próbki są
 tworzone przez formatowanie kopii pliku w katalogu tymczasowym; kopia nie jest
-obserwowana, a dziennik nie ma dla niej operacji.
+obserwowana, a kosz nie ma dla niej operacji.
 
 Pliki zmienione poza ustalonym zbiorem są wykrywane tak jak dla `run`.
 
@@ -68,7 +75,7 @@ Brak wejścia. Wyjście: raport skutków z jedną zmianą na każdy sformatowany
 | Skutek | `process` |
 | Odwracalność | `reversible` |
 | Implementacja | `user_program` |
-| Warunki odwracalności | Poprzednia zawartość każdego pliku przekazanego do formatera jest przechowywana w dzienniku. |
+| Warunki odwracalności | Poprzednia zawartość każdego pliku przekazanego do formatera jest przechowywana w koszu. |
 
 ## Przykłady {#examples}
 
@@ -101,3 +108,7 @@ analyze.format "/home/user/app/src" "/home/user/app/tests"
 ## Powiązane {#related}
 
 `analyze.check`, `analyze.tools`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

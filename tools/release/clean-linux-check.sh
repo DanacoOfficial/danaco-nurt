@@ -7,8 +7,10 @@
 # Responsibility:   Clean-system check of a Linux release archive.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
+
+set -euo pipefail
 
 #
 # Clean-system check of a Linux release archive.
@@ -34,8 +36,6 @@
 #   NURT_ALPINE_IMAGE       image for the musl archive (alpine:latest)
 #
 # Exit code 0 means that every checked archive passed.
-
-set -euo pipefail
 
 usage() {
   sed -n '/^# Usage:/,/^# Exit code/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
@@ -79,7 +79,8 @@ echo "--- interpreter names"
 for name in sh bash pwsh node npm npx; do
   link="$(dirname "$nurt")/$name"
   [ -L "$link" ] || { echo "$name is not a symbolic link"; exit 1; }
-  [ "$(readlink "$link")" = nurt ] || { echo "$name does not point at nurt"; exit 1; }
+  substitution_1=$(readlink "$link") || true
+  [ "${substitution_1}" = nurt ] || { echo "$name does not point at nurt"; exit 1; }
 done
 echo "--- nurt version"
 "$nurt" version
@@ -97,11 +98,14 @@ echo "--- passed"
 
 check() {
   local file="$1" image="$2"
-  log "$(basename "$file") in $image"
+  substitution_2=$(basename "$file") || true
+  log "${substitution_2} in $image"
+  substitution_1=$(dirname "$file") || true
+  substitution_2=$(basename "$file") || true
   "$engine" run --rm --pull=missing \
     --network=none -e HOME=/root \
-    -v "$(dirname "$file"):/archive:ro" \
-    "$image" sh -c "$inside" sh "$(basename "$file")"
+    -v "${substitution_1}:/archive:ro" \
+    "$image" sh -c "$inside" sh "${substitution_2}"
 }
 
 failed=0

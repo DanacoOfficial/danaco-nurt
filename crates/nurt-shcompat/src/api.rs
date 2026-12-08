@@ -6,7 +6,7 @@
 // Responsibility:   The functions that run a request: in this process and in a new process.
 // Dependencies:     request, runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The functions that run a request: in this process and in a new process.
@@ -38,7 +38,18 @@ pub fn execute_in_process(request: &Request) -> i32 {
     }
 }
 
+/// Adds the options of the request to the command line of the shell. Bash reads
+/// the long options only before the short ones, so they come first.
 fn push_options(command: &mut Command, options: &ShellOptions) {
+    if options.no_profile {
+        command.arg("--noprofile");
+    }
+    if options.no_rc {
+        command.arg("--norc");
+    }
+    if let Some(file) = &options.rcfile {
+        command.arg("--rcfile").arg(file);
+    }
     for (on, flag) in [
         (options.errexit, "-e"),
         (options.nounset, "-u"),
@@ -60,15 +71,6 @@ fn push_options(command: &mut Command, options: &ShellOptions) {
     }
     if options.posix {
         command.arg("-o").arg("posix");
-    }
-    if options.no_profile {
-        command.arg("--noprofile");
-    }
-    if options.no_rc {
-        command.arg("--norc");
-    }
-    if let Some(file) = &options.rcfile {
-        command.arg("--rcfile").arg(file);
     }
     for (name, on) in &options.shopt {
         command.arg(if *on { "-O" } else { "+O" }).arg(name);
@@ -143,7 +145,7 @@ pub fn execute(request: &Request) -> io::Result<Outcome> {
     let output = std::thread::scope(|scope| {
         if let (Some(bytes), Some(mut pipe)) = (&request.stdin, pipe) {
             scope.spawn(move || {
-                let _ = pipe.write_all(bytes);
+                pipe.write_all(bytes).ok();
             });
         }
         child.wait_with_output()

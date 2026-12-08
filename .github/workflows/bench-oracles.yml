@@ -6,24 +6,23 @@
 # Responsibility:   Configuration or workflow definition of .github/workflows/bench-oracles.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.5, 2026-11-30
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: bench-oracles
 
+# The workflow runs only on request (workflow_dispatch): once, on the head of
+# the release branch, before the release is merged into main.
 on:
-  # Pull requests do not run this workflow, so their checks finish in seconds;
-  # it runs after a merge into main or a release branch.
-  push:
-    branches: [main, "release-*"]
-    paths:
-      - "bench/tasks/**"
-      - "bench/oracles/**"
-      - "bench/fixtures/**"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# A newer run for the same pull request or branch cancels the older one.
+concurrency:
+  group: bench-oracles-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 defaults:
   run:
@@ -38,7 +37,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -52,7 +53,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: unit
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -72,7 +75,9 @@ jobs:
     runs-on: windows-latest
     needs: unit
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"

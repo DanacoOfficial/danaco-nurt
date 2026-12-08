@@ -6,7 +6,7 @@
 // Responsibility:   Tests of `http.request` against a test server on the loopback interface.
 // Dependencies:     flate2, http_server, indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `http.request` against a test server on the loopback interface.
@@ -16,6 +16,7 @@
 //! ports.
 
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,

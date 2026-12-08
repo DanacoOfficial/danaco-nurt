@@ -6,7 +6,7 @@
 // Responsibility:   Background jobs, thread jobs and parallel execution.
 // Dependencies:     std::thread, std::process, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Jobs.
@@ -283,7 +283,7 @@ impl Interp {
         child.drives = self.drives.clone();
         child.namespaces = self.namespaces.clone();
         child.module_state_scopes = self.module_state_scopes.clone();
-        let global = child.scopes[0].clone();
+        let global = child.global_scope();
         for scope in &self.scopes {
             let data = scope.data.read();
             for (key, variable) in &data.vars {
@@ -450,13 +450,13 @@ impl Interp {
             let mut out_text = String::new();
             if let Some(mut stdout) = stdout {
                 let mut bytes = Vec::new();
-                let _ = stdout.read_to_end(&mut bytes);
+                stdout.read_to_end(&mut bytes).ok();
                 out_text = String::from_utf8_lossy(&bytes).into_owned();
             }
             let mut err_text = String::new();
             if let Some(mut stderr) = stderr {
                 let mut bytes = Vec::new();
-                let _ = stderr.read_to_end(&mut bytes);
+                stderr.read_to_end(&mut bytes).ok();
                 err_text = String::from_utf8_lossy(&bytes).into_owned();
             }
             let code = {
@@ -534,12 +534,12 @@ impl Interp {
             if *job.state.lock() != JobState::Running {
                 let handle = job.handle.lock().take();
                 if let Some(handle) = handle {
-                    let _ = handle.join();
+                    handle.join().ok();
                 }
                 return true;
             }
             if let Some(limit) = timeout_ms
-                && start.elapsed().as_millis() as u64 >= limit
+                && num_traits::AsPrimitive::<u64>::as_(start.elapsed().as_millis()) >= limit
             {
                 return false;
             }
@@ -559,7 +559,7 @@ impl Interp {
             }
         }
         if let Some(child) = job.child.lock().as_mut() {
-            let _ = child.kill();
+            child.kill().ok();
         }
     }
 
@@ -598,22 +598,26 @@ impl Interp {
                 let results = results.clone();
                 let block = block.clone();
                 let builder = std::thread::Builder::new().stack_size(64 * 1024 * 1024);
-                let _ = builder.spawn_scoped(scope, move || {
-                    loop {
-                        let next = {
-                            let mut guard = queue.lock();
-                            if guard.is_empty() {
-                                None
-                            } else {
-                                Some(guard.remove(0))
+                builder
+                    .spawn_scoped(scope, move || {
+                        loop {
+                            let next = {
+                                let mut guard = queue.lock();
+                                if guard.is_empty() {
+                                    None
+                                } else {
+                                    Some(guard.remove(0))
+                                }
+                            };
+                            let Some((index, item)) = next else { break };
+                            let outcome =
+                                child.invoke_script_block_values(&block, Some(item), Vec::new());
+                            if let Some(slot) = results.lock().get_mut(index) {
+                                *slot = Some(outcome);
                             }
-                        };
-                        let Some((index, item)) = next else { break };
-                        let outcome =
-                            child.invoke_script_block_values(&block, Some(item), Vec::new());
-                        results.lock()[index] = Some(outcome);
-                    }
-                });
+                        }
+                    })
+                    .ok();
             }
         });
         for (stream, text) in logs.lock().drain(..) {
@@ -654,25 +658,33 @@ fn finish_job(job: &Arc<Job>, outcome: R<Vec<Value>>, log: &Arc<Mutex<Vec<(HostS
 /// `-EncodedCommand`: the text as UTF-16LE in Base64.
 pub(crate) fn encode_command(text: &str) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let sextet = |triple: u32, shift: u32| {
+        char::from(
+            TABLE
+                .get(((triple >> shift) & 63) as usize)
+                .copied()
+                .unwrap_or(b'='),
+        )
+    };
     let mut bytes = Vec::with_capacity(text.len() * 2);
     for unit in text.encode_utf16() {
         bytes.extend_from_slice(&unit.to_le_bytes());
     }
     let mut encoded = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
-        let b0 = u32::from(chunk[0]);
+        let b0 = u32::from(chunk.first().copied().unwrap_or(0));
         let b1 = u32::from(*chunk.get(1).unwrap_or(&0));
         let b2 = u32::from(*chunk.get(2).unwrap_or(&0));
         let triple = (b0 << 16) | (b1 << 8) | b2;
-        encoded.push(char::from(TABLE[((triple >> 18) & 63) as usize]));
-        encoded.push(char::from(TABLE[((triple >> 12) & 63) as usize]));
+        encoded.push(sextet(triple, 18));
+        encoded.push(sextet(triple, 12));
         encoded.push(if chunk.len() > 1 {
-            char::from(TABLE[((triple >> 6) & 63) as usize])
+            sextet(triple, 6)
         } else {
             '='
         });
         encoded.push(if chunk.len() > 2 {
-            char::from(TABLE[(triple & 63) as usize])
+            sextet(triple, 0)
         } else {
             '='
         });

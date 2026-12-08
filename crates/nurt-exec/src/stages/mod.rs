@@ -6,7 +6,7 @@
 // Responsibility:   Record stages of the core command set.
 // Dependencies:     aggregate, check, filter, nurt_contracts, order, text
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Record stages of the core command set.
@@ -51,7 +51,7 @@ use nurt_contracts::error::Result;
 use nurt_contracts::stage::{StageImpl, StageRegistrar};
 
 mod aggregate;
-mod check;
+pub(crate) mod check;
 mod common;
 mod filter;
 mod order;

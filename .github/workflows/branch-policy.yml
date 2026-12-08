@@ -1,0 +1,82 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/workflows/branch-policy.yml
+# Responsibility:   Configuration or workflow definition of .github/workflows/branch-policy.yml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.8, 2026-12-07
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+name: Branch policy
+
+# The repository has main, one open release branch release-X.Y.Z and the
+# short-lived heads of the pull requests into that branch
+# (docs/conventions/branches-and-releases.md). The event pull_request runs
+# this file from the pull request: pull_request_target always runs the file
+# of the default branch, which receives a change only with a release, so a
+# new rule would wait for the next release and a required check would never
+# appear. A pull request from a fork gets a read-only token; its base is not
+# changed, and the check of the base fails it instead.
+on:
+  pull_request:
+    types: [opened, reopened, edited, synchronize, ready_for_review]
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: branch-policy-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  branches:
+    name: Branch policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_BASE: ${{ github.event.pull_request.base.ref }}
+      PR_HEAD: ${{ github.event.pull_request.head.ref }}
+      EVENT: ${{ github.event_name }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      # The token of a pull request from a fork is read-only, so the step runs
+      # only for a branch of this repository.
+      - name: Retarget a pull request into main to the open release branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          release=$(gh api --paginate "repos/$GH_REPO/branches?per_page=100" --jq '.[].name' \
+            | grep -E '^release-[0-9]+\.[0-9]+\.[0-9]+$' || true)
+          if [ "$PR_BASE" = main ] && [ "$PR_HEAD" != "$release" ] \
+            && [ "$(printf '%s' "$release" | grep -c .)" -eq 1 ]; then
+            gh pr edit "$PR_NUMBER" --base "$release"
+            echo "PR_BASE=$release" >>"$GITHUB_ENV"
+            echo "Pull request #$PR_NUMBER retargeted from main to $release."
+          fi
+      - name: Check branches and the base of the pull request
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            bash tools/ci/check-branches.sh "$PR_BASE" "$PR_HEAD"
+          else
+            bash tools/ci/check-branches.sh
+          fi
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

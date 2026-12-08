@@ -6,7 +6,7 @@
 // Responsibility:   Shared state of one QuickJS runtime: handle table, persistent handles, hooks.
 // Dependencies:     std, rquickjs (qjs), crate
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Shared state of one QuickJS runtime.
@@ -100,7 +100,7 @@ impl RtShared {
         let slot = table.len();
         let epoch = self.epoch.get();
         table.push(Slot { epoch, val });
-        Value::from_raw(slot as u32, epoch)
+        Value::from_raw(num_traits::AsPrimitive::<u32>::as_(slot), epoch)
     }
 
     /// The value behind a handle; `None` when the handle is stale.
@@ -139,10 +139,9 @@ impl RtShared {
 
 impl Drop for RtShared {
     fn drop(&mut self) {
-        // SAFETY: `globals` was created with `Box::into_raw` by the runtime
-        // constructor and is freed only here; every value freed here was
-        // duplicated for this runtime; the contexts were freed before this
-        // state lost its last owner.
+        // SAFETY: `globals` was made by `Box::into_raw` in the runtime constructor and is
+        // freed only here; every value freed here was duplicated for this runtime; the
+        // contexts were freed before this state lost its last owner.
         unsafe {
             (*self.globals).shutting_down.set(true);
             let service = self.job_ctx.replace(std::ptr::null_mut());
@@ -177,8 +176,7 @@ impl Drop for RtShared {
 ///
 /// # Safety
 ///
-/// `rt` has to be a runtime created by this backend, and the returned
-/// reference must not outlive the runtime.
+/// `rt` is a runtime created by this backend and the returned reference does not outlive it.
 pub(crate) unsafe fn globals_of_rt<'a>(rt: *mut qjs::JSRuntime) -> &'a Globals {
     // SAFETY: guaranteed by the caller.
     unsafe { &*(qjs::JS_GetRuntimeOpaque(rt) as *const Globals) }

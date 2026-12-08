@@ -6,7 +6,7 @@
 // Responsibility:   Modes for the tests of output capture, decoding and filters.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Modes for the tests of output capture, decoding and filters.
@@ -84,7 +84,7 @@ fn emit_encoding(name: &str) -> Option<()> {
 fn emit_binary(length: usize) -> Option<()> {
     let (multiplier, increment) = BINARY_STEP;
     let bytes: Vec<u8> = (0..length)
-        .map(|index| ((index * multiplier + increment) % 256) as u8)
+        .map(|index| num_traits::AsPrimitive::<u8>::as_((index * multiplier + increment) % 256))
         .collect();
     let mut stdout = std::io::stdout().lock();
     stdout.write_all(&bytes).ok()?;

@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.lib.markdown.hast-term-links
+// Module:           website/src/lib/markdown/hast-term-links.ts
 // Responsibility:   Hast plugin of the Sätteri Markdown processor that links the first mention of a term of the product in a document to the page that describes it, in the language of the document. Only running text is linked: a paragraph, a list item or a definition; text in a link or a linked card, in code and in a heading stays as it is, and a page does not link to itself.
 // Dependencies:     satteri, website.config.site, website.src.lib.markdown.hast-command-links (document marker)
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { defineHastPlugin } from 'satteri';
 import { site } from '../../../config/site';
@@ -21,7 +24,7 @@ interface Term {
 
 const terms: readonly Term[] = [
   { path: '/product/effect-reports/', forms: { en: ['change reports', 'change report', 'report of its effects'], pl: ['raport zmian', 'raportu zmian', 'raportem zmian', 'raporcie zmian', 'raporty zmian', 'raportów zmian'] } },
-  { path: '/product/journal-and-undo/', forms: { en: ['journal'], pl: ['dziennikiem', 'dziennika', 'dzienniku', 'dziennik'] } },
+  { path: '/product/trash-and-undo/', forms: { en: ['journal'], pl: ['dziennikiem', 'dziennika', 'dzienniku', 'dziennik'] } },
   { path: '/product/commands/', forms: { en: ['command catalog'], pl: ['katalogiem poleceń', 'katalogu poleceń', 'katalog poleceń'] } },
   { path: '/product/ai-agents/', forms: { en: ['Model Context Protocol'], pl: ['Model Context Protocol'] } },
   { path: '/product/migration/', forms: { en: ['nurt migrate'], pl: ['nurt migrate'] } },
@@ -109,3 +112,7 @@ export const termLinks = defineHastPlugin({
     return;
   },
 });
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

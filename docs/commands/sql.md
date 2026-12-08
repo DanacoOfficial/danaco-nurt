@@ -1,7 +1,7 @@
 ---
 command: sql
 group: documents
-summary: Run SQL statements on an SQLite database file; a statement that changes anything makes the call a change.
+summary: Run SQL statements on an SQLite database file; a statement that changes anything makes the call a change, and a change creates the database file when it does not exist.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -9,10 +9,10 @@ since: 0.1.0
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/sql.md -->
-<!-- Responsibility:   Documents sql. -->
+<!-- Responsibility:   Reference of the `sql` command: run SQL statements on an SQLite database file; a statement that changes anything makes the call a change, and a change creates the database file when it does not exist. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # sql
@@ -42,7 +42,7 @@ call read-only: a statement that changes the database then fails with
 without `write: false` as `fix`. Every statement of a read is prepared and
 checked before the first row is produced.
 
-A change journals the database file and its `-wal`, `-shm` and `-journal`
+A change records the database file and its `-wal`, `-shm` and `-journal`
 files before the first statement runs. The statements run in one
 `BEGIN IMMEDIATE` transaction. The transaction is committed when every
 statement succeeds and rolled back when one fails; nothing is changed then.
@@ -52,12 +52,12 @@ its file with `TRUNCATE`, so the files hold the new state.
 | Statement | Rule |
 |---|---|
 | `BEGIN`, `COMMIT`, `END` | merged with the transaction of the call; they change nothing |
-| `ROLLBACK` | rolls the call back and ends it with `E_ROLLED_BACK`; the database and the journal stay as before |
+| `ROLLBACK` | rolls the call back and ends it with `E_ROLLED_BACK`; the database and the trash stay as before |
 | `SAVEPOINT`, `RELEASE`, `ROLLBACK TO` | run inside the transaction |
-| `ATTACH` | allowed; runs outside the transaction (the transaction is committed before it and opened again for the next change). The file is computed (a literal, a parameter or any expression, evaluated with a `SELECT` first), resolved like every path argument (a relative file needs `base` or `scope.base`, otherwise `E_PATH_RELATIVE`), and journaled before the statement; a `file:` URI is read to its path and `mode=memory` or `:memory:` needs no file. SQLite then receives the resolved name, so it opens the file that the journal preserved. A new file is journaled as created and `undo` removes it. When the file cannot be told (a URI with a host, an expression that gives no text), the call is marked irreversible (`external_effect`) before the change |
+| `ATTACH` | allowed; runs outside the transaction (the transaction is committed before it and opened again for the next change). The file is computed (a literal, a parameter or any expression, evaluated with a `SELECT` first), resolved like every path argument (a relative file needs `base` or `scope.base`, otherwise `E_PATH_RELATIVE`), and recorded before the statement; a `file:` URI is read to its path and `mode=memory` or `:memory:` needs no file. SQLite then receives the resolved name, so it opens the file that the trash preserved. A new file is kept in the trash as created and `undo` removes it. When the file cannot be told (a URI with a host, an expression that gives no text), the call is marked irreversible (`external_effect`) before the change |
 | `DETACH` | allowed; runs in its place, after the transaction is committed |
-| `VACUUM`, `VACUUM schema` | run outside the transaction automatically, after the other statements; the database file is journaled first |
-| `VACUUM INTO` | allowed; runs in its place after the earlier statements are committed, so the copy holds their result. The new file is resolved and journaled as created like the file of `ATTACH`, so `undo` removes it |
+| `VACUUM`, `VACUUM schema` | run outside the transaction automatically, after the other statements; the database file is kept in the trash first |
+| `VACUUM INTO` | allowed; runs in its place after the earlier statements are committed, so the copy holds their result. The new file is resolved and recorded as created like the file of `ATTACH`, so `undo` removes it |
 | pragmas that set a value or act | run outside the transaction, in their place, so `journal_mode`, `foreign_keys` and `temp_store_directory` work; `temp_store_directory` and `data_store_directory` are allowed and change the state of the whole Nurt process (SQLite keeps them in global variables); the call reports each as an effect that is not undone, and `undo` does not reset them |
 | preview | the plan lists the effects of `load_extension` and of the two pragmas as irreversible entries (`external_effect`, "from the text of the statements"); the run reports what the authorizer saw |
 | `load_extension` | allowed under any spelling (quoted or in another case); the report marks the call with `external_effect`, because the effects of the extension are unknown and cannot be undone |
@@ -137,13 +137,13 @@ rows, or a cancelled execution, interrupts the running statement.
 | Effect | `local` |
 | Reversibility | `reversible_if_preserved` |
 | Implementation | `builtin` |
-| Reversibility conditions | A call that changes the database copies the database file and its journal files first, and undo restores them; the files of ATTACH and VACUUM INTO are preserved or removed the same way. Without space for the copy, and for the effects of load_extension, the change is irreversible. |
+| Reversibility conditions | A call that changes the database copies the database file and its journal files first, and undo restores them; the files of ATTACH and VACUUM INTO, and the database file that the call creates, are preserved or removed the same way. Without space for the copy, and for the effects of load_extension, the change is irreversible. |
 
 | Action | Effect | Reversibility | Note |
 |---|---|---|---|
 | `write` | `local` | `reversible_if_preserved` | Applies when write is true, and without write when a statement changes anything. |
 
-With a change the operation journal preserves the database file and the
+With a change the operation log preserves the database file and the
 files `-wal`, `-shm` and `-journal` next to it before the first statement
 runs. `undo` restores the database and these files to their previous bytes
 and removes journal files created by the change. Without space for the copy
@@ -221,7 +221,7 @@ OK sql · matched 5000 · shown 50 · more: next
 | `E_MISSING_PARAM` | `path` or `query` is not given | pass both |
 | `E_TYPE` | `path`, `query`, `params` or `write` has another type | pass `params` as a list or a map |
 | `E_DOC_PARSE` | the file is not an SQLite database, is encrypted or damaged; `details.format` is `sqlite`, `details.sqlite_code` holds the SQLite code when SQLite reported it | pass an SQLite database file |
-| `E_NOT_FOUND` | the database file does not exist | check the path; an empty file is an empty database |
+| `E_NOT_FOUND` | a read of a database file that does not exist, or the directory of the file that a change would create does not exist (`parent_missing`) | check the path, create the directory; an empty file is an empty database |
 | `E_PATH_RELATIVE` | the file of `ATTACH` or `VACUUM INTO` is relative and the call has no `base` | give an absolute file or set `base` |
 | `E_IN_USE` | another connection holds a lock longer than `sql.busy_timeout` | retry later or raise `sql.busy_timeout` |
 | `E_IO` | the file cannot be read or written for another reason | see the message |

@@ -6,7 +6,7 @@
 // Responsibility:   The $PSCmdlet object of advanced functions.
 // Dependencies:     parking_lot
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `$PSCmdlet`.
@@ -29,7 +29,7 @@ use crate::instance::NetInstance;
 use crate::lang_types::plain_type_direct;
 use crate::streams::{Stream, record_object};
 use crate::types::{MemberInfo, TypeRef};
-use crate::value::Value;
+use crate::value::{Value, arg};
 
 /// The `$PSCmdlet` object.
 #[derive(Debug)]
@@ -111,12 +111,12 @@ impl NetInstance for PsCmdletInstance {
         let void = Some(Value::AutomationNull);
         match (lower.as_str(), args.len()) {
             ("writeobject", 1) => {
-                self.out.lock().objects.push(args[0].clone());
+                self.out.lock().objects.push(arg(args, 0));
                 Ok(void)
             }
             ("writeobject", 2) => {
-                let enumerate = cx.to_bool(&args[1]);
-                match (&args[0], enumerate) {
+                let enumerate = cx.to_bool(&arg(args, 1));
+                match (&arg(args, 0), enumerate) {
                     (Value::Array(array), true) => {
                         self.out.lock().objects.extend(array.to_vec());
                     }
@@ -125,14 +125,11 @@ impl NetInstance for PsCmdletInstance {
                 Ok(void)
             }
             ("writeerror", 1) => {
-                self.out
-                    .lock()
-                    .streams
-                    .push((Stream::Error, args[0].clone()));
+                self.out.lock().streams.push((Stream::Error, arg(args, 0)));
                 Ok(void)
             }
             ("writewarning", 1) => {
-                let text = cx.to_text(&args[0]);
+                let text = cx.to_text(&arg(args, 0));
                 self.out
                     .lock()
                     .streams
@@ -140,7 +137,7 @@ impl NetInstance for PsCmdletInstance {
                 Ok(void)
             }
             ("writeverbose", 1) => {
-                let text = cx.to_text(&args[0]);
+                let text = cx.to_text(&arg(args, 0));
                 let shown = cx
                     .get_variable("VerbosePreference")
                     .and_then(|v| {
@@ -157,7 +154,7 @@ impl NetInstance for PsCmdletInstance {
                 Ok(void)
             }
             ("writedebug", 1) => {
-                let text = cx.to_text(&args[0]);
+                let text = cx.to_text(&arg(args, 0));
                 let shown = cx
                     .get_variable("DebugPreference")
                     .and_then(|v| {
@@ -174,10 +171,10 @@ impl NetInstance for PsCmdletInstance {
                 Ok(void)
             }
             ("writeinformation", 2) | ("writeinformation", 1) => {
-                let text = cx.to_text(&args[0]);
+                let text = cx.to_text(&arg(args, 0));
                 self.out.lock().streams.push((
                     Stream::Information,
-                    record_object(Stream::Information, &text, Some(args[0].clone())),
+                    record_object(Stream::Information, &text, Some(arg(args, 0))),
                 ));
                 Ok(void)
             }
@@ -186,9 +183,9 @@ impl NetInstance for PsCmdletInstance {
                     return Ok(Some(Value::Bool(true)));
                 }
                 let (target, action) = match args.len() {
-                    1 => (cx.to_text(&args[0]), self.name.clone()),
-                    2 => (cx.to_text(&args[0]), cx.to_text(&args[1])),
-                    _ => (cx.to_text(&args[2]), cx.to_text(&args[0])),
+                    1 => (cx.to_text(&arg(args, 0)), self.name.clone()),
+                    2 => (cx.to_text(&arg(args, 0)), cx.to_text(&arg(args, 1))),
+                    _ => (cx.to_text(&arg(args, 2)), cx.to_text(&arg(args, 0))),
                 };
                 let text = if args.len() == 3 {
                     format!("What if: {action}\n")
@@ -203,12 +200,12 @@ impl NetInstance for PsCmdletInstance {
             ("shouldcontinue", 2) | ("shouldcontinue", 3) | ("shouldcontinue", 4) => {
                 Ok(Some(Value::Bool(true)))
             }
-            ("throwterminatingerror", 1) => match error_of_value(&args[0]) {
+            ("throwterminatingerror", 1) => match error_of_value(&arg(args, 0)) {
                 Some(error) => Err(error),
                 None => Err(RuntimeError::runtime("The argument is not an ErrorRecord.")),
             },
             ("getvariablevalue", 1) => {
-                let variable = cx.to_text(&args[0]);
+                let variable = cx.to_text(&arg(args, 0));
                 Ok(Some(cx.get_variable(&variable).unwrap_or(Value::Null)))
             }
             _ => Ok(None),

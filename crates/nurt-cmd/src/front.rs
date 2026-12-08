@@ -6,7 +6,7 @@
 // Responsibility:   Command line of the cmd interpreter: switches, /C, /K and the interactive session.
 // Dependencies:     nurt-interp-host
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The command line of the `cmd` interpreter.
@@ -190,7 +190,7 @@ pub(crate) fn run_line(
 ) -> i32 {
     let options = parse_options(line);
     if options.help {
-        let _ = io.write_text(1, USAGE);
+        io.write_text(1, USAGE).ok();
         return 0;
     }
     let mut interpreter = Interpreter::new(environment, io);
@@ -216,11 +216,12 @@ pub(crate) fn run_line(
         }
     } else {
         let banner = crate::builtins::version_banner();
-        let _ = interpreter.io().write_line(1, &banner);
-        let _ = interpreter
+        interpreter.io().write_line(1, &banner).ok();
+        interpreter
             .io()
-            .write_line(1, "(c) Danaco Holding Group Sp. z o.o. Danaco Nurt.");
-        let _ = interpreter.io().write_line(1, "");
+            .write_line(1, "(c) Danaco Holding Group Sp. z o.o. Danaco Nurt.")
+            .ok();
+        interpreter.io().write_line(1, "").ok();
     }
     interactive(&mut interpreter)
 }
@@ -231,7 +232,7 @@ fn interactive(interpreter: &mut Interpreter) -> i32 {
     loop {
         if interpreter.echo() {
             let prompt = interpreter.prompt_text();
-            let _ = interpreter.io().write_text(1, &prompt);
+            interpreter.io().write_text(1, &prompt).ok();
         }
         let line = match interpreter.io().read_line(0) {
             Ok(Some(line)) => line,
@@ -243,7 +244,7 @@ fn interactive(interpreter: &mut Interpreter) -> i32 {
             return result.exit_code;
         }
         if interpreter.echo() {
-            let _ = interpreter.io().write_line(1, "");
+            interpreter.io().write_line(1, "").ok();
         }
     }
 }

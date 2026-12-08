@@ -6,7 +6,7 @@
 // Responsibility:   Lookup of the program file in the search path of the child environment.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lookup of the program file in the search path of the child environment.
@@ -29,10 +29,14 @@ use super::{ChildEnv, Platform, program_text};
 const DEFAULT_PATHEXT: &str = ".COM;.EXE;.BAT;.CMD";
 /// Largest number of similar names offered when a program is not found.
 const MAX_CANDIDATES: usize = 5;
-/// Edit distance accepted for every similar name, however short.
-const MIN_DISTANCE_LIMIT: usize = 2;
+/// Names of up to this many characters are offered only at one edit: a
+/// short name is close to many unrelated programs (`nurt`: `cut`, `curl`).
+const SHORT_NAME_CHARS: usize = 4;
 /// A longer similar name may differ in one character of every this many.
-const DISTANCE_RATIO: usize = 3;
+const DISTANCE_RATIO: usize = 4;
+/// Largest distance at which the first similar name becomes the `fix`: a
+/// call that the correction may run again must not start another program.
+const FIX_DISTANCE: usize = 1;
 
 /// Program file found for a command.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -289,17 +293,24 @@ fn not_found(command: &[String], cwd: &Path, env: &ChildEnv, extensions: &[Strin
         .any(|path| file_state(&path, platform) == FileState::Runnable);
     if local {
         let mut replaced = command.to_vec();
-        replaced[0] = format!("./{name}");
+        if let Some(first) = replaced.first_mut() {
+            *first = format!("./{name}");
+        }
         error = error.with_fix(program_text(&replaced));
     }
-    for (rank, (display, path)) in similar_names(&wanted, cwd, env, extensions)
-        .into_iter()
-        .enumerate()
-    {
+    let similar = similar_names(&wanted, cwd, env, extensions);
+    // The best name is the `fix` only when it is one edit away and the only
+    // name at that distance: the correction may run the fix at once.
+    let sure = similar.first().is_some_and(|(distance, _, _)| {
+        *distance <= FIX_DISTANCE && similar.get(1).is_none_or(|(next, _, _)| next > distance)
+    });
+    for (rank, (_, display, path)) in similar.into_iter().enumerate() {
         let mut replaced = command.to_vec();
-        replaced[0].clone_from(&display);
+        if let Some(first) = replaced.first_mut() {
+            first.clone_from(&display);
+        }
         let program = program_text(&replaced);
-        if rank == 0 && !local {
+        if rank == 0 && !local && sure {
             error = error.with_fix(program.clone());
         }
         error = error.with_candidate(Candidate {
@@ -315,16 +326,34 @@ fn not_found(command: &[String], cwd: &Path, env: &ChildEnv, extensions: &[Strin
     error
 }
 
+/// Largest edit distance at which a name is similar to a name of `length`
+/// characters: one edit for a name of up to [`SHORT_NAME_CHARS`] characters,
+/// else one in every [`DISTANCE_RATIO`] characters.
+fn distance_limit(length: usize) -> usize {
+    if length <= SHORT_NAME_CHARS {
+        1
+    } else {
+        (length / DISTANCE_RATIO).max(1)
+    }
+}
+
+/// Whether two names start with the same character. A name that shares
+/// nothing at the start with the wanted one is not offered, even when the edit
+/// distance is small.
+fn starts_alike(wanted: &str, name: &str) -> bool {
+    matches!((wanted.chars().next(), name.chars().next()), (Some(a), Some(b)) if a == b)
+}
+
 /// Up to [`MAX_CANDIDATES`] program names of the search path closest to
-/// `wanted`, with their files, best first.
+/// `wanted`, with their distance and their files, best first.
 fn similar_names(
     wanted: &str,
     cwd: &Path,
     env: &ChildEnv,
     extensions: &[String],
-) -> Vec<(String, PathBuf)> {
+) -> Vec<(usize, String, PathBuf)> {
     let platform = env.platform();
-    let limit = MIN_DISTANCE_LIMIT.max(wanted.chars().count() / DISTANCE_RATIO);
+    let limit = distance_limit(wanted.chars().count());
     let mut scored: Vec<(usize, String, String, PathBuf)> = Vec::new();
     for dir in search_path(env, cwd) {
         let Ok(entries) = fs::read_dir(&dir) else {
@@ -336,7 +365,7 @@ fn similar_names(
                 continue;
             };
             let distance = edit_distance(wanted, &key);
-            if distance == 0 || distance > limit {
+            if distance == 0 || distance > limit || !starts_alike(wanted, &key) {
                 continue;
             }
             let path = entry.path();
@@ -357,7 +386,7 @@ fn similar_names(
     scored
         .into_iter()
         .take(MAX_CANDIDATES)
-        .map(|(_, _, display, path)| (display, path))
+        .map(|(distance, _, display, path)| (distance, display, path))
         .collect()
 }
 
@@ -365,18 +394,20 @@ fn similar_names(
 fn edit_distance(left: &str, right: &str) -> usize {
     let right: Vec<char> = right.chars().collect();
     let mut previous: Vec<usize> = (0..=right.len()).collect();
-    let mut current = vec![0; right.len() + 1];
     for (row, left_char) in left.chars().enumerate() {
-        current[0] = row + 1;
-        for (column, right_char) in right.iter().enumerate() {
-            let substitution = previous[column] + usize::from(left_char != *right_char);
-            current[column + 1] = substitution
-                .min(previous[column + 1] + 1)
-                .min(current[column] + 1);
+        let mut current = Vec::with_capacity(previous.len());
+        current.push(row + 1);
+        for (right_char, pair) in right.iter().zip(previous.windows(2)) {
+            let [diagonal, above] = pair else {
+                continue;
+            };
+            let before = current.last().copied().unwrap_or(row + 1);
+            let substitution = diagonal + usize::from(left_char != *right_char);
+            current.push(substitution.min(above + 1).min(before + 1));
         }
-        std::mem::swap(&mut previous, &mut current);
+        previous = current;
     }
-    previous[right.len()]
+    previous.last().copied().unwrap_or(0)
 }
 
 #[cfg(test)]

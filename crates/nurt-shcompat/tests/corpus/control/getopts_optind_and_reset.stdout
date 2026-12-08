@@ -1,0 +1,5 @@
+o=a OPTIND=2
+o=b OPTIND=3
+final OPTIND=3
+a 2
+rc=1 ? 2

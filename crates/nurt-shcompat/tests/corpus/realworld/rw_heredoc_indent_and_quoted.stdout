@@ -1,0 +1,3 @@
+no $expansion here
+  keeps inner indentation
+$x stays \n literal

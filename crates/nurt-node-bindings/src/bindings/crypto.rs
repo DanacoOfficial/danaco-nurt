@@ -3,36 +3,38 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-node-bindings/src/bindings/crypto.rs
-// Responsibility:   The internalBinding('crypto') binding: hashes, HMAC, PBKDF2, random bytes, secret keys and the key classes.
-// Dependencies:     nurt_js, md-5, sha1, sha2, getrandom, crate::environment, crate::errors, crate::bindings::buffer
+// Responsibility:   The internalBinding('crypto') binding: hashes, HMAC, PBKDF2, random bytes, keys, ciphers, signatures, key derivation, key generation, Diffie-Hellman, X.509 and the jobs of crypto.subtle.
+// Dependencies:     nurt_js, md-5, sha1, sha2, keccak, argon2, getrandom, aes, chacha20, ghash, poly1305, rsa, p256, p384, p521, ed25519-dalek, curve25519-dalek, scrypt, num-bigint, x509-parser, crate::environment, crate::errors, crate::bindings::buffer
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `crypto` binding.
 //!
-//! The binding gives `lib/crypto.js` and the modules of
-//! `lib/internal/crypto` what they need to load and the operations that
-//! build tools use most:
+//! The binding gives `lib/crypto.js` and the modules of `lib/internal/crypto`
+//! the native half of `node:crypto` and `crypto.subtle`. The OpenSSL library of
+//! the system is not used; the algorithms come from the RustCrypto crates and
+//! from the submodules:
 //!
-//! | Export | Use |
-//! |---|---|
-//! | `Hash` | `createHash`, `hash`, `copy()`: `md5`, `sha1`, `sha224`, `sha256`, `sha384`, `sha512`, `sha512-224`, `sha512-256` (case-insensitive, `RSA-` prefix and `SHA-256` forms accepted) |
-//! | `Hmac` | `createHmac` with the same digests |
-//! | `oneShotDigest` | `crypto.hash()` |
-//! | `PBKDF2Job` | `pbkdf2`, `pbkdf2Sync` |
-//! | `RandomBytesJob`, `randomFillSync`, `secureBuffer` | `randomBytes`, `randomFill`, `randomUUID`, `getRandomValues` |
-//! | `timingSafeEqual` | constant-time comparison |
-//! | `KeyObjectHandle`, `createNativeKeyObjectClass`, `getKeyObjectSlots`, `isKeyObject` | secret keys of `createSecretKey` and HMAC keys |
-//! | `createCryptoKeyClass`, `getCryptoKeySlots`, `isCryptoKey` | the `CryptoKey` class |
-//! | `createX509CertificateClass` | the `X509Certificate` class; its constructor throws |
-//! | `getHashes`, `getCiphers`, `getCurves`, `getMacs`, `getCachedAliases` | the lists |
+//! | Export | Module | Use |
+//! |---|---|---|
+//! | `Hash`, `Hmac`, `oneShotDigest`, `PBKDF2Job`, `HmacJob` | this module, `jobs` | digests `md5`, `sha1`, `sha224`, `sha256`, `sha384`, `sha512`, `sha512-224`, `sha512-256`, `sha3-224`, `sha3-256`, `sha3-384`, `sha3-512`, `shake128`, `shake256`, HMAC, PBKDF2 |
+//! | `HashJob`, `KmacJob`, `TurboShakeJob`, `KangarooTwelveJob` | `hash_jobs`, `keccak` | the digests above with an output length, cSHAKE, KMAC, TurboSHAKE, KangarooTwelve |
+//! | `Argon2Job` | `argon2_job` | Argon2d, Argon2i, Argon2id |
+//! | `RandomBytesJob`, `randomFillSync`, `secureBuffer`, `RandomPrimeJob`, `CheckPrimeJob` | this module, `jobs` | random bytes and primes |
+//! | `KeyObjectHandle` | `keys` | secret keys, RSA, RSA-PSS, EC (P-256, P-384, P-521), Ed25519 and X25519 keys in PEM, DER, JWK and raw form |
+//! | `CipherBase`, `getCipherInfo`, `AESCipherJob`, `ChaCha20Poly1305CipherJob` | `cipher` | AES-ECB, CBC, CFB, CFB8, OFB, CTR, GCM, AES-KW, ChaCha20, ChaCha20-Poly1305 |
+//! | `Sign`, `Verify`, `SignJob`, `publicEncrypt`, `privateDecrypt`, `privateEncrypt`, `publicDecrypt`, `RSACipherJob` | `sign` | RSA PKCS#1 v1.5 and PSS, ECDSA, Ed25519, OAEP |
+//! | `ScryptJob`, `HKDFJob` | `jobs` | scrypt, HKDF |
+//! | `RsaKeyPairGenJob`, `EcKeyPairGenJob`, `NamedKeyPairGenJob`, `SecretKeyGenJob` | `jobs` | key generation |
+//! | `DiffieHellman`, `DiffieHellmanGroup`, `ECDH`, `ECDHConvertKey`, `DHBitsJob` | `jobs` | Diffie-Hellman and ECDH |
+//! | `createX509CertificateClass` | `x509` | `X509Certificate` |
 //!
-//! Ciphers, asymmetric keys, signatures, Diffie-Hellman, scrypt, HKDF, prime
-//! generation, X.509 parsing and the operations of `crypto.subtle` beyond
-//! digests are not implemented: their jobs and classes are missing from the
-//! binding or throw `ERR_METHOD_NOT_IMPLEMENTED`. An asynchronous job reports
-//! through `job.ondone` from a microtask.
+//! A job runs at once with `kCryptoJobSync` and returns `[error, result]`;
+//! with `kCryptoJobAsync` it reports through `job.ondone` from a microtask;
+//! with `kCryptoJobWebCrypto` `run()` returns a promise that rejects with an
+//! `OperationError`. DSA, DH key objects, Ed448, X448, ML-DSA and ML-KEM are
+//! not available.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -48,14 +50,107 @@ use crate::bindings::fs::codec;
 use crate::environment::Environment;
 use crate::errors;
 
+mod argon2_job;
+mod argon2_long;
+mod cipher;
+mod der;
+mod dh_groups;
+mod hash_jobs;
+mod jobs;
+mod keccak;
+mod keys;
+mod ml_dsa;
+mod other_keys;
+mod sign;
+mod x509;
+
+use keys::KeyHandle;
+
 const JOB_ASYNC: f64 = 0.0;
 const JOB_SYNC: f64 = 1.0;
+const JOB_WEB_CRYPTO: f64 = 2.0;
 const KEY_TYPE_SECRET: f64 = 0.0;
 
 /// The digests of the binding, by their canonical names.
-const HASH_NAMES: [&str; 8] = [
-    "md5", "sha1", "sha224", "sha256", "sha384", "sha512", "sha512-224", "sha512-256",
+const HASH_NAMES: [&str; 16] = [
+    "cshake128",
+    "cshake256",
+    "md5",
+    "sha1",
+    "sha224",
+    "sha256",
+    "sha3-224",
+    "sha3-256",
+    "sha3-384",
+    "sha3-512",
+    "sha384",
+    "sha512",
+    "sha512-224",
+    "sha512-256",
+    "shake128",
+    "shake256",
 ];
+
+/// The TLS cipher suites of the TLS layer, in the lower-case OpenSSL names that
+/// `tls.getCiphers()` reports.
+const TLS_CIPHERS: [&str; 9] = [
+    "tls_aes_256_gcm_sha384",
+    "tls_aes_128_gcm_sha256",
+    "tls_chacha20_poly1305_sha256",
+    "ecdhe-ecdsa-aes256-gcm-sha384",
+    "ecdhe-ecdsa-aes128-gcm-sha256",
+    "ecdhe-ecdsa-chacha20-poly1305",
+    "ecdhe-rsa-aes256-gcm-sha384",
+    "ecdhe-rsa-aes128-gcm-sha256",
+    "ecdhe-rsa-chacha20-poly1305",
+];
+
+/// The files of the system certificate store, the first existing one is read.
+const SYSTEM_CA_FILES: [&str; 4] = [
+    "/etc/ssl/certs/ca-certificates.crt",
+    "/etc/pki/tls/certs/ca-bundle.crt",
+    "/etc/ssl/cert.pem",
+    "/etc/ssl/ca-bundle.pem",
+];
+
+/// The PEM blocks `-----BEGIN CERTIFICATE-----` of a text, each with its end line.
+fn pem_certificates(text: &str) -> Vec<String> {
+    const BEGIN: &str = "-----BEGIN CERTIFICATE-----";
+    const END: &str = "-----END CERTIFICATE-----";
+    let mut found = Vec::new();
+    let mut rest = text;
+    while let Some(start) = rest.find(BEGIN) {
+        let tail = &rest[start..];
+        let Some(stop) = tail.find(END) else { break };
+        found.push(format!("{}\n", &tail[..stop + END.len()]));
+        rest = &tail[stop + END.len()..];
+    }
+    found
+}
+
+fn certificates_array(scope: &mut dyn Scope, certificates: &[String]) -> JsResult<Value> {
+    let names: Vec<&str> = certificates.iter().map(String::as_str).collect();
+    string_array(scope, &names)
+}
+
+/// The certificates of the system store; an empty list when no store file exists.
+fn system_certificates(scope: &mut dyn Scope) -> JsResult<Value> {
+    let certificates = SYSTEM_CA_FILES
+        .iter()
+        .find_map(|path| std::fs::read_to_string(path).ok())
+        .map(|text| pem_certificates(&text))
+        .unwrap_or_default();
+    certificates_array(scope, &certificates)
+}
+
+/// The certificates of the file named by `NODE_EXTRA_CA_CERTS`.
+fn extra_certificates(scope: &mut dyn Scope) -> JsResult<Value> {
+    let certificates = std::env::var_os("NODE_EXTRA_CA_CERTS")
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .map(|text| pem_certificates(&text))
+        .unwrap_or_default();
+    certificates_array(scope, &certificates)
+}
 
 /// Registers the binding.
 pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Value) -> JsResult<()> {
@@ -87,6 +182,42 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
         ("kWebCryptoKeyFormatJWK", 3.0),
         ("kWebCryptoCipherEncrypt", 0.0),
         ("kWebCryptoCipherDecrypt", 1.0),
+        ("kKeyVariantRSA_SSA_PKCS1_v1_5", 0.0),
+        ("kKeyVariantRSA_PSS", 1.0),
+        ("kKeyVariantRSA_OAEP", 2.0),
+        ("kKeyVariantAES_CTR_128", 0.0),
+        ("kKeyVariantAES_CTR_192", 1.0),
+        ("kKeyVariantAES_CTR_256", 2.0),
+        ("kKeyVariantAES_CBC_128", 3.0),
+        ("kKeyVariantAES_CBC_192", 4.0),
+        ("kKeyVariantAES_CBC_256", 5.0),
+        ("kKeyVariantAES_GCM_128", 6.0),
+        ("kKeyVariantAES_GCM_192", 7.0),
+        ("kKeyVariantAES_GCM_256", 8.0),
+        ("kKeyVariantAES_KW_128", 9.0),
+        ("kKeyVariantAES_KW_192", 10.0),
+        ("kKeyVariantAES_KW_256", 11.0),
+        ("kKeyVariantAES_OCB_128", 12.0),
+        ("kKeyVariantAES_OCB_192", 13.0),
+        ("kKeyVariantAES_OCB_256", 14.0),
+        ("kKEMEncapsulate", 0.0),
+        ("kKEMDecapsulate", 1.0),
+        ("kTypeArgon2d", 0.0),
+        ("kTypeArgon2i", 1.0),
+        ("kTypeArgon2id", 2.0),
+        ("EVP_PKEY_ED25519", 1087.0),
+        ("EVP_PKEY_ED448", 1088.0),
+        ("EVP_PKEY_X25519", 1034.0),
+        ("EVP_PKEY_X448", 1035.0),
+        ("OPENSSL_EC_EXPLICIT_CURVE", 0.0),
+        ("OPENSSL_EC_NAMED_CURVE", 1.0),
+        ("RSA_PKCS1_PSS_PADDING", 6.0),
+        ("X509_CHECK_FLAG_ALWAYS_CHECK_SUBJECT", 1.0),
+        ("X509_CHECK_FLAG_NO_WILDCARDS", 2.0),
+        ("X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS", 4.0),
+        ("X509_CHECK_FLAG_MULTI_LABEL_WILDCARDS", 8.0),
+        ("X509_CHECK_FLAG_SINGLE_LABEL_SUBDOMAINS", 16.0),
+        ("X509_CHECK_FLAG_NEVER_CHECK_SUBJECT", 32.0),
     ] {
         scope.set_number(exports, name, value)?;
     }
@@ -97,11 +228,19 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_method(exports, "secureHeapUsed", 0, |scope, _call| Ok(scope.undefined()))?;
     scope.set_method(exports, "setEngine", 2, |scope, _call| Ok(scope.boolean(true)))?;
     scope.set_method(exports, "getOpenSSLSecLevelCrypto", 0, |scope, _call| Ok(scope.number(1.0)))?;
-    scope.set_method(exports, "isKeyAlgorithmAvailable", 1, |scope, _call| Ok(scope.boolean(false)))?;
+    scope.set_method(exports, "isKeyAlgorithmAvailable", 1, is_key_algorithm_available)?;
     scope.set_method(exports, "getHashes", 0, |scope, _call| string_array(scope, &HASH_NAMES))?;
-    scope.set_method(exports, "getCiphers", 0, |scope, _call| string_array(scope, &[]))?;
-    scope.set_method(exports, "getCurves", 0, |scope, _call| string_array(scope, &[]))?;
-    scope.set_method(exports, "getMacs", 0, |scope, _call| string_array(scope, &["hmac"]))?;
+    scope.set_method(exports, "getCiphers", 0, |scope, _call| string_array(scope, &cipher::CIPHER_NAMES))?;
+    scope.set_method(exports, "getCurves", 0, |scope, _call| string_array(scope, &CURVE_NAMES))?;
+    scope.set_method(exports, "getCipherInfo", 3, cipher::get_cipher_info)?;
+    scope.set_method(exports, "publicEncrypt", 10, |scope, call| sign::rsa_function(scope, call, sign::RsaDirection::PublicEncrypt))?;
+    scope.set_method(exports, "privateDecrypt", 10, |scope, call| sign::rsa_function(scope, call, sign::RsaDirection::PrivateDecrypt))?;
+    scope.set_method(exports, "privateEncrypt", 10, |scope, call| sign::rsa_function(scope, call, sign::RsaDirection::PrivateEncrypt))?;
+    scope.set_method(exports, "publicDecrypt", 10, |scope, call| sign::rsa_function(scope, call, sign::RsaDirection::PublicDecrypt))?;
+    scope.set_method(exports, "ECDHConvertKey", 3, jobs::ecdh_convert_key)?;
+    scope.set_method(exports, "getX509CertificateSnapshot", 1, x509::snapshot)?;
+    scope.set_method(exports, "parseX509Snapshot", 1, x509::parse_snapshot)?;
+    scope.set_method(exports, "getMacs", 0, |scope, _call| string_array(scope, &["hmac", "kmac128", "kmac256"]))?;
     scope.set_method(exports, "getCachedAliases", 0, |scope, _call| scope.new_object())?;
     scope.set_method(exports, "getCachedMacAliases", 0, |scope, _call| scope.new_object())?;
     scope.set_method(exports, "timingSafeEqual", 2, timing_safe_equal)?;
@@ -110,7 +249,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_method(exports, "secureBuffer", 1, secure_buffer)?;
     scope.set_method(exports, "createNativeKeyObjectClass", 1, create_native_key_object_class)?;
     scope.set_method(exports, "createCryptoKeyClass", 1, create_crypto_key_class)?;
-    scope.set_method(exports, "createX509CertificateClass", 1, create_x509_certificate_class)?;
+    scope.set_method(exports, "createX509CertificateClass", 1, x509::create_class)?;
     scope.set_method(exports, "getKeyObjectSlots", 1, get_key_object_slots)?;
     scope.set_method(exports, "isKeyObject", 1, |scope, call| {
         let value = call.arg(scope, 0);
@@ -123,7 +262,16 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
         let found = wrapped::<NativeCryptoKey>(scope, value)?.is_some();
         Ok(scope.boolean(found))
     })?;
-    scope.set_method(exports, "isX509Certificate", 1, |scope, _call| Ok(scope.boolean(false)))?;
+    scope.set_method(exports, "isX509Certificate", 1, x509::is_certificate)?;
+    scope.set_method(exports, "getBundledRootCertificates", 0, |scope, _call| system_certificates(scope))?;
+    scope.set_method(exports, "getSystemCACertificates", 0, |scope, _call| system_certificates(scope))?;
+    scope.set_method(exports, "getExtraCACertificates", 0, |scope, _call| extra_certificates(scope))?;
+    scope.set_method(exports, "getUserRootCertificates", 0, |scope, _call| string_array(scope, &[]))?;
+    scope.set_method(exports, "resetRootCertStore", 0, |scope, _call| Ok(scope.undefined()))?;
+    scope.set_method(exports, "startLoadingCertificatesOffThread", 0, |scope, _call| Ok(scope.undefined()))?;
+    scope.set_method(exports, "getSSLCiphers", 0, |scope, _call| string_array(scope, &TLS_CIPHERS))?;
+    scope.set_method(exports, "getCertificateCompressionAlgorithms", 0, |scope, _call| string_array(scope, &[]))?;
+    crate::tls::secure_context::register(scope, exports)?;
 
     let hash = scope.new_class(
         ClassSpec::new("Hash", 4, native_fn(hash_construct))
@@ -138,16 +286,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
             .with_member(MemberSpec::method("digest", native_fn(hash_digest))),
     )?;
     scope.set_named(exports, "Hmac", hmac)?;
-    let key_handle = scope.new_class(
-        ClassSpec::new("KeyObjectHandle", 0, native_fn(key_handle_construct))
-            .with_member(MemberSpec::method("init", native_fn(key_handle_init)))
-            .with_member(MemberSpec::method("getSymmetricKeySize", native_fn(key_handle_size)))
-            .with_member(MemberSpec::method("getKeyType", native_fn(key_handle_type)))
-            .with_member(MemberSpec::method("export", native_fn(key_handle_export)))
-            .with_member(MemberSpec::method("exportJwk", native_fn(key_handle_export_jwk)))
-            .with_member(MemberSpec::method("equals", native_fn(key_handle_equals))),
-    )?;
-    scope.set_named(exports, "KeyObjectHandle", key_handle)?;
+    register_classes(scope, exports)?;
     let random_job = scope.new_class(
         ClassSpec::new("RandomBytesJob", 4, native_fn(random_job_construct))
             .with_member(MemberSpec::method("run", native_fn(job_run))),
@@ -158,12 +297,154 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
             .with_member(MemberSpec::method("run", native_fn(job_run))),
     )?;
     scope.set_named(exports, "PBKDF2Job", pbkdf2_job)?;
-    for name in ["RandomPrimeJob", "CheckPrimeJob", "SecretKeyGenJob"] {
-        let class = scope.new_class(ClassSpec::new(
-            name,
-            0,
-            native_fn(move |_scope, _call| Err(errors::method_not_implemented(name))),
-        ))?;
+    let native_jobs: [(&str, JobBuilder); 24] = [
+        ("SignJob", jobs::sign_job),
+        ("HKDFJob", jobs::hkdf_job),
+        ("ScryptJob", jobs::scrypt_job),
+        ("HashJob", hash_jobs::hash_job),
+        ("KmacJob", hash_jobs::kmac_job),
+        ("TurboShakeJob", hash_jobs::turboshake_job),
+        ("KangarooTwelveJob", hash_jobs::kangaroo_twelve_job),
+        ("Argon2Job", argon2_job::argon2_job),
+        ("HmacJob", jobs::hmac_job),
+        ("AESCipherJob", jobs::aes_cipher_job),
+        ("ChaCha20Poly1305CipherJob", jobs::chacha_cipher_job),
+        ("RSACipherJob", jobs::rsa_cipher_job),
+        ("RsaKeyPairGenJob", jobs::rsa_pair_job),
+        ("EcKeyPairGenJob", jobs::ec_pair_job),
+        ("NamedKeyPairGenJob", jobs::named_pair_job),
+        ("SecretKeyGenJob", jobs::secret_key_job),
+        ("DHBitsJob", jobs::dh_bits_job),
+        ("RandomPrimeJob", jobs::random_prime_job),
+        ("CheckPrimeJob", jobs::check_prime_job),
+        ("NidKeyPairGenJob", unsupported_job),
+        ("DhKeyPairGenJob", jobs::dh_pair_job),
+        ("DsaKeyPairGenJob", jobs::dsa_pair_job),
+        ("KEMEncapsulateJob", jobs::kem_encapsulate_job),
+        ("KEMDecapsulateJob", jobs::kem_decapsulate_job),
+    ];
+    for (name, build) in native_jobs {
+        let class = scope.new_class(
+            ClassSpec::new(name, 0, native_fn(move |scope, call| native_job_construct(scope, call, build)))
+                .with_member(MemberSpec::method("run", native_fn(job_run))),
+        )?;
+        scope.set_named(exports, name, class)?;
+    }
+    Ok(())
+}
+
+/// The curves of `crypto.getCurves()`.
+const CURVE_NAMES: [&str; 3] = ["prime256v1", "secp384r1", "secp521r1"];
+
+/// The constructor half of a native job: it reads the arguments and returns
+/// the work.
+type JobBuilder = fn(&mut dyn Scope, &CallInfo<'_>) -> JsResult<jobs::NativeWork>;
+
+fn unsupported_job(_scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<jobs::NativeWork> {
+    Err(errors::method_not_implemented("this key type"))
+}
+
+fn native_job_construct(scope: &mut dyn Scope, call: &CallInfo<'_>, build: JobBuilder) -> JsResult<Value> {
+    let mode = call.arg(scope, 0);
+    let mode = scope.to_number(mode)?;
+    let work = build(scope, call)?;
+    scope.wrap(call.this, Rc::new(JobState { mode, work: RefCell::new(Some(JobWork::Native(work))) }))?;
+    Ok(call.this)
+}
+
+/// Defines the classes of keys, ciphers, signatures and Diffie-Hellman.
+fn register_classes(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
+    type Method = fn(&mut dyn Scope, &CallInfo<'_>) -> JsResult<Value>;
+    let key_methods: [(&str, Method); 15] = [
+        ("init", keys::init),
+        ("getSymmetricKeySize", keys::symmetric_key_size),
+        ("getKeyType", keys::key_type),
+        ("getAsymmetricKeyType", keys::asymmetric_key_type),
+        ("keyDetail", keys::key_detail),
+        ("export", keys::export),
+        ("exportJwk", keys::export_jwk),
+        ("equals", keys::equals),
+        ("rawPublicKey", keys::raw_public_key),
+        ("rawPrivateKey", keys::raw_private_key),
+        ("rawSeed", keys::raw_seed),
+        ("exportECPublicRaw", keys::export_ec_public_raw),
+        ("exportECPrivateRaw", keys::export_ec_private_raw),
+        ("exportECPrivatePkcs8", keys::export_ec_private_pkcs8),
+        ("checkEcKeyData", keys::check_ec_key_data),
+    ];
+    let mut spec = ClassSpec::new("KeyObjectHandle", 0, native_fn(keys::construct));
+    for (name, method) in key_methods {
+        spec = spec.with_member(MemberSpec::method(name, native_fn(method)));
+    }
+    let key_handle = scope.new_class(spec)?;
+    keys::remember_class(scope, key_handle)?;
+    scope.set_named(exports, "KeyObjectHandle", key_handle)?;
+
+    type ClassEntry<'a> = (&'a str, u32, Method, &'a [(&'a str, Method)]);
+    let classes: [ClassEntry<'_>; 6] = [
+        (
+            "CipherBase",
+            5,
+            cipher::construct,
+            &[
+                ("update", cipher::update),
+                ("final", cipher::finish),
+                ("setAutoPadding", cipher::set_auto_padding),
+                ("getAuthTag", cipher::get_auth_tag),
+                ("setAuthTag", cipher::set_auth_tag),
+                ("setAAD", cipher::set_aad),
+            ],
+        ),
+        ("Sign", 0, sign::construct, &[("init", sign::init), ("update", sign::update), ("sign", sign::sign_final)]),
+        ("Verify", 0, sign::construct, &[("init", sign::init), ("update", sign::update), ("verify", sign::verify_final)]),
+        (
+            "DiffieHellman",
+            2,
+            jobs::dh_construct,
+            &[
+                ("generateKeys", jobs::dh_generate_keys),
+                ("computeSecret", jobs::dh_compute_secret),
+                ("getPrime", |scope, call| jobs::dh_get(scope, call, 0)),
+                ("getGenerator", |scope, call| jobs::dh_get(scope, call, 1)),
+                ("getPublicKey", |scope, call| jobs::dh_get(scope, call, 2)),
+                ("getPrivateKey", |scope, call| jobs::dh_get(scope, call, 3)),
+                ("setPublicKey", |scope, call| jobs::dh_set(scope, call, false)),
+                ("setPrivateKey", |scope, call| jobs::dh_set(scope, call, true)),
+            ],
+        ),
+        (
+            "DiffieHellmanGroup",
+            1,
+            jobs::dh_group_construct,
+            &[
+                ("generateKeys", jobs::dh_generate_keys),
+                ("computeSecret", jobs::dh_compute_secret),
+                ("getPrime", |scope, call| jobs::dh_get(scope, call, 0)),
+                ("getGenerator", |scope, call| jobs::dh_get(scope, call, 1)),
+                ("getPublicKey", |scope, call| jobs::dh_get(scope, call, 2)),
+                ("getPrivateKey", |scope, call| jobs::dh_get(scope, call, 3)),
+            ],
+        ),
+        (
+            "ECDH",
+            1,
+            jobs::ecdh_construct,
+            &[
+                ("generateKeys", jobs::ecdh_generate_keys),
+                ("computeSecret", jobs::ecdh_compute_secret),
+                ("getPublicKey", jobs::ecdh_get_public_key),
+                ("getPrivateKey", jobs::ecdh_get_private_key),
+                ("setPublicKey", jobs::ecdh_set_public_key),
+                ("setPrivateKey", jobs::ecdh_set_private_key),
+            ],
+        ),
+    ];
+    for (name, length, constructor, methods) in classes {
+        let mut spec = ClassSpec::new(name, length, native_fn(constructor));
+        for (method_name, method) in methods {
+            spec = spec.with_member(MemberSpec::method(*method_name, native_fn(*method)));
+        }
+        let class = scope.new_class(spec)?;
         scope.set_named(exports, name, class)?;
     }
     Ok(())
@@ -207,6 +488,7 @@ pub(crate) enum Digest {
     Sha512(sha2::Sha512),
     Sha512_224(sha2::Sha512_224),
     Sha512_256(sha2::Sha512_256),
+    Keccak(keccak::KeccakHash),
 }
 
 impl Digest {
@@ -233,8 +515,47 @@ impl Digest {
             "sha512" => Digest::Sha512(sha2::Sha512::new()),
             "sha512-224" => Digest::Sha512_224(sha2::Sha512_224::new()),
             "sha512-256" => Digest::Sha512_256(sha2::Sha512_256::new()),
-            _ => return None,
+            other => Digest::Keccak(keccak::KeccakHash::new(keccak::Kind::parse(other)?)),
         })
+    }
+
+    /// The digest of `name` as cSHAKE when a function name or a customization
+    /// string is given; any other digest ignores both.
+    pub(crate) fn new_customized(name: &str, function_name: &[u8], customization: &[u8]) -> Option<Digest> {
+        let digest = Digest::new(name)?;
+        Some(match digest {
+            Digest::Keccak(hash) => {
+                Digest::Keccak(keccak::KeccakHash::new_customized(hash.kind(), function_name, customization))
+            }
+            other => other,
+        })
+    }
+
+    /// Whether the length of the output is free, as with SHAKE.
+    pub(crate) fn is_xof(&self) -> bool {
+        matches!(self, Digest::Keccak(hash) if hash.kind().is_xof())
+    }
+
+    /// The size of the output in bytes when no length is requested.
+    pub(crate) fn output_size(&self) -> usize {
+        match self {
+            Digest::Md5(_) => 16,
+            Digest::Sha1(_) => 20,
+            Digest::Sha224(_) | Digest::Sha512_224(_) => 28,
+            Digest::Sha256(_) | Digest::Sha512_256(_) => 32,
+            Digest::Sha384(_) => 48,
+            Digest::Sha512(_) => 64,
+            Digest::Keccak(hash) => hash.kind().output_size(),
+        }
+    }
+
+    /// The output of `length` bytes of a digest of the Keccak family; `None`
+    /// for any other digest or when the memory for the output is not available.
+    fn finish_keccak(self, length: usize) -> Option<Vec<u8>> {
+        match self {
+            Digest::Keccak(hash) => hash.finish(length),
+            _ => None,
+        }
     }
 
     pub(crate) fn update(&mut self, data: &[u8]) {
@@ -247,6 +568,7 @@ impl Digest {
             Digest::Sha512(state) => state.update(data),
             Digest::Sha512_224(state) => state.update(data),
             Digest::Sha512_256(state) => state.update(data),
+            Digest::Keccak(state) => state.update(data),
         }
     }
 
@@ -260,6 +582,10 @@ impl Digest {
             Digest::Sha512(state) => state.finalize().to_vec(),
             Digest::Sha512_224(state) => state.finalize().to_vec(),
             Digest::Sha512_256(state) => state.finalize().to_vec(),
+            Digest::Keccak(state) => {
+                let size = state.kind().output_size();
+                state.finish(size).unwrap_or_default()
+            }
         }
     }
 
@@ -267,6 +593,7 @@ impl Digest {
     pub(crate) fn block_size(&self) -> usize {
         match self {
             Digest::Md5(_) | Digest::Sha1(_) | Digest::Sha224(_) | Digest::Sha256(_) => 64,
+            Digest::Keccak(hash) => hash.kind().rate(),
             _ => 128,
         }
     }
@@ -282,6 +609,7 @@ impl Digest {
             Digest::Sha512(_) => Digest::Sha512(sha2::Sha512::new()),
             Digest::Sha512_224(_) => Digest::Sha512_224(sha2::Sha512_224::new()),
             Digest::Sha512_256(_) => Digest::Sha512_256(sha2::Sha512_256::new()),
+            Digest::Keccak(hash) => Digest::Keccak(keccak::KeccakHash::new(hash.kind())),
         }
     }
 }
@@ -424,19 +752,28 @@ fn hash_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
     let source = call.arg(scope, 0);
     let length_value = call.arg(scope, 1);
     let length = match scope.kind(length_value) {
-        ValueKind::Number => Some(scope.to_number(length_value)? as usize),
+        ValueKind::Number => Some(num_traits::AsPrimitive::<usize>::as_(scope.to_number(length_value)?)),
         _ => None,
     };
     let running = if let Some(other) = wrapped::<HashState>(scope, source)? {
         match &*other.running.borrow() {
-            Running::Hash(digest, own_length) => Running::Hash(digest.clone(), length.or(*own_length)),
+            Running::Hash(digest, own_length) => {
+                let length = if matches!(digest, Digest::Keccak(_)) { length } else { length.or(*own_length) };
+                check_output_length(digest, length)?;
+                Running::Hash(digest.clone(), length)
+            }
             _ => return Err(errors::invalid_state("the hash to copy is finished")),
         }
     } else {
         let name = scope.to_rust_string(source)?;
-        let Some(digest) = Digest::new(&name) else {
-            return Err(errors::node_error(ErrorKind::Error, "ERR_OSSL_EVP_UNSUPPORTED", "Digest method not supported"));
+        let function_name = call.arg(scope, 4);
+        let function_name = hash_jobs::optional_bytes(scope, function_name)?;
+        let customization = call.arg(scope, 5);
+        let customization = hash_jobs::optional_bytes(scope, customization)?;
+        let Some(digest) = Digest::new_customized(&name, &function_name, &customization) else {
+            return Err(nurt_js::Thrown::Error(nurt_js::ErrorSpec::new(ErrorKind::Error, "Digest method not supported")));
         };
+        check_output_length(&digest, length)?;
         Running::Hash(digest, length)
     };
     scope.wrap(call.this, Rc::new(HashState { running: RefCell::new(running) }))?;
@@ -448,9 +785,61 @@ fn hmac_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
     Ok(call.this)
 }
 
+/// Rejects an output length that a fixed-size digest of the Keccak family
+/// cannot give; the other digests keep their way of truncating the output.
+fn check_output_length(digest: &Digest, length: Option<usize>) -> JsResult<()> {
+    let fixed = matches!(digest, Digest::Keccak(_)) && !digest.is_xof();
+    if fixed && length.is_some_and(|length| length != digest.output_size()) {
+        return Err(errors::node_error(
+            ErrorKind::Error,
+            "ERR_OSSL_EVP_NOT_XOF_OR_INVALID_LENGTH",
+            "error:030000B2:digital envelope routines::not XOF or invalid length",
+        ));
+    }
+    Ok(())
+}
+
+fn allocation_failed() -> nurt_js::Thrown {
+    errors::node_error(ErrorKind::RangeError, "ERR_MEMORY_ALLOCATION_FAILED", "Array buffer allocation failed")
+}
+
+/// The output of a digest: a digest of the Keccak family gives `length` bytes
+/// or its own size, any other digest is cut to `length` when that is shorter.
+fn finish_digest(digest: Digest, length: Option<usize>) -> JsResult<Vec<u8>> {
+    if matches!(digest, Digest::Keccak(_)) {
+        let size = length.unwrap_or_else(|| digest.output_size());
+        return digest.finish_keccak(size).ok_or_else(allocation_failed);
+    }
+    let mut bytes = digest.finish();
+    if let Some(length) = length.filter(|length| *length < bytes.len()) {
+        bytes.truncate(length);
+    }
+    Ok(bytes)
+}
+
+/// `isKeyAlgorithmAvailable(name)`: the asymmetric key types of `crypto.subtle`
+/// that the binding implements beyond RSA and EC.
+fn is_key_algorithm_available(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let name = call.arg(scope, 0);
+    let name = scope.to_rust_string(name)?;
+    Ok(scope.boolean(matches!(
+        name.as_str(),
+        "Ed25519"
+            | "X25519"
+            | "Ed448"
+            | "X448"
+            | "ML-DSA-44"
+            | "ML-DSA-65"
+            | "ML-DSA-87"
+            | "ML-KEM-512"
+            | "ML-KEM-768"
+            | "ML-KEM-1024"
+    )))
+}
+
 fn key_bytes(scope: &mut dyn Scope, key: Value) -> JsResult<Vec<u8>> {
     if let Some(handle) = wrapped::<KeyHandle>(scope, key)? {
-        return Ok(handle.data.borrow().bytes.clone());
+        return Ok(handle.data.borrow().secret_bytes().to_vec());
     }
     let undefined = scope.undefined();
     data_bytes(scope, key, undefined)
@@ -465,6 +854,12 @@ fn hmac_init(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let Some(digest) = Digest::new(&name) else {
         return Err(invalid_digest(&name));
     };
+    if digest.is_xof() {
+        return Err(nurt_js::Thrown::Error(nurt_js::ErrorSpec::new(
+            ErrorKind::Error,
+            "error:00000000:lib(0)::reason(0)",
+        )));
+    }
     let key = call.arg(scope, 1);
     let key = key_bytes(scope, key)?;
     *state.running.borrow_mut() = Running::Hmac(Hmac::new(digest, &key));
@@ -498,13 +893,7 @@ fn hash_digest(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     };
     let running = std::mem::replace(&mut *state.running.borrow_mut(), Running::Empty);
     let bytes = match running {
-        Running::Hash(digest, length) => {
-            let mut bytes = digest.finish();
-            if let Some(length) = length.filter(|length| *length < bytes.len()) {
-                bytes.truncate(length);
-            }
-            bytes
-        }
+        Running::Hash(digest, length) => finish_digest(digest, length)?,
         Running::Hmac(mac) => mac.finish(),
         Running::Empty => Vec::new(),
     };
@@ -515,19 +904,33 @@ fn hash_digest(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 fn one_shot_digest(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let name = call.arg(scope, 0);
     let name = scope.to_rust_string(name)?;
-    let Some(mut digest) = Digest::new(&name) else {
-        return Err(errors::node_error(ErrorKind::Error, "ERR_OSSL_EVP_UNSUPPORTED", "Digest method not supported"));
+    let function_name = call.arg(scope, 7);
+    let function_name = hash_jobs::optional_bytes(scope, function_name)?;
+    let customization = call.arg(scope, 8);
+    let customization = hash_jobs::optional_bytes(scope, customization)?;
+    let Some(mut digest) = Digest::new_customized(&name, &function_name, &customization) else {
+        return Err(nurt_js::Thrown::Error(nurt_js::ErrorSpec::new(
+            ErrorKind::Error,
+            format!("Digest method {name} is not supported"),
+        )));
     };
+    let length = call.arg(scope, 6);
+    let length = match scope.kind(length) {
+        ValueKind::Number => Some(num_traits::AsPrimitive::<usize>::as_(scope.to_number(length)?)),
+        _ => None,
+    };
+    if check_output_length(&digest, length).is_err() {
+        let length = length.unwrap_or_default();
+        return Err(nurt_js::Thrown::Error(nurt_js::ErrorSpec::new(
+            ErrorKind::Error,
+            format!("Output length {length} is invalid for {name}, which does not support XOF"),
+        )));
+    }
     let input = call.arg(scope, 3);
     let undefined = scope.undefined();
     let bytes = data_bytes(scope, input, undefined)?;
     digest.update(&bytes);
-    let mut result = digest.finish();
-    let length = call.arg(scope, 6);
-    if matches!(scope.kind(length), ValueKind::Number) {
-        let length = scope.to_number(length)? as usize;
-        result.truncate(length);
-    }
+    let result = finish_digest(digest, length)?;
     let encoding = call.arg(scope, 4);
     output(scope, result, encoding)
 }
@@ -560,7 +963,9 @@ fn fill_random(scope: &mut dyn Scope, target: Value, offset: usize, length: Opti
     let found = scope.with_bytes(target, &mut |bytes: &mut [u8]| {
         let start = offset.min(bytes.len());
         let end = length.map_or(bytes.len(), |length| start.saturating_add(length).min(bytes.len()));
-        failed = getrandom::fill(&mut bytes[start..end]).is_err();
+        if let Some(window) = bytes.get_mut(start..end) {
+            failed = getrandom::fill(window).is_err();
+        }
     });
     if !found {
         return Err(errors::invalid_arg_type(scope, "buf", &["ArrayBuffer", "ArrayBufferView"], target));
@@ -573,7 +978,7 @@ fn fill_random(scope: &mut dyn Scope, target: Value, offset: usize, length: Opti
 
 fn optional_index(scope: &mut dyn Scope, value: Value) -> JsResult<Option<usize>> {
     match scope.kind(value) {
-        ValueKind::Number => Ok(Some(scope.to_number(value)?.max(0.0) as usize)),
+        ValueKind::Number => Ok(Some(num_traits::AsPrimitive::<usize>::as_(scope.to_number(value)?.max(0.0)))),
         _ => Ok(None),
     }
 }
@@ -600,6 +1005,7 @@ fn secure_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> 
 enum JobWork {
     Random { target: Persistent, offset: usize, size: usize },
     Pbkdf2 { digest: Digest, password: Vec<u8>, salt: Vec<u8>, iterations: u32, length: usize },
+    Native(jobs::NativeWork),
 }
 
 struct JobState {
@@ -629,13 +1035,13 @@ fn pbkdf2_job_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<
     let mode = scope.to_number(mode)?;
     let undefined = scope.undefined();
     let password = call.arg(scope, 1);
-    let password = data_bytes(scope, password, undefined)?;
+    let password = key_bytes(scope, password)?;
     let salt = call.arg(scope, 2);
     let salt = data_bytes(scope, salt, undefined)?;
     let iterations = call.arg(scope, 3);
-    let iterations = scope.to_number(iterations)?.max(1.0) as u32;
+    let iterations = num_traits::AsPrimitive::<u32>::as_(scope.to_number(iterations)?.max(1.0));
     let length = call.arg(scope, 4);
-    let length = scope.to_number(length)?.max(0.0) as usize;
+    let length = num_traits::AsPrimitive::<usize>::as_(scope.to_number(length)?.max(0.0));
     let name = call.arg(scope, 5);
     let name = scope.to_rust_string(name)?;
     let Some(digest) = Digest::new(&name) else {
@@ -669,12 +1075,43 @@ fn perform(scope: &mut dyn Scope, work: JobWork) -> JsResult<(Value, Value)> {
                 }
             }
         }
+        JobWork::Pbkdf2 { digest, .. } if digest.is_xof() => {
+            let error = scope.new_error(
+                &nurt_js::ErrorSpec::new(ErrorKind::Error, "PBKDF2 derivation failed")
+                    .with_code("ERR_OSSL_XOF_DIGESTS_NOT_ALLOWED"),
+            )?;
+            Ok((error, undefined))
+        }
         JobWork::Pbkdf2 { digest, password, salt, iterations, length } => {
             let bytes = pbkdf2(&digest, &password, &salt, iterations, length);
             let result = scope.new_array_buffer_from_vec(bytes)?;
             Ok((undefined, result))
         }
+        JobWork::Native(work) => match work(scope) {
+            Ok(result) => Ok((undefined, result)),
+            Err(nurt_js::Thrown::Error(spec)) => {
+                let error = scope.new_error(&spec)?;
+                Ok((error, undefined))
+            }
+            Err(nurt_js::Thrown::Value(error)) => Ok((error, undefined)),
+            Err(other) => Err(other),
+        },
     }
+}
+
+/// The promise of a job of `crypto.subtle`: the result, or a rejection with an
+/// `OperationError` whose cause is the error of the job.
+fn web_crypto_promise(scope: &mut dyn Scope, error: Value, result: Value) -> JsResult<Value> {
+    if scope.kind(error) == ValueKind::Undefined {
+        return scope.promise_resolve(result);
+    }
+    let class = crate::bindings::builtins::per_context_export(scope, "DOMException")?;
+    let message = scope.string("The operation failed for an operation-specific reason")?;
+    let options = scope.new_object()?;
+    scope.set_string(options, "name", "OperationError")?;
+    scope.set_named(options, "cause", error)?;
+    let exception = scope.construct(class, &[message, options])?;
+    scope.promise_reject(exception)
 }
 
 fn job_run(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
@@ -687,6 +1124,10 @@ fn job_run(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     if state.mode == JOB_SYNC {
         let (error, result) = perform(scope, work)?;
         return scope.new_array_from(&[error, result]);
+    }
+    if state.mode == JOB_WEB_CRYPTO {
+        let (error, result) = perform(scope, work)?;
+        return web_crypto_promise(scope, error, result);
     }
     let job = scope.persist(call.this, 1)?;
     let pending = RefCell::new(Some(work));
@@ -706,84 +1147,6 @@ fn job_run(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         Ok(scope.undefined())
     }))?;
     Ok(scope.undefined())
-}
-
-/// The key behind a `KeyObjectHandle`.
-#[derive(Default)]
-struct KeyData {
-    kind: f64,
-    bytes: Vec<u8>,
-}
-
-struct KeyHandle {
-    data: RefCell<KeyData>,
-}
-
-fn key_handle_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
-    scope.wrap(call.this, Rc::new(KeyHandle { data: RefCell::new(KeyData::default()) }))?;
-    Ok(call.this)
-}
-
-fn this_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Rc<KeyHandle>> {
-    wrapped::<KeyHandle>(scope, call.this)?.ok_or_else(|| errors::invalid_this("KeyObjectHandle"))
-}
-
-fn key_handle_init(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
-    let handle = this_key(scope, call)?;
-    let kind = call.arg(scope, 0);
-    let kind = scope.to_number(kind)?;
-    if kind != KEY_TYPE_SECRET {
-        return Err(errors::method_not_implemented("KeyObjectHandle.init for asymmetric keys"));
-    }
-    let data = call.arg(scope, 1);
-    let undefined = scope.undefined();
-    let bytes = data_bytes(scope, data, undefined)?;
-    *handle.data.borrow_mut() = KeyData { kind, bytes };
-    Ok(scope.undefined())
-}
-
-fn key_handle_size(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
-    let handle = this_key(scope, call)?;
-    let size = handle.data.borrow().bytes.len();
-    Ok(scope.number(size as f64))
-}
-
-fn key_handle_type(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
-    let handle = this_key(scope, call)?;
-    let kind = handle.data.borrow().kind;
-    Ok(scope.number(kind))
-}
-
-fn key_handle_export(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
-    let handle = this_key(scope, call)?;
-    let bytes = handle.data.borrow().bytes.clone();
-    codec::make_buffer(scope, bytes)
-}
-
-fn key_handle_export_jwk(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
-    let handle = this_key(scope, call)?;
-    let target = call.arg(scope, 0);
-    let target = if matches!(scope.kind(target), ValueKind::Object) { target } else { scope.new_object()? };
-    let encoded = codec::base64_encode(&handle.data.borrow().bytes, true);
-    scope.set_string(target, "kty", "oct")?;
-    scope.set_string(target, "k", &encoded)?;
-    Ok(target)
-}
-
-fn key_handle_equals(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
-    let handle = this_key(scope, call)?;
-    let other = call.arg(scope, 0);
-    let equal = match wrapped::<KeyHandle>(scope, other)? {
-        Some(other) => {
-            let a = handle.data.borrow();
-            let b = other.data.borrow();
-            a.kind == b.kind
-                && a.bytes.len() == b.bytes.len()
-                && a.bytes.iter().zip(&b.bytes).fold(0_u8, |acc, (x, y)| acc | (x ^ y)) == 0
-        }
-        None => false,
-    };
-    Ok(scope.boolean(equal))
 }
 
 /// The handle behind an object of the `NativeKeyObject` class.
@@ -847,7 +1210,10 @@ fn create_crypto_key_class(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
     ))?;
     let callback = call.arg(scope, 0);
     let undefined = scope.undefined();
-    scope.call(callback, undefined, &[class])
+    let result = scope.call(callback, undefined, &[class])?;
+    let internal = scope.get(result, PropertyKey::Index(1))?;
+    jobs::remember_crypto_key_class(scope, internal)?;
+    Ok(result)
 }
 
 fn get_crypto_key_slots(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
@@ -877,17 +1243,6 @@ fn get_crypto_key_slots(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<
         get(5).unwrap_or(undefined),
     ];
     scope.new_array_from(&ordered)
-}
-
-fn create_x509_certificate_class(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
-    let class = scope.new_class(ClassSpec::new(
-        "NativeX509Certificate",
-        0,
-        native_fn(|_scope, _call| Err(errors::method_not_implemented("X509Certificate"))),
-    ))?;
-    let callback = call.arg(scope, 0);
-    let undefined = scope.undefined();
-    scope.call(callback, undefined, &[class])
 }
 
 #[cfg(test)]
@@ -921,6 +1276,80 @@ mod tests {
         assert_eq!(
             hex(&mac.finish()),
             "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
+        );
+    }
+
+    #[test]
+    fn sha3_and_shake_digests_accept_the_names_of_openssl() {
+        for name in ["sha3-256", "SHA3-256", "RSA-SHA3-256"] {
+            let mut digest = Digest::new(name).unwrap();
+            digest.update(b"abc");
+            assert_eq!(
+                hex(&digest.finish()),
+                "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532"
+            );
+        }
+        assert!(Digest::new("sha3_256").is_none());
+        assert!(Digest::new("sha3-128").is_none());
+        let shake = Digest::new("SHAKE128").unwrap();
+        assert!(shake.is_xof());
+        assert_eq!(shake.output_size(), 16);
+        assert_eq!(Digest::new("shake256").unwrap().output_size(), 32);
+        assert!(!Digest::new("sha3-512").unwrap().is_xof());
+    }
+
+    #[test]
+    fn xof_output_has_the_requested_length() {
+        let mut digest = Digest::new("shake128").unwrap();
+        digest.update(b"abc");
+        assert_eq!(hex(&finish_digest(digest.clone(), Some(5)).unwrap()), "5881092dd8");
+        assert_eq!(hex(&finish_digest(digest.clone(), None).unwrap()), "5881092dd818bf5cf8a3ddb793fbcba7");
+        assert!(finish_digest(digest, Some(0)).unwrap().is_empty());
+        let fixed = Digest::new("sha3-256").unwrap();
+        assert!(check_output_length(&fixed, Some(32)).is_ok());
+        assert!(check_output_length(&fixed, Some(31)).is_err());
+        assert!(check_output_length(&Digest::new("sha256").unwrap(), Some(10)).is_ok());
+    }
+
+    #[test]
+    fn customized_shake_follows_sp_800_185() {
+        let mut digest = Digest::new_customized("shake128", b"", b"Email Signature").unwrap();
+        digest.update(&[0, 1, 2, 3]);
+        assert_eq!(
+            hex(&finish_digest(digest, Some(32)).unwrap()),
+            "c1c36925b6409a04f1b504fcbca9d82b4017277cb5ed2b2065fc1d3814d5aaf5"
+        );
+        let mut plain = Digest::new_customized("cshake128", b"", b"").unwrap();
+        plain.update(b"abc");
+        assert_eq!(hex(&finish_digest(plain, Some(32)).unwrap()), "5881092dd818bf5cf8a3ddb793fbcba74097d5c526a6d35f97b83351940f2cc8");
+    }
+
+    #[test]
+    fn hmac_over_sha3_uses_the_rate_as_the_block() {
+        let key: Vec<u8> = (0..32).collect();
+        let mut mac = Hmac::new(Digest::new("sha3-256").unwrap(), &key);
+        mac.update(b"Sample message for keylen<blocklen");
+        assert_eq!(
+            hex(&mac.finish()),
+            "4fe8e202c4f058e8dddc23d8c34e467343e23555e24fc2f025d598f558f67205"
+        );
+        let mut long = Hmac::new(Digest::new("sha3-512").unwrap(), b"Jefe");
+        long.update(b"what do ya want for nothing?");
+        assert_eq!(
+            hex(&long.finish()),
+            "5a4bfeab6166427c7a3647b747292b8384537cdb89afb3bf5665e4c5e709350b287baec921fd7ca0ee7a0c31d022a95e1fc92ba9d77df883960275beb4e62024"
+        );
+        assert_eq!(Digest::new("sha3-224").unwrap().block_size(), 144);
+        assert_eq!(Digest::new("sha3-384").unwrap().block_size(), 104);
+    }
+
+    #[test]
+    fn pbkdf2_and_hkdf_accept_sha3() {
+        let digest = Digest::new("sha3-256").unwrap();
+        assert_eq!(hex(&pbkdf2(&digest, b"p", b"s", 2, 20)), "d15fbbb4c04a81cc42cfafd1091fe153926d900b");
+        assert_eq!(
+            hex(&jobs::hkdf("sha3-256", b"k", b"s", b"i", 20).unwrap()),
+            "75b84d244b91bf9d0b898bcc2488ac7107496a90"
         );
     }
 

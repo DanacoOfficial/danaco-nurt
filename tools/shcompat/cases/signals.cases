@@ -1,0 +1,80 @@
+=== sg_term_simple_command
+sh -c 'kill -TERM $$'
+echo "rc=$?"
+=== sg_term_subshell
+( kill -TERM $BASHPID )
+echo "rc=$?"
+=== sg_term_pipeline
+true | sh -c 'kill -TERM $$'
+echo "rc=$?"
+=== sg_term_quoted_arguments
+sh -c "kill -TERM \$\$"
+echo "rc=$?"
+=== sg_trapped_usr1_subshell
+trap 'echo parent' USR1
+( kill -USR1 $BASHPID )
+echo "rc=$?"
+=== sg_trapped_usr1_simple
+trap 'echo parent' USR1
+sh -c 'kill -USR1 $$'
+echo "rc=$?"
+=== sg_trapped_hup_simple
+trap : HUP
+sh -c 'kill -HUP $$'
+echo "rc=$?"
+=== sg_int_is_silent
+sh -c 'kill -INT $$'
+echo "rc=$?"
+=== sg_pipe_is_silent
+sh -c 'kill -PIPE $$'
+echo "rc=$?"
+=== sg_ignored_signal_survives
+trap '' USR2
+sh -c 'kill -USR2 $$; echo alive'
+echo "rc=$?"
+=== sg_exit_status_of_signal_kill
+{ sh -c 'kill -KILL $$'; } 2>/dev/null
+echo "rc=$?"
+{ sh -c 'kill -USR1 $$'; } 2>/dev/null
+echo "rc=$?"
+{ sh -c 'kill -HUP $$'; } 2>/dev/null
+echo "rc=$?"
+=== sg_trap_handler_runs_and_continues
+trap 'echo got_usr1' USR1
+kill -USR1 $$
+echo after
+trap 'echo got_term' TERM
+kill -TERM $$
+echo after_term
+=== sg_trap_exit_after_term_kill
+trap 'echo exit_trap' EXIT
+sh -c 'kill -TERM $$'
+echo main_continues
+=== sg_wait_status_after_kill
+sleep 5 &
+p=$!
+kill -TERM $p
+wait $p 2>/dev/null
+echo "rc=$?"
+sleep 5 &
+p=$!
+kill -KILL $p
+{ wait $p; } 2>/dev/null
+echo "rc=$?"
+=== sg_kill_builtin_forms
+sleep 5 &
+p=$!
+kill -s TERM $p
+wait $p 2>/dev/null; echo "rc=$?"
+sleep 5 &
+p=$!
+kill -TERM -- $p
+wait $p 2>/dev/null; echo "rc=$?"
+kill -0 $$; echo "rc=$?"
+kill -0 999999 2>&1; echo "rc=$?"
+kill -l | head -2 | wc -w
+kill -l 15
+kill -l TERM
+kill -L 2>&1 | head -1 | wc -w
+kill 2>&1 | head -1
+kill -SIGTERM 2>&1 | head -1

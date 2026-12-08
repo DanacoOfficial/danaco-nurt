@@ -6,7 +6,7 @@
 # Responsibility:   Script test_locate.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Search for the ``nurt`` executable and the ``libnurt`` library."""
@@ -19,7 +19,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import support  # noqa: F401  (puts the package on the import path)
+import binding_support as support  # noqa: F401  (puts the package on the import path)
 
 from nurt import NurtError
 from nurt._locate import (

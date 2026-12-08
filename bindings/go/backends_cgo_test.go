@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/backends_cgo_test.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //go:build nurt_cgo
@@ -110,6 +110,9 @@ func TestLibraryBackendRejectsACallWithoutRecordedCase(t *testing.T) {
 	c := newLibraryClient(t)
 	_, err := c.Run(context.Background(), Request{Program: `find "/srv/unrecorded"`})
 	wantStatus(t, err, StatusInternal)
+	if t.Failed() {
+		t.FailNow()
+	}
 }
 
 func TestLibraryBackendDeliversEvents(t *testing.T) {
@@ -163,6 +166,9 @@ func TestLibraryBackendRejectsUnknownVariant(t *testing.T) {
 	c := newLibraryClient(t)
 	_, err := c.Parse(context.Background(), stubParsedProgram, "x")
 	wantStatus(t, err, StatusArg)
+	if t.Failed() {
+		t.FailNow()
+	}
 }
 
 func TestLibraryBackendHonoursCancelledContext(t *testing.T) {
@@ -171,6 +177,9 @@ func TestLibraryBackendHonoursCancelledContext(t *testing.T) {
 	cancel()
 	_, err := c.Run(ctx, Request{Program: stubReadProgram})
 	wantStatus(t, err, StatusCancelled)
+	if t.Failed() {
+		t.FailNow()
+	}
 }
 
 func TestLibraryBackendReleasesExecutions(t *testing.T) {

@@ -6,7 +6,7 @@
 // Responsibility:   Exported functions of the C interface, in the order of `nurt.h`.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Exported functions of the C interface, in the order of `nurt.h`.
@@ -125,8 +125,7 @@ unsafe fn single(
 ///
 /// # Safety
 ///
-/// `e` is null or a live engine handle; `arg` is null or a NUL-terminated
-/// string valid for the call.
+/// `e` is null or a live engine handle; `arg` is null or NUL-terminated and valid for the call.
 unsafe fn without_output(
     name: &'static str,
     e: *mut Engine,
@@ -579,8 +578,7 @@ pub unsafe extern "C" fn nurt_page(
 ///
 /// # Safety
 ///
-/// As for [`single`]; `arg` is null or a NUL-terminated string valid for the
-/// call.
+/// As for [`single`]; `arg` is null or a NUL-terminated string valid for the call.
 unsafe fn with_object(
     name: &'static str,
     e: *mut Engine,

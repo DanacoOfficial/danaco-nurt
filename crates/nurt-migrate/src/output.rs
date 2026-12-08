@@ -6,7 +6,7 @@
 // Responsibility:   Text of the `.nurt` file written by a migration.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text of the `.nurt` file written by a migration.
@@ -75,9 +75,9 @@ pub(crate) fn render(report: &MigrationReport, blocks: &[Block]) -> String {
     let summary = report.summary();
     let mut text = String::new();
     let script = report.script.replace(['\r', '\n'], " ");
-    let _ = writeln!(text, "# Source: {script} ({})", report.language);
+    writeln!(text, "# Source: {script} ({})", report.language).ok();
     text.push_str("# Statements run in order; the first error stops the script.\n");
-    let _ = writeln!(
+    writeln!(
         text,
         "# Statements: {}; translated: {}; with assumptions: {}; impossible: {}; errors: {}.",
         summary.statements,
@@ -85,19 +85,22 @@ pub(crate) fn render(report: &MigrationReport, blocks: &[Block]) -> String {
         summary.assumption,
         summary.impossible,
         summary.error,
-    );
+    )
+    .ok();
     if let Some(untranslated) = &report.untranslated {
-        let _ = writeln!(
+        writeln!(
             text,
             "# Untranslated statements: {untranslated}; each is described below with its problem."
-        );
+        )
+        .ok();
     }
     if let Some(base) = &report.base {
-        let _ = writeln!(
+        writeln!(
             text,
             "# Relative paths require the invocation parameter base: {}",
             json!(base)
-        );
+        )
+        .ok();
     }
     let mut previous_end = None;
     for block in blocks {

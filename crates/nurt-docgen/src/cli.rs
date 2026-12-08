@@ -6,7 +6,7 @@
 // Responsibility:   Command line tree of `nurt`, shell completions and manual pages of the subcommands.
 // Dependencies:     clap, clap_complete, nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command line tree of `nurt`, shell completions and manual pages of the subcommands.
@@ -86,7 +86,7 @@ impl Tree {
                     ),
                 ));
             }
-            if tree.subcommands[..at].iter().any(|s| s.name == sub.name) {
+            if tree.subcommands.iter().take(at).any(|s| s.name == sub.name) {
                 return Err(DocgenError::invalid(
                     input,
                     format!("subcommand {} is listed twice", sub.name),

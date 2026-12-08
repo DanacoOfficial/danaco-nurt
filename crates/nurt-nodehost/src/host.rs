@@ -6,7 +6,7 @@
 // Responsibility:   The host: runtime, environment, event loop, main script and the exit sequence.
 // Dependencies:     std, nurt_js, nurt_node_bindings, crate::options, crate::exit_code, crate::version
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The host of the node personality.
@@ -25,9 +25,9 @@ use nurt_js::{
     PromiseHook, PromiseState, RejectionEvent, Runtime, RuntimeOptions, Scope, ScopeExt,
     ScriptOptions, Termination, Thrown, Value, ValueKind, native_fn,
 };
-use nurt_node_bindings::bindings::async_wrap;
 use nurt_node_bindings::bindings::errors::ErrorCallbacks;
 use nurt_node_bindings::bindings::task_queue::{PromiseRejectEvent, TaskQueueHooks};
+use nurt_node_bindings::bindings::{async_wrap, builtins};
 use nurt_node_bindings::{
     Environment, EventLoop, HandleId, LoopConfig, LoopCore, MEMORY_PROBE_HOST_KEY, MemoryProbe,
     ProcessConfig, RunMode, RunOutcome, SignalCallback, TaskQueue, ThreadRole, internal_binding,
@@ -39,6 +39,8 @@ use crate::loaders::{self, LoaderState};
 use crate::options::{InputType, NodeOptions};
 use crate::signals;
 use crate::version;
+
+mod worker_host;
 
 const BOOTSTRAP_SOURCE: &str = include_str!("bootstrap.js");
 
@@ -82,12 +84,12 @@ enum Stop {
 pub(crate) fn write_stream(fd: i32, text: &str) {
     if fd == 2 {
         let mut stream = std::io::stderr().lock();
-        let _ = stream.write_all(text.as_bytes());
-        let _ = stream.flush();
+        stream.write_all(text.as_bytes()).ok();
+        stream.flush().ok();
     } else {
         let mut stream = std::io::stdout().lock();
-        let _ = stream.write_all(text.as_bytes());
-        let _ = stream.flush();
+        stream.write_all(text.as_bytes()).ok();
+        stream.flush().ok();
     }
 }
 
@@ -198,10 +200,11 @@ fn sync_library_hooks(scope: &mut dyn Scope, state: &Rc<HostState>) {
                     return;
                 };
                 let receiver = scope.undefined();
-                let _ = match extra {
+                match extra {
                     Some(parent) => scope.call(function, receiver, &[promise, parent]),
                     None => scope.call(function, receiver, &[promise]),
-                };
+                }
+                .ok();
             },
         ))
     } else {
@@ -235,7 +238,7 @@ fn enhanced_fatal_text(scope: &mut dyn Scope, error: Value) -> Option<String> {
     let callbacks = ErrorCallbacks::from_scope(scope)?;
     let receiver = scope.undefined();
     if let Some(before) = callbacks.enhance_stack_before(scope) {
-        let _ = scope.call(before, receiver, &[error]);
+        scope.call(before, receiver, &[error]).ok();
     }
     let after = callbacks.enhance_stack_after(scope)?;
     let value = scope.call(after, receiver, &[error]).ok()?;
@@ -280,17 +283,23 @@ pub(crate) fn report_uncaught(
         print_fatal(scope, state, error);
         return Err(env.request_exit(exit_code::UNCAUGHT_EXCEPTION));
     };
-    let verdict = scope
-        .get_named(internals, "fatal")
-        .and_then(|function| {
-            let origin_value = scope.string(origin)?;
-            scope.call(function, internals, &[error, origin_value])
-        })
-        .ok()
-        .and_then(|value| scope.as_number(value))
-        .unwrap_or(1.0) as i64;
+    let verdict = num_traits::AsPrimitive::<i64>::as_(
+        scope
+            .get_named(internals, "fatal")
+            .and_then(|function| {
+                let origin_value = scope.string(origin)?;
+                scope.call(function, internals, &[error, origin_value])
+            })
+            .ok()
+            .and_then(|value| scope.as_number(value))
+            .unwrap_or(1.0),
+    );
     if verdict == -1 {
         return Ok(());
+    }
+    if verdict == -4 {
+        // A worker thread reported the error to its parent; the thread ends.
+        return Err(env.request_exit(exit_code::UNCAUGHT_EXCEPTION));
     }
     if verdict == -2 {
         let failure = scope
@@ -320,7 +329,7 @@ fn install_host_object(scope: &mut dyn Scope, state: &Rc<HostState>) -> JsResult
     let host = scope.new_object()?;
     scope.set_method(host, "write", 2, |scope, call| {
         let (fd_value, text_value) = (call.arg(scope, 0), call.arg(scope, 1));
-        let fd = scope.as_number(fd_value).unwrap_or(1.0) as i32;
+        let fd = num_traits::AsPrimitive::<i32>::as_(scope.as_number(fd_value).unwrap_or(1.0));
         let text = scope.to_rust_string(text_value)?;
         write_stream(fd, &text);
         Ok(scope.undefined())
@@ -379,11 +388,22 @@ fn install_host_object(scope: &mut dyn Scope, state: &Rc<HostState>) -> JsResult
     scope.set_method(host, "signalUnwatch", 1, move |scope, call| {
         let id_value = call.arg(scope, 0);
         if let Some(raw) = scope.as_number(id_value) {
-            unwatch_state
-                .lp
-                .handle_close(HandleId::from_raw(raw as u64), None);
+            unwatch_state.lp.handle_close(
+                HandleId::from_raw(num_traits::AsPrimitive::<u64>::as_(raw)),
+                None,
+            );
         }
         Ok(scope.undefined())
+    })?;
+    // `startLibrary()` starts the library of Node when it has not run yet and
+    // returns its `require` of built-in modules.
+    let library = state.clone();
+    scope.set_method(host, "startLibrary", 0, move |scope, _call| {
+        library.loaders.ensure_library(scope)?;
+        match builtins::internal_loaders(scope) {
+            Some((_, require)) => Ok(require),
+            None => Err(Thrown::error("the library of Node is not available")),
+        }
     })?;
     let table = scope.new_object()?;
     for (name, number) in signals::TABLE {
@@ -393,10 +413,15 @@ fn install_host_object(scope: &mut dyn Scope, state: &Rc<HostState>) -> JsResult
     Ok(host)
 }
 
-fn setup(scope: &mut dyn Scope, state: &Rc<HostState>, config: ProcessConfig) -> JsResult<()> {
+fn setup(
+    scope: &mut dyn Scope,
+    state: &Rc<HostState>,
+    config: ProcessConfig,
+    role: ThreadRole,
+) -> JsResult<()> {
     let flags = config.flags.clone();
-    let env = Environment::new(config, state.lp.clone(), ThreadRole::Main).install(scope);
-    let _ = state.env.set(env.clone());
+    let env = Environment::new(config, state.lp.clone(), role).install(scope);
+    state.env.set(env.clone()).ok();
     let runtime = state.runtime.clone();
     scope.store_host_data(
         MEMORY_PROBE_HOST_KEY,
@@ -424,7 +449,43 @@ fn setup(scope: &mut dyn Scope, state: &Rc<HostState>, config: ProcessConfig) ->
     let receiver = scope.undefined();
     let internals = scope.call(bootstrap, receiver, &[host, internal, settings])?;
     state.internals.set(Some(scope.persist(internals, 1)?));
-    loaders::install(scope, &state.loaders)
+    loaders::install(scope, &state.loaders)?;
+    let starter = Rc::downgrade(state);
+    state
+        .loaders
+        .set_library_starter(Rc::new(move |scope: &mut dyn Scope| {
+            let Some(state) = starter.upgrade() else {
+                return Err(Thrown::error("the host state was released"));
+            };
+            start_library(scope, &state)
+        }));
+    Ok(())
+}
+
+/// Starts the JavaScript library of Node on the context of the host: the
+/// per-context scripts and `internal/bootstrap/realm` with the `process`
+/// object of the host, then the hook `adoptLibrary` of the bootstrap script,
+/// which connects the timers of the library to the event loop.
+///
+/// The loader calls this function once, before the first built-in module that
+/// the bootstrap script does not provide, so that `node -e 1` does not pay for
+/// the library.
+fn start_library(scope: &mut dyn Scope, state: &HostState) -> JsResult<()> {
+    let Some(internals) = state.internals(scope) else {
+        return Err(Thrown::error("the bootstrap hooks are not installed"));
+    };
+    let binding = scope.get_named(internals, "libraryInternalBinding")?;
+    let global = scope.global();
+    let process = scope.get_named(global, "process")?;
+    crate::bootstrap::run_host_realm(scope, process, binding)?;
+    let Some((_, require)) = builtins::internal_loaders(scope) else {
+        return Err(Thrown::error(
+            "internal/bootstrap/realm did not set the loaders",
+        ));
+    };
+    let adopt = scope.get_named(internals, "adoptLibrary")?;
+    scope.call(adopt, internals, &[require])?;
+    Ok(())
 }
 
 fn file_url(path: &str) -> String {
@@ -652,7 +713,9 @@ fn install_loop_hooks(state: &Rc<HostState>) {
                 } else {
                     PromiseRejectEvent::RejectWithNoHandler
                 };
-                let _ = hooks.report_rejection(scope, kind, event.promise, event.reason);
+                hooks
+                    .report_rejection(scope, kind, event.promise, event.reason)
+                    .ok();
                 return;
             }
             TaskQueue::from_scope(scope).record_rejection(
@@ -679,6 +742,8 @@ fn report_stop(stop: Stop, state: &HostState) -> i32 {
 /// exit code of the process.
 pub(crate) fn execute(options: NodeOptions, program: &str) -> i32 {
     mark_process_start();
+    nurt_napi::install();
+    nurt_node_bindings::bindings::worker::set_entry(worker_host::run);
     for file in &options.env_files {
         if nurt_node_bindings::dotenv::apply_file(file).is_err() {
             write_stream(2, &format!("node: {file}: not found\n"));
@@ -739,7 +804,7 @@ pub(crate) fn execute(options: NodeOptions, program: &str) -> i32 {
     install_loop_hooks(&state);
     let config = build_config(&options, program, &runtime.info());
     let first = context.with(|scope| -> Result<(), Stop> {
-        if let Err(thrown) = setup(scope, &state, config) {
+        if let Err(thrown) = setup(scope, &state, config, ThreadRole::Main) {
             return Err(Stop::Fatal(scope.describe_thrown(&thrown).to_string()));
         }
         let main = run_main(scope, &state, &options);
@@ -792,7 +857,7 @@ pub(crate) fn execute(options: NodeOptions, program: &str) -> i32 {
         }
         match call_hook(scope, &state, "exit") {
             Ok(_) if unsettled => Ok(exit_code::UNSETTLED_TOP_LEVEL_AWAIT),
-            Ok(code) => Ok(code.unwrap_or(0.0) as i32),
+            Ok(code) => Ok(num_traits::AsPrimitive::<i32>::as_(code.unwrap_or(0.0))),
             Err(thrown) => {
                 settle(scope, &state, Err(thrown))?;
                 Ok(0)

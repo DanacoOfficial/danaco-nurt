@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.scripts.reviewAudit
+// Module:           website/scripts/review-audit.cjs
 // Responsibility:   Opens the pages of the built site in a headless browser at the given widths and reports layout defects: horizontal scroll, elements outside the window, inner horizontal scroll bars, empty bands beside the text, a navigation running under the header tools, repeated identifiers, script errors and English documentation text on Polish pages.
 // Dependencies:     puppeteer-core supplied by the environment (not a dependency of the package), a local server of the directory dist
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
@@ -232,3 +235,7 @@ function inspect() {
   console.log(report.join('\n'));
   console.log(`pages=${list.length} widths=${widths.join(',')} with issues=${report.length}`);
 })();
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

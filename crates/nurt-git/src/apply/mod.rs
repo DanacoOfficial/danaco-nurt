@@ -6,7 +6,7 @@
 // Responsibility:   Working tree update engine: plans changes of the working tree and the index and applies them through a mutation transaction.
 // Dependencies:     context, error, exec, nurt_contracts, oneway, paths, plan, refs, twoway
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Working tree update engine: plans changes of the working tree and the
@@ -47,6 +47,7 @@ mod refs;
 mod resolve_undo;
 mod sparse;
 #[cfg(any(test, feature = "testutil"))]
+#[path = "journal_test.rs"]
 pub mod testjournal;
 #[cfg(test)]
 mod tests;

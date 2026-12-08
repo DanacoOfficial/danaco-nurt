@@ -6,7 +6,7 @@
 // Responsibility:   Commands that change the cells of a notebook.
 // Dependencies:     nurt_contracts, nurt_notebook, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commands that change the cells of a notebook: `notebook.insert`,
@@ -242,7 +242,7 @@ impl PlannedWrite {
         let bytes = new_text.into_bytes();
         let size_after = count(bytes.len());
         let op = FileOp::write(loaded.path.clone(), bytes)
-            .expect(Expect::Etag(loaded.etag()))
+            .expecting(Expect::Etag(loaded.etag()))
             .size_hint(loaded.size());
         Self {
             op,

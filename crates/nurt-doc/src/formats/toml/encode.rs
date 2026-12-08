@@ -6,7 +6,7 @@
 // Responsibility:   TOML text of values and keys.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! TOML text of values and keys.
@@ -84,7 +84,9 @@ pub(crate) fn normalize(value: &Value) -> Result<Value, Error> {
 /// members are compared without regard to order.
 pub(crate) fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
-        (Value::Number(x), Value::Number(y)) => x == y || (x.is_nan() && y.is_nan()),
+        (Value::Number(x), Value::Number(y)) => {
+            x.total_cmp(y).is_eq() || (x.is_nan() && y.is_nan())
+        }
         (Value::Date(x), Value::Date(y)) => {
             let canonical = |text: &str| {
                 text.parse::<toml_edit::Datetime>()

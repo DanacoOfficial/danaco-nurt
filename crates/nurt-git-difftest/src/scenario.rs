@@ -6,7 +6,7 @@
 // Responsibility:   Scenario files: format, validation and loading.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Scenario files: format, validation and loading.
@@ -1035,7 +1035,7 @@ fn check_relative_path(path: &str, scope: PathScope) -> Result<String, String> {
         .filter(|part| !part.is_empty() && *part != ".")
         .collect();
     let ups = parts.iter().take_while(|part| **part == "..").count();
-    let rest = &parts[ups..];
+    let rest = parts.get(ups..).unwrap_or_default();
     if rest.contains(&"..") || ups > 1 || (ups == 1 && scope == PathScope::Worktree) {
         return Err(format!(
             "path `{path}` leaves the allowed directory, remove the `..` components"

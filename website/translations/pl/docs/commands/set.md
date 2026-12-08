@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/set.md -->
+<!-- Responsibility:   Documents set.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # set
 
@@ -68,7 +75,7 @@ konstrukcji; plik nie jest zmieniany.
 `validate` porównuje problemy składniowe dokumentu przed zmianą i po niej.
 Liczy się tylko błąd, który wprowadza zmiana; błędy obecne przed zmianą są
 pomijane. Przy `reject` taki błąd powoduje niepowodzenie wywołania, przy
-`warn` zmiana jest zapisywana, ostrzeżenie trafia do dziennika, a zmiana
+`warn` zmiana jest zapisywana, ostrzeżenie trafia do kosza, a zmiana
 otrzymuje flagę `validate_warning`, przy `off` kontrola jest pomijana.
 
 Wywołanie, które pozostawia dokument bez zmian, na przykład wartość równa
@@ -109,7 +116,7 @@ przez formaty.
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
 
-Dziennik operacji zachowuje każdy plik docelowy przed pierwszym zapisem.
+Log operacji zachowuje każdy plik docelowy przed pierwszym zapisem.
 Każdy plik jest zapisywany ze znacznikiem encji odczytanym podczas planowania
 jako oczekiwanym stanem; plik zmieniony w międzyczasie kończy się błędem
 `E_STALE` i żaden plik nie jest zapisywany. `undo` przywraca każdy zmieniony
@@ -184,3 +191,7 @@ set "/home/user/app/settings.json" key: "editor.tabSize" value: 2
 `read` z `key:` do odczytu wartości i ich znaczników encji, `query` do wyboru
 wartości filtrami `jq`, `remove` do usuwania kluczy rekordów `item`, `undo` do
 cofnięcia zmiany.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

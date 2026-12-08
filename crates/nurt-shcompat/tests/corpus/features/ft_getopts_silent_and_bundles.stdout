@@ -1,0 +1,4 @@
+o=a OPTARG=[]
+o=b OPTARG=[val]
+o=c OPTARG=[]
+o=? OPTARG=[z]

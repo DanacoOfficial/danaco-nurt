@@ -6,7 +6,7 @@
 // Responsibility:   Native bindings, event loop and thread pool of the Node.js compatibility layer.
 // Dependencies:     nurt_js, mio, libc, thiserror
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native side of the Node.js compatibility layer of Danaco Nurt.
@@ -28,19 +28,28 @@
 
 #![deny(missing_docs)]
 
+pub mod addons;
 pub mod bindings;
+mod dns_client;
 pub mod dotenv;
 pub mod environment;
 pub mod errors;
 pub mod esm_scan;
 pub mod event_loop;
+mod h2engine;
+mod local_socket;
 pub mod loop_api;
 pub mod registry;
 mod signals;
+#[cfg(unix)]
+mod sockets;
 mod sys;
 pub mod tasks;
 pub mod thread_pool;
+mod tls;
 pub mod uv;
+#[cfg(windows)]
+mod windows_pipe;
 
 pub use bindings::process_methods::{
     MEMORY_PROBE_HOST_KEY, MemoryProbe, mark_process_start, process_uptime_seconds,

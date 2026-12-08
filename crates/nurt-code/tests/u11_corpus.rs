@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-code/tests/u11_corpus.rs
-// Responsibility:   Snapshot tests over the sample corpus in `tests/d5/code`.
+// Responsibility:   Snapshot tests over the sample corpus in `tests/d5/corpus/code`.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, u11_support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Snapshot tests over the sample corpus in `tests/d5/code`.
+//! Snapshot tests over the sample corpus in `tests/d5/corpus/code`.
 //!
 //! | Directory | Cases | Snapshot |
 //! |---|---|---|
@@ -17,8 +17,8 @@
 //! | `outline/<language>` | one nested sample of every language | outline at depth 0 and in full, qualified lookups |
 //! | `local/<language>` | samples of the languages with scope rules | definitions with their uses, unresolved names, calls, syntax issues |
 //!
-//! The language of a sample is detected from its file name. Snapshots are
-//! written with `NURT_BLESS=1`.
+//! The language of a sample is named by its directory. Snapshots are written
+//! with `NURT_BLESS=1`.
 
 // Tests report failures by panicking.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -38,7 +38,7 @@ use nurt_contracts::services::LanguageId;
 use nurt_testkit::golden::{GoldenCase, GoldenError, GoldenRunner};
 use serde_json::{Value, json};
 
-use u11_support::{corpus_dir, position, symbol_line};
+use u11_support::{corpus_dir, language, position, symbol_line};
 
 /// Smallest number of symbol samples per language.
 const MIN_SYMBOL_SAMPLES: usize = 10;
@@ -68,9 +68,13 @@ fn registry() -> &'static Registry {
 
 fn sample(case: &GoldenCase) -> (Vec<u8>, LanguageId) {
     let bytes = fs::read(&case.input_path).unwrap();
-    let language = registry()
-        .detect(Some(&case.input_path), &bytes)
-        .unwrap_or_else(|| panic!("no language for {}", case.input_path.display()));
+    let language = case
+        .input_path
+        .parent()
+        .and_then(Path::file_name)
+        .and_then(|name| name.to_str())
+        .map(language)
+        .unwrap_or_else(|| panic!("no language directory for {}", case.input_path.display()));
     (bytes, language)
 }
 
@@ -92,7 +96,7 @@ fn language_dirs(kind: &str) -> Vec<(String, std::path::PathBuf)> {
 
 /// Runs `produce` over every language directory of `kind` and fails with
 /// the differences of every failed language.
-fn check_snapshots(kind: &str, produce: impl Fn(&GoldenCase) -> Value) {
+fn check_snapshots(kind: &str, produce: impl Fn(&GoldenCase) -> Value) -> bool {
     let mut failures = Vec::new();
     for (name, dir) in language_dirs(kind) {
         match GoldenRunner::new(&dir).run(&produce) {
@@ -115,6 +119,7 @@ fn check_snapshots(kind: &str, produce: impl Fn(&GoldenCase) -> Value) {
         failures.len(),
         failures.join("\n")
     );
+    true
 }
 
 fn symbols_snapshot(case: &GoldenCase) -> Value {
@@ -303,17 +308,17 @@ fn symbol_samples_parse_without_syntax_errors() {
 
 #[test]
 fn symbols_match_snapshots() {
-    check_snapshots("symbols", symbols_snapshot);
+    assert!(check_snapshots("symbols", symbols_snapshot));
 }
 
 #[test]
 fn outlines_match_snapshots() {
-    check_snapshots("outline", outline_snapshot);
+    assert!(check_snapshots("outline", outline_snapshot));
 }
 
 #[test]
 fn local_analysis_matches_snapshots() {
-    check_snapshots("local", local_snapshot);
+    assert!(check_snapshots("local", local_snapshot));
 }
 
 #[test]

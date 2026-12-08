@@ -6,7 +6,7 @@
 // Responsibility:   Parser of the `github` reporter of `biome lint` and `biome format`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parser of the `github` reporter of `biome lint` and `biome format`.
@@ -17,18 +17,15 @@ use std::sync::LazyLock;
 
 use nurt_contracts::record::{Finding, FindingKind, FindingSeverity};
 
-use crate::analyze::output::{Place, ToolOutput, finding, local_path, unformatted};
+use crate::analyze::output::{
+    Place, ToolOutput, constant_pattern, finding, local_path, unformatted,
+};
 
 /// Tool name in findings.
 pub(crate) const TOOL: &str = "biome";
 
-#[allow(
-    clippy::expect_used,
-    reason = "the pattern is a constant checked by the tests"
-)]
-static ANNOTATION: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r"^::(error|warning|notice) (.*?)::(.*)$").expect("constant pattern")
-});
+static ANNOTATION: LazyLock<regex::Regex> =
+    LazyLock::new(|| constant_pattern(r"^::(error|warning|notice) (.*?)::(.*)$"));
 
 /// Properties of an annotation: `title=rule,file=path,line=1,col=2`.
 fn properties(text: &str) -> HashMap<&str, &str> {

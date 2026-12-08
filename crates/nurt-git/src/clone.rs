@@ -6,7 +6,7 @@
 // Responsibility:   The `git.clone` command.
 // Dependencies:     gix, nurt_contracts, nurt_git_transport, stage
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.clone` command.
@@ -167,7 +167,7 @@ pub fn clone(
     let index = preserved.first().map(|item| item.index).ok_or_else(|| {
         Error::new(
             ErrorCode::Internal,
-            "the journal did not declare the new directory",
+            "the trash did not declare the new directory",
         )
     })?;
     tx.apply(index, Mutation::CreateDir { mode: DIR_MODE })?;

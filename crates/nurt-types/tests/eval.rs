@@ -6,7 +6,7 @@
 // Responsibility:   Evaluation of bound expressions: operators, fields, named results and built-in functions.
 // Dependencies:     jiff, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Evaluation of bound expressions: operators, fields, named results and
@@ -1058,7 +1058,7 @@ fn random_functions_are_reproducible_for_a_seed() {
 
 #[test]
 fn every_listed_function_is_known_and_others_are_not() {
-    assert_eq!(FUNCTIONS.len(), 72);
+    assert_eq!(FUNCTIONS.len(), 73);
     for function in FUNCTIONS {
         let result = eval(&call(
             function,

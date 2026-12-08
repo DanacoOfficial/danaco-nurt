@@ -6,7 +6,7 @@
 // Responsibility:   Arithmetic of the language.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Arithmetic of the language.
@@ -22,6 +22,7 @@
 //! | `-` | `instant` and `instant` | `duration` |
 //! | `+ -` | `instant` and `duration` | `instant` |
 //! | `+` | `text` and `text` | `text` |
+//! | `+` | `text` and `int`, `number` or `bool`, in either order | `text`: the number or the truth value is written as text and joined |
 //!
 //! An operand `null` makes the result `null`. Multiplying or dividing a
 //! size or a duration by a `number` rounds to the nearest byte or
@@ -67,7 +68,9 @@ impl Op {
     /// Types accepted on the left.
     const fn left_types(self) -> &'static [&'static str] {
         match self {
-            Self::Add => &["int", "number", "size", "duration", "instant", "text"],
+            Self::Add => &[
+                "int", "number", "size", "duration", "instant", "text", "bool",
+            ],
             Self::Sub => &["int", "number", "size", "duration", "instant"],
             Self::Mul | Self::Div => &["int", "number", "size", "duration"],
         }
@@ -77,7 +80,9 @@ impl Op {
     fn right_types(self, left: &str) -> &'static [&'static str] {
         match (self, left) {
             (Self::Mul, "int" | "number") => &["int", "number", "size", "duration"],
+            (Self::Add, "int" | "number") => &["int", "number", "text"],
             (_, "int" | "number") => &["int", "number"],
+            (Self::Add, "bool") => &["text"],
             (Self::Add | Self::Sub, "size") => &["size"],
             (Self::Mul, "size" | "duration") => &["int", "number"],
             (Self::Div, "size") => &["int", "number", "size"],
@@ -85,7 +90,7 @@ impl Op {
             (Self::Add, "duration") => &["duration", "instant"],
             (Self::Sub, "duration") | (Self::Add, "instant") => &["duration"],
             (Self::Sub, "instant") => &["instant", "duration"],
-            (Self::Add, "text") => &["text"],
+            (Self::Add, "text") => &["text", "int", "number", "bool"],
             _ => &[],
         }
     }
@@ -109,7 +114,9 @@ impl Op {
 /// let total = add(&Value::Size(Size::from_bytes(1_000)), &Value::Size(Size::from_bytes(24)))?;
 /// assert_eq!(total, Value::Size(Size::from_bytes(1_024)));
 /// assert_eq!(add(&Value::from("a"), &Value::from("b"))?, Value::from("ab"));
-/// assert!(add(&Value::from("a"), &Value::Int(1)).is_err());
+/// assert_eq!(add(&Value::from("n="), &Value::Int(1))?, Value::from("n=1"));
+/// assert_eq!(add(&Value::Int(1), &Value::from("x"))?, Value::from("1x"));
+/// assert!(add(&Value::from("a"), &Value::List(Vec::new())).is_err());
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
 pub fn add(left: &Value, right: &Value) -> Result<Value> {
@@ -120,6 +127,14 @@ pub fn add(left: &Value, right: &Value) -> Result<Value> {
     match (left, right) {
         (Value::Int(a), Value::Int(b)) => checked_int(a.checked_add(*b), op),
         (Value::Text(a), Value::Text(b)) => Ok(Value::Text(format!("{a}{b}"))),
+        // Text on either side joins: a number or a truth value is written as
+        // text first, so `"n=" + 1` is `"n=1"`.
+        (Value::Text(a), joined @ (Value::Int(_) | Value::Number(_) | Value::Bool(_))) => Ok(
+            Value::Text(format!("{a}{}", crate::display::display_short(joined))),
+        ),
+        (joined @ (Value::Int(_) | Value::Number(_) | Value::Bool(_)), Value::Text(b)) => Ok(
+            Value::Text(format!("{}{b}", crate::display::display_short(joined))),
+        ),
         (Value::Size(a), Value::Size(b)) => checked(a.checked_add(*b).map(Value::Size), op, "size"),
         (Value::Duration(a), Value::Duration(b)) => {
             checked(a.checked_add(*b).map(Value::Duration), op, "duration")
@@ -361,7 +376,9 @@ fn scale_size(size: Size, factor: f64, op: Op) -> Result<Value> {
         return Err(overflow(op.symbol(), "size"));
     }
     // The value is a whole number in [0, 2^64), so the conversion is exact.
-    Ok(Value::Size(Size::from_bytes(bytes as u64)))
+    Ok(Value::Size(Size::from_bytes(
+        num_traits::AsPrimitive::<u64>::as_(bytes),
+    )))
 }
 
 fn scale_duration(duration: Duration, factor: f64, op: Op) -> Result<Value> {
@@ -370,7 +387,9 @@ fn scale_duration(duration: Duration, factor: f64, op: Op) -> Result<Value> {
         return Err(overflow(op.symbol(), "duration"));
     }
     // The value is a whole number in [-2^63, 2^63), so the conversion is exact.
-    Ok(Value::Duration(Duration::from_millis(millis as i64)))
+    Ok(Value::Duration(Duration::from_millis(
+        num_traits::AsPrimitive::<i64>::as_(millis),
+    )))
 }
 
 fn finite(result: f64, op: Op) -> Result<Value> {

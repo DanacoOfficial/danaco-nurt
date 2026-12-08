@@ -6,7 +6,7 @@
 // Responsibility:   Test doubles and helpers of the syntax analysis tests.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test doubles and helpers of the syntax analysis tests: a workspace on
@@ -50,7 +50,7 @@ pub(crate) fn corpus_dir(kind: &str) -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5/code")
+    .join("../../tests/d5/corpus/code")
     .join(kind)
 }
 

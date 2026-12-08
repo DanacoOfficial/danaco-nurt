@@ -6,7 +6,7 @@
 // Responsibility:   Module discovery in PSModulePath and construction of module plans.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Module discovery in `$env:PSModulePath` and construction of module plans.
@@ -481,10 +481,12 @@ impl ModuleLoader for ModuleLoaderImpl {
             let version = ModuleVersion::parse(&info.version).unwrap_or(ModuleVersion::ZERO);
             match newest.iter().position(|kept| fold_case(&kept.name) == key) {
                 Some(at) => {
-                    let kept =
-                        ModuleVersion::parse(&newest[at].version).unwrap_or(ModuleVersion::ZERO);
-                    if version > kept {
-                        newest[at] = info;
+                    if let Some(slot) = newest.get_mut(at) {
+                        let kept =
+                            ModuleVersion::parse(&slot.version).unwrap_or(ModuleVersion::ZERO);
+                        if version > kept {
+                            *slot = info;
+                        }
                     }
                 }
                 None => newest.push(info),

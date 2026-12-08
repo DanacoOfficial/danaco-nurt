@@ -7,8 +7,10 @@
 # Responsibility:   Builds the archives of the executable and of nurt-lib for every target and writes their checksums.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
+
+set -euo pipefail
 
 #
 # Release build.
@@ -110,8 +112,6 @@
 # from the first of three servers that answers (RFC 3161); when none answers,
 # the files are signed without a time stamp and the script says so.
 
-set -euo pipefail
-
 LINUX_GNU=x86_64-unknown-linux-gnu
 LINUX_MUSL=x86_64-unknown-linux-musl
 LINUX_AARCH64_GNU=aarch64-unknown-linux-gnu
@@ -173,7 +173,8 @@ done
 printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
   || die "invalid version: $version"
 
-if [ -e "$output" ] && [ -n "$(ls -A "$output")" ]; then
+substitution_1=$(ls -A "$output") || true
+if [ -e "$output" ] && [ -n "${substitution_1}" ]; then
   die "output directory is not empty: $output"
 fi
 
@@ -461,7 +462,9 @@ shrink_static_library() {
   tool="$(llvm_objcopy)" || die "llvm-objcopy is required to shrink the static library (set LLVM_OBJCOPY)"
   cp "$source" "$copy"
   "$tool" --strip-debug --remove-section=.llvmbc --remove-section=.llvmcmd "$copy"
-  log "static library: $(stat -c %s "$source") bytes, shrunk to $(stat -c %s "$copy") bytes"
+  substitution_2=$(stat -c %s "$source") || true
+  substitution_3=$(stat -c %s "$copy") || true
+  log "static library: ${substitution_2} bytes, shrunk to ${substitution_3} bytes"
 }
 
 # RFC 3161 servers of the time stamp of an Authenticode signature, in the order
@@ -508,17 +511,23 @@ verify_signature() {
     if grep -qiE 'no signature found|not signed' "$report" || ! grep -qi 'signature' "$report"; then
       die "the file has no Authenticode signature: $file"
     fi
-    die "the signature of $(basename "$file") does not verify against $root_ca (the chain must end at $issuer_name)"
+    substitution_4=$(basename "$file") || true
+    die "the signature of ${substitution_4} does not verify against $root_ca (the chain must end at $issuer_name)"
   fi
-  if [ -z "$(report_names "$report" Subject "$signer_name")" ]; then
+  substitution_5=$(report_names "$report" Subject "$signer_name") || true
+  if [ -z "${substitution_5}" ]; then
     cat "$report" >&2
-    die "the signer of $(basename "$file") is not CN=$signer_name"
+    substitution_6=$(basename "$file") || true
+    die "the signer of ${substitution_6} is not CN=$signer_name"
   fi
-  if [ -z "$(report_names "$report" Issuer "$issuer_name")" ]; then
+  substitution_7=$(report_names "$report" Issuer "$issuer_name") || true
+  if [ -z "${substitution_7}" ]; then
     cat "$report" >&2
-    die "the chain of $(basename "$file") does not end at CN=$issuer_name"
+    substitution_8=$(basename "$file") || true
+    die "the chain of ${substitution_8} does not end at CN=$issuer_name"
   fi
-  log "signature verified: $(basename "$file") (signer $signer_name, chain ends at $issuer_name)"
+  substitution_9=$(basename "$file") || true
+  log "signature verified: ${substitution_9} (signer $signer_name, chain ends at $issuer_name)"
 }
 
 # Signs a file with Authenticode in place and verifies the signature. The
@@ -533,11 +542,13 @@ sign_file() {
     codesign_ready=1
   fi
   if [ -n "$timestamp_server" ]; then arguments+=(-ts "$timestamp_server"); fi
-  log "sign $(basename "$file")"
+  substitution_10=$(basename "$file") || true
+  log "sign ${substitution_10}"
   if ! "$osslsigncode" "${arguments[@]}" -in "$file" -out "$signed" >"$log_file" 2>&1; then
     cat "$log_file" >&2
     rm -f "$signed"
-    die "osslsigncode failed to sign $(basename "$file")"
+    substitution_11=$(basename "$file") || true
+    die "osslsigncode failed to sign ${substitution_11}"
   fi
   mv -f "$signed" "$file"
   verify_signature "$file"
@@ -695,7 +706,8 @@ fi
 
 # The names in the output directory are the artifact names of this script.
 # shellcheck disable=SC2012
-log "done: $(ls "$output" | tr '\n' ' ')"
+substitution_12=$(ls "$output" | tr '\n' ' ') || true
+log "done: ${substitution_12}"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

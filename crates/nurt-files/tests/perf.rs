@@ -6,7 +6,7 @@
 // Responsibility:   Wall-clock limits of the commands of this crate.
 // Dependencies:     notebook_support, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Wall-clock limits of the commands of this crate. The binary is named `perf`

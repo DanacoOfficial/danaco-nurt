@@ -6,7 +6,7 @@
 // Responsibility:   Replacement of the console process by a program, the equivalent of `exec`.
 // Dependencies:     libc, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Replacement of the console process by a program, the equivalent of `exec`.
@@ -219,7 +219,7 @@ mod tests {
 
     #[test]
     fn a_replacement_is_kept_once_and_taken_once() {
-        let _ = take_replacement();
+        _ = take_replacement();
         submit(sample()).unwrap();
         let error = submit(sample()).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);

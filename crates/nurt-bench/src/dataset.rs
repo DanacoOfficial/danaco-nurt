@@ -6,7 +6,7 @@
 // Responsibility:   Data set of pairs "task → Danaco Nurt program", `nurt-bench-pair/2`.
 // Dependencies:     nurt_contracts, nurt_core, nurt_testkit, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Data set of pairs "task → Danaco Nurt program", `nurt-bench-pair/2`.
@@ -210,17 +210,18 @@ pub fn from_tasks(tasks: &[TaskFile], fixtures: &Path) -> Result<Vec<Candidate>>
 }
 
 fn fenced_block(lines: &[&str], start: usize) -> Option<(String, usize)> {
-    let end = lines[start + 1..]
+    let end = lines
+        .get(start + 1..)?
         .iter()
         .position(|line| line.trim_start().starts_with("```"))?
         + start
         + 1;
-    Some((lines[start + 1..end].join("\n"), end))
+    Some((lines.get(start + 1..end)?.join("\n"), end))
 }
 
 fn paragraph_before(lines: &[&str], index: usize) -> String {
     let mut collected = Vec::new();
-    for line in lines[..index].iter().rev() {
+    for line in lines.get(..index).unwrap_or_default().iter().rev() {
         let line = line.trim();
         if line.is_empty() {
             if collected.is_empty() {
@@ -248,8 +249,8 @@ pub fn from_page(origin: &str, text: &str) -> Result<Vec<Candidate>> {
     let lines: Vec<&str> = text.lines().collect();
     let mut candidates = Vec::new();
     let mut index = 0;
-    while index < lines.len() {
-        if lines[index].trim() != "```nurt example" {
+    while let Some(line) = lines.get(index) {
+        if line.trim() != "```nurt example" {
             index += 1;
             continue;
         }
@@ -258,12 +259,13 @@ pub fn from_page(origin: &str, text: &str) -> Result<Vec<Candidate>> {
         };
         let description = paragraph_before(&lines, index);
         let mut next = end + 1;
-        while next < lines.len() && lines[next].trim().is_empty() {
+        while lines.get(next).is_some_and(|line| line.trim().is_empty()) {
             next += 1;
         }
         let mut tree = None;
-        if next < lines.len()
-            && lines[next].trim() == "```json fs-before"
+        if lines
+            .get(next)
+            .is_some_and(|line| line.trim() == "```json fs-before")
             && let Some((json, block_end)) = fenced_block(&lines, next)
         {
             let value: Value = serde_json::from_str(&json).map_err(|error| {
@@ -521,7 +523,10 @@ impl Validator for RpcClient {
         let response = self.request("run", request, RUN_TIMEOUT)?;
         Ok(Outcome {
             error: error_text(&response),
-            status: response["report"]["status"].as_str().map(str::to_owned),
+            status: response
+                .pointer("/report/status")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
             unavailable: false,
         })
     }

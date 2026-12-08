@@ -6,7 +6,7 @@
 // Responsibility:   Guides of a catalog: front matter, sections of the body and material.
 // Dependencies:     sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Guides of a catalog: front matter, sections of the body and material.
@@ -884,7 +884,8 @@ fn utf8_prefix(bytes: &[u8]) -> Result<&str, String> {
     match std::str::from_utf8(bytes) {
         Ok(text) => Ok(text),
         Err(error) if error.error_len().is_none() => {
-            std::str::from_utf8(&bytes[..error.valid_up_to()]).map_err(|_| not_utf8())
+            std::str::from_utf8(bytes.get(..error.valid_up_to()).unwrap_or_default())
+                .map_err(|_| not_utf8())
         }
         Err(_) => Err(not_utf8()),
     }

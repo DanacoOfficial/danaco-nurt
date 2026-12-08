@@ -6,7 +6,7 @@
 // Responsibility:   Handles, verbatim paths, file information and directory enumeration.
 // Dependencies:     nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Handles, verbatim paths, file information and directory enumeration.
@@ -158,8 +158,7 @@ unsafe fn query<T: Default>(file: &File, class: FILE_INFO_BY_HANDLE_CLASS) -> Re
 ///
 /// # Safety
 ///
-/// `T` must be the structure that `class` reads, and `size` must not exceed
-/// the bytes readable at `value`.
+/// `T` is the structure that `class` reads and `size` does not exceed the bytes readable at `value`.
 pub(crate) unsafe fn set_info<T>(
     file: &File,
     class: FILE_INFO_BY_HANDLE_CLASS,
@@ -285,7 +284,9 @@ pub(crate) fn aligned_words(bytes: &[u8]) -> Vec<u32> {
         .chunks(4)
         .map(|chunk| {
             let mut word = [0_u8; 4];
-            word[..chunk.len()].copy_from_slice(chunk);
+            for (slot, byte) in word.iter_mut().zip(chunk) {
+                *slot = *byte;
+            }
             u32::from_ne_bytes(word)
         })
         .collect()

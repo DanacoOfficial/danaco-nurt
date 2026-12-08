@@ -6,7 +6,7 @@
 // Responsibility:   DNS servers and search domains: `network.dns_set`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! DNS servers and search domains: `network.dns_set`.
@@ -689,7 +689,7 @@ impl EffectStage for DnsSet {
                         &before.servers,
                         Some(&before.search),
                     ) {
-                        let _ = tool.ok(&restore);
+                        tool.ok(&restore).ok();
                     }
                     return Err(error.with_effect_applied(false));
                 }

@@ -6,7 +6,7 @@
 // Responsibility:   Systemd units and lingering over D-Bus, without `systemctl` or `loginctl`.
 // Dependencies:     nurt_contracts, serde_json, zbus
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! systemd units and lingering over D-Bus, without `systemctl` or
@@ -46,7 +46,7 @@ const DENIED_ERRORS: &[&str] = &[
     "org.freedesktop.DBus.Error.AccessDenied",
     "org.freedesktop.DBus.Error.InteractiveAuthorizationRequired",
 ];
-const LINGER_DENIED_NOTE: &str = "lingering could not be enabled: the system refused the request; the service starts when the account logs in, until then the journal keeps no data and schedules report `service_not_running`";
+const LINGER_DENIED_NOTE: &str = "lingering could not be enabled: the system refused the request; the service starts when the account logs in, until then the trash keeps no data and schedules report `service_not_running`";
 const LINGER_UNKNOWN_NOTE: &str = "lingering could not be checked: login1 is not reachable; the service may start only when the account logs in";
 
 /// Error of a D-Bus call.
@@ -619,7 +619,7 @@ pub(crate) fn uninstall_with(
     let mut notes = Vec::new();
     match &manager {
         Ok(manager) => {
-            let _ = manager.stop(UNIT_NAME);
+            manager.stop(UNIT_NAME).ok();
             if let Err(error) = manager.disable(UNIT_NAME) {
                 notes.push(format!("systemd did not disable {UNIT_NAME}: {}", error.message));
             }
@@ -632,7 +632,7 @@ pub(crate) fn uninstall_with(
     let files = files_named(&manifest.files, UNIT_NAME, &mut notes);
     let removed = remove_files(&files)?;
     if let Ok(manager) = &manager {
-        let _ = manager.reload();
+        manager.reload().ok();
     }
     Ok(UninstallReport {
         mode: manifest.mode,

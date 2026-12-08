@@ -6,7 +6,7 @@
 // Responsibility:   Examples of the page of `edit` and the behaviour of `edit` on the virtual file system.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of the page of `edit` and the behaviour of `edit` on the virtual
@@ -357,7 +357,10 @@ fn whitespace_of_the_command_and_of_a_change() {
             ("replace", text("    go()")),
             ("with", text("    stop()")),
         ])],
-        &[("whitespace", choice("exact"))],
+        &[
+            ("whitespace", choice("exact")),
+            ("on_missing", choice("skip")),
+        ],
     );
     let ctx = test.ctx();
     let stage = stage();
@@ -420,19 +423,12 @@ fn a_new_syntax_error_rolls_the_edit_back() {
         error.sample,
         [format!("{path}:1:1 unbalanced braces [json]")]
     );
-    // The recording journal keeps no copies, so the restored content is the
-    // concern of the journal; the stage declares the file before writing it
-    // and the failed apply ends in a rollback of that target.
+    // The new content is checked before the first change: nothing is
+    // declared or written, so the file keeps its content.
     let (declared, indexes) = applied(&test);
-    assert_eq!(declared, [TargetPath::Fs(path)]);
-    assert_eq!(indexes, [TargetIndex(0)]);
-    assert!(test.journal().calls().iter().any(|call| matches!(
-        call,
-        JournalCall::Rollback {
-            reason: Some(RollbackReason::ValidateFailed),
-            ..
-        }
-    )));
+    assert!(declared.is_empty(), "{declared:?}");
+    assert!(indexes.is_empty(), "{indexes:?}");
+    assert_eq!(content(&test, &path), "{\"a\": {\"b\": 1}}\n");
 }
 
 #[test]

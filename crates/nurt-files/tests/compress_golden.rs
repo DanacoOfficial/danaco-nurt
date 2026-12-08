@@ -6,13 +6,14 @@
 // Responsibility:   Examples of `docs/commands/compress.md` and `docs/commands/decompress.md`, run on the virtual file system with the recording journal.
 // Dependencies:     nurt_archive, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of `docs/commands/compress.md` and `docs/commands/decompress.md`,
 //! run on the virtual file system with the recording journal.
 
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,

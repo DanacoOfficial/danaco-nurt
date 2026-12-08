@@ -6,7 +6,7 @@
 // Responsibility:   Get-Random, New-Guid, New-Object, Read-Host, Get-Host, Get-Culture, Get-UICulture, Get-Uptime, Get-Error, Get-TypeData, Update-TypeData and Get-FormatData.
 // Dependencies:     nurt_ps_runtime, uuid
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Small utility cmdlets: `Get-Random`, `New-Guid`, `New-Object`,
@@ -50,7 +50,7 @@ fn mix(mut value: u64) -> u64 {
 fn time_seed() -> u64 {
     let elapsed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos() as u64)
+        .map(|d| num_traits::AsPrimitive::<u64>::as_(d.as_nanos()))
         .unwrap_or(1);
     let marker = 0u8;
     let address = &marker as *const u8 as usize as u64;
@@ -73,7 +73,7 @@ pub(crate) fn next_u64() -> u64 {
 
 /// Sets the seed of the shared generator (`Get-Random -SetSeed`).
 pub(crate) fn seed(value: i64) {
-    STATE.with(|cell| cell.set(mix(value as u64) | 1));
+    STATE.with(|cell| cell.set(mix(num_traits::AsPrimitive::<u64>::as_(value)) | 1));
 }
 
 fn below(range: u64) -> u64 {
@@ -89,6 +89,15 @@ fn unit_double() -> f64 {
 
 /// Registers the cmdlets of the module.
 pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
+    register_get_random(registry, platform);
+    register_read_host(registry, platform);
+    register_get_uiculture(registry, platform);
+    register_get_typedata(registry, platform);
+    register_get_formatdata(registry, platform);
+}
+
+/// Performs the step of `register` that covers `Get-Random`.
+fn register_get_random(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-Random",
         MODULE,
@@ -131,7 +140,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), new_object_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Read-Host`.
+fn register_read_host(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Read-Host",
         HOST_MODULE,
@@ -164,7 +176,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), get_culture_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Get-UICulture`.
+fn register_get_uiculture(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-UICulture",
         MODULE,
@@ -193,7 +208,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), get_error_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Get-TypeData`.
+fn register_get_typedata(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-TypeData",
         MODULE,
@@ -223,7 +241,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), update_type_data_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Get-FormatData`.
+fn register_get_formatdata(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-FormatData",
         MODULE,
@@ -267,7 +288,7 @@ fn number_value(value: i64) -> Value {
 
 fn shuffle(items: &mut [Value]) {
     for index in (1..items.len()).rev() {
-        let other = below(index as u64 + 1) as usize;
+        let other = num_traits::AsPrimitive::<usize>::as_(below(index as u64 + 1));
         items.swap(index, other);
     }
 }
@@ -283,7 +304,7 @@ fn random_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) 
             shuffle(&mut pool);
             return cx.write_enumerated(pool);
         }
-        let count = args.int("Count").unwrap_or(1).max(0) as usize;
+        let count = num_traits::AsPrimitive::<usize>::as_(args.int("Count").unwrap_or(1).max(0));
         shuffle(&mut pool);
         pool.truncate(count);
         return cx.write_enumerated(pool);
@@ -317,8 +338,8 @@ fn random_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) 
             if high <= low {
                 return Err(range_error(low as f64, high as f64));
             }
-            let span = (i128::from(high) - i128::from(low)) as u64;
-            let picked = low.wrapping_add(below(span) as i64);
+            let span = num_traits::AsPrimitive::<u64>::as_(i128::from(high) - i128::from(low));
+            let picked = low.wrapping_add(num_traits::AsPrimitive::<i64>::as_(below(span)));
             cx.write_object(number_value(picked))?;
         }
     }
@@ -613,14 +634,20 @@ fn get_host_step(_state: &mut (), cx: &mut dyn CmdletContext, _args: &Args) -> R
         (
             "WindowSize",
             custom(vec![
-                ("Width", Value::Int32(width as i32)),
+                (
+                    "Width",
+                    Value::Int32(num_traits::AsPrimitive::<i32>::as_(width)),
+                ),
                 ("Height", Value::Int32(30)),
             ]),
         ),
         (
             "BufferSize",
             custom(vec![
-                ("Width", Value::Int32(width as i32)),
+                (
+                    "Width",
+                    Value::Int32(num_traits::AsPrimitive::<i32>::as_(width)),
+                ),
                 ("Height", Value::Int32(3000)),
             ]),
         ),
@@ -663,7 +690,7 @@ fn get_error_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> R
         Some(value) => items_of(&value),
         None => Vec::new(),
     };
-    let count = args.int("Newest").unwrap_or(1).max(0) as usize;
+    let count = num_traits::AsPrimitive::<usize>::as_(args.int("Newest").unwrap_or(1).max(0));
     cx.write_enumerated(errors.into_iter().take(count).collect())
 }
 

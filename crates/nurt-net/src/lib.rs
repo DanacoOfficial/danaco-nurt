@@ -6,7 +6,7 @@
 // Responsibility:   Network operations for Danaco Nurt.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-06
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Network operations for Danaco Nurt.
@@ -28,6 +28,7 @@ pub mod dns;
 pub mod html;
 pub mod http;
 pub mod interfaces;
+mod paths;
 pub mod ping;
 pub mod serve;
 pub mod socket;

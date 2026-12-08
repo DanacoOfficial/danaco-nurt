@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           crates/nurt-programs/data/category-maps.toml
+# Responsibility:   Configures category-maps.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.8, 2026-12-08
+# License:          see the LICENSE file or https://www.danaco-group.pl
 # Mappings of system classifications to taxonomy ids.
 #
 # debian_section: section of a Debian package, without the archive area
@@ -253,3 +260,7 @@ web = ["nginx", "apache2", "httpd", "caddy", "firefox", "chromium", "node", "npm
 code = ["git", "gcc", "g++", "clang", "rustc", "cargo", "go", "python3", "python", "java", "javac", "make", "cmake", "ninja", "meson", "gdb", "compiler", "interpreter", "debugger", "programming", "development"]
 science = ["octave", "maxima", "gnuplot", "r", "rscript", "math", "statistics", "science"]
 system = ["bash", "zsh", "fish", "sh", "dash", "ls", "cp", "mv", "rm", "find", "grep", "sed", "awk", "systemctl", "sudo", "mount", "chmod", "chown", "shell", "filesystem", "admin", "administration"]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

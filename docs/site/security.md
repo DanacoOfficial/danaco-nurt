@@ -7,10 +7,10 @@ order: 12
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/site/security.md -->
-<!-- Responsibility:   Documents Security. -->
+<!-- Responsibility:   Security of Danaco Nurt: how to report a vulnerability and the guarantees of the console. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Security
 
@@ -26,8 +26,8 @@ Suspected vulnerabilities are reported by e-mail to `support@danaco-group.pl` wi
 | No shell | Programs do not pass through a shell; a path is one value and is not split or expanded |
 | One effect per program | A program with more than one changing or running command is rejected with `E_ONE_EFFECT` |
 | Report | Each run reports its targets, unusual effects and irreversible effects |
-| Journal | Changes to files are recorded and can be undone within the retention limits |
-| Secrets | Parameters marked `secret` in the catalog are masked in the journal, the report and printed trees |
+| Trash | Changes to files are recorded and can be undone within the retention limits |
+| Secrets | Parameters marked `secret` in the catalog are masked in the log, the report and printed trees |
 | Project files | A project file cannot grant itself trust; the keys that widen trust are ignored in `.nurt.toml` |
 
 ## Privilege elevation
@@ -40,7 +40,7 @@ A call may ask for the rights of the administrator with the call parameter `priv
 | `sudo`, `doas`, `run0` | `nurt elevated-exec` is started with the rights of the administrator and reads one request in the request format of the protocol on its standard input; no shell text is built and no password is asked (`-n`, `nopass`, `--no-ask-password`) |
 | `broker` | the privileged service `nurt-elevation`; reported as `not_installed` until it is released |
 
-The order and the set of backends come from `privilege.backends`. Access control is that of the operating system: an account that may run `nurt` through `sudo`, `doas` or `run0` is administrator-equivalent, as with those programs. The elevated process refuses to run unless its identity is the administrator (or the account named by `as_user`), writes its journal entry to the journal of the account that asked, with the rights of that account (on Linux through the file system identity of the thread, on macOS through descriptors that are checked and handed to the account with `fchown` before anything is written; on Windows it is the same account), and returns the report, which states `elevated: true` and the `backend`.
+The order and the set of backends come from `privilege.backends`. Access control is that of the operating system: an account that may run `nurt` through `sudo`, `doas` or `run0` is administrator-equivalent, as with those programs. The elevated process refuses to run unless its identity is the administrator (or the account named by `as_user`), writes its trash entry to the trash of the account that asked, with the rights of that account (on Linux through the file system identity of the thread, on macOS through descriptors that are checked and handed to the account with `fchown` before anything is written; on Windows it is the same account), and returns the report, which states `elevated: true` and the `backend`.
 
 The properties that matter for a permission policy of a host program are returned by `nurt check`; see [Integration](integration.md).
 
@@ -52,15 +52,15 @@ The language has no command that loads a library and calls a function of it, and
 |---|---|
 | Check before effect | The catalog types every parameter, but nothing can check the signature of a C function against its library: a wrong argument is a memory error of the engine, not an error code. |
 | Report | The effect of a foreign call is unknown to the engine, so the report could not name its targets. |
-| Journal | A foreign function writes to memory, files and devices that the journal does not see, so nothing can be undone. |
+| Trash | A foreign function writes to memory, files and devices that the trash does not see, so nothing can be undone. |
 | Project files | A program or a project file would choose the code that runs in the process of the engine, a grant that a project file cannot give itself. |
-| No shell | The process of the engine, which holds the journal and the session, would run code that it cannot limit. |
+| No shell | The process of the engine, which holds the trash and the session, would run code that it cannot limit. |
 
 The nearest forms that keep the properties are, from the safest:
 
 | Form | Isolation | Reported as |
 |---|---|---|
-| A WebAssembly extension | A sandbox; files only through the host calls, within `permissions`; writes through the journal. | The commands of the extension, with the changes they plan. |
+| A WebAssembly extension | A sandbox; files only through the host calls, within `permissions`; writes through the trash. | The commands of the extension, with the changes they plan. |
 | `run` with a program that wraps the library | A process of its own, with limits (`timeout`, `max_memory`) and detection of the files it changes. | The `exec` record and the changes found. |
 | A native extension library with the fixed entry point `nurt_ext_run` | The process of the engine; allowed only with `ext.native = true`. | The commands of the extension; commands with `writes` are refused. |
 | A native extension with a declared function binding (`[stage.call]`) | The process of the engine; allowed only with `ext.native = true` and a build with the feature `native`. | A command that is an external effect and is irreversible: the report lists it among the irreversible effects, and the rule of the zones and the approval limits apply to it. |

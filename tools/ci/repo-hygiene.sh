@@ -7,7 +7,7 @@
 # Responsibility:   Repository hygiene check.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #
@@ -146,7 +146,9 @@ case "${1:-}" in
     ;;
   --list)
     for check in $CHECKS; do
-      printf '%-8s %-18s %s\n' "$(group_of "$check")" "$check" "$(describe "$check")"
+      substitution_1=$(group_of "$check") || true
+      substitution_2=$(describe "$check") || true
+      printf '%-8s %-18s %s\n' "${substitution_1}" "$check" "${substitution_2}"
     done
     exit 0
     ;;
@@ -192,7 +194,8 @@ fi
 # Candidate files, one per line.
 if [ "$in_git" -eq 1 ]; then
   git ls-files -z --cached --others --exclude-standard >"$work/all0"
-  if [ "$(tr -cd '\n' <"$work/all0" | wc -c)" -ne 0 ]; then
+  substitution_3=$(tr -cd '\n' <"$work/all0" | wc -c) || true
+  if [ "${substitution_3}" -ne 0 ]; then
     echo "repo-hygiene: file names containing a newline are not supported" >&2
     exit 2
   fi
@@ -296,8 +299,10 @@ report() {
   text=$4
   findings=$((findings + 1))
   if [ "$annotate" -eq 1 ]; then
+    substitution_1=$(escape_annotation "$file") || true
+    substitution_2=$(printf '%s' "$text" | sed 's/%/%25/g') || true
     printf '::error file=%s,line=%s,title=repo-hygiene %s::%s\n' \
-      "$(escape_annotation "$file")" "$line" "$check" "$(printf '%s' "$text" | sed 's/%/%25/g')"
+      "${substitution_1}" "$line" "$check" "${substitution_2}"
   else
     printf '%s: %s:%s: %s\n' "$check" "$file" "$line" "$text"
   fi
@@ -595,7 +600,8 @@ check_spdx_line() {
 }
 
 for check in $selected; do
-  "check_$(printf '%s' "$check" | tr '-' '_')"
+  substitution_4=$(printf '%s' "$check" | tr '-' '_') || true
+  "check_${substitution_4}"
 done
 
 total=$(wc -l <"$work/all" | tr -d ' ')

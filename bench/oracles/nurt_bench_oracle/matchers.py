@@ -6,7 +6,7 @@
 # Responsibility:   Script matchers.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Matchers of the ``expect`` field: files, the final answer and probes."""
@@ -197,11 +197,12 @@ def probe_failures(
             continue
         for name, value in fields.items():
             actual = result.get(name)
+            wanted = value
             if name == "stdout" and isinstance(actual, str):
                 actual = normalize_stdout(actual)
-                value = normalize_stdout(str(value))
-            if actual != value:
-                failures.append(f"probe {probe_id}: {name} is {actual!r}, expected {value!r}")
+                wanted = normalize_stdout(str(value))
+            if actual != wanted:
+                failures.append(f"probe {probe_id}: {name} is {actual!r}, expected {wanted!r}")
     return failures
 
 

@@ -6,7 +6,7 @@
 // Responsibility:   Test double of the cmdlet context and of the system gateway, with records read from files.
 // Dependencies:     nurt_ps_runtime, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test double of the cmdlet context and of the system gateway.
@@ -18,6 +18,7 @@
 //! `ShouldProcess`.
 
 #![allow(
+    clippy::indexing_slicing,
     dead_code,
     clippy::panic,
     reason = "each test file uses a part of the harness, and a fixture that cannot be read ends the test"

@@ -6,7 +6,7 @@
 // Responsibility:   Path normalisation, reserved names and long-path handling.
 // Dependencies:     nurt_contracts, unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Path normalisation, reserved names and long-path handling.

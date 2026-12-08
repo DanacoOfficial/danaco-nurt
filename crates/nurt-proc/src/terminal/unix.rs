@@ -6,7 +6,7 @@
 // Responsibility:   Pseudoterminals of Linux and macOS and the pump between them and the terminal of the user.
 // Dependencies:     attachment, libc, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pseudoterminals of Linux and macOS and the pump between them and the
@@ -36,9 +36,22 @@ use super::attachment::Attachment;
 use super::modes::ModeTracker;
 use crate::iface::OutputSink;
 
-/// Time between two looks at the size of the terminal and the state of the
-/// program when no data arrives.
-const TICK_MILLISECONDS: c_int = 50;
+mod wake;
+
+pub(crate) use wake::wake_all;
+
+/// Longest sleep of a pump that shows its program on the terminal of the
+/// user. A change of state of the program, of the job or of the keyboard
+/// wakes the pump at once through a descriptor of `poll`; the timer is for the
+/// size of the window, which the pump reads from the terminal of the user
+/// instead of waiting for `SIGWINCH` (a host may handle that signal itself, and
+/// the terminal of the tests never raises it), and for a wake-up that was lost.
+const FOREGROUND_TICK_MILLISECONDS: c_int = 250;
+/// Longest sleep of a pump whose program has no terminal. Nothing needs a look
+/// here but a lost wake-up, so the timer is only a safety net.
+const BACKGROUND_TICK_MILLISECONDS: c_int = 1000;
+/// Longest wait for a descriptor that is full while data is written to it.
+const WRITE_WAIT_MILLISECONDS: c_int = 250;
 /// Size of the buffer of one read.
 const BUFFER: usize = 16 * 1024;
 /// End-of-file character of a terminal that does not report its own.
@@ -320,7 +333,9 @@ impl Drop for PtyInput {
         let marks = [self.eof; 2];
         let count = if self.line_open { 2 } else { 1 };
         // A program that has gone no longer reads; the failure is of no use.
-        self.file.write_all(&marks[..count]).ok();
+        self.file
+            .write_all(marks.get(..count).unwrap_or_default())
+            .ok();
     }
 }
 
@@ -404,14 +419,14 @@ fn write_all_fd(fd: RawFd, mut data: &[u8]) -> io::Result<()> {
         // SAFETY: `data` is valid for reading `data.len()` bytes.
         let written = unsafe { libc::write(fd, data.as_ptr().cast(), data.len()) };
         if written >= 0 {
-            data = &data[written.cast_unsigned()..];
+            data = data.get(written.cast_unsigned()..).unwrap_or_default();
             continue;
         }
         let error = last_error();
         match error.kind() {
             io::ErrorKind::Interrupted => {}
             io::ErrorKind::WouldBlock => {
-                wait_for(fd, libc::POLLOUT, TICK_MILLISECONDS)?;
+                wait_for(fd, libc::POLLOUT, WRITE_WAIT_MILLISECONDS)?;
             }
             _ => return Err(error),
         }
@@ -459,6 +474,9 @@ pub(crate) struct Pump {
     pub(crate) sink: Arc<dyn OutputSink>,
     /// Bytes written to the program before any key.
     pub(crate) input: Vec<u8>,
+    /// Identifier of the main process, which leads the process group and the
+    /// session of the program.
+    pub(crate) leader: u32,
     /// Whether the main process of the program is stopped.
     pub(crate) stopped: Box<dyn Fn() -> bool + Send>,
     /// Whether the main process of the program ended.
@@ -490,6 +508,10 @@ impl Pump {
         let mut sent_size: Option<TerminalSize> = None;
         let mut user_open = true;
         let mut buffer = vec![0u8; BUFFER];
+        // Subscribed before the first look at the program, so that a change
+        // after that look leaves a wake-up in the pipe. Without it the pump
+        // relies on its timer.
+        let mut wakeups = wake::Subscription::new().ok();
         loop {
             let foreground = self.attachment.is_foreground();
             if foreground && !shown {
@@ -527,11 +549,29 @@ impl Pump {
                     },
                     revents: 0,
                 },
+                libc::pollfd {
+                    // A negative descriptor is skipped by `poll`.
+                    fd: wakeups.as_ref().map_or(-1, wake::Subscription::fd),
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
             ];
-            // SAFETY: `entries` is an array of two valid `pollfd`.
-            let ready = unsafe { libc::poll(entries.as_mut_ptr(), 2, TICK_MILLISECONDS) };
+            let tick = if foreground {
+                FOREGROUND_TICK_MILLISECONDS
+            } else {
+                BACKGROUND_TICK_MILLISECONDS
+            };
+            // SAFETY: `entries` is an array of three valid `pollfd`.
+            let ready = unsafe { libc::poll(entries.as_mut_ptr(), 3, tick) };
             if ready < 0 && last_error().kind() != io::ErrorKind::Interrupted {
                 break;
+            }
+            if entries[2].revents != 0
+                && let Some(wakeups) = wakeups.as_mut()
+            {
+                // Cleared before the state is read below, so that a change
+                // that happens after the read leaves a new wake-up.
+                wakeups.clear();
             }
             let master_events = entries[0].revents;
             let user_events = entries[1].revents;
@@ -554,7 +594,12 @@ impl Pump {
                 match count {
                     0 => user_open = false,
                     count if count > 0 => {
-                        forward_keys(master, &buffer[..count.cast_unsigned()], &mut pending);
+                        forward_keys(
+                            master,
+                            self.leader,
+                            buffer.get(..count.cast_unsigned()).unwrap_or_default(),
+                            &mut pending,
+                        );
                     }
                     _ => {
                         if !matches!(
@@ -622,7 +667,7 @@ impl Pump {
                     _ => Drained::Closed,
                 };
             }
-            let data = &buffer[..count.cast_unsigned()];
+            let data = buffer.get(..count.cast_unsigned()).unwrap_or_default();
             screen.feed(data);
             if self.attachment.is_foreground() {
                 // A terminal that no longer accepts output must not stop the
@@ -642,12 +687,12 @@ impl Pump {
 /// foreground group of the program with `SIGSTOP`: the program leads a
 /// session of its own, its group is orphaned, and the kernel drops the
 /// `SIGTSTP` that the line discipline would send to such a group.
-fn forward_keys(master: RawFd, keys: &[u8], pending: &mut Vec<u8>) {
+fn forward_keys(master: RawFd, leader: u32, keys: &[u8], pending: &mut Vec<u8>) {
     let suspend = suspend_key(master);
     for &key in keys {
         if Some(key) == suspend {
             flush_pending(master, pending);
-            stop_foreground(master);
+            stop_foreground(master, leader);
         } else {
             pending.push(key);
         }
@@ -673,9 +718,18 @@ fn suspend_key(master: RawFd) -> Option<u8> {
 }
 
 /// Stops the foreground process group of the pseudoterminal.
-fn stop_foreground(master: RawFd) {
+///
+/// macOS gives the foreground group only to the session of the terminal, so
+/// `tcgetpgrp` on the master side fails there; the group of the main process,
+/// `leader`, which leads the session of the program, is stopped instead.
+fn stop_foreground(master: RawFd, leader: u32) {
     // SAFETY: `tcgetpgrp` only reads the foreground group of the terminal.
-    let group = unsafe { libc::tcgetpgrp(master) };
+    let reported = unsafe { libc::tcgetpgrp(master) };
+    let group = if reported > 0 {
+        reported
+    } else {
+        libc::pid_t::try_from(leader).unwrap_or(0)
+    };
     if group > 0 {
         // SAFETY: the signal goes to the group of the program on this
         // terminal, which this process started.

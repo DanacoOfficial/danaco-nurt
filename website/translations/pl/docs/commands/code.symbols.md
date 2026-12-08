@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/code.symbols.md -->
+<!-- Responsibility:   Documents code.symbols.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # code.symbols
 
@@ -24,7 +31,12 @@ i katalogach, jeden rekord `symbol` na definicję.
 Przy `source: auto` i podanej nazwie najpierw odpowiada serwer języka projektu.
 Gdy żaden serwer nie odpowiada, gdy nie podano nazwy oraz przy
 `exported_only`, symbole pochodzą z analizy składniowej z wbudowanymi
-gramatykami, a awaria serwera jest zgłaszana jako `semantic_fallback`.
+gramatykami, a awaria serwera jest zgłaszana jako `semantic_fallback`. Serwer,
+który odpowiada bez żadnego symbolu, nie jest ostateczny przy `source: auto`,
+bo serwer indeksuje tylko pliki, które otworzył: wtedy odpowiada analiza
+składniowa ścieżek, z tą samą notatką. Przy `source: lsp` odpowiedź serwera jest
+ostateczna. `path` przyjmuje listę plików i katalogów; symbole serwera są
+zachowywane, gdy ścieżka dochodzi do plików przez dowiązanie.
 
 Analiza składniowa katalogu korzysta z indeksu symboli przechowywanego
 w katalogu stanu. Późniejsze wyszukiwanie odczytuje tylko pliki, których
@@ -129,8 +141,13 @@ code.symbols /Handler$/ match: regex source: syntax with_signature: true with_re
 | `E_MISSING_PARAM` | Brak `path` i brak katalogu bazowego. | Podaj `path`. |
 | `E_LIMIT` | Plik podany w `path` jest większy niż `code.file_bytes_max`. | Zwiększ limit albo podaj katalog. |
 | `E_NOT_FOUND` | Ścieżka nie istnieje. | Sprawdź ścieżkę. |
+| `E_INVALID_VALUE` | Ścieżka jest wzorcem (`*`, `?`, `[`, `{`), który nic nie nazywa. | Podaj katalog w `path` i zawęź wyszukiwanie parametrem `glob`. |
 
 ## Powiązane {#related}
 
 `code.outline`, `code.definition`, `code.references`, `code.languages`,
 klucze konfiguracji `code.index_max_files`, `code.file_bytes_max`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

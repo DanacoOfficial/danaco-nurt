@@ -6,7 +6,7 @@
 // Responsibility:   Differential test of the syntax tree against the tree PowerShell builds.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Differential test of the syntax tree.
@@ -369,7 +369,7 @@ fn the_corpus_parses_without_panic() {
             "{}",
             file_name(&script)
         );
-        let _ = ast_to_json(&parsed);
+        _ = ast_to_json(&parsed);
     }
 }
 

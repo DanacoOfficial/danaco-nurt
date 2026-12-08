@@ -1,0 +1,5 @@
+case.sh f1 f2
+*
+case.sh f1 f2
+f1 f2
+f?

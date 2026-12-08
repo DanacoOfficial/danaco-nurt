@@ -6,7 +6,7 @@
 // Responsibility:   Detection of the character set of a body and decoding to text.
 // Dependencies:     encoding_rs, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of the character set of a body and decoding to text.
@@ -99,7 +99,7 @@ fn with(encoding: &'static Encoding, bytes: &[u8]) -> Decoded {
 }
 
 fn meta_charset(bytes: &[u8]) -> Option<&'static Encoding> {
-    let head = &bytes[..bytes.len().min(META_PRESCAN)];
+    let head = bytes.get(..META_PRESCAN).unwrap_or(bytes);
     let text = String::from_utf8_lossy(head).to_ascii_lowercase();
     let mut rest = text.as_str();
     while let Some(position) = rest.find("charset") {
@@ -112,7 +112,8 @@ fn meta_charset(bytes: &[u8]) -> Option<&'static Encoding> {
         let end = value
             .find(|c: char| matches!(c, '"' | '\'' | ';' | '>' | '/') || c.is_whitespace())
             .unwrap_or(value.len());
-        if let Some(encoding) = Encoding::for_label(&value.as_bytes()[..end]) {
+        if let Some(encoding) = Encoding::for_label(value.get(..end).unwrap_or_default().as_bytes())
+        {
             return Some(encoding);
         }
     }
@@ -143,7 +144,7 @@ pub fn is_textual(media_type: Option<&str>, bytes: &[u8]) -> bool {
                         | "application/x-sh"
                 )
         }
-        None => !bytes[..bytes.len().min(BINARY_SNIFF)].contains(&0),
+        None => !bytes.get(..BINARY_SNIFF).unwrap_or(bytes).contains(&0),
     }
 }
 

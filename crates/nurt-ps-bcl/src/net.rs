@@ -6,7 +6,7 @@
 // Responsibility:   System.Net: IPAddress, Dns, WebUtility, HttpUtility, TcpClient, Ping, ServicePointManager.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Net` types other than HTTP (see `http.rs`).
@@ -27,7 +27,7 @@ use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::gateway::{GatewayOptions, GatewayResult, nurt_string};
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::Value;
+use nurt_ps_runtime::value::{Value, arg};
 use parking_lot::Mutex;
 
 use crate::base::{BclObject, BclType, MemberResult, Module, ValueResult, defs, make, state_of};
@@ -202,19 +202,15 @@ fn invalid_address() -> RuntimeError {
 }
 
 fn address_from_bytes(bytes: &[u8]) -> Result<IpAddr, RuntimeError> {
-    match bytes.len() {
-        4 => Ok(IpAddr::V4(Ipv4Addr::new(
-            bytes[0], bytes[1], bytes[2], bytes[3],
-        ))),
-        16 => {
-            let mut octets = [0u8; 16];
-            octets.copy_from_slice(bytes);
-            Ok(IpAddr::V6(Ipv6Addr::from(octets)))
-        }
-        _ => Err(RuntimeError::argument(
-            "An invalid IP address was specified. (Parameter 'address')",
-        )),
+    if let Ok(octets) = <[u8; 4]>::try_from(bytes) {
+        return Ok(IpAddr::V4(Ipv4Addr::from(octets)));
     }
+    if let Ok(octets) = <[u8; 16]>::try_from(bytes) {
+        return Ok(IpAddr::V6(Ipv6Addr::from(octets)));
+    }
+    Err(RuntimeError::argument(
+        "An invalid IP address was specified. (Parameter 'address')",
+    ))
 }
 
 fn is_loopback(address: IpAddr) -> bool {
@@ -235,13 +231,11 @@ pub(crate) struct IpModule;
 impl Module for IpModule {
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
-            [Value::Array(_)] => ip_value(address_from_bytes(&to_bytes(cx, &args[0])?)?),
+            [array @ Value::Array(_)] => ip_value(address_from_bytes(&to_bytes(cx, array)?)?),
             [single] => {
                 let number = crate::util::to_i64(cx, single)?;
-                let octets = number.to_le_bytes();
-                ip_value(IpAddr::V4(Ipv4Addr::new(
-                    octets[0], octets[1], octets[2], octets[3],
-                )))
+                let octets = num_traits::AsPrimitive::<u32>::as_(number).to_le_bytes();
+                ip_value(IpAddr::V4(Ipv4Addr::from(octets)))
             }
             _ => Err(no_ctor(&ty.name)),
         }
@@ -285,33 +279,33 @@ impl Module for IpModule {
     ) -> MemberResult {
         match (name, args.len()) {
             ("parse", 1) => {
-                if args[0].is_null() {
+                if arg(args, 0).is_null() {
                     return Err(arg_null("ipString"));
                 }
-                match parse_address(&text_arg(cx, &args[0])) {
+                match parse_address(&text_arg(cx, &arg(args, 0))) {
                     Some(address) => Ok(Some(ip_value(address)?)),
                     None => Err(invalid_address()),
                 }
             }
             ("tryparse", 2) => {
-                let text = text_arg(cx, &args[0]);
+                let text = text_arg(cx, &arg(args, 0));
                 match parse_address(&text) {
                     Some(address) => {
-                        set_ref(&args[1], ip_value(address)?);
+                        set_ref(&arg(args, 1), ip_value(address)?);
                         Ok(Some(Value::Bool(true)))
                     }
                     None => {
-                        set_ref(&args[1], Value::Null);
+                        set_ref(&arg(args, 1), Value::Null);
                         Ok(Some(Value::Bool(false)))
                     }
                 }
             }
-            ("isloopback", 1) => match ip_of(&args[0]) {
+            ("isloopback", 1) => match ip_of(&arg(args, 0)) {
                 Some(address) => Ok(Some(Value::Bool(is_loopback(address)))),
                 None => Err(arg_null("address")),
             },
             ("hosttonetworkorder" | "networktohostorder", 1) => {
-                let number = crate::util::to_i64(cx, &args[0])?;
+                let number = crate::util::to_i64(cx, &arg(args, 0))?;
                 Ok(Some(Value::Int64(number.swap_bytes())))
             }
             _ => Ok(None),
@@ -329,9 +323,9 @@ impl Module for IpModule {
             ("addressfamily", IpAddr::V6(_)) => {
                 Some(enum_value("System.Net.Sockets.AddressFamily", 23))
             }
-            ("isipv6linklocal", IpAddr::V6(v6)) => {
-                Some(Value::Bool(v6.segments()[0] & 0xffc0 == 0xfe80))
-            }
+            ("isipv6linklocal", IpAddr::V6(v6)) => Some(Value::Bool(
+                v6.segments().first().is_some_and(|s| s & 0xffc0 == 0xfe80),
+            )),
             ("isipv6linklocal", IpAddr::V4(_)) => Some(Value::Bool(false)),
             ("isipv6multicast", IpAddr::V6(v6)) => Some(Value::Bool(v6.is_multicast())),
             ("isipv6multicast", IpAddr::V4(_)) => Some(Value::Bool(false)),
@@ -478,24 +472,24 @@ pub(crate) fn url_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut at = 0;
-    while at < bytes.len() {
-        let byte = bytes[at];
+    while let Some(&byte) = bytes.get(at) {
         if byte == b'+' {
             out.push(b' ');
             at += 1;
             continue;
         }
         if byte == b'%' {
-            if bytes.get(at + 1) == Some(&b'u') && at + 6 <= bytes.len() {
-                let digits: Option<Vec<u8>> = bytes[at + 2..at + 6]
-                    .iter()
-                    .map(|b| hex_digit(*b))
-                    .collect();
-                if let Some(d) = digits {
-                    let unit = (u32::from(d[0]) << 12)
-                        | (u32::from(d[1]) << 8)
-                        | (u32::from(d[2]) << 4)
-                        | u32::from(d[3]);
+            if bytes.get(at + 1) == Some(&b'u')
+                && let Some(window) = bytes.get(at + 2..at + 6)
+            {
+                let digits: Option<Vec<u8>> = window.iter().map(|b| hex_digit(*b)).collect();
+                if let Some(d) = digits
+                    && let [d0, d1, d2, d3] = d.as_slice()
+                {
+                    let unit = (u32::from(*d0) << 12)
+                        | (u32::from(*d1) << 8)
+                        | (u32::from(*d2) << 4)
+                        | u32::from(*d3);
                     let character = char::from_u32(unit).unwrap_or('\u{fffd}');
                     let mut buffer = [0u8; 4];
                     out.extend_from_slice(character.encode_utf8(&mut buffer).as_bytes());
@@ -623,10 +617,10 @@ impl Module for UtilityModule {
         if args.len() != 1 {
             return Ok(None);
         }
-        if args[0].is_null() {
+        if arg(args, 0).is_null() {
             return Ok(Some(Value::Null));
         }
-        let text = text_arg(cx, &args[0]);
+        let text = text_arg(cx, &arg(args, 0));
         Ok(match name {
             "urlencode" => Some(Value::string(url_encode(&text, self.upper))),
             "urldecode" => Some(Value::string(url_decode(&text))),
@@ -742,7 +736,7 @@ impl Module for DnsModule {
         match (name, args.len()) {
             ("gethostname", 0) => Ok(Some(Value::string(crate::sys::machine_name(cx)))),
             ("gethostaddresses" | "gethostaddressesasync", 1) => {
-                let host = text_arg(cx, &args[0]);
+                let host = text_arg(cx, &arg(args, 0));
                 let addresses = resolve_host(cx, &host)?;
                 let array = addresses_array(cx, &addresses)?;
                 if name.ends_with("async") {
@@ -752,9 +746,9 @@ impl Module for DnsModule {
                 }
             }
             ("gethostentry" | "gethostentryasync" | "resolve", 1) => {
-                let host = match ip_of(&args[0]) {
+                let host = match ip_of(&arg(args, 0)) {
                     Some(address) => address.to_string(),
-                    None => text_arg(cx, &args[0]),
+                    None => text_arg(cx, &arg(args, 0)),
                 };
                 let entry = host_entry(cx, &host)?;
                 if name.ends_with("async") {
@@ -862,7 +856,7 @@ fn reply_value(cx: &mut dyn CallContext, host: &str, timeout_ms: i64) -> ValueRe
         &format!("{NET}.NetworkInformation.PingReply"),
         ReplyData {
             status: if received > 0 { 0 } else { 11010 },
-            round_trip: average.round() as i64,
+            round_trip: num_traits::AsPrimitive::<i64>::as_(average.round()),
             address,
         },
     )
@@ -889,9 +883,9 @@ impl Module for PingModule {
     ) -> MemberResult {
         match (name, args.len()) {
             ("send" | "sendpingasync", 1 | 2) => {
-                let host = match ip_of(&args[0]) {
+                let host = match ip_of(&arg(args, 0)) {
                     Some(address) => address.to_string(),
-                    None => text_arg(cx, &args[0]),
+                    None => text_arg(cx, &arg(args, 0)),
                 };
                 let timeout = match args.get(1) {
                     Some(value) => i64::from(to_i32(cx, value)?),
@@ -1058,8 +1052,8 @@ impl Module for TcpModule {
         };
         match (name, args.len()) {
             ("connect" | "connectasync", 2) => {
-                let host = text_arg(cx, &args[0]);
-                let port = to_i32(cx, &args[1])?;
+                let host = text_arg(cx, &arg(args, 0));
+                let port = to_i32(cx, &arg(args, 1))?;
                 tcp_connect(cx, state, &host, port)?;
                 if name == "connect" {
                     Ok(Some(Value::AutomationNull))
@@ -1179,11 +1173,12 @@ impl Module for NetworkStreamModule {
         };
         match (name, args.len()) {
             ("read", 3) => {
-                let Value::Array(buffer) = &args[0] else {
+                let target = arg(args, 0);
+                let Value::Array(buffer) = &target else {
                     return Err(arg_null("buffer"));
                 };
-                let offset = to_usize(cx, &args[1], "offset")?;
-                let count = to_usize(cx, &args[2], "count")?;
+                let offset = to_usize(cx, &arg(args, 1), "offset")?;
+                let count = to_usize(cx, &arg(args, 2), "count")?;
                 if offset
                     .checked_add(count)
                     .is_none_or(|end| end > buffer.len())
@@ -1197,22 +1192,27 @@ impl Module for NetworkStreamModule {
                     .read(&mut chunk)
                     .map_err(|e| RuntimeError::new("System.IO.IOException", e.to_string()))?;
                 let mut items = buffer.items.write();
-                for (slot, byte) in items[offset..offset + read].iter_mut().zip(&chunk) {
+                for (slot, byte) in items
+                    .get_mut(offset..offset + read)
+                    .unwrap_or_default()
+                    .iter_mut()
+                    .zip(&chunk)
+                {
                     *slot = Value::Byte(*byte);
                 }
                 Ok(Some(Value::Int32(i32::try_from(read).unwrap_or(i32::MAX))))
             }
             ("write", 3) => {
-                let data = to_bytes(cx, &args[0])?;
-                let offset = to_usize(cx, &args[1], "offset")?;
-                let count = to_usize(cx, &args[2], "count")?;
+                let data = to_bytes(cx, &arg(args, 0))?;
+                let offset = to_usize(cx, &arg(args, 1), "offset")?;
+                let count = to_usize(cx, &arg(args, 2), "count")?;
                 if offset.checked_add(count).is_none_or(|end| end > data.len()) {
                     return Err(crate::util::arg_range("count"));
                 }
                 handle
                     .0
                     .lock()
-                    .write_all(&data[offset..offset + count])
+                    .write_all(data.get(offset..offset + count).unwrap_or_default())
                     .map_err(|e| RuntimeError::new("System.IO.IOException", e.to_string()))?;
                 Ok(Some(Value::AutomationNull))
             }

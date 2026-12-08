@@ -6,7 +6,7 @@
 // Responsibility:   Comparing a checkpoint with another checkpoint, a revision or the working tree.
 // Dependencies:     gix, gix_imara_diff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Comparing a checkpoint with another checkpoint, a revision or the
@@ -190,7 +190,10 @@ fn load_sides(
 }
 
 fn is_binary(content: &[u8]) -> bool {
-    content[..content.len().min(BINARY_PROBE)].contains(&0)
+    content
+        .get(..content.len().min(BINARY_PROBE))
+        .unwrap_or_default()
+        .contains(&0)
 }
 
 fn stat_of(
@@ -299,7 +302,7 @@ fn group_changes(changes: &[(Range<u32>, Range<u32>)], context: u32) -> Vec<Rang
     let mut groups: Vec<Range<usize>> = Vec::new();
     for (index, (before, _)) in changes.iter().enumerate() {
         if let Some(last) = groups.last_mut() {
-            let previous_end = changes[last.end - 1].0.end;
+            let previous_end = changes.get(last.end - 1).map_or(0, |change| change.0.end);
             if before.start.saturating_sub(previous_end) <= context.saturating_mul(2) {
                 last.end = index + 1;
                 continue;
@@ -324,8 +327,16 @@ fn render_group(
     context: u32,
 ) -> GroupLines {
     let context = context as usize;
-    let first = &changes[group.start];
-    let last = &changes[group.end - 1];
+    let (Some(first), Some(last)) = (
+        changes.get(group.start),
+        changes.get(group.end.saturating_sub(1)),
+    ) else {
+        return GroupLines {
+            old: 0..0,
+            new: 0..0,
+            text: Vec::new(),
+        };
+    };
     let old_start = (first.0.start as usize).saturating_sub(context);
     let old_end = (last.0.end as usize + context).min(old_lines.len());
     let lead = first.0.start as usize - old_start;
@@ -334,21 +345,35 @@ fn render_group(
     let new_end = last.1.end as usize + trail;
     let mut text = Vec::new();
     let mut old_at = old_start;
-    for (before, after) in &changes[group.clone()] {
+    for (before, after) in changes.get(group.clone()).unwrap_or_default() {
         while old_at < before.start as usize {
-            push_line(&mut text, ' ', old_lines[old_at]);
+            push_line(
+                &mut text,
+                ' ',
+                old_lines.get(old_at).copied().unwrap_or_default(),
+            );
             old_at += 1;
         }
-        for line in &old_lines[before.start as usize..before.end as usize] {
+        for line in old_lines
+            .get(before.start as usize..before.end as usize)
+            .unwrap_or_default()
+        {
             push_line(&mut text, '-', line);
         }
-        for line in &new_lines[after.start as usize..after.end as usize] {
+        for line in new_lines
+            .get(after.start as usize..after.end as usize)
+            .unwrap_or_default()
+        {
             push_line(&mut text, '+', line);
         }
         old_at = before.end as usize;
     }
     while old_at < old_end {
-        push_line(&mut text, ' ', old_lines[old_at]);
+        push_line(
+            &mut text,
+            ' ',
+            old_lines.get(old_at).copied().unwrap_or_default(),
+        );
         old_at += 1;
     }
     GroupLines {

@@ -6,7 +6,7 @@
 // Responsibility:   Rendering of reports in the four formats, the levels of detail and the response envelope.
 // Dependencies:     common, nurt_contracts, serde_json, unicode_width
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rendering of reports in the four formats, the levels of detail and the
@@ -14,7 +14,7 @@
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 mod common;
 
 use nurt_contracts::envelope::{OutputFormat, Verbosity};
@@ -418,22 +418,16 @@ fn report_with_output(count: usize) -> Report {
 }
 
 #[test]
-fn long_output_is_cut_to_its_head_and_tail_except_at_the_detailed_level() {
+fn long_output_is_written_whole_at_every_level_below_the_budget() {
     let report = report_with_output(30);
-    let head: Vec<String> = (0..10).map(|index| format!("    l{index}")).collect();
-    let tail: Vec<String> = (20..30).map(|index| format!("    l{index}")).collect();
-    let cut = format!(
-        "  stdout head 10 / tail 10\n{}\n    \u{2026}\n{}",
-        head.join("\n"),
-        tail.join("\n")
-    );
-    let normal = render(&report, &with_verbosity(Verbosity::Normal));
-    assert!(normal.contains(&cut), "{normal}");
-    assert!(!normal.contains("l10"));
-
-    let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
-    assert!(detailed.contains("\n  l0\n  l1\n"), "{detailed}");
-    assert!(detailed.contains("\n  l28\n  l29\n"), "{detailed}");
+    for verbosity in [Verbosity::Normal, Verbosity::Detailed] {
+        let text = render(&report, &with_verbosity(verbosity));
+        assert!(text.contains("\n  l0\n  l1\n"), "{text}");
+        assert!(text.contains("\n  l10\n"), "{text}");
+        assert!(text.contains("\n  l28\n  l29"), "{text}");
+        assert!(!text.contains("head 10 / tail 10"), "{text}");
+        assert!(!text.contains('\u{2026}'), "{text}");
+    }
 }
 
 #[test]
@@ -1213,6 +1207,29 @@ fn text_of_the_history_shows_the_essential_columns_only() {
 }
 
 #[test]
+fn text_of_the_history_shows_when_an_operation_expires_and_why_it_expired() {
+    let available = operation_row().with("expires", Value::Text("2026-11-21T09:42:00Z".to_owned()));
+    let expired = operation_row()
+        .with("state", Value::Enum("expired".to_owned()))
+        .with("expired_by", Value::Text("time".to_owned()));
+    let report = read_report("history", RecordKind::Operation, vec![available, expired]);
+    assert_eq!(
+        table_columns(&text_of(&report)),
+        [
+            "id",
+            "time",
+            "kind",
+            "state",
+            "expires",
+            "expired_by",
+            "files",
+            "bytes",
+            "summary"
+        ]
+    );
+}
+
+#[test]
 fn the_history_shows_every_column_in_detailed_text_and_in_json() {
     let report = read_report("history", RecordKind::Operation, vec![operation_row()]);
     let detailed = RenderOptions {
@@ -1269,7 +1286,10 @@ fn text_of_one_value_is_written_as_its_own_lines() {
 fn wide_record(path: &str, count: usize) -> Record {
     let mut record = Record::new(RecordKind::Entry).with("path", Value::Path(path.to_owned()));
     for index in 1..=count {
-        record = record.with(&format!("field{index}"), Value::Int(index as i64));
+        record = record.with(
+            &format!("field{index}"),
+            Value::Int(num_traits::AsPrimitive::<i64>::as_(index)),
+        );
     }
     record.with("note", Value::Text(String::new()))
 }
@@ -1315,7 +1335,7 @@ fn text_of_a_record_with_few_fields_and_of_several_records_stays_a_table() {
 }
 
 #[test]
-fn text_of_a_search_shows_the_position_and_the_matched_text() {
+fn text_of_a_search_shows_the_position_and_the_whole_line() {
     let row = Record::new(RecordKind::Match)
         .with("path", Value::Path("/srv/app/a.go".to_owned()))
         .with("no", Value::Int(12))
@@ -1326,10 +1346,10 @@ fn text_of_a_search_shows_the_position_and_the_matched_text() {
         .with("line", Value::Text("func oldName() {".to_owned()))
         .with("etag", Value::Text("sha256:cc".to_owned()));
     let report = read_report("search", RecordKind::Match, vec![row]);
-    assert_eq!(
-        table_columns(&text_of(&report)),
-        ["path", "no", "column", "text"]
-    );
+    let shown = text_of(&report);
+    assert_eq!(table_columns(&shown), ["path", "no", "column", "line"]);
+    // The line that holds the match is shown, not the fragment alone.
+    assert!(shown.contains("func oldName() {"), "{shown}");
 }
 
 #[test]

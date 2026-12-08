@@ -6,7 +6,7 @@
 // Responsibility:   Character-level reading of phase 2 of cmd.exe: carets, quotes and words.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Character-level reading of phase 2 of `cmd.exe`: carets, quotes and
@@ -141,7 +141,9 @@ impl Lexer {
 
     /// Whether only blanks stand between the cursor and the start of its line.
     pub(crate) fn at_line_start(&self) -> bool {
-        self.chars[..self.pos]
+        self.chars
+            .get(..self.pos)
+            .unwrap_or_default()
             .iter()
             .rev()
             .take_while(|c| **c != '\n')
@@ -154,7 +156,11 @@ impl Lexer {
         while !matches!(self.peek(), None | Some('\n')) {
             self.pos += 1;
         }
-        self.chars[start..self.pos].iter().collect()
+        self.chars
+            .get(start..self.pos)
+            .unwrap_or_default()
+            .iter()
+            .collect()
     }
 
     /// Consumes one unit of text under the rules of phase 2 and appends the

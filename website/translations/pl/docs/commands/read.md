@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/read.md -->
+<!-- Responsibility:   Documents read.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # read
 
@@ -136,12 +143,12 @@ read "/srv/app/main.go" around: /func main/ context: 3 line_numbers: true
 
 ```text expected
 41  func helper() {}
-42  
+42
 43  // main starts the server.
 44  func main() {
 45  	helper()
 46  }
-47  
+47
 ```
 
 Ponowny odczyt pliku tylko wtedy, gdy zmienił się od wersji, której skrót zawartości zaczyna się od `1a2b3c4d`.
@@ -177,7 +184,7 @@ apt install app
 
 ```
 
-Odczyt ostatnich dwóch wierszy dziennika.
+Odczyt ostatnich dwóch wierszy kosza.
 
 ```nurt example
 read "/var/log/app.log" last: 2
@@ -212,7 +219,7 @@ read "/srv/app/bin/app" view: hex lines: 1..2
 00000010: 0300 3e00 0100 0000 4010 0000 0000 0000  ..>.....@.......
 ```
 
-Odczyt ostatniego wiersza skompresowanego dziennika.
+Odczyt ostatniego wiersza skompresowanego kosza.
 
 ```nurt example
 read "/var/log/app.log.gz" last: 1
@@ -279,3 +286,7 @@ OK read · shown 50 · more: next
 ## Powiązane {#related}
 
 `lines` tworzy jeden rekord `line` dla każdego wiersza, `search` znajduje dopasowania w wielu plikach, `info` zgłasza metadane, `notebook.cells` wyświetla komórki notatnika, a `diff` porównuje dwa pliki.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

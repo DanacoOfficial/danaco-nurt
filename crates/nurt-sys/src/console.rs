@@ -6,7 +6,7 @@
 // Responsibility:   The console of the running process.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The console of the running process.
@@ -76,10 +76,9 @@ fn private_console() -> bool {
     use windows_sys::Win32::System::Console::GetConsoleProcessList;
 
     let mut attached = [0u32; 2];
-    // SAFETY: `attached` holds two identifiers and the call is told that it
-    // holds two; it writes no more than that. It returns the number of the
-    // processes attached to the console, which may exceed two, or 0 when the
-    // process has no console.
+    // SAFETY: `attached` holds two identifiers and the call is told so, so it writes no more
+    // than that; it returns the number of attached processes (possibly over two) or 0 when
+    // the process has no console.
     let count = unsafe { GetConsoleProcessList(attached.as_mut_ptr(), 2) };
     count == 1
 }

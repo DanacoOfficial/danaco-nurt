@@ -1,0 +1,6 @@
+s a 2 s
+./s 0 ./s
+s x 1 s
++ echo s 0 s
+s 0 s
+/TMP/s z 1 /TMP/s

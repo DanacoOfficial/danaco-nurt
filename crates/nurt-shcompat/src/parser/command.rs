@@ -6,7 +6,7 @@
 // Responsibility:   Parsing of simple and compound commands, assignments and redirections.
 // Dependencies:     ast, parser, parser::word
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsing of simple and compound commands, assignments and redirections.
@@ -66,6 +66,17 @@ struct AssignHead {
     end: usize,
 }
 
+/// Names the construct that the end of the text left open, the way bash does:
+/// ``syntax error: unexpected end of file from `if' command on line 2``.
+/// Other errors pass through.
+fn name_open_construct(mut error: ParseError, word: &str, line: u32) -> ParseError {
+    if error.message == "syntax error: unexpected end of file" {
+        error.message =
+            format!("syntax error: unexpected end of file from `{word}' command on line {line}");
+    }
+    error
+}
+
 /// Returns whether `text` is a valid variable name.
 pub(super) fn is_name(text: &str) -> bool {
     let mut chars = text.chars();
@@ -96,17 +107,22 @@ impl Parser {
         }
         let bash = self.dialect == Dialect::Bash;
         if let Some(word) = self.peek_word() {
-            let kind = match word.as_str() {
-                "{" => Some(self.parse_group()?),
-                "if" => Some(self.parse_if()?),
-                "while" => Some(self.parse_while(false)?),
-                "until" => Some(self.parse_while(true)?),
-                "for" => Some(self.parse_for(false)?),
-                "select" if bash => Some(self.parse_for(true)?),
-                "case" => Some(self.parse_case()?),
-                "[[" if bash => Some(self.parse_cond_compound()?),
-                "coproc" if bash => Some(self.parse_coproc()?),
+            let parsed = match word.as_str() {
+                "{" => Some(self.parse_group()),
+                "if" => Some(self.parse_if()),
+                "while" => Some(self.parse_while(false)),
+                "until" => Some(self.parse_while(true)),
+                "for" => Some(self.parse_for(false)),
+                "select" if bash => Some(self.parse_for(true)),
+                "case" => Some(self.parse_case()),
+                "[[" if bash => Some(self.parse_cond_compound()),
+                "coproc" if bash => Some(self.parse_coproc()),
                 _ => None,
+            };
+            let kind = match parsed {
+                Some(Ok(kind)) => Some(kind),
+                Some(Err(error)) => return Err(name_open_construct(error, &word, line)),
+                None => None,
             };
             if let Some(kind) = kind {
                 let redirects = self.parse_trailing_redirects()?;
@@ -134,7 +150,7 @@ impl Parser {
             && self.peek_at(1) == Some('(')
             && let Some(end) = self.scan_double_paren(self.pos + 2)
         {
-            let text: String = self.src[self.pos + 2..end].iter().collect();
+            let text = self.text_range(self.pos + 2, end);
             self.jump(end + 2);
             let expression = self.sub_word(&text)?;
             let redirects = self.parse_trailing_redirects()?;
@@ -144,10 +160,21 @@ impl Parser {
                 line,
             })));
         }
+        let arithmetic_like = self.peek_at(1) == Some('(');
         self.bump();
-        let items = self.parse_items(&[], false)?;
+        let items = match self.parse_items(&[], false) {
+            Ok(items) => items,
+            Err(error) if arithmetic_like && error.incomplete => {
+                return Err(self.quote_error(')', line));
+            }
+            Err(error) => return Err(name_open_construct(error, "(", line)),
+        };
         if self.peek() != Some(')') {
-            return Err(self.token_err());
+            let error = self.token_err();
+            if arithmetic_like && error.incomplete {
+                return Err(self.quote_error(')', line));
+            }
+            return Err(name_open_construct(error, "(", line));
         }
         if items.is_empty() {
             return Err(self.token_err());
@@ -239,12 +266,10 @@ impl Parser {
             return self.parse_arith_for();
         }
         let name_word = self.parse_word()?;
+        // A name that is no identifier is reported when the loop runs.
         let variable = match name_word.static_text() {
-            Some(name) if is_name(&name) => name,
-            Some(name) => {
-                return Err(self.error(&format!("`{name}': not a valid identifier")));
-            }
-            None => return Err(self.token_err()),
+            Some(name) if !name.is_empty() => name,
+            _ => return Err(self.token_err()),
         };
         self.skip_newlines();
         let mut words = None;
@@ -269,9 +294,7 @@ impl Parser {
             self.bump();
         }
         self.skip_newlines();
-        self.expect_word("do")?;
-        let body = self.parse_body(&["done"])?;
-        self.expect_word("done")?;
+        let body = self.parse_loop_body()?;
         if select {
             Ok(Compound::Select {
                 variable,
@@ -287,27 +310,41 @@ impl Parser {
         }
     }
 
-    fn parse_arith_for(&mut self) -> Result<Compound, ParseError> {
-        let Some(end) = self.scan_double_paren(self.pos + 2) else {
-            return Err(self.token_err());
-        };
-        let text: String = self.src[self.pos + 2..end].iter().collect();
-        let sections = split_arith_for(&text);
-        if sections.len() != 3 {
-            return Err(self.error("syntax error: arithmetic for needs three expressions"));
+    /// Reads the body of a `for` or `select` loop: `do ... done`, or in bash
+    /// also a group `{ ... }`.
+    fn parse_loop_body(&mut self) -> Result<List, ParseError> {
+        if self.dialect == Dialect::Bash && self.peek_word().as_deref() == Some("{") {
+            self.advance_word();
+            let body = self.parse_body(&["}"])?;
+            self.expect_word("}")?;
+            return Ok(body);
         }
+        self.expect_word("do")?;
+        let body = self.parse_body(&["done"])?;
+        self.expect_word("done")?;
+        Ok(body)
+    }
+
+    fn parse_arith_for(&mut self) -> Result<Compound, ParseError> {
+        let start_line = self.line;
+        let Some(end) = self.scan_double_paren(self.pos + 2) else {
+            return Err(self.quote_error(')', start_line));
+        };
+        let text = self.text_range(self.pos + 2, end);
+        let sections = split_arith_for(&text);
+        let [init_text, condition_text, step_text] = sections.as_slice() else {
+            return Err(self.error("syntax error: arithmetic for needs three expressions"));
+        };
         self.jump(end + 2);
-        let init = self.sub_word(&sections[0])?;
-        let condition = self.sub_word(&sections[1])?;
-        let step = self.sub_word(&sections[2])?;
+        let init = self.sub_word(init_text)?;
+        let condition = self.sub_word(condition_text)?;
+        let step = self.sub_word(step_text)?;
         self.skip_blanks();
         if self.peek() == Some(';') {
             self.bump();
         }
         self.skip_newlines();
-        self.expect_word("do")?;
-        let body = self.parse_body(&["done"])?;
-        self.expect_word("done")?;
+        let body = self.parse_loop_body()?;
         Ok(Compound::ArithFor {
             init,
             condition,
@@ -428,12 +465,16 @@ impl Parser {
         };
         self.skip_blanks();
         if self.peek() == Some('(') {
+            let saved = (self.pos, self.line);
             self.bump();
             self.skip_blanks();
-            if self.peek() != Some(')') {
-                return Err(self.token_err());
+            if self.peek() == Some(')') {
+                self.bump();
+            } else {
+                // Without `)` the parenthesis opens the body: a subshell.
+                self.pos = saved.0;
+                self.line = saved.1;
             }
-            self.bump();
         }
         self.skip_newlines();
         self.finish_function(name, line)
@@ -463,6 +504,15 @@ impl Parser {
             i += 1;
         }
         if self.src.get(i) != Some(&')') {
+            if is_name(&name) && self.dialect == Dialect::Bash {
+                // `name (` starts a function definition, so the token after the
+                // parenthesis is the one that bash blames.
+                self.jump(i);
+                if self.peek().is_none() {
+                    return Err(self.error("syntax error near unexpected token `newline'"));
+                }
+                return Err(self.token_err());
+            }
             return Ok(None);
         }
         self.jump(i + 1);
@@ -477,7 +527,7 @@ impl Parser {
         if !matches!(body, Command::Compound(_)) {
             return Err(self.error("syntax error: function body must be a compound command"));
         }
-        let source: String = self.src[start..self.pos].iter().collect();
+        let source = self.text_range(start, self.pos);
         Ok(Command::Function(FunctionDef {
             name,
             body: Rc::new(body),
@@ -492,12 +542,16 @@ impl Parser {
             ..SimpleCommand::default()
         };
         let mut declaration = false;
+        self.skip_blanks();
+        let text_start = self.pos;
+        let mut text_end = text_start;
         loop {
             self.skip_blanks();
             if !self.process_substitution_ahead()
                 && let Some(redirect) = self.parse_redirect_opt()?
             {
                 command.redirects.push(redirect);
+                text_end = self.pos;
                 continue;
             }
             match self.peek() {
@@ -508,16 +562,26 @@ impl Parser {
             if command.words.is_empty() {
                 if let Some(assignment) = self.try_parse_assignment()? {
                     command.assignments.push(assignment);
+                    text_end = self.pos;
                     continue;
                 }
                 if self.try_expand_alias() {
                     continue;
                 }
+            } else if self.alias_blank_end.is_some_and(|end| self.pos >= end) {
+                // The alias before ended with a blank: the next word is
+                // looked up as an alias as well.
+                self.alias_blank_end = None;
+                if self.try_expand_alias() {
+                    continue;
+                }
             } else if declaration && let Some(word) = self.try_parse_array_argument()? {
                 command.words.push(word);
+                text_end = self.pos;
                 continue;
             }
             let word = self.parse_word()?;
+            text_end = self.pos;
             if word.is_empty() {
                 return Err(self.token_err());
             }
@@ -534,6 +598,7 @@ impl Parser {
         {
             return Err(self.token_err());
         }
+        command.text = self.text_range(text_start, text_end.max(text_start));
         Ok(Command::Simple(command))
     }
 
@@ -577,7 +642,7 @@ impl Parser {
                 }
                 j += 1;
             }
-            index = Some(self.src[start..j].iter().collect::<String>());
+            index = Some(self.text_range(start, j));
             i = j + 1;
         }
         let mut append = false;
@@ -604,7 +669,7 @@ impl Parser {
             return Ok(None);
         };
         let index = match &head.index {
-            Some(text) => Some(self.sub_word(text)?),
+            Some(text) => Some(self.subscript_word(text)?),
             None => None,
         };
         self.jump(head.end);
@@ -618,12 +683,14 @@ impl Parser {
                 value: AssignValue::Array(elements),
             }));
         }
+        let value_start = self.pos;
         let parts = self.parse_parts(&Stop::Meta, false, true)?;
+        let value = Word::new(parts).with_raw(self.raw_text(value_start));
         Ok(Some(Assignment {
             name: head.name,
             index,
             append: head.append,
-            value: AssignValue::Scalar(Word::new(parts)),
+            value: AssignValue::Scalar(value),
         }))
     }
 
@@ -631,6 +698,7 @@ impl Parser {
         if self.dialect != Dialect::Bash {
             return Ok(None);
         }
+        let start = self.pos;
         let Some(head) = self.assignment_head() else {
             return Ok(None);
         };
@@ -639,11 +707,12 @@ impl Parser {
         }
         self.jump(head.end + 1);
         let elements = self.parse_array_elements()?;
-        Ok(Some(Word::new(vec![WordPart::ArrayLiteral {
+        let word = Word::new(vec![WordPart::ArrayLiteral {
             name: head.name,
             append: head.append,
             elements,
-        }])))
+        }]);
+        Ok(Some(word.with_raw(self.raw_text(start))))
     }
 
     fn parse_array_elements(&mut self) -> Result<Vec<ArrayElement>, ParseError> {
@@ -662,17 +731,18 @@ impl Parser {
             if self.peek() == Some('[')
                 && let Some(close) = self.find_element_key_end()
             {
-                let text: String = self.src[self.pos + 1..close].iter().collect();
-                key = Some(self.sub_word(&text)?);
+                let text = self.text_range(self.pos + 1, close);
+                key = Some(self.subscript_word(&text)?);
                 self.jump(close + 2);
             }
+            let element_start = self.pos;
             let parts = self.parse_parts(&Stop::Meta, false, true)?;
             if parts.is_empty() && key.is_none() {
                 return Err(self.token_err());
             }
             elements.push(ArrayElement {
                 key,
-                value: Word::new(parts),
+                value: Word::new(parts).with_raw(self.raw_text(element_start)),
             });
         }
         Ok(elements)
@@ -680,9 +750,14 @@ impl Parser {
 
     fn find_element_key_end(&self) -> Option<usize> {
         let mut depth = 0_i32;
+        let mut quote: Option<char> = None;
         let mut i = self.pos;
         while let Some(&c) = self.src.get(i) {
             match c {
+                '\\' => i += 1,
+                '"' | '\'' if quote.is_none() => quote = Some(c),
+                _ if Some(c) == quote => quote = None,
+                _ if quote.is_some() => {}
                 '[' => depth += 1,
                 ']' => {
                     depth -= 1;
@@ -706,7 +781,7 @@ impl Parser {
         if len == 0 {
             return false;
         }
-        let name: String = self.src[self.pos..self.pos + len].iter().collect();
+        let name = self.text_range(self.pos, self.pos + len);
         let Some(value) = self.aliases.get(&name).cloned() else {
             return false;
         };
@@ -732,6 +807,9 @@ impl Parser {
             }
         }
         self.alias_guard.push((name, start + new_len));
+        if value.ends_with([' ', '\t']) {
+            self.alias_blank_end = usize::try_from(start + new_len).ok();
+        }
         true
     }
 
@@ -745,6 +823,10 @@ impl Parser {
 
     /// Reads a redirection at the position, or returns `None` and leaves the
     /// position unchanged when the text there is not a redirection.
+    #[allow(
+        clippy::cognitive_complexity,
+        reason = "the function reads the prefix, the operator and the operand of one redirection in order"
+    )]
     pub(super) fn parse_redirect_opt(&mut self) -> Result<Option<Redirect>, ParseError> {
         self.skip_blanks();
         let start = (self.pos, self.line);
@@ -775,7 +857,25 @@ impl Parser {
                     break;
                 }
             }
-            if is_name(&name)
+            // An array element such as `{C[1]}` names the variable too.
+            if is_name(&name) && self.src.get(j) == Some(&'[') {
+                let mut k = j + 1;
+                let mut subscript = String::new();
+                while let Some(&c) = self.src.get(k) {
+                    if c.is_ascii_alphanumeric() || c == '_' {
+                        subscript.push(c);
+                        k += 1;
+                    } else {
+                        break;
+                    }
+                }
+                if !subscript.is_empty() && self.src.get(k) == Some(&']') {
+                    name = format!("{name}[{subscript}]");
+                    j = k + 1;
+                }
+            }
+            let base_name = name.split('[').next().unwrap_or_default();
+            if is_name(base_name)
                 && self.src.get(j) == Some(&'}')
                 && matches!(self.src.get(j + 1), Some('<' | '>'))
             {
@@ -833,8 +933,14 @@ impl Parser {
                     quoted: word.has_quotes(),
                     delimiter: word.static_text().unwrap_or_default(),
                     body: Rc::new(RefCell::new(Word::default())),
+                    raw: Rc::new(RefCell::new(String::new())),
+                    raw_delimiter: word
+                        .raw
+                        .clone()
+                        .unwrap_or_else(|| word.static_text().unwrap_or_default()),
                 };
                 self.pending.push(doc.clone());
+                self.pending_lines.push(self.line);
                 RedirKind::HereDoc(doc)
             }
         })

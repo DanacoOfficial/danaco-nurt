@@ -6,7 +6,7 @@
 # Responsibility:   Script _process.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """``process`` backend: a child process ``nurt serve --stdio``.
@@ -21,6 +21,7 @@ call starts a new process.
 from __future__ import annotations
 
 import collections
+import contextlib
 import itertools
 import json
 import logging
@@ -240,8 +241,11 @@ class _Connection:
             return
         request = params.get("request")
         with self._lock:
-            numeric = isinstance(request, str) and request.isascii() and request.isdigit()
-            pending = self._pending.get(int(request)) if numeric else None
+            pending = (
+                self._pending.get(int(request))
+                if isinstance(request, str) and request.isascii() and request.isdigit()
+                else None
+            )
         if pending is not None and pending.execution is not None:
             pending.execution.deliver(params)
 
@@ -279,24 +283,17 @@ class _Connection:
                 streams.append(self.process.stderr)
             for stream in streams:
                 if stream is not None:
-                    try:
+                    with contextlib.suppress(OSError, ValueError):
                         stream.close()
-                    except (OSError, ValueError):
-                        pass
 
     def terminate(self) -> None:
         """Stop the process: ``shutdown``, end of input, then kill."""
         if not self.dead:
-            try:
+            with contextlib.suppress(NurtError):
                 _, pending = self.send("shutdown", {})
                 pending.done.wait(SHUTDOWN_TIMEOUT)
-            except NurtError:
-                pass
-        with self._write_lock:
-            try:
-                self._stdin.close()
-            except (OSError, ValueError):
-                pass
+        with self._write_lock, contextlib.suppress(OSError, ValueError):
+            self._stdin.close()
         try:
             self.process.wait(SHUTDOWN_TIMEOUT)
         except subprocess.TimeoutExpired:
@@ -317,10 +314,8 @@ class _Connection:
         for stream in (self.process.stdin, self.process.stdout, self.process.stderr):
             raw = getattr(stream, "raw", stream)
             if raw is not None:
-                try:
+                with contextlib.suppress(OSError, ValueError):
                     raw.close()
-                except (OSError, ValueError):
-                    pass
 
 
 class ProcessExecution(ExecutionHandle):
@@ -383,10 +378,8 @@ class ProcessExecution(ExecutionHandle):
                 raise
 
     def close(self) -> None:
-        try:
+        with contextlib.suppress(NurtError):
             self.cancel()
-        except NurtError:
-            pass
 
 
 class ProcessBackend(Backend):

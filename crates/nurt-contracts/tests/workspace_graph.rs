@@ -6,12 +6,13 @@
 // Responsibility:   Checks the manifests of the workspace against `tables/crate-graph.toml`.
 // Dependencies:     toml
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks the manifests of the workspace against `tables/crate-graph.toml`.
 
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
@@ -184,17 +185,19 @@ fn manifest_deps(manifest: &Table) -> ManifestDeps {
 fn workspace_manifests() -> BTreeMap<String, ManifestDeps> {
     let crates_dir = workspace_root().join("crates");
     let mut manifests = BTreeMap::new();
-    for item in std::fs::read_dir(&crates_dir).expect("crates directory") {
-        let path = item.expect("directory entry").path().join("Cargo.toml");
-        if !path.is_file() {
-            continue;
+    for directory in [crates_dir.clone(), crates_dir.join("third_party")] {
+        for item in std::fs::read_dir(&directory).expect("crates directory") {
+            let path = item.expect("directory entry").path().join("Cargo.toml");
+            if !path.is_file() {
+                continue;
+            }
+            let manifest = read_toml(&path);
+            let name = manifest["package"]["name"]
+                .as_str()
+                .unwrap_or_else(|| panic!("{} has no package name", path.display()))
+                .to_owned();
+            manifests.insert(name, manifest_deps(&manifest));
         }
-        let manifest = read_toml(&path);
-        let name = manifest["package"]["name"]
-            .as_str()
-            .unwrap_or_else(|| panic!("{} has no package name", path.display()))
-            .to_owned();
-        manifests.insert(name, manifest_deps(&manifest));
     }
     manifests
 }

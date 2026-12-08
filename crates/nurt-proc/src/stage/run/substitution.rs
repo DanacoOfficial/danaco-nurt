@@ -6,7 +6,7 @@
 // Responsibility:   Programs whose output is a file the main program receives as an argument.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Programs whose output is a file the main program receives as an argument.
@@ -71,7 +71,7 @@ pub(super) struct Files {
 impl Drop for Files {
     fn drop(&mut self) {
         for path in &self.paths {
-            let _ = std::fs::remove_file(path);
+            std::fs::remove_file(path).ok();
         }
     }
 }

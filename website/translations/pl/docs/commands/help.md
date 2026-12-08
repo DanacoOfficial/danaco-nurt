@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/help.md -->
+<!-- Responsibility:   Documents help.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # help
 
@@ -19,7 +26,7 @@ help [<topic>] [name: value]...
 ## Opis {#description}
 
 `help` zwraca dokumentację jako tekst. Bez argumentów wypisuje wprowadzenie:
-linię produktów, krótki opis programów i dziennika oraz listy poleceń
+linię produktów, krótki opis programów i kosza oraz listy poleceń
 podstawowych, grup, przewodników i tematów. Pierwszy wiersz to
 `Danaco Nurt <version> - command shell and language where every change
 can be undone`.
@@ -51,6 +58,15 @@ Przy `kind: syntax` temat jest pusty, `syntax` albo jednym z tematów
 `pipelines`, `let`, `paths`, `records`, `lists`; przy `kind: corrections` jest
 pusty albo `corrections`. Każda inna nazwa kończy się błędem `E_UNKNOWN_NAME` i
 nie jest ignorowana.
+
+Skrócone sygnatury w opisie rdzenia i w opisie grupy pokazują tyle parametrów
+nazwanych, ile pozwala długość, w tej kolejności: parametry kluczowe polecenia
+(dla `run`: `background`, `show`, `tail` i `watch`, zawsze), parametry
+wymagane, członkowie każdej grupy parametrów wzajemnie wykluczających się
+(`exclusive_group` katalogu, na przykład `paths`, `all` i `staged` polecenia
+`git.commit`), którzy są pokazani razem albo wcale, oraz pozostałe w kolejności
+katalogu. Sygnatura, która pomija parametry, kończy się znakiem `…`;
+`help "polecenie"` podaje wszystkie.
 
 Tematy `group`, `skill` i `search` wzajemnie się wykluczają i wykluczają temat
 pozycyjny. Nieznany temat kończy się błędem `E_UNKNOWN_NAME`; błąd wymienia w
@@ -178,3 +194,7 @@ code.rename
 ## Powiązane {#related}
 
 `describe`, `evaluate`, `help skill: "bash-migration"`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

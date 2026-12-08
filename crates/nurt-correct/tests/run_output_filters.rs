@@ -6,7 +6,7 @@
 // Responsibility:   Tests of `head`, `tail` and `grep` after a program as the parameters of `run`.
 // Dependencies:     nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -83,7 +83,7 @@ fn the_filters_of_one_program_add_up() {
 /// `run`: the translation is either refused, or it reads the output of the
 /// program as lines (`lines`) in a stage of its own, which is the form of a
 /// program followed by commands of Nurt.
-fn assert_not_folded(input: &str) {
+fn assert_not_folded(input: &str) -> bool {
     match outcome(input) {
         Err(code) => assert_eq!(code, ErrorCode::Uncorrectable, "{input}"),
         Ok(text) => {
@@ -93,6 +93,7 @@ fn assert_not_folded(input: &str) {
             }
         }
     }
+    true
 }
 
 #[test]
@@ -102,7 +103,7 @@ fn a_filter_before_another_stage_is_not_folded() {
         "docker ps | tail -3 | sort",
         "docker ps | head -3 | tail -1 | sort",
     ] {
-        assert_not_folded(input);
+        assert!(assert_not_folded(input));
     }
 }
 
@@ -117,6 +118,6 @@ fn other_forms_are_not_folded() {
         "docker ps | head -c 10",
         "docker ps | tail -3 > /srv/out.txt",
     ] {
-        assert_not_folded(input);
+        assert!(assert_not_folded(input));
     }
 }

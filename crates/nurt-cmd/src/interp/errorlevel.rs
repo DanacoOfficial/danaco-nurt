@@ -6,7 +6,7 @@
 // Responsibility:   ERRORLEVEL and the status of the last command, with the fixed codes and messages.
 // Dependencies:     env, interp
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! ERRORLEVEL and the status of the last command.
@@ -78,7 +78,7 @@ impl Interpreter {
 
     /// Writes `text` and a line terminator to the standard error handle.
     pub(crate) fn write_error(&self, text: &str) {
-        let _ = self.io.write_line(2, text);
+        self.io.write_line(2, text).ok();
     }
 
     /// Reports a malformed command and sets the ERRORLEVEL to 1.

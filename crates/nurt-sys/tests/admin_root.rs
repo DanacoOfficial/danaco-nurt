@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the firewall, route and clock commands against the real system.
 // Dependencies:     admin_support, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the firewall, route and clock commands against the real system.
@@ -42,9 +42,10 @@ struct Table;
 
 impl Drop for Table {
     fn drop(&mut self) {
-        let _ = Command::new("nft")
+        Command::new("nft")
             .args(["delete", "table", "inet", TABLE])
-            .output();
+            .output()
+            .ok();
     }
 }
 
@@ -112,7 +113,10 @@ struct Link;
 
 impl Drop for Link {
     fn drop(&mut self) {
-        let _ = Command::new("ip").args(["link", "delete", LINK]).output();
+        Command::new("ip")
+            .args(["link", "delete", LINK])
+            .output()
+            .ok();
     }
 }
 
@@ -176,12 +180,14 @@ impl Clock {
 
 impl Drop for Clock {
     fn drop(&mut self) {
-        let _ = Command::new("timedatectl")
+        Command::new("timedatectl")
             .args(["set-timezone", &self.zone])
-            .output();
-        let _ = Command::new("timedatectl")
+            .output()
+            .ok();
+        Command::new("timedatectl")
             .args(["set-ntp", if self.ntp { "true" } else { "false" }])
-            .output();
+            .output()
+            .ok();
     }
 }
 
@@ -231,11 +237,12 @@ struct Resolver {
 impl Drop for Resolver {
     fn drop(&mut self) {
         if let Some(content) = &self.file {
-            let _ = std::fs::write("/etc/resolv.conf", content);
+            std::fs::write("/etc/resolv.conf", content).ok();
         }
-        let _ = Command::new("ip")
+        Command::new("ip")
             .args(["link", "delete", DNS_LINK])
-            .output();
+            .output()
+            .ok();
     }
 }
 

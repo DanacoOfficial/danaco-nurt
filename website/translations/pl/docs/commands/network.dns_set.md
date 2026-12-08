@@ -7,6 +7,13 @@ since: 0.1.1
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/network.dns_set.md -->
+<!-- Responsibility:   Documents network.dns_set.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # network.dns_set
 
@@ -23,7 +30,7 @@ network.dns_set <servers> [name: value]...
 | System | Mechanizm |
 |---|---|
 | Linux z systemd-resolved | wywołania `SetLinkDNS`, `SetLinkDomains` i `RevertLink` usługi `org.freedesktop.resolve1` na magistrali systemowej; `resolvectl dns`, `resolvectl domain` i `resolvectl revert`, gdy magistrala nie odpowiada (nota `native_fallback`); `interface` domyślnie wskazuje interfejs trasy domyślnej |
-| Linux w pozostałych przypadkach | plik `/etc/resolv.conf`, przepisywany przez dziennik, aby `undo` przywracało plik; pozostałe wiersze pliku są zachowywane; dowiązanie jest odrzucane błędem `E_UNSUPPORTED` |
+| Linux w pozostałych przypadkach | plik `/etc/resolv.conf`, przepisywany przez kosz, aby `undo` przywracało plik; pozostałe wiersze pliku są zachowywane; dowiązanie jest odrzucane błędem `E_UNSUPPORTED` |
 | macOS | `networksetup -setdnsservers` i `-setsearchdomains`; `interface` jest nazwą usługi sieciowej |
 | Windows | `Set-DnsClientServerAddress` dla aliasu interfejsu, `Set-DnsClientGlobalSetting` dla domen wyszukiwania |
 
@@ -51,7 +58,7 @@ Gdy serwery i domeny już mają te wartości, nic nie jest zmieniane. Cofnięcie
 | Skutek | `external` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | `undo` ustawia poprzednie serwery i domeny; zmiany /etc/resolv.conf są przywracane przez dziennik. |
+| Warunki odwracalności | `undo` ustawia poprzednie serwery i domeny; zmiany /etc/resolv.conf są przywracane przez kosz. |
 | External use | `system_program`: `ip`, `route`, `netstat`, `resolvectl`, `networksetup`, `netsh`, `reg`, `ipconfig`; W systemie Linux trasy obsługuje rtnetlink, a DNS usługa systemd-resolved na magistrali systemowej, z programami ip i resolvectl jako ścieżką zapasową; w pozostałych systemach trasy i DNS są odczytywane i zmieniane za pomocą route, netstat i networksetup, a w systemie Windows za pomocą netsh, z listą domen wyszukiwania DNS w rejestrze (reg) i pamięcią podręczną resolwera opróżnianą przez ipconfig. |
 
 ## Przykłady {#examples}
@@ -86,3 +93,7 @@ network.dns_set [] interface: "eth0" privilege: elevated
 ## Powiązane {#related}
 
 `network.route_add`, `network.route_remove`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

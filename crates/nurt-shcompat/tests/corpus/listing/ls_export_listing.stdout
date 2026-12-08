@@ -1,0 +1,4 @@
+declare -x ZA="1"
+declare -x ZB="two words"
+declare -x ZC
+declare -x ZD="4"

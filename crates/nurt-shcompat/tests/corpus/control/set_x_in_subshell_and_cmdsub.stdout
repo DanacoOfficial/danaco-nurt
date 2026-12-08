@@ -1,0 +1,7 @@
+++ echo inner
++ v=inner
++ echo sub
+sub
++ echo inner
+inner
++ set +x

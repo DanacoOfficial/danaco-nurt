@@ -6,7 +6,7 @@
 // Responsibility:   Types of the language: primitives, arrays, hashtables, script blocks, exceptions.
 // Dependencies:     nurt_ps_syntax, rust_decimal
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The types the language itself needs.
@@ -29,7 +29,8 @@ use crate::error::{ErrorCategory, RuntimeError};
 use crate::numfmt::{self, Num};
 use crate::types::{MemberInfo, PsType, TypeKind, TypeProvider, TypeRef};
 use crate::value::{
-    DateTimeKind, EnumValue, PsArray, PsDateTime, PsTimeSpan, TICKS_PER_SECOND, Value, fold_case,
+    DateTimeKind, EnumValue, PsArray, PsDateTime, PsTimeSpan, TICKS_PER_SECOND, Value, arg,
+    fold_case,
 };
 
 /// Exceptions and their base classes.
@@ -621,7 +622,8 @@ fn find_sub(haystack: &[char], needle: &[char], start: usize) -> Option<usize> {
     if needle.len() > haystack.len() {
         return None;
     }
-    (start..=haystack.len() - needle.len()).find(|&i| haystack[i..i + needle.len()] == *needle)
+    (start..=haystack.len() - needle.len())
+        .find(|&i| haystack.get(i..i + needle.len()) == Some(needle))
 }
 
 fn rfind_sub(haystack: &[char], needle: &[char]) -> Option<usize> {
@@ -633,7 +635,7 @@ fn rfind_sub(haystack: &[char], needle: &[char]) -> Option<usize> {
     }
     (0..=haystack.len() - needle.len())
         .rev()
-        .find(|&i| haystack[i..i + needle.len()] == *needle)
+        .find(|&i| haystack.get(i..i + needle.len()) == Some(needle))
 }
 
 /// Compares two texts as the culture-invariant comparison does for
@@ -694,16 +696,20 @@ fn string_method(
             let length = if args.len() == 2 {
                 arg_long(args, 1, cx)?
             } else {
-                chars.len() as i64 - start
+                num_traits::AsPrimitive::<i64>::as_(chars.len()) - start
             };
-            if start < 0 || start as usize > chars.len() {
+            if start < 0 || num_traits::AsPrimitive::<usize>::as_(start) > chars.len() {
                 return Err(call_error(
                     name,
                     args.len(),
                     "startIndex cannot be larger than length of string. (Parameter 'startIndex')",
                 ));
             }
-            if length < 0 || start as usize + length as usize > chars.len() {
+            if length < 0
+                || num_traits::AsPrimitive::<usize>::as_(start)
+                    + num_traits::AsPrimitive::<usize>::as_(length)
+                    > chars.len()
+            {
                 return Err(call_error(
                     name,
                     args.len(),
@@ -711,7 +717,13 @@ fn string_method(
                 ));
             }
             s(chars_to_string(
-                &chars[start as usize..start as usize + length as usize],
+                chars
+                    .get(
+                        num_traits::AsPrimitive::<usize>::as_(start)
+                            ..num_traits::AsPrimitive::<usize>::as_(start)
+                                + num_traits::AsPrimitive::<usize>::as_(length),
+                    )
+                    .unwrap_or_default(),
             ))
         }
         ("replace", 2) | ("replace", 3) => {
@@ -741,26 +753,26 @@ fn string_method(
         ("indexof", 1) | ("indexof", 2) => {
             let needle: Vec<char> = arg_text(args, 0, cx)?.chars().collect();
             let start = if args.len() == 2 {
-                arg_long(args, 1, cx)?.max(0) as usize
+                num_traits::AsPrimitive::<usize>::as_(arg_long(args, 1, cx)?.max(0))
             } else {
                 0
             };
             match find_sub(&chars, &needle, start.min(chars.len())) {
-                Some(index) => Value::Int32(index as i32),
+                Some(index) => Value::Int32(num_traits::AsPrimitive::<i32>::as_(index)),
                 None => Value::Int32(-1),
             }
         }
         ("lastindexof", 1) => {
             let needle: Vec<char> = arg_text(args, 0, cx)?.chars().collect();
             match rfind_sub(&chars, &needle) {
-                Some(index) => Value::Int32(index as i32),
+                Some(index) => Value::Int32(num_traits::AsPrimitive::<i32>::as_(index)),
                 None => Value::Int32(-1),
             }
         }
         ("padleft", 1) | ("padleft", 2) | ("padright", 1) | ("padright", 2) => {
-            let width = arg_long(args, 0, cx)?.max(0) as usize;
+            let width = num_traits::AsPrimitive::<usize>::as_(arg_long(args, 0, cx)?.max(0));
             let pad = if args.len() == 2 {
-                char_list(&args[1], cx).first().copied().unwrap_or(' ')
+                char_list(&arg(args, 1), cx).first().copied().unwrap_or(' ')
             } else {
                 ' '
             };
@@ -775,14 +787,14 @@ fn string_method(
         ("insert", 2) => {
             let index = arg_long(args, 0, cx)?;
             let value = arg_text(args, 1, cx)?;
-            if index < 0 || index as usize > chars.len() {
+            if index < 0 || num_traits::AsPrimitive::<usize>::as_(index) > chars.len() {
                 return Err(call_error(
                     name,
                     2,
                     "Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'startIndex')",
                 ));
             }
-            let (head, tail) = chars.split_at(index as usize);
+            let (head, tail) = chars.split_at(num_traits::AsPrimitive::<usize>::as_(index));
             s(format!(
                 "{}{}{}",
                 chars_to_string(head),
@@ -795,17 +807,27 @@ fn string_method(
             let count = if args.len() == 2 {
                 arg_long(args, 1, cx)?
             } else {
-                chars.len() as i64 - start
+                num_traits::AsPrimitive::<i64>::as_(chars.len()) - start
             };
-            if start < 0 || count < 0 || (start + count) as usize > chars.len() {
+            if start < 0
+                || count < 0
+                || num_traits::AsPrimitive::<usize>::as_(start + count) > chars.len()
+            {
                 return Err(call_error(
                     name,
                     args.len(),
                     "Index and count must refer to a location within the string. (Parameter 'count')",
                 ));
             }
-            let mut kept = chars[..start as usize].to_vec();
-            kept.extend_from_slice(&chars[(start + count) as usize..]);
+            let mut kept = chars
+                .get(..num_traits::AsPrimitive::<usize>::as_(start))
+                .unwrap_or_default()
+                .to_vec();
+            kept.extend_from_slice(
+                chars
+                    .get(num_traits::AsPrimitive::<usize>::as_(start + count)..)
+                    .unwrap_or_default(),
+            );
             s(chars_to_string(&kept))
         }
         ("split", _) => {
@@ -823,7 +845,7 @@ fn string_method(
                     Value::Enum(e) => remove_empty = e.value & 1 != 0,
                     other => {
                         if let Some(n) = int_of(other) {
-                            limit = Some(n.max(0) as usize);
+                            limit = Some(num_traits::AsPrimitive::<usize>::as_(n.max(0)));
                         }
                     }
                 }
@@ -873,7 +895,10 @@ fn string_method(
             Value::Array(PsArray::typed(items, string_type(cx)?))
         }
         ("tochararray", 0) => {
-            let items: Vec<Value> = text.chars().map(|c| Value::Char(c as u32 as u16)).collect();
+            let items: Vec<Value> = text
+                .chars()
+                .map(|c| Value::Char(num_traits::AsPrimitive::<u16>::as_(c as u32)))
+                .collect();
             let element = cx.types().resolve("System.Char", &[], &[]);
             match element {
                 Some(element) => Value::Array(PsArray::typed(items, element)),
@@ -883,7 +908,7 @@ fn string_method(
         ("equals", 1) | ("equals", 2) => {
             let other = arg_text(args, 0, cx)?;
             if args.len() == 2 {
-                let comparison = cx.to_text(&args[1]).to_ascii_lowercase();
+                let comparison = cx.to_text(&arg(args, 1)).to_ascii_lowercase();
                 if comparison.contains("ignorecase") {
                     return Ok(Some(Value::Bool(fold_case(text) == fold_case(&other))));
                 }
@@ -962,14 +987,16 @@ fn date_part(date: PsDateTime, name: &str, cx: &mut dyn CallContext) -> Option<V
     let civil = numfmt::civil_from_ticks(date.ticks);
     Some(match name {
         "year" => Value::Int32(civil.year),
-        "month" => Value::Int32(civil.month as i32),
-        "day" => Value::Int32(civil.day as i32),
-        "hour" => Value::Int32(civil.hour as i32),
-        "minute" => Value::Int32(civil.minute as i32),
-        "second" => Value::Int32(civil.second as i32),
-        "millisecond" => Value::Int32((civil.sub_ticks / 10_000) as i32),
+        "month" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(civil.month)),
+        "day" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(civil.day)),
+        "hour" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(civil.hour)),
+        "minute" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(civil.minute)),
+        "second" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(civil.second)),
+        "millisecond" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+            civil.sub_ticks / 10_000,
+        )),
         "ticks" => Value::Int64(date.ticks),
-        "dayofyear" => Value::Int32(civil.day_of_year as i32),
+        "dayofyear" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(civil.day_of_year)),
         "dayofweek" => {
             let enum_type = cx.types().resolve("System.DayOfWeek", &[], &[])?;
             Value::Enum(EnumValue {
@@ -1003,7 +1030,7 @@ fn add_months(date: PsDateTime, months: i64) -> Option<PsDateTime> {
     let civil = numfmt::civil_from_ticks(date.ticks);
     let total = i64::from(civil.year) * 12 + i64::from(civil.month) - 1 + months;
     let year = i32::try_from(total.div_euclid(12)).ok()?;
-    let month = (total.rem_euclid(12) + 1) as u32;
+    let month = num_traits::AsPrimitive::<u32>::as_(total.rem_euclid(12) + 1);
     let day = civil.day.min(numfmt::days_in_month(year, month));
     let ticks = numfmt::ticks_from_civil(
         year,
@@ -1027,19 +1054,21 @@ fn date_method(
     let shift =
         |ticks: i64| -> Value { Value::DateTime(PsDateTime::new(date.ticks + ticks, date.kind())) };
     let result = match (lower.as_str(), args.len()) {
-        ("adddays", 1) => {
-            shift((arg_double(args, 0, cx)? * numfmt::TICKS_PER_DAY as f64).round() as i64)
-        }
-        ("addhours", 1) => {
-            shift((arg_double(args, 0, cx)? * 3600.0 * TICKS_PER_SECOND as f64).round() as i64)
-        }
-        ("addminutes", 1) => {
-            shift((arg_double(args, 0, cx)? * 60.0 * TICKS_PER_SECOND as f64).round() as i64)
-        }
-        ("addseconds", 1) => {
-            shift((arg_double(args, 0, cx)? * TICKS_PER_SECOND as f64).round() as i64)
-        }
-        ("addmilliseconds", 1) => shift((arg_double(args, 0, cx)? * 10_000.0).round() as i64),
+        ("adddays", 1) => shift(num_traits::AsPrimitive::<i64>::as_(
+            (arg_double(args, 0, cx)? * numfmt::TICKS_PER_DAY as f64).round(),
+        )),
+        ("addhours", 1) => shift(num_traits::AsPrimitive::<i64>::as_(
+            (arg_double(args, 0, cx)? * 3600.0 * TICKS_PER_SECOND as f64).round(),
+        )),
+        ("addminutes", 1) => shift(num_traits::AsPrimitive::<i64>::as_(
+            (arg_double(args, 0, cx)? * 60.0 * TICKS_PER_SECOND as f64).round(),
+        )),
+        ("addseconds", 1) => shift(num_traits::AsPrimitive::<i64>::as_(
+            (arg_double(args, 0, cx)? * TICKS_PER_SECOND as f64).round(),
+        )),
+        ("addmilliseconds", 1) => shift(num_traits::AsPrimitive::<i64>::as_(
+            (arg_double(args, 0, cx)? * 10_000.0).round(),
+        )),
         ("addticks", 1) => shift(arg_long(args, 0, cx)?),
         ("addmonths", 1) => match add_months(date, arg_long(args, 0, cx)?) {
             Some(result) => Value::DateTime(result),
@@ -1085,18 +1114,18 @@ fn date_method(
         }
         ("touniversaltime", 0) => Value::DateTime(PsDateTime::new(date.ticks, DateTimeKind::Utc)),
         ("tolocaltime", 0) => Value::DateTime(PsDateTime::new(date.ticks, DateTimeKind::Local)),
-        ("subtract", 1) => match &args[0] {
+        ("subtract", 1) => match &arg(args, 0) {
             Value::DateTime(other) => {
                 Value::TimeSpan(PsTimeSpan::from_ticks(date.ticks - other.ticks))
             }
             Value::TimeSpan(span) => shift(-span.ticks),
             _ => return Err(no_overload(name, 1)),
         },
-        ("add", 1) => match &args[0] {
+        ("add", 1) => match &arg(args, 0) {
             Value::TimeSpan(span) => shift(span.ticks),
             _ => return Err(no_overload(name, 1)),
         },
-        ("compareto", 1) => match &args[0] {
+        ("compareto", 1) => match &arg(args, 0) {
             Value::DateTime(other) => Value::Int32(match date.ticks.cmp(&other.ticks) {
                 Ordering::Less => -1,
                 Ordering::Equal => 0,
@@ -1104,10 +1133,12 @@ fn date_method(
             }),
             _ => return Err(no_overload(name, 1)),
         },
-        ("equals", 1) => {
-            Value::Bool(matches!(&args[0], Value::DateTime(other) if other.ticks == date.ticks))
-        }
-        ("gethashcode", 0) => Value::Int32((date.ticks ^ (date.ticks >> 32)) as i32),
+        ("equals", 1) => Value::Bool(
+            matches!(&arg(args, 0), Value::DateTime(other) if other.ticks == date.ticks),
+        ),
+        ("gethashcode", 0) => Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+            date.ticks ^ (date.ticks >> 32),
+        )),
         _ => return Ok(None),
     };
     Ok(Some(result))
@@ -1118,7 +1149,7 @@ fn span_part(span: PsTimeSpan, name: &str) -> Option<Value> {
     let per_day = i128::from(numfmt::TICKS_PER_DAY);
     let per_second = i128::from(TICKS_PER_SECOND);
     Some(match name {
-        "days" => Value::Int32((ticks / per_day) as i32),
+        "days" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(ticks / per_day)),
         "hours" => Value::Int32(((ticks / (per_second * 3600)) % 24) as i32),
         "minutes" => Value::Int32(((ticks / (per_second * 60)) % 60) as i32),
         "seconds" => Value::Int32(((ticks / per_second) % 60) as i32),
@@ -1149,7 +1180,7 @@ fn span_method(
                 Err(message) => return Err(call_error(name, 1, &message)),
             }
         }
-        ("add", 1) | ("subtract", 1) => match &args[0] {
+        ("add", 1) | ("subtract", 1) => match &arg(args, 0) {
             Value::TimeSpan(other) => {
                 let ticks = if lower == "add" {
                     span.ticks.checked_add(other.ticks)
@@ -1171,7 +1202,7 @@ fn span_method(
         },
         ("negate", 0) => Value::TimeSpan(PsTimeSpan::from_ticks(-span.ticks)),
         ("duration", 0) => Value::TimeSpan(PsTimeSpan::from_ticks(span.ticks.abs())),
-        ("compareto", 1) => match &args[0] {
+        ("compareto", 1) => match &arg(args, 0) {
             Value::TimeSpan(other) => Value::Int32(match span.ticks.cmp(&other.ticks) {
                 Ordering::Less => -1,
                 Ordering::Equal => 0,
@@ -1179,10 +1210,12 @@ fn span_method(
             }),
             _ => return Err(no_overload(name, 1)),
         },
-        ("equals", 1) => {
-            Value::Bool(matches!(&args[0], Value::TimeSpan(other) if other.ticks == span.ticks))
-        }
-        ("gethashcode", 0) => Value::Int32((span.ticks ^ (span.ticks >> 32)) as i32),
+        ("equals", 1) => Value::Bool(
+            matches!(&arg(args, 0), Value::TimeSpan(other) if other.ticks == span.ticks),
+        ),
+        ("gethashcode", 0) => Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+            span.ticks ^ (span.ticks >> 32),
+        )),
         _ => return Ok(None),
     };
     Ok(Some(result))
@@ -1192,7 +1225,10 @@ fn local_now() -> PsDateTime {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default();
-    let mut date = PsDateTime::from_unix(now.as_secs() as i64, now.subsec_nanos());
+    let mut date = PsDateTime::from_unix(
+        num_traits::AsPrimitive::<i64>::as_(now.as_secs()),
+        now.subsec_nanos(),
+    );
     date.kind = crate::value::DateTimeKindOrd(DateTimeKind::Local);
     date
 }
@@ -1291,21 +1327,21 @@ impl LangType {
         let lower = name.to_ascii_lowercase();
         if prim == Prim::Str {
             return Ok(Some(match (lower.as_str(), args.len()) {
-                ("isnullorempty", 1) => Value::Bool(match &args[0] {
+                ("isnullorempty", 1) => Value::Bool(match &arg(args, 0) {
                     Value::Null | Value::AutomationNull => true,
                     Value::String(text) => text.is_empty(),
                     _ => false,
                 }),
-                ("isnullorwhitespace", 1) => Value::Bool(match &args[0] {
+                ("isnullorwhitespace", 1) => Value::Bool(match &arg(args, 0) {
                     Value::Null | Value::AutomationNull => true,
                     Value::String(text) => text.trim().is_empty(),
                     _ => false,
                 }),
                 ("join", _) if !args.is_empty() => {
-                    let separator = cx.to_text(&args[0]);
+                    let separator = cx.to_text(&arg(args, 0));
                     let mut parts = Vec::new();
                     let rest: Vec<Value> = if args.len() == 2 {
-                        match &args[1] {
+                        match &arg(args, 1) {
                             Value::Array(array) => array.to_vec(),
                             other => match other {
                                 Value::Instance(instance) => instance
@@ -1315,7 +1351,7 @@ impl LangType {
                             },
                         }
                     } else {
-                        args[1..].to_vec()
+                        args.get(1..).unwrap_or_default().to_vec()
                     };
                     for item in &rest {
                         parts.push(cx.to_text(item));
@@ -1330,30 +1366,32 @@ impl LangType {
                     s(result)
                 }
                 ("format", _) if !args.is_empty() => {
-                    let format = cx.to_text(&args[0]);
+                    let format = cx.to_text(&arg(args, 0));
                     let rest: Vec<Value> = if args.len() == 2 {
-                        match &args[1] {
+                        match &arg(args, 1) {
                             Value::Array(array) => array.to_vec(),
                             other => vec![other.clone()],
                         }
                     } else {
-                        args[1..].to_vec()
+                        args.get(1..).unwrap_or_default().to_vec()
                     };
                     let text = crate::operators::format_string(&format, &rest, cx)?;
                     s(text)
                 }
                 ("compare", 2) | ("compare", 3) => {
-                    let a = cx.to_text(&args[0]);
-                    let b = cx.to_text(&args[1]);
-                    let ignore = args.len() == 3 && cx.to_bool(&args[2]);
+                    let a = cx.to_text(&arg(args, 0));
+                    let b = cx.to_text(&arg(args, 1));
+                    let ignore = args.len() == 3 && cx.to_bool(&arg(args, 2));
                     Value::Int32(match compare_text(&a, &b, !ignore) {
                         Ordering::Less => -1,
                         Ordering::Equal => 0,
                         Ordering::Greater => 1,
                     })
                 }
-                ("equals", 2) => Value::Bool(cx.to_text(&args[0]) == cx.to_text(&args[1])),
-                ("copy", 1) => s(cx.to_text(&args[0])),
+                ("equals", 2) => {
+                    Value::Bool(cx.to_text(&arg(args, 0)) == cx.to_text(&arg(args, 1)))
+                }
+                ("copy", 1) => s(cx.to_text(&arg(args, 0))),
                 _ => return Ok(None),
             }));
         }
@@ -1372,12 +1410,12 @@ impl LangType {
                 ("isupper", Some(c)) => Value::Bool(c.is_uppercase()),
                 ("islower", Some(c)) => Value::Bool(c.is_lowercase()),
                 ("ispunctuation", Some(c)) => Value::Bool(c.is_ascii_punctuation()),
-                ("toupper", Some(c)) => {
-                    Value::Char(c.to_uppercase().next().unwrap_or(c) as u32 as u16)
-                }
-                ("tolower", Some(c)) => {
-                    Value::Char(c.to_lowercase().next().unwrap_or(c) as u32 as u16)
-                }
+                ("toupper", Some(c)) => Value::Char(num_traits::AsPrimitive::<u16>::as_(
+                    c.to_uppercase().next().unwrap_or(c) as u32,
+                )),
+                ("tolower", Some(c)) => Value::Char(num_traits::AsPrimitive::<u16>::as_(
+                    c.to_lowercase().next().unwrap_or(c) as u32,
+                )),
                 _ => return Ok(None),
             }));
         }
@@ -1395,7 +1433,7 @@ impl LangType {
                     ))
                 }
                 ("parse", 1) | ("parse", 2) => {
-                    let text = cx.to_text(&args[0]);
+                    let text = cx.to_text(&arg(args, 0));
                     match parse_datetime_text(&text) {
                         Some(date) => Value::DateTime(date),
                         None => {
@@ -1408,8 +1446,8 @@ impl LangType {
                     }
                 }
                 ("daysinmonth", 2) => {
-                    let year = arg_long(args, 0, cx)? as i32;
-                    let month = arg_long(args, 1, cx)? as u32;
+                    let year = num_traits::AsPrimitive::<i32>::as_(arg_long(args, 0, cx)?);
+                    let month = num_traits::AsPrimitive::<u32>::as_(arg_long(args, 1, cx)?);
                     if !(1..=12).contains(&month) {
                         return Err(call_error(
                             name,
@@ -1417,10 +1455,14 @@ impl LangType {
                             "Year, Month, and Day parameters describe an un-representable DateTime.",
                         ));
                     }
-                    Value::Int32(numfmt::days_in_month(year, month) as i32)
+                    Value::Int32(num_traits::AsPrimitive::<i32>::as_(numfmt::days_in_month(
+                        year, month,
+                    )))
                 }
                 ("isleapyear", 1) => {
-                    Value::Bool(numfmt::is_leap_year(arg_long(args, 0, cx)? as i32))
+                    Value::Bool(numfmt::is_leap_year(num_traits::AsPrimitive::<i32>::as_(
+                        arg_long(args, 0, cx)?,
+                    )))
                 }
                 _ => return Ok(None),
             }));
@@ -1429,7 +1471,7 @@ impl LangType {
             let unit = |factor: f64, cx: &mut dyn CallContext| -> Result<Value, RuntimeError> {
                 let amount = arg_double(args, 0, cx)?;
                 Ok(Value::TimeSpan(PsTimeSpan::from_ticks(
-                    (amount * factor).round() as i64,
+                    num_traits::AsPrimitive::<i64>::as_((amount * factor).round()),
                 )))
             };
             return Ok(Some(match (lower.as_str(), args.len()) {
@@ -1440,7 +1482,7 @@ impl LangType {
                 ("frommilliseconds", 1) => unit(10_000.0, cx)?,
                 ("fromticks", 1) => Value::TimeSpan(PsTimeSpan::from_ticks(arg_long(args, 0, cx)?)),
                 ("parse", 1) => {
-                    let text = cx.to_text(&args[0]);
+                    let text = cx.to_text(&arg(args, 0));
                     match parse_timespan_text(&text) {
                         Some(span) => Value::TimeSpan(span),
                         None => {
@@ -1456,7 +1498,7 @@ impl LangType {
             }));
         }
         if prim == Prim::Bool && lower == "parse" && args.len() == 1 {
-            let text = cx.to_text(&args[0]);
+            let text = cx.to_text(&arg(args, 0));
             return match text.trim().to_ascii_lowercase().as_str() {
                 "true" => Ok(Some(Value::Bool(true))),
                 "false" => Ok(Some(Value::Bool(false))),
@@ -1470,7 +1512,7 @@ impl LangType {
         if prim.is_numeric() {
             match (lower.as_str(), args.len()) {
                 ("parse", 1) | ("parse", 2) => {
-                    let text = cx.to_text(&args[0]);
+                    let text = cx.to_text(&arg(args, 0));
                     let parsed = parse_number_text(&text);
                     return match parsed {
                         Some(_) => Ok(Some(cx.convert_to(&Value::from(text), prim.full_name())?)),
@@ -1482,7 +1524,7 @@ impl LangType {
                     };
                 }
                 ("tryparse", 2) | ("tryparse", 3) => {
-                    let text = cx.to_text(&args[0]);
+                    let text = cx.to_text(&arg(args, 0));
                     let target = args.last();
                     let converted = parse_number_text(&text)
                         .and_then(|_| cx.convert_to(&Value::from(text), prim.full_name()).ok());
@@ -1502,17 +1544,17 @@ impl LangType {
                 }
                 ("isnan", 1) => {
                     return Ok(Some(Value::Bool(
-                        float_of(&args[0]).is_some_and(f64::is_nan),
+                        float_of(&arg(args, 0)).is_some_and(f64::is_nan),
                     )));
                 }
                 ("isinfinity", 1) => {
                     return Ok(Some(Value::Bool(
-                        float_of(&args[0]).is_some_and(f64::is_infinite),
+                        float_of(&arg(args, 0)).is_some_and(f64::is_infinite),
                     )));
                 }
                 ("isnegative", 1) => {
                     return Ok(Some(Value::Bool(
-                        float_of(&args[0]).is_some_and(|f| f < 0.0),
+                        float_of(&arg(args, 0)).is_some_and(|f| f < 0.0),
                     )));
                 }
                 _ => {}
@@ -1604,7 +1646,7 @@ impl PsType for LangType {
                 }
                 [c, count] => {
                     let ch = char_list(c, cx).first().copied().unwrap_or(' ');
-                    let n = arg_long(std::slice::from_ref(count), 0, cx)?.max(0) as usize;
+                    let n = num_traits::AsPrimitive::<usize>::as_(arg_long(std::slice::from_ref(count), 0, cx)?.max(0));
                     Ok(s(std::iter::repeat_n(ch, n).collect()))
                 }
                 _ => Err(no_overload("new", args.len())),
@@ -1613,23 +1655,23 @@ impl PsType for LangType {
                 crate::psobject::PsObject::wrap(Value::Null, vec!["System.Object".to_owned()]),
             ))),
             LangKind::Primitive(Prim::DateTime) => match args.len() {
-                1 => match cx.convert_to(&args[0], "long") {
+                1 => match cx.convert_to(&arg(args, 0), "long") {
                     Ok(Value::Int64(ticks)) => Ok(Value::DateTime(PsDateTime::new(ticks, DateTimeKind::Unspecified))),
                     _ => Err(no_overload("new", 1)),
                 },
                 3..=7 => {
                     let mut parts = [0i64; 7];
-                    for (index, _) in args.iter().enumerate() {
-                        parts[index] = arg_long(args, index, cx)?;
+                    for (index, slot) in parts.iter_mut().take(args.len()).enumerate() {
+                        *slot = arg_long(args, index, cx)?;
                     }
                     let ticks = numfmt::ticks_from_civil(
-                        parts[0] as i32,
-                        parts[1] as u32,
-                        parts[2] as u32,
-                        parts[3] as u32,
-                        parts[4] as u32,
-                        parts[5] as u32,
-                        (parts[6] * 10_000) as u32,
+                        num_traits::AsPrimitive::<i32>::as_(parts[0]),
+                        num_traits::AsPrimitive::<u32>::as_(parts[1]),
+                        num_traits::AsPrimitive::<u32>::as_(parts[2]),
+                        num_traits::AsPrimitive::<u32>::as_(parts[3]),
+                        num_traits::AsPrimitive::<u32>::as_(parts[4]),
+                        num_traits::AsPrimitive::<u32>::as_(parts[5]),
+                        num_traits::AsPrimitive::<u32>::as_(parts[6] * 10_000),
                     );
                     match ticks {
                         Some(ticks) => Ok(Value::DateTime(PsDateTime::new(ticks, DateTimeKind::Unspecified))),
@@ -1648,8 +1690,13 @@ impl PsType for LangType {
                 3..=5 => {
                     let mut parts = [0i64; 5];
                     let offset = if args.len() == 3 { 1 } else { 0 };
-                    for index in 0..args.len() {
-                        parts[index + offset] = arg_long(args, index, cx)?;
+                    for (index, slot) in parts
+                        .iter_mut()
+                        .skip(offset)
+                        .take(args.len())
+                        .enumerate()
+                    {
+                        *slot = arg_long(args, index, cx)?;
                     }
                     let ticks = parts[0] * numfmt::TICKS_PER_DAY
                         + parts[1] * 3600 * TICKS_PER_SECOND
@@ -1675,7 +1722,7 @@ impl PsType for LangType {
                 None => Ok(Value::Object(Arc::new(crate::psobject::PsObject::custom()))),
             },
             LangKind::Array { element, .. } => {
-                let count = arg_long(args, 0, cx)?.max(0) as usize;
+                let count = num_traits::AsPrimitive::<usize>::as_(arg_long(args, 0, cx)?.max(0));
                 let default = match element.full_name() {
                     "System.String" => Value::Null,
                     other => match prim_of(other) {
@@ -1705,7 +1752,7 @@ impl PsType for LangType {
                 cx.convert_to(&Value::Int32(0), &self.name)
             }
             LangKind::Primitive(prim) if prim.is_numeric() && args.len() == 1 => {
-                cx.convert_to(&args[0], &self.name)
+                cx.convert_to(&arg(args, 0), &self.name)
             }
             _ => Err(RuntimeError::new(
                 "System.Management.Automation.MethodException",
@@ -1759,28 +1806,30 @@ impl PsType for LangType {
         match &self.which {
             LangKind::Primitive(prim) => self.static_prim(*prim, name, args, cx),
             LangKind::ScriptBlock if lower == "create" && args.len() == 1 => {
-                let text = cx.to_text(&args[0]);
+                let text = cx.to_text(&arg(args, 0));
                 Ok(Some(cx.convert_to(&Value::from(text), "scriptblock")?))
             }
             LangKind::ArrayBase | LangKind::Array { .. } => match (lower.as_str(), args.len()) {
                 ("indexof", 2) => {
-                    if let Value::Array(array) = &args[0] {
+                    if let Value::Array(array) = &arg(args, 0) {
                         for (index, item) in array.to_vec().iter().enumerate() {
-                            if cx.equals(item, &args[1], false) {
-                                return Ok(Some(Value::Int32(index as i32)));
+                            if cx.equals(item, &arg(args, 1), false) {
+                                return Ok(Some(Value::Int32(
+                                    num_traits::AsPrimitive::<i32>::as_(index),
+                                )));
                             }
                         }
                     }
                     Ok(Some(Value::Int32(-1)))
                 }
                 ("reverse", 1) => {
-                    if let Value::Array(array) = &args[0] {
+                    if let Value::Array(array) = &arg(args, 0) {
                         array.items.write().reverse();
                     }
                     Ok(Some(Value::AutomationNull))
                 }
                 ("sort", 1) => {
-                    if let Value::Array(array) = &args[0] {
+                    if let Value::Array(array) = &arg(args, 0) {
                         let mut items = array.to_vec();
                         let mut failure: Option<RuntimeError> = None;
                         items.sort_by(|a, b| match cx.compare(a, b, false) {
@@ -1813,7 +1862,9 @@ impl PsType for LangType {
         let lower = name.to_ascii_lowercase();
         match (&self.which, target) {
             (LangKind::Primitive(Prim::Str), Value::String(text)) => Ok(match lower.as_str() {
-                "length" => Some(Value::Int32(text.chars().count() as i32)),
+                "length" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    text.chars().count(),
+                ))),
                 _ => None,
             }),
             (LangKind::Primitive(Prim::DateTime), Value::DateTime(date)) => {
@@ -1829,7 +1880,9 @@ impl PsType for LangType {
             }),
             (LangKind::Array { .. } | LangKind::ArrayBase, Value::Array(array)) => {
                 Ok(match lower.as_str() {
-                    "length" | "count" | "longlength" => Some(Value::Int32(array.len() as i32)),
+                    "length" | "count" | "longlength" => Some(Value::Int32(
+                        num_traits::AsPrimitive::<i32>::as_(array.len()),
+                    )),
                     "rank" => Some(Value::Int32(1)),
                     "isfixedsize" => Some(Value::Bool(true)),
                     "isreadonly" => Some(Value::Bool(false)),
@@ -1839,7 +1892,9 @@ impl PsType for LangType {
                 })
             }
             (LangKind::Hashtable { .. }, Value::Hashtable(table)) => Ok(match lower.as_str() {
-                "count" => Some(Value::Int32(table.len() as i32)),
+                "count" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    table.len(),
+                ))),
                 "keys" => Some(Value::array(
                     table.entries().into_iter().map(|(k, _)| k).collect(),
                 )),
@@ -1905,7 +1960,7 @@ impl PsType for LangType {
             (LangKind::Primitive(Prim::Bool), Value::Bool(flag)) => Ok(match lower.as_str() {
                 "tostring" => Some(Value::from(if *flag { "True" } else { "False" })),
                 "equals" if args.len() == 1 => Some(Value::Bool(
-                    matches!(&args[0], Value::Bool(other) if other == flag),
+                    matches!(&arg(args, 0), Value::Bool(other) if other == flag),
                 )),
                 _ => None,
             }),
@@ -1917,9 +1972,9 @@ impl PsType for LangType {
             (LangKind::Primitive(Prim::Char), Value::Char(c)) => Ok(match lower.as_str() {
                 "tostring" => Some(s(cx.to_text(target))),
                 "equals" if args.len() == 1 => Some(Value::Bool(
-                    matches!(&args[0], Value::Char(other) if other == c),
+                    matches!(&arg(args, 0), Value::Char(other) if other == c),
                 )),
-                "compareto" if args.len() == 1 => match &args[0] {
+                "compareto" if args.len() == 1 => match &arg(args, 0) {
                     Value::Char(other) => Some(Value::Int32(match c.cmp(other) {
                         Ordering::Less => -1,
                         Ordering::Equal => 0,
@@ -1939,8 +1994,8 @@ impl PsType for LangType {
                             Err(error) => Err(call_error(name, args.len(), &error.message)),
                         }
                     }
-                    ("equals", 1) => Ok(Some(Value::Bool(cx.equals(number, &args[0], false)))),
-                    ("compareto", 1) => match compare_values(number, &args[0]) {
+                    ("equals", 1) => Ok(Some(Value::Bool(cx.equals(number, &arg(args, 0), false)))),
+                    ("compareto", 1) => match compare_values(number, &arg(args, 0)) {
                         Some(order) => Ok(Some(Value::Int32(match order {
                             Ordering::Less => -1,
                             Ordering::Equal => 0,
@@ -1948,9 +2003,9 @@ impl PsType for LangType {
                         }))),
                         None => Err(call_error(name, 1, "Object must be of the same type.")),
                     },
-                    ("gethashcode", 0) => {
-                        Ok(Some(Value::Int32(int_of(number).unwrap_or(0) as i32)))
-                    }
+                    ("gethashcode", 0) => Ok(Some(Value::Int32(
+                        num_traits::AsPrimitive::<i32>::as_(int_of(number).unwrap_or(0)),
+                    ))),
                     _ => Ok(None),
                 }
             }
@@ -1973,7 +2028,9 @@ impl PsType for LangType {
                         let mut items = array.items.write();
                         match usize::try_from(index).ok().filter(|i| *i < items.len()) {
                             Some(i) => {
-                                items[i] = args[0].clone();
+                                if let Some(slot) = items.get_mut(i) {
+                                    *slot = arg(args, 0);
+                                }
                                 Ok(Some(Value::AutomationNull))
                             }
                             None => Err(call_error(
@@ -1989,7 +2046,7 @@ impl PsType for LangType {
                     }))),
                     ("contains", 1) => {
                         for item in array.to_vec() {
-                            if cx.equals(&item, &args[0], false) {
+                            if cx.equals(&item, &arg(args, 0), false) {
                                 return Ok(Some(Value::Bool(true)));
                             }
                         }
@@ -1997,13 +2054,17 @@ impl PsType for LangType {
                     }
                     ("indexof", 1) => {
                         for (index, item) in array.to_vec().iter().enumerate() {
-                            if cx.equals(item, &args[0], false) {
-                                return Ok(Some(Value::Int32(index as i32)));
+                            if cx.equals(item, &arg(args, 0), false) {
+                                return Ok(Some(Value::Int32(
+                                    num_traits::AsPrimitive::<i32>::as_(index),
+                                )));
                             }
                         }
                         Ok(Some(Value::Int32(-1)))
                     }
-                    ("getlength", 1) => Ok(Some(Value::Int32(array.len() as i32))),
+                    ("getlength", 1) => Ok(Some(Value::Int32(
+                        num_traits::AsPrimitive::<i32>::as_(array.len()),
+                    ))),
                     ("getenumerator", 0) => Ok(Some(target.clone())),
                     ("add", 1) | ("remove", 1) | ("insert", 2) | ("removeat", 1) | ("clear", 0) => {
                         Err(call_error(
@@ -2018,26 +2079,26 @@ impl PsType for LangType {
             (LangKind::Hashtable { .. }, Value::Hashtable(table)) => {
                 match (lower.as_str(), args.len()) {
                     ("containskey", 1) | ("contains", 1) => {
-                        Ok(Some(Value::Bool(table.contains_key(&args[0]))))
+                        Ok(Some(Value::Bool(table.contains_key(&arg(args, 0)))))
                     }
                     ("containsvalue", 1) => {
                         for (_, value) in table.entries() {
-                            if cx.equals(&value, &args[0], false) {
+                            if cx.equals(&value, &arg(args, 0), false) {
                                 return Ok(Some(Value::Bool(true)));
                             }
                         }
                         Ok(Some(Value::Bool(false)))
                     }
                     ("add", 2) => {
-                        if args[0].is_null() {
+                        if arg(args, 0).is_null() {
                             return Err(call_error(
                                 name,
                                 2,
                                 "Key cannot be null. (Parameter 'key')",
                             ));
                         }
-                        if table.contains_key(&args[0]) {
-                            let key = cx.to_text(&args[0]);
+                        if table.contains_key(&arg(args, 0)) {
+                            let key = cx.to_text(&arg(args, 0));
                             return Err(call_error(
                                 name,
                                 2,
@@ -2046,11 +2107,11 @@ impl PsType for LangType {
                                 ),
                             ));
                         }
-                        table.insert(args[0].clone(), args[1].clone());
+                        table.insert(arg(args, 0), arg(args, 1));
                         Ok(Some(Value::AutomationNull))
                     }
                     ("remove", 1) => {
-                        table.remove(&args[0]);
+                        table.remove(&arg(args, 0));
                         Ok(Some(Value::AutomationNull))
                     }
                     ("clear", 0) => {
@@ -2106,9 +2167,9 @@ impl PsType for LangType {
             (LangKind::Type, Value::Type(ty)) => Ok(match lower.as_str() {
                 "tostring" => Some(s(ty.full_name().to_owned())),
                 "isinstanceoftype" if args.len() == 1 => {
-                    Some(Value::Bool(ty.is_instance(&args[0])))
+                    Some(Value::Bool(ty.is_instance(&arg(args, 0))))
                 }
-                "isassignablefrom" if args.len() == 1 => match &args[0] {
+                "isassignablefrom" if args.len() == 1 => match &arg(args, 0) {
                     Value::Type(other) => {
                         let mut current = Some(other.clone());
                         let mut found = false;

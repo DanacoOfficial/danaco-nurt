@@ -6,7 +6,7 @@
 // Responsibility:   Ambiguous programs that run on their own when only the letter case of command names differs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Ambiguous programs that run on their own when only the letter case of
@@ -42,11 +42,13 @@ impl Engine {
         let config = request_config(prepared);
         if config.correction.auto_accept != AutoAccept::CaseOnly
             || error.code() != ErrorCode::Ambiguous
-            || error.candidates.len() != 1
         {
             return None;
         }
-        let candidate = error.candidates[0].program.as_str();
+        let [only] = error.candidates.as_slice() else {
+            return None;
+        };
+        let candidate = only.program.as_str();
         let corrections = self.case_corrections(text, candidate, variant, &config)?;
         let mut compiled = self
             .inner

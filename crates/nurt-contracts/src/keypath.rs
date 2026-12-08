@@ -6,7 +6,7 @@
 // Responsibility:   Key paths into structured documents.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Key paths into structured documents.
@@ -881,7 +881,7 @@ impl<'a> Parser<'a> {
         ))
     }
 
-    fn expect(&mut self, c: char, what: &str) -> Parsed<()> {
+    fn expect_char(&mut self, c: char, what: &str) -> Parsed<()> {
         if self.peek() == Some(c) {
             self.bump();
             return Ok(());
@@ -1133,7 +1133,7 @@ impl<'a> Parser<'a> {
             }
             Some(',') => Err(self.unsupported("unions")),
             Some(':') => Err(self.unsupported("slices")),
-            _ => self.expect(']', "`]`"),
+            _ => self.expect_char(']', "`]`"),
         }
     }
 
@@ -1411,7 +1411,7 @@ impl<'a> Parser<'a> {
                 let inner = self.or_expr()?;
                 self.depth -= 1;
                 self.skip_whitespace();
-                self.expect(')', "`)`")?;
+                self.expect_char(')', "`)`")?;
                 Ok(inner)
             }
             Some('"' | '\'') => Ok(literal(FilterLiteral::Text(self.quoted()?))),
@@ -1482,7 +1482,7 @@ impl<'a> Parser<'a> {
                     }
                     path.push(self.quoted()?);
                     self.skip_whitespace();
-                    self.expect(']', "`]`")?;
+                    self.expect_char(']', "`]`")?;
                 }
                 _ => return Ok(FilterExpr::Field { path }),
             }

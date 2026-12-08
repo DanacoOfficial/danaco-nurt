@@ -1,0 +1,2 @@
+./bad.sh: line 2: syntax error near unexpected token `then'
+./bad.sh: line 2: `if then'

@@ -6,7 +6,7 @@
 // Responsibility:   The request to run shell text and the outcome of the run.
 // Dependencies:     dialect
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The request to run shell text and the outcome of the run.
@@ -67,6 +67,36 @@ pub struct ShellOptions {
     pub no_rc: bool,
     /// `--rcfile FILE`: the startup file of an interactive shell.
     pub rcfile: Option<PathBuf>,
+    /// `-r`, `--restricted` or the name `rbash`: the shell is restricted.
+    pub restricted: bool,
+    /// `set -k`: assignments anywhere in a command become part of its environment.
+    pub keyword: bool,
+    /// `set -p`: the shell is privileged.
+    pub privileged: bool,
+    /// `set -E`: the `ERR` trap is inherited by functions and substitutions.
+    pub errtrace: bool,
+    /// `set -T`: the `DEBUG` and `RETURN` traps are inherited.
+    pub functrace: bool,
+    /// `set -t`: exit after one command.
+    pub onecmd: bool,
+    /// `set -P`: `cd` and `pwd` resolve symbolic links.
+    pub physical: bool,
+    /// `set -b`: report the end of background jobs at once.
+    pub notify: bool,
+    /// `set -m`: job control is on.
+    pub monitor: bool,
+    /// `set -H`: history expansion is on.
+    pub histexpand: bool,
+    /// `-B` or `+B`: brace expansion is on or off; the default when `None`.
+    pub braceexpand: Option<bool>,
+    /// `-h` or `+h`: command lookups are remembered or not; the default when `None`.
+    pub hashall: Option<bool>,
+    /// `-o` or `+o` without a name: the options are listed in the format of
+    /// `set -o` (`true`) or of `set +o` (`false`) before the commands run.
+    pub list_options: Option<bool>,
+    /// The name that the shell was started as, without a leading `-`: the
+    /// first part of its messages and the base of `$BASH`.
+    pub program: String,
 }
 
 /// A request to run shell text.

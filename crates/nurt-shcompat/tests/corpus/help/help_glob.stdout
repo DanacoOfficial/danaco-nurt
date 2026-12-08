@@ -1,0 +1,47 @@
+Shell commands matching keyword `e*'
+
+echo: echo [-neE] [arg ...]
+    Write arguments to the standard output.
+    
+    Display the ARGs, separated by a single space character and followed by a
+    newline, on the standard output.
+    
+    Options:
+      -n	do not append a newline
+      -e	enable interpretation of the following backslash escapes
+      -E	explicitly suppress interpretation of backslash escapes
+    
+    `echo' interprets the following backslash-escaped characters:
+      \a	alert (bell)
+      \b	backspace
+      \c	suppress further output
+      \e	escape character
+      \E	escape character
+      \f	form feed
+Shell commands matching keyword `e*'
+
+echo - Write arguments to the standard output.
+enable - Enable and disable shell builtins.
+eval - Execute arguments as a shell command.
+exec - Replace the shell with the given command.
+exit - Exit the shell.
+export - Set export attribute for shell variables.
+Shell commands matching keyword `e*'
+
+echo: echo [-neE] [arg ...]
+enable: enable [-a] [-dnps] [-f filename] [name ...]
+eval: eval [arg ...]
+exec: exec [-cl] [-a name] [command [argument ...]] [redirection ...]
+exit: exit [n]
+export: export [-fn] [name[=value] ...] or export -p [-f]
+Shell commands matching keyword `?c*'
+
+echo - Write arguments to the standard output.
+fc - Display or execute commands from the history list.
+Shell commands matching keyword `[ab]*'
+
+alias: alias [-p] [name[=value] ... ]
+bg: bg [job_spec ...]
+bind: bind [-lpsvPSVX] [-m keymap] [-f filename] [-q name] [-u name] [-r keyseq] [-x keyseq:shell-command] [keyseq:readline-function or readline-command]
+break: break [n]
+builtin: builtin [shell-builtin [arg ...]]

@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of `bind_with_correction` that the corpora do not express.
 // Dependencies:     bind_support, nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-06
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -426,6 +426,31 @@ fn reads_a_relative_path_with_backslashes_as_written_on_a_windows_host() {
             format!("read \"{canonical}\""),
             "{written}"
         );
+    }
+}
+
+#[test]
+fn reads_the_escapes_of_a_text_where_the_parameter_takes_a_text_before_a_path() {
+    for context in [BindContext::new(Os::Windows).with_base("C:/proj"), linux()] {
+        for program in [
+            "net.tcp \"127.0.0.1\" 6379 send: \"PING\\r\\n\" receive: line",
+            "run [\"sort\"] stdin: \"b\\na\\n\"",
+            "run [\"sort\"] stdin: \"C:\\temp\\new.txt\"",
+        ] {
+            let outcome = corrected_with(program, &Config::default(), &context).unwrap();
+            assert!(
+                outcome.corrections.is_empty(),
+                "{program}: {:?}",
+                rules(&outcome)
+            );
+        }
+        let error = corrected_with(
+            "run [\"sort\"] stdin: \"src\\q\"",
+            &Config::default(),
+            &context,
+        )
+        .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Escape);
     }
 }
 

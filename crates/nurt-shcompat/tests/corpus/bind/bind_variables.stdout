@@ -1,0 +1,11 @@
+set bind-tty-special-chars on
+set blink-matching-paren off
+set byte-oriented off
+set colored-completion-prefix off
+48
+bind-tty-special-chars is set to `on'
+blink-matching-paren is set to `off'
+byte-oriented is set to `off'
+keyseq-timeout is set to `500'
+vi-cmd-mode-string is set to `(cmd)'
+vi-ins-mode-string is set to `(ins)'

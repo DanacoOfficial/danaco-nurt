@@ -6,7 +6,7 @@
 // Responsibility:   Argument conversion, error constructors and array helpers shared by the types.
 // Dependencies:     nurt-ps-runtime, rust_decimal
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Helpers shared by the emulated types.
@@ -135,7 +135,7 @@ fn f64_to_i64(number: f64) -> Result<i64, RuntimeError> {
     if rounded.is_finite()
         && (-9.223_372_036_854_776e18..9.223_372_036_854_776e18).contains(&rounded)
     {
-        Ok(rounded as i64)
+        Ok(num_traits::AsPrimitive::<i64>::as_(rounded))
     } else {
         Err(overflow("Int64"))
     }
@@ -251,8 +251,8 @@ pub(crate) fn to_char(cx: &mut dyn CallContext, value: &Value) -> Result<u16, Ru
         Value::Char(c) => Ok(*c),
         Value::String(s) => {
             let units: Vec<u16> = s.encode_utf16().collect();
-            if units.len() == 1 {
-                Ok(units[0])
+            if let [unit] = units.as_slice() {
+                Ok(*unit)
             } else {
                 Err(RuntimeError::invalid_cast(
                     s,

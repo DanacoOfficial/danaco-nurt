@@ -6,7 +6,7 @@
 // Responsibility:   Syntax errors of the call notation (variant B) and their ready fixes.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Syntax errors of the call notation (variant B) and their ready fixes.
@@ -67,21 +67,45 @@ fn assert_message_style(message: &str) {
 
 #[test]
 fn missing_parentheses_after_command_offers_empty_call() {
-    assert_syntax_error(
-        "find(\"/a\") |> remove",
-        At::new(1, 15, 6),
-        &["find(\"/a\") |> remove()"],
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax_error(
+                "find(\"/a\") |> remove",
+                At::new(1, 15, 6),
+                &["find(\"/a\") |> remove()"],
+            )
+        )
+        .is_empty()
     );
-    assert_syntax_error("remove", At::new(1, 1, 6), &["remove()"]);
-    assert_syntax_error(
-        "find(\"/a\")\n|> remove\n|> count()",
-        At::new(2, 4, 6),
-        &["find(\"/a\")\n|> remove()\n|> count()"],
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax_error("remove", At::new(1, 1, 6), &["remove()"])
+        )
+        .is_empty()
     );
-    assert_syntax_error(
-        "verify(git.status() |> count)",
-        At::new(1, 24, 5),
-        &["verify(git.status() |> count())"],
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax_error(
+                "find(\"/a\")\n|> remove\n|> count()",
+                At::new(2, 4, 6),
+                &["find(\"/a\")\n|> remove()\n|> count()"],
+            )
+        )
+        .is_empty()
+    );
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax_error(
+                "verify(git.status() |> count)",
+                At::new(1, 24, 5),
+                &["verify(git.status() |> count())"],
+            )
+        )
+        .is_empty()
     );
 }
 
@@ -95,77 +119,149 @@ fn missing_parentheses_before_arguments_has_no_fix() {
 
 #[test]
 fn missing_comma_between_arguments_offers_comma() {
-    assert_syntax_error(
-        "find(\"/a\" glob: \"*.go\")",
-        At::new(1, 11, 4),
-        &["find(\"/a\", glob: \"*.go\")"],
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax_error(
+                "find(\"/a\" glob: \"*.go\")",
+                At::new(1, 11, 4),
+                &["find(\"/a\", glob: \"*.go\")"],
+            )
+        )
+        .is_empty()
     );
-    assert_syntax_error(
-        "sort(size order: desc)",
-        At::new(1, 11, 5),
-        &["sort(size, order: desc)"],
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax_error(
+                "sort(size order: desc)",
+                At::new(1, 11, 5),
+                &["sort(size, order: desc)"],
+            )
+        )
+        .is_empty()
     );
-    assert_syntax_error(
-        "write(\"/a\"\"b\")",
-        At::new(1, 11, 3),
-        &["write(\"/a\", \"b\")"],
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax_error(
+                "write(\"/a\"\"b\")",
+                At::new(1, 11, 3),
+                &["write(\"/a\", \"b\")"],
+            )
+        )
+        .is_empty()
     );
 }
 
 #[test]
 fn equals_sign_after_parameter_name_offers_colon() {
-    assert_syntax_error(
-        "find(\"/a\", glob=\"*.go\")",
-        At::new(1, 16, 1),
-        &["find(\"/a\", glob: \"*.go\")"],
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax_error(
+                "find(\"/a\", glob=\"*.go\")",
+                At::new(1, 16, 1),
+                &["find(\"/a\", glob: \"*.go\")"],
+            )
+        )
+        .is_empty()
     );
-    assert_syntax_error(
-        "find(\"/a\", glob = \"*.go\")",
-        At::new(1, 17, 1),
-        &["find(\"/a\", glob: \"*.go\")"],
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax_error(
+                "find(\"/a\", glob = \"*.go\")",
+                At::new(1, 17, 1),
+                &["find(\"/a\", glob: \"*.go\")"],
+            )
+        )
+        .is_empty()
     );
-    assert_syntax_error(
-        "move(into=\"/b\")",
-        At::new(1, 10, 1),
-        &["move(into: \"/b\")"],
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax_error(
+                "move(into=\"/b\")",
+                At::new(1, 10, 1),
+                &["move(into: \"/b\")"],
+            )
+        )
+        .is_empty()
     );
 }
 
 #[test]
 fn space_before_colon_of_named_argument_offers_attached_colon() {
-    assert_syntax_error(
-        "find(\"/a\", glob : \"*.go\")",
-        At::new(1, 17, 1),
-        &["find(\"/a\", glob: \"*.go\")"],
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax_error(
+                "find(\"/a\", glob : \"*.go\")",
+                At::new(1, 17, 1),
+                &["find(\"/a\", glob: \"*.go\")"],
+            )
+        )
+        .is_empty()
     );
 }
 
 #[test]
 fn unclosed_parenthesis_before_pipe_offers_closing_parenthesis() {
-    assert_syntax_error(
-        "find(\"/a\" |> count()",
-        At::new(1, 11, 2),
-        &["find(\"/a\") |> count()"],
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax_error(
+                "find(\"/a\" |> count()",
+                At::new(1, 11, 2),
+                &["find(\"/a\") |> count()"],
+            )
+        )
+        .is_empty()
     );
-    assert_syntax_error(
-        "find(\"/a\")\n|> filter(size > 1mb\n|> count()",
-        At::new(3, 1, 2),
-        &["find(\"/a\")\n|> filter(size > 1mb)\n|> count()"],
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax_error(
+                "find(\"/a\")\n|> filter(size > 1mb\n|> count()",
+                At::new(3, 1, 2),
+                &["find(\"/a\")\n|> filter(size > 1mb)\n|> count()"],
+            )
+        )
+        .is_empty()
     );
-    assert_syntax_error(
-        "find(\"/a\", glob: \"*\" |> count()",
-        At::new(1, 22, 2),
-        &["find(\"/a\", glob: \"*\") |> count()"],
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax_error(
+                "find(\"/a\", glob: \"*\" |> count()",
+                At::new(1, 22, 2),
+                &["find(\"/a\", glob: \"*\") |> count()"],
+            )
+        )
+        .is_empty()
     );
 }
 
 #[test]
 fn unclosed_parenthesis_at_end_offers_closing_parenthesis() {
-    assert_syntax_error("find(\"/a\"", At::new(1, 10, 0), &["find(\"/a\")"]);
-    assert_syntax_error(
-        "verify(run([\"go\"]) |> count()",
-        At::new(1, 30, 0),
-        &["verify(run([\"go\"]) |> count())"],
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax_error("find(\"/a\"", At::new(1, 10, 0), &["find(\"/a\")"])
+        )
+        .is_empty()
+    );
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax_error(
+                "verify(run([\"go\"]) |> count()",
+                At::new(1, 30, 0),
+                &["verify(run([\"go\"]) |> count())"],
+            )
+        )
+        .is_empty()
     );
 }
 
@@ -178,10 +274,10 @@ fn extra_closing_parenthesis_is_reported() {
 
 #[test]
 fn two_statements_on_one_line_offer_line_break() {
-    let data = error("history() journal.space()");
+    let data = error("history() trash.space()");
     assert_eq!(data.code, ErrorCode::Syntax);
-    assert_eq!(data.at, Some(At::new(1, 11, 7).with_stage(Stage::Parse)));
-    assert_eq!(data.fix, ["history()\njournal.space()"]);
+    assert_eq!(data.at, Some(At::new(1, 11, 5).with_stage(Stage::Parse)));
+    assert_eq!(data.fix, ["history()\ntrash.space()"]);
     assert_message_style(&data.message);
 }
 

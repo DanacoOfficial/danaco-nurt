@@ -6,7 +6,7 @@
 // Responsibility:   Request envelope `nurt-request/1` and response `nurt-response/1`.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Request envelope `nurt-request/1` and response `nurt-response/1`.
@@ -291,7 +291,7 @@ pub struct RequestOptions {
     /// Default [`DEFAULT_TIMEOUT`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeout: Option<String>,
-    /// Session identifier recorded in the journal.
+    /// Session identifier recorded in the log.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<String>,
     /// Language of messages and help. Default `en`.
@@ -899,13 +899,13 @@ pub fn is_duration(text: &str) -> bool {
         if digits == 0 {
             return false;
         }
-        rest = &rest[digits..];
+        rest = rest.get(digits..).unwrap_or_default();
         let unit = match rest {
             [b'm', b's', ..] => 2,
             [b's' | b'm' | b'h' | b'd', ..] => 1,
             _ => return false,
         };
-        rest = &rest[unit..];
+        rest = rest.get(unit..).unwrap_or_default();
     }
     true
 }

@@ -6,7 +6,7 @@
 // Responsibility:   Differential tests of the value model against `yq`.
 // Dependencies:     nurt_contracts, serde_json, u08_support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Differential tests of the value model against `yq`.
@@ -27,7 +27,7 @@
 // Helper functions of this test target are not `#[test]` functions, which
 // `allow-unwrap-in-tests` and `allow-panic-in-tests` cover.
 #![allow(clippy::unwrap_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 mod u08_support;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -229,7 +229,10 @@ fn integer_of(number: &serde_json::Number) -> Option<i128> {
     reason = "the integer is below 2^53 and exact in f64"
 )]
 fn float_equals(integer: i128, float: &serde_json::Number) -> bool {
-    integer.abs() <= EXACT_IN_F64 && float.as_f64().is_some_and(|value| value == integer as f64)
+    integer.abs() <= EXACT_IN_F64
+        && float
+            .as_f64()
+            .is_some_and(|value| value.total_cmp(&(integer as f64)).is_eq())
 }
 
 /// Equality of numbers, exact for integers: two integers are equal when they
@@ -535,7 +538,7 @@ fn describe(path: &str, mismatch: &Mismatch) -> String {
     }
 }
 
-fn check_format(format: &Format) {
+fn check_format(format: &Format) -> bool {
     let known = known_differences(format.name);
     let records = records(format);
     let recorded: BTreeSet<String> = records.iter().map(|record| record.path.clone()).collect();
@@ -600,6 +603,7 @@ fn check_format(format: &Format) {
         unused.is_empty(),
         "known differences without a match: {unused:?}"
     );
+    true
 }
 
 fn installed_yq() -> Option<PathBuf> {
@@ -647,9 +651,9 @@ fn run_yq(yq: &Path, format: &Format, path: &str) -> Result<Json, String> {
     ))
 }
 
-fn check_records(format: &Format) {
+fn check_records(format: &Format) -> bool {
     let Some(yq) = recorded_yq() else {
-        return;
+        return true;
     };
     let stale: Vec<String> = records(format)
         .into_iter()
@@ -666,31 +670,32 @@ fn check_records(format: &Format) {
         stale.is_empty(),
         "the records differ from the output of yq; record them again: {stale:?}"
     );
+    true
 }
 
 #[test]
 fn xml_corpus_matches_recorded_yq_output() {
-    check_format(&XML);
+    assert!(check_format(&XML));
 }
 
 #[test]
 fn json_corpus_matches_recorded_yq_output() {
-    check_format(&JSON);
+    assert!(check_format(&JSON));
 }
 
 #[test]
 fn toml_corpus_matches_recorded_yq_output() {
-    check_format(&TOML);
+    assert!(check_format(&TOML));
 }
 
 #[test]
 fn yaml_corpus_matches_recorded_yq_output() {
-    check_format(&YAML);
+    assert!(check_format(&YAML));
 }
 
 #[test]
 fn yaml_records_match_yq_when_the_recorded_yq_version_is_installed() {
-    check_records(&YAML);
+    assert!(check_records(&YAML));
 }
 
 #[test]
@@ -709,17 +714,17 @@ fn streams_of_several_documents_are_lists_of_document_values() {
 
 #[test]
 fn xml_records_match_yq_when_the_recorded_yq_version_is_installed() {
-    check_records(&XML);
+    assert!(check_records(&XML));
 }
 
 #[test]
 fn json_records_match_yq_when_the_recorded_yq_version_is_installed() {
-    check_records(&JSON);
+    assert!(check_records(&JSON));
 }
 
 #[test]
 fn toml_records_match_yq_when_the_recorded_yq_version_is_installed() {
-    check_records(&TOML);
+    assert!(check_records(&TOML));
 }
 
 #[test]

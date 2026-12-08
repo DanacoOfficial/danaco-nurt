@@ -6,7 +6,7 @@
 // Responsibility:   Reading loose reference files and `packed-refs`.
 // Dependencies:     bstr, gix_hash, gix_ref, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading loose reference files and `packed-refs`.
@@ -179,10 +179,10 @@ impl Packed {
         }
         let mut copied = 0;
         for entry in self.entries.iter().filter(|e| names.contains(&e.name)) {
-            out.extend_from_slice(&raw[copied..entry.start]);
+            out.extend_from_slice(raw.get(copied..entry.start).unwrap_or_default());
             copied = entry.end;
         }
-        out.extend_from_slice(&raw[copied..]);
+        out.extend_from_slice(raw.get(copied..).unwrap_or_default());
         out
     }
 }

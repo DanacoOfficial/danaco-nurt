@@ -6,7 +6,7 @@
 // Responsibility:   The CommonJS loader of the node personality: Module, require, the module wrapper and the preload of -r.
 // Dependencies:     native object of the host (loaders.rs)
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // The host evaluates this file as a function expression and calls it with
@@ -14,7 +14,7 @@
 // and the engine provide (see `install_natives` in loaders.rs). The function
 // returns the loader object that the host calls: runMain, preload, prepareEval,
 // loadCommonJs, requireBuiltin and exportNames.
-
+// oxlint-disable-next-line no-unused-expressions -- the host evaluates the file as one function expression
 (function loaders(native, process, console) {
   'use strict';
 
@@ -158,7 +158,10 @@
   };
 
   Module._extensions['.node'] = function loadAddon(module, filename) {
-    throw codeError(Error, 'ERR_DLOPEN_FAILED', `Cannot load the native addon ${filename}: addons are not supported by this build`);
+    if (typeof process.dlopen !== 'function') {
+      throw codeError(Error, 'ERR_DLOPEN_FAILED', `Cannot load the native addon ${filename}: addons are not supported by this build`);
+    }
+    return process.dlopen(module, filename);
   };
 
   const timersExports = {};

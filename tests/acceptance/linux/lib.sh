@@ -6,7 +6,7 @@
 # Responsibility:   Result recording and process helpers of the Linux acceptance scripts.
 # Dependencies:     bash, coreutils
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 #
 # Sourced by the acceptance scripts of tests/acceptance/linux. A script calls
@@ -16,6 +16,8 @@
 #
 # Results file <results-dir>/<name>.tsv: one line per scenario with the
 # identifier, PASS, FAIL or SKIP, and the detail, separated by tabs.
+
+set -euo pipefail
 
 ACCEPTANCE_FAILED=0
 ACCEPTANCE_RESULTS=""
@@ -67,8 +69,8 @@ run_captured() {
   local out_file err_file
   out_file="$(mktemp)"
   err_file="$(mktemp)"
-  timeout --kill-after=5 "$limit" "$@" > "$out_file" 2> "$err_file"
-  CODE=$?
+  CODE=0
+  timeout --kill-after=5 "$limit" "$@" > "$out_file" 2> "$err_file" || CODE=$?
   OUT="$(cat "$out_file")"
   ERR="$(cat "$err_file")"
   rm -f "$out_file" "$err_file"
@@ -82,7 +84,7 @@ median_ms() {
   local i start end
   for ((i = 0; i < count; i++)); do
     start="$(date +%s%N)"
-    "$@" > /dev/null 2>&1
+    "$@" > /dev/null 2>&1 || true
     end="$(date +%s%N)"
     echo $(((end - start) / 1000000))
   done | sort -n | awk '{ value[NR] = $1 } END { if (NR % 2) print value[(NR + 1) / 2]; else print int((value[NR / 2] + value[NR / 2 + 1]) / 2) }'

@@ -9,10 +9,10 @@ since: 0.1.0
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/set.md -->
-<!-- Responsibility:   Documents set. -->
+<!-- Responsibility:   Reference of the `set` command: set values at key paths of a JSON, YAML, TOML, XML, INI, CSV, properties, env or plist document, preserving its layout. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # set
@@ -113,7 +113,7 @@ the formats.
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
 
-The operation journal preserves every target file before the first write.
+The operation log preserves every target file before the first write.
 Each file is written with the entity tag read during planning as its
 expected state; a file changed in the meantime fails with `E_STALE` and no
 file is written. `undo` restores every changed file byte for byte and

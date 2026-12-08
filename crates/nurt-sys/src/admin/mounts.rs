@@ -6,7 +6,7 @@
 // Responsibility:   `mount` and `unmount`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `mount` and `unmount`.
@@ -34,7 +34,7 @@ use super::{Plan, StateChange, args};
 /// File that lists the mounts made at boot on Linux.
 pub(crate) const FSTAB: &str = "/etc/fstab";
 
-/// State of a mount point as recorded in the journal.
+/// State of a mount point as recorded in the log.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub(crate) struct MountState {
     /// Device or volume.

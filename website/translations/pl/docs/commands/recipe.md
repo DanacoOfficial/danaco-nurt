@@ -7,6 +7,13 @@ since: 0.1.5
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/recipe.md -->
+<!-- Responsibility:   Documents recipe.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # recipe
 
@@ -49,14 +56,14 @@ wypisuje ją, zanim zostanie uruchomiona.
 
 Pliki są dokumentami TOML w formacie `nurt-recipes/1`, zapisywanymi w całości przez
 polecenie, z recepturami w kolejności ich nazw. `save` i `remove` zmieniają jeden
-plik w jednej operacji dziennika, więc `undo` przywraca plik takim, jakim był;
+plik w jednej operacji kosza, więc `undo` przywraca plik takim, jakim był;
 `remove` ostatniej receptury pliku usuwa plik. Nazwa składa się z małych liter,
 cyfr, `-` i `_`, zaczyna się od litery lub cyfry i ma najwyżej 64 znaki, więc nigdy
 nie zawiera separatora ścieżki.
 
 `run` zastępuje wywołanie programem receptury, zanim cokolwiek zostanie
 zaplanowane. Program jest następnie korygowany, wiązany, planowany, zatwierdzany,
-ograniczany, zapisywany w dzienniku i raportowany dokładnie tak, jakby wysłał go
+ograniczany, zapisywany w koszu i raportowany dokładnie tak, jakby wysłał go
 wywołujący, z tymi samymi parametrami wywołania (`base`, `preview`, `script`,
 `timeout`, `format` i pozostałymi); receptura nie ma własnych uprawnień ani limitów,
 a program, który zmienia świat, wymaga `script: true`, gdy ma kilka potoków, które
@@ -112,7 +119,7 @@ wymienionymi wyżej. `run` daje to, co daje program receptury.
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Zapis i usunięcie zmieniają jeden plik receptur, który dziennik przechowuje. Uruchomienie ma skutki i odwracalność programu receptury. |
+| Warunki odwracalności | Zapis i usunięcie zmieniają jeden plik receptur, który kosz przechowuje. Uruchomienie ma skutki i odwracalność programu receptury. |
 
 | Działanie | Skutek | Odwracalność | Uwaga |
 |---|---|---|---|
@@ -186,3 +193,7 @@ recipe remove "disk-use" scope: account
 `write` zapisuje tekst do pliku, a `read` go odczytuje. `schedule.create`
 uruchamia potok o ustalonych porach, a `next` odczytuje resztę skróconego wyniku.
 Strona języka w dokumentacji opisuje `params`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

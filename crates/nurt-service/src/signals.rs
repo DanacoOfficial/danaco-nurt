@@ -6,7 +6,7 @@
 // Responsibility:   Termination and reload signals on Unix.
 // Dependencies:     nix
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Termination and reload signals on Unix.
@@ -78,7 +78,7 @@ impl SignalGuard {
 
 impl Drop for SignalGuard {
     fn drop(&mut self) {
-        let _ = self.previous.thread_set_mask();
+        self.previous.thread_set_mask().ok();
     }
 }
 
@@ -96,7 +96,7 @@ impl SignalThread {
         // The handle is an integer in `std` and a pointer in the type of `nix`
         // on musl, so the cast infers its target type.
         if pthread_kill(self.thread.as_pthread_t() as _, Signal::SIGHUP).is_ok() {
-            let _ = self.thread.join();
+            self.thread.join().ok();
         }
     }
 }

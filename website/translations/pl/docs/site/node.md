@@ -10,7 +10,7 @@ order: 13
 <!-- Responsibility:   Documents Node.js programs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Programy Node.js {#nodejs-programs}
 
@@ -153,3 +153,7 @@ Narzędzie `nurt-js-test262` uruchamia zestaw zgodności test262 na silniku;
 plik `tests/js/test262-baseline.toml` zapisuje liczbę zaliczonych testów.
 Skrypt `tools/node-tests/run_node_tests.py` uruchamia wybrane testy Node.js
 przez `nurt node` i zapisuje `tests/node/status.toml`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

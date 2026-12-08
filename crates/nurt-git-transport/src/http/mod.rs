@@ -6,7 +6,7 @@
 // Responsibility:   Smart HTTP client backend.
 // Dependencies:     backend, failure, gix_transport, settings
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Smart HTTP client backend.
@@ -22,6 +22,7 @@ mod failure;
 mod redirect;
 mod settings;
 #[cfg(test)]
+#[path = "server_test.rs"]
 mod testserver;
 pub(crate) mod urlmatch;
 

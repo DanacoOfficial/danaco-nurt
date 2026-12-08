@@ -6,7 +6,7 @@
 // Responsibility:   System.Environment, System.Console, System.GC and System.OperatingSystem.
 // Dependencies:     nurt-ps-runtime, sysinfo, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Environment`, `System.Console`, `System.GC` and
@@ -21,7 +21,7 @@ use std::io::Write as _;
 use nurt_ps_runtime::context::{CallContext, HostStream, Platform};
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::{PsHashtable, Value};
+use nurt_ps_runtime::value::{PsHashtable, Value, arg};
 use parking_lot::Mutex;
 
 use crate::base::{BclObject, BclType, MemberResult, Module, defs, make};
@@ -212,11 +212,12 @@ fn os_version_parts(cx: &dyn CallContext) -> (String, String) {
                 .collect();
             let numeric = numeric.trim_end_matches('.').to_owned();
             let parts: Vec<&str> = numeric.split('.').collect();
-            let four = match parts.len() {
-                1 => format!("{}.0.0.0", parts[0]),
-                2 => format!("{}.{}.0.0", parts[0], parts[1]),
-                3 => format!("{}.{}.{}.0", parts[0], parts[1], parts[2]),
-                _ => parts[..4].join("."),
+            let four = match parts.as_slice() {
+                [] => String::new(),
+                [a] => format!("{a}.0.0.0"),
+                [a, b] => format!("{a}.{b}.0.0"),
+                [a, b, c] => format!("{a}.{b}.{c}.0"),
+                [a, b, c, d, ..] => format!("{a}.{b}.{c}.{d}"),
             };
             (four.clone(), format!("Unix {four}"))
         }
@@ -265,20 +266,22 @@ impl Module for EnvironmentModule {
                     },
                 )?
             }
-            "processorcount" => Value::Int32(
-                std::thread::available_parallelism().map_or(1, std::num::NonZero::get) as i32,
-            ),
+            "processorcount" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                std::thread::available_parallelism().map_or(1, std::num::NonZero::get),
+            )),
             "is64bitoperatingsystem" | "is64bitprocess" => {
                 Value::Bool(cfg!(target_pointer_width = "64"))
             }
             "currentdirectory" => {
                 Value::string(cx.process_directory().to_string_lossy().into_owned())
             }
-            "tickcount64" => Value::Int64((sysinfo::System::uptime().unwrap_or(0) as i64) * 1000),
-            "tickcount" => {
-                Value::Int32(((sysinfo::System::uptime().unwrap_or(0) as i64) * 1000) as i32)
-            }
-            "processid" => Value::Int32(std::process::id() as i32),
+            "tickcount64" => Value::Int64(
+                num_traits::AsPrimitive::<i64>::as_(sysinfo::System::uptime().unwrap_or(0)) * 1000,
+            ),
+            "tickcount" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                num_traits::AsPrimitive::<i64>::as_(sysinfo::System::uptime().unwrap_or(0)) * 1000,
+            )),
+            "processid" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(std::process::id())),
             "currentmanagedthreadid" => Value::Int32(1),
             "systempagesize" => Value::Int32(4096),
             "hasshutdownstarted" => Value::Bool(false),
@@ -322,7 +325,7 @@ impl Module for EnvironmentModule {
     ) -> MemberResult {
         match (name, args.len()) {
             ("getenvironmentvariable", 1 | 2) => {
-                let key = text_arg(cx, &args[0]);
+                let key = text_arg(cx, &arg(args, 0));
                 if args.len() == 2 && target_of(args, 1) != 0 {
                     return Ok(Some(Value::Null));
                 }
@@ -339,7 +342,7 @@ impl Module for EnvironmentModule {
                 Ok(Some(Value::Hashtable(table)))
             }
             ("setenvironmentvariable", 2 | 3) => {
-                let key = text_arg(cx, &args[0]);
+                let key = text_arg(cx, &arg(args, 0));
                 if key.is_empty() || key.contains('=') {
                     return Err(RuntimeError::argument(
                         "Environment variable name cannot contain equal character. (Parameter 'variable')",
@@ -348,10 +351,10 @@ impl Module for EnvironmentModule {
                 if target_of(args, 2) != 0 {
                     return Ok(Some(Value::AutomationNull));
                 }
-                let value = match &args[1] {
+                let value = match arg(args, 1) {
                     Value::Null | Value::AutomationNull => None,
                     other => {
-                        let text = text_arg(cx, other);
+                        let text = text_arg(cx, &other);
                         if text.is_empty() { None } else { Some(text) }
                     }
                 };
@@ -359,11 +362,11 @@ impl Module for EnvironmentModule {
                 Ok(Some(Value::AutomationNull))
             }
             ("expandenvironmentvariables", 1) => {
-                let text = text_arg(cx, &args[0]);
+                let text = text_arg(cx, &arg(args, 0));
                 Ok(Some(Value::string(expand_variables(cx, &text))))
             }
             ("getfolderpath", 1 | 2) => {
-                let number = enum_arg(&args[0], SPECIAL_FOLDER)
+                let number = enum_arg(&arg(args, 0), SPECIAL_FOLDER)
                     .ok_or_else(|| crate::util::arg_range("folder"))?;
                 Ok(Some(Value::string(special_folder(cx, number))))
             }
@@ -376,13 +379,13 @@ impl Module for EnvironmentModule {
                 Ok(Some(string_array(cx, &drives)))
             }
             ("exit", 1) => {
-                let code = to_i64(cx, &args[0])? as i32;
-                let _ = std::io::stdout().flush();
-                let _ = std::io::stderr().flush();
+                let code = num_traits::AsPrimitive::<i32>::as_(to_i64(cx, &arg(args, 0))?);
+                std::io::stdout().flush().ok();
+                std::io::stderr().flush().ok();
                 std::process::exit(code)
             }
             ("failfast", 1 | 2) => {
-                let _ = std::io::stdout().flush();
+                std::io::stdout().flush().ok();
                 std::process::exit(134)
             }
             _ => Ok(None),
@@ -528,13 +531,9 @@ pub(crate) fn console_text(
         }),
         [fmt, rest @ ..] => {
             let format = text_arg(cx, fmt);
-            let items: Vec<Value> = if rest.len() == 1 {
-                match &rest[0] {
-                    Value::Array(a) => a.to_vec(),
-                    other => vec![other.clone()],
-                }
-            } else {
-                rest.to_vec()
+            let items: Vec<Value> = match rest {
+                [Value::Array(a)] => a.to_vec(),
+                _ => rest.to_vec(),
             };
             let culture = crate::culture::current(cx);
             composite_format(cx, culture, &format, &items)
@@ -557,7 +556,7 @@ impl Module for ConsoleModule {
                 make("System.Text.Encoding", e)?
             }
             "windowwidth" | "bufferwidth" | "largestwindowwidth" => {
-                Value::Int32(cx.host().width() as i32)
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(cx.host().width()))
             }
             "windowheight" | "bufferheight" | "largestwindowheight" => Value::Int32(30),
             "cursorleft" | "cursortop" | "windowleft" | "windowtop" => Value::Int32(0),
@@ -621,7 +620,7 @@ impl Module for ConsoleModule {
     ) -> MemberResult {
         match name {
             "writeline" | "write" => {
-                if args.len() > 1 && !matches!(args[0], Value::String(_)) && name == "write" {
+                if args.len() > 1 && !matches!(args, [Value::String(_), ..]) && name == "write" {
                     return Err(no_overload("Write", args.len()));
                 }
                 let mut text = console_text(cx, args)?;

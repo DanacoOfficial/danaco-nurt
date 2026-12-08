@@ -6,7 +6,7 @@
 // Responsibility:   Targets, mutations and `change` records of effect stages.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Targets, mutations and `change` records of effect stages.
@@ -202,7 +202,7 @@ mod tests {
         let observed = observe(test.fs().as_ref(), &kept).unwrap();
 
         let ops = vec![
-            FileOp::write(kept.clone(), b"newer".to_vec()).expect(observed.expect()),
+            FileOp::write(kept.clone(), b"newer".to_vec()).expecting(observed.expectation()),
             FileOp::remove(gone.clone()),
             FileOp::create(created.clone(), b"n".to_vec()),
         ];
@@ -245,7 +245,8 @@ mod tests {
         let observed = observe(test.fs().as_ref(), &path).unwrap();
         test.fs().write_file(&path, b"changed").unwrap();
 
-        let ops = vec![FileOp::write(path.clone(), b"new".to_vec()).expect(observed.expect())];
+        let ops =
+            vec![FileOp::write(path.clone(), b"new".to_vec()).expecting(observed.expectation())];
         let mut tx = test.journal().begin(begin_request("write"));
         let error = apply_changes(tx.as_mut(), ops).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
@@ -259,7 +260,8 @@ mod tests {
         let path = abs("/data/a.txt");
         let observed = observe(test.fs().as_ref(), &path).unwrap();
         test.fs().write_file(&path, b"other").unwrap();
-        let ops = vec![FileOp::write(path.clone(), b"mine".to_vec()).expect(observed.expect())];
+        let ops =
+            vec![FileOp::write(path.clone(), b"mine".to_vec()).expecting(observed.expectation())];
         let mut tx = test.journal().begin(begin_request("write"));
         let error = apply_changes(tx.as_mut(), ops).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
@@ -340,7 +342,7 @@ mod tests {
                 hash: Some(hash),
                 ..BeforeState::default()
             },
-            irreversible: Some(Irreversible::JournalInactive),
+            irreversible: Some(Irreversible::TrashInactive),
             notable: Vec::new(),
         };
         let applied = Applied {
@@ -355,7 +357,7 @@ mod tests {
         let change = applied_change(&target, &preserved, &applied);
         assert_eq!(change.hash_before, Some(hash.to_string()));
         assert_eq!(change.hash_after, Some(hash.to_string()));
-        assert_eq!(change.irreversible, Some(Irreversible::JournalInactive));
+        assert_eq!(change.irreversible, Some(Irreversible::TrashInactive));
         assert_eq!(change.size_before, Some(Size::from_bytes(4)));
         assert_eq!(change.size_after, Some(Size::from_bytes(2)));
     }

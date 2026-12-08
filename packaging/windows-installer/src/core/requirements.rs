@@ -6,7 +6,7 @@
 // Responsibility:   Check of the requirements shown on the first screen: Windows version, architecture, free space and the embedded archive.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Check of the requirements.

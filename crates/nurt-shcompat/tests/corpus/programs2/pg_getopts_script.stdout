@@ -1,0 +1,4 @@
+v=1 file=x.txt rest=a b
+v=0 file=y rest=c
+bad
+rc=2

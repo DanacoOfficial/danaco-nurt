@@ -6,7 +6,7 @@
 // Responsibility:   Examples of `docs/commands/write.md`, run on the virtual file system, and the validation of written text.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of `docs/commands/write.md`, run on the virtual file system,
@@ -373,14 +373,13 @@ fn a_new_syntax_error_rolls_the_write_back() {
         error.sample,
         [format!("{config}:1:1 unbalanced braces [json]")]
     );
-    assert_every_change_declared(&test);
-    assert!(test.journal().calls().iter().any(|call| matches!(
+    // The new content is checked before the first change: nothing is
+    // declared or written, so the file keeps its content.
+    assert!(!test.journal().calls().iter().any(|call| matches!(
         call,
-        JournalCall::Rollback {
-            reason: Some(RollbackReason::ValidateFailed),
-            ..
-        }
+        JournalCall::Preserve { .. } | JournalCall::Apply { .. }
     )));
+    assert_eq!(test.fs().read_file(&config).unwrap(), b"{\"port\": 80}\n");
 }
 
 #[test]

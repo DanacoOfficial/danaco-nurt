@@ -6,7 +6,7 @@
 // Responsibility:   Deterministic mutation test of the CBOR decoders.
 // Dependencies:     hash_support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Deterministic mutation test of the CBOR decoders.
@@ -35,7 +35,7 @@ const MAX_STACKED_MUTATIONS: usize = 4;
 const DEEP_NESTING: usize = 10_000;
 
 fn check(input: &[u8]) -> bool {
-    let _ = read(input);
+    read(input).ok();
     let mut accepted = false;
     for format in [Format::Surface, Format::Bound] {
         if let Ok(tree) = decode_cbor(format, input) {
@@ -85,20 +85,24 @@ fn hostile_length_headers_never_allocate_or_panic() {
         &[0xbb, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff],
     ];
     let mut rng = SplitMix::new(1);
+    let mut checked = 0_usize;
     for seed in seeds() {
         for header in headers {
             let at = rng.below(seed.len());
             let mut input = seed.clone();
             input.splice(at..at, header.iter().copied());
             check(&input);
+            checked += 1;
             let mut replaced = seed.clone();
             replaced.splice(
                 at..(at + header.len()).min(seed.len()),
                 header.iter().copied(),
             );
             check(&replaced);
+            checked += 1;
         }
     }
+    assert!(checked > 0);
 }
 
 #[test]

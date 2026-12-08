@@ -6,7 +6,7 @@ order: 4
 eyebrow: Produkt
 lead: "Program Nurt jest potokiem poleceń przetwarzających rekordy z nazwanymi polami. Przed wykonaniem program podlega analizie składniowej, korekcie drobnych błędów zapisu oraz weryfikacji względem definicji poleceń."
 updated: 2026-12-04
-related: [product/commands, product/effect-reports, product/journal-and-undo, architecture/engine]
+related: [product/commands, product/effect-reports, product/trash-and-undo, architecture/engine]
 keywords: [język, potok, rekordy, etapy, konstrukcje sterujące, poprawki, kody błędów, check]
 ---
 
@@ -59,7 +59,7 @@ Potok jest wykonywany w ustalonej sekwencji kroków; kroki od 0 do 4 nie wprowad
 | 2 | read | wyłącznie odczyt |
 | 3 | check (`assert`) | brak; niespełniony warunek przerywa wykonanie |
 | 4 | plan | wyłącznie odczyt; tryb `preview` kończy się w tym kroku |
-| 5 | apply | zmiany w transakcji dziennika |
+| 5 | apply | zmiany w transakcji kosza |
 | 5a | after | brak |
 | 6 | verify | niepowodzenie powoduje wycofanie zmian |
 | 7 | report | brak |
@@ -72,7 +72,7 @@ search /oldName\(/ "/home/user/app/src" glob: "**/*.go"
 |> verify (run ["go", "build", "./..."] cwd: "/home/user/app" |> assert exit_code: 0)
 ```
 
-Z tej konstrukcji korzysta przepis [edycja wielu plików](/pl/docs/cookbook/edit-many-files/) z książki kucharskiej. Warianty składni A i B tworzą identyczne drzewo składni; wariant C wymaga podania nazwy każdego argumentu. Wykonywane jest drzewo składni, a nie tekst programu; dziennik i raport przechowują skrót drzewa (`ast_hash`).
+Z tej konstrukcji korzysta przepis [edycja wielu plików](/pl/docs/cookbook/edit-many-files/) z książki kucharskiej. Warianty składni A i B tworzą identyczne drzewo składni; wariant C wymaga podania nazwy każdego argumentu. Wykonywane jest drzewo składni, a nie tekst programu; kosz i raport przechowują skrót drzewa (`ast_hash`).
 
 ## Konstrukcje sterujące
 
@@ -85,7 +85,7 @@ steps {
 }
 ```
 
-Konstrukcja sterująca tworzy jeden wpis w dzienniku i jest wykonywana atomowo: niepowodzenie dowolnej części powoduje wycofanie wprowadzonych zmian, a operacje, których nie można wycofać, takie jak uruchomienie programu, są wymieniane przed wprowadzeniem zmian. Tryb `preview` wyznacza wybraną gałąź, liczbę iteracji i wszystkie zmiany bez ich wprowadzania, a typy, nazwy i liczba argumentów są weryfikowane przed wykonaniem. Pętla bez parametru `limit` kończy działanie po osiągnięciu wartości `loop.max_iterations` (10 000) lub `loop.max_time` (10 minut). Parametr typu `bool` podany bez wartości przyjmuje wartość `true`, dlatego zapis `remove "/tmp/x" preview` jest poprawny.
+Konstrukcja sterująca tworzy jeden wpis w koszu i jest wykonywana atomowo: niepowodzenie dowolnej części powoduje wycofanie wprowadzonych zmian, a operacje, których nie można wycofać, takie jak uruchomienie programu, są wymieniane przed wprowadzeniem zmian. Tryb `preview` wyznacza wybraną gałąź, liczbę iteracji i wszystkie zmiany bez ich wprowadzania, a typy, nazwy i liczba argumentów są weryfikowane przed wykonaniem. Pętla bez parametru `limit` kończy działanie po osiągnięciu wartości `loop.max_iterations` (10 000) lub `loop.max_time` (10 minut). Parametr typu `bool` podany bez wartości przyjmuje wartość `true`, dlatego zapis `remove "/tmp/x" preview` jest poprawny.
 
 ## Automatyczne poprawki
 

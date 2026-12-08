@@ -9,10 +9,10 @@ since: 0.1.0
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/move.md -->
-<!-- Responsibility:   Documents move. -->
+<!-- Responsibility:   Reference of the `move` command: move files and directories. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # move
@@ -39,7 +39,7 @@ is created with its missing parents. Several sources need a directory:
 record in the stage form.
 
 Every entry is moved as a whole: a directory with its content, a link as a
-link. Within one volume the entry is renamed. Between volumes the journal
+link. Within one volume the entry is renamed. Between volumes the trash
 copies the entry and removes the source after the copy is complete; the
 result reports `cross_device`. A move between volumes declares the size of
 the content in its plan (for a directory, the sizes of the files below it),
@@ -62,7 +62,7 @@ reports `nothing_matched`.
 | Notable code | Meaning |
 |---|---|
 | `to_is_dir` | `to` named an existing directory, which received the entry |
-| `overwrote_existing` | `on_conflict: overwrite` replaced an existing file; the detail gives the size of the replaced content, which the journal keeps |
+| `overwrote_existing` | `on_conflict: overwrite` replaced an existing file; the detail gives the size of the replaced content, which the trash keeps |
 | `cross_device` | the entry moved to another volume as a copy and a removal |
 | `case_collision` | the destination differs from an existing name only in letter case on a volume that does not distinguish case |
 | `nothing_matched` | the input had no entries |

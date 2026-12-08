@@ -5,6 +5,13 @@ summary: Odczytuje i zmienia repozytoria Git w ramach procesu, bez programu zewn
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/groups/git.md -->
+<!-- Responsibility:   Documents git.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Grupa git
 
@@ -17,7 +24,7 @@ repozytorium i sterowniki filtrów to jedyne programy użytkownika, które te
 polecenia uruchamiają, i działają one według reguł `run`.
 
 Każda zmiana drzewa roboczego i katalogu repozytorium jest jedną operacją
-dziennika i można ją cofnąć za pomocą `undo`. Obiekty dodane do magazynu
+kosza i można ją cofnąć za pomocą `undo`. Obiekty dodane do magazynu
 obiektów są zachowywane przez `undo`; `git gc` usuwa te, które stają się
 nieosiągalne.
 
@@ -158,6 +165,7 @@ proponuje usunięcie blokady jako poprawkę.
 | [`git.checkpoint`](../commands/git.checkpoint.md) | migawki drzewa roboczego |
 | [`git.worktree`](../commands/git.worktree.md) | powiązane drzewa robocze |
 | [`git.clone`](../commands/git.clone.md) | kopia repozytorium |
+| [`git.init`](../commands/git.init.md) | nowe repozytorium w katalogu |
 | [`git.fetch`](../commands/git.fetch.md) | pobranie ze zdalnego repozytorium |
 | [`git.switch`](../commands/git.switch.md) | zmiana bieżącej gałęzi |
 | [`git.restore`](../commands/git.restore.md) | przywrócenie plików z rewizji lub indeksu |
@@ -194,3 +202,7 @@ Historia gałęzi nadrzędnej bieżącej gałęzi:
 ```nurt
 git.log "/work/app" revision: "@{upstream}" count: 5
 ```
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

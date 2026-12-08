@@ -7,7 +7,7 @@
 # Responsibility:   Installs a Danaco Nurt release into the runner tool cache.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Installs a Danaco Nurt release into the runner tool cache.
@@ -19,7 +19,9 @@
 
 set -euo pipefail
 
-script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# BASH_SOURCE is not set by every bash that runs the script (for example the
+# bash of an older Danaco Nurt release); $0 names the script then.
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
 # shellcheck source=lib.sh
 source "$script_dir/lib.sh"
 
@@ -68,7 +70,7 @@ main() {
   local install_dir="$version_dir/$tool_arch"
   local marker="$version_dir/$tool_arch.complete"
 
-  if [[ -f $marker && -x $install_dir/$binary ]]; then
+  if [[ -f "$marker" && -x "$install_dir/$binary" ]]; then
     printf 'using cached Danaco Nurt %s (%s)\n' "$version" "$tool_arch"
   else
     install_release "$version" "$target" "$verify" "$install_dir" "$binary"
@@ -91,15 +93,15 @@ install_release() {
   if ! fetch "$url" "$work/$name"; then
     # A release without the static musl archive is installed from the glibc
     # archive of the same architecture.
-    [[ $target == *-unknown-linux-musl ]] || die "cannot download $name for version $version"
+    [[ $target == *-unknown-linux-musl ]] || missing_archive_error "$base" "$version" "$name" "$target"
     target=${target%-musl}-gnu
     name=$(archive_name "$version" "$target")
     url="$base/v$version/$name"
     printf 'no musl archive in version %s, downloading %s\n' "$version" "$url"
-    fetch "$url" "$work/$name" || die "cannot download $name for version $version"
+    fetch "$url" "$work/$name" || missing_archive_error "$base" "$version" "$name" "$target"
   fi
 
-  if [[ $verify == true ]]; then
+  if [[ "$verify" == true ]]; then
     fetch "$base/v$version/checksums.txt" "$work/checksums.txt" ||
       die "cannot download checksums.txt for version $version; set 'verify' to false to skip verification"
     verify_checksum "$work/$name" "$name" "$work/checksums.txt"
@@ -122,10 +124,10 @@ publish_outputs() {
   local install_dir=$1 binary=$2 version=$3
   local out_path
   out_path=$(to_native_path "$install_dir/$binary")
-  if [[ -n ${GITHUB_PATH:-} ]]; then
+  if [[ -n "${GITHUB_PATH:-}" ]]; then
     to_native_path "$install_dir" >>"$GITHUB_PATH"
   fi
-  if [[ -n ${GITHUB_OUTPUT:-} ]]; then
+  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
     {
       printf 'path=%s\n' "$out_path"
       printf 'version=%s\n' "$version"

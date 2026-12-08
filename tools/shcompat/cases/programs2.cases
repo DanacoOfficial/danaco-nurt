@@ -1,0 +1,263 @@
+=== pg_word_frequency
+text="the quick brown fox jumps over the lazy dog the fox"
+declare -A count
+for w in $text; do count[$w]=$(( ${count[$w]:-0} + 1 )); done
+for w in "${!count[@]}"; do printf '%s %d\n' "$w" "${count[$w]}"; done | sort -k2,2nr -k1,1
+=== pg_bubble_sort
+a=(5 3 8 1 9 2 7)
+n=${#a[@]}
+for ((i=0; i<n; i++)); do
+  for ((j=0; j<n-i-1; j++)); do
+    if (( a[j] > a[j+1] )); then t=${a[j]}; a[j]=${a[j+1]}; a[j+1]=$t; fi
+  done
+done
+echo "${a[@]}"
+=== pg_sieve_primes
+n=50
+declare -a sieve
+for ((i=2; i<=n; i++)); do sieve[i]=1; done
+for ((i=2; i*i<=n; i++)); do
+  if [[ ${sieve[i]} == 1 ]]; then
+    for ((j=i*i; j<=n; j+=i)); do sieve[j]=0; done
+  fi
+done
+out=()
+for ((i=2; i<=n; i++)); do [[ ${sieve[i]} == 1 ]] && out+=($i); done
+echo "${out[*]}"
+=== pg_hanoi
+moves=0
+hanoi() { local n=$1 from=$2 to=$3 via=$4; (( n == 0 )) && return; hanoi $((n-1)) $from $via $to; moves=$((moves+1)); hanoi $((n-1)) $via $to $from; }
+hanoi 6 A C B
+echo "moves=$moves"
+=== pg_string_reverse_and_palindrome
+rev() { local s=$1 r= i; for ((i=${#s}-1; i>=0; i--)); do r+=${s:i:1}; done; printf '%s' "$r"; }
+rev hello; echo
+for w in level hello racecar abba abc; do [[ $w == "$(rev $w)" ]] && echo "$w yes" || echo "$w no"; done
+=== pg_join_split_functions
+join() { local IFS=$1; shift; printf '%s' "$*"; }
+join , a b c; echo
+join ' | ' x y; echo
+split() { local IFS=$1; read -ra parts <<< "$2"; printf '[%s]' "${parts[@]}"; echo; }
+split : "a:b::c"
+split ' ' "  lead trail  "
+=== pg_csv_parser
+cat > data.csv <<'EOF'
+name,age,city
+alice,30,paris
+bob,25,berlin
+carol,41,rome
+EOF
+{ IFS=, read -r -a header
+while IFS=, read -r -a row; do
+  for i in "${!header[@]}"; do printf '%s=%s ' "${header[i]}" "${row[i]}"; done; echo
+done; } < data.csv
+awk_free_sum=0
+while IFS=, read -r n a c; do [[ $a =~ ^[0-9]+$ ]] && awk_free_sum=$((awk_free_sum+a)); done < data.csv
+echo "total age $awk_free_sum"
+=== pg_matrix_multiply
+A=(1 2 3 4); B=(5 6 7 8); C=()
+n=2
+for ((i=0;i<n;i++)); do for ((j=0;j<n;j++)); do s=0; for ((k=0;k<n;k++)); do s=$((s + A[i*n+k]*B[k*n+j])); done; C[i*n+j]=$s; done; done
+echo "${C[@]}"
+=== pg_fibonacci_memo
+declare -A memo
+fib() { local n=$1; [[ -n ${memo[$n]} ]] && { echo "${memo[$n]}"; return; }; local r; if (( n < 2 )); then r=$n; else r=$(( $(fib $((n-1))) + $(fib $((n-2))) )); fi; memo[$n]=$r; echo "$r"; }
+fib 20
+=== pg_gcd_lcm_collatz
+gcd() { local a=$1 b=$2; while (( b )); do set -- $b $((a % b)); a=$1; b=$2; done; echo $a; }
+lcm() { echo $(( $1 / $(gcd $1 $2) * $2 )); }
+gcd 48 18; lcm 4 6
+c=27; steps=0; while (( c != 1 )); do (( c % 2 )) && c=$((3*c+1)) || c=$((c/2)); ((steps++)); done; echo "steps=$steps"
+=== pg_base_conversion
+tobin() { local n=$1 r=; (( n == 0 )) && r=0; while (( n > 0 )); do r=$((n%2))$r; n=$((n/2)); done; echo $r; }
+tobin 10; tobin 255; tobin 0
+printf '%d %o %x %X\n' 255 255 255 255
+echo $((2#1010)) $((8#17)) $((16#ff))
+printf '%b\n' '\x41\x42'
+=== pg_caesar_cipher
+rot() { local s=$1 out= c i o; for ((i=0;i<${#s};i++)); do c=${s:i:1}; if [[ $c == [a-z] ]]; then printf -v o '%d' "'$c"; out+=$(printf "\\x$(printf %x $(( (o - 97 + 13) % 26 + 97 )))"); else out+=$c; fi; done; printf '%s\n' "$out"; }
+rot "hello, world"
+rot "$(rot "hello, world")"
+=== pg_dir_walk
+mkdir -p t/a/b t/c; touch t/a/f1 t/a/b/f2 t/c/f3 t/top
+walk() { local d=$1 ind=$2 e; for e in "$d"/*; do echo "$ind${e##*/}"; [[ -d $e ]] && walk "$e" "$ind  "; done; }
+walk t ""
+=== pg_file_processing_pipeline
+printf '3 apple\n1 banana\n2 cherry\n1 date\n' > list.txt
+sort -n list.txt | while read -r n w; do echo "$w:$n"; done
+sort -k2 -r list.txt | head -2
+cut -d' ' -f2 list.txt | tr a-z A-Z | paste -sd,
+wc -l < list.txt | tr -d ' '
+=== pg_getopts_script
+parse() {
+  local OPTIND opt flag_v=0 file=
+  while getopts "vf:" opt; do case $opt in v) flag_v=1;; f) file=$OPTARG;; *) echo "bad"; return 2;; esac; done
+  shift $((OPTIND-1))
+  echo "v=$flag_v file=$file rest=$*"
+}
+parse -v -f x.txt a b
+parse -f y c
+parse -z 2>/dev/null; echo "rc=$?"
+=== pg_trap_cleanup
+tmp=$(mktemp -d)
+cleanup() { rm -rf "$tmp"; echo cleaned; }
+trap cleanup EXIT
+touch "$tmp/a"
+[ -d "$tmp" ] && echo created
+echo body
+=== pg_lock_with_mkdir
+lock=lockdir
+acquire() { mkdir "$lock" 2>/dev/null; }
+acquire && echo got1
+acquire && echo got2 || echo busy
+rmdir "$lock"
+acquire && echo got3
+=== pg_retry_loop
+attempt=0
+until (( attempt >= 3 )) || [ -f ready ]; do attempt=$((attempt+1)); echo "try $attempt"; [ $attempt -eq 2 ] && touch ready; done
+echo "done after $attempt"
+=== pg_progress_and_printf_padding
+for i in 1 5 10 50 100; do printf '%3d%% [%-10s]\n' "$i" "$(printf '%*s' $((i/10)) '' | tr ' ' '#')"; done
+printf '%-8s|%8s|\n' left right
+printf '%08.3f|%+d|%x\n' 3.14159 5 255
+=== pg_array_functions
+push() { local -n arr=$1; shift; arr+=("$@"); }
+pop() { local -n arr=$1; local last=${arr[-1]}; unset 'arr[-1]'; echo "$last"; }
+stack=(); push stack a b c
+echo "${stack[@]}"; pop stack; echo "${stack[@]}"
+contains() { local e m=$1; shift; for e; do [[ $e == "$m" ]] && return 0; done; return 1; }
+contains b "${stack[@]}" && echo has_b
+contains z "${stack[@]}" || echo no_z
+=== pg_unique_and_sort_arrays
+a=(b a c a b d)
+declare -A seen; u=()
+for e in "${a[@]}"; do [[ -z ${seen[$e]} ]] && { seen[$e]=1; u+=("$e"); }; done
+echo "${u[@]}"
+mapfile -t sorted < <(printf '%s\n' "${a[@]}" | sort -u)
+echo "${sorted[@]}"
+echo "${#sorted[@]}"
+=== pg_associative_inventory
+declare -A stock=([apple]=5 [pear]=0 [fig]=12)
+for item in apple pear fig plum; do
+  if [[ -v stock[$item] ]]; then (( stock[$item] > 0 )) && echo "$item: ${stock[$item]}" || echo "$item: out"; else echo "$item: unknown"; fi
+done
+total=0; for q in "${stock[@]}"; do total=$((total+q)); done; echo "total $total"
+=== pg_json_like_printer
+declare -A person=([name]=Ann [age]=31)
+printf '{'; first=1
+for k in $(printf '%s\n' "${!person[@]}" | sort); do
+  (( first )) || printf ', '; first=0
+  v=${person[$k]}; [[ $v =~ ^[0-9]+$ ]] && printf '"%s": %s' "$k" "$v" || printf '"%s": "%s"' "$k" "$v"
+done
+printf '}\n'
+=== pg_template_engine
+declare -A vars=([name]=World [count]=3)
+tpl='Hello {{name}}, you have {{count}} items{{missing}}.'
+out=$tpl
+for k in "${!vars[@]}"; do out=${out//"{{$k}}"/${vars[$k]}}; done
+out=${out//\{\{*\}\}/}
+echo "$out"
+=== pg_state_machine
+state=start; input="a b a c"
+for tok in $input; do
+  case $state:$tok in
+    start:a) state=got_a;;
+    got_a:b) state=got_ab;;
+    got_ab:a) state=got_aba;;
+    *) state=start;;
+  esac
+  echo "$tok -> $state"
+done
+=== pg_stack_calculator_rpn
+rpn() {
+  local -a st=(); local t
+  for t; do
+    case $t in
+      +) st=("${st[@]:0:${#st[@]}-2}" $(( st[-2] + st[-1] )));;
+      -) st=("${st[@]:0:${#st[@]}-2}" $(( st[-2] - st[-1] )));;
+      '*') st=("${st[@]:0:${#st[@]}-2}" $(( st[-2] * st[-1] )));;
+      /) st=("${st[@]:0:${#st[@]}-2}" $(( st[-2] / st[-1] )));;
+      *) st+=("$t");;
+    esac
+  done
+  echo "${st[0]}"
+}
+rpn 3 4 + 2 '*'
+rpn 10 2 8 '*' + 3 -
+=== pg_queue_simulation
+q=(); head=0
+enq() { q+=("$1"); }
+deq() { echo "${q[head]}"; unset 'q[head]'; head=$((head+1)); }
+enq a; enq b; enq c
+deq; deq; enq d; deq; deq
+echo "left=${#q[@]}"
+=== pg_binary_search
+a=(1 3 5 7 9 11 13)
+bs() { local lo=0 hi=$((${#a[@]}-1)) mid; while (( lo <= hi )); do mid=$(( (lo+hi)/2 )); if (( a[mid] == $1 )); then echo $mid; return 0; elif (( a[mid] < $1 )); then lo=$((mid+1)); else hi=$((mid-1)); fi; done; echo -1; return 1; }
+bs 7; bs 1; bs 13; bs 4
+=== pg_validate_input
+for v in 42 -7 3.14 abc "" "12 3" 0x1f; do
+  if [[ $v =~ ^-?[0-9]+$ ]]; then echo "'$v' int"
+  elif [[ $v =~ ^-?[0-9]+\.[0-9]+$ ]]; then echo "'$v' float"
+  elif [[ -z $v ]]; then echo "'$v' empty"
+  else echo "'$v' other"; fi
+done
+=== pg_date_formatting_fixed_epoch
+printf '%(%Y-%m-%d %H:%M:%S)T\n' 0
+TZ=UTC printf '%(%Y-%m-%d %H:%M:%S)T\n' 86400
+TZ=UTC printf '%(%a %b %e %j)T\n' 1000000000
+TZ=UTC printf '%(%s)T\n' 12345
+=== pg_heredoc_report
+items=(apple:3:0.5 pear:10:0.25)
+total=0
+{
+  printf '%-10s %5s %8s\n' ITEM QTY PRICE
+  for it in "${items[@]}"; do IFS=: read -r n q p <<< "$it"; printf '%-10s %5d %8.2f\n' "$n" "$q" "$p"; done
+} | cat
+=== pg_error_handling_patterns
+run() { "$@" && echo "ok: $*" || echo "fail($?): $*"; }
+run true; run false; run sh -c 'exit 3'; run nonexistent_cmd_zz 2>/dev/null
+set -e
+( false; echo not_here ) || echo "subshell failed"
+f() { return 7; }
+f || echo "f returned $?"
+=== pg_safe_quoting_filenames
+touch 'a b' "c'd" 'e"f' '$x'
+for f in *; do printf '[%s]' "$f"; done; echo
+printf '%s\n' *  | sort | head -4
+ls -1 | wc -l | tr -d ' '
+for f in 'a b' "c'd"; do [ -e "$f" ] && echo "exists: $f"; done
+=== pg_parallel_jobs_collect
+out=()
+for i in 3 1 2; do ( sleep 0.0$i; echo "job $i" ) > "r$i.txt" & done
+wait
+cat r1.txt r2.txt r3.txt
+=== pg_stdin_menu_loop
+count=0
+while read -r cmd arg; do
+  case $cmd in
+    add) count=$((count + arg));;
+    sub) count=$((count - arg));;
+    show) echo "count=$count";;
+    quit) break;;
+    *) echo "unknown: $cmd";;
+  esac
+done <<'EOF'
+add 5
+add 7
+show
+sub 2
+bogus
+show
+quit
+show
+EOF
+=== pg_multi_line_strings_and_arrays
+msg="line1
+line2
+line3"
+echo "${#msg}"
+while IFS= read -r l; do echo "> $l"; done <<< "$msg"
+arr=($msg); echo "${#arr[@]}"
+readarray -t lines <<< "$msg"; echo "${lines[1]}"
+echo "${msg%%$'\n'*}"; echo "${msg##*$'\n'}"

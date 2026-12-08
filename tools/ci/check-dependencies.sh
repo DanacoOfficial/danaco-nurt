@@ -7,8 +7,10 @@
 # Responsibility:   Dependency check of the release binaries.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
+
+set -euo pipefail
 
 #
 # Dependency check of the release binaries.
@@ -34,8 +36,6 @@
 #
 # Exit status: 0 every file passes, 1 a file has a dependency outside the list
 # or cannot be read, 2 invalid arguments or a missing program.
-
-set -euo pipefail
 
 # Shared libraries a Linux binary may name. The C library stays dynamic; every
 # other dependency is linked into the file. The names cover x86-64 and aarch64.
@@ -103,7 +103,7 @@ check_elf() {
         echo "check-dependencies.sh: $file depends on $name, which is not in the list of permitted libraries" >&2
         result=1
     done <<<"$needed"
-    return $result
+    return "$result"
 }
 
 # Windows check. A PE file names its DLLs in the import table; the check reads
@@ -154,13 +154,13 @@ for file in "${files[@]}"; do
             result=1
             ;;
     esac
-    if [ $result -eq 0 ]; then
+    if [ "$result" -eq 0 ]; then
         echo "ok: $file"
     else
         status=1
     fi
 done
-exit $status
+exit "$status"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

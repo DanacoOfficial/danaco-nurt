@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('buffer') binding: encodings, comparison, search, fill and copy of Buffer bytes.
 // Dependencies:     nurt_js, crate::environment, crate::errors, crate::bindings::fs::codec
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `buffer` binding.
@@ -61,7 +61,7 @@ pub(crate) enum EncodingId {
 impl EncodingId {
     /// The encoding with the number `value`; UTF-8 for an unknown number.
     pub(crate) fn from_number(value: f64) -> EncodingId {
-        match value as i64 {
+        match num_traits::AsPrimitive::<i64>::as_(value) {
             0 => EncodingId::Ascii,
             2 => EncodingId::Base64,
             3 => EncodingId::Ucs2,
@@ -75,7 +75,14 @@ impl EncodingId {
 
     /// The names of the encodings in the order of their numbers.
     pub(crate) const NAMES: [&'static str; 8] = [
-        "ascii", "utf8", "base64", "utf16le", "latin1", "hex", "buffer", "base64url",
+        "ascii",
+        "utf8",
+        "base64",
+        "utf16le",
+        "latin1",
+        "hex",
+        "buffer",
+        "base64url",
     ];
 }
 
@@ -104,18 +111,42 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_method(exports, "isLatin1", 1, is_latin1)?;
     scope.set_method(exports, "atob", 1, atob)?;
     scope.set_method(exports, "btoa", 1, btoa)?;
-    scope.set_method(exports, "createUnsafeArrayBuffer", 1, create_unsafe_array_buffer)?;
-    scope.set_method(exports, "arrayBufferAlignedOffset", 2, array_buffer_aligned_offset)?;
-    scope.set_method(exports, "setDetachKey", 2, |scope, _call| Ok(scope.undefined()))?;
-    scope.set_method(exports, "asciiSlice", 3, |scope, call| slice(scope, call, EncodingId::Ascii))?;
-    scope.set_method(exports, "latin1Slice", 3, |scope, call| slice(scope, call, EncodingId::Latin1))?;
-    scope.set_method(exports, "hexSlice", 3, |scope, call| slice(scope, call, EncodingId::Hex))?;
-    scope.set_method(exports, "base64Slice", 3, |scope, call| slice(scope, call, EncodingId::Base64))?;
+    scope.set_method(
+        exports,
+        "createUnsafeArrayBuffer",
+        1,
+        create_unsafe_array_buffer,
+    )?;
+    scope.set_method(
+        exports,
+        "arrayBufferAlignedOffset",
+        2,
+        array_buffer_aligned_offset,
+    )?;
+    scope.set_method(exports, "setDetachKey", 2, |scope, _call| {
+        Ok(scope.undefined())
+    })?;
+    scope.set_method(exports, "asciiSlice", 3, |scope, call| {
+        slice(scope, call, EncodingId::Ascii)
+    })?;
+    scope.set_method(exports, "latin1Slice", 3, |scope, call| {
+        slice(scope, call, EncodingId::Latin1)
+    })?;
+    scope.set_method(exports, "hexSlice", 3, |scope, call| {
+        slice(scope, call, EncodingId::Hex)
+    })?;
+    scope.set_method(exports, "base64Slice", 3, |scope, call| {
+        slice(scope, call, EncodingId::Base64)
+    })?;
     scope.set_method(exports, "base64urlSlice", 3, |scope, call| {
         slice(scope, call, EncodingId::Base64Url)
     })?;
-    scope.set_method(exports, "ucs2Slice", 3, |scope, call| slice(scope, call, EncodingId::Ucs2))?;
-    scope.set_method(exports, "utf8Slice", 3, |scope, call| slice(scope, call, EncodingId::Utf8))?;
+    scope.set_method(exports, "ucs2Slice", 3, |scope, call| {
+        slice(scope, call, EncodingId::Ucs2)
+    })?;
+    scope.set_method(exports, "utf8Slice", 3, |scope, call| {
+        slice(scope, call, EncodingId::Utf8)
+    })?;
     for (name, encoding) in [
         ("asciiWriteStatic", EncodingId::Latin1),
         ("asciiWrite", EncodingId::Latin1),
@@ -128,13 +159,19 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
         ("utf8WriteStatic", EncodingId::Utf8),
         ("utf8Write", EncodingId::Utf8),
     ] {
-        scope.set_method(exports, name, 4, move |scope, call| write(scope, call, encoding))?;
+        scope.set_method(exports, name, 4, move |scope, call| {
+            write(scope, call, encoding)
+        })?;
     }
     Ok(())
 }
 
 fn index_out_of_range() -> Thrown {
-    errors::node_error(ErrorKind::RangeError, "ERR_OUT_OF_RANGE", "Index out of range")
+    errors::node_error(
+        ErrorKind::RangeError,
+        "ERR_OUT_OF_RANGE",
+        "Index out of range",
+    )
 }
 
 fn buffer_out_of_bounds(name: &str) -> Thrown {
@@ -163,7 +200,11 @@ fn bytes_of(scope: &mut dyn Scope, value: Value, name: &str) -> JsResult<Vec<u8>
 /// The length in bytes of a view or an `ArrayBuffer`; 0 for a detached one.
 fn length_of(scope: &mut dyn Scope, value: Value) -> Option<usize> {
     if let Some(info) = scope.view_info(value) {
-        return Some(if scope.is_detached(info.buffer) { 0 } else { info.byte_length });
+        return Some(if scope.is_detached(info.buffer) {
+            0
+        } else {
+            info.byte_length
+        });
     }
     scope.buffer_length(value)
 }
@@ -174,7 +215,12 @@ fn edit_bytes(scope: &mut dyn Scope, value: Value, edit: &mut dyn FnMut(&mut [u8
 }
 
 /// An integer argument; `default` when absent or not a number.
-fn integer_arg(scope: &mut dyn Scope, call: &CallInfo<'_>, index: usize, default: i64) -> JsResult<i64> {
+fn integer_arg(
+    scope: &mut dyn Scope,
+    call: &CallInfo<'_>,
+    index: usize,
+    default: i64,
+) -> JsResult<i64> {
     let value = call.arg(scope, index);
     if matches!(scope.kind(value), ValueKind::Undefined) {
         return Ok(default);
@@ -183,7 +229,9 @@ fn integer_arg(scope: &mut dyn Scope, call: &CallInfo<'_>, index: usize, default
     if number.is_nan() {
         Ok(default)
     } else {
-        Ok(number.clamp(i64::MIN as f64, i64::MAX as f64) as i64)
+        Ok(num_traits::AsPrimitive::<i64>::as_(
+            number.clamp(i64::MIN as f64, i64::MAX as f64),
+        ))
     }
 }
 
@@ -218,7 +266,9 @@ fn utf8_length(units: &[u16]) -> usize {
 pub(crate) fn encode_units(units: &[u16], encoding: EncodingId) -> Vec<u8> {
     match encoding {
         EncodingId::Utf8 | EncodingId::Buffer => utf8_of_units(units),
-        EncodingId::Ascii | EncodingId::Latin1 => units.iter().map(|unit| (*unit & 0xff) as u8).collect(),
+        EncodingId::Ascii | EncodingId::Latin1 => {
+            units.iter().map(|unit| (*unit & 0xff) as u8).collect()
+        }
         EncodingId::Ucs2 => units.iter().flat_map(|unit| unit.to_le_bytes()).collect(),
         EncodingId::Hex => hex_decode_prefix(&String::from_utf16_lossy(units)),
         EncodingId::Base64 | EncodingId::Base64Url => {
@@ -235,7 +285,9 @@ fn hex_decode_prefix(text: &str) -> Vec<u8> {
         let high = (pair[0] as char).to_digit(16);
         let low = (pair[1] as char).to_digit(16);
         match (high, low) {
-            (Some(high), Some(low)) => out.push((high * 16 + low) as u8),
+            (Some(high), Some(low)) => {
+                out.push(num_traits::AsPrimitive::<u8>::as_(high * 16 + low))
+            }
             _ => break,
         }
     }
@@ -243,7 +295,11 @@ fn hex_decode_prefix(text: &str) -> Vec<u8> {
 }
 
 /// The text of bytes in an encoding.
-pub(crate) fn decode_bytes(scope: &mut dyn Scope, bytes: &[u8], encoding: EncodingId) -> JsResult<Value> {
+pub(crate) fn decode_bytes(
+    scope: &mut dyn Scope,
+    bytes: &[u8],
+    encoding: EncodingId,
+) -> JsResult<Value> {
     match encoding {
         EncodingId::Utf8 | EncodingId::Buffer => {
             let text = String::from_utf8_lossy(bytes);
@@ -256,7 +312,9 @@ pub(crate) fn decode_bytes(scope: &mut dyn Scope, bytes: &[u8], encoding: Encodi
         }
         EncodingId::Ucs2 => {
             let units: Vec<u16> = bytes
-                .as_chunks::<2>().0.iter()
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
                 .collect();
             scope.string_from_utf16(&units)
@@ -308,27 +366,61 @@ fn compare_offset(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
     let target = call.arg(scope, 1);
     let source = bytes_of(scope, source, "source")?;
     let target = bytes_of(scope, target, "target")?;
-    let target_start = integer_arg(scope, call, 2, 0)?.max(0) as usize;
-    let source_start = integer_arg(scope, call, 3, 0)?.max(0) as usize;
-    let target_end = (integer_arg(scope, call, 4, target.len() as i64)?.max(0) as usize).min(target.len());
-    let source_end = (integer_arg(scope, call, 5, source.len() as i64)?.max(0) as usize).min(source.len());
+    let target_start =
+        num_traits::AsPrimitive::<usize>::as_(integer_arg(scope, call, 2, 0)?.max(0));
+    let source_start =
+        num_traits::AsPrimitive::<usize>::as_(integer_arg(scope, call, 3, 0)?.max(0));
+    let target_end = num_traits::AsPrimitive::<usize>::as_(
+        integer_arg(
+            scope,
+            call,
+            4,
+            num_traits::AsPrimitive::<i64>::as_(target.len()),
+        )?
+        .max(0),
+    )
+    .min(target.len());
+    let source_end = num_traits::AsPrimitive::<usize>::as_(
+        integer_arg(
+            scope,
+            call,
+            5,
+            num_traits::AsPrimitive::<i64>::as_(source.len()),
+        )?
+        .max(0),
+    )
+    .min(source.len());
     if source_start > source.len() {
-        return Err(errors::out_of_range("sourceStart", &format!("<= {}", source.len()), &source_start.to_string()));
+        return Err(errors::out_of_range(
+            "sourceStart",
+            &format!("<= {}", source.len()),
+            &source_start.to_string(),
+        ));
     }
     if target_start > target.len() {
-        return Err(errors::out_of_range("targetStart", &format!("<= {}", target.len()), &target_start.to_string()));
+        return Err(errors::out_of_range(
+            "targetStart",
+            &format!("<= {}", target.len()),
+            &target_start.to_string(),
+        ));
     }
-    let source_part = &source[source_start..source_end.max(source_start)];
-    let target_part = &target[target_start..target_end.max(target_start)];
+    let source_part = source
+        .get(source_start..source_end.max(source_start))
+        .unwrap_or_default();
+    let target_part = target
+        .get(target_start..target_end.max(target_start))
+        .unwrap_or_default();
     Ok(ordering_number(scope, source_part.cmp(target_part)))
 }
 
 fn copy(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let source = call.arg(scope, 0);
     let target = call.arg(scope, 1);
-    let target_start = integer_arg(scope, call, 2, 0)?.max(0) as usize;
-    let source_start = integer_arg(scope, call, 3, 0)?.max(0) as usize;
-    let count = integer_arg(scope, call, 4, 0)?.max(0) as usize;
+    let target_start =
+        num_traits::AsPrimitive::<usize>::as_(integer_arg(scope, call, 2, 0)?.max(0));
+    let source_start =
+        num_traits::AsPrimitive::<usize>::as_(integer_arg(scope, call, 3, 0)?.max(0));
+    let count = num_traits::AsPrimitive::<usize>::as_(integer_arg(scope, call, 4, 0)?.max(0));
     let source_bytes = bytes_of(scope, source, "source")?;
     if source_start >= source_bytes.len() || count == 0 {
         return Ok(scope.number(0.0));
@@ -340,9 +432,13 @@ fn copy(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
             return;
         }
         let amount = count.min(available).min(bytes.len() - target_start);
-        bytes[target_start..target_start + amount]
-            .copy_from_slice(&source_bytes[source_start..source_start + amount]);
-        copied = amount;
+        if let (Some(target_part), Some(source_part)) = (
+            bytes.get_mut(target_start..target_start + amount),
+            source_bytes.get(source_start..source_start + amount),
+        ) {
+            target_part.copy_from_slice(source_part);
+            copied = amount;
+        }
     });
     if !wrote {
         return Err(not_a_view(scope, "target", target));
@@ -352,17 +448,26 @@ fn copy(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 fn copy_array_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let destination = call.arg(scope, 0);
-    let destination_offset = integer_arg(scope, call, 1, 0)?.max(0) as usize;
+    let destination_offset =
+        num_traits::AsPrimitive::<usize>::as_(integer_arg(scope, call, 1, 0)?.max(0));
     let source = call.arg(scope, 2);
-    let source_offset = integer_arg(scope, call, 3, 0)?.max(0) as usize;
-    let count = integer_arg(scope, call, 4, 0)?.max(0) as usize;
+    let source_offset =
+        num_traits::AsPrimitive::<usize>::as_(integer_arg(scope, call, 3, 0)?.max(0));
+    let count = num_traits::AsPrimitive::<usize>::as_(integer_arg(scope, call, 4, 0)?.max(0));
     let source_bytes = bytes_of(scope, source, "source")?;
     let end = source_offset.saturating_add(count).min(source_bytes.len());
     let part = source_bytes.get(source_offset..end).unwrap_or(&[]).to_vec();
     edit_bytes(scope, destination, &mut |bytes: &mut [u8]| {
-        let amount = part.len().min(bytes.len().saturating_sub(destination_offset));
-        if amount > 0 {
-            bytes[destination_offset..destination_offset + amount].copy_from_slice(&part[..amount]);
+        let amount = part
+            .len()
+            .min(bytes.len().saturating_sub(destination_offset));
+        if amount > 0
+            && let (Some(target_part), Some(source_part)) = (
+                bytes.get_mut(destination_offset..destination_offset + amount),
+                part.get(..amount),
+            )
+        {
+            target_part.copy_from_slice(source_part);
         }
     });
     Ok(scope.undefined())
@@ -375,11 +480,14 @@ fn fill(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         return Err(not_a_view(scope, "buf", buffer));
     };
     let start = integer_arg(scope, call, 2, 0)?;
-    let end = integer_arg(scope, call, 3, length as i64)?;
-    if start < 0 || end < start || end as usize > length {
+    let end = integer_arg(scope, call, 3, num_traits::AsPrimitive::<i64>::as_(length))?;
+    if start < 0 || end < start || num_traits::AsPrimitive::<usize>::as_(end) > length {
         return Ok(scope.number(-2.0));
     }
-    let (start, end) = (start as usize, end as usize);
+    let (start, end) = (
+        num_traits::AsPrimitive::<usize>::as_(start),
+        num_traits::AsPrimitive::<usize>::as_(end),
+    );
     let pattern: Vec<u8> = match scope.kind(value) {
         ValueKind::String => {
             let encoding_value = call.arg(scope, 4);
@@ -402,22 +510,31 @@ fn fill(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         }
         ValueKind::Number => {
             let number = scope.to_number(value)?;
-            vec![(number as i64 & 0xff) as u8]
+            vec![num_traits::AsPrimitive::<u8>::as_(
+                num_traits::AsPrimitive::<i64>::as_(number) & 0xff,
+            )]
         }
         _ => match bytes_of(scope, value, "value") {
             Ok(bytes) if !bytes.is_empty() => bytes,
             Ok(_) => return Ok(scope.number(-1.0)),
             Err(_) => {
                 let number = scope.to_number(value)?;
-                vec![(number as i64 & 0xff) as u8]
+                vec![num_traits::AsPrimitive::<u8>::as_(
+                    num_traits::AsPrimitive::<i64>::as_(number) & 0xff,
+                )]
             }
         },
     };
     edit_bytes(scope, buffer, &mut |bytes: &mut [u8]| {
         let end = end.min(bytes.len());
         let start = start.min(end);
-        for (index, byte) in bytes[start..end].iter_mut().enumerate() {
-            *byte = pattern[index % pattern.len()];
+        for (byte, value) in bytes
+            .get_mut(start..end)
+            .unwrap_or_default()
+            .iter_mut()
+            .zip(pattern.iter().cycle())
+        {
+            *byte = *value;
         }
     });
     Ok(scope.undefined())
@@ -425,24 +542,24 @@ fn fill(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 /// The start of a search, `IndexOfOffset` of Node; `None` means not found.
 fn search_offset(length: usize, offset: i64, needle_length: usize, forward: bool) -> Option<usize> {
-    let length = length as i64;
-    let needle = needle_length as i64;
+    let length = num_traits::AsPrimitive::<i64>::as_(length);
+    let needle = num_traits::AsPrimitive::<i64>::as_(needle_length);
     if offset < 0 {
         if offset + length >= 0 {
-            Some((length + offset) as usize)
+            Some(num_traits::AsPrimitive::<usize>::as_(length + offset))
         } else if forward || needle == 0 {
             Some(0)
         } else {
             None
         }
     } else if offset + needle <= length {
-        Some(offset as usize)
+        Some(num_traits::AsPrimitive::<usize>::as_(offset))
     } else if needle == 0 {
-        Some(length as usize)
+        Some(num_traits::AsPrimitive::<usize>::as_(length))
     } else if forward {
         None
     } else {
-        Some((length - 1).max(0) as usize)
+        Some(num_traits::AsPrimitive::<usize>::as_((length - 1).max(0)))
     }
 }
 
@@ -453,7 +570,7 @@ fn search(haystack: &[u8], needle: &[u8], offset: i64, forward: bool, step: usiz
         return -1;
     };
     if needle.is_empty() {
-        return start as i64;
+        return num_traits::AsPrimitive::<i64>::as_(start);
     }
     if haystack.is_empty() || needle.len() > haystack.len() {
         return -1;
@@ -465,8 +582,11 @@ fn search(haystack: &[u8], needle: &[u8], offset: i64, forward: bool, step: usiz
             position += 1;
         }
         while position <= last {
-            if &haystack[position..position + needle.len()] == needle {
-                return position as i64;
+            if haystack
+                .get(position..position + needle.len())
+                .is_some_and(|window| window == needle)
+            {
+                return num_traits::AsPrimitive::<i64>::as_(position);
             }
             position += step;
         }
@@ -477,8 +597,11 @@ fn search(haystack: &[u8], needle: &[u8], offset: i64, forward: bool, step: usiz
             position -= 1;
         }
         loop {
-            if &haystack[position..position + needle.len()] == needle {
-                return position as i64;
+            if haystack
+                .get(position..position + needle.len())
+                .is_some_and(|window| window == needle)
+            {
+                return num_traits::AsPrimitive::<i64>::as_(position);
             }
             if position < step {
                 return -1;
@@ -494,8 +617,9 @@ fn haystack(scope: &mut dyn Scope, call: &CallInfo<'_>, end_index: usize) -> JsR
     let end = call.arg(scope, end_index);
     if !matches!(scope.kind(end), ValueKind::Undefined) {
         let end = scope.to_number(end)?;
-        if end.is_finite() && end >= 0.0 && (end as usize) < bytes.len() {
-            bytes.truncate(end as usize);
+        if end.is_finite() && end >= 0.0 && num_traits::AsPrimitive::<usize>::as_(end) < bytes.len()
+        {
+            bytes.truncate(num_traits::AsPrimitive::<usize>::as_(end));
         }
     }
     Ok(bytes)
@@ -537,7 +661,9 @@ fn index_of_string(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value
 fn index_of_number(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let bytes = haystack(scope, call, 4)?;
     let number = call.arg(scope, 1);
-    let needle = (scope.to_number(number)? as i64 & 0xff) as u8;
+    let needle = num_traits::AsPrimitive::<u8>::as_(
+        num_traits::AsPrimitive::<i64>::as_(scope.to_number(number)?) & 0xff,
+    );
     let offset = integer_arg(scope, call, 2, 0)?;
     let forward_value = call.arg(scope, 3);
     let forward = scope.to_boolean(forward_value);
@@ -560,16 +686,24 @@ fn swap(scope: &mut dyn Scope, call: &CallInfo<'_>, size: usize) -> JsResult<Val
 fn mask(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let source = call.arg(scope, 0);
     let output = call.arg(scope, 1);
-    let offset = integer_arg(scope, call, 2, 0)?.max(0) as usize;
-    let length = integer_arg(scope, call, 3, 0)?.max(0) as usize;
+    let offset = num_traits::AsPrimitive::<usize>::as_(integer_arg(scope, call, 2, 0)?.max(0));
+    let length = num_traits::AsPrimitive::<usize>::as_(integer_arg(scope, call, 3, 0)?.max(0));
     let key_value = call.arg(scope, 4);
-    let key = (scope.to_number(key_value)? as u64 as u32).to_le_bytes();
+    let key = num_traits::AsPrimitive::<u32>::as_(num_traits::AsPrimitive::<u64>::as_(
+        scope.to_number(key_value)?,
+    ))
+    .to_le_bytes();
     let source = bytes_of(scope, source, "source")?;
     let length = length.min(source.len());
     let wrote = edit_bytes(scope, output, &mut |bytes: &mut [u8]| {
         let amount = length.min(bytes.len().saturating_sub(offset));
-        for index in 0..amount {
-            bytes[offset + index] = source[index] ^ key[index % 4];
+        let Some(window) = bytes.get_mut(offset..offset + amount) else {
+            return;
+        };
+        for ((target, input), key_byte) in
+            window.iter_mut().zip(source.iter()).zip(key.iter().cycle())
+        {
+            *target = input ^ key_byte;
         }
     });
     Ok(scope.boolean(wrote))
@@ -586,7 +720,9 @@ fn is_utf8(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     if let Some(info) = scope.view_info(input)
         && scope.is_detached(info.buffer)
     {
-        return Err(errors::invalid_state("Cannot validate on a detached buffer"));
+        return Err(errors::invalid_state(
+            "Cannot validate on a detached buffer",
+        ));
     }
     let bytes = bytes_of(scope, input, "input")?;
     Ok(scope.boolean(std::str::from_utf8(&bytes).is_ok()))
@@ -605,7 +741,7 @@ pub(crate) fn forgiving_base64(units: &[u16]) -> Result<Vec<u8>, i32> {
     for unit in units {
         match *unit {
             0x09 | 0x0a | 0x0c | 0x0d | 0x20 => {}
-            unit if unit < 0x80 => text.push(unit as u8),
+            unit if unit < 0x80 => text.push(num_traits::AsPrimitive::<u8>::as_(unit)),
             _ => return Err(-2),
         }
     }
@@ -639,14 +775,21 @@ pub(crate) fn forgiving_base64(units: &[u16]) -> Result<Vec<u8>, i32> {
         group = (group << 6) | u32::from(value);
         count += 1;
         if count == 4 {
-            out.extend_from_slice(&[(group >> 16) as u8, (group >> 8) as u8, group as u8]);
+            out.extend_from_slice(&[
+                num_traits::AsPrimitive::<u8>::as_(group >> 16),
+                num_traits::AsPrimitive::<u8>::as_(group >> 8),
+                num_traits::AsPrimitive::<u8>::as_(group),
+            ]);
             group = 0;
             count = 0;
         }
     }
     match count {
-        2 => out.push((group >> 4) as u8),
-        3 => out.extend_from_slice(&[(group >> 10) as u8, (group >> 2) as u8]),
+        2 => out.push(num_traits::AsPrimitive::<u8>::as_(group >> 4)),
+        3 => out.extend_from_slice(&[
+            num_traits::AsPrimitive::<u8>::as_(group >> 10),
+            num_traits::AsPrimitive::<u8>::as_(group >> 2),
+        ]),
         _ => {}
     }
     Ok(out)
@@ -667,7 +810,10 @@ fn btoa(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     if units.iter().any(|unit| *unit > 0xff) {
         return Ok(scope.number(-1.0));
     }
-    let bytes: Vec<u8> = units.iter().map(|unit| *unit as u8).collect();
+    let bytes: Vec<u8> = units
+        .iter()
+        .map(|unit| num_traits::AsPrimitive::<u8>::as_(*unit))
+        .collect();
     scope.string(&codec::base64_encode(&bytes, false))
 }
 
@@ -680,12 +826,12 @@ fn create_unsafe_array_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsR
             format!("Cannot create a Buffer larger than {MAX_LENGTH} bytes"),
         ));
     }
-    scope.new_array_buffer(size as usize)
+    scope.new_array_buffer(num_traits::AsPrimitive::<usize>::as_(size))
 }
 
 fn array_buffer_aligned_offset(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let buffer = call.arg(scope, 0);
-    let alignment = integer_arg(scope, call, 1, 1)?.max(1) as usize;
+    let alignment = num_traits::AsPrimitive::<usize>::as_(integer_arg(scope, call, 1, 1)?.max(1));
     let address = scope.raw_bytes(buffer).map_or(0, |raw| raw.ptr as usize);
     let offset = (alignment - address % alignment) % alignment;
     Ok(scope.number(offset as f64))
@@ -695,16 +841,21 @@ fn slice(scope: &mut dyn Scope, call: &CallInfo<'_>, encoding: EncodingId) -> Js
     let buffer = call.arg(scope, 0);
     let bytes = bytes_of(scope, buffer, "buffer")?;
     let start = integer_arg(scope, call, 1, 0)?;
-    let end = integer_arg(scope, call, 2, bytes.len() as i64)?;
+    let end = integer_arg(
+        scope,
+        call,
+        2,
+        num_traits::AsPrimitive::<i64>::as_(bytes.len()),
+    )?;
     if start < 0 || end < 0 {
         return Err(index_out_of_range());
     }
-    let start = start as usize;
-    let end = (end as usize).max(start);
+    let start = num_traits::AsPrimitive::<usize>::as_(start);
+    let end = num_traits::AsPrimitive::<usize>::as_(end).max(start);
     if end > bytes.len() {
         return Err(index_out_of_range());
     }
-    decode_bytes(scope, &bytes[start..end], encoding)
+    decode_bytes(scope, bytes.get(start..end).unwrap_or_default(), encoding)
 }
 
 /// The longest prefix of the UTF-8 of `units` that fits `room` bytes without
@@ -729,15 +880,22 @@ fn write(scope: &mut dyn Scope, call: &CallInfo<'_>, encoding: EncodingId) -> Js
     };
     let text = call.arg(scope, 1);
     if !matches!(scope.kind(text), ValueKind::String) {
-        return Err(errors::invalid_arg_type(scope, "argument", &["string"], text));
+        return Err(errors::invalid_arg_type(
+            scope,
+            "argument",
+            &["string"],
+            text,
+        ));
     }
     let offset = integer_arg(scope, call, 2, 0)?;
-    if offset < 0 || offset as usize > length {
+    if offset < 0 || num_traits::AsPrimitive::<usize>::as_(offset) > length {
         return Err(buffer_out_of_bounds("offset"));
     }
-    let offset = offset as usize;
+    let offset = num_traits::AsPrimitive::<usize>::as_(offset);
     let room = length - offset;
-    let wanted = integer_arg(scope, call, 3, room as i64)?.max(0) as usize;
+    let wanted = num_traits::AsPrimitive::<usize>::as_(
+        integer_arg(scope, call, 3, num_traits::AsPrimitive::<i64>::as_(room))?.max(0),
+    );
     let room = room.min(wanted);
     let units = units_of(scope, text)?;
     let bytes = match encoding {
@@ -756,7 +914,11 @@ fn write(scope: &mut dyn Scope, call: &CallInfo<'_>, encoding: EncodingId) -> Js
     let count = bytes.len();
     edit_bytes(scope, buffer, &mut |target: &mut [u8]| {
         let amount = count.min(target.len().saturating_sub(offset));
-        target[offset..offset + amount].copy_from_slice(&bytes[..amount]);
+        if let (Some(window), Some(source)) =
+            (target.get_mut(offset..offset + amount), bytes.get(..amount))
+        {
+            window.copy_from_slice(source);
+        }
     });
     Ok(scope.number(count as f64))
 }

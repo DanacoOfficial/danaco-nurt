@@ -6,7 +6,7 @@
 // Responsibility:   Conformance of the TOML reader with the `toml-test` suite.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conformance of the TOML reader with the `toml-test` suite.
@@ -133,9 +133,8 @@ fn scalar_matches(actual: &Value, object: &serde_json::Map<String, Json>) -> boo
         ("string", Value::Text(value)) => value == text,
         ("integer", Value::Int(value)) => text.parse() == Ok(*value),
         ("bool", Value::Bool(value)) => text.parse() == Ok(*value),
-        ("float", Value::Number(value)) => {
-            float_of(text).is_some_and(|e| e == *value || (e.is_nan() && value.is_nan()))
-        }
+        ("float", Value::Number(value)) => float_of(text)
+            .is_some_and(|e| e.total_cmp(value).is_eq() || (e.is_nan() && value.is_nan())),
         ("datetime", Value::Date(date)) => {
             date.kind == DateKind::OffsetDateTime && same_datetime(&date.text, text)
         }

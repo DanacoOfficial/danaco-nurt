@@ -6,7 +6,7 @@
 // Responsibility:   A sample implementation of `first` runs on an in-memory record stream with an execution context composed of test doubles.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A sample implementation of `first` runs on an in-memory record stream with
@@ -483,6 +483,25 @@ fn per_stage_context_shares_cancellation_and_notes() {
 }
 
 #[test]
+fn text_reads_a_word_of_an_enumeration_as_it_reads_quoted_text() {
+    let args = BoundArgs::new("program.search")
+        .with(
+            "kind",
+            ArgValue::Value(Value::Enum("programs".to_owned())),
+            false,
+        )
+        .with(
+            "name",
+            ArgValue::Value(Value::Text("cargo".to_owned())),
+            false,
+        )
+        .with("count", ArgValue::Value(Value::Int(3)), false);
+    assert_eq!(args.text("kind").unwrap(), Some("programs"));
+    assert_eq!(args.text("name").unwrap(), Some("cargo"));
+    assert!(args.text("count").is_err(), "a number is not text");
+}
+
+#[test]
 fn bound_args_report_given_and_defaulted_values() {
     let args = BoundArgs::new("find")
         .with("depth", ArgValue::Value(Value::Int(2)), false)
@@ -590,19 +609,25 @@ fn extensions_hold_trait_objects() {
 
 #[test]
 fn interfaces_are_thread_safe_objects() {
-    fn assert_send_sync<T: Send + Sync + ?Sized>() {}
-    assert_send_sync::<dyn StageImpl>();
-    assert_send_sync::<dyn ReadStage>();
-    assert_send_sync::<dyn EffectStage>();
-    assert_send_sync::<dyn EventSink>();
-    assert_send_sync::<dyn Clock>();
-    assert_send_sync::<dyn Host>();
-    assert_send_sync::<ExecCtx>();
-    assert_send_sync::<CancelToken>();
-    fn assert_send<T: Send>() {}
-    assert_send::<RecordStream<'static>>();
-    assert_send::<StageInput<'static>>();
-    assert_send::<StageOutput<'static>>();
+    fn assert_send_sync<T: Send + Sync + ?Sized>() -> bool {
+        let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
+        true
+    }
+    assert!(assert_send_sync::<dyn StageImpl>());
+    assert!(assert_send_sync::<dyn ReadStage>());
+    assert!(assert_send_sync::<dyn EffectStage>());
+    assert!(assert_send_sync::<dyn EventSink>());
+    assert!(assert_send_sync::<dyn Clock>());
+    assert!(assert_send_sync::<dyn Host>());
+    assert!(assert_send_sync::<ExecCtx>());
+    assert!(assert_send_sync::<CancelToken>());
+    fn assert_send<T: Send>() -> bool {
+        let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
+        true
+    }
+    assert!(assert_send::<RecordStream<'static>>());
+    assert!(assert_send::<StageInput<'static>>());
+    assert!(assert_send::<StageOutput<'static>>());
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

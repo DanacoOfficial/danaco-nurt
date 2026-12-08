@@ -6,7 +6,7 @@
 // Responsibility:   Files given to a program as descriptors above 2, `3>file` and `3<file`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Files given to a program as descriptors above 2, `3>file` and `3<file`.
@@ -135,3 +135,7 @@ fn a_file_that_cannot_be_opened_is_a_spawn_error() {
         .map(|error| error.code());
     assert_eq!(error, Some(ErrorCode::Spawn));
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

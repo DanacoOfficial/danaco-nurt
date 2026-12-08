@@ -6,7 +6,7 @@
 // Responsibility:   Execution of a suite and the conformance report.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of a suite and the conformance report.
@@ -267,7 +267,7 @@ fn toml_escape(text: &str) -> String {
             '\\' => out.push_str("\\\\"),
             '"' => out.push_str("\\\""),
             c if c.is_control() => {
-                let _ = write!(out, "\\u{:04X}", u32::from(c));
+                write!(out, "\\u{:04X}", u32::from(c)).ok();
             }
             c => out.push(c),
         }
@@ -349,8 +349,10 @@ fn run_parallel(cases: &[&Case], shared: &Shared<'_>, jobs: usize) -> Vec<CaseRe
                         return;
                     };
                     let result = run_case(case, shared);
-                    if let Ok(mut slots) = results.lock() {
-                        slots[index] = Some(result);
+                    if let Ok(mut slots) = results.lock()
+                        && let Some(slot) = slots.get_mut(index)
+                    {
+                        *slot = Some(result);
                     }
                 }
             });

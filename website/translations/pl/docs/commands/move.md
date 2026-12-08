@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/move.md -->
+<!-- Responsibility:   Documents move.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # move
 
@@ -33,7 +40,7 @@ każdego rekordu wejściowego.
 
 Każdy wpis jest przenoszony w całości: katalog wraz z zawartością, dowiązanie
 jako dowiązanie. W obrębie jednego woluminu wpis jest przemianowywany. Między
-woluminami dziennik kopiuje wpis i usuwa źródło po zakończeniu kopiowania;
+woluminami kosz kopiuje wpis i usuwa źródło po zakończeniu kopiowania;
 wynik zgłasza `cross_device`. Przeniesienie między woluminami deklaruje w swoim
 planie rozmiar zawartości (dla katalogu rozmiary plików pod nim), więc wolumin
 docelowy, który jej nie pomieści, odrzuca przeniesienie błędem `E_NO_SPACE`,
@@ -129,3 +136,7 @@ move "/data/export.csv" "/mnt/usb/export.csv"
 ## Powiązane {#related}
 
 `rename`, `copy`, `remove`, `find`, `list`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

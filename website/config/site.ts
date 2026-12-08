@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.config.site
+// Module:           website/config/site.ts
 // Responsibility:   Identity of the site: names, product facts, repository addresses and the deployment address.
 // Dependencies:     none.
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 export const deploymentModes = {
   subdomain: { url: 'https://nurt.danaco-group.pl', base: '/' },
@@ -35,15 +38,15 @@ export const site = {
 } as const;
 
 export const product = {
-  version: '0.1.7',
-  releaseDate: '2026-12-04',
+  version: '0.1.8',
+  releaseDate: '2026-12-06',
   stability: 'pre-stable',
   platforms: ['Linux', 'Windows', 'macOS'],
 } as const;
 
 // The address of the repository is the one of Cargo.toml. Links into files point at sourceRef, the revision the documentation of the site is imported from.
 const repositoryUrl = 'https://github.com/DanacoOfficial/danaco-nurt';
-const sourceRef = 'v0.1.7';
+const sourceRef = 'v0.1.8';
 
 export const repository = {
   owner: 'DanacoOfficial',
@@ -61,3 +64,7 @@ export const installCommands = {
   windows: 'irm https://nurt.danaco-group.pl/install.ps1 | iex',
   unix: 'curl -fsSL https://nurt.danaco-group.pl/install.sh | sh',
 } as const;
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

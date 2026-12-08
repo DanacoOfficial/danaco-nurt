@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/info.md -->
+<!-- Responsibility:   Documents info.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # info
 
@@ -20,8 +27,10 @@ info <path>... [name: value]...
 
 `info` tworzy jeden rekord `entry` na ścieżkę, w podanej kolejności. Ścieżka,
 która nie istnieje albo której element nadrzędny nie jest katalogiem, daje wpis
-z `exists: false`, `size` równym zero i epoką Unix jako `modified`; nie jest to
-błąd.
+z `exists: false` i tylko polami ścieżki i nazwy: nie ma `type`, `size`,
+`modified`, `stem` ani `extension`, bo brakujący wpis nie ma typu ani czasu, a
+jego nazwa nie jest dowodem rozszerzenia. Nie jest to błąd. Widok tekstowy
+pokazuje dla takiego wpisu tylko `path` i `exists`.
 
 Istniejący wpis zawiera pola ścieżki i nazwy, `type`, `size`, czasy, `mode` w
 zapisie ósemkowym, `readonly`, `hidden`, `links`, `etag`, konto (`owner`) i
@@ -154,3 +163,7 @@ info "/home/user/current"
 ## Powiązane {#related}
 
 `list`, `find`, `read`, `hash`, `attributes`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

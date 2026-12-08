@@ -1,0 +1,3 @@
+exported f
+f
+bash: line 1: f: command not found

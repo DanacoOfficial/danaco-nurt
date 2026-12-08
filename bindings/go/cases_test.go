@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/cases_test.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -180,7 +180,10 @@ func (p *placeholders) resolve(match []string) (any, error) {
 		}
 		return p.base, nil
 	}
-	number, _ := strconv.Atoi(match[2])
+	number, err := strconv.Atoi(match[2])
+	if err != nil {
+		return nil, fmt.Errorf("step number %q: %w", match[2], err)
+	}
 	if number < 1 || number > len(p.views) {
 		return nil, fmt.Errorf("step %d has not run", number)
 	}
@@ -287,7 +290,7 @@ func requestFromArgs(args map[string]any) (Request, error) {
 		}
 	}
 	for key, value := range args {
-		text, _ := value.(string)
+		text := asString(value)
 		switch key {
 		case "options", "raise_on_error":
 		case "program":
@@ -336,8 +339,24 @@ type repoRunner struct {
 }
 
 func argString(args map[string]any, name string) string {
-	text, _ := args[name].(string)
-	return text
+	return asString(args[name])
+}
+
+// Returns the text of a JSON string value and the empty text for any other value.
+func asString(value any) string {
+	if text, ok := value.(string); ok {
+		return text
+	}
+	return ""
+}
+
+// Returns the string found at a JSON pointer, or the empty text.
+func pointerString(document any, pointer string) string {
+	found, ok := pointerGet(document, pointer)
+	if !ok {
+		return ""
+	}
+	return asString(found)
 }
 
 func argRaw(args map[string]any, name string) json.RawMessage {
@@ -345,7 +364,10 @@ func argRaw(args map[string]any, name string) json.RawMessage {
 	if !ok || value == nil {
 		return nil
 	}
-	raw, _ := json.Marshal(value)
+	raw, err := json.Marshal(value)
+	if err != nil {
+		panic(fmt.Sprintf("argRaw: argument %q is not encodable: %v", name, err))
+	}
 	return raw
 }
 
@@ -497,14 +519,11 @@ func classify(call string, view map[string]any, err error) repoOutcome {
 		return repoOutcome{kind: outcomeCall, view: map[string]any{}, status: StatusInternal.String()}
 	}
 	if slices.Contains([]string{"run", "page", "wait"}, call) && view["ok"] == false {
-		code, _ := pointerGet(view, "/error/code")
-		text, _ := code.(string)
-		return repoOutcome{kind: outcomeLanguage, view: view, code: text}
+		return repoOutcome{kind: outcomeLanguage, view: view, code: pointerString(view, "/error/code")}
 	}
 	for _, pointer := range []string{"/value/error/code", "/value/report/error/code"} {
 		if code, ok := pointerGet(view, pointer); ok {
-			text, _ := code.(string)
-			return repoOutcome{kind: outcomeLanguage, view: view, code: text}
+			return repoOutcome{kind: outcomeLanguage, view: view, code: asString(code)}
 		}
 	}
 	return repoOutcome{kind: outcomeOK, view: view}
@@ -593,9 +612,9 @@ func runRepoCase(ctx context.Context, t *testing.T, c *Client, tc repoCaseDef) [
 		if err != nil {
 			return append(found, fmt.Sprintf("step %d: %v", number, err))
 		}
-		args, _ = substituted.(map[string]any)
-		if args == nil {
-			args = map[string]any{}
+		args = map[string]any{}
+		if substitutedArgs, ok := substituted.(map[string]any); ok && substitutedArgs != nil {
+			args = substitutedArgs
 		}
 		got := runner.perform(number, step, args)
 		holder.views = append(holder.views, got.view)

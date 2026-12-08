@@ -6,7 +6,7 @@
 // Responsibility:   Matching of exports and imports: subpath patterns, conditions and targets.
 // Dependencies:     serde_json, url, crate::resolver
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Matching of the `exports` and `imports` fields of `package.json`.
@@ -106,17 +106,19 @@ fn is_invalid_segment(segment: &str, empty_counts: bool) -> bool {
     let bytes = segment.as_bytes();
     let mut decoded: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut index = 0;
-    while index < bytes.len() {
-        if bytes[index] == b'%' && index + 2 < bytes.len() {
-            let high = (bytes[index + 1] as char).to_digit(16);
-            let low = (bytes[index + 2] as char).to_digit(16);
-            if let (Some(high), Some(low)) = (high, low) {
-                decoded.push((high * 16 + low) as u8);
-                index += 3;
-                continue;
-            }
+    while let Some(&byte) = bytes.get(index) {
+        if byte == b'%'
+            && let Some([high, low]) = bytes.get(index + 1..index + 3)
+            && let (Some(high), Some(low)) = (
+                char::from(*high).to_digit(16),
+                char::from(*low).to_digit(16),
+            )
+        {
+            decoded.push(num_traits::AsPrimitive::<u8>::as_(high * 16 + low));
+            index += 3;
+            continue;
         }
-        decoded.push(bytes[index]);
+        decoded.push(byte);
         index += 1;
     }
     decoded.eq_ignore_ascii_case(b".")

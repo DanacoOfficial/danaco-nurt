@@ -6,7 +6,7 @@
 // Responsibility:   SecureString, PSCredential, NetworkCredential, WildcardPattern and the language Parser.
 // Dependencies:     nurt-ps-runtime, nurt-ps-syntax, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Types of `System.Security` and `System.Management.Automation` that
@@ -23,7 +23,7 @@ use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::psobject::PsObject;
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::{ScriptBlockValue, Value};
+use nurt_ps_runtime::value::{ScriptBlockValue, Value, arg};
 use nurt_ps_syntax::ParsedScript;
 use parking_lot::Mutex;
 
@@ -88,7 +88,9 @@ impl Module for SecureStringModule {
             return Ok(None);
         };
         Ok(match name {
-            "length" => Some(Value::Int32(s.chars.lock().len() as i32)),
+            "length" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                s.chars.lock().len(),
+            ))),
             _ => None,
         })
     }
@@ -112,7 +114,7 @@ impl Module for SecureStringModule {
         }
         match (name, args.len()) {
             ("appendchar", 1) => {
-                let c = to_char(cx, &args[0])?;
+                let c = to_char(cx, &arg(args, 0))?;
                 s.chars.lock().push(c);
                 Ok(Some(Value::AutomationNull))
             }
@@ -121,8 +123,8 @@ impl Module for SecureStringModule {
                 Ok(Some(Value::AutomationNull))
             }
             ("insertat", 2) => {
-                let i = to_usize(cx, &args[0], "index")?;
-                let c = to_char(cx, &args[1])?;
+                let i = to_usize(cx, &arg(args, 0), "index")?;
+                let c = to_char(cx, &arg(args, 1))?;
                 let mut g = s.chars.lock();
                 if i > g.len() {
                     return Err(arg_range("index"));
@@ -131,7 +133,7 @@ impl Module for SecureStringModule {
                 Ok(Some(Value::AutomationNull))
             }
             ("removeat", 1) => {
-                let i = to_usize(cx, &args[0], "index")?;
+                let i = to_usize(cx, &arg(args, 0), "index")?;
                 let mut g = s.chars.lock();
                 if i >= g.len() {
                     return Err(arg_range("index"));
@@ -140,8 +142,8 @@ impl Module for SecureStringModule {
                 Ok(Some(Value::AutomationNull))
             }
             ("setat", 2) => {
-                let i = to_usize(cx, &args[0], "index")?;
-                let c = to_char(cx, &args[1])?;
+                let i = to_usize(cx, &arg(args, 0), "index")?;
+                let c = to_char(cx, &arg(args, 1))?;
                 let mut g = s.chars.lock();
                 match g.get_mut(i) {
                     Some(slot) => {
@@ -400,8 +402,9 @@ fn compile_wildcard(pattern: &str) -> Result<Vec<Item>, RuntimeError> {
     let chars: Vec<char> = pattern.chars().collect();
     let mut items = Vec::new();
     let mut i = 0usize;
-    while i < chars.len() {
-        match chars[i] {
+    let peek = |k: usize| chars.get(k).copied();
+    while let Some(current) = peek(i) {
+        match current {
             '*' => {
                 if !matches!(items.last(), Some(Item::Any)) {
                     items.push(Item::Any);
@@ -413,8 +416,8 @@ fn compile_wildcard(pattern: &str) -> Result<Vec<Item>, RuntimeError> {
                 i += 1;
             }
             '`' => {
-                if i + 1 < chars.len() {
-                    items.push(Item::Literal(chars[i + 1]));
+                if let Some(escaped) = peek(i + 1) {
+                    items.push(Item::Literal(escaped));
                     i += 2;
                 } else {
                     items.push(Item::Literal('`'));
@@ -424,24 +427,29 @@ fn compile_wildcard(pattern: &str) -> Result<Vec<Item>, RuntimeError> {
             '[' => {
                 let mut j = i + 1;
                 let mut negate = false;
-                if j < chars.len() && (chars[j] == '^' || chars[j] == '!') {
+                if matches!(peek(j), Some('^' | '!')) {
                     negate = true;
                     j += 1;
                 }
                 let mut ranges = Vec::new();
                 let mut closed = false;
-                while j < chars.len() {
-                    if chars[j] == ']' && !ranges.is_empty() {
+                while let Some(first) = peek(j) {
+                    if first == ']' && !ranges.is_empty() {
                         closed = true;
                         break;
                     }
-                    let mut c = chars[j];
-                    if c == '`' && j + 1 < chars.len() {
+                    let mut c = first;
+                    if c == '`'
+                        && let Some(escaped) = peek(j + 1)
+                    {
                         j += 1;
-                        c = chars[j];
+                        c = escaped;
                     }
-                    if j + 2 < chars.len() && chars[j + 1] == '-' && chars[j + 2] != ']' {
-                        ranges.push((c, chars[j + 2]));
+                    if peek(j + 1) == Some('-')
+                        && let Some(end) = peek(j + 2)
+                        && end != ']'
+                    {
+                        ranges.push((c, end));
                         j += 3;
                     } else {
                         ranges.push((c, c));
@@ -483,12 +491,12 @@ fn class_hit(negate: bool, ranges: &[(char, char)], c: char, ignore_case: bool) 
 fn match_items(items: &[Item], text: &[char], ignore_case: bool) -> bool {
     let (mut p, mut t) = (0usize, 0usize);
     let (mut star, mut mark) = (usize::MAX, 0usize);
-    while t < text.len() {
+    while let Some(&current) = text.get(t) {
         let step = match items.get(p) {
             Some(Item::One) => true,
-            Some(Item::Literal(c)) => same_char(*c, text[t], ignore_case),
+            Some(Item::Literal(c)) => same_char(*c, current, ignore_case),
             Some(Item::Class { negate, ranges }) => {
-                class_hit(*negate, ranges, text[t], ignore_case)
+                class_hit(*negate, ranges, current, ignore_case)
             }
             _ => false,
         };
@@ -588,10 +596,11 @@ impl Module for WildcardModule {
         match (name, args.len()) {
             ("get", 1 | 2) => self.construct(ty, args, cx).map(Some),
             ("escape", 1) => Ok(Some(Value::string(escape_wildcard(&text_arg(
-                cx, &args[0],
+                cx,
+                &arg(args, 0),
             ))))),
             ("unescape", 1) => {
-                let text = text_arg(cx, &args[0]);
+                let text = text_arg(cx, &arg(args, 0));
                 let mut out = String::new();
                 let mut chars = text.chars();
                 while let Some(c) = chars.next() {
@@ -606,7 +615,7 @@ impl Module for WildcardModule {
                 Ok(Some(Value::string(out)))
             }
             ("containswildcardcharacters", 1) => Ok(Some(Value::Bool(contains_wildcards(
-                &text_arg(cx, &args[0]),
+                &text_arg(cx, &arg(args, 0)),
             )))),
             _ => Ok(None),
         }
@@ -624,7 +633,7 @@ impl Module for WildcardModule {
         };
         match (name, args.len()) {
             ("ismatch", 1) => {
-                let text = text_arg(cx, &args[0]);
+                let text = text_arg(cx, &arg(args, 0));
                 Ok(Some(Value::Bool(wildcard_match(
                     &w.pattern,
                     &text,
@@ -690,8 +699,14 @@ pub(crate) struct AstData {
 fn extent_object(text: &str, start: u32, end: u32, file: Option<&PathBuf>) -> Value {
     Value::Object(Arc::new(PsObject::with_properties(vec![
         ("Text".to_owned(), Value::string(text)),
-        ("StartOffset".to_owned(), Value::Int32(start as i32)),
-        ("EndOffset".to_owned(), Value::Int32(end as i32)),
+        (
+            "StartOffset".to_owned(),
+            Value::Int32(num_traits::AsPrimitive::<i32>::as_(start)),
+        ),
+        (
+            "EndOffset".to_owned(),
+            Value::Int32(num_traits::AsPrimitive::<i32>::as_(end)),
+        ),
         (
             "File".to_owned(),
             match file {
@@ -718,19 +733,19 @@ fn parse_to_values(
                     ("Text".to_owned(), Value::string(t.text.as_str())),
                     (
                         "StartLineNumber".to_owned(),
-                        Value::Int32(t.span.start.line as i32),
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(t.span.start.line)),
                     ),
                     (
                         "StartColumnNumber".to_owned(),
-                        Value::Int32(t.span.start.column as i32),
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(t.span.start.column)),
                     ),
                     (
                         "StartOffset".to_owned(),
-                        Value::Int32(t.span.start.offset as i32),
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(t.span.start.offset)),
                     ),
                     (
                         "EndOffset".to_owned(),
-                        Value::Int32(t.span.end.offset as i32),
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(t.span.end.offset)),
                     ),
                 ])))
             })
@@ -754,19 +769,19 @@ fn parse_to_values(
                     ),
                     (
                         "StartLineNumber".to_owned(),
-                        Value::Int32(e.span.start.line as i32),
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(e.span.start.line)),
                     ),
                     (
                         "StartColumnNumber".to_owned(),
-                        Value::Int32(e.span.start.column as i32),
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(e.span.start.column)),
                     ),
                     (
                         "StartOffset".to_owned(),
-                        Value::Int32(e.span.start.offset as i32),
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(e.span.start.offset)),
                     ),
                     (
                         "EndOffset".to_owned(),
-                        Value::Int32(e.span.end.offset as i32),
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(e.span.end.offset)),
                     ),
                 ])))
             })
@@ -792,29 +807,24 @@ impl Module for ParserModule {
     ) -> MemberResult {
         match (name, args.len()) {
             ("parseinput", 3 | 4) => {
-                let source = text_arg(cx, &args[0]);
+                let source = text_arg(cx, &arg(args, 0));
                 let parsed = nurt_ps_syntax::parse_input(&source);
                 let last = args.len();
                 Ok(Some(parse_to_values(
                     cx,
                     parsed,
-                    Some(&args[last - 2]),
-                    Some(&args[last - 1]),
+                    args.get(last - 2),
+                    args.get(last - 1),
                 )?))
             }
             ("parsefile", 3) => {
-                let path_text = text_arg(cx, &args[0]);
+                let path_text = text_arg(cx, &arg(args, 0));
                 let path = crate::util::fs_path(cx, &path_text);
                 let bytes = crate::files::read_file_bytes(&path)?;
                 let source = crate::io::decode_file(&bytes, crate::text::EncData::UTF8);
                 let mut parsed = nurt_ps_syntax::parse_input(&source);
                 parsed.file = Some(path);
-                Ok(Some(parse_to_values(
-                    cx,
-                    parsed,
-                    Some(&args[1]),
-                    Some(&args[2]),
-                )?))
+                Ok(Some(parse_to_values(cx, parsed, args.get(1), args.get(2))?))
             }
             ("parseinput" | "parsefile", n) => Err(no_overload(name, n)),
             _ => Ok(None),
@@ -848,7 +858,12 @@ impl Module for AstModule {
         };
         let p = &a.parsed;
         Ok(Some(match name {
-            "extent" => extent_object(&p.source, 0, p.source.len() as u32, p.file.as_ref()),
+            "extent" => extent_object(
+                &p.source,
+                0,
+                num_traits::AsPrimitive::<u32>::as_(p.source.len()),
+                p.file.as_ref(),
+            ),
             "parent" => Value::Null,
             "paramblock" => Value::Null,
             _ => return Ok(None),

@@ -7,12 +7,12 @@
 # Responsibility:   Tests for artifact selection and SHA-256 verification.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Tests for artifact selection and SHA-256 verification.
 
-set -uo pipefail
+set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=harness.sh
 source "$here/harness.sh"
@@ -57,12 +57,14 @@ assert_eq 'zip archive on Windows' nurt-1.2.3-x86_64-pc-windows-msvc.zip \
 
 printf 'abc' >"$work/data.bin"
 abc_digest=ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
-assert_eq 'sha256 of known input' "$abc_digest" "$(sha256_of "$work/data.bin")"
+substitution_1=$(sha256_of "$work/data.bin")
+assert_eq 'sha256 of known input' "$abc_digest" "${substitution_1}"
 
 printf '%s  data.bin\n' "$abc_digest" >"$work/sums-ok"
 assert_succeeds 'accepts matching checksum' verify_checksum "$work/data.bin" data.bin "$work/sums-ok"
 
-printf '%s  data.bin\n' "$(printf '%s' "$abc_digest" | tr 'a-f' 'A-F')" >"$work/sums-upper"
+substitution_2=$(printf '%s' "$abc_digest" | tr 'a-f' 'A-F')
+printf '%s  data.bin\n' "${substitution_2}" >"$work/sums-upper"
 assert_succeeds 'accepts upper-case digest' verify_checksum "$work/data.bin" data.bin "$work/sums-upper"
 
 printf '%s *data.bin\n' "$abc_digest" >"$work/sums-binary"

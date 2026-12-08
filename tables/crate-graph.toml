@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of tables/crate-graph.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Allowed dependencies between the crates of the workspace.
@@ -136,6 +136,13 @@ shared = false
 summary = "File system layer: paths, providers, atomic replacement, links, locks, clones, volumes."
 deps = ["nurt-contracts", "nurt-types"]
 
+[crate.nurt-log]
+layer = "base"
+area = "storage"
+shared = false
+summary = "Command log: sequence file, index of the operations and errors of the journal files."
+deps = ["nurt-contracts"]
+
 [crate.nurt-syntax]
 layer = "base"
 area = "language"
@@ -149,24 +156,24 @@ shared = true
 summary = "Virtual file system, clock and host mocks, golden case runner."
 deps = ["nurt-contracts", "nurt-types"]
 
-[crate.nurt-journal]
+[crate.nurt-trash]
 layer = "library"
 area = "storage"
 shared = false
-summary = "Journal of changes: protocol, recovery, undo and redo, retention."
-deps = ["nurt-contracts", "nurt-types", "nurt-fs"]
+summary = "Trash of the journal: protocol, recovery, undo and redo, retention."
+deps = ["nurt-contracts", "nurt-types", "nurt-fs", "nurt-log"]
 
 [crate.nurt-space]
 layer = "library"
 area = "storage"
 summary = "Free space measurement, thresholds, admission, release and heartbeat."
-deps = ["nurt-contracts", "nurt-types", "nurt-fs", "nurt-journal"]
+deps = ["nurt-contracts", "nurt-types", "nurt-fs", "nurt-trash"]
 
 [crate.nurt-crashfs]
 layer = "library"
 area = "storage"
 summary = "Crash harness: simulated file system that loses unsynchronised writes, fault injection, crash points."
-deps = ["nurt-contracts", "nurt-types", "nurt-fs", "nurt-journal", "nurt-space"]
+deps = ["nurt-contracts", "nurt-types", "nurt-fs", "nurt-trash", "nurt-space"]
 
 [crate.nurt-report]
 layer = "library"
@@ -277,11 +284,17 @@ area = "process"
 summary = "Internal bindings and the event loop of the node personality."
 deps = ["nurt-contracts", "nurt-fs", "nurt-js", "nurt-node-lib"]
 
+[crate.nurt-napi]
+layer = "host"
+area = "process"
+summary = "Node-API layer: the napi_* functions and the loader of native add-ons."
+deps = ["nurt-js", "nurt-node-bindings"]
+
 [crate.nurt-nodehost]
 layer = "host"
 area = "process"
 summary = "Host of the node personality: bootstrap, loaders and the process object."
-deps = ["nurt-interp-host", "nurt-js", "nurt-node-bindings", "nurt-node-resolve"]
+deps = ["nurt-interp-host", "nurt-js", "nurt-napi", "nurt-node-bindings", "nurt-node-resolve"]
 
 [crate.nurt-ps-syntax]
 layer = "library"
@@ -468,7 +481,7 @@ deps = [
   "nurt-catalog",
   "nurt-fs",
   "nurt-syntax",
-  "nurt-journal",
+  "nurt-trash",
   "nurt-space",
   "nurt-report",
   "nurt-plan",
@@ -502,7 +515,7 @@ deps = [
 layer = "host"
 area = "system"
 summary = "Host of the background service: space and schedule modules."
-deps = ["nurt-contracts", "nurt-types", "nurt-fs", "nurt-journal", "nurt-space", "nurt-sched", "nurt-core"]
+deps = ["nurt-contracts", "nurt-types", "nurt-fs", "nurt-trash", "nurt-space", "nurt-sched", "nurt-core"]
 
 [crate.nurt-ffi]
 layer = "interface"
@@ -530,7 +543,7 @@ deps = [
   "nurt-migrate",
   "nurt-service",
   "nurt-ffi",
-  "nurt-journal",
+  "nurt-trash",
   "nurt-bind",
   "nurt-catalog",
   "nurt-ext",

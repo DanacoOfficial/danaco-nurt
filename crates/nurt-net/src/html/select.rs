@@ -6,7 +6,7 @@
 // Responsibility:   Selection of parts of a page: sections, pattern matches, the blocks that best match a query, and the outline of a long page.
 // Dependencies:     regex
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of parts of a page: sections, pattern matches, the blocks that
@@ -59,7 +59,7 @@ pub fn section<'a>(blocks: &'a [Block], title: &str) -> Result<&'a [Block], Vec<
         .collect();
     let matching = |exact: bool| {
         headings.iter().find(|(index, _)| {
-            let text = fold(&blocks[*index].text);
+            let text = fold(blocks.get(*index).map_or("", |block| block.text.as_str()));
             if exact {
                 text == wanted
             } else {
@@ -70,14 +70,14 @@ pub fn section<'a>(blocks: &'a [Block], title: &str) -> Result<&'a [Block], Vec<
     let Some(&(start, level)) = matching(true).or_else(|| matching(false)) else {
         return Err(headings
             .iter()
-            .map(|(index, _)| blocks[*index].text.clone())
+            .filter_map(|(index, _)| blocks.get(*index).map(|block| block.text.clone()))
             .collect());
     };
     let end = headings
         .iter()
         .find(|(index, other)| *index > start && *other <= level)
         .map_or(blocks.len(), |(index, _)| *index);
-    Ok(&blocks[start..end])
+    Ok(blocks.get(start..end).unwrap_or_default())
 }
 
 /// Blocks whose text matches `pattern`, each with up to `context` blocks
@@ -92,12 +92,18 @@ pub fn find(blocks: &[Block], pattern: &Regex, context: usize) -> Vec<Block> {
             let to = index
                 .saturating_add(context)
                 .min(blocks.len().saturating_sub(1));
-            keep[from..=to].iter_mut().for_each(|slot| *slot = true);
+            if let Some(slots) = keep.get_mut(from..=to) {
+                slots.iter_mut().for_each(|slot| *slot = true);
+            }
         }
     }
     let mut out = Vec::new();
     let mut previous: Option<usize> = None;
-    for (index, block) in blocks.iter().enumerate().filter(|(index, _)| keep[*index]) {
+    for (index, block) in blocks
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| keep.get(*index).copied().unwrap_or(false))
+    {
         if previous.is_some_and(|previous| previous + 1 != index) {
             out.push(gap());
         }
@@ -210,16 +216,20 @@ fn with_headings(blocks: &[Block], chosen: &[usize]) -> Vec<Block> {
     let mut out = Vec::new();
     let mut last_heading: Option<usize> = None;
     for &index in chosen {
-        let heading = blocks[..index]
+        let heading = blocks
+            .get(..index)
+            .unwrap_or_default()
             .iter()
             .rposition(|block| block.heading_level().is_some());
         if heading.is_some() && heading != last_heading {
-            if let Some(heading) = heading {
-                out.push(blocks[heading].clone());
+            if let Some(block) = heading.and_then(|heading| blocks.get(heading)) {
+                out.push(block.clone());
             }
             last_heading = heading;
         }
-        out.push(blocks[index].clone());
+        if let Some(block) = blocks.get(index) {
+            out.push(block.clone());
+        }
     }
     out
 }
@@ -346,74 +356,8 @@ pub fn outline(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::html::convert_markdown;
-
-    #[test]
-    fn matches_inflected_forms_and_diacritics() {
-        assert!(matches("install", "installation"));
-        assert!(matches("packages", "package"));
-        assert!(!matches("pac", "package"));
-        assert_eq!(
-            fold("\u{104}\u{106}\u{118}\u{141}\u{143}\u{d3}\u{15a}\u{179}\u{17b} Caf\u{e9}"),
-            "acelnoszz cafe"
-        );
-    }
-
-    #[test]
-    fn find_keeps_context_and_marks_gaps() {
-        let page = convert_markdown("a\n\nb package\n\nc\n\nd\n\ne\n\nf package");
-        let pattern = Regex::new("package").unwrap();
-        let texts: Vec<String> = find(&page.blocks, &pattern, 1)
-            .into_iter()
-            .map(|block| block.text)
-            .collect();
-        assert_eq!(texts, vec!["a", "b package", "c", "…", "e", "f package"]);
-    }
-
-    #[test]
-    fn find_accepts_the_largest_context() {
-        let page = convert_markdown("a\n\nb package\n\nc");
-        let pattern = Regex::new("package").unwrap();
-        assert_eq!(find(&page.blocks, &pattern, usize::MAX).len(), 3);
-        assert!(find(&[], &pattern, 1).is_empty());
-    }
-
-    #[test]
-    fn section_reports_candidates_and_prefers_exact_titles() {
-        let page = convert_markdown("# Install notes\n\nx\n\n# Install\n\ny");
-        let found = section(&page.blocks, "INSTALL").unwrap();
-        assert_eq!(found[1].text, "y");
-        let candidates = section(&page.blocks, "none").unwrap_err();
-        assert_eq!(candidates, vec!["Install notes", "Install"]);
-    }
-
-    #[test]
-    fn query_limits_and_orders_by_document() {
-        let page = convert_markdown(
-            "# A\n\npackage install guide\n\nother\n\n# B\n\ninstall the package now\n\npackage",
-        );
-        let best = query(&page.blocks, "install package", 2);
-        let texts: Vec<&str> = best.iter().map(|block| block.text.as_str()).collect();
-        assert_eq!(
-            texts,
-            vec!["A", "package install guide", "B", "install the package now"]
-        );
-        assert!(query(&page.blocks, "", 2).is_empty());
-    }
-
-    #[test]
-    fn outline_lists_sections_with_sizes() {
-        let page = convert_markdown("# Title\n\nbody text\n\n## Part\n\nmore");
-        let entries = sections(&page.blocks, TextForm::Markdown);
-        assert_eq!(entries.len(), 2);
-        assert_eq!(entries[0].chars, "# Title".len() + "body text".len());
-        let text = outline(Some("T"), "content", &entries, Some("/tmp/full.md"));
-        assert!(text.contains("sections (chars):\n  Title (16)\n    Part (11)"));
-        assert!(text.ends_with("full content: /tmp/full.md"));
-    }
-}
+#[path = "tests/select.rs"]
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

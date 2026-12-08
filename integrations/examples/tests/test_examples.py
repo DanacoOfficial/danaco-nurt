@@ -6,7 +6,7 @@
 # Responsibility:   Script test_examples.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the Python examples with a mock model and a mock console.
@@ -199,6 +199,7 @@ class SemanticKernelExampleTest(unittest.TestCase):
 
         class MockAgent:
             async def get_response(self, messages):
+                await asyncio.sleep(0)
                 return SimpleNamespace(content=f"answer to {messages}")
 
         self.assertEqual(asyncio.run(agent.run_agent(MockAgent(), "task")), "answer to task")

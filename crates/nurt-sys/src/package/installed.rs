@@ -6,7 +6,7 @@
 // Responsibility:   Reading of the installed packages from the databases of the package managers without starting a program.
 // Dependencies:     nurt_contracts, nurt_programs
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Installed packages.
@@ -53,7 +53,7 @@ impl From<SourceData> for InstalledSet {
 fn warning_text(warning: &SourceWarning) -> String {
     let mut text = format!("{}: {}", warning.code.as_str(), warning.reason);
     if let Some(path) = &warning.path {
-        let _ = write!(text, " ({path})");
+        write!(text, " ({path})").ok();
     }
     text
 }

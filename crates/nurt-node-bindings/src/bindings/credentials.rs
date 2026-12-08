@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('credentials') binding: environment access and POSIX user and group identity.
 // Dependencies:     nurt_js, libc, crate::environment, crate::errors, crate::uv
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `credentials` binding.
@@ -170,7 +170,7 @@ mod posix {
     ) -> JsResult<u32> {
         if scope.kind(value) == ValueKind::Number {
             let number = scope.as_number(value).unwrap_or(0.0);
-            return Ok(number as u32);
+            return Ok(num_traits::AsPrimitive::<u32>::as_(number));
         }
         let name = scope.to_rust_string(value)?;
         lookup(&name).ok_or_else(|| unknown_credential(kind, &name))
@@ -231,7 +231,7 @@ mod posix {
         let user = call.arg(scope, 0);
         let group = call.arg(scope, 1);
         let user_name = if scope.kind(user) == ValueKind::Number {
-            let uid = scope.as_number(user).unwrap_or(0.0) as u32;
+            let uid = num_traits::AsPrimitive::<u32>::as_(scope.as_number(user).unwrap_or(0.0));
             name_of_user(uid).ok_or_else(|| unknown_credential("User", &uid.to_string()))?
         } else {
             scope.to_rust_string(user)?

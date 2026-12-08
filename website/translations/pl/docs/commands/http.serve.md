@@ -7,6 +7,13 @@ since: 0.1.6
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/http.serve.md -->
+<!-- Responsibility:   Documents http.serve.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # http.serve
 
@@ -165,10 +172,11 @@ Wynikiem jest jeden rekord `map`:
 | `static_files` | Żądania obsłużone plikiem z `root`. |
 | `handled` | Żądania obsłużone potokiem `handler`. |
 | `failures` | Uruchomienia potoku zakończone błędem. |
+| `last_error` | Żądanie lub zdarzenie, kod i komunikat ostatniego potoku, który zawiódł, albo `null`; klient dostaje tylko `500`, więc przyczynę czyta się tutaj. |
 | `rejected` | Połączenia i żądania odrzucone przez `max_connections` i `rate_limit`. |
 | `websocket_connections`, `websocket_messages` | Otwarte połączenia WebSocket i odebrane wiadomości. |
 
-Zdarzenia dziennika poziomu `info` zgłaszają adres i zatrzymanie, poziomu `warn`
+Zdarzenia kosza poziomu `info` zgłaszają adres i zatrzymanie, poziomu `warn`
 błędy potoków, a poziomu `debug` każde obsłużone żądanie. Trafiają do strumienia
 zdarzeń wywołania.
 
@@ -185,7 +193,7 @@ zdarzeń wywołania.
 Sprawdzenie statyczne zgłasza adres jako cel sieciowy (`http` lub `https`),
 `root`, `cert` i `key` jako ścieżki oraz oznacza polecenie jako czekające. Pliki
 w `root` są tylko odczytywane. Potok wywołania może zmieniać pliki, a te zmiany
-trafiają do dziennika jako skutki potoku.
+trafiają do kosza jako skutki potoku.
 
 ## Przykłady {#examples}
 
@@ -250,3 +258,7 @@ http.serve 0 root: "/home/user/www" duration: 10m
 ## Powiązane {#related}
 
 `ws.connect`, `http.request`, `http.download`, `filter`, `select`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

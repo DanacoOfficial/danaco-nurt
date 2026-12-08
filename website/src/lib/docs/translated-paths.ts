@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.lib.docs.translatedPaths
+// Module:           website/src/lib/docs/translated-paths.ts
 // Responsibility:   The set of documentation addresses that have a Polish page: the page of every translated file in translations/pl and the landing page of every documentation section; read once from the file system when the site is built.
 // Dependencies:     node:fs, node:path, website.config.docs, website.src.lib.docs.urls
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -37,3 +40,7 @@ function collect(): Set<string> {
 
 /** Documentation addresses that exist in Polish. */
 export const translatedDocsPaths: ReadonlySet<string> = collect();
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

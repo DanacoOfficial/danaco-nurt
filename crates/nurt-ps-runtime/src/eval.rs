@@ -6,7 +6,7 @@
 // Responsibility:   Evaluation of expressions and assignment targets.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Evaluation of expressions.
@@ -140,9 +140,8 @@ impl Interp {
     /// The value of a statement used as an expression.
     pub(crate) fn statement_value(&mut self, statement: &StatementAst) -> R<Value> {
         if let StatementAst::Pipeline(PipelineBaseAst::Pipeline(pipeline)) = statement
-            && pipeline.pipeline_elements.len() == 1
+            && let [CommandBaseAst::Expression(element)] = pipeline.pipeline_elements.as_slice()
             && !pipeline.background
-            && let CommandBaseAst::Expression(element) = &pipeline.pipeline_elements[0]
             && element.redirections.is_empty()
         {
             return self.eval_expr(&element.expression);
@@ -157,9 +156,8 @@ impl Interp {
             return self.exec_assignment(assignment);
         }
         if let PipelineBaseAst::Pipeline(inner) = pipeline
-            && inner.pipeline_elements.len() == 1
+            && let [CommandBaseAst::Expression(element)] = inner.pipeline_elements.as_slice()
             && !inner.background
-            && let CommandBaseAst::Expression(element) = &inner.pipeline_elements[0]
             && element.redirections.is_empty()
         {
             return self.eval_expr(&element.expression);
@@ -326,7 +324,7 @@ impl Interp {
                 cell: variable.cell,
             };
         }
-        let _ = self.assign_var(path, Value::Null);
+        self.assign_var(path, Value::Null).ok();
         match self.find_variable(path) {
             Some(variable) => PsReference {
                 cell: variable.cell,
@@ -503,7 +501,7 @@ impl Interp {
                     Value::Int16(n) => Ok(Value::Int32(i32::from(!*n))),
                     Value::UInt16(n) => Ok(Value::Int32(i32::from(!*n))),
                     other => match float_of(other).and_then(crate::convert::round_to_i128) {
-                        Some(n) => Ok(Value::Int64(!(n as i64))),
+                        Some(n) => Ok(Value::Int64(!num_traits::AsPrimitive::<i64>::as_(n))),
                         None => Err(rt_err("The operand of -bnot must be an integer.")),
                     },
                 }
@@ -668,7 +666,7 @@ impl Interp {
             let count = targets.elements.len();
             for (index, target) in targets.elements.iter().enumerate() {
                 let item = if index + 1 == count && items.len() > count {
-                    Value::array(items[index..].to_vec())
+                    Value::array(items.get(index..).unwrap_or_default().to_vec())
                 } else {
                     items.get(index).cloned().unwrap_or(Value::Null)
                 };
@@ -766,9 +764,9 @@ impl Interp {
         match value {
             Value::String(_) | Value::Bool(_) | Value::Char(_) => {
                 let converted = self.convert_prim(value, crate::convert::Prim::Int64).ok()?;
-                int_of(&converted).map(|n| n as i64)
+                int_of(&converted).map(num_traits::AsPrimitive::<i64>::as_)
             }
-            other => int_of(other).map(|n| n as i64),
+            other => int_of(other).map(num_traits::AsPrimitive::<i64>::as_),
         }
     }
 }

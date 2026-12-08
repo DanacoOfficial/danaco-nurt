@@ -6,10 +6,17 @@ commands: [read, write, list, find, info, create, remove, copy, move, hash, set,
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/guides/nodejs-to-nurt.md -->
+<!-- Responsibility:   Documents nodejs-to-nurt.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nodejs-to-nurt
 
-Ta ściągawka podaje dla tego, co robi skrypt Node.js, formę Nurt, która robi to samo. Ścieżki są ścieżkami hosta z Linuksem. Program Nurt jest potokiem rekordów z typami, więc forma zwraca rekordy, które czyta następny etap, a zmiana plików przechodzi przez dziennik i można ją cofnąć przez `undo`.
+Ta ściągawka podaje dla tego, co robi skrypt Node.js, formę Nurt, która robi to samo. Ścieżki są ścieżkami hosta z Linuksem. Program Nurt jest potokiem rekordów z typami, więc forma zwraca rekordy, które czyta następny etap, a zmiana plików przechodzi przez kosz i można ją cofnąć przez `undo`.
 
 ## Pliki i katalogi {#files-and-directories}
 
@@ -133,3 +140,7 @@ Nurt nie jest językiem ogólnego przeznaczenia dla programów dowolnej wielkoś
 | `require`, `import` kodu JavaScript | `run` programu albo przepis |
 
 Każdy przykład powyżej jest formą katalogu, a `nurt migrate` i korekta wiersza poleceń tłumaczą formy bash i PowerShell, a nie JavaScript.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

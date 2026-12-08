@@ -6,7 +6,7 @@
 // Responsibility:   Extension manifest `nurt-ext.toml`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Extension manifest `nurt-ext.toml`.
@@ -480,7 +480,7 @@ fn valid_name(name: &str) -> bool {
     let bytes = name.as_bytes();
     !bytes.is_empty()
         && bytes.len() <= MAX_NAME_LEN
-        && bytes[0].is_ascii_lowercase()
+        && bytes.first().is_some_and(u8::is_ascii_lowercase)
         && bytes
             .iter()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'_' || *b == b'-')
@@ -550,7 +550,9 @@ fn check_call_symbol(symbol: &str) -> Result<(), ManifestError> {
     let bytes = symbol.as_bytes();
     let valid = !bytes.is_empty()
         && bytes.len() <= MAX_SYMBOL_LEN
-        && (bytes[0].is_ascii_alphabetic() || bytes[0] == b'_')
+        && bytes
+            .first()
+            .is_some_and(|byte| byte.is_ascii_alphabetic() || *byte == b'_')
         && bytes
             .iter()
             .all(|byte| byte.is_ascii_alphanumeric() || *byte == b'_');

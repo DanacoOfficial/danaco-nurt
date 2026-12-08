@@ -6,7 +6,7 @@
 # Responsibility:   Script _library.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """``library`` backend: ``libnurt`` loaded with :mod:`ctypes`.
@@ -19,6 +19,7 @@ foreign call, so calls from several Python threads run in parallel.
 from __future__ import annotations
 
 import atexit
+import contextlib
 import ctypes
 import json
 import logging
@@ -576,10 +577,8 @@ class LibraryBackend(Backend):
             self.library.dll.nurt_engine_close(engine)
 
     def __del__(self) -> None:
-        try:
+        with contextlib.suppress(Exception):
             self.close()
-        except Exception:
-            pass
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

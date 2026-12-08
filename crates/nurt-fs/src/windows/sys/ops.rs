@@ -6,7 +6,7 @@
 // Responsibility:   Single system calls that change names; each returns the Win32 code of a failure.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Single system calls that change names; each returns the Win32 code of a

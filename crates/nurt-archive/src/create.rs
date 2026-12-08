@@ -6,7 +6,7 @@
 // Responsibility:   Creation of zip, tar and 7z archives from a list of inputs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Creation of zip, tar and 7z archives from a list of inputs.
@@ -375,13 +375,11 @@ fn normalise(inputs: Vec<Input>) -> Result<Vec<Input>, ArchiveError> {
         normalised.push(input);
     }
     normalised.sort_unstable_by(|left, right| left.path.cmp(&right.path));
-    if let Some(pair) = normalised
-        .windows(2)
-        .find(|pair| pair[0].path == pair[1].path)
-    {
-        return Err(ArchiveError::DuplicatePath {
-            path: pair[0].path.clone(),
-        });
+    if let Some(path) = normalised.windows(2).find_map(|pair| match pair {
+        [first, second] if first.path == second.path => Some(first.path.clone()),
+        _ => None,
+    }) {
+        return Err(ArchiveError::DuplicatePath { path });
     }
     Ok(normalised)
 }
@@ -484,7 +482,7 @@ impl<R: Read> Read for ExactReader<R> {
             return Ok(0);
         }
         let limit = usize::try_from(self.remaining).map_or(buf.len(), |left| left.min(buf.len()));
-        let count = self.read_inner(&mut buf[..limit])?;
+        let count = self.read_inner(buf.split_at_mut(limit).0)?;
         if count == 0 {
             return Err(self.fail("the content is shorter than the declared size"));
         }

@@ -10,7 +10,7 @@ order: 15
 <!-- Responsibility:   Documents the npm and npx personalities of Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Packages (npm and npx)
 
@@ -83,18 +83,18 @@ The lockfile is `package-lock.json` version 3 (`npm-shrinkwrap.json` is read
 when present); the placed tree is also recorded in
 `node_modules/.package-lock.json`.
 
-## Journal and undo
+## Trash and undo
 
 `install`, `ci`, `uninstall`, `update` and `prune` of a project run as one
 program `run` of Nurt with the project folder watched, so the changes of
 `node_modules`, `package.json` and `package-lock.json`, the lifecycle scripts
-included, are one operation of the journal, and `nurt undo` restores the
+included, are one operation of the log, and `nurt undo` restores the
 files the command changed, such as `package.json` and `package-lock.json`. The
 output of npm appears when the command ends. `--global`, `--dry-run` and the
-commands that only read run without the journal. The
-variable `NURT_NPM_JOURNAL=off` turns the journal off; the journal is inactive
-on memory-backed volumes such as `tmpfs`, where the changes are reported as
-irreversible.
+commands that only read run without the trash. The
+variable `NURT_NPM_JOURNAL=off` turns the trash off; on memory-backed volumes
+such as `tmpfs` the previous content is kept in the trash of the volume of the
+state directory of the account, so `nurt undo` works there too.
 
 ## Executables and scripts
 

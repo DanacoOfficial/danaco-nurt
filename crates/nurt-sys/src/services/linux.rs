@@ -6,7 +6,7 @@
 // Responsibility:   Systemd backend over D-Bus.
 // Dependencies:     indexmap, nurt_contracts, zbus
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! systemd backend over D-Bus.
@@ -36,6 +36,7 @@ use super::{
 };
 
 #[cfg(test)]
+#[path = "linux/mock_test.rs"]
 mod mock;
 #[cfg(test)]
 mod tests;

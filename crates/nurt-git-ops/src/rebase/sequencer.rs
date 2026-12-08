@@ -6,7 +6,7 @@
 // Responsibility:   Replay of commits in the object database.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Replay of commits in the object database.
@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 use bstr::{BStr, BString, ByteSlice};
 use gix::ObjectId;
 use nurt_contracts::error::Result;
+use nurt_git_transport::sign::CommitSigning;
 
 use crate::merge::{MergeLabels, MergeOptions, MergeOutcome, merge_trees};
 
@@ -68,6 +69,8 @@ pub(super) struct Progress {
     pub(super) rewritten: Vec<(ObjectId, ObjectId)>,
     /// Commits written.
     pub(super) created: Vec<ObjectId>,
+    /// Keys that signed the commits written, one for each signed commit.
+    pub(super) signed: Vec<String>,
     /// Commits dropped because their change is already present.
     pub(super) dropped: Vec<ObjectId>,
     /// Value of `AUTO_MERGE`.
@@ -86,6 +89,7 @@ impl Progress {
             lines: Vec::new(),
             rewritten: Vec::new(),
             created: Vec::new(),
+            signed: Vec::new(),
             dropped: Vec::new(),
             auto_merge: AutoMerge::Keep,
             attempted: false,
@@ -262,6 +266,7 @@ pub(super) struct Replay<'r> {
     repo: &'r gix::Repository,
     options: MergeOptions,
     committer: gix::actor::Signature,
+    signing: Option<CommitSigning>,
     action: String,
     guard: UntrackedGuard<'r>,
 }
@@ -279,9 +284,22 @@ impl<'r> Replay<'r> {
             repo,
             options: MergeOptions::from_repo(repo)?,
             committer,
+            signing: None,
             action,
             guard,
         })
+    }
+
+    /// Signs every commit that the replay writes with `signing`.
+    #[must_use]
+    pub(super) fn signing(mut self, signing: Option<CommitSigning>) -> Self {
+        self.signing = signing;
+        self
+    }
+
+    /// The signing of the commits that the replay writes.
+    pub(super) fn signer(&self) -> Option<&CommitSigning> {
+        self.signing.as_ref()
     }
 
     /// Runs `todo` from `progress` until every command ran or one stops.
@@ -354,7 +372,7 @@ impl<'r> Replay<'r> {
             progress.dropped.push(item.id);
             return Ok(None);
         }
-        let new = objects::write_commit(
+        let (new, key) = objects::write_commit(
             self.repo,
             &NewCommit {
                 tree: outcome.tree,
@@ -364,7 +382,9 @@ impl<'r> Replay<'r> {
                 message: &commit.message,
             },
             &self.committer,
+            self.signing.as_ref(),
         )?;
+        progress.signed.extend(key);
         let message = self.line("pick", commit.subject());
         progress.advance(new, outcome.tree, message);
         progress.rewritten.push((item.id, new));

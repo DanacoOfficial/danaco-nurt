@@ -6,19 +6,14 @@
 # Responsibility:   Configuration or workflow definition of integrations/setup-nurt/ci/setup-nurt.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: setup-nurt
 
+# The workflow runs only on request (workflow_dispatch): once, on the head of
+# the release branch, before the release is merged into main.
 on:
-  pull_request:
-    paths:
-      - integrations/setup-nurt/**
-  push:
-    branches: [main]
-    paths:
-      - integrations/setup-nurt/**
   workflow_dispatch:
     inputs:
       version:
@@ -28,6 +23,12 @@ on:
 
 permissions:
   contents: read
+
+# A newer run for the same pull request or branch cancels the older one. A
+# manual dispatch is never cancelled.
+concurrency:
+  group: setup-nurt-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   lint:
@@ -64,6 +65,11 @@ jobs:
       - name: Run tests
         run: bash integrations/setup-nurt/tests/run.sh
 
+  # The legs on macOS install a release that publishes the macOS archives (0.1.8
+  # and later); an older release ends them with the error of the action about the
+  # missing archive. The action finds its scripts without BASH_SOURCE, because the
+  # directory of an installed release is on the PATH of later steps and its bash
+  # replaces the shell of a step.
   install:
     name: Install (${{ matrix.os }})
     if: github.event_name == 'workflow_dispatch'

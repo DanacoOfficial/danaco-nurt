@@ -1,0 +1,80 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/workflows/undo-acceptance.yml
+# Responsibility:   Runs the acceptance scenarios of undo and redo on Linux, macOS and Windows on request.
+# Dependencies:     tests/acceptance/linux/undo_files.py, tests/acceptance/windows/undo.ps1
+# Author:           Danaco Official
+# Version:          0.1.8, 2026-12-08
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+name: Undo acceptance
+
+# The workflow runs only on request (workflow_dispatch), like the other
+# workflows of the release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  unix:
+    name: Undo acceptance (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        run: rustup toolchain install && rustup show active-toolchain
+      - name: Build the command-line program
+        run: cargo build --release -p nurt-cli --locked
+      - name: Hard links, metadata, special files, sparse files and trees with links
+        run: python3 -I tests/acceptance/linux/undo_files.py target/release/nurt --results results
+      - name: Undo of every change on every volume
+        if: runner.os == 'Linux'
+        run: python3 -I tests/acceptance/linux/undo.py target/release/nurt --results results
+      - name: Keep the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: undo-${{ runner.os }}
+          path: results
+
+  windows:
+    name: Undo acceptance (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        run: rustup toolchain install && rustup show active-toolchain
+        shell: bash
+      - name: Build the command-line program
+        run: cargo build --release -p nurt-cli --locked
+        shell: bash
+      - name: NTFS metadata, streams, links and junctions
+        run: powershell -NoProfile -File tests\acceptance\windows\undo.ps1 -Nurt target\release\nurt.exe -ResultsDirectory results
+      - name: Keep the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: undo-Windows
+          path: results
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

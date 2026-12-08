@@ -14,7 +14,6 @@
 import io
 import os
 import subprocess
-import tempfile
 
 from PIL import Image
 

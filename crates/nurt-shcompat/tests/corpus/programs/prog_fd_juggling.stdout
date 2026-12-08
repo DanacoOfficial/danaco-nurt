@@ -1,0 +1,9 @@
+line 1
+line 2
+line 3
+---
+odd 1
+odd 3
+read: line 1
+read: line 2
+read: line 3

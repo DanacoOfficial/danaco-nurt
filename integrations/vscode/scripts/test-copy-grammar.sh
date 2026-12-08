@@ -7,12 +7,12 @@
 # Responsibility:   Tests copy-grammar.sh with grammar files in a temporary directory.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Tests copy-grammar.sh with grammar files in a temporary directory.
 
-set -uo pipefail
+set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 script="$here/copy-grammar.sh"
 

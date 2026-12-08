@@ -6,7 +6,7 @@
 // Responsibility:   Deterministic CBOR encoding (RFC 8949, section 4.2.1).
 // Dependencies:     hash_support, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Deterministic CBOR encoding (RFC 8949, section 4.2.1).
@@ -18,7 +18,7 @@
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 mod hash_support;
 
 use hash_support::all_trees;
@@ -107,7 +107,7 @@ fn check_simple(info: u8, bits: u64, start: usize) {
             #[allow(clippy::cast_possible_truncation)] // The truncation is the property tested.
             let narrowed = value as f32;
             assert!(
-                f64::from(narrowed) != value,
+                f64::from(narrowed).partial_cmp(&value) != Some(std::cmp::Ordering::Equal),
                 "64-bit float {value} fits 32 bits at byte {start}"
             );
         }
@@ -222,7 +222,9 @@ fn an_integral_num_node_stays_a_float() {
     let nurt_contracts::ast::Head::Stage(stage) = &pipeline.head else {
         panic!("not a stage");
     };
-    assert!(matches!(stage.args[0].value, Expr::Num { v, .. } if v == 3.0));
+    assert!(
+        matches!(stage.args[0].value, Expr::Num { v, .. } if v.partial_cmp(&3.0) == Some(std::cmp::Ordering::Equal))
+    );
     assert!(matches!(stage.args[1].value, Expr::Int { v: 3, .. }));
 }
 

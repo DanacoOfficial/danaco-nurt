@@ -7,7 +7,7 @@
 # Responsibility:   Builds the Debian package nurt-shell that makes nurt the system shells sh, bash, rbash and dash.
 # Dependencies:     dpkg-deb
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Builds the Debian package nurt-shell. The package holds the symbolic links
@@ -46,9 +46,9 @@ output=
 while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || usage
     case $1 in
-        --version) version=$2 ;;
-        --arch) arch=$2 ;;
-        --output) output=$2 ;;
+        --version) version="$2" ;;
+        --arch) arch="$2" ;;
+        --output) output="$2" ;;
         *) usage ;;
     esac
     shift 2
@@ -64,7 +64,7 @@ esac
 
 case $version in
     *-*) deb_version=$(printf '%s' "$version" | sed 's/-/~/') ;;
-    *) deb_version=$version ;;
+    *) deb_version="$version" ;;
 esac
 
 work=$(mktemp -d)

@@ -6,7 +6,7 @@
 // Responsibility:   GetFullPathNameW and GetShortPathNameW behind safe functions.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `GetFullPathNameW` and `GetShortPathNameW` behind safe functions.
@@ -50,7 +50,9 @@ pub(crate) fn full_path(path: &str) -> Option<String> {
             return None;
         }
         if written < buffer.len() {
-            return Some(String::from_utf16_lossy(&buffer[..written]));
+            return Some(String::from_utf16_lossy(
+                buffer.get(..written).unwrap_or_default(),
+            ));
         }
         buffer.resize(written + 1, 0);
     }
@@ -71,7 +73,9 @@ pub(crate) fn short_path(path: &str) -> Option<String> {
             return None;
         }
         if written < buffer.len() {
-            return Some(String::from_utf16_lossy(&buffer[..written]));
+            return Some(String::from_utf16_lossy(
+                buffer.get(..written).unwrap_or_default(),
+            ));
         }
         buffer.resize(written + 1, 0);
     }

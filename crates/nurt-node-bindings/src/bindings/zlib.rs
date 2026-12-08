@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('zlib') binding: deflate, inflate, gzip and gunzip engines, CRC-32 and the zlib constants.
 // Dependencies:     nurt_js, flate2, crc32fast, crate::environment, crate::registry
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `zlib` binding.
@@ -37,7 +37,10 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 
 use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress, Status};
-use nurt_js::{CallInfo, ClassSpec, ErrorKind, JsResult, MemberSpec, Persistent, Scope, ScopeExt, Value, ValueKind, native_fn};
+use nurt_js::{
+    CallInfo, ClassSpec, ErrorKind, JsResult, MemberSpec, Persistent, Scope, ScopeExt, Value,
+    ValueKind, native_fn,
+};
 
 use crate::environment::Environment;
 
@@ -54,41 +57,108 @@ const Z_BUF_ERROR: i32 = -5;
 
 /// The constants of `internalBinding('constants').zlib`.
 const CONSTANTS: &[(&str, f64)] = &[
-    ("Z_NO_FLUSH", 0.0), ("Z_PARTIAL_FLUSH", 1.0), ("Z_SYNC_FLUSH", 2.0), ("Z_FULL_FLUSH", 3.0),
-    ("Z_FINISH", 4.0), ("Z_BLOCK", 5.0), ("Z_OK", 0.0), ("Z_STREAM_END", 1.0), ("Z_NEED_DICT", 2.0),
-    ("Z_ERRNO", -1.0), ("Z_STREAM_ERROR", -2.0), ("Z_DATA_ERROR", -3.0), ("Z_MEM_ERROR", -4.0),
-    ("Z_BUF_ERROR", -5.0), ("Z_VERSION_ERROR", -6.0), ("Z_NO_COMPRESSION", 0.0), ("Z_BEST_SPEED", 1.0),
-    ("Z_BEST_COMPRESSION", 9.0), ("Z_DEFAULT_COMPRESSION", -1.0), ("Z_FILTERED", 1.0),
-    ("Z_HUFFMAN_ONLY", 2.0), ("Z_RLE", 3.0), ("Z_FIXED", 4.0), ("Z_DEFAULT_STRATEGY", 0.0),
-    ("ZLIB_VERNUM", 4865.0), ("DEFLATE", 1.0), ("INFLATE", 2.0), ("GZIP", 3.0), ("GUNZIP", 4.0),
-    ("DEFLATERAW", 5.0), ("INFLATERAW", 6.0), ("UNZIP", 7.0), ("BROTLI_DECODE", 8.0),
-    ("BROTLI_ENCODE", 9.0), ("ZSTD_COMPRESS", 10.0), ("ZSTD_DECOMPRESS", 11.0),
-    ("Z_MIN_WINDOWBITS", 8.0), ("Z_MAX_WINDOWBITS", 15.0), ("Z_DEFAULT_WINDOWBITS", 15.0),
-    ("Z_MIN_CHUNK", 64.0), ("Z_MAX_CHUNK", f64::INFINITY), ("Z_DEFAULT_CHUNK", 16384.0),
-    ("Z_MIN_MEMLEVEL", 1.0), ("Z_MAX_MEMLEVEL", 9.0), ("Z_DEFAULT_MEMLEVEL", 8.0), ("Z_MIN_LEVEL", -1.0),
-    ("Z_MAX_LEVEL", 9.0), ("Z_DEFAULT_LEVEL", -1.0), ("BROTLI_OPERATION_PROCESS", 0.0),
-    ("BROTLI_OPERATION_FLUSH", 1.0), ("BROTLI_OPERATION_FINISH", 2.0),
-    ("BROTLI_OPERATION_EMIT_METADATA", 3.0), ("BROTLI_PARAM_MODE", 0.0), ("BROTLI_MODE_GENERIC", 0.0),
-    ("BROTLI_MODE_TEXT", 1.0), ("BROTLI_MODE_FONT", 2.0), ("BROTLI_DEFAULT_MODE", 0.0),
-    ("BROTLI_PARAM_QUALITY", 1.0), ("BROTLI_MIN_QUALITY", 0.0), ("BROTLI_MAX_QUALITY", 11.0),
-    ("BROTLI_DEFAULT_QUALITY", 11.0), ("BROTLI_PARAM_LGWIN", 2.0), ("BROTLI_MIN_WINDOW_BITS", 10.0),
-    ("BROTLI_MAX_WINDOW_BITS", 24.0), ("BROTLI_LARGE_MAX_WINDOW_BITS", 30.0),
-    ("BROTLI_DEFAULT_WINDOW", 22.0), ("BROTLI_PARAM_LGBLOCK", 3.0), ("BROTLI_MIN_INPUT_BLOCK_BITS", 16.0),
-    ("BROTLI_MAX_INPUT_BLOCK_BITS", 24.0), ("BROTLI_PARAM_DISABLE_LITERAL_CONTEXT_MODELING", 4.0),
-    ("BROTLI_PARAM_SIZE_HINT", 5.0), ("BROTLI_PARAM_LARGE_WINDOW", 6.0), ("BROTLI_PARAM_NPOSTFIX", 7.0),
-    ("BROTLI_PARAM_NDIRECT", 8.0), ("BROTLI_DECODER_RESULT_ERROR", 0.0),
-    ("BROTLI_DECODER_RESULT_SUCCESS", 1.0), ("BROTLI_DECODER_RESULT_NEEDS_MORE_INPUT", 2.0),
+    ("Z_NO_FLUSH", 0.0),
+    ("Z_PARTIAL_FLUSH", 1.0),
+    ("Z_SYNC_FLUSH", 2.0),
+    ("Z_FULL_FLUSH", 3.0),
+    ("Z_FINISH", 4.0),
+    ("Z_BLOCK", 5.0),
+    ("Z_OK", 0.0),
+    ("Z_STREAM_END", 1.0),
+    ("Z_NEED_DICT", 2.0),
+    ("Z_ERRNO", -1.0),
+    ("Z_STREAM_ERROR", -2.0),
+    ("Z_DATA_ERROR", -3.0),
+    ("Z_MEM_ERROR", -4.0),
+    ("Z_BUF_ERROR", -5.0),
+    ("Z_VERSION_ERROR", -6.0),
+    ("Z_NO_COMPRESSION", 0.0),
+    ("Z_BEST_SPEED", 1.0),
+    ("Z_BEST_COMPRESSION", 9.0),
+    ("Z_DEFAULT_COMPRESSION", -1.0),
+    ("Z_FILTERED", 1.0),
+    ("Z_HUFFMAN_ONLY", 2.0),
+    ("Z_RLE", 3.0),
+    ("Z_FIXED", 4.0),
+    ("Z_DEFAULT_STRATEGY", 0.0),
+    ("ZLIB_VERNUM", 4865.0),
+    ("DEFLATE", 1.0),
+    ("INFLATE", 2.0),
+    ("GZIP", 3.0),
+    ("GUNZIP", 4.0),
+    ("DEFLATERAW", 5.0),
+    ("INFLATERAW", 6.0),
+    ("UNZIP", 7.0),
+    ("BROTLI_DECODE", 8.0),
+    ("BROTLI_ENCODE", 9.0),
+    ("ZSTD_COMPRESS", 10.0),
+    ("ZSTD_DECOMPRESS", 11.0),
+    ("Z_MIN_WINDOWBITS", 8.0),
+    ("Z_MAX_WINDOWBITS", 15.0),
+    ("Z_DEFAULT_WINDOWBITS", 15.0),
+    ("Z_MIN_CHUNK", 64.0),
+    ("Z_MAX_CHUNK", f64::INFINITY),
+    ("Z_DEFAULT_CHUNK", 16384.0),
+    ("Z_MIN_MEMLEVEL", 1.0),
+    ("Z_MAX_MEMLEVEL", 9.0),
+    ("Z_DEFAULT_MEMLEVEL", 8.0),
+    ("Z_MIN_LEVEL", -1.0),
+    ("Z_MAX_LEVEL", 9.0),
+    ("Z_DEFAULT_LEVEL", -1.0),
+    ("BROTLI_OPERATION_PROCESS", 0.0),
+    ("BROTLI_OPERATION_FLUSH", 1.0),
+    ("BROTLI_OPERATION_FINISH", 2.0),
+    ("BROTLI_OPERATION_EMIT_METADATA", 3.0),
+    ("BROTLI_PARAM_MODE", 0.0),
+    ("BROTLI_MODE_GENERIC", 0.0),
+    ("BROTLI_MODE_TEXT", 1.0),
+    ("BROTLI_MODE_FONT", 2.0),
+    ("BROTLI_DEFAULT_MODE", 0.0),
+    ("BROTLI_PARAM_QUALITY", 1.0),
+    ("BROTLI_MIN_QUALITY", 0.0),
+    ("BROTLI_MAX_QUALITY", 11.0),
+    ("BROTLI_DEFAULT_QUALITY", 11.0),
+    ("BROTLI_PARAM_LGWIN", 2.0),
+    ("BROTLI_MIN_WINDOW_BITS", 10.0),
+    ("BROTLI_MAX_WINDOW_BITS", 24.0),
+    ("BROTLI_LARGE_MAX_WINDOW_BITS", 30.0),
+    ("BROTLI_DEFAULT_WINDOW", 22.0),
+    ("BROTLI_PARAM_LGBLOCK", 3.0),
+    ("BROTLI_MIN_INPUT_BLOCK_BITS", 16.0),
+    ("BROTLI_MAX_INPUT_BLOCK_BITS", 24.0),
+    ("BROTLI_PARAM_DISABLE_LITERAL_CONTEXT_MODELING", 4.0),
+    ("BROTLI_PARAM_SIZE_HINT", 5.0),
+    ("BROTLI_PARAM_LARGE_WINDOW", 6.0),
+    ("BROTLI_PARAM_NPOSTFIX", 7.0),
+    ("BROTLI_PARAM_NDIRECT", 8.0),
+    ("BROTLI_DECODER_RESULT_ERROR", 0.0),
+    ("BROTLI_DECODER_RESULT_SUCCESS", 1.0),
+    ("BROTLI_DECODER_RESULT_NEEDS_MORE_INPUT", 2.0),
     ("BROTLI_DECODER_RESULT_NEEDS_MORE_OUTPUT", 3.0),
     ("BROTLI_DECODER_PARAM_DISABLE_RING_BUFFER_REALLOCATION", 0.0),
-    ("BROTLI_DECODER_PARAM_LARGE_WINDOW", 1.0), ("BROTLI_DECODER_NO_ERROR", 0.0),
-    ("BROTLI_DECODER_SUCCESS", 1.0), ("BROTLI_DECODER_NEEDS_MORE_INPUT", 2.0),
-    ("BROTLI_DECODER_NEEDS_MORE_OUTPUT", 3.0), ("ZSTD_e_continue", 0.0), ("ZSTD_e_flush", 1.0),
-    ("ZSTD_e_end", 2.0), ("ZSTD_c_compressionLevel", 100.0), ("ZSTD_c_windowLog", 101.0),
-    ("ZSTD_c_hashLog", 102.0), ("ZSTD_c_chainLog", 103.0), ("ZSTD_c_searchLog", 104.0),
-    ("ZSTD_c_minMatch", 105.0), ("ZSTD_c_targetLength", 106.0), ("ZSTD_c_strategy", 107.0),
-    ("ZSTD_c_enableLongDistanceMatching", 160.0), ("ZSTD_c_contentSizeFlag", 200.0),
-    ("ZSTD_c_checksumFlag", 201.0), ("ZSTD_c_dictIDFlag", 202.0), ("ZSTD_c_nbWorkers", 400.0),
-    ("ZSTD_d_windowLogMax", 100.0), ("ZSTD_CLEVEL_DEFAULT", 3.0),
+    ("BROTLI_DECODER_PARAM_LARGE_WINDOW", 1.0),
+    ("BROTLI_DECODER_NO_ERROR", 0.0),
+    ("BROTLI_DECODER_SUCCESS", 1.0),
+    ("BROTLI_DECODER_NEEDS_MORE_INPUT", 2.0),
+    ("BROTLI_DECODER_NEEDS_MORE_OUTPUT", 3.0),
+    ("ZSTD_e_continue", 0.0),
+    ("ZSTD_e_flush", 1.0),
+    ("ZSTD_e_end", 2.0),
+    ("ZSTD_c_compressionLevel", 100.0),
+    ("ZSTD_c_windowLog", 101.0),
+    ("ZSTD_c_hashLog", 102.0),
+    ("ZSTD_c_chainLog", 103.0),
+    ("ZSTD_c_searchLog", 104.0),
+    ("ZSTD_c_minMatch", 105.0),
+    ("ZSTD_c_targetLength", 106.0),
+    ("ZSTD_c_strategy", 107.0),
+    ("ZSTD_c_enableLongDistanceMatching", 160.0),
+    ("ZSTD_c_contentSizeFlag", 200.0),
+    ("ZSTD_c_checksumFlag", 201.0),
+    ("ZSTD_c_dictIDFlag", 202.0),
+    ("ZSTD_c_nbWorkers", 400.0),
+    ("ZSTD_d_windowLogMax", 100.0),
+    ("ZSTD_CLEVEL_DEFAULT", 3.0),
 ];
 
 /// Registers the binding.
@@ -103,25 +173,48 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
     let zlib = scope.new_class(
         ClassSpec::new("Zlib", 1, native_fn(construct))
             .with_member(MemberSpec::method("init", native_fn(init)))
-            .with_member(MemberSpec::method("writeSync", native_fn(|scope, call| write(scope, call, false))))
-            .with_member(MemberSpec::method("write", native_fn(|scope, call| write(scope, call, true))))
+            .with_member(MemberSpec::method(
+                "writeSync",
+                native_fn(|scope, call| write(scope, call, false)),
+            ))
+            .with_member(MemberSpec::method(
+                "write",
+                native_fn(|scope, call| write(scope, call, true)),
+            ))
             .with_member(MemberSpec::method("reset", native_fn(reset)))
-            .with_member(MemberSpec::method("params", native_fn(|scope, _call| Ok(scope.undefined()))))
+            .with_member(MemberSpec::method(
+                "params",
+                native_fn(|scope, _call| Ok(scope.undefined())),
+            ))
             .with_member(MemberSpec::method("close", native_fn(close)))
-            .with_member(MemberSpec::method("getAsyncId", native_fn(|scope, _call| Ok(scope.number(-1.0))))),
+            .with_member(MemberSpec::method(
+                "getAsyncId",
+                native_fn(|scope, _call| Ok(scope.number(-1.0))),
+            )),
     )?;
     scope.set_named(exports, "Zlib", zlib)?;
-    for name in ["BrotliEncoder", "BrotliDecoder", "ZstdCompress", "ZstdDecompress"] {
+    for name in [
+        "BrotliEncoder",
+        "BrotliDecoder",
+        "ZstdCompress",
+        "ZstdDecompress",
+    ] {
         let class = scope.new_class(
             ClassSpec::new(name, 1, native_fn(|_scope, call| Ok(call.this)))
-                .with_member(MemberSpec::method("init", native_fn(|_scope, _call| {
-                    Err(crate::errors::node_error(
-                        ErrorKind::Error,
-                        "ERR_ZLIB_INITIALIZATION_FAILED",
-                        "Initialization failed: Brotli and Zstandard are not available in Nurt",
-                    ))
-                })))
-                .with_member(MemberSpec::method("close", native_fn(|scope, _call| Ok(scope.undefined())))),
+                .with_member(MemberSpec::method(
+                    "init",
+                    native_fn(|_scope, _call| {
+                        Err(crate::errors::node_error(
+                            ErrorKind::Error,
+                            "ERR_ZLIB_INITIALIZATION_FAILED",
+                            "Initialization failed: Brotli and Zstandard are not available in Nurt",
+                        ))
+                    }),
+                ))
+                .with_member(MemberSpec::method(
+                    "close",
+                    native_fn(|scope, _call| Ok(scope.undefined())),
+                )),
         )?;
         scope.set_named(exports, name, class)?;
     }
@@ -129,7 +222,7 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
         let data = call.arg(scope, 0);
         let bytes = data_bytes(scope, data)?;
         let value = call.arg(scope, 1);
-        let initial = scope.to_number(value).unwrap_or(0.0) as u32;
+        let initial = num_traits::AsPrimitive::<u32>::as_(scope.to_number(value).unwrap_or(0.0));
         let mut hasher = crc32fast::Hasher::new_with_initial(initial);
         hasher.update(&bytes);
         Ok(scope.number(f64::from(hasher.finalize())))
@@ -138,7 +231,7 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
         let data = call.arg(scope, 0);
         let bytes = data_bytes(scope, data)?;
         let value = call.arg(scope, 1);
-        let initial = scope.to_number(value).unwrap_or(0.0) as u32;
+        let initial = num_traits::AsPrimitive::<u32>::as_(scope.to_number(value).unwrap_or(0.0));
         Ok(scope.number(f64::from(crc32c(initial, &bytes))))
     })?;
     Ok(())
@@ -160,7 +253,11 @@ pub fn crc32c(initial: u32, data: &[u8]) -> u32 {
     for byte in data {
         crc ^= u32::from(*byte);
         for _ in 0..8 {
-            crc = if crc & 1 == 1 { (crc >> 1) ^ 0x82f6_3b78 } else { crc >> 1 };
+            crc = if crc & 1 == 1 {
+                (crc >> 1) ^ 0x82f6_3b78
+            } else {
+                crc >> 1
+            };
         }
     }
     !crc
@@ -198,43 +295,94 @@ pub(crate) struct Machine {
     reject_garbage: bool,
 }
 
-const GZIP_HEADER: [u8; 10] = [0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, if cfg!(windows) { 0x0a } else { 3 }];
+const GZIP_HEADER: [u8; 10] = [
+    0x1f,
+    0x8b,
+    8,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    if cfg!(windows) { 0x0a } else { 3 },
+];
 
 impl Machine {
     pub(crate) fn new(mode: u32, level: i32, reject_garbage: bool) -> Machine {
-        let level = if (0..=9).contains(&level) { level as u32 } else { 6 };
+        let level = if (0..=9).contains(&level) {
+            num_traits::AsPrimitive::<u32>::as_(level)
+        } else {
+            6
+        };
         let compression = Compression::new(level);
         let (engine, framing, pending) = match mode {
-            DEFLATE => (Engine::Compress(Compress::new(compression, true)), Framing::None, VecDeque::new()),
-            DEFLATERAW => (Engine::Compress(Compress::new(compression, false)), Framing::None, VecDeque::new()),
+            DEFLATE => (
+                Engine::Compress(Compress::new(compression, true)),
+                Framing::None,
+                VecDeque::new(),
+            ),
+            DEFLATERAW => (
+                Engine::Compress(Compress::new(compression, false)),
+                Framing::None,
+                VecDeque::new(),
+            ),
             GZIP => (
                 Engine::Compress(Compress::new(compression, false)),
-                Framing::GzipOut { crc: crc32fast::Hasher::new(), size: 0 },
+                Framing::GzipOut {
+                    crc: crc32fast::Hasher::new(),
+                    size: 0,
+                },
                 GZIP_HEADER.iter().copied().collect(),
             ),
-            INFLATE => (Engine::Decompress(Decompress::new(true)), Framing::None, VecDeque::new()),
-            INFLATERAW => (Engine::Decompress(Decompress::new(false)), Framing::None, VecDeque::new()),
-            GUNZIP => (Engine::Decompress(Decompress::new(false)), Framing::GzipHeader { bytes: Vec::new() }, VecDeque::new()),
-            _ => (Engine::Decompress(Decompress::new(false)), Framing::Detect { bytes: Vec::new() }, VecDeque::new()),
+            INFLATE => (
+                Engine::Decompress(Decompress::new(true)),
+                Framing::None,
+                VecDeque::new(),
+            ),
+            INFLATERAW => (
+                Engine::Decompress(Decompress::new(false)),
+                Framing::None,
+                VecDeque::new(),
+            ),
+            GUNZIP => (
+                Engine::Decompress(Decompress::new(false)),
+                Framing::GzipHeader { bytes: Vec::new() },
+                VecDeque::new(),
+            ),
+            _ => (
+                Engine::Decompress(Decompress::new(false)),
+                Framing::Detect { bytes: Vec::new() },
+                VecDeque::new(),
+            ),
         };
-        Machine { engine, framing, pending, finished: false, reject_garbage }
+        Machine {
+            engine,
+            framing,
+            pending,
+            finished: false,
+            reject_garbage,
+        }
     }
 
     fn drain_pending(&mut self, output: &mut [u8], produced: &mut usize) {
-        while *produced < output.len() {
-            match self.pending.pop_front() {
-                Some(byte) => {
-                    output[*produced] = byte;
-                    *produced += 1;
-                }
-                None => break,
-            }
+        while let Some(slot) = output.get_mut(*produced) {
+            let Some(byte) = self.pending.pop_front() else {
+                break;
+            };
+            *slot = byte;
+            *produced += 1;
         }
     }
 
     /// Runs the engine over `input` into `output`; the counts of bytes read
     /// and written, or the error message and the zlib error code.
-    pub(crate) fn run(&mut self, flush: u32, input: &[u8], output: &mut [u8]) -> Result<(usize, usize), (String, i32)> {
+    pub(crate) fn run(
+        &mut self,
+        flush: u32,
+        input: &[u8],
+        output: &mut [u8],
+    ) -> Result<(usize, usize), (String, i32)> {
         let mut consumed = 0;
         let mut produced = 0;
         self.drain_pending(output, &mut produced);
@@ -262,13 +410,19 @@ impl Machine {
                     };
                     let (in_before, out_before) = (compress.total_in(), compress.total_out());
                     let status = compress
-                        .compress(&input[consumed..], &mut output[produced..], mode)
+                        .compress(
+                            input.get(consumed..).unwrap_or_default(),
+                            output.get_mut(produced..).unwrap_or_default(),
+                            mode,
+                        )
                         .map_err(|error| (error.to_string(), Z_BUF_ERROR))?;
-                    let read = (compress.total_in() - in_before) as usize;
-                    let wrote = (compress.total_out() - out_before) as usize;
+                    let read =
+                        num_traits::AsPrimitive::<usize>::as_(compress.total_in() - in_before);
+                    let wrote =
+                        num_traits::AsPrimitive::<usize>::as_(compress.total_out() - out_before);
                     if let Framing::GzipOut { crc, size } = &mut self.framing {
-                        crc.update(&input[consumed..consumed + read]);
-                        *size = size.wrapping_add(read as u32);
+                        crc.update(input.get(consumed..consumed + read).unwrap_or_default());
+                        *size = size.wrapping_add(num_traits::AsPrimitive::<u32>::as_(read));
                     }
                     consumed += read;
                     produced += wrote;
@@ -311,8 +465,10 @@ impl Machine {
         let data_error = |message: &str| (message.to_owned(), Z_DATA_ERROR);
         match &mut self.framing {
             Framing::Detect { bytes } => {
-                while bytes.len() < 2 && *consumed < input.len() {
-                    bytes.push(input[*consumed]);
+                while bytes.len() < 2
+                    && let Some(&byte) = input.get(*consumed)
+                {
+                    bytes.push(byte);
                     *consumed += 1;
                 }
                 if bytes.len() < 2 {
@@ -325,24 +481,34 @@ impl Machine {
                 } else {
                     self.framing = Framing::None;
                     self.engine = Engine::Decompress(Decompress::new(true));
-                    let Engine::Decompress(decompress) = &mut self.engine else { return Ok(false) };
+                    let Engine::Decompress(decompress) = &mut self.engine else {
+                        return Ok(false);
+                    };
                     let mut scratch = vec![0_u8; output.len() - *produced];
                     decompress
                         .decompress(&first, &mut scratch, FlushDecompress::None)
                         .map_err(|_| data_error("incorrect header check"))?;
-                    let wrote = decompress.total_out() as usize;
-                    output[*produced..*produced + wrote].copy_from_slice(&scratch[..wrote]);
+                    let wrote = num_traits::AsPrimitive::<usize>::as_(decompress.total_out());
+                    if let (Some(target), Some(source)) = (
+                        output.get_mut(*produced..*produced + wrote),
+                        scratch.get(..wrote),
+                    ) {
+                        target.copy_from_slice(source);
+                    }
                     *produced += wrote;
                 }
                 Ok(true)
             }
             Framing::GzipHeader { bytes } => {
-                while *consumed < input.len() {
-                    bytes.push(input[*consumed]);
+                while let Some(&byte) = input.get(*consumed) {
+                    bytes.push(byte);
                     *consumed += 1;
                     match gzip_header_length(bytes) {
                         Some(Ok(_)) => {
-                            self.framing = Framing::GzipBody { crc: crc32fast::Hasher::new(), size: 0 };
+                            self.framing = Framing::GzipBody {
+                                crc: crc32fast::Hasher::new(),
+                                size: 0,
+                            };
                             self.engine = Engine::Decompress(Decompress::new(false));
                             return Ok(true);
                         }
@@ -360,27 +526,46 @@ impl Machine {
                     *consumed = input.len();
                     return Ok(false);
                 }
-                let Engine::Decompress(decompress) = &mut self.engine else { return Ok(false) };
-                let mode = if flush == Z_FINISH { FlushDecompress::Finish } else { FlushDecompress::None };
+                let Engine::Decompress(decompress) = &mut self.engine else {
+                    return Ok(false);
+                };
+                let mode = if flush == Z_FINISH {
+                    FlushDecompress::Finish
+                } else {
+                    FlushDecompress::None
+                };
                 let (in_before, out_before) = (decompress.total_in(), decompress.total_out());
                 let status = decompress
-                    .decompress(&input[*consumed..], &mut output[*produced..], mode)
+                    .decompress(
+                        input.get(*consumed..).unwrap_or_default(),
+                        output.get_mut(*produced..).unwrap_or_default(),
+                        mode,
+                    )
                     .map_err(|error| {
                         let text = error.to_string();
-                        data_error(if text.is_empty() { "invalid stored block lengths" } else { &text })
+                        data_error(if text.is_empty() {
+                            "invalid stored block lengths"
+                        } else {
+                            &text
+                        })
                     })?;
-                let read = (decompress.total_in() - in_before) as usize;
-                let wrote = (decompress.total_out() - out_before) as usize;
+                let read = num_traits::AsPrimitive::<usize>::as_(decompress.total_in() - in_before);
+                let wrote =
+                    num_traits::AsPrimitive::<usize>::as_(decompress.total_out() - out_before);
                 if let Framing::GzipBody { crc, size } = &mut self.framing {
-                    crc.update(&output[*produced..*produced + wrote]);
-                    *size = size.wrapping_add(wrote as u32);
+                    crc.update(output.get(*produced..*produced + wrote).unwrap_or_default());
+                    *size = size.wrapping_add(num_traits::AsPrimitive::<u32>::as_(wrote));
                 }
                 *consumed += read;
                 *produced += wrote;
                 if status == Status::StreamEnd {
                     match &self.framing {
                         Framing::GzipBody { crc, size } => {
-                            self.framing = Framing::GzipTrailer { bytes: Vec::new(), crc: crc.clone().finalize(), size: *size };
+                            self.framing = Framing::GzipTrailer {
+                                bytes: Vec::new(),
+                                crc: crc.clone().finalize(),
+                                size: *size,
+                            };
                         }
                         _ => self.finished = true,
                     }
@@ -389,22 +574,27 @@ impl Machine {
                 Ok(read > 0 || wrote > 0)
             }
             Framing::GzipTrailer { bytes, crc, size } => {
-                while bytes.len() < 8 && *consumed < input.len() {
-                    bytes.push(input[*consumed]);
+                while bytes.len() < 8
+                    && let Some(&byte) = input.get(*consumed)
+                {
+                    bytes.push(byte);
                     *consumed += 1;
                 }
-                if bytes.len() < 8 {
+                let Some(&[c0, c1, c2, c3, s0, s1, s2, s3]) = bytes.first_chunk::<8>() else {
                     return Ok(false);
-                }
-                let expected_crc = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
-                let expected_size = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+                };
+                let expected_crc = u32::from_le_bytes([c0, c1, c2, c3]);
+                let expected_size = u32::from_le_bytes([s0, s1, s2, s3]);
                 if expected_crc != *crc {
                     return Err(data_error("incorrect data check"));
                 }
                 if expected_size != *size {
                     return Err(data_error("incorrect length check"));
                 }
-                if input.len() >= *consumed + 2 && input[*consumed] == 0x1f && input[*consumed + 1] == 0x8b {
+                if input
+                    .get(*consumed..)
+                    .is_some_and(|rest| rest.starts_with(&[0x1f, 0x8b]))
+                {
                     self.framing = Framing::GzipHeader { bytes: Vec::new() };
                 } else {
                     self.framing = Framing::GzipDone;
@@ -426,22 +616,22 @@ impl Machine {
 /// The length of a complete gzip header at the start of `bytes`, `None` when
 /// more bytes are needed, or an error for a header that is not gzip.
 fn gzip_header_length(bytes: &[u8]) -> Option<Result<usize, &'static str>> {
-    if !bytes.is_empty() && bytes[0] != 0x1f || bytes.len() > 1 && bytes[1] != 0x8b {
+    if bytes.first().is_some_and(|&byte| byte != 0x1f)
+        || bytes.get(1).is_some_and(|&byte| byte != 0x8b)
+    {
         return Some(Err("incorrect header check"));
     }
-    if bytes.len() > 2 && bytes[2] != 8 {
+    if bytes.get(2).is_some_and(|&byte| byte != 8) {
         return Some(Err("unknown compression method"));
     }
     if bytes.len() < 10 {
         return None;
     }
-    let flags = bytes[3];
+    let flags = bytes.get(3).copied()?;
     let mut position = 10;
     if flags & 4 != 0 {
-        if bytes.len() < position + 2 {
-            return None;
-        }
-        position += 2 + usize::from(u16::from_le_bytes([bytes[position], bytes[position + 1]]));
+        let extra = bytes.get(position..)?.first_chunk::<2>()?;
+        position += 2 + usize::from(u16::from_le_bytes(*extra));
     }
     for flag in [8_u8, 16] {
         if flags & flag != 0 {
@@ -476,9 +666,13 @@ fn state_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<ZlibState>> {
 
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let mode = call.arg(scope, 0);
-    let mode = scope.to_number(mode)? as u32;
+    let mode = num_traits::AsPrimitive::<u32>::as_(scope.to_number(mode)?);
     if !(DEFLATE..=UNZIP).contains(&mode) {
-        return Err(crate::errors::invalid_arg_value("mode", None, &mode.to_string()));
+        return Err(crate::errors::invalid_arg_value(
+            "mode",
+            None,
+            &mode.to_string(),
+        ));
     }
     scope.wrap(
         call.this,
@@ -497,7 +691,7 @@ fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 fn init(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = state_of(scope, call.this)?;
     let level = call.arg(scope, 1);
-    let level = scope.to_number(level).unwrap_or(-1.0) as i32;
+    let level = num_traits::AsPrimitive::<i32>::as_(scope.to_number(level).unwrap_or(-1.0));
     let write_state = call.arg(scope, 4);
     let callback = call.arg(scope, 5);
     let reject = call.arg(scope, 7);
@@ -534,7 +728,9 @@ fn close(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 fn index(scope: &mut dyn Scope, call: &CallInfo<'_>, position: usize) -> JsResult<usize> {
     let value = call.arg(scope, position);
-    Ok(scope.to_number(value).unwrap_or(0.0).max(0.0) as usize)
+    Ok(num_traits::AsPrimitive::<usize>::as_(
+        scope.to_number(value).unwrap_or(0.0).max(0.0),
+    ))
 }
 
 fn report_error(scope: &mut dyn Scope, this: Value, message: &str, code: i32) -> JsResult<()> {
@@ -542,7 +738,11 @@ fn report_error(scope: &mut dyn Scope, this: Value, message: &str, code: i32) ->
     if scope.is_callable(callback) {
         let message = scope.string(message)?;
         let errno = scope.number(f64::from(code));
-        let name = scope.string(if code == Z_DATA_ERROR { "Z_DATA_ERROR" } else { "Z_BUF_ERROR" })?;
+        let name = scope.string(if code == Z_DATA_ERROR {
+            "Z_DATA_ERROR"
+        } else {
+            "Z_BUF_ERROR"
+        })?;
         scope.call(callback, this, &[message, errno, name])?;
     }
     Ok(())
@@ -551,7 +751,7 @@ fn report_error(scope: &mut dyn Scope, this: Value, message: &str, code: i32) ->
 fn write(scope: &mut dyn Scope, call: &CallInfo<'_>, asynchronous: bool) -> JsResult<Value> {
     let state = state_of(scope, call.this)?;
     let flush = call.arg(scope, 0);
-    let flush = scope.to_number(flush).unwrap_or(0.0) as u32;
+    let flush = num_traits::AsPrimitive::<u32>::as_(scope.to_number(flush).unwrap_or(0.0));
     let input_value = call.arg(scope, 1);
     let in_off = index(scope, call, 2)?;
     let in_len = index(scope, call, 3)?;
@@ -561,7 +761,7 @@ fn write(scope: &mut dyn Scope, call: &CallInfo<'_>, asynchronous: bool) -> JsRe
     let mut input = Vec::new();
     scope.with_bytes(input_value, &mut |bytes: &mut [u8]| {
         let end = in_off.saturating_add(in_len).min(bytes.len());
-        input.extend_from_slice(&bytes[in_off.min(end)..end]);
+        input.extend_from_slice(bytes.get(in_off.min(end)..end).unwrap_or_default());
     });
     let mut output = vec![0_u8; out_len];
     let outcome = match state.machine.borrow_mut().as_mut() {
@@ -574,14 +774,16 @@ fn write(scope: &mut dyn Scope, call: &CallInfo<'_>, asynchronous: bool) -> JsRe
             if asynchronous {
                 let this = scope.persist(call.this, 1)?;
                 let environment = Environment::from_scope(scope)?;
-                environment.loop_core().post_pending(Box::new(move |scope: &mut dyn Scope| {
-                    let found = scope.persistent_get(this);
-                    scope.persistent_delete(this);
-                    match found {
-                        Some(this) => report_error(scope, this, &message, code),
-                        None => Ok(()),
-                    }
-                }));
+                environment
+                    .loop_core()
+                    .post_pending(Box::new(move |scope: &mut dyn Scope| {
+                        let found = scope.persistent_get(this);
+                        scope.persistent_delete(this);
+                        match found {
+                            Some(this) => report_error(scope, this, &message, code),
+                            None => Ok(()),
+                        }
+                    }));
             } else {
                 report_error(scope, call.this, &message, code)?;
             }
@@ -590,34 +792,41 @@ fn write(scope: &mut dyn Scope, call: &CallInfo<'_>, asynchronous: bool) -> JsRe
     };
     scope.with_bytes(output_value, &mut |bytes: &mut [u8]| {
         let end = out_off.saturating_add(produced).min(bytes.len());
-        if out_off < end {
-            bytes[out_off..end].copy_from_slice(&output[..end - out_off]);
+        if out_off < end
+            && let (Some(target), Some(source)) =
+                (bytes.get_mut(out_off..end), output.get(..end - out_off))
+        {
+            target.copy_from_slice(source);
         }
     });
-    let free = (out_len - produced) as u32;
-    let unread = (input.len() - consumed) as u32;
+    let free = num_traits::AsPrimitive::<u32>::as_(out_len - produced);
+    let unread = num_traits::AsPrimitive::<u32>::as_(input.len() - consumed);
     if let Some(kept) = *state.write_state.borrow()
         && let Some(array) = scope.persistent_get(kept)
     {
         scope.with_bytes(array, &mut |bytes: &mut [u8]| {
-            if bytes.len() >= 8 {
-                bytes[..4].copy_from_slice(&free.to_ne_bytes());
-                bytes[4..8].copy_from_slice(&unread.to_ne_bytes());
+            if let Some((head, tail)) = bytes.split_first_chunk_mut::<4>()
+                && let Some(second) = tail.first_chunk_mut::<4>()
+            {
+                *head = free.to_ne_bytes();
+                *second = unread.to_ne_bytes();
             }
         });
     }
     if asynchronous && let Some(callback) = *state.callback.borrow() {
         let this = scope.persist(call.this, 1)?;
         let environment = Environment::from_scope(scope)?;
-        environment.loop_core().post_pending(Box::new(move |scope: &mut dyn Scope| {
-            let function = scope.persistent_get(callback);
-            let receiver = scope.persistent_get(this);
-            scope.persistent_delete(this);
-            if let (Some(function), Some(receiver)) = (function, receiver) {
-                scope.call(function, receiver, &[])?;
-            }
-            Ok(())
-        }));
+        environment
+            .loop_core()
+            .post_pending(Box::new(move |scope: &mut dyn Scope| {
+                let function = scope.persistent_get(callback);
+                let receiver = scope.persistent_get(this);
+                scope.persistent_delete(this);
+                if let (Some(function), Some(receiver)) = (function, receiver) {
+                    scope.call(function, receiver, &[])?;
+                }
+                Ok(())
+            }));
     }
     Ok(scope.undefined())
 }
@@ -644,7 +853,13 @@ mod tests {
     #[test]
     fn every_mode_round_trips() {
         let text = b"Nurt runs Node.js programs. ".repeat(40);
-        for (pack, unpack) in [(DEFLATE, INFLATE), (DEFLATERAW, INFLATERAW), (GZIP, GUNZIP), (GZIP, UNZIP), (DEFLATE, UNZIP)] {
+        for (pack, unpack) in [
+            (DEFLATE, INFLATE),
+            (DEFLATERAW, INFLATERAW),
+            (GZIP, GUNZIP),
+            (GZIP, UNZIP),
+            (DEFLATE, UNZIP),
+        ] {
             let packed = run_all(&mut Machine::new(pack, -1, false), &text);
             let unpacked = run_all(&mut Machine::new(unpack, -1, false), &packed);
             assert_eq!(unpacked, text, "modes {pack} and {unpack}");
@@ -663,7 +878,8 @@ mod tests {
 
     #[test]
     fn corrupt_input_is_a_data_error() {
-        let result = Machine::new(GUNZIP, -1, false).run(Z_FINISH, b"not gzip data", &mut [0_u8; 64]);
+        let result =
+            Machine::new(GUNZIP, -1, false).run(Z_FINISH, b"not gzip data", &mut [0_u8; 64]);
         assert_eq!(result.unwrap_err().1, Z_DATA_ERROR);
     }
 

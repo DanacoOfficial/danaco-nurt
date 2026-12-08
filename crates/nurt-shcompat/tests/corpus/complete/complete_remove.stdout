@@ -1,0 +1,4 @@
+complete -W 'a' z
+complete -W 'a' y
+st=1
+st=0

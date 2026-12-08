@@ -1,0 +1,13 @@
+variables: variables - Names and meanings of some shell variables
+    Common shell variable names and usage.
+    
+    BASH_VERSION	Version information for this Bash.
+    CDPATH	A colon-separated list of directories to search
+    		for directories given as arguments to `cd'.
+    GLOBIGNORE	A colon-separated list of patterns describing filenames to
+    		be ignored by pathname expansion.
+    HISTFILE	The name of the file where your command history is stored.
+    HISTFILESIZE	The maximum number of lines this file can contain.
+    HISTSIZE	The maximum number of history lines that a running
+    		shell can access.
+variables - Common shell variable names and usage.

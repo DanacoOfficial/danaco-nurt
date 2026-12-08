@@ -6,7 +6,7 @@
 // Responsibility:   Byte edits, offset maps, line diffs and the scope, meaning and identity guards.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Byte edits, offset maps, line diffs and the scope, meaning and identity

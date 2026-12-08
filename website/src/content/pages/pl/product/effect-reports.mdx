@@ -1,12 +1,12 @@
 ---
 title: "Raporty zmian"
-description: "Raport zmian Danaco Nurt w formacie tekstowym, JSON i Markdown: opublikowany schemat, znaczenie pól i powiązanie z dziennikiem zmian."
+description: "Raport zmian Danaco Nurt w formacie tekstowym, JSON i Markdown: opublikowany schemat, znaczenie pól i powiązanie z koszem zmian."
 section: product
 order: 6
 eyebrow: Produkt
 lead: "Każde wykonanie programu zwraca szczegółowy opis wprowadzonych zmian w formacie przetwarzalnym automatycznie, a nie wyłącznie status zakończenia."
 updated: 2026-12-04
-related: [product/journal-and-undo, product/language, product/ai-agents, architecture/protocols]
+related: [product/trash-and-undo, product/language, product/ai-agents, architecture/protocols]
 keywords: [raport, efekt, json, markdown, schemat, uruchomienie, wyjście, kontynuacja]
 ---
 
@@ -18,7 +18,7 @@ keywords: [raport, efekt, json, markdown, schemat, uruchomienie, wyjście, konty
 
 Raport jest zapisywany w formacie `nurt-report/1` i opisuje wprowadzone zmiany, a nie wyłącznie fakt zakończenia wykonania. Zawiera wykaz obiektów, zmienione i usunięte pliki wraz z ich liczbą i łącznym rozmiarem, rozmiary i skróty zawartości przed zmianą i po niej, wybrane różnice, podsumowanie operacji masowych oraz zmiany wymagające uwagi. Puste listy i nieobecne pola opcjonalne są pomijane, dzięki czemu raport typowej operacji pozostaje zwięzły.
 
-Raport zawiera numer operacji `op`, który wiąże wykonanie programu z wpisem w dzienniku. Wszystkie pola opisuje [specyfikacja raportu](/pl/docs/specification/report/).
+Raport zawiera numer operacji `op`, który wiąże wykonanie programu z wpisem w koszu. Wszystkie pola opisuje [specyfikacja raportu](/pl/docs/specification/report/).
 
 ## Formaty raportu
 
@@ -56,7 +56,7 @@ Schemat `nurt-report/1` jest publikowany w specyfikacji jako `schemas/nurt-repor
 |---|---|
 | `status` | `ok`, `planned` (podgląd bez zmian), `running`, `partial`, `rolled_back` lub `failed` |
 | `kind` | polecenie modyfikujące albo polecenie źródłowe programu odczytującego |
-| `op` | numer wpisu w dzienniku; nieobecny dla operacji odczytu, podglądu i programów bez obiektów |
+| `op` | numer wpisu w koszu; nieobecny dla operacji odczytu, podglądu i programów bez obiektów |
 | `targets`, `summary` | liczba plików, katalogów i bajtów; liczba utworzeń, modyfikacji, usunięć i zamian |
 | `changes` | zmienione obiekty na bieżącej stronie, każdy z polem `action`, na przykład `create`, `modify`, `delete` lub `rename`; pole `state` oznacza zmianę poza systemem plików |
 | `notable` | zmiany wymagające uwagi, według ważności (`info`, `notice`, `warning`, `alert`); mają charakter informacyjny i nie przerywają programu |
@@ -71,9 +71,9 @@ Operacja obejmująca co najmniej 200 obiektów (`report.mass_threshold`) jest op
 
 Szczegółowość przyjmuje wartości `quiet`, `normal` (domyślna) lub `detailed`, parametr `limit` określa rozmiar strony (domyślnie 50), a `save_to` zapisuje pełny wynik w pliku wskazanym w polu `result_file`.
 
-## Raport i dziennik zmian
+## Raport i kosz zmian
 
-Raport identyfikuje operację numerem `op`. Stan wpisu (`available`, `partial`, `expired` lub `undone`) wyświetla polecenie `history`, a pole `irreversible` wymienia zmiany, których `undo` nie może wycofać. Raporty poleceń `undo` i `redo` mają postać standardowego raportu zmian. Szczegóły opisuje strona [Dziennik i wycofywanie zmian](/pl/product/journal-and-undo/).
+Raport identyfikuje operację numerem `op`. Stan wpisu (`available`, `partial`, `expired` lub `undone`) wyświetla polecenie `history`, a pole `irreversible` wymienia zmiany, których `undo` nie może wycofać. Raporty poleceń `undo` i `redo` mają postać standardowego raportu zmian. Szczegóły opisuje strona [Kosz i wycofywanie zmian](/pl/product/trash-and-undo/).
 
 ## Wynik polecenia `run` i jego stronicowanie
 

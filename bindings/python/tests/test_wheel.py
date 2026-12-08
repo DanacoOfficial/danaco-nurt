@@ -6,7 +6,7 @@
 # Responsibility:   Script test_wheel.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Platform wheel built from the mocks and installed into a scratch directory."""
@@ -26,7 +26,7 @@ import zipfile
 from pathlib import Path
 from typing import Any, Dict
 
-import support
+import binding_support as support
 
 HOST_TARGETS = {
     ("linux", "x86_64"): "x86_64-unknown-linux-gnu",
@@ -116,7 +116,7 @@ class WheelTest(unittest.TestCase):
         environment: Dict[str, str] = {k: v for k, v in os.environ.items() if not k.startswith("NURT_")}
         environment["PYTHONPATH"] = str(self.site)
         result = subprocess.run(
-            [sys.executable, "-c", code], capture_output=True, text=True, env=environment, timeout=60
+            [sys.executable, "-c", code], capture_output=True, text=True, env=environment, timeout=60, check=False
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.strip()

@@ -6,7 +6,7 @@
 // Responsibility:   Header of a journal file.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Header of a journal file.
@@ -186,7 +186,7 @@ mod tests {
     use super::*;
 
     fn header_bytes(header_size: u64, incompatible: u32) -> Vec<u8> {
-        let mut bytes = vec![0_u8; HEADER_READ_SIZE as usize];
+        let mut bytes = vec![0_u8; num_traits::AsPrimitive::<usize>::as_(HEADER_READ_SIZE)];
         bytes[..8].copy_from_slice(SIGNATURE);
         bytes[OFFSET_INCOMPATIBLE..OFFSET_INCOMPATIBLE + 4]
             .copy_from_slice(&incompatible.to_le_bytes());

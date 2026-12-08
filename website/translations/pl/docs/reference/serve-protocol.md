@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents `nurt serve` protocol reference (`nurt-rpc/1`). -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Referencja protokołu `nurt serve` (`nurt-rpc/1`) {#nurt-serve-protocol-reference-nurt-rpc1}
@@ -167,22 +167,17 @@ tekstu rozstrzyga silnik i opcje wywołania, a nie transport:
 
 | Ustawienie | Skutek |
 |---|---|
-| `output.first_chars` w konfiguracji (domyślnie `100000`; `0` niczego nie tnie) | Tekst do jednej części i połowy następnej (150000 znaków) jest podawany w całości. Dłuższy tekst jest cięty na końcu części, kończy się wierszem `[N of M chars; next part: next, the rest: next all]`, a raport zawiera `continuation`. |
+| `output.budget_chars` w konfiguracji (domyślnie `4000`; `0` niczego nie tnie) i `budget_chars` wywołania | Tekst do budżetu jest podawany w całości. Dłuższy tekst jest cięty na końcu budżetu, kończy się wierszem `[N of M chars; more: next, the rest: next all]`, a raport zawiera `continuation`. |
 | `max_chars` wywołania | Tekst nigdy nie jest cięty na części; pojedyncze pole tekstowe dłuższe od tej wartości jest skracane i oznaczane `truncated: true`. |
 | `save_to` wywołania | Pełny wynik jest zapisywany do pliku, a tekst nigdy nie jest cięty na części. |
 | `limit` wywołania | Dokładnie tyle rekordów, zmian lub, dla `read`, wierszy w pierwszej odpowiedzi. Bez `limit` strona ma 50 pozycji, a wynik do 75 rekordów lub zmian jest podawany w całości. |
 
 Klient odczytuje dalszą część programem `next` w żądaniu `run`, i to tylko wtedy,
 gdy raport zawiera `continuation` z `remaining` różnym od `0`; odpowiedź bez
-`continuation` jest kompletna. Część `next` ma rozmiar pierwszej odpowiedzi, a
-część wierszy, które pominęło `run`, to `limit` wywołania albo, w jego braku,
-`output.first_chars` podzielone przez 100 (domyślnie 1000 wierszy). `next all`
+`continuation` jest kompletna. Część `next` ma rozmiar pierwszej odpowiedzi, czyli budżet (domyślnie 4000 znaków), a
+część wierszy, które pominęło `run` w swoim rekordzie, to `limit` wywołania albo,
+w jego braku, budżet podzielony przez 100 (domyślnie 40 wierszy). `next all`
 podaje wszystko, co zostało.
-
-Silnik starszy niż 0.1.5 ma domyślnie `output.first_chars = 500` i podaje każdy
-dłuższy tekst w częściach po około 500 znaków. Sekcja `[output]` z
-`first_chars = 100000` w pliku konfiguracji konta nadaje takiemu silnikowi
-bieżącą wartość domyślną.
 
 ## Błędy {#errors}
 
@@ -260,7 +255,7 @@ Sesja rozdzielana znakami nowego wiersza (`>` wysyła klient, `<` wysyła serwer
 
 ```
 > {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol":"nurt-rpc/1","capabilities":{"events":true}}}
-< {"jsonrpc":"2.0","id":1,"result":{"protocol":"nurt-rpc/1","version":"0.1.5","abi":null,"language":null,"ast":"1.1","report":"1.0","catalog_rev":null,"features":[],"groups":[],"limits":{"max_inflight":16,"max_message_bytes":16777216}}}
+< {"jsonrpc":"2.0","id":1,"result":{"protocol":"nurt-rpc/1","version":"0.1.8","abi":null,"language":null,"ast":"1.2","report":"1.0","catalog_rev":null,"features":[],"groups":["doc","code","process_host","file_list","git_query","text_codec","file_holders"],"limits":{"max_inflight":16,"max_message_bytes":16777216}}}
 > {"jsonrpc":"2.0","id":2,"method":"run","params":{"nurt":"1.0","program":"find \"/srv/app\" glob: \"*.go\""}}
 < {"jsonrpc":"2.0","method":"nurt/event","params":{"seq":1,"time":"2026-11-21T09:12:00Z","request":"2","t":"exec.started"}}
 < {"jsonrpc":"2.0","method":"nurt/event","params":{"seq":2,"time":"2026-11-21T09:12:00Z","request":"2","t":"exec.finished","status":"ok","error":null}}

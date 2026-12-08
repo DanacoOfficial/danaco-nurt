@@ -6,6 +6,13 @@ commands: [vm.list, vm.power, vm.checkpoint, vm.create, vm.modify, vm.remove]
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/guides/hyperv.md -->
+<!-- Responsibility:   Documents hyperv.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # hyperv
 
@@ -17,7 +24,7 @@ Obiekty zwracane przez `vm.list` to rekordy `cim_object`: `class` to klasa CIM, 
 
 ## Wskazywanie maszyny {#naming-a-machine}
 
-Każde polecenie przyjmuje maszynę jako `name`: nazwę nadaną przez użytkownika albo GUID. Nazwa, którą ma kilka maszyn, kończy się `E_INVALID_VALUE`; błąd wymienia ich GUID, a GUID wskazuje dokładnie jedną maszynę. Cele zapisywane w dzienniku używają GUID, więc `undo` trafia w tę samą maszynę także po zmianie nazwy.
+Każde polecenie przyjmuje maszynę jako `name`: nazwę nadaną przez użytkownika albo GUID. Nazwa, którą ma kilka maszyn, kończy się `E_INVALID_VALUE`; błąd wymienia ich GUID, a GUID wskazuje dokładnie jedną maszynę. Cele zapisywane w koszu używają GUID, więc `undo` trafia w tę samą maszynę także po zmianie nazwy.
 
 ## Od PowerShell do Nurt {#from-powershell-to-nurt}
 
@@ -69,3 +76,7 @@ Podgląd (`preview: true`) wskazuje każdy skutek nieodwracalny, zanim cokolwiek
 ## Sprawdzenie na hoście {#checking-on-a-host}
 
 Testy jednostkowe działają w każdym systemie na atrapie dostawcy. Scenariusz dla hosta Windows 11 lub Windows Server z rolą Hyper-V to `tools/windows/hyperv-check.nurt`, uruchamiany przez `nurt script` w sesji z podniesionymi uprawnieniami: definiuje maszynę, zmienia ją, tworzy i usuwa punkt kontrolny, tworzy dysk, uruchamia i zatrzymuje maszynę, cofa każdą zmianę i usuwa maszynę.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

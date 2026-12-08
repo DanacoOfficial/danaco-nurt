@@ -8,10 +8,10 @@ commands: [info, read, write, convert, find, filter, select]
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/encodings.md -->
-<!-- Responsibility:   Documents encodings. -->
+<!-- Responsibility:   Guide: detecting, preserving and converting text encodings and line endings. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # kodowania {#encodings}
@@ -35,7 +35,7 @@ write "/srv/app/notes.txt" "first\nsecond\n" mode: create line_ending: crlf bom:
 
 ## Konwersja {#conversion}
 
-`convert` zmienia kodowanie, zakończenia wierszy lub znacznik kolejności bajtów plików. Parametr, który nie został podany, pozostawia daną właściwość bez zmian, a `line_ending: keep` stwierdza to jawnie. Konwersja jest rejestrowana w dzienniku i można ją cofnąć.
+`convert` zmienia kodowanie, zakończenia wierszy lub znacznik kolejności bajtów plików. Parametr, który nie został podany, pozostawia daną właściwość bez zmian, a `line_ending: keep` stwierdza to jawnie. Konwersja jest rejestrowana w koszu i można ją cofnąć.
 
 ```nurt
 convert "/srv/legacy/readme.txt" encoding: "utf-8" line_ending: lf

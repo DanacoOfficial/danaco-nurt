@@ -1,0 +1,6 @@
+o=a OPTARG=[]
+case.sh: illegal option -- x
+o=? OPTARG=[]
+case.sh: option requires an argument -- b
+o=? OPTARG=[]
+OPTIND=4

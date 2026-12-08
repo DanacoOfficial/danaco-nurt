@@ -6,7 +6,7 @@
 # Responsibility:   Script test_cross_build.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the cross-built release targets: the zig wrappers and the target list of build-release.sh."""
@@ -17,7 +17,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import support
+import packaging_support as support
 
 RELEASE = support.PACKAGING / "release"
 BUILD_RELEASE = support.PACKAGING.parent / "tools" / "release" / "build-release.sh"

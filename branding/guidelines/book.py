@@ -2,6 +2,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           branding/guidelines/book.py
+# Responsibility:   Writes the identity guidelines of Danaco Nurt as a PDF: the edition 0.1.0 on pages of 1280 x 720, and the edition 0.1.1 through book_production.py.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.8, 2026-12-08
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Write the identity guidelines of Danaco Nurt as a PDF.
 
 Edition 0.1.0 is drawn by this script on pages of 1280 x 720. Every page is
@@ -148,7 +155,6 @@ def construction(f):
     for k in range(0, 97, 8):
         stroke = "#2A2E35"
         grid.append(f'<path d="M{k} 0 V96 M0 {k} H96" stroke="{stroke}" stroke-width="{0.12}" fill="none"/>')
-    t = math.radians(spec["theta"])
     notes = []
     for x in (spec["end_x"], B.GRID - spec["end_x"]):
         notes.append(f'<path d="M{x} 0 V96" stroke="{B.GOLD}" stroke-width="0.25" stroke-dasharray="1.2 1.2" opacity="0.8"/>')
@@ -322,7 +328,7 @@ def icons(f):
 
 def terminal(f):
     body = heading(f, "Terminal")
-    body += f'<rect x="64" y="170" width="780" height="440" rx="8" fill="#0B0C0E" stroke="#30343B"/>'
+    body += '<rect x="64" y="170" width="780" height="440" rx="8" fill="#0B0C0E" stroke="#30343B"/>'
     y = 222
     for row in build_banner_rows():
         left, right = row[:14], row[14:]
@@ -590,7 +596,7 @@ def web(f):
     documents = lockup.files("custom")
     body = heading(f, "Documentation site")
     body += card(64, 160, 1152, 480, "#0F1114", rx=10)
-    body += f'<rect x="64" y="160" width="1152" height="44" rx="10" fill="#1A1D22"/><rect x="64" y="194" width="1152" height="10" fill="#1A1D22"/>'
+    body += '<rect x="64" y="160" width="1152" height="44" rx="10" fill="#1A1D22"/><rect x="64" y="194" width="1152" height="10" fill="#1A1D22"/>'
     tab = B.tile(B.GRAPHITE, B.scaled(B.mark(B.SMALL, B.SILVER, B.GOLD), B.TILE_SCALE_SMALL), 18)
     body += card(82, 170, 220, 34, B.GRAPHITE, rx=8) + B.place(tab, 96, 179, 16) + text(f.inter, "Installation - Danaco Nurt", 13, 122, 192, "#D6DAE0")
     body += card(330, 172, 560, 24, "#0B0C0E", rx=12) + text(f.inter, "nurt.danaco-group.pl/installation", 12, 348, 189, MUTED)
@@ -598,7 +604,7 @@ def web(f):
     body += header
     for index, item in enumerate(("Installation", "Language", "Commands", "Journal", "Security")):
         body += text(f.inter, item, 14, 640 + index * 110, 262, "#B7BDC6")
-    body += f'<path d="M64 296 H1216" stroke="#262A31" stroke-width="1"/>'
+    body += '<path d="M64 296 H1216" stroke="#262A31" stroke-width="1"/>'
     body += text(f.sora[600], "Every change can be undone", 40, 96, 380, B.WHITE)
     body += text(f.inter, "Command shell and language where every change can be undone.", 18, 96, 416, "#B7BDC6")
     body += card(96, 450, 640, 150, "#0B0C0E")
@@ -641,7 +647,7 @@ def print_pages(f):
 
 
 def social(f):
-    documents = lockup.files("custom")
+    lockup.files("custom")
     body = heading(f, "Social and repository")
     card_path = HERE / "raster" / "social-card.png"
     import base64

@@ -4,9 +4,9 @@
 //
 // Module:           tests/d2/crash/journal_scale.rs
 // Responsibility:   Recovery time of a large journal on the crash model.
-// Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_journal
+// Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recovery time of a large journal on the crash model.
@@ -32,7 +32,7 @@ use nurt_contracts::journal::{FileOp, JournalStore, OpId, RecoveryReport};
 use nurt_crashfs::crash::{CrashFs, CrashProfile, VolumeSpec};
 use nurt_crashfs::oracle::{Expected, check_complete};
 use nurt_fs::failpoint::{FailAction, FailPlan, FailPoint, FailRule, SeededFailpoints};
-use nurt_journal::layout::JournalLayout;
+use nurt_trash::layout::JournalLayout;
 
 use crate::journal::{NEW, absolute, before, journal_dir, setup};
 use crate::journal_prior::{commit, instrumented, user_tree, view, write};
@@ -116,7 +116,7 @@ fn recover_with_entries(entries: u64) -> Measured {
     }
 }
 
-fn assert_recovered(measured: &Measured) {
+fn assert_recovered(measured: &Measured) -> bool {
     let report = &measured.report;
     assert_eq!(report.rolled_back, [measured.interrupted], "{report:?}");
     assert!(
@@ -130,17 +130,18 @@ fn assert_recovered(measured: &Measured) {
         "recovery took {:?}, longer than {RECOVERY_BUDGET:?}",
         measured.elapsed
     );
+    true
 }
 
 #[test]
 fn journal_recovery_with_ten_thousand_entries_rolls_back_only_the_interrupted_one() {
-    assert_recovered(&recover_with_entries(REDUCED_ENTRIES));
+    assert!(assert_recovered(&recover_with_entries(REDUCED_ENTRIES)));
 }
 
 #[test]
 #[ignore = "full-scale recovery; run: cargo test -p nurt-crashfs --release --test crash -- --ignored journal_recovery_with_a_million_entries"]
 fn journal_recovery_with_a_million_entries_ends_within_five_seconds() {
-    assert_recovered(&recover_with_entries(FULL_ENTRIES));
+    assert!(assert_recovered(&recover_with_entries(FULL_ENTRIES)));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

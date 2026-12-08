@@ -6,7 +6,7 @@
 // Responsibility:   Mock modules `space` and `schedule`.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mock modules `space` and `schedule`.
@@ -245,12 +245,14 @@ impl ServiceModule for MockModule {
 
     fn start(&self, ctx: ServiceCtx) -> Result<()> {
         self.starts.fetch_add(1, Ordering::SeqCst);
-        if self.behaviour == Behaviour::PanicOnStart {
-            panic!("injected failure of the module `{}`", self.name);
-        }
+        assert!(
+            self.behaviour != Behaviour::PanicOnStart,
+            "injected failure of the module `{}`",
+            self.name
+        );
         *lock(&self.stop) = Some(ctx.stop.clone());
         *lock(&self.events) = Some(Arc::clone(&ctx.events));
-        let _ = ctx.stop.wait_timeout(Duration::MAX);
+        _ = ctx.stop.wait_timeout(Duration::MAX);
         lock(&self.events).take();
         Ok(())
     }

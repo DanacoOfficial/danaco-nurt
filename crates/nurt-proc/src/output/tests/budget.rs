@@ -6,7 +6,7 @@
 // Responsibility:   The byte budget of a response, the cutting of long lines, the short result of a success and the errors of known tools.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The byte budget of a response, the cutting of long lines, the short
@@ -35,6 +35,25 @@ fn numbered(name: &str, count: usize, width: usize) -> Vec<u8> {
         text.push('\n');
     }
     text.into_bytes()
+}
+
+#[test]
+fn without_a_limit_of_lines_the_record_keeps_every_line_up_to_the_byte_limit() {
+    let bench = Bench::unlimited();
+    let store = bench.finished("all", &numbered("n", 500, 20), b"");
+    let out = store.render(&view(), Some(0)).unwrap();
+    assert_eq!(out.stdout.lines().count(), 500);
+    assert_eq!(out.shown.stdout.unwrap().omitted_lines, 0);
+    // The record holds at most `output.max_bytes` bytes: the rest is in the
+    // file, and the head and the tail are what fits.
+    let big = bench.finished("big", &numbered("n", 100_000, 40), b"");
+    let kept = OutputView {
+        max_bytes: 1 << 20,
+        ..view()
+    };
+    let out = big.render(&kept, Some(0)).unwrap();
+    assert!(out.stdout.len() <= 1 << 20, "{}", out.stdout.len());
+    assert!(out.shown.stdout.unwrap().omitted_lines > 0);
 }
 
 fn budgeted(max_bytes: u32) -> OutputView {
@@ -108,14 +127,14 @@ fn a_budget_of_zero_is_no_limit() {
 }
 
 #[test]
-fn a_line_longer_than_400_characters_is_cut_and_marked() {
+fn a_line_longer_than_4000_characters_is_cut_and_marked() {
     let bench = Bench::new();
-    let long = format!("{}\n", "a".repeat(1000));
+    let long = format!("{}\n", "a".repeat(5000));
     let store = bench.finished("long", long.as_bytes(), b"");
     let out = store.render(&budgeted(4096), Some(0)).unwrap();
     assert_eq!(
         out.stdout,
-        format!("{}\u{2026} [+600 characters]", "a".repeat(400))
+        format!("{}\u{2026} [+1000 characters]", "a".repeat(4000))
     );
     let notes = out
         .notes
@@ -332,8 +351,8 @@ fn the_continuation_names_the_lines_left_out_of_the_file() {
     assert_eq!(continuation.shown, 30);
     let text = std::fs::read_to_string(path).unwrap();
     let lines: Vec<&str> = text.lines().collect();
-    assert!(lines[from as usize - 1].starts_with("row 00010"));
-    assert!(lines[to as usize - 1].starts_with("row 00279"));
+    assert!(lines[num_traits::AsPrimitive::<usize>::as_(from) - 1].starts_with("row 00010"));
+    assert!(lines[num_traits::AsPrimitive::<usize>::as_(to) - 1].starts_with("row 00279"));
 }
 
 #[test]
@@ -365,8 +384,16 @@ fn the_continuation_counts_lines_of_the_file_when_lines_were_collapsed() {
     );
     assert_eq!((from, to), (102, 148));
     let text = std::fs::read_to_string(path).unwrap();
-    assert_eq!(text.lines().nth(from as usize - 1), Some("item aa"));
-    assert_eq!(text.lines().nth(to as usize - 1), Some("item bu"));
+    assert_eq!(
+        text.lines()
+            .nth(num_traits::AsPrimitive::<usize>::as_(from) - 1),
+        Some("item aa")
+    );
+    assert_eq!(
+        text.lines()
+            .nth(num_traits::AsPrimitive::<usize>::as_(to) - 1),
+        Some("item bu")
+    );
 }
 
 #[test]

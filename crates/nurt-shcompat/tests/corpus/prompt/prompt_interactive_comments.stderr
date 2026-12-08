@@ -1,0 +1,6 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ echo a # comment
+bash-5.3$ shopt -u interactive_comments
+bash-5.3$ echo b # comment
+bash-5.3$ exit

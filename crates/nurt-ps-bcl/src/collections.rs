@@ -6,7 +6,7 @@
 // Responsibility:   System.Collections, System.Collections.Generic and related collection types.
 // Dependencies:     nurt-ps-runtime, indexmap, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Collections.
@@ -24,7 +24,7 @@ use indexmap::IndexMap;
 use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::{MemberInfo, TypeRef};
-use nurt_ps_runtime::value::{HashKey, PsHashtable, ScriptBlockRef, Value};
+use nurt_ps_runtime::value::{HashKey, PsHashtable, ScriptBlockRef, Value, arg};
 use parking_lot::Mutex;
 
 use crate::base::{
@@ -79,7 +79,7 @@ impl Module for ComparerModule {
         };
         match (name, args.len()) {
             ("compare", 2) => {
-                let (a, b) = (text_arg(cx, &args[0]), text_arg(cx, &args[1]));
+                let (a, b) = (text_arg(cx, &arg(args, 0)), text_arg(cx, &arg(args, 1)));
                 let order = if c.ordinal {
                     if c.ignore_case {
                         nurt_ps_runtime::value::fold_case(&a)
@@ -99,7 +99,7 @@ impl Module for ComparerModule {
                 })))
             }
             ("equals", 2) => {
-                let (a, b) = (text_arg(cx, &args[0]), text_arg(cx, &args[1]));
+                let (a, b) = (text_arg(cx, &arg(args, 0)), text_arg(cx, &arg(args, 1)));
                 Ok(Some(Value::Bool(if c.ignore_case {
                     nurt_ps_runtime::value::fold_case(&a) == nurt_ps_runtime::value::fold_case(&b)
                 } else {
@@ -107,7 +107,7 @@ impl Module for ComparerModule {
                 })))
             }
             ("gethashcode", 1) => {
-                let a = text_arg(cx, &args[0]);
+                let a = text_arg(cx, &arg(args, 0));
                 let key = if c.ignore_case {
                     nurt_ps_runtime::value::fold_case(&a)
                 } else {
@@ -492,8 +492,8 @@ impl Module for CollectionModule {
             Store::Map(m) => m.len(),
         };
         Ok(Some(match name {
-            "count" => Value::Int32(count as i32),
-            "capacity" => Value::Int32(count.max(4) as i32),
+            "count" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(count)),
+            "capacity" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(count.max(4))),
             "isreadonly" | "issynchronized" => Value::Bool(false),
             "isfixedsize" => Value::Bool(false),
             "syncroot" => return Ok(None),
@@ -885,30 +885,76 @@ fn list_call(
     args: &[Value],
     cx: &mut dyn CallContext,
 ) -> MemberResult {
-    let this = obj.this();
+    match (name, args.len()) {
+        ("add", 1) | ("addrange", 1) | ("insert", 2) => {
+            list_call_add(obj, c, ty, kind, name, args, cx)
+        }
+        ("insertrange", 2) | ("remove", 1) => {
+            list_call_insertrange(obj, c, ty, kind, name, args, cx)
+        }
+        ("removeat", 1) | ("removerange", 2) => {
+            list_call_removeat(obj, c, ty, kind, name, args, cx)
+        }
+        ("removeall", 1) | ("clear", 0) | ("contains", 1) => {
+            list_call_removeall(obj, c, ty, kind, name, args, cx)
+        }
+        ("indexof", 1..=3)
+        | ("lastindexof", 1)
+        | ("sort", 0 | 1)
+        | ("reverse", 0)
+        | ("toarray", 0) => list_call_indexof(obj, c, ty, kind, name, args, cx),
+        ("getrange", 2) | ("copyto", 1..=3) => list_call_getrange(obj, c, ty, kind, name, args, cx),
+        ("find" | "findlast", 1) | ("findall", 1) | ("findindex" | "findlastindex", 1) => {
+            list_call_find(obj, c, ty, kind, name, args, cx)
+        }
+        ("exists", 1)
+        | ("trueforall", 1)
+        | ("foreach", 1)
+        | ("convertall", 1)
+        | ("getenumerator", 0)
+        | ("clone", 0)
+        | ("trimtosize" | "trimexcess" | "ensurecapacity", _) => {
+            list_call_exists(obj, c, ty, kind, name, args, cx)
+        }
+        ("binarysearch", 1) | ("equals", 1) => {
+            list_call_binarysearch(obj, c, ty, kind, name, args, cx)
+        }
+        _ => Ok(None),
+    }
+}
+/// Handles the members of `list_call` from `add` onward that belong to this group.
+fn list_call_add(
+    _obj: &BclObject,
+    c: &CollData,
+    ty: &BclType,
+    kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
     let arraylist = kind == Kind::ArrayList;
     match (name, args.len()) {
         ("add", 1) => {
-            let v = conv(cx, ty, 0, &args[0])?;
+            let v = conv(cx, ty, 0, &arg(args, 0))?;
             let n = with_items(c, |items| {
                 items.push(v);
                 items.len() - 1
             })
             .unwrap_or(0);
             Ok(Some(if arraylist {
-                Value::Int32(n as i32)
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(n))
             } else {
                 Value::AutomationNull
             }))
         }
         ("addrange", 1) => {
-            let items = CollectionModule::items_for(cx, ty, &args[0])?;
+            let items = CollectionModule::items_for(cx, ty, &arg(args, 0))?;
             with_items(c, |v| v.extend(items));
             Ok(Some(Value::AutomationNull))
         }
         ("insert", 2) => {
-            let i = to_usize(cx, &args[0], "index")?;
-            let v = conv(cx, ty, 0, &args[1])?;
+            let i = to_usize(cx, &arg(args, 0), "index")?;
+            let v = conv(cx, ty, 0, &arg(args, 1))?;
             let ok = with_items(c, |items| {
                 if i > items.len() {
                     false
@@ -924,9 +970,25 @@ fn list_call(
                 Err(range_error())
             }
         }
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `list_call` from `insertrange` onward that belong to this group.
+fn list_call_insertrange(
+    _obj: &BclObject,
+    c: &CollData,
+    ty: &BclType,
+    kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    let arraylist = kind == Kind::ArrayList;
+    match (name, args.len()) {
         ("insertrange", 2) => {
-            let i = to_usize(cx, &args[0], "index")?;
-            let new = CollectionModule::items_for(cx, ty, &args[1])?;
+            let i = to_usize(cx, &arg(args, 0), "index")?;
+            let new = CollectionModule::items_for(cx, ty, &arg(args, 1))?;
             let ok = with_items(c, |items| {
                 if i > items.len() {
                     false
@@ -944,7 +1006,7 @@ fn list_call(
         }
         ("remove", 1) => {
             let items = snapshot(c);
-            match find_index(cx, &items, &args[0]) {
+            match find_index(cx, &items, &arg(args, 0)) {
                 Some(i) => {
                     with_items(c, |v| v.remove(i));
                     Ok(Some(if arraylist {
@@ -960,8 +1022,23 @@ fn list_call(
                 })),
             }
         }
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `list_call` from `removeat` onward that belong to this group.
+fn list_call_removeat(
+    _obj: &BclObject,
+    c: &CollData,
+    _ty: &BclType,
+    _kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    match (name, args.len()) {
         ("removeat", 1) => {
-            let i = to_usize(cx, &args[0], "index")?;
+            let i = to_usize(cx, &arg(args, 0), "index")?;
             let ok = with_items(c, |v| {
                 if i < v.len() {
                     v.remove(i);
@@ -979,8 +1056,8 @@ fn list_call(
         }
         ("removerange", 2) => {
             let (i, n) = (
-                to_usize(cx, &args[0], "index")?,
-                to_usize(cx, &args[1], "count")?,
+                to_usize(cx, &arg(args, 0), "index")?,
+                to_usize(cx, &arg(args, 1), "count")?,
             );
             let ok = with_items(c, |v| {
                 if i + n <= v.len() {
@@ -997,12 +1074,27 @@ fn list_call(
                 Err(arg_range("count"))
             }
         }
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `list_call` from `removeall` onward that belong to this group.
+fn list_call_removeall(
+    _obj: &BclObject,
+    c: &CollData,
+    _ty: &BclType,
+    _kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    match (name, args.len()) {
         ("removeall", 1) => {
             let items = snapshot(c);
             let mut keep = Vec::with_capacity(items.len());
             let mut removed = 0;
             for item in items {
-                if call_bool(cx, &args[0], vec![item.clone()])? {
+                if call_bool(cx, &arg(args, 0), vec![item.clone()])? {
                     removed += 1;
                 } else {
                     keep.push(item);
@@ -1018,13 +1110,28 @@ fn list_call(
         ("contains", 1) => {
             let items = snapshot(c);
             Ok(Some(Value::Bool(
-                find_index(cx, &items, &args[0]).is_some(),
+                find_index(cx, &items, &arg(args, 0)).is_some(),
             )))
         }
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `list_call` from `indexof` onward that belong to this group.
+fn list_call_indexof(
+    _obj: &BclObject,
+    c: &CollData,
+    _ty: &BclType,
+    _kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    match (name, args.len()) {
         ("indexof", 1..=3) => {
             let items = snapshot(c);
             let start = if args.len() >= 2 {
-                to_usize(cx, &args[1], "index")?
+                to_usize(cx, &arg(args, 1), "index")?
             } else {
                 0
             };
@@ -1032,14 +1139,20 @@ fn list_call(
                 .iter()
                 .enumerate()
                 .skip(start)
-                .find(|(_, v)| cx.equals(v, &args[0], true))
+                .find(|(_, v)| cx.equals(v, &arg(args, 0), true))
                 .map(|(i, _)| i);
-            Ok(Some(Value::Int32(found.map_or(-1, |i| i as i32))))
+            Ok(Some(Value::Int32(
+                found.map_or(-1, num_traits::AsPrimitive::<i32>::as_),
+            )))
         }
         ("lastindexof", 1) => {
             let items = snapshot(c);
-            let found = items.iter().rposition(|v| cx.equals(v, &args[0], true));
-            Ok(Some(Value::Int32(found.map_or(-1, |i| i as i32))))
+            let found = items
+                .iter()
+                .rposition(|v| cx.equals(v, &arg(args, 0), true));
+            Ok(Some(Value::Int32(
+                found.map_or(-1, num_traits::AsPrimitive::<i32>::as_),
+            )))
         }
         ("sort", 0 | 1) => {
             let mut items = snapshot(c);
@@ -1053,23 +1166,42 @@ fn list_call(
             Ok(Some(Value::AutomationNull))
         }
         ("toarray", 0) => Ok(Some(Value::array(snapshot(c)))),
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `list_call` from `getrange` onward that belong to this group.
+fn list_call_getrange(
+    _obj: &BclObject,
+    c: &CollData,
+    ty: &BclType,
+    _kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    match (name, args.len()) {
         ("getrange", 2) => {
             let (i, n) = (
-                to_usize(cx, &args[0], "index")?,
-                to_usize(cx, &args[1], "count")?,
+                to_usize(cx, &arg(args, 0), "index")?,
+                to_usize(cx, &arg(args, 1), "count")?,
             );
             let items = snapshot(c);
             if i + n > items.len() {
                 return Err(arg_range("count"));
             }
-            new_coll(ty, Store::Items(items[i..i + n].to_vec()), c.case_sensitive).map(Some)
+            let part = items
+                .get(i..i + n)
+                .map(<[Value]>::to_vec)
+                .unwrap_or_default();
+            new_coll(ty, Store::Items(part), c.case_sensitive).map(Some)
         }
         ("copyto", 1..=3) => {
-            let Value::Array(target) = &args[0] else {
+            let Value::Array(target) = &arg(args, 0) else {
                 return Err(arg_null("array"));
             };
             let start = if args.len() >= 2 {
-                to_usize(cx, &args[1], "arrayIndex")?
+                to_usize(cx, &arg(args, 1), "arrayIndex")?
             } else {
                 0
             };
@@ -1080,11 +1212,26 @@ fn list_call(
                     "Destination array is not long enough to copy all the items in the collection. Check array index and length.",
                 ));
             }
-            for (i, item) in items.into_iter().enumerate() {
-                slots[start + i] = item;
+            for (slot, item) in slots.iter_mut().skip(start).zip(items) {
+                *slot = item;
             }
             Ok(Some(Value::AutomationNull))
         }
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `list_call` from `find` onward that belong to this group.
+fn list_call_find(
+    _obj: &BclObject,
+    c: &CollData,
+    ty: &BclType,
+    _kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    match (name, args.len()) {
         ("find" | "findlast", 1) => {
             let items = snapshot(c);
             let ordered: Vec<Value> = if name == "findlast" {
@@ -1093,7 +1240,7 @@ fn list_call(
                 items
             };
             for item in ordered {
-                if call_bool(cx, &args[0], vec![item.clone()])? {
+                if call_bool(cx, &arg(args, 0), vec![item.clone()])? {
                     return Ok(Some(item));
                 }
             }
@@ -1103,7 +1250,7 @@ fn list_call(
             let items = snapshot(c);
             let mut hits = Vec::new();
             for item in items {
-                if call_bool(cx, &args[0], vec![item.clone()])? {
+                if call_bool(cx, &arg(args, 0), vec![item.clone()])? {
                     hits.push(item);
                 }
             }
@@ -1116,15 +1263,33 @@ fn list_call(
                 order.reverse();
             }
             for i in order {
-                if call_bool(cx, &args[0], vec![items[i].clone()])? {
-                    return Ok(Some(Value::Int32(i as i32)));
+                let Some(item) = items.get(i) else {
+                    continue;
+                };
+                if call_bool(cx, &arg(args, 0), vec![item.clone()])? {
+                    return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(i))));
                 }
             }
             Ok(Some(Value::Int32(-1)))
         }
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `list_call` from `exists` onward that belong to this group.
+fn list_call_exists(
+    _obj: &BclObject,
+    c: &CollData,
+    ty: &BclType,
+    _kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    match (name, args.len()) {
         ("exists", 1) => {
             for item in snapshot(c) {
-                if call_bool(cx, &args[0], vec![item])? {
+                if call_bool(cx, &arg(args, 0), vec![item])? {
                     return Ok(Some(Value::Bool(true)));
                 }
             }
@@ -1132,7 +1297,7 @@ fn list_call(
         }
         ("trueforall", 1) => {
             for item in snapshot(c) {
-                if !call_bool(cx, &args[0], vec![item])? {
+                if !call_bool(cx, &arg(args, 0), vec![item])? {
                     return Ok(Some(Value::Bool(false)));
                 }
             }
@@ -1140,34 +1305,55 @@ fn list_call(
         }
         ("foreach", 1) => {
             for item in snapshot(c) {
-                call_value(cx, &args[0], vec![item])?;
+                call_value(cx, &arg(args, 0), vec![item])?;
             }
             Ok(Some(Value::AutomationNull))
         }
         ("convertall", 1) => {
             let mut converted = Vec::new();
             for item in snapshot(c) {
-                converted.push(call_value(cx, &args[0], vec![item])?);
+                converted.push(call_value(cx, &arg(args, 0), vec![item])?);
             }
             new_coll(ty, Store::Items(converted), c.case_sensitive).map(Some)
         }
         ("getenumerator", 0) => Ok(Some(Value::array(snapshot(c)))),
         ("clone", 0) => new_coll(ty, Store::Items(snapshot(c)), c.case_sensitive).map(Some),
         ("trimtosize" | "trimexcess" | "ensurecapacity", _) => Ok(Some(Value::AutomationNull)),
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `list_call` from `binarysearch` onward that belong to this group.
+fn list_call_binarysearch(
+    obj: &BclObject,
+    c: &CollData,
+    _ty: &BclType,
+    _kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    let this = obj.this();
+    match (name, args.len()) {
         ("binarysearch", 1) => {
             let items = snapshot(c);
-            let (mut lo, mut hi) = (0i64, items.len() as i64 - 1);
+            let (mut lo, mut hi) = (0i64, num_traits::AsPrimitive::<i64>::as_(items.len()) - 1);
             while lo <= hi {
                 let mid = (lo + hi) / 2;
-                match cmp_values(cx, &items[mid as usize], &args[0]) {
-                    Ordering::Equal => return Ok(Some(Value::Int32(mid as i32))),
+                let Some(probe) = items.get(num_traits::AsPrimitive::<usize>::as_(mid)) else {
+                    break;
+                };
+                match cmp_values(cx, probe, &arg(args, 0)) {
+                    Ordering::Equal => {
+                        return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(mid))));
+                    }
                     Ordering::Less => lo = mid + 1,
                     Ordering::Greater => hi = mid - 1,
                 }
             }
-            Ok(Some(Value::Int32(!(lo as i32))))
+            Ok(Some(Value::Int32(!num_traits::AsPrimitive::<i32>::as_(lo))))
         }
-        ("equals", 1) => Ok(Some(Value::Bool(this == args[0]))),
+        ("equals", 1) => Ok(Some(Value::Bool(this == arg(args, 0)))),
         _ => Ok(None),
     }
 }
@@ -1189,7 +1375,7 @@ fn queue_call(
     let _ = obj;
     match (name, args.len()) {
         ("enqueue", 1) | ("push", 1) => {
-            let v = conv(cx, ty, 0, &args[0])?;
+            let v = conv(cx, ty, 0, &arg(args, 0))?;
             with_items(c, |items| items.push(v));
             Ok(Some(Value::AutomationNull))
         }
@@ -1232,7 +1418,7 @@ fn queue_call(
             })
             .flatten();
             let found = item.is_some();
-            set_ref(&args[0], item.unwrap_or(Value::Null));
+            set_ref(&arg(args, 0), item.unwrap_or(Value::Null));
             Ok(Some(Value::Bool(found)))
         }
         ("clear", 0) => {
@@ -1242,7 +1428,7 @@ fn queue_call(
         ("contains", 1) => {
             let items = snapshot(c);
             Ok(Some(Value::Bool(
-                find_index(cx, &items, &args[0]).is_some(),
+                find_index(cx, &items, &arg(args, 0)).is_some(),
             )))
         }
         ("toarray", 0) => {
@@ -1260,10 +1446,10 @@ fn queue_call(
             Ok(Some(Value::array(items)))
         }
         ("copyto", 2) => {
-            let Value::Array(target) = &args[0] else {
+            let Value::Array(target) = &arg(args, 0) else {
                 return Err(arg_null("array"));
             };
-            let start = to_usize(cx, &args[1], "index")?;
+            let start = to_usize(cx, &arg(args, 1), "index")?;
             let mut items = snapshot(c);
             if kind == Kind::Stack {
                 items.reverse();
@@ -1274,8 +1460,8 @@ fn queue_call(
                     "Destination array is not long enough.",
                 ));
             }
-            for (i, item) in items.into_iter().enumerate() {
-                slots[start + i] = item;
+            for (slot, item) in slots.iter_mut().skip(start).zip(items) {
+                *slot = item;
             }
             Ok(Some(Value::AutomationNull))
         }
@@ -1296,12 +1482,12 @@ fn linked_call(
     let _ = obj;
     match (name, args.len()) {
         ("addfirst", 1) => {
-            let v = conv(cx, ty, 0, &args[0])?;
+            let v = conv(cx, ty, 0, &arg(args, 0))?;
             with_items(c, |items| items.insert(0, v.clone()));
             Ok(Some(node_value(v)?))
         }
         ("addlast", 1) => {
-            let v = conv(cx, ty, 0, &args[0])?;
+            let v = conv(cx, ty, 0, &arg(args, 0))?;
             with_items(c, |items| items.push(v.clone()));
             Ok(Some(node_value(v)?))
         }
@@ -1327,7 +1513,7 @@ fn linked_call(
         }
         ("remove", 1) => {
             let items = snapshot(c);
-            match find_index(cx, &items, &args[0]) {
+            match find_index(cx, &items, &arg(args, 0)) {
                 Some(i) => {
                     with_items(c, |v| v.remove(i));
                     Ok(Some(Value::Bool(true)))
@@ -1338,7 +1524,7 @@ fn linked_call(
         ("contains", 1) => {
             let items = snapshot(c);
             Ok(Some(Value::Bool(
-                find_index(cx, &items, &args[0]).is_some(),
+                find_index(cx, &items, &arg(args, 0)).is_some(),
             )))
         }
         ("clear", 0) => {
@@ -1375,7 +1561,7 @@ fn set_call(
         };
     match (name, args.len()) {
         ("add", 1) => {
-            let v = conv(cx, ty, 0, &args[0])?;
+            let v = conv(cx, ty, 0, &arg(args, 0))?;
             let key = hash_of(&v, cs);
             let added = with_set(c, |set| {
                 if set.contains_key(&key) {
@@ -1389,14 +1575,14 @@ fn set_call(
             Ok(Some(Value::Bool(added)))
         }
         ("remove", 1) => {
-            let v = conv(cx, ty, 0, &args[0])?;
+            let v = conv(cx, ty, 0, &arg(args, 0))?;
             let key = hash_of(&v, cs);
             Ok(Some(Value::Bool(
                 with_set(c, |set| set.shift_remove(&key).is_some()).unwrap_or(false),
             )))
         }
         ("contains", 1) => {
-            let v = conv(cx, ty, 0, &args[0])?;
+            let v = conv(cx, ty, 0, &arg(args, 0))?;
             let key = hash_of(&v, cs);
             Ok(Some(Value::Bool(
                 with_set(c, |set| set.contains_key(&key)).unwrap_or(false),
@@ -1407,7 +1593,7 @@ fn set_call(
             Ok(Some(Value::AutomationNull))
         }
         ("unionwith", 1) => {
-            let new = other_keys(cx, &args[0])?;
+            let new = other_keys(cx, &arg(args, 0))?;
             with_set(c, |set| {
                 for (k, v) in new {
                     set.entry(k).or_insert(v);
@@ -1416,7 +1602,7 @@ fn set_call(
             Ok(Some(Value::AutomationNull))
         }
         ("intersectwith", 1) => {
-            let keep: Vec<HashKey> = other_keys(cx, &args[0])?
+            let keep: Vec<HashKey> = other_keys(cx, &arg(args, 0))?
                 .into_iter()
                 .map(|(k, _)| k)
                 .collect();
@@ -1424,7 +1610,7 @@ fn set_call(
             Ok(Some(Value::AutomationNull))
         }
         ("exceptwith", 1) => {
-            let drop_keys: Vec<HashKey> = other_keys(cx, &args[0])?
+            let drop_keys: Vec<HashKey> = other_keys(cx, &arg(args, 0))?
                 .into_iter()
                 .map(|(k, _)| k)
                 .collect();
@@ -1432,7 +1618,7 @@ fn set_call(
             Ok(Some(Value::AutomationNull))
         }
         ("symmetricexceptwith", 1) => {
-            let new = other_keys(cx, &args[0])?;
+            let new = other_keys(cx, &arg(args, 0))?;
             with_set(c, |set| {
                 for (k, v) in new {
                     if set.shift_remove(&k).is_none() {
@@ -1447,7 +1633,7 @@ fn set_call(
             | "ispropersupersetof",
             1,
         ) => {
-            let other: Vec<HashKey> = other_keys(cx, &args[0])?
+            let other: Vec<HashKey> = other_keys(cx, &arg(args, 0))?
                 .into_iter()
                 .map(|(k, _)| k)
                 .collect();
@@ -1471,7 +1657,7 @@ fn set_call(
             .unwrap_or_default();
             let mut removed = 0;
             for (k, v) in items {
-                if call_bool(cx, &args[0], vec![v])? {
+                if call_bool(cx, &arg(args, 0), vec![v])? {
                     with_set(c, |set| set.shift_remove(&k));
                     removed += 1;
                 }
@@ -1484,11 +1670,11 @@ fn set_call(
             Ok(Some(Value::array(items)))
         }
         ("copyto", 1 | 2) => {
-            let Value::Array(target) = &args[0] else {
+            let Value::Array(target) = &arg(args, 0) else {
                 return Err(arg_null("array"));
             };
             let start = if args.len() == 2 {
-                to_usize(cx, &args[1], "arrayIndex")?
+                to_usize(cx, &arg(args, 1), "arrayIndex")?
             } else {
                 0
             };
@@ -1500,8 +1686,8 @@ fn set_call(
                     "Destination array is not long enough.",
                 ));
             }
-            for (i, item) in items.into_iter().enumerate() {
-                slots[start + i] = item;
+            for (slot, item) in slots.iter_mut().skip(start).zip(items) {
+                *slot = item;
             }
             Ok(Some(Value::AutomationNull))
         }
@@ -1556,8 +1742,8 @@ fn map_call(
     };
     match (name, args.len()) {
         ("add", 2) => {
-            let k = conv(cx, ty, 0, &args[0])?;
-            let v = conv(cx, ty, 1, &args[1])?;
+            let k = conv(cx, ty, 0, &arg(args, 0))?;
+            let v = conv(cx, ty, 1, &arg(args, 1))?;
             if !insert(cx, k.clone(), v, false)? {
                 return Err(RuntimeError::argument(format!(
                     "An item with the same key has already been added. Key: {}",
@@ -1567,12 +1753,12 @@ fn map_call(
             Ok(Some(Value::AutomationNull))
         }
         ("tryadd", 2) => {
-            let k = conv(cx, ty, 0, &args[0])?;
-            let v = conv(cx, ty, 1, &args[1])?;
+            let k = conv(cx, ty, 0, &arg(args, 0))?;
+            let v = conv(cx, ty, 1, &arg(args, 1))?;
             Ok(Some(Value::Bool(insert(cx, k, v, false)?)))
         }
         ("remove", 1) => {
-            let k = conv(cx, ty, 0, &args[0])?;
+            let k = conv(cx, ty, 0, &arg(args, 0))?;
             let hk = hash_of(&k, cs);
             let removed = with_map(c, |m| m.shift_remove(&hk).is_some()).unwrap_or(false);
             Ok(Some(if c.non_generic {
@@ -1582,7 +1768,7 @@ fn map_call(
             }))
         }
         ("containskey" | "contains", 1) => {
-            let k = conv(cx, ty, 0, &args[0])?;
+            let k = conv(cx, ty, 0, &arg(args, 0))?;
             let hk = hash_of(&k, cs);
             Ok(Some(Value::Bool(
                 with_map(c, |m| m.contains_key(&hk)).unwrap_or(false),
@@ -1592,15 +1778,15 @@ fn map_call(
             let values: Vec<Value> =
                 with_map(c, |m| m.values().map(|(_, v)| v.clone()).collect()).unwrap_or_default();
             Ok(Some(Value::Bool(
-                values.iter().any(|v| cx.equals(v, &args[0], true)),
+                values.iter().any(|v| cx.equals(v, &arg(args, 0), true)),
             )))
         }
         ("trygetvalue", 2) => {
-            let k = conv(cx, ty, 0, &args[0])?;
+            let k = conv(cx, ty, 0, &arg(args, 0))?;
             let hk = hash_of(&k, cs);
             let found = with_map(c, |m| m.get(&hk).map(|(_, v)| v.clone())).flatten();
             let ok = found.is_some();
-            set_ref(&args[1], found.unwrap_or(Value::Null));
+            set_ref(&arg(args, 1), found.unwrap_or(Value::Null));
             Ok(Some(Value::Bool(ok)))
         }
         ("clear", 0) => {
@@ -1615,10 +1801,10 @@ fn map_call(
             Ok(Some(Value::array(out)))
         }
         ("copyto", 2) => {
-            let Value::Array(target) = &args[0] else {
+            let Value::Array(target) = &arg(args, 0) else {
                 return Err(arg_null("array"));
             };
-            let start = to_usize(cx, &args[1], "arrayIndex")?;
+            let start = to_usize(cx, &arg(args, 1), "arrayIndex")?;
             let entries = entries_of(c);
             let mut slots = target.items.write();
             if start + entries.len() > slots.len() {
@@ -1626,13 +1812,13 @@ fn map_call(
                     "Destination array is not long enough.",
                 ));
             }
-            for (i, (k, v)) in entries.into_iter().enumerate() {
-                slots[start + i] = kvp_value(c.non_generic, k, v)?;
+            for (slot, (k, v)) in slots.iter_mut().skip(start).zip(entries) {
+                *slot = kvp_value(c.non_generic, k, v)?;
             }
             Ok(Some(Value::AutomationNull))
         }
         ("getkey" | "getbyindex" | "getkeylist", 1) if kind == Kind::Sorted => {
-            let i = to_usize(cx, &args[0], "index")?;
+            let i = to_usize(cx, &arg(args, 0), "index")?;
             let entries = entries_of(c);
             match entries.get(i) {
                 Some((k, v)) => Ok(Some(if name == "getkey" {
@@ -1644,16 +1830,16 @@ fn map_call(
             }
         }
         ("indexofkey", 1) if kind == Kind::Sorted => {
-            let k = conv(cx, ty, 0, &args[0])?;
+            let k = conv(cx, ty, 0, &arg(args, 0))?;
             let hk = hash_of(&k, cs);
             Ok(Some(Value::Int32(
                 with_map(c, |m| m.get_index_of(&hk))
                     .flatten()
-                    .map_or(-1, |i| i as i32),
+                    .map_or(-1, num_traits::AsPrimitive::<i32>::as_),
             )))
         }
         ("removeat", 1) if kind == Kind::Sorted => {
-            let i = to_usize(cx, &args[0], "index")?;
+            let i = to_usize(cx, &arg(args, 0), "index")?;
             let ok = with_map(c, |m| m.shift_remove_index(i).is_some()).unwrap_or(false);
             if ok {
                 Ok(Some(Value::AutomationNull))
@@ -1759,7 +1945,7 @@ impl Module for HashtableModule {
             return Ok(None);
         };
         Ok(Some(match name {
-            "count" => Value::Int32(t.len() as i32),
+            "count" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(t.len())),
             "keys" => Value::array(t.entries().into_iter().map(|(k, _)| k).collect()),
             "values" => Value::array(t.entries().into_iter().map(|(_, v)| v).collect()),
             "isreadonly" | "isfixedsize" | "issynchronized" => Value::Bool(false),
@@ -1781,7 +1967,7 @@ impl Module for HashtableModule {
         };
         match (name, args.len()) {
             ("add", 2) => {
-                let key = ht_key(cx, &args[0])?;
+                let key = ht_key(cx, &arg(args, 0))?;
                 if t.contains_key(&key) {
                     return Err(RuntimeError::argument(format!(
                         "Item has already been added. Key in dictionary: '{}'  Key being added: '{}'",
@@ -1789,18 +1975,18 @@ impl Module for HashtableModule {
                         cx.to_text(&key)
                     )));
                 }
-                t.insert(key, args[1].clone());
+                t.insert(key, arg(args, 1));
                 Ok(Some(Value::AutomationNull))
             }
             ("remove", 1) => {
-                t.remove(&args[0]);
+                t.remove(&arg(args, 0));
                 Ok(Some(Value::AutomationNull))
             }
-            ("containskey" | "contains", 1) => Ok(Some(Value::Bool(t.contains_key(&args[0])))),
+            ("containskey" | "contains", 1) => Ok(Some(Value::Bool(t.contains_key(&arg(args, 0))))),
             ("containsvalue", 1) => {
                 let values: Vec<Value> = t.entries().into_iter().map(|(_, v)| v).collect();
                 Ok(Some(Value::Bool(
-                    values.iter().any(|v| cx.equals(v, &args[0], true)),
+                    values.iter().any(|v| cx.equals(v, &arg(args, 0), true)),
                 )))
             }
             ("clear", 0) => {
@@ -1823,10 +2009,10 @@ impl Module for HashtableModule {
                 Ok(Some(Value::array(out)))
             }
             ("copyto", 2) => {
-                let Value::Array(target_array) = &args[0] else {
+                let Value::Array(target_array) = &arg(args, 0) else {
                     return Err(arg_null("array"));
                 };
-                let start = to_usize(cx, &args[1], "arrayIndex")?;
+                let start = to_usize(cx, &arg(args, 1), "arrayIndex")?;
                 let entries = t.entries();
                 let mut slots = target_array.items.write();
                 if start + entries.len() > slots.len() {
@@ -1834,14 +2020,14 @@ impl Module for HashtableModule {
                         "Destination array is not long enough.",
                     ));
                 }
-                for (i, (k, v)) in entries.into_iter().enumerate() {
-                    slots[start + i] = ht_pair(k, v)?;
+                for (slot, (k, v)) in slots.iter_mut().skip(start).zip(entries) {
+                    *slot = ht_pair(k, v)?;
                 }
                 Ok(Some(Value::AutomationNull))
             }
             ("insert", 3) if t.is_ordered() => {
-                let i = to_usize(cx, &args[0], "index")?;
-                let key = ht_key(cx, &args[1])?;
+                let i = to_usize(cx, &arg(args, 0), "index")?;
+                let key = ht_key(cx, &arg(args, 1))?;
                 let mut data = t.data.write();
                 if i > data.entries.len() {
                     return Err(range_error());
@@ -1852,11 +2038,11 @@ impl Module for HashtableModule {
                         "An item with the same key has already been added.",
                     ));
                 }
-                data.entries.shift_insert(i, hk, (key, args[2].clone()));
+                data.entries.shift_insert(i, hk, (key, arg(args, 2)));
                 Ok(Some(Value::AutomationNull))
             }
             ("removeat", 1) if t.is_ordered() => {
-                let i = to_usize(cx, &args[0], "index")?;
+                let i = to_usize(cx, &arg(args, 0), "index")?;
                 let removed = t.data.write().entries.shift_remove_index(i).is_some();
                 if removed {
                     Ok(Some(Value::AutomationNull))

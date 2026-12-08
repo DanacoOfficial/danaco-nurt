@@ -6,7 +6,7 @@
 // Responsibility:   Commands of the command catalog `catalog/*.toml` with the fields that decide journal coverage.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commands of the command catalog `catalog/*.toml` with the fields that
@@ -69,7 +69,7 @@ impl Command {
     pub(crate) fn is_journaled(&self) -> bool {
         match self.category {
             Category::Change | Category::Run => true,
-            Category::Journal => self.reversibility != Reversibility::Read,
+            Category::Log => self.reversibility != Reversibility::Read,
             _ => false,
         }
     }

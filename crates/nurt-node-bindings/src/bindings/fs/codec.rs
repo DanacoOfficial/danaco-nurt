@@ -6,7 +6,7 @@
 // Responsibility:   Text encodings, Buffer creation and argument readers of the fs binding.
 // Dependencies:     std, nurt_js, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Encodings, buffers and argument readers shared by the functions of the
@@ -79,12 +79,17 @@ const BASE64_STANDARD: &[u8; 64] =
     b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const BASE64_URL: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
+/// Returns the character of `table` at `index`, or NUL when the index is out of range.
+fn symbol(table: &[u8], index: usize) -> char {
+    char::from(table.get(index).copied().unwrap_or_default())
+}
+
 /// Lower case hexadecimal text of the bytes.
 pub fn hex_encode(bytes: &[u8]) -> String {
     let mut text = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
-        text.push(char::from(HEX_DIGITS[usize::from(byte >> 4)]));
-        text.push(char::from(HEX_DIGITS[usize::from(byte & 0x0f)]));
+        text.push(symbol(HEX_DIGITS, usize::from(byte >> 4)));
+        text.push(symbol(HEX_DIGITS, usize::from(byte & 0x0f)));
     }
     text
 }
@@ -117,19 +122,19 @@ pub fn base64_encode(bytes: &[u8], url: bool) -> String {
     let alphabet = if url { BASE64_URL } else { BASE64_STANDARD };
     let mut text = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
-        let first = u32::from(chunk[0]);
+        let first = chunk.first().map_or(0, |byte| u32::from(*byte));
         let second = chunk.get(1).map_or(0, |byte| u32::from(*byte));
         let third = chunk.get(2).map_or(0, |byte| u32::from(*byte));
         let group = (first << 16) | (second << 8) | third;
-        text.push(char::from(alphabet[((group >> 18) & 0x3f) as usize]));
-        text.push(char::from(alphabet[((group >> 12) & 0x3f) as usize]));
+        text.push(symbol(alphabet, ((group >> 18) & 0x3f) as usize));
+        text.push(symbol(alphabet, ((group >> 12) & 0x3f) as usize));
         if chunk.len() > 1 {
-            text.push(char::from(alphabet[((group >> 6) & 0x3f) as usize]));
+            text.push(symbol(alphabet, ((group >> 6) & 0x3f) as usize));
         } else if !url {
             text.push('=');
         }
         if chunk.len() > 2 {
-            text.push(char::from(alphabet[(group & 0x3f) as usize]));
+            text.push(symbol(alphabet, (group & 0x3f) as usize));
         } else if !url {
             text.push('=');
         }
@@ -164,18 +169,18 @@ pub fn base64_decode(text: &str) -> Vec<u8> {
         group = (group << 6) | value;
         count += 1;
         if count == 4 {
-            bytes.push((group >> 16) as u8);
-            bytes.push((group >> 8) as u8);
-            bytes.push(group as u8);
+            bytes.push(num_traits::AsPrimitive::<u8>::as_(group >> 16));
+            bytes.push(num_traits::AsPrimitive::<u8>::as_(group >> 8));
+            bytes.push(num_traits::AsPrimitive::<u8>::as_(group));
             group = 0;
             count = 0;
         }
     }
     match count {
-        2 => bytes.push((group >> 4) as u8),
+        2 => bytes.push(num_traits::AsPrimitive::<u8>::as_(group >> 4)),
         3 => {
-            bytes.push((group >> 10) as u8);
-            bytes.push((group >> 2) as u8);
+            bytes.push(num_traits::AsPrimitive::<u8>::as_(group >> 10));
+            bytes.push(num_traits::AsPrimitive::<u8>::as_(group >> 2));
         }
         _ => {}
     }
@@ -388,7 +393,7 @@ pub(crate) fn int_at(
 ) -> JsResult<i64> {
     let value = call.arg(scope, index);
     match scope.as_number(value) {
-        Some(number) if number.is_finite() => Ok(number as i64),
+        Some(number) if number.is_finite() => Ok(num_traits::AsPrimitive::<i64>::as_(number)),
         _ => Err(errors::invalid_arg_type(scope, name, &["number"], value)),
     }
 }
@@ -403,7 +408,7 @@ pub(crate) fn int_or(
 ) -> i64 {
     let value = call.arg(scope, index);
     match scope.as_number(value) {
-        Some(number) if number.is_finite() => number as i64,
+        Some(number) if number.is_finite() => num_traits::AsPrimitive::<i64>::as_(number),
         _ => default,
     }
 }
@@ -419,7 +424,7 @@ pub(crate) fn fd_at(scope: &mut dyn Scope, call: &CallInfo<'_>, index: usize) ->
                 && number >= 0.0
                 && number <= f64::from(i32::MAX) =>
         {
-            Ok(number as i32)
+            Ok(num_traits::AsPrimitive::<i32>::as_(number))
         }
         Some(number) => Err(errors::out_of_range(
             "fd",
@@ -443,7 +448,7 @@ pub(crate) fn position_of(scope: &mut dyn Scope, value: Value) -> Option<u64> {
         ValueKind::Number => {
             let number = scope.as_number(value)?;
             if number.is_finite() && number >= 0.0 {
-                Some(number as u64)
+                Some(num_traits::AsPrimitive::<u64>::as_(number))
             } else {
                 None
             }

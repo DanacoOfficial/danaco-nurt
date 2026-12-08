@@ -6,7 +6,7 @@
 // Responsibility:   Expressions, lists, maps, ranges and sub-pipelines shared by all variants.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Expressions, lists, maps, ranges and sub-pipelines shared by all variants.
@@ -233,7 +233,7 @@ impl<'s> ExprParser<'s> {
         p.bump(LexContext::Value)?;
         p.enter()?;
         let index = self.parse_level(p, OR)?;
-        let close = p.expect(&TokenKind::RBracket, LexContext::Operator, "`]`")?;
+        let close = p.expect_token(&TokenKind::RBracket, LexContext::Operator, "`]`")?;
         p.leave();
         let span = join(list.span, close.span);
         let range = list.range.start..close.range.end;
@@ -241,6 +241,7 @@ impl<'s> ExprParser<'s> {
         let value = Expr::Call {
             function: "at".to_owned(),
             args: vec![take_value(&mut list), index.value],
+            names: Vec::new(),
             span: Some(span),
         };
         rebuild(p, list, value, span, range, height)
@@ -288,6 +289,7 @@ impl<'s> ExprParser<'s> {
             value: Expr::Call {
                 function: "exists".to_owned(),
                 args: vec![operand.value],
+                names: Vec::new(),
                 span: Some(span),
             },
             span,
@@ -312,10 +314,19 @@ impl<'s> ExprParser<'s> {
         p.bump(LexContext::Value)?;
         p.enter()?;
         let mut args = Vec::new();
+        let mut names = Vec::new();
         let mut height = 0;
         if !p.at(&TokenKind::RParen) {
             loop {
+                let name = self.parse_call_argument_name(p)?;
                 let arg = self.parse_level(p, OR)?;
+                match name {
+                    Some(name) => names.push(name),
+                    None if !names.is_empty() => {
+                        return Err(error::positional_after_named(p, arg.span, &arg.range));
+                    }
+                    None => {}
+                }
                 height = height.max(arg.height);
                 args.push(arg.value);
                 if !p.at(&TokenKind::Comma) {
@@ -327,9 +338,23 @@ impl<'s> ExprParser<'s> {
                 }
             }
         }
-        let close = p.expect(&TokenKind::RParen, LexContext::Operator, "`,` or `)`")?;
+        let close = p.expect_token(&TokenKind::RParen, LexContext::Operator, "`,` or `)`")?;
         p.leave();
-        call_node(p, &name, &close, args, height)
+        call_node(p, &name, &close, args, names, height)
+    }
+
+    /// Reads the `name:` that starts a named argument of a call; `None` when
+    /// the argument is positional. The current token is left at the value.
+    fn parse_call_argument_name(&self, p: &mut Parser<'_>) -> Result<Option<String>, SyntaxError> {
+        if p.kind() != &TokenKind::Ident || p.current().glued != Glued::Colon {
+            return Ok(None);
+        }
+        let name = p.bump(LexContext::Value)?;
+        let colon = p.bump(LexContext::Value)?;
+        if matches!(p.kind(), TokenKind::Comma | TokenKind::RParen) {
+            return Err(error::missing_value(p, &name, &colon));
+        }
+        Ok(Some(p.slice(&name).to_owned()))
     }
 
     fn parse_list(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
@@ -362,14 +387,14 @@ impl<'s> ExprParser<'s> {
     }
 
     fn parse_map(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
-        let open = p.bump(LexContext::Value)?;
+        let open = p.bump(LexContext::Key)?;
         p.enter()?;
         let mut entries = Vec::new();
         let mut keys = HashSet::new();
         let mut height = 0;
         while !p.at(&TokenKind::RBrace) {
             let (key, key_token) = parse_map_key(p)?;
-            p.expect(&TokenKind::Colon, LexContext::Value, "`:`")?;
+            p.expect_token(&TokenKind::Colon, LexContext::Value, "`:`")?;
             let value = self.parse_level(p, OR)?;
             if !keys.insert(key.clone()) {
                 return Err(error::duplicate_key(p, &key_token, &key));
@@ -381,7 +406,7 @@ impl<'s> ExprParser<'s> {
                 span: Some(join(key_token.span, value.span)),
             });
             if p.at(&TokenKind::Comma) {
-                p.bump(LexContext::Value)?;
+                p.bump(LexContext::Key)?;
             } else if !p.at(&TokenKind::RBrace) {
                 return Err(error::missing_separator(p, "`}`"));
             }
@@ -398,7 +423,7 @@ impl<'s> ExprParser<'s> {
         let open = p.bump(LexContext::Value)?;
         p.enter()?;
         let inner = self.parse_parenthesized_content(p)?;
-        let close = p.expect(&TokenKind::RParen, LexContext::Operator, "`)`")?;
+        let close = p.expect_token(&TokenKind::RParen, LexContext::Operator, "`)`")?;
         p.leave();
         parenthesized_node(p, &open, &close, inner)
     }
@@ -620,6 +645,7 @@ fn operands_call(
     let value = Expr::Call {
         function: function.to_owned(),
         args: vec![take_value(&mut left), take_value(&mut right)],
+        names: Vec::new(),
         span: Some(span),
     };
     rebuild(p, left, value, span, range, height)
@@ -657,7 +683,8 @@ fn spread_node(p: &Parser<'_>, operator: &Token, mut operand: Boxed) -> Result<B
 fn field_access(p: &mut Parser<'_>, mut record: Boxed) -> Result<Boxed, SyntaxError> {
     p.bump(LexContext::Value)?;
     let quoted = p.kind() == &TokenKind::Text && !p.current().space_before;
-    if (p.kind() != &TokenKind::Ident && !quoted) || p.current().space_before {
+    let index = p.kind() == &TokenKind::Int;
+    if (p.kind() != &TokenKind::Ident && !quoted && !index) || p.current().space_before {
         return Err(p.unexpected(&["field name after `.`", "quoted field name after `.`"]));
     }
     let field = if quoted { Some(text_key(p)?) } else { None };
@@ -681,12 +708,14 @@ fn call_node(
     name: &Token,
     close: &Token,
     args: Vec<Expr>,
+    names: Vec<String>,
     height: usize,
 ) -> Result<Boxed, SyntaxError> {
     let span = join(name.span, close.span);
     let value = Expr::Call {
         function: p.slice(name).to_owned(),
         args,
+        names,
         span: Some(span),
     };
     node(

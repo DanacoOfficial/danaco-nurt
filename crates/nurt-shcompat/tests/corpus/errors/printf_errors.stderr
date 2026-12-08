@@ -1,0 +1,4 @@
+printf: usage: printf [-v var] format [arguments]
+case.sh: line 3: printf: abc: invalid number
+case.sh: line 5: printf: `\': invalid format character
+case.sh: line 7: printf: `1x': not a valid identifier

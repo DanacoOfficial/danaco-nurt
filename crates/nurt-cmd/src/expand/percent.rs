@@ -6,7 +6,7 @@
 // Responsibility:   Percent expansion of a line: %%, %1, %*, %~f1, %x%, %x:a=b%, %x:~n,m%.
 // Dependencies:     env, expand, limits, modifiers, substring
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Percent expansion of a line.
@@ -83,11 +83,11 @@ fn expand_segment(segment: &str, context: &ExpansionContext<'_>) -> String {
     let chars: Vec<char> = segment.chars().collect();
     let mut out = String::with_capacity(segment.len());
     let mut index = 0;
-    while index < chars.len() {
-        if chars[index] == '%' {
+    while let Some(&current) = chars.get(index) {
+        if current == '%' {
             index = expand_at(&chars, index, context, &mut out);
         } else {
-            out.push(chars[index]);
+            out.push(current);
             index += 1;
         }
     }
@@ -151,7 +151,7 @@ fn expand_modified_argument(
     context: &ExpansionContext<'_>,
     out: &mut String,
 ) -> Option<usize> {
-    let rest: String = chars[index + 2..].iter().collect();
+    let rest: String = chars.get(index + 2..)?.iter().collect();
     let reference = parse_reference(&rest, &|c| c.is_ascii_digit())?;
     out.push_str(&apply_modifiers(
         argument(context, reference.target),
@@ -172,14 +172,21 @@ fn expand_variable(
     out: &mut String,
 ) -> usize {
     let batch = context.mode == ExpansionMode::Batch;
-    let Some(distance) = chars[index + 1..].iter().position(|c| *c == '%') else {
+    let Some(distance) = chars
+        .get(index + 1..)
+        .and_then(|rest| rest.iter().position(|c| *c == '%'))
+    else {
         if !batch {
             out.push('%');
         }
         return index + 1;
     };
     let close = index + 1 + distance;
-    let name: String = chars[index + 1..close].iter().collect();
+    let name: String = chars
+        .get(index + 1..close)
+        .unwrap_or_default()
+        .iter()
+        .collect();
     match resolve(&name, context) {
         Some(value) => {
             out.push_str(&value);

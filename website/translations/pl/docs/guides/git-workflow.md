@@ -8,10 +8,10 @@ commands: [git.status, git.diff, git.log, git.stage, git.commit, git.review, git
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/git-workflow.md -->
-<!-- Responsibility:   Documents git-workflow. -->
+<!-- Responsibility:   Guide: working with git repositories through the built-in git.* commands. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # przepływ pracy z git {#git-workflow}
@@ -44,7 +44,7 @@ git.commit "/srv/app" message: "fix: parser" paths: ["/srv/app/a.go"]
 
 ## Punkty kontrolne i cofnięcie {#checkpoints-and-undo}
 
-`git.checkpoint` przechowuje migawkę drzewa roboczego i indeksu poza gałęziami, a `action: restore` do niej wraca. Operacje zmieniające stan lokalny, takie jak commit, switch, merge, rebase, reset i stash, są rejestrowane w dzienniku; `undo` cofa rewizję lub scalenie, przesuwając gałąź z powrotem do jej poprzedniej wersji.
+`git.checkpoint` przechowuje migawkę drzewa roboczego i indeksu poza gałęziami, a `action: restore` do niej wraca. Operacje zmieniające stan lokalny, takie jak commit, switch, merge, rebase, reset i stash, są rejestrowane w koszu; `undo` cofa rewizję lub scalenie, przesuwając gałąź z powrotem do jej poprzedniej wersji.
 
 ```nurt
 git.checkpoint "/srv/app" action: create label: "before-refactoring"

@@ -1,0 +1,8 @@
+lt
+gt
+spaces
+numeric_not_string
+string_lt
+case.sh: line 7: [: =: unary operator expected
+rc=2
+quoted_ok

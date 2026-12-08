@@ -6,7 +6,7 @@
 // Responsibility:   Placing a resolved tree on the disk: tarballs, links, executables, scripts.
 // Dependencies:     flate2, tar, serde_json, crate::registry, crate::scripts, crate::tree
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Placing the tree on the disk.
@@ -123,7 +123,7 @@ pub fn unpack(data: &[u8], target: &Path) -> Result<(), String> {
             use std::os::unix::fs::PermissionsExt as _;
             let mode = entry.header().mode().unwrap_or(0o644);
             let mode = if mode & 0o111 != 0 { 0o755 } else { 0o644 };
-            let _ = std::fs::set_permissions(&destination, std::fs::Permissions::from_mode(mode));
+            std::fs::set_permissions(&destination, std::fs::Permissions::from_mode(mode)).ok();
         }
     }
     Ok(())
@@ -132,10 +132,12 @@ pub fn unpack(data: &[u8], target: &Path) -> Result<(), String> {
 fn remove_path(path: &Path) {
     match std::fs::symlink_metadata(path) {
         Ok(meta) if meta.file_type().is_symlink() || meta.is_file() => {
-            let _ = std::fs::remove_file(path).or_else(|_| std::fs::remove_dir(path));
+            std::fs::remove_file(path)
+                .or_else(|_| std::fs::remove_dir(path))
+                .ok();
         }
         Ok(_) => {
-            let _ = std::fs::remove_dir_all(path);
+            std::fs::remove_dir_all(path).ok();
         }
         Err(_) => {}
     }
@@ -155,7 +157,7 @@ fn relative_path(from: &Path, to: &Path) -> PathBuf {
     for _ in common..from.len() {
         out.push("..");
     }
-    for part in &to[common..] {
+    for part in to.iter().skip(common) {
         out.push(part.as_os_str());
     }
     out
@@ -187,7 +189,7 @@ fn shebang(file: &Path) -> Option<String> {
     let read = std::fs::File::open(file)
         .and_then(|mut file| file.read(&mut head))
         .ok()?;
-    let line = String::from_utf8_lossy(&head[..read]);
+    let line = String::from_utf8_lossy(head.get(..read).unwrap_or_default());
     let line = line.lines().next()?.strip_prefix("#!")?.trim().to_owned();
     let mut words = line.split_whitespace();
     let first = words.next()?;
@@ -215,7 +217,7 @@ pub fn link_bin(bin_dir: &Path, command: &str, package: &Path, file: &str) -> st
         remove_path(&link);
         if let Ok(meta) = std::fs::metadata(&target) {
             let mode = meta.permissions().mode() | 0o111;
-            let _ = std::fs::set_permissions(&target, std::fs::Permissions::from_mode(mode));
+            std::fs::set_permissions(&target, std::fs::Permissions::from_mode(mode)).ok();
         }
         std::os::unix::fs::symlink(relative, link)
     }
@@ -347,8 +349,10 @@ pub fn reify(
         if !placed.nodes.contains_key(location) {
             let directory = project.join(location);
             if directory.exists() || std::fs::symlink_metadata(&directory).is_ok() {
-                for (command, _) in package_bins(&directory, &options.actual.nodes[location]) {
-                    unlink_bin(&bin_dir_of(project, location), &command);
+                if let Some(actual) = options.actual.nodes.get(location) {
+                    for (command, _) in package_bins(&directory, actual) {
+                        unlink_bin(&bin_dir_of(project, location), &command);
+                    }
                 }
                 remove_path(&directory);
                 report.removed += 1;
@@ -461,12 +465,13 @@ pub fn reify(
     }
     let hidden = project.join("node_modules").join(".package-lock.json");
     if placed.nodes.is_empty() {
-        let _ = std::fs::remove_file(&hidden);
+        std::fs::remove_file(&hidden).ok();
     } else if let Ok(root) = crate::manifest::Manifest::read(project) {
-        let _ = std::fs::write(
+        std::fs::write(
             &hidden,
             crate::manifest::to_json(&placed.to_lock(&root), "  "),
-        );
+        )
+        .ok();
     }
     Ok((report, placed))
 }

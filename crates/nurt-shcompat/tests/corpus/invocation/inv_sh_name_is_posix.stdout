@@ -1,0 +1,17 @@
+sh
+nobash
+{a,b}
+3
+st=2
+
+Current option settings
+errexit         off
+noglob          off
+echo is a shell builtin
+st=1
+
+
+in
+sub
+0
+bye

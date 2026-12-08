@@ -6,7 +6,7 @@
 // Responsibility:   Front part of correction: from program text to a surface tree.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Front part of correction: from program text to a surface tree.
@@ -1073,8 +1073,7 @@ fn here_document_openers(statement: &str) -> Vec<(String, bool)> {
     let mut openers = Vec::new();
     let mut quote: Option<char> = None;
     let mut index = 0;
-    while index < chars.len() {
-        let current = chars[index];
+    while let Some(&current) = chars.get(index) {
         if let Some(open) = quote {
             if current == open {
                 quote = None;

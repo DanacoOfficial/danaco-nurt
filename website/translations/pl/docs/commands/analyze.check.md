@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/analyze.check.md -->
+<!-- Responsibility:   Documents analyze.check.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # analyze.check
 
@@ -44,6 +51,21 @@ programy, których szukano. Taki projekt nigdy nie dostaje wyniku
 
 Złożoność i duplikacja są obliczane na podstawie danych usługi kodu. Bez tej
 usługi obie kontrole mają stan `missing`.
+
+Katalog projektu to parametr wywołania `base`. Bez `base` jest to najbliższy
+przodek pierwszej ścieżki, który zawiera `pyproject.toml`, `Cargo.toml`,
+`package.json` albo `.git`; bieżący katalog procesu służy tylko wtedy, gdy nie
+podano żadnej ścieżki. Nieistniejąca ścieżka kończy się błędem `E_NOT_FOUND`;
+ścieżka spoza jakiegokolwiek projektu albo bezwzględna ścieżka spoza katalogu
+projektu kończy się błędem `E_INVALID_VALUE`, który wymienia ścieżkę i katalog.
+
+Każdy wpis `checks` w nagłówku mówi w polu `message`, co zrobiła kontrola:
+`checked 3 files` (z dopiskiem `, skipped 1`, gdy nie dało się zbadać części
+plików zakresu; pola `files` i `skipped` zawierają liczby) albo `tool
+unavailable: <powód>`, gdy narzędzie nie jest zainstalowane lub skonfigurowane.
+Wbudowana kontrola, która nie zbadała żadnego pliku, ma stan `skipped` i
+komunikat `no files in scope`, więc werdykt to `incomplete`, a nie `passed`.
+Polecenie tylko czyta projekt i nigdy nie zgłasza `nothing_matched`.
 
 Werdykt ma trzy stany w polu `status` nagłówka `analysis`:
 
@@ -168,3 +190,7 @@ analyze.check checks: [complexity] complexity_max: 10
 ## Powiązane {#related}
 
 `analyze.show`, `analyze.format`, `analyze.tools`, `project.check`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

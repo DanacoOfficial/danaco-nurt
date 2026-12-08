@@ -6,7 +6,7 @@
 // Responsibility:   The commands title, color, cls and pause.
 // Dependencies:     interp, os
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `title`, `color`, `cls` and `pause`.
@@ -73,17 +73,17 @@ pub(crate) fn color(interpreter: &mut Interpreter, invocation: &Invocation<'_>) 
 /// The `cls` command.
 pub(crate) fn cls(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -> Flow {
     if !invocation.io.is_native(1) || !os::clear_console() {
-        let _ = invocation.io.write_text(1, "\u{c}");
+        invocation.io.write_text(1, "\u{c}").ok();
     }
     interpreter.finish_keep()
 }
 
 /// The `pause` command.
 pub(crate) fn pause(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -> Flow {
-    let _ = invocation.io.write_text(1, PAUSE_PROMPT);
+    invocation.io.write_text(1, PAUSE_PROMPT).ok();
     let mut key = [0_u8; 1];
-    let _ = invocation.io.read_some(0, &mut key);
-    let _ = invocation.io.write_text(1, "\r\n");
+    invocation.io.read_some(0, &mut key).ok();
+    invocation.io.write_text(1, "\r\n").ok();
     interpreter.finish_keep()
 }
 

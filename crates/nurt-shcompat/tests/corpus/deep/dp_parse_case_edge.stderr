@@ -1,0 +1,2 @@
+case.sh: line 11: syntax error near unexpected token `)'
+case.sh: line 11: `case esac in esac) echo kw;; esac'

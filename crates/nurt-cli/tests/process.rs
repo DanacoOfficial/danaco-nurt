@@ -6,12 +6,13 @@
 // Responsibility:   Tests of the `nurt` executable as a process.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `nurt` executable as a process.
 
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
@@ -25,13 +26,22 @@ use std::process::{Command, Output, Stdio};
 
 use nurt_contracts::envelope::Response;
 
-const BIN: &str = env!("CARGO_BIN_EXE_nurt");
+/// Path of the binary under test. A nextest archive runs outside the build
+/// directory, so the path nextest sets at run time takes precedence over the
+/// compile-time path, which exists only in the build directory.
+fn bin() -> &'static str {
+    static PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| {
+        std::env::var("NEXTEST_BIN_EXE_nurt")
+            .unwrap_or_else(|_| env!("CARGO_BIN_EXE_nurt").to_owned())
+    })
+}
 
 /// Runs the executable with the state and configuration directories in a
 /// temporary directory and without the variables of the configuration.
 fn nurt(args: &[&str], stdin: &str) -> Output {
     let home = tempfile::tempdir().unwrap();
-    let mut command = Command::new(BIN);
+    let mut command = Command::new(bin());
     command
         .args(args)
         .env_clear()
@@ -144,7 +154,7 @@ fn check_with_the_front_end_accepts_a_valid_program() {
 fn check_accepts_arguments_whose_value_the_run_computes() {
     for program in [
         "sleep 500ms",
-        "journal.limits steps: 10 age: 5m",
+        "trash.limits steps: 10 age: 5m",
         "lines \"/srv/app.log\" |> parse /(?<level>[A-Z]+) (?<message>.*)/",
         "undo file: \"/srv/app/a.go\" since: ago(1h)",
         "define rotate_logs(dir: path, keep: int = 7) {\n    find @dir |> skip @keep\n}\nrotate_logs(\"/srv\")",
@@ -228,7 +238,7 @@ fn running_reports_the_error_of_check_before_it_reads_anything() {
 
 /// `check` and a run report the same error of the binding, and `check`
 /// writes it as a document with the exit code 1.
-fn assert_rejected_before_running(program: &str, code: &str) {
+fn assert_rejected_before_running(program: &str, code: &str) -> bool {
     let (checked, check_code) = json_outcome(&["check", "--json", "-e", program], "");
     assert_eq!(check_code, Some(1), "{program}");
     assert_eq!(checked["error"]["code"], code, "{program}");
@@ -243,32 +253,51 @@ fn assert_rejected_before_running(program: &str, code: &str) {
         );
     }
     assert_eq!(error["at"], checked["error"]["at"], "{program}");
+    true
 }
 
 #[test]
 fn check_rejects_membership_of_a_field_that_cannot_hold() {
-    assert_rejected_before_running("find \"/tmp\" |> filter size in 1..5", "E_TYPE");
+    assert!(assert_rejected_before_running(
+        "find \"/tmp\" |> filter size in 1..5",
+        "E_TYPE"
+    ));
 }
 
 #[test]
 fn check_rejects_arithmetic_with_a_literal_of_another_type() {
-    assert_rejected_before_running("find \"/tmp\" |> filter size + \"abc\" > 1mb", "E_TYPE");
-    assert_rejected_before_running("find \"/tmp\" |> filter modified - 5 > 1h", "E_TYPE");
+    assert!(assert_rejected_before_running(
+        "find \"/tmp\" |> filter size + \"abc\" > 1mb",
+        "E_TYPE"
+    ));
+    assert!(assert_rejected_before_running(
+        "find \"/tmp\" |> filter modified - 5 > 1h",
+        "E_TYPE"
+    ));
 }
 
 #[test]
 fn check_rejects_an_argument_that_the_function_does_not_take() {
-    assert_rejected_before_running("find \"/tmp\" |> filter lower(size) == \"a\"", "E_TYPE");
-    assert_rejected_before_running(
+    assert!(assert_rejected_before_running(
+        "find \"/tmp\" |> filter lower(size) == \"a\"",
+        "E_TYPE"
+    ));
+    assert!(assert_rejected_before_running(
         "find \"/tmp\" |> filter modified > ago(\"abc\")",
         "E_INVALID_VALUE",
-    );
+    ));
 }
 
 #[test]
 fn check_rejects_a_literal_that_does_not_fit_a_list_a_map_bytes_or_a_range() {
-    assert_rejected_before_running("find \"/tmp\" |> filter flags > 5", "E_TYPE");
-    assert_rejected_before_running("find \"/tmp\" |> filter raw_name > \"abc\"", "E_TYPE");
+    assert!(assert_rejected_before_running(
+        "find \"/tmp\" |> filter flags > 5",
+        "E_TYPE"
+    ));
+    assert!(assert_rejected_before_running(
+        "find \"/tmp\" |> filter raw_name > \"abc\"",
+        "E_TYPE"
+    ));
 }
 
 #[test]
@@ -410,7 +439,7 @@ fn doctor_lists_the_features_of_the_linked_components() {
         ("lsp", cfg!(feature = "lsp")),
         ("migrate", cfg!(feature = "migrate")),
         ("service", cfg!(feature = "service")),
-        ("journal", cfg!(feature = "journal")),
+        ("trash", cfg!(feature = "trash")),
     ] {
         assert_eq!(row.contains(feature), linked, "{feature}: {row}");
     }
@@ -568,7 +597,7 @@ fn session_from_a_pipe_resolves_relative_paths_against_the_current_directory() {
 /// Command of the executable with the state and configuration directories
 /// in `home` and without the variables of the configuration.
 fn command(args: &[&str], home: &std::path::Path) -> Command {
-    let mut command = Command::new(BIN);
+    let mut command = Command::new(bin());
     command
         .args(args)
         .env_clear()
@@ -903,7 +932,7 @@ impl PrivateJournal {
     /// A new unique name; `roots` are the directories the test works in.
     fn new(roots: &[&std::path::Path]) -> Self {
         let name = format!(
-            ".nurt-journal-test-{}-{}",
+            ".nurt.test-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -926,11 +955,11 @@ impl Drop for PrivateJournal {
     fn drop(&mut self) {
         for root in &self.roots {
             for ancestor in root.ancestors() {
-                let _ = std::fs::remove_dir_all(ancestor.join(&self.name));
+                std::fs::remove_dir_all(ancestor.join(&self.name)).ok();
             }
         }
         if let Some(user_home) = std::env::var_os("HOME") {
-            let _ = std::fs::remove_dir_all(std::path::Path::new(&user_home).join(&self.name));
+            std::fs::remove_dir_all(std::path::Path::new(&user_home).join(&self.name)).ok();
         }
     }
 }

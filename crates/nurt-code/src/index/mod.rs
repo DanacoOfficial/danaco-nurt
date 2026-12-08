@@ -6,7 +6,7 @@
 // Responsibility:   Symbol index of a directory tree.
 // Dependencies:     nurt_contracts, serde, sha2, walk
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Symbol index of a directory tree.
@@ -382,7 +382,7 @@ pub fn index_tree(
     let mut stats = index.refresh(ctx, registry, &listing.files, &options)?;
     stats.truncated = listing.truncated;
     if stats.parsed > 0 || stats.removed > 0 {
-        let _ = index.save(ctx, registry);
+        index.save(ctx, registry).ok();
     }
     Ok((index, stats))
 }

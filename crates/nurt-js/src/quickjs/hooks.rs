@@ -6,7 +6,7 @@
 // Responsibility:   C callbacks of the engine: interruption, promise tracking and module loading.
 // Dependencies:     std, rquickjs (qjs), crate, crate::quickjs::scope, crate::quickjs::state
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! C callbacks that connect the engine to the hooks of the facade.
@@ -73,7 +73,7 @@ pub(crate) unsafe extern "C" fn rejection_callback(
     };
     if let Some(hook) = slot.as_mut() {
         let dyn_scope: &mut dyn Scope = &mut scope;
-        let _ = catch_unwind(AssertUnwindSafe(|| hook(dyn_scope, &event)));
+        catch_unwind(AssertUnwindSafe(|| hook(dyn_scope, &event))).ok();
     }
 }
 
@@ -107,9 +107,10 @@ pub(crate) unsafe extern "C" fn promise_hook_callback(
     };
     if let Some(hook) = slot.as_mut() {
         let dyn_scope: &mut dyn Scope = &mut scope;
-        let _ = catch_unwind(AssertUnwindSafe(|| {
+        catch_unwind(AssertUnwindSafe(|| {
             hook(dyn_scope, event, promise_handle, parent_handle)
-        }));
+        }))
+        .ok();
     }
 }
 
@@ -124,7 +125,7 @@ fn read_attributes(scope: &QjsScope, attributes: JSValue) -> ImportAttributes {
         }
         let mut table: *mut JSPropertyEnum = std::ptr::null_mut();
         let mut count: u32 = 0;
-        let flags = (JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY) as c_int;
+        let flags = num_traits::AsPrimitive::<c_int>::as_(JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY);
         if JS_GetOwnPropertyNames(scope.ctx, &mut table, &mut count, attributes, flags) < 0 {
             scope.clear_exception();
             return result;

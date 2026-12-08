@@ -8,10 +8,10 @@ commands: [vm.list, vm.power, vm.checkpoint, vm.create, vm.modify, vm.remove]
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/hyperv.md -->
-<!-- Responsibility:   Documents hyperv. -->
+<!-- Responsibility:   Guide: administering Hyper-V without the PowerShell module: machines, power state, checkpoints, disks, memory and processors. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # hyperv
@@ -24,7 +24,7 @@ The objects that `vm.list` returns are `cim_object` records: `class` is the CIM 
 
 ## Naming a machine
 
-Every command takes a machine as `name`: the name that the user gave or the GUID. A name that several machines have ends with `E_INVALID_VALUE`; the error lists their GUIDs, and the GUID names exactly one machine. The targets that the journal records use the GUID, so an `undo` reaches the same machine after a rename.
+Every command takes a machine as `name`: the name that the user gave or the GUID. A name that several machines have ends with `E_INVALID_VALUE`; the error lists their GUIDs, and the GUID names exactly one machine. The targets that the trash records use the GUID, so an `undo` reaches the same machine after a rename.
 
 ## From PowerShell to Nurt
 

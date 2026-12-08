@@ -6,7 +6,7 @@
 // Responsibility:   Check in the plan step that the directories of the changed entries can be written.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Check in the plan step that the directories of the changed entries can be
@@ -27,7 +27,8 @@ use serde_json::Value as Json;
 /// # Errors
 ///
 /// Fails with `E_PERMISSION` and the problem `parent_not_writable`, listing
-/// every directory that cannot be written.
+/// every directory that cannot be written; a directory on a read-only volume
+/// says so.
 pub fn ensure_parents_writable<'a>(
     fs: &dyn Fs,
     paths: impl IntoIterator<Item = &'a AbsPath>,
@@ -42,7 +43,13 @@ pub fn ensure_parents_writable<'a>(
             .entry(dir.clone())
             .or_insert_with(|| fs.can_write_dir(&dir).unwrap_or(true));
         if !writable {
-            blocked.push(format!("the directory `{dir}` of `{path}` is not writable"));
+            blocked.push(if fs.volume(&dir).is_ok_and(|volume| volume.read_only) {
+                format!(
+                    "the directory `{dir}` of `{path}` is on a read-only volume, so nothing can be changed there"
+                )
+            } else {
+                format!("the directory `{dir}` of `{path}` is not writable")
+            });
         }
     }
     match blocked.as_slice() {

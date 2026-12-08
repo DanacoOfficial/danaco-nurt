@@ -6,14 +6,14 @@
 // Responsibility:   Sessions of callers.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sessions of callers.
 //!
 //! A session groups the calls of one caller: an interactive shell, a
 //! protocol connection, a tool-calling integration or a scheduled task
-//! (`schedule:nightly`). The identifier is recorded in the journal, scopes
+//! (`schedule:nightly`). The identifier is recorded in the log, scopes
 //! the correction candidates of the caller and carries settings made for the
 //! session, which expire after `session.ttl` without calls.
 

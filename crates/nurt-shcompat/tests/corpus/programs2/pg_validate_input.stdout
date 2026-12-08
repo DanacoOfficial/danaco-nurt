@@ -1,0 +1,7 @@
+'42' int
+'-7' int
+'3.14' float
+'abc' other
+'' empty
+'12 3' other
+'0x1f' other

@@ -1,0 +1,462 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-shcompat::tests::conformance
+// Responsibility:   Runs the conformance corpus: scripts with the output that real bash and dash produced.
+// Dependencies:     examples/shell, tests/corpus, tools/shcompat/conformance.py
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
+//! Runs the conformance corpus of the interpreter.
+//!
+//! The directory `tests/corpus/<module>/` holds, for every case, the script
+//! (`<name>.sh`), the options of the run (`<name>.opts`, optional), the standard
+//! input (`<name>.stdin`, optional) and the result of the reference shell: the
+//! standard output (`.stdout`), the normalised standard error (`.stderr`) and the
+//! exit status (`.status`). The tool `tools/shcompat/conformance.py` writes the
+//! files from real bash 5 and dash, so this test needs neither of them.
+//!
+//! Cases listed in `tests/corpus/KNOWN.txt` (one `module/name: reason` per
+//! line) are differences that cannot be reproduced; they are skipped.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code"
+)]
+#![cfg(unix)]
+
+use std::collections::BTreeSet;
+use std::io::{Read, Write};
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+/// Longest time a single case may run.
+const CASE_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// Result of one run of a script.
+struct Outcome {
+    stdout: String,
+    stderr: String,
+    status: i32,
+}
+
+/// Path of the compiled example program `shell`.
+fn shell_path() -> PathBuf {
+    let mut path = std::env::current_exe().unwrap();
+    path.pop();
+    if path.ends_with("deps") {
+        path.pop();
+    }
+    path.join("examples").join("shell")
+}
+
+/// Directory of the corpus.
+fn corpus_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("corpus")
+}
+
+/// Reads the options file of a case into a list of key and value pairs.
+fn read_options(path: &Path) -> Vec<(String, String)> {
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    text.lines()
+        .filter_map(|line| {
+            line.split_once('=')
+                .map(|(key, value)| (key.to_owned(), value.to_owned()))
+        })
+        .collect()
+}
+
+/// Finds the value of an option.
+fn option<'a>(options: &'a [(String, String)], key: &str) -> Option<&'a str> {
+    options
+        .iter()
+        .find(|(name, _)| name == key)
+        .map(|(_, value)| value.as_str())
+}
+
+/// Replaces the temporary directory in the output with a fixed placeholder.
+fn normalize(bytes: &[u8], directory: &Path) -> String {
+    let mut text = String::from_utf8_lossy(bytes).into_owned();
+    let mut names = vec![directory.to_string_lossy().into_owned()];
+    if let Ok(real) = std::fs::canonicalize(directory) {
+        names.push(real.to_string_lossy().into_owned());
+    }
+    for name in names {
+        text = text.replace(&name, "/TMP");
+    }
+    text
+}
+
+/// Runs one case with the example shell in a fresh directory.
+fn run_case(script_path: &Path) -> Outcome {
+    let stem = script_path.with_extension("");
+    let options = read_options(&stem.with_extension("opts"));
+    let dialect = option(&options, "dialect").unwrap_or("bash");
+    let script = std::fs::read_to_string(script_path).unwrap();
+    let mut input = std::fs::read(stem.with_extension("stdin")).unwrap_or_default();
+    let arguments: Vec<&str> = option(&options, "args")
+        .map(|text| text.split(',').filter(|part| !part.is_empty()).collect())
+        .unwrap_or_default();
+    let flags: Vec<&str> = option(&options, "flags")
+        .map(|text| text.split(',').filter(|part| !part.is_empty()).collect())
+        .unwrap_or_default();
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::write(directory.path().join("case.sh"), &script).unwrap();
+    let mut path_value = "/usr/local/bin:/usr/bin:/bin".to_owned();
+    if option(&options, "sut").is_some() {
+        // The case starts shells by name; here `bash`, `sh` and `rbash` are the
+        // interpreter under test.
+        let bin = directory.path().join("bin");
+        std::fs::create_dir(&bin).unwrap();
+        for name in ["bash", "rbash", "sh"] {
+            // The example program picks its shell from the name of the link.
+            std::os::unix::fs::symlink(shell_path(), bin.join(name)).unwrap();
+        }
+        path_value = format!("{}:{path_value}", bin.display());
+    }
+    let mut command = Command::new(shell_path());
+    command.arg(dialect).args(&flags);
+    match option(&options, "mode") {
+        Some("c") => {
+            command.arg("-c").arg(&script).arg("shell");
+        }
+        Some("stdin") => {
+            // The script comes on the standard input, before the text of the case.
+            command.arg("-s");
+            let mut bytes = script.clone().into_bytes();
+            bytes.extend(&input);
+            input = bytes;
+        }
+        _ => {
+            command.arg("case.sh");
+        }
+    }
+    command
+        .args(&arguments)
+        .current_dir(directory.path())
+        .env_clear()
+        .env("PATH", &path_value)
+        .env("HOME", directory.path())
+        .env("LC_ALL", "C")
+        .env("TMPDIR", directory.path())
+        .env("INPUTRC", "/dev/null")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .process_group(0);
+    let mut child = command.spawn().unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let writer = std::thread::spawn(move || {
+        stdin.write_all(&input).ok();
+    });
+    let mut out_pipe = child.stdout.take().unwrap();
+    let mut err_pipe = child.stderr.take().unwrap();
+    let out_reader = std::thread::spawn(move || {
+        let mut buffer = Vec::new();
+        out_pipe.read_to_end(&mut buffer).ok();
+        buffer
+    });
+    let err_reader = std::thread::spawn(move || {
+        let mut buffer = Vec::new();
+        err_pipe.read_to_end(&mut buffer).ok();
+        buffer
+    });
+    let started = Instant::now();
+    let mut timed_out = false;
+    let status = loop {
+        match child.try_wait().unwrap() {
+            Some(status) => break status,
+            None if started.elapsed() > CASE_TIMEOUT => {
+                timed_out = true;
+                child.kill().ok();
+                break child.wait().unwrap();
+            }
+            None => std::thread::sleep(Duration::from_millis(2)),
+        }
+    };
+    writer.join().ok();
+    let stdout = out_reader.join().unwrap();
+    let stderr = err_reader.join().unwrap();
+    let code = if timed_out {
+        124
+    } else {
+        use std::os::unix::process::ExitStatusExt;
+        status
+            .code()
+            .unwrap_or_else(|| 128 + status.signal().unwrap_or(0))
+    };
+    Outcome {
+        stdout: normalize(&stdout, directory.path()),
+        stderr: normalize(&stderr, directory.path()),
+        status: code,
+    }
+}
+
+/// Names of the cases that are known to differ, as `module/name`.
+fn known_differences() -> BTreeSet<String> {
+    let text = std::fs::read_to_string(corpus_dir().join("KNOWN.txt")).unwrap_or_default();
+    text.lines()
+        .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
+        .filter_map(|line| line.split(':').next())
+        .map(|name| name.trim().to_owned())
+        .collect()
+}
+
+/// Runs every case of a module and returns the list of differing cases as the error.
+fn run_module(module: &str) -> Result<(), String> {
+    let directory = corpus_dir().join(module);
+    let known = known_differences();
+    let mut scripts: Vec<PathBuf> = std::fs::read_dir(&directory)
+        .unwrap_or_else(|error| panic!("module {module}: {error}"))
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "sh"))
+        .collect();
+    scripts.sort();
+    assert!(!scripts.is_empty(), "module {module} has no cases");
+    let mut failures = Vec::new();
+    for script_path in &scripts {
+        let name = script_path
+            .file_stem()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        if known.contains(&format!("{module}/{name}")) {
+            continue;
+        }
+        let stem = script_path.with_extension("");
+        let options = read_options(&stem.with_extension("opts"));
+        let dialect = option(&options, "dialect").unwrap_or("bash");
+        let compare_stderr = match option(&options, "stderr") {
+            Some(choice) => choice == "check",
+            None => dialect == "bash",
+        };
+        let want_stdout = std::fs::read_to_string(stem.with_extension("stdout")).unwrap();
+        let want_stderr = std::fs::read_to_string(stem.with_extension("stderr")).unwrap();
+        let want_status: i32 = std::fs::read_to_string(stem.with_extension("status"))
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
+        let got = run_case(script_path);
+        let mut problems = Vec::new();
+        if got.stdout != want_stdout {
+            problems.push(format!(
+                "stdout\n  want: {want_stdout:?}\n  got:  {:?}",
+                got.stdout
+            ));
+        }
+        if got.status != want_status {
+            problems.push(format!("status want {want_status} got {}", got.status));
+        }
+        if compare_stderr && got.stderr != want_stderr {
+            problems.push(format!(
+                "stderr\n  want: {want_stderr:?}\n  got:  {:?}",
+                got.stderr
+            ));
+        }
+        if !problems.is_empty() {
+            failures.push(format!("{module}/{name}: {}", problems.join("\n  ")));
+        }
+    }
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{} of {} cases differ from the reference shell:\n{}",
+            failures.len(),
+            scripts.len(),
+            failures.join("\n")
+        ))
+    }
+}
+
+/// Every directory of the corpus must be run by a test of this file.
+#[test]
+fn every_module_directory_has_a_test() {
+    let mut found = BTreeSet::new();
+    for entry in std::fs::read_dir(corpus_dir())
+        .unwrap()
+        .filter_map(Result::ok)
+    {
+        if entry.path().is_dir() {
+            found.insert(entry.file_name().to_string_lossy().into_owned());
+        }
+    }
+    let covered: BTreeSet<String> = MODULES.iter().map(|name| (*name).to_owned()).collect();
+    assert_eq!(found, covered);
+}
+
+/// Names of the modules of the corpus.
+const MODULES: &[&str] = &[
+    "errors",
+    "expansion",
+    "arrays",
+    "arithmetic",
+    "redirects",
+    "functions",
+    "control",
+    "posix",
+    "edge",
+    "programs",
+    "strict",
+    "realworld",
+    "shscripts",
+    "features",
+    "cli",
+    "deep",
+    "signals",
+    "listing",
+    "programs2",
+    "restricted",
+    "complete",
+    "history",
+    "bind",
+    "invocation",
+    "help",
+    "prompt",
+];
+
+#[test]
+fn module_errors() {
+    assert_eq!(run_module("errors"), Ok(()));
+}
+
+#[test]
+fn module_expansion() {
+    assert_eq!(run_module("expansion"), Ok(()));
+}
+
+#[test]
+fn module_arrays() {
+    assert_eq!(run_module("arrays"), Ok(()));
+}
+
+#[test]
+fn module_arithmetic() {
+    assert_eq!(run_module("arithmetic"), Ok(()));
+}
+
+#[test]
+fn module_redirects() {
+    assert_eq!(run_module("redirects"), Ok(()));
+}
+
+#[test]
+fn module_functions() {
+    assert_eq!(run_module("functions"), Ok(()));
+}
+
+#[test]
+fn module_control() {
+    assert_eq!(run_module("control"), Ok(()));
+}
+
+#[test]
+fn module_posix() {
+    assert_eq!(run_module("posix"), Ok(()));
+}
+
+#[test]
+fn module_edge() {
+    assert_eq!(run_module("edge"), Ok(()));
+}
+
+#[test]
+fn module_programs() {
+    assert_eq!(run_module("programs"), Ok(()));
+}
+
+#[test]
+fn module_strict() {
+    assert_eq!(run_module("strict"), Ok(()));
+}
+
+#[test]
+fn module_realworld() {
+    assert_eq!(run_module("realworld"), Ok(()));
+}
+
+#[test]
+fn module_shscripts() {
+    assert_eq!(run_module("shscripts"), Ok(()));
+}
+
+#[test]
+fn module_features() {
+    assert_eq!(run_module("features"), Ok(()));
+}
+
+#[test]
+fn module_cli() {
+    assert_eq!(run_module("cli"), Ok(()));
+}
+
+#[test]
+fn module_deep() {
+    assert_eq!(run_module("deep"), Ok(()));
+}
+
+#[test]
+fn module_signals() {
+    assert_eq!(run_module("signals"), Ok(()));
+}
+
+#[test]
+fn module_listing() {
+    assert_eq!(run_module("listing"), Ok(()));
+}
+
+#[test]
+fn module_programs2() {
+    assert_eq!(run_module("programs2"), Ok(()));
+}
+
+#[test]
+fn module_restricted() {
+    assert_eq!(run_module("restricted"), Ok(()));
+}
+
+#[test]
+fn module_complete() {
+    assert_eq!(run_module("complete"), Ok(()));
+}
+
+#[test]
+fn module_history() {
+    assert_eq!(run_module("history"), Ok(()));
+}
+
+#[test]
+fn module_bind() {
+    assert_eq!(run_module("bind"), Ok(()));
+}
+
+#[test]
+fn module_invocation() {
+    assert_eq!(run_module("invocation"), Ok(()));
+}
+
+#[test]
+fn module_help() {
+    assert_eq!(run_module("help"), Ok(()));
+}
+
+#[test]
+fn module_prompt() {
+    assert_eq!(run_module("prompt"), Ok(()));
+}
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

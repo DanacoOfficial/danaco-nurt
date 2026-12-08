@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/git.diff.md -->
+<!-- Responsibility:   Documents git.diff.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.diff
 
@@ -69,6 +76,18 @@ szesnastkowych SHA-256 wierszy fragmentu, wraz z ich przedrostkami, połączonyc
 znakami nowego wiersza. `git.stage hunks:` i `git.restore hunks:` przyjmują
 identyfikator w postaci `path#number`, `path#number:fingerprint` albo z
 wierszami `path#number@2-4,7`; odcisk, który już nie pasuje, jest odrzucany.
+
+### Widok tekstowy i Markdown {#text-and-markdown-view}
+
+Widok tekstowy i widok Markdown zapisują fragmenty jako różnicę w formacie
+unified, którą czytają `git apply` i `patch`: dla każdego pliku wiersze
+`--- a/path` i `+++ b/path` (`/dev/null` dla pliku dodanego albo usuniętego),
+potem `@@ -old +new @@ section` i wiersze każdego fragmentu. Plik binarny to
+wiersz `Binary files a/path and b/path differ`; zmiana trybu to wiersze
+`old mode` i `new mode`. Ścieżki pod katalogiem bazowym wywołania są
+względne. Identyfikator i odcisk fragmentu nie są zapisywane; rekordy ze
+wszystkimi polami dają szczegółowość `detailed`, parametr `fields` i widok
+JSON. W Markdown różnica jest blokiem oznaczonym jako `diff`.
 
 ## Parametry {#parameters}
 
@@ -157,3 +176,7 @@ OK git.diff · matched 120 · shown 50 · more: next
 ## Powiązane {#related}
 
 `git.status`, `git.stage`, `git.show`, `git.review`, `git.checkpoint`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

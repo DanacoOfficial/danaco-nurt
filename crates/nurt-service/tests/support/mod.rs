@@ -6,7 +6,7 @@
 // Responsibility:   Test doubles for the service host: a virtual clock, mock modules and an independent client that applies the liveness rule of the journal.
 // Dependencies:     nurt_contracts, serde_json, tempfile
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test doubles for the service host: a virtual clock, mock modules and an
@@ -114,7 +114,7 @@ impl Running {
 
 impl Drop for Running {
     fn drop(&mut self) {
-        let _ = self.shutdown();
+        self.shutdown().ok();
     }
 }
 
@@ -125,7 +125,7 @@ pub(crate) fn next_event(client: ControlClient) -> (ControlClient, String, Value
     thread::spawn(move || {
         let mut client = client;
         let event = client.next_event();
-        let _ = sender.send((client, event));
+        sender.send((client, event)).ok();
     });
     let (client, event) = receiver
         .recv_timeout(PATIENCE)

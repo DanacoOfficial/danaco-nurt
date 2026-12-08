@@ -1,0 +1,4 @@
+case.sh: line 1: compgen: warning: -F option may not work as you expect
+case.sh: line 1: completion: function `nofunc' not found
+case.sh: line 3: compgen: warning: -F option may not work as you expect
+case.sh: line 3: completion: function `nofunc' not found

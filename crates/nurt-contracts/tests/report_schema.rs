@@ -6,7 +6,7 @@
 // Responsibility:   Schemas of the effect report.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Schemas of the effect report.
@@ -56,7 +56,7 @@ const UNDO_WINDOW_FIELDS: &[&str] = &[
     "time_left",
     "after_ops",
     "after_seconds",
-    "journal_state",
+    "log_state",
     "entry_state",
     "available",
     "undone",
@@ -263,7 +263,7 @@ fn every_error_code_is_listed_in_the_published_schema() {
         missing.is_empty() && unknown.is_empty(),
         "error codes missing from the report schema: {missing:?}; listed but not defined: {unknown:?}"
     );
-    assert!(listed.contains("E_JOURNAL_PARTIAL"));
+    assert!(listed.contains("E_LOG_PARTIAL"));
 }
 
 #[test]

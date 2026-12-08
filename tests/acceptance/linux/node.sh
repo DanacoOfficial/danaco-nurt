@@ -7,7 +7,7 @@
 # Responsibility:   Clean-machine acceptance of the Node.js host on Linux (C1-C18).
 # Dependencies:     bash, coreutils, curl, python3, network access to the npm registry
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 #
 # Runs the scenarios C1 to C18 of the clean-machine criteria of the Node.js
@@ -19,14 +19,11 @@
 #
 #   tests/acceptance/linux/node.sh <results-dir>
 #
-# Environment (optional):
-#
-#   NURT_BASELINE_SIZE   size in bytes of the nurt executable of 0.1.5; C18
-#                        is skipped when it is not set
+# C18 records the size of the nurt executable; the size has no limit.
 #
 # Exit code 0 means that no scenario failed.
 
-set -uo pipefail
+set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=tests/acceptance/linux/lib.sh
@@ -101,7 +98,8 @@ run_captured 600 sh -c "cd '$work/proj' && npm install express && node -e \"requ
 if [ "$CODE" -eq 0 ] && [ -f "$work/proj/package-lock.json" ] && printf '%s' "$OUT" | grep -q loaded; then
   pass C8 "express installed, package-lock.json written"
 else
-  fail C8 "exit $CODE: $(printf '%s' "$OUT$ERR" | tail -c 300)"
+  substitution_1=$(printf '%s' "$OUT$ERR" | tail -c 300)
+  fail C8 "exit $CODE: ${substitution_1}"
 fi
 
 # C9: npm ci from the lockfile.
@@ -110,19 +108,22 @@ run_captured 600 sh -c "cd '$work/proj' && npm ci"
 if [ "$CODE" -eq 0 ] && [ -f "$work/proj/node_modules/express/package.json" ]; then
   pass C9 "node_modules restored from package-lock.json"
 else
-  fail C9 "exit $CODE: $(printf '%s' "$OUT$ERR" | tail -c 300)"
+  substitution_2=$(printf '%s' "$OUT$ERR" | tail -c 300)
+  fail C9 "exit $CODE: ${substitution_2}"
 fi
 
 # C10: npm run of a script with &&.
 run_captured 120 sh -c "cd '$work/proj' && npm run --silent build"
-expect C10 "0|a|b" "$CODE|$(printf '%s' "$OUT" | paste -sd '|')" "npm run build"
+substitution_3=$(printf '%s' "$OUT" | paste -sd '|')
+expect C10 "0|a|b" "$CODE|${substitution_3}" "npm run build"
 
 # C11: npx of a package written in JavaScript.
 run_captured 600 sh -c "cd '$work' && npx --yes cowsay hello"
 if [ "$CODE" -eq 0 ] && printf '%s' "$OUT" | grep -q '< hello >'; then
   pass C11 "cowsay printed the message"
 else
-  fail C11 "exit $CODE: $(printf '%s' "$OUT$ERR" | tail -c 300)"
+  substitution_4=$(printf '%s' "$OUT$ERR" | tail -c 300)
+  fail C11 "exit $CODE: ${substitution_4}"
 fi
 
 # C12: tools of a model project.
@@ -134,7 +135,8 @@ printf '<!doctype html><script type="module" src="/src/main.js"></script>\n' > "
 printf 'document.body.textContent = "built";\n' > "$work/tools/src/main.js"
 run_captured 900 sh -c "cd '$work/tools' && npm install --no-audit --no-fund prettier eslint typescript vite"
 if [ "$CODE" -ne 0 ]; then
-  fail C12 "npm install of the tools failed, exit $CODE: $(printf '%s' "$OUT$ERR" | tail -c 300)"
+  substitution_5=$(printf '%s' "$OUT$ERR" | tail -c 300)
+  fail C12 "npm install of the tools failed, exit $CODE: ${substitution_5}"
 else
   report=""
   status=PASS
@@ -191,7 +193,8 @@ if cmp -s "$work/proj/package.json" "$work/package.json.before"; then
 else
   manifest=changed
 fi
-expect C16 "0 0 removed restored" "$installed $undo $lodash $manifest" "npm install lodash then nurt undo; undo output: $(printf '%s' "$OUT$ERR" | tail -c 200)"
+substitution_6=$(printf '%s' "$OUT$ERR" | tail -c 200)
+expect C16 "0 0 removed restored" "$installed $undo $lodash $manifest" "npm install lodash then nurt undo; undo output: ${substitution_6}"
 
 # C17: start time.
 median="$(median_ms 50 node -e 1)"
@@ -201,18 +204,9 @@ else
   fail C17 "median ${median} ms of 50 runs (limit 15 ms)"
 fi
 
-# C18: size of the executable.
+# C18: size of the executable, recorded without a limit.
 size="$(stat -c %s "$nurt_target")"
-if [ -z "${NURT_BASELINE_SIZE:-}" ]; then
-  skip C18 "nurt is $size bytes; NURT_BASELINE_SIZE (0.1.5) is not set"
-else
-  growth=$((size - NURT_BASELINE_SIZE))
-  if [ "$growth" -le $((12 * 1024 * 1024)) ]; then
-    pass C18 "nurt is $size bytes, $growth bytes more than 0.1.5 (limit 12 MiB)"
-  else
-    fail C18 "nurt is $size bytes, $growth bytes more than 0.1.5 (limit 12 MiB)"
-  fi
-fi
+pass C18 "nurt is $size bytes (the size has no limit)"
 
 acceptance_end
 

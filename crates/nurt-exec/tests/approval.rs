@@ -6,7 +6,7 @@
 // Responsibility:   Approval of changes that reach the thresholds of a large change.
 // Dependencies:     nurt_contracts, nurt_exec, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Approval of changes that reach the thresholds of a large change.
@@ -60,7 +60,12 @@ fn new_files(world: &World, count: usize) -> Vec<String> {
 fn records(files: &[String], size: i64) -> Vec<Record> {
     files
         .iter()
-        .map(|file| entry(file, size).with("before", Value::Int(ORIGINAL.len() as i64)))
+        .map(|file| {
+            entry(file, size).with(
+                "before",
+                Value::Int(num_traits::AsPrimitive::<i64>::as_(ORIGINAL.len())),
+            )
+        })
         .collect()
 }
 

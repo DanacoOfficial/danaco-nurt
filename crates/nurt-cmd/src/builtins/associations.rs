@@ -6,7 +6,7 @@
 // Responsibility:   The commands assoc and ftype in their read-only form.
 // Dependencies:     interp, os
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `assoc` and `ftype`, which read the file associations of the
@@ -112,7 +112,7 @@ fn conclude(interpreter: &mut Interpreter, invocation: &Invocation<'_>, answer: 
     match answer {
         Answer::Lines(lines) => {
             for line in lines {
-                let _ = invocation.io.write_line(1, &line);
+                invocation.io.write_line(1, &line).ok();
             }
             interpreter.finish(0)
         }

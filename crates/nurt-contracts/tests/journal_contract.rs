@@ -6,7 +6,7 @@
 // Responsibility:   Checks of the journal and file system contracts.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks of the journal and file system contracts: object safety and thread
@@ -31,20 +31,23 @@ use nurt_contracts::journal::{
 use nurt_contracts::report::Irreversible;
 use serde_json::json;
 
-fn assert_send_sync<T: ?Sized + Send + Sync>() {}
+fn assert_send_sync<T: ?Sized + Send + Sync>() -> bool {
+    let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
+    true
+}
 
 #[test]
 fn interfaces_are_object_safe_send_and_sync() {
-    assert_send_sync::<dyn JournalStore>();
-    assert_send_sync::<dyn MutationTx>();
-    assert_send_sync::<dyn Admission>();
-    assert_send_sync::<dyn Fs>();
-    assert_send_sync::<dyn FsWrite>();
-    assert_send_sync::<dyn Provider>();
-    assert_send_sync::<dyn ProviderWrite>();
-    assert_send_sync::<dyn ReadHandle>();
-    assert_send_sync::<dyn WriteHandle>();
-    assert_send_sync::<dyn FileLock>();
+    assert!(assert_send_sync::<dyn JournalStore>());
+    assert!(assert_send_sync::<dyn MutationTx>());
+    assert!(assert_send_sync::<dyn Admission>());
+    assert!(assert_send_sync::<dyn Fs>());
+    assert!(assert_send_sync::<dyn FsWrite>());
+    assert!(assert_send_sync::<dyn Provider>());
+    assert!(assert_send_sync::<dyn ProviderWrite>());
+    assert!(assert_send_sync::<dyn ReadHandle>());
+    assert!(assert_send_sync::<dyn WriteHandle>());
+    assert!(assert_send_sync::<dyn FileLock>());
 }
 
 #[test]
@@ -399,7 +402,7 @@ fn inactive_volumes_map_to_irreversible_reasons() {
     );
     assert_eq!(
         InactiveReason::ServiceDown.irreversible(),
-        Irreversible::JournalInactive
+        Irreversible::TrashInactive
     );
 }
 

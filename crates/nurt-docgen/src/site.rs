@@ -6,7 +6,7 @@
 // Responsibility:   Static documentation site.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Static documentation site.
@@ -108,7 +108,7 @@ pub fn relative_path(from_dir: &str, to: &str) -> String {
         .take_while(|(a, b)| a == b)
         .count();
     let mut parts: Vec<&str> = vec![".."; from.len() - common];
-    parts.extend(&target[common..]);
+    parts.extend(target.iter().skip(common));
     parts.join("/")
 }
 
@@ -118,10 +118,10 @@ fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut at = 0;
-    while at < bytes.len() {
+    while let Some(&byte) = bytes.get(at) {
         let escaped = bytes
             .get(at + 1..at + 3)
-            .filter(|pair| bytes[at] == b'%' && pair.iter().all(u8::is_ascii_hexdigit))
+            .filter(|pair| byte == b'%' && pair.iter().all(u8::is_ascii_hexdigit))
             .and_then(|pair| std::str::from_utf8(pair).ok())
             .and_then(|pair| u8::from_str_radix(pair, 16).ok());
         match escaped {
@@ -130,7 +130,7 @@ fn percent_decode(text: &str) -> String {
                 at += 3;
             }
             None => {
-                out.push(bytes[at]);
+                out.push(byte);
                 at += 1;
             }
         }
@@ -347,7 +347,7 @@ fn cheatsheet_pages(layout: &Layout) -> Result<Vec<SourcePage>> {
 fn spec_pages(layout: &Layout) -> Result<Vec<SourcePage>> {
     let mut pages = Vec::new();
     let mut index = String::from(
-        "# Specification\n\nThe specification describes the language, the syntax tree, the catalog, the report, the journal and the configuration.\n\n| Document | Title |\n|---|---|\n",
+        "# Specification\n\nThe specification describes the language, the syntax tree, the catalog, the report, the trash and the configuration.\n\n| Document | Title |\n|---|---|\n",
     );
     for path in list_files(&layout.spec(), "md")? {
         let stem = path

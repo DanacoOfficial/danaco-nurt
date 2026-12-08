@@ -1,0 +1,11 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ PS2='cont> '
+bash-5.3$ for i in 1 2; do
+cont> echo $i
+cont> done
+bash-5.3$ echo "a
+cont> b"
+bash-5.3$ echo x \
+cont> y
+bash-5.3$ exit

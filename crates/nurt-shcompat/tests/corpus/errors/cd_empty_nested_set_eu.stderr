@@ -1,0 +1,2 @@
+case.sh: line 2: undefined_var: unbound variable
+case.sh: line 2: cd: null directory

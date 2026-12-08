@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/verify.md -->
+<!-- Responsibility:   Documents verify.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # verify
 
@@ -29,7 +36,7 @@ skryptu, gdzie sprawdza wszystkie kroki bloku jako jedną transakcję.
 rekordami `effect` jako jego wejściem, i odczytuje całe jego wyjście. Gdy
 sprawdzenie się powiedzie, rekordy `effect` przechodzą dalej bez zmian. Gdy
 którykolwiek etap sprawdzenia zawiedzie, na przykład `assert` wewnątrz niego,
-zmiana jest wycofywana z dziennika, a program kończy się błędem
+zmiana jest wycofywana z kosza, a program kończy się błędem
 `E_ROLLED_BACK`, który zawiera błąd sprawdzenia; gdy wycofanie nie może
 przywrócić każdego pliku, błędem jest `E_ROLLBACK_FAILED` z listą plików, których
 dotyczy.
@@ -57,7 +64,7 @@ etapach, które odczytują rekordy skutku.
 ### Kilka kroków w jednej transakcji
 
 `verify`, które jest ostatnią instrukcją bloku `steps`, sprawdza wynik każdego
-poprzedzającego go kroku. Blok jest jednym wpisem dziennika, tak jak bez
+poprzedzającego go kroku. Blok jest jednym wpisem kosza, tak jak bez
 `verify`: kroki zmieniają dowolną liczbę plików dowolnymi poleceniami
 zmieniającymi (`edit`, `write`, `replace`, `insert`, `rename`, `remove`, `move`,
 `copy`, `code.rename` i innymi) i razem się utrzymują albo razem upadają.
@@ -81,7 +88,7 @@ Cały blok kończy się na jeden z trzech sposobów.
 
 | Wynik | Pliki | Rezultat |
 |---|---|---|
-| Sprawdzenie przechodzi | wszystkie kroki są zachowane | jeden rekord z liczbą kroków, plików i zmian, skrótem sprawdzenia i `op`, numerem jedynego wpisu dziennika; `undo <op>` cofa każdy plik bloku |
+| Sprawdzenie przechodzi | wszystkie kroki są zachowane | jeden rekord z liczbą kroków, plików i zmian, skrótem sprawdzenia i `op`, numerem jedynego wpisu kosza; `undo <op>` cofa każdy plik bloku |
 | Krok zawodzi | wykonane już kroki są wycofywane, reszta nie jest uruchamiana | `E_ROLLED_BACK`, którego `cause` jest błędem kroku, z `details.step` (numer kroku) i `details.command` |
 | Sprawdzenie zawodzi | każdy krok jest wycofywany | `E_ROLLED_BACK`, którego `cause` jest błędem sprawdzenia, z `details.diff` |
 
@@ -146,7 +153,7 @@ wcześniejszego, sprawdzenie jest wybierane dopiero na końcu uruchomienia.
 | Skutek | `read` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Nieudane sprawdzenie wycofuje poprzedzającą zmianę z dziennika. |
+| Warunki odwracalności | Nieudane sprawdzenie wycofuje poprzedzającą zmianę z kosza. |
 
 ## Przykłady {#examples}
 
@@ -212,3 +219,7 @@ verify allow_incomplete: true
 ## Powiązane {#related}
 
 `assert`, `project.check`, `undo`, `history`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

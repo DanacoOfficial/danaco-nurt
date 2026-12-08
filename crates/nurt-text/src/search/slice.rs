@@ -6,7 +6,7 @@
 // Responsibility:   Search of a byte slice held in memory.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Search of a byte slice held in memory.
@@ -87,7 +87,7 @@ impl<'s, 'h> HitSource<'s, 'h> {
             self.next_block(matches, false)?
         };
         let line = self.lines.line_at(self.haystack, start);
-        let end_line = line + count_lines(&self.haystack[start..end]);
+        let end_line = line + count_lines(self.haystack.get(start..end).unwrap_or_default());
         Some(Span {
             start,
             end,
@@ -273,7 +273,11 @@ where
             _ => haystack.len(),
         };
         if run
-            .emit(span, &current_raw[..admission.keep], bound)
+            .emit(
+                span,
+                current_raw.get(..admission.keep).unwrap_or_default(),
+                bound,
+            )
             .is_break()
             || admission.last
         {

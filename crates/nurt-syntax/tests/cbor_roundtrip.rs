@@ -6,7 +6,7 @@
 // Responsibility:   Round trips JSON ↔ CBOR ↔ tree of the golden trees and of generated trees.
 // Dependencies:     hash_support, nurt_contracts, proptest
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Round trips JSON ↔ CBOR ↔ tree of the golden trees and of generated trees.
@@ -237,13 +237,24 @@ fn surface_expr() -> BoxedStrategy<Expr> {
                         span
                     }
                 ),
-                (identifier(), prop::collection::vec(inner.clone(), 0..3), span()).prop_map(
-                    |(function, args, span)| Expr::Call {
-                        function,
-                        args,
-                        span
-                    }
-                ),
+                (
+                    identifier(),
+                    prop::collection::vec(inner.clone(), 0..3),
+                    prop::collection::vec(identifier(), 0..3),
+                    span()
+                )
+                    .prop_map(|(function, args, mut names, span)| {
+                        // The names of the last arguments are distinct.
+                        names.sort();
+                        names.dedup();
+                        names.truncate(args.len());
+                        Expr::Call {
+                            function,
+                            args,
+                            names,
+                            span
+                        }
+                    }),
                 (un_op(), inner.clone(), span()).prop_map(|(op, x, span)| Expr::Un {
                     op,
                     x: Box::new(x),

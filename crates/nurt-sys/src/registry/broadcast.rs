@@ -6,7 +6,7 @@
 // Responsibility:   Notification of programs after a change of persistent environment variables.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Notification of programs after a change of persistent environment
@@ -99,11 +99,9 @@ mod win32 {
                 .chain(std::iter::once(0))
                 .collect();
             let mut result: usize = 0;
-            // SAFETY: `section` is a NUL-terminated UTF-16 string that outlives
-            // the call, `result` is a valid output location, and
-            // SMTO_ABORTIFHUNG with a finite timeout bounds the wait for
-            // windows that do not respond. The return value is ignored: a
-            // window that does not answer does not make the change invalid.
+            // SAFETY: `section` is a NUL-terminated UTF-16 string outliving the call and `result`
+            // is a valid output; SMTO_ABORTIFHUNG with a finite timeout bounds the wait. The
+            // return value is ignored: a window that does not answer does not invalidate it.
             unsafe {
                 SendMessageTimeoutW(
                     HWND_BROADCAST,

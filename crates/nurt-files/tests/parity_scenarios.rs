@@ -6,14 +6,14 @@
 // Responsibility:   Tests of the parity scenario files.
 // Dependencies:     support_parity
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the parity scenario files.
 
 // Test code unwraps results so that a failure aborts the test with the original error.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 mod support_parity;
 
 use std::path::PathBuf;
@@ -217,12 +217,13 @@ fn scenario_mut(model: &mut Model) -> &mut Scenario {
     &mut model.files.get_mut("read.toml").unwrap().scenario[0]
 }
 
-fn assert_reports(model: &Model, fragment: &str) {
+fn assert_reports(model: &Model, fragment: &str) -> bool {
     let problems = model.validate();
     assert!(
         problems.iter().any(|p| p.contains(fragment)),
         "expected {fragment:?} in {problems:?}"
     );
+    true
 }
 
 #[test]
@@ -234,14 +235,14 @@ fn accepts_a_consistent_model() {
 fn rejects_an_unknown_parity_row() {
     let mut model = base_model();
     scenario_mut(&mut model).parity_rows = vec!["RD-99".into()];
-    assert_reports(&model, "unknown row RD-99");
+    assert!(assert_reports(&model, "unknown row RD-99"));
 }
 
 #[test]
 fn rejects_a_scenario_for_a_gap_row() {
     let mut model = base_model();
     scenario_mut(&mut model).parity_rows.push("RD-02".into());
-    assert_reports(&model, "row RD-02 is gap");
+    assert!(assert_reports(&model, "row RD-02 is gap"));
 }
 
 #[test]
@@ -264,7 +265,7 @@ fn rejects_a_row_without_scenario_or_pending_entry() {
 fn rejects_a_gap_row_without_open_item() {
     let mut model = base_model();
     model.rows[1].gap = None;
-    assert_reports(&model, "gap row RD-02 lacks an open item");
+    assert!(assert_reports(&model, "gap row RD-02 lacks an open item"));
 }
 
 #[test]
@@ -274,7 +275,7 @@ fn rejects_a_pending_row_that_has_a_scenario() {
         id: "RD-01".into(),
         reason: "Awaits.".into(),
     });
-    assert_reports(&model, "pending row RD-01 has a scenario");
+    assert!(assert_reports(&model, "pending row RD-01 has a scenario"));
 }
 
 #[test]
@@ -304,22 +305,22 @@ fn rejects_unknown_fixture_and_absolute_paths() {
             ..FsEntry::default()
         },
     ];
-    assert_reports(&model, "unknown fixture missing");
-    assert_reports(&model, "must be relative and normalized");
+    assert!(assert_reports(&model, "unknown fixture missing"));
+    assert!(assert_reports(&model, "must be relative and normalized"));
 }
 
 #[test]
 fn rejects_programs_with_absolute_paths() {
     let mut model = base_model();
     scenario_mut(&mut model).nurt_program = "read \"/tmp/a.txt\"".into();
-    assert_reports(&model, "absolute path");
+    assert!(assert_reports(&model, "absolute path"));
 }
 
 #[test]
 fn rejects_scenarios_that_expect_nothing() {
     let mut model = base_model();
     scenario_mut(&mut model).expect = Expect::default();
-    assert_reports(&model, "nothing is expected");
+    assert!(assert_reports(&model, "nothing is expected"));
 }
 
 #[test]
@@ -333,35 +334,38 @@ fn rejects_ambiguous_assertions() {
         contains: Some("a".into()),
         ..AfterEntry::default()
     }];
-    assert_reports(&model, "needs exactly one assertion");
+    assert!(assert_reports(&model, "needs exactly one assertion"));
 }
 
 #[test]
 fn rejects_field_checks_without_a_comparison() {
     let mut model = base_model();
     scenario_mut(&mut model).expect.fields[0].value = None;
-    assert_reports(&model, "needs one comparison");
+    assert!(assert_reports(&model, "needs one comparison"));
 }
 
 #[test]
 fn rejects_a_case_count_that_does_not_add_up() {
     let mut model = base_model();
     model.host_only.clear();
-    assert_reports(&model, "1 scenario cases and 0 host-only cases, expected 2");
+    assert!(assert_reports(
+        &model,
+        "1 scenario cases and 0 host-only cases, expected 2"
+    ));
 }
 
 #[test]
 fn rejects_a_case_listed_as_scenario_and_host_only() {
     let mut model = base_model();
     model.host_only[0].name = "reads a file".into();
-    assert_reports(&model, "both a scenario and host-only");
+    assert!(assert_reports(&model, "both a scenario and host-only"));
 }
 
 #[test]
 fn rejects_an_unknown_host_owner() {
     let mut model = base_model();
     model.host_only[0].owner = "nobody".into();
-    assert_reports(&model, "unknown owner");
+    assert!(assert_reports(&model, "unknown owner"));
 }
 
 #[test]

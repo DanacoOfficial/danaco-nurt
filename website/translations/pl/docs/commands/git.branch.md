@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/git.branch.md -->
+<!-- Responsibility:   Documents git.branch.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.branch
 
@@ -79,7 +86,7 @@ Token obejmuje `HEAD`, `packed-refs` i gałęzie lokalne; gdy się różni, nic 
 nie zmienia, a polecenie kończy się błędem `E_STALE`.
 
 Każdy plik odwołania jest zapisywany zgodnie z protokołem `<file>.lock`
-zgodnym z Git, przez dziennik; istniejąca blokada kończy polecenie błędem
+zgodnym z Git, przez kosz; istniejąca blokada kończy polecenie błędem
 `E_GIT_LOCKED`.
 
 ## Parametry {#parameters}
@@ -117,7 +124,7 @@ zgodnym z Git, przez dziennik; istniejąca blokada kończy polecenie błędem
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Zmiany gałęzi są odwracalne na podstawie dziennika, który zachowuje poprzednią wartość każdego odwołania. |
+| Warunki odwracalności | Zmiany gałęzi są odwracalne na podstawie kosza, który zachowuje poprzednią wartość każdego odwołania. |
 
 | Działanie | Skutek | Odwracalność | Uwaga |
 |---|---|---|---|
@@ -193,3 +200,7 @@ git.branch "/home/user/repo" action: purge name: "all"
 ## Powiązane {#related}
 
 `git.switch`, `git.tag`, `git.checkpoint`, `git.status`, `undo`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

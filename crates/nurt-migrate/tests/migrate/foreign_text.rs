@@ -6,7 +6,7 @@
 // Responsibility:   The program of a migration holds the comments of the script and the text the migration itself writes, and nothing else.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The program of a migration holds the comments of the script and the text
@@ -94,7 +94,7 @@ fn echoes_the_script(line: &str, source: &str) -> bool {
 }
 
 /// Asserts that the program binds and holds no text that the script lacks.
-fn assert_only_the_script_and_the_migration(source: &str, migration: &Migration) {
+fn assert_only_the_script_and_the_migration(source: &str, migration: &Migration) -> bool {
     let program = &migration.nurt;
     for word in FOREIGN_WORDS {
         assert!(!program.contains(word), "`{word}` in\n{program}");
@@ -135,6 +135,7 @@ fn assert_only_the_script_and_the_migration(source: &str, migration: &Migration)
             .any(|item| matches!(item.status, Status::Translated | Status::Assumption)),
         "nothing was translated:\n{program}"
     );
+    true
 }
 
 #[test]
@@ -156,7 +157,10 @@ fn a_script_without_comments_is_migrated_without_foreign_text() {
 #[test]
 fn header_comments_of_several_lines_are_carried_over_and_the_program_binds() {
     let migration = migrate(WITH_HEADER_COMMENTS);
-    assert_only_the_script_and_the_migration(WITH_HEADER_COMMENTS, &migration);
+    assert!(assert_only_the_script_and_the_migration(
+        WITH_HEADER_COMMENTS,
+        &migration
+    ));
 }
 
 #[test]

@@ -6,7 +6,7 @@
 // Responsibility:   Operations on jobs used by the commands `jobs`, `stop`, `suspend`, `resume`, `retry` and `remove`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operations on jobs used by the commands `jobs`, `stop`, `suspend`,
@@ -124,7 +124,7 @@ impl<'a> JobStore<'a> {
     pub(crate) fn sweep(&self) -> Result<()> {
         let ttl = self.ctx.config().output.spool_ttl.as_std();
         for id in self.table.expired(self.ctx.clock().now(), ttl)? {
-            let _ = self.remove_files(&id);
+            self.remove_files(&id).ok();
         }
         Ok(())
     }

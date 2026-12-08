@@ -1,0 +1,16 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ echo hi there/foo.txt
+bash-5.3$ echo !$:h !$:t !$:r !$:e
+echo there foo.txt there/foo .txt
+bash-5.3$ echo !!:s/hi/HI/
+bash: :s/hi/HI/: substitution failed
+bash-5.3$ echo !-2:gs/e/E/
+echo Echo hi thErE/foo.txt
+bash-5.3$ echo !!:q
+echo 'echo Echo hi thErE/foo.txt'
+bash-5.3$ echo !-2:p
+echo echo Echo hi thErE/foo.txt
+bash-5.3$ echo !!:x
+echo 'echo' 'echo' 'Echo' 'hi' 'thErE/foo.txt'
+bash-5.3$ exit

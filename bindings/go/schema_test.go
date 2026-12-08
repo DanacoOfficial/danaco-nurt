@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/schema_test.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -101,32 +101,62 @@ func expectSubset(t *testing.T, what string, got []string, schema map[string]*sc
 	}
 }
 
+// defNode returns the definition of the schema with the given name and stops
+// the test when the schema has no such definition.
+func defNode(t *testing.T, s *schemaNode, name string) *schemaNode {
+	t.Helper()
+	node, ok := s.Defs[name]
+	if !ok || node == nil {
+		t.Fatalf("schema has no definition %q", name)
+		return &schemaNode{}
+	}
+	return node
+}
+
+// propNode returns the property with the given name and stops the test when
+// the properties have no such entry.
+func propNode(t *testing.T, properties map[string]*schemaNode, name string) *schemaNode {
+	t.Helper()
+	node, ok := properties[name]
+	if !ok || node == nil {
+		t.Fatalf("schema has no property %q", name)
+		return &schemaNode{}
+	}
+	return node
+}
+
 func TestRequestTypesMatchSchema(t *testing.T) {
 	s := loadSchema(t, "nurt-request-1.schema.json")
 	expectSame(t, "request envelope", append(jsonNames(Request{}), "nurt"), keys(s.Properties))
-	expectSame(t, "options", append(jsonNames(Options{}), "timeout"), keys(s.Defs["options"].Properties))
-	expectSame(t, "variant", []string{string(VariantA), string(VariantB), string(VariantC)}, s.Properties["variant"].Enum)
-	expectSame(t, "format", []string{string(FormatText), string(FormatJSON), string(FormatMarkdown), string(FormatCompact)}, s.Defs["format"].Enum)
-	opts := s.Defs["options"].Properties
-	expectSame(t, "verbosity", []string{string(VerbosityQuiet), string(VerbosityNormal), string(VerbosityDetailed)}, opts["verbosity"].Enum)
-	expectSame(t, "diff", []string{string(DiffNone), string(DiffStat), string(DiffUnified)}, opts["diff"].Enum)
-	expectSame(t, "privilege", []string{string(PrivilegeAccount), string(PrivilegeElevated), string(PrivilegeAuto)}, opts["privilege"].Enum)
-	expectSame(t, "response", jsonNames(Response{}), keys(s.Defs["response"].Properties))
-	expectSame(t, "rendered", jsonNames(Rendered{}), keys(s.Defs["rendered"].Properties))
-	expectSame(t, "rendered format", []string{string(FormatText), string(FormatMarkdown), string(FormatCompact)}, s.Defs["rendered"].Properties["format"].Enum)
+	expectSame(t, "options", append(jsonNames(Options{}), "timeout"), keys(defNode(t, s, "options").Properties))
+	expectSame(t, "variant", []string{string(VariantA), string(VariantB), string(VariantC)}, propNode(t, s.Properties, "variant").Enum)
+	expectSame(t, "format", []string{string(FormatText), string(FormatJSON), string(FormatMarkdown), string(FormatCompact)}, defNode(t, s, "format").Enum)
+	opts := defNode(t, s, "options").Properties
+	expectSame(t, "verbosity", []string{string(VerbosityQuiet), string(VerbosityNormal), string(VerbosityDetailed)}, propNode(t, opts, "verbosity").Enum)
+	expectSame(t, "diff", []string{string(DiffNone), string(DiffStat), string(DiffUnified)}, propNode(t, opts, "diff").Enum)
+	expectSame(t, "privilege", []string{string(PrivilegeAccount), string(PrivilegeElevated), string(PrivilegeAuto)}, propNode(t, opts, "privilege").Enum)
+	expectSame(t, "response", jsonNames(Response{}), keys(defNode(t, s, "response").Properties))
+	expectSame(t, "rendered", jsonNames(Rendered{}), keys(defNode(t, s, "rendered").Properties))
+	expectSame(t, "rendered format", []string{string(FormatText), string(FormatMarkdown), string(FormatCompact)}, propNode(t, defNode(t, s, "rendered").Properties, "format").Enum)
+	if t.Failed() {
+		t.FailNow()
+	}
 }
 
 func TestReportTypesMatchSchema(t *testing.T) {
 	s := loadSchema(t, "nurt-report-1.schema.json")
 	expectSubset(t, "report", jsonNames(Report{}), s.Properties)
-	errSchema := s.Defs["error"]
+	errSchema := defNode(t, s, "error")
 	expectSubset(t, "language error", jsonNames(LanguageError{}), errSchema.Properties)
-	expectSubset(t, "position", jsonNames(Position{}), errSchema.Properties["at"].Properties)
+	expectSubset(t, "position", jsonNames(Position{}), propNode(t, errSchema.Properties, "at").Properties)
 	statuses := []string{
 		string(ReportOK), string(ReportPlanned), string(ReportRunning),
 		string(ReportPartial), string(ReportRolledBack), string(ReportFailed),
 	}
-	expectSame(t, "report status", statuses, s.Defs["status"].Enum)
+	expectSame(t, "report status", statuses, defNode(t, s, "status").Enum)
+	if t.Failed() {
+		t.FailNow()
+	}
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -1,12 +1,19 @@
 ---
 command: session.changes
-group: journal
+group: session
 summary: Wymienia pliki zmienione w sesji wraz z liczbą operacji, dodanymi i usuniętymi wierszami oraz jedną różnicą na plik.
 since: 0.1.5
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/session.changes.md -->
+<!-- Responsibility:   Documents session.changes.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # session.changes
 
@@ -19,7 +26,7 @@ session.changes [name: value]...
 ## Opis {#description}
 
 `session.changes` odpowiada w jednym wywołaniu na pytanie „co zmieniła ta sesja”.
-Czyta wpisy dziennika sesji i wymienia każdy plik, który sesja zmieniła, raz, w
+Czyta wpisy logu sesji i wymienia każdy plik, który sesja zmieniła, raz, w
 kolejności ścieżek: zmianę netto od stanu, jaki plik miał przed pierwszą operacją
 sesji, do stanu, jaki ma teraz. Plik, który zmieniono i zmieniono z powrotem, nie
 jest wymieniany. Nic nie jest zmieniane, żaden numer operacji nie jest zużywany, a
@@ -32,7 +39,7 @@ Każdy plik jest jednym rekordem `change` z tymi polami:
 | `path`, `action` | plik i jego zmiana netto: `create`, `modify`, `delete` lub `rename` |
 | `from`, `to` | źródło i miejsce docelowe przeniesionego pliku |
 | `operations` | liczba operacji sesji, które dotknęły pliku |
-| `added`, `removed` | wiersze dodane i usunięte między pierwszą a bieżącą zawartością; nieobecne dla zawartości binarnej, dla pliku większego niż 4 MiB i gdy dziennik nie zachował poprzedniej zawartości |
+| `added`, `removed` | wiersze dodane i usunięte między pierwszą a bieżącą zawartością; nieobecne dla zawartości binarnej, dla pliku większego niż 4 MiB i gdy kosz nie zachował poprzedniej zawartości |
 | `size_before`, `size_after`, `hash_before`, `hash_after` | rozmiar i skrót zawartości przed pierwszą operacją i teraz |
 | `flags` | uwagi o zmianie, wymienione niżej |
 | `diff` | z `diff: true` jedna różnica unified na plik |
@@ -45,11 +52,11 @@ ostatniej zawartości.
 Flagi to `changed_outside_nurt` (bieżąca zawartość różni się od zawartości
 pozostawionej przez ostatnią operację sesji, więc program lub człowiek zmienił
 plik po sesji: liczniki i różnica opisują bieżącą zawartość), `binary`,
-`too_large_to_compare`, `previous_content_not_kept` (dziennik nie mógł zachować
+`too_large_to_compare`, `previous_content_not_kept` (kosz nie mógł zachować
 poprzedniej zawartości, więc liczniki nie są podawane) oraz `directory`.
 
 Pierwszy rekord strumienia opisuje cały wynik: `summary` zlicza operacje, pliki i
-pliki według działania, pliki zmienione poza dziennikiem oraz operacje zakresu,
+pliki według działania, pliki zmienione poza koszem oraz operacje zakresu,
 które wygasły, a `after` nazywa sesję, pierwszą i ostatnią operację oraz wygasłe
 operacje. Pliki, które zmieniły wygasłe operacje, nie występują na liście, co ten
 rekord uwidacznia; sesja jest zachowywana niezależnie od wieku, dopóki jest aktywna
@@ -61,7 +68,7 @@ zegara systemu.
 
 Tekst jest zwięzły. Pierwszy wiersz zlicza wynik (`OK session.changes · 3 files ·
 3 created · +9 −0 · ops 22101–22104`: pliki i ile z nich utworzono, zmieniono,
-usunięto i przemianowano, dodane i usunięte wiersze, pliki zmienione poza dziennikiem
+usunięto i przemianowano, dodane i usunięte wiersze, pliki zmienione poza koszem
 i operacje, które wygasły, gdy takie są, oraz pierwsza i ostatnia operacja). Następuje
 tabela z kolumnami `path`, `action`, `size`, `added`, `removed` i `operations` oraz
 `flags` i `from`, gdy plik je ma; rozmiar jest rozmiarem po zmianie, a dla pliku
@@ -101,7 +108,7 @@ odczytać, kończy wywołanie błędem `E_IO`.
 
 | Właściwość | Wartość |
 |---|---|
-| Kategoria | `journal` |
+| Kategoria | `log` |
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |
@@ -144,8 +151,12 @@ session.changes agent: "agent-a"
 |---|---|---|
 | `E_INVALID_VALUE` | wywołanie nie ma sesji ani `agent`, wzorzec jest nieprawidłowy albo `since` jest puste | ustaw opcję żądania `session` albo podaj `agent` |
 | `E_NOT_FOUND` | sesja nie ma znacznika o tej nazwie | wymień znaczniki za pomocą `session.mark` |
-| `E_IO` | pliku albo zawartości przechowywanej przez dziennik nie można odczytać | sprawdź plik i `journal.status` |
+| `E_IO` | pliku albo zawartości przechowywanej przez kosz nie można odczytać | sprawdź plik i `log.status` |
 
 ## Powiązane {#related}
 
-`session.mark`, `session.summary`, `history`, `undo`, `journal.status`.
+`session.mark`, `session.summary`, `history`, `undo`, `log.status`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

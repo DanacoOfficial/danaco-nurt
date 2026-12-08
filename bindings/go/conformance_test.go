@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/conformance_test.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -264,7 +264,7 @@ func verify(exp caseExpect, out outcome) []string {
 	fail := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
 
 	var callErr *Error
-	isCallErr := errors.As(out.err, &callErr)
+	isCallErr := errors.As(out.err, &callErr) && callErr != nil
 	switch {
 	case exp.InvocationError != "" && !isCallErr:
 		fail("want invocation error %s, got %v", exp.InvocationError, out.err)
@@ -317,7 +317,10 @@ func substitute(args json.RawMessage, vars map[string]string) json.RawMessage {
 	}
 	s := string(args)
 	for name, value := range vars {
-		quoted, _ := json.Marshal(value)
+		quoted, err := json.Marshal(value)
+		if err != nil {
+			panic(fmt.Sprintf("substitute: variable %q is not encodable: %v", name, err))
+		}
 		s = strings.ReplaceAll(s, "${"+name+"}", string(quoted[1:len(quoted)-1]))
 	}
 	return json.RawMessage(s)

@@ -1,0 +1,18 @@
+.
+:
+[
+alias
+bg
+61
+echo
+61
+st=1
+test
+60
+77
+!
+%
+(( ... ))
+.
+shift
+shopt

@@ -6,7 +6,7 @@
 # Responsibility:   Script test_install_sh.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of packaging/install/install.sh against a local release directory."""
@@ -18,7 +18,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import support
+import packaging_support as support
 
 SCRIPT = support.PACKAGING / "install" / "install.sh"
 

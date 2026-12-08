@@ -1,0 +1,4 @@
+case.sh: line 1: return: can only `return' from a function or sourced script
+rc=2
+case.sh: line 2: return: can only `return' from a function or sourced script
+rc=2

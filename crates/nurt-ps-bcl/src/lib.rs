@@ -6,7 +6,7 @@
 // Responsibility:   Emulation of the .NET base class library for the PowerShell interpreter.
 // Dependencies:     nurt-ps-runtime, nurt-ps-syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Emulation of the .NET base class library.
@@ -17,7 +17,7 @@
 //! as a [`TypeProvider`]: [`provider`] returns it, and the session adds it
 //! to its [`nurt_ps_runtime::TypeRegistry`] after the types of the language.
 //!
-//! A type that is not listed in `COVERAGE.md` is not resolved; the runtime
+//! A type that is not listed in `coverage.md` is not resolved; the runtime
 //! reports it with `E_DOTNET_UNAVAILABLE`. Members that are listed but not
 //! emulated are named in the same file.
 //!
@@ -73,6 +73,7 @@ mod xpath;
 #[cfg(test)]
 mod testing;
 #[cfg(test)]
+#[path = "unit_test.rs"]
 mod unit_tests;
 
 pub use crate::psmisc::{new_secure_string, secure_string_text};

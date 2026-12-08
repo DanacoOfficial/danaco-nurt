@@ -7,7 +7,7 @@
 # Responsibility:   Script mkrepo.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Generate an apt repository from a directory of Debian packages.
@@ -134,9 +134,11 @@ def write_indices(by_arch, suite_dir, component):
         for suffix, kind in COMPRESSIONS:
             path = directory / f"Packages{suffix}"
             if kind == "gz":
-                with open(path, "wb") as raw:
-                    with gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, compresslevel=9) as out:
-                        out.write(text)
+                with (
+                    open(path, "wb") as raw,
+                    gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, compresslevel=9) as out,
+                ):
+                    out.write(text)
             elif kind == "xz":
                 path.write_bytes(lzma.compress(text, preset=9))
             else:

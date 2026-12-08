@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Security Policy. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Security Policy
@@ -33,14 +33,14 @@ The following are in scope:
 
 - the `nurt` executable and the `libnurt` library built from this repository;
 - the Model Context Protocol server and the language server provided by `nurt`;
-- the journal of changes, including recovery and undo;
+- the trash of changes, including recovery and undo;
 - release artifacts, installers and packages published by Danaco Holding Group
   Sp. z o.o.;
 - the continuous integration configuration of this repository.
 
 Examples of relevant issues: execution of effects that were not shown or not
 permitted by the program check, escapes from the configured working scope,
-loss or corruption of journal data, unsafe extraction of archives, command
+loss or corruption of trash data, unsafe extraction of archives, command
 injection through argument quoting, memory safety defects in the C interface,
 and disclosure of credentials or environment data in reports.
 

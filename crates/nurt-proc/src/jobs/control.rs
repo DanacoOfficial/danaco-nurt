@@ -6,7 +6,7 @@
 // Responsibility:   Control requests to the process that supervises a job.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Control requests to the process that supervises a job.
@@ -312,7 +312,7 @@ pub(crate) fn reply(table: &JobTable, id: &str, name: &str, result: Result<Job>)
         Err(error) => ControlReply::Failed(error),
     };
     let path = table.control_dir(id).join(format!("{name}{REPLY_SUFFIX}"));
-    let _ = write_json(&path, &reply, true);
+    write_json(&path, &reply, true).ok();
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

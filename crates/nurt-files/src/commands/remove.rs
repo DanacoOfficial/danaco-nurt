@@ -6,7 +6,7 @@
 // Responsibility:   `remove`: removes files, links and directory trees, and lines and matches from files.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `remove`: removes files, links and directory trees, and lines and
@@ -303,7 +303,7 @@ impl Planner<'_> {
         self.summary.bytes = self.summary.bytes.saturating_add(bytes);
         self.summary.removed += 1;
         let op = FileOp::remove(path.clone())
-            .expect(Expect::Etag(meta.etag()))
+            .expecting(Expect::Etag(meta.etag()))
             .size_hint(bytes);
         let mut step = Step::op(op);
         if meta.kind == FileKind::Directory {
@@ -582,8 +582,8 @@ fn line_starts(text: &str) -> Vec<usize> {
     let bytes = text.as_bytes();
     let mut starts = vec![0];
     let mut index = 0;
-    while index < bytes.len() {
-        match bytes[index] {
+    while let Some(&byte) = bytes.get(index) {
+        match byte {
             b'\n' => starts.push(index + 1),
             b'\r' => {
                 if bytes.get(index + 1) == Some(&b'\n') {
@@ -1114,6 +1114,23 @@ mod tests {
         let run = run(&Remove, &test, &call, None).unwrap();
         assert_eq!(run.codes(), [Notable::ReferencesLeft]);
         assert_eq!(run.notable[0].count, Some(1));
+    }
+
+    #[test]
+    fn check_references_finds_the_importers_above_the_directory_of_a_module() {
+        let test = TestContext::new();
+        file(&test, "/p/pyproject.toml", b"[project]\n");
+        let target = file(&test, "/p/pkg/mathx.py", b"def mul(a, b): return a * b\n");
+        file(
+            &test,
+            "/p/app.py",
+            b"from pkg.mathx import mul\nfrom pkg import mathx\n",
+        );
+        let call =
+            args(&[&target]).with(CHECK_REFERENCES, ArgValue::Value(Value::Bool(true)), false);
+        let run = run(&Remove, &test, &call, None).unwrap();
+        assert_eq!(run.codes(), [Notable::ReferencesLeft]);
+        assert_eq!(run.notable[0].count, Some(2));
     }
 
     #[test]

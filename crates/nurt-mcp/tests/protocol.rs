@@ -6,14 +6,14 @@
 // Responsibility:   Protocol behavior over a byte stream, against the mock engine.
 // Dependencies:     common, nurt_tooldef, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Protocol behavior over a byte stream, against the mock engine.
 
 // Helpers abort the test on a broken expectation, as test code does.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 mod common;
 
 use common::{CORE_DESCRIPTION, Client, LONG_TEXT_CHARS, MockBackend};
@@ -159,6 +159,35 @@ async fn tools_list_offers_every_call_option_that_an_error_may_ask_for() {
 }
 
 #[tokio::test]
+async fn the_params_argument_reaches_the_request_of_the_program() {
+    let mut client = Client::start(MockBackend::new());
+    client.initialize().await;
+    let (response, _) = client.call(1, "tools/list", json!({})).await;
+    let properties = &response["result"]["tools"][0]["inputSchema"]["properties"];
+    assert!(
+        properties.get("params").is_some(),
+        "`params` is not offered"
+    );
+
+    let params = json!({"dir": "/srv/app", "keep": 7, "dry": true});
+    let (response, _) = client
+        .tool(
+            2,
+            "nurt",
+            json!({"program": "echo-params", "params": params}),
+        )
+        .await;
+    assert_eq!(response["result"]["isError"], false);
+    let echoed: Value = serde_json::from_str(text(&response)).unwrap();
+    assert_eq!(echoed, params);
+
+    let (response, _) = client
+        .tool(3, "nurt", json!({"program": "echo-params"}))
+        .await;
+    assert_eq!(text(&response), "null");
+}
+
+#[tokio::test]
 async fn the_approve_argument_approves_the_call_and_its_absence_does_not() {
     // The mock backend refuses every program that starts with `needs-approval`
     // until the call approves; the text after it stands for the commands that
@@ -256,7 +285,7 @@ async fn call_error_and_invalid_arguments_set_is_error() {
     assert_eq!(response["result"]["isError"], true);
     assert_eq!(
         text(&response),
-        "call failed: NURT_E_IO: journal is not writable"
+        "call failed: NURT_E_IO: trash is not writable"
     );
 
     let (response, _) = client
@@ -316,7 +345,7 @@ async fn check_tool_reports_call_and_argument_errors_as_text() {
     assert_eq!(failed["result"]["isError"], true);
     assert_eq!(
         text(&failed),
-        "call failed: NURT_E_IO: journal is not writable"
+        "call failed: NURT_E_IO: trash is not writable"
     );
     let (invalid, _) = client.tool(2, "nurt_check", json!({})).await;
     assert_eq!(invalid["result"]["isError"], true);

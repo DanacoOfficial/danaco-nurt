@@ -6,7 +6,7 @@
 // Responsibility:   Cmdlets of the administration modules built on the commands of the Nurt engine.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Cmdlets of the administration modules built on the commands of the Nurt
@@ -14,7 +14,7 @@
 //!
 //! Each submodule declares the cmdlets of one PowerShell module and a
 //! `register` function; [`register`] calls them all. The mapping of cmdlets
-//! to Nurt commands is in `ADMIN-MAPPING.md` next to `Cargo.toml`.
+//! to Nurt commands is in `admin-mapping.md` next to `Cargo.toml`.
 
 use nurt_ps_runtime::{CommandRegistry, Platform};
 

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Job supervisor protocol. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Protokół nadzorcy zadań {#job-supervisor-protocol}
@@ -15,7 +15,7 @@ Uruchomienie, które trwa w tle po zakończeniu wiersza poleceń, jest nadzorowa
 przez proces, który przeżywa wiersz poleceń. Wiersz poleceń i nadzorca wymieniają
 pliki w katalogu stanu; nie ma gniazda ani innego kanału. Implementacja w Rust
 znajduje się w `crates/nurt-proc/src/jobs`. Wersja protokołu to `1` (`PROTOCOL`
-w `jobs/table.rs`); każdy plik komunikatu zawiera ją w polu `protocol`, a plik
+w `crates/nurt-proc/src/jobs/table.rs`); każdy plik komunikatu zawiera ją w polu `protocol`, a plik
 innej wersji jest odrzucany.
 
 ## 1. Pliki `<state>/jobs` {#1-files-of-statejobs}
@@ -48,7 +48,7 @@ dzięki czemu czytelnik nigdy nie widzi pliku częściowego i nie zakłada bloka
 3. Nadzorca przejmuje żądanie, usuwając jego plik. Kto usunie plik, ten jest
    właścicielem żądania: klient, który usunie go jako pierwszy, wycofał żądanie,
    a nadzorca go nie uruchamia.
-4. Nadzorca wykonuje przygotowanie uruchomienia (transakcja dziennika, wykrywanie
+4. Nadzorca wykonuje przygotowanie uruchomienia (transakcja kosza, wykrywanie
    zmian, bufor), uruchamia program, zapisuje proces w pliku zadania i zapisuje
    `inbox/<name>.reply.json`: `started` z identyfikatorem zadania albo `failed`
    z błędem. Klient czeka na odpowiedź do 30 s, usuwa ją i śledzi zadanie.
@@ -62,7 +62,7 @@ zaawansowało:
 | Moment | Jak anulowanie dociera do uruchomienia |
 |---|---|
 | Nadzorca nie przejął żądania | klient usuwa plik żądania; wywołanie kończy się błędem `E_CANCELLED` i nic nie zostało uruchomione |
-| Nadzorca przejął żądanie, a program się nie uruchomił | klient zapisuje `inbox/<name>.cancel.json` (`{"protocol": 1}`); nadzorca nadaje każdemu uruchomieniu własny token anulowania i anuluje go, gdy plik się pojawi; przygotowanie kończy się przy najbliższej kontroli, nadzorca sprawdza token ponownie bezpośrednio przed uruchomieniem programu, a żądanie otrzymuje odpowiedź `failed` (`E_CANCELLED`); wpis dziennika jest wycofywany z przyczyną `cancelled` i żadne zadanie nie jest zapisywane |
+| Nadzorca przejął żądanie, a program się nie uruchomił | klient zapisuje `inbox/<name>.cancel.json` (`{"protocol": 1}`); nadzorca nadaje każdemu uruchomieniu własny token anulowania i anuluje go, gdy plik się pojawi; przygotowanie kończy się przy najbliższej kontroli, nadzorca sprawdza token ponownie bezpośrednio przed uruchomieniem programu, a żądanie otrzymuje odpowiedź `failed` (`E_CANCELLED`); wpis kosza jest wycofywany z przyczyną `cancelled` i żadne zadanie nie jest zapisywane |
 | Program się uruchomił | klient zapisuje żądanie sterujące `cancel` do `<id>.control/`; nadzorca sprawdza anulowanie ponownie zaraz po zapisaniu procesu i, gdy jest ustawione, od razu kończy całe drzewo procesów |
 
 Drzewo procesów jest kończone jako grupa: `kill(-pgid)` w systemach Unix, obiekt

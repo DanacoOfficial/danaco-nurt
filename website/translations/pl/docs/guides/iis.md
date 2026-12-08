@@ -6,12 +6,19 @@ commands: [iis.list, iis.site, iis.pool, iis.binding, iis.app, iis.state]
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/guides/iis.md -->
+<!-- Responsibility:   Documents iis.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # iis
 
 ## Granice {#boundaries}
 
-Polecenia grupy `iis` zarządzają Internet Information Services na hoście z systemem Windows. Konfiguracja IIS to jeden plik, `C:/Windows/System32/inetsrv/config/applicationHost.config`. Polecenia, które zmieniają witryny, pule aplikacji, powiązania, aplikacje i katalogi wirtualne, edytują ten plik w miejscu zmiany, pozostawiają resztę tekstu bez zmian (komentarze, wcięcia, kolejność atrybutów, końce wierszy) i zapisują go przez dziennik, więc `undo` przywraca plik; IIS wczytuje go ponownie po zmianie. Stan witryny lub puli żyje w usłudze, a nie w pliku, więc `iis.state` uruchamia `appcmd.exe`. Nie są potrzebne ani moduły `WebAdministration` i `IISAdministration` programu PowerShell, ani `powershell.exe`.
+Polecenia grupy `iis` zarządzają Internet Information Services na hoście z systemem Windows. Konfiguracja IIS to jeden plik, `C:/Windows/System32/inetsrv/config/applicationHost.config`. Polecenia, które zmieniają witryny, pule aplikacji, powiązania, aplikacje i katalogi wirtualne, edytują ten plik w miejscu zmiany, pozostawiają resztę tekstu bez zmian (komentarze, wcięcia, kolejność atrybutów, końce wierszy) i zapisują go przez kosz, więc `undo` przywraca plik; IIS wczytuje go ponownie po zmianie. Stan witryny lub puli żyje w usłudze, a nie w pliku, więc `iis.state` uruchamia `appcmd.exe`. Nie są potrzebne ani moduły `WebAdministration` i `IISAdministration` programu PowerShell, ani `powershell.exe`.
 
 Każde polecenie poza `iis.state` przyjmuje `config`, ścieżkę innego pliku. Polecenia działają wtedy w każdym systemie: kopię konfiguracji serwera, pobraną na komputer z systemem Linux lub macOS, można tam odczytać i edytować, a wynik odesłać. Bez `config` polecenia wymagają systemu Windows i gdzie indziej kończą się `E_OS_ONLY`; użytkownik potrzebuje prawa odczytu i zapisu pliku, które daje `privilege: elevated`.
 
@@ -51,11 +58,11 @@ Czego polecenia nie robią: certyfikatów powiązań, sekcji uwierzytelniania i 
 
 | Polecenie | Cofnięcie |
 |---|---|
-| `iis.site`, `iis.pool`, `iis.binding`, `iis.app` | Dziennik przywraca `applicationHost.config`; katalogi na dysku nie są dotykane. |
+| `iis.site`, `iis.pool`, `iis.binding`, `iis.app` | Kosz przywraca `applicationHost.config`; katalogi na dysku nie są dotykane. |
 | `iis.state` `start`, `stop` | Zmiana przeciwna. |
 | `iis.state` `recycle` | Nieodwracalne: procesy robocze kończą się, a ich pamięć jest odrzucana. |
 
-Podgląd (`preview: true`) pokazuje zmianę celu i katalogi, które pozostają. Każde polecenie to jedna zmiana z jednym wpisem dziennika; `undo` przywraca plik do stanu sprzed tej zmiany.
+Podgląd (`preview: true`) pokazuje zmianę celu i katalogi, które pozostają. Każde polecenie to jedna zmiana z jednym wpisem kosza; `undo` przywraca plik do stanu sprzed tej zmiany.
 
 ## Ograniczenia {#limits}
 
@@ -67,3 +74,7 @@ Podgląd (`preview: true`) pokazuje zmianę celu i katalogi, które pozostają. 
 ## Sprawdzenie na hoście {#checking-on-a-host}
 
 Testy jednostkowe działają w każdym systemie: skaner i edytor XML na próbkach pliku, polecenia na atrapie systemu. Scenariusz dla hosta z systemem Windows i rolą Web-Server to `tools/windows/iis-check.nurt`, uruchamiany przez `nurt script` w sesji z podniesionymi uprawnieniami: tworzy pulę, witrynę, powiązanie, aplikację i katalog, zatrzymuje i uruchamia witrynę, recykluje pulę, cofa każdą zmianę i usuwa to, co utworzył.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

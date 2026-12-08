@@ -6,7 +6,7 @@
 // Responsibility:   Precedence of the seven configuration levels, project trust and the environment layer.
 // Dependencies:     ConfigLevel, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Precedence of the seven configuration levels, project trust and the
@@ -47,7 +47,7 @@ fn level_value(level: ConfigLevel) -> u32 {
     31 + u32::try_from(rank).unwrap()
 }
 
-fn expect_retention(layers: &[ConfigLayer], trusted: bool, level: ConfigLevel) {
+fn expect_retention(layers: &[ConfigLayer], trusted: bool, level: ConfigLevel) -> bool {
     let resolved = resolve(layers, trusted).unwrap();
     let value = level_value(level);
     let journal = &resolved.config.journal;
@@ -69,6 +69,7 @@ fn expect_retention(layers: &[ConfigLayer], trusted: bool, level: ConfigLevel) {
     for key in ["journal.max_ops", "journal.max_age", "journal.max_size"] {
         assert_eq!(resolved.source(key), level, "{key}");
     }
+    true
 }
 
 #[test]
@@ -79,9 +80,9 @@ fn each_level_overrides_all_lower_levels_in_three_dimensions() {
             .iter()
             .map(|level| retention_layer(*level, level_value(*level)))
             .collect();
-        expect_retention(&layers, true, levels[top]);
+        assert!(expect_retention(&layers, true, levels[top]));
         let reversed: Vec<ConfigLayer> = layers.iter().rev().cloned().collect();
-        expect_retention(&reversed, true, levels[top]);
+        assert!(expect_retention(&reversed, true, levels[top]));
     }
 }
 
@@ -95,7 +96,7 @@ fn untrusted_project_level_is_skipped_for_journal_keys() {
     let resolved = resolve(&layers, false).unwrap();
     assert_eq!(resolved.notes.len(), 3);
     for note in &resolved.notes {
-        assert_eq!(note.kind, ConfigNoteKind::JournalConfigIgnored);
+        assert_eq!(note.kind, ConfigNoteKind::TrashConfigIgnored);
         assert_eq!(note.level, ConfigLevel::Project);
         assert_eq!(note.origin, "project.toml");
     }
@@ -265,7 +266,7 @@ fn allowed_at_table() {
     assert_eq!(KeyAccess::TrustedProjectOnly.permits(true), Ok(()));
     assert_eq!(
         KeyAccess::TrustedProjectOnly.permits(false),
-        Err(ConfigNoteKind::JournalConfigIgnored)
+        Err(ConfigNoteKind::TrashConfigIgnored)
     );
 }
 

@@ -6,7 +6,7 @@
 // Responsibility:   Run hosts: runs supervised by this process and runs supervised by the detached supervisor process.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Run hosts: runs supervised by this process and runs supervised by the
@@ -61,7 +61,7 @@ pub(crate) fn remove_cancel_notices(table: &JobTable) {
     };
     for entry in entries.filter_map(|entry| entry.ok()) {
         if entry.file_name().to_string_lossy().ends_with(CANCEL_SUFFIX) {
-            let _ = fs::remove_file(entry.path());
+            fs::remove_file(entry.path()).ok();
         }
     }
 }
@@ -119,7 +119,7 @@ pub(crate) struct StartRequest {
     pub(crate) protocol: u32,
     /// Command that started the run.
     pub(crate) command_name: String,
-    /// Bound program recorded in the journal entry.
+    /// Bound program recorded in the log entry.
     pub(crate) program: BoundDocument,
     /// The run, with its environment and standard input.
     pub(crate) request: StoredRequest,

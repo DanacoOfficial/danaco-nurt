@@ -6,7 +6,7 @@
 // Responsibility:   Reader of the NDB package file of rpm (`Packages.db`).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reader of the NDB package file of rpm (`Packages.db`).
@@ -50,7 +50,7 @@ pub struct NdbContent {
 
 fn le32(bytes: &[u8], at: usize) -> Option<u32> {
     let slice = bytes.get(at..at.checked_add(4)?)?;
-    Some(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
+    Some(u32::from_le_bytes(<[u8; 4]>::try_from(slice).ok()?))
 }
 
 /// Reads the stored headers of an NDB file.
@@ -114,16 +114,17 @@ mod tests {
         out[..4].copy_from_slice(&PKGDB_MAGIC.to_le_bytes());
         out[OFFSET_SLOT_PAGES..OFFSET_SLOT_PAGES + 4].copy_from_slice(&1u32.to_le_bytes());
         for (number, data) in blobs.iter().enumerate() {
-            let index = number as u32 + 1;
+            let index = num_traits::AsPrimitive::<u32>::as_(number) + 1;
             let offset = out.len() / BLOCK_SIZE;
             let slot = HEADER_SIZE + number * SLOT_SIZE;
             out[slot..slot + 4].copy_from_slice(&SLOT_MAGIC.to_le_bytes());
             out[slot + 4..slot + 8].copy_from_slice(&index.to_le_bytes());
-            out[slot + 8..slot + 12].copy_from_slice(&(offset as u32).to_le_bytes());
+            out[slot + 8..slot + 12]
+                .copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(offset).to_le_bytes());
             out.extend(BLOB_MAGIC.to_le_bytes());
             out.extend(index.to_le_bytes());
             out.extend(0u32.to_le_bytes());
-            out.extend((data.len() as u32).to_le_bytes());
+            out.extend(num_traits::AsPrimitive::<u32>::as_(data.len()).to_le_bytes());
             out.extend(*data);
             while !out.len().is_multiple_of(BLOCK_SIZE) {
                 out.push(0);

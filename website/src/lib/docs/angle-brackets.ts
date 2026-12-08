@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.lib.docs.angleBrackets
+// Module:           website/src/lib/docs/angle-brackets.ts
 // Responsibility:   Keeps the angle brackets of an imported documentation file as text. The documentation writes types and placeholders in angle brackets (list<text>, map<any>, <base64>) and uses no HTML; without this a browser reads such a name as an unknown element and the name disappears from the page.
 // Dependencies:     none
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 const FENCE = /^\s*(```|~~~)/;
 const CODE_SPAN_OR_TAG = /(`+)(?:(?!\n\n)[\s\S])*?\1|<(?=\/?[A-Za-z][A-Za-z0-9-]*(?:[\s/>]|$))/gm;
@@ -36,3 +39,7 @@ export function literalAngleBrackets(markdown: string): string {
   flush();
   return blocks.join('\n');
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

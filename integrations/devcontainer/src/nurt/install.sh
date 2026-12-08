@@ -7,7 +7,7 @@
 # Responsibility:   Installs Danaco Nurt into a development container.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Installs Danaco Nurt into a development container.
@@ -140,7 +140,7 @@ main() {
   mkdir -p "$work/extract" "$INSTALL_DIR"
   tar -xzf "$work/$archive" -C "$work/extract"
   root=$work/extract
-  [ -f "$root/nurt" ] || root=$root/nurt-$version-$target
+  [ -f "$root/nurt" ] || root="$root/nurt-$version-$target"
   [ -f "$root/nurt" ] || fail "$archive does not contain nurt"
   install -m 0755 "$root/nurt" "$INSTALL_DIR/nurt"
   printf 'installed Danaco Nurt %s in %s\n' "$version" "$INSTALL_DIR"

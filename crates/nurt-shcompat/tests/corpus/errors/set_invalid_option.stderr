@@ -1,0 +1,3 @@
+case.sh: line 1: set: -Z: invalid option
+set: usage: set [-abefhkmnptuvxBCEHPT] [-o option-name] [--] [-] [arg ...]
+case.sh: line 3: set: nosuchoption: invalid option name

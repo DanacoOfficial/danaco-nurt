@@ -6,7 +6,7 @@
 # Responsibility:   Tests of packaging/common/nurt-compat and of the registration of the interpreter names in the package definitions.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the registration of the names sh, bash, pwsh, node, npm and npx."""
@@ -18,7 +18,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import support
+import packaging_support as support
 
 SCRIPT = support.PACKAGING / "common" / "nurt-compat"
 NAMES = ("sh", "bash", "pwsh", "powershell", "node", "npm", "npx")
@@ -106,7 +106,7 @@ class CompatScriptTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         lines = self.log.read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(lines), len(NAMES))
-        for name, line in zip(NAMES, lines):
+        for name, line in zip(NAMES, lines, strict=False):
             self.assertEqual(
                 line, f"--install {self.bindir / name} {name} {self.libdir / 'compat' / 'bin' / name} 10"
             )

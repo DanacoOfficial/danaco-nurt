@@ -6,7 +6,7 @@
 # Responsibility:   Checks the version information of every Windows resource template of the repository: FileDescription, ProductName and CompanyName.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the Windows resource templates.
@@ -33,7 +33,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-import support
+import packaging_support as support
 
 ROOT = support.PACKAGING.parent
 
@@ -94,6 +94,8 @@ def find_templates():
                 continue
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
+            text = None
+        if text is None:
             continue
         if VERSIONINFO_STATEMENT.search(text):
             found.add(relative(path))

@@ -6,7 +6,7 @@
 // Responsibility:   The Linux back end type and its implementation of the file system interface.
 // Dependencies:     nurt_contracts, rustix, sha2
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The Linux back end type and its implementation of the file system
@@ -199,7 +199,7 @@ pub(super) fn remove_created(dir: &OwnedFd, name: &OsStr, created: (u64, u64)) {
     let same = rustix::fs::statat(dir, name, AtFlags::SYMLINK_NOFOLLOW)
         .is_ok_and(|stat| (stat.st_dev, stat.st_ino) == created);
     if same {
-        let _ = rustix::fs::unlinkat(dir, name, AtFlags::empty());
+        rustix::fs::unlinkat(dir, name, AtFlags::empty()).ok();
     }
 }
 
@@ -219,14 +219,18 @@ fn write_handle(
     Ok(Box::new(LinuxWriteHandle::new(fd, path.clone())))
 }
 
-/// `RENAME_NOREPLACE` for files on file systems that refuse the flag: a
-/// hard link under the new name, then removal of the old name. A failed
-/// removal of the old name removes the new link again.
+/// `RENAME_NOREPLACE` on file systems that refuse the flag (NFS, FUSE such as
+/// sshfs, and others). A file gets a hard link under the new name, then the
+/// old name is removed; a failed removal of the old name removes the new link
+/// again. A directory cannot be linked: the destination is checked and the
+/// directory is renamed. A directory created at the destination between the
+/// check and the rename is replaced only when it is empty, because `rename`
+/// refuses to replace a directory that holds entries.
 pub(super) fn emulate_noreplace(from: &Path, to: &Path, refused: Errno) -> FsResult<()> {
     const OP: &str = "rename";
     let meta = meta::stat_at(CWD, from, Follow::NoFollow, OP, from)?;
     if meta.kind == FileKind::Directory {
-        return Err(kind_error(FsErrorKind::Unsupported, refused, OP, from));
+        return rename_directory_without_replacing(from, to, refused);
     }
     retry(|| rustix::fs::linkat(CWD, from, CWD, to, AtFlags::empty())).map_err(
         |errno| match errno {
@@ -235,10 +239,28 @@ pub(super) fn emulate_noreplace(from: &Path, to: &Path, refused: Errno) -> FsRes
         },
     )?;
     if let Err(errno) = retry(|| rustix::fs::unlinkat(CWD, from, AtFlags::empty())) {
-        let _ = retry(|| rustix::fs::unlinkat(CWD, to, AtFlags::empty()));
+        retry(|| rustix::fs::unlinkat(CWD, to, AtFlags::empty())).ok();
         return Err(sys_error(errno, OP, from));
     }
     Ok(())
+}
+
+/// Moves a directory to a name that does not exist, for a file system that
+/// refuses `RENAME_NOREPLACE`.
+fn rename_directory_without_replacing(from: &Path, to: &Path, refused: Errno) -> FsResult<()> {
+    const OP: &str = "rename";
+    match meta::stat_at(CWD, to, Follow::NoFollow, OP, to) {
+        Ok(_) => return Err(sys_error(Errno::EXIST, OP, to)),
+        Err(error) if error.kind == FsErrorKind::NotFound => {}
+        Err(error) => return Err(error),
+    }
+    retry(|| rustix::fs::renameat(CWD, from, CWD, to)).map_err(|errno| match errno {
+        Errno::INVAL if to.starts_with(from) => kind_error(FsErrorKind::InvalidPath, errno, OP, to),
+        Errno::INVAL | Errno::NOSYS | Errno::OPNOTSUPP => {
+            kind_error(FsErrorKind::Unsupported, refused, OP, from)
+        }
+        errno => sys_error(errno, OP, from),
+    })
 }
 
 fn unique_suffix() -> String {
@@ -382,7 +404,7 @@ impl Fs for LinuxFs {
         loop {
             match handle.read(&mut buffer) {
                 Ok(0) => break,
-                Ok(read) => hasher.update(&buffer[..read]),
+                Ok(read) => hasher.update(buffer.get(..read).unwrap_or_default()),
                 Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
                 Err(error) => return Err(io_error(&error, "content_hash", path.as_path())),
             }

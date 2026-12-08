@@ -27,7 +27,6 @@ workspace = true
 [dependencies]
 nurt-contracts = { workspace = true }
 nurt-syntax = { workspace = true }
-nurt-catalog = { workspace = true }
 nurt-correct = { workspace = true }
 nurt-bind = { workspace = true }
 nurt-help = { workspace = true }

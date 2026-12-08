@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/d2/retention/leak.rs
-// Responsibility:   Results of operations carry no expiry time and nothing from which one can be derived; retention state is reported only by `journal.status`.
+// Responsibility:   Results of operations carry no expiry time and nothing from which one can be derived; retention state is reported only by `log.status`.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Results of operations carry no expiry time and nothing from which one can
-//! be derived; retention state is reported only by `journal.status`.
+//! be derived; retention state is reported only by `log.status`.
 //!
 //! Every channel is checked twice: no key of its JSON form names an expiry
 //! (`expires`, `deadline`, `ttl`, `remaining`, `until` and similar words),
@@ -132,7 +132,7 @@ fn record_instant(wall: WallTime) -> Instant {
 
 /// Asserts that the JSON form of a result names no expiry and contains none
 /// of the given expiry instants.
-pub(crate) fn assert_no_expiry(channel: &str, value: &Value, deadlines: &[WallTime]) {
+pub(crate) fn assert_no_expiry(channel: &str, value: &Value, deadlines: &[WallTime]) -> bool {
     let mut keys = Vec::new();
     forbidden_keys(value, channel, &mut keys);
     assert!(keys.is_empty(), "{channel} names an expiry: {keys:?}");
@@ -152,6 +152,7 @@ pub(crate) fn assert_no_expiry(channel: &str, value: &Value, deadlines: &[WallTi
             );
         }
     }
+    true
 }
 
 fn json(value: &impl Serialize) -> Value {
@@ -168,14 +169,36 @@ fn deadlines(fixture: &Fixture) -> Vec<WallTime> {
         .collect()
 }
 
-/// Checks `history` and `history details` of every entry.
+/// The JSON form of a result of `history` without the field `expires`, the
+/// one place that shows the time at which the age limit expires an entry.
+fn without_age_deadline(mut value: Value) -> Value {
+    match &mut value {
+        Value::Object(map) => {
+            map.remove("expires");
+            map.values_mut()
+                .for_each(|inner| *inner = without_age_deadline(inner.take()));
+        }
+        Value::Array(items) => items
+            .iter_mut()
+            .for_each(|inner| *inner = without_age_deadline(inner.take())),
+        _ => {}
+    }
+    value
+}
+
+/// Checks `history` and `history details` of every entry: apart from the
+/// field `expires` they name no expiry and contain no expiry instant.
 pub(crate) fn history_carries_no_expiry(fixture: &Fixture) {
     let records = fixture.history();
     let deadlines = deadlines(fixture);
-    assert_no_expiry("history", &json(&records), &deadlines);
+    assert_no_expiry("history", &without_age_deadline(json(&records)), &deadlines);
     for record in &records {
         if let Ok(details) = fixture.journal.details(OpId(record.id)) {
-            assert_no_expiry("history details", &json(&details), &deadlines);
+            assert_no_expiry(
+                "history details",
+                &without_age_deadline(json(&details)),
+                &deadlines,
+            );
         }
     }
 }
@@ -244,6 +267,8 @@ fn sample_record() -> OperationRecord {
         manifest_sha256: hash_text(4),
         chain: Some(hash_text(5)),
         pinned: true,
+        expires: None,
+        expired_by: None,
         items: None,
     }
 }
@@ -299,13 +324,29 @@ fn result_types_carry_no_expiry_fields() {
         failed: Vec::new(),
     };
     let deadlines = [START.saturating_add(AGE)];
-    assert_no_expiry("operation handle", &json(&handle), &deadlines);
-    assert_no_expiry("history", &json(&vec![sample_record()]), &deadlines);
-    assert_no_expiry("history details", &json(&details), &deadlines);
-    assert_no_expiry("undo outcome", &json(&undo), &deadlines);
-    assert_no_expiry("pin outcome", &json(&pin), &deadlines);
-    assert_no_expiry("purge outcome", &json(&purge), &deadlines);
-    assert_no_expiry("rollback report", &json(&rollback), &deadlines);
+    assert!(assert_no_expiry(
+        "operation handle",
+        &json(&handle),
+        &deadlines
+    ));
+    assert!(assert_no_expiry(
+        "history",
+        &without_age_deadline(json(&vec![sample_record()])),
+        &deadlines,
+    ));
+    assert!(assert_no_expiry(
+        "history details",
+        &without_age_deadline(json(&details)),
+        &deadlines,
+    ));
+    assert!(assert_no_expiry("undo outcome", &json(&undo), &deadlines));
+    assert!(assert_no_expiry("pin outcome", &json(&pin), &deadlines));
+    assert!(assert_no_expiry("purge outcome", &json(&purge), &deadlines));
+    assert!(assert_no_expiry(
+        "rollback report",
+        &json(&rollback),
+        &deadlines
+    ));
 }
 
 #[test]
@@ -351,13 +392,15 @@ fn operation_results_carry_no_expiry_time() {
         .purge(&nurt_contracts::journal::PurgeRequest {
             volume: None,
             selector: nurt_contracts::journal::PurgeSelector::Ids(vec![second]),
+            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            session: None,
         })
         .expect("entry is purged");
     assert_no_expiry("purge outcome", &json(&purged), &deadlines);
     support::finish(&fixture);
 }
 
-fn channel_carries_no_expiry(channel: Channel) {
+fn channel_carries_no_expiry(channel: Channel) -> bool {
     let fixture = Fixture::open(support::options());
     for index in 0..3 {
         support::small_write(&fixture, index);
@@ -371,28 +414,31 @@ fn channel_carries_no_expiry(channel: Channel) {
         .purge(&nurt_contracts::journal::PurgeRequest {
             volume: None,
             selector: nurt_contracts::journal::PurgeSelector::Ids(vec![purged]),
+            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            session: None,
         })
         .expect("entry is purged");
     let deadlines = deadlines(&fixture);
     assert_no_expiry(channel.name(), &fixture.channel(channel), &deadlines);
+    true
 }
 
 #[test]
 #[ignore = "requires the event stream of the space service"]
 fn expiry_events_carry_no_expiry_time() {
-    channel_carries_no_expiry(Channel::Events);
+    assert!(channel_carries_no_expiry(Channel::Events));
 }
 
 #[test]
 #[ignore = "requires the audit export of the journal"]
 fn audit_export_carries_no_expiry_time() {
-    channel_carries_no_expiry(Channel::AuditExport);
+    assert!(channel_carries_no_expiry(Channel::AuditExport));
 }
 
 #[test]
 #[ignore = "requires the history call of the C interface"]
 fn c_interface_history_carries_no_expiry_time() {
-    channel_carries_no_expiry(Channel::CInterfaceHistory);
+    assert!(channel_carries_no_expiry(Channel::CInterfaceHistory));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

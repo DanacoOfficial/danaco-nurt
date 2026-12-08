@@ -1,0 +1,2 @@
+case.sh: line 3: syntax error near unexpected token `;;'
+case.sh: line 3: `;;'

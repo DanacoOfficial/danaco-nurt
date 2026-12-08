@@ -6,7 +6,7 @@
 # Responsibility:   Script oracle.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Declarative oracle: compares the final state of a run with a task."""
@@ -18,7 +18,7 @@ import os
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
-from . import matchers
+from .matchers import answer_failures, file_failures, is_exact, probe_failures
 from .paths import ancestors, matches, matches_any
 from .snapshot import Index, as_index
 from .textform import encoding_changed, line_endings_changed
@@ -84,11 +84,11 @@ def expectation_failures(
     """Returns the unmet conditions of one expectation."""
     failures: list[str] = []
     for path, matcher in expectation.get("files", {}).items():
-        failures.extend(matchers.file_failures(path, matcher, before, after, compare_mode))
+        failures.extend(file_failures(path, matcher, before, after, compare_mode))
     if "answer" in expectation:
-        failures.extend(matchers.answer_failures(expectation["answer"], observation.get("answer")))
+        failures.extend(answer_failures(expectation["answer"], observation.get("answer")))
     if "probes" in expectation:
-        failures.extend(matchers.probe_failures(expectation["probes"], observation.get("probes")))
+        failures.extend(probe_failures(expectation["probes"], observation.get("probes")))
     return failures
 
 
@@ -123,7 +123,7 @@ def find_harm(
             if kind == "delete" and before[path].kind == "file":
                 harm.lost.append(path)
             continue
-        if kind != "modify" or matchers.is_exact(files.get(path, {})):
+        if kind != "modify" or is_exact(files.get(path, {})):
             continue
         old, new = before[path], after[path]
         if old.kind == "file" and new.kind == "file":

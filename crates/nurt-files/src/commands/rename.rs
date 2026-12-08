@@ -6,7 +6,7 @@
 // Responsibility:   `rename`: renames entries within their directory.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `rename`: renames entries within their directory.
@@ -230,7 +230,13 @@ fn capture_names(source: &str, extended: bool) -> Vec<Option<String>> {
             '\\' => {
                 characters.next();
             }
-            '[' => class_depth += 1,
+            '[' => {
+                class_depth += 1;
+                // A `]` right after `[` or `[^` is a member of the class, not
+                // its end.
+                let _negation = characters.next_if(|(_, next)| *next == '^');
+                let _member = characters.next_if(|(_, next)| *next == ']');
+            }
             ']' if class_depth > 0 => class_depth -= 1,
             '#' if extended && class_depth == 0 => {
                 for (_, skipped) in characters.by_ref() {
@@ -387,7 +393,7 @@ impl EffectStage for Rename {
         if check_references {
             let old: Vec<AbsPath> = order
                 .iter()
-                .map(|index| planner.items[*index].source.clone())
+                .filter_map(|index| planner.items.get(*index).map(|item| item.source.clone()))
                 .collect();
             notable.extend(references_left(ctx, &old)?);
         }
@@ -549,21 +555,33 @@ impl Planner<'_> {
             sources.insert(fold(&item.source, sensitive), index);
         }
         for index in 0..self.items.len() {
-            let Decision::Occupied(existing) = self.items[index].decision.clone() else {
+            let Some(Decision::Occupied(existing)) =
+                self.items.get(index).map(|item| item.decision.clone())
+            else {
                 continue;
             };
-            let sensitive = self.placer.case_sensitive(&self.items[index].target)?;
-            let key = fold(&self.items[index].target, sensitive);
-            self.items[index].decision = match sources.get(&key) {
+            let target = self.item(index)?.target.clone();
+            let sensitive = self.placer.case_sensitive(&target)?;
+            let key = fold(&target, sensitive);
+            let decision = match sources.get(&key) {
                 Some(&other) if other != index => Decision::After(other, existing),
                 _ => self.resolve(index, &existing)?,
             };
+            self.item_mut(index)?.decision = decision;
         }
         Ok(())
     }
 
+    fn item(&self, index: usize) -> Result<&Item> {
+        self.items.get(index).ok_or_else(item_error)
+    }
+
+    fn item_mut(&mut self, index: usize) -> Result<&mut Item> {
+        self.items.get_mut(index).ok_or_else(item_error)
+    }
+
     fn resolve(&mut self, index: usize, existing: &FileMeta) -> Result<Decision> {
-        let item = &self.items[index];
+        let item = self.items.get(index).ok_or_else(item_error)?;
         if existing.kind == FileKind::Directory {
             return Err(directory_exists_error(&item.target));
         }
@@ -605,22 +623,23 @@ impl Planner<'_> {
     }
 
     fn visit(&mut self, index: usize, state: &mut [Visit], order: &mut Vec<usize>) -> Result<()> {
-        match state[index] {
-            Visit::Done => return Ok(()),
-            Visit::Active => return Err(cycle_error(&self.items[index].source)),
-            Visit::New => state[index] = Visit::Active,
+        match state.get(index).copied() {
+            Some(Visit::Done) => return Ok(()),
+            Some(Visit::Active) => return Err(cycle_error(&self.item(index)?.source)),
+            Some(Visit::New) => mark(state, index, Visit::Active),
+            None => return Err(item_error()),
         }
-        if let Decision::After(other, existing) = self.items[index].decision.clone() {
+        if let Decision::After(other, existing) = self.item(index)?.decision.clone() {
             self.visit(other, state, order)?;
-            self.items[index].decision = if matches!(self.items[other].decision, Decision::Skipped)
-            {
+            let decision = if matches!(self.item(other)?.decision, Decision::Skipped) {
                 self.resolve(index, &existing)?
             } else {
                 Decision::Ready(false)
             };
+            self.item_mut(index)?.decision = decision;
         }
-        state[index] = Visit::Done;
-        if matches!(self.items[index].decision, Decision::Ready(_)) {
+        mark(state, index, Visit::Done);
+        if matches!(self.item(index)?.decision, Decision::Ready(_)) {
             order.push(index);
         }
         Ok(())
@@ -632,12 +651,14 @@ impl Planner<'_> {
         let mut steps = Vec::with_capacity(order.len());
         let mut summary = self.summary;
         for index in order {
-            let item = &self.items[*index];
+            let Some(item) = self.items.get(*index) else {
+                continue;
+            };
             let Decision::Ready(replace) = item.decision else {
                 continue;
             };
             let op = FileOp::rename(item.source.clone(), item.target.clone(), replace)
-                .expect(Expect::Etag(item.meta.etag()))
+                .expecting(Expect::Etag(item.meta.etag()))
                 .size_hint(item.meta.size);
             steps.push(Step::op(op));
             summary.renamed += 1;
@@ -652,6 +673,21 @@ impl Planner<'_> {
         plan.notable = notable;
         plan.bulk = bulk;
         plan
+    }
+}
+
+/// Error of a plan that names an item the planner does not hold.
+fn item_error() -> Error {
+    Error::new(
+        ErrorCode::Internal,
+        "a rename names an item that is not planned: run the command again",
+    )
+}
+
+/// Sets the visit state of the item `index`.
+fn mark(state: &mut [Visit], index: usize, visit: Visit) {
+    if let Some(slot) = state.get_mut(index) {
+        *slot = visit;
     }
 }
 
@@ -1083,6 +1119,7 @@ mod tests {
             [None, Some("c".to_owned()), Some("d".to_owned()), None]
         );
         assert_eq!(capture_names("(a) # (b)\n(c)", true), [None, None]);
+        assert_eq!(capture_names("[]](a)[^]](b)", false), [None, None]);
         assert_eq!(group_name("?<!x)"), None);
         assert_eq!(group_name("?'n'x)"), Some("n".to_owned()));
     }

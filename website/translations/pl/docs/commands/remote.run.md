@@ -7,6 +7,13 @@ since: 0.1.6
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/remote.run.md -->
+<!-- Responsibility:   Documents remote.run.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # remote.run
 
@@ -22,11 +29,11 @@ remote.run <host> <program> [name: value]...
 
 Zdalny host uruchamia `nurt serve`, serwer JSON-RPC silnika. Program trafia do niego jako ciąg znaków komunikatu JSON, więc nie dotyka go cytowanie powłoki, a odpowiedź jest odczytywana ze standardowego wyjścia serwera. `via: ssh` (domyślnie) uruchamia program `ssh` systemu z `BatchMode`: nie zadaje pytań, więc loguje klucz z agenta albo z `identity`, a klucz nieznanego hosta jest odrzucany, chyba że `accept_new_host` ma wartość true. `via: winrm` wysyła komunikaty WS-Management przez HTTPS na port 5986 hosta z systemem Windows i loguje się przez `user` i `password` za pomocą NTLM (`auth: ntlm`) albo Basic (`auth: basic`); komunikaty nigdy nie są wysyłane przez zwykłe HTTP.
 
-Wynikiem są rekordy zdalnego raportu. Program, który nie daje rekordów, na przykład zmiana, daje jeden rekord z hostem, statusem, rodzajem operacji, liczbą zmian i numerem wpisu zdalnego dziennika.
+Wynikiem są rekordy zdalnego raportu. Program, który nie daje rekordów, na przykład zmiana, daje jeden rekord z hostem, statusem, rodzajem operacji, liczbą zmian i numerem wpisu zdalnego kosza.
 
-To, co program zmienia, zapisuje w dzienniku zdalny silnik. Wywołanie jest więc przed uruchomieniem nazwane nieodwracalnym, a `undo` po stronie lokalnej go nie obejmuje: zmianę cofa się na tamtym hoście przez `remote.run "host" "undo"`. Z `dry: true` zdalny silnik uruchamia program jako podgląd, niczego nie zmienia, a wywołanie nie jest oznaczane.
+To, co program zmienia, zapisuje w koszu zdalny silnik. Wywołanie jest więc przed uruchomieniem nazwane nieodwracalnym, a `undo` po stronie lokalnej go nie obejmuje: zmianę cofa się na tamtym hoście przez `remote.run "host" "undo"`. Z `dry: true` zdalny silnik uruchamia program jako podgląd, niczego nie zmienia, a wywołanie nie jest oznaczane.
 
-Hasło jest czytane z `password` albo z `NURT_REMOTE_PASSWORD` i jest maskowane w dzienniku i raporcie; użytkownik jest czytany z `user` albo z `NURT_REMOTE_USER`.
+Hasło jest czytane z `password` albo z `NURT_REMOTE_PASSWORD` i jest maskowane w koszu i raporcie; użytkownik jest czytany z `user` albo z `NURT_REMOTE_USER`.
 
 ## Parametry {#parameters}
 
@@ -37,7 +44,7 @@ Hasło jest czytane z `password` albo z `NURT_REMOTE_PASSWORD` i jest maskowane 
 | `dry` | `bool` | `false` | Zdalny silnik wykonuje podgląd programu zamiast jego uruchomienia. |
 | `via` | `enum(ssh\|winrm)` | `ssh` | Transport: program ssh systemu albo WinRM przez HTTPS. |
 | `user` | `text` | brak | Konto na hoście; NURT_REMOTE_USER, gdy pominięte; dla ssh konto logowania, gdy pominięto oba. |
-| `password` | `text` | brak | Hasło dla WinRM; maskowane w dzienniku i raporcie; NURT_REMOTE_PASSWORD, gdy pominięte. ssh nie pyta o hasło: użyj klucza. |
+| `password` | `text` | brak | Hasło dla WinRM; maskowane w koszu i raporcie; NURT_REMOTE_PASSWORD, gdy pominięte. ssh nie pyta o hasło: użyj klucza. |
 | `domain` | `text` | brak | Domena konta dla WinRM; pusta dla konta lokalnego. |
 | `auth` | `enum(ntlm\|basic)` | `ntlm` | Uwierzytelnienie WinRM: NTLM albo Basic, gdy usługa na to pozwala. |
 | `port` | `int` | brak | Port; 22 dla ssh i 5986 dla WinRM, gdy pominięty. |
@@ -61,7 +68,7 @@ Hasło jest czytane z `password` albo z `NURT_REMOTE_PASSWORD` i jest maskowane 
 | Skutek | `external` |
 | Odwracalność | `irreversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Zdalny silnik zapisuje własne zmiany w dzienniku: cofnij je na tamtym hoście przez remote.run i undo. Z dry zdalny silnik tylko robi podgląd programu i niczego nie zmienia. |
+| Warunki odwracalności | Zdalny silnik zapisuje własne zmiany w koszu: cofnij je na tamtym hoście przez remote.run i undo. Z dry zdalny silnik tylko robi podgląd programu i niczego nie zmienia. |
 | External use | `system_program`: `ssh`; Przez ssh program uruchamia `nurt serve` na zdalnym hoście; WinRM przez HTTPS nie wymaga programu. |
 
 ## Przykłady {#examples}
@@ -105,3 +112,7 @@ remote.run "web01" "undo"
 ## Powiązane {#related}
 
 `remote.exec` uruchamia wiersz poleceń hosta i działa tam, gdzie nie zainstalowano silnika; polecenia grup `hyperv` i `iis` uruchamia się na hoście z systemem Windows przez `remote.run`, na przykład `remote.run "win01" "vm.list" via: winrm user: "admin"`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

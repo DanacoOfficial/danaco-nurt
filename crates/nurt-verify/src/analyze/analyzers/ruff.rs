@@ -6,7 +6,7 @@
 // Responsibility:   Parsers of `ruff check --output-format=json` and `ruff format --check`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsers of `ruff check --output-format=json` and `ruff format --check`.
@@ -17,7 +17,9 @@ use std::sync::LazyLock;
 use nurt_contracts::record::{Finding, FindingKind, FindingSeverity};
 use serde::Deserialize;
 
-use crate::analyze::output::{Place, ToolOutput, file_list_findings, finding, local_path};
+use crate::analyze::output::{
+    Place, ToolOutput, constant_pattern, file_list_findings, finding, local_path,
+};
 
 /// Tool name in findings.
 pub(crate) const TOOL: &str = "ruff";
@@ -28,14 +30,8 @@ const SYNTAX_CODE: &str = "syntax";
 /// Rule code prefixes that are reported as errors.
 const ERROR_PREFIXES: [&str; 3] = ["F", "E9", SYNTAX_CODE];
 
-#[allow(
-    clippy::expect_used,
-    reason = "the pattern is a constant checked by the tests"
-)]
-static UNFORMATTED: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r"^(?:Would reformat:\s*(.+)|-->\s*(.+?):\d+:\d+)$")
-        .expect("constant pattern")
-});
+static UNFORMATTED: LazyLock<regex::Regex> =
+    LazyLock::new(|| constant_pattern(r"^(?:Would reformat:\s*(.+)|-->\s*(.+?):\d+:\d+)$"));
 
 #[derive(Deserialize)]
 struct Item {

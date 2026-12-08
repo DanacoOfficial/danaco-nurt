@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/jobs.md -->
+<!-- Responsibility:   Documents jobs.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # jobs
 
@@ -89,7 +96,7 @@ nadzorcy. Zadania uruchomione nigdy nie są usuwane.
 `remove` na rekordach `job` usuwa zakończone zadania: wpis każdego zadania w
 tablicy zadań i jego zachowane wyjście w katalogu stanu. Wpisy zadań i ich
 wyjście są wewnętrznym stanem konsoli, a nie plikami użytkownika, więc usunięcie
-nie dodaje wpisu dziennika, nie może zostać cofnięte i nie jest oznaczane jako
+nie dodaje wpisu kosza, nie może zostać cofnięte i nie jest oznaczane jako
 nieodwracalne. Można usunąć zadania w stanach `exited`, `failed`, `stopped`,
 `timed_out`, `stalled`, `limit` i `lost`; dla zadania `lost` usuwane są tylko
 wpis i wyjście, a program, który nadal działa, nie otrzymuje sygnału. Zadanie w
@@ -308,3 +315,7 @@ jobs state: exited |> remove
 ## Powiązane {#related}
 
 `run`, `retry`, `stop`, `suspend`, `resume`, `remove`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

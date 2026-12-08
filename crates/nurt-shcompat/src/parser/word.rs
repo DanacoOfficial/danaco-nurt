@@ -6,7 +6,7 @@
 // Responsibility:   Parsing of words, quoting and expansions.
 // Dependencies:     ast, parser
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsing of words, quoting and expansions.
@@ -40,8 +40,17 @@ fn flush(parts: &mut Vec<WordPart>, literal: &mut String) {
 
 impl Parser {
     pub(super) fn parse_word(&mut self) -> Result<Word, ParseError> {
+        let start = self.pos;
         let parts = self.parse_parts(&Stop::Meta, false, false)?;
-        Ok(Word::new(parts))
+        Ok(Word::new(parts).with_raw(self.raw_text(start)))
+    }
+
+    /// Returns the text from `start` to the position, without the line
+    /// continuations that it holds.
+    pub(super) fn raw_text(&self, start: usize) -> String {
+        let end = self.pos.min(self.src.len());
+        let text = self.text_range(start.min(end), end);
+        text.replace("\\\n", "")
     }
 
     /// Parses `text` as the inside of double quotes: the form of an
@@ -49,11 +58,20 @@ impl Parser {
     pub(super) fn sub_word(&self, text: &str) -> Result<Word, ParseError> {
         let mut sub = self.sub(text);
         let parts = sub.parse_parts(&Stop::End, true, false)?;
-        Ok(Word::new(parts))
+        Ok(Word::new(parts).with_raw(text))
     }
 
-    fn extglob_open(&self, literal: &str) -> bool {
+    /// Parses the text of an array subscript: quotes in it are removed and the
+    /// expansions run, but the text is not inside double quotes.
+    pub(super) fn subscript_word(&self, text: &str) -> Result<Word, ParseError> {
+        let mut sub = self.sub(text);
+        let parts = sub.parse_parts(&Stop::End, false, false)?;
+        Ok(Word::new(parts).with_raw(text))
+    }
+
+    fn extglob_open(&self, literal: &str, stop: &Stop) -> bool {
         self.dialect == Dialect::Bash
+            && (self.extglob || matches!(stop, Stop::Cond))
             && literal
                 .chars()
                 .last()
@@ -73,7 +91,7 @@ impl Parser {
             Stop::Chars(set) => set.contains(&c),
             Stop::Meta | Stop::Cond => match c {
                 ' ' | '\t' | '\n' | ';' | '&' | '|' | ')' => true,
-                '(' => !self.extglob_open(literal),
+                '(' => !self.extglob_open(literal, stop),
                 '<' | '>' => {
                     !(at_start
                         && literal.is_empty()
@@ -114,6 +132,9 @@ impl Parser {
         let mut parts: Vec<WordPart> = Vec::new();
         let mut literal = String::new();
         let mut depth = 0_usize;
+        // A word of the form `name=value` gets tildes expanded after `=` and
+        // after colons, also as an argument of a command.
+        let mut looks_like_assignment = false;
         while let Some(c) = self.peek() {
             if self.is_stop(stop, c, &literal, parts.is_empty(), &mut depth) {
                 break;
@@ -144,9 +165,12 @@ impl Parser {
                 }
                 '~' if !quoted
                     && ((parts.is_empty() && literal.is_empty())
-                        || (assignment && literal.ends_with(':'))) =>
+                        || (assignment && literal.ends_with(':'))
+                        || (looks_like_assignment
+                            && ((parts.is_empty() && literal.ends_with('='))
+                                || literal.ends_with(':')))) =>
                 {
-                    if let Some(prefix) = self.try_tilde(assignment) {
+                    if let Some(prefix) = self.try_tilde(assignment || looks_like_assignment) {
                         flush(&mut parts, &mut literal);
                         parts.push(WordPart::Tilde(prefix));
                     } else {
@@ -154,7 +178,10 @@ impl Parser {
                         self.bump();
                     }
                 }
-                '(' if !quoted && self.extglob_open(&literal) => {
+                '(' if !quoted
+                    && !matches!(stop, Stop::Regex)
+                    && self.extglob_open(&literal, stop) =>
+                {
                     self.parse_extglob_group(&mut parts, &mut literal)?;
                 }
                 '<' | '>'
@@ -174,6 +201,14 @@ impl Parser {
                     });
                 }
                 _ => {
+                    if c == '='
+                        && parts.is_empty()
+                        && matches!(stop, Stop::Meta)
+                        && self.dialect == Dialect::Bash
+                        && super::command::is_name(&literal)
+                    {
+                        looks_like_assignment = true;
+                    }
                     literal.push(c);
                     self.bump();
                 }
@@ -212,9 +247,10 @@ impl Parser {
 
     fn read_single_quoted(&mut self) -> Result<String, ParseError> {
         let mut text = String::new();
+        let start_line = self.line;
         loop {
             match self.bump() {
-                None => return Err(self.quote_error('\'')),
+                None => return Err(self.quote_error('\'', start_line)),
                 Some('\'') => return Ok(text),
                 Some(c) => text.push(c),
             }
@@ -222,10 +258,11 @@ impl Parser {
     }
 
     fn parse_double_quoted(&mut self) -> Result<WordPart, ParseError> {
+        let start_line = self.line;
         self.bump();
         let parts = self.parse_parts(&Stop::Chars(vec!['"']), true, false)?;
         if self.peek() != Some('"') {
-            return Err(self.quote_error('"'));
+            return Err(self.quote_error('"', start_line));
         }
         self.bump();
         Ok(WordPart::DoubleQuoted(parts))
@@ -287,10 +324,22 @@ impl Parser {
     }
 
     pub(super) fn parse_nested_list(&mut self) -> Result<List, ParseError> {
+        // The commands inside `$( )` are read as commands, also when the
+        // substitution stands in the text of a here-document.
+        let saved = std::mem::replace(&mut self.heredoc_mode, false);
+        let result = self.parse_nested_list_inner();
+        self.heredoc_mode = saved;
+        result
+    }
+
+    fn parse_nested_list_inner(&mut self) -> Result<List, ParseError> {
         self.depth += 1;
         self.check_depth()?;
         let items = self.parse_items(&[], false)?;
         self.skip_newlines();
+        if self.peek().is_none() {
+            return Err(self.quote_error(')', self.line));
+        }
         if self.peek() != Some(')') {
             return Err(self.token_err());
         }
@@ -300,11 +349,12 @@ impl Parser {
     }
 
     fn parse_backquote(&mut self, quoted: bool) -> Result<List, ParseError> {
+        let start_line = self.line;
         self.bump();
         let mut raw = String::new();
         loop {
             match self.bump() {
-                None => return Err(self.quote_error('`')),
+                None => return Err(self.quote_error('`', start_line)),
                 Some('`') => break,
                 Some('\\') => match self.peek() {
                     Some(next) if matches!(next, '`' | '\\' | '$') || (next == '"' && quoted) => {
@@ -379,25 +429,92 @@ impl Parser {
                 if self.peek_at(2) == Some('(')
                     && let Some(end) = self.scan_double_paren(self.pos + 3)
                 {
-                    let text: String = self.src[self.pos + 3..end].iter().collect();
+                    let text = self.text_range(self.pos + 3, end);
                     self.jump(end + 2);
                     let expression = self.sub_word(&text)?;
                     parts.push(WordPart::Arith(expression));
                     return Ok(());
                 }
+                let start_line = self.line;
+                let arithmetic_like = self.peek_at(2) == Some('(');
                 self.bump();
                 self.bump();
-                let list = self.parse_nested_list()?;
-                parts.push(WordPart::CommandSub(list));
+                match self.parse_nested_list() {
+                    Ok(list) => parts.push(WordPart::CommandSub(list)),
+                    Err(error) if arithmetic_like && error.incomplete => {
+                        return Err(self.quote_error(')', start_line));
+                    }
+                    Err(mut error)
+                        if error
+                            .message
+                            .starts_with("syntax error near unexpected token")
+                            && !error.message.contains("while looking for matching") =>
+                    {
+                        error.message.push_str(" while looking for matching `)'");
+                        return Err(error);
+                    }
+                    Err(error) => return Err(error),
+                }
             }
             Some('{') => {
                 flush(parts, literal);
+                let (start, start_line) = (self.pos, self.line);
+                let (saved_depth, saved_quoted) = (self.depth, self.brace_quoted);
                 self.bump();
                 self.bump();
-                let expansion = self.parse_param_brace(quoted)?;
-                parts.push(WordPart::Param(Box::new(expansion)));
+                match self.parse_param_brace(quoted) {
+                    Ok(expansion) => parts.push(WordPart::Param(Box::new(expansion))),
+                    Err(error) if error.message == "bad substitution" => {
+                        // Bash reports a bad substitution when it expands the
+                        // word, so the text is kept for that moment.
+                        let Some(end) = self.scan_brace_end(start + 2) else {
+                            return Err(self.quote_error('}', start_line));
+                        };
+                        let text = self.text_range(start, end + 1);
+                        self.pos = start;
+                        self.line = start_line;
+                        self.jump(end + 1);
+                        self.depth = saved_depth;
+                        self.brace_quoted = saved_quoted;
+                        parts.push(WordPart::BadSubstitution(text));
+                    }
+                    Err(error) => return Err(error),
+                }
             }
-            Some('\'') if !quoted && bash => {
+            Some('[') if bash => {
+                // The deprecated form `$[expression]` of arithmetic expansion.
+                let mut depth = 0_usize;
+                let mut end = None;
+                let mut i = self.pos + 2;
+                while let Some(&d) = self.src.get(i) {
+                    match d {
+                        '[' => depth += 1,
+                        ']' if depth == 0 => {
+                            end = Some(i);
+                            break;
+                        }
+                        ']' => depth -= 1,
+                        _ => {}
+                    }
+                    i += 1;
+                }
+                match end {
+                    Some(end) => {
+                        flush(parts, literal);
+                        let text = self.text_range(self.pos + 2, end);
+                        self.jump(end + 1);
+                        let expression = self.sub_word(&text)?;
+                        parts.push(WordPart::Arith(expression));
+                    }
+                    None => {
+                        literal.push('$');
+                        self.bump();
+                    }
+                }
+            }
+            // Inside the operand of `${...}` in double quotes `$'...'` still
+            // works, as `extquote` says.
+            Some('\'') if (!quoted || self.brace_quoted > 0) && bash => {
                 flush(parts, literal);
                 self.bump();
                 self.bump();
@@ -438,6 +555,48 @@ impl Parser {
             }
         }
         Ok(())
+    }
+
+    /// Returns the index of the `}` that closes the expansion whose body
+    /// starts at `start`, skipping quotes, escapes and nested expansions.
+    fn scan_brace_end(&self, start: usize) -> Option<usize> {
+        let mut depth = 1_usize;
+        let mut i = start;
+        while let Some(&c) = self.src.get(i) {
+            match c {
+                '\\' => i += 1,
+                '\'' => {
+                    i += 1;
+                    while self.src.get(i).is_some_and(|d| *d != '\'') {
+                        i += 1;
+                    }
+                }
+                '"' => {
+                    i += 1;
+                    while let Some(&d) = self.src.get(i) {
+                        if d == '\\' {
+                            i += 1;
+                        } else if d == '"' {
+                            break;
+                        }
+                        i += 1;
+                    }
+                }
+                '$' if self.src.get(i + 1) == Some(&'{') => {
+                    depth += 1;
+                    i += 1;
+                }
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return Some(i);
+                    }
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+        None
     }
 
     fn bad_substitution(&self) -> ParseError {
@@ -489,12 +648,17 @@ impl Parser {
         let mut indirect = false;
         if let (Some(first), Some(second)) = (self.peek(), self.peek_at(1)) {
             let name_char = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '@' | '*');
-            if first == '#' && second != '}' && name_char(second) {
+            // `${#-}` and `${#?}` give the length of a special parameter; with a
+            // word after it the `#` names the parameter `$#` instead.
+            let special_length = matches!(second, '-' | '?' | '$' | '!' | '#')
+                && self.peek_at(2) == Some('}')
+                && self.dialect == Dialect::Bash;
+            if first == '#' && second != '}' && (name_char(second) || special_length) {
                 length = true;
                 self.bump();
             } else if first == '!'
                 && second != '}'
-                && name_char(second)
+                && (name_char(second) || second == '#')
                 && self.dialect == Dialect::Bash
             {
                 indirect = true;
@@ -554,6 +718,7 @@ impl Parser {
             name,
             subscript,
             indirect,
+            braced: true,
             op,
         })
     }
@@ -578,6 +743,9 @@ impl Parser {
                 }
                 _ => {
                     self.bump();
+                    if self.peek() == Some('}') {
+                        return Err(self.bad_substitution());
+                    }
                     let offset =
                         Word::new(self.parse_parts(&Stop::Chars(vec![':', '}']), true, false)?);
                     let length = if self.peek() == Some(':') {
@@ -630,13 +798,16 @@ impl Parser {
                     }
                     _ => {}
                 }
+                // Inside double quotes the pattern and the replacement still
+                // lose their backslashes and quotes, as in unquoted text.
+                let _ = quoted;
                 let pattern =
-                    Word::new(self.parse_parts(&Stop::Chars(vec!['/', '}']), quoted, false)?);
+                    Word::new(self.parse_parts(&Stop::Chars(vec!['/', '}']), false, false)?);
                 let replacement = if self.peek() == Some('/') {
                     self.bump();
                     Some(Word::new(self.parse_parts(
                         &Stop::Chars(vec!['}']),
-                        quoted,
+                        false,
                         false,
                     )?))
                 } else {
@@ -649,7 +820,7 @@ impl Parser {
                     replacement,
                 })
             }
-            '^' | ',' => {
+            '^' | ',' | '~' => {
                 self.bump();
                 let all = self.peek() == Some(c);
                 if all {
@@ -660,6 +831,9 @@ impl Parser {
                 } else {
                     Some(self.parse_brace_word(quoted)?)
                 };
+                if c == '~' {
+                    return Ok(ParamOp::ToggleCase { all, pattern });
+                }
                 Ok(ParamOp::CaseChange {
                     upper: c == '^',
                     all,
@@ -679,12 +853,13 @@ impl Parser {
 
     /// Reads the text of `$'...'` after the opening quote and decodes its escapes.
     fn read_ansi_c(&mut self) -> Result<String, ParseError> {
+        let start_line = self.line;
         match crate::ansic::decode(&self.src, self.pos, true) {
             Some((text, end)) => {
                 self.jump(end);
                 Ok(text)
             }
-            None => Err(self.quote_error('\'')),
+            None => Err(self.quote_error('\'', start_line)),
         }
     }
 }
@@ -694,6 +869,7 @@ fn simple_param(name: String) -> WordPart {
         name,
         subscript: None,
         indirect: false,
+        braced: false,
         op: ParamOp::Value,
     }))
 }

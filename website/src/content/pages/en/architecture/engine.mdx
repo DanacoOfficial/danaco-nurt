@@ -1,13 +1,13 @@
 ---
 title: The engine
-description: "Program processing in the Danaco Nurt engine: parsing, validation, planning, execution, the change journal, the report and privileges."
+description: "Program processing in the Danaco Nurt engine: parsing, validation, planning, execution, the change trash, the report and privileges."
 section: architecture
 order: 2
 eyebrow: Architecture
-lead: "Every program passes through the same steps. Steps 0 to 4 make no changes, and every modification of user data is performed in a journal transaction."
+lead: "Every program passes through the same steps. Steps 0 to 4 make no changes, and every modification of user data is performed in a trash transaction."
 updated: 2026-11-28
-related: [architecture/overview, architecture/crates, product/journal-and-undo]
-keywords: [engine, stages, executor, journal, report, privileges, supervisor, services]
+related: [architecture/overview, architecture/crates, product/trash-and-undo]
+keywords: [engine, stages, executor, trash, report, privileges, supervisor, services]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
@@ -18,11 +18,11 @@ keywords: [engine, stages, executor, journal, report, privileges, supervisor, se
 
 Nurt executes and records a syntax tree, never program text. The crate `nurt-syntax` holds the lexer, the parsers of the three notation variants, the canonical printer used by `nurt fmt` and the JSON and CBOR codecs of the tree. The crate `nurt-correct` first repairs the form of a program, never its intent, and every correction is reported to the caller.
 
-Parsing produces the **surface tree** `nurt-ast/1`. Binding it with the command catalog (`nurt-bind`) produces the **bound tree** `nurt-bound/1`, in which each stage has its canonical command name, defaulted arguments and a phase. The journal and the change report store the bound tree. Both trees carry the version 1.1, documents of version 1.0 are read unchanged, and both are described in [the syntax tree specification](/docs/specification/syntax-tree/).
+Parsing produces the **surface tree** `nurt-ast/1`. Binding it with the command catalog (`nurt-bind`) produces the **bound tree** `nurt-bound/1`, in which each stage has its canonical command name, defaulted arguments and a phase. The trash and the change report store the bound tree. Both trees carry the version 1.1, documents of version 1.0 are read unchanged, and both are described in [the syntax tree specification](/docs/specification/syntax-tree/).
 
 A pipeline contains at most one modifying stage (phase `mutate`) or runs a program (phase `run`). Stages of phase `after` stand only behind it, and `verify`, when present, is the last stage. Any other stage after the effect is rejected with `E_ONE_EFFECT`.
 
-Version 1.1 of the trees brings the control constructs `when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`, `define` and `params` ([grammar](/docs/specification/grammar/)). A program with a construct is one operation and one journal entry, all or nothing. The journal transaction has the option `allow_incremental` for this, which lets it preserve further targets after its first change.
+Version 1.1 of the trees brings the control constructs `when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`, `define` and `params` ([grammar](/docs/specification/grammar/)). A program with a construct is one operation and one trash entry, all or nothing. The trash transaction has the option `allow_incremental` for this, which lets it preserve further targets after its first change.
 
 ## Execution steps
 
@@ -35,7 +35,7 @@ The specification [stage interface](/docs/specification/stages/) fixes the steps
 | `2` | read | sources and transforms produce records | reads only |
 | `3` | check | checks before the effect (`assert`) | none |
 | `4` | plan | the effect stage computes its targets; `preview` ends here | reads only |
-| `5` | apply | the modifying stage applies changes in a journal transaction | change |
+| `5` | apply | the modifying stage applies changes in a trash transaction | change |
 | `5a` | after | stages after the effect read the records of the effect | none |
 | `6` | verify | the `verify` pipeline runs; failure rolls the effect back | rollback |
 | `7` | report | the change report is built | none |
@@ -44,17 +44,17 @@ The phase of a stage selects the interface the executor calls: `ReadStage::execu
 
 Stages exchange records in a `RecordStream`, a lazy iterator of results. A stage pulls records from its input as needed, so a pipeline holds its whole input in memory only where a stage must, as `sort`, `last` and `group` do; such a stage collects within a bound, and exceeding `limits.max_records` fails with `E_LIMIT`. An error ends the program ([records specification](/docs/specification/records/)).
 
-## Changes, the journal and the report
+## Changes, the trash and the report
 
-In step 4 the effect stage records the entity tag of every target it read and returns a plan. A preview reports this plan and stops, and the apply step uses the same plan, so a preview shows exactly the targets that an execution changes. In step 5 the executor opens a journal transaction. All targets are declared and their previous state is preserved before the first change, and the journal compares entity tags (`E_STALE` on mismatch). The stage never commits: the executor commits on success and rolls back on failure or cancellation. Stages after the effect read the records of the effect in step 5a and never apply changes; only `verify` rolls the changes back.
+In step 4 the effect stage records the entity tag of every target it read and returns a plan. A preview reports this plan and stops, and the apply step uses the same plan, so a preview shows exactly the targets that an execution changes. In step 5 the executor opens a trash transaction. All targets are declared and their previous state is preserved before the first change, and the trash compares entity tags (`E_STALE` on mismatch). The stage never commits: the executor commits on success and rolls back on failure or cancellation. Stages after the effect read the records of the effect in step 5a and never apply changes; only `verify` rolls the changes back.
 
-The crate `nurt-journal` implements [the journal specification](/docs/specification/journal/): preservation of previous content, crash recovery, undo and redo, and retention by count, age and size. The previous content of every target exists in at least one place at every instant of a crash. The crate `nurt-space` decides per target whether the previous content is kept. Free space for the user has priority over the journal, so a target that the journal cannot keep is changed unpreserved and marked irreversible.
+The crate `nurt-trash` implements [the trash specification](/docs/specification/trash/): preservation of previous content, crash recovery, undo and redo, and retention by count, age and size. The previous content of every target exists in at least one place at every instant of a crash. The crate `nurt-space` decides per target whether the previous content is kept. Free space for the user has priority over the trash, so a target that the trash cannot keep is changed unpreserved and marked irreversible.
 
 The crate `nurt-report` builds the report `nurt-report/1` and renders it as text, JSON, Markdown and compact output. The report states the effect and carries a status: `ok`, `planned`, `running`, `partial`, `rolled_back` or `failed`. The fields are in [the report specification](/docs/specification/report/).
 
 ## Privileges, external programs and cancellation
 
-A call requests the rights of the administrator with the parameter `privilege` (`account`, the default, `elevated` or `auto`) and for another account with `as_user`. The engine tries the backends of `privilege.backends`: `self` when the process already is the administrator, and `sudo`, `doas` or `run0`, which start `nurt elevated-exec` and pass it one request on standard input, without building shell text. An elevated entry is written to the journal of the account that asked, and `undo N` restores it through the same backend ([security](/docs/guide/security/)).
+A call requests the rights of the administrator with the parameter `privilege` (`account`, the default, `elevated` or `auto`) and for another account with `as_user`. The engine tries the backends of `privilege.backends`: `self` when the process already is the administrator, and `sudo`, `doas` or `run0`, which start `nurt elevated-exec` and pass it one request on standard input, without building shell text. An elevated entry is written to the trash of the account that asked, and `undo N` restores it through the same backend ([security](/docs/guide/security/)).
 
 The crate `nurt-proc` starts programs without a shell, in their own process group or job object, with time, idle, processor and memory limits. Other command groups reach it through the service trait `ProcessHost`, which also runs GnuPG for OpenPGP signatures.
 

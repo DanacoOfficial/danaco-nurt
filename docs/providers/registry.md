@@ -3,10 +3,10 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/providers/registry.md -->
-<!-- Responsibility:   Documents registry:. -->
+<!-- Responsibility:   Reference of the `registry:` provider: synopsis, paths, values and errors. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # registry:
@@ -80,7 +80,7 @@ as text and converted to the type.
 `remove` deletes a value, or a key with all its subkeys and values. A root
 key cannot be removed. `copy` and `move` copy a key with its subtree, or a
 value; the destination must not exist, and missing keys above it are
-created. `move` is one operation of the journal.
+created. `move` is one operation of the log.
 
 ## Commands
 
@@ -95,7 +95,7 @@ created. `move` is one operation of the journal.
 | `copy`, `move` | `to` names the destination of one source, `into` the key that receives every source under its own name. Sources and destination must all be registry paths. The destination must not exist, whatever `on_conflict` says. |
 
 `list`, `find`, `read` and `info` return records of the kinds named in Records.
-`remove`, `copy` and `move` declare their targets to the journal like the
+`remove`, `copy` and `move` declare their targets to the trash like the
 changes of files; a `move` declares the copy and the removal of the source in
 one operation. A command that takes only file paths rejects a `registry:` path
 with `E_INVALID_VALUE`, and a host that has no registry rejects it with
@@ -103,7 +103,7 @@ with `E_INVALID_VALUE`, and a host that has no registry rejects it with
 
 ## Effect
 
-Every change is reversible with `undo`. Before the change the journal keeps:
+Every change is reversible with `undo`. Before the change the trash keeps:
 
 | Target | Kept state |
 |---|---|
@@ -116,7 +116,7 @@ keys is the time of the restoration. Volatile keys and symbolic link keys
 inside a subtree are not kept: the report marks them
 `irreversible: previous_content_not_kept`. A state larger than
 `journal.max_op_size` is not kept and is marked
-`irreversible: too_large_for_journal`; the change is still made.
+`irreversible: too_large_for_trash`; the change is still made.
 
 A change below `HKCU/Environment` or
 `HKLM/SYSTEM/CurrentControlSet/Control/Session Manager/Environment`, and its

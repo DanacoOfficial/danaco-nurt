@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/node/src/client.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { readFileSync } from "node:fs";
@@ -199,12 +199,12 @@ export class Nurt extends EventEmitter {
     return objectResult(await this.#query("schema", { name: which }), "schema");
   }
 
-  /** Returns operations of the journal. */
+  /** Returns operations of the operation log. */
   async history(query?: string): Promise<JsonObject> {
     return objectResult(await this.#query("history", compact({ query })), "history");
   }
 
-  /** Returns the space state of the journal volumes. */
+  /** Returns the space state of the trash volumes. */
   async space(volume?: string): Promise<JsonObject> {
     return objectResult(await this.#query("space", compact({ volume })), "space");
   }
@@ -274,18 +274,19 @@ export class Nurt extends EventEmitter {
     this.#session = undefined;
     const next = this.#open();
     this.#current = next;
-    next.then(
-      (session) => {
+    next
+      .then((session) => {
         if (this.#current === next) {
           this.#session = session;
         }
-      },
-      () => {
+      })
+      .catch(() => {
+        // The caller of connect() receives the failure through `next`; here
+        // only the failed attempt is forgotten so that the next call retries.
         if (this.#current === next) {
           this.#current = undefined;
         }
-      },
-    );
+      });
     return next;
   }
 

@@ -6,7 +6,7 @@
 // Responsibility:   `copy`: copies files, links and directory trees.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `copy`: copies files, links and directory trees.
@@ -446,7 +446,7 @@ fn overwrite(target: &AbsPath, existing: &FileMeta, mutation: Mutation) -> Step 
     match mutation {
         Mutation::CopyFrom { source, clone } if existing.kind == FileKind::File => Step::op(
             FileOp::copy_over(source, target.clone(), clone)
-                .expect(expect)
+                .expecting(expect)
                 .size_hint(existing.size),
         ),
         mutation => {

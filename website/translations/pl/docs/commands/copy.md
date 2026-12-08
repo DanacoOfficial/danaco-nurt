@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/copy.md -->
+<!-- Responsibility:   Documents copy.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # copy
 
@@ -47,7 +54,7 @@ celu; jego cel nie jest kopiowany.
 uprawnienia użytkownika nie obejmują odczytu, zapisu lub przeszukiwania, jest
 tworzony z `rwx` dla użytkownika, ponieważ jego zawartość jest do niego
 kopiowana później; wpis szczególny `attributes_changed` wskazuje ścieżkę i oba
-tryby. Pozwala także dzienniku zachować czasy, uprawnienia i atrybuty
+tryby. Pozwala także koszu zachować czasy, uprawnienia i atrybuty
 rozszerzone plików tam, gdzie system plików je obsługuje. `clone: auto` używa
 klonów bloków, gdy źródło i miejsce docelowe leżą na tym samym woluminie, który
 je obsługuje, a w przeciwnym razie kopii bajtów; `clone: always` kończy się
@@ -141,3 +148,7 @@ find "/srv/app/logs" glob: "*.log" |> copy into: "/archive/logs" on_conflict: sk
 ## Powiązane {#related}
 
 `move`, `rename`, `remove`, `create`, `find`, `list`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

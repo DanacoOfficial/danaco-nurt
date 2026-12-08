@@ -6,7 +6,7 @@
 // Responsibility:   Line cleaning, output patterns, error lines and collapsing of repeated lines.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Line cleaning, output patterns, error lines and collapsing of repeated
@@ -88,11 +88,15 @@ fn escape_length(bytes: &[u8]) -> usize {
 }
 
 fn csi_length(bytes: &[u8]) -> usize {
-    let parameters = bytes[2..]
+    let parameters = bytes
+        .get(2..)
+        .unwrap_or_default()
         .iter()
         .take_while(|byte| (0x30..=0x3f).contains(*byte))
         .count();
-    let intermediates = bytes[2 + parameters..]
+    let intermediates = bytes
+        .get(2 + parameters..)
+        .unwrap_or_default()
         .iter()
         .take_while(|byte| (0x20..=0x2f).contains(*byte))
         .count();
@@ -104,7 +108,9 @@ fn csi_length(bytes: &[u8]) -> usize {
 }
 
 fn osc_length(bytes: &[u8]) -> usize {
-    let body = bytes[2..]
+    let body = bytes
+        .get(2..)
+        .unwrap_or_default()
         .iter()
         .take_while(|byte| **byte != BEL && **byte != ESC)
         .count();

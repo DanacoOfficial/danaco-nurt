@@ -6,7 +6,7 @@
 // Responsibility:   Node.js error codes (ERR_*) and constructors of the errors that bindings throw.
 // Dependencies:     nurt_js
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors with Node.js codes.
@@ -120,7 +120,9 @@ fn format_number(number: f64) -> String {
         } else {
             "-Infinity".to_owned()
         }
-    } else if number == number.trunc() && number.abs() < 1e15 {
+    } else if number.partial_cmp(&number.trunc()) == Some(std::cmp::Ordering::Equal)
+        && number.abs() < 1e15
+    {
         format!("{number:.0}")
     } else {
         format!("{number}")

@@ -6,7 +6,7 @@
 // Responsibility:   QuickJS-ng backend: engine, runtime and context implementations of the facade traits.
 // Dependencies:     std, rquickjs (qjs), crate
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! QuickJS-ng backend.

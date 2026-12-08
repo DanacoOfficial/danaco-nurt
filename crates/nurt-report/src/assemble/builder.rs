@@ -6,7 +6,7 @@
 // Responsibility:   Builder of `nurt-report/1` reports.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Builder of `nurt-report/1` reports.
@@ -74,6 +74,7 @@ pub struct ReportBuilder<'c> {
     list_limit: Option<usize>,
     effect: Option<EffectKind>,
     lists_targets: bool,
+    stated_targets: u64,
     lsp_edits: Option<u64>,
     syntax_edits: Option<u64>,
 }
@@ -107,6 +108,7 @@ impl<'c> ReportBuilder<'c> {
             list_limit: None,
             effect: None,
             lists_targets: true,
+            stated_targets: 0,
             lsp_edits: None,
             syntax_edits: None,
         }
@@ -125,12 +127,24 @@ impl<'c> ReportBuilder<'c> {
     /// States whether the effect of the command has a list of targets. The
     /// report says `nothing_matched` only for a command that selects targets
     /// (paths or records) and selected none; with `false`, the effect of the
-    /// command is not a selection, as that of `suspend` or `journal.purge`
+    /// command is not a selection, as that of `suspend` or `trash.purge`
     /// is not, and the report does not say it. A builder lists targets until
     /// told otherwise.
     #[must_use]
     pub fn lists_targets(mut self, lists: bool) -> Self {
         self.lists_targets = lists;
+        self
+    }
+
+    /// Adds the number of targets that the `effect` record of a command
+    /// states when the command lists no changes, as `trash.pin` does for the
+    /// entries it pinned. The report counts them as targets, so that the first
+    /// line does not say `nothing matched` about a call that did something;
+    /// the counts of several operations add up. Changes that are listed count
+    /// by themselves, and the number is not used then.
+    #[must_use]
+    pub fn stated_targets(mut self, count: u64) -> Self {
+        self.stated_targets = self.stated_targets.saturating_add(count);
         self
     }
 
@@ -384,11 +398,18 @@ impl<'c> ReportBuilder<'c> {
             list_limit,
             effect,
             lists_targets,
+            stated_targets,
             lsp_edits,
             syntax_edits,
             ..
         } = self;
-        let targets = targets.unwrap_or_else(|| count_targets(&changes));
+        let targets = targets.unwrap_or_else(|| {
+            let mut counted = count_targets(&changes);
+            if changes.is_empty() {
+                counted.count = stated_targets;
+            }
+            counted
+        });
         let config = ctx.config();
         report.summary = summarize_changes(&changes);
         if lsp_edits.is_some() || syntax_edits.is_some() {
@@ -416,7 +437,16 @@ impl<'c> ReportBuilder<'c> {
         }
         report.notable = merge_notable(derived, notes);
         report.irreversible = collect_irreversible(&changes, irreversible);
-        report.op = op.filter(|_| report.status != ReportStatus::Planned && targets.count > 0);
+        // The number of an entry is given for an operation that the journal
+        // recorded, also when it lists no target: a change of references or of
+        // the index of a repository is recorded without a changed file, and
+        // `undo` needs its number. A program that matched nothing has none.
+        let nothing_matched = targets.count == 0
+            && report
+                .notable
+                .iter()
+                .any(|entry| entry.code == Notable::NothingMatched);
+        report.op = op.filter(|_| report.status != ReportStatus::Planned && !nothing_matched);
         list(report, Some(targets), changes, list_limit)
     }
 

@@ -6,7 +6,7 @@
 // Responsibility:   ASCII (OpenStep) property lists: node tree and changes of byte ranges.
 // Dependencies:     nurt_contracts, parse
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! ASCII (OpenStep) property lists: node tree and changes of byte ranges.
@@ -62,7 +62,7 @@ struct Member {
 ///
 /// Returns `E_DOC_PARSE` for text that is not an ASCII property list.
 pub(crate) fn build(text: &str, base: usize) -> Result<(DocTree, AsciiSyntax), Error> {
-    let root = parse::parse(&text.as_bytes()[base..])?;
+    let root = parse::parse(text.as_bytes().get(base..).unwrap_or_default())?;
     let mut builder = TreeBuilder::new(text.as_bytes());
     let member = Member {
         name: None,
@@ -253,18 +253,19 @@ impl AsciiSyntax {
         for (key, item) in entries {
             let rendered = self.render(item, Form::default(), &inner, multiline)?;
             if multiline {
-                let _ = write!(
+                write!(
                     out,
                     "{}{inner}{} = {rendered};",
                     self.eol,
                     string(key, Form::default())
-                );
+                )
+                .ok();
             } else {
-                let _ = write!(out, " {} = {rendered};", string(key, Form::default()));
+                write!(out, " {} = {rendered};", string(key, Form::default())).ok();
             }
         }
         if multiline {
-            let _ = write!(out, "{}{indent}}}", self.eol);
+            write!(out, "{}{indent}}}", self.eol).ok();
         } else {
             out.push_str(" }");
         }
@@ -503,7 +504,7 @@ fn quoted(text: &str, quote: char) -> String {
                 out.push(character);
             }
             character if character.is_control() => {
-                let _ = write!(out, "\\U{:04x}", u32::from(character));
+                write!(out, "\\U{:04x}", u32::from(character)).ok();
             }
             character => out.push(character),
         }
@@ -518,7 +519,7 @@ fn data(bytes: &[u8], grouped: bool) -> String {
         if grouped && index > 0 && index % DATA_GROUP_BYTES == 0 {
             out.push(' ');
         }
-        let _ = write!(out, "{byte:02x}");
+        write!(out, "{byte:02x}").ok();
     }
     out.push('>');
     out

@@ -6,7 +6,7 @@
 // Responsibility:   Routes of the output of the programs of a byte pipe: to the next program, to the captured output and to counters.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Routes of the output of the programs of a byte pipe.
@@ -109,11 +109,11 @@ impl FileOut {
     }
 
     fn flush(&self) {
-        let _ = self
-            .file
+        self.file
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .flush();
+            .flush()
+            .ok();
     }
 }
 
@@ -301,10 +301,10 @@ impl Capture {
             (stdout_writers, stderr_writers)
         };
         if stdout_writers == 0 {
-            let _ = store.finish(OutputStream::Stdout);
+            store.finish(OutputStream::Stdout).ok();
         }
         if stderr_writers == 0 && !merged {
-            let _ = store.finish(OutputStream::Stderr);
+            store.finish(OutputStream::Stderr).ok();
         }
         Self {
             store,
@@ -338,9 +338,9 @@ impl Capture {
     /// Ends the streams that no writer ended: used when the pipe ends with an
     /// error, so that the spool is complete.
     pub(super) fn finish_all(&self) {
-        let _ = self.store.finish(OutputStream::Stdout);
+        self.store.finish(OutputStream::Stdout).ok();
         if !self.merged {
-            let _ = self.store.finish(OutputStream::Stderr);
+            self.store.finish(OutputStream::Stderr).ok();
         }
     }
 }

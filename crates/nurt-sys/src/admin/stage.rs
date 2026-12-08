@@ -6,7 +6,7 @@
 // Responsibility:   The stage of an administration command: plan, preview and apply.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stage of an administration command: plan, preview and apply.
@@ -23,6 +23,7 @@ use nurt_contracts::stage::{
 };
 use nurt_contracts::value::{Record, Value};
 
+use super::effects::marker as opening_marker;
 use super::sys::{CtxSys, Sys, run_ok};
 use super::{COMMANDS, Plan, StateChange, plan};
 
@@ -169,6 +170,14 @@ pub(crate) fn apply_plan<'a>(
     if let Some(reason) = &planned.irreversible {
         tx.mark_irreversible(marker(reason));
         outcome.irreversible.push(marker(reason));
+    } else if let Some(first) = planned.changes.first() {
+        // A change of state outside the file system leaves no file for the
+        // journal to keep, so without a marker the transaction would end
+        // without an entry and `undo` would have nothing to name. The marker
+        // opens the entry; the engine drops it when it keeps the inverse.
+        let entry = opening_marker(command, &first.target);
+        tx.mark_irreversible(entry.clone());
+        outcome.irreversible.push(entry);
     }
     let preserved = if planned.files.is_empty() {
         Vec::new()
@@ -227,6 +236,66 @@ fn effect_record(command: &str, state: &StateChange, status: EffectStatus) -> Ef
         before: state.before.clone().map(Value::Text),
         after: state.after.clone().map(Value::Text),
         ..Effect::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::admin::effects::MARKER_PREFIX;
+    use crate::admin::testing::{FakeProcess, RecordingTx, ctx};
+    use crate::admin::{StateChange, System};
+
+    fn applied(planned: Plan) -> (RecordingTx, EffectOutcome<'static>) {
+        let process = FakeProcess::new();
+        let ctx = ctx(System::Linux, &process);
+        let system = CtxSys::new(&ctx);
+        let mut tx = RecordingTx::default();
+        let outcome = apply_plan("sysctl.set", &system, planned, &mut tx).unwrap();
+        (tx, outcome)
+    }
+
+    #[test]
+    fn a_change_of_state_opens_the_entry_with_a_marker_that_the_engine_can_drop() {
+        let planned = Plan {
+            changes: vec![StateChange::new(
+                "sysctl:vm.swappiness",
+                Some("60".to_owned()),
+                Some("7".to_owned()),
+            )],
+            ..Plan::default()
+        };
+        let (tx, outcome) = applied(planned);
+        assert_eq!(tx.markers.len(), 1);
+        assert_eq!(outcome.irreversible, tx.markers);
+        let marker = &tx.markers[0];
+        assert!(crate::admin::undo::is_marker(marker), "{marker:?}");
+        assert_eq!(marker.detail.as_deref(), Some("admin:sysctl.set"));
+        assert_eq!(marker.path.as_deref(), Some("sysctl:vm.swappiness"));
+        assert!(marker.detail.as_deref().unwrap().starts_with(MARKER_PREFIX));
+    }
+
+    #[test]
+    fn a_change_that_cannot_be_undone_keeps_its_own_reason_and_opens_no_second_marker() {
+        let planned = Plan {
+            changes: vec![StateChange::new(
+                "power:now",
+                None,
+                Some("restart".to_owned()),
+            )],
+            irreversible: Some("an immediate restart cannot be undone".to_owned()),
+            ..Plan::default()
+        };
+        let (tx, _) = applied(planned);
+        assert_eq!(tx.markers.len(), 1);
+        assert!(!crate::admin::undo::is_marker(&tx.markers[0]));
+    }
+
+    #[test]
+    fn nothing_to_change_marks_nothing() {
+        let (tx, outcome) = applied(Plan::default());
+        assert!(tx.markers.is_empty());
+        assert!(outcome.irreversible.is_empty());
     }
 }
 

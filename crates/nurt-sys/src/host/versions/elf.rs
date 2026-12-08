@@ -6,7 +6,7 @@
 // Responsibility:   Package metadata note of ELF files.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Package metadata note of ELF files.
@@ -188,7 +188,8 @@ mod tests {
         header(1, notes_at, notes.len());
         header(15, names_at, names.len());
         file[0x28..0x30].copy_from_slice(&(headers_at as u64).to_le_bytes());
-        file[0x3A..0x3C].copy_from_slice(&(SECTION_HEADER as u16).to_le_bytes());
+        file[0x3A..0x3C]
+            .copy_from_slice(&num_traits::AsPrimitive::<u16>::as_(SECTION_HEADER).to_le_bytes());
         file[0x3C..0x3E].copy_from_slice(&3u16.to_le_bytes());
         file[0x3E..0x40].copy_from_slice(&2u16.to_le_bytes());
         file

@@ -6,7 +6,7 @@
 // Responsibility:   System.Security.Cryptography: hashes, HMAC, random numbers, AES, PBKDF2, certificates.
 // Dependencies:     nurt-ps-runtime, aes, md-5, sha1, sha2, x509-parser
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Security.Cryptography`.
@@ -26,7 +26,7 @@ use md5::Md5;
 use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::{DateTimeKind, PsArray, PsDateTime, Value};
+use nurt_ps_runtime::value::{DateTimeKind, PsArray, PsDateTime, Value, arg};
 use parking_lot::Mutex;
 use sha1::Sha1;
 use sha2::{Digest, Sha256, Sha384, Sha512};
@@ -187,7 +187,7 @@ fn input_bytes(cx: &mut dyn CallContext, value: &Value) -> Result<Vec<u8>, Runti
     if let Some(stream) = state_of::<StreamData>(value) {
         let mut inner = stream.0.lock();
         let start = inner.pos.min(inner.bytes.len());
-        let rest = inner.bytes[start..].to_vec();
+        let rest = inner.bytes.get(start..).unwrap_or_default().to_vec();
         inner.pos = inner.bytes.len();
         return Ok(rest);
     }
@@ -197,15 +197,15 @@ fn input_bytes(cx: &mut dyn CallContext, value: &Value) -> Result<Vec<u8>, Runti
 /// The bytes of `(buffer)` or `(buffer, offset, count)` arguments.
 fn input_range(cx: &mut dyn CallContext, args: &[Value]) -> Result<Vec<u8>, RuntimeError> {
     if args.len() == 3 {
-        let data = to_bytes(cx, &args[0])?;
-        let offset = to_usize(cx, &args[1], "offset")?;
-        let count = to_usize(cx, &args[2], "count")?;
+        let data = to_bytes(cx, &arg(args, 0))?;
+        let offset = to_usize(cx, &arg(args, 1), "offset")?;
+        let count = to_usize(cx, &arg(args, 2), "count")?;
         match offset.checked_add(count).filter(|e| *e <= data.len()) {
-            Some(end) => Ok(data[offset..end].to_vec()),
+            Some(end) => Ok(data.get(offset..end).unwrap_or_default().to_vec()),
             None => Err(arg_range("count")),
         }
     } else {
-        input_bytes(cx, &args[0])
+        input_bytes(cx, &arg(args, 0))
     }
 }
 
@@ -334,7 +334,7 @@ impl Module for HashModule {
             ("create", 0) => Ok(Some(hash_object(&ty.name, self.0)?)),
             ("create", 1) => hash_factory(args, cx),
             ("hashdata", 1) => {
-                let data = input_bytes(cx, &args[0])?;
+                let data = input_bytes(cx, &arg(args, 0))?;
                 Ok(Some(byte_array(cx, &self.0.digest(&data))))
             }
             _ => Ok(None),
@@ -453,8 +453,8 @@ impl Module for HmacModule {
         cx: &mut dyn CallContext,
     ) -> MemberResult {
         if name == "hashdata" && args.len() == 2 {
-            let key = to_bytes(cx, &args[0])?;
-            let data = input_bytes(cx, &args[1])?;
+            let key = to_bytes(cx, &arg(args, 0))?;
+            let data = input_bytes(cx, &arg(args, 1))?;
             return Ok(Some(byte_array(cx, &hmac(self.0, &key, &data))));
         }
         Ok(None)
@@ -650,7 +650,7 @@ impl Module for HashNameModule {
 
 fn random_call(name: &str, args: &[Value], cx: &mut dyn CallContext) -> MemberResult {
     match (name, args.len()) {
-        ("fill" | "getbytes", 1) => match &args[0] {
+        ("fill" | "getbytes", 1) => match &arg(args, 0) {
             Value::Array(array) => {
                 fill_array(array, &random_bytes(array.len()));
                 Ok(Some(Value::AutomationNull))
@@ -661,12 +661,12 @@ fn random_call(name: &str, args: &[Value], cx: &mut dyn CallContext) -> MemberRe
                 Ok(Some(byte_array(cx, &random_bytes(count))))
             }
         },
-        ("getnonzerobytes", 1) => match &args[0] {
+        ("getnonzerobytes", 1) => match &arg(args, 0) {
             Value::Array(array) => {
                 let mut bytes = random_bytes(array.len());
                 for byte in &mut bytes {
                     while *byte == 0 {
-                        *byte = random_bytes(1)[0];
+                        *byte = random_bytes(1).first().copied().unwrap_or(0);
                     }
                 }
                 fill_array(array, &bytes);
@@ -675,24 +675,28 @@ fn random_call(name: &str, args: &[Value], cx: &mut dyn CallContext) -> MemberRe
             _ => Err(arg_null("data")),
         },
         ("getint32", 1) => {
-            let max = to_i32(cx, &args[0])?;
+            let max = to_i32(cx, &arg(args, 0))?;
             if max <= 0 {
                 return Err(arg_range("toExclusive"));
             }
-            Ok(Some(Value::Int32(random_below(max as u32) as i32)))
+            Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                random_below(num_traits::AsPrimitive::<u32>::as_(max)),
+            ))))
         }
         ("getint32", 2) => {
-            let (min, max) = (to_i32(cx, &args[0])?, to_i32(cx, &args[1])?);
+            let (min, max) = (to_i32(cx, &arg(args, 0))?, to_i32(cx, &arg(args, 1))?);
             if min >= max {
                 return Err(arg_range("toExclusive"));
             }
-            let span = (i64::from(max) - i64::from(min)) as u64;
+            let span = num_traits::AsPrimitive::<u64>::as_(i64::from(max) - i64::from(min));
             let offset = if span > u64::from(u32::MAX) {
                 0
             } else {
-                u64::from(random_below(span as u32))
+                u64::from(random_below(num_traits::AsPrimitive::<u32>::as_(span)))
             };
-            Ok(Some(Value::Int32((i64::from(min) + offset as i64) as i32)))
+            Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                i64::from(min) + num_traits::AsPrimitive::<i64>::as_(offset),
+            ))))
         }
         _ => Ok(None),
     }
@@ -788,16 +792,16 @@ impl Module for DeriveModule {
         if args.len() < 2 || args.len() > 4 {
             return Err(no_ctor(&ty.name));
         }
-        let password = password_bytes(cx, &args[0])?;
-        let size_form = plain_i128(&args[1]).is_some();
+        let password = password_bytes(cx, &arg(args, 0))?;
+        let size_form = plain_i128(&arg(args, 1)).is_some();
         let salt = if size_form {
-            let size = to_usize(cx, &args[1], "saltSize")?;
+            let size = to_usize(cx, &arg(args, 1), "saltSize")?;
             if size < 8 {
                 return Err(arg_range("saltSize"));
             }
             random_bytes(size)
         } else {
-            to_bytes(cx, &args[1])?
+            to_bytes(cx, &arg(args, 1))?
         };
         let iterations = match args.get(2) {
             Some(value) => iteration_count(cx, value)?,
@@ -828,11 +832,11 @@ impl Module for DeriveModule {
         cx: &mut dyn CallContext,
     ) -> MemberResult {
         if name == "pbkdf2" && args.len() == 5 {
-            let password = password_bytes(cx, &args[0])?;
-            let salt = to_bytes(cx, &args[1])?;
-            let iterations = iteration_count(cx, &args[2])?;
-            let kind = hash_kind_arg(cx, &args[3])?;
-            let length = to_usize(cx, &args[4], "outputLength")?;
+            let password = password_bytes(cx, &arg(args, 0))?;
+            let salt = to_bytes(cx, &arg(args, 1))?;
+            let iterations = iteration_count(cx, &arg(args, 2))?;
+            let kind = hash_kind_arg(cx, &arg(args, 3))?;
+            let length = to_usize(cx, &arg(args, 4), "outputLength")?;
             let derived = pbkdf2(kind, &password, &salt, iterations, length);
             return Ok(Some(byte_array(cx, &derived)));
         }
@@ -851,7 +855,7 @@ impl Module for DeriveModule {
         };
         match (name, args.len()) {
             ("getbytes", 1) => {
-                let count = to_usize(cx, &args[0], "cb")?;
+                let count = to_usize(cx, &arg(args, 0), "cb")?;
                 if count == 0 {
                     return Err(arg_range("cb"));
                 }
@@ -864,7 +868,7 @@ impl Module for DeriveModule {
                         state.iterations,
                         *consumed + count,
                     );
-                    let slice = all[*consumed..].to_vec();
+                    let slice = all.get(*consumed..).unwrap_or_default().to_vec();
                     *consumed += count;
                     slice
                 };
@@ -883,7 +887,9 @@ impl Module for DeriveModule {
             return Ok(None);
         };
         Ok(match name {
-            "iterationcount" => Some(Value::Int32(state.iterations as i32)),
+            "iterationcount" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                state.iterations,
+            ))),
             "salt" => Some(byte_array(cx, &state.salt)),
             "hashalgorithm" => Some(hash_name_value(state.kind.name())?),
             _ => None,
@@ -998,7 +1004,7 @@ fn apply_padding(data: &mut Vec<u8>, padding: i128) -> Result<(), RuntimeError> 
         }
         PAD_PKCS7 | PAD_ANSIX923 | PAD_ISO10126 => {
             let pad = BLOCK - remainder;
-            let marker = pad as u8;
+            let marker = num_traits::AsPrimitive::<u8>::as_(pad);
             match padding {
                 PAD_PKCS7 => data.extend(std::iter::repeat_n(marker, pad)),
                 PAD_ANSIX923 => {
@@ -1028,10 +1034,14 @@ fn strip_padding(data: &mut Vec<u8>, padding: i128) -> Result<(), RuntimeError> 
     if pad == 0 || pad > BLOCK || pad > data.len() {
         return Err(invalid());
     }
-    let tail = &data[data.len() - pad..];
+    let tail = data.get(data.len() - pad..).unwrap_or_default();
     let valid = match padding {
         PAD_PKCS7 => tail.iter().all(|b| *b == marker),
-        PAD_ANSIX923 => tail[..pad - 1].iter().all(|b| *b == 0),
+        PAD_ANSIX923 => tail
+            .get(..pad - 1)
+            .unwrap_or_default()
+            .iter()
+            .all(|b| *b == 0),
         _ => true,
     };
     if !valid {
@@ -1078,8 +1088,10 @@ impl TransformData {
     fn run_blocks(&self, state: &mut TransformState, keep: usize) -> Vec<u8> {
         let mut out = Vec::new();
         while state.pending.len() >= BLOCK && state.pending.len() > keep {
-            let mut block = [0u8; BLOCK];
-            block.copy_from_slice(&state.pending[..BLOCK]);
+            let Some(head) = state.pending.first_chunk::<BLOCK>() else {
+                break;
+            };
+            let mut block = *head;
             state.pending.drain(..BLOCK);
             if self.encrypt {
                 if self.mode == MODE_CBC {
@@ -1146,7 +1158,7 @@ impl AesState {
     fn key_bytes(&mut self) -> Vec<u8> {
         let bits = self.key_bits;
         self.key
-            .get_or_insert_with(|| random_bytes((bits / 8) as usize))
+            .get_or_insert_with(|| random_bytes(num_traits::AsPrimitive::<usize>::as_(bits / 8)))
             .clone()
     }
 
@@ -1290,7 +1302,7 @@ impl Module for AesModule {
                         "Specified key is not a valid size for this algorithm.",
                     ));
                 }
-                guard.key_bits = (key.len() * 8) as i32;
+                guard.key_bits = num_traits::AsPrimitive::<i32>::as_(key.len() * 8);
                 guard.key = Some(key);
             }
             "iv" => {
@@ -1333,7 +1345,9 @@ impl Module for AesModule {
             ("generatekey", 0) => {
                 let mut guard = state.0.lock();
                 let bits = guard.key_bits;
-                guard.key = Some(random_bytes((bits / 8) as usize));
+                guard.key = Some(random_bytes(num_traits::AsPrimitive::<usize>::as_(
+                    bits / 8,
+                )));
                 Ok(Some(Value::AutomationNull))
             }
             ("generateiv", 0) => {
@@ -1347,12 +1361,12 @@ impl Module for AesModule {
                         let guard = state.0.lock();
                         (guard.mode, guard.padding)
                     };
-                    let iv = if args[1].is_null() {
+                    let iv = if arg(args, 1).is_null() {
                         None
                     } else {
-                        Some(iv_array(&to_bytes(cx, &args[1])?)?)
+                        Some(iv_array(&to_bytes(cx, &arg(args, 1))?)?)
                     };
-                    (to_bytes(cx, &args[0])?, iv, mode, padding)
+                    (to_bytes(cx, &arg(args, 0))?, iv, mode, padding)
                 } else {
                     let mut guard = state.0.lock();
                     let key = guard.key_bytes();
@@ -1362,8 +1376,8 @@ impl Module for AesModule {
                 Ok(Some(make_transform(&key, iv, mode, padding, encrypt)?))
             }
             ("encryptcbc" | "decryptcbc", 2 | 3) => {
-                let data = to_bytes(cx, &args[0])?;
-                let iv = iv_array(&to_bytes(cx, &args[1])?)?;
+                let data = to_bytes(cx, &arg(args, 0))?;
+                let iv = iv_array(&to_bytes(cx, &arg(args, 1))?)?;
                 let padding = padding_arg(args, 2)?;
                 let key = state.0.lock().key_bytes();
                 Ok(Some(one_shot(
@@ -1377,7 +1391,7 @@ impl Module for AesModule {
                 )?))
             }
             ("encryptecb" | "decryptecb", 1 | 2) => {
-                let data = to_bytes(cx, &args[0])?;
+                let data = to_bytes(cx, &arg(args, 0))?;
                 let padding = padding_arg(args, 1)?;
                 let key = state.0.lock().key_bytes();
                 Ok(Some(one_shot(
@@ -1477,20 +1491,28 @@ impl Module for TransformModule {
                 Ok(Some(byte_array(cx, &out)))
             }
             ("transformblock", 5) => {
-                let data = input_range(cx, &args[..3])?;
+                let data = input_range(cx, args.get(..3).unwrap_or_default())?;
                 let out = state.update(&data);
-                let Value::Array(target) = &args[3] else {
+                let output = arg(args, 3);
+                let Value::Array(target) = &output else {
                     return Err(arg_null("outputBuffer"));
                 };
-                let offset = to_usize(cx, &args[4], "outputOffset")?;
+                let offset = to_usize(cx, &arg(args, 4), "outputOffset")?;
                 let mut items = target.items.write();
                 if offset + out.len() > items.len() {
                     return Err(arg_range("outputOffset"));
                 }
-                for (slot, byte) in items[offset..].iter_mut().zip(&out) {
+                for (slot, byte) in items
+                    .get_mut(offset..)
+                    .unwrap_or_default()
+                    .iter_mut()
+                    .zip(&out)
+                {
                     *slot = Value::Byte(*byte);
                 }
-                Ok(Some(Value::Int32(out.len() as i32)))
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    out.len(),
+                ))))
             }
             _ => Ok(None),
         }
@@ -1498,7 +1520,9 @@ impl Module for TransformModule {
 
     fn obj_get(&self, _obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         Ok(match name {
-            "inputblocksize" | "outputblocksize" => Some(Value::Int32(BLOCK as i32)),
+            "inputblocksize" | "outputblocksize" => {
+                Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(BLOCK)))
+            }
             "canreusetransform" | "cantransformmultipleblocks" => Some(Value::Bool(true)),
             _ => None,
         })
@@ -1548,7 +1572,9 @@ fn ghash(h: u128, aad: &[u8], ciphertext: &[u8]) -> u128 {
     for part in [aad, ciphertext] {
         for chunk in part.chunks(BLOCK) {
             let mut block = [0u8; BLOCK];
-            block[..chunk.len()].copy_from_slice(chunk);
+            for (slot, byte) in block.iter_mut().zip(chunk) {
+                *slot = *byte;
+            }
             state = gf_multiply(state ^ u128::from_be_bytes(block), h);
         }
     }
@@ -1558,8 +1584,12 @@ fn ghash(h: u128, aad: &[u8], ciphertext: &[u8]) -> u128 {
 
 fn counter_block(nonce: &[u8; 12], counter: u32) -> [u8; BLOCK] {
     let mut block = [0u8; BLOCK];
-    block[..12].copy_from_slice(nonce);
-    block[12..].copy_from_slice(&counter.to_be_bytes());
+    for (slot, byte) in block
+        .iter_mut()
+        .zip(nonce.iter().chain(&counter.to_be_bytes()))
+    {
+        *slot = *byte;
+    }
     block
 }
 
@@ -1631,7 +1661,7 @@ impl Module for GcmModule {
         if args.is_empty() || args.len() > 2 {
             return Err(no_ctor(&ty.name));
         }
-        let key = to_bytes(cx, &args[0])?;
+        let key = to_bytes(cx, &arg(args, 0))?;
         let tag_len = match args.get(1) {
             Some(value) => to_usize(cx, value, "tagSizeInBytes")?,
             None => 16,
@@ -1660,10 +1690,11 @@ impl Module for GcmModule {
         };
         match (name, args.len()) {
             ("encrypt", 4 | 5) => {
-                let nonce = nonce_arg(cx, &args[0])?;
-                let plaintext = to_bytes(cx, &args[1])?;
-                let ciphertext_out = array_of(&args[2], "ciphertext")?;
-                let tag_out = array_of(&args[3], "tag")?;
+                let nonce = nonce_arg(cx, &arg(args, 0))?;
+                let plaintext = to_bytes(cx, &arg(args, 1))?;
+                let (ciphertext_arg, tag_arg) = (arg(args, 2), arg(args, 3));
+                let ciphertext_out = array_of(&ciphertext_arg, "ciphertext")?;
+                let tag_out = array_of(&tag_arg, "tag")?;
                 let aad = optional_bytes(cx, args.get(4))?;
                 if ciphertext_out.len() != plaintext.len() || tag_out.len() != state.tag_len {
                     return Err(buffer_mismatch());
@@ -1671,20 +1702,21 @@ impl Module for GcmModule {
                 let ciphertext = gcm_stream(&state.cipher, &nonce, &plaintext);
                 let tag = gcm_tag(&state.cipher, &nonce, &aad, &ciphertext);
                 fill_array(ciphertext_out, &ciphertext);
-                fill_array(tag_out, &tag[..state.tag_len]);
+                fill_array(tag_out, tag.get(..state.tag_len).unwrap_or_default());
                 Ok(Some(Value::AutomationNull))
             }
             ("decrypt", 4 | 5) => {
-                let nonce = nonce_arg(cx, &args[0])?;
-                let ciphertext = to_bytes(cx, &args[1])?;
-                let tag = to_bytes(cx, &args[2])?;
-                let plaintext_out = array_of(&args[3], "plaintext")?;
+                let nonce = nonce_arg(cx, &arg(args, 0))?;
+                let ciphertext = to_bytes(cx, &arg(args, 1))?;
+                let tag = to_bytes(cx, &arg(args, 2))?;
+                let plaintext_arg = arg(args, 3);
+                let plaintext_out = array_of(&plaintext_arg, "plaintext")?;
                 let aad = optional_bytes(cx, args.get(4))?;
                 if plaintext_out.len() != ciphertext.len() || tag.len() != state.tag_len {
                     return Err(buffer_mismatch());
                 }
                 let expected = gcm_tag(&state.cipher, &nonce, &aad, &ciphertext);
-                if !constant_time_eq(&expected[..state.tag_len], &tag) {
+                if !constant_time_eq(expected.get(..state.tag_len).unwrap_or_default(), &tag) {
                     return Err(crypto_error(
                         "The computed authentication tag did not match the input authentication tag.",
                     ));
@@ -1756,7 +1788,7 @@ fn parse_certificate(bytes: &[u8]) -> Result<CertData, RuntimeError> {
         subject: name_text(&cert.subject().to_string()),
         issuer: name_text(&cert.issuer().to_string()),
         serial: cert.raw_serial_as_string().replace(':', "").to_uppercase(),
-        version: cert.version().0 as i32 + 1,
+        version: num_traits::AsPrimitive::<i32>::as_(cert.version().0) + 1,
         not_before: cert.validity().not_before.timestamp(),
         not_after: cert.validity().not_after.timestamp(),
         der: der.clone(),

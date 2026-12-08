@@ -6,7 +6,7 @@
 // Responsibility:   The event loop: phases of libuv on mio, handles, requests, signals and the remote handle.
 // Dependencies:     std, mio, nurt_js, crate::loop_api, crate::thread_pool, crate::signals
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The event loop.
@@ -74,7 +74,7 @@ impl RemoteShared {
     }
 
     fn wake_loop(&self) {
-        let _ = self.waker.wake();
+        self.waker.wake().ok();
     }
 }
 
@@ -680,10 +680,11 @@ impl LoopCore for EventLoop {
         handle.io = Some(callback);
         handle.active = true;
         let id = self.insert_handle(handle);
-        if let Err(error) = self
-            .registry
-            .register(source, Token(id.raw() as usize), interest)
-        {
+        if let Err(error) = self.registry.register(
+            source,
+            Token(num_traits::AsPrimitive::<usize>::as_(id.raw())),
+            interest,
+        ) {
             self.handles.borrow_mut().remove(&id.raw());
             return Err(error);
         }
@@ -696,8 +697,11 @@ impl LoopCore for EventLoop {
         source: &mut dyn Source,
         interest: Interest,
     ) -> io::Result<()> {
-        self.registry
-            .reregister(source, Token(id.raw() as usize), interest)
+        self.registry.reregister(
+            source,
+            Token(num_traits::AsPrimitive::<usize>::as_(id.raw())),
+            interest,
+        )
     }
 
     fn io_deregister(&self, id: HandleId, source: &mut dyn Source) -> io::Result<()> {

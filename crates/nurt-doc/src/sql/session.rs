@@ -6,7 +6,7 @@
 // Responsibility:   Connections and statement execution.
 // Dependencies:     indexmap, nurt_contracts, rusqlite
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connections and statement execution.
@@ -45,10 +45,20 @@ pub(crate) struct Summary {
 /// Checks that the database file exists and holds an SQLite database or
 /// nothing; an empty file is an empty database, as in SQLite.
 ///
+/// A file that does not exist is accepted when the call changes the database
+/// and the directory of the file exists: the change creates the database. A
+/// read of a missing file is `E_NOT_FOUND`.
+///
 /// The check runs before SQLite opens the file, so that a file of another
 /// format is reported instead of being treated as a new database.
 pub(crate) fn check_file(request: &SqlRequest) -> Result<()> {
-    let metadata = fs::metadata(&request.path).map_err(|e| error::file_error(&e, request))?;
+    let metadata = match fs::metadata(&request.path) {
+        Ok(metadata) => metadata,
+        Err(e) if request.write && e.kind() == std::io::ErrorKind::NotFound => {
+            return check_directory(request);
+        }
+        Err(e) => return Err(error::file_error(&e, request)),
+    };
     if metadata.is_dir() {
         return Err(error::doc_parse(request, "the path is a directory"));
     }
@@ -65,6 +75,15 @@ pub(crate) fn check_file(request: &SqlRequest) -> Result<()> {
     )
 }
 
+/// Accepts a database file that does not exist yet when its directory
+/// exists.
+fn check_directory(request: &SqlRequest) -> Result<()> {
+    match request.path.parent() {
+        Some(parent) if parent.as_os_str().is_empty() || parent.is_dir() => Ok(()),
+        _ => Err(error::parent_missing(request)),
+    }
+}
+
 /// A configured connection with its authorizer.
 pub(super) struct Database {
     connection: Connection,
@@ -72,8 +91,8 @@ pub(super) struct Database {
 }
 
 impl Database {
-    /// Opens the database: read-only unless `request.write` is set, never
-    /// creating the file, with extension loading disabled, attached
+    /// Opens the database: read-only unless `request.write` is set, which
+    /// creates a missing file, with extension loading disabled, attached
     /// databases unable to create or change files and the authorizer of
     /// [`Policy`] installed.
     pub(super) fn open(request: &SqlRequest) -> Result<Self> {
@@ -191,7 +210,7 @@ impl Database {
         if result.is_err() && script.open {
             // A failed ROLLBACK leaves the files to the journal, which
             // restores them when the executor rolls the operation back.
-            let _ = self.connection.execute_batch("ROLLBACK");
+            self.connection.execute_batch("ROLLBACK").ok();
         }
         result
     }
@@ -280,7 +299,7 @@ impl Database {
     /// that cannot be undone and were reported before are named in the error.
     fn rolled_back(&self, script: &mut Script<'_>, number: usize, files: &dyn Files) -> Error {
         if script.open {
-            let _ = self.connection.execute_batch("ROLLBACK");
+            self.connection.execute_batch("ROLLBACK").ok();
             script.open = false;
         }
         let mut kept = files.notes();
@@ -523,10 +542,9 @@ impl Database {
     reason = "rusqlite marks enabling extension loading unsafe; only the SQL function is enabled"
 )]
 fn enable_extensions(connection: &Connection) -> rusqlite::Result<()> {
-    // SAFETY: the call switches on the SQL function `load_extension` of this
-    // connection; the effects of a loaded library are the responsibility of
-    // the caller of `sql`, who asked for the change, and the report marks
-    // them as unknown and irreversible.
+    // SAFETY: this only enables the SQL function `load_extension` of this connection;
+    // the caller of `sql` asked for the change and owns the effects of a loaded
+    // library, which the report marks as unknown and irreversible.
     unsafe { connection.load_extension_enable() }
 }
 
@@ -650,7 +668,7 @@ impl<'v> Binder<'v> {
                 let first = self.used;
                 self.used += count;
                 Ok((first + 1..)
-                    .zip(&values[first..self.used])
+                    .zip(values.get(first..self.used).unwrap_or_default())
                     .map(|(position, value)| (value, position.to_string()))
                     .collect())
             }

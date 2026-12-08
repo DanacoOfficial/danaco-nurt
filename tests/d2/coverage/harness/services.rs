@@ -4,9 +4,9 @@
 //
 // Module:           tests/d2/coverage/harness/services.rs
 // Responsibility:   Services of the journal under test and their assembly.
-// Dependencies:     nurt_contracts, nurt_fs, nurt_journal, nurt_space, serde_json
+// Dependencies:     nurt_contracts, nurt_fs, nurt_trash, nurt_space, serde_json
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Services of the journal under test and their assembly.
@@ -15,9 +15,10 @@
 //! volumes wrapped by the mutation audit, with the journal directories of the
 //! account (`JournalDirectories`), the retention limits of the configuration
 //! levels (`ConfiguredLimits`) and admission control of the space service
-//! (`SpaceAdmission`), which also reports `journal.space`. The space service
+//! (`SpaceAdmission`), which also reports `trash.space`. The space service
 //! of a fixture runs in the process of the test: a wake reclaims at once.
 
+#![allow(clippy::indexing_slicing)]
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::Duration;
@@ -35,13 +36,13 @@ use nurt_contracts::journal::{
 };
 use nurt_fs::audit::{AuditFs, StateOracle, WriteClass};
 use nurt_fs::failpoint::NoFailpoints;
-use nurt_journal::layout::JournalLayout;
-use nurt_journal::manifest::read_state;
-use nurt_journal::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
-use nurt_journal::volumes::location::TRASH_NAME;
-use nurt_journal::volumes::{JournalDirectories, Registry, evaluate_eligibility};
-use nurt_journal::{ConfiguredLimits, Journal, JournalBuilder};
 use nurt_space::admission::{ServiceLink, SpaceAdmission};
+use nurt_trash::layout::JournalLayout;
+use nurt_trash::manifest::read_state;
+use nurt_trash::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
+use nurt_trash::volumes::location::TRASH_NAME;
+use nurt_trash::volumes::{JournalDirectories, Registry, evaluate_eligibility};
+use nurt_trash::{ConfiguredLimits, Journal, JournalBuilder};
 use serde_json::{Map, Value};
 
 use super::fixture::FixtureOptions;
@@ -401,7 +402,7 @@ impl ServiceLink for FixtureLink {
         if let Some(service) = self.service.get().and_then(Weak::upgrade) {
             // A failed pass leaves the volume to the next wake, as the
             // service retries at its next tick.
-            let _ = service.reclaim(volume, RECLAIM_BUDGET);
+            service.reclaim(volume, RECLAIM_BUDGET).ok();
         }
     }
 }

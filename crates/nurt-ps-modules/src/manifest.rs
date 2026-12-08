@@ -6,7 +6,7 @@
 // Responsibility:   Reader and validator of module manifests (.psd1 data files).
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reader and validator of module manifests (`.psd1` data files).
@@ -182,7 +182,8 @@ struct Parser {
 impl Parser {
     fn line(&self) -> usize {
         let end = self.pos.min(self.chars.len());
-        1 + self.chars[..end].iter().filter(|c| **c == '\n').count()
+        let before = self.chars.get(..end).unwrap_or_default();
+        1 + before.iter().filter(|c| **c == '\n').count()
     }
 
     fn fail<T>(&self, message: impl Into<String>) -> Result<T, ManifestError> {
@@ -284,7 +285,12 @@ impl Parser {
                 if start == self.pos {
                     return self.fail("a key is expected");
                 }
-                Ok(self.chars[start..self.pos].iter().collect())
+                Ok(self
+                    .chars
+                    .get(start..self.pos)
+                    .unwrap_or_default()
+                    .iter()
+                    .collect())
             }
         }
     }
@@ -335,7 +341,12 @@ impl Parser {
         {
             self.pos += 1;
         }
-        let name: String = self.chars[start..self.pos].iter().collect();
+        let name: String = self
+            .chars
+            .get(start..self.pos)
+            .unwrap_or_default()
+            .iter()
+            .collect();
         match name.to_ascii_lowercase().as_str() {
             "true" => Ok(ManifestValue::Bool(true)),
             "false" => Ok(ManifestValue::Bool(false)),
@@ -353,7 +364,12 @@ impl Parser {
         {
             self.pos += 1;
         }
-        let text: String = self.chars[start..self.pos].iter().collect();
+        let text: String = self
+            .chars
+            .get(start..self.pos)
+            .unwrap_or_default()
+            .iter()
+            .collect();
         if is_number(&text) {
             Ok(ManifestValue::Number(text))
         } else {

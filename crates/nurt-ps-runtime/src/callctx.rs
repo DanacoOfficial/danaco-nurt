@@ -6,7 +6,7 @@
 // Responsibility:   The context of cmdlets and emulated types: CallContext and CmdletContext.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The services the runtime gives to emulated types and cmdlets.
@@ -322,22 +322,22 @@ impl CmdletContext for CmdletCx<'_> {
     }
 
     fn write_warning(&mut self, message: &str) {
-        let _ = self.ip.write_message(Stream::Warning, message);
+        self.ip.write_message(Stream::Warning, message).ok();
     }
 
     fn write_verbose(&mut self, message: &str) {
-        let _ = self.ip.write_message(Stream::Verbose, message);
+        self.ip.write_message(Stream::Verbose, message).ok();
     }
 
     fn write_debug(&mut self, message: &str) {
-        let _ = self.ip.write_message(Stream::Debug, message);
+        self.ip.write_message(Stream::Debug, message).ok();
     }
 
     fn write_information(&mut self, data: Value, tags: &[String]) {
         let text = self.ip.text_of(&data);
         let host_tag = tags.iter().any(|tag| tag.eq_ignore_ascii_case("PSHOST"));
         if !host_tag {
-            let _ = self.ip.write_message(Stream::Information, &text);
+            self.ip.write_message(Stream::Information, &text).ok();
             return;
         }
         let record = record_object(Stream::Information, &text, Some(data));

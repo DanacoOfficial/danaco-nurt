@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/git.merge.md -->
+<!-- Responsibility:   Documents git.merge.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.merge
 
@@ -35,6 +42,14 @@ bieżąca rewizja i scalana rewizja. Jej komunikat to `Merge branch '<name>'`,
 `Merge remote-tracking branch '<name>'`, `Merge tag '<name>'` albo
 `Merge commit '<revision>'`, a po nim ` into <branch>`, chyba że bieżąca gałąź
 pasuje do `merge.suppressDest` (domyślnie `main` i `master`).
+
+Rewizja scalająca, także rewizja z `action: continue`, jest podpisywana tak jak
+w `git.commit`: z `sign: true` albo z `sign: auto` (domyślnie), gdy ustawiono
+`commit.gpgSign`; `sign: false` pozostawia ją niepodpisaną. Przewinięcie do
+przodu nie tworzy rewizji, więc nic nie jest podpisywane. Podpis powstaje
+podczas planowania scalenia, więc brak klucza lub programu odrzuca scalenie z
+błędem `E_GIT_SIGN` przed jakimkolwiek zapisem; podgląd nie uruchamia żadnego
+programu i zaznacza, że rewizja zostałaby podpisana.
 
 Gdy scalanie ma konflikty albo gdy `no_commit` ma wartość true, scalanie
 zatrzymuje się: drzewo robocze zawiera scalone pliki ze znacznikami
@@ -87,6 +102,7 @@ jest odczytywane.
 | `fast_forward` | `enum(auto\|only\|never)` | `auto` | Fast-forward, gdy to możliwe, tylko fast-forward albo zawsze tworzenie rewizji scalającej. |
 | `message` | `text` | brak | Komunikat rewizji scalającej. |
 | `no_commit` | `bool` | `false` | Zatrzymuje przed utworzeniem rewizji scalającej. |
+| `sign` | `bool \| enum(auto)` | `auto` | Podpisuje rewizję scalającą: auto stosuje się do commit.gpgSign, true podpisuje, false nie podpisuje. Przewinięcie do przodu nie tworzy rewizji. |
 
 ## Wejście i wyjście {#input-and-output}
 
@@ -102,7 +118,8 @@ jest odczytywane.
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Poprzednie odwołania i dokładna poprzednia zawartość każdego zmienionego pliku są zachowane w dzienniku. |
+| Warunki odwracalności | Poprzednie odwołania i dokładna poprzednia zawartość każdego zmienionego pliku są zachowane w koszu. |
+| External use | `user_program`: `gpg`, `gpgsm`, `ssh-keygen`; Uruchamia program formatu podpisu, gdy rewizja scalająca jest podpisywana, niezależnie od tego, czy podano sign, czy ustawiono commit.gpgSign: gpg dla OpenPGP, gpgsm dla X.509, ssh-keygen, gdy dla SSH ustawiono gpg.ssh.program lub gpg.ssh.defaultKeyCommand. |
 
 ## Przykłady {#examples}
 
@@ -136,7 +153,7 @@ drugiego fragmentu, a następnie zakończenie scalania.
 
 ```nurt example
 git.resolve "/home/user/project" action: list
-git.resolve "/home/user/project" action: resolve path: "src/main.rs" hunks: {"1": ours, "2": theirs}
+git.resolve "/home/user/project" action: resolve path: "/home/user/project/src/main.rs" hunks: {"1": ours, "2": theirs}
 git.merge "/home/user/project" action: continue
 ```
 
@@ -155,6 +172,7 @@ git.merge "/home/user/project" action: abort
 | `E_GIT_IN_PROGRESS` | Trwa inna operacja albo żadne scalanie nie jest zatrzymane dla `continue` i `abort` (`no_merge_in_progress`). | Zakończ lub przerwij trwającą operację. |
 | `E_GIT_NON_FAST_FORWARD` | `fast_forward: only`, a historie się rozeszły (`not_possible`), albo historie są niepowiązane (`unrelated_histories`). | Scal z `fast_forward: auto` albo wykonaj rebase na gałąź. |
 | `E_GIT_REVISION` | `branch` nie wskazuje rewizji. | Podaj istniejącą gałąź, tag lub rewizję. |
+| `E_GIT_SIGN` | Nie można podpisać rewizji scalającej (`no_key`, `agent_unavailable`, `key_locked`, `program_unavailable`, `program_failed`, `unsupported_format`). | Skonfiguruj `user.signingKey` albo uruchom agenta kluczy, albo podaj `sign: false`. |
 | `E_GIT_LOCKED` | Istnieje `index.lock` lub blokada odwołania. | Poczekaj na inny proces Git albo usuń plik blokady. |
 | `E_MISSING_PARAM` | `action: start` bez `branch`. | Podaj `branch: "<name>"`. |
 
@@ -162,3 +180,7 @@ git.merge "/home/user/project" action: abort
 
 `git.status`, `git.resolve`, `git.stage`, `git.commit`, `git.rebase`,
 `git.pull`, `git.stash`, `undo`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

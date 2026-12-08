@@ -6,7 +6,7 @@
 // Responsibility:   The entry point that the executable calls when it runs as sh or bash.
 // Dependencies:     api, cli, dialect, nurt-interp-host
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The entry point that the executable calls when it runs as `sh` or `bash`.
@@ -64,11 +64,12 @@ pub fn compat_label(invocation: &Invocation) -> Option<&'static str> {
 #[must_use]
 pub fn run(invocation: Invocation) -> i32 {
     let Some(dialect) = dialect_of(invocation.personality) else {
-        let _ = writeln!(
+        writeln!(
             std::io::stderr(),
             "{}: this interpreter runs sh and bash only",
             invocation.personality.name()
-        );
+        )
+        .ok();
         return USAGE_STATUS;
     };
     let program = invocation.program.to_string_lossy().into_owned();
@@ -80,12 +81,12 @@ pub fn run(invocation: Invocation) -> i32 {
     match parse_command_line(dialect, &program, &arguments) {
         Ok(CommandLine::Run(request)) => execute_in_process(&request),
         Ok(CommandLine::Print { text, status }) => {
-            let _ = std::io::stdout().write_all(text.as_bytes());
-            let _ = std::io::stdout().flush();
+            std::io::stdout().write_all(text.as_bytes()).ok();
+            std::io::stdout().flush().ok();
             status
         }
         Err(message) => {
-            let _ = writeln!(std::io::stderr(), "{}: {message}", dialect.as_str());
+            writeln!(std::io::stderr(), "{}: {message}", dialect.as_str()).ok();
             USAGE_STATUS
         }
     }

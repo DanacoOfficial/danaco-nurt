@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/diff.md -->
+<!-- Responsibility:   Documents diff.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # diff
 
@@ -72,6 +79,10 @@ Pola rekordu `hunk`:
 
 Dodany lub usunięty pusty plik oraz plik ze zmienioną nazwą dają jeden rekord
 bez wierszy.
+
+Widok tekstowy i widok Markdown zapisują fragmenty jako różnicę w formacie
+unified (`--- a/path`, `+++ b/path`, `@@ -old +new @@` i wiersze), tak jak
+`git.diff`; rekordy dają szczegółowość `detailed`, `fields` i widok JSON.
 
 ## Skutek {#effect}
 
@@ -153,3 +164,7 @@ OK diff · matched 140 · shown 50 · more: next
 `patch` stosuje różnicę w formacie unified lub git. `read ... since:` zwraca
 różnicę pliku względem wcześniej odczytanej wersji. `hash` porównuje pliki
 według zawartości bez odczytywania ich wierszy.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

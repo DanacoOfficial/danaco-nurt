@@ -6,13 +6,14 @@
 // Responsibility:   The object behind process.env: string values, optional case folding of names, Node error for non-data descriptors.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // The script is one function expression. The host calls it with an object
 // that holds the initial variables and a flag that tells whether names are
 // case-insensitive (Windows). The result is the Proxy that becomes
 // process.env.
+// oxlint-disable-next-line no-unused-expressions -- the host evaluates the file as one function expression
 (function createEnvironmentProxy(initial, caseInsensitive) {
   'use strict';
 

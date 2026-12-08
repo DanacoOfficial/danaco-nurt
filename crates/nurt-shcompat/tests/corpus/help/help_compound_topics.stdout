@@ -1,0 +1,14 @@
+(( ... )) - Evaluate arithmetic expression.
+[[ ... ]] - Execute conditional command.
+{ ... } - Group commands as a unit.
+% - Resume job in foreground.
+. - Execute commands from a file in the current shell.
+: - Null command.
+! - Execute PIPELINE, which can be a simple command, and negate PIPELINE's
+(( ... )): (( expression ))
+[[ ... ]]: [[ expression ]]
+{ ... }: { COMMANDS ; }
+%: job_spec [&]
+.: . [-p path] filename [arguments]
+:: :
+!: ! PIPELINE

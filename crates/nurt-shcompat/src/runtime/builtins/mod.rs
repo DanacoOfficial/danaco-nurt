@@ -6,15 +6,18 @@
 // Responsibility:   The table of builtin commands and the helpers that they share.
 // Dependencies:     basic, control, declare, jobs, printf, read, set
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The table of builtin commands and the helpers that they share.
 
 mod basic;
+mod bind;
 mod complete;
 mod control;
 mod declare;
+mod help;
+mod history;
 mod jobcontrol;
 mod printf;
 mod read;
@@ -27,9 +30,10 @@ use crate::flow::Flow;
 use crate::runtime::shell::Shell;
 use crate::vars::is_valid_name;
 
-pub(crate) use complete::spec_words;
 pub(crate) use jobcontrol::state_text;
-pub(crate) use set::option_enabled;
+pub(crate) use set::{
+    SHOPT_NAMES, bashopts_text, import_bashopts, import_shellopts, option_enabled, shellopts_text,
+};
 
 /// The function that implements a builtin: the shell, the name that was used
 /// and the arguments after the name.
@@ -106,10 +110,10 @@ table! {
     "umask" => control::umask, false, false;
     "ulimit" => control::ulimit, false, false;
     "enable" => control::enable, false, true;
-    "help" => control::help, false, true;
+    "help" => help::help, false, true;
     "caller" => control::caller, false, true;
-    "history" => control::history, false, true;
-    "fc" => control::fc, false, true;
+    "history" => history::history, false, true;
+    "fc" => history::fc, false, true;
     "wait" => jobcontrol::wait, false, false;
     "kill" => jobcontrol::kill, false, false;
     "jobs" => jobcontrol::jobs, false, false;
@@ -120,7 +124,37 @@ table! {
     "compgen" => complete::compgen, false, true;
     "complete" => complete::complete, false, true;
     "compopt" => complete::compopt, false, true;
-    "bind" => complete::bind, false, true;
+    "bind" => bind::bind, false, true;
+}
+
+/// The builtins that do not print their help text for `--help`: they take
+/// the word as an argument.
+const NO_HELP: &[&str] = &["echo", ":", "true", "false", "test", "["];
+
+/// Returns whether `--help` is among the leading options of a builtin.
+fn asks_for_help(args: &[String]) -> bool {
+    for argument in args {
+        if argument == "--help" {
+            return true;
+        }
+        if argument == "--" || argument == "-" || !argument.starts_with('-') {
+            return false;
+        }
+    }
+    false
+}
+
+/// Runs a builtin. In bash a builtin that gets `--help` among its options
+/// prints its help text and returns the status 2.
+pub(crate) fn invoke(found: &Builtin, shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
+    if shell.state.dialect == Dialect::Bash && asks_for_help(args) && !NO_HELP.contains(&name) {
+        if name == "bind" && !shell.state.options.interactive {
+            shell.builtin_error(name, "warning: line editing not enabled");
+        }
+        help::print_builtin_help(shell, name);
+        return Ok(2);
+    }
+    (found.run)(shell, name, args)
 }
 
 /// Looks up a builtin by name for the dialect.
@@ -188,12 +222,90 @@ pub(crate) fn parse_flags<'a>(
         }
         index += 1;
     }
-    Ok((flags, &args[index..]))
+    Ok((flags, args.get(index..).unwrap_or_default()))
+}
+
+/// Returns the usage text that bash prints for a builtin, or `None` when the
+/// builtin has none.
+pub(crate) fn usage_text(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "set" => "set [-abefhkmnptuvxBCEHPT] [-o option-name] [--] [-] [arg ...]",
+        "command" => "command [-pVv] command [arg ...]",
+        "declare" | "typeset" => {
+            "declare [-aAfFgiIlnrtux] [name[=value] ...] or declare -p [-aAfFilnrtux] [name ...]"
+        }
+        "local" => "local [option] name[=value] ...",
+        "export" => "export [-fn] [name[=value] ...] or export -p",
+        "readonly" => "readonly [-aAf] [name[=value] ...] or readonly -p",
+        "unset" => "unset [-f] [-v] [-n] [name ...]",
+        "read" => {
+            "read [-Eers] [-a array] [-d delim] [-i text] [-n nchars] [-N nchars] [-p prompt] [-t timeout] [-u fd] [name ...]"
+        }
+        "." => ". [-p path] filename [arguments]",
+        "source" => "source [-p path] filename [arguments]",
+        "getopts" => "getopts optstring name [arg ...]",
+        "cd" => "cd [-L|[-P [-e]]] [-@] [dir]",
+        "pwd" => "pwd [-LP]",
+        "printf" => "printf [-v var] format [arguments]",
+        "eval" => "eval [arg ...]",
+        "trap" => "trap [-lp] [[action] signal_spec ...]",
+        "wait" => "wait [-fn] [-p var] [id ...]",
+        "kill" => "kill [-s sigspec | -n signum | -sigspec] pid | jobspec ... or kill -l [sigspec]",
+        "type" => "type [-afptP] name [name ...]",
+        "hash" => "hash [-lr] [-p pathname] [-dt] [name ...]",
+        "umask" => "umask [-p] [-S] [mode]",
+        "alias" => "alias [-p] [name[=value] ... ]",
+        "unalias" => "unalias [-a] name [name ...]",
+        "mapfile" | "readarray" => {
+            "mapfile [-d delim] [-n count] [-O origin] [-s count] [-t] [-u fd] [-C callback] [-c quantum] [array]"
+        }
+        "shopt" => "shopt [-pqsu] [-o] [optname ...]",
+        "jobs" => "jobs [-lnprs] [jobspec ...] or jobs -x command [args]",
+        "fg" => "fg [job_spec]",
+        "bg" => "bg [job_spec ...]",
+        "disown" => "disown [-h] [-ar] [jobspec ... | pid ...]",
+        "pushd" => "pushd [-n] [+N | -N | dir]",
+        "popd" => "popd [-n] [+N | -N]",
+        "dirs" => "dirs [-clpv] [+N] [-N]",
+        "exec" => "exec [-cl] [-a name] [command [argument ...]] [redirection ...]",
+        "builtin" => "builtin [shell-builtin [arg ...]]",
+        "enable" => "enable [-a] [-dnps] [-f filename] [name ...]",
+        "ulimit" => "ulimit [-SHabcdefiklmnpqrstuvxPRT] [limit]",
+        "caller" => "caller [expr]",
+        "complete" => {
+            "complete [-abcdefgjksuv] [-pr] [-DEI] [-o option] [-A action] [-G globpat] [-W wordlist] [-F function] [-C command] [-X filterpat] [-P prefix] [-S suffix] [name ...]"
+        }
+        "compgen" => {
+            "compgen [-V varname] [-abcdefgjksuv] [-o option] [-A action] [-G globpat] [-W wordlist] [-F function] [-C command] [-X filterpat] [-P prefix] [-S suffix] [word]"
+        }
+        "compopt" => "compopt [-o|+o option] [-DEI] [name ...]",
+        "bind" => {
+            "bind [-lpsvPSVX] [-m keymap] [-f filename] [-q name] [-u name] [-r keyseq] [-x keyseq:shell-command] [keyseq:readline-function or readline-command]"
+        }
+        "history" => {
+            "history [-c] [-d offset] [n] or history -anrw [filename] or history -ps arg [arg...]"
+        }
+        "fc" => "fc [-e ename] [-lnr] [first] [last] or fc -s [pat=rep] [command]",
+        "help" => "help [-dms] [pattern ...]",
+        _ => return None,
+    })
+}
+
+/// Prints the line `name: usage: ...` that bash adds after a usage error; the
+/// line has no program name and no line number in front of it.
+pub(crate) fn print_usage(shell: &Shell, name: &str) {
+    if shell.state.dialect != Dialect::Bash {
+        return;
+    }
+    if let Some(text) = usage_text(name) {
+        shell.err_text(&format!("{name}: usage: {text}\n"));
+    }
 }
 
 /// Reports an option that a builtin does not know and returns the status 2.
 pub(crate) fn invalid_option(shell: &Shell, name: &str, option: char) -> i32 {
     shell.builtin_error(name, &format!("-{option}: invalid option"));
+    print_usage(shell, name);
     2
 }
 
@@ -277,55 +389,7 @@ pub(crate) fn is_array_assignment(text: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{
-        is_array_assignment, is_special, lookup, names, parse_flags, split_assignment,
-        split_reference,
-    };
-    use crate::dialect::Dialect;
-
-    fn strings(items: &[&str]) -> Vec<String> {
-        items.iter().map(|s| (*s).to_owned()).collect()
-    }
-
-    #[test]
-    fn finds_builtins_by_dialect() {
-        assert!(lookup("echo", Dialect::Sh).is_some());
-        assert!(lookup("declare", Dialect::Sh).is_none());
-        assert!(lookup("declare", Dialect::Bash).is_some());
-        assert!(lookup("nonesuch", Dialect::Bash).is_none());
-        assert!(is_special("exit", Dialect::Sh));
-        assert!(!is_special("echo", Dialect::Sh));
-        assert!(names(Dialect::Bash).len() > names(Dialect::Sh).len());
-    }
-
-    #[test]
-    fn parses_option_letters() {
-        let args = strings(&["-ab", "-c", "word", "-d"]);
-        let (flags, rest) = parse_flags(&args, "abc").unwrap();
-        assert_eq!(flags, ['a', 'b', 'c']);
-        assert_eq!(rest, ["word", "-d"]);
-        let args = strings(&["--", "-a"]);
-        let (flags, rest) = parse_flags(&args, "a").unwrap();
-        assert!(flags.is_empty());
-        assert_eq!(rest, ["-a"]);
-        assert_eq!(parse_flags(&strings(&["-z"]), "ab"), Err('z'));
-        let args = strings(&["-"]);
-        assert_eq!(parse_flags(&args, "a").unwrap().1, ["-"]);
-    }
-
-    #[test]
-    fn splits_assignments_and_references() {
-        assert_eq!(split_assignment("a=1"), ("a", false, Some("1")));
-        assert_eq!(split_assignment("a+=1"), ("a", true, Some("1")));
-        assert_eq!(split_assignment("a"), ("a", false, None));
-        assert_eq!(split_assignment("a=b=c"), ("a", false, Some("b=c")));
-        assert_eq!(split_reference("a[1]"), ("a", Some("1")));
-        assert_eq!(split_reference("a"), ("a", None));
-        assert!(is_array_assignment("a=(1 2)"));
-        assert!(!is_array_assignment("a=1"));
-    }
-}
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Integrator guide. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-12-03 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Przewodnik integratora {#integrator-guide}
@@ -29,7 +29,7 @@ Przykłady dla SDK modeli i frameworków agentów: `integrations/examples/`.
 | Interfejs | Transport | Zastosowanie | Zdarzenia | Izolacja |
 |---|---|---|---|---|
 | `nurt serve --stdio` | JSON-RPC 2.0 (`nurt-rpc/1`) przez standardowe wejście i wyjście procesu potomnego | środowiska uruchomieniowe agentów i usługi; jeden proces na sesję lub przestrzeń roboczą | powiadomienia `nurt/event` w tym samym strumieniu | osobny proces; awaria konsoli nie zatrzymuje hosta |
-| `nurt serve --socket <path>` | zarezerwowane dla transportu przez gniazdo domeny Unix lub nazwany potok; opcja jest rozpoznawana i kończy się kodem wyjścia 3 w każdej kompilacji wydania 0.1.7 | brak; połącz się przez `nurt serve --stdio` | brak | brak |
+| `nurt serve --socket <path>` | zarezerwowane dla transportu przez gniazdo domeny Unix lub nazwany potok; opcja jest rozpoznawana i kończy się kodem wyjścia 3 w każdej kompilacji wydania 0.1.8 | brak; połącz się przez `nurt serve --stdio` | brak | brak |
 | `libnurt` (`nurt.h`) | ABI C w procesie hosta | krótkie wywołania bez skutków: `nurt_check`, `nurt_describe`, `nurt_correct`; hosty bez procesów potomnych | funkcja zwrotna `nurt_event_cb` | brak; błąd w bibliotece zatrzymuje hosta |
 | `nurt mcp --stdio` | Model Context Protocol przez standardowe wejście i wyjście | klienci MCP: asystenci desktopowi i edytorowi, frameworki z obsługą MCP | powiadomienia MCP | osobny proces |
 | `nurt mcp --http <address>` | Model Context Protocol, strumieniowy HTTP | serwer współdzielony przez sieć | powiadomienia MCP | osobny proces |
@@ -38,7 +38,7 @@ Podpolecenie `nurt mcp` jest obecne w kompilacjach z funkcją `mcp`; kompilacja 
 
 Wybór:
 
-1. Host, który uruchamia własną pętlę agenta, używa `nurt serve --stdio`. Nadzoruje proces potomny: restartuje go po zakończeniu i kończy trwające żądania błędem wywołania. Dziennik jest na dysku, więc zrestartowana konsola odzyskuje ukończone operacje.
+1. Host, który uruchamia własną pętlę agenta, używa `nurt serve --stdio`. Nadzoruje proces potomny: restartuje go po zakończeniu i kończy trwające żądania błędem wywołania. Kosz jest na dysku, więc zrestartowana konsola odzyskuje ukończone operacje.
 2. Host, który tylko analizuje programy (polityka, podświetlanie, poprawki), może wywoływać `libnurt` w procesie.
 3. Host, który już obsługuje MCP, uruchamia `nurt mcp`; kod nie jest potrzebny.
 

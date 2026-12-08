@@ -6,7 +6,7 @@
 // Responsibility:   `run` with several programs: a byte pipe between external programs and input records written to standard input.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `run` with several programs: a byte pipe between external programs and
@@ -240,7 +240,12 @@ pub(super) fn plan(
         )
         .with_fix("add `input: stdin`"));
     }
-    let first = &programs.args[0];
+    let Some(first) = programs.args.first() else {
+        return Err(Error::new(
+            ErrorCode::Internal,
+            "a pipe has no program arguments",
+        ));
+    };
     for name in [
         "as_file",
         "as_sink",
@@ -405,7 +410,10 @@ pub(super) fn apply<'a>(
         .iter()
         .map(|launch| launch.request.spawn.clone())
         .collect();
-    let first = &plan.programs[0].request;
+    let Some(first_program) = plan.programs.first() else {
+        return Err(Error::new(ErrorCode::Internal, "a pipe has no programs"));
+    };
+    let first = &first_program.request;
     let job = engine::Job {
         requests: &requests,
         merged: plan.merged,
@@ -415,7 +423,7 @@ pub(super) fn apply<'a>(
         redirect: &plan.redirect,
     };
     let finished = engine::run(ctx, &components, &job, tx)?;
-    let built = record::build(plan, &finished);
+    let built = record::build(plan, &finished)?;
     if let Some(error) = built.error {
         return Err(error);
     }

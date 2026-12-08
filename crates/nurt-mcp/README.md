@@ -3,10 +3,10 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           crates/nurt-mcp/README.md -->
-<!-- Responsibility:   Documents nurt-mcp. -->
+<!-- Responsibility:   Describes the Model Context Protocol server of Danaco Nurt, started by `nurt mcp`, which lets an MCP client run Nurt programs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt-mcp
@@ -32,7 +32,7 @@ The server negotiates the protocol versions `2024-11-05`, `2025-03-26`, `2025-06
 
 | Tool | Arguments | Result |
 |---|---|---|
-| `nurt` | the request `nurt-request/1`: one of `program`, `ast`, `cursor`, `accept`, and the call options (`preview`, `format`, `limit`, `session`, ...) at the top level | `content[0]`: the report rendered in `format` (default `text`); `structuredContent`: the report `nurt-report/1` |
+| `nurt` | the request `nurt-request/1`: one of `program`, `ast`, `cursor`, `accept` (a `program` that starts with `params { … }` takes the values of the parameters in `params`), and the call options (`preview`, `format`, `limit`, `session`, ...) at the top level | `content[0]`: the report rendered in `format` (default `text`); `structuredContent`: the report `nurt-report/1` |
 | `nurt_help` | `topic`, `kind`, `examples`, `language` | built-in help as text |
 | `nurt_check` | one of `program` and `accept`; optional `session` | `content[0]` and `structuredContent`: the document `nurt-check/1` with the member `bound`; `isError: true` with `structuredContent.error` when the program is rejected |
 

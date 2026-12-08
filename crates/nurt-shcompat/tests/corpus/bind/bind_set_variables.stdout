@@ -1,0 +1,12 @@
+set editing-mode vi
+set keymap vi-insert
+set editing-mode emacs
+set keymap emacs
+prefer-visible-bell is set to `on'
+bell-style is set to `none'
+completion-query-items is set to `5'
+set show-all-if-ambiguous on
+set show-all-if-ambiguous on
+set mark-directories off
+set comment-begin ;;
+set keymap vi

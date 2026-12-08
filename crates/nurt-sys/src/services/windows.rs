@@ -6,7 +6,7 @@
 // Responsibility:   Windows service control manager backend.
 // Dependencies:     nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Windows service control manager backend.
@@ -238,10 +238,9 @@ fn enumerate(manager: &Handle) -> std::result::Result<Vec<ServiceFacts>, OsError
     let mut count = 0u32;
     let buffer = query_buffer(|data, size, needed| {
         let mut resume = 0u32;
-        // SAFETY: `data` is writable for `size` bytes and aligned for
-        // `ENUM_SERVICE_STATUS_PROCESSW`; the outputs are valid locations.
-        // Every call starts from the first service, so partial results of a
-        // too small buffer are discarded.
+        // SAFETY: `data` is writable for `size` bytes, aligned for `ENUM_SERVICE_STATUS_PROCESSW`;
+        // the outputs are valid locations. Every call starts from the first service, so partial
+        // results of a too small buffer are discarded.
         unsafe {
             EnumServicesStatusExW(
                 manager.0,

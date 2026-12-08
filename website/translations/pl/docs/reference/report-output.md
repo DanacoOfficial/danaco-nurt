@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Report output. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Wyjście raportu {#report-output}
@@ -342,7 +342,7 @@ które zawiera natywne bajty ścieżki, na przykład `raw_path` obok `path` w
 `raw_sample_tail` w jego próbce. Pole surowe jest nieobecne, gdy ścieżka jest
 prawidłowym Unicode. Postać surowa jest też tym, co polecenia odczytują z
 otrzymanych rekordów, więc `find ... |> remove` działa na wpisie, który wymienił
-`find`. Dziennik przechowuje postać surową każdego celu, więc `undo` przywraca
+`find`. Kosz przechowuje postać surową każdego celu, więc `undo` przywraca
 wpis pod jego nazwą. W formatach `text`, `markdown` i `compact` rekord pokazuje
 pole surowe jako liczbę jego bajtów, `<N bytes>`.
 

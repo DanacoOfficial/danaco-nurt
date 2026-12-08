@@ -6,7 +6,7 @@
 // Responsibility:   Structure of compound shell commands: `if`, `for`, `while`, `until`, `case`, function definitions and groups, with their bodies.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Structure of compound shell commands: `if`, `for`, `while`, `until`,
@@ -271,7 +271,7 @@ impl Parser<'_> {
         }
     }
 
-    fn expect(&mut self, keyword: &'static str) -> Result<(), ParseError> {
+    fn expect_keyword(&mut self, keyword: &'static str) -> Result<(), ParseError> {
         self.skip_separators();
         if self.word_is(keyword) {
             self.pos += 1;
@@ -407,7 +407,7 @@ impl Parser<'_> {
         let mut other = None;
         let mut condition = self.block(&["then"])?;
         loop {
-            self.expect("then")?;
+            self.expect_keyword("then")?;
             let body = self.block(&[])?;
             arms.push((condition, body));
             self.skip_separators();
@@ -417,10 +417,10 @@ impl Parser<'_> {
             } else if self.word_is("else") {
                 self.pos += 1;
                 other = Some(self.block(&[])?);
-                self.expect("fi")?;
+                self.expect_keyword("fi")?;
                 break;
             } else {
-                self.expect("fi")?;
+                self.expect_keyword("fi")?;
                 break;
             }
         }
@@ -467,9 +467,9 @@ impl Parser<'_> {
             }
             items = Some(words);
         }
-        self.expect("do")?;
+        self.expect_keyword("do")?;
         let body = self.block(&[])?;
-        self.expect("done")?;
+        self.expect_keyword("done")?;
         Ok(Node::For {
             name,
             items,
@@ -482,9 +482,9 @@ impl Parser<'_> {
         let start = self.last_or_current();
         self.pos += 1;
         let condition = self.block(&["do"])?;
-        self.expect("do")?;
+        self.expect_keyword("do")?;
         let body = self.block(&[])?;
-        self.expect("done")?;
+        self.expect_keyword("done")?;
         let mut input = None;
         if matches!(
             self.kind(0),
@@ -533,9 +533,9 @@ impl Parser<'_> {
             self.pos += 1;
         }
         self.skip_separators();
-        self.expect("do")?;
+        self.expect_keyword("do")?;
         let body = self.block(&[])?;
-        self.expect("done")?;
+        self.expect_keyword("done")?;
         Ok(Node::Count {
             header,
             body,
@@ -561,9 +561,9 @@ impl Parser<'_> {
             items.push(word.clone());
             self.pos += 1;
         }
-        self.expect("do")?;
+        self.expect_keyword("do")?;
         let body = self.block(&[])?;
-        self.expect("done")?;
+        self.expect_keyword("done")?;
         Ok(Node::Select {
             name,
             items,
@@ -685,7 +685,7 @@ impl Parser<'_> {
         }
         self.pos += 1;
         self.block(&[])?;
-        self.expect("}")?;
+        self.expect_keyword("}")?;
         Ok(Node::Function {
             name,
             span: join(start, self.last_span()),
@@ -696,7 +696,7 @@ impl Parser<'_> {
         let start = self.last_or_current();
         self.pos += 1;
         let body = self.block(&[])?;
-        self.expect("}")?;
+        self.expect_keyword("}")?;
         Ok(Node::Group {
             body,
             subshell: false,

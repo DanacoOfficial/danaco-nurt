@@ -1,0 +1,3 @@
+getopts: usage: getopts optstring name [arg ...]
+getopts: usage: getopts optstring name [arg ...]
+case.sh: line 5: getopts: `1x': not a valid identifier

@@ -6,7 +6,7 @@
 // Responsibility:   Data model and validation of the parity scenario files.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Data model and validation of the parity scenario files.
@@ -689,7 +689,7 @@ impl Model {
                     .iter()
                     .map(|s| s.case.as_deref().unwrap_or(&s.name))
                     .collect();
-                scenario_cases = cases.len() as u32;
+                scenario_cases = num_traits::AsPrimitive::<u32>::as_(cases.len());
                 for name in &host_names {
                     if cases.contains(name) {
                         problems.push(format!(

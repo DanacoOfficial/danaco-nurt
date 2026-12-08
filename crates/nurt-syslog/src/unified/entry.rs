@@ -6,7 +6,7 @@
 // Responsibility:   Entries of the unified log and their mapping to log events.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entries of the unified log and their mapping to log events.
@@ -195,7 +195,7 @@ pub fn instant_from_unix_seconds(seconds: f64) -> Option<Instant> {
     let micros = (seconds * MICROS_PER_SECOND).round();
     let in_range = micros.is_finite() && micros >= i64::MIN as f64 && micros < i64::MAX as f64;
     in_range
-        .then_some(micros as i64)?
+        .then_some(num_traits::AsPrimitive::<i64>::as_(micros))?
         .checked_mul(NANOS_PER_MICRO)
         .map(Instant::from_unix_nanos)
 }
@@ -218,7 +218,7 @@ pub fn instant_from_unix_seconds(seconds: f64) -> Option<Instant> {
 pub fn instant_from_unix_nanos_f64(nanos: f64) -> Option<Instant> {
     let nanos = nanos.round();
     (nanos.is_finite() && nanos >= i64::MIN as f64 && nanos < i64::MAX as f64)
-        .then(|| Instant::from_unix_nanos(nanos as i64))
+        .then(|| Instant::from_unix_nanos(num_traits::AsPrimitive::<i64>::as_(nanos)))
 }
 
 /// Seconds since the Unix epoch of an instant, as `NSDate` takes them.

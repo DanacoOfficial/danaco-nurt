@@ -1,0 +1,6 @@
+echo $((1/0)) 2>&1; echo "rc=$?"
+echo $((08)) 2>&1; echo "rc=$?"
+echo $((1 +)) 2>&1; echo "rc=$?"
+echo $((a b)) 2>&1; echo "rc=$?"
+(( 1 / 0 )) 2>&1; echo "rc=$?"
+echo $((2#12)) 2>&1; echo "rc=$?"

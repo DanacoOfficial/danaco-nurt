@@ -6,7 +6,7 @@
 // Responsibility:   Translation of shell conditions, loops, functions and lists with changes into the constructs of the language.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of shell conditions, loops, functions and lists with
@@ -258,11 +258,14 @@ impl Constructs<'_> {
     fn block(&mut self, session: &Session<'_>, block: &Block) -> Result<Unit, Error> {
         let mut unit = Unit::default();
         let mut index = 0;
-        while index < block.entries.len() {
+        while let Some(entry) = block.entries.get(index) {
             let run = self.plain_run(block, index);
             if run > 0 {
-                let first = block.entries[index].span();
-                let last = block.entries[index + run - 1].span();
+                let first = entry.span();
+                let last = block
+                    .entries
+                    .get(index + run - 1)
+                    .map_or(first, Entry::span);
                 let span = Span {
                     line: first.line,
                     column: first.column,
@@ -273,7 +276,7 @@ impl Constructs<'_> {
                 index += run;
                 continue;
             }
-            unit.append(self.entry(session, &block.entries[index])?);
+            unit.append(self.entry(session, entry)?);
             index += 1;
         }
         Ok(unit)
@@ -282,8 +285,10 @@ impl Constructs<'_> {
     /// Number of entries from `start` that are plain commands translated
     /// together, so that `cd` and `export` reach the commands after them.
     fn plain_run(&self, block: &Block, start: usize) -> usize {
-        block.entries[start..]
+        block
+            .entries
             .iter()
+            .skip(start)
             .take_while(|entry| self.is_plain(entry))
             .count()
     }
@@ -332,8 +337,10 @@ impl Constructs<'_> {
         if entry.rest.iter().all(|(c, _)| *c == Connector::And) {
             return self.and_list(session, &nodes, entry.span());
         }
-        if entry.rest.len() == 1 {
-            return self.or_pair(session, nodes[0], nodes[1], entry.span());
+        if entry.rest.len() == 1
+            && let &[first, second] = nodes.as_slice()
+        {
+            return self.or_pair(session, first, second, entry.span());
         }
         let ands: Vec<bool> = entry
             .rest
@@ -405,10 +412,12 @@ impl Constructs<'_> {
             }
             return Ok(unit);
         }
-        if Self::is_test(nodes[0]) {
-            let cond = self.node_condition(session, nodes[0], false, span)?;
+        if let Some((&first, others)) = nodes.split_first()
+            && Self::is_test(first)
+        {
+            let cond = self.node_condition(session, first, false, span)?;
             let mut body = Unit::default();
-            for node in &nodes[1..] {
+            for node in others {
                 body.append(self.node(session, node)?);
             }
             return Ok(Self::when(&cond.expr, body));
@@ -558,7 +567,7 @@ impl Constructs<'_> {
         simple: &Simple,
         function: &Function,
     ) -> Result<Unit, Error> {
-        let arguments = &simple.words[1..];
+        let arguments = simple.words.get(1..).unwrap_or_default();
         if arguments.len() > function.params.len() {
             return Err(self.fail(
                 session,
@@ -660,7 +669,7 @@ impl Constructs<'_> {
             }
             "eval" => {
                 let mut parts = Vec::new();
-                for word in &simple.words[1..] {
+                for word in simple.words.iter().skip(1) {
                     let Some(text) = word_text(word) else {
                         return Err(self.fail(
                             session,
@@ -708,7 +717,8 @@ impl Constructs<'_> {
     /// `trap 'COMMANDS' SIGNAL …` becomes `on_exit { … }` for `EXIT` and
     /// `on_signal NAME { … }` for `INT`, `TERM` and `HUP`.
     fn trap(&mut self, session: &Session<'_>, simple: &Simple) -> Result<Unit, Error> {
-        let Some((command, signals)) = simple.words[1..].split_first() else {
+        let Some((command, signals)) = simple.words.get(1..).unwrap_or_default().split_first()
+        else {
             return Err(self.fail(session, simple.span, "`trap` without a command"));
         };
         let Some(text) = word_text(command).filter(|text| !text.is_empty() && text != "-") else {
@@ -903,10 +913,10 @@ impl Constructs<'_> {
         } else {
             match first.as_str() {
                 "[" | "test" => {
-                    let mut words: &[Word] = &simple.words[1..];
+                    let mut words: &[Word] = simple.words.get(1..).unwrap_or_default();
                     if first == "[" {
                         match words.last().and_then(word_text).as_deref() {
-                            Some("]") => words = &words[..words.len() - 1],
+                            Some("]") => words = words.split_last().map_or(words, |(_, rest)| rest),
                             _ => return Err(self.fail(session, span, "`[` without `]`")),
                         }
                     }
@@ -1058,8 +1068,10 @@ impl Constructs<'_> {
             *at += 3;
             return Ok(result);
         }
-        if is_unary(&text) && words.get(*at + 1).is_some() {
-            let value = self.value(session, &words[*at + 1], span, false)?;
+        if is_unary(&text)
+            && let Some(operand) = words.get(*at + 1)
+        {
+            let value = self.value(session, operand, span, false)?;
             *at += 2;
             return self.unary(session, &text, &value, span);
         }
@@ -1204,7 +1216,9 @@ impl Constructs<'_> {
         _span: Span,
     ) -> Result<Unit, Error> {
         let mut unit = Unit::default();
-        let (first_condition, first_body) = &arms[0];
+        let Some((first_condition, first_body)) = arms.first() else {
+            return Ok(unit);
+        };
         let cond = self.condition(session, first_condition, true)?;
         let wrapped = !cond.prelude.is_empty();
         unit.lines.extend(cond.prelude);
@@ -1212,7 +1226,7 @@ impl Constructs<'_> {
         unit.lines.push(format!("when {} {{", cond.expr));
         unit.changes += body.changes;
         unit.lines.extend(indent(body.lines));
-        self.if_tail(session, &mut unit, &arms[1..], other)?;
+        self.if_tail(session, &mut unit, arms.get(1..).unwrap_or_default(), other)?;
         Ok(if wrapped { Self::steps(unit) } else { unit })
     }
 
@@ -1590,8 +1604,8 @@ impl Constructs<'_> {
         let mut prompt = None;
         let mut names: Vec<String> = Vec::new();
         let mut index = 1;
-        while index < words.len() {
-            let written = word_text(words[index]).unwrap_or_default();
+        while let Some(&word) = words.get(index) {
+            let written = word_text(word).unwrap_or_default();
             index += 1;
             if let Some(flags) = written.strip_prefix('-').filter(|flags| !flags.is_empty()) {
                 for flag in flags.chars() {

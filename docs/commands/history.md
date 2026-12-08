@@ -1,7 +1,7 @@
 ---
 command: history
 group: core
-summary: List operations of the journal.
+summary: List operations of the log.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -9,10 +9,10 @@ since: 0.1.0
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/history.md -->
-<!-- Responsibility:   Documents history. -->
+<!-- Responsibility:   Reference of the `history` command: list operations of the log. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # history
@@ -25,7 +25,7 @@ history [<id>] [name: value]...
 
 ## Description
 
-`history` lists the operations recorded in the journal of the account that
+`history` lists the operations recorded in the trash of the account that
 belong to the current session, latest first: the order follows the operation
 number (`id`, descending) and never the wall clock, so it stays monotonic even
 when the system clock moves back. Reads, previews and failed operations rolled back before they took
@@ -48,7 +48,7 @@ comparing paths as the volume does (letter case and Unicode normalisation on
 case-insensitive volumes); expired operations keep no item list and never
 match `path` or `deleted`. Without `limit` at most 20 operations are listed.
 
-The journal is shared by all sessions of the account. Without `agent` and
+The trash is shared by all sessions of the account. Without `agent` and
 `all_sessions`, `history` lists only the operations of the session that makes
 the call. `all_sessions: true` lists the operations of every session.
 `agent` selects the operations of one named session; a session identifies an
@@ -63,15 +63,20 @@ did before the current-session default. The field `session` of each record
 shows the session that recorded the operation; operations recorded without a
 session are listed only with `all_sessions: true`.
 
-With `details: true` and `id`, an operation that is not in the journal or is
-still being recorded fails with `E_JOURNAL_NOOP` instead of an empty result.
+With `details: true` and `id`, an operation that is not in the trash or is
+still being recorded fails with `E_LOG_NOOP` instead of an empty result.
 With `details: true` every listed record also carries `items`, the targets of
 the operation; the list is empty for an `expired` operation, and without
 `details` the field is absent.
 
-The result states whether an operation can be undone, never until when;
-retention limits and the state of the journal are reported by
-`journal.status`.
+An `available` or `partial` operation that is not pinned shows `expires`, the
+earliest time at which the age limit (`journal.max_age`) expires it, so that
+`undo` stops working; the step limit, the size budget and the need for space
+can expire it earlier, and the operations of a session that has not ended
+expire later. An `expired` operation shows `expired_by`: `ops` (step limit),
+`time` (age limit), `size` (size budget), `space` (free space for other
+programs) or `purge` (`trash.purge`). The retention limits and the state of
+the trash are reported by `log.status`.
 
 ## Parameters
 
@@ -100,7 +105,8 @@ is kept, for example `clone` or `none`), `before_hash` and `after_hash` (absent
 when there was no content), `undone` and `released`.
 
 The text form of the result shows the columns `id`, `time`, `kind`, `state`,
-`files`, `bytes` and `summary`, and `items` with `details: true`. The other
+`expires`, `expired_by` (when an operation has them), `files`, `bytes` and
+`summary`, and `items` with `details: true`. The other
 fields of the operation (`action`, `irreversible`, `bulk`, `session`,
 `undo_of`, `redo_of`, `undo_scope`, `ast_hash`, `manifest_sha256`, `chain`
 and `pinned`) stay in the JSON form and appear in the text with verbosity
@@ -110,7 +116,7 @@ and `pinned`) stay in the JSON form and appear in the text with verbosity
 
 | Property | Value |
 |---|---|
-| Category | `journal` |
+| Category | `log` |
 | Effect | `read` |
 | Reversibility | `read` |
 | Implementation | `builtin` |
@@ -141,7 +147,7 @@ List the operations that changed one file:
 history path: "/home/user/app/main.go"
 ```
 
-Describe operation 18; the call fails when the operation is not in the journal:
+Describe operation 18; the call fails when the operation is not in the trash:
 
 ```nurt example
 history 18 details: true
@@ -165,14 +171,14 @@ OK history · matched 90 · shown 20 · more: next
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_JOURNAL_NOOP` | with `details: true`, operation `id` is not in the journal or is still being recorded | list operations without `id` |
+| `E_LOG_NOOP` | with `details: true`, operation `id` is not in the trash or is still being recorded | list operations without `id` |
 | `E_INVALID_VALUE` | `limit` or an operation number is below 1 | give a number of at least 1 |
 | `E_INVALID_VALUE` | `agent` and `all_sessions` are both given | give only one of them |
-| `E_IO` | the journal index cannot be read | check the state directory of the account |
+| `E_IO` | the trash index cannot be read | check the state directory of the account |
 
 ## Related
 
-`undo`, `redo`, `journal.status`, `journal.pin`.
+`undo`, `redo`, `log.status`, `trash.pin`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

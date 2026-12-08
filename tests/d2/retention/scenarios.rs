@@ -6,7 +6,7 @@
 // Responsibility:   Retention scenarios on the full journal stack.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Retention scenarios on the full journal stack: step, age and size limits,
@@ -16,7 +16,7 @@
 //!
 //! Every scenario runs with 30 steps, 30 minutes and 20 GiB on a 500 GB
 //! volume with a running space service, unless it states otherwise, and ends
-//! with the check that `journal.status` agrees with `history` and that no
+//! with the check that `log.status` agrees with `history` and that no
 //! result carries an expiry time.
 
 use std::time::Duration;
@@ -289,11 +289,11 @@ fn operation_over_size_budget_is_not_preserved() {
     let handle = large_write(&fixture, "large.bin", 25 * MIB);
     let target = &handle.targets[0];
     assert_eq!(target.mode, PreserveMode::None);
-    assert_eq!(target.irreversible, Some(Irreversible::TooLargeForJournal));
+    assert_eq!(target.irreversible, Some(Irreversible::TooLargeForTrash));
     assert!(
         handle.notable.iter().chain(&target.notable).any(|notable| matches!(
             notable,
-            JournalNotable::JournalOversize { size, limit } if *size >= 25 * MIB && *limit == SMALL_BUDGET
+            JournalNotable::TrashOversize { size, limit } if *size >= 25 * MIB && *limit == SMALL_BUDGET
         )),
         "the size and the limit are reported"
     );
@@ -309,7 +309,21 @@ fn oversize_keep_preserves_entry_over_budget() {
     let earlier = small_write(&fixture, 0);
     let handle = large_write(&fixture, "large.bin", 25 * MIB);
     assert_ne!(handle.targets[0].mode, PreserveMode::None);
-    assert!(handle.irreversible.is_empty());
+    // The entry is kept; the only marker names the entries that it released.
+    assert!(
+        handle
+            .irreversible
+            .iter()
+            .all(|entry| entry.reason == Irreversible::TrashEntriesExpired),
+        "{:?}",
+        handle.irreversible
+    );
+    let named = handle
+        .irreversible
+        .iter()
+        .filter_map(|entry| entry.detail.as_deref())
+        .any(|detail| detail.contains(&earlier.0.to_string()));
+    assert!(named, "the report names operation {}", earlier.0);
     assert_eq!(
         state(&fixture, earlier),
         OpState::Expired,
@@ -349,9 +363,15 @@ fn hard_space_threshold_releases_entries_without_failing_operations() {
     options.space.reserve = SizeOrPercent::Size(SizeSetting::from_mib(50));
     options.space.soft = Some(SizeOrPercent::Size(SizeSetting::from_mib(70)));
     let fixture = Fixture::open(options);
-    let kept = fixture.seed_file("work/held.bin", &vec![1; (30 * MIB) as usize]);
+    let kept = fixture.seed_file(
+        "work/held.bin",
+        &vec![1; num_traits::AsPrimitive::<usize>::as_(30 * MIB)],
+    );
     let held = remove_path(&fixture, &kept);
-    fixture.seed_file("work/filler.bin", &vec![2; (40 * MIB) as usize]);
+    fixture.seed_file(
+        "work/filler.bin",
+        &vec![2; num_traits::AsPrimitive::<usize>::as_(40 * MIB)],
+    );
     let handle = large_write(&fixture, "big.bin", 60 * MIB);
     // The volume has no room for the copy of the previous content. The
     // cascade of preservation paths keeps it elsewhere, never on the full
@@ -552,7 +572,7 @@ fn untrusted_project_settings_and_self_trust_are_ignored() {
         status
             .notes
             .iter()
-            .any(|note| matches!(note, JournalNotable::JournalConfigIgnored { .. }))
+            .any(|note| matches!(note, JournalNotable::TrashConfigIgnored { .. }))
     );
     assert!(
         status

@@ -6,7 +6,7 @@
 // Responsibility:   The schedule module under a test host: start and stop, control requests, remote action kinds, busy runs, stopped runs and undo of a removal.
 // Dependencies:     nurt_contracts, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The schedule module under a test host: start and stop, control requests,
@@ -17,6 +17,7 @@
 //! then waits for the events the module publishes.
 
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
@@ -201,7 +202,7 @@ impl Drop for Harness {
         self.module.stop();
         self.stop.cancel(CancelReason::Shutdown);
         if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+            thread.join().ok();
         }
     }
 }
@@ -210,7 +211,7 @@ impl Drop for Harness {
 fn gated(release: &CancelToken) -> Arc<TestRunner> {
     let gate = release.clone();
     TestRunner::new(move |_| {
-        let _ = gate.wait_timeout(WAIT);
+        _ = gate.wait_timeout(WAIT);
         Ok(vec![exec_record("done\n", 0)])
     })
 }

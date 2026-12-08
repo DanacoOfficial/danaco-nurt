@@ -20,5 +20,3 @@ args = ["stash", "apply", "-q"]
 [nurt]
 command = "git.stash"
 params = { action = "apply" }
-
-

@@ -6,7 +6,7 @@
 // Responsibility:   Evaluation of a run by the oracle of the task set.
 // Dependencies:     serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Evaluation of a run by the oracle of the task set.
@@ -149,9 +149,14 @@ impl Oracle for CommandOracle {
             "after": after,
             "observation": observation,
         });
+        let Some((program, arguments)) = self.argv.split_first() else {
+            return Err(BenchError::Oracle(
+                "the command of the oracle is empty".to_owned(),
+            ));
+        };
         let mut spec = ProcessSpec::new(
-            &self.argv[0],
-            self.argv[1..].to_vec(),
+            program,
+            arguments.to_vec(),
             self.directory.clone(),
             ORACLE_TIMEOUT,
         );

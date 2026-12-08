@@ -6,7 +6,7 @@
 // Responsibility:   Exported functions called through their Rust declarations on the engine of `nurt-core`, in a build without the feature `stub`.
 // Dependencies:     nurt_contracts, serde_json, tempfile
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Exported functions called through their Rust declarations on the engine
@@ -120,8 +120,8 @@ impl Drop for Open {
 
 fn last_error() -> Value {
     let mut record = Buf::new();
-    // SAFETY: A valid output buffer; the engine may be null.
     assert_eq!(
+        // SAFETY: A valid output buffer; the engine may be null.
         unsafe { nurt_last_error(ptr::null_mut(), record.ptr()) },
         NurtStatus::Ok
     );
@@ -141,9 +141,9 @@ fn start(e: *mut Engine, request: &CStr, events: Option<&Mutex<Vec<Value>>>) -> 
         ),
         None => (None, ptr::null_mut()),
     };
-    // SAFETY: A live engine, a static request, a callback with its state and
-    // a valid output pointer.
     assert_eq!(
+        // SAFETY: A live engine, a static request, a callback with its state and
+        // a valid output pointer.
         unsafe { nurt_exec_start(e, request.as_ptr(), callback, user, &raw mut exec) },
         NurtStatus::Ok
     );
@@ -278,8 +278,8 @@ fn run_json_reports_language_errors_in_the_response() {
         (RELATIVE_SAVE, "E_PATH_RELATIVE"),
     ] {
         let mut out = Buf::new();
-        // SAFETY: A live engine, a static request and a valid buffer.
         assert_eq!(
+            // SAFETY: A live engine, a static request and a valid buffer.
             unsafe { nurt_run_json(engine.engine, request.as_ptr(), out.ptr()) },
             NurtStatus::Ok
         );
@@ -288,8 +288,8 @@ fn run_json_reports_language_errors_in_the_response() {
         assert_eq!(response.report.error.unwrap().code.as_str(), code);
     }
     let mut out = Buf::new();
-    // SAFETY: A live engine, a static request and a valid buffer.
     assert_eq!(
+        // SAFETY: A live engine, a static request and a valid buffer.
         unsafe { nurt_run_json(engine.engine, c"not json".as_ptr(), out.ptr()) },
         NurtStatus::Arg
     );

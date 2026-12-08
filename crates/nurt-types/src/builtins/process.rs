@@ -6,7 +6,7 @@
 // Responsibility:   Functions that read facts of the running program: process identifiers, host name, elapsed time and environment variables.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Functions that read facts of the running program: process identifiers,
@@ -79,3 +79,7 @@ fn variable(args: &Args, ctx: &CallCtx<'_>) -> Result<Value> {
     let facts = facts_of("env", ctx)?;
     Ok(facts.variable(name).map_or(Value::Null, Value::Text))
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

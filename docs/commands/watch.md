@@ -9,10 +9,10 @@ since: 0.1.6
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/watch.md -->
-<!-- Responsibility:   Documents watch. -->
+<!-- Responsibility:   Reference of the `watch` command: report the changes of files and directories as they happen. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # watch
@@ -89,7 +89,7 @@ watched together with the directories below it unless `recursive: false`.
 | Implementation | `builtin` |
 | Waits | always blocks the call |
 
-The command only reads. It opens no journal operation and its static check
+The command only reads. It opens no log operation and its static check
 reports the watched paths and that it waits.
 
 ## Examples

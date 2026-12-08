@@ -6,7 +6,7 @@
 // Responsibility:   Descriptor level input and output of the fs binding (open, read, write, fstat and relatives).
 // Dependencies:     std, libc (Unix)
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Descriptor level input and output.
@@ -155,7 +155,7 @@ mod imp {
             let count = unsafe {
                 match position {
                     Some(at) => {
-                        libc::pread(fd, buffer.as_mut_ptr().cast(), length, at as libc::off_t)
+                        libc::pread(fd, buffer.as_mut_ptr().cast(), length, num_traits::AsPrimitive::<libc::off_t>::as_(at))
                     }
                     None => libc::read(fd, buffer.as_mut_ptr().cast(), length),
                 }
@@ -163,7 +163,7 @@ mod imp {
             if count < 0 {
                 Err(io::Error::last_os_error())
             } else {
-                Ok(count as usize)
+                Ok(num_traits::AsPrimitive::<usize>::as_(count))
             }
         })
     }
@@ -177,14 +177,14 @@ mod imp {
             // bytes for the whole call.
             let count = unsafe {
                 match position {
-                    Some(at) => libc::pwrite(fd, buffer.as_ptr().cast(), length, at as libc::off_t),
+                    Some(at) => libc::pwrite(fd, buffer.as_ptr().cast(), length, num_traits::AsPrimitive::<libc::off_t>::as_(at)),
                     None => libc::write(fd, buffer.as_ptr().cast(), length),
                 }
             };
             if count < 0 {
                 Err(io::Error::last_os_error())
             } else {
-                Ok(count as usize)
+                Ok(num_traits::AsPrimitive::<usize>::as_(count))
             }
         })
     }
@@ -221,7 +221,7 @@ mod imp {
     /// Sets the length of an open file.
     pub(crate) fn ftruncate(fd: i32, length: u64) -> io::Result<()> {
         // SAFETY: no memory is passed.
-        retry(|| check(unsafe { libc::ftruncate(fd, length as libc::off_t) }))
+        retry(|| check(unsafe { libc::ftruncate(fd, num_traits::AsPrimitive::<libc::off_t>::as_(length)) }))
     }
 
     /// Changes the permission bits of an open file.
@@ -258,8 +258,8 @@ mod imp {
         let mut spec: libc::timespec = unsafe { std::mem::zeroed() };
         let whole = seconds.floor();
         let nanos = ((seconds - whole) * 1e9).round().clamp(0.0, 999_999_999.0);
-        spec.tv_sec = whole as _;
-        spec.tv_nsec = nanos as _;
+        spec.tv_sec = num_traits::AsPrimitive::<_>::as_(whole);
+        spec.tv_nsec = num_traits::AsPrimitive::<_>::as_(nanos);
         spec
     }
 
@@ -277,9 +277,9 @@ mod imp {
         let c_path = c_path(path)?;
         let times = [timespec_of(atime), timespec_of(mtime)];
         let flag = if follow { 0 } else { libc::AT_SYMLINK_NOFOLLOW };
-        // SAFETY: `c_path` is a NUL terminated string and `times` holds the
-        // two `timespec` values the call reads; both live for the whole call.
         retry(|| {
+            // SAFETY: `c_path` is a NUL terminated string and `times` holds the
+            // two `timespec` values the call reads; both live for the whole call.
             check(unsafe { libc::utimensat(libc::AT_FDCWD, c_path.as_ptr(), times.as_ptr(), flag) })
         })
     }
@@ -321,11 +321,11 @@ mod imp {
                 data.f_type as i64,
                 data.f_bsize as i64,
                 fragment,
-                data.f_blocks as i64,
-                data.f_bfree as i64,
-                data.f_bavail as i64,
-                data.f_files as i64,
-                data.f_ffree as i64,
+                num_traits::AsPrimitive::<i64>::as_(data.f_blocks),
+                num_traits::AsPrimitive::<i64>::as_(data.f_bfree),
+                num_traits::AsPrimitive::<i64>::as_(data.f_bavail),
+                num_traits::AsPrimitive::<i64>::as_(data.f_files),
+                num_traits::AsPrimitive::<i64>::as_(data.f_ffree),
             ],
         })
     }
@@ -396,6 +396,28 @@ mod imp {
         }
         options.custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
         let file = options.open(path)?;
+        let mut guard = table().lock().unwrap_or_else(PoisonError::into_inner);
+        let mut fd = FIRST_DESCRIPTOR;
+        while guard.contains_key(&fd) {
+            fd += 1;
+        }
+        guard.insert(fd, Arc::new(file));
+        Ok(fd)
+    }
+
+    /// Takes over a `HANDLE` of the operating system as a descriptor of the
+    /// table, as `_open_osfhandle` does for `fs.createReadStream` with
+    /// `windowsHandle`: closing the descriptor closes the handle.
+    pub(crate) fn adopt_handle(handle: isize) -> io::Result<i32> {
+        use std::os::windows::io::{FromRawHandle, RawHandle};
+        // 0 and INVALID_HANDLE_VALUE (-1) name no object; ERROR_INVALID_HANDLE.
+        if handle == 0 || handle == -1 {
+            return Err(io::Error::from_raw_os_error(6));
+        }
+        // SAFETY: the caller gives the ownership of an open handle to the
+        // descriptor, as `_open_osfhandle` requires; the table closes it once.
+        #[allow(unsafe_code, reason = "the handle of `windowsHandle` becomes a file, as `_open_osfhandle` does")]
+        let file = unsafe { File::from_raw_handle(handle as RawHandle) };
         let mut guard = table().lock().unwrap_or_else(PoisonError::into_inner);
         let mut fd = FIRST_DESCRIPTOR;
         while guard.contains_key(&fd) {
@@ -548,11 +570,11 @@ pub(crate) fn read_to_end_from(fd: i32, limit: Option<usize>) -> io::Result<Vec<
             Some(max) => chunk.len().min(max - data.len()),
             None => chunk.len(),
         };
-        let count = read(fd, &mut chunk[..wanted], None)?;
+        let count = read(fd, chunk.get_mut(..wanted).unwrap_or_default(), None)?;
         if count == 0 {
             break;
         }
-        data.extend_from_slice(&chunk[..count]);
+        data.extend_from_slice(chunk.get(..count).unwrap_or_default());
     }
     Ok(data)
 }
@@ -562,7 +584,7 @@ pub(crate) fn write_all_to(fd: i32, bytes: &[u8], position: Option<u64>) -> io::
     let mut written = 0usize;
     while written < bytes.len() {
         let at = position.map(|start| start + written as u64);
-        let count = write(fd, &bytes[written..], at)?;
+        let count = write(fd, bytes.get(written..).unwrap_or_default(), at)?;
         if count == 0 {
             return Err(io::Error::from(io::ErrorKind::WriteZero));
         }

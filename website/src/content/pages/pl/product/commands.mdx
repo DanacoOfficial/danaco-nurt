@@ -24,7 +24,7 @@ Katalog poleceń jest jedynym źródłem sygnatur poleceń. Korzystają z niego 
   <Fact id="optionalGroups" />
 </Stats>
 
-Definicja każdego polecenia określa jego nazwę, kategorię (`source`, `transform`, `check`, `change`, `run`, `system`, `journal` lub `help`), odwracalność (`read`, `reversible`, `reversible_if_preserved` lub `irreversible`), rodzaje rekordów wejściowych i wyjściowych oraz parametry wraz z typem, pozycją, wartością domyślną i opisem. Polecenie może być dostępne wyłącznie w jednym systemie operacyjnym; w pozostałych systemach weryfikacja zwraca kod `E_OS_ONLY`.
+Definicja każdego polecenia określa jego nazwę, kategorię (`source`, `transform`, `check`, `change`, `run`, `system`, `log` lub `help`), odwracalność (`read`, `reversible`, `reversible_if_preserved` lub `irreversible`), rodzaje rekordów wejściowych i wyjściowych oraz parametry wraz z typem, pozycją, wartością domyślną i opisem. Polecenie może być dostępne wyłącznie w jednym systemie operacyjnym; w pozostałych systemach weryfikacja zwraca kod `E_OS_ONLY`.
 
 ```toml
 [[command]]
@@ -38,15 +38,15 @@ output = ["effect"]
 summary = "Set values at key paths, preserving layout."
 ```
 
-Zmiany wprowadzane przez polecenie są rejestrowane w [dzienniku](/pl/product/journal-and-undo/) zgodnie z odwracalnością określoną w definicji.
+Zmiany wprowadzane przez polecenie są rejestrowane w [koszu](/pl/product/trash-and-undo/) zgodnie z odwracalnością określoną w definicji.
 
 ## Polecenia podstawowe i grupy opcjonalne
 
-37 poleceń podstawowych jest zawsze udostępnianych modelowi. Obejmują one operacje na plikach (`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `erase`, `rename`, `create`, `attributes`), tekście (`search`, `replace`, `insert`, `edit`) i rekordach (`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`), weryfikację (`assert`, `verify`), uruchamianie programów (`run`, `jobs`, `stop`, `retry`, `recipe`), dziennik (`history`, `undo`, `redo`), stan sesji (`session`), stronicowanie skróconych odpowiedzi (`next`) oraz pomoc (`help`). Pozostałe polecenia należą do grup opcjonalnych, których definicje są udostępniane na żądanie.
+37 poleceń podstawowych jest zawsze udostępnianych modelowi. Obejmują one operacje na plikach (`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `erase`, `rename`, `create`, `attributes`), tekście (`search`, `replace`, `insert`, `edit`) i rekordach (`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`), weryfikację (`assert`, `verify`), uruchamianie programów (`run`, `jobs`, `stop`, `retry`, `recipe`), kosz (`history`, `undo`, `redo`), stan sesji (`session`), stronicowanie skróconych odpowiedzi (`next`) oraz pomoc (`help`). Pozostałe polecenia należą do grup opcjonalnych, których definicje są udostępniane na żądanie.
 
 | Grupa | Polecenia | Zakres | Dokumentacja |
 |---|---|---|---|
-| core | 37 | pliki, tekst, rekordy, programy, dziennik i pomoc | [strony poleceń](/pl/docs/commands/) |
+| core | 37 | pliki, tekst, rekordy, programy, kosz i pomoc | [strony poleceń](/pl/docs/commands/) |
 | documents | 3 | dane strukturalne według ścieżki klucza i bazy SQLite | [`set`](/pl/docs/commands/set/) |
 | text | 13 | różnice, poprawki, skróty, kodowanie znaków, wyrażenia i operacje na rekordach | [`diff`](/pl/docs/commands/diff/) |
 | code | 15 | symbole, definicje, odwołania, diagnostyka, zmiana nazw, profil repozytorium | [`code.symbols`](/pl/docs/commands/code.symbols/) |
@@ -60,7 +60,9 @@ Zmiany wprowadzane przez polecenie są rejestrowane w [dzienniku](/pl/product/jo
 | package | 5 | systemowe menedżery pakietów | [grupa package](/pl/docs/groups/package/) |
 | network | 9 | żądania i serwer HTTP, WebSocket, pobieranie plików, rozpoznawanie nazw, ping, interfejsy, gniazda | [grupa network](/pl/docs/groups/network/) |
 | schedule | 7 | harmonogramy wykonywania programów | [grupa schedule](/pl/docs/groups/schedule/) |
-| journal | 8 | dziennik: zajmowane miejsce, limity, stan, przypięte wpisy, czyszczenie; zmiany, znaczniki i podsumowanie sesji | [`journal.status`](/pl/docs/commands/journal.status/) |
+| trash | 4 | kosz: zajmowane miejsce, limity, przypięte wpisy, zwalnianie wpisów | [`trash.space`](/pl/docs/commands/trash.space/) |
+| log | 1 | log operacji: wpisy, najstarszy wpis, zakres | [`log.status`](/pl/docs/commands/log.status/) |
+| session | 3 | zmiany, znaczniki i podsumowanie sesji | [`session.summary`](/pl/docs/commands/session.summary/) |
 | iis | 6 | Internet Information Services: witryny, pule aplikacji, powiązania, aplikacje, katalogi wirtualne | [`iis.list`](/pl/docs/commands/iis.list/) |
 | hyperv | 6 | maszyny wirtualne Hyper-V, punkty kontrolne, wirtualne dyski twarde i przełączniki | [`vm.list`](/pl/docs/commands/vm.list/) |
 | remote | 2 | uruchamianie programów na zdalnym hoście przez SSH lub WinRM | [`remote.exec`](/pl/docs/commands/remote.exec/) |

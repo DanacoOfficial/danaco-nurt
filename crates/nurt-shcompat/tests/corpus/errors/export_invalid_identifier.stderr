@@ -1,0 +1,2 @@
+case.sh: line 1: export: `1x=5': not a valid identifier
+case.sh: line 3: export: `a b=5': not a valid identifier

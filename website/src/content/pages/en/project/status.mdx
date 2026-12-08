@@ -4,21 +4,30 @@ description: "Danaco Nurt project status: the current version, supported systems
 section: project
 order: 2
 eyebrow: Project
-lead: "The current version of Danaco Nurt is 0.1.7, released on 4 December 2026."
-updated: 2026-12-04
+lead: "The current version of Danaco Nurt is 0.1.8, released on 6 December 2026."
+updated: 2026-12-06
 related: [project/releases, project/versioning, quality/testing, product/platforms]
-keywords: [current state, version 0.1.7, systems, architectures, interfaces, command catalog]
+keywords: [current state, version 0.1.8, systems, architectures, interfaces, command catalog]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Version 0.1.7
+## Version 0.1.8
 
-Danaco Nurt is a command shell and a language where every change can be undone, built for people and AI agents. The current version is 0.1.7, dated 4 December 2026; release 0.1.4 was not made. The language front end, the engine, the command catalog, the undo journal, the command line program, the Model Context Protocol server, the language server and the C interface are implemented and work together.
+Danaco Nurt is a command shell and a language where every change can be undone, built for people and AI agents. The current version is 0.1.8, dated 6 December 2026; release 0.1.4 was not made. The language front end, the engine, the command catalog, the undo log, the command line program, the Model Context Protocol server, the language server and the C interface are implemented and work together.
 
-The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CHANGELOG.md) and on the [releases](/project/releases/) page. The rules of versioning are on the [versioning](/project/versioning/) page.
+The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md) and on the [releases](/project/releases/) page. The rules of versioning are on the [versioning](/project/versioning/) page.
+
+Version 0.1.8 brought:
+
+- two stores in place of one: the operation log `nurt.log` and the trash `nurt.trash`, which the subcommand `nurt setup` places in system directories ([trash and rollback](/product/trash-and-undo/));
+- [`git.init`](/docs/commands/git.init/), and signed commits of `git.merge`, `git.rebase` and `git.pull` through the signing path of `git.commit`;
+- named arguments in the call of a function inside an expression, `+` that joins a text with a number or a truth value, and the function `text`;
+- the argument `params` of the tool `nurt`, with the values of the parameters of a program that starts with `params { … }`;
+- one text budget of a response, `output.budget_chars`, 4000 characters by default, with [`next`](/docs/commands/next/) for the rest;
+- [`log.status`](/docs/commands/log.status/) with the parameter `scope`, a database file that [`sql`](/docs/commands/sql/) creates when a change names it, and `info` of a missing path with `exists: false`.
 
 Version 0.1.7 brought:
 
@@ -54,13 +63,13 @@ Version 0.1.3 gave responses in parts that [`next`](/docs/commands/next/) reads 
   <Fact id="scenarios" />
 </Stats>
 
-The test numbers belong to version 0.1.7; the [testing](/quality/testing/) page lists what they cover.
+The test numbers belong to version 0.1.8; the [testing](/quality/testing/) page lists what they cover.
 
 ## Systems and architectures
 
 Danaco Nurt is one executable for each operating system: `nurt` on Linux and macOS, `nurt.exe` on Windows. The executable has no runtime dependencies beyond the system itself.
 
-| System | Architectures | Archives of release 0.1.7 |
+| System | Architectures | Archives of release 0.1.8 |
 |---|---|---|
 | Linux | x86-64, aarch64 | glibc and static musl |
 | Windows | x86-64, aarch64 | MSVC, as an archive and as a setup wizard |
@@ -72,7 +81,7 @@ On Linux the executable links liblzma statically and runs on a system without `l
 
 | Interface | Identifier | Version |
 |---|---|---|
-| Program | `nurt` | 0.1.7, Semantic Versioning 2.0.0 |
+| Program | `nurt` | 0.1.8, Semantic Versioning 2.0.0 |
 | Syntax tree | `nurt-ast/1` | 1.2; documents of version 1.1 are read unchanged |
 | Bound tree | `nurt-bound/1` | 1 |
 | Command catalog | `nurt-catalog/1` | 1 |
@@ -80,11 +89,11 @@ On Linux the executable links liblzma statically and runs on a system without `l
 | Protocol | `nurt-rpc/1` | 1 |
 | C interface | `libnurt`, `nurt.h`, `libnurt.so.1` | `NURT_ABI_MAJOR` 1, `NURT_ABI_MINOR` 0 |
 
-The command line program offers the subcommands `exec`, `script`, `test`, `repl`, `check`, `fmt`, `ast`, `schema`, `catalog`, `help`, `history`, `undo`, `redo`, `serve`, `mcp`, `lsp`, `migrate`, `service`, `journal`, `ext`, `doctor` and `version`, and the interpreters `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` and `npx`. `nurt mcp` starts the Model Context Protocol server over standard input and output or over HTTP, and `nurt lsp` starts the language server. The bindings for Python, Go, Node, Java and .NET read the answers of the engine in the shape it returns.
+The command line program offers the subcommands `exec`, `script`, `test`, `repl`, `check`, `fmt`, `ast`, `schema`, `catalog`, `help`, `history`, `undo`, `redo`, `serve`, `mcp`, `lsp`, `migrate`, `service`, `trash`, `ext`, `setup`, `doctor` and `version`, and the interpreters `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` and `npx`. `nurt mcp` starts the Model Context Protocol server over standard input and output or over HTTP, and `nurt lsp` starts the language server. The bindings for Python, Go, Node, Java and .NET read the answers of the engine in the shape it returns.
 
 ## The command catalog
 
-The catalog has 228 commands, organised in 37 core commands and 19 optional groups. Each command has one page with its synopsis, parameters, input and output, effect, description, examples, errors and related commands. The names, types, defaults and enumeration values of a command come from the catalog, and the build of the documentation runs every example of every command page.
+The catalog has 229 commands, organised in 37 core commands and 21 optional groups. Each command has one page with its synopsis, parameters, input and output, effect, description, examples, errors and related commands. The names, types, defaults and enumeration values of a command come from the catalog, and the build of the documentation runs every example of every command page.
 
 The full list is on the [command reference](/docs/commands/) and on the [commands](/product/commands/) page. The catalog covers files, text, archives, notebooks, structured documents, source code analysis, processes, tests and analysis, version control, system, network, scheduling, services and programs, and the administration of the firewall, the network, the clock, accounts, groups, mounts, the kernel, power and disks. The commands for the registry and for `windows.cim` run on Windows; `create` of a named pipe or a device node runs on Linux and macOS.
 

@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents code.rename. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # code.rename
@@ -98,7 +98,7 @@ plan summary: `plan` (identifier), `from`, `to`, `source`, `server`,
 `confidence` (`semantic` for server edits, `identifier` for syntax
 analysis), `root`, `files`, `total`, `alarms` and `leftovers`.
 
-Execution writes every file in one journal operation, together with the file
+Execution writes every file in one log operation, together with the file
 creations, renames and deletions requested by the server. A file changed
 after it was read fails with `E_STALE` before anything is written, and a
 file the plan did not read is never changed without that check. All problems

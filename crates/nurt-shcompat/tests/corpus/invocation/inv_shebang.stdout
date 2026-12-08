@@ -1,0 +1,5 @@
+bash ./s1 a 5.3
+sh ./s2 b nobash
++ echo traced
+traced
+env bash 5.3

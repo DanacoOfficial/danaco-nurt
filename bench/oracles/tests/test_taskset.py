@@ -6,7 +6,7 @@
 # Responsibility:   Script test_taskset.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the published task set, its distribution and the held-out list.
@@ -185,7 +185,7 @@ class PublishedSetTests(unittest.TestCase):
     def test_identifiers_cover_each_domain_without_gaps(self) -> None:
         ids = [task["id"] for task in self.tasks] + [item["id"] for item in self.holdout["tasks"]]
         self.assertEqual(len(ids), len(set(ids)))
-        for domain, (_, slug) in DOMAINS.items():
+        for _domain, (_, slug) in DOMAINS.items():
             expected = {f"{slug}-{number:03d}" for number in range(1, TASKS_PER_DOMAIN + 1)}
             self.assertEqual({i for i in ids if i.rsplit("-", 1)[0] == slug}, expected)
 

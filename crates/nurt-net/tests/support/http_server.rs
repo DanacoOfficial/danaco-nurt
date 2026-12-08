@@ -6,7 +6,7 @@
 // Responsibility:   HTTP/1.1 server on the loopback interface for tests of the `network` commands, and a name resolver that answers from a table.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! HTTP/1.1 server on the loopback interface for tests of the `network`
@@ -18,6 +18,7 @@
 //! connections the client closed before the body was complete.
 
 #![allow(
+    clippy::indexing_slicing,
     dead_code,
     reason = "each test binary includes this module and uses a different part of it"
 )]
@@ -217,7 +218,7 @@ impl TestServer {
 impl Drop for TestServer {
     fn drop(&mut self) {
         self.state.stop.store(true, Ordering::SeqCst);
-        let _ = TcpStream::connect(self.address);
+        TcpStream::connect(self.address).ok();
     }
 }
 
@@ -231,7 +232,7 @@ fn accept(listener: &TcpListener, state: &Arc<State>) {
         thread::spawn(move || {
             let open = state.open.fetch_add(1, Ordering::SeqCst) + 1;
             state.peak.fetch_max(open, Ordering::SeqCst);
-            let _ = serve(stream, &state);
+            serve(stream, &state).ok();
             state.open.fetch_sub(1, Ordering::SeqCst);
         });
     }

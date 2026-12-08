@@ -1,0 +1,109 @@
+---
+title: "Trash and rollback"
+description: "Rolling back changes in Danaco Nurt: every file modification is recorded in a trash, so a command, a file or a whole session can be rolled back."
+section: product
+order: 3
+eyebrow: Product
+lead: "Every file change is recorded together with its preceding state, which allows the change to be reviewed, rolled back and reapplied."
+updated: 2026-12-04
+related: [product/effect-reports, product/commands, quality/reliability, architecture/engine]
+keywords: [trash, undo, redo, history, crash recovery, retention]
+---
+
+{/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
+{/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
+{/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
+
+## Recording changes
+
+The trash records every operation that modifies files, path provider values or repository state, together with the preceding state required to roll the change back. One modifying command in a program corresponds to one operation with one number; read and preview operations create no entries. A program containing a control construct (`when`, `each`, `repeat`, `while`, `steps`) forms one operation and one entry, executed atomically. The behaviour of the trash is defined in the [trash specification](/docs/specification/trash/).
+
+The sequence of actions is fixed:
+
+1. The command declares every object it will change.
+2. The trash preserves the preceding state of all objects before the first change.
+3. The command applies the changes; new content is written to a temporary file that atomically replaces the target file.
+4. The executor commits the entry, or rolls back the entire operation if a subsequent action fails.
+
+The previous content is preserved by moving the removed object into the trash, exchanging names on overwrite, creating a block-sharing clone, or copying the data. If a file changes between the read and the write, the operation fails with `E_STALE` and is rolled back in its entirety. Since version 0.1.1, the entity tag of a file that has been read includes the SHA-256 hash of its content, so an overwrite by another program that preserves the file size is also detected.
+
+## Reviewing, rolling back and reapplying changes
+
+| Command | Function |
+|---|---|
+| `history` | lists operations, most recent first; filters by `state`, `path`, `since`, `before` and `deleted` |
+| `undo` | rolls back one operation, all operations since a given point or mark, the changes to one file, selected items of an operation, or an entire session (`session: true`) |
+| `redo` | reapplies a rolled-back operation |
+| `session.mark` | names a point in the session; the parameter `undo since:` accepts this name |
+| `session.changes` | lists the net change to every file modified in the session |
+| `session.summary` | writes a summary of the session changes, per file and per symbol, in Markdown or JSON |
+
+Every operation has one of the states `available`, `partial`, `expired` or `undone`, as displayed by the `history` command.
+
+```nurt
+history path: "/home/user/app/main.go"
+undo 18 on_conflict: include_later
+undo file: "/home/user/app/config.toml" since: 12
+undo to: 30
+redo
+session.mark "refactor-config"
+undo since: "refactor-config"
+undo session: true preview: true
+```
+
+All parameters are described on the command pages for [`history`](/docs/commands/history/), [`undo`](/docs/commands/undo/) and [`redo`](/docs/commands/redo/). The `undo` command without arguments rolls back the most recent available operation of the session that is not itself a rollback. Since version 0.1.5, `undo session: true` rolls back an entire session and `undo since: "<mark>"` rolls back a task started at the given mark, as a single trash entry that can be restored with `redo`; operations of other sessions are never rolled back.
+
+Before any data is written, `undo` compares every item with the state recorded after the operation. If a file has changed since then, no change is made unless the `on_conflict` parameter specifies otherwise: `report` (the default) terminates with `E_LOG_CONFLICT` and displays the differences, `abort` terminates with an error, `force` rolls back only the lines changed by the operation, `restore` restores the entire file, `include_later` also rolls back later operations on the same items, and `partial` restores the items whose copies are still retained.
+
+A rollback is a separate entry with its own number and preserves the current state of the restored items, so `redo` can reapply it. If another operation modifies the same files after the rollback, `redo` terminates with `E_LOG_CONFLICT`: a reapplication never overwrites newer changes.
+
+<Callout type="tip" title="Verification before a change">
+  The parameter `preview: true` determines the objects of an operation without making any change, and `assert` stops a program before the change if the number of objects differs from the expected number. `undo` allows the changes of a program that passed verification but produced an unintended result to be rolled back.
+</Callout>
+
+## Changes outside the file system
+
+A change outside the file system is rolled back when the engine can derive the inverse operation from the recorded state. Since version 0.1.1, this applies to `start` and `stop` of services (the opposite command), to `enable` and `disable` for the start types `disabled` and `automatic`, and to changes of the firewall, routes, DNS, accounts, groups, mounts, kernel parameters and time zone (restoration of the previous values). The complete list is given in the [administration guide](/docs/guides/administration/). A change without an inverse operation is listed in the `irreversible` field of the report together with its reason, such as `service_changed`, `package_changed` or `no_space_for_copy`.
+
+The report marks the following operations, among others, as irreversible:
+
+| Operation | Documentation |
+|---|---|
+| restarting a service; stopping a process or job with `stop` | [administration guide](/docs/guides/administration/), command `stop` |
+| `clock.set`, `accounts.password`, `power.cancel`, `disks.partition`, `disks.format`, an immediate restart or shutdown | [administration group](/docs/groups/administration/) |
+| a `windows.cim` call whose method has no documented inverse operation | [`windows.cim`](/docs/commands/windows.cim/) |
+| an HTTP request with the method `post`, `put`, `patch` or `delete` | [network group](/docs/groups/network/) |
+| a program started by `run` that is listed in the table of programs with external effects, such as `git push` | [`run`](/docs/commands/run/) |
+| `load_extension` and the pragmas `temp_store_directory` and `data_store_directory` of the `sql` command | preview of [`sql`](/docs/commands/sql/) |
+
+Insufficient space for the trash copy or a disabled trash does not cause a user operation to fail: the operation is executed, and the object is marked with the reason, such as `no_space_for_copy`, `trash_inactive` or `too_large_for_trash`. A removal never deletes data that the trash was unable to preserve. Since version 0.1.5, a change whose result does not fit in the free space of the volume is rejected before the first write with `E_NO_SPACE`.
+
+The [`erase`](/docs/commands/erase/) command removes files without the trash in order to free disk space quickly: it requires confirmation with a token, and its rollback is not possible.
+
+An entry created with `privilege: elevated` is rolled back with the same privilege elevation mechanism: `undo N privilege: elevated`. On macOS, the trash covers the paths of the data volume since version 0.1.2.
+
+## Multi-file transactions and crashes
+
+An operation on many objects forms a single entry and is rolled back in its entirety. Since version 0.1.1, `replace` on thousands of files and its rollback run several times faster. Manifests of operations with at least 256 objects use format version 2; records created by version 0.1.0 are read without modification.
+
+When free space runs low, the trash releases part of an entry. The entry then enters the `partial` state, and the command `undo ... on_conflict: partial` restores the preserved items.
+
+At any moment of a crash, the previous content of every object exists in at least one location. Recovery runs before the first transaction of a process and after the computer restarts: an entry that was prepared but not committed is rolled back, and an interrupted rollback is completed. An entry that fails the integrity check enters the `corrupt` state and is repaired with `nurt trash salvage`. The test module `nurt-crashfs` simulates power loss and write errors and verifies after recovery that every operation has been either completed or fully rolled back.
+
+## Accounts, sessions and retention
+
+The trash directory of a volume is shared by all accounts using the volume, and the `history`, `undo` and `redo` commands display only the entries of the calling account. A range specified with the `to` parameter covers the operations of the current session; the `all_sessions` parameter extends it to other sessions.
+
+An entry expires when the number of later operations, its age or the amount of data held on the volume exceeds a limit. By default, the last 30 operations and the operations of the last 30 minutes are retained. Since version 0.1.5, the limits on the number of operations and on age apply only to completed sessions: the operations of an ongoing session remain reversible regardless of their age and number, and a session ends after `log.session_idle` elapses without an operation (4 hours by default). The `session.mark` command names a point in the session, `session.changes` lists the net change to every file modified in the session, and `session.summary` writes a summary of the changes in Markdown or JSON.
+
+| Command | Function |
+|---|---|
+| `log.status` | trash state, number of entries, amount of data held, oldest entry, limits and their source |
+| `trash.limits` | displays or sets the limits; lowering a limit causes entries to expire immediately |
+| `trash.pin` | protects entries from expiry due to limits, for 24 hours by default |
+| `trash.space` | free space and the space used by the trash on each volume |
+| `trash.purge` | removes entries; the operation is irreversible |
+
+## See also
+
+The [change report](/product/effect-reports/) contains the operation number `op`, which links a program execution to its trash entry. The cookbook category [trash, undo and safety](/docs/cookbook/trash-and-undo/) contains 25 recipes, and the [command catalog](/product/commands/) lists all command groups.

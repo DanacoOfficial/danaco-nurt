@@ -1,0 +1,7 @@
+0022
+u=rwx,g=rx,o=rx
+umask 0022
+umask 0077
+0027
+case.sh: line 4: umask: 999: octal number out of range
+rc=1

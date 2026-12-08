@@ -9,10 +9,10 @@ since: 0.1.0
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/stop.md -->
-<!-- Responsibility:   Documents stop. -->
+<!-- Responsibility:   Reference of the `stop` command: stop jobs, processes or services. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # stop
@@ -28,7 +28,7 @@ job|process|service |> stop [name: value]...
 Stops every input job: the signal `signal` goes to the whole process group
 or job object of the program, and after `grace` the remaining processes are
 killed. The command returns after the job has ended and its final record,
-its detected changes and its journal entry are written.
+its detected changes and its trash entry are written.
 
 Only running and suspended jobs can be stopped. Job and process records are
 handled by this implementation (the signal goes to the process of a `process`

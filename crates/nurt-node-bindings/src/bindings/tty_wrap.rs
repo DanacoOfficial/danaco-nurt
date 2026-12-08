@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('tty_wrap') binding: terminal stream handles, window size and raw mode.
 // Dependencies:     nurt_js, libc, windows-sys, crate::bindings::stream_wrap
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `tty_wrap` binding.
@@ -43,7 +43,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_number(exports, "UV_TTY_MODE_RAW_VT", 3.0)?;
     scope.set_method(exports, "isTTY", 1, |scope, call| {
         let fd = call.arg(scope, 0);
-        let fd = scope.to_number(fd)? as i32;
+        let fd = num_traits::AsPrimitive::<i32>::as_(scope.to_number(fd)?);
         Ok(scope.boolean(is_terminal(fd)))
     })?;
     let class = scope.new_class(
@@ -56,7 +56,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
 
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let fd = call.arg(scope, 0);
-    let fd = scope.to_number(fd)? as i32;
+    let fd = num_traits::AsPrimitive::<i32>::as_(scope.to_number(fd)?);
     let state = StreamState::new();
     state.fd.set(fd);
     match endpoint_for(fd) {
@@ -98,7 +98,7 @@ fn set_raw_mode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let mode = call.arg(scope, 0);
     let mode = match scope.kind(mode) {
         ValueKind::Boolean => i32::from(scope.to_boolean(mode)),
-        _ => scope.to_number(mode)? as i32,
+        _ => num_traits::AsPrimitive::<i32>::as_(scope.to_number(mode)?),
     };
     let code = match apply_mode(state.fd.get(), mode, &state) {
         Ok(()) => 0,
@@ -115,6 +115,8 @@ fn is_terminal(fd: i32) -> bool {
 
 #[cfg(unix)]
 fn window_size(fd: i32) -> Option<(u16, u16)> {
+    // SAFETY: `winsize` holds only integers, for which all-zero bytes are a valid value;
+    // the `ioctl` below overwrites it.
     let mut size: libc::winsize = unsafe { std::mem::zeroed() };
     // SAFETY: TIOCGWINSZ fills the structure that the call owns.
     let status = unsafe { libc::ioctl(fd, libc::TIOCGWINSZ, &mut size) };
@@ -131,6 +133,8 @@ fn saved_modes() -> &'static std::sync::Mutex<std::collections::HashMap<i32, lib
 
 #[cfg(unix)]
 fn apply_mode(fd: i32, mode: i32, state: &StreamState) -> std::io::Result<()> {
+    // SAFETY: `termios` holds only integers and integer arrays, for which all-zero bytes
+    // are a valid value; `tcgetattr` overwrites it before it is used.
     let mut current: libc::termios = unsafe { std::mem::zeroed() };
     // SAFETY: `tcgetattr` fills the structure that the call owns.
     if unsafe { libc::tcgetattr(fd, &mut current) } != 0 {
@@ -186,6 +190,8 @@ fn is_terminal(fd: i32) -> bool {
 fn window_size(fd: i32) -> Option<(u16, u16)> {
     use windows_sys::Win32::System::Console::{CONSOLE_SCREEN_BUFFER_INFO, GetConsoleScreenBufferInfo};
     let handle = console_handle(if fd == 0 { 1 } else { fd })?;
+    // SAFETY: `CONSOLE_SCREEN_BUFFER_INFO` holds only integers, for which all-zero bytes
+    // are a valid value; `GetConsoleScreenBufferInfo` overwrites it.
     let mut info: CONSOLE_SCREEN_BUFFER_INFO = unsafe { std::mem::zeroed() };
     // SAFETY: the structure is a valid output for the call.
     if unsafe { GetConsoleScreenBufferInfo(handle, &mut info) } == 0 {

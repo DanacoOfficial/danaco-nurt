@@ -6,7 +6,7 @@
 // Responsibility:   Interfaces on Windows: `GetAdaptersAddresses` with unicast and gateway addresses.
 // Dependencies:     nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interfaces on Windows: `GetAdaptersAddresses` with unicast and gateway

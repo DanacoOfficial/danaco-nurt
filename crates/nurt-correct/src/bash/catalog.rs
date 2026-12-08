@@ -6,7 +6,7 @@
 // Responsibility:   The command catalog as the translation of bash reads it: the types of the parameters that a long flag sets and the parameter names that mark Nurt notation.
 // Dependencies:     nurt_catalog, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The command catalog as the translation of bash reads it: the types of the

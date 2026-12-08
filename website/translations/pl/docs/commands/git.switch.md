@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/git.switch.md -->
+<!-- Responsibility:   Documents git.switch.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.switch
 
@@ -34,11 +41,11 @@ Aktualizacja przebiega według reguł dwóch drzew z `git switch`:
   w miejscu, w którym cel ma plik, powoduje odmowę przełączenia.
 
 Wszystkie odmowy są wykrywane, zanim cokolwiek się zmieni, i raportowane
-razem. Dziennik `HEAD` otrzymuje wpis `checkout: moving from <old> to <new>`,
+razem. Kosz `HEAD` otrzymuje wpis `checkout: moving from <old> to <new>`,
 także gdy celem jest bieżąca gałąź. Przy `detach` stara i nowa nazwa to nazwa
 gałęzi lub pełny identyfikator rewizji, tak jak zapisuje je `git`.
 
-Cel `-` wybiera gałąź wyewidencjonowaną przed bieżącą, odczytaną z dziennika
+Cel `-` wybiera gałąź wyewidencjonowaną przed bieżącą, odczytaną z kosza
 `HEAD`.
 
 ## Parametry {#parameters}
@@ -68,7 +75,7 @@ Cel `-` wybiera gałąź wyewidencjonowaną przed bieżącą, odczytaną z dzien
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Dokładna poprzednia zawartość każdego zmienionego pliku jest przechowywana w dzienniku. |
+| Warunki odwracalności | Dokładna poprzednia zawartość każdego zmienionego pliku jest przechowywana w koszu. |
 
 ## Przykłady {#examples}
 
@@ -125,3 +132,7 @@ effect git.switch head_after: 9c03e7a branch: main checkpoint_before: cp-4
 ## Powiązane {#related}
 
 `git.restore`, `git.branch`, `git.stash`, `git.checkpoint`, `undo`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

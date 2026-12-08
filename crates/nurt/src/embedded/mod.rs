@@ -6,7 +6,7 @@
 // Responsibility:   Engine of Danaco Nurt running inside the calling process.
 // Dependencies:     nurt_contracts, nurt_core, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Engine of Danaco Nurt running inside the calling process.
@@ -572,11 +572,14 @@ fn kind_of(value: &Value) -> &'static str {
 mod tests {
     use super::*;
 
-    fn assert_send_sync<T: Send + Sync>() {}
+    fn assert_send_sync<T: Send + Sync>() -> bool {
+        let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
+        true
+    }
 
     #[test]
     fn engine_is_shared_between_threads() {
-        assert_send_sync::<Embedded>();
+        assert!(assert_send_sync::<Embedded>());
     }
 
     #[test]

@@ -7,7 +7,7 @@
 # Responsibility:   Builds the site of a version with the repository at the tag of that version.
 # Dependencies:     git, node, npm, the installed dependencies of website/ (node_modules)
 # Author:           Danaco Official
-# Version:          0.1.5, 2026-11-30
+# Version:          0.1.8, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #
@@ -72,7 +72,8 @@ ln -s "$website/node_modules" "$worktree/website/node_modules"
   npm run check
 )
 
-mkdir -p "$(dirname "$output")"
+substitution_1=$(dirname "$output") || true
+mkdir -p "${substitution_1}"
 cp -a "$worktree/website/dist" "$output"
 version=$(node -p "require('$worktree/website/package.json').version")
 {
@@ -83,3 +84,7 @@ version=$(node -p "require('$worktree/website/package.json').version")
 } > "$output/RELEASE"
 
 echo "build-at-tag: $output holds the site of $website_revision on $tag ($tag_revision)"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -7,7 +7,7 @@
 # Responsibility:   Script pack.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Assemble the release archives of one target.
@@ -207,39 +207,41 @@ def content(source):
 
 def write_tar(destination, top, entries, epoch):
     buffer = io.BytesIO()
-    with gzip.GzipFile(fileobj=buffer, mode="wb", mtime=0, compresslevel=9) as compressed:
-        with tarfile.open(fileobj=compressed, mode="w", format=tarfile.PAX_FORMAT) as archive:
-            directories = {top}
-            for path in entries:
-                parts = path.split("/")
-                for depth in range(1, len(parts)):
-                    directories.add(f"{top}/{'/'.join(parts[:depth])}")
-            for directory in sorted(directories):
-                info = tarfile.TarInfo(directory)
-                info.type = tarfile.DIRTYPE
-                info.mode, info.mtime = 0o755, epoch
-                info.uid = info.gid = 0
-                info.uname = info.gname = "root"
-                archive.addfile(info)
-            for path in sorted(entries):
-                if isinstance(entries[path], Link):
-                    info = tarfile.TarInfo(f"{top}/{path}")
-                    info.type = tarfile.SYMTYPE
-                    info.linkname = entries[path].target
-                    info.mode = 0o777
-                    info.mtime = epoch
-                    info.uid = info.gid = 0
-                    info.uname = info.gname = "root"
-                    archive.addfile(info)
-                    continue
-                data = content(entries[path])
+    with (
+        gzip.GzipFile(fileobj=buffer, mode="wb", mtime=0, compresslevel=9) as compressed,
+        tarfile.open(fileobj=compressed, mode="w", format=tarfile.PAX_FORMAT) as archive,
+    ):
+        directories = {top}
+        for path in entries:
+            parts = path.split("/")
+            for depth in range(1, len(parts)):
+                directories.add(f"{top}/{'/'.join(parts[:depth])}")
+        for directory in sorted(directories):
+            info = tarfile.TarInfo(directory)
+            info.type = tarfile.DIRTYPE
+            info.mode, info.mtime = 0o755, epoch
+            info.uid = info.gid = 0
+            info.uname = info.gname = "root"
+            archive.addfile(info)
+        for path in sorted(entries):
+            if isinstance(entries[path], Link):
                 info = tarfile.TarInfo(f"{top}/{path}")
-                info.size = len(data)
-                info.mode = 0o755 if is_executable(path) else 0o644
+                info.type = tarfile.SYMTYPE
+                info.linkname = entries[path].target
+                info.mode = 0o777
                 info.mtime = epoch
                 info.uid = info.gid = 0
                 info.uname = info.gname = "root"
-                archive.addfile(info, io.BytesIO(data))
+                archive.addfile(info)
+                continue
+            data = content(entries[path])
+            info = tarfile.TarInfo(f"{top}/{path}")
+            info.size = len(data)
+            info.mode = 0o755 if is_executable(path) else 0o644
+            info.mtime = epoch
+            info.uid = info.gid = 0
+            info.uname = info.gname = "root"
+            archive.addfile(info, io.BytesIO(data))
     destination.write_bytes(buffer.getvalue())
 
 

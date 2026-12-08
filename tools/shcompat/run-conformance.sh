@@ -7,7 +7,7 @@
 # Responsibility:   Runs the spec tests and the integration scenarios of the sh and bash interpreter and writes the report.
 # Dependencies:     fetch-oils.sh, spec_runner.py, python3, the scenarios of tests/shcompat/integration
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #
@@ -43,10 +43,10 @@ run_scenarios=1
 
 while [ "$#" -gt 0 ]; do
   case $1 in
-    --nurt) nurt=$2; shift 2 ;;
-    --oils) oils=$2; shift 2 ;;
-    --report) report=$2; shift 2 ;;
-    --fail-under) fail_under=$2; shift 2 ;;
+    --nurt) nurt="$2"; shift 2 ;;
+    --oils) oils="$2"; shift 2 ;;
+    --report) report="$2"; shift 2 ;;
+    --fail-under) fail_under="$2"; shift 2 ;;
     --skip-spec) run_spec=0; shift ;;
     --skip-scenarios) run_scenarios=0; shift ;;
     *) printf 'run-conformance: unknown option %s\n' "$1" >&2; exit 2 ;;

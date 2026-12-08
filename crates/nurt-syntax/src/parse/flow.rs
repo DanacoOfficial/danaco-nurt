@@ -6,7 +6,7 @@
 // Responsibility:   Parsers of the control constructs: `when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`, `define` and `params`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsers of the control constructs: `when`, `each`, `repeat`, `while`,
@@ -325,7 +325,7 @@ fn parse_define(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statemen
             p.bump(LexContext::Value)?;
         }
     }
-    p.expect(&TokenKind::RParen, LexContext::Operator, "`,` or `)`")?;
+    p.expect_token(&TokenKind::RParen, LexContext::Operator, "`,` or `)`")?;
     let returns = if p.at(&TokenKind::Colon) {
         p.bump(LexContext::Value)?;
         Some(parse_type(p)?.0)
@@ -597,7 +597,7 @@ fn parse_type(p: &mut Parser<'_>) -> Result<(String, Span), SyntaxError> {
             }
             p.bump(LexContext::Value)?;
         }
-        let close = p.expect(&TokenKind::RParen, LexContext::Operator, "`,` or `)`")?;
+        let close = p.expect_token(&TokenKind::RParen, LexContext::Operator, "`,` or `)`")?;
         text = format!("{text}({})", values.join(", "));
         span = join(span, close.span);
     }

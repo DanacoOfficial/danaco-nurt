@@ -6,7 +6,7 @@
 // Responsibility:   ErrorRecord and exception objects, the ConciseView of errors, $Error.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Error records and exceptions as script values.
@@ -103,7 +103,9 @@ impl NetInstance for ExceptionInstance {
                 }
                 Some(exception_value(current))
             }
-            ("gethashcode", 0) => Some(Value::Int32(self.error.message.len() as i32)),
+            ("gethashcode", 0) => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                self.error.message.len(),
+            ))),
             _ => None,
         })
     }
@@ -216,11 +218,15 @@ fn invocation_info(error: &RuntimeError, command: Option<&str>) -> Value {
         Some(position) => {
             object.set_note(
                 "ScriptLineNumber",
-                Value::Int32(position.span.start.line as i32),
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    position.span.start.line,
+                )),
             );
             object.set_note(
                 "OffsetInLine",
-                Value::Int32(position.span.start.column as i32),
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    position.span.start.column,
+                )),
             );
             object.set_note("Line", Value::from(position.line_text.as_str()));
             object.set_note(
@@ -502,7 +508,7 @@ impl Interp {
         };
         items.insert(0, record.clone());
         items.truncate(256);
-        let global = self.scopes[0].clone();
+        let global = self.global_scope();
         let key = crate::value::fold_case("Error");
         let mut data = global.data.write();
         match data.vars.get(&key) {

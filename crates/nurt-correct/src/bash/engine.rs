@@ -6,7 +6,7 @@
 // Responsibility:   Translation of a command by its table entry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of a command by its table entry: flags are mapped to
@@ -44,6 +44,18 @@ pub(crate) struct Given {
     pub(crate) span: Span,
 }
 
+impl Given {
+    /// The option of `entry` that the flag stands for.
+    pub(crate) fn option<'e>(&self, entry: &'e CommandEntry) -> Option<&'e OptionEntry> {
+        entry.options.get(self.index)
+    }
+
+    /// Whether the flag stands for the option `id` of `entry`.
+    pub(crate) fn is(&self, entry: &CommandEntry, id: &str) -> bool {
+        self.option(entry).is_some_and(|option| option.id == id)
+    }
+}
+
 /// Flags and operands of a command.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Parsed {
@@ -55,9 +67,7 @@ pub(crate) struct Parsed {
 
 impl Parsed {
     pub(crate) fn has(&self, entry: &CommandEntry, id: &str) -> bool {
-        self.given
-            .iter()
-            .any(|given| entry.options[given.index].id == id)
+        self.given.iter().any(|given| given.is(entry, id))
     }
 
     pub(crate) fn value_of<'p>(
@@ -67,7 +77,7 @@ impl Parsed {
     ) -> Option<&'p Located<Word>> {
         self.given
             .iter()
-            .filter(|given| entry.options[given.index].id == id)
+            .filter(|given| given.is(entry, id))
             .find_map(|given| given.value.as_ref())
     }
 }
@@ -158,7 +168,9 @@ pub(crate) fn build(
     };
     let mut appended = Vec::new();
     for given in parsed.given.iter().filter(|_| apply_options) {
-        let option = &entry.options[given.index];
+        let Some(option) = given.option(entry) else {
+            continue;
+        };
         if option.class == Some(CorrectionClass::Probable) {
             class = CorrectionClass::Probable;
         }
@@ -169,10 +181,10 @@ pub(crate) fn build(
         if let Some(value) = &given.value {
             local.set("value", vec![session.operand(value)?]);
         }
-        append_args(
-            &mut stages[target],
-            fill_args(&option.args, &local, session)?,
-        );
+        let filled = fill_args(&option.args, &local, session)?;
+        if let Some(last) = stages.get_mut(target) {
+            append_args(last, filled);
+        }
         for stage in &option.stages {
             appended.push(fill_stage(stage, &local, session, Some(simple.span))?);
         }
@@ -182,17 +194,18 @@ pub(crate) fn build(
         .iter()
         .filter(|option| apply_options && !option.absent.is_empty())
     {
-        let present = parsed
-            .given
-            .iter()
-            .any(|given| entry.options[given.index].id == option.id);
+        let present = parsed.given.iter().any(|given| given.is(entry, &option.id));
         if !present {
             let mut absent = fill_args(&option.absent, &bindings, session)?;
             absent.retain(|arg| !parsed.extra.iter().any(|extra| extra.name == arg.name));
-            append_args(&mut stages[target], absent);
+            if let Some(last) = stages.get_mut(target) {
+                append_args(last, absent);
+            }
         }
     }
-    append_args(&mut stages[target], parsed.extra.clone());
+    if let Some(last) = stages.get_mut(target) {
+        append_args(last, parsed.extra.clone());
+    }
     stages.extend(appended);
     if let Some(stage) = stages.first_mut() {
         stage.span = Some(simple.span);
@@ -438,8 +451,10 @@ fn bind_values(
     bindings: &mut Bindings,
 ) -> Result<(), Error> {
     for given in &parsed.given {
-        if let Some(value) = &given.value {
-            bindings.push(&entry.options[given.index].id, session.operand(value)?);
+        if let Some(value) = &given.value
+            && let Some(option) = given.option(entry)
+        {
+            bindings.push(&option.id, session.operand(value)?);
         }
     }
     Ok(())
@@ -541,8 +556,12 @@ fn bundle(
         let Some(found) = find_option(entry, &format!("-{letter}")) else {
             return Err(unknown_flag(session, entry, word, text));
         };
-        if entry.options[found].value.is_some() {
-            let rest: String = letters[position..].iter().collect();
+        if entry
+            .options
+            .get(found)
+            .is_some_and(|option| option.value.is_some())
+        {
+            let rest: String = letters.get(position..).unwrap_or_default().iter().collect();
             let inline = (!rest.is_empty()).then(|| located(&rest, word.span));
             return take(session, entry, words, next, word, found, inline, parsed);
         }
@@ -565,7 +584,9 @@ fn take(
     inline: Option<Located<Word>>,
     parsed: &mut Parsed,
 ) -> Result<usize, Error> {
-    let option: &OptionEntry = &entry.options[index];
+    let Some(option) = entry.options.get(index) else {
+        return Ok(next);
+    };
     if option.value.is_none() {
         parsed.given.push(Given {
             index,
@@ -711,8 +732,7 @@ fn unknown_flag(
         .cloned()
         .unwrap_or_default();
     let list = params.join(", ");
-    let follows = entry.words.len() == 1
-        && entry.words[0] == "tail"
+    let follows = entry.words == ["tail"]
         && (text == "--follow"
             || text.starts_with("--follow=")
             || text == "-F"
@@ -901,7 +921,7 @@ fn hook(
                     .next()
                     .unwrap_or_default()
                     .to_owned();
-                let span = parsed.operands[0].span;
+                let span = parsed.operands.first().map_or(EMPTY, |word| word.span);
                 bindings.set(
                     "file",
                     vec![Bound::Word {
@@ -1019,7 +1039,8 @@ fn archive(
             span: None,
         })],
     );
-    let zip = entry.words[0] == "zip";
+    let program = entry.words.first().map(String::as_str);
+    let zip = program == Some("zip");
     let sources = if zip {
         parsed.operands.get(1..).unwrap_or_default()
     } else {
@@ -1041,8 +1062,8 @@ fn archive(
             })],
         );
     }
-    let extracting = (entry.words[0] == "tar" && parsed.has(entry, "x"))
-        || (entry.words[0] == "unzip" && !parsed.has(entry, "d") && !parsed.has(entry, "l"));
+    let extracting = (program == Some("tar") && parsed.has(entry, "x"))
+        || (program == Some("unzip") && !parsed.has(entry, "d") && !parsed.has(entry, "l"));
     if extracting && directory.is_none() {
         let span = parsed.operands.first().map_or_else(
             || parsed.given.first().map_or(EMPTY, |g| g.span),
@@ -1072,11 +1093,7 @@ fn headers(
     bindings: &mut Bindings,
 ) -> Result<(), Error> {
     let mut entries = Vec::new();
-    for given in parsed
-        .given
-        .iter()
-        .filter(|given| entry.options[given.index].id == "H")
-    {
+    for given in parsed.given.iter().filter(|given| given.is(entry, "H")) {
         let Some(word) = &given.value else { continue };
         let text = word.value.literal().unwrap_or_default();
         let Some((name, value)) = text.split_once(':') else {
@@ -1149,7 +1166,7 @@ pub(crate) fn git(
     words: &[Located<Word>],
     input: Option<&str>,
 ) -> Result<Variants, Error> {
-    let mut rest = &words[1..];
+    let mut rest = words.get(1..).unwrap_or_default();
     let mut repository = session.directory();
     if rest.first().is_some_and(|word| word.value.raw == "-C") {
         let Some(directory) = rest.get(1) else {
@@ -1164,7 +1181,7 @@ pub(crate) fn git(
         if let Expr::Text { v, .. } = session_path(session, &bound)? {
             repository = Some(v);
         }
-        rest = &rest[2..];
+        rest = rest.get(2..).unwrap_or_default();
     }
     let without_repository = rest
         .first()
@@ -1197,12 +1214,13 @@ pub(crate) fn git(
             session,
             entry,
             simple,
-            &rest[entry.words.len() - 1..],
+            rest.get(entry.words.len().saturating_sub(1)..)
+                .unwrap_or_default(),
             input,
             &repository,
         ),
         None => {
-            let mut program = vec![words[0].clone()];
+            let mut program: Vec<Located<Word>> = words.first().cloned().into_iter().collect();
             program.extend_from_slice(rest);
             session.run_program(simple, &program, Some(repository.clone()))
         }
@@ -1244,11 +1262,7 @@ fn commit_message(
 ) -> Result<(), Error> {
     let mut paragraphs = Vec::new();
     let mut span = None;
-    for given in parsed
-        .given
-        .iter()
-        .filter(|given| entry.options[given.index].id == "m")
-    {
+    for given in parsed.given.iter().filter(|given| given.is(entry, "m")) {
         let Some(word) = &given.value else { continue };
         let Some(text) = word.value.literal() else {
             return Err(session.error(

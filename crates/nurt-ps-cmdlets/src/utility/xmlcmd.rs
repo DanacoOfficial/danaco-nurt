@@ -6,7 +6,7 @@
 // Responsibility:   ConvertTo-Xml, Export-Clixml and Import-Clixml.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `ConvertTo-Xml`, `Export-Clixml` and `Import-Clixml`.
@@ -195,8 +195,10 @@ fn import_clixml_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) 
     } else {
         (literal, true)
     };
-    let skip = args.int("Skip").unwrap_or(0).max(0) as usize;
-    let first = args.int("First").map(|n| n.max(0) as usize);
+    let skip = num_traits::AsPrimitive::<usize>::as_(args.int("Skip").unwrap_or(0).max(0));
+    let first = args
+        .int("First")
+        .map(|n| num_traits::AsPrimitive::<usize>::as_(n.max(0)));
     for text in texts {
         let expanded = expand_one(cx, &text, is_literal)?;
         if expanded.paths.is_empty() {

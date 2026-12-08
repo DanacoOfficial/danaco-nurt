@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/stop.md -->
+<!-- Responsibility:   Documents stop.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # stop
 
@@ -21,7 +28,7 @@ job|process|service |> stop [name: value]...
 Zatrzymuje każde zadanie wejściowe: sygnał `signal` trafia do całej grupy
 procesów lub obiektu zadania programu, a po upływie `grace` pozostałe procesy
 są zabijane. Polecenie wraca po zakończeniu zadania i zapisaniu jego rekordu
-końcowego, wykrytych zmian oraz wpisu dziennika.
+końcowego, wykrytych zmian oraz wpisu kosza.
 
 Zatrzymać można tylko zadania uruchomione i wstrzymane. Rekordy zadań i
 procesów obsługuje ta implementacja (sygnał trafia do procesu rekordu
@@ -120,3 +127,7 @@ processes pid: 4132 |> stop signal: quit grace: 2s
 ## Powiązane {#related}
 
 `jobs`, `suspend`, `resume`, `remove`, `signal`, `signals`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -1,0 +1,4 @@
+a
+    1  # a comment
+    2  echo a
+    3  history

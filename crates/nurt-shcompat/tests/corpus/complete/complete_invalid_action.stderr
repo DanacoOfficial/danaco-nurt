@@ -1,0 +1,2 @@
+case.sh: line 1: complete: bogus: invalid action name
+case.sh: line 3: complete: bogus: invalid option name

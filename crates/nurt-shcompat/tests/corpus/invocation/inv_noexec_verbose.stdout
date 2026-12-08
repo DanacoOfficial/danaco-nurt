@@ -1,0 +1,12 @@
+echo run
+run
++ echo run
+run
++ x=1
++ echo a
+a
+echo b
+b
+c
+d
+e

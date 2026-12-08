@@ -1,0 +1,4 @@
+set -e
+readonly r=1
+r=2
+echo "not reached"

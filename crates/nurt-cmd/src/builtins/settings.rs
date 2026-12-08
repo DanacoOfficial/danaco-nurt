@@ -6,7 +6,7 @@
 // Responsibility:   The commands prompt and path, which set one variable of the environment.
 // Dependencies:     interp, env
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `prompt` and `path`.
@@ -74,7 +74,7 @@ pub(crate) fn path(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
             .env
             .get("PATH")
             .map_or_else(|| NO_PATH.to_owned(), |value| format!("PATH={value}"));
-        let _ = invocation.io.write_line(1, &line);
+        invocation.io.write_line(1, &line).ok();
         return interpreter.finish_keep();
     }
     let value = path_value(invocation.arguments).filter(|text| *text != ";");

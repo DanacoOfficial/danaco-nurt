@@ -6,7 +6,7 @@
 // Responsibility:   History traversal limited to paths, with history simplification and rename following.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! History traversal limited to paths, with history simplification and rename following.
@@ -31,6 +31,7 @@ pub(crate) mod spec;
 pub(crate) mod walk;
 
 #[cfg(test)]
+#[path = "fixture_test.rs"]
 pub(crate) mod fixture;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

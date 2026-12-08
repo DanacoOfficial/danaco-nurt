@@ -1,0 +1,3 @@
+declare -a parts=([0]="a" [1]="b" [2]="c")
+declare -a parts2=([0]="a" [1]="b" [2]="c")
+0000000   [   :   ]  \n

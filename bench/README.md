@@ -3,10 +3,10 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           bench/README.md -->
-<!-- Responsibility:   Documents nurt-bench. -->
+<!-- Responsibility:   Overview of the nurt-bench benchmark: what it measures for an agent that uses Nurt instead of bash, how to run it and how to read the results. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt-bench

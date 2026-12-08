@@ -6,7 +6,7 @@
 // Responsibility:   Stack of setlocal snapshots of the environment, directories and switches.
 // Dependencies:     env, limits
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stack of `setlocal` snapshots.
@@ -85,7 +85,7 @@ impl Interpreter {
         if let Some(directory) = snapshot.directory {
             let current = std::env::current_dir().ok();
             if current.as_ref() != Some(&directory) {
-                let _ = std::env::set_current_dir(directory);
+                std::env::set_current_dir(directory).ok();
             }
         }
         true

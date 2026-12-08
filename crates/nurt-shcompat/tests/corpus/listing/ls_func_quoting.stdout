@@ -1,0 +1,5 @@
+f () 
+{ 
+    echo 'single' "double $x" 'ansi
+' a\ b "it's" '"q"'
+}

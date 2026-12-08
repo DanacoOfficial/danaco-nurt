@@ -6,7 +6,7 @@
 // Responsibility:   Phase 1 of cmd.exe: percent expansion of a line.
 // Dependencies:     env, limits, modifiers, paths, percent, substring
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Phase 1 of `cmd.exe`: percent expansion of a line.

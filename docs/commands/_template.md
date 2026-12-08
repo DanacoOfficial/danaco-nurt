@@ -9,10 +9,10 @@ since: 0.1.0
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/_template.md -->
-<!-- Responsibility:   Documents <command>. -->
+<!-- Responsibility:   Template of a command reference page: front matter, parameters, result fields, errors and examples. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # <command>
@@ -44,7 +44,7 @@ parameters first; descriptions may be extended here>
 ## Effect
 
 <generated from the catalog: category, effect, reversibility, external
-programs; followed by written notes on journal behaviour and reversibility
+programs; followed by written notes on trash behaviour and reversibility
 conditions>
 
 ## Examples

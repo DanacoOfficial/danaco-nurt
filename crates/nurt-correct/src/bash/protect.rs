@@ -6,7 +6,7 @@
 // Responsibility:   Refusal of a shell command that removes or moves a protected path.
 // Dependencies:     nurt-contracts, nurt-correct bash engine
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Refusal of a shell command that removes or moves a protected path.
@@ -102,10 +102,7 @@ fn judge(text: &str) -> Option<(Protection, String)> {
 /// Whether the text starts with a drive letter and a separator.
 fn is_drive(text: &str) -> bool {
     let bytes = text.as_bytes();
-    bytes.len() >= 3
-        && bytes[0].is_ascii_alphabetic()
-        && bytes[1] == b':'
-        && matches!(bytes[2], b'/' | b'\\')
+    matches!(bytes, [letter, b':', b'/' | b'\\', ..] if letter.is_ascii_alphabetic())
 }
 
 #[cfg(test)]
@@ -149,3 +146,7 @@ mod tests {
         }
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

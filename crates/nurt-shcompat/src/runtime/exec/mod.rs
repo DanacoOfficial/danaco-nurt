@@ -6,7 +6,7 @@
 // Responsibility:   Execution of lists, pipelines and commands.
 // Dependencies:     expand, jobs, shell, sys
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of lists, pipelines and commands.
@@ -20,12 +20,13 @@ use std::os::fd::RawFd;
 use std::rc::Rc;
 use std::time::Instant;
 
+pub(crate) use compound::read_input_line;
 pub(crate) use redirect::{os_message, temporary_file};
 pub(crate) use simple::Lookup;
 
 use super::shell::{Frame, Shell};
 use super::sys::{self, Disposition, Fork};
-use crate::ast::{AndOr, AndOrOp, Command, List, ListItem, Pipeline, Word, WordPart};
+use crate::ast::{AndOr, AndOrOp, Command, List, ListItem, Pipeline};
 use crate::flow::{Flow, Interrupt};
 
 impl Shell {
@@ -59,13 +60,13 @@ impl Shell {
             Ok(Fork::Child) => {
                 self.enter_subshell();
                 if self.state.options.monitor {
-                    let _ = sys::setpgid(0, 0);
+                    sys::setpgid(0, 0).ok();
                 } else {
-                    let _ = sys::set_signal(libc::SIGINT, Disposition::Ignore);
-                    let _ = sys::set_signal(libc::SIGQUIT, Disposition::Ignore);
+                    sys::set_signal(libc::SIGINT, Disposition::Ignore).ok();
+                    sys::set_signal(libc::SIGQUIT, Disposition::Ignore).ok();
                     if let Ok(null) = std::fs::File::open("/dev/null") {
                         use std::os::fd::AsRawFd;
-                        let _ = sys::dup2(null.as_raw_fd(), 0);
+                        sys::dup2(null.as_raw_fd(), 0).ok();
                     }
                 }
                 let status = self.run_in_child(|shell| shell.run_and_or(&item.and_or));
@@ -73,7 +74,7 @@ impl Shell {
             }
             Ok(Fork::Parent(pid)) => {
                 if self.state.options.monitor {
-                    let _ = sys::setpgid(pid, pid);
+                    sys::setpgid(pid, pid).ok();
                 }
                 let id = self.jobs.add(pid, vec![pid], text);
                 self.state.background_pid = u32::try_from(pid).ok();
@@ -129,8 +130,8 @@ impl Shell {
         if pipeline.negated {
             self.suppress_errexit += 1;
         }
-        let result = if pipeline.commands.len() == 1 {
-            let outcome = self.run_command(&pipeline.commands[0]);
+        let result = if let [only] = pipeline.commands.as_slice() {
+            let outcome = self.run_command(only);
             if let Ok(status) = &outcome {
                 self.set_pipe_status(&[*status]);
             }
@@ -144,7 +145,7 @@ impl Shell {
         let mut status = result?;
         if pipeline.negated {
             status = i32::from(status == 0);
-        } else {
+        } else if !is_structured_command(pipeline) {
             self.errexit_check(status)?;
         }
         if let Some(start) = started {
@@ -192,10 +193,10 @@ impl Shell {
             .enumerate()
             .map(|(index, status)| (i64::try_from(index).unwrap_or(0), status.to_string()))
             .collect();
-        let _ = self
-            .state
+        self.state
             .vars
-            .set_value("PIPESTATUS", crate::vars::Value::Indexed(map));
+            .set_value("PIPESTATUS", crate::vars::Value::Indexed(map))
+            .ok();
     }
 
     #[allow(
@@ -230,21 +231,23 @@ impl Shell {
             match sys::fork() {
                 Ok(Fork::Child) => {
                     if let Some(read_end) = previous_read {
-                        let _ = sys::dup2(read_end, 0);
+                        sys::dup2(read_end, 0).ok();
                     }
                     if let Some(write_end) = write_end {
-                        let _ = sys::dup2(write_end, 1);
+                        sys::dup2(write_end, 1).ok();
                         if pipeline.stderr_pipes.get(index).copied().unwrap_or(false) {
-                            let _ = sys::dup2(write_end, 2);
+                            sys::dup2(write_end, 2).ok();
                         }
                     }
                     for fd in [previous_read, next_read, write_end].into_iter().flatten() {
                         sys::close(fd);
                     }
                     if self.state.options.monitor {
-                        let _ = sys::setpgid(0, group);
+                        sys::setpgid(0, group).ok();
                     }
+                    self.keep_jobs = true;
                     self.enter_subshell();
+                    self.exec_directly = matches!(command, Command::Simple(_));
                     let status = self.run_in_child(|shell| shell.run_command(command));
                     sys::exit_now(status)
                 }
@@ -253,7 +256,7 @@ impl Shell {
                         group = pid;
                     }
                     if self.state.options.monitor {
-                        let _ = sys::setpgid(pid, group);
+                        sys::setpgid(pid, group).ok();
                     }
                     pids.push(pid);
                     if let Some(read_end) = previous_read {
@@ -286,7 +289,7 @@ impl Shell {
         } else {
             let mut collected = Vec::with_capacity(count);
             for pid in &pids {
-                collected.push(self.wait_foreground(*pid)?);
+                collected.push(self.wait_foreground(*pid, &|| describe_pipeline(pipeline))?);
             }
             collected
         };
@@ -312,19 +315,19 @@ impl Shell {
             sys::close(fd);
         }
         for pid in pids {
-            let _ = self.wait_foreground(*pid);
+            self.wait_foreground(*pid, &String::new).ok();
         }
     }
 
     fn run_last_in_process(&mut self, command: &Command, read_end: Option<RawFd>) -> Flow<i32> {
         let saved = sys::dup_cloexec(0, 200).ok();
         if let Some(fd) = read_end {
-            let _ = sys::dup2(fd, 0);
+            sys::dup2(fd, 0).ok();
             sys::close(fd);
         }
         let result = self.run_command(command);
         if let Some(fd) = saved {
-            let _ = sys::dup2(fd, 0);
+            sys::dup2(fd, 0).ok();
             sys::close(fd);
         }
         result
@@ -336,6 +339,10 @@ impl Shell {
             Command::Simple(simple) => self.run_simple(simple),
             Command::Compound(compound) => self.run_compound(compound),
             Command::Function(definition) => {
+                if self.readonly_functions.contains(&definition.name) {
+                    self.error(&format!("{}: readonly function", definition.name));
+                    return Ok(1);
+                }
                 self.functions
                     .insert(definition.name.clone(), Rc::clone(&definition.body));
                 self.function_sources
@@ -365,18 +372,57 @@ impl Shell {
             function: name.to_owned(),
             call_line: self.state.line,
             source: self.source_names.last().cloned().unwrap_or_default(),
+            saved_options: None,
         });
         self.update_call_arrays();
+        let caller_line = self.state.line;
+        // `break` and `continue` do not reach the loops of the caller.
+        let caller_loops = std::mem::take(&mut self.loop_depth);
         let result = self.run_command(body);
-        self.frames.pop();
+        self.loop_depth = caller_loops;
+        let returned = match &result {
+            Ok(status) | Err(Interrupt::Return(status)) => Some(*status),
+            Err(_) => None,
+        };
+        let trap_outcome = match returned {
+            Some(status) => self.run_return_trap(status),
+            None => Ok(()),
+        };
+        self.state.line = caller_line;
+        if let Some(frame) = self.frames.pop()
+            && let Some(options) = frame.saved_options
+        {
+            self.state.options = options;
+        }
         self.state.vars.pop_scope();
         self.state.positional = saved;
         self.update_call_arrays();
         self.leave_nesting();
+        trap_outcome?;
         match result {
             Err(Interrupt::Return(status)) => Ok(status),
             other => other,
         }
+    }
+}
+
+/// Returns whether the pipeline is one group, conditional, loop or `case`.
+/// Bash applies `set -e` and the `ERR` trap to the commands inside such a
+/// command, not to its resulting status.
+fn is_structured_command(pipeline: &Pipeline) -> bool {
+    use crate::ast::Compound;
+    match pipeline.commands.as_slice() {
+        [Command::Compound(command)] => matches!(
+            command.kind,
+            Compound::Group(_)
+                | Compound::If(_)
+                | Compound::While { .. }
+                | Compound::For { .. }
+                | Compound::ArithFor { .. }
+                | Compound::Select { .. }
+                | Compound::Case { .. }
+        ),
+        _ => false,
     }
 }
 
@@ -446,47 +492,10 @@ fn format_time(template: &str, real: f64, user: f64, system: f64) -> String {
     out
 }
 
-fn word_text(word: &Word) -> String {
-    word.static_text().unwrap_or_else(|| {
-        let mut text = String::new();
-        for part in &word.parts {
-            match part {
-                WordPart::Literal(s) | WordPart::SingleQuoted(s) | WordPart::Escaped(s) => {
-                    text.push_str(s);
-                }
-                WordPart::Param(p) => {
-                    text.push('$');
-                    text.push_str(&p.name);
-                }
-                WordPart::CommandSub(_) => text.push_str("$(...)"),
-                _ => text.push_str("..."),
-            }
-        }
-        text
-    })
-}
-
-/// Describes a command for the table of jobs.
-fn describe_command(command: &Command) -> String {
-    match command {
-        Command::Simple(simple) => simple
-            .words
-            .iter()
-            .map(word_text)
-            .collect::<Vec<_>>()
-            .join(" "),
-        Command::Compound(_) => "( ... )".to_owned(),
-        Command::Function(definition) => format!("{}()", definition.name),
-    }
-}
-
+/// Describes a pipeline for the table of jobs and for the report of a
+/// process that a signal killed.
 fn describe_pipeline(pipeline: &Pipeline) -> String {
-    pipeline
-        .commands
-        .iter()
-        .map(describe_command)
-        .collect::<Vec<_>>()
-        .join(" | ")
+    crate::format::pipeline_text(pipeline)
 }
 
 fn describe_and_or(list: &AndOr) -> String {

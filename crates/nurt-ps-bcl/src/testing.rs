@@ -6,7 +6,7 @@
 // Responsibility:   A stand-in for the runtime services used by the tests of the emulated types.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A minimal [`CallContext`] for tests.
@@ -265,7 +265,7 @@ impl TestContext {
                     Ok(Value::Char(s.encode_utf16().next().unwrap_or(0)))
                 }
                 other => match self.number(other) {
-                    Some(n) => Ok(Value::Char(n as u16)),
+                    Some(n) => Ok(Value::Char(num_traits::AsPrimitive::<u16>::as_(n))),
                     None => Err(bad(value, name)),
                 },
             },
@@ -278,16 +278,16 @@ impl TestContext {
                     },
                     other => self.number(other).ok_or_else(|| bad(value, name))?,
                 };
-                let r = n.round_ties_even() as i64;
+                let r = num_traits::AsPrimitive::<i64>::as_(n.round_ties_even());
                 Ok(match name {
-                    "System.Int32" => Value::Int32(r as i32),
+                    "System.Int32" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(r)),
                     "System.Int64" => Value::Int64(r),
-                    "System.Int16" => Value::Int16(r as i16),
-                    "System.Byte" => Value::Byte(r as u8),
-                    "System.UInt32" => Value::UInt32(r as u32),
-                    "System.UInt64" => Value::UInt64(r as u64),
-                    "System.UInt16" => Value::UInt16(r as u16),
-                    _ => Value::SByte(r as i8),
+                    "System.Int16" => Value::Int16(num_traits::AsPrimitive::<i16>::as_(r)),
+                    "System.Byte" => Value::Byte(num_traits::AsPrimitive::<u8>::as_(r)),
+                    "System.UInt32" => Value::UInt32(num_traits::AsPrimitive::<u32>::as_(r)),
+                    "System.UInt64" => Value::UInt64(num_traits::AsPrimitive::<u64>::as_(r)),
+                    "System.UInt16" => Value::UInt16(num_traits::AsPrimitive::<u16>::as_(r)),
+                    _ => Value::SByte(num_traits::AsPrimitive::<i8>::as_(r)),
                 })
             }
             "System.Double" | "System.Single" => {
@@ -298,7 +298,7 @@ impl TestContext {
                 Ok(if name == "System.Double" {
                     Value::Double(n)
                 } else {
-                    Value::Single(n as f32)
+                    Value::Single(num_traits::AsPrimitive::<f32>::as_(n))
                 })
             }
             "System.Decimal" => {
@@ -330,7 +330,7 @@ impl CallContext for TestContext {
                     .iter()
                     .find(|(n, _)| fold_case(n) == fold_case(text))
                     .map(|(_, v)| *v),
-                other => self.number(other).map(|n| n as i128),
+                other => self.number(other).map(num_traits::AsPrimitive::<i128>::as_),
             };
             return match found {
                 Some(v) => Ok(Value::Enum(EnumValue {
@@ -456,7 +456,7 @@ impl CallContext for TestContext {
             return left.is_null() && right.is_null();
         }
         if let (Some(a), Some(b)) = (self.number(left), self.number(right)) {
-            return a == b;
+            return a.partial_cmp(&b) == Some(std::cmp::Ordering::Equal);
         }
         match (left, right) {
             (Value::String(a), Value::String(b)) => {

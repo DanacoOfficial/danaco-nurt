@@ -6,7 +6,7 @@
 # Responsibility:   Script test_types.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Agreement of ``nurt.types`` with the JSON schemas and the golden files of ``spec``."""
@@ -22,7 +22,7 @@ import unittest
 from pathlib import Path
 from typing import Any, List
 
-import support
+import binding_support as support
 
 from nurt import __version__, types
 

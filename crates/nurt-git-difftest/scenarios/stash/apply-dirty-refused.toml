@@ -22,4 +22,3 @@ expect_exit = 1
 command = "git.stash"
 params = { action = "apply" }
 expect = "error:E_GIT_DIRTY"
-

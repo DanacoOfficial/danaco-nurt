@@ -6,7 +6,7 @@
 // Responsibility:   The commands net.tcp and net.udp: one exchange of bytes over a TCP connection or a UDP datagram, as a client or as a server.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `net.tcp` and `net.udp`.
@@ -391,7 +391,7 @@ fn write_all(
             Ok(0) => break,
             Ok(count) => {
                 exchange.sent += count;
-                rest = &rest[count..];
+                rest = rest.get(count..).unwrap_or_default();
             }
             Err(error) if is_wait(&error) => {
                 if Instant::now() >= deadline {
@@ -433,10 +433,15 @@ fn read_stream(
             .set_read_timeout(Some(slice(deadline)))
             .map_err(|error| network_error("read from the connection", &error))?;
         let room = (spec.max_bytes - exchange.data.len()).min(buffer.len());
-        match stream.read(&mut buffer[..room]) {
+        let Some(window) = buffer.get_mut(..room) else {
+            return Ok(());
+        };
+        match stream.read(window) {
             Ok(0) => return Ok(()),
             Ok(count) => {
-                exchange.data.extend_from_slice(&buffer[..count]);
+                exchange
+                    .data
+                    .extend_from_slice(buffer.get(..count).unwrap_or_default());
                 if spec.receive == Receive::Line
                     && let Some(end) = exchange.data.iter().position(|byte| *byte == b'\n')
                 {
@@ -538,7 +543,9 @@ fn receive_datagram(
             Ok((count, from)) => {
                 let kept = count.min(spec.max_bytes);
                 exchange.truncated = kept < count;
-                exchange.data.extend_from_slice(&buffer[..kept]);
+                exchange
+                    .data
+                    .extend_from_slice(buffer.get(..kept).unwrap_or_default());
                 if spec.listen {
                     exchange.peer = Some(from);
                 }
@@ -784,7 +791,7 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         let server = thread::spawn(move || {
             let (mut stream, _) = listener.accept().unwrap();
-            let _ = stream.write_all(&[b'x'; 10_000]);
+            stream.write_all(&[b'x'; 10_000]).ok();
         });
         let context = nurt_testkit::ctx::TestContext::new();
         let ctx = context.ctx();

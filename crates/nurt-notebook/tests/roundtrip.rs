@@ -6,13 +6,14 @@
 // Responsibility:   Byte-exact output of unchanged and changed notebooks.
 // Dependencies:     nurt_contracts, proptest, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Byte-exact output of unchanged and changed notebooks.
 
 // Fixtures are built with `unwrap`; invalid fixture data fails the test.
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     reason = "fixtures in tests fail the test on invalid data"
 )]
@@ -245,7 +246,7 @@ proptest! {
         let mut parsed = Notebook::parse(render(&value, indent).as_bytes()).unwrap();
         let index = target.index(parsed.len());
         parsed.replace(&Replace {
-            target: Some(CellRef::Index(index as i64)),
+            target: Some(CellRef::Index(num_traits::AsPrimitive::<i64>::as_(index))),
             source: Some(new_text.clone()),
             ..Replace::default()
         }).unwrap();

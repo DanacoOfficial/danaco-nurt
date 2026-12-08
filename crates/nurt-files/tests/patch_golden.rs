@@ -6,13 +6,14 @@
 // Responsibility:   Examples of `docs/commands/patch.md`, run on the virtual file system with the recording journal, and the validation of patched text.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of `docs/commands/patch.md`, run on the virtual file system
 //! with the recording journal, and the validation of patched text.
 
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
@@ -412,22 +413,11 @@ fn a_new_syntax_error_rolls_the_whole_patch_back() {
             language("/srv/app/package.json")
         )]
     );
-    assert_eq!(
-        declared(&test),
-        [
-            TargetPath::Fs(abs("/srv/app/README.md")),
-            TargetPath::Fs(abs("/srv/app/package.json")),
-        ]
-    );
-    assert_eq!(applied_ok(&test), 2);
+    // Every file of the patch is checked before the first change: nothing is
+    // declared or written.
+    assert!(declared(&test).is_empty());
+    assert_eq!(applied_ok(&test), 0);
     let calls = test.journal().calls();
-    assert!(calls.iter().any(|call| matches!(
-        call,
-        JournalCall::Rollback {
-            reason: Some(RollbackReason::ValidateFailed),
-            ..
-        }
-    )));
     assert!(
         !calls
             .iter()

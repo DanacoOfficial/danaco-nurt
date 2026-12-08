@@ -1,0 +1,9 @@
+case.sh: line 1: 1/0: division by 0 (error token is "0")
+case.sh: line 3: 5%0: division by 0 (error token is "0")
+case.sh: line 5: 1 +: arithmetic syntax error: operand expected (error token is "+")
+case.sh: line 7: 1 2: arithmetic syntax error in expression (error token is "2")
+case.sh: line 9: a b: arithmetic syntax error in expression (error token is "b")
+case.sh: line 11: 3 = 4 : attempted assignment to non-variable (error token is "= 4 ")
+case.sh: line 13: 2#12: value too great for base (error token is "2#12")
+case.sh: line 17: 1 ? 2: `:' expected for conditional expression (error token is "2")
+case.sh: line 19: unexpected EOF while looking for matching `)'

@@ -6,7 +6,7 @@
 // Responsibility:   Registry of the Windows host.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registry of the Windows host.
@@ -195,7 +195,7 @@ fn utf16_text(bytes: &[u8]) -> String {
         .iter()
         .position(|unit| *unit == 0)
         .unwrap_or(units.len());
-    String::from_utf16_lossy(&units[..end])
+    String::from_utf16_lossy(units.get(..end).unwrap_or_default())
 }
 
 /// Value of the registry type `kind` stored in `bytes`.
@@ -261,7 +261,9 @@ impl RegistryReader for SystemRegistry {
             match status {
                 ERROR_SUCCESS => {
                     let end = (length as usize).min(buffer.len());
-                    names.push(String::from_utf16_lossy(&buffer[..end]));
+                    names.push(String::from_utf16_lossy(
+                        buffer.get(..end).unwrap_or_default(),
+                    ));
                 }
                 ERROR_NO_MORE_ITEMS => break,
                 other => return Err(failure(hive, key, other)),
@@ -309,8 +311,8 @@ impl RegistryReader for SystemRegistry {
                     let name_end = (name_length as usize).min(name.len());
                     let data_end = (data_length as usize).min(data.len());
                     values.insert(
-                        String::from_utf16_lossy(&name[..name_end]),
-                        decode(kind, &data[..data_end]),
+                        String::from_utf16_lossy(name.get(..name_end).unwrap_or_default()),
+                        decode(kind, data.get(..data_end).unwrap_or_default()),
                     );
                     index += 1;
                     attempts = 0;

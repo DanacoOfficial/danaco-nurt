@@ -7,7 +7,7 @@
 # Responsibility:   Functional scenarios of the release check.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #
@@ -129,20 +129,22 @@ scn_T01() {
   for i in 1 2 3; do
     h "$PWD/home-a" "write \"$a/fa.txt\" text: \"a$i\" mode: overwrite"
     [ "$RC" -eq 0 ] || fail "write $i from the first HOME ended with $RC"
-    case "$OUT" in *journal_error*) fail "write $i from the first HOME: journal_error" ;; esac
+    case "$OUT" in *trash_error*) fail "write $i from the first HOME: trash_error" ;; esac
     numbers="$numbers $(op_number)"
   done
   h "$PWD/home-b" "write \"$b/fb.txt\" text: \"b1\" mode: overwrite"
   [ "$RC" -eq 0 ] || fail "write from a new HOME ended with $RC"
-  case "$OUT" in *journal_error*) fail "write from a new HOME: journal_error" ;; esac
+  case "$OUT" in *trash_error*) fail "write from a new HOME: trash_error" ;; esac
   number="$(op_number)"
   case " $numbers " in
     *" $number "*) fail "operation number $number of the new HOME was already used by the first HOME" ;;
   esac
   h "$PWD/home-b" undo
   [ "$RC" -eq 0 ] || fail "undo from the new HOME ended with $RC"
-  [ "$(cat "$b/fb.txt")" = "one" ] || fail "undo from the new HOME did not restore its file"
-  [ "$(cat "$a/fa.txt")" = "a3" ] || fail "undo from the new HOME changed the file of the first HOME"
+  substitution_1=$(cat "$b/fb.txt")
+  [ "${substitution_1}" = "one" ] || fail "undo from the new HOME did not restore its file"
+  substitution_2=$(cat "$a/fa.txt")
+  [ "${substitution_2}" = "a3" ] || fail "undo from the new HOME changed the file of the first HOME"
   ok "numbers$numbers $number are distinct; undo reverted only the own operation"
 }
 
@@ -151,12 +153,14 @@ scn_T02() {
   touch -d '2001-01-01 00:00:00' "$PWD/o.txt"
   n "write \"$PWD/o.txt\" text: \"new\" mode: overwrite"
   [ "$RC" -eq 0 ] || fail "write overwrite ended with $RC"
-  over "$(mtime "$PWD/o.txt")" 1700000000 || fail "write overwrite kept the old modification time"
+  substitution_3=$(mtime "$PWD/o.txt")
+  over "${substitution_3}" 1700000000 || fail "write overwrite kept the old modification time"
   printf 'foo\n' > "$PWD/r.txt"
   touch -d '2001-01-01 00:00:00' "$PWD/r.txt"
   n "replace \"foo\" \"bar\" in: [\"$PWD/r.txt\"]"
   [ "$RC" -eq 0 ] || fail "replace ended with $RC"
-  over "$(mtime "$PWD/r.txt")" 1700000000 || fail "replace kept the old modification time"
+  substitution_4=$(mtime "$PWD/r.txt")
+  over "${substitution_4}" 1700000000 || fail "replace kept the old modification time"
   ok "write overwrite and replace set the modification time to the time of the write"
 }
 
@@ -165,15 +169,19 @@ scn_T03() {
   mkdir -p "$PWD/d1/sub" "$PWD/dest"
   printf 'y\n' > "$PWD/d1/sub/y.txt"
   n "move \"$PWD/f.txt\" to: \"$PWD/g.txt\""
-  [ "$RC" -eq 0 ] && [ -f "$PWD/g.txt" ] || fail "move of a file ended with $RC: $(printf '%s' "$OUT" | head -1)"
+  substitution_5=$(printf '%s' "$OUT" | head -1)
+  [ "$RC" -eq 0 ] && [ -f "$PWD/g.txt" ] || fail "move of a file ended with $RC: ${substitution_5}"
   n undo
-  [ "$RC" -eq 0 ] && [ -f "$PWD/f.txt" ] || fail "undo of the move of a file ended with $RC: $(printf '%s' "$OUT" | head -1)"
+  substitution_6=$(printf '%s' "$OUT" | head -1)
+  [ "$RC" -eq 0 ] && [ -f "$PWD/f.txt" ] || fail "undo of the move of a file ended with $RC: ${substitution_6}"
   n "move \"$PWD/d1\" to: \"$PWD/d2\""
-  [ "$RC" -eq 0 ] && [ -f "$PWD/d2/sub/y.txt" ] || fail "move of a directory ended with $RC: $(printf '%s' "$OUT" | head -1)"
+  substitution_7=$(printf '%s' "$OUT" | head -1)
+  [ "$RC" -eq 0 ] && [ -f "$PWD/d2/sub/y.txt" ] || fail "move of a directory ended with $RC: ${substitution_7}"
   n undo
   [ "$RC" -eq 0 ] && [ -f "$PWD/d1/sub/y.txt" ] || fail "undo of the move of a directory ended with $RC"
   n "move \"$PWD/f.txt\" into: \"$PWD/dest\""
-  [ "$RC" -eq 0 ] && [ -f "$PWD/dest/f.txt" ] || fail "move into a directory ended with $RC: $(printf '%s' "$OUT" | head -1)"
+  substitution_8=$(printf '%s' "$OUT" | head -1)
+  [ "$RC" -eq 0 ] && [ -f "$PWD/dest/f.txt" ] || fail "move into a directory ended with $RC: ${substitution_8}"
   n undo
   [ "$RC" -eq 0 ] && [ -f "$PWD/f.txt" ] || fail "undo of the move into a directory ended with $RC"
   ok "move of a file, of a directory and into a directory, and their undo, end with 0"
@@ -205,8 +213,11 @@ scn_T06() {
   n undo
   [ "$RC" -eq 0 ] || fail "undo of remove ended with $RC"
   [ -f "$PWD/s.txt" ] || fail "undo did not restore the file"
-  [ "$(mode_of "$PWD/s.txt")" = "600" ] || fail "restored mode is $(mode_of "$PWD/s.txt"), expected 600"
-  [ "$(mtime "$PWD/s.txt")" = "$before" ] || fail "restored modification time differs"
+  substitution_9=$(mode_of "$PWD/s.txt")
+  substitution_10=$(mode_of "$PWD/s.txt")
+  [ "${substitution_9}" = "600" ] || fail "restored mode is ${substitution_10}, expected 600"
+  substitution_11=$(mtime "$PWD/s.txt")
+  [ "${substitution_11}" = "$before" ] || fail "restored modification time differs"
   if [ "$xattr" = yes ]; then
     python3 -I -c 'import os, sys; sys.exit(0 if os.getxattr(sys.argv[1], "user.nurt-scenario") == b"v" else 1)' "$PWD/s.txt" 2> /dev/null \
       || fail "restored file lost its extended attribute"
@@ -219,19 +230,22 @@ scn_T07() {
   n "remve \"$PWD/k.txt\""
   [ -f "$PWD/k.txt" ] || fail "a misspelled destructive command was executed without confirmation"
   [ "$RC" -ne 0 ] || fail "a misspelled destructive command ended with 0 although nothing ran"
-  ok "remve was not executed (exit $RC: $(printf '%s' "$OUT" | head -1 | cut -c1-80))"
+  substitution_12=$(printf '%s' "$OUT" | head -1 | cut -c1-80)
+  ok "remve was not executed (exit $RC: ${substitution_12})"
 }
 
 scn_T08() {
   printf '#!/bin/bash\n# first line\n# second line\n# third line\necho "hello"\ncp "%s/a.txt" "%s/b.txt"\n' "$PWD" "$PWD" > "$PWD/in.sh"
   n migrate "$PWD/in.sh"
-  [ "$RC" -eq 0 ] || fail "migrate ended with $RC: $(printf '%s' "$OUT" | grep -v '^#' | head -1 | cut -c1-100)"
+  substitution_13=$(printf '%s' "$OUT" | grep -v '^#' | head -1 | cut -c1-100)
+  [ "$RC" -eq 0 ] || fail "migrate ended with $RC: ${substitution_13}"
   case "$OUT" in *[Cc]opyright*) fail "the result carries a copyright header" ;; esac
   # The translated script is the text before the report that follows it.
   printf '%s\n' "$OUT" | sed '/^script /,$d' > "$PWD/out.nurt"
   n check "$PWD/out.nurt"
   case "$OUT" in *E_SYNTAX*) fail "the migrated script has a syntax error: $(printf '%s' "$OUT" | head -1 | cut -c1-100)" ;; esac
-  [ "$RC" -eq 0 ] || fail "check of the migrated script ended with $RC: $(printf '%s' "$OUT" | head -1 | cut -c1-100)"
+  substitution_14=$(printf '%s' "$OUT" | head -1 | cut -c1-100)
+  [ "$RC" -eq 0 ] || fail "check of the migrated script ended with $RC: ${substitution_14}"
   ok "the migrated script has no syntax error and no copyright header"
 }
 
@@ -239,7 +253,8 @@ scn_T09() {
   mkdir -p "$PWD/s"
   printf 'a 123 b\n' > "$PWD/s/x.txt"
   n "search \"\\d+\" \"$PWD/s\""
-  [ "$RC" -eq 0 ] || fail "search with \\d in a text ended with $RC: $(printf '%s' "$OUT" | head -1 | cut -c1-100)"
+  substitution_15=$(printf '%s' "$OUT" | head -1 | cut -c1-100)
+  [ "$RC" -eq 0 ] || fail "search with \\d in a text ended with $RC: ${substitution_15}"
   case "$OUT" in *"matched 1"*) ;; *) fail "search with \\d found no match" ;; esac
   ok "regular expression escapes are accepted (the Windows path part of T09 needs Windows)"
 }
@@ -264,15 +279,18 @@ scn_T12() {
   start="$(now)"
   n "search \"foo\" \"$d\" |> replace \"bar\""
   took="$(seconds_since "$start")"
-  [ "$RC" -eq 0 ] || fail "replace over $FILES files ended with $RC: $(printf '%s' "$OUT" | head -1 | cut -c1-100)"
-  [ "$(grep -l bar "$d"/f1.txt "$d/f$FILES.txt" | wc -l)" -eq 2 ] || fail "replace did not change the files"
+  substitution_16=$(printf '%s' "$OUT" | head -1 | cut -c1-100)
+  [ "$RC" -eq 0 ] || fail "replace over $FILES files ended with $RC: ${substitution_16}"
+  substitution_17=$(grep -l bar "$d"/f1.txt "$d/f$FILES.txt" | wc -l)
+  [ "${substitution_17}" -eq 2 ] || fail "replace did not change the files"
   over "$took" "$LIMIT" && fail "replace over $FILES files took ${took}s, limit ${LIMIT}s"
   start="$(now)"
   n undo
   undo_took="$(seconds_since "$start")"
   [ "$RC" -eq 0 ] || fail "undo over $FILES files ended with $RC"
   over "$undo_took" "$LIMIT" && fail "undo over $FILES files took ${undo_took}s, limit ${LIMIT}s"
-  [ "$(cat "$d/f1.txt")" = "foo 123456789" ] || fail "undo did not restore the files"
+  substitution_18=$(cat "$d/f1.txt")
+  [ "${substitution_18}" = "foo 123456789" ] || fail "undo did not restore the files"
   ok "replace ${took}s and undo ${undo_took}s over $FILES files (limit ${LIMIT}s)"
 }
 
@@ -289,7 +307,8 @@ scn_T13() {
 scn_T14() {
   mkdir -p "$PWD/gone"
   n "rm -rf $PWD/gone"
-  [ "$RC" -eq 0 ] && [ ! -e "$PWD/gone" ] || fail "rm -rf was not translated and executed: $(printf '%s' "$OUT" | head -1 | cut -c1-100)"
+  substitution_19=$(printf '%s' "$OUT" | head -1 | cut -c1-100)
+  [ "$RC" -eq 0 ] && [ ! -e "$PWD/gone" ] || fail "rm -rf was not translated and executed: ${substitution_19}"
   n "curl -s https://nurt-scenario.invalid/"
   case "$OUT" in *E_UNKNOWN_PARAM*) fail "curl -s was not translated: E_UNKNOWN_PARAM" ;; esac
   case "$OUT" in *http.request*) ;; *) fail "curl -s was not translated to http.request" ;; esac
@@ -313,7 +332,8 @@ scn_T16() {
   [ "$RC" -eq 0 ] || fail "find in a directory with a non-UTF-8 name ended with $RC"
   case "$OUT" in *raw_name*) ;; *) fail "the record of the entry has no raw_name" ;; esac
   n --json "find \"$PWD/raw\" |> remove"
-  [ "$RC" -eq 0 ] || fail "remove of the file ended with $RC: $(printf '%s' "$OUT" | head -1 | cut -c1-100)"
+  substitution_20=$(printf '%s' "$OUT" | head -1 | cut -c1-100)
+  [ "$RC" -eq 0 ] || fail "remove of the file ended with $RC: ${substitution_20}"
   case "$OUT" in *'"raw'*) ;; *) fail "the paths of the changes in the report have no raw form" ;; esac
   ok "records and change paths carry the raw form of a non-UTF-8 name"
 }
@@ -348,8 +368,8 @@ scn_T17() {
 scn_T18() {
   n doctor
   [ "$RC" -eq 0 ] || fail "doctor ended with $RC"
-  printf '%s\n' "$OUT" | grep -Eq 'features +ok +.*mcp.*lsp.*migrate.*service.*journal' \
-    || fail "the features row does not list mcp, lsp, migrate, service and journal"
+  printf '%s\n' "$OUT" | grep -Eq 'features +ok +.*mcp.*lsp.*migrate.*service.*trash' \
+    || fail "the features row does not list mcp, lsp, migrate, service and trash"
   ok "doctor lists the linked components"
 }
 
@@ -381,7 +401,8 @@ scn_T20() {
   n --approve "write \"$target\" text: \"a=1\\n\" mode: overwrite privilege: elevated"
   [ "$RC" -eq 0 ] || fail "elevated write ended with $RC"
   [ -f "$target" ] || fail "elevated write did not create the file"
-  [ "$(stat -c %U "$target")" = "root" ] || fail "the file is not owned by root"
+  substitution_21=$(stat -c %U "$target")
+  [ "${substitution_21}" = "root" ] || fail "the file is not owned by root"
   case "$OUT" in *elevated*sudo* | *sudo*elevated*) ;; *) fail "the report does not state the elevation and the backend" ;; esac
   number="$(op_number)"
   [ -n "$number" ] || fail "the report has no operation number"
@@ -435,7 +456,8 @@ PY
 )"
   RC=$?
   printf '%s\nrc=%s\n' "$OUT" "$RC" >> "$LOG"
-  [ "$RC" -eq 0 ] || fail "$(printf '%s\n' "$OUT" | grep '^RESULT' | head -1 | cut -c1-140)"
+  substitution_22=$(printf '%s\n' "$OUT" | grep '^RESULT' | head -1 | cut -c1-140)
+  [ "$RC" -eq 0 ] || fail "${substitution_22}"
   ok "read \"c.toml\" with options.base binds against the base"
 }
 

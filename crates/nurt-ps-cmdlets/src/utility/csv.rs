@@ -6,7 +6,7 @@
 // Responsibility:   ConvertTo-Csv, ConvertFrom-Csv, Export-Csv and Import-Csv.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `ConvertTo-Csv`, `ConvertFrom-Csv`, `Export-Csv` and `Import-Csv`.
@@ -32,6 +32,12 @@ const MODULE: &str = "Microsoft.PowerShell.Utility";
 
 /// Registers the cmdlets of the module.
 pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
+    register_delimiter(registry, platform);
+    register_convertfrom_csv(registry, platform);
+}
+
+/// Performs the step of `register` that covers `Delimiter`.
+fn register_delimiter(registry: &mut CommandRegistry, platform: Platform) {
     let writer_params = |with_path: bool| {
         let mut list = vec![
             input_object(),
@@ -74,7 +80,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed(Vec::<Value>::new(), collect_input, export_csv_done)
     });
+}
 
+/// Performs the step of `register` that covers `ConvertFrom-Csv`.
+fn register_convertfrom_csv(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new("ConvertFrom-Csv", MODULE, "Converts object properties in character-separated value (CSV) format into CSV versions of the original objects.")
         .params(vec![
             p("InputObject", "string[]").mandatory().from_pipeline(),
@@ -204,7 +213,9 @@ fn csv_lines(
         let mut fields: Vec<String> = Vec::new();
         for column in &columns {
             let value = if scalar_item {
-                Value::Int32(cx.to_text(item).encode_utf16().count() as i32)
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    cx.to_text(item).encode_utf16().count(),
+                ))
             } else {
                 get_member(cx, item, column)?.unwrap_or(Value::Null)
             };
@@ -331,7 +342,7 @@ pub(crate) fn csv_objects(text: &str, delimiter: char, header: Option<Vec<String
     {
         records.remove(0);
     }
-    records.retain(|record| !(record.len() == 1 && record[0].is_empty()));
+    records.retain(|record| !matches!(record.as_slice(), [only] if only.is_empty()));
     let names: Vec<String> = match header {
         Some(names) => names,
         None => {

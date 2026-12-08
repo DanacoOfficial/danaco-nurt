@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Job supervisor protocol. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Job supervisor protocol
@@ -15,7 +15,7 @@ A run that continues in the background after the command line exits is
 supervised by a process that outlives the command line. The command line and
 the supervisor exchange files in the state directory; there is no socket and no
 other channel. The Rust implementation is in `crates/nurt-proc/src/jobs`.
-The protocol version is `1` (`PROTOCOL` in `jobs/table.rs`); every message file
+The protocol version is `1` (`PROTOCOL` in `crates/nurt-proc/src/jobs/table.rs`); every message file
 carries it in the field `protocol`, and a file of another version is dropped.
 
 ## 1. Files of `<state>/jobs`
@@ -48,7 +48,7 @@ reader never sees a partial file and takes no lock.
 3. The supervisor takes a request by removing its file. Whoever removes the file
    owns the request: a client that removes it first has withdrawn the request and
    the supervisor does not run it.
-4. The supervisor runs the preparation of the run (journal transaction, change
+4. The supervisor runs the preparation of the run (trash transaction, change
    detection, spool), starts the program, records the process in the job file and
    writes `inbox/<name>.reply.json`: `started` with the job identifier, or
    `failed` with the error. The client waits up to 30 s for the reply, removes
@@ -62,7 +62,7 @@ delivered in three ways, according to how far the run has advanced:
 | Moment | How the cancellation reaches the run |
 |---|---|
 | The supervisor has not taken the request | the client removes the request file; the call ends with `E_CANCELLED` and nothing was started |
-| The supervisor took the request and the program has not started | the client writes `inbox/<name>.cancel.json` (`{"protocol": 1}`); the supervisor gives each run a cancellation token of its own and cancels it when the file appears; the preparation ends at its next check, the supervisor checks the token again immediately before it starts the program, and the request is answered with `failed` (`E_CANCELLED`); the journal entry is rolled back with the reason `cancelled` and no job is recorded |
+| The supervisor took the request and the program has not started | the client writes `inbox/<name>.cancel.json` (`{"protocol": 1}`); the supervisor gives each run a cancellation token of its own and cancels it when the file appears; the preparation ends at its next check, the supervisor checks the token again immediately before it starts the program, and the request is answered with `failed` (`E_CANCELLED`); the trash entry is rolled back with the reason `cancelled` and no job is recorded |
 | The program has started | the client writes the control request `cancel` into `<id>.control/`; the supervisor checks the cancellation again right after it recorded the process and, when it is set, ends the whole process tree at once |
 
 The process tree is ended as a group: `kill(-pgid)` on Unix systems, the job

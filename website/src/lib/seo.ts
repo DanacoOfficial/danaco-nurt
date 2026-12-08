@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.lib.seo
+// Module:           website/src/lib/seo.ts
 // Responsibility:   The title and the description of a page as search engines show them: a title of at most 60 characters that drops its middle parts when it is longer, a description between 70 and 160 characters made of whole sentences and never cut with an ellipsis, and the description of a command page built from the summary of the command.
 // Dependencies:     none.
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 /** Lengths that search engines show without cutting the text. */
 export const seoLimits = { titleMax: 60, descriptionMin: 70, descriptionMax: 160 } as const;
@@ -61,3 +64,7 @@ export function commandDescription(name: string, description: string, template: 
   const withoutTail = full.slice(0, full.indexOf(summary) + summary.length);
   return withoutTail.length <= seoLimits.descriptionMax ? withoutTail : fitDescription(summary);
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

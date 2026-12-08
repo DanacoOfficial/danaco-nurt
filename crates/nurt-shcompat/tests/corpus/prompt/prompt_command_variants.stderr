@@ -1,0 +1,11 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ PROMPT_COMMAND='echo pc'
+bash-5.3$ true
+bash-5.3$ PROMPT_COMMAND=('echo one' 'echo two')
+bash-5.3$ true
+bash-5.3$ PROMPT_COMMAND=()
+bash-5.3$ true
+bash-5.3$ unset PROMPT_COMMAND
+bash-5.3$ true
+bash-5.3$ exit

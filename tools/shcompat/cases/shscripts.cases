@@ -1,0 +1,317 @@
+=== sh_param_expansion_forms dialect=sh
+v=hello.world.txt
+echo "${v%.*} ${v%%.*} ${v#*.} ${v##*.} ${#v}"
+unset u; echo "${u-d} ${u:-d} ${u+a} ${u:+a} ${u=assigned} $u"
+e=; echo "${e-d} ${e:-d} ${e+a} ${e:+a}"
+=== sh_positional_and_shift dialect=sh
+set -- a b c d
+echo $# "$1" "$4" "${#1}"
+shift 2; echo "$@"
+set -- ; echo $#
+f() { echo "$#:$*"; shift; echo "$#:$*"; }
+f x y z
+=== sh_ifs_and_word_splitting dialect=sh
+IFS=:; set -- a:b::c; echo $#
+IFS=" 	
+"; x="  a   b  "; set -- $x; echo $#
+IFS=,; set -- "a,b" c; echo "$*"; echo "$@"
+unset IFS; set -- 1 2 3; echo "$*"
+=== sh_quoting_rules dialect=sh
+a='single $x'; b="double \$x \"q\" \\ \`"; c=back\ slash
+echo "$a|$b|$c"
+echo 'it'\''s'
+echo "a"'b'c
+x="a  b"; echo $x; echo "$x"
+echo "tab	in"
+=== sh_arithmetic dialect=sh
+echo $((1+2*3)) $((10/3)) $((10%3)) $((-5/2)) $((1<<4)) $((7&3)) $((7|8)) $((7^2))
+echo $((2>1)) $((2<1)) $((1&&0)) $((1||0)) $((!0)) $((~0))
+x=5; echo $((x+1)) $((x*x)) $(( x > 3 ? 1 : 2 ))
+y=3; : $((y+=2)); echo $y
+echo $((0x10)) $((010)) $((1 + (2 * 3)))
+=== sh_if_elif_else dialect=sh
+for n in 1 2 3; do
+  if [ $n -eq 1 ]; then echo one
+  elif [ $n -eq 2 ]; then echo two
+  else echo other
+  fi
+done
+if true && false || true; then echo chain; fi
+if ! false; then echo neg; fi
+=== sh_while_until_for dialect=sh
+i=0; while [ $i -lt 3 ]; do echo w$i; i=$((i+1)); done
+until [ $i -eq 0 ]; do i=$((i-1)); echo u$i; done
+for x in a b c; do echo $x; done
+for x; do echo "arg $x"; done
+set -- p q; for x; do echo "arg $x"; done
+for i in 1 2 3; do [ $i = 2 ] && continue; echo $i; done
+=== sh_case_patterns dialect=sh
+for w in abc a1 "" Z; do
+  case $w in
+    a*c) echo "$w ac";;
+    [a-z][0-9]) echo "$w letter-digit";;
+    "") echo empty;;
+    *) echo "$w other";;
+  esac
+done
+case x in x|y) echo xy;; esac
+case "a b" in "a b") echo spaced;; esac
+=== sh_functions_and_return dialect=sh
+f() { echo "f:$1"; return 3; }
+f arg; echo "rc=$?"
+g() { f "$1"; echo "after"; }
+g z
+h() { return; }; h; echo $?
+fact() { if [ $1 -le 1 ]; then echo 1; else echo $(( $1 * $(fact $(( $1 - 1 ))) )); fi; }
+fact 5
+=== sh_function_scope_global dialect=sh
+x=outer
+f() { x=inner; y=new; }
+f; echo "$x $y"
+g() { for i in 1 2; do :; done; }
+g; echo "i=$i"
+=== sh_command_substitution dialect=sh
+echo "$(echo a; echo b)"
+echo `echo back`
+x=$(printf 'a\n\n'); echo "[$x]"
+echo "$(echo "nested $(echo deep)")"
+y=$(exit 3); echo $?
+echo $(( $(echo 4) + 1 ))
+=== sh_here_documents dialect=sh
+x=val
+cat <<EOF
+plain $x $((1+1)) $(echo sub)
+EOF
+cat <<'EOF'
+literal $x $(echo no)
+EOF
+cat <<-EOF
+	tab stripped $x
+	EOF
+cat <<EOF | tr a-z A-Z
+piped $x
+EOF
+=== sh_redirections dialect=sh
+echo one > f; echo two >> f; cat f
+cat < f | wc -l
+echo err >&2 2>/dev/null
+{ echo a; echo b; } > g; wc -l < g
+exec 3>h; echo viafd >&3; exec 3>&-; cat h
+echo x > /dev/null; echo $?
+cat nonexistent_zz 2>/dev/null; echo $?
+=== sh_pipelines_status dialect=sh
+true | false; echo $?
+false | true; echo $?
+echo x | cat | cat
+! true | false; echo $?
+(exit 4) | true; echo $?
+=== sh_subshell_and_group dialect=sh
+x=1; (x=2; echo in$x); echo out$x
+{ x=3; }; echo grp$x
+(cd /; pwd); pwd | grep -c '^/'
+( exit 2 ); echo $?
+=== sh_errexit_rules dialect=sh
+set -e
+false || echo handled
+if false; then :; fi
+! false
+true && false || echo ok
+echo before
+false
+echo after
+=== sh_errexit_subshell_and_func dialect=sh
+set -e
+f() { false; echo not_here; }
+(f) || echo f_failed
+echo next
+f
+echo not_reached
+=== sh_nounset dialect=sh
+set -u
+echo "${x-default}"
+echo "$#"
+unset v
+echo "$v"
+echo after
+=== sh_noglob_and_glob dialect=sh
+touch a1 a2 b1
+echo a*
+echo [ab]1
+echo ?1
+set -f; echo a*; set +f
+echo "a*"
+echo nomatch*
+=== sh_eval_and_dot dialect=sh
+eval 'x=1; y=$x'; echo $y
+cmd='echo "a  b"'; eval $cmd; eval "$cmd"
+printf 'v=sourced\n' > s.sh; . ./s.sh; echo $v
+echo 'return 5' > r.sh; . ./r.sh; echo "rc=$?"
+=== sh_trap_basics dialect=sh
+trap 'echo bye' EXIT
+trap 'echo int' INT
+kill -INT $$
+echo after
+trap - INT
+trap
+=== sh_trap_exit_status dialect=sh
+trap 'echo "exit trap $?"' EXIT
+( exit 9 )
+echo body
+exit 3
+=== sh_getopts dialect=sh
+set -- -a -b val -c rest1 rest2
+while getopts "ab:c" o; do echo "o=$o arg=$OPTARG"; done
+shift $((OPTIND - 1)); echo "$@"
+OPTIND=1; set -- -x
+while getopts "a" o; do echo "o=$o"; done 2>/dev/null
+=== sh_read_builtin dialect=sh
+printf 'a b c\n' | { read x y; echo "$x|$y"; }
+printf 'one\ntwo\n' | while read l; do echo "[$l]"; done
+printf 'a\\\nb\n' | { read l; echo "$l"; }
+printf 'a\\\nb\n' | { read -r l; echo "$l"; }
+echo "  trim  " | { read l; echo "[$l]"; }
+=== sh_printf_formats dialect=sh
+printf '%s %d %5.2f|%-4s|%04d\n' str 42 3.14159 ab 7
+printf '%x %o %c\n' 255 8 xyz
+printf '%s\n' a b c
+printf '%b' 'a\tb\n'
+printf '%%\n'
+printf 'no newline'; echo
+=== sh_test_operators dialect=sh
+[ -z "" ] && echo z
+[ -n "a" ] && echo n
+[ a = a ] && echo eq
+[ a != b ] && echo ne
+[ 1 -lt 2 ] && [ 2 -ge 2 ] && echo cmp
+touch f; [ -f f ] && [ -e f ] && [ ! -d f ] && echo file
+[ -d . ] && echo dir
+[ -s f ] || echo empty
+[ \( 1 -eq 1 \) -a \( 2 -eq 2 \) ] && echo grouped
+[ -x /bin/sh ] && echo exec
+test 5 -gt 3 && echo test_ok
+=== sh_special_vars dialect=sh
+echo "$?" 
+false; echo "$?"
+set -- a b; echo "$#"
+echo "$$" | grep -c '^[0-9][0-9]*$'
+sh_name=$0; echo "${sh_name##*/}" | grep -c .
+: ; echo "$?"
+echo "${PPID:+set}"
+=== sh_unset_and_readonly dialect=sh
+x=1; unset x; echo "[${x-unset}]"
+readonly r=5; echo $r
+f() { :; }; unset -f f; type f >/dev/null 2>&1 || echo gone
+export E=1; env | grep -c '^E=1$'
+unset E; env | grep -c '^E=' 
+=== sh_export_and_env dialect=sh
+X=1 sh -c 'echo ${X-unset}'
+X=1; sh -c 'echo ${X-unset}'
+export X; sh -c 'echo ${X-unset}'
+env -i /usr/bin/env | wc -l
+=== sh_command_and_type dialect=sh
+command -v ls >/dev/null && echo has_ls
+command -v nonexistent_zzz >/dev/null || echo no
+f() { :; }
+command -V f
+type cd if break
+alias hi='echo x'
+type hi
+command -v hi cd f
+=== sh_exec_and_fds dialect=sh
+exec 3<<EOF
+line1
+line2
+EOF
+read a <&3; read b <&3; echo "$a $b"
+exec 3<&-
+exec 4>&1; echo via4 >&4; exec 4>&-
+=== sh_background_and_wait dialect=sh
+(sleep 0.05; echo bg) &
+echo fg
+wait
+echo done
+sleep 0.01 & p=$!
+wait $p; echo $?
+(exit 5) & wait $!; echo $?
+=== sh_tilde_and_cd dialect=sh
+HOME=/tmp
+cd ~; pwd
+cd /; cd -  >/dev/null; pwd
+echo ~ ~root | sed 's#/root#R#'
+=== sh_line_continuation_and_comments dialect=sh
+echo a \
+  b # trailing comment
+# full comment
+echo "multi
+line"
+x=1 # comment ; echo hidden
+echo $x
+=== sh_assignment_forms dialect=sh
+a=1 b=2; echo $a$b
+c=$a$b; echo $c
+d="x y"; e=$d; echo "$e"
+f=; echo "[$f]"
+A=1 B=2 env | grep -c '^[AB]='
+g=1 echo "[$g]"
+echo "[$g]"
+=== sh_complex_word_expansion dialect=sh
+f="a b"; set -- $f "$f" '$f'; echo $#
+echo "${f#a }" ${f%b}
+p=/usr/local/bin/tool.sh
+echo "${p##*/} ${p%/*} ${p%.sh}"
+x=ab; echo "${x}c" "$x"c "${x}${x}"
+echo ${undefined_zz:-"quoted default"}
+=== sh_while_read_file dialect=sh
+printf 'a 1\nb 2\nc 3\n' > data
+while read k v; do echo "$k=$v"; done < data
+sum=0; while read k v; do sum=$((sum + v)); done < data; echo $sum
+cnt=0; cat data | while read l; do cnt=$((cnt+1)); done; echo $cnt
+=== sh_func_recursion_stack dialect=sh
+countdown() { if [ $1 -gt 0 ]; then echo $1; countdown $(( $1 - 1 )); fi; }
+countdown 3
+depth() { [ $1 -eq 0 ] && return 0; depth $(($1-1)); }
+depth 50; echo $?
+=== sh_alias_noninteractive dialect=sh
+alias hi='echo hello'
+hi
+eval hi
+alias hi
+=== sh_umask_and_perm dialect=sh
+umask 022; umask
+umask 077; touch pf; ls -l pf | cut -c1-10
+chmod 755 pf; ls -l pf | cut -c1-10
+=== sh_set_options dialect=sh
+set -x 2>/dev/null; echo traced 2>/dev/null; set +x
+set -- c a b; echo "$*"
+set -f; set +f
+case $- in *f*) echo f;; *) echo nof;; esac
+set -eu; echo "$-" | grep -o '[eu]' | sort | tr -d '\n'; echo
+=== sh_kill_and_signals dialect=sh
+trap 'echo caught' TERM
+kill -TERM $$
+echo continued
+trap '' HUP; kill -HUP $$; echo ignored_hup
+=== sh_break_continue_nested dialect=sh
+for i in 1 2 3; do
+  for j in a b; do
+    [ $i -eq 2 ] && break
+    echo $i$j
+  done
+done
+for i in 1 2 3; do
+  for j in a b; do
+    [ $j = a ] && continue 2
+    echo never
+  done
+done
+echo end
+=== sh_syntax_error_status dialect=sh
+echo before
+if then
+echo after
+=== sh_dollar_at_star_quoting dialect=sh
+set -- "a b" c
+for x in $@; do echo "[$x]"; done
+for x in "$@"; do echo "[$x]"; done
+for x in "$*"; do echo "[$x]"; done
+IFS=,; echo "$*"; echo $*

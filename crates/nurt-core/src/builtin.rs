@@ -6,7 +6,7 @@
 // Responsibility:   The commands `evaluate`, `eval`, `help`, `describe` and `next`.
 // Dependencies:     nurt_contracts, nurt_help, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `evaluate`, `eval`, `help`, `describe` and `next`.
@@ -210,7 +210,9 @@ impl ReadStage for Describe {
                         fields.len() - 1
                     }
                 };
-                let seen = &mut fields[position].1;
+                let Some((_, seen)) = fields.get_mut(position) else {
+                    continue;
+                };
                 seen.records += 1;
                 if seen.example.is_none() && !matches!(value, Value::Null) {
                     seen.kind = value.type_name();

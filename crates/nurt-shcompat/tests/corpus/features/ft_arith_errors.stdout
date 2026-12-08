@@ -1,0 +1,2 @@
+case.sh: line 5: ((: 1 / 0 : division by 0 (error token is "0 ")
+rc=1

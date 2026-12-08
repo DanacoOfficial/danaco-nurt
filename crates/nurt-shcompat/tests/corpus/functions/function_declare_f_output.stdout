@@ -1,0 +1,25 @@
+f () 
+{ 
+    echo "a";
+    if true; then
+        echo b;
+    fi;
+    for i in 1 2;
+    do
+        echo $i;
+    done
+}
+f
+1
+f is a function
+f () 
+{ 
+    echo "a";
+    if true; then
+        echo b;
+    fi;
+    for i in 1 2;
+    do
+        echo $i;
+    done
+}

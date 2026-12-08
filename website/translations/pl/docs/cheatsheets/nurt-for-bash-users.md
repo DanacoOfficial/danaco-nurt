@@ -9,7 +9,7 @@ title: Nurt dla użytkowników basha
 <!-- Responsibility:   Documents Nurt for bash users. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-06 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Nurt dla użytkowników basha {#nurt-for-bash-users}
 
@@ -122,7 +122,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | Reguła | Bash | Nurt | Wynik |
 |---|---|---|---|
 | B41 | `while read line; do gzip "$line"; done < /home/user/app/files.txt` | `each (lines "/home/user/app/files.txt") as line {     compress @line.text keep: false }` | poprawiane automatycznie: pętla to `each (lines "/home/user/app/files.txt") as line { compress @line.text keep: false }`; pętla `read` z `done < plik` albo z `cat plik \|` przed nią jest pętlą `each` po wierszach, a wiersz jest polem text |
-| B41b | `tail -f /home/user/app/a.log` | `run ["tail", "-f", "/home/user/app/a.log"] background: true` | błąd bez poprawki: Nurt 0.1.7 nie ma polecenia śledzącego plik; program należy uruchomić jako zadanie i odczytywać przez `jobs` |
+| B41b | `tail -f /home/user/app/a.log` | `run ["tail", "-f", "/home/user/app/a.log"] background: true` | błąd bez poprawki: Nurt nie ma polecenia śledzącego plik; program należy uruchomić jako zadanie i odczytywać przez `jobs` |
 | B26b | `echo "version: $(cat /home/user/app/VERSION)"` | `let version = read "/home/user/app/VERSION"` | błąd bez poprawki: wynik programu nie jest podstawiany w tekście; należy zapisać go przez `let` i przekazać `@version` |
 | B22 | `mkdir /home/user/out && cp /home/user/a.txt /home/user/out` | `create "/home/user/out" type: directory parents: false` | błąd z poprawką: dwa polecenia zmieniające nie są uruchamiane w jednym programie; poprawką jest jedno wywołanie na zmianę, to jest pierwsze |
 | B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | błąd bez poprawki: zmienna BUILD nie jest zdefiniowana; należy ją wcześniej przypisać (`BUILD=/home/user/app/build`) albo zapisać katalog |

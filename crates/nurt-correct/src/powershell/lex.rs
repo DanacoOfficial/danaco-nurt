@@ -6,7 +6,7 @@
 // Responsibility:   Tokenizer for the subset of PowerShell that the habit translation reads.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tokenizer for the subset of PowerShell that the habit translation reads.
@@ -187,7 +187,7 @@ impl NumberLit {
             None => {
                 let product = self.value * factor as f64;
                 let whole = product.trunc();
-                (product >= 0.0 && whole == product && product < u64::MAX as f64)
+                (product >= 0.0 && whole.total_cmp(&product).is_eq() && product < u64::MAX as f64)
                     .then(|| format!("{whole:.0}").parse().ok())
                     .flatten()
             }

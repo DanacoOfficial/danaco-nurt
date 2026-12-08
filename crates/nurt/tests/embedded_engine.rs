@@ -6,7 +6,7 @@
 // Responsibility:   The embedded engine, opened over a state directory in a temporary directory.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The embedded engine, opened over a state directory in a temporary

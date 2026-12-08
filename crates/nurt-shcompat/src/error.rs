@@ -6,7 +6,7 @@
 // Responsibility:   The syntax error of the shell parser.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The syntax error of the shell parser.
@@ -27,6 +27,9 @@ pub struct ParseError {
     /// Whether the text ended before the construct was complete. An interactive
     /// shell asks for another line in that case.
     pub incomplete: bool,
+    /// The text of the input line that holds the offending token. The shell
+    /// prints it in quotes on a second line after a syntax error.
+    pub context: Option<String>,
 }
 
 impl ParseError {
@@ -38,7 +41,15 @@ impl ParseError {
             column,
             message: message.into(),
             incomplete: false,
+            context: None,
         }
+    }
+
+    /// Attaches the text of the input line that holds the offending token.
+    #[must_use]
+    pub fn with_context(mut self, line: impl Into<String>) -> Self {
+        self.context = Some(line.into());
+        self
     }
 
     /// Marks the error as caused by the end of the text.

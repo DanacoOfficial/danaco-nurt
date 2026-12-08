@@ -6,7 +6,7 @@
 // Responsibility:   Select-String on lines of the pipeline and on files.
 // Dependencies:     nurt_ps_runtime, fancy_regex, regex
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Select-String`.
@@ -168,7 +168,7 @@ fn context_of(cx: &mut dyn CmdletContext, args: &Args) -> (usize, usize) {
         .items("Context")
         .iter()
         .filter_map(crate::values::num_i64)
-        .map(|n| n.max(0) as usize)
+        .map(|n| num_traits::AsPrimitive::<usize>::as_(n.max(0)))
         .collect();
     let _ = cx;
     match numbers.as_slice() {
@@ -231,11 +231,14 @@ fn scan_lines(
         }
         let first = index.saturating_sub(options.before);
         let last = (index + 1 + options.after).min(lines.len());
-        let pre: Vec<String> = lines[first..index].to_vec();
-        let post: Vec<String> = lines[(index + 1).min(lines.len())..last].to_vec();
+        let pre: Vec<String> = lines.get(first..index).unwrap_or_default().to_vec();
+        let post: Vec<String> = lines
+            .get((index + 1).min(lines.len())..last)
+            .unwrap_or_default()
+            .to_vec();
         let info = match_info_object(
             path,
-            (index + 1) as i64,
+            num_traits::AsPrimitive::<i64>::as_(index + 1),
             line,
             &pattern_text,
             options.ignore_case,
@@ -276,10 +279,13 @@ fn scan_with_engine(
         .opt_raw("mode", if simple { "literal" } else { "regex" })
         .opt_bool("case_sensitive", case_sensitive);
     if options.before > 0 {
-        program = program.opt_int("before", options.before as i64);
+        program = program.opt_int(
+            "before",
+            num_traits::AsPrimitive::<i64>::as_(options.before),
+        );
     }
     if options.after > 0 {
-        program = program.opt_int("after", options.after as i64);
+        program = program.opt_int("after", num_traits::AsPrimitive::<i64>::as_(options.after));
     }
     let result = run_nurt(cx, &program.text(), false)?;
     let mut current_line: i64 = -1;
@@ -291,7 +297,9 @@ fn scan_with_engine(
     for record in &result.records {
         let number = record.get("no").and_then(|v| v.as_i64()).unwrap_or(0);
         let span = MatchSpan {
-            index: (record.get("column").and_then(|v| v.as_i64()).unwrap_or(1) - 1).max(0) as usize,
+            index: num_traits::AsPrimitive::<usize>::as_(
+                (record.get("column").and_then(|v| v.as_i64()).unwrap_or(1) - 1).max(0),
+            ),
             length: record
                 .get("text")
                 .and_then(|v| v.as_str())
@@ -406,16 +414,11 @@ fn finish(state: &mut Inputs, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     }
     let encoding = args.text(cx, "Encoding");
     for path in files {
-        if patterns.len() == 1 && !options.not_match && encoding.is_none() {
-            scan_with_engine(
-                state,
-                cx,
-                &options,
-                &patterns[0],
-                simple,
-                case_sensitive,
-                &path,
-            )?;
+        if let [pattern] = patterns.as_slice()
+            && !options.not_match
+            && encoding.is_none()
+        {
+            scan_with_engine(state, cx, &options, pattern, simple, case_sensitive, &path)?;
         } else {
             let content = read_text(cx, &path, encoding.as_deref())?;
             let file_lines = split_lines(&content);

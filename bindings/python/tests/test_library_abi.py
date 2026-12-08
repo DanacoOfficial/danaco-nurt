@@ -6,7 +6,7 @@
 # Responsibility:   Script test_library_abi.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Agreement of the library backend with ``nurt.h``.
@@ -24,7 +24,7 @@ import re
 import unittest
 from typing import Any, Callable, Dict, List
 
-import support
+import binding_support as support
 
 from nurt import Nurt, NurtError, NurtLanguageError
 from nurt._errors import STATUS_CODES

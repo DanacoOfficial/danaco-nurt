@@ -7,6 +7,13 @@ since: 0.1.6
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/exec.md -->
+<!-- Responsibility:   Documents exec.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # exec
 
@@ -25,7 +32,7 @@ wejścia kontenera.
 
 `exec` nie uruchamia programu od razu. Rozwiązuje program i sprawdza jego limity
 tak jak `run`, a następnie zachowuje żądanie. Zastąpienie następuje po
-zakończeniu programu, który zawiera `exec`, po zapisaniu jego wpisu dziennika i
+zakończeniu programu, który zawiera `exec`, po zapisaniu jego wpisu kosza i
 wypisaniu jego raportu, i tylko wtedy, gdy program zakończył się powodzeniem;
 po niepowodzeniu konsola informuje w strumieniu błędów, że zastąpienie
 pominięto, i kończy się kodem niepowodzenia. `exec` kończy też program, tak jak
@@ -46,11 +53,11 @@ limitami, tak jak program `run`, a Ctrl-C trafia tylko do programu, dopóki
 konsola czeka. `umask`, `max_open_files`, `max_file_size` i `max_stack` kończą
 się błędem `E_OS_ONLY`, ponieważ Windows nie ma ich odpowiedników.
 
-**Dziennik i raport.** Wpis programu, który zawiera `exec`, jest kompletny przed
+**Kosz i raport.** Wpis programu, który zawiera `exec`, jest kompletny przed
 zastąpieniem i zapisuje zastąpienie jako skutek nieodwracalny (`process
 replaced by <program>`); `undo` wpisu go nie cofa. Raport jest wypisywany przed
 uruchomieniem programu, a program pisze potem do strumieni konsoli. Zmiany
-wykonane przez program nie są wykrywane ani zapisywane w dzienniku, ponieważ
+wykonane przez program nie są wykrywane ani zapisywane w koszu, ponieważ
 konsoli już nie ma, aby je wykryć: użyj `run`, gdy zmiany mają zostać zapisane.
 
 Zastąpić można tylko proces, który uruchamia jeden program: program podany jako
@@ -133,3 +140,7 @@ exec ["/usr/bin/make", "test"] cwd: "/srv/app" max_open_files: 1024 core_dump: f
 ## Powiązane {#related}
 
 `run`, `limits`, `session`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

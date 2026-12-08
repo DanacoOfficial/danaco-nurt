@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Remote instances and events. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Zdalne instancje i zdarzenia {#remote-instances-and-events}
@@ -72,7 +72,7 @@ Serwer MCP skrzynki `nurt-mcp` wysyła zdarzenia zadania do klienta, który je u
 - Powiadomienia są wysyłane do chwili, gdy klient wybierze poziom przez `logging/setLevel`; poziom wyższy niż `notice` je wtedy zatrzymuje. Zadanie, które kończy się po rozłączeniu klienta albo zamknięciu sesji, nie powoduje błędu ani opóźnienia.
 - Powiadomienie jest kolejkowane bez oczekiwania: klient, który nie czyta swoich powiadomień, traci nadmiarowe, nigdy wyniku wywołania.
 
-To, czy powiadomienie dociera do modelu, zależy od klienta MCP: wielu klientów zapisuje `notifications/message` w dzienniku dla użytkownika i nie dodaje go do kontekstu modelu. Przepływ, który nie może zależeć od klienta, odczytuje zadanie przez `jobs`.
+To, czy powiadomienie dociera do modelu, zależy od klienta MCP: wielu klientów zapisuje `notifications/message` w koszu dla użytkownika i nie dodaje go do kontekstu modelu. Przepływ, który nie może zależeć od klienta, odczytuje zadanie przez `jobs`.
 
 Powiadomienie w strumieniu `nurt serve`:
 

@@ -5,7 +5,7 @@ section: product
 order: 10
 eyebrow: Product
 lead: "One executable per operating system, archives for every architecture, installers that verify the SHA-256 checksum, and package definitions for popular package managers."
-updated: 2026-12-04
+updated: 2026-12-06
 related: [product/overview, project/versioning, project/status, product/integrations]
 keywords: [installation, Linux, Windows, macOS, glibc, musl, packages, containers]
 ---
@@ -20,7 +20,7 @@ keywords: [installation, Linux, Windows, macOS, glibc, musl, packages, container
   <Fact id="platforms" />
 </Stats>
 
-Danaco Nurt is delivered as a single executable for each operating system: `nurt` on Linux and macOS, and `nurt.exe` on Windows. The executable requires no components beyond the operating system. Release 0.1.7 includes executables for Linux and Windows on the x86-64 and aarch64 architectures, and for Linux in glibc and musl variants. When started under the name `sh`, `bash`, `cmd`, `pwsh`, `powershell`, `node`, `npm` or `npx`, the executable assumes the role of the corresponding program.
+Danaco Nurt is delivered as a single executable for each operating system: `nurt` on Linux and macOS, and `nurt.exe` on Windows. The executable requires no components beyond the operating system. Release 0.1.8 includes executables for Linux and Windows on the x86-64 and aarch64 architectures, and for Linux in glibc and musl variants. When started under the name `sh`, `bash`, `cmd`, `pwsh`, `powershell`, `node`, `npm` or `npx`, the executable assumes the role of the corresponding program.
 
 | Linux build | Linking |
 |---|---|
@@ -39,11 +39,11 @@ Linux, macOS and Windows are supported on the x86_64 and aarch64 architectures (
 | `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` | `.tar.gz` |
 | `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | `.zip` and the installer `nurt-<version>-<target>-setup.exe` |
 
-Release 0.1.7 includes archives for Linux and Windows; on macOS, the program is compiled from source ([installation](/docs/guide/installation/)).
+Release 0.1.8 includes archives for Linux and Windows; on macOS, the program is compiled from source ([installation](/docs/guide/installation/)).
 
 Each release contains the file `checksums.txt` with SHA-256 checksums and the detached signature `checksums.txt.asc`. The Linux program archive contains the `nurt` file, the links `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` and `npx`, the licence texts, manual pages, completion scripts for bash, Zsh, Fish, PowerShell and Elvish, and the documentation as a site available without a network connection; the Windows archive contains `nurt.exe`, the licence texts, the completion scripts and the documentation, and the installer creates the interpreter files next to `nurt.exe`.
 
-The archives of release 0.1.7 passed the clean-system check in the containers `debian:stable-slim` (glibc) and `alpine:latest` (musl), and 19 scenarios passed with the `gnu` archive on a clean Debian 13 installation (4 December 2026). On Linux, 20,102 tests passed (version 0.1.7, 4 December 2026). Details are given on the [testing](/quality/testing/) page.
+The archives of release 0.1.8 passed the clean-system check in the containers `debian:stable-slim` (glibc) and `alpine:latest` (musl), and 18 of the 19 Linux scenarios passed with the `gnu` archive on a clean Debian 13 installation; T12 exceeded its time limit (6 December 2026). On Linux, 19,274 tests passed; on Windows 11 the tests of `nurt-git-transport` and `clippy -D warnings` passed (version 0.1.8, 6 December 2026). Details are given on the [testing](/quality/testing/) page.
 
 ## Installers
 
@@ -55,7 +55,7 @@ The archives of release 0.1.7 passed the clean-system check in the containers `d
 | `PATH` | the script reports if the directory is not in `PATH` | the directory is added to the user `PATH`, or to the system `PATH` in `machine` mode; `NURT_NO_PATH_UPDATE=1` leaves the `PATH` unchanged |
 | Verification | SHA-256 of the archive against `checksums.txt` | SHA-256 of the archive against `checksums.txt` |
 
-On Linux, `install.sh` installs the static musl archive if the release contains one, and the glibc archive otherwise; on musl-based systems, the musl archive is installed. With the parameter `--public-key` and the `gpg` program, the script verifies the signature `checksums.txt.asc`. Both scripts take into account the variables `NURT_VERSION` and `NURT_INSTALL_DIR`, and `NURT_RELEASES_URL`, which specifies an alternative release location ([packaging README](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/packaging/README.md)). The file `nurt.exe` does not request privilege elevation: its manifest declares the level `asInvoker`, long path support and UTF-8 as the code page of the process. The command `nurt version` displays the installed version, and `nurt doctor` reports the properties of the file system, the permissions, the service state and the available language servers.
+On Linux, `install.sh` installs the static musl archive if the release contains one, and the glibc archive otherwise; on musl-based systems, the musl archive is installed. With the parameter `--public-key` and the `gpg` program, the script verifies the signature `checksums.txt.asc`. Both scripts take into account the variables `NURT_VERSION` and `NURT_INSTALL_DIR`, and `NURT_RELEASES_URL`, which specifies an alternative release location ([packaging README](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/packaging/README.md)). The file `nurt.exe` does not request privilege elevation: its manifest declares the level `asInvoker`, long path support and UTF-8 as the code page of the process. The command `nurt version` displays the installed version, and `nurt doctor` reports the properties of the file system, the permissions, the service state and the available language servers.
 
 Since version 0.1.2, an installer for Windows is available as a single file containing the program archive. The installer verifies the requirements, presents the licence, and allows the installation scope (current user or all users) and the system integration to be selected: the `PATH`, shortcuts, a Windows Terminal profile, PowerShell command completion and an initial `nurt.toml` file. Every change is recorded in the journal `setup-journal.jsonl` in the installation directory, which enables repair, update and uninstallation; the parameter `/S` performs the installation without a graphical interface. The file `nurt.exe` and the installer files are signed with an Authenticode signature.
 
@@ -76,7 +76,7 @@ Identical inputs and the same `SOURCE_DATE_EPOCH` value produce identical `.deb`
 
 ## Containers and continuous integration
 
-The `integrations/containers` directory defines three images: `ghcr.io/danacoofficial/nurt` (base image `scratch` with the files `nurt`, `LICENSE` and `NOTICE`), `nurt-ci` (Debian bookworm slim with the packages `git` and `ca-certificates`) and `nurt-devcontainer` (the Dev Containers base image on Debian bookworm with the programs `nurt` and `git` and a recommendation of the extension `danaco.nurt`). All images are built for the platforms `linux/amd64` and `linux/arm64`, and the variable `NURT_STATE_DIR` points to `/var/lib/nurt`; the journal is stored in the container layer, and a volume mounted at this directory preserves the journal across containers. The GitHub Actions action `setup-nurt` runs on Linux, macOS and Windows runners and verifies the SHA-256 checksum by default; on Linux, it downloads the musl archive. Details are given on the [Integrations](/product/integrations/) page.
+The `integrations/containers` directory defines three images: `ghcr.io/danacoofficial/nurt` (base image `scratch` with the files `nurt`, `LICENSE` and `NOTICE`), `nurt-ci` (Debian bookworm slim with the packages `git` and `ca-certificates`) and `nurt-devcontainer` (the Dev Containers base image on Debian bookworm with the programs `nurt` and `git` and a recommendation of the extension `danaco.nurt`). All images are built for the platforms `linux/amd64` and `linux/arm64`, and the variable `NURT_STATE_DIR` points to `/var/lib/nurt`; the trash is stored in the container layer, and a volume mounted at this directory preserves the trash across containers. The GitHub Actions action `setup-nurt` runs on Linux, macOS and Windows runners and verifies the SHA-256 checksum by default; on Linux, it downloads the musl archive. Details are given on the [Integrations](/product/integrations/) page.
 
 ## Platform-specific commands
 
@@ -84,7 +84,7 @@ The `integrations/containers` directory defines three images: `ghcr.io/danacooff
 |---|---|---|
 | Linux, macOS | services are managed as systemd units and launchd jobs; `package.install` uses `apt`, `dnf`, `pacman`, `zypper` or `brew`; `create` makes named pipes (`type: fifo`) and device nodes (`type: device`) | [Unix guide](/docs/guides/unix/), CHANGELOG 0.1.1 |
 | Linux | `max_memory` limits the address space (`RLIMIT_AS`) | CHANGELOG 0.1.2 |
-| macOS | `max_memory` applies to resident memory; the journal covers the paths of the data volume `/System/Volumes/Data`; the firewall is managed through `pf` | CHANGELOG 0.1.1 and 0.1.2 |
+| macOS | `max_memory` applies to resident memory; the trash covers the paths of the data volume `/System/Volumes/Data`; the firewall is managed through `pf` | CHANGELOG 0.1.1 and 0.1.2 |
 | Windows | the registry is available as a path with the prefix `registry:`; `windows.cim` queries CIM classes and invokes their methods; the firewall is managed through the Windows Defender Firewall; files in code pages such as 852 or 1250 are read with the `encoding` parameter | [Windows guide](/docs/guides/windows/), CHANGELOG 0.1.1 |
 | Linux | the firewall commands support nftables, firewalld and ufw | CHANGELOG 0.1.1 |
 | Windows | `cmd` and `cmd.exe` run batch files; the installer registers the file types `.bat` and `.cmd` and, with `--replace-cmd`, configures Nurt in place of `cmd.exe`; the groups `iis`, `hyperv` and `defender` manage IIS, Hyper-V and Microsoft Defender | [Batch files](/docs/guide/cmd/), CHANGELOG 0.1.7 |

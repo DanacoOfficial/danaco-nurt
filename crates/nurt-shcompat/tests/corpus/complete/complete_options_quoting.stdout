@@ -1,0 +1,6 @@
+complete -X '' z
+complete -P '' -S '' y
+complete -G '' x
+complete -W 'it'\''s' q
+complete -W 'a
+b	c' w

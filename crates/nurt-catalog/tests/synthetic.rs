@@ -6,7 +6,7 @@
 // Responsibility:   Tests of catalog loading, validation, extensions and results on synthetic catalogs.
 // Dependencies:     common, nurt_contracts, tempfile
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of catalog loading, validation, extensions and results on synthetic
@@ -57,11 +57,12 @@ fn issues_of(error: &Error) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn assert_rejected(index_text: &str, files: &[(String, String)], fragment: &str) {
+fn assert_rejected(index_text: &str, files: &[(String, String)], fragment: &str) -> bool {
     let error = load(index_text, files).unwrap_err();
     assert_eq!(error.code(), ErrorCode::Catalog);
     let text = format!("{error} {:?}", issues_of(&error));
     assert!(text.contains(fragment), "{fragment:?} not in {text}");
+    true
 }
 
 #[test]
@@ -89,7 +90,11 @@ fn loads_a_directory_with_two_groups() {
 #[test]
 fn rejects_duplicate_command_names_in_a_file() {
     let (index_text, files) = core_catalog(&["count", "count"]);
-    assert_rejected(&index_text, &files, "duplicate command name");
+    assert!(assert_rejected(
+        &index_text,
+        &files,
+        "duplicate command name"
+    ));
 }
 
 #[test]
@@ -101,23 +106,27 @@ fn rejects_command_name_used_in_two_groups() {
         ("core.toml".to_owned(), core),
         ("misc.toml".to_owned(), extra),
     ];
-    assert_rejected(&index_text, &files, "several groups");
+    assert!(assert_rejected(&index_text, &files, "several groups"));
 }
 
 #[test]
 fn rejects_command_count_that_differs_from_the_index() {
     let (_, files) = core_catalog(&["count", "sort"]);
-    assert_rejected(
+    assert!(assert_rejected(
         &index(&[("core", 3)], 3),
         &files,
         "has 2 commands, the index lists 3",
-    );
+    ));
 }
 
 #[test]
 fn rejects_total_that_differs_from_the_listed_counts() {
     let (_, files) = core_catalog(&["count"]);
-    assert_rejected(&index(&[("core", 1)], 5), &files, "total is 5");
+    assert!(assert_rejected(
+        &index(&[("core", 1)], 5),
+        &files,
+        "total is 5"
+    ));
 }
 
 #[test]
@@ -127,11 +136,11 @@ fn rejects_positions_that_skip_a_number() {
         "core.toml".to_owned(),
         file("core", &[command("count", "\"any\"", param)]),
     )];
-    assert_rejected(
+    assert!(assert_rejected(
         &index(&[("core", 1)], 1),
         &files,
         "do not form the sequence",
-    );
+    ));
 }
 
 #[test]
@@ -141,7 +150,11 @@ fn rejects_unparsable_parameter_type() {
         "core.toml".to_owned(),
         file("core", &[command("count", "\"any\"", param)]),
     )];
-    assert_rejected(&index(&[("core", 1)], 1), &files, "core.toml");
+    assert!(assert_rejected(
+        &index(&[("core", 1)], 1),
+        &files,
+        "core.toml"
+    ));
 }
 
 #[test]
@@ -151,11 +164,11 @@ fn rejects_enum_values_that_differ_from_the_type() {
         "core.toml".to_owned(),
         file("core", &[command("count", "\"any\"", param)]),
     )];
-    assert_rejected(
+    assert!(assert_rejected(
         &index(&[("core", 1)], 1),
         &files,
         "do not repeat the enumeration values",
-    );
+    ));
 }
 
 #[test]
@@ -165,11 +178,11 @@ fn rejects_default_that_is_not_an_enum_value() {
         "core.toml".to_owned(),
         file("core", &[command("count", "\"any\"", param)]),
     )];
-    assert_rejected(
+    assert!(assert_rejected(
         &index(&[("core", 1)], 1),
         &files,
         "is not a value of the type",
-    );
+    ));
 }
 
 #[test]
@@ -179,7 +192,11 @@ fn rejects_exclusive_group_with_a_single_member() {
         "core.toml".to_owned(),
         file("core", &[command("count", "\"any\"", param)]),
     )];
-    assert_rejected(&index(&[("core", 1)], 1), &files, "has a single member");
+    assert!(assert_rejected(
+        &index(&[("core", 1)], 1),
+        &files,
+        "has a single member"
+    ));
 }
 
 #[test]
@@ -195,11 +212,11 @@ fn rejects_required_group_that_no_parameter_declares() {
             )],
         ),
     )];
-    assert_rejected(
+    assert!(assert_rejected(
         &index(&[("core", 1)], 1),
         &files,
         "is not an exclusive group",
-    );
+    ));
 }
 
 #[test]
@@ -208,11 +225,11 @@ fn rejects_file_whose_group_differs_from_the_index() {
         "core.toml".to_owned(),
         file("other", &[command("count", "\"any\"", "")]),
     )];
-    assert_rejected(
+    assert!(assert_rejected(
         &index(&[("core", 1)], 1),
         &files,
         "has group other, the index lists core",
-    );
+    ));
 }
 
 #[test]
@@ -221,7 +238,11 @@ fn rejects_index_without_core_first() {
         "misc.toml".to_owned(),
         file("misc", &[command("count", "\"any\"", "")]),
     )];
-    assert_rejected(&index(&[("misc", 1)], 1), &files, "must be core");
+    assert!(assert_rejected(
+        &index(&[("misc", 1)], 1),
+        &files,
+        "must be core"
+    ));
 }
 
 #[test]
@@ -238,7 +259,11 @@ fn rejects_listed_file_that_is_missing() {
 fn rejects_toml_file_that_the_index_does_not_list() {
     let (index_text, mut files) = core_catalog(&["count"]);
     files.push(("stray.toml".to_owned(), String::new()));
-    assert_rejected(&index_text, &files, "stray.toml is not listed in the index");
+    assert!(assert_rejected(
+        &index_text,
+        &files,
+        "stray.toml is not listed in the index"
+    ));
 }
 
 #[test]
@@ -247,7 +272,7 @@ fn rejects_unknown_key_in_a_command() {
         "core.toml".to_owned(),
         file("core", &[command("count", "\"any\"", "colour = \"red\"\n")]),
     )];
-    assert_rejected(&index(&[("core", 1)], 1), &files, "colour");
+    assert!(assert_rejected(&index(&[("core", 1)], 1), &files, "colour"));
 }
 
 #[test]
@@ -455,7 +480,7 @@ fn summary_result_lists_groups_with_counts() {
     let registry = Registry::load_embedded().unwrap();
     let result = registry.catalog_json(&CatalogQuery::Summary).unwrap();
     assert_eq!(result["format"], CATALOG_RESULT_FORMAT);
-    assert_eq!(result["total"], 228);
+    assert_eq!(result["total"], 229);
     assert_eq!(result["groups"][0]["name"], "core");
     assert_eq!(result["groups"][0]["commands"], 37);
     assert_eq!(result["groups"][0]["origin"], "core");
@@ -536,11 +561,11 @@ fn rejects_an_unlisted_toml_file_whose_name_is_not_utf8() {
 fn rejects_an_unlisted_toml_file_with_a_multi_byte_name() {
     let (index_text, mut files) = core_catalog(&["count"]);
     files.push(("\u{17c}\u{f3}\u{142}w.toml".to_owned(), String::new()));
-    assert_rejected(
+    assert!(assert_rejected(
         &index_text,
         &files,
         "\u{17c}\u{f3}\u{142}w.toml is not listed in the index",
-    );
+    ));
 }
 
 #[test]

@@ -1,0 +1,6 @@
+ok: true
+fail(1): false
+fail(3): sh -c exit 3
+fail(127): nonexistent_cmd_zz
+not_here
+f returned 7

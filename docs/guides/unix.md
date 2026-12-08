@@ -8,10 +8,10 @@ commands: [attributes, info, find, services, package.install, package.list, crea
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/unix.md -->
-<!-- Responsibility:   Documents unix. -->
+<!-- Responsibility:   Guide: permissions, services, packages and file names on Linux and macOS. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # unix
@@ -64,7 +64,7 @@ create "/srv/app/events.fifo" type: fifo mode: "0660"
 create "/dev/app0" type: device kind: char major: 1 minor: 3 privilege: elevated
 ```
 
-Both are journaled as created files, so `undo` removes them. `info` and `list` report `type: fifo` and `type: device`; a device node also has `major` and `minor`. The parameters `kind`, `major`, `minor` and `mode` conflict with other types (`E_PARAM_CONFLICT`), a device without `kind`, `major` or `minor` is `E_MISSING_PARAM`, and a number outside 0..4294967295 or a mode that is not octal is `E_INVALID_VALUE`.
+Both are recorded as created files, so `undo` removes them. `info` and `list` report `type: fifo` and `type: device`; a device node also has `major` and `minor`. The parameters `kind`, `major`, `minor` and `mode` conflict with other types (`E_PARAM_CONFLICT`), a device without `kind`, `major` or `minor` is `E_MISSING_PARAM`, and a number outside 0..4294967295 or a mode that is not octal is `E_INVALID_VALUE`.
 
 ## Conditions and several changes
 

@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/schedule.remove.md -->
+<!-- Responsibility:   Documents schedule.remove.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # schedule.remove
 
@@ -18,7 +25,7 @@ schedule.remove <id>... [name: value]...
 
 ## Opis {#description}
 
-`schedule.remove` usuwa definicje wybranych harmonogramów w jednej operacji dziennika i zwraca jeden rekord `effect` dla każdego harmonogramu. Harmonogramy wybiera `id` albo `all: true`; każdy identyfikator musi istnieć.
+`schedule.remove` usuwa definicje wybranych harmonogramów w jednej operacji kosza i zwraca jeden rekord `effect` dla każdego harmonogramu. Harmonogramy wybiera `id` albo `all: true`; każdy identyfikator musi istnieć.
 
 Usunięcie harmonogramu zatrzymuje jego trwające uruchomienia: programy akcji otrzymują `terminate`, a po `run.kill_grace` sygnał `kill`. Uruchomienie oczekujące w kolejce `overlap: queue` jest odrzucane. Zatrzymane uruchomienia są wyświetlane w `after.stopped_jobs` rekordu skutku, a skutek jest oznaczany jako nieodwracalny przez `process_stopped`, ponieważ zatrzymanego programu nie można wznowić.
 
@@ -83,3 +90,7 @@ schedule.remove all: true
 ## Powiązane {#related}
 
 `schedule.pause` wstrzymuje harmonogram bez jego usuwania. `schedule.list` pokazuje harmonogramy, a `schedule.history` ich minione uruchomienia.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

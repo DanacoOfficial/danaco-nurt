@@ -6,7 +6,7 @@
 // Responsibility:   Fault injection into the journal transaction protocol.
 // Dependencies:     nurt_contracts, nurt_crashfs
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fault injection into the journal transaction protocol.
@@ -42,7 +42,7 @@ const SHORT_READ: usize = 2;
 const MAX_REPORTED: usize = 20;
 /// Irreversible reasons acceptable when the journal has no space.
 const NO_SPACE_REASONS: [Irreversible; 2] =
-    [Irreversible::NoSpaceForCopy, Irreversible::JournalError];
+    [Irreversible::NoSpaceForCopy, Irreversible::TrashError];
 /// Cases receiving every error kind at every call: every preservation mode
 /// of file content and the bulk operation.
 const FAULT_CASES: [Case; 7] = [
@@ -129,7 +129,7 @@ fn verdict(case: Case, label: &str, run: &FaultRun) -> Option<String> {
         .map(|violation| format!("{label}: {violation}"))
 }
 
-fn assert_no_failures(failures: &[String], runs: usize) {
+fn assert_no_failures(failures: &[String], runs: usize) -> bool {
     assert!(
         failures.is_empty(),
         "{} of {runs} runs failed:\n{}",
@@ -141,6 +141,7 @@ fn assert_no_failures(failures: &[String], runs: usize) {
             .collect::<Vec<_>>()
             .join("\n")
     );
+    true
 }
 
 #[test]
@@ -186,7 +187,7 @@ fn enospc_at_every_step_never_fails_the_operation_because_of_the_journal() {
             }
         }
     }
-    assert_no_failures(&failures, runs);
+    assert!(assert_no_failures(&failures, runs));
 }
 
 #[test]

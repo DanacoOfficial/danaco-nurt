@@ -6,7 +6,7 @@
 // Responsibility:   Verdict of a program run: counters, first errors and digest.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Verdict of a program run.
@@ -59,6 +59,9 @@ pub(crate) struct Diagnostics {
     pub(crate) tool: String,
     /// Number of errors in the output.
     pub(crate) errors: u64,
+    /// Of the errors, the tests that failed; only `pytest` tells them from the
+    /// errors outside a test.
+    pub(crate) failed: Option<u64>,
     /// Number of warnings in the output.
     pub(crate) warnings: u64,
     /// The first distinct errors.
@@ -107,6 +110,7 @@ impl Diagnostics {
         Some(Self {
             tool,
             errors: number_field(fields, "errors").unwrap_or(0),
+            failed: number_field(fields, "failed"),
             warnings: number_field(fields, "warnings").unwrap_or(0),
             first,
         })
@@ -130,19 +134,34 @@ impl Diagnostics {
         Some(Self {
             tool,
             errors: json.get("errors").and_then(Json::as_u64).unwrap_or(0),
+            failed: json.get("failed").and_then(Json::as_u64),
             warnings: json.get("warnings").and_then(Json::as_u64).unwrap_or(0),
             first,
         })
     }
 
-    /// The counters: `cargo: 40 errors, 40 warnings`.
+    /// The counters: `cargo: 40 errors, 40 warnings`. A tool that tells the
+    /// failed tests from the other errors, `pytest`, gives each its own count:
+    /// `pytest: 2 failed, 1 error, 0 warnings`.
     pub(crate) fn counters(&self) -> String {
-        format!(
-            "{}: {}, {}",
-            self.tool,
-            plural(self.errors, "error", "errors"),
-            plural(self.warnings, "warning", "warnings")
-        )
+        let warnings = plural(self.warnings, "warning", "warnings");
+        match self.failed.filter(|failed| *failed > 0) {
+            Some(failed) => {
+                let mut parts = vec![format!("{} failed", format_count(failed))];
+                let others = self.errors.saturating_sub(failed);
+                if others > 0 {
+                    parts.push(plural(others, "error", "errors"));
+                }
+                parts.push(warnings);
+                format!("{}: {}", self.tool, parts.join(", "))
+            }
+            None => format!(
+                "{}: {}, {}",
+                self.tool,
+                plural(self.errors, "error", "errors"),
+                warnings
+            ),
+        }
     }
 
     /// Number of errors that the first `listed` entries do not account for.
@@ -159,7 +178,13 @@ impl Diagnostics {
             format!(
                 "\u{2026} {} more {}",
                 format_count(remaining),
-                if remaining == 1 { "error" } else { "errors" }
+                if self.failed == Some(self.errors) {
+                    "failed"
+                } else if remaining == 1 {
+                    "error"
+                } else {
+                    "errors"
+                }
             )
         })
     }
@@ -171,8 +196,10 @@ pub(crate) fn lines(diagnostics: &Diagnostics, indent: &str, limit: usize) -> Ve
     let shown = diagnostics.first.len().min(limit);
     let mut lines = vec![diagnostics.counters()];
     lines.extend(
-        diagnostics.first[..shown]
+        diagnostics
+            .first
             .iter()
+            .take(shown)
             .map(|entry| format!("{indent}{}", entry.line())),
     );
     lines.extend(
@@ -198,16 +225,10 @@ pub(crate) fn digest_counters(digest: &str) -> Option<&str> {
         part.split_once(": ").is_some_and(|(tool, rest)| {
             !tool.is_empty()
                 && !tool.contains(' ')
-                && rest.contains(" error")
+                && (rest.contains(" error") || rest.contains(" failed"))
                 && rest.contains(" warning")
         })
     })
-}
-
-/// The last `count` lines of a text.
-pub(crate) fn last_lines(text: &str, count: usize) -> Vec<&str> {
-    let lines: Vec<&str> = text.lines().collect();
-    lines[lines.len().saturating_sub(count)..].to_vec()
 }
 
 fn fields_of(value: &Value) -> Option<&Fields> {
@@ -278,116 +299,8 @@ fn entry_of_json(json: &Json) -> Option<Entry> {
 }
 
 #[cfg(test)]
-mod tests {
-    use nurt_contracts::value::RecordKind;
-
-    use super::*;
-
-    fn entry(file: &str, line: i64, message: &str) -> Value {
-        let mut fields = Fields::new();
-        fields.insert("file".to_owned(), Value::Text(file.to_owned()));
-        fields.insert("line".to_owned(), Value::Int(line));
-        fields.insert("col".to_owned(), Value::Int(5));
-        fields.insert("code".to_owned(), Value::Text("E0308".to_owned()));
-        fields.insert("message".to_owned(), Value::Text(message.to_owned()));
-        Value::Map(fields)
-    }
-
-    fn record(errors: i64, warnings: i64, first: Vec<Value>) -> Record {
-        let mut fields = Fields::new();
-        fields.insert("tool".to_owned(), Value::Text("cargo".to_owned()));
-        fields.insert("errors".to_owned(), Value::Int(errors));
-        fields.insert("warnings".to_owned(), Value::Int(warnings));
-        fields.insert("first".to_owned(), Value::List(first));
-        Record::new(RecordKind::Exec).with(DIAGNOSTICS_FIELD, Value::Map(fields))
-    }
-
-    #[test]
-    fn reads_the_field_of_a_record_and_writes_its_lines() {
-        let record = record(3, 1, vec![entry("src/a.rs", 12, "mismatched types"); 2]);
-        let found = Diagnostics::of(&record).unwrap();
-        assert_eq!(found.counters(), "cargo: 3 errors, 1 warning");
-        assert_eq!(
-            lines(&found, "  ", MAX_ENTRIES),
-            [
-                "cargo: 3 errors, 1 warning",
-                "  src/a.rs:12:5  E0308  mismatched types",
-                "  src/a.rs:12:5  E0308  mismatched types",
-                "  \u{2026} 1 more error",
-            ]
-        );
-    }
-
-    #[test]
-    fn a_limit_counts_the_entries_left_out_among_the_remaining_errors() {
-        let record = record(3, 0, vec![entry("a.rs", 1, "x"), entry("b.rs", 2, "y")]);
-        let found = Diagnostics::of(&record).unwrap();
-        assert_eq!(
-            lines(&found, "", 1),
-            [
-                "cargo: 3 errors, 0 warnings",
-                "a.rs:1:5  E0308  x",
-                "\u{2026} 2 more errors"
-            ]
-        );
-    }
-
-    #[test]
-    fn a_record_without_the_field_has_no_verdict() {
-        assert!(Diagnostics::of(&Record::new(RecordKind::Job)).is_none());
-        assert!(digest_of(&Record::new(RecordKind::Job)).is_none());
-        let broken = Record::new(RecordKind::Job).with(DIAGNOSTICS_FIELD, Value::Int(1));
-        assert!(Diagnostics::of(&broken).is_none());
-        let empty = Record::new(RecordKind::Job).with(DIGEST_FIELD, Value::Text(String::new()));
-        assert!(digest_of(&empty).is_none());
-    }
-
-    #[test]
-    fn an_entry_without_a_place_or_a_code_is_its_message() {
-        let found = Diagnostics {
-            tool: "pytest".to_owned(),
-            errors: 1,
-            warnings: 0,
-            first: vec![Entry {
-                place: String::new(),
-                code: None,
-                message: "test_a failed".to_owned(),
-                count: Some(2),
-            }],
-        };
-        assert_eq!(found.first[0].line(), "test_a failed (\u{d7}2)");
-        assert_eq!(found.more_line(1), None);
-    }
-
-    #[test]
-    fn reads_the_json_of_an_error_detail() {
-        let json = serde_json::json!({
-            "tool": "cargo", "errors": 2, "warnings": 0,
-            "first": [{"file": "a.rs", "line": 1, "message": "boom"}],
-        });
-        let found = Diagnostics::of_json(&json).unwrap();
-        assert_eq!(found.first[0].line(), "a.rs:1  boom");
-        assert_eq!(found.more_line(1).as_deref(), Some("\u{2026} 1 more error"));
-    }
-
-    #[test]
-    fn finds_the_counters_of_a_tool_in_a_digest() {
-        let digest =
-            "exit 0 in 3.2 s; 120 lines, 3000 bytes of output; cargo: 0 errors, 3 warnings";
-        assert_eq!(digest_counters(digest), Some("cargo: 0 errors, 3 warnings"));
-        assert_eq!(
-            digest_counters("exit 0 in 4 ms; 1 lines, 3 bytes of output"),
-            None
-        );
-    }
-
-    #[test]
-    fn takes_the_last_lines() {
-        assert_eq!(last_lines("a\nb\nc", 2), ["b", "c"]);
-        assert_eq!(last_lines("a", 5), ["a"]);
-        assert!(last_lines("", 5).is_empty());
-    }
-}
+#[path = "tests/verdict.rs"]
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

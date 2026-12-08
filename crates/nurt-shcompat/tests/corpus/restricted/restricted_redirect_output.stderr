@@ -1,0 +1,5 @@
+case.sh: line 1: out.txt: restricted: cannot redirect output
+case.sh: line 3: out.txt: restricted: cannot redirect output
+case.sh: line 5: out.txt: restricted: cannot redirect output
+case.sh: line 7: out.txt: restricted: cannot redirect output
+case.sh: line 9: out.txt: restricted: cannot redirect output

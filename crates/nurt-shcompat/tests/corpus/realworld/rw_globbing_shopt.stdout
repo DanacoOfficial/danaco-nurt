@@ -1,0 +1,10 @@
+a.txt b.txt sp ace.txt
+.hidden a.txt ace.txt b.txt c.log case.sh sp 
+
+[]
+nomatch*
+A.TXT
+b.txt
+a.txt b.txt
+c.log case.sh 
+d1/d2/f2 d1/f1 

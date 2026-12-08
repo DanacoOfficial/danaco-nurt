@@ -6,7 +6,7 @@
 // Responsibility:   History of test runs and analyses in the state directory.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! History of test runs and analyses in the state directory.
@@ -125,7 +125,7 @@ impl DirStore {
     /// another one.
     pub(crate) fn next_id(&self, kind: EntryKind) -> String {
         let directory = self.directory(kind);
-        let _ = fs::create_dir_all(&directory);
+        fs::create_dir_all(&directory).ok();
         let mut next = self
             .numbers(kind)
             .into_iter()
@@ -166,10 +166,10 @@ impl DirStore {
         let written =
             write_synced(&temporary, &text).and_then(|()| fs::rename(&temporary, &target));
         if let Err(failure) = written {
-            let _ = fs::remove_file(&temporary);
+            fs::remove_file(&temporary).ok();
             return Err(io_error(failure));
         }
-        let _ = fs::remove_file(self.reservation(kind, &entry.id));
+        fs::remove_file(self.reservation(kind, &entry.id)).ok();
         self.prune(kind);
         Ok(())
     }
@@ -183,7 +183,7 @@ impl DirStore {
         let excess = numbers.len().saturating_sub(self.history_max);
         for number in numbers.iter().copied().take(excess) {
             let id = format!("{}{number}", prefix(kind));
-            let _ = fs::remove_file(self.file(kind, &id));
+            fs::remove_file(self.file(kind, &id)).ok();
             match kind {
                 EntryKind::TestRun => self.remove_reports(&id),
                 EntryKind::Check => self.remove_outputs(kind, &id),
@@ -194,7 +194,7 @@ impl DirStore {
             for number in self.numbers_with(kind, RESERVE_EXTENSION) {
                 if number < oldest {
                     let id = format!("{}{number}", prefix(kind));
-                    let _ = fs::remove_file(self.reservation(kind, &id));
+                    fs::remove_file(self.reservation(kind, &id)).ok();
                 }
             }
         }
@@ -209,7 +209,7 @@ impl DirStore {
         let own = format!("{id}-");
         for entry in entries.flatten() {
             if entry.file_name().to_string_lossy().starts_with(&own) {
-                let _ = fs::remove_file(entry.path());
+                fs::remove_file(entry.path()).ok();
             }
         }
     }
@@ -218,9 +218,9 @@ impl DirStore {
     fn remove_reports(&self, id: &str) {
         let reports = self.root.join(REPORTS_DIR_NAME);
         for extension in ["xml", "json", "coverage"] {
-            let _ = fs::remove_file(reports.join(format!("{id}.{extension}")));
+            fs::remove_file(reports.join(format!("{id}.{extension}"))).ok();
         }
-        let _ = fs::remove_dir_all(reports.join(format!("{id}-coverage")));
+        fs::remove_dir_all(reports.join(format!("{id}-coverage"))).ok();
     }
 
     pub(crate) fn load(&self, kind: EntryKind, id: &str) -> Result<Option<StoredEntry>> {

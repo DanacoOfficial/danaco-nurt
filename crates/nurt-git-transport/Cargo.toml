@@ -33,14 +33,12 @@ testutil = []
 
 [dependencies]
 nurt-contracts = { workspace = true }
-nurt-types = { workspace = true }
 gix = { workspace = true }
 gix-credentials = { workspace = true }
 gix-hash = { workspace = true }
 gix-object = { workspace = true }
 gix-pack = { workspace = true }
 gix-packetline = { workspace = true }
-gix-protocol = { workspace = true }
 gix-quote = { workspace = true }
 gix-sec = { workspace = true }
 gix-transport = { workspace = true }
@@ -49,7 +47,6 @@ gix-utils = { workspace = true }
 russh = { workspace = true, optional = true }
 ssh-key = { workspace = true }
 tokio = { workspace = true, optional = true, features = ["rt", "net", "io-util", "sync", "time", "macros"] }
-hmac = { workspace = true }
 ureq = { workspace = true }
 rustls = { workspace = true }
 rustls-native-certs = { workspace = true }
@@ -64,11 +61,9 @@ jiff = { workspace = true }
 rand = { workspace = true }
 serde_json = { workspace = true }
 tempfile = { workspace = true }
-thiserror = { workspace = true }
-rusqlite = { workspace = true }
+num-traits = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Security_Credentials"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = { workspace = true }
@@ -79,8 +74,6 @@ zbus = { workspace = true }
 [dev-dependencies]
 nurt-testkit = { workspace = true }
 tempfile = { workspace = true }
-proptest = { workspace = true }
-rcgen = { workspace = true }
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

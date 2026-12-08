@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/write.md -->
+<!-- Responsibility:   Documents write.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # write
 
@@ -27,7 +34,7 @@ miejscu.
 `mode` ma wartość `auto`, gdy nie został podany: brakujący plik jest tworzony,
 a istniejący zastępowany, a wynik zawiera ostrzeżenie `overwrote_existing` z
 rozmiarem zastąpionej zawartości; poprzednia zawartość jest przechowywana w
-dzienniku jak przy `overwrite`. `create` kończy się błędem `E_EXISTS`, gdy
+koszu jak przy `overwrite`. `create` kończy się błędem `E_EXISTS`, gdy
 plik istnieje; `overwrite` zastępuje zawartość; `append` dodaje tekst na
 końcu; `prepend` dodaje go na początku. Każdy tryb tworzy brakujący plik. `append`
 dodaje tekst tak, jak jest, bez separatora: gdy ostatni wiersz pliku nie ma
@@ -86,7 +93,7 @@ tylko błędy składni, których poprzednia zawartość nie miała. Przy
 pomija kontrolę. Bajty, rozmiary i wartości rejestru nie są sprawdzane, a bez
 grup documents i code nic nie jest sprawdzane.
 
-**Uprawnienie.** Pliki, których konto nie może zmieniać (`/etc/hosts`, pliki innych kont), są zapisywane z `privilege: elevated`. Wpis jest w dzienniku konta z właścicielem, grupą, trybem i kontrolą dostępu poprzedniej zawartości, konto ma dostęp do kopii, a `undo` przywraca je przez ten sam backend.
+**Uprawnienie.** Pliki, których konto nie może zmieniać (`/etc/hosts`, pliki innych kont), są zapisywane z `privilege: elevated`. Wpis jest w koszu konta z właścicielem, grupą, trybem i kontrolą dostępu poprzedniej zawartości, konto ma dostęp do kopii, a `undo` przywraca je przez ten sam backend.
 
 ```nurt
 write "/etc/hosts" "127.0.0.1 localhost\n" mode: append privilege: elevated
@@ -196,3 +203,7 @@ write files: [{path: "/home/user/app/a.txt", text: "a\n"}, {path: "/home/user/ap
 ## Powiązane {#related}
 
 `create`, `replace`, `insert`, `edit`, `convert`, `read`, `undo`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

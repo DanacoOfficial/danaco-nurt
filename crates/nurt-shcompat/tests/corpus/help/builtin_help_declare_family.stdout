@@ -1,0 +1,4 @@
+declare: declare [-aAfFgiIlnrtux] [name[=value] ...] or declare -p [-aAfFilnrtux] [name ...]
+typeset: typeset [-aAfFgiIlnrtux] name[=value] ... or typeset -p [-aAfFilnrtux] [name ...]
+local: local [option] name[=value] ...
+readonly: readonly [-aAf] [name[=value] ...] or readonly -p

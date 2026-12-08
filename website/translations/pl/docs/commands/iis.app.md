@@ -7,6 +7,13 @@ since: 0.1.6
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/iis.app.md -->
+<!-- Responsibility:   Documents iis.app.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # iis.app
 
@@ -26,7 +33,7 @@ Z `kind: vdir` polecenie dodaje katalog wirtualny pod ścieżką `path` do aplik
 
 Ścieżka zaczyna się od `/`, nie ma pustej części ani ukośnika odwrotnego; końcowy `/` jest pomijany. Istniejąca aplikacja lub katalog kończą `add` błędem `E_EXISTS`, a pula, która nie istnieje, błędem `E_NOT_FOUND`. Katalogi na dysku nie są dotykane.
 
-Zmiana jest zmianą celu `iis:application:<site><path>` albo `iis:vdir:<site><application><path>`. Plik przechodzi przez dziennik, a `undo` go przywraca. Bez `config` polecenie wymaga systemu Windows.
+Zmiana jest zmianą celu `iis:application:<site><path>` albo `iis:vdir:<site><application><path>`. Plik przechodzi przez kosz, a `undo` go przywraca. Bez `config` polecenie wymaga systemu Windows.
 
 ## Parametry {#parameters}
 
@@ -55,7 +62,7 @@ Zmiana jest zmianą celu `iis:application:<site><path>` albo `iis:vdir:<site><ap
 | Skutek | `local` |
 | Odwracalność | `reversible_if_preserved` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | `undo` przywraca plik konfiguracji z dziennika. Katalogi na dysku pozostają. |
+| Warunki odwracalności | `undo` przywraca plik konfiguracji z kosza. Katalogi na dysku pozostają. |
 
 ## Przykłady {#examples}
 
@@ -97,3 +104,7 @@ iis.app remove "shop" "/static" kind: vdir
 ## Powiązane {#related}
 
 `iis.list kind: application` i `kind: vdir` je wylistowują, `iis.pool` tworzy pule, `iis.site` tworzy witryny.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -1,0 +1,278 @@
+=== operators_basic
+echo $((7+3)) $((7-3)) $((7*3)) $((7/3)) $((7%3)) $((-7/3)) $((-7%3)) $((7/-3)) $((7%-3))
+echo $((2**3)) $((2**0)) $((0**0)) $((3**3**2)) $((-2**2)) $((2**-0))
+echo $((1<<4)) $((256>>2)) $((-16>>2)) $((1<<63)) $((1<<64)) $((1<<-1))
+=== operators_bitwise_and_logic
+echo $((6&3)) $((6|3)) $((6^3)) $((~6)) $((!5)) $((!0))
+echo $((1&&0)) $((1||0)) $((0||0)) $((2&&3)) $((0&&1/0)) $((1||1/0))
+echo $((5>3)) $((5<3)) $((5>=5)) $((5<=4)) $((5==5)) $((5!=5))
+=== operators_ternary_comma
+echo $((1?2:3)) $((0?2:3)) $((1?0?4:5:6)) $((x=3, x*2)) $((1,2,3))
+x=5
+echo $((x>3?10:20)) $((x<3?10:20))
+=== operators_assignment
+x=5
+echo $((x+=3)) $((x-=2)) $((x*=2)) $((x/=3)) $((x%=3)) $x
+echo $((x<<=3)) $((x>>=1)) $((x&=6)) $((x|=1)) $((x^=7)) $x
+echo $((y=z=4)) $y $z
+=== operators_increment_decrement
+i=5
+echo $((i++)) $i $((++i)) $i $((i--)) $i $((--i)) $i
+echo $((i++ + ++i)) $i
+a=(1 2 3)
+echo $((a[1]++)) ${a[1]} $((++a[2])) ${a[2]}
+=== precedence
+echo $((2+3*4)) $(((2+3)*4)) $((2*3+4)) $((10-4-3)) $((100/10/5)) $((2**3*2)) $((1+2<<1)) $((1<<2+1))
+echo $((1|2&3)) $((1^2|4)) $((6&3==2)) $((1==1&&2==2)) $((3>2>1)) $((1<2<3))
+echo $((-3**2)) $((!1+1)) $((~1+1)) $((- -3)) $((+-3)) $((!!5))
+=== numbers_and_bases
+echo $((10)) $((010)) $((0x10)) $((0X1f)) $((2#101)) $((8#17)) $((16#ff)) $((36#z)) $((62#Z)) $((64#@)) $((64#_))
+echo $((0)) $((00)) $((0x0)) $((1#0))
+=== numbers_overflow_wrap
+echo $((9223372036854775807)) $((9223372036854775807+1)) $((-9223372036854775808)) $((-9223372036854775808-1))
+echo $((9223372036854775807*2)) $((4611686018427387904*2))
+echo $((-9223372036854775807-1)) $((9223372036854775808))
+=== numbers_big_division_edge
+echo $((-9223372036854775807-1)) 
+echo $(( (-9223372036854775807-1) / -1 )) $(( (-9223372036854775807-1) % -1 ))
+=== variables_in_expressions
+a=3 b=4
+echo $((a+b)) $((a*b)) $(( a*b + a )) $(($a+$b)) $((${a}0+1))
+unset u
+echo $((u)) $((u+1)) $((u++)) $u
+e=
+echo $((e+1))
+s='1+2'
+echo $((s*2))
+n='abc'
+echo $((n))
+=== variables_indirect_and_nested_names
+x=y
+y=7
+echo $((x)) $((y))
+a=b b=c c=5
+echo $((a))
+=== variable_with_spaces_and_signs
+v=' 12 '
+echo $((v+1))
+w='-3'
+echo $((w*2))
+z='+4'
+echo $((z))
+=== arith_command_status
+(( 1 )); echo $?
+(( 0 )); echo $?
+(( 5 > 3 )); echo $?
+(( x = 0 )); echo $?
+(( x = 2 )); echo $?
+(( )); echo $?
+(( 0x10 == 16 )); echo $?
+=== arith_command_assignment_and_vars
+(( a = 3, b = a * 2 ))
+echo $a $b
+(( a++, b-- ))
+echo $a $b
+(( c = a > b ? a : b ))
+echo $c
+if (( a < b )); then echo lt; else echo ge; fi
+=== arith_for_loops
+for ((i=0; i<5; i++)); do printf '%s ' $i; done; echo
+for ((i=10, j=0; i>j; i-=3, j++)); do printf '%s,%s ' $i $j; done; echo
+for ((;;)); do echo once; break; done
+for ((i=0; i<3; i++)) { printf '%s' $i; }; echo
+i=100; for ((i=0; i<2; i++)); do :; done; echo $i
+=== arith_for_with_continue_and_break
+for ((i=0; i<10; i++)); do
+  (( i % 2 )) && continue
+  (( i > 6 )) && break
+  printf '%s ' $i
+done
+echo
+=== arith_while_with_expressions
+n=5; f=1
+while (( n > 1 )); do (( f *= n-- )); done
+echo $f
+i=0
+until (( i >= 3 )); do echo $i; (( i++ )); done
+=== arith_let_builtin
+let x=5 y=x*2 'z = x + y'
+echo $x $y $z
+let "a = 1 << 4"
+echo $a
+let 0; echo $?
+let 1; echo $?
+let 'q = 3 > 2'; echo $q $?
+=== arith_integer_attribute
+declare -i n=5
+n=n+3
+echo $n
+n='2*4'
+echo $n
+n+=1
+echo $n
+declare -i m
+m=abc
+echo "[$m]"
+declare -i p=010
+echo $p
+=== arith_integer_attribute_arrays_and_append
+declare -i arr=1
+arr+=2
+echo $arr
+declare -i a2=(1 2 3)
+a2[1]+=5
+echo "${a2[@]}"
+=== arith_in_array_subscripts_and_strings
+a=(a b c d e)
+i=1
+echo ${a[i+1]} ${a[i*2]} ${a[(i+1)*2-1]}
+s=abcdefgh
+echo ${s:i+1:i*2} ${s: -i-1}
+=== arith_comparison_strings_are_numbers
+echo $(( "3" )) 2>&1 | head -1
+echo $((3 > 10)) $(( 3 < 10 ))
+[ 3 -lt 10 ] && echo lt
+[[ 3 < 10 ]] && echo strlt || echo strge
+(( 3 < 10 )) && echo numlt
+=== arith_double_bracket_comparisons
+[[ 5 -eq 5.0 ]] 2>&1; echo $?
+a=10 b=9
+[[ $a -gt $b ]] && echo gt
+[[ a -gt b ]] 2>&1; echo $?
+[[ '1+1' -eq 2 ]]; echo $?
+=== arith_errors_and_status
+echo $((1/0)) 2>&1
+echo "rc=$?"
+echo $((5%0)) 2>&1
+echo "rc=$?"
+echo $((1 +)) 2>&1
+echo "rc=$?"
+echo $((1 2)) 2>&1
+echo "rc=$?"
+echo $((a b)) 2>&1
+echo "rc=$?"
+echo $(( 3 = 4 )) 2>&1
+echo "rc=$?"
+echo $((2#12)) 2>&1
+echo "rc=$?"
+echo $((0x)) 2>&1
+echo "rc=$?"
+echo $((1 ? 2)) 2>&1
+echo "rc=$?"
+echo $(( (1+2 )) 2>&1
+echo "rc=$?"
+=== arith_errors_more
+echo $((09)) 2>&1
+echo $((1.5)) 2>&1
+echo $((a[)) 2>&1
+echo $((99#1)) 2>&1
+echo $((1##1)) 2>&1
+echo $(( x y )) 2>&1
+echo $((@)) 2>&1
+echo $((1 << )) 2>&1
+echo end
+=== arith_error_plus_plus_token stderr=ignore
+echo $((++)) 2>&1
+echo end
+=== arith_negative_exponent
+echo $((2**-1)) 2>&1
+echo "rc=$?"
+echo $((0**-1)) 2>&1
+=== arith_assignment_to_non_lvalue
+echo $((1=2)) 2>&1
+echo $((x+1=2)) 2>&1
+echo $((x++=2)) 2>&1
+echo end
+=== arith_nested_expansions_in_expression
+x=3
+echo $(( $(echo 2) * x )) $(( ${x} + ${#x} )) $(( $((x+1)) * 2 ))
+echo $(( `echo 5` + 1 ))
+a='1+1'
+echo $(( a * 3 )) $(( $a * 3 ))
+=== arith_whitespace_and_newlines
+echo $((  1  +  2  ))
+echo $((
+1 +
+2
+))
+(( x =
+5 ))
+echo $x
+=== arith_unset_variable_with_nounset
+set -u
+echo $((u)) 2>&1
+echo "rc=$?"
+=== arith_recursion_in_variable_values
+a=b b=a
+echo $((a)) 2>&1
+echo "rc=$?"
+x='x+1'
+echo $((x)) 2>&1
+echo "rc=$?"
+=== arith_variable_as_array_name
+a=(5 6)
+echo $((a)) $((a[0])) $((a[1]))
+unset a
+a=7
+echo $((a[0])) $((a))
+=== arith_assoc_in_expressions
+declare -A m=([k]=4 [j]=6)
+echo $((m[k] * m[j])) $(( m[k] + m[missing] ))
+k=j
+echo $((m[$k]))
+echo $((m[k]++)) ${m[k]}
+=== arith_special_variables
+echo $(( RANDOM >= 0 && RANDOM < 32768 )) $(( $$ > 0 )) $(( SECONDS >= 0 )) $(( LINENO ))
+set -- 4 5
+echo $(( $1 + $2 )) $(( $# )) $(( ${#} * 2 ))
+(exit 3); echo $(( $? + 1 ))
+=== arith_hex_octal_conversions_with_printf
+printf '%d %d %d\n' 0x1f 017 5
+printf '%x %o %X\n' 255 8 255
+echo $(( 0x1f )) $(( 017 )) $((16#1f))
+=== arith_comma_in_for_and_commands
+(( a = 1, b = 2, a + b )); echo $?
+(( a = 1, b = 0, a * b )); echo $?
+echo $(( (a = 2), a + 1 ))
+=== arith_shell_option_effects
+set -e
+(( 0 )) && echo no
+echo "still running"
+(( 0 )) || echo alt
+x=0
+(( x++ )) || echo "post-increment gave zero"
+echo $x
+=== arith_integer_division_semantics
+echo $((7/2)) $((-7/2)) $((7/-2)) $((-7/-2)) $((7%2)) $((-7%2)) $((7%-2)) $((-7%-2))
+echo $((0/5)) $((0%5)) $((5/5)) $((1/3))
+=== arith_comparison_chain_results
+echo $((1<2)) $((2<1)) $((1==1)) $((1!=1)) $((1<=1)) $((1>=2))
+echo $((!(1<2))) $(( (1<2) + (2<3) ))
+=== arith_unary_plus_minus_not
+echo $((-(-5))) $((- -5)) $((+5)) $((-+5)) $((!-1)) $((~-1)) $((~0)) $((~5))
+=== arith_octal_looking_variable_values
+v=010
+echo $((v)) $((v+0)) $((10#$v))
+w=08
+echo $((10#$w))
+echo $((w)) 2>&1
+=== arith_floats_not_supported
+echo $((3.5)) 2>&1
+echo $((1e3)) 2>&1
+=== arith_quotes_in_expressions
+echo $(("1" + "2")) 2>&1
+echo $(('1')) 2>&1
+=== arith_underscore_names
+_x=3 a_b=4
+echo $((_x + a_b))
+=== arith_array_element_assign_in_arith
+(( arr[2] = 7 ))
+echo "${arr[@]} ${!arr[@]}"
+(( arr[arr[2]-5] = 1 ))
+echo "${arr[@]}"
+=== arith_indirect_via_declare_n
+declare -n ref=target
+target=9
+echo $((ref + 1))
+(( ref = 20 ))
+echo $target

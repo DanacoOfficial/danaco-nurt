@@ -10,7 +10,7 @@ order: 14
 <!-- Responsibility:   Documents the cmd interpreter of Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Pliki wsadowe (cmd)
 
@@ -94,12 +94,12 @@ Polecenie, które nie jest wewnętrzne, jest szukane w bieżącym katalogu i w
 program dostaje dosłowny wiersz polecenia, standardowe uchwyty i bieżący katalog
 interpretera.
 
-## Dziennik i cofanie
+## Kosz i cofanie
 
 Zmiany plików przez `del`, `erase`, `copy`, `move`, `ren`, `rename`, `md`,
-`mkdir`, `rd`, `rmdir` i `mklink` przechodzą przez warstwę plików i dziennik
+`mkdir`, `rd`, `rmdir` i `mklink` przechodzą przez warstwę plików i kosz
 Nurt, więc `nurt undo` cofa je po zakończeniu pliku wsadowego. Każda zmiana to
-jedna operacja dziennika. Zmienna `NURT_CMD_JOURNAL=off` wyłącza dziennik dla
+jedna operacja kosza. Zmienna `NURT_CMD_JOURNAL=off` wyłącza kosz dla
 procesu. Przekierowania `>` i `>>` oraz zmiany wykonane przez uruchomione
 programy nie są zapisywane.
 
@@ -116,7 +116,7 @@ programy nie są zapisywane.
 
 | Zmienna | Skutek |
 |---|---|
-| `NURT_CMD_JOURNAL` | `off` wyłącza dziennik zmian plików |
+| `NURT_CMD_JOURNAL` | `off` wyłącza kosz zmian plików |
 | `NURT_CMD_TRACE` | `1` wypisuje każde wykonane polecenie na standardowe wyjście błędów jako `+<głębokość> <tekst>` |
 | `DIRCMD`, `COPYCMD` | domyślne przełączniki `dir` oraz `copy` i `move` |
 | `PROMPT`, `PATH`, `PATHEXT` | jak w `cmd.exe` |

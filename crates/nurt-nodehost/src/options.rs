@@ -6,7 +6,7 @@
 // Responsibility:   Parsing of the command line of the node personality.
 // Dependencies:     nurt_node_bindings, crate::exit_code
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsing of the command line of the node personality.
@@ -159,6 +159,7 @@ const PASSTHROUGH_FLAGS: &[&str] = &[
     "--no-extra-info-on-fatal-exception",
     "--no-force-async-hooks-checks",
     "--no-global-search-paths",
+    "--no-webstorage",
     "--pending-deprecation",
     "--preserve-symlinks",
     "--preserve-symlinks-main",
@@ -168,6 +169,7 @@ const PASSTHROUGH_FLAGS: &[&str] = &[
     "--use-strict",
     "--watch",
     "--watch-preserve-output",
+    "--webstorage",
     "--zero-fill-buffers",
 ];
 
@@ -186,14 +188,14 @@ const PASSTHROUGH_VALUE_FLAGS: &[&str] = &[
     "--report-signal",
     "--watch-path",
     "--trace-event-categories",
+    "--localstorage-file",
 ];
 
 /// Parses the arguments after the program name.
 pub fn parse_args(args: &[String]) -> Result<NodeOptions, OptionsError> {
     let mut options = NodeOptions::default();
     let mut index = 0;
-    while index < args.len() {
-        let argument = args[index].as_str();
+    while let Some(argument) = args.get(index).map(String::as_str) {
         if argument == "--" {
             index += 1;
             break;
@@ -207,10 +209,12 @@ pub fn parse_args(args: &[String]) -> Result<NodeOptions, OptionsError> {
             break;
         }
         let next = parse_option(args, index, &mut options)?;
-        options.exec_argv.extend(args[index..next].iter().cloned());
+        options
+            .exec_argv
+            .extend(args.get(index..next).unwrap_or_default().iter().cloned());
         index = next;
     }
-    let rest = &args[index..];
+    let rest = args.get(index..).unwrap_or_default();
     if options.eval.is_some() || options.read_stdin {
         options.script_args = rest.to_vec();
     } else if let Some((script, script_args)) = rest.split_first() {
@@ -270,7 +274,8 @@ fn parse_option(
     index: usize,
     options: &mut NodeOptions,
 ) -> Result<usize, OptionsError> {
-    let (name, inline) = split_option(&args[index]);
+    let current = args.get(index).cloned().unwrap_or_default();
+    let (name, inline) = split_option(&current);
     let name = name.as_str();
     match name {
         "-e" | "--eval" => {
@@ -388,15 +393,15 @@ fn parse_option(
             Ok(index + 1)
         }
         _ if name.starts_with("--experimental-") => {
-            options.flags.experimental.push(args[index].clone());
+            options.flags.experimental.push(current.clone());
             Ok(index + 1)
         }
         _ if name.starts_with("--no-experimental-") => {
-            options.passthrough.push(args[index].clone());
+            options.passthrough.push(current.clone());
             Ok(index + 1)
         }
         _ if PASSTHROUGH_FLAGS.contains(&name) => {
-            options.passthrough.push(args[index].clone());
+            options.passthrough.push(current.clone());
             Ok(index + 1)
         }
         _ if PASSTHROUGH_VALUE_FLAGS.contains(&name) => {
@@ -404,9 +409,7 @@ fn parse_option(
             options.passthrough.push(format!("{name}={value}"));
             Ok(next)
         }
-        _ => Err(OptionsError::BadOption {
-            option: args[index].clone(),
-        }),
+        _ => Err(OptionsError::BadOption { option: current }),
     }
 }
 

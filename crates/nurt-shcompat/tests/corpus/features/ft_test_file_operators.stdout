@@ -1,0 +1,9 @@
+basic
+dir_link
+empty
+nonempty
+same
+fifo
+not_tty
+owned
+r=1

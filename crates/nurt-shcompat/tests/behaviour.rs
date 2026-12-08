@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the behaviour of the interpreter: scripts and their expected output.
 // Dependencies:     examples/shell
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the behaviour of the interpreter: each case runs a script with the
@@ -75,7 +75,7 @@ fn run(dialect: &str, script: &str) -> Run {
     run_with_input(dialect, script, None)
 }
 
-fn check(dialect: &str, cases: &[(&str, &str)]) {
+fn check(dialect: &str, cases: &[(&str, &str)]) -> bool {
     for (script, expected) in cases {
         let result = run(dialect, script);
         assert_eq!(
@@ -84,11 +84,40 @@ fn check(dialect: &str, cases: &[(&str, &str)]) {
             result.stderr
         );
     }
+    true
+}
+
+#[test]
+fn bash_source_names_the_script_from_its_first_line() {
+    let path = std::env::temp_dir().join(format!("nurt-bash-source-{}.sh", std::process::id()));
+    std::fs::write(
+        &path,
+        "set -euo pipefail\nd=$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)\necho \"$d\"\necho \"${BASH_SOURCE[0]}\"\n",
+    )
+    .unwrap();
+    let output = Command::new(shell_path())
+        .arg("bash")
+        .arg(&path)
+        .env_clear()
+        .env("PATH", "/usr/local/bin:/usr/bin:/bin")
+        .output()
+        .unwrap();
+    std::fs::remove_file(&path).unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "stderr: {stderr}");
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert_eq!(lines.len(), 2, "stdout: {stdout}");
+    assert_eq!(
+        lines[0],
+        std::env::temp_dir().to_str().unwrap().trim_end_matches('/')
+    );
+    assert_eq!(lines[1], path.to_str().unwrap());
 }
 
 #[test]
 fn runs_simple_commands_and_expansions() {
-    check(
+    assert!(check(
         "bash",
         &[
             ("echo hello", "hello\n"),
@@ -103,12 +132,12 @@ fn runs_simple_commands_and_expansions() {
             ("echo \"[$(printf 'a\\n\\n')]\"", "[a]\n"),
             ("x=1; echo \"a${x:+b}c\" \"a${y:+b}c\"", "abc ac\n"),
         ],
-    );
+    ));
 }
 
 #[test]
 fn runs_control_flow() {
-    check(
+    assert!(check(
         "bash",
         &[
             ("for i in 1 2 3; do echo $i; done", "1\n2\n3\n"),
@@ -134,12 +163,12 @@ fn runs_control_flow() {
             ),
             ("until [ \"$n\" = aaa ]; do n=${n}a; done; echo $n", "aaa\n"),
         ],
-    );
+    ));
 }
 
 #[test]
 fn runs_functions_and_scopes() {
-    check(
+    assert!(check(
         "bash",
         &[
             ("f() { echo \"$1-$2\"; }; f a b", "a-b\n"),
@@ -153,12 +182,12 @@ fn runs_functions_and_scopes() {
             ("f() { echo $FUNCNAME; }; f", "f\n"),
             ("f() { echo $#; }; f a b c; f", "3\n0\n"),
         ],
-    );
+    ));
 }
 
 #[test]
 fn runs_arrays_and_parameter_operations() {
-    check(
+    assert!(check(
         "bash",
         &[
             (
@@ -186,12 +215,12 @@ fn runs_arrays_and_parameter_operations() {
             ("set -- a b c; shift; echo $1 $#", "b 2\n"),
             ("echo {a,b}{1,2} {1..5}", "a1 a2 b1 b2 1 2 3 4 5\n"),
         ],
-    );
+    ));
 }
 
 #[test]
 fn runs_redirections_and_here_documents() {
-    check(
+    assert!(check(
         "bash",
         &[
             ("cat <<EOF\nline $((1+1))\nEOF", "line 2\n"),
@@ -211,12 +240,12 @@ fn runs_redirections_and_here_documents() {
                 "<a>\n<b>\n",
             ),
         ],
-    );
+    ));
 }
 
 #[test]
 fn runs_builtins() {
-    check(
+    assert!(check(
         "bash",
         &[
             ("printf '%s-%d\\n' a 5", "a-5\n"),
@@ -241,12 +270,12 @@ fn runs_builtins() {
             ("declare -i n=2+3; echo $n", "5\n"),
             ("x=10; let x+=5; echo $x", "15\n"),
         ],
-    );
+    ));
 }
 
 #[test]
 fn runs_pipelines_jobs_and_traps() {
-    check(
+    assert!(check(
         "bash",
         &[
             ("echo a | tr a b", "b\n"),
@@ -262,18 +291,18 @@ fn runs_pipelines_jobs_and_traps() {
                 "caught\nafter\n",
             ),
         ],
-    );
+    ));
 }
 
 #[test]
 fn expands_patterns_in_the_file_system() {
-    check(
+    assert!(check(
         "bash",
         &[(
             "mkdir -p /tmp/nurt-d$$; cd /tmp/nurt-d$$; touch a.txt b.txt c.log; echo *.txt; echo ?.log; echo [ab].txt; cd /; rm -r /tmp/nurt-d$$",
             "a.txt b.txt\nc.log\na.txt b.txt\n",
         )],
-    );
+    ));
 }
 
 #[test]
@@ -284,7 +313,8 @@ fn reports_exit_statuses() {
     let result = run("bash", "set -e; false; echo no");
     assert_eq!((result.stdout.as_str(), result.status), ("", 1));
     let result = run("bash", "set -u; echo $nope");
-    assert_eq!(result.status, 1);
+    // Bash ends a `-c` string with status 127 after an unbound variable.
+    assert_eq!(result.status, 127);
     assert!(
         result.stderr.contains("nope: unbound variable"),
         "{}",

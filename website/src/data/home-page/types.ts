@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.data.home-page.types
+// Module:           website/src/data/home-page/types.ts
 // Responsibility:   Shape of the content of the home page; the English and the Polish content have this shape.
 // Dependencies:     website.config.icons
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { IconName } from '../../../config/icons';
 
@@ -46,3 +49,7 @@ export interface HomeContent {
   readonly docs: { readonly eyebrow: string; readonly title: string; readonly lead: string; readonly cards: readonly HomeCard[] };
   readonly cta: { readonly title: string; readonly text: string; readonly primary: string; readonly secondary: string };
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -6,7 +6,7 @@
 # Responsibility:   Tests of the setup wizard step of tools/release/build-release.sh: arguments, modes, version check, signing order and checksums.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the Windows setup wizard step of tools/release/build-release.sh.
@@ -29,7 +29,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-import support
+import packaging_support as support
 
 ROOT = support.PACKAGING.parent
 SCRIPT = ROOT / "tools" / "release" / "build-release.sh"
@@ -389,7 +389,7 @@ class PipelineTest(unittest.TestCase):
         setups = [line for line in self.lines() if line.startswith("setup ")]
         self.assertEqual(len(setups), len(WINDOWS_TARGETS))
         sums = self.checksums()
-        for target, line in zip(WINDOWS_TARGETS, setups):
+        for target, line in zip(WINDOWS_TARGETS, setups, strict=False):
             fields = dict(item.split("=", 1) for item in line.split()[1:])
             self.assertEqual(fields["target"], target)
             self.assertEqual(fields["payload"], str(self.out / self.archive_name(target)))
@@ -420,19 +420,18 @@ class PipelineTest(unittest.TestCase):
     def test_no_windows_does_not_check_the_version_of_the_wizard(self):
         env = {**self.env, "STUB_CARGO_FAIL": "1"}
         for arguments in (("--no-windows",), ("--no-setup",)):
-            with self.subTest(arguments=arguments):
-                with tempfile.TemporaryDirectory() as directory:
-                    done = subprocess.run(
-                        ["bash", str(SCRIPT), "9.9.9", str(Path(directory) / "out"), *arguments],
-                        capture_output=True,
-                        text=True,
-                        check=False,
-                        env=env,
-                        cwd=self.dir,
-                    )
-                    self.assertNotIn("nurt-setup is", done.stderr)
-                    self.assertEqual(done.returncode, 1)
-                    self.assertIn("build ", done.stderr)
+            with self.subTest(arguments=arguments), tempfile.TemporaryDirectory() as directory:
+                done = subprocess.run(
+                    ["bash", str(SCRIPT), "9.9.9", str(Path(directory) / "out"), *arguments],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    env=env,
+                    cwd=self.dir,
+                )
+                self.assertNotIn("nurt-setup is", done.stderr)
+                self.assertEqual(done.returncode, 1)
+                self.assertIn("build ", done.stderr)
 
     def test_a_failed_wizard_build_fails_the_release(self):
         done = self.build(STUB_CARGO_FAIL="1")
@@ -449,7 +448,7 @@ class PipelineTest(unittest.TestCase):
         # The sum of the archive that the wizard embedded is the sum that checksums.txt lists.
         sums = self.checksums()
         setups = [line for line in self.lines() if line.startswith("setup ")]
-        for target, line in zip(WINDOWS_TARGETS, setups):
+        for target, line in zip(WINDOWS_TARGETS, setups, strict=False):
             self.assertIn(f"sha={sums[self.archive_name(target)]} ", line + " ")
             self.assertEqual(sums[self.setup_name(target)], sha256_of(self.out / self.setup_name(target)))
         # Order for every target: sign nurt.exe, build the wizard, sign the wizard.

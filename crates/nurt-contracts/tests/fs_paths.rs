@@ -6,7 +6,7 @@
 // Responsibility:   Paths, content hashes, entity tags and file system errors of the file system contract.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Paths, content hashes, entity tags and file system errors of the file
@@ -402,6 +402,34 @@ fn file_system_errors_without_a_path_or_code_have_no_such_details() {
     assert_eq!(cause.to_string(), "E_IO (io) in sync");
     let cause = FsError::new(FsErrorKind::NotFound, "open", Some(Path::new("/x")));
     assert_eq!(cause.to_string(), "E_NOT_FOUND (not_found) in open: /x");
+}
+
+#[test]
+fn read_only_and_full_volumes_say_so_and_that_no_data_was_lost() {
+    let path = Some(Path::new("/home/user/a.txt"));
+    let read_only = Error::from(FsError::new(FsErrorKind::ReadOnly, "clone_file", path));
+    assert_eq!(read_only.code(), ErrorCode::Permission);
+    assert!(
+        read_only.message.contains("is read-only"),
+        "{}",
+        read_only.message
+    );
+    assert!(read_only.message.contains("of `/home/user/a.txt`"));
+    assert!(read_only.message.contains("no data was lost"));
+    assert_eq!(read_only.details["kind"], json!("read_only"));
+
+    let full = Error::from(FsError::new(FsErrorKind::NoSpace, "write", path));
+    assert_eq!(full.code(), ErrorCode::NoSpace);
+    assert!(full.message.contains("is full"), "{}", full.message);
+    assert!(full.message.contains("free space"));
+    assert_eq!(full.details["op"], json!("write"));
+
+    let anonymous = Error::from(FsError::new(FsErrorKind::NoSpace, "write", None));
+    assert!(
+        anonymous.message.starts_with("the volume is full"),
+        "{}",
+        anonymous.message
+    );
 }
 
 #[test]

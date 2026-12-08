@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Batch interpreter (cmd). -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Batch interpreter (cmd)
@@ -272,7 +272,7 @@ prompt is the expansion of the variable `PROMPT` (default `$P$G`), for example
 For one command, the substitution of the loop variable (phase 4) is applied
 before the delayed expansion (phase 3). A `!` that comes from the value of a loop
 variable is therefore subject to delayed expansion **[oracle]**. The numbering of
-the phases follows the structure of the crate (`expand/delayed.rs` and
+the phases follows the structure of the crate (`crates/nurt-cmd/src/expand/delayed.rs` and
 `for_loop`) and does not define the order of application.
 
 ## 4. Variables
@@ -567,19 +567,19 @@ The supported code pages include 437, 850, 852, 1250, 1252 and 65001.
 | depth of `call` frames | 10000 | `Out of memory` and `ERRORLEVEL` 1 |
 | depth of `setlocal` | 32 | an error as in `cmd.exe` |
 
-## 10. Journal and undo
+## 10. Trash and undo
 
 Every command that changes files or directories goes through the file layer of
-Nurt (`nurt-fs`) and the journal (`nurt-journal`), so the change can be undone
+Nurt (`nurt-fs`) and the trash (`nurt-trash`), so the change can be undone
 with `nurt undo` after the process ended. The commands are `del`, `erase`,
 `copy`, `move`, `ren`, `rename`, `md`, `mkdir`, `rd`, `rmdir` and `mklink`, and
 the redirections `>` and `>>` that create, truncate or extend a file.
 
-1. One command line that changes files is one operation of the journal.
-2. The journal never refuses an operation for lack of space: when it cannot keep
-   the previous content, the operation proceeds and the journal marks the target
-   as not undoable (the principle of space priority in [journal.md](journal.md)).
-3. The variable `NURT_CMD_JOURNAL` with the value `off` turns the journal off for
+1. One command line that changes files is one operation of the log.
+2. The trash never refuses an operation for lack of space: when it cannot keep
+   the previous content, the operation proceeds and the trash marks the target
+   as not undoable (the principle of space priority in [trash.md](trash.md)).
+3. The variable `NURT_CMD_JOURNAL` with the value `off` turns the trash off for
    the process and the processes it starts as interpreter instances; any other
    value, or an unset variable, leaves it on.
 4. A program started by the interpreter changes files by its own means; those
@@ -589,7 +589,7 @@ the redirections `>` and `>>` that create, truncate or extend a file.
 
 | Variable | Values | Default | Effect |
 |---|---|---|---|
-| `NURT_CMD_JOURNAL` | `off` or `on` | `on` | turns the journal of file changes off or on for the process |
+| `NURT_CMD_JOURNAL` | `off` or `on` | `on` | turns the trash of file changes off or on for the process |
 | `NURT_CMD_TRACE` | `1` | unset | writes every command to standard error before it runs, in the form `+<depth> <text>`, where `<depth>` is the number of active frames (1 for the outermost file) and `<text>` the command after phases 1, 3 and 4 |
 | `NURT_PERSONALITY` | `cmd`, `nurt` | unset | overrides the selection of the interpreter by the name of the executable |
 

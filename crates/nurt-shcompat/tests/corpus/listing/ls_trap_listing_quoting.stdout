@@ -1,0 +1,4 @@
+trap -- 'echo "it'\''s"' SIGUSR1
+trap -- 'a; b' SIGUSR2
+trap -- 'echo "it'\''s"' SIGUSR1
+trap -- 'a; b' SIGUSR2

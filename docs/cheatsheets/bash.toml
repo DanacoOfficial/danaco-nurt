@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of docs/cheatsheets/bash.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-06
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-correction-table/1"
@@ -429,7 +429,7 @@ habit = "tail -f /home/user/app/a.log"
 canonical = 'run ["tail", "-f", "/home/user/app/a.log"] background: true'
 outcome = "rejected"
 code = "E_UNCORRECTABLE"
-note = "Nurt 0.1.7 has no command that follows a file; run the program as a job and read it with `jobs`"
+note = "Nurt has no command that follows a file; run the program as a job and read it with `jobs`"
 
 [[entry]]
 id = "B26b"

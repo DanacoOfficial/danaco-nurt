@@ -6,7 +6,7 @@
 // Responsibility:   A program that stays running between calls and exchanges lines with them, `coproc` of a shell.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A program that stays running between calls and exchanges lines with them.
@@ -412,7 +412,7 @@ fn start(spawn: &SpawnRequest) -> Result<Live> {
                 }
             }
         }
-        let _ = sender.send(None);
+        sender.send(None).ok();
     });
     Ok(Live {
         child,
@@ -530,8 +530,8 @@ fn close(ctx: &ExecCtx, live: &mut Live, request: &Request, found: &mut Found) -
         }
         if Instant::now() >= deadline {
             found.timed_out = true;
-            let _ = live.child.kill();
-            let _ = live.child.wait();
+            live.child.kill().ok();
+            live.child.wait().ok();
             live.eof = true;
             return Ok(());
         }
