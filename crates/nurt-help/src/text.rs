@@ -6,7 +6,7 @@
 // Responsibility:   Fixed texts of the help and of the description layers, in English and Polish.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixed texts of the help and of the description layers, in English and
@@ -225,8 +225,8 @@ const RULES: Block = Block {
         },
         Line {
             priority: 1,
-            en: "8. Limits: the console does not prevent logic errors of the programs you run; changes made by run are detected only under `watch` (default: the working directory of the program) and may be marked irreversible.",
-            pl: "8. Ograniczenia: konsola nie zapobiega błędom logicznym uruchamianych programów; zmiany wykonane przez run są wykrywane tylko w `watch` (domyślnie katalog roboczy programu) i mogą być oznaczone jako nieodwracalne.",
+            en: "8. Limits: the console does not prevent logic errors of the programs you run; changes made by run are detected only under `watch` (default: the working directory of the program) and may be marked irreversible. run finds a program in PATH of the environment it gives (inherited, run.env_defaults, session, env; with elevated rights /usr/sbin:/usr/bin:/sbin:/bin). A run with an external effect (git push, kubectl apply…) or elevated rights starts only with approve: true; otherwise E_APPROVAL_REQUIRED and nothing runs.",
+            pl: "8. Ograniczenia: konsola nie zapobiega błędom logicznym uruchamianych programów; zmiany wykonane przez run są wykrywane tylko w `watch` (domyślnie katalog roboczy programu) i mogą być oznaczone jako nieodwracalne. run szuka programu w PATH środowiska, które mu przekazuje (dziedziczone, run.env_defaults, sesja, env; z podniesionymi uprawnieniami /usr/sbin:/usr/bin:/sbin:/bin). run ze skutkiem zewnętrznym (git push, kubectl apply…) albo z podniesionymi uprawnieniami startuje tylko z approve: true; inaczej E_APPROVAL_REQUIRED i nic nie jest uruchamiane.",
         },
     ],
 };
@@ -263,8 +263,8 @@ const CALLS: Block = Block {
     lines: &[
         Line {
             priority: 2,
-            en: "CALL PARAMETERS: preview (only targets and effect), base (directory for relative paths), limit=50, cursor, fields, format=text|json|markdown|compact, verbosity=quiet|normal|detailed, diff=none|stat|unified, max_chars, save_to, timeout, session, language.",
-            pl: "PARAMETRY WYWOŁANIA: preview (tylko cele i skutek), base (katalog dla ścieżek względnych), limit=50, cursor, fields, format=text|json|markdown|compact, verbosity=quiet|normal|detailed, diff=none|stat|unified, max_chars, save_to, timeout, session, language.",
+            en: "CALL PARAMETERS: preview (only targets and effect), approve (apply a change that needs an approval), base (directory for relative paths), limit=50, cursor, fields, format=text|json|markdown|compact, verbosity=quiet|normal|detailed, diff=none|stat|unified, max_chars, save_to, timeout, session, language.",
+            pl: "PARAMETRY WYWOŁANIA: preview (tylko cele i skutek), approve (zastosuj zmianę wymagającą zatwierdzenia), base (katalog dla ścieżek względnych), limit=50, cursor, fields, format=text|json|markdown|compact, verbosity=quiet|normal|detailed, diff=none|stat|unified, max_chars, save_to, timeout, session, language.",
         },
         Line {
             priority: 2,

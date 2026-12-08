@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/core.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -1753,14 +1753,14 @@ summary = "Working directory of the program."
 [[command.param]]
 name = "env"
 type = "map<text>"
-summary = "Environment variables to set."
+summary = "Environment variables to set; null removes a variable. The program is looked up in the PATH of the resulting environment, so a PATH given here takes effect."
 
 [[command.param]]
 name = "inherit_env"
 type = "enum(all|none)"
 default = "all"
 values = ["all", "none"]
-summary = "Inherit the environment of the console or start with an empty one."
+summary = "Inherit the environment of the console, or start with run.env_defaults and env only; with none, a program given by name needs PATH in env or run.env_defaults."
 
 [[command.param]]
 name = "stdin"
@@ -1787,7 +1787,7 @@ summary = "Time limit of the program; 0s is no limit."
 name = "idle_timeout"
 type = "duration"
 default = "60s"
-summary = "Time limit without output."
+summary = "Time limit during which the program writes no output and uses no processor time; 0s is no limit."
 
 [[command.param]]
 name = "wait"

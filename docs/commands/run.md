@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents run. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # run
@@ -82,9 +82,9 @@ program. A process that is not the Nurt executable, for example a library of
 the C interface loaded by another program, has no interpreter to start and
 ends with `E_PROGRAM_NOT_FOUND` as before.
 
-The environment is built in three layers, each overriding the earlier ones:
-the environment of the console (`inherit_env: all`), the table
-`run.env_defaults`, and `env`. A variable of `env` with the value `null` is
+The environment is built in layers, each overriding the earlier ones: the
+environment of the console (`inherit_env: all`), the table `run.env_defaults`,
+the variables of the session (`session env:`), and `env`. A variable of `env` with the value `null` is
 removed; an empty text sets an empty value. With `inherit_env: none` the
 program receives only `run.env_defaults` and `env`; on Windows `SystemRoot`,
 `ComSpec` and `PATHEXT` are kept as well, because programs fail to start
@@ -94,6 +94,16 @@ with `inherit_env: none`, otherwise the result is `E_PROGRAM_NOT_FOUND`. The
 result lists the names given in `env` in `env_keys`; values
 never appear in the result or in the trash. The static check reports the
 variables of `run.env_defaults` in `env_defaults`.
+
+`PATH` follows the same layers. The virtual environment of the session
+(`session venv:`) sets `VIRTUAL_ENV` and puts its `bin` directory (`Scripts` on
+Windows) first in the `PATH` the program would receive otherwise; a `PATH` in
+`env` still takes precedence. A program that runs with elevated rights
+(`privilege: elevated`, `as_user`, or the elevated run of `privilege: auto`)
+starts from an environment that keeps nothing of the account but the language
+settings and `TERM`, with `HOME`, `USER` and `LOGNAME` of the target account on
+Unix; its `PATH` there is `/usr/sbin:/usr/bin:/sbin:/bin`, so a program outside
+these directories needs its full path or a `PATH` in `env`.
 
 Without a terminal, standard input is empty (`/dev/null`, `NUL`) unless
 `stdin` gives a text, written to the program and then closed, or a path,
@@ -697,13 +707,13 @@ run ["bc", "-l"] coproc: "calc" close: true
 | `command` | `list<text> \| list<list<text>>` | none | Program and arguments; the first element is the program. A list of such lists is a pipe of programs. With shell, one text: the line of the shell. Required unless line is given. |
 | `line` | `text` | none | Programs, pipes and redirections written as one text and run without a shell: `git log \| grep fix \| wc -l`. Words are split at white space, '…' and "…" quote, \| separates programs, > >> 2> 2>&1 < redirect; nothing is expanded, and a character that a shell would expand (`` $ ` ; & ( ) * ? [ ] { } ~ ``) is an error unless quoted with '…'. |
 | `cwd` | `path` | the call parameter base, otherwise the current directory of the process | Working directory of the program. |
-| `env` | `map<text>` | none | Environment variables to set. |
-| `inherit_env` | `enum(all\|none)` | `all` | Inherit the environment of the console or start with an empty one. |
+| `env` | `map<text>` | none | Environment variables to set; null removes a variable. The program is looked up in the PATH of the resulting environment, so a PATH given here takes effect. |
+| `inherit_env` | `enum(all\|none)` | `all` | Inherit the environment of the console, or start with run.env_defaults and env only; with none, a program given by name needs PATH in env or run.env_defaults. |
 | `stdin` | `text \| path` | none | Text or file given on standard input; the input is empty otherwise. |
 | `terminal` | `bool` | none | Run the program on a pseudoterminal: the terminal of the user in an interactive session, otherwise a captured one. Absent: a known interactive program gets one in a session. |
 | `answers` | `list<map<any>>` | none | Answers to the questions of a program on a captured terminal: a list of {prompt: /regex/, text: "answer"}; a question no answer matches ends the run with E_INTERACTIVE. |
 | `timeout` | `duration` | `0s` | Time limit of the program; 0s is no limit. |
-| `idle_timeout` | `duration` | `60s` | Time limit without output. |
+| `idle_timeout` | `duration` | `60s` | Time limit during which the program writes no output and uses no processor time; 0s is no limit. |
 | `wait` | `duration \| enum(forever)` | `3s` | Time to wait for the program before it continues as a job; forever waits until timeout. |
 | `background` | `bool` | `false` | Start as a job at once, the same as wait: 0s. |
 | `merge_stderr` | `bool` | `false` | Merge standard error into standard output. |
@@ -781,8 +791,20 @@ A command line that matches the built-in table of programs with effects
 outside the computer (for example `git push` or `kubectl apply`, also behind
 wrappers such as `sudo` or `env`) or a pattern of `run.irreversible_patterns`
 lists the matched rules in `exec.external_effect`, and the report marks the
-call `irreversible: external_effect`. The classification describes the
-effect; it never prevents the run.
+call `irreversible: external_effect`.
+
+Approval. With the rule of the zones of risk on (`scope.zones`, default
+`true`), `run` needs an approval before the program starts when its command
+line has such an external effect, and when the program runs with elevated
+rights (`privilege: elevated`, `as_user`, or the elevated run of
+`privilege: auto`). Without the approval the program does not start: the
+operation ends with the status `planned` and `E_APPROVAL_REQUIRED`, whose `fix`
+repeats the same program and whose `details.approve` names the approval. The
+approval is the call option `approve: true`, or the variable `NURT_APPROVE` set
+to `1`, `true` or `yes` in the environment of the console. The files a program
+changes are not known before it starts, so the thresholds
+`scope.approve_targets` and `scope.approve_bytes` and the zones of paths do not
+hold back a run. With `scope.zones = false` a run never waits for an approval.
 
 ## Examples
 
@@ -921,6 +943,7 @@ ERROR run · exit_code 1 · 41.2s · more: next
 | `E_INVALID_VALUE` | `terminal: true` is used with input records, or a `prompt` of `answers` is not a regular expression. | Remove `terminal`, or write a valid expression. |
 | `E_TIMEOUT` | The program reached `timeout` or `idle_timeout`; the details give `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` and the sizes of the output, without a nested record. | Raise the limit or start the program with `background: true`. |
 | `E_LIMIT` | The program exceeded `max_cpu` or `max_memory`. | Raise the limit. |
+| `E_APPROVAL_REQUIRED` | The command line has an external effect, or the program runs with elevated rights, and the call is not approved; the program did not start. | Repeat the call with `approve: true`. |
 | `E_CANCELLED` | The call was cancelled while the program ran. | Run the call again. |
 
 ## Related
