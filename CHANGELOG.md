@@ -874,6 +874,10 @@ their own version numbers, described in the specification.
 - The report of `run` names the entry of the trash that holds its changes in
   the field `op` of the record `exec`, so that `undo` with this number
   reverts the changes of a run that watched directories.
+- `run` with `watch` skips the trash directories of the product
+  (`nurt.trash`, `.nurt` and the other names of a journal) when it scans and
+  when it reads events, so a run on a watched volume records only its own
+  changes and not the entries that its own trash writes.
 
 ## [0.1.7] - 2026-12-04
 

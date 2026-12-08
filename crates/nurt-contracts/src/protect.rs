@@ -6,7 +6,7 @@
 // Responsibility:   Protected paths: the directories that no command changes as a whole.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Protected paths: the directories that no command changes as a whole.
@@ -276,6 +276,17 @@ fn system(os: Option<Os>, canon: &Canon, fold: bool) -> Option<Protection> {
     }
 }
 
+/// Whether `name` is the name of a trash directory of the product (`.nurt`,
+/// `.nurt.trash`, `nurt.trash` and the others). A change tracker never enters
+/// such a directory and never reports what changes in it: the changes there
+/// are the trash of the operation itself.
+#[must_use]
+pub fn is_trash_name(name: &str) -> bool {
+    JOURNAL_NAMES
+        .iter()
+        .any(|known| known.eq_ignore_ascii_case(name))
+}
+
 /// The state directory of the product, a parent of it, what lies in it, and a
 /// directory named like a journal.
 fn journal(facts: &Facts<'_>, canon: &Canon, fold: bool) -> Option<Protection> {
@@ -304,6 +315,22 @@ mod tests {
             state_dir: Some("/data/state/nurt"),
         };
         protection(&facts, path).map(|found| found.problem)
+    }
+
+    #[test]
+    fn trash_names_are_recognised_regardless_of_case() {
+        for name in [
+            ".nurt",
+            ".nurt.trash",
+            "nurt.trash",
+            "NURT.TRASH",
+            ".nurt-rescue",
+        ] {
+            assert!(is_trash_name(name), "{name}");
+        }
+        for name in ["", "nurt", "trash", ".nurt.trashed", "src"] {
+            assert!(!is_trash_name(name), "{name}");
+        }
     }
 
     #[test]

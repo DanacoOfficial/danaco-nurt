@@ -6,7 +6,7 @@
 // Responsibility:   Scan of the watched directories.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Scan of the watched directories: one entry per path with the state that
@@ -441,6 +441,13 @@ impl Work<'_> {
         };
         let mut subdirs = Vec::new();
         for entry in entries.flatten() {
+            if entry
+                .name
+                .to_str()
+                .is_some_and(nurt_contracts::protect::is_trash_name)
+            {
+                continue;
+            }
             if self
                 .scope
                 .ignore
@@ -525,6 +532,15 @@ pub(super) fn scan(fs: &dyn Fs, scope: Scope<'_>) -> Scanned {
     scanned
 }
 
+/// Whether `path` is or lies in a trash directory of the product.
+fn in_trash(path: &Path) -> bool {
+    path.components().any(|part| {
+        part.as_os_str()
+            .to_str()
+            .is_some_and(nurt_contracts::protect::is_trash_name)
+    })
+}
+
 /// Removes `path` and every entry below it.
 fn remove_tree(snapshot: &mut Snapshot, path: &Path) {
     let below: Vec<PathBuf> = snapshot
@@ -578,7 +594,7 @@ pub(super) fn refresh(
         if scope.bound.is_some_and(Bound::check) {
             break;
         }
-        if scope.root_of(path).is_none() {
+        if scope.root_of(path).is_none() || in_trash(path) {
             continue;
         }
         if let Some(top) = scope.ignored_top(path) {
