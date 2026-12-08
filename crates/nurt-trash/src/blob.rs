@@ -6,7 +6,7 @@
 // Responsibility:   Preserved content and metadata files.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Preserved content and metadata files.
@@ -237,6 +237,16 @@ pub(crate) fn copy_entry(
                     LinkKind::SymlinkFile
                 };
                 fs.create_link(scope, &target, &to, kind)?;
+                if meta.basic.kind == FileKind::Symlink {
+                    // The copy takes the place of a rename, which keeps the
+                    // time of the link; a system that cannot set the time of
+                    // a link keeps the time of the creation.
+                    let timed = MetaChange {
+                        modified_ns: Some(meta.basic.modified_ns),
+                        ..MetaChange::default()
+                    };
+                    let _ = fs.set_meta(scope, &to, &timed);
+                }
             }
             FileKind::File | FileKind::Special | _ => {
                 copied += fs.copy_file(scope, &from, &to)?;

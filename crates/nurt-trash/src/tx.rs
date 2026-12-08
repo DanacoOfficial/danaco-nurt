@@ -6,7 +6,7 @@
 // Responsibility:   Mutation transaction implementation.
 // Dependencies:     nurt_contracts, nurt_fs, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mutation transaction implementation.
@@ -56,8 +56,8 @@ use nurt_contracts::env::{ClockStamp, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, ContentHash, Durability, ExtendedMeta, FileKind, FileLock, Follow, FsError,
-    FsErrorKind, FsResult, FsWrite, ProviderSnapshot, RenameMode, ScopePurpose, TxScope,
-    VolumeInfo, WriteHandle,
+    FsErrorKind, FsResult, FsWrite, MetaChange, ProviderSnapshot, RenameMode, ScopePurpose,
+    TxScope, VolumeInfo, WriteHandle,
 };
 use nurt_contracts::journal::{
     AdmissionDecision, AdmissionRequest, Applied, BeginRequest, CloneMode, EffectiveRetention,
@@ -1516,7 +1516,12 @@ impl Tx<'_> {
         }
         let target = &self.targets[position];
         let before = target.record.before.clone();
-        if before.kind == Some(FileKind::Special) {
+        // A pipe, a socket or a device node has no content to keep; a removal
+        // moves the node itself into the journal by rename, which keeps it
+        // identical, so only a change of its content or metadata is lost.
+        if before.kind == Some(FileKind::Special)
+            && !matches!(action, TargetAction::Delete | TargetAction::Replace)
+        {
             self.targets[position].degrade(Irreversible::SpecialFile);
             return Ok(());
         }
@@ -2345,6 +2350,8 @@ impl Tx<'_> {
         }
         let fs = self.ctx.fs.as_ref();
         make(fs, &self.scope(), &path).map_err(|error| target_error(index, error))?;
+        self.restore_link_time(index, &path)
+            .map_err(|error| target_error(index, error))?;
         let target = &mut self.targets[position];
         target.created = true;
         target.changed = true;
@@ -2355,6 +2362,31 @@ impl Tx<'_> {
 }
 
 impl Tx<'_> {
+    /// Gives a symbolic link that an undo or redo created the modification
+    /// time recorded with the state it brings back; a new link would carry the
+    /// time of its creation.
+    fn restore_link_time(&self, index: TargetIndex, path: &AbsPath) -> FsResult<()> {
+        let fs = self.ctx.fs.as_ref();
+        let recorded = usize::try_from(index.0)
+            .ok()
+            .and_then(|position| self.link.recorded.get(position))
+            .and_then(|recorded| recorded.modified_ns);
+        let Some(modified_ns) = recorded else {
+            return Ok(());
+        };
+        if fs.metadata(path, Follow::NoFollow)?.kind != FileKind::Symlink {
+            return Ok(());
+        }
+        let timed = MetaChange {
+            modified_ns: Some(modified_ns),
+            ..MetaChange::default()
+        };
+        // A system that cannot set the time of a link keeps the time of the
+        // creation.
+        let _ = fs.set_meta(&self.scope(), path, &timed);
+        Ok(())
+    }
+
     /// Writes new content (step 5): into a staged file next to the target,
     /// which is then switched in. When the volume has no room for the staged
     /// file of an existing target and the new content makes the file no
@@ -2467,23 +2499,35 @@ impl Tx<'_> {
                 }
                 fs.open_in_place(&scope, staged).map_err(as_target)?
             }
-            Content::Copy { source, clone } if *clone != CloneMode::Never => {
+            Content::Copy { source, clone } => {
                 let _ = blob::discard(fs, &scope, staged);
-                match fs.clone_file(&scope, source, staged) {
-                    Ok(()) => {
-                        cloned = true;
-                        fs.open_in_place(&scope, staged).map_err(as_target)?
-                    }
+                // A copy by `copy_file` keeps the holes of a sparse file and
+                // does not pass the data through the process.
+                let shared = if *clone == CloneMode::Never {
+                    Err(FsError::new(FsErrorKind::Unsupported, "clone_file", None))
+                } else {
+                    fs.clone_file(&scope, source, staged)
+                };
+                match shared {
+                    Ok(()) => {}
                     Err(error)
                         if matches!(
                             error.kind,
                             FsErrorKind::Unsupported | FsErrorKind::CrossDevice
-                        ) && *clone == CloneMode::Auto =>
+                        ) && *clone != CloneMode::Always =>
                     {
-                        fs.create_new(&scope, staged).map_err(as_target)?
+                        fs.copy_file(&scope, source, staged).map_err(as_target)?;
                     }
                     Err(error) => return Err(as_target(error)),
                 }
+                cloned = true;
+                fs.open_in_place(&scope, staged).map_err(as_target)?
+            }
+            Content::At { .. } | Content::Length(_) if existed => {
+                let _ = blob::discard(fs, &scope, staged);
+                fs.copy_file(&scope, &path, staged).map_err(as_target)?;
+                cloned = true;
+                fs.open_in_place(&scope, staged).map_err(as_target)?
             }
             _ => {
                 let _ = blob::discard(fs, &scope, staged);
@@ -2498,24 +2542,17 @@ impl Tx<'_> {
                 manifest::write_all(handle.as_mut(), bytes).map_err(as_target)?;
             }
             Content::Staged => {}
-            Content::Copy { source, .. } => {
-                if !cloned {
-                    blob::stream_copy(fs, source, handle.as_mut(), Some(&mut hasher))
-                        .map_err(as_target)?;
-                    hashed = true;
-                }
-            }
+            Content::Copy { .. } => {}
             Content::At { offset, bytes } => {
-                blob::stream_copy(fs, &path, handle.as_mut(), None).map_err(as_target)?;
+                if !cloned {
+                    blob::stream_copy(fs, &path, handle.as_mut(), None).map_err(as_target)?;
+                }
                 handle
                     .seek(SeekFrom::Start(*offset))
                     .map_err(|_| as_target(FsError::new(FsErrorKind::Io, "seek", None)))?;
                 manifest::write_all(handle.as_mut(), bytes).map_err(as_target)?;
             }
             Content::Length(length) => {
-                if existed {
-                    blob::stream_copy(fs, &path, handle.as_mut(), None).map_err(as_target)?;
-                }
                 handle.set_length(*length).map_err(as_target)?;
             }
         }
@@ -2818,6 +2855,13 @@ impl Tx<'_> {
         }
         let in_place = self.targets[position].record.in_place || !complete;
         if in_place {
+            // The staged file carries the modification time the new content
+            // must have; writing into the existing file would replace it with
+            // the time of the write.
+            let modified_ns = fs
+                .metadata(staged, Follow::NoFollow)
+                .map_err(|error| target_error(index, error))?
+                .modified_ns;
             let mut handle = fs
                 .open_in_place(&scope, path)
                 .map_err(|error| target_error(index, error))?;
@@ -2827,6 +2871,12 @@ impl Tx<'_> {
                 .and_then(|()| handle.sync(Durability::Full))
                 .map_err(|error| target_error(index, error))?;
             drop(handle);
+            let timed = MetaChange {
+                modified_ns: Some(modified_ns),
+                ..MetaChange::default()
+            };
+            fs.set_meta(&scope, path, &timed)
+                .map_err(|error| target_error(index, error))?;
             fs.remove_file(&scope, staged)
                 .map_err(|error| target_error(index, error))?;
             self.targets[position].record.in_place = true;
@@ -2959,10 +3009,16 @@ impl Tx<'_> {
                                     &tmp.join_name(&format!("{id}.blob"))?,
                                 )
                             });
-                            if error.kind != FsErrorKind::NoSpace {
+                            let special = self.targets[position].record.before.kind
+                                == Some(FileKind::Special);
+                            if error.kind == FsErrorKind::Unsupported && special {
+                                // A node cannot be copied to another volume.
+                                self.lose(position, Irreversible::SpecialFile);
+                            } else if error.kind == FsErrorKind::NoSpace {
+                                self.lose(position, Irreversible::NoSpaceForCopy);
+                            } else {
                                 return Err(journal_kept_nothing(index, error));
                             }
-                            self.lose(position, Irreversible::NoSpaceForCopy);
                         }
                     }
                 }
@@ -5259,6 +5315,23 @@ mod tests {
     }
 
     #[test]
+    fn a_removed_special_file_is_moved_into_the_journal() {
+        let env = Env::new();
+        let path = env.file("vol-a/fifo", b"");
+        env.fixture.fs.mark_special(&path);
+        let mut tx = begin(&env.ctx, request("remove"));
+        let preserved = tx.preserve(&[spec(&path, TargetAction::Delete)]).unwrap();
+        assert_eq!(preserved[0].mode, PreserveMode::Moved);
+        assert_eq!(preserved[0].irreversible, None);
+        tx.apply(TargetIndex(0), Mutation::Remove).unwrap();
+        let handle = tx.commit().unwrap();
+        assert!(handle.irreversible.is_empty());
+        assert!(!env.fixture.exists(&path));
+        let kept = env.blob(0, 1, 0, BlobRole::Previous);
+        assert!(env.fixture.exists(&kept));
+    }
+
+    #[test]
     fn operation_on_two_volumes_has_one_number_and_commits_after_all_changes() {
         let env = Env::new();
         let a = env.file("vol-a/a.txt", b"a");
@@ -5635,6 +5708,62 @@ mod tests {
         assert_eq!(env.read(&path), b"new");
         assert_eq!(written.mode & 0o777, mode);
         assert!(written.modified_ns > 1_000_000_000_000, "{written:?}");
+    }
+
+    #[test]
+    fn copied_content_is_made_by_the_file_system_copy_which_keeps_holes() {
+        let env = Env::new();
+        let source = env.file("vol-a/source.txt", b"copied");
+        let target = env.fixture.fs.path("vol-a/copy.txt");
+        env.fixture.fs.clear_log();
+        for clone in [CloneMode::Auto, CloneMode::Never] {
+            let mut tx = begin(&env.ctx, request("copy"));
+            tx.preserve(&[spec(&target, TargetAction::Create)]).unwrap();
+            tx.apply(
+                TargetIndex(0),
+                Mutation::CopyFrom {
+                    source: source.clone(),
+                    clone,
+                },
+            )
+            .unwrap();
+            tx.commit().unwrap();
+            assert_eq!(env.read(&target), b"copied");
+            let log = env.fixture.fs.log();
+            assert!(log.iter().any(|entry| entry.starts_with("copy_file ")));
+            std::fs::remove_file(target.as_path()).unwrap();
+            env.fixture.fs.clear_log();
+        }
+    }
+
+    #[test]
+    fn a_copy_over_a_file_with_several_names_takes_the_time_of_its_source() {
+        let env = Env::new();
+        let path = env.file("vol-a/a.txt", b"old");
+        let other = env.fixture.fs.path("vol-a/other.txt");
+        std::fs::hard_link(path.as_path(), other.as_path()).unwrap();
+        let source = env.file("vol-a/source.txt", b"copied");
+        let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000);
+        std::fs::File::options()
+            .write(true)
+            .open(source.as_path())
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+        let mut tx = begin(&env.ctx, request("copy"));
+        tx.preserve(&[spec(&path, TargetAction::Modify)]).unwrap();
+        tx.apply(
+            TargetIndex(0),
+            Mutation::CopyFrom {
+                source,
+                clone: CloneMode::Never,
+            },
+        )
+        .unwrap();
+        tx.commit().unwrap();
+        assert_eq!(env.read(&other), b"copied");
+        let written = env.fixture.fs.metadata(&other, Follow::NoFollow).unwrap();
+        assert_eq!(written.modified_ns, 1_000_000_000_000);
     }
 
     #[test]
