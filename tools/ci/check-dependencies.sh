@@ -7,8 +7,10 @@
 # Responsibility:   Dependency check of the release binaries.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-07
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
+
+set -euo pipefail
 
 #
 # Dependency check of the release binaries.
@@ -34,8 +36,6 @@
 #
 # Exit status: 0 every file passes, 1 a file has a dependency outside the list
 # or cannot be read, 2 invalid arguments or a missing program.
-
-set -euo pipefail
 
 # Shared libraries a Linux binary may name. The C library stays dynamic; every
 # other dependency is linked into the file. The names cover x86-64 and aarch64.

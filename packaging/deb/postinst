@@ -7,7 +7,7 @@
 # Responsibility:   Lists the executable of the package nurt in /etc/shells so that an account can have it as its login shell.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Registers the interpreter names of nurt and lists /usr/bin/nurt in
@@ -15,11 +15,11 @@
 # the services that check the shell of an account accept only a program that
 # is listed there. The line is added once and is removed with the package.
 
-set -e
+set -eu
 
 shell=/usr/bin/nurt
 
-case $1 in
+case ${1-} in
     configure)
         if command -v add-shell >/dev/null 2>&1; then
             add-shell "$shell"

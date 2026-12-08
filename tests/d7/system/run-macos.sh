@@ -7,8 +7,10 @@
 # Responsibility:   Runs the cross-system tests of the system, log, network, schedule, service and program crates on macOS.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
+
+set -euo pipefail
 
 # Runs the cross-system tests of the system, log, network, schedule, service
 # and program crates on macOS.
@@ -28,8 +30,6 @@
 # Results: test-<suite>.log, junit-<suite>.xml when cargo-nextest and the
 # nextest profile `ci` are available, and summary.json. The exit code is 0
 # when every suite passed.
-
-set -euo pipefail
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 src=${NURT_IT_SRC:-$(cd "$script_dir/../../.." && pwd)}

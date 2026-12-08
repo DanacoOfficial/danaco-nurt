@@ -7,17 +7,17 @@
 # Responsibility:   Removes the executable of the package nurt from /etc/shells when the package is removed.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Removes /usr/bin/nurt from /etc/shells when the package is removed or
 # purged. An upgrade keeps the line.
 
-set -e
+set -eu
 
 shell=/usr/bin/nurt
 
-case $1 in
+case ${1-} in
     remove | purge)
         if command -v remove-shell >/dev/null 2>&1; then
             remove-shell "$shell"
