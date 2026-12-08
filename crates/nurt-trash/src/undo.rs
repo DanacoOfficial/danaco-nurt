@@ -181,16 +181,28 @@ pub(crate) trait UndoBackend: EntrySource + TargetProbe {
 
 /// Undoes the entries of the journal of the account selected by the request.
 ///
-/// Fails as [`undo_with`].
+/// Fails as [`undo_with`]; a plan that went stale is made again once.
 pub(crate) fn undo(ctx: &JournalCtx, request: &UndoRequest) -> Result<UndoOutcome> {
-    undo_with(ctx, request)
+    planned_again(|| undo_with(ctx, request))
 }
 
 /// Redoes an undo entry of the journal of the account.
 ///
-/// Fails as [`undo_with`].
+/// Fails as [`undo_with`]; a plan that went stale is made again once.
 pub(crate) fn redo(ctx: &JournalCtx, request: &RedoRequest) -> Result<UndoOutcome> {
-    redo_with(ctx, request)
+    planned_again(|| redo_with(ctx, request))
+}
+
+/// Runs an undo or a redo and, when its transaction found a file changed
+/// since the plan was made (`E_STALE`, after the rollback), runs it once more
+/// from the journal as it is now. Another process that undid the same entry
+/// meanwhile then gives the answer of the new state (nothing left to undo, or
+/// the conflict), instead of a failure that names no cause.
+fn planned_again<T>(run: impl Fn() -> Result<T>) -> Result<T> {
+    match run() {
+        Err(error) if error.code == ErrorCode::Stale => run(),
+        other => other,
+    }
 }
 
 /// Undoes a committed entry of the journal of the account because a check
@@ -6358,6 +6370,55 @@ mod copy_children_tests {
         let pending = unflushed(&log, log.len());
         assert!(pending.is_empty(), "{pending:#?}\n{log:#?}");
         assert_eq!(std::fs::read(to.as_path().join("sub/y")).unwrap(), b"y");
+    }
+}
+
+#[cfg(test)]
+mod planned_again_tests {
+    use std::cell::Cell;
+
+    use nurt_contracts::error::{Error, ErrorCode, Result};
+
+    use super::planned_again;
+
+    fn stale() -> Error {
+        Error::new(ErrorCode::Stale, "changed after it was read")
+    }
+
+    #[test]
+    fn a_stale_plan_is_made_once_more_and_the_second_answer_is_returned() {
+        let calls = Cell::new(0);
+        let result: Result<u32> = planned_again(|| {
+            calls.set(calls.get() + 1);
+            if calls.get() == 1 {
+                Err(stale())
+            } else {
+                Ok(calls.get())
+            }
+        });
+        assert_eq!(result.unwrap(), 2);
+    }
+
+    #[test]
+    fn a_plan_that_is_stale_twice_fails_after_two_runs() {
+        let calls = Cell::new(0);
+        let result: Result<u32> = planned_again(|| {
+            calls.set(calls.get() + 1);
+            Err(stale())
+        });
+        assert_eq!(result.unwrap_err().code, ErrorCode::Stale);
+        assert_eq!(calls.get(), 2);
+    }
+
+    #[test]
+    fn another_failure_is_returned_without_a_second_run() {
+        let calls = Cell::new(0);
+        let result: Result<u32> = planned_again(|| {
+            calls.set(calls.get() + 1);
+            Err(Error::new(ErrorCode::JournalConflict, "conflict"))
+        });
+        assert_eq!(result.unwrap_err().code, ErrorCode::JournalConflict);
+        assert_eq!(calls.get(), 1);
     }
 }
 

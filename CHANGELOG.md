@@ -894,6 +894,10 @@ their own version numbers, described in the specification.
   trash of its own (`/tmp`, `/dev/shm`) moves the file again instead of
   failing with `E_EXISTS`: the restore declares the destination as replaced
   when an earlier step of the same transaction removes it.
+- When two processes undo the same entry at the same time, the later one
+  answers that nothing is left to undo (or reports the conflict of the new
+  state) instead of failing with `E_STALE`: `undo` and `redo` plan once more
+  from the journal after a transaction found the files changed since the plan.
 
 ## [0.1.7] - 2026-12-04
 
