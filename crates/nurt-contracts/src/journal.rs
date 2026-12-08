@@ -6,7 +6,7 @@
 // Responsibility:   Operation journal: the only path for changing user data.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operation journal: the only path for changing user data.
@@ -33,7 +33,8 @@
 //! cannot be kept the operation proceeds with [`PreserveMode::None`] and an
 //! explicit irreversible marker. A removal whose target the journal agreed to
 //! keep but failed to move into itself fails with the target still in place.
-//! Results carry no expiry time; retention state is reported only by
+//! Results carry no expiry time, except the field `expires` of the records of
+//! `history`; the rest of the retention state is reported only by
 //! [`JournalStore::status`].
 //!
 //! Methods return the language error [`crate::error::Error`]. The protocol,
@@ -63,8 +64,9 @@ pub use crate::record::UndoScope;
 /// One entry of `history`: the `operation` record of the language.
 ///
 /// The journal fills it from its entry: the number, the kind split into
-/// `kind` (command) and `action`, hashes in the text form `sha256:<hex>`. It
-/// contains no expiry time and nothing from which one can be derived.
+/// `kind` (command) and `action`, hashes in the text form `sha256:<hex>`. Its
+/// field `expires` is the earliest time at which the age limit expires an
+/// available entry; it holds no other quantity of the retention state.
 pub type OperationRecord = crate::record::Operation;
 
 /// State of an operation as shown to the language (`operation.state`).
@@ -234,6 +236,21 @@ pub enum ExpiryReason {
     Space,
     /// Released by `trash.purge`.
     Purge,
+}
+
+impl ExpiryReason {
+    /// Stable serialized name of the reason, as shown by `history` for an
+    /// expired operation.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Ops => "ops",
+            Self::Time => "time",
+            Self::Size => "size",
+            Self::Space => "space",
+            Self::Purge => "purge",
+        }
+    }
 }
 
 /// How the previous state of a target is kept.
@@ -2208,6 +2225,36 @@ pub struct SweepReport {
     pub bytes: u64,
 }
 
+/// One target of a planned effect, as seen by [`JournalStore::forecast`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ForecastTarget {
+    /// File system path of the target.
+    pub path: AbsPath,
+    /// Logical bytes of the previous content that the effect replaces or
+    /// removes; zero for a target that does not exist yet.
+    pub bytes: u64,
+    /// The previous content must be kept for undo: the target exists and the
+    /// effect changes or removes it.
+    pub keeps_previous: bool,
+}
+
+/// Result of [`JournalStore::forecast`]: the targets whose previous content the
+/// journal would not keep, so that the change could not be undone.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Forecast {
+    /// One entry per target or group of targets that would not be kept, with
+    /// the reason and a description of what to change to keep them.
+    pub not_kept: Vec<IrreversibleEntry>,
+}
+
+impl Forecast {
+    /// Whether every target would be kept.
+    #[must_use]
+    pub fn is_clean(&self) -> bool {
+        self.not_kept.is_empty()
+    }
+}
+
 /// Operation journal of an account.
 ///
 /// One instance per process; implementations coordinate across processes with
@@ -2243,6 +2290,18 @@ pub trait JournalStore: Send + Sync {
     /// Fails with `E_LOG_NOOP` when the entry does not exist or is not
     /// committed, and with `E_ROLLBACK_FAILED` listing the items not restored.
     fn rollback_committed(&self, op: OpId, reason: RollbackReason) -> Result<UndoOutcome>;
+
+    /// Tells before an effect which targets the journal would not keep, from
+    /// the same rules that [`JournalStore::begin`] applies: the class and the
+    /// state of the volume, the size limits and the space service. It changes
+    /// nothing and releases no entry. The executor asks the caller to approve
+    /// an effect with a target that would not be kept.
+    ///
+    /// The default forecast is clean.
+    fn forecast(&self, targets: &[ForecastTarget]) -> Forecast {
+        let _ = targets;
+        Forecast::default()
+    }
 
     /// Lists entries, newest first.
     ///
@@ -2544,6 +2603,10 @@ pub struct AdmissionRequest {
     pub oversize_keep: bool,
     /// Single-operation limit in bytes, when set.
     pub op_size_limit: Option<u64>,
+    /// Entries that admission must not release: the sources of the undo or
+    /// redo that asks, whose content the restore still has to read.
+    #[serde(default)]
+    pub protected: Vec<OpId>,
 }
 
 /// Decision of admission for one target.

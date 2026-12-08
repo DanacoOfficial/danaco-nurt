@@ -839,7 +839,10 @@ Scheduled task.
 
 Entry of the operation log.
 
-The record shows no expiry time and nothing from which one could be derived.
+The record shows the time at which the age limit expires an available
+operation (`expires`) and the reason why an expired operation expired
+(`expired_by`). Every other quantity of the retention state is shown only by
+`log.status`.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -861,6 +864,8 @@ The record shows no expiry time and nothing from which one could be derived.
 | `manifest_sha256` | text | yes | Hash of the manifest of the entry. |
 | `chain` | text | no | Hash of the manifest of the previous entry of the account; absent for the first entry. |
 | `pinned` | bool | yes | Protected from expiry by steps, age and size, but not from the need for space. |
+| `expires` | instant | no | Earliest time at which the age limit (`journal.max_age`) expires the operation, so that `undo` stops working; absent for an operation that is not available, for a pinned one and when the age is unlimited. The step limit, the size budget and the need for space can expire it earlier, and the entries of a session that has not ended expire later. |
+| `expired_by` | text | no | Why an expired operation expired: `ops` (step limit), `time` (age limit), `size` (size budget), `space` (free space for other programs) or `purge` (`trash.purge`); absent for other operations. |
 | `items` | list<object [`OperationItem`](#operationitem)> | no | Items of the entry; present only when details are requested, and empty for an expired entry. |
 
 #### OperationItem

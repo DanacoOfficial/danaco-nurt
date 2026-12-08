@@ -69,9 +69,14 @@ With `details: true` every listed record also carries `items`, the targets of
 the operation; the list is empty for an `expired` operation, and without
 `details` the field is absent.
 
-The result states whether an operation can be undone, never until when;
-retention limits and the state of the trash are reported by
-`log.status`.
+An `available` or `partial` operation that is not pinned shows `expires`, the
+earliest time at which the age limit (`journal.max_age`) expires it, so that
+`undo` stops working; the step limit, the size budget and the need for space
+can expire it earlier, and the operations of a session that has not ended
+expire later. An `expired` operation shows `expired_by`: `ops` (step limit),
+`time` (age limit), `size` (size budget), `space` (free space for other
+programs) or `purge` (`trash.purge`). The retention limits and the state of
+the trash are reported by `log.status`.
 
 ## Parameters
 
@@ -100,7 +105,8 @@ is kept, for example `clone` or `none`), `before_hash` and `after_hash` (absent
 when there was no content), `undone` and `released`.
 
 The text form of the result shows the columns `id`, `time`, `kind`, `state`,
-`files`, `bytes` and `summary`, and `items` with `details: true`. The other
+`expires`, `expired_by` (when an operation has them), `files`, `bytes` and
+`summary`, and `items` with `details: true`. The other
 fields of the operation (`action`, `irreversible`, `bulk`, `session`,
 `undo_of`, `redo_of`, `undo_scope`, `ast_hash`, `manifest_sha256`, `chain`
 and `pinned`) stay in the JSON form and appear in the text with verbosity

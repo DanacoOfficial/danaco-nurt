@@ -6,7 +6,7 @@
 // Responsibility:   Renderer of the text format.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Renderer of the text format.
@@ -545,7 +545,16 @@ fn job_block(out: &mut Lines, report: &Report) {
 fn default_columns(kind: RecordKind) -> Option<&'static [&'static str]> {
     match kind {
         RecordKind::Operation => Some(&[
-            "id", "time", "kind", "state", "files", "bytes", "summary", "items",
+            "id",
+            "time",
+            "kind",
+            "state",
+            "expires",
+            "expired_by",
+            "files",
+            "bytes",
+            "summary",
+            "items",
         ]),
         RecordKind::Match => Some(&["path", "no", "column", "line", "count"]),
         RecordKind::Response => {

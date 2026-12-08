@@ -564,9 +564,26 @@ number.
 
 Retention state (number of entries, bytes held, oldest entry, effective limits
 and their sources) is reported only by `log.status`
-(`JournalStore::status`). `OpHandle`, `OperationRecord`, `UndoOutcome` and
-every other result carry no expiry time and no quantity from which one can be
-derived.
+(`JournalStore::status`). `OpHandle`, `UndoOutcome` and every other result
+carry no expiry time and no quantity from which one can be derived. The one
+exception is `OperationRecord`, the record of `history`: its field `expires`
+is the earliest time at which the age limit expires an available entry, and
+its field `expired_by` names the reason why an expired entry expired (`ops`,
+`time`, `size`, `space` or `purge`, the reason of its tombstone). `E_TRASH_EXPIRED`
+carries the same reasons in its detail `reasons`.
+
+An operation that releases entries of earlier operations to make room for its
+own (the size budget of the volume, the need for free space) names them in an
+irreversible marker `trash_entries_expired` of its own report, with their
+numbers in the `detail` of the marker.
+
+An operation that the trash could not keep is stopped before it runs and needs
+the approval of the call (`E_APPROVAL_REQUIRED`) when the trash can forecast it
+(`JournalStore::forecast`): its previous content exceeds `journal.max_op_size`
+or the size budget with `journal.oversize = skip`, the journal is disabled, or
+its volume holds no trash and no other volume can take the content. The plan
+of the stopped operation and the irreversible marker of each target are shown
+as for a preview.
 
 ## 11. File system interface
 

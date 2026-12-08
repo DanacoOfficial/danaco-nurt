@@ -13,20 +13,23 @@
 //!
 //! [`JournalEntry`] joins the immutable manifest of an entry with its mutable
 //! state (`STATE`, the item state file `ITEMS`) or, for an expired entry, with
-//! its tombstone. Records built here carry no expiry time and nothing from
-//! which one can be derived; retention state is reported only by
+//! its tombstone. A record of `history` carries the time at which the age
+//! limit expires an available entry and the reason why an expired entry
+//! expired; every other quantity of the retention state is reported only by
 //! `log.status`.
 
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
+use std::time::Duration;
 
+use nurt_contracts::config::AgeLimit;
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::{AbsPath, ContentHash, Follow, FsErrorKind, VolumeId};
 use nurt_contracts::journal::{
-    EntryState, HistoryQuery, ItemDetail, OpId, OpKind, OpState, OperationDetails, OperationRecord,
-    SessionId, TargetAction, TargetIndex, TargetOutcome, TargetPath, UndoScope,
+    EntryState, ExpiryReason, HistoryQuery, ItemDetail, OpId, OpKind, OpState, OperationDetails,
+    OperationRecord, SessionId, TargetAction, TargetIndex, TargetOutcome, TargetPath, UndoScope,
 };
 use nurt_contracts::report::IrreversibleEntry;
 use nurt_contracts::value::{Instant, Size};
@@ -119,6 +122,12 @@ pub(crate) struct JournalEntry {
     pub(crate) bytes: u64,
     /// Irreversible markers of the operation.
     pub(crate) irreversible: Vec<IrreversibleEntry>,
+    /// Time after the commit at which the age limit of the volume of the entry
+    /// expires it; `None` for an unlimited age and for entries that were not
+    /// loaded with the limits.
+    pub(crate) expires_after: Option<Duration>,
+    /// Why an expired entry expired; known from its tombstone.
+    pub(crate) expired_by: Option<ExpiryReason>,
     /// Entries undone by this entry.
     pub(crate) undo_of: Vec<OpId>,
     /// Undo entry redone by this entry.
@@ -242,6 +251,8 @@ impl JournalEntry {
             bytes,
             items,
             irreversible,
+            expires_after: None,
+            expired_by: None,
             undo_of: first.undo_of.clone(),
             redo_of: first.redo_of,
             scope: first.scope,
@@ -513,6 +524,10 @@ impl EntrySource for JournalCtx {
                 tombstone_entry(self, op)
             };
         }
+        let age_limit = parts
+            .first()
+            .and_then(|part| self.fs.volume(&part.root).ok())
+            .map(|volume| self.limits.effective(&volume).max_age.value);
         let joined: Vec<(Manifest, StateRecord, Items)> = parts
             .into_iter()
             .map(|part| (part.manifest, part.state, part.items))
@@ -523,6 +538,9 @@ impl EntrySource for JournalCtx {
             .map(|mut entry| {
                 if damaged {
                     entry.state = EntryState::Corrupt;
+                }
+                if let Some(AgeLimit::Limited(age)) = age_limit {
+                    entry.expires_after = Some(age.as_std());
                 }
                 entry
             }))
@@ -571,6 +589,8 @@ fn tombstone_entry(ctx: &JournalCtx, op: OpId) -> Result<Option<JournalEntry>> {
                     .into_iter()
                     .map(IrreversibleEntry::new)
                     .collect(),
+                expires_after: None,
+                expired_by: Some(found.reason),
                 undo_of: Vec::new(),
                 redo_of: None,
                 scope: None,
@@ -604,6 +624,8 @@ fn corrupt_from_index(ctx: &JournalCtx, op: OpId) -> Result<Option<JournalEntry>
             files: 0,
             bytes: 0,
             irreversible: Vec::new(),
+            expires_after: None,
+            expired_by: None,
             undo_of: Vec::new(),
             redo_of: None,
             scope: None,
@@ -731,8 +753,23 @@ pub(crate) fn record(entry: &JournalEntry, state: OpState, pinned: bool) -> Oper
         manifest_sha256: entry.manifest_hash.to_string(),
         chain: entry.chain.map(|chain| chain.to_string()),
         pinned,
+        expires: expiry_time(entry, pinned),
+        expired_by: entry.expired_by.map(|reason| reason.as_str().to_owned()),
         items: None,
     }
+}
+
+/// Time at which the age limit expires an available entry. A pinned entry is
+/// exempt from the age limit and an entry of a session that has not ended
+/// expires later than this time, so the value is the earliest time.
+fn expiry_time(entry: &JournalEntry, pinned: bool) -> Option<Instant> {
+    if pinned || !entry.is_available() {
+        return None;
+    }
+    let after = entry.expires_after?;
+    Some(Instant::saturating_from_wall(
+        entry.time.saturating_add(after),
+    ))
 }
 
 fn matches_filters<S>(
@@ -872,7 +909,10 @@ mod tests {
     use std::time::Duration;
 
     use nurt_contracts::error::ErrorCode;
-    use nurt_contracts::journal::{EntryState, HistoryQuery, OpId, OpState, PinRequest, SessionId};
+    use nurt_contracts::journal::{
+        EntryState, ExpiryReason, HistoryQuery, OpId, OpState, PinRequest, SessionId,
+    };
+    use nurt_contracts::value::Instant;
 
     use super::{DEFAULT_LIMIT, details_with as details, history_with as history};
     use crate::pin::pin_with as pin;
@@ -1141,6 +1181,58 @@ mod tests {
         assert_eq!(records[0].state, OpState::Expired);
         assert_eq!(records[0].files, 2);
         assert_eq!(records[0].summary, "2 items");
+    }
+
+    #[test]
+    fn history_shows_when_an_available_entry_expires_by_age() {
+        let journal = TestJournal::new();
+        journal.op(None).create("/home/user/a", b"a").commit();
+        journal.op(None).create("/home/user/b", b"b").commit();
+        journal.op(None).create("/home/user/c", b"c").commit();
+        journal.set_expires_after(OpId(1), Duration::from_mins(30));
+        journal.set_expires_after(OpId(2), Duration::from_mins(30));
+        pin(
+            &journal,
+            &PinRequest {
+                ids: vec![OpId(2)],
+                release: false,
+                until: None,
+            },
+        )
+        .unwrap();
+        let records = history(&journal, &query()).unwrap();
+        // Newest first: the entry without an age limit, the pinned one and the
+        // plain one.
+        assert_eq!(records[0].expires, None);
+        assert_eq!(
+            records[1].expires, None,
+            "a pinned entry does not expire by age"
+        );
+        let expected = Instant::saturating_from_wall(
+            journal
+                .entry(OpId(1))
+                .time
+                .saturating_add(Duration::from_mins(30)),
+        );
+        assert_eq!(records[2].expires, Some(expected));
+        journal.set_state(OpId(1), EntryState::Undone);
+        let undone = history(&journal, &query()).unwrap();
+        assert_eq!(undone[2].expires, None, "an undone entry has no deadline");
+    }
+
+    #[test]
+    fn history_names_why_an_entry_expired() {
+        let journal = TestJournal::new();
+        journal.op(None).create("/home/user/a", b"a").commit();
+        journal.op(None).create("/home/user/b", b"b").commit();
+        journal.op(None).create("/home/user/c", b"c").commit();
+        journal.expire_because(OpId(1), ExpiryReason::Space);
+        journal.expire_because(OpId(2), ExpiryReason::Time);
+        let records = history(&journal, &query()).unwrap();
+        assert_eq!(records[0].expired_by, None);
+        assert_eq!(records[1].expired_by.as_deref(), Some("time"));
+        assert_eq!(records[2].expired_by.as_deref(), Some("space"));
+        assert_eq!(records[1].expires, None);
     }
 
     #[test]

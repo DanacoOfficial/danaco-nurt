@@ -41,11 +41,11 @@ use nurt_contracts::fs::{
     MetaChange, ProviderSnapshot, ScopePurpose,
 };
 use nurt_contracts::journal::{
-    AfterState, BeginRequest, CloneMode, Conflict, ConflictKind, EntryState, Expect, Mutation,
-    MutationTx, OnConflict, OpId, OpKind, PreserveMode, Preserved, PreviewItem, RedoRequest,
-    RollbackReason, RollbackReport, SessionId, Since, SkippedEntry, TargetAction, TargetIndex,
-    TargetOutcome, TargetPath, TargetSpec, UndoOutcome, UndoPreview, UndoRequest, UndoScope,
-    UndoSelector, UndoneCause, Unrestorable, UnrestorableItem,
+    AfterState, BeginRequest, CloneMode, Conflict, ConflictKind, EntryState, Expect, ExpiryReason,
+    Mutation, MutationTx, OnConflict, OpId, OpKind, PreserveMode, Preserved, PreviewItem,
+    RedoRequest, RollbackReason, RollbackReport, SessionId, Since, SkippedEntry, TargetAction,
+    TargetIndex, TargetOutcome, TargetPath, TargetSpec, UndoOutcome, UndoPreview, UndoRequest,
+    UndoScope, UndoSelector, UndoneCause, Unrestorable, UnrestorableItem,
 };
 use nurt_contracts::report::IrreversibleEntry;
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints};
@@ -730,11 +730,21 @@ impl Plan {
     }
 }
 
+/// `E_TRASH_EXPIRED` for the entries `ops` of the view, each with the reason
+/// that the journal recorded when it released the entry.
+fn expired_in(view: &View, ops: &[OpId]) -> Error {
+    let entries: Vec<(OpId, Option<ExpiryReason>)> = ops
+        .iter()
+        .map(|op| (*op, view.get(*op).and_then(|entry| entry.expired_by)))
+        .collect();
+    conflict::expired_error(&entries)
+}
+
 fn entry_gate(view: &View, op: OpId) -> Result<&JournalEntry> {
     let entry = view.get(op).ok_or_else(|| conflict::noop_error(op, None))?;
     match entry.state {
         EntryState::Committed | EntryState::Partial => Ok(entry),
-        EntryState::Expiring | EntryState::Expired => Err(conflict::expired_error(&[op])),
+        EntryState::Expiring | EntryState::Expired => Err(expired_in(view, &[op])),
         EntryState::Corrupt => Err(conflict::corrupt_error(op)),
         state => Err(conflict::noop_error(op, Some(state))),
     }
@@ -790,7 +800,7 @@ fn select_to(
 ) -> Result<Plan> {
     let (plan, expired) = collect_to(view, after, all_sessions, session)?;
     if !expired.is_empty() {
-        return Err(conflict::expired_error(&expired));
+        return Err(expired_in(view, &expired));
     }
     if plan.is_empty() {
         return Err(nothing_after(after));
@@ -864,7 +874,7 @@ where
         }
     }
     if !expired.is_empty() {
-        return Err(conflict::expired_error(&expired));
+        return Err(expired_in(view, &expired));
     }
     if plan.is_empty() {
         return Err(conflict::nothing_error(&format!(
@@ -1189,7 +1199,7 @@ fn include_later(view: &View, plan: &mut Plan, conflicts: &[Conflict]) -> Result
         }
     }
     if !expired.is_empty() {
-        return Err(conflict::expired_error(&expired));
+        return Err(expired_in(view, &expired));
     }
     plan.sort();
     Ok(!later.is_empty())
@@ -2436,8 +2446,9 @@ pub(crate) mod testkit {
         SpaceInfo, VolumeId, VolumeInfo,
     };
     use nurt_contracts::journal::{
-        AfterState, BeforeState, EntryState, Expect, OpId, OpKind, PreserveMode, RollbackReport,
-        SessionId, TargetAction, TargetIndex, TargetOutcome, TargetPath, UndoneCause,
+        AfterState, BeforeState, EntryState, Expect, ExpiryReason, OpId, OpKind, PreserveMode,
+        RollbackReport, SessionId, TargetAction, TargetIndex, TargetOutcome, TargetPath,
+        UndoneCause,
     };
     use nurt_contracts::report::{Irreversible, IrreversibleEntry};
     use nurt_fs::failpoint::{FailPoint, Failpoints, NoFailpoints};
@@ -2685,6 +2696,17 @@ pub(crate) mod testkit {
             entry.state = EntryState::Expired;
         }
 
+        /// As [`TestJournal::expire`], recording why the entry expired.
+        pub(crate) fn expire_because(&self, op: OpId, reason: ExpiryReason) {
+            self.expire(op);
+            self.lock().entries.get_mut(&op).unwrap().expired_by = Some(reason);
+        }
+
+        /// Gives the entry the age limit of its volume.
+        pub(crate) fn set_expires_after(&self, op: OpId, after: Duration) {
+            self.lock().entries.get_mut(&op).unwrap().expires_after = Some(after);
+        }
+
         pub(crate) fn release_item(&self, op: OpId, index: u32) {
             let mut state = self.lock();
             state.blobs.remove(&(op, index));
@@ -2839,6 +2861,8 @@ pub(crate) mod testkit {
                 bytes,
                 items,
                 irreversible,
+                expires_after: None,
+                expired_by: None,
                 undo_of: Vec::new(),
                 redo_of: None,
                 scope: None,
@@ -3573,9 +3597,9 @@ mod tests {
     use nurt_contracts::error::{Error, ErrorCode, Result};
     use nurt_contracts::fs::FileKind;
     use nurt_contracts::journal::{
-        EntryState, HistoryQuery, OnConflict, OpId, OpKind, PinRequest, PreserveMode, RedoRequest,
-        RollbackReason, Since, TargetAction, TargetIndex, UndoOutcome, UndoRequest, UndoScope,
-        UndoSelector,
+        EntryState, ExpiryReason, HistoryQuery, OnConflict, OpId, OpKind, PinRequest, PreserveMode,
+        RedoRequest, RollbackReason, Since, TargetAction, TargetIndex, UndoOutcome, UndoRequest,
+        UndoScope, UndoSelector,
     };
     use nurt_fs::failpoint::{FailAction, FailPoint};
 
@@ -3793,6 +3817,30 @@ mod tests {
         assert!(!before_value);
         undo_op(&journal, created.0, OnConflict::Report).unwrap();
         assert_eq!(journal.world(), prior);
+    }
+
+    #[test]
+    fn undo_of_an_expired_entry_says_why_it_expired() {
+        let journal = TestJournal::new();
+        for name in ["a", "b", "c"] {
+            journal
+                .op(None)
+                .create(&format!("/home/user/{name}"), b"x")
+                .commit();
+        }
+        journal.expire_because(OpId(1), ExpiryReason::Time);
+        journal.expire_because(OpId(2), ExpiryReason::Space);
+        let error = undo_op(&journal, 1, OnConflict::Report).unwrap_err();
+        assert_eq!(error.code, ErrorCode::JournalExpired);
+        assert_eq!(error.details["reasons"], serde_json::json!({"1": "time"}));
+        assert!(
+            error.message.contains("journal.max_age"),
+            "{}",
+            error.message
+        );
+        let error = undo_op(&journal, 2, OnConflict::Report).unwrap_err();
+        assert_eq!(error.details["reasons"], serde_json::json!({"2": "space"}));
+        assert!(error.message.contains("free space"), "{}", error.message);
     }
 
     #[test]

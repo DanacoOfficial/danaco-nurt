@@ -25,8 +25,8 @@ use nurt_contracts::fs::{
     AbsPath, ContentHash, FileKind, Follow, Fs, FsErrorKind, PathKey, ProviderKey,
 };
 use nurt_contracts::journal::{
-    AfterState, BeforeState, Conflict, ConflictKind, EntryState, Expect, OpId, OpState,
-    PreserveMode, TargetAction, TargetIndex, TargetOutcome, TargetPath,
+    AfterState, BeforeState, Conflict, ConflictKind, EntryState, Expect, ExpiryReason, OpId,
+    OpState, PreserveMode, TargetAction, TargetIndex, TargetOutcome, TargetPath,
 };
 use nurt_contracts::value::Bytes;
 use serde_json::Value;
@@ -695,14 +695,46 @@ pub(crate) fn nothing_error(message: &str) -> Error {
     Error::new(ErrorCode::JournalNoop, message)
 }
 
-/// `E_TRASH_EXPIRED` listing the expired entries of the selection.
-pub(crate) fn expired_error(ops: &[OpId]) -> Error {
-    let numbers: Vec<u64> = ops.iter().map(|op| op.0).collect();
-    let message = format!(
-        "{} of the selection expired and can no longer be undone; nothing changed, select later operations",
+/// `E_TRASH_EXPIRED` listing the expired entries of the selection, each with
+/// the reason why it expired when the journal knows it. The detail `reasons`
+/// maps the number of an entry to the stable name of its reason.
+pub(crate) fn expired_error(entries: &[(OpId, Option<ExpiryReason>)]) -> Error {
+    let numbers: Vec<u64> = entries.iter().map(|(op, _)| op.0).collect();
+    let causes: Vec<String> = entries
+        .iter()
+        .filter_map(|(op, reason)| {
+            reason.map(|reason| format!("{}: {}", op.0, expiry_cause(reason)))
+        })
+        .collect();
+    let mut message = format!(
+        "{} of the selection expired and can no longer be undone",
         count_phrase(numbers.len(), "operation")
     );
-    Error::new(ErrorCode::JournalExpired, message).with_detail("expired", Value::from(numbers))
+    if !causes.is_empty() {
+        message.push_str(&format!(" ({})", causes.join("; ")));
+    }
+    message.push_str("; nothing changed, select later operations");
+    let reasons: serde_json::Map<String, Value> = entries
+        .iter()
+        .filter_map(|(op, reason)| {
+            reason.map(|reason| (op.0.to_string(), Value::from(reason.as_str())))
+        })
+        .collect();
+    Error::new(ErrorCode::JournalExpired, message)
+        .with_detail("expired", Value::from(numbers))
+        .with_detail("reasons", Value::Object(reasons))
+}
+
+/// Plain statement of why the trash released an entry.
+pub(crate) fn expiry_cause(reason: ExpiryReason) -> &'static str {
+    match reason {
+        ExpiryReason::Ops => "it fell out of the step limit of the trash (journal.max_ops)",
+        ExpiryReason::Time => "its time in the trash ran out (journal.max_age)",
+        ExpiryReason::Size => "it was released for the size budget of the trash (journal.max_size)",
+        ExpiryReason::Space => "it was released to give free space on the volume to other programs",
+        ExpiryReason::Purge => "it was released by trash.purge",
+        _ => "it expired",
+    }
 }
 
 /// `E_TRASH_CORRUPT` for an entry that failed its integrity check.
@@ -820,7 +852,7 @@ mod tests {
     use nurt_contracts::error::ErrorCode;
     use nurt_contracts::fs::{ContentHash, FileKind};
     use nurt_contracts::journal::{
-        AfterState, BeforeState, ConflictKind, EntryState, Expect, OpId, TargetPath,
+        AfterState, BeforeState, ConflictKind, EntryState, Expect, ExpiryReason, OpId, TargetPath,
     };
 
     use super::{
@@ -1291,14 +1323,36 @@ mod tests {
 
     #[test]
     fn errors_name_the_entries_and_count_the_items() {
-        let expired = expired_error(&[OpId(3), OpId(4)]);
+        let expired = expired_error(&[(OpId(3), None), (OpId(4), None)]);
         assert_eq!(expired.code, ErrorCode::JournalExpired);
         assert_eq!(expired.details["expired"], serde_json::json!([3, 4]));
+        assert_eq!(expired.details["reasons"], serde_json::json!({}));
         assert!(expired.message.starts_with("2 operations of the selection"));
         assert!(
-            expired_error(&[OpId(3)])
+            expired_error(&[(OpId(3), None)])
                 .message
                 .starts_with("1 operation of")
+        );
+
+        let named = expired_error(&[
+            (OpId(3), Some(ExpiryReason::Time)),
+            (OpId(4), Some(ExpiryReason::Space)),
+        ]);
+        assert_eq!(
+            named.details["reasons"],
+            serde_json::json!({"3": "time", "4": "space"})
+        );
+        assert!(
+            named.message.contains("3: its time in the trash ran out"),
+            "{}",
+            named.message
+        );
+        assert!(
+            named
+                .message
+                .contains("4: it was released to give free space"),
+            "{}",
+            named.message
         );
 
         let corrupt = corrupt_error(OpId(8));
