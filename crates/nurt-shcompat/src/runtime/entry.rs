@@ -274,6 +274,9 @@ pub(crate) fn run_request(request: &Request) -> i32 {
                 return status;
             }
             shell.source_names = vec![arg0];
+            // `BASH_SOURCE[0]` names the script from its first line, not only after
+            // the first function call or `source`.
+            shell.update_call_arrays();
             run_top(&mut shell, &String::from_utf8_lossy(&bytes))
         }
         Source::Stdin if interactive => interactive::run(&mut shell) & 0xff,
