@@ -6,7 +6,7 @@
 // Responsibility:   Planning and applying of effect stages whose input mixes record kinds.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning and applying of effect stages whose input mixes record kinds.
@@ -53,6 +53,17 @@ struct GroupPlans(Vec<EffectPlan>);
 ///
 /// Fails with the error of the planning of a group; nothing was changed.
 pub(crate) fn plan_effect(
+    selection: Selection<'_>,
+    command: &str,
+    args: &BoundArgs,
+    ctx: &ExecCtx,
+) -> Result<(Effect, EffectPlan)> {
+    let (effect, mut plan) = plan_selected(selection, command, args, ctx)?;
+    crate::forecast::add_not_kept(ctx, &mut plan);
+    Ok((effect, plan))
+}
+
+fn plan_selected(
     selection: Selection<'_>,
     command: &str,
     args: &BoundArgs,

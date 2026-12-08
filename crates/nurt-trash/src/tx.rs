@@ -61,8 +61,8 @@ use nurt_contracts::fs::{
 };
 use nurt_contracts::journal::{
     AdmissionDecision, AdmissionRequest, Applied, BeginRequest, CloneMode, EffectiveRetention,
-    Eligibility, ExemptWrite, Expect, ExternalChange, InactiveReason, JournalNotable, Mutation,
-    MutationTx, OpHandle, OpId, PreserveMode, Preserved, RollbackReason, RollbackReport,
+    Eligibility, ExemptWrite, Expect, ExpiryReason, ExternalChange, InactiveReason, JournalNotable,
+    Mutation, MutationTx, OpHandle, OpId, PreserveMode, Preserved, RollbackReason, RollbackReport,
     ServiceLiveness, TargetAction, TargetIndex, TargetOutcome, TargetPath, TargetSpec, UndoScope,
     UndoneCause,
 };
@@ -313,6 +313,10 @@ pub(crate) struct Tx<'a> {
     unavailable: Option<Irreversible>,
     parts: Vec<Part>,
     failed_volumes: Vec<(nurt_contracts::fs::VolumeId, Irreversible)>,
+    /// Mount points of the volumes of a class that holds no trash and that no
+    /// other volume serves; the previous content of their targets goes to the
+    /// cascade of preservation paths.
+    class_inactive: Vec<AbsPath>,
     /// Volumes without a trash of their own and the part that keeps their
     /// previous content: the part of the volume of the account state.
     diverted: Vec<(nurt_contracts::fs::VolumeId, usize)>,
@@ -427,6 +431,38 @@ fn stale(path: &AbsPath) -> Error {
 
 fn target_error(index: TargetIndex, error: FsError) -> Error {
     Error::from(error).with_detail("target", serde_json::Value::from(index.0))
+}
+
+/// Number of released operations that the detail of a marker names one by
+/// one, the newest first; the older ones are counted.
+const NAMED_OPS_MAX: usize = 12;
+
+/// Marker of the operations whose trash entries an operation released to make
+/// room for its own, with their numbers in the detail.
+fn released_entry(ops: &[OpId], reason: ExpiryReason) -> IrreversibleEntry {
+    let mut newest: Vec<OpId> = ops.to_vec();
+    newest.sort_unstable_by(|left, right| right.cmp(left));
+    let mut list: Vec<String> = newest
+        .iter()
+        .take(NAMED_OPS_MAX)
+        .map(|op| op.0.to_string())
+        .collect();
+    if newest.len() > NAMED_OPS_MAX {
+        list.push(format!("and {} older", newest.len() - NAMED_OPS_MAX));
+    }
+    let cause = match reason {
+        ExpiryReason::Size => "the size budget of the trash",
+        ExpiryReason::Space => "free space on the volume",
+        _ => "the limits of the trash",
+    };
+    IrreversibleEntry {
+        count: Some(u64::try_from(ops.len()).unwrap_or(u64::MAX)),
+        detail: Some(format!(
+            "operations {} can no longer be undone: this operation needed room in the trash ({cause}) and released their entries",
+            list.join(", ")
+        )),
+        ..IrreversibleEntry::new(Irreversible::TrashEntriesExpired)
+    }
 }
 
 /// Writes `content` into the open file `handle` without making the file
@@ -630,6 +666,7 @@ impl<'a> Tx<'a> {
             unavailable,
             parts: Vec::new(),
             failed_volumes: Vec::new(),
+            class_inactive: Vec::new(),
             diverted: Vec::new(),
             targets: Vec::new(),
             irreversible: Vec::new(),
@@ -836,16 +873,22 @@ impl<'a> Tx<'a> {
                     | InactiveReason::NotDurable
                     | InactiveReason::NoAnchor
             );
-            let Some((home, home_dir)) = diverts
-                .then(|| self.ctx.journals.fallback(volume))
-                .flatten()
-                .filter(|(home, _)| {
-                    !matches!(
-                        self.ctx.admission.eligibility(home),
-                        Eligibility::Inactive(_)
-                    )
-                })
-            else {
+            let candidates = if diverts {
+                self.ctx.journals.fallbacks(volume)
+            } else {
+                Vec::new()
+            };
+            let Some((home, home_dir)) = candidates.into_iter().find(|(home, _)| {
+                !matches!(
+                    self.ctx.admission.eligibility(home),
+                    Eligibility::Inactive(_)
+                )
+            }) else {
+                if diverts {
+                    // No other volume takes the trash of this one: the
+                    // cascade of preservation paths keeps the content.
+                    self.class_inactive.push(volume.mount.clone());
+                }
                 return skip(self, reason.irreversible());
             };
             if let Some(position) = self.parts.iter().position(|p| p.volume.id == home.id) {
@@ -1706,10 +1749,15 @@ impl Tx<'_> {
             size_budget: limits.max_size_bytes,
             oversize_keep: limits.oversize.value == Oversize::Keep,
             op_size_limit,
+            protected: self.sources(),
         };
         let skipped = match self.ctx.admission.admit(&request) {
             AdmissionDecision::Skip { reason } => Some(reason),
-            _ => self.admit_size(volume, extra, op_size, &limits),
+            AdmissionDecision::KeepAfterReclaim { released } => {
+                self.note_released(&released, ExpiryReason::Space);
+                self.admit_size(volume, extra, op_size, &limits)
+            }
+            AdmissionDecision::Keep => self.admit_size(volume, extra, op_size, &limits),
         };
         if let Some(reason) = skipped {
             if reason == Irreversible::TooLargeForTrash {
@@ -1738,10 +1786,61 @@ impl Tx<'_> {
             Ok(expiry::budget_admission(&[], extra, op_size, limits))
         } else {
             self.budgeted.push(volume.id.clone());
-            expiry::admit_size(self.ctx, &volume.mount, op_size, op_size, limits)
+            expiry::admit_size(
+                self.ctx,
+                &volume.mount,
+                op_size,
+                op_size,
+                limits,
+                &self.sources(),
+            )
         };
+        if let Ok(BudgetAdmission::Fits { victims }) = &admission {
+            self.note_released(victims, ExpiryReason::Size);
+        }
         matches!(admission, Ok(BudgetAdmission::TooLarge { .. }))
             .then_some(Irreversible::TooLargeForTrash)
+    }
+
+    /// Entries that an undo or a redo restores from: admission must not
+    /// release them to make room for the entry of the restore, because the
+    /// restore reads their content after it.
+    fn sources(&self) -> Vec<OpId> {
+        let mut sources: Vec<OpId> = self.link.items.iter().map(|item| item.op).collect();
+        sources.extend(self.link.undo_of.iter().copied());
+        sources.extend(self.link.redo_of);
+        sources.sort_unstable();
+        sources.dedup();
+        sources
+    }
+
+    /// Records that this operation released the trash entries of earlier
+    /// operations, so that the report names the operations that lost their
+    /// undo. The entries are already released when the operation is recorded.
+    fn note_released(&mut self, ops: &[OpId], reason: ExpiryReason) {
+        if ops.is_empty() {
+            return;
+        }
+        let entry = released_entry(ops, reason);
+        if let Some(known) = self
+            .irreversible
+            .iter_mut()
+            .find(|known| known.reason == Irreversible::TrashEntriesExpired)
+        {
+            let count = known
+                .count
+                .unwrap_or(0)
+                .saturating_add(entry.count.unwrap_or(0));
+            let detail = format!(
+                "{} {}",
+                known.detail.as_deref().unwrap_or_default(),
+                entry.detail.as_deref().unwrap_or_default()
+            );
+            known.count = Some(count);
+            known.detail = Some(detail.trim().to_owned());
+        } else {
+            self.irreversible.push(entry);
+        }
     }
 
     fn note_oversize(&mut self, op_size: u64, limits: &EffectiveRetention) {
@@ -1837,6 +1936,7 @@ impl Tx<'_> {
                     ByteLimit::Bytes(size) => Some(size.bytes()),
                     ByteLimit::Unlimited => None,
                 },
+                protected: self.sources(),
             };
             if let AdmissionDecision::Skip { reason } = ctx.admission.admit(&request)
                 && let Some(dest) = self.targets[position].dest.as_mut()
@@ -3274,9 +3374,31 @@ impl Tx<'_> {
     /// any copy; its alert then says so and names every path that was tried.
     fn lose(&mut self, position: usize, reason: Irreversible) {
         self.targets[position].degrade(reason);
-        if rescue::cascades(reason) {
+        let unserved = self.on_unserved_volume(position, reason);
+        if unserved && self.op.is_none() {
+            // The entry that names the kept content needs its number now.
+            let _ = self.number();
+        }
+        if rescue::cascades(reason) || unserved {
             self.rescue_target(position, reason);
         }
+    }
+
+    /// Whether the target lies on a volume of a class that holds no trash and
+    /// that no other volume serves. The class is not a failure of the trash, but
+    /// a change that the trash cannot keep otherwise is kept by the cascade of
+    /// preservation paths instead of being lost.
+    fn on_unserved_volume(&self, position: usize, reason: Irreversible) -> bool {
+        matches!(
+            reason,
+            Irreversible::TrashInactive
+                | Irreversible::NetworkVolume
+                | Irreversible::RemovableVolume
+        ) && self.targets[position].path.as_ref().is_some_and(|path| {
+            self.class_inactive
+                .iter()
+                .any(|mount| path.starts_with(mount))
+        })
     }
 
     /// As [`Tx::lose`] for a target that is a key of a provider: its previous
@@ -4546,6 +4668,15 @@ mod tests {
             let path = self.fixture.fs.path(relative);
             self.fixture.write(&path, bytes);
             path
+        }
+
+        /// Makes the journal decline the volume `index` because of its class,
+        /// while every other volume, the one of the state directory included,
+        /// stays eligible.
+        fn decline_volume(&self, index: usize, reason: InactiveReason) {
+            *self.fixture.admission.only_volume.lock().unwrap() =
+                Some(self.fixture.fs.volume_at(index).id);
+            *self.fixture.admission.eligibility.lock().unwrap() = Eligibility::Inactive(reason);
         }
 
         fn layout(&self, volume: usize) -> JournalLayout {
@@ -6269,16 +6400,8 @@ mod tests {
     fn inactive_volumes_map_to_irreversible_reasons() {
         let table = [
             (InactiveReason::ServiceDown, Irreversible::TrashInactive),
-            (InactiveReason::NetworkVolume, Irreversible::NetworkVolume),
-            (
-                InactiveReason::RemovableVolume,
-                Irreversible::RemovableVolume,
-            ),
-            (InactiveReason::MemoryVolume, Irreversible::TrashInactive),
             (InactiveReason::BelowReserve, Irreversible::NoSpaceForCopy),
-            (InactiveReason::NoAnchor, Irreversible::TrashInactive),
             (InactiveReason::Disabled, Irreversible::TrashInactive),
-            (InactiveReason::NotDurable, Irreversible::TrashInactive),
         ];
         for (reason, expected) in table {
             assert_eq!(reason.irreversible(), expected, "{reason:?}");
@@ -6287,6 +6410,37 @@ mod tests {
             let a = env.file("vol-a/a.txt", b"a");
             let handle = env.overwrite(&a, b"A");
             assert_eq!(handle.targets[0].irreversible, Some(expected));
+            assert_eq!(env.read(&a), b"A");
+        }
+        // A class of volume that holds no trash and that no other volume
+        // serves is not a failure: the previous content goes to a directory of
+        // the cascade of preservation paths and the entry names it.
+        let classes = [
+            (InactiveReason::NetworkVolume, Irreversible::NetworkVolume),
+            (
+                InactiveReason::RemovableVolume,
+                Irreversible::RemovableVolume,
+            ),
+            (InactiveReason::MemoryVolume, Irreversible::TrashInactive),
+            (InactiveReason::NoAnchor, Irreversible::TrashInactive),
+            (InactiveReason::NotDurable, Irreversible::TrashInactive),
+        ];
+        for (reason, expected) in classes {
+            assert_eq!(reason.irreversible(), expected, "{reason:?}");
+            let env = Env::new();
+            env.decline_volume(1, reason);
+            let a = env.file("vol-b/a.txt", b"a");
+            let handle = env.overwrite(&a, b"A");
+            assert_eq!(handle.targets[0].irreversible, None, "{reason:?}");
+            assert_eq!(handle.targets[0].mode, PreserveMode::Copy, "{reason:?}");
+            assert!(handle.irreversible.is_empty(), "{reason:?}: {handle:?}");
+            assert!(
+                handle
+                    .notable
+                    .iter()
+                    .any(|note| matches!(note, JournalNotable::PreviousContentRelocated { .. })),
+                "{reason:?}: {handle:?}"
+            );
             assert_eq!(env.read(&a), b"A");
         }
         let env = Env::new();
@@ -7020,11 +7174,28 @@ mod tests {
         );
     }
 
+    /// A volume that the journal declined up front because of its class keeps
+    /// the removed content in a directory of the cascade of preservation paths.
     #[test]
-    fn removal_the_journal_declined_up_front_proceeds_unpreserved() {
+    fn removal_the_journal_declined_up_front_is_kept_by_the_cascade() {
+        let env = Env::new();
+        env.decline_volume(1, InactiveReason::NoAnchor);
+        let a = env.file("vol-b/a.txt", b"a");
+        let mut tx = begin(&env.ctx, request("remove"));
+        let preserved = tx.preserve(&[spec(&a, TargetAction::Delete)]).unwrap();
+        assert_eq!(preserved[0].irreversible, None);
+        tx.apply(TargetIndex(0), Mutation::Remove).unwrap();
+        let handle = tx.commit().unwrap();
+        assert!(!env.fixture.exists(&a));
+        assert!(handle.irreversible.is_empty(), "{handle:?}");
+    }
+
+    /// A disabled journal is a decision: the removal proceeds unpreserved.
+    #[test]
+    fn removal_with_a_disabled_journal_proceeds_unpreserved() {
         let env = Env::new();
         *env.fixture.admission.eligibility.lock().unwrap() =
-            Eligibility::Inactive(InactiveReason::NoAnchor);
+            Eligibility::Inactive(InactiveReason::Disabled);
         let a = env.file("vol-a/a.txt", b"a");
         let mut tx = begin(&env.ctx, request("remove"));
         let preserved = tx.preserve(&[spec(&a, TargetAction::Delete)]).unwrap();
@@ -7070,6 +7241,129 @@ mod tests {
                 .any(|entry| entry.path.as_deref() == Some(destination.as_str())),
             "{handle:?}"
         );
+    }
+
+    #[test]
+    fn the_report_names_the_operations_released_for_space() {
+        let env = Env::new();
+        *env.fixture.admission.decision.lock().unwrap() = AdmissionDecision::KeepAfterReclaim {
+            released: vec![OpId(3), OpId(4)],
+        };
+        let a = env.file("vol-a/a.txt", b"abc");
+        let handle = env.overwrite(&a, b"A");
+        assert_eq!(handle.targets[0].irreversible, None);
+        let marker = handle
+            .irreversible
+            .iter()
+            .find(|entry| entry.reason == Irreversible::TrashEntriesExpired)
+            .expect("marker of the released operations");
+        assert_eq!(marker.count, Some(2));
+        let detail = marker.detail.as_deref().unwrap();
+        assert!(detail.contains("operations 4, 3 can no longer"), "{detail}");
+        assert!(detail.contains("free space"), "{detail}");
+    }
+
+    #[test]
+    fn the_marker_of_released_operations_names_a_few_and_counts_the_rest() {
+        let ops: Vec<OpId> = (1..=15).map(OpId).collect();
+        let entry = released_entry(&ops, ExpiryReason::Size);
+        assert_eq!(entry.count, Some(15));
+        let detail = entry.detail.unwrap();
+        assert!(detail.contains("15, 14, 13"), "{detail}");
+        assert!(detail.contains("and 3 older"), "{detail}");
+        assert!(!detail.contains(", 3,"), "{detail}");
+        assert!(detail.contains("size budget"), "{detail}");
+    }
+
+    fn forecast_of(env: &Env, path: &AbsPath, bytes: u64) -> nurt_contracts::journal::Forecast {
+        crate::forecast::forecast(
+            &env.ctx,
+            &[nurt_contracts::journal::ForecastTarget {
+                path: path.clone(),
+                bytes,
+                keeps_previous: true,
+            }],
+        )
+    }
+
+    #[test]
+    fn the_forecast_names_an_operation_above_the_single_operation_limit() {
+        let env = Env::new();
+        env.fixture.limits.0.lock().unwrap().max_op_size.value =
+            ByteLimit::Bytes(SizeSetting::from_bytes(10));
+        let a = env.file("vol-a/a.txt", b"abc");
+        let found = forecast_of(&env, &a, 11);
+        assert_eq!(found.not_kept.len(), 1, "{found:?}");
+        assert_eq!(found.not_kept[0].reason, Irreversible::TooLargeForTrash);
+        assert_eq!(found.not_kept[0].count, Some(1));
+        let detail = found.not_kept[0].detail.as_deref().unwrap();
+        assert!(detail.contains("journal.max_op_size"), "{detail}");
+        assert!(forecast_of(&env, &a, 10).is_clean());
+    }
+
+    #[test]
+    fn the_forecast_ignores_targets_whose_content_is_not_kept_for_undo() {
+        let env = Env::new();
+        env.fixture.limits.0.lock().unwrap().max_op_size.value =
+            ByteLimit::Bytes(SizeSetting::from_bytes(1));
+        let a = env.file("vol-a/a.txt", b"abc");
+        let found = crate::forecast::forecast(
+            &env.ctx,
+            &[nurt_contracts::journal::ForecastTarget {
+                path: a,
+                bytes: 99,
+                keeps_previous: false,
+            }],
+        );
+        assert!(found.is_clean());
+    }
+
+    #[test]
+    fn the_forecast_names_a_stopped_service() {
+        let env = Env::new();
+        *env.fixture.admission.liveness.lock().unwrap() = ServiceLiveness::Down;
+        let a = env.file("vol-a/a.txt", b"a");
+        let found = forecast_of(&env, &a, 1);
+        assert_eq!(found.not_kept[0].reason, Irreversible::TrashInactive);
+        let detail = found.not_kept[0].detail.as_deref().unwrap();
+        assert!(detail.contains("approve the change"), "{detail}");
+    }
+
+    /// A volume without a trash and without a fallback keeps the previous
+    /// content in a directory of the cascade, so nothing is forecast; a
+    /// journal disabled by the configuration is a decision, not a forecast.
+    #[test]
+    fn the_forecast_leaves_a_disabled_journal_alone() {
+        let env = Env::new();
+        *env.fixture.admission.eligibility.lock().unwrap() =
+            Eligibility::Inactive(InactiveReason::Disabled);
+        let a = env.file("vol-a/a.txt", b"a");
+        assert!(forecast_of(&env, &a, 1).is_clean());
+    }
+
+    #[test]
+    fn the_forecast_names_a_volume_class_that_no_other_volume_serves() {
+        for (reason, expected) in [
+            (InactiveReason::NetworkVolume, Irreversible::NetworkVolume),
+            (InactiveReason::MemoryVolume, Irreversible::TrashInactive),
+            (InactiveReason::NoAnchor, Irreversible::TrashInactive),
+        ] {
+            let env = Env::new();
+            *env.fixture.admission.eligibility.lock().unwrap() = Eligibility::Inactive(reason);
+            let a = env.file("vol-a/a.txt", b"a");
+            let found = forecast_of(&env, &a, 1);
+            assert_eq!(found.not_kept.len(), 1, "{reason:?}: {found:?}");
+            assert_eq!(found.not_kept[0].reason, expected, "{reason:?}");
+        }
+    }
+
+    #[test]
+    fn the_forecast_leaves_a_volume_below_its_reserve_to_the_cascade() {
+        let env = Env::new();
+        *env.fixture.admission.eligibility.lock().unwrap() =
+            Eligibility::Inactive(InactiveReason::BelowReserve);
+        let a = env.file("vol-a/a.txt", b"a");
+        assert!(forecast_of(&env, &a, 1).is_clean());
     }
 }
 

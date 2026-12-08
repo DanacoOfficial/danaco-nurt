@@ -1896,6 +1896,7 @@ impl Drop for NoopTx<'_> {
 ///     size_budget: None,
 ///     oversize_keep: false,
 ///     op_size_limit: None,
+///     protected: Vec::new(),
 /// };
 /// assert!(matches!(admission.admit(&request), AdmissionDecision::Skip { .. }));
 /// assert_eq!(admission.requests().len(), 1);

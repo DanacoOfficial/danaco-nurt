@@ -1011,19 +1011,21 @@ pub(crate) fn budget_admission(
     op_size: u64,
     limits: &EffectiveRetention,
 ) -> BudgetAdmission {
-    budget_admission_for(entries, extra, op_size, limits, None)
+    budget_admission_for(entries, extra, op_size, limits, None, &[])
 }
 
 /// As [`budget_admission`], expiring only the entries of `account` and the
 /// entries without an account, as the passes of retention do: the journal
 /// directory of a volume is shared by every account, and the bytes of all of
-/// them count against the budget.
+/// them count against the budget. The entries `protected` are never expired:
+/// they are the sources of the undo that asks, which still reads them.
 pub(crate) fn budget_admission_for(
     entries: &[EntryFacts],
     extra: u64,
     op_size: u64,
     limits: &EffectiveRetention,
     account: Option<&str>,
+    protected: &[OpId],
 ) -> BudgetAdmission {
     if let ByteLimit::Bytes(limit) = limits.max_op_size.value
         && op_size > limit.bytes()
@@ -1055,7 +1057,7 @@ pub(crate) fn budget_admission_for(
         if held.saturating_add(extra) <= budget {
             break;
         }
-        if removable(parts) && is_own(parts, account) {
+        if removable(parts) && is_own(parts, account) && !protected.contains(op) {
             held = held.saturating_sub(parts.iter().map(|part| part.bytes_held).sum());
             victims.push(*op);
         }
@@ -1102,6 +1104,7 @@ pub(crate) fn admit_size(
     extra: u64,
     op_size: u64,
     limits: &EffectiveRetention,
+    protected: &[OpId],
 ) -> Result<BudgetAdmission> {
     let limits_only = budget_admission(&[], extra, op_size, limits);
     if limits.max_size_bytes.is_none() || matches!(limits_only, BudgetAdmission::TooLarge { .. }) {
@@ -1110,7 +1113,14 @@ pub(crate) fn admit_size(
     let store = CtxStore(ctx);
     let entries = store.entries(mount)?;
     let account = store.account_id();
-    let admission = budget_admission_for(&entries, extra, op_size, limits, account.as_deref());
+    let admission = budget_admission_for(
+        &entries,
+        extra,
+        op_size,
+        limits,
+        account.as_deref(),
+        protected,
+    );
     if let BudgetAdmission::Fits { victims } = &admission
         && !victims.is_empty()
     {
@@ -2187,9 +2197,30 @@ mod tests {
         own.account = Some("a".to_owned());
         let entries = [foreign, own, sized(3, "/home", GIB), sized(4, "/home", GIB)];
         assert_eq!(
-            budget_admission_for(&entries, 2 * GIB, 2 * GIB, &limits, Some("a")),
+            budget_admission_for(&entries, 2 * GIB, 2 * GIB, &limits, Some("a"), &[]),
             BudgetAdmission::Fits {
                 victims: vec![OpId(2), OpId(3)]
+            }
+        );
+    }
+
+    /// An undo restores from its source entries after admission: they are never
+    /// expired to make room for the entry of the undo, even when they are the
+    /// oldest.
+    #[test]
+    fn admission_never_expires_the_sources_of_an_undo() {
+        let limits = effective(json!({ "max_size": "4gib" }));
+        let entries = [sized(1, "/home", 2 * GIB), sized(2, "/home", 2 * GIB)];
+        assert_eq!(
+            budget_admission_for(&entries, 2 * GIB, 2 * GIB, &limits, None, &[]),
+            BudgetAdmission::Fits {
+                victims: vec![OpId(1)]
+            }
+        );
+        assert_eq!(
+            budget_admission_for(&entries, 2 * GIB, 2 * GIB, &limits, None, &[OpId(1)]),
+            BudgetAdmission::Fits {
+                victims: vec![OpId(2)]
             }
         );
     }

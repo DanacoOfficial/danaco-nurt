@@ -29,12 +29,12 @@ use nurt_contracts::fs::{
     ScopePurpose, TxScope, VolumeId, VolumeInfo,
 };
 use nurt_contracts::journal::{
-    Admission, BeginRequest, EffectiveRetention, EntryState, ExpiredEntry, ExpiryReason,
-    HistoryQuery, InactiveReason, JournalState, JournalStore, LimitsOutcome, LimitsRequest,
-    MarkOutcome, MarkRequest, MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome,
-    PinRequest, PurgeCandidate, PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest,
-    RollbackReason, SessionChanges, SessionChangesQuery, SessionId, SessionMark, SessionReason,
-    StatusRequest, SweepReport, UndoOutcome, UndoPreview, UndoRequest, VolumeSpace,
+    Admission, BeginRequest, EffectiveRetention, EntryState, ExpiredEntry, ExpiryReason, Forecast,
+    ForecastTarget, HistoryQuery, InactiveReason, JournalState, JournalStore, LimitsOutcome,
+    LimitsRequest, MarkOutcome, MarkRequest, MutationTx, OpId, OperationDetails, OperationRecord,
+    PinOutcome, PinRequest, PurgeCandidate, PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport,
+    RedoRequest, RollbackReason, SessionChanges, SessionChangesQuery, SessionId, SessionMark,
+    SessionReason, StatusRequest, SweepReport, UndoOutcome, UndoPreview, UndoRequest, VolumeSpace,
 };
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints, NoFailpoints};
 
@@ -80,6 +80,15 @@ pub trait VolumeJournals: Send + Sync {
     fn fallback(&self, volume: &VolumeInfo) -> Option<(VolumeInfo, AbsPath)> {
         let _ = volume;
         None
+    }
+
+    /// Every trash that can keep the previous content of changes on `volume`,
+    /// in the order of preference: [`VolumeJournals::fallback`] first, then the
+    /// trash of every other volume of the account. The transaction takes the
+    /// first one that is eligible, so a state volume that is full or read-only
+    /// does not leave the volume without undo.
+    fn fallbacks(&self, volume: &VolumeInfo) -> Vec<(VolumeInfo, AbsPath)> {
+        self.fallback(volume).into_iter().collect()
     }
 
     /// Journal directories of all volumes known to the account with an
@@ -681,6 +690,10 @@ impl JournalStore for Journal {
     fn begin(&self, request: BeginRequest) -> Box<dyn MutationTx + '_> {
         self.ensure_recovered();
         tx::begin(&self.ctx, request)
+    }
+
+    fn forecast(&self, targets: &[ForecastTarget]) -> Forecast {
+        crate::forecast::forecast(&self.ctx, targets)
     }
 
     fn rollback_committed(&self, op: OpId, reason: RollbackReason) -> Result<UndoOutcome> {
@@ -1990,6 +2003,9 @@ pub(crate) mod test_support {
     /// Admission with configurable decisions; records every request.
     pub(crate) struct TestAdmission {
         pub(crate) eligibility: Mutex<Eligibility>,
+        /// When set, `eligibility` applies to this volume only; every other
+        /// volume is eligible.
+        pub(crate) only_volume: Mutex<Option<VolumeId>>,
         pub(crate) decision: Mutex<AdmissionDecision>,
         pub(crate) liveness: Mutex<ServiceLiveness>,
         pub(crate) requests: Mutex<Vec<AdmissionRequest>>,
@@ -2000,6 +2016,7 @@ pub(crate) mod test_support {
         fn default() -> Self {
             Self {
                 eligibility: Mutex::new(Eligibility::Eligible),
+                only_volume: Mutex::new(None),
                 decision: Mutex::new(AdmissionDecision::Keep),
                 liveness: Mutex::new(ServiceLiveness::Alive),
                 requests: Mutex::new(Vec::new()),
@@ -2009,7 +2026,16 @@ pub(crate) mod test_support {
     }
 
     impl Admission for TestAdmission {
-        fn eligibility(&self, _volume: &VolumeInfo) -> Eligibility {
+        fn eligibility(&self, volume: &VolumeInfo) -> Eligibility {
+            if self
+                .only_volume
+                .lock()
+                .unwrap()
+                .as_ref()
+                .is_some_and(|only| *only != volume.id)
+            {
+                return Eligibility::Eligible;
+            }
             *self.eligibility.lock().unwrap()
         }
 
