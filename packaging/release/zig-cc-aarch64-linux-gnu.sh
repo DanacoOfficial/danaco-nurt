@@ -14,7 +14,8 @@
 # C compiler and linker of the target aarch64-unknown-linux-gnu: runs "zig cc".
 # Drops the clang-style option --target=<triple> that the cc crate adds and the
 # linker options -Wl,--fix-cortex-a53-843419 (rejected by zig) and -Wl,-O1
-# (deprecated, zig warns) that rustc adds. The executable of zig is taken from
+# (deprecated, zig warns) and -Wl,--export-dynamic-symbol* (rejected by zig) that
+# rustc adds. The executable of zig is taken from
 # ZIG and is "zig" when ZIG is unset.
 set -eu
 for argument in "$@"; do
@@ -23,6 +24,9 @@ for argument in "$@"; do
         --target=*) ;;
         -Wl,--fix-cortex-a53-843419) ;;
         -Wl,-O1) ;;
+        # rejected by zig ("unsupported linker arg"); the executable needs no
+        # exported dynamic symbols.
+        -Wl,--export-dynamic-symbol*) ;;
         *) set -- "$@" "$argument" ;;
     esac
 done
