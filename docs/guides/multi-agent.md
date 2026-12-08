@@ -48,7 +48,7 @@ read "/srv/app/config.toml" unchanged_since: "a41f9c"
 
 ## Sessions and the trash
 
-The call parameter `session` names the session of a call. The trash records the session of each operation, and `history` lists the operations of all sessions; `undo` reverts only the operations of the current session unless `all_sessions: true` is given. An undo of an operation whose files were changed by another session reports the conflict instead of discarding the other change; see the guide `journal-undo`.
+The call parameter `session` names the session of a call. The trash records the session of each operation, and `history` lists the operations of all sessions; `undo` reverts only the operations of the current session unless `all_sessions: true` is given. An undo of an operation whose files were changed by another session reports the conflict instead of discarding the other change; see the guide `trash-undo`.
 
 ```nurt
 history limit: 20

@@ -6,7 +6,7 @@ order: 7
 eyebrow: Produkt
 lead: "Jedno narzędzie nurt, trzy metody integracji i ustrukturyzowany raport z każdego wywołania, przetwarzany automatycznie przez platformę agentową."
 updated: 2026-12-06
-related: [product/effect-reports, product/journal-and-undo, architecture/protocols, product/integrations, ai/overview]
+related: [product/effect-reports, product/trash-and-undo, architecture/protocols, product/integrations, ai/overview]
 keywords: [agenci, MCP, JSON-RPC, definicja narzędzia, polityka, kosz]
 ---
 
@@ -93,7 +93,7 @@ Aplikacja wykonująca programy na innym komputerze stosuje politykę lokalnie za
 
 ## Raport zmian i kosz
 
-Od wersji 0.1.5 pierwszy wiersz każdego wyniku tekstowego zawiera werdykt `OK`, `ERROR` lub `DECISION`, a po nim nazwę polecenia, podsumowanie zmian, kody ostrzeżeń i następny krok; w formacie JSON werdykt jest zapisany w polu `verdict`. Wynikiem każdego wykonania jest raport `nurt-report/1`, zawierający stan (`ok`, `planned`, `partial`, `failed`), obiekty, zmiany, zmiany nieodwracalne oraz błąd ze stałym kodem i propozycją poprawki ([raporty zmian](/pl/product/effect-reports/)). Każda zmiana plików jest rejestrowana w koszu wraz z poprzednią zawartością, a numer `op` w raporcie wskazuje wpis, który wycofuje polecenie `undo`. Efekty poza systemem plików, takie jak `git.push`, są oznaczane w raporcie jako nieodwracalne ([kosz i wycofywanie zmian](/pl/product/journal-and-undo/)).
+Od wersji 0.1.5 pierwszy wiersz każdego wyniku tekstowego zawiera werdykt `OK`, `ERROR` lub `DECISION`, a po nim nazwę polecenia, podsumowanie zmian, kody ostrzeżeń i następny krok; w formacie JSON werdykt jest zapisany w polu `verdict`. Wynikiem każdego wykonania jest raport `nurt-report/1`, zawierający stan (`ok`, `planned`, `partial`, `failed`), obiekty, zmiany, zmiany nieodwracalne oraz błąd ze stałym kodem i propozycją poprawki ([raporty zmian](/pl/product/effect-reports/)). Każda zmiana plików jest rejestrowana w koszu wraz z poprzednią zawartością, a numer `op` w raporcie wskazuje wpis, który wycofuje polecenie `undo`. Efekty poza systemem plików, takie jak `git.push`, są oznaczane w raporcie jako nieodwracalne ([kosz i wycofywanie zmian](/pl/product/trash-and-undo/)).
 
 ## Praca wielu agentów w jednym projekcie
 

@@ -6,7 +6,7 @@
 // Responsibility:   Connections and statement execution.
 // Dependencies:     indexmap, nurt_contracts, rusqlite
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connections and statement execution.

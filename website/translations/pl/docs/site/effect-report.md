@@ -84,7 +84,7 @@ Kontrola obejmuje polecenia, które znają rozmiar tego, co zapisują, zanim to 
 
 Suma liczy przyrost każdego pliku (rozmiar po zmianie minus rozmiar przed nią), więc nadpisanie pliku wymaga tylko różnicy, a usunięcie lub zmniejszenie pliku niczego nie dodaje. Polecenie, które nie deklaruje rozmiaru swojego wyniku, nie jest sprawdzane; zapis sam zgłasza wtedy pełny wolumin.
 
-Miejsce, którego [kosz](journal.md) potrzebuje na zachowanie poprzedniej zawartości, nigdy nie powoduje odmowy. Gdy go brakuje, operacja jest wykonywana, a raport zawiera opisany tam alarm.
+Miejsce, którego [kosz](trash.md) potrzebuje na zachowanie poprzedniej zawartości, nigdy nie powoduje odmowy. Gdy go brakuje, operacja jest wykonywana, a raport zawiera opisany tam alarm.
 
 ## Błędy {#errors}
 

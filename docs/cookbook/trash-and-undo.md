@@ -1,12 +1,12 @@
 ---
-category: journal-and-undo
+category: trash-and-undo
 title: Trash, undo and safety
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
-<!-- Module:           docs/cookbook/journal-and-undo.md -->
+<!-- Module:           docs/cookbook/trash-and-undo.md -->
 <!-- Responsibility:   Documents Trash, undo and safety. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->

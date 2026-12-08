@@ -6,7 +6,7 @@ order: 1
 eyebrow: Product
 lead: Danaco Nurt is a command shell and scripting language in which every file system change can be rolled back. Built for administrators, developers and AI agents.
 updated: 2026-12-06
-related: [product/journal-and-undo, product/language, product/ai-agents]
+related: [product/trash-and-undo, product/language, product/ai-agents]
 keywords: [shell, language, trash, undo, agents]
 ---
 
@@ -32,7 +32,7 @@ The program lists the 20 largest Go source files modified during the last day. `
 ## Main capabilities
 
 <CardGrid columns={2}>
-  <Card title="Rollback of changes" icon="undo-2" href="/product/journal-and-undo/">
+  <Card title="Rollback of changes" icon="undo-2" href="/product/trash-and-undo/">
     Every file modification is recorded in a change trash. The history command lists completed operations, undo restores the state before a selected operation, and redo applies it again.
   </Card>
   <Card title="Validation before execution" icon="scan-search" href="/product/language/">
@@ -69,7 +69,7 @@ Nurt also runs the scripts of other shells and runtimes: batch files as `cmd`, P
 
 ## Release and versions
 
-The current release is <Badge tone="accent">0.1.8</Badge>, dated 6 December 2026. It splits the journal into the operation log and the trash, which `nurt setup` places in system directories, and adds `git.init`, signed commits of `git.merge`, `git.rebase` and `git.pull`, named arguments in the calls of functions inside expressions, the argument `params` of the tool `nurt` and one text budget for every response. The release includes archives for Linux and Windows and an installer for Windows; the macOS version is built from source. The [Releases](/project/releases/) page describes the content of every release.
+The current release is <Badge tone="accent">0.1.8</Badge>, dated 6 December 2026. It splits the store of changes into the operation log and the trash, which `nurt setup` places in system directories, and adds `git.init`, signed commits of `git.merge`, `git.rebase` and `git.pull`, named arguments in the calls of functions inside expressions, the argument `params` of the tool `nurt` and one text budget for every response. The release includes archives for Linux and Windows and an installer for Windows; the macOS version is built from source. The [Releases](/project/releases/) page describes the content of every release.
 
 The language, the syntax tree, the command definitions, the report format and the C interface have separate version numbers; changes between 0.x versions are described in the changelog. The compatibility rules are on the [Versioning](/project/versioning/) page.
 

@@ -363,6 +363,26 @@ impl VolumeJournals for JournalDirectories {
         self.locate_within(volume, path.parent())
     }
 
+    /// Trash of the volume of the state directory of the account, for the
+    /// volumes that hold no trash: memory, network and removable volumes and
+    /// volumes without an anchor. The previous content is then copied across
+    /// volumes, so that `undo` works on every volume. A volume disabled by
+    /// the configuration keeps no trash and has no fallback.
+    fn fallback(&self, volume: &VolumeInfo) -> Option<(VolumeInfo, AbsPath)> {
+        for anchor in &self.anchor_paths {
+            let Ok(home) = self.fs.volume(anchor) else {
+                continue;
+            };
+            if home.id == volume.id {
+                continue;
+            }
+            if let JournalLocation::Active(dir) = self.locate_within(&home, None) {
+                return Some((home, dir));
+            }
+        }
+        None
+    }
+
     /// Recorded journal directories that exist, in path order; an unreadable
     /// registry yields none. The directories of skipped volumes are not read.
     fn active(&self) -> Vec<AbsPath> {

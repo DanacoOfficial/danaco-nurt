@@ -7,7 +7,7 @@
 # Responsibility:   Entry point of the project verification in a repository: passes the call to the danaco_verify package (command danaco-project-verify).
 # Dependencies:     python3 (standard library), danaco_verify package (this repository or the command danaco-project-verify on PATH)
 # Author:           Danaco Official
-# Version:          2.0.0
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Weryfikacja projektu Danaco w repozytorium: skrypt przekazuje wywołanie pakietowi danaco_verify (polecenie danaco-project-verify) i nie zawiera własnych kontroli.
 

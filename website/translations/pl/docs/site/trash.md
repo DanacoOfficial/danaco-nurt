@@ -6,15 +6,15 @@ order: 7
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
-<!-- Module:           docs/site/journal.md -->
+<!-- Module:           docs/site/trash.md -->
 <!-- Responsibility:   Documents Journal and undo. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
-# Kosz i cofanie {#journal-and-undo}
+# Kosz i cofanie {#trash-and-undo}
 
-Kosz zapisuje każdą operację zmieniającą pliki wraz z poprzednią zawartością, której potrzebuje cofnięcie (undo). Kontrakt znajduje się w [specyfikacji](../../spec/journal.md).
+Kosz zapisuje każdą operację zmieniającą pliki wraz z poprzednią zawartością, której potrzebuje cofnięcie (undo). Kontrakt znajduje się w [specyfikacji](../../spec/trash.md).
 
 ## Polecenia {#commands}
 
@@ -92,7 +92,9 @@ Zawartość zachowana w pliku w miejscach od 2 do 4 jest wskazana przez wpis kos
 
 Dopiero gdy żadne miejsce nie przyjmuje zawartości, operacja jest wykonywana bez żadnej kopii. Cel zachowuje znacznik `irreversible`, a raport zawiera pełny alarm w `detail` znacznika: że operacji nie można cofnąć, dlaczego, oraz każde miejsce, które wypróbowano, wraz z przyczyną, na przykład `no space left`. Zawartość zachowana w wyniku, w pliku obok wyniku lub w pamięci znajduje się poza jakimkolwiek wpisem kosza: alarm mówi, gdzie jest, a `undo` jej nie przywraca.
 
-Znacznik, który wynika z decyzji (wyłączony kosz, wolumin sieciowy, operacja większa niż limit wpisu, plik specjalny), nie jest awarią kosza. Żadne inne miejsce nie jest wypróbowywane, a alarm to stwierdza.
+Wolumin bez własnego kosza (wolumin w pamięci, taki jak `/tmp` na `tmpfs` albo `/dev/shm`, wolumin sieciowy lub wymienny, wolumin bez trwałych metadanych albo bez zapisywalnego katalogu na kosz) zachowuje poprzednią zawartość swoich celów w koszu woluminu katalogu stanu konta. Zawartość jest kopiowana między woluminami, utworzony plik jest cofany przez jego usunięcie, a `history`, `undo` i `redo` działają tam jak na każdym innym woluminie.
+
+Znacznik, który wynika z decyzji (kosz wyłączony w konfiguracji, zatrzymana usługa miejsca, operacja większa niż limit wpisu, plik specjalny), nie jest awarią kosza. Żadne inne miejsce nie jest wypróbowywane, a alarm to stwierdza.
 
 Brak miejsca dla kosza nigdy nie odrzuca operacji, niezależnie od tego, na którym kroku zmiany wystąpi: przy kopiowaniu poprzedniej zawartości, przy przeniesieniu poprzedniego pliku lub zastąpionego celu do wpisu kosza oraz przy zatwierdzaniu wpisu. Zawartość jest zachowywana w pierwszym miejscu z powyższej listy, które ją przyjmie; w przeciwnym razie cel otrzymuje znacznik `irreversible` wraz z alarmem, a operacja jest wykonywana.
 

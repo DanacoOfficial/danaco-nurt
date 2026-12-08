@@ -28,7 +28,7 @@ The workspace crates take the version 0.1.8 and `publish = false` from the works
 
 The layers have these roles. The contract layer, `nurt-contracts`, holds the types, traits and schemas shared by every crate. The foundation layer holds the values of the language and the command registry. The base layer holds the file system layer, the syntax and the test support. The library layer holds reusable services such as the trash, the report, the planner and the text, document, code and process libraries. The component layer holds the commands, the binding, the execution and the extension points. The host layer composes all components into the engine facade and the background service. The interface layer holds the entry points: the C interface, the command line and the Model Context Protocol server. The tool layer holds the conformance suite and the benchmark. The test support crate `nurt-testkit` is also a development dependency of any crate of the base layer or above.
 
-Each crate exposes what its `lib.rs` re-exports, and its internal modules are private. The exception is `nurt-contracts`, whose public modules are the namespaces of the contracts: `nurt_contracts::config`, `nurt_contracts::journal`, `nurt_contracts::stage`, `nurt_contracts::services` and `nurt_contracts::fs`. A capability that two areas share is a trait in `nurt-contracts`, implemented in its own area and passed in by the host layer.
+Each crate exposes what its `lib.rs` re-exports, and its internal modules are private. The exception is `nurt-contracts`, whose public modules are the namespaces of the contracts: `nurt_contracts::config`, `nurt_contracts::log`, `nurt_contracts::stage`, `nurt_contracts::services` and `nurt_contracts::fs`. A capability that two areas share is a trait in `nurt-contracts`, implemented in its own area and passed in by the host layer.
 
 ## Contracts and base modules
 
@@ -38,7 +38,7 @@ Each crate exposes what its `lib.rs` re-exports, and its internal modules are pr
 | `nurt-types` | Values, records, units and ranges of the language. |
 | `nurt-catalog` | Command catalog: registry, signatures and catalog loading. |
 | `nurt-fs` | Platform-independent file system layer. |
-| `nurt-log` | Command log: sequence file, index of the operations and errors of the journal files. |
+| `nurt-log` | Command log: sequence file, index of the operations and errors of the files of the log and the trash. |
 | `nurt-syntax` | Lexer, parsers, canonical printer and JSON/CBOR codecs of programs. |
 | `nurt-testkit` | Test support: virtual file system, test doubles and golden file runner. |
 | `nurt-interp-host` | Selection of the compatibility interpreter (sh, bash, cmd, pwsh, node, npm, npx) by the program name and the variable `NURT_PERSONALITY`, and the invocation record they share. |

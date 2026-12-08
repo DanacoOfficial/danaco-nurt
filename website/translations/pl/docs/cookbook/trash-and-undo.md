@@ -1,18 +1,18 @@
 ---
-category: journal-and-undo
+category: trash-and-undo
 title: Kosz, cofanie i bezpieczeństwo
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
-<!-- Module:           docs/cookbook/journal-and-undo.md -->
+<!-- Module:           docs/cookbook/trash-and-undo.md -->
 <!-- Responsibility:   Documents Journal, undo and safety. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
-# Kosz, cofanie i bezpieczeństwo {#journal-undo-and-safety}
+# Kosz, cofanie i bezpieczeństwo {#trash-undo-and-safety}
 
 ## Wyświetlanie historii operacji {#show-the-history-of-operations}
 

@@ -17,7 +17,7 @@ Terminy o stałym znaczeniu w specyfikacji i dokumentacji. Każdy termin jest de
 
 Zmiana jest modyfikacją plików, wartości dostawcy lub stanu repozytorium, dla której Nurt przechowuje poprzedni stan w swoim koszu. Zmianę można cofnąć do czasu wygaśnięcia jej wpisu w koszu. Modyfikacje, których Nurt nie może zachować, oraz skutki w systemach zewnętrznych są zapisywane jako nieodwracalne i zgłaszane osobno.
 
-Protokół kosza, znaczniki nieodwracalności i wygasanie wpisów są określone w [journal.md](journal.md).
+Protokół kosza, znaczniki nieodwracalności i wygasanie wpisów są określone w [trash.md](trash.md).
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

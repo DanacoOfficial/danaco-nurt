@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Batch interpreter (cmd). -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Interpreter wsadowy (cmd) {#cmd}
@@ -556,7 +556,7 @@ Obsługiwane strony kodowe obejmują 437, 850, 852, 1250, 1252 i 65001.
 | głębokość ramek `call` | 10000 | `Out of memory` i `ERRORLEVEL` 1 |
 | głębokość `setlocal` | 32 | błąd jak w `cmd.exe` |
 
-## 10. Kosz i cofanie {#10-journal-and-undo}
+## 10. Kosz i cofanie {#10-trash-and-undo}
 
 Każde polecenie zmieniające pliki lub katalogi przechodzi przez warstwę plików
 Nurt (`nurt-fs`) i kosz (`nurt-trash`), więc zmianę można cofnąć poleceniem
@@ -567,7 +567,7 @@ Nurt (`nurt-fs`) i kosz (`nurt-trash`), więc zmianę można cofnąć poleceniem
 1. Jeden wiersz poleceń zmieniający pliki jest jedną operacją kosza.
 2. Kosz nigdy nie odmawia operacji z braku miejsca: gdy nie może zachować
    poprzedniej zawartości, operacja jest wykonywana, a kosz oznacza cel jako
-   niecofalny (zasada pierwszeństwa miejsca w [journal.md](journal.md)).
+   niecofalny (zasada pierwszeństwa miejsca w [trash.md](trash.md)).
 3. Zmienna `NURT_CMD_JOURNAL` o wartości `off` wyłącza kosz dla procesu i dla
    procesów, które uruchamia jako instancje interpretera; każda inna wartość albo
    brak zmiennej pozostawia kosz włączony.

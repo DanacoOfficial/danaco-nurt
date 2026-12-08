@@ -6,7 +6,7 @@ order: 2
 eyebrow: Architecture
 lead: "Every program passes through the same steps. Steps 0 to 4 make no changes, and every modification of user data is performed in a trash transaction."
 updated: 2026-11-28
-related: [architecture/overview, architecture/crates, product/journal-and-undo]
+related: [architecture/overview, architecture/crates, product/trash-and-undo]
 keywords: [engine, stages, executor, trash, report, privileges, supervisor, services]
 ---
 
@@ -48,7 +48,7 @@ Stages exchange records in a `RecordStream`, a lazy iterator of results. A stage
 
 In step 4 the effect stage records the entity tag of every target it read and returns a plan. A preview reports this plan and stops, and the apply step uses the same plan, so a preview shows exactly the targets that an execution changes. In step 5 the executor opens a trash transaction. All targets are declared and their previous state is preserved before the first change, and the trash compares entity tags (`E_STALE` on mismatch). The stage never commits: the executor commits on success and rolls back on failure or cancellation. Stages after the effect read the records of the effect in step 5a and never apply changes; only `verify` rolls the changes back.
 
-The crate `nurt-trash` implements [the trash specification](/docs/specification/journal/): preservation of previous content, crash recovery, undo and redo, and retention by count, age and size. The previous content of every target exists in at least one place at every instant of a crash. The crate `nurt-space` decides per target whether the previous content is kept. Free space for the user has priority over the trash, so a target that the trash cannot keep is changed unpreserved and marked irreversible.
+The crate `nurt-trash` implements [the trash specification](/docs/specification/trash/): preservation of previous content, crash recovery, undo and redo, and retention by count, age and size. The previous content of every target exists in at least one place at every instant of a crash. The crate `nurt-space` decides per target whether the previous content is kept. Free space for the user has priority over the trash, so a target that the trash cannot keep is changed unpreserved and marked irreversible.
 
 The crate `nurt-report` builds the report `nurt-report/1` and renders it as text, JSON, Markdown and compact output. The report states the effect and carries a status: `ok`, `planned`, `running`, `partial`, `rolled_back` or `failed`. The fields are in [the report specification](/docs/specification/report/).
 

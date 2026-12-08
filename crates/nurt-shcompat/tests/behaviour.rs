@@ -87,6 +87,34 @@ fn check(dialect: &str, cases: &[(&str, &str)]) {
 }
 
 #[test]
+fn bash_source_names_the_script_from_its_first_line() {
+    let path = std::env::temp_dir().join(format!("nurt-bash-source-{}.sh", std::process::id()));
+    std::fs::write(
+        &path,
+        "set -euo pipefail\nd=$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)\necho \"$d\"\necho \"${BASH_SOURCE[0]}\"\n",
+    )
+    .unwrap();
+    let output = Command::new(shell_path())
+        .arg("bash")
+        .arg(&path)
+        .env_clear()
+        .env("PATH", "/usr/local/bin:/usr/bin:/bin")
+        .output()
+        .unwrap();
+    std::fs::remove_file(&path).unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "stderr: {stderr}");
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert_eq!(lines.len(), 2, "stdout: {stdout}");
+    assert_eq!(
+        lines[0],
+        std::env::temp_dir().to_str().unwrap().trim_end_matches('/')
+    );
+    assert_eq!(lines[1], path.to_str().unwrap());
+}
+
+#[test]
 fn runs_simple_commands_and_expansions() {
     check(
         "bash",

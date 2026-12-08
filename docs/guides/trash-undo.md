@@ -1,5 +1,5 @@
 ---
-name: journal-undo
+name: trash-undo
 description: Repairing a mistake with the trash: history, undo, redo, limits and space.
 commands: [history, undo, redo, log.status, trash.space, trash.limits, trash.pin, trash.purge]
 ---
@@ -7,14 +7,14 @@ commands: [history, undo, redo, log.status, trash.space, trash.limits, trash.pin
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
-<!-- Module:           docs/guides/journal-undo.md -->
-<!-- Responsibility:   Documents journal-undo. -->
+<!-- Module:           docs/guides/trash-undo.md -->
+<!-- Responsibility:   Documents trash-undo. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
-# journal-undo
+# trash-undo
 
 ## The trash
 

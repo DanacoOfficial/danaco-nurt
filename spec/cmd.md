@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Batch interpreter (cmd). -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Batch interpreter (cmd)
@@ -578,7 +578,7 @@ the redirections `>` and `>>` that create, truncate or extend a file.
 1. One command line that changes files is one operation of the log.
 2. The trash never refuses an operation for lack of space: when it cannot keep
    the previous content, the operation proceeds and the trash marks the target
-   as not undoable (the principle of space priority in [journal.md](journal.md)).
+   as not undoable (the principle of space priority in [trash.md](trash.md)).
 3. The variable `NURT_CMD_JOURNAL` with the value `off` turns the trash off for
    the process and the processes it starts as interpreter instances; any other
    value, or an unset variable, leaves it on.

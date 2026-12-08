@@ -132,7 +132,13 @@ fn copy_into(
     if allow_clone {
         match fs.clone_file(scope, source, dest) {
             Ok(()) => return Ok(PreserveMode::Clone),
-            Err(error) if error.kind == FsErrorKind::Unsupported => {}
+            // A clone does not cross volumes: the trash of a volume without
+            // one lies on another volume, so the bytes are copied.
+            Err(error)
+                if matches!(
+                    error.kind,
+                    FsErrorKind::Unsupported | FsErrorKind::CrossDevice
+                ) => {}
             Err(error) => return Err(error),
         }
     }

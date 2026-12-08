@@ -48,7 +48,7 @@ read "/srv/app/config.toml" unchanged_since: "a41f9c"
 
 ## Sesje i kosz {#sessions-and-the-journal}
 
-Parametr wywołania `session` nazywa sesję wywołania. Kosz rejestruje sesję każdej operacji, a `history` wyświetla operacje wszystkich sesji; `undo` cofa wyłącznie operacje bieżącej sesji, chyba że podano `all_sessions: true`. Cofnięcie operacji, której pliki zostały zmienione przez inną sesję, zgłasza konflikt zamiast odrzucać cudzą zmianę; zob. przewodnik `journal-undo`.
+Parametr wywołania `session` nazywa sesję wywołania. Kosz rejestruje sesję każdej operacji, a `history` wyświetla operacje wszystkich sesji; `undo` cofa wyłącznie operacje bieżącej sesji, chyba że podano `all_sessions: true`. Cofnięcie operacji, której pliki zostały zmienione przez inną sesję, zgłasza konflikt zamiast odrzucać cudzą zmianę; zob. przewodnik `trash-undo`.
 
 ```nurt
 history limit: 20

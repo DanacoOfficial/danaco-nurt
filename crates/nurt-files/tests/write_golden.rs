@@ -373,14 +373,13 @@ fn a_new_syntax_error_rolls_the_write_back() {
         error.sample,
         [format!("{config}:1:1 unbalanced braces [json]")]
     );
-    assert_every_change_declared(&test);
-    assert!(test.journal().calls().iter().any(|call| matches!(
+    // The new content is checked before the first change: nothing is
+    // declared or written, so the file keeps its content.
+    assert!(!test.journal().calls().iter().any(|call| matches!(
         call,
-        JournalCall::Rollback {
-            reason: Some(RollbackReason::ValidateFailed),
-            ..
-        }
+        JournalCall::Preserve { .. } | JournalCall::Apply { .. }
     )));
+    assert_eq!(test.fs().read_file(&config).unwrap(), b"{\"port\": 80}\n");
 }
 
 #[test]

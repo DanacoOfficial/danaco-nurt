@@ -7,7 +7,7 @@
 # Responsibility:   Installs a Danaco Nurt release into the runner tool cache.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Installs a Danaco Nurt release into the runner tool cache.

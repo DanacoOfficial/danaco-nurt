@@ -6,7 +6,7 @@
 # Responsibility:   Allowlist of gitleaks: test fixtures with throw-away keys and the public IndexNow key.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-08
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 title = "Danaco Nurt gitleaks"

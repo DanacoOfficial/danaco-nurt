@@ -6,7 +6,7 @@ order: 6
 eyebrow: Product
 lead: "Every program execution returns a detailed description of the changes made, in a machine-readable format, rather than only a completion status."
 updated: 2026-12-04
-related: [product/journal-and-undo, product/language, product/ai-agents, architecture/protocols]
+related: [product/trash-and-undo, product/language, product/ai-agents, architecture/protocols]
 keywords: [report, effect, json, markdown, schema, run, output, continuation]
 ---
 
@@ -73,7 +73,7 @@ The verbosity takes the values `quiet`, `normal` (the default) or `detailed`, th
 
 ## The report and the change trash
 
-The report identifies the operation by the number `op`. The state of the entry (`available`, `partial`, `expired` or `undone`) is displayed by the `history` command, and the `irreversible` field lists the changes that `undo` cannot roll back. The reports of the `undo` and `redo` commands are standard change reports. Details are given on the [Trash and rollback](/product/journal-and-undo/) page.
+The report identifies the operation by the number `op`. The state of the entry (`available`, `partial`, `expired` or `undone`) is displayed by the `history` command, and the `irreversible` field lists the changes that `undo` cannot roll back. The reports of the `undo` and `redo` commands are standard change reports. Details are given on the [Trash and rollback](/product/trash-and-undo/) page.
 
 ## Output of `run` and paging
 

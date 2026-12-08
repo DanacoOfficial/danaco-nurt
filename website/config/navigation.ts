@@ -30,7 +30,7 @@ export interface FooterColumn {
 }
 
 export const footerColumns: readonly FooterColumn[] = [
-  { key: 'product', section: 'product', pages: ['overview', 'features', 'journal-and-undo', 'language', 'ai-agents', 'platforms'] },
+  { key: 'product', section: 'product', pages: ['overview', 'features', 'trash-and-undo', 'language', 'ai-agents', 'platforms'] },
   { key: 'ai', section: 'ai', pages: ['overview', 'model-labs', 'agent-engines', 'training-packages', 'benchmark'] },
   { key: 'quality', section: 'quality', pages: ['overview', 'testing', 'performance', 'reliability', 'security', 'supply-chain'] },
   { key: 'architecture', section: 'architecture', pages: ['overview', 'engine', 'crates', 'c-interface', 'protocols'] },

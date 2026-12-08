@@ -6,7 +6,7 @@ order: 2
 eyebrow: Product
 lead: "The complete list of Danaco Nurt features by area of application, with the command groups for each area."
 updated: 2026-12-06
-related: [product/commands, product/journal-and-undo, product/language, product/ai-agents]
+related: [product/commands, product/trash-and-undo, product/language, product/ai-agents]
 keywords: [features, commands, files, git, processes, administration, scheduling, cmd, PowerShell, Node.js]
 ---
 
@@ -84,7 +84,7 @@ The [network group](/docs/groups/network/) has `http.request`, `http.download`, 
 
 ### System administration
 
-The [administration group](/docs/groups/administration/) has 34 commands. Services (`services`, `start`, `restart`, `enable`, `disable`) and Windows CIM objects (`windows.cim`, with method calls through `invoke`) are joined, since 0.1.1, by accounts, groups, mounts, kernel parameters and modules, power, disks, the firewall, routes, DNS and the clock. The registry provider and `windows.cim` work on Windows. Each command that changes the system reads the state it changes, reports `unchanged` when nothing is to do, records the state before and after, and accepts `privilege` (`account`, `elevated` or `auto`) with the backends `sudo`, `doas` and `run0`. The [package group](/docs/groups/package/) lists, searches, installs, removes and upgrades packages through `apt`, `dnf`, `pacman`, `zypper`, `brew`, `winget`, `choco` or `scoop`. `host`, `disks`, `environment`, `accounts` and `logs` report the state of the computer, and `environment.set` and `environment.unset` change the persistent variables of the account and of the machine. The page [trash and undo](/product/journal-and-undo/) lists the changes that `undo` reverses; the other effects appear under `irreversible` in the [change report](/product/effect-reports/).
+The [administration group](/docs/groups/administration/) has 34 commands. Services (`services`, `start`, `restart`, `enable`, `disable`) and Windows CIM objects (`windows.cim`, with method calls through `invoke`) are joined, since 0.1.1, by accounts, groups, mounts, kernel parameters and modules, power, disks, the firewall, routes, DNS and the clock. The registry provider and `windows.cim` work on Windows. Each command that changes the system reads the state it changes, reports `unchanged` when nothing is to do, records the state before and after, and accepts `privilege` (`account`, `elevated` or `auto`) with the backends `sudo`, `doas` and `run0`. The [package group](/docs/groups/package/) lists, searches, installs, removes and upgrades packages through `apt`, `dnf`, `pacman`, `zypper`, `brew`, `winget`, `choco` or `scoop`. `host`, `disks`, `environment`, `accounts` and `logs` report the state of the computer, and `environment.set` and `environment.unset` change the persistent variables of the account and of the machine. The page [trash and undo](/product/trash-and-undo/) lists the changes that `undo` reverses; the other effects appear under `irreversible` in the [change report](/product/effect-reports/).
 
 ### Active Directory and LDAP
 
@@ -136,9 +136,9 @@ The file changes made by the script form one trash entry, and `nurt undo` rolls 
 | Checking a program without running it (`nurt check`, `preview: true`) | [The language](/product/language/) |
 | Conditions, loops, functions, `steps` and script parameters (since 0.1.1) | [The language](/product/language/) |
 | A report of the effects of every run | [Change reports](/product/effect-reports/) |
-| Reviewing, undoing and redoing changes, of one operation, a task or a whole session | [Trash and undo](/product/journal-and-undo/) |
+| Reviewing, undoing and redoing changes, of one operation, a task or a whole session | [Trash and undo](/product/trash-and-undo/) |
 | Programs kept under a name (`recipe`) and steps checked as one transaction (`verify`) | [The language](/product/language/) |
-| A session with a base directory, marks, net changes, a summary and the undo of the whole session (since 0.1.5) | [`session`](/docs/commands/session/), [Trash and undo](/product/journal-and-undo/) |
+| A session with a base directory, marks, net changes, a summary and the undo of the whole session (since 0.1.5) | [`session`](/docs/commands/session/), [Trash and undo](/product/trash-and-undo/) |
 | Programs kept under a name and run again (since 0.1.5) | [`recipe`](/docs/commands/recipe/) |
 | Formatting, building, linting and testing a project in one call, and a `verify` over several steps (since 0.1.5) | [`project.check`](/docs/commands/project.check/), [`verify`](/docs/commands/verify/) |
 | Approval of large changes and of changes outside the project (since 0.1.5) | [Nurt for AI agents](/product/ai-agents/) |
@@ -156,7 +156,7 @@ Release 0.1.8 runs on Linux, Windows and macOS. On macOS the trash is active for
   <Card title="Cookbook" icon="book-open" href="/docs/cookbook/">
     Programs for common tasks in twelve categories.
   </Card>
-  <Card title="Trash and undo" icon="undo-2" href="/product/journal-and-undo/">
+  <Card title="Trash and undo" icon="undo-2" href="/product/trash-and-undo/">
     How changes are recorded and rolled back, and which operations are irreversible.
   </Card>
 </CardGrid>

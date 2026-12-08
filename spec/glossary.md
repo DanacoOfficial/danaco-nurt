@@ -23,7 +23,7 @@ and effects on external systems are recorded as irreversible and reported
 separately.
 
 The trash protocol, the irreversible markers and the expiry of entries are
-specified in [journal.md](journal.md).
+specified in [trash.md](trash.md).
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

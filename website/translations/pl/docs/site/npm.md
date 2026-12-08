@@ -93,7 +93,8 @@ przez polecenie, takie jak `package.json` i `package-lock.json`. Wyjście npm
 pojawia się po zakończeniu polecenia. `--global`, `--dry-run` i polecenia,
 które tylko czytają, działają bez kosza. Zmienna
 `NURT_NPM_JOURNAL=off` wyłącza kosz; na woluminach w pamięci, takich jak
-`tmpfs`, kosz jest nieaktywny, a zmiany są zgłaszane jako nieodwracalne.
+`tmpfs`, poprzednia zawartość trafia do kosza woluminu katalogu stanu konta,
+więc `nurt undo` działa także tam.
 
 ## Programy wykonywalne i skrypty
 

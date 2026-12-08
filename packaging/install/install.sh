@@ -7,7 +7,7 @@
 # Responsibility:   Installs the nurt executable of a Danaco Nurt release.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Installs the nurt executable of a Danaco Nurt release.

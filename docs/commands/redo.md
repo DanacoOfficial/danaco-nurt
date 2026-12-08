@@ -95,7 +95,7 @@ undo 43
 | `E_LOG_CONFLICT` | the files changed after the undo; nothing changed | inspect the differences in `conflicts` |
 | `E_LOG_PARTIAL` | items of the undo operation were released for space; nothing changed | `undo N on_conflict: partial` with the undo operation |
 | `E_TRASH_CORRUPT` | the undo operation failed its integrity check | `nurt trash salvage` |
-| `E_UNSUPPORTED` | an item cannot be restored from the trash (a rename across volumes or over an existing entry); nothing changed | apply the change again with the original command |
+| `E_UNSUPPORTED` | an item cannot be restored from the trash (its previous state was not kept, or it is a rename of a provider key); nothing changed | apply the change again with the original command |
 | `E_STALE` | an item changed while the redo ran; the redo was rolled back | repeat the redo |
 
 ## Related

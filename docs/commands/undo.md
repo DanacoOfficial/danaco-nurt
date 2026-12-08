@@ -196,7 +196,7 @@ undo session: true preview: true
 | `E_LOG_CONFLICT` | items changed after the operation; nothing changed; `conflicts` lists every difference. With `on_conflict: force`, `overlaps` lists the files with later changes that touch the changes of the operation (the lines of the current file in `lines`) or that cannot be merged (`reason`: `overlap`, `not_text`, `content_not_kept`, `several_operations`) | use one of the programs in `fix`, or `on_conflict: force`, `restore` or `include_later` |
 | `E_LOG_PARTIAL` | items of the operation were released for space; nothing changed | `on_conflict: partial` |
 | `E_TRASH_CORRUPT` | an operation failed its integrity check; its data is kept for salvage | `nurt trash salvage` |
-| `E_UNSUPPORTED` | an item cannot be restored from the trash (a rename across volumes or over an existing entry); nothing changed | restore the item from the data listed by `history N details: true`, or undo the other items with `paths` |
+| `E_UNSUPPORTED` | an item cannot be restored from the trash (its previous state was not kept, or it is a rename of a provider key); nothing changed | restore the item from the data listed by `history N details: true`, or undo the other items with `paths` |
 | `E_STALE` | an item changed while the undo ran; the undo was rolled back | repeat the undo |
 | `E_ROLLBACK_FAILED` | an undo that failed could not restore every item; `failed` lists them | restore the listed paths |
 

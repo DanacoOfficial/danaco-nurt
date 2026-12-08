@@ -412,22 +412,11 @@ fn a_new_syntax_error_rolls_the_whole_patch_back() {
             language("/srv/app/package.json")
         )]
     );
-    assert_eq!(
-        declared(&test),
-        [
-            TargetPath::Fs(abs("/srv/app/README.md")),
-            TargetPath::Fs(abs("/srv/app/package.json")),
-        ]
-    );
-    assert_eq!(applied_ok(&test), 2);
+    // Every file of the patch is checked before the first change: nothing is
+    // declared or written.
+    assert!(declared(&test).is_empty());
+    assert_eq!(applied_ok(&test), 0);
     let calls = test.journal().calls();
-    assert!(calls.iter().any(|call| matches!(
-        call,
-        JournalCall::Rollback {
-            reason: Some(RollbackReason::ValidateFailed),
-            ..
-        }
-    )));
     assert!(
         !calls
             .iter()

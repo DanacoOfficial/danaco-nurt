@@ -21,7 +21,7 @@ Każda receptura przedstawia problem, program, oczekiwany wynik oraz, gdy to prz
 | [Edycja pojedynczego pliku](edit-single-file.md) | 29 |
 | [Pliki i katalogi](files-and-directories.md) | 31 |
 | [Git](git.md) | 38 |
-| [Kosz, cofanie i bezpieczeństwo](journal-and-undo.md) | 25 |
+| [Kosz, cofanie i bezpieczeństwo](trash-and-undo.md) | 25 |
 | [Rekordy i przetwarzanie tekstu](records-and-text.md) | 25 |
 | [Uruchamianie programów i zadania w tle](running-programs.md) | 25 |
 | [Wyszukiwanie i odczyt](search-and-read.md) | 25 |

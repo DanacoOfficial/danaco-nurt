@@ -504,6 +504,23 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `undo` and `history` work on every volume. A change on a memory, network or
+  removable volume, on a volume without a writable directory for the trash or
+  without durable metadata (for example `/tmp` on `tmpfs`) keeps its previous
+  content in the trash of the volume that holds the state directory of the
+  account: the content is copied across the volumes, a created file is undone
+  by removing it, and the result no longer reports
+  `irreversible: trash_inactive` for it. A trash disabled by the
+  configuration, a stopped space service and the space reserve still keep the
+  previous content out of the trash.
+- `undo` and `redo` restore a move across volumes: the source gets its content
+  back from the trash and the destination returns to its state before the
+  move. Before, the undo failed with `E_LOG_CONFLICT` for the source and then
+  with `E_UNSUPPORTED`.
+- The rollback of a new file on a volume without a trash removes the file
+  instead of failing with `E_ROLLBACK_FAILED`, and `write`, `edit` and `patch`
+  validate the new content before the first change, so a rejected write leaves
+  the previous content untouched.
 - The Go binding ships the current `NOTICE` of the repository, which names
   the undici bundle of the Node host; the lint job of `bindings-go.yml`
   compares the two files.
