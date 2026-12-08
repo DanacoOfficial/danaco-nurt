@@ -29,7 +29,7 @@ The command line program `nurt` runs programs in a terminal and in scripts. Othe
 | [Language](language.md) | Syntax, values, pipelines and corrections |
 | [Command line](command-line.md) | The `nurt` program and its subcommands |
 | [Effect report](effect-report.md) | Fields of the report of a run |
-| [Trash and undo](journal.md) | Recording, undoing and redoing changes |
+| [Trash and undo](trash.md) | Recording, undoing and redoing changes |
 | [Configuration](configuration.md) | Files, levels and keys |
 | [Integration](integration.md) | Tool definitions, MCP and libraries |
 | [Commands](../commands/README.md) | One page for each of the 229 commands |

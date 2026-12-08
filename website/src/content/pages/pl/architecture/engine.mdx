@@ -6,7 +6,7 @@ order: 2
 eyebrow: Architektura
 lead: "Każdy program przechodzi przez te same kroki. Kroki od 0 do 4 nie wprowadzają zmian, a każda modyfikacja danych użytkownika jest wykonywana w transakcji kosza."
 updated: 2026-11-28
-related: [architecture/overview, architecture/crates, product/journal-and-undo]
+related: [architecture/overview, architecture/crates, product/trash-and-undo]
 keywords: [silnik, etapy, moduł wykonawczy, kosz, raport, uprawnienia, nadzorca, usługi]
 ---
 
@@ -48,7 +48,7 @@ Etapy wymieniają rekordy w `RecordStream`, leniwym iteratorze wyników. Etap po
 
 W kroku 4 polecenie modyfikujące zapisuje znacznik encji (entity tag) każdego odczytanego celu i zwraca plan. Podgląd (`preview`) zgłasza ten plan i się zatrzymuje, a krok apply używa tego samego planu, więc podgląd pokazuje dokładnie te cele, które wykonanie zmienia. W kroku 5 moduł wykonawczy otwiera transakcję kosza. Wszystkie cele są deklarowane, a ich poprzedni stan jest zachowywany przed pierwszą zmianą; kosz porównuje znaczniki encji (`E_STALE` przy niezgodności). Etap nigdy nie zatwierdza: zatwierdza moduł wykonawczy po powodzeniu, a po niepowodzeniu lub anulowaniu cofa zmiany. Polecenia wykonywane po modyfikacji odczytują rekordy opisujące zmiany w kroku 5a i nigdy nie wprowadzają zmian; zmiany wycofuje tylko `verify`.
 
-Moduł `nurt-trash` implementuje [specyfikację kosza](/pl/docs/specification/journal/): zachowywanie poprzedniej zawartości, odtwarzanie po awarii, cofanie i ponawianie oraz retencję według liczby, wieku i rozmiaru. Poprzednia zawartość każdego celu istnieje w co najmniej jednym miejscu w każdej chwili awarii. Moduł `nurt-space` rozstrzyga dla każdego celu, czy poprzednia zawartość jest zachowywana. Wolne miejsce użytkownika ma pierwszeństwo przed koszem, więc cel, którego kosz nie może zachować, jest zmieniany bez zachowania i oznaczany jako nieodwracalny.
+Moduł `nurt-trash` implementuje [specyfikację kosza](/pl/docs/specification/trash/): zachowywanie poprzedniej zawartości, odtwarzanie po awarii, cofanie i ponawianie oraz retencję według liczby, wieku i rozmiaru. Poprzednia zawartość każdego celu istnieje w co najmniej jednym miejscu w każdej chwili awarii. Moduł `nurt-space` rozstrzyga dla każdego celu, czy poprzednia zawartość jest zachowywana. Wolne miejsce użytkownika ma pierwszeństwo przed koszem, więc cel, którego kosz nie może zachować, jest zmieniany bez zachowania i oznaczany jako nieodwracalny.
 
 Moduł `nurt-report` buduje raport `nurt-report/1` i renderuje go jako tekst, JSON, Markdown oraz w postaci zwartej. Raport opisuje zmiany i ma status: `ok`, `planned`, `running`, `partial`, `rolled_back` albo `failed`. Pola opisuje [specyfikacja raportu](/pl/docs/specification/report/).
 

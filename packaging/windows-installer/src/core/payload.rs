@@ -350,8 +350,8 @@ mod tests {
         let layout = Layout::of(Path::new("D:\\Nurt\\bin"), true);
         let place = |name: &str| destination(name, &layout, false);
         assert_eq!(
-            place("doc/spec/journal.html"),
-            Some(PathBuf::from("D:\\Nurt\\doc\\spec\\journal.html"))
+            place("doc/spec/trash.html"),
+            Some(PathBuf::from("D:\\Nurt\\doc\\spec\\trash.html"))
         );
         assert_eq!(
             place("CHANGELOG.md"),

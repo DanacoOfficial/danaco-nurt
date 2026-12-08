@@ -13,7 +13,7 @@ export const sectionPages: Record<SectionKey, readonly string[]> = {
   product: [
     'overview',
     'features',
-    'journal-and-undo',
+    'trash-and-undo',
     'language',
     'commands',
     'effect-reports',

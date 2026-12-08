@@ -21,7 +21,7 @@ Each recipe states a problem, a program, the expected result and, where useful, 
 | [Editing a single file](edit-single-file.md) | 29 |
 | [Files and directories](files-and-directories.md) | 31 |
 | [Git](git.md) | 38 |
-| [Trash, undo and safety](journal-and-undo.md) | 25 |
+| [Trash, undo and safety](trash-and-undo.md) | 25 |
 | [Records and text processing](records-and-text.md) | 25 |
 | [Running programs and background jobs](running-programs.md) | 25 |
 | [Searching and reading](search-and-read.md) | 25 |

@@ -6,7 +6,7 @@ order: 7
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
-<!-- Module:           docs/site/journal.md -->
+<!-- Module:           docs/site/trash.md -->
 <!-- Responsibility:   Documents Trash and undo. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
@@ -14,7 +14,7 @@ order: 7
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Trash and undo
 
-The trash records every operation that changes files, together with the previous content that undo needs. The contract is in the [specification](../../spec/journal.md).
+The trash records every operation that changes files, together with the previous content that undo needs. The contract is in the [specification](../../spec/trash.md).
 
 ## Commands
 
@@ -92,7 +92,9 @@ Content kept in a file in places 2 to 4 is named by the trash entry, so `undo` b
 
 Only when no place accepts the content does the operation run without any copy. The target keeps the marker `irreversible` and the report carries a complete alert in the `detail` of the marker: that the operation cannot be undone, why, and every place that was tried with its cause, for example `no space left`. Content that was kept in the result, in a file next to the result or in memory is outside any trash entry: the alert says where it is, and `undo` does not bring it back.
 
-A marker that comes from a decision (a disabled trash, a network volume, an operation larger than the limit of an entry, a special file) is not a failure of the trash. No other place is tried, and the alert says so.
+A volume that holds no trash of its own (a memory volume such as `/tmp` on `tmpfs` or `/dev/shm`, a network or removable volume, a volume without durable metadata or without a writable directory for the trash) keeps the previous content of its targets in the trash of the volume of the state directory of the account. The content is copied across the volumes, a created file is undone by removing it, and `history`, `undo` and `redo` work there as on any other volume.
+
+A marker that comes from a decision (a trash disabled by the configuration, a stopped space service, an operation larger than the limit of an entry, a special file) is not a failure of the trash. No other place is tried, and the alert says so.
 
 The lack of room for the trash never refuses an operation, whatever step of the change meets it: the copy of the previous content, the move of the previous file or of a replaced destination into the trash entry, and the commit of the entry. The content is kept at the first place of the list above that accepts it, otherwise the target is marked `irreversible` with the alert, and the operation runs.
 

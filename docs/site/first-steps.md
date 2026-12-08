@@ -54,7 +54,7 @@ Every operation that changes files is recorded in the trash. `history` lists the
 undo 18
 ```
 
-See [Trash and undo](journal.md) for conflicts, retention and the operations that cannot be reversed.
+See [Trash and undo](trash.md) for conflicts, retention and the operations that cannot be reversed.
 
 ## Getting help
 

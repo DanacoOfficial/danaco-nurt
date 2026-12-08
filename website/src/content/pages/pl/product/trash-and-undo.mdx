@@ -16,7 +16,7 @@ keywords: [kosz, cofanie, ponawianie, historia, odtwarzanie po awarii, retencja]
 
 ## Rejestrowanie zmian
 
-Kosz rejestruje każdą operację modyfikującą pliki, wartości dostawców ścieżek lub stan repozytorium, wraz ze stanem poprzedzającym, niezbędnym do wycofania zmiany. Jedno polecenie modyfikujące w programie odpowiada jednej operacji o jednym numerze; operacje odczytu i podglądu nie tworzą wpisów. Program zawierający konstrukcję sterującą (`when`, `each`, `repeat`, `while`, `steps`) tworzy jedną operację i jeden wpis, wykonywane atomowo. Zasady działania kosza określa [specyfikacja kosza](/pl/docs/specification/journal/).
+Kosz rejestruje każdą operację modyfikującą pliki, wartości dostawców ścieżek lub stan repozytorium, wraz ze stanem poprzedzającym, niezbędnym do wycofania zmiany. Jedno polecenie modyfikujące w programie odpowiada jednej operacji o jednym numerze; operacje odczytu i podglądu nie tworzą wpisów. Program zawierający konstrukcję sterującą (`when`, `each`, `repeat`, `while`, `steps`) tworzy jedną operację i jeden wpis, wykonywane atomowo. Zasady działania kosza określa [specyfikacja kosza](/pl/docs/specification/trash/).
 
 Kolejność czynności jest stała:
 
@@ -94,7 +94,7 @@ W dowolnym momencie awarii poprzednia zawartość każdego obiektu istnieje w co
 
 Katalog kosza woluminu jest wspólny dla wszystkich kont korzystających z woluminu, a polecenia `history`, `undo` i `redo` wyświetlają wyłącznie wpisy konta wywołującego. Zakres określony parametrem `to` obejmuje operacje bieżącej sesji; parametr `all_sessions` rozszerza go na pozostałe sesje.
 
-Wpis wygasa, gdy liczba późniejszych operacji, jego wiek lub ilość danych przechowywanych na woluminie przekroczy limit. Domyślnie przechowywanych jest 30 ostatnich operacji oraz operacje z ostatnich 30 minut. Od wersji 0.1.5 limity liczby operacji i wieku dotyczą wyłącznie sesji zakończonych: operacje trwającej sesji pozostają odwracalne niezależnie od ich wieku i liczby, a sesja kończy się po upływie czasu `journal.session_idle` bez operacji (domyślnie 4 godziny). Polecenie `session.mark` nadaje nazwę punktowi sesji, `session.changes` wyświetla wypadkową zmianę każdego pliku zmodyfikowanego w sesji, a `session.summary` zapisuje podsumowanie zmian w formacie Markdown lub JSON.
+Wpis wygasa, gdy liczba późniejszych operacji, jego wiek lub ilość danych przechowywanych na woluminie przekroczy limit. Domyślnie przechowywanych jest 30 ostatnich operacji oraz operacje z ostatnich 30 minut. Od wersji 0.1.5 limity liczby operacji i wieku dotyczą wyłącznie sesji zakończonych: operacje trwającej sesji pozostają odwracalne niezależnie od ich wieku i liczby, a sesja kończy się po upływie czasu `log.session_idle` bez operacji (domyślnie 4 godziny). Polecenie `session.mark` nadaje nazwę punktowi sesji, `session.changes` wyświetla wypadkową zmianę każdego pliku zmodyfikowanego w sesji, a `session.summary` zapisuje podsumowanie zmian w formacie Markdown lub JSON.
 
 | Polecenie | Funkcja |
 |---|---|
@@ -106,4 +106,4 @@ Wpis wygasa, gdy liczba późniejszych operacji, jego wiek lub ilość danych pr
 
 ## Zobacz także
 
-[Raport zmian](/pl/product/effect-reports/) zawiera numer operacji `op`, który wiąże wykonanie programu z wpisem w koszu. Kategoria [kosz, cofanie i bezpieczeństwo](/pl/docs/cookbook/journal-and-undo/) książki kucharskiej zawiera 25 przepisów, a [katalog poleceń](/pl/product/commands/) wymienia wszystkie grupy poleceń.
+[Raport zmian](/pl/product/effect-reports/) zawiera numer operacji `op`, który wiąże wykonanie programu z wpisem w koszu. Kategoria [kosz, cofanie i bezpieczeństwo](/pl/docs/cookbook/trash-and-undo/) książki kucharskiej zawiera 25 przepisów, a [katalog poleceń](/pl/product/commands/) wymienia wszystkie grupy poleceń.

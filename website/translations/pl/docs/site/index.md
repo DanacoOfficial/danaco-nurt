@@ -29,7 +29,7 @@ Program wiersza poleceń `nurt` uruchamia programy w terminalu i w skryptach. In
 | [Język](language.md) | Składnia, wartości, potoki i korekty |
 | [Wiersz poleceń](command-line.md) | Program `nurt` i jego podpolecenia |
 | [Raport skutków](effect-report.md) | Pola raportu z uruchomienia |
-| [Kosz i cofanie](journal.md) | Zapisywanie, cofanie i ponawianie zmian |
+| [Kosz i cofanie](trash.md) | Zapisywanie, cofanie i ponawianie zmian |
 | [Konfiguracja](configuration.md) | Pliki, poziomy i klucze |
 | [Integracja](integration.md) | Definicje narzędzi, MCP i biblioteki |
 | [Polecenia](../commands/README.md) | Jedna strona dla każdego z 229 poleceń |

@@ -81,7 +81,7 @@ The check covers the commands that know the size of what they write before they 
 
 The sum counts the growth of each file (the size after the change minus the size before it), so overwriting a file needs only the difference, and deleting or shrinking a file adds nothing. A command that does not declare the size of its result is not checked; the write then reports a full volume itself.
 
-The space that the [journal](journal.md) needs to keep the previous content never causes a refusal. When it is missing, the operation runs and the report carries the alert described there.
+The space that the [journal](trash.md) needs to keep the previous content never causes a refusal. When it is missing, the operation runs and the report carries the alert described there.
 
 ## Errors
 

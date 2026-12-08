@@ -54,7 +54,7 @@ Każda operacja zmieniająca pliki jest zapisywana w koszu. `history` wypisuje o
 undo 18
 ```
 
-Konflikty, retencję i operacje, których nie można odwrócić, opisuje [Kosz i cofanie](journal.md).
+Konflikty, retencję i operacje, których nie można odwrócić, opisuje [Kosz i cofanie](trash.md).
 
 ## Uzyskiwanie pomocy {#getting-help}
 

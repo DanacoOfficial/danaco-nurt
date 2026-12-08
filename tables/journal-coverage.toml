@@ -15,7 +15,7 @@
 # Commands and actions that only read have a row with the coverage no_effect;
 # a row without an action covers the default form of the command and every
 # form without a row of its own.
-# Fields and rules: spec/journal.md, section 13.
+# Fields and rules: spec/trash.md, section 13.
 #
 # The overwrite modes exchange, replace_backup and hardlink keep the old
 # content without copying; when they are not possible the trash falls back

@@ -16,7 +16,7 @@ keywords: [trash, undo, redo, history, crash recovery, retention]
 
 ## Recording changes
 
-The trash records every operation that modifies files, path provider values or repository state, together with the preceding state required to roll the change back. One modifying command in a program corresponds to one operation with one number; read and preview operations create no entries. A program containing a control construct (`when`, `each`, `repeat`, `while`, `steps`) forms one operation and one entry, executed atomically. The behaviour of the trash is defined in the [trash specification](/docs/specification/journal/).
+The trash records every operation that modifies files, path provider values or repository state, together with the preceding state required to roll the change back. One modifying command in a program corresponds to one operation with one number; read and preview operations create no entries. A program containing a control construct (`when`, `each`, `repeat`, `while`, `steps`) forms one operation and one entry, executed atomically. The behaviour of the trash is defined in the [trash specification](/docs/specification/trash/).
 
 The sequence of actions is fixed:
 
@@ -94,7 +94,7 @@ At any moment of a crash, the previous content of every object exists in at leas
 
 The trash directory of a volume is shared by all accounts using the volume, and the `history`, `undo` and `redo` commands display only the entries of the calling account. A range specified with the `to` parameter covers the operations of the current session; the `all_sessions` parameter extends it to other sessions.
 
-An entry expires when the number of later operations, its age or the amount of data held on the volume exceeds a limit. By default, the last 30 operations and the operations of the last 30 minutes are retained. Since version 0.1.5, the limits on the number of operations and on age apply only to completed sessions: the operations of an ongoing session remain reversible regardless of their age and number, and a session ends after `journal.session_idle` elapses without an operation (4 hours by default). The `session.mark` command names a point in the session, `session.changes` lists the net change to every file modified in the session, and `session.summary` writes a summary of the changes in Markdown or JSON.
+An entry expires when the number of later operations, its age or the amount of data held on the volume exceeds a limit. By default, the last 30 operations and the operations of the last 30 minutes are retained. Since version 0.1.5, the limits on the number of operations and on age apply only to completed sessions: the operations of an ongoing session remain reversible regardless of their age and number, and a session ends after `log.session_idle` elapses without an operation (4 hours by default). The `session.mark` command names a point in the session, `session.changes` lists the net change to every file modified in the session, and `session.summary` writes a summary of the changes in Markdown or JSON.
 
 | Command | Function |
 |---|---|
@@ -106,4 +106,4 @@ An entry expires when the number of later operations, its age or the amount of d
 
 ## See also
 
-The [change report](/product/effect-reports/) contains the operation number `op`, which links a program execution to its trash entry. The cookbook category [trash, undo and safety](/docs/cookbook/journal-and-undo/) contains 25 recipes, and the [command catalog](/product/commands/) lists all command groups.
+The [change report](/product/effect-reports/) contains the operation number `op`, which links a program execution to its trash entry. The cookbook category [trash, undo and safety](/docs/cookbook/trash-and-undo/) contains 25 recipes, and the [command catalog](/product/commands/) lists all command groups.

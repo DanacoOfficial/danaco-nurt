@@ -6,7 +6,7 @@ order: 2
 eyebrow: Produkt
 lead: "Pełny wykaz funkcji Danaco Nurt według obszarów zastosowań, wraz z grupami poleceń dla każdego obszaru."
 updated: 2026-12-06
-related: [product/commands, product/journal-and-undo, product/language, product/ai-agents]
+related: [product/commands, product/trash-and-undo, product/language, product/ai-agents]
 keywords: [możliwości, polecenia, pliki, git, procesy, administracja, harmonogramy, cmd, PowerShell, Node.js]
 ---
 
@@ -84,7 +84,7 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "new
 
 ### Administracja systemem
 
-[Grupa administration](/pl/docs/groups/administration/) ma 34 polecenia. Do usług (`services`, `start`, `restart`, `enable`, `disable`) i obiektów CIM systemu Windows (`windows.cim`, z wywołaniami metod przez `invoke`) od wersji 0.1.1 dołączają konta, grupy, montowania, parametry i moduły jądra, zasilanie, dyski, zapora, trasy, DNS i zegar. Dostawca rejestru i `windows.cim` działają w systemie Windows. Każde polecenie zmieniające system odczytuje stan, który zmienia, zgłasza `unchanged`, gdy nie ma nic do zrobienia, zapisuje stan przed zmianą i po niej oraz przyjmuje `privilege` (`account`, `elevated` lub `auto`) z backendami `sudo`, `doas` i `run0`. [Grupa package](/pl/docs/groups/package/) wypisuje, wyszukuje, instaluje, usuwa i aktualizuje pakiety przez `apt`, `dnf`, `pacman`, `zypper`, `brew`, `winget`, `choco` lub `scoop`. `host`, `disks`, `environment`, `accounts` i `logs` zgłaszają stan komputera, a `environment.set` i `environment.unset` zmieniają trwałe zmienne konta i komputera. Strona [kosz i cofanie](/pl/product/journal-and-undo/) wymienia zmiany, które cofa `undo`; pozostałe zmiany trafiają do `irreversible` w [raporcie zmian](/pl/product/effect-reports/).
+[Grupa administration](/pl/docs/groups/administration/) ma 34 polecenia. Do usług (`services`, `start`, `restart`, `enable`, `disable`) i obiektów CIM systemu Windows (`windows.cim`, z wywołaniami metod przez `invoke`) od wersji 0.1.1 dołączają konta, grupy, montowania, parametry i moduły jądra, zasilanie, dyski, zapora, trasy, DNS i zegar. Dostawca rejestru i `windows.cim` działają w systemie Windows. Każde polecenie zmieniające system odczytuje stan, który zmienia, zgłasza `unchanged`, gdy nie ma nic do zrobienia, zapisuje stan przed zmianą i po niej oraz przyjmuje `privilege` (`account`, `elevated` lub `auto`) z backendami `sudo`, `doas` i `run0`. [Grupa package](/pl/docs/groups/package/) wypisuje, wyszukuje, instaluje, usuwa i aktualizuje pakiety przez `apt`, `dnf`, `pacman`, `zypper`, `brew`, `winget`, `choco` lub `scoop`. `host`, `disks`, `environment`, `accounts` i `logs` zgłaszają stan komputera, a `environment.set` i `environment.unset` zmieniają trwałe zmienne konta i komputera. Strona [kosz i cofanie](/pl/product/trash-and-undo/) wymienia zmiany, które cofa `undo`; pozostałe zmiany trafiają do `irreversible` w [raporcie zmian](/pl/product/effect-reports/).
 
 ### Active Directory i LDAP
 
@@ -136,9 +136,9 @@ Każda zmiana wprowadzona przez skrypt jest rejestrowana w koszu, dlatego `nurt 
 | Sprawdzanie programu bez uruchamiania (`nurt check`, `preview: true`) | [Język](/pl/product/language/) |
 | Warunki, pętle, funkcje, `steps` i parametry skryptu (od wersji 0.1.1) | [Język](/pl/product/language/) |
 | Raport zmian każdego uruchomienia | [Raporty zmian](/pl/product/effect-reports/) |
-| Przeglądanie, cofanie i ponawianie zmian jednej operacji, zadania lub całej sesji | [Kosz i cofanie](/pl/product/journal-and-undo/) |
+| Przeglądanie, cofanie i ponawianie zmian jednej operacji, zadania lub całej sesji | [Kosz i cofanie](/pl/product/trash-and-undo/) |
 | Programy zachowane pod nazwą (`recipe`) i kroki sprawdzane jako jedna transakcja (`verify`) | [Język](/pl/product/language/) |
-| Sesja z katalogiem bazowym, znacznikami, wypadkowymi zmianami, podsumowaniem i cofnięciem całej sesji (od wersji 0.1.5) | [`session`](/pl/docs/commands/session/), [Kosz i cofanie](/pl/product/journal-and-undo/) |
+| Sesja z katalogiem bazowym, znacznikami, wypadkowymi zmianami, podsumowaniem i cofnięciem całej sesji (od wersji 0.1.5) | [`session`](/pl/docs/commands/session/), [Kosz i cofanie](/pl/product/trash-and-undo/) |
 | Programy zapisane pod nazwą i uruchamiane ponownie (od wersji 0.1.5) | [`recipe`](/pl/docs/commands/recipe/) |
 | Formatowanie, budowa, lint i testy projektu w jednym wywołaniu oraz `verify` obejmujące kilka kroków (od wersji 0.1.5) | [`project.check`](/pl/docs/commands/project.check/), [`verify`](/pl/docs/commands/verify/) |
 | Zatwierdzanie dużych zmian i zmian poza projektem (od wersji 0.1.5) | [Nurt dla agentów AI](/pl/product/ai-agents/) |
@@ -156,7 +156,7 @@ Wydanie 0.1.8 działa w Linuksie, Windows i macOS. W macOS kosz jest aktywny dla
   <Card title="Książka kucharska" icon="book-open" href="/pl/docs/cookbook/">
     Programy do typowych zadań w dwunastu kategoriach.
   </Card>
-  <Card title="Kosz i cofanie" icon="undo-2" href="/pl/product/journal-and-undo/">
+  <Card title="Kosz i cofanie" icon="undo-2" href="/pl/product/trash-and-undo/">
     Rejestrowanie zmian, ich wycofywanie i operacje nieodwracalne.
   </Card>
 </CardGrid>
