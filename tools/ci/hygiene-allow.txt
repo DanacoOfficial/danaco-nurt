@@ -298,7 +298,7 @@ allow-attribute crates/nurt-code/src/commands/hover.rs
 # directory lib/ of the Node.js repository without changes. The files keep the
 # wording, the comments and the license headers of the upstream project and
 # carry no producer header.
-* crates/nurt-node-lib/lib/*
+* crates/third_party/nurt-node-lib/lib/*
 
 # Tests of path handling, history, undo, recovery and policy use home
 # directories of other accounts as input; the tests depend on the paths
