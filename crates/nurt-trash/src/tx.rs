@@ -3280,13 +3280,16 @@ impl Tx<'_> {
                             });
                         }
                         Err(error) => {
-                            entry.tmp().and_then(|tmp| {
-                                blob::remove_entry(
-                                    fs,
-                                    &scope,
-                                    &tmp.join_name(&format!("{id}.blob"))?,
-                                )
-                            });
+                            entry
+                                .tmp()
+                                .and_then(|tmp| {
+                                    blob::remove_entry(
+                                        fs,
+                                        &scope,
+                                        &tmp.join_name(&format!("{id}.blob"))?,
+                                    )
+                                })
+                                .ok();
                             let special = table_at(&self.targets, position)?.record.before.kind
                                 == Some(FileKind::Special);
                             if error.kind == FsErrorKind::Unsupported && special {

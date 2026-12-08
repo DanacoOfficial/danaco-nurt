@@ -288,9 +288,11 @@ impl jaq_core::ValT for Val {
                 };
 
                 let a = Rc::make_mut(a);
-                let x = core::mem::take(&mut a[i]);
+                let x = a.get_mut(i).map(core::mem::take).unwrap_or_default();
                 if let Some(y) = f(x).next().transpose()? {
-                    a[i] = y;
+                    if let Some(slot) = a.get_mut(i) {
+                        *slot = y;
+                    }
                 } else {
                     a.remove(i);
                 }
@@ -441,7 +443,9 @@ fn bytes_splice(b: &mut BytesMut, skip: usize, take: usize, replace: &[u8]) {
         b.resize(final_len, 0);
     }
     b.copy_within(post_take, skip + replace.len());
-    b[skip..skip + replace.len()].copy_from_slice(replace);
+    if let Some(target) = b.get_mut(skip..skip + replace.len()) {
+        target.copy_from_slice(replace);
+    }
     if replace.len() < take {
         b.truncate(final_len);
     }
@@ -539,11 +543,12 @@ impl Val {
             (Val::BStr(a), Val::Num(i @ (Num::Int(_) | Num::BigInt(_)))) => i
                 .as_pos_usize()
                 .and_then(|i| abs_index(i, a.len()))
-                .map(|i| usize::from(a[i]).into()),
+                .and_then(|i| a.get(i))
+                .map(|byte| usize::from(*byte).into()),
             (Val::Arr(a), Val::Num(i @ (Num::Int(_) | Num::BigInt(_)))) => i
                 .as_pos_usize()
                 .and_then(|i| abs_index(i, a.len()))
-                .map(|i| a[i].clone()),
+                .and_then(|i| a.get(i).cloned()),
             // as in jq, the fraction of the index is dropped and NaN selects nothing
             (Val::Arr(a), Val::Num(n @ (Num::Float(_) | Num::Dec(_)))) => as_float(n)
                 .filter(|f| !f.is_nan())
@@ -554,7 +559,7 @@ impl Val {
                         a.len(),
                     )
                 })
-                .map(|i| a[i].clone()),
+                .and_then(|i| a.get(i).cloned()),
             (Val::Arr(_), Val::Arr(y)) if y.is_empty() => Some(Val::Arr(Default::default())),
             (Val::Arr(x), Val::Arr(y)) => {
                 // adapted from the implementation of the `indices` filter
@@ -753,7 +758,10 @@ fn split<'a>(s: &'a [u8], sep: &'a [u8]) -> Box<dyn Iterator<Item = &'a [u8]> + 
         // Rust's `split` function with an empty separator ("")
         // yields an empty string as first and last result
         // to prevent this, we are using `chars` instead
-        Box::new(s.char_indices().map(|(start, end, _)| &s[start..end]))
+        Box::new(
+            s.char_indices()
+                .filter_map(|(start, end, _)| s.get(start..end)),
+        )
     } else {
         Box::new(s.split_str(sep))
     }
