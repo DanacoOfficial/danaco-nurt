@@ -212,8 +212,8 @@ fn known_differences() -> BTreeSet<String> {
         .collect()
 }
 
-/// Runs every case of a module and fails with the list of differing cases.
-fn run_module(module: &str) {
+/// Runs every case of a module and returns the list of differing cases as the error.
+fn run_module(module: &str) -> Result<(), String> {
     let directory = corpus_dir().join(module);
     let known = known_differences();
     let mut scripts: Vec<PathBuf> = std::fs::read_dir(&directory)
@@ -269,13 +269,16 @@ fn run_module(module: &str) {
             failures.push(format!("{module}/{name}: {}", problems.join("\n  ")));
         }
     }
-    assert!(
-        failures.is_empty(),
-        "{} of {} cases differ from the reference shell:\n{}",
-        failures.len(),
-        scripts.len(),
-        failures.join("\n")
-    );
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{} of {} cases differ from the reference shell:\n{}",
+            failures.len(),
+            scripts.len(),
+            failures.join("\n")
+        ))
+    }
 }
 
 /// Every directory of the corpus must be run by a test of this file.
@@ -326,132 +329,132 @@ const MODULES: &[&str] = &[
 
 #[test]
 fn module_errors() {
-    run_module("errors");
+    assert_eq!(run_module("errors"), Ok(()));
 }
 
 #[test]
 fn module_expansion() {
-    run_module("expansion");
+    assert_eq!(run_module("expansion"), Ok(()));
 }
 
 #[test]
 fn module_arrays() {
-    run_module("arrays");
+    assert_eq!(run_module("arrays"), Ok(()));
 }
 
 #[test]
 fn module_arithmetic() {
-    run_module("arithmetic");
+    assert_eq!(run_module("arithmetic"), Ok(()));
 }
 
 #[test]
 fn module_redirects() {
-    run_module("redirects");
+    assert_eq!(run_module("redirects"), Ok(()));
 }
 
 #[test]
 fn module_functions() {
-    run_module("functions");
+    assert_eq!(run_module("functions"), Ok(()));
 }
 
 #[test]
 fn module_control() {
-    run_module("control");
+    assert_eq!(run_module("control"), Ok(()));
 }
 
 #[test]
 fn module_posix() {
-    run_module("posix");
+    assert_eq!(run_module("posix"), Ok(()));
 }
 
 #[test]
 fn module_edge() {
-    run_module("edge");
+    assert_eq!(run_module("edge"), Ok(()));
 }
 
 #[test]
 fn module_programs() {
-    run_module("programs");
+    assert_eq!(run_module("programs"), Ok(()));
 }
 
 #[test]
 fn module_strict() {
-    run_module("strict");
+    assert_eq!(run_module("strict"), Ok(()));
 }
 
 #[test]
 fn module_realworld() {
-    run_module("realworld");
+    assert_eq!(run_module("realworld"), Ok(()));
 }
 
 #[test]
 fn module_shscripts() {
-    run_module("shscripts");
+    assert_eq!(run_module("shscripts"), Ok(()));
 }
 
 #[test]
 fn module_features() {
-    run_module("features");
+    assert_eq!(run_module("features"), Ok(()));
 }
 
 #[test]
 fn module_cli() {
-    run_module("cli");
+    assert_eq!(run_module("cli"), Ok(()));
 }
 
 #[test]
 fn module_deep() {
-    run_module("deep");
+    assert_eq!(run_module("deep"), Ok(()));
 }
 
 #[test]
 fn module_signals() {
-    run_module("signals");
+    assert_eq!(run_module("signals"), Ok(()));
 }
 
 #[test]
 fn module_listing() {
-    run_module("listing");
+    assert_eq!(run_module("listing"), Ok(()));
 }
 
 #[test]
 fn module_programs2() {
-    run_module("programs2");
+    assert_eq!(run_module("programs2"), Ok(()));
 }
 
 #[test]
 fn module_restricted() {
-    run_module("restricted");
+    assert_eq!(run_module("restricted"), Ok(()));
 }
 
 #[test]
 fn module_complete() {
-    run_module("complete");
+    assert_eq!(run_module("complete"), Ok(()));
 }
 
 #[test]
 fn module_history() {
-    run_module("history");
+    assert_eq!(run_module("history"), Ok(()));
 }
 
 #[test]
 fn module_bind() {
-    run_module("bind");
+    assert_eq!(run_module("bind"), Ok(()));
 }
 
 #[test]
 fn module_invocation() {
-    run_module("invocation");
+    assert_eq!(run_module("invocation"), Ok(()));
 }
 
 #[test]
 fn module_help() {
-    run_module("help");
+    assert_eq!(run_module("help"), Ok(()));
 }
 
 #[test]
 fn module_prompt() {
-    run_module("prompt");
+    assert_eq!(run_module("prompt"), Ok(()));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

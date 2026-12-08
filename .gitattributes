@@ -71,3 +71,5 @@ crates/nurt-proc/tests/data/output/download_progress.txt -whitespace
 crates/nurt-verify/tests/data/test/cargo/**/*.txt -whitespace
 tests/d1/corpus/migrate/**/*.expected -whitespace
 tests/d1/corpus/migrate/*.expected -whitespace
+crates/nurt-shcompat/src/runtime/builtins/help.txt -whitespace
+tools/shcompat/cases/*.cases -whitespace

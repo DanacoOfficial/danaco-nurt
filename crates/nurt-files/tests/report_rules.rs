@@ -107,9 +107,12 @@ fn the_helper_accepts_changes_without_a_rename() {
         Change::new("/srv/a.txt", ChangeAction::Modify),
         Change::new("/srv/b.txt", ChangeAction::Create),
     ];
-    support_report::assert_plan_valid("write", &changes);
-    support_report::assert_changes_valid("write", &changes);
-    support_report::assert_changes_valid("write", &[]);
+    let accepted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        support_report::assert_plan_valid("write", &changes);
+        support_report::assert_changes_valid("write", &changes);
+        support_report::assert_changes_valid("write", &[]);
+    }));
+    assert!(accepted.is_ok(), "the helper accepts changes without a rename");
 }
 
 #[test]
