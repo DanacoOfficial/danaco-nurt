@@ -7,3 +7,7 @@
 # A line without a justification is a verification error. Rules: absolute-path, url, ip-address, host, account-name, port, magic-number,
 # default-outside-config, variable-undocumented, variable-unused.
 url	integrations/setup-nurt/scripts/lib.sh	api.github.com	Default of the release listing of the action; the environment variable NURT_RELEASES_URL replaces it.
+absolute-path	conformance/tools/generate_correction.py	/home/user/app	Sample paths inside the seed programs of the correction corpus; the corpus is compared byte for byte, so the paths are data under test, not settings.
+absolute-path	branding/readme/record-undo-demo.py	/home/user/demo	Directory shown in the recorded terminal; it is text of the demo, not a path that the script opens.
+magic-number	branding/readme/record-undo-demo.py	nretries	Value inside the text of the sample configuration shown in the recording.
+magic-number	branding/readme/record-undo-demo.py	limit	Value of the command line shown in the recording; the text is part of the demo.
