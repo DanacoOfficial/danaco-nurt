@@ -386,7 +386,9 @@ mkdir -p "$output"
 output="$(cd "$output" && pwd)"
 work="$output/.work"
 mkdir -p "$work"
-trap 'rm -rf "$work"' EXIT
+# The work directory goes at the end of the run, also after an error, an interrupt or a
+# termination; it is removed permanently, not to the trash.
+cycle_remove_at_exit "$work"
 
 cd "$root"
 

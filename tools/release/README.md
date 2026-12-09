@@ -73,6 +73,8 @@ Free space of the disk. Before the first step `full-check.sh`, and before the fi
 
 Limit of the build directory. `NURT_TARGET_LIMIT_GIB` (default 150) is the size limit of the shared build directory. At its end `full-check.sh` runs `cycle_disk.py prune`, which removes artifacts inside the directory until it is within the limit, and never empties it: first the incremental caches (oldest first), then the profile directories of other targets, then the files of `deps`, `build` and `.fingerprint`, oldest first, so the outdated versions of the dependencies go before the current ones. A profile that another cargo process holds (the lock file `.cargo-lock` is locked) is skipped, so a build of another checkout is not disturbed. `cycle_disk.py prune --dry-run` lists what would go.
 
+Temporary files. The scripts remove what they create when they end: `full-check.sh` removes the build outputs that the steps of the bindings leave in `bindings/` and that git ignores (`git clean -fdX bindings`), and `build-release.sh` removes its work directory `<output>/.work`. The removal runs after a success, after an error, after an interrupt (`INT`) and after a termination (`TERM`) and is permanent, not to the trash (`cycle_remove_at_exit`, `cycle_call_at_exit` and `cycle_make_temp_dir` of `cycle-lib.sh`).
+
 ## scenarios.sh
 
 ```sh

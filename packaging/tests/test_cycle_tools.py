@@ -14,6 +14,9 @@
 import importlib.util
 import fcntl
 import os
+import shutil
+import signal
+import subprocess
 import tempfile
 import time
 import unittest
@@ -34,6 +37,7 @@ def load(name):
 
 scope = load("cycle_scope")
 disk = load("cycle_disk")
+LIBRARY = TOOLS / "cycle-lib.sh"
 
 
 class ScopeTest(unittest.TestCase):
@@ -178,6 +182,49 @@ class DiskTest(unittest.TestCase):
         os.environ["CARGO_TARGET_DIR"] = "/elsewhere"
         self.assertIn("CARGO_TARGET_DIR=/elsewhere", disk.environment_problem(root))
         del os.environ["CARGO_TARGET_DIR"]
+
+
+@unittest.skipIf(shutil.which("bash") is None, "bash is not installed")
+class CleanupTest(unittest.TestCase):
+    """The functions of cycle-lib.sh that remove the temporary files of a script."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.marker = Path(self.temp.name) / "temporary"
+        self.hook = Path(self.temp.name) / "hook-called"
+
+    def run_script(self, ending):
+        script = (
+            f'. "{LIBRARY}"\nmkdir "{self.marker}"\ntouch "{self.marker}/file"\n'
+            f'cycle_remove_at_exit "{self.marker}"\nhook() {{ touch "{self.hook}"; }}\ncycle_call_at_exit hook\n{ending}\n'
+        )
+        return subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
+
+    def test_the_path_and_the_function_are_cleaned_at_a_normal_end(self):
+        self.assertEqual(self.run_script("exit 0").returncode, 0)
+        self.assertFalse(self.marker.exists())
+        self.assertTrue(self.hook.exists())
+
+    def test_the_path_is_cleaned_after_an_error(self):
+        self.assertEqual(self.run_script("exit 3").returncode, 3)
+        self.assertFalse(self.marker.exists())
+
+    def test_the_path_is_cleaned_after_a_termination(self):
+        done = self.run_script("kill -TERM $$; sleep 5")
+        self.assertEqual(done.returncode, 143)
+        self.assertFalse(self.marker.exists())
+        self.assertNotEqual(done.returncode, -signal.SIGKILL)
+
+    def test_the_temporary_directory_exists_while_the_script_runs_and_goes_at_its_end(self):
+        script = f'. "{LIBRARY}"; cycle_make_temp_dir nurt-test-cycle; test -d "$cycle_temp_dir"; echo "$cycle_temp_dir"'
+        done = subprocess.run(
+            ["bash", "-c", script], capture_output=True, text=True, check=False, env=dict(os.environ, TMPDIR=self.temp.name),
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        created = Path(done.stdout.strip())
+        self.assertTrue(created.name.startswith("nurt-test-cycle-"))
+        self.assertFalse(created.exists())
 
 
 if __name__ == "__main__":

@@ -94,6 +94,54 @@ cycle_prune_target() {
   printf '%s: %s\n' "${cycle_name:-cycle}" "$text" >&2
 }
 
+# Paths that the script removes when it ends and functions that it calls then.
+cycle_cleanup_paths=()
+cycle_cleanup_functions=()
+
+# Removes the registered paths permanently (not to the trash) and calls the
+# registered functions. The traps call it once; a second call finds nothing to do.
+cycle_cleanup() {
+  local path function_name
+  for path in "${cycle_cleanup_paths[@]}"; do
+    rm -rf -- "$path"
+  done
+  cycle_cleanup_paths=()
+  for function_name in "${cycle_cleanup_functions[@]}"; do
+    "$function_name" || true
+  done
+  cycle_cleanup_functions=()
+}
+
+# Installs the cleanup on the normal end, on an error end, on an interrupt and
+# on a termination of the script.
+cycle_install_cleanup() {
+  trap cycle_cleanup EXIT
+  trap 'cycle_cleanup; exit 130' INT
+  trap 'cycle_cleanup; exit 143' TERM
+}
+
+# Registers paths for removal at the end of the script.
+cycle_remove_at_exit() {
+  cycle_cleanup_paths+=("$@")
+  cycle_install_cleanup
+}
+
+# Registers a function that the script calls at its end, after the paths are removed.
+cycle_call_at_exit() {
+  cycle_cleanup_functions+=("$1")
+  cycle_install_cleanup
+}
+
+# Creates a temporary directory below $TMPDIR (argument: the name prefix),
+# registers it for removal at the end of the script and sets cycle_temp_dir to
+# its path. The caller must not run the function in a command substitution: the
+# registration would be lost with the subshell.
+cycle_temp_dir=""
+cycle_make_temp_dir() {
+  cycle_temp_dir="$(mktemp -d "${TMPDIR:-/tmp}/${1:-nurt-cycle}-XXXXXX")"
+  cycle_remove_at_exit "$cycle_temp_dir"
+}
+
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

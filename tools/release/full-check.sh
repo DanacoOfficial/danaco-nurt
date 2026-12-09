@@ -181,6 +181,18 @@ selected() {
   case ",$skip," in *",$name,"*) return 1 ;; *) return 0 ;; esac
 }
 
+# The steps of the bindings leave build outputs in bindings/ (node_modules, class files,
+# object files) that git ignores; they are removed when the script ends, also after an
+# error or an interrupt, when such a step was selected.
+remove_binding_outputs() {
+  git -C "$root" clean -fdXq -- bindings
+}
+for name in "${STEPS[@]}"; do
+  case "$name" in
+    bindings-*) if selected "$name"; then cycle_call_at_exit remove_binding_outputs; break; fi ;;
+  esac
+done
+
 if [ -z "$out" ]; then
   short="$(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo unknown)"
   out="${TMPDIR:-/tmp}/nurt-full-check-$short-$(date -u +%Y%m%dT%H%M%SZ)"
