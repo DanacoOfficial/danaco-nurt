@@ -165,7 +165,7 @@ export const sectionPagesEn: SectionPagesContent = {
   },
 
   quality: {
-    numbers: { eyebrow: 'Results', title: 'Test results for release 0.1.8' },
+    numbers: { eyebrow: 'Results', title: 'Test results for release 0.1.9' },
     checks: {
       eyebrow: 'Checks',
       title: 'The same checks before every release',
@@ -174,13 +174,13 @@ export const sectionPagesEn: SectionPagesContent = {
       table: {
         columns: ['Check', 'What it verifies', 'Result'],
         rows: [
-          ['Unit and integration tests', 'the behaviour of modules and commands against the specification', '19,274 passed (version 0.1.8, Linux, 6 December 2026)'],
-          ['Comparison tests with Git', 'the `git.*` commands produce the same repository state as `git`, and their rollback restores the initial state', '778 of 778 agree (version 0.1.8)'],
-          ['Clean-system scenarios', 'the release archives on a minimal Debian 13 installation', '18 of 19 Linux scenarios passed (T12, the undo of 3000 files, exceeded its 60 s limit) with the `gnu` archive (version 0.1.8)'],
+          ['Unit and integration tests', 'the behaviour of modules and commands against the specification', '20,619 passed (version 0.1.9, Linux, 9 December 2026)'],
+          ['Comparison tests with Git', 'the `git.*` commands produce the same repository state as `git`, and their rollback restores the initial state', '778 of 778 agree (version 0.1.9)'],
+          ['Clean-system scenarios', 'the release archives on a minimal Debian 13 installation', '19 of 19 Linux scenarios passed, 3 skipped because they need Windows, with the `gnu` archive (version 0.1.9)'],
           ['Code coverage', 'the share of code lines executed by the tests', '80 percent required for the whole project and 90 percent for six critical modules'],
-          ['Static analysis and formatting', 'code formatting, compiler and clippy warnings', '`fmt` without changes; `clippy -D warnings` without warnings on Linux and Windows (version 0.1.8)'],
-          ['Dependency policy', 'licences, sources and known vulnerabilities of third-party libraries', 'passed, no findings (version 0.1.8)'],
-          ['Packaging tests', 'the correctness of installers, packages and manifests', '275 tests of the release scripts passed, 1 skipped (version 0.1.8)'],
+          ['Static analysis and formatting', 'code formatting, compiler and clippy warnings', '`fmt` without changes; `clippy -D warnings` without warnings on Linux (version 0.1.9)'],
+          ['Dependency policy', 'licences, sources and known vulnerabilities of third-party libraries', 'passed, no findings (version 0.1.9)'],
+          ['Packaging tests', 'the correctness of installers, packages and manifests', '277 tests of the release scripts passed, 1 skipped (version 0.1.9)'],
         ],
       },
     },

@@ -165,7 +165,7 @@ export const sectionPagesPl: SectionPagesContent = {
   },
 
   quality: {
-    numbers: { eyebrow: 'Wyniki', title: 'Wyniki testów wydania 0.1.8' },
+    numbers: { eyebrow: 'Wyniki', title: 'Wyniki testów wydania 0.1.9' },
     checks: {
       eyebrow: 'Co jest sprawdzane',
       title: 'Te same kontrole przed każdym wydaniem',
@@ -174,13 +174,13 @@ export const sectionPagesPl: SectionPagesContent = {
       table: {
         columns: ['Kontrola', 'Co weryfikuje', 'Wynik'],
         rows: [
-          ['Testy jednostkowe i integracyjne', 'działanie modułów i poleceń zgodnie ze specyfikacją', '19 274 zaliczone (wersja 0.1.8, Linux, 6 grudnia 2026)'],
-          ['Testy porównawcze z Git', 'polecenia `git.*` dają ten sam stan repozytorium co `git`, a ich wycofanie przywraca stan początkowy', '778 z 778 zgodnych (wersja 0.1.8)'],
-          ['Scenariusze na czystym systemie', 'działanie archiwów wydania w minimalnej instalacji Debian 13', '18 z 19 scenariuszy linuksowych zaliczonych (T12, cofnięcie 3000 plików, przekroczył limit 60 s) z archiwum `gnu` (wersja 0.1.8)'],
+          ['Testy jednostkowe i integracyjne', 'działanie modułów i poleceń zgodnie ze specyfikacją', '20 619 zaliczonych (wersja 0.1.9, Linux, 9 grudnia 2026)'],
+          ['Testy porównawcze z Git', 'polecenia `git.*` dają ten sam stan repozytorium co `git`, a ich wycofanie przywraca stan początkowy', '778 z 778 zgodnych (wersja 0.1.9)'],
+          ['Scenariusze na czystym systemie', 'działanie archiwów wydania w minimalnej instalacji Debian 13', '19 z 19 scenariuszy linuksowych zaliczonych, 3 pominięte, bo wymagają Windows, z archiwum `gnu` (wersja 0.1.9)'],
           ['Pokrycie kodu', 'udział wierszy kodu wykonywanych przez testy', 'wymagane 80 procent dla całego projektu i 90 procent dla sześciu modułów krytycznych'],
-          ['Analiza statyczna i formatowanie', 'formatowanie kodu, ostrzeżenia kompilatora i clippy', '`fmt` bez zmian; `clippy -D warnings` bez ostrzeżeń na Linuksie i Windows (wersja 0.1.8)'],
-          ['Polityka zależności', 'licencje, źródła i znane podatności bibliotek zewnętrznych', 'zaliczona, bez uwag (wersja 0.1.8)'],
-          ['Testy pakietów', 'poprawność instalatorów, pakietów i manifestów', '275 testów skryptów wydania zaliczonych, 1 pominięty (wersja 0.1.8)'],
+          ['Analiza statyczna i formatowanie', 'formatowanie kodu, ostrzeżenia kompilatora i clippy', '`fmt` bez zmian; `clippy -D warnings` bez ostrzeżeń na Linuksie (wersja 0.1.9)'],
+          ['Polityka zależności', 'licencje, źródła i znane podatności bibliotek zewnętrznych', 'zaliczona, bez uwag (wersja 0.1.9)'],
+          ['Testy pakietów', 'poprawność instalatorów, pakietów i manifestów', '277 testów skryptów wydania zaliczonych, 1 pominięty (wersja 0.1.9)'],
         ],
       },
     },
