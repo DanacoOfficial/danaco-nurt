@@ -230,7 +230,7 @@ impl ReadStage for SessionSummary {
             Some(agent) => SessionId(agent.to_owned()),
             None => ctx.options().session.clone().map(SessionId).ok_or_else(|| {
                 Error::new(
-                    ErrorCode::InvalidValue,
+                    ErrorCode::MissingParam,
                     "the summary of a session needs a session; set the request option `session` or give `agent`",
                 )
             })?,

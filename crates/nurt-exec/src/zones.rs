@@ -182,6 +182,14 @@ impl FreeZone {
     }
 
     fn place(&self, path: &str) -> Place {
+        // A target in the native form of Windows (`C:\work\a.txt`) is judged
+        // in the canonical form of the roots of the zone.
+        let canonical_path = if path.contains('\\') {
+            canonical(path)
+        } else {
+            None
+        };
+        let path = canonical_path.as_deref().unwrap_or(path);
         if !is_fs_path(path) {
             return if self.declared {
                 Place::Outside
@@ -337,6 +345,23 @@ mod tests {
             Some("C:/work/proj".to_owned())
         );
         assert_eq!(canonical(""), None);
+    }
+
+    #[test]
+    fn a_windows_target_in_the_native_form_lies_in_its_root() {
+        let zone = FreeZone {
+            roots: vec!["C:/Users/user/AppData/Local/Temp".to_owned()],
+            declared: true,
+            paths: PathContext::new(nurt_contracts::env::Os::Windows).with_home("C:/Users/user"),
+        };
+        assert!(matches!(
+            zone.place("C:\\Users\\user\\AppData\\Local\\Temp\\run\\state\\s1.json"),
+            Place::Free
+        ));
+        assert!(matches!(
+            zone.place("C:\\Users\\user\\Documents\\a.txt"),
+            Place::Home
+        ));
     }
 
     #[test]

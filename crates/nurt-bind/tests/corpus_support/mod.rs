@@ -17,7 +17,10 @@
 //! policy. The format of the corpora is described in
 //! `tests/d1/correction/format.md`.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};

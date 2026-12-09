@@ -215,6 +215,11 @@ fn ast_schema_error(params: &Value) -> Option<Error> {
     let mut rest = members.clone();
     rest.remove("ast");
     serde_json::from_value::<Request>(Value::Object(rest)).ok()?;
+    // The decoder of the format tells a newer minor version (`E_AST_VERSION`)
+    // from a tree that breaks the schema (`E_AST_SCHEMA`).
+    if let Err(error) = nurt_core::language::decode_ast(ast.clone()) {
+        return Some(error);
+    }
     let fault = serde_json::from_value::<AstDocument>(ast.clone()).err()?;
     Some(Error::new(
         ErrorCode::AstSchema,
@@ -419,6 +424,10 @@ pub(crate) fn run_result(response: Value) -> Result<Value, RpcError> {
 }
 
 /// Result of `schema`: the published JSON Schema `name`.
+///
+/// A name outside the list of the protocol schema `nurt-rpc/1` makes the
+/// parameters invalid, so the answer is the JSON-RPC error `-32602` with the
+/// known names in `data.accepted`.
 pub(crate) fn schema(name: &str) -> Result<Value, RpcError> {
     if let Some(text) = schema::by_name(name) {
         return serde_json::from_str(text).map_err(|error| {
@@ -426,13 +435,12 @@ pub(crate) fn schema(name: &str) -> Result<Value, RpcError> {
         });
     }
     let known: Vec<&str> = schema::ALL.iter().map(|(name, _)| *name).collect();
-    let error = Error::new(
-        ErrorCode::UnknownValue,
-        format!("unknown schema `{name}`; known: {}", known.join(", ")),
-    )
-    .with_found(name)
-    .with_detail("accepted", to_json(&known)?);
-    failure("schema", error)
+    Err(RpcError::invalid_params(format!(
+        "unknown schema `{name}`; known: {}",
+        known.join(", ")
+    ))
+    .with_data("found", Value::from(name))
+    .with_data("accepted", to_json(&known)?))
 }
 
 #[cfg(test)]
@@ -560,9 +568,8 @@ mod tests {
         let report = schema("report").unwrap();
         assert!(report.is_object());
         assert!(report.get("report").is_none());
-        let unknown = schema("nothing").unwrap();
-        assert_eq!(unknown["report"]["error"]["code"], "E_UNKNOWN_VALUE");
-        assert_eq!(unknown["report"]["kind"], "schema");
+        let unknown = schema("nothing").unwrap_err();
+        assert_eq!(unknown.code, INVALID_PARAMS);
     }
 
     #[test]
@@ -713,9 +720,9 @@ mod tests {
 
     #[test]
     fn an_unknown_schema_lists_the_known_names() {
-        let unknown = schema("").unwrap();
-        assert_eq!(unknown["report"]["status"], "failed");
-        let message = unknown["report"]["error"]["message"].as_str().unwrap();
+        let unknown = schema("").unwrap_err();
+        assert_eq!(unknown.code, INVALID_PARAMS);
+        let message = unknown.message.as_str();
         assert!(
             message.starts_with("unknown schema ``; known: "),
             "{message}"

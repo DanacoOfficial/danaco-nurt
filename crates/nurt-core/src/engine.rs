@@ -34,7 +34,7 @@ use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -55,7 +55,8 @@ use nurt_contracts::fs::{AbsPath, Fs, RegistryAccess};
 use nurt_contracts::journal::{HistoryQuery, JournalStore, OperationRecord, VolumeSpace};
 use nurt_contracts::kinds::{EffectKind, SyntaxVariant};
 use nurt_contracts::report::{
-    Notable, NotableEntry, REPORT_VERSION, RecordsPage, Report, ReportPart, ReportStatus, Timing,
+    ChangeAction, Notable, NotableEntry, REPORT_VERSION, RecordsPage, Report, ReportPart,
+    ReportStatus, Timing,
 };
 use nurt_contracts::schema;
 use nurt_contracts::services::Services;
@@ -66,7 +67,7 @@ use nurt_contracts::value::{Record, RecordKind, Value};
 use nurt_exec::{ExecEnv, Executor, OperationOutcome, Outcome, ResultData, TraceEntry};
 use nurt_lspclient::provider::LspProvider;
 use nurt_plan::{CheckSummary, Plan, PlanOptions};
-use nurt_report::assemble::{ReportBuilder, ReportContext, TargetChange};
+use nurt_report::assemble::{ReportBuilder, ReportContext, ScopeDirectory, TargetChange};
 use nurt_report::rules::PathContext;
 use nurt_report::{RenderOptions, respond};
 pub use nurt_space::probe::{SkipReason, SkippedVolume, VolumeProbe};
@@ -1577,7 +1578,9 @@ impl Engine {
                 Some(millis(planned.saturating_sub(planning)) + timing.plan_ms.unwrap_or(0));
             timing
         });
-        let (mut report, stages) = report_of(reports, kind, compiled, outcome, timing, text)?;
+        let empty_kind = empty_record_kind(&self.inner.registry, &compiled.bound);
+        let (mut report, stages) =
+            report_of(reports, kind, compiled, outcome, timing, text, empty_kind)?;
         let shell_notes = crate::shell_notice::notices(&compiled.bound);
         if !shell_notes.is_empty() && self.first_shell_notice(prepared) {
             report.notable.extend(shell_notes);
@@ -2148,8 +2151,8 @@ impl Engine {
             .frontend
             .bind(document, &request_config(prepared))
             .map(|bound| Compiled {
+                ast_hash: crate::frontend::bound_hash(&bound),
                 bound,
-                ast_hash: crate::frontend::ast_hash(document),
                 corrections: Vec::new(),
                 ran: None,
             })
@@ -2689,7 +2692,11 @@ fn timing_of(outcome: &Outcome) -> Timing {
 
 /// Page of records of a result: the records, or a single value as one `row`
 /// record with the field `value`.
-fn records_page(result: &ResultData, skip: &[RecordKind]) -> Option<RecordsPage> {
+fn records_page(
+    result: &ResultData,
+    skip: &[RecordKind],
+    empty_kind: Option<RecordKind>,
+) -> Option<RecordsPage> {
     let rows: Vec<Record> = match &result.value {
         Some(value) => vec![Record::new(RecordKind::Row).with("value", value.clone())],
         None => result
@@ -2706,13 +2713,43 @@ fn records_page(result: &ResultData, skip: &[RecordKind]) -> Option<RecordsPage>
         .header
         .as_ref()
         .or_else(|| rows.first())
-        .map_or(RecordKind::Entry, |record| record.kind);
+        .map(|record| record.kind)
+        .or(empty_kind)
+        .unwrap_or(RecordKind::Entry);
     Some(RecordsPage {
         record_type,
         matched: Some(rows.len() as u64),
         header: result.header.clone(),
         rows,
     })
+}
+
+/// Kind of the records of an empty result of a program with one pipeline:
+/// the first record kind that the catalog gives as the output of the last
+/// stage, which is its main output (`search` lists `match` before `entry`).
+/// A stage that passes on the records of its input (`filter`, `sort`) takes
+/// the kind of the stage before it. A program with several statements, or a
+/// stage whose first output is neither a record kind nor its input, gives
+/// `None`.
+fn empty_record_kind(registry: &Registry, bound: &BoundDocument) -> Option<RecordKind> {
+    use nurt_contracts::spec::IoSpec;
+    let [BoundStatement::Pipeline(pipeline)] = bound.program.statements.as_slice() else {
+        return None;
+    };
+    let head = match &pipeline.head {
+        BoundHead::Stage(stage) => Some(stage),
+        _ => None,
+    };
+    for stage in head.into_iter().chain(&pipeline.stages).rev() {
+        match registry.command(&stage.name)?.output.first()? {
+            IoSpec::Record(name) => {
+                return serde_json::from_value(serde_json::Value::String(name.clone())).ok();
+            }
+            IoSpec::Same => {}
+            _ => return None,
+        }
+    }
+    None
 }
 
 /// Kind and effect of every pipeline of a bound program, in program order.
@@ -2803,7 +2840,7 @@ fn pipeline_report(
     } else {
         ReportBuilder::reading(ctx, program.kind.clone(), status)
     };
-    builder = add_operation(builder, operation, Some(index), status);
+    builder = add_operation(builder, operation, Some(index), status, None);
     if let Some(error) = error {
         builder = builder.error(error);
     }
@@ -2827,6 +2864,7 @@ fn report_of(
     outcome: Outcome,
     timing: Option<Timing>,
     text: Option<&str>,
+    empty_kind: Option<RecordKind>,
 ) -> Result<(Report, Vec<Report>), Error> {
     let Outcome {
         status,
@@ -2875,7 +2913,7 @@ fn report_of(
         builder = if several {
             add_shared_operation(builder, operation)
         } else {
-            add_operation(builder, operation, last, status)
+            add_operation(builder, operation, last, status, empty_kind)
         };
     }
     if !parts.is_empty() {
@@ -3128,6 +3166,7 @@ fn add_operation<'c>(
     operation: OperationOutcome,
     last: Option<u32>,
     status: ReportStatus,
+    empty_kind: Option<RecordKind>,
 ) -> ReportBuilder<'c> {
     if !lists_targets(&operation) {
         builder = builder
@@ -3153,6 +3192,18 @@ fn add_operation<'c>(
             .notes(effect.notable)
             .irreversible_entries(effect.irreversible);
         if !undone {
+            if let Some(scope) = deletion_scope(
+                effect
+                    .changes
+                    .iter()
+                    .filter(|facts| {
+                        facts.change.action == ChangeAction::Delete
+                            && facts.entry == Some(nurt_contracts::fs::FileKind::File)
+                    })
+                    .map(|facts| facts.change.path.as_str()),
+            ) {
+                builder = builder.scope_directory(scope);
+            }
             builder = builder.changes(effect.changes.into_iter().map(|facts| {
                 let target =
                     TargetChange::observed(facts.change, facts.entry, facts.replaced_existing);
@@ -3190,10 +3241,63 @@ fn add_operation<'c>(
             }
         }
     }
-    if is_last && let Some(page) = records_page(&result, skip) {
+    if is_last && let Some(page) = records_page(&result, skip, empty_kind) {
         builder = builder.records(page);
     }
     builder
+}
+
+/// Largest number of entries counted below the directory of a deletion for
+/// the deleted share of `mass_delete`; a larger tree is not measured.
+const SCOPE_COUNT_LIMIT: u64 = 100_000;
+
+/// The directory that holds every deleted path, with the number of files it
+/// held before the operation (the files left in it and the deleted ones), so
+/// that `mass_delete` measures the deleted share of that directory
+/// (`report.notable.mass_ratio`). `None` without deletions, for a tree larger
+/// than [`SCOPE_COUNT_LIMIT`] or when the directory cannot be read.
+fn deletion_scope<'a>(deleted: impl Iterator<Item = &'a str>) -> Option<ScopeDirectory> {
+    let mut count = 0_u64;
+    let mut common: Option<PathBuf> = None;
+    for path in deleted {
+        count += 1;
+        let parent = Path::new(path).parent()?.to_path_buf();
+        common = Some(match common {
+            None => parent,
+            Some(known) => known
+                .ancestors()
+                .find(|ancestor| parent.starts_with(ancestor))?
+                .to_path_buf(),
+        });
+    }
+    let directory = common?;
+    let left = count_files(&directory, SCOPE_COUNT_LIMIT)?;
+    let text = directory.to_str()?.to_owned();
+    Some(ScopeDirectory::new(text, left.saturating_add(count)))
+}
+
+/// Number of files below `directory`, without following links; `None` past
+/// `limit` entries or when a directory cannot be read.
+fn count_files(directory: &Path, limit: u64) -> Option<u64> {
+    let mut files = 0_u64;
+    let mut seen = 0_u64;
+    let mut pending = vec![directory.to_path_buf()];
+    while let Some(next) = pending.pop() {
+        for entry in std::fs::read_dir(&next).ok()? {
+            let entry = entry.ok()?;
+            seen += 1;
+            if seen > limit {
+                return None;
+            }
+            let kind = entry.file_type().ok()?;
+            if kind.is_dir() {
+                pending.push(entry.path());
+            } else if kind.is_file() {
+                files += 1;
+            }
+        }
+    }
+    Some(files)
 }
 
 /// The notice of the conflicts that the preview of an `undo` or `redo` found:
@@ -3681,7 +3785,7 @@ mod tests {
 
     #[test]
     fn single_value_is_listed_as_one_row() {
-        let page = records_page(&ResultData::from_value(Value::Int(3)), &[]).unwrap();
+        let page = records_page(&ResultData::from_value(Value::Int(3)), &[], None).unwrap();
         assert_eq!(page.record_type, RecordKind::Row);
         assert_eq!(page.matched, Some(1));
         assert_eq!(page.rows.len(), 1);
@@ -3691,9 +3795,9 @@ mod tests {
     #[test]
     fn records_of_the_effect_are_left_out_of_the_rows() {
         let mut result = ResultData::from_records(vec![Record::new(RecordKind::Effect)]);
-        assert!(records_page(&result, &[RecordKind::Effect]).is_none());
+        assert!(records_page(&result, &[RecordKind::Effect], None).is_none());
         result.header = Some(Record::new(RecordKind::TestRun));
-        let page = records_page(&result, &[RecordKind::Effect]).unwrap();
+        let page = records_page(&result, &[RecordKind::Effect], None).unwrap();
         assert_eq!(page.record_type, RecordKind::TestRun);
         assert!(page.rows.is_empty());
     }

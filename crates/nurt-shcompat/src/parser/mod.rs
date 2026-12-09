@@ -233,7 +233,7 @@ impl Parser {
             self.need_more = false;
             return Err(self.eof_error());
         }
-        // A closing token that stands on the line just read is an error of this
+        // A closing token that stands on the line that was read last is an error of this
         // line; one at the start of the next line belongs to the next call.
         let at_line_start = self.pos == 0 || self.src.get(self.pos - 1) == Some(&'\n');
         if let Some(c) = self.peek()

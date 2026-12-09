@@ -17,7 +17,10 @@
 //! A command that needs input records is bound after a source that
 //! produces them.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 mod bind_support;
 
 use bind_support::{catalog, named, pipeline, program};

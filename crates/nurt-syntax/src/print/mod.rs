@@ -225,6 +225,33 @@ pub fn try_print(document: &AstDocument, variant: Variant) -> Result<String, Pri
     }
 }
 
+/// Prints a surface tree and writes every structured key as a text literal in
+/// canonical key notation, where the function `try_print` rejects the key.
+///
+/// The printed program reads back with a text node in place of the key, and
+/// both forms bind to the same key value. The method `print` of the service
+/// uses this form, as rule 2 of section 4 of the syntax tree specification
+/// requires.
+///
+/// # Errors
+///
+/// Returns the first [`PrintError`] in source order other than a structured
+/// key: a node outside the parser image, a positional argument in variant C
+/// or nesting deeper than [`MAX_NESTING_DEPTH`].
+pub fn print_keys_as_text(document: &AstDocument, variant: Variant) -> Result<String, PrintError> {
+    let mut printer = Printer::new(variant).with_keys_as_text();
+    let statements = printer.program(&document.program);
+    if let Some(error) = printer.finish() {
+        return Err(error);
+    }
+    let mut text = String::new();
+    for segment in statements.iter().flatten() {
+        text.push_str(&segment.text);
+        text.push('\n');
+    }
+    Ok(text)
+}
+
 /// Prints one expression in its canonical form, for messages, candidates and
 /// help texts; a long list or map may span several lines.
 ///

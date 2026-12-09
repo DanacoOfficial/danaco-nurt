@@ -244,6 +244,8 @@ fn neg_needs_parens(operand: &Expr) -> bool {
 pub(super) struct Printer {
     pub(super) variant: Variant,
     issue: Option<PrintError>,
+    /// Whether a structured key is written as text without an issue.
+    keys_as_text: bool,
 }
 
 impl Printer {
@@ -251,7 +253,14 @@ impl Printer {
         Self {
             variant,
             issue: None,
+            keys_as_text: false,
         }
+    }
+
+    /// Accepts a structured key written as text in canonical key notation.
+    pub(super) fn with_keys_as_text(mut self) -> Self {
+        self.keys_as_text = true;
+        self
     }
 
     pub(super) fn finish(self) -> Option<PrintError> {
@@ -674,11 +683,13 @@ impl Printer {
 
     /// Prints a structured key as the text of its key path.
     fn key(&mut self, segs: &[KeySeg], span: Option<Span>, ctx: Ctx, out: &mut Out) {
-        self.unprintable(
-            "key",
-            "is a structured key and reads back as text; write the key path as text",
-            span,
-        );
+        if !self.keys_as_text {
+            self.unprintable(
+                "key",
+                "is a structured key and reads back as text; write the key path as text",
+                span,
+            );
+        }
         let mut path = String::new();
         for (index, seg) in segs.iter().enumerate() {
             match seg {

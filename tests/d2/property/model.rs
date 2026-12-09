@@ -23,7 +23,10 @@
 //! expired reaches the idle time of the model; with an idle time of zero every
 //! session has ended at once and the limits apply to every entry.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use std::time::Duration;
 
 /// Step of a random sequence.

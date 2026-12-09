@@ -10,6 +10,8 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 /node_modules/
+# The binding is published without a lock file; npm install writes one.
+/package-lock.json
 /dist/
 /src/generated/
 /coverage/

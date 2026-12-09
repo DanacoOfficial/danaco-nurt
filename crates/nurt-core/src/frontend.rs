@@ -57,8 +57,8 @@ pub struct Compiled {
     /// corrections were applied.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ran: Option<String>,
-    /// Hash of the syntax tree the program was bound from, as
-    /// `sha256:<hex>`; absent when the tree is not known.
+    /// Hash of the bound program, as `sha256:<hex>`; absent when the tree
+    /// is not known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ast_hash: Option<String>,
 }
@@ -70,6 +70,19 @@ pub struct Compiled {
 #[must_use]
 pub fn ast_hash(ast: &AstDocument) -> Option<String> {
     let tree = serde_json::to_value(ast).ok()?;
+    let canonical = serde_json_canonicalizer::to_vec(&strip_for_hash(&tree)).ok()?;
+    Some(format!("sha256:{}", sha256_hex(&canonical)))
+}
+
+/// Hash of a bound program: `sha256:` and the hex digest of the canonical
+/// JSON of the bound tree without positions and metadata.
+///
+/// The report, the trash and the result of `check` carry this hash, because
+/// the bound tree includes every default and is the same in every syntax
+/// variant (`spec/syntax-tree.md`, section 6).
+#[must_use]
+pub fn bound_hash(bound: &BoundDocument) -> Option<String> {
+    let tree = serde_json::to_value(bound).ok()?;
     let canonical = serde_json_canonicalizer::to_vec(&strip_for_hash(&tree)).ok()?;
     Some(format!("sha256:{}", sha256_hex(&canonical)))
 }
@@ -216,8 +229,8 @@ pub trait Frontend: Send + Sync {
         let corrected = self.correct(text, variant, config)?;
         let bound = self.bind(&corrected.ast, config)?;
         Ok(Compiled {
+            ast_hash: bound_hash(&bound),
             bound,
-            ast_hash: ast_hash(&corrected.ast),
             corrections: corrected.corrections,
             ran: corrected.ran,
         })

@@ -1,3 +1,4 @@
 variant	name	code
+a	example-38-windows-reserved-name	E_PATH_FOREIGN
 a	example-41-windows-registry	E_TYPE
 a	structured-key	E_KEY_SYNTAX

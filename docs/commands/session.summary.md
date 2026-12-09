@@ -58,7 +58,7 @@ The commits are in the `items` of the header record, whose `key` is `commits`.
 `since`, `path`, `glob` and `agent` select the operations and the files as for
 `session.changes`: `since` takes an operation number or the name of a mark, a
 file that expired operations changed is missing, which the text states, and a
-call without a session and without `agent` fails with `E_INVALID_VALUE`. A file
+call without a session and without `agent` fails with `E_MISSING_PARAM`. A file
 of more than 4 MiB, binary content and content that the trash did not keep
 have no line counts and no symbols. The result depends only on the trash and
 the files, so two calls without a change in between give the same text.
@@ -112,7 +112,8 @@ session.summary path: "/home/user/app/src" format: json
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_INVALID_VALUE` | the call has no session and no `agent`, a pattern is not valid, or `since` or `format` has an invalid value | set the request option `session` or give `agent` |
+| `E_MISSING_PARAM` | the call has no session and no `agent` | set the request option `session` or give `agent` |
+| `E_INVALID_VALUE` | a pattern is not valid, or `since` or `format` has an invalid value | give a valid pattern and valid values of `since` and `format` |
 | `E_NOT_FOUND` | the session has no mark of that name | list the marks with `session.mark` |
 | `E_IO` | a file or the content kept by the trash cannot be read | check the file and `log.status` |
 

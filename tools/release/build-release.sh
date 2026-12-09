@@ -424,6 +424,21 @@ zig_environment() {
   fi
 }
 
+# Removes the link clang-cl of the cache of cargo-xwin when its target no longer
+# exists. cargo-xwin links clang-cl to the clang that it finds first in PATH,
+# the wrapper of packaging/release/msvc-clang of the working tree of the build;
+# after that tree is removed the link is broken, and cargo-xwin fails with
+# "Failed to setup clang-cl symlink ... File exists" instead of replacing it.
+remove_stale_clang_cl_link() {
+  local cache link
+  cache="${XWIN_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/cargo-xwin}"
+  link="$cache/clang-cl"
+  if [ -L "$link" ] && [ ! -e "$link" ]; then
+    echo "[build-release] removing the broken link $link -> $(readlink "$link")"
+    rm -f "$link"
+  fi
+}
+
 build_target() {
   case "$1" in
     "$WINDOWS" | "$WINDOWS_ARM")
@@ -434,6 +449,7 @@ build_target() {
       # resource compiler stops the build instead of producing a program without
       # them.
       resource_compiler_environment
+      remove_stale_clang_cl_link
       PATH="$root/packaging/release/msvc-clang:$PATH" NURT_REQUIRE_RESOURCES=1 \
         cargo xwin build --release --locked --target "$1" -p nurt-cli -p nurt-ffi ;;
     *)

@@ -1,8 +1,8 @@
 {
   "nurt": "1.2",
   "bound": "1.2",
-  "catalog_rev": "cat-1",
-  "corr_rev": "corr-1",
+  "catalog_rev": "sha256:2b8d44460ac488a496fc483a2f40801ce18ef81c83ac907684b3a8369427b1f0",
+  "corr_rev": "sha256:20eac2e66fd6eae9029abc1167ba447f5982c16164265e9b5dbd5f90867f69bf",
   "program": {
     "statements": [
       {
@@ -23,7 +23,13 @@
                     "v": "/srv/data/my file.txt"
                   }
                 ]
-              }
+              },
+              "span": [
+                1,
+                8,
+                1,
+                31
+              ]
             },
             {
               "name": "hash",
@@ -48,6 +54,12 @@
               },
               "default": true
             }
+          ],
+          "span": [
+            1,
+            1,
+            1,
+            31
           ]
         },
         "stages": [
@@ -80,8 +92,20 @@
                 },
                 "default": true
               }
+            ],
+            "span": [
+              1,
+              1,
+              1,
+              31
             ]
           }
+        ],
+        "span": [
+          1,
+          1,
+          1,
+          31
         ]
       }
     ]

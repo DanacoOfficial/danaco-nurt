@@ -162,13 +162,13 @@ A pull request is merged only when all of the following succeed. Two levels of
 checks apply.
 
 The first level is the local verification. The Danaco program
-`danaco-project-verify` (engine `danaco_verify`) checks pull requests, commits,
+`danaco-git-test` (engine `danaco_git_test`) checks pull requests, commits,
 branches and merges on the machine of the contributor. The git hooks `pre-commit` and `pre-push` in
 `.githooks` start it (`git config core.hooksPath .githooks`), the script
 `tools/verify/verify.py` is its entry point, the configuration is
 `.github/verify.json` (mode `report`) and the accepted exceptions are in
 `.github/verify-exceptions.tsv`. The agent runs it by hand with
-`danaco-project-verify --level pre-push` (or with the MCP tool ProjectVerify),
+`danaco-git-test --level pre-push` (or with the MCP tool GitTest),
 and after the level `full` or `release` it posts the commit status
 `danaco/verification` (`--post-status`). Only the workflow `branch-policy.yml`
 and the workflows that publish packages (`release: published`) run on GitHub

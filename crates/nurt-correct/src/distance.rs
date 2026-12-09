@@ -638,7 +638,16 @@ fn fuzzy_match(folded: &[char], index: &NameIndex, kind: NameKind, options: &Opt
     };
     let texts = distinct(winners.iter().map(|winner| winner.entry.text.clone()));
     if texts.len() > 1 {
-        return Nearest::Tie { names: texts };
+        // Names that are all beyond the threshold are no candidates, so they
+        // tie with nothing and leave the place to a prefix of another name.
+        let acceptable = winners.iter().any(|winner| {
+            winner.entry.role == NameRole::Name && kind.accepts(best, winner.folded.len())
+        });
+        return if acceptable {
+            Nearest::Tie { names: texts }
+        } else {
+            Nearest::None
+        };
     }
     accept(folded, name, best, kind, options)
 }
@@ -1014,12 +1023,9 @@ mod tests {
     fn never_corrects_short_names_by_distance() {
         let index = commands();
         assert_eq!(find("rnu", &index, NameKind::Command), Nearest::None);
-        assert_eq!(
-            find("ru", &index, NameKind::Command),
-            Nearest::Tie {
-                names: vec!["rm".into(), "run".into()]
-            }
-        );
+        // `rm` and `run` are both one edit away, and both are beyond the
+        // threshold of their length, so neither is a candidate to tie with.
+        assert_eq!(find("ru", &index, NameKind::Command), Nearest::None);
     }
 
     #[test]

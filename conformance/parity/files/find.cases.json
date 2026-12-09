@@ -2206,9 +2206,13 @@
     {
       "id": "parity/files/find/gitignore",
       "kind": "parity",
-      "summary": "Skips ignored entries when asked.",
+      "summary": "Skips ignored entries of a git repository when asked.",
       "fs_before": {
         "entries": [
+          {
+            "path": ".git",
+            "type": "dir"
+          },
           {
             "path": ".gitignore",
             "type": "file",
@@ -3510,7 +3514,6 @@
           "status": "ok",
           "records": {
             "type": "entry",
-            "rows": [],
             "matched": 0
           }
         }
@@ -3750,10 +3753,6 @@
                   "exists": {
                     "t": "bool",
                     "v": false
-                  },
-                  "size": {
-                    "t": "size",
-                    "v": 0
                   }
                 }
               }

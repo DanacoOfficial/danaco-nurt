@@ -16,7 +16,10 @@
 #![cfg(feature = "fixtures")]
 // Tests stop at the first unexpected value by unwrapping or panicking.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

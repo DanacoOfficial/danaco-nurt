@@ -16,7 +16,10 @@
 //! It passes without checking anything when `diff` is missing or is not GNU
 //! diffutils.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use std::fs;
 use std::io;
 use std::path::Path;

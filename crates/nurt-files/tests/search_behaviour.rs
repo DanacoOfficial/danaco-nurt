@@ -14,7 +14,10 @@
 
 // Test helpers unwrap results so that a failure aborts the test with the original error.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use std::any::Any;
 use std::path::Path;
 use std::sync::Arc;

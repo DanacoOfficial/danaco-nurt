@@ -73,7 +73,7 @@ summary = "Verify is bound as the last stage in the phase verify."
 method = "check"
 program = 'replace "old" "new" in: ["a.txt"] |> verify (find "." glob: "*.txt" |> assert count: 1)'
 fs_before = { entries = [{ path = "a.txt", type = "file", content_utf8 = "old\n" }] }
-expect_at = "/bound/program/statements/0/stages/1"
+expect_at = "/bound/program/statements/0/stages/0"
 expect = { name = "verify", phase = "verify" }
 fs_after = "unchanged"
 
@@ -85,7 +85,7 @@ summary = "Two changing stages are rejected by check with next steps."
 method = "check"
 program = 'find "." glob: "*.tmp" |> remove |> remove'
 fs_before = { entries = [{ path = "a.tmp", type = "file", content_utf8 = "" }] }
-expect = { error = { code = "E_ONE_EFFECT" } }
+expect = { report = { status = "failed", error = { code = "E_ONE_EFFECT" } } }
 fs_after = "unchanged"
 
 [[case]]
@@ -94,9 +94,9 @@ kind = "bind"
 code = "E_ONE_EFFECT"
 summary = "A transformation that is not allowed after the effect is rejected."
 method = "check"
-program = 'find "." glob: "*.tmp" |> remove |> lines'
+program = 'find "." glob: "*.tmp" |> remove |> distinct'
 fs_before = { entries = [{ path = "a.tmp", type = "file", content_utf8 = "" }] }
-expect = { error = { code = "E_ONE_EFFECT" } }
+expect = { report = { status = "failed", error = { code = "E_ONE_EFFECT" } } }
 fs_after = "unchanged"
 
 [[case]]

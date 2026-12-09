@@ -49,6 +49,9 @@ pub enum ArgumentShape {
     Regex,
     /// Number, size or duration.
     Number,
+    /// Integer without a unit, which a place of type size or duration does
+    /// not take (`sleep 5`).
+    Integer,
 }
 
 /// View of the command catalog needed by the lexical rules.
@@ -80,6 +83,23 @@ pub trait CatalogView {
     fn is_program(&self, _name: &str) -> bool {
         false
     }
+}
+
+/// Whether `name` is the name of a command or a name close to one (`remvoe`).
+///
+/// A word after a pipe of another shell that is close to a command name is
+/// read as a command, so the pipe is corrected and the binder decides about
+/// the name with its own distance rules and the policy of changing commands.
+pub(crate) fn names_command(catalog: &dyn CatalogView, name: &str) -> bool {
+    let folded = crate::distance::fold(name);
+    if catalog.is_command(&folded) {
+        return true;
+    }
+    let limit = if folded.chars().count() > 4 { 2 } else { 1 };
+    catalog
+        .command_names()
+        .iter()
+        .any(|command| crate::distance::osa(&folded, command) <= limit)
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

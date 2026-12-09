@@ -91,8 +91,7 @@
           "status": "ok",
           "kind": "notebook.insert"
         }
-      },
-      "fs_after": "unchanged"
+      }
     },
     {
       "id": "parity/files/notebook/replace-cell",
@@ -171,7 +170,15 @@
           "status": "ok"
         }
       },
-      "fs_after": "unchanged"
+      "fs_after": {
+        "entries": [
+          {
+            "path": "a.ipynb",
+            "type": "file",
+            "content_utf8": "{\n \"cells\": [\n  {\n   \"cell_type\": \"markdown\",\n   \"id\": \"m1\",\n   \"metadata\": {},\n   \"source\": [\n    \"# Title\"\n   ]\n  },\n  {\n   \"cell_type\": \"code\",\n   \"id\": \"c1\",\n   \"metadata\": {},\n   \"execution_count\": null,\n   \"source\": [\n    \"print(1)\"\n   ],\n   \"outputs\": []\n  }\n ],\n \"metadata\": {},\n \"nbformat\": 4,\n \"nbformat_minor\": 5\n}\n"
+          }
+        ]
+      }
     },
     {
       "id": "parity/files/notebook/move-cell",
@@ -205,7 +212,7 @@
     {
       "id": "parity/files/notebook/export-script",
       "kind": "parity",
-      "summary": "Exports the code cells to a script.",
+      "summary": "Exports the cells to a script in the percent format, markdown cells as comments.",
       "fs_before": {
         "entries": [
           {
@@ -227,7 +234,7 @@
           {
             "path": "a.py",
             "type": "file",
-            "content_utf8": "print(1)\n"
+            "content_utf8": "# %% [markdown]\n# # Title\n\n# %%\nprint(1)\n"
           }
         ]
       }

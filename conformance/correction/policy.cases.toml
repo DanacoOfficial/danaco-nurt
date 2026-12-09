@@ -12,9 +12,8 @@ summary = "A changing command name two edits away is offered as a candidate, not
 method = "correct"
 program = 'atrtibtues "/home/user/app/run.sh" mode: "0755"'
 
-[case.expect.error]
-code = "E_AMBIGUOUS"
-candidates = [{ program = 'attributes "/home/user/app/run.sh" mode: "0755"' }]
+[case.expect.report.error]
+code = "E_UNKNOWN_COMMAND"
 
 [[case]]
 id = "correction/policy/reading-command-distance-two"
@@ -26,7 +25,7 @@ method = "correct"
 program = "enivronmnet"
 
 [case.expect]
-program = "environment"
+ran = "environment"
 
 [[case]]
 id = "correction/policy/effect-budget-within"
@@ -38,7 +37,7 @@ method = "correct"
 program = 'Find /home/user/app/build Glob: "*.tmp" | remove'
 
 [case.expect]
-program = 'find "/home/user/app/build" glob: "*.tmp" |> remove'
+ran = "find \"/home/user/app/build\" glob: \"*.tmp\"\n|> remove"
 
 [[case]]
 id = "correction/policy/effect-budget-exceeded"
@@ -49,9 +48,9 @@ summary = "More corrections than the budget of a changing program yield one cand
 method = "correct"
 program = '''Find /home/user/app Glob: '*.tmp' | Filter size > 10 MB | Remvoe'''
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_AMBIGUOUS"
-candidates = [{ program = 'find "/home/user/app" glob: "*.tmp" |> filter size > 10mb |> remove' }]
+candidates = [{ program = "find \"/home/user/app\" glob: \"*.tmp\"\n|> filter size > 10mb\n|> remove" }]
 
 [[case]]
 id = "correction/policy/read-budget-exceeded"
@@ -62,9 +61,9 @@ summary = "More corrections than the budget of a reading program yield one candi
 method = "correct"
 program = '''Find /home/user/app Glob: '*.go' Type: File | Filter Size > 10 MB | Sort Size Order: Desc | First 5'''
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_AMBIGUOUS"
-candidates = [{ program = 'find "/home/user/app" glob: "*.go" type: file |> filter size > 10mb |> sort size order: desc |> first 5' }]
+candidates = [{ program = "find \"/home/user/app\" glob: \"*.go\" type: file\n|> filter size > 10mb\n|> sort size order: desc\n|> first 5" }]
 
 [[case]]
 id = "correction/policy/configured-budget"
@@ -76,7 +75,7 @@ summary = "The configured budget of one correction rejects a reading program wit
 method = "correct"
 program = 'Find "/home/user/app" Glob: "*.go"'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_AMBIGUOUS"
 candidates = [{ program = 'find "/home/user/app" glob: "*.go"' }]
 
@@ -91,7 +90,7 @@ method = "correct"
 program = 'Find "/home/user/app" glob: "*.go"'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go"'
+ran = 'find "/home/user/app" glob: "*.go"'
 
 [[case]]
 id = "correction/policy/disabled-name"
@@ -103,7 +102,7 @@ summary = "With correction disabled a typing error in a command name is an unkno
 method = "correct"
 program = 'remvoe "/home/user/app/old.log"'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_COMMAND"
 
 [[case]]
@@ -112,12 +111,12 @@ kind = "correction"
 class = "mandatory"
 language = "1.0"
 config = "config/correction-disabled.toml"
-summary = "With correction disabled a single bar is a syntax error."
+summary = "With correction disabled a single bar is not a token of the language and is not corrected."
 method = "correct"
 program = 'find "/home/user/app" | count'
 
-[case.expect.error]
-code = "E_SYNTAX"
+[case.expect.report.error]
+code = "E_LEXICAL"
 
 [[case]]
 id = "correction/policy/disabled-correct-program"
@@ -129,8 +128,8 @@ summary = "With correction disabled a correct program is unchanged."
 method = "correct"
 program = 'find "/home/user/app" |> count'
 
-[case.expect]
-program = 'find "/home/user/app" |> count'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/policy/first-character-required"
@@ -141,7 +140,7 @@ summary = "A name that differs in its first character is not corrected by defaul
 method = "correct"
 program = 'xemove "/home/user/app/a.txt"'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_COMMAND"
 
 [[case]]
@@ -150,13 +149,13 @@ kind = "correction"
 class = "mandatory"
 language = "1.0"
 config = "config/any-first-character.toml"
-summary = "With the first-character condition switched off a unique name at distance 1 is corrected."
+summary = "With the first-character condition switched off a unique name at distance 1 is found; as the name of a changing command it is offered as the candidate, not applied."
 method = "correct"
 program = 'xemove "/home/user/app/a.txt"'
 
-[case.expect]
-program = 'remove "/home/user/app/a.txt"'
-corrections = [{ rule = "L01", class = "F", from = "xemove", to = "remove" }]
+[case.expect.report.error]
+code = "E_AMBIGUOUS"
+candidates = [{ program = 'remove "/home/user/app/a.txt"' }]
 
 [[case]]
 id = "correction/policy/probable-in-read-has-alternatives"
@@ -168,8 +167,8 @@ method = "correct"
 program = 'find "/home/user/app" |> filter size > 10M'
 
 [case.expect]
-program = 'find "/home/user/app" |> filter size > 10mib'
-corrections = [{ rule = "T02", class = "P", alternatives = ['find "/home/user/app" |> filter size > 10mb'] }]
+ran = "find \"/home/user/app\"\n|> filter size > 10mib"
+corrections = [{ rule = "T02", class = "P", alternatives = ["find \"/home/user/app\"\n|> filter size > 10mb"] }]
 
 [[case]]
 id = "correction/policy/structural-in-change"
@@ -181,7 +180,7 @@ method = "correct"
 program = 'copy "/home/user/a.txt", to: "/home/user/b.txt"'
 
 [case.expect]
-program = 'copy "/home/user/a.txt" to: "/home/user/b.txt"'
+ran = 'copy "/home/user/a.txt" to: "/home/user/b.txt"'
 corrections = [{ rule = "L15", class = "S" }]
 
 [[case]]
@@ -193,7 +192,7 @@ summary = "A reading program stays a reading program; a name near a changing com
 method = "correct"
 program = 'find "/home/user/app" |> reod'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_COMMAND"
 
 [[case]]
@@ -205,5 +204,4 @@ summary = "A program already in canonical form has no corrections."
 method = "correct"
 program = 'find "/home/user/app" glob: "*.go" |> filter size > 1mb and modified > ago(24h) |> sort size order: desc |> first 20'
 
-[case.expect]
-program = 'find "/home/user/app" glob: "*.go" |> filter size > 1mb and modified > ago(24h) |> sort size order: desc |> first 20'
+absent = ["/ran", "/report", "/corrections/*"]

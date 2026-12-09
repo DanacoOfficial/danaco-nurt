@@ -444,7 +444,9 @@
           "status": "failed",
           "error": {
             "code": "E_ASSERT",
-            "stage": "3"
+            "at": {
+              "stage": "3"
+            }
           }
         }
       },
@@ -551,7 +553,7 @@
           {
             "path": "l.txt",
             "type": "file",
-            "content_base64": "YQo="
+            "content_base64": "imFsYSBhCg=="
           }
         ]
       },
@@ -629,7 +631,7 @@
         "report": {
           "status": "failed",
           "error": {
-            "code": "E_DOC_PARSE"
+            "code": "E_ROLLED_BACK"
           }
         }
       },
@@ -957,13 +959,13 @@
       "fs_before": {
         "entries": [
           {
-            "path": "e.go",
+            "path": "e.txt",
             "type": "file",
             "content_utf8": "line1\nline2 oldName(\nline3\nline4\nline5\n"
           }
         ]
       },
-      "program": "edit \"e.go\" changes: [{replace: \"oldName(\", with: \"newName(\"}, {delete_lines: 4..5}]",
+      "program": "edit \"e.txt\" changes: [{replace: \"oldName(\", with: \"newName(\"}, {delete_lines: 4..5}]",
       "expect": {
         "report": {
           "status": "ok",
@@ -973,7 +975,7 @@
       "fs_after": {
         "entries": [
           {
-            "path": "e.go",
+            "path": "e.txt",
             "type": "file",
             "content_utf8": "line1\nline2 newName(\nline3\n"
           }
@@ -987,13 +989,13 @@
       "fs_before": {
         "entries": [
           {
-            "path": "e.go",
+            "path": "e.txt",
             "type": "file",
             "content_utf8": "line1\nline2 oldName(\nline3\nline4\nline5\n"
           }
         ]
       },
-      "program": "edit \"e.go\" changes: [{insert: \"// top\", line: 1, position: before}, {replace: \"line3\", with: \"LINE3\"}]",
+      "program": "edit \"e.txt\" changes: [{insert: \"// top\", line: 1, position: before}, {replace: \"line3\", with: \"LINE3\"}]",
       "expect": {
         "report": {
           "status": "ok"
@@ -1002,7 +1004,7 @@
       "fs_after": {
         "entries": [
           {
-            "path": "e.go",
+            "path": "e.txt",
             "type": "file",
             "content_utf8": "// top\nline1\nline2 oldName(\nLINE3\nline4\nline5\n"
           }
@@ -1016,13 +1018,13 @@
       "fs_before": {
         "entries": [
           {
-            "path": "e.go",
+            "path": "e.txt",
             "type": "file",
             "content_utf8": "line1\nline2 oldName(\nline3\nline4\nline5\n"
           }
         ]
       },
-      "program": "edit \"e.go\" changes: [{replace: \"oldName(\", with: \"newName(\"}, {replace: \"absent\", with: \"x\"}] on_missing: error",
+      "program": "edit \"e.txt\" changes: [{replace: \"oldName(\", with: \"newName(\"}, {replace: \"absent\", with: \"x\"}] on_missing: error",
       "expect": {
         "report": {
           "status": "failed",
@@ -1040,13 +1042,13 @@
       "fs_before": {
         "entries": [
           {
-            "path": "e.go",
+            "path": "e.txt",
             "type": "file",
             "content_utf8": "line1\nline2 oldName(\nline3\nline4\nline5\n"
           }
         ]
       },
-      "program": "insert \"x\" in: \"e.go\" line: 99",
+      "program": "insert \"x\" in: \"e.txt\" line: 99",
       "expect": {
         "report": {
           "status": "failed",
@@ -1060,17 +1062,17 @@
     {
       "id": "parity/files/edit/edit-expect-count",
       "kind": "parity",
-      "summary": "An edit with the expected number of changes applies.",
+      "summary": "An edit whose every change has the expected number of replacements applies.",
       "fs_before": {
         "entries": [
           {
-            "path": "e.go",
+            "path": "e.txt",
             "type": "file",
             "content_utf8": "line1\nline2 oldName(\nline3\nline4\nline5\n"
           }
         ]
       },
-      "program": "edit \"e.go\" changes: [{replace: \"line1\", with: \"L1\"}, {replace: \"line5\", with: \"L5\"}] expect: 2",
+      "program": "edit \"e.txt\" changes: [{replace: \"line1\", with: \"L1\"}, {replace: \"line5\", with: \"L5\"}] expect: 1",
       "expect": {
         "report": {
           "status": "ok"
@@ -1079,7 +1081,7 @@
       "fs_after": {
         "entries": [
           {
-            "path": "e.go",
+            "path": "e.txt",
             "type": "file",
             "content_utf8": "L1\nline2 oldName(\nline3\nline4\nL5\n"
           }
@@ -1093,13 +1095,13 @@
       "fs_before": {
         "entries": [
           {
-            "path": "e.go",
+            "path": "e.txt",
             "type": "file",
             "content_utf8": "line1\nline2 oldName(\nline3\nline4\nline5\n"
           }
         ]
       },
-      "program": "edit \"e.go\" changes: [{replace: \"line1\", with: \"L1\"}]",
+      "program": "edit \"e.txt\" changes: [{replace: \"line1\", with: \"L1\"}]",
       "options": {
         "preview": true
       },
@@ -1328,7 +1330,7 @@
           }
         ]
       },
-      "program": "patch \"--- a/a.txt\\n+++ b/a.txt\\n@@ -1,2 +1,2 @@\\n one\\n-two\\n+TWO\\n\" root: \".\"",
+      "program": "patch \"--- a/a.txt\\n+++ b/a.txt\\n@@ -1,2 +1,2 @@\\n one\\n-two\\n+TWO\\n\" root: \".\" strip: 1",
       "expect": {
         "report": {
           "status": "ok",
@@ -1358,7 +1360,7 @@
           }
         ]
       },
-      "program": "patch \"--- a/a.txt\\n+++ b/a.txt\\n@@ -1,2 +1,2 @@\\n one\\n-two\\n+TWO\\n\" root: \".\"",
+      "program": "patch \"--- a/a.txt\\n+++ b/a.txt\\n@@ -1,2 +1,2 @@\\n one\\n-two\\n+TWO\\n\" root: \".\" strip: 1",
       "expect": {
         "report": {
           "status": "failed",

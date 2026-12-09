@@ -13,7 +13,10 @@
 
 // Helpers abort the test on a broken expectation, as test code does.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 mod common;
 
 use common::{CORE_DESCRIPTION, Client, LONG_TEXT_CHARS, MockBackend};

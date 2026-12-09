@@ -58,8 +58,12 @@ boilerplate tests/d5/third_party/*
 emoji */src/test/*
 emoji crates/nurt-contracts/src/keypath.rs
 emoji crates/nurt-doc/src/service/mod.rs
-emoji crates/nurt-proc/src/output/decode.rs
+emoji crates/nurt-proc/src/output/tests/decode.rs
 emoji crates/nurt-sys/src/services/windows.rs
+
+# The mark of the product drawn in half blocks is the main drawing of the
+# session banner; the block characters are the picture, not decoration.
+emoji crates/nurt-contracts/src/product.rs
 
 # Names of the client platform in the description of the command that prints the
 # tool definition for it; the platform is the subject of the command.
@@ -159,10 +163,10 @@ polish-text crates/nurt-tooldef/src/arguments.rs
 polish-text crates/nurt-tooldef/src/options.rs
 
 # Addresses of private networks used as test input and in documentation examples.
-private-address crates/nurt-net/src/check.rs
+private-address crates/nurt-net/src/tests/check.rs
 private-address crates/nurt-net/src/client/local.rs
 private-address crates/nurt-net/tests/*
-private-address crates/nurt-sys/src/ports/tests.rs
+private-address crates/nurt-sys/src/ports/tests/mod.rs
 private-address docs/commands/network.ping.md
 private-address tests/d5/corpus/*
 private-address tests/d5/differential/*
@@ -212,8 +216,8 @@ promotional-word crates/nurt-correct/tests/*
 promotional-word crates/nurt-doc/tests/*
 promotional-word crates/nurt-fs/src/archive.rs
 promotional-word crates/nurt-fs/src/linux/table.rs
+promotional-word crates/nurt-fs/src/linux/tests/table.rs
 promotional-word crates/nurt-fs/src/linux/volume.rs
-promotional-word crates/nurt-trash/src/store/tests.rs
 promotional-word crates/nurt-programs/src/help.rs
 promotional-word crates/nurt-programs/src/sources/rpm/header.rs
 promotional-word crates/nurt-programs/src/sources/rpm/ndb.rs
@@ -245,6 +249,7 @@ user-path crates/nurt-doc/src/formats/ini/profile.rs
 user-path crates/nurt-doc/tests/*
 user-path crates/nurt-trash/src/volumes/anchor.rs
 user-path crates/nurt-trash/src/volumes/registry.rs
+user-path crates/nurt-trash/src/volumes/tests/registry.rs
 user-path crates/nurt-lspclient/tests/*
 user-path crates/nurt-programs/src/sources/brew.rs
 user-path crates/nurt-programs/tests/*
@@ -268,7 +273,7 @@ work-marker conformance/parity/files/*
 work-marker conformance/tools/generate_correction.py
 work-marker conformance/tools/parity_files.py
 work-marker crates/nurt-help/*
-work-marker crates/nurt-verify/src/test/tests.rs
+work-marker crates/nurt-verify/src/test/tests/mod.rs
 work-marker crates/nurt-verify/tests/*
 work-marker tests/d1/correction/*
 
@@ -303,18 +308,19 @@ allow-attribute crates/nurt-code/src/commands/hover.rs
 # Tests of path handling, history, undo, recovery and policy use home
 # directories of other accounts as input; the tests depend on the paths
 # differing from the placeholder account.
-user-path crates/nurt-bench/src/probe.rs
+user-path crates/nurt-bench/src/tests/probe.rs
 user-path crates/nurt-contracts/src/protect.rs
+user-path crates/nurt-contracts/src/tests/protect.rs
 user-path crates/nurt-contracts/tests/fs_paths.rs
 user-path crates/nurt-correct/src/policy.rs
 user-path crates/nurt-doc/src/registry/mod.rs
-user-path crates/nurt-trash/src/commands/history.rs
+user-path crates/nurt-trash/src/commands/tests/history.rs
 user-path crates/nurt-trash/src/commands/mod.rs
-user-path crates/nurt-trash/src/commands/undo.rs
+user-path crates/nurt-trash/src/commands/tests/undo.rs
 user-path crates/nurt-trash/src/conflict.rs
 user-path crates/nurt-trash/src/recovery.rs
 user-path crates/nurt-trash/src/salvage.rs
-user-path crates/nurt-trash/src/store/tests.rs
+user-path crates/nurt-trash/src/store/tests/mod.rs
 user-path crates/nurt-trash/src/undo.rs
 user-path crates/nurt-tooldef/tests/equivalence.rs
 
@@ -322,7 +328,7 @@ user-path crates/nurt-tooldef/tests/equivalence.rs
 # design pack, which contains the words of the check.
 promotional-word */terminal-banner*
 emoji branding/terminal/*
-emoji crates/nurt-contracts/src/product.rs
+emoji crates/nurt-contracts/src/tests/product.rs
 
 # The website has a Polish edition: its Polish pages, the Polish interface
 # strings, the Polish labels of the quoted numbers, the Polish descriptions of
@@ -404,3 +410,30 @@ style tests/corpus/*
 # and names them with the placeholders NAME of the form of the paths.
 user-path docs/site/effect-report.md
 user-path website/translations/pl/docs/site/effect-report.md
+
+# The corpora and scenarios of the sh/bash interpreter reproduce the behaviour of
+# bash: tilde expansion yields the home directories of the accounts of the
+# scenario, the completion of host names reads the addresses of a sample hosts
+# file, and the scripts and their comments are input of the interpreter.
+user-path crates/nurt-shcompat/tests/corpus/*
+private-address crates/nurt-shcompat/tests/corpus/*
+promotional-word crates/nurt-shcompat/tests/corpus/*
+user-path tools/shcompat/cases/*
+private-address tools/shcompat/cases/*
+promotional-word tools/shcompat/cases/*
+
+# The help text of the bash builtins is reproduced verbatim from GNU bash, and the
+# completion names are the names of the readline functions of bash.
+style crates/nurt-shcompat/src/runtime/builtins/help.txt
+promotional-word crates/nurt-shcompat/src/runtime/completion/names.rs
+
+# The acceptance test of the undo of account changes creates the account nurtu1
+# and checks the files in its home directory.
+user-path tests/acceptance/linux/undo_admin.py
+
+# The verification tools of the Danaco standard are identical in every Danaco
+# repository and are written in Polish, the language of the standard; the list
+# of Polish identifier members is the vocabulary that the check recognises.
+polish-text tools/standard/*
+polish-text tools/verify/*
+process-word tools/standard/polish-members.txt

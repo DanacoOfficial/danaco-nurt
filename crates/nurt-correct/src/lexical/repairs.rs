@@ -118,6 +118,7 @@ impl RepairPolicy for LexicalRepairs<'_> {
             self.pipe_notation(&site),
             self.missing_pipe(&site),
             self.commas(&site),
+            escaped_closing_quote(&site),
             close_text(&site),
             drop_quote(&site),
         ]
@@ -153,7 +154,7 @@ impl LexicalRepairs<'_> {
             && site
                 .previous()
                 .is_some_and(|token| ends_operand(&token.kind))
-            && self.command_at(site, site.failure.index + 1);
+            && self.stage_at(site, site.failure.index + 1);
         between_stages
             .then(|| Repair::replace(Rule::L13.id(), site.failure.token.range.clone(), PIPE))
     }
@@ -207,6 +208,17 @@ impl LexicalRepairs<'_> {
     }
 
     /// Whether a command name or a habit word starts at token `index`.
+    /// Whether a command name, a name close to one or a habit word starts at
+    /// `index`: the word after a pipe of another shell.
+    fn stage_at(&self, site: &Site<'_>, index: usize) -> bool {
+        let Some(first) = site.tokens.get(index) else {
+            return false;
+        };
+        first.kind == TokenKind::Ident
+            && (super::names_command(self.catalog, &site.dotted_name(index))
+                || (self.is_habit)(site.slice(first)))
+    }
+
     fn command_at(&self, site: &Site<'_>, index: usize) -> bool {
         let Some(first) = site.tokens.get(index) else {
             return false;
@@ -395,6 +407,9 @@ fn close_text(site: &Site<'_>) -> Option<Repair> {
     if follows_text(site) {
         return None;
     }
+    if let Some(at) = swallowed_argument(site) {
+        return Some(Repair::insert(Rule::L08.id(), at, QUOTE.to_string()));
+    }
     let start = token.range.start;
     let line = site.text.get(start..first_line_end)?;
     let (opening, closing) = delimiters(line);
@@ -407,6 +422,86 @@ fn close_text(site: &Site<'_>) -> Option<Repair> {
         return None;
     }
     Some(Repair::insert(Rule::L08.id(), start + kept.len(), closing))
+}
+
+/// Offset at which an earlier text on the line of an unterminated text was
+/// meant to end: the text contains ` name: ` of a named argument, so its
+/// closing quote opened the next argument and the last quote of the line is
+/// left open (`"newName( in: ["/a/b.go"]`). Closing the earlier text before
+/// the name keeps the argument; closing at the end of the line would swallow
+/// it into the text.
+fn swallowed_argument(site: &Site<'_>) -> Option<usize> {
+    let before = site.tokens.get(..site.failure.index)?;
+    for token in before.iter().rev() {
+        match token.kind {
+            TokenKind::Nl => return None,
+            TokenKind::Text => {
+                let written = site.text.get(token.range.clone())?;
+                if let Some(offset) = argument_name_in(written) {
+                    return Some(token.range.start + offset);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Rule `L08` for a text whose closing quote is escaped: a Windows path ends in
+/// a separator before its quote (`"C:\src\" glob: "*.go"`), so `\"` keeps the
+/// text open and the text swallows the next named argument. Removing the
+/// backslash closes the text before the name; the separator at the end of the
+/// path is not needed.
+fn escaped_closing_quote(site: &Site<'_>) -> Option<Repair> {
+    let before = site.tokens.get(..site.failure.index)?;
+    for token in before.iter().rev() {
+        match token.kind {
+            TokenKind::Nl => return None,
+            TokenKind::Text => {
+                let written = site.text.get(token.range.clone())?;
+                let Some(at) = argument_name_in(written) else {
+                    continue;
+                };
+                let head = written.get(..at)?;
+                if head.ends_with("\\\"") && !head.ends_with("\\\\\"") {
+                    let backslash = token.range.start + at - 2;
+                    return Some(Repair::delete(Rule::L08.id(), backslash..backslash + 1));
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Offset in a written text of the space before ` name: `, where `name` is an
+/// identifier of the language.
+fn argument_name_in(written: &str) -> Option<usize> {
+    let bytes = written.as_bytes();
+    let name_byte = |at: usize, start: usize| {
+        bytes.get(at).is_some_and(|byte| {
+            byte.is_ascii_lowercase() || *byte == b'_' || (at > start && byte.is_ascii_digit())
+        })
+    };
+    for index in 1..bytes.len().saturating_sub(1) {
+        if bytes.get(index) != Some(&b' ') {
+            continue;
+        }
+        let start = index + 1;
+        let mut end = start;
+        while name_byte(end, start) {
+            end += 1;
+        }
+        let named = end > start
+            && bytes.get(end) == Some(&b':')
+            && bytes
+                .get(end + 1)
+                .is_none_or(|after| *after == b' ' || *after == b'"');
+        if named {
+            return Some(index);
+        }
+    }
+    None
 }
 
 /// Rule `L09`.
@@ -566,6 +661,16 @@ mod tests {
         assert_eq!(rules(&repaired), ["L10"]);
         let nested = repair(Variant::A, "verify (run [\"go\", \"build\"").expect("repaired");
         assert_eq!(nested.source, "verify (run [\"go\", \"build\"])");
+    }
+
+    #[test]
+    fn closes_a_windows_path_whose_last_separator_escapes_the_quote() {
+        let written = r#"find "C:\\proj\\src\" glob: "*.go""#;
+        let repaired = repair(Variant::A, written).expect("repaired");
+        assert_eq!(repaired.source, r#"find "C:\\proj\\src" glob: "*.go""#);
+        assert_eq!(rules(&repaired), ["L08"]);
+        let escaped = repair(Variant::A, r#"find "C:\\" glob: "*.go""#).expect("parsed");
+        assert!(escaped.repairs.is_empty());
     }
 
     #[test]

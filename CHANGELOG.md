@@ -147,6 +147,18 @@ The version 0.1.8 was not published on GitHub; its changes are released with
   `readonly -f`, `unset -n`, `OPTERR=0`, `POSIXLY_CORRECT` with `--posix`,
   `printf` widths in bytes in the C locale, and `ulimit -a` follow bash.
 
+- On Windows a path whose segment is a name that Windows reserves for a device
+  (`aux.txt`, `CON`, `COM1`, `LPT9`) or that ends in a dot or a space fails
+  with `E_PATH_FOREIGN` before any change, instead of writing an entry that
+  Windows cannot open.
+- On Windows a target written in the native form (`C:\work\a.txt`) lies
+  in the free zone of its root, so `schedule.create` and the other changes in
+  the temporary directory no longer need the approval for it.
+- A Windows path whose last separator escapes the closing quote
+  (`find "C:\proj\src\" glob: "*.go"`) is closed before the named argument
+  (rule `L08`) and runs as `find "C:/proj/src" glob: "*.go"`, instead of
+  failing with `E_SYNTAX`.
+
 ## [0.1.8] - 2026-12-06
 
 ### Added

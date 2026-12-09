@@ -232,6 +232,7 @@ fn apply_token_rules(
         variant,
         catalog,
         is_habit: &is_habit,
+        units: None,
     };
     let normalized = normalize(input);
     let rewritten = rewrite(&normalized.text, &context);

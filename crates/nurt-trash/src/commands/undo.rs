@@ -175,7 +175,7 @@ fn request(parsed: &UndoArgs, ctx: &ExecCtx) -> Result<UndoRequest> {
         Selection::Session { since } => {
             if super::session(ctx).is_none() {
                 return Err(Error::new(
-                    ErrorCode::InvalidValue,
+                    ErrorCode::MissingParam,
                     "`undo` of a session needs a session; set the request option `session`, or use `to` with an operation number",
                 ));
             }

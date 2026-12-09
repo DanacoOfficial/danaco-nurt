@@ -1340,7 +1340,6 @@
           "kind": "search",
           "records": {
             "type": "match",
-            "rows": [],
             "matched": 0
           }
         }
@@ -2487,6 +2486,10 @@
       "summary": "Skips files ignored by .gitignore when asked.",
       "fs_before": {
         "entries": [
+          {
+            "path": ".git",
+            "type": "dir"
+          },
           {
             "path": ".gitignore",
             "type": "file",

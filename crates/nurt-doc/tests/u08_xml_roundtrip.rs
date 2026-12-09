@@ -21,7 +21,10 @@
 // Helper functions of this test target are not `#[test]` functions, which
 // `allow-unwrap-in-tests` covers.
 #![allow(clippy::unwrap_used)]
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 mod u08_support;
 
 use std::collections::{BTreeMap, BTreeSet};

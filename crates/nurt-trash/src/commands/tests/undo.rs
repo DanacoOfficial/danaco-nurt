@@ -249,7 +249,7 @@ fn a_session_undo_needs_a_session() {
     let anonymous = env.ctx_with(NAME, |options| options.session = None);
     let args = call(NAME, &[("session", Value::Bool(true))]);
     let error = plan(&Undo, &args, &anonymous).unwrap_err();
-    assert_eq!(error.code, ErrorCode::InvalidValue);
+    assert_eq!(error.code, ErrorCode::MissingParam);
     assert_eq!(env.read(&a), b"a1");
 }
 

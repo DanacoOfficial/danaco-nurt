@@ -119,9 +119,35 @@ class ScriptTextTest(unittest.TestCase):
         self.assertIn('[ "$before" != "$after" ]', self.text)
 
     def test_the_checks_of_the_python_binding_are_run(self):
-        for command in ("tools/gen_types.py --check", "unittest discover -s tests", "-m mypy", "-m ruff check src tools tests"):
+        for command in (
+            "tools/gen_types.py --check",
+            "unittest discover -s tests",
+            "-m mypy",
+            "ruff=(python3 -m ruff)",
+            "ruff=(ruff)",
+            '"${ruff[@]}" check src tools tests',
+        ):
             with self.subTest(command=command):
                 self.assertIn(command, self.text)
+
+    def test_the_tests_of_the_bindings_run_on_the_real_artifacts(self):
+        # The tests of the real engine and of the stub library are skipped by
+        # the bindings when the artifacts are not named; every step of a
+        # binding names them, and a skipped test of the real artifacts fails.
+        for command in (
+            'export NURT_TEST_EXECUTABLE="$target_dir/debug/nurt"',
+            "cargo build --locked --release -p nurt-ffi --features stub",
+            'NURT_TEST_LIBRARY="$stub_library"',
+            'NURT_TEST_LIBRARY="$target_dir/debug/libnurt_ffi.so"',
+            "tests of the real artifacts were skipped",
+        ):
+            with self.subTest(command=command):
+                self.assertIn(command, self.text)
+        for step in ("python_test", "node", "go", "dotnet", "java"):
+            with self.subTest(step=step):
+                body = self.text[self.text.index(f"step_bindings_{step}()"):]
+                body = body[: body.index("\n}\n")]
+                self.assertIn("engine_artifacts", body)
 
     def test_every_workflow_of_a_binding_has_a_step(self):
         steps = listed_steps()

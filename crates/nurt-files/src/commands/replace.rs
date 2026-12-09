@@ -1091,6 +1091,10 @@ impl<'o> Run<'o> {
             Err(error) if error.code() == ErrorCode::Binary => {
                 match (self.options.binary, target.origin) {
                     (Binary::Text, _) => {
+                        // A binary file changed as text is reported, since
+                        // the change may break the format of the file.
+                        self.notable
+                            .push(at_path(Notable::BinaryTarget, &target.path));
                         read_text(ctx, &target.path, EncodingParam::Codec(Codec::Windows1252))
                             .map(Some)
                     }

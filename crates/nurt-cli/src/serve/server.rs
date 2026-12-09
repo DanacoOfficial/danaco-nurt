@@ -39,7 +39,7 @@ use nurt_core::Engine;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::backend::{Backend, CallContext, EngineBackend, Events};
+use super::backend::{Backend, CallContext, EngineBackend, Events, InvalidConfigBackend};
 use super::call::{self, CANCEL, Call, INITIALIZE, METHODS, SHUTDOWN};
 use super::framing::{self, Frame, Framing};
 use super::protocol::{self, Incoming, Message, PROTOCOL, RpcError};
@@ -95,6 +95,14 @@ impl ServeOptions {
     #[must_use]
     pub fn engine(engine: Engine) -> Self {
         Self::with_backend(Box::new(EngineBackend::new(engine)))
+    }
+
+    /// Configuration of a server whose engine could not open because the
+    /// configuration is not valid: every call fails with `error`, which is
+    /// `E_CONFIG` with the key of the invalid value.
+    #[must_use]
+    pub fn invalid_config(error: nurt_contracts::error::Error) -> Self {
+        Self::with_backend(Box::new(InvalidConfigBackend::new(error)))
     }
 
     /// Configuration that answers requests from the recorded cases in

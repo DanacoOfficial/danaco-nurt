@@ -74,8 +74,8 @@ class EngineTest {
         Map<String, Object> info = client.info();
         @SuppressWarnings("unchecked")
         Map<String, Object> formats = (Map<String, Object>) info.get("formats");
-        assertEquals("1.1", formats.get("ast"));
-        assertEquals("1.1", formats.get("bound"));
+        assertEquals("1.2", formats.get("ast"));
+        assertEquals("1.2", formats.get("bound"));
         assertInstanceOf(String.class, info.get("version"));
     }
 
@@ -169,7 +169,7 @@ class EngineTest {
         Map<String, Object> parsed = client.parse("list \"/tmp\"", Request.Variant.A);
         @SuppressWarnings("unchecked")
         Map<String, Object> ast = (Map<String, Object>) parsed.get("ast");
-        assertEquals("1.1", ast.get("nurt"));
+        assertEquals("1.2", ast.get("nurt"));
         assertTrue(client.print(ast, Request.Variant.A).startsWith("list"));
         assertNotNull(client.parse("list (", Request.Variant.A).get("report"));
         assertEquals("list \"/tmp\"", client.correct("list \"/tmp\"", Request.Variant.A).get("program"));

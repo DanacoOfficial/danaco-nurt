@@ -276,11 +276,11 @@ class NameModel(unittest.TestCase):
         self.assertEqual(suite.resolve_name("gind", ["find"]).outcome, "none")
         self.assertEqual(suite.resolve_name("gind", ["find"], require_first_char=False).outcome, "fuzzy")
 
-    def test_a_changing_command_two_edits_away_is_ambiguous(self) -> None:
+    def test_a_changing_command_two_edits_away_is_not_corrected(self) -> None:
         result = suite.resolve_name("evalaute", ["evaluate"], changing={"evaluate": True})
         self.assertEqual((result.outcome, result.name, result.distance), ("fuzzy", "evaluate", 1))
         result = suite.resolve_name("evlauatx", ["evaluate"], changing={"evaluate": True})
-        self.assertEqual((result.outcome, result.distance), ("ambiguous", 2))
+        self.assertEqual((result.outcome, result.distance, result.tied), ("none", 2, ("evaluate",)))
 
     def test_the_scanner_finds_stages_and_named_parameters(self) -> None:
         commands = {"find": None, "first": None}
@@ -435,7 +435,7 @@ class NameRules(unittest.TestCase):
         # Every mapping gets the same identity, as a mapping that reuses the
         # identifier of one that was freed.
         with mock.patch.object(suite, "id", lambda _: 1, create=True):
-            self.assertEqual(suite.resolve_command("rnme_entries", catalog("change")).outcome, "ambiguous")
+            self.assertEqual(suite.resolve_command("rnme_entries", catalog("change")).outcome, "none")
             self.assertEqual(suite.resolve_command("rnme_entries", catalog("read")).outcome, "fuzzy")
 
 

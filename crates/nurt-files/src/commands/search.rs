@@ -195,6 +195,14 @@ impl ReadStage for Search {
     ) -> Result<StageOutput<'a>> {
         let params = Params::read(args, ctx)?;
         let matcher = Matcher::new(&params)?;
+        // A syntax pattern of a given language is compiled before any file is
+        // read, so a pattern that does not parse fails with `E_PATTERN_SYNTAX`
+        // also when no file of the language is found.
+        if let (Matcher::Syntax(syntax), Some(language), Some(service)) =
+            (&matcher, &params.language, ctx.code())
+        {
+            syntax.compiled(service, language, true)?;
+        }
         let run = Arc::new(Run::new(params, matcher, ctx));
         let source = input.is_none();
         let results: ResultIter<'a> = if source {

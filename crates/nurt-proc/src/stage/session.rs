@@ -107,7 +107,9 @@ impl ReadStage for Session {
             state.limits = limits;
             changed = true;
         }
-        if changed {
+        // A preview shows the settings the call would give and keeps the
+        // stored ones.
+        if changed && ctx.options().preview != Some(true) {
             session_state::store(state_dir, id, &state)?;
         }
         Ok(StageOutput::records(RecordStream::once(record(

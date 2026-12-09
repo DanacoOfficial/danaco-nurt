@@ -27,6 +27,9 @@
 //!   in word and call notation, `=` in named notation; map entries always use
 //!   `:`. The name of a `let` statement is never an argument name.
 //! * `L21`: an unquoted path at the start of an argument is quoted.
+//! * A number with a unit that the language does not write (`10 MB`, `10M`)
+//!   becomes a text without a correction of its own; the binder reads it in
+//!   its typed place with `T01` and `T02` and records that correction.
 //!
 //! Literals and comments are never changed: the operators `->` and `|` inside
 //! a text, a raw text, a regular expression or a comment stay as written.
@@ -43,6 +46,7 @@ use super::rules::{Rule, number_corrections};
 use super::scan::{Piece, PieceKind, scan};
 use crate::normalize::{Edit, PositionMap, apply_edits};
 use crate::record::{Correction, CorrectionKind};
+use crate::tables::{Tables, UnitKind};
 
 /// Keywords of the language.
 const KEYWORDS: [&str; 8] = ["let", "true", "false", "null", "and", "or", "not", "in"];
@@ -53,6 +57,14 @@ const OPERATOR_KEYWORDS: [&str; 4] = ["and", "or", "not", "in"];
 /// The canonical pipe operator.
 const PIPE: &str = "|>";
 
+/// Whether a word is a unit of size or duration of the `units` table, in any
+/// letter case.
+fn is_unit_word(tables: &Tables, word: &str) -> bool {
+    [UnitKind::Size, UnitKind::SizeLetter, UnitKind::Duration]
+        .into_iter()
+        .any(|kind| tables.unit(kind, word).is_some())
+}
+
 /// What the token rules need to know besides the text.
 #[derive(Clone, Copy)]
 pub struct TokenContext<'a> {
@@ -62,6 +74,9 @@ pub struct TokenContext<'a> {
     pub catalog: &'a dyn CatalogView,
     /// Whether a word is a habit of another shell, such as `grep` or `ls`.
     pub is_habit: &'a dyn Fn(&str) -> bool,
+    /// Correction tables whose unit words mark a number with a unit that the
+    /// language does not write (`10 MB`, `10M`); `None` keeps such numbers.
+    pub units: Option<&'a Tables>,
 }
 
 /// Program text after the token rules.
@@ -109,6 +124,7 @@ pub struct Rewritten {
 ///     variant: SyntaxVariant::A,
 ///     catalog: &Commands,
 ///     is_habit: &|_| false,
+///     units: None,
 /// };
 /// let rewritten = rewrite("Find /srv/app glob: '*.go' | search /x/", &context);
 /// assert_eq!(rewritten.text, "find \"/srv/app\" glob: \"*.go\" |> search /x/");
@@ -123,6 +139,34 @@ pub fn rewrite(text: &str, context: &TokenContext<'_>) -> Rewritten {
         corrections,
         positions,
     }
+}
+
+/// Whether the token rules write a literal of `text` as a text for the binder
+/// (`10 megabytes`, `last week`); such a program can parse strictly and
+/// still need the type rules of its literals.
+pub(crate) fn prepares_literals(text: &str, context: &TokenContext<'_>) -> bool {
+    if context.units.is_none() {
+        return false;
+    }
+    let locator = Locator::identity(text);
+    let pieces = scan(text);
+    let mut pass = Pass {
+        text,
+        significant: pieces
+            .iter()
+            .filter(|piece| !piece.kind.is_trivia())
+            .cloned()
+            .collect(),
+        context,
+        locator: &locator,
+        changes: Vec::new(),
+        prepared: Vec::new(),
+        brackets: Vec::new(),
+        command_expected: true,
+        let_name_expected: false,
+    };
+    pass.run();
+    !pass.prepared.is_empty()
 }
 
 /// Applies the token rules, locating corrections with `locator`.
@@ -142,6 +186,7 @@ pub(crate) fn rewrite_located(
         context,
         locator,
         changes: Vec::new(),
+        prepared: Vec::new(),
         brackets: Vec::new(),
         command_expected: true,
         let_name_expected: false,
@@ -149,7 +194,9 @@ pub(crate) fn rewrite_located(
     pass.run();
     let mut changes = pass.changes;
     changes.sort_by_key(|(edit, _)| edit.range.start);
-    let (edits, mut corrections): (Vec<Edit>, Vec<Correction>) = changes.into_iter().unzip();
+    let (mut edits, mut corrections): (Vec<Edit>, Vec<Correction>) = changes.into_iter().unzip();
+    edits.extend(pass.prepared);
+    edits.sort_by_key(|edit| edit.range.start);
     number_corrections(&mut corrections);
     let (corrected, positions) = apply_edits(text, &edits);
     (corrected, corrections, positions)
@@ -161,10 +208,19 @@ struct Pass<'a, 'c> {
     context: &'c TokenContext<'c>,
     locator: &'c Locator<'c>,
     changes: Vec<(Edit, Correction)>,
+    /// Edits that only make a literal readable for the binder, which records
+    /// the correction of its value (`10 MB` written as the text `"10 MB"`,
+    /// which `T01` reads as `10mb`).
+    prepared: Vec<Edit>,
     brackets: Vec<char>,
     command_expected: bool,
     let_name_expected: bool,
 }
+
+/// Units of size and duration that the language writes after a number.
+const LANGUAGE_UNITS: [&str; 15] = [
+    "b", "kb", "mb", "gb", "tb", "kib", "mib", "gib", "tib", "ms", "s", "m", "h", "d", "w",
+];
 
 impl Pass<'_, '_> {
     fn run(&mut self) {
@@ -225,11 +281,81 @@ impl Pass<'_, '_> {
                 self.command_expected = false;
                 index + 1
             }
+            PieceKind::Number => {
+                self.command_expected = false;
+                self.number_with_unit(index)
+            }
             _ => {
                 self.command_expected = false;
                 index + 1
             }
         }
+    }
+
+    /// Writes a number with a unit that the language does not write as a
+    /// text, so that the binder reads it with the rules `T01` and `T02` in
+    /// its typed place: `10M`, `10Mb`, `10 MB`, `1.5 GiB`, `10 megabytes`.
+    /// Returns the index of the next piece to handle.
+    fn number_with_unit(&mut self, index: usize) -> usize {
+        let Some(tables) = self.context.units else {
+            return index + 1;
+        };
+        let Some(range) = self.piece(index).map(|piece| piece.range.clone()) else {
+            return index + 1;
+        };
+        let written = self.slice(index).to_owned();
+        let colon_range = self.slice(index + 1) == ":"
+            && self.glued(index)
+            && self.glued(index + 1)
+            && self.kind(index + 2) == Some(PieceKind::Number);
+        if colon_range {
+            let end = self
+                .piece(index + 2)
+                .map_or(range.end, |piece| piece.range.end);
+            let range_text = self
+                .text
+                .get(range.start..end)
+                .unwrap_or_default()
+                .to_owned();
+            self.prepared
+                .push(Edit::new(range.start..end, format!("\"{range_text}\"")));
+            return index + 3;
+        }
+        let digits = written
+            .find(|c: char| c.is_ascii_alphabetic())
+            .unwrap_or(written.len());
+        let (number, unit) = written.split_at(digits);
+        if number.is_empty() || !number.starts_with(|c: char| c.is_ascii_digit()) {
+            return index + 1;
+        }
+        if !unit.is_empty() {
+            if !LANGUAGE_UNITS.contains(&unit) && is_unit_word(tables, unit) {
+                self.prepared
+                    .push(Edit::new(range, format!("\"{written}\"")));
+            }
+            return index + 1;
+        }
+        let next = index + 1;
+        let spaced_word = self.kind(next) == Some(PieceKind::Word)
+            && !self.glued(index)
+            && self.piece(next).is_some_and(|word| {
+                self.text
+                    .get(range.end..word.range.start)
+                    .is_some_and(|between| between.chars().all(|c| c == ' ' || c == '\t'))
+            });
+        if !spaced_word || self.named_separator(next).is_some() {
+            return index + 1;
+        }
+        let word = self.slice(next).to_owned();
+        if !is_unit_word(tables, &word) {
+            return index + 1;
+        }
+        let Some(end) = self.piece(next).map(|piece| piece.range.end) else {
+            return index + 1;
+        };
+        self.prepared
+            .push(Edit::new(range.start..end, format!("\"{number} {word}\"")));
+        next + 1
     }
 
     fn punct(&mut self, index: usize) -> usize {
@@ -250,6 +376,19 @@ impl Pass<'_, '_> {
                 index + 1
             }
             "|" | "|->" | "->" => self.pipe(index),
+            ">=" | "<=" if self.bound_after_name(index) => {
+                let (Some(start), Some(end)) = (
+                    self.piece(index).map(|piece| piece.range.start),
+                    self.piece(index + 1).map(|piece| piece.range.end),
+                ) else {
+                    return index + 1;
+                };
+                let written = self.text.get(start..end).unwrap_or_default().to_owned();
+                self.prepared
+                    .push(Edit::new(start..end, format!("\"{written}\"")));
+                self.command_expected = false;
+                index + 2
+            }
             _ => {
                 self.command_expected = false;
                 index + 1
@@ -257,12 +396,27 @@ impl Pass<'_, '_> {
         }
     }
 
+    /// Whether `>=` or `<=` at `index` is the value of a named argument,
+    /// `count: >=40`, glued to a number: the bound of a range written as a
+    /// comparison (`T06`), not an operator of an expression.
+    fn bound_after_name(&self, index: usize) -> bool {
+        index > 0
+            && matches!(self.slice(index - 1), ":" | "=")
+            && self.glued(index)
+            && self.kind(index + 1) == Some(PieceKind::Number)
+            && self.units_known()
+    }
+
+    fn units_known(&self) -> bool {
+        self.context.units.is_some()
+    }
+
     /// Rule `L13`.
     fn pipe(&mut self, index: usize) -> usize {
         let spaced_gt = self.slice(index) == "|" && self.slice(index + 1) == ">";
         let last = if spaced_gt { index + 1 } else { index };
         let between_stages =
-            self.at_stage_level() && self.operand_before(index) && self.command_follows(last + 1);
+            self.at_stage_level() && self.operand_before(index) && self.stage_follows(last + 1);
         if !between_stages {
             self.command_expected = false;
             return index + 1;
@@ -309,6 +463,17 @@ impl Pass<'_, '_> {
         self.context.catalog.is_command(&fold(&name)) || (self.context.is_habit)(word)
     }
 
+    /// Whether a command name, a name close to one or a habit word starts at
+    /// `index`: the word after a pipe of another shell.
+    fn stage_follows(&self, index: usize) -> bool {
+        if self.kind(index) != Some(PieceKind::Word) {
+            return false;
+        }
+        let (_, name) = self.name_chain(index, true);
+        super::names_command(self.context.catalog, &name)
+            || (self.context.is_habit)(self.slice(index))
+    }
+
     /// Joins words connected by `.` or, when `hyphens` is set, by `-`, with no
     /// space between them. Returns the index of the last word and the text.
     fn name_chain(&self, index: usize, hyphens: bool) -> (usize, String) {
@@ -342,6 +507,13 @@ impl Pass<'_, '_> {
         }
         let (hyphen_last, _) = self.name_chain(index, true);
         if let Some(separator) = self.named_separator(hyphen_last) {
+            if let Some(dash) = self
+                .flag_start(index)
+                .filter(|_| self.slice(separator) == "=")
+            {
+                self.flag_with_value(dash, hyphen_last, separator);
+                return separator + 1;
+            }
             // The key of a map entry is data, such as the name of an
             // environment variable, so its case is kept.
             if self.brackets.last() != Some(&'{') {
@@ -349,6 +521,9 @@ impl Pass<'_, '_> {
             }
             self.separator(separator);
             return separator + 1;
+        }
+        if let Some(next) = self.instant_phrase(index) {
+            return next;
         }
         let (last, _) = self.name_chain(index, false);
         if !self.is_flag_word(index) {
@@ -382,9 +557,20 @@ impl Pass<'_, '_> {
     /// `-Path`, `--name`, with the dashes glued to the word and a space before
     /// them.
     fn is_flag_word(&self, index: usize) -> bool {
-        let Some(dash) = index.checked_sub(1) else {
-            return false;
-        };
+        self.flag_start(index).is_some()
+    }
+
+    /// Index of the first dash of the flag whose name starts at `index`: one
+    /// piece `--` or `-`, or two glued pieces `-`.
+    fn flag_start(&self, index: usize) -> Option<usize> {
+        let mut dash = index.checked_sub(1)?;
+        if self.slice(dash) == "-"
+            && dash > 0
+            && self.slice(dash - 1) == "-"
+            && self.glued(dash - 1)
+        {
+            dash -= 1;
+        }
         let dashes = matches!(self.slice(dash), "-" | "--");
         let spaced = match (
             dash.checked_sub(1).and_then(|before| self.piece(before)),
@@ -393,7 +579,59 @@ impl Pass<'_, '_> {
             (Some(before), Some(dash_piece)) => before.range.end < dash_piece.range.start,
             _ => true,
         };
-        dashes && self.glued(dash) && spaced
+        let last_dash = index - 1;
+        (dashes && self.glued(last_dash) && spaced).then_some(dash)
+    }
+
+    /// Writes a relative instant of two words, `last week`, as a text, so that
+    /// the binder reads it with the rule `T08` in its typed place. Returns the
+    /// index of the next piece to handle.
+    fn instant_phrase(&mut self, index: usize) -> Option<usize> {
+        let tables = self.context.units?;
+        let next = index + 1;
+        if self.kind(next) != Some(PieceKind::Word) || self.glued(index) {
+            return None;
+        }
+        let (first, second) = (
+            self.piece(index)?.range.clone(),
+            self.piece(next)?.range.clone(),
+        );
+        let between = self.text.get(first.end..second.start)?;
+        if !between.chars().all(|c| c == ' ' || c == '\t') || self.named_separator(next).is_some() {
+            return None;
+        }
+        let phrase = format!("{} {}", self.slice(index), self.slice(next));
+        tables.unit(UnitKind::Instant, &phrase)?;
+        self.prepared
+            .push(Edit::new(first.start..second.end, format!("\"{phrase}\"")));
+        Some(next + 1)
+    }
+
+    /// Rule `L16` on a long flag with a value, `--depth=2`: the dashes and the
+    /// equals sign become the named argument `depth: 2`.
+    fn flag_with_value(&mut self, dash: usize, last: usize, separator: usize) {
+        let first_name = (dash + 1..=last)
+            .find(|&piece| self.kind(piece) == Some(PieceKind::Word))
+            .unwrap_or(last);
+        let (Some(start), Some(name_start), Some(name_end), Some(end)) = (
+            self.piece(dash).map(|piece| piece.range.start),
+            self.piece(first_name).map(|piece| piece.range.start),
+            self.piece(last).map(|piece| piece.range.end),
+            self.piece(separator).map(|piece| piece.range.end),
+        ) else {
+            return;
+        };
+        let name = fold(self.text.get(name_start..name_end).unwrap_or_default());
+        let separator = match self.context.variant {
+            SyntaxVariant::C if self.brackets.last() != Some(&'[') => "=",
+            _ => ": ",
+        };
+        self.change(
+            start..end,
+            Rule::L16,
+            &format!("{name}{separator}"),
+            CorrectionKind::Param,
+        );
     }
 
     fn value_word_kind(&self, index: usize, last: usize) -> CorrectionKind {
@@ -595,6 +833,7 @@ mod tests {
             variant,
             catalog: &Commands,
             is_habit: &habit,
+            units: None,
         };
         rewrite(text, &context)
     }

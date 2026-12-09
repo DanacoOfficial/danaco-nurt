@@ -429,7 +429,13 @@ impl<'c> ReportBuilder<'c> {
             && report.exec.is_none()
             && report.job.is_none()
             && !said_unchanged;
+        // A command that already stated `nothing_matched` with its path keeps
+        // its own entry, so the report does not repeat the code.
+        let said_nothing = notes
+            .iter()
+            .any(|note| note.code == Notable::NothingMatched);
         if matches_targets
+            && !said_nothing
             && targets.count == 0
             && matches!(report.status, ReportStatus::Ok | ReportStatus::Planned)
         {

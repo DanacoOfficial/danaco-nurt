@@ -581,6 +581,19 @@ impl SurfaceFacts {
             facts.pipelines.push(names);
             facts.walk_pipeline(pipeline);
         }
+        // A bare word whose case the lexical rules folded is written in the
+        // program as it was typed; a text read from it (`L25`) keeps that
+        // form, so the written form counts as a literal of the program.
+        let folding = [RuleId::L03, RuleId::L04];
+        facts.texts.extend(
+            input
+                .corrections
+                .iter()
+                .filter(|correction| {
+                    correction.kind == CorrectionKind::Value && folding.contains(&correction.rule)
+                })
+                .map(|correction| correction.from.clone()),
+        );
         facts.add_text_numbers(input.tables);
         facts
     }
