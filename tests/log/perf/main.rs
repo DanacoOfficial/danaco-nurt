@@ -70,7 +70,7 @@ fn spec(path: &nurt_contracts::fs::AbsPath, action: TargetAction) -> TargetSpec 
 
 fn options() -> FixtureOptions {
     let mut options = FixtureOptions::default();
-    options.journal.max_ops = StepLimit::Unlimited;
+    options.nurt_log.max_ops = StepLimit::Unlimited;
     options
 }
 

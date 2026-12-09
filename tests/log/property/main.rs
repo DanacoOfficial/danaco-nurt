@@ -86,7 +86,7 @@ fn actions() -> impl Strategy<Value = Vec<Action>> {
     prop::collection::vec(action(), 1..MAX_ACTIONS)
 }
 
-/// Options with sessions that end at once (`journal.session_idle = 0s`): the
+/// Options with sessions that end at once (`nurt-log.session_idle = 0s`): the
 /// step and age limits apply to every entry.
 fn options() -> FixtureOptions {
     options_with_idle(0)
@@ -95,9 +95,9 @@ fn options() -> FixtureOptions {
 /// Options with sessions that end after `idle` seconds without an operation.
 fn options_with_idle(idle: u64) -> FixtureOptions {
     let mut options = FixtureOptions::default();
-    options.journal.session_idle = DurationSetting::from_secs(idle);
-    options.journal.max_ops = StepLimit::Limited(STEPS);
-    options.journal.max_age = "30m".parse::<AgeLimit>().expect("age limit is valid");
+    options.nurt_log.session_idle = DurationSetting::from_secs(idle);
+    options.nurt_log.max_ops = StepLimit::Limited(STEPS);
+    options.nurt_trash.max_age = "30m".parse::<AgeLimit>().expect("age limit is valid");
     options
 }
 

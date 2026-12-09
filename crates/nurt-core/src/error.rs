@@ -229,19 +229,20 @@ mod tests {
 
     use super::*;
 
+    /// Checks that config error keeps key level and origin.
     #[test]
     fn config_error_keeps_key_level_and_origin() {
         let error = EngineError::config(ConfigError {
-            key: Some("journal.max_ops".to_owned()),
+            key: Some("nurt-log.max_ops".to_owned()),
             level: Some(ConfigLevel::User),
             origin: Some("/home/user/.config/nurt/nurt.toml".to_owned()),
             message: "step limit 0 is out of range".to_owned(),
         });
         assert_eq!(error.status(), AbiStatus::Arg);
-        assert!(error.message().contains("journal.max_ops"));
+        assert!(error.message().contains("nurt-log.max_ops"));
         let language = error.to_error();
         assert_eq!(language.code, ErrorCode::Config);
-        assert_eq!(language.details["key"], json!("journal.max_ops"));
+        assert_eq!(language.details["key"], json!("nurt-log.max_ops"));
         assert_eq!(language.details["level"], json!("user"));
         assert!(std::error::Error::source(&error).is_some());
     }

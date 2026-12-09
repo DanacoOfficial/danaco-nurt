@@ -20,7 +20,7 @@
 //!   [`MutationTx::commit`] makes them durable and undoable;
 //!   [`MutationTx::rollback`] restores the previous state.
 //! * [`JournalStore`] opens transactions and serves `history`, `undo`, `redo`
-//!   and the `journal.*` commands.
+//!   and the `nurt-trash.*` and `nurt-log.*` commands.
 //! * [`Admission`] decides, per target, whether the journal may keep the
 //!   previous content without endangering free space for the user.
 //!
@@ -2081,7 +2081,7 @@ pub struct JournalState {
     /// session that made them has not ended.
     pub entries_in_active_sessions: u64,
     /// Seconds without an operation after which a session has ended
-    /// (`journal.session_idle`).
+    /// (`nurt-log.session_idle`).
     pub session_idle_secs: u64,
     /// Oldest available entry.
     pub oldest: Option<OldestEntry>,

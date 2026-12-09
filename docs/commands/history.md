@@ -70,7 +70,7 @@ the operation; the list is empty for an `expired` operation, and without
 `details` the field is absent.
 
 An `available` or `partial` operation that is not pinned shows `expires`, the
-earliest time at which the age limit (`journal.max_age`) expires it, so that
+earliest time at which the age limit (`nurt-trash.max_age`) expires it, so that
 `undo` stops working; the step limit, the size budget and the need for space
 can expire it earlier, and the operations of a session that has not ended
 expire later. An `expired` operation shows `expired_by`: `ops` (step limit),

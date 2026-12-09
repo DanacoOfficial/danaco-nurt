@@ -46,7 +46,7 @@ use xattr::FileExt;
 /// Names that mark a directory of the journal of an account: the directory
 /// `.nurt` with its command log and trash, the roots of the trash at a mount
 /// point and the roots of the system directories. A name that starts with
-/// `.nurt.` is one that `journal.dir_name` configures instead of `.nurt`.
+/// `.nurt.` is one that `nurt-trash.dir_name` configures instead of `.nurt`.
 const JOURNAL_NAMES: [&str; 5] = [
     ".nurt",
     ".nurt.noindex",
@@ -55,7 +55,7 @@ const JOURNAL_NAMES: [&str; 5] = [
     "nurt.trash",
 ];
 
-/// Prefix of the directory names that `journal.dir_name` configures.
+/// Prefix of the directory names that `nurt-trash.dir_name` configures.
 const CONFIGURED_PREFIX: &str = ".nurt.";
 
 /// Whether a path component names a directory of the journal of an account.

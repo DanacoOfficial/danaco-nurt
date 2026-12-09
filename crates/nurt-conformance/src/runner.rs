@@ -610,6 +610,7 @@ mod tests {
         assert!(sandbox.workspace().http_base.is_none());
     }
 
+    /// Checks that sandboxes start the required fixtures.
     #[test]
     fn sandboxes_start_the_required_fixtures() {
         let volume = tempfile::tempdir().unwrap();
@@ -622,7 +623,7 @@ mod tests {
             "1.0",
         );
         case.config = Some(
-            "[journal.volume.\"${work_mount}\"]\nmax_size = \"1mib\"\n[a]\nbase = \"${base}\"\nsecond = \"${second_volume}\"\n"
+            "[nurt-trash.volume.\"${work_mount}\"]\nmax_size = \"1mib\"\n[a]\nbase = \"${base}\"\nsecond = \"${second_volume}\"\n"
                 .to_owned(),
         );
         case.second_volume_before = Some(
@@ -654,7 +655,7 @@ mod tests {
         let parsed: toml::Value = toml::from_str(&config).unwrap();
         let mount = fixture::mount_point(&sandbox.work).unwrap();
         assert_eq!(
-            parsed["journal"]["volume"][mount.as_str()]["max_size"].as_str(),
+            parsed["nurt-trash"]["volume"][mount.as_str()]["max_size"].as_str(),
             Some("1mib")
         );
         let slashes = |path: &Path| path.to_string_lossy().replace('\\', "/");

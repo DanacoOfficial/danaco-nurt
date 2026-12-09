@@ -347,6 +347,13 @@ fn with_providers(
     }
 }
 
+/// Builds the journal of the engine from the configuration layers, together
+/// with the volume probe of the space module.
+///
+/// # Errors
+///
+/// Returns an error when the state directory is not an absolute path or
+/// belongs to another owner, and when the configured limits are invalid.
 fn build(
     layers: &[ConfigLayer],
     loaded: &LoadedConfig,
@@ -377,7 +384,7 @@ fn build(
         inner: RegistryLink::new(
             reader.clone(),
             clock.clone(),
-            settings.journal.clone(),
+            settings.nurt_trash.clone(),
             settings.space.clone(),
             Registry::new(state_dir.clone()),
             Arc::new(ProcessProbe {
@@ -400,7 +407,7 @@ fn build(
     let limits = ConfiguredLimits::new(layers, project_trusted, reader, &state_dir)?;
     let journals = JournalDirectories::new(
         fs.clone(),
-        settings.journal.clone(),
+        settings.nurt_trash.clone(),
         Registry::new(state_dir.clone()),
         vec![state_dir.clone()],
     )
@@ -410,7 +417,7 @@ fn build(
     // or next to the trash; a failure to select it keeps the state directory.
     let log = log_dir(
         fs.as_ref(),
-        &settings.journal,
+        &settings.nurt_trash,
         &Registry::new(state_dir.clone()),
         &state_dir,
     )

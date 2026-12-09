@@ -944,7 +944,7 @@ impl PrivateJournal {
         }
     }
 
-    /// The directory name to write in `[journal] dir_name`.
+    /// The directory name to write in `[nurt-trash] dir_name`.
     fn name(&self) -> &str {
         &self.name
     }
@@ -982,7 +982,7 @@ fn a_name_that_is_not_valid_utf8_is_found_removed_and_restored_by_its_bytes() {
     let journal_name = journal.name();
     std::fs::write(
         user_config_file(home.path()),
-        format!("[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n"),
+        format!("[nurt-trash]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n"),
     )
     .unwrap();
     let dir = work.path().to_str().unwrap().to_owned();
@@ -1037,7 +1037,7 @@ fn a_large_change_is_planned_until_the_flag_approve_is_given() {
     std::fs::write(
         user_config_file(home.path()),
         format!(
-            "[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\napprove_targets = 3\nproject_roots = [\"{}\"]\n",
+            "[nurt-trash]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\napprove_targets = 3\nproject_roots = [\"{}\"]\n",
             work.path().display()
         ),
     )
@@ -1145,7 +1145,7 @@ fn a_task_is_marked_previewed_listed_undone_and_redone_as_one_unit() {
     let journal_name = journal.name();
     std::fs::write(
         user_config_file(home.path()),
-        format!("[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n"),
+        format!("[nurt-trash]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n"),
     )
     .unwrap();
     let run = |program: &str| -> String {
@@ -1196,7 +1196,7 @@ fn a_change_outside_the_project_is_planned_until_the_flag_approve_is_given() {
     std::fs::write(
         user_config_file(home.path()),
         format!(
-            "[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\nproject_roots = [\"{}\"]\n",
+            "[nurt-trash]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\nproject_roots = [\"{}\"]\n",
             project.path().display()
         ),
     )

@@ -19,7 +19,7 @@
     {
       "reason": "trash_entries_expired",
       "count": 3,
-      "detail": "journal.max_ops lowered from 30 to 5"
+      "detail": "nurt-log.max_ops lowered from 30 to 5"
     },
     {
       "reason": "trash_error",

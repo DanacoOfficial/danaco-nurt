@@ -270,12 +270,13 @@ mod tests {
         assert_eq!(sessions.ttl(), TTL);
     }
 
+    /// Checks that expired session restarts without settings.
     #[test]
     fn expired_session_restarts_without_settings() {
         let sessions = Sessions::new(TTL);
         let id = SessionId::new("s-1").unwrap();
         let mut settings = Map::new();
-        settings.insert("journal".to_owned(), json!({"max_ops": 50}));
+        settings.insert("nurt-log".to_owned(), json!({"max_ops": 50}));
         sessions.set_settings(&id, settings, at(0));
         assert_eq!(sessions.get(&id, at(3600)).unwrap().settings().len(), 1);
         let restarted = sessions.touch(&id, at(25 * 3600));

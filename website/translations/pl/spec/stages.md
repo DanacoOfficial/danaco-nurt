@@ -176,7 +176,7 @@ Etap sięga do świata wyłącznie przez swój kontekst wykonania:
 | Element | Przeznaczenie |
 |---|---|
 | system plików | dostęp do plików tylko do odczytu; zapisy przechodzą wyłącznie przez transakcję |
-| magazyn kosza | polecenia kosza (`history`, `undo`, `redo`, `journal.*`) |
+| magazyn kosza | polecenia kosza (`history`, `undo`, `redo`, `nurt-trash.*` and `nurt-log.*`) |
 | zegar | czas ścienny, czas monotoniczny, oczekiwanie |
 | host | fakty o hoście i środowisko procesu silnika |
 | konfiguracja, opcje żądania | obowiązujące ustawienia i opcje wywołania |

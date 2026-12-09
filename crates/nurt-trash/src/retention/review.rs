@@ -89,7 +89,7 @@ impl ReviewStamp {
     /// operation index cannot be inspected.
     pub(crate) fn observe(store: &dyn RetentionStore) -> Result<Self> {
         let resolved = resolve_config(store)?;
-        let settings = serde_json::to_vec(&resolved.config.journal).map_err(|e| internal(&e))?;
+        let settings = serde_json::to_vec(&(&resolved.config.nurt_trash, &resolved.config.nurt_log)).map_err(|e| internal(&e))?;
         Ok(Self {
             at: store.clock(),
             index_len: store.file_len(Area::State, INDEX_FILE)?.unwrap_or(0),

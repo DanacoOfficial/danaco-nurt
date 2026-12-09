@@ -47,7 +47,7 @@ fn journal_values(level: usize) -> (String, String, String) {
 
 fn journal_table(level: usize) -> String {
     let (ops, age, size) = journal_values(level);
-    format!("[journal]\nmax_ops = {ops}\nmax_age = \"{age}\"\nmax_size = \"{size}\"\n")
+    format!("[nurt-trash]\nmax_age = \"{age}\"\nmax_size = \"{size}\"\n\n[nurt-log]\nmax_ops = {ops}\n")
 }
 
 struct Setup {
@@ -110,9 +110,9 @@ fn load_up_to(top: usize) -> LoadedConfig {
     }
     if top >= 5 {
         let (ops, age, size) = journal_values(5);
-        host.set_var("NURT_JOURNAL_MAX_OPS", ops);
-        host.set_var("NURT_JOURNAL_MAX_AGE", age);
-        host.set_var("NURT_JOURNAL_MAX_SIZE", size);
+        host.set_var("NURT_LOG_MAX_OPS", ops);
+        host.set_var("NURT_TRASH_MAX_AGE", age);
+        host.set_var("NURT_TRASH_MAX_SIZE", size);
     }
     if top >= 6 {
         sources = sources.with_overrides(toml_table(&journal_table(6), "overrides").unwrap());
@@ -124,17 +124,18 @@ fn load_up_to(top: usize) -> LoadedConfig {
 fn every_level_overrides_the_levels_below() {
     for (top, level) in LEVELS.iter().enumerate() {
         let loaded = load_up_to(top);
-        let journal = &loaded.config().journal;
-        for key in ["journal.max_ops", "journal.max_age", "journal.max_size"] {
+        let config = loaded.config();
+        let journal = &config.nurt_trash;
+        for key in ["nurt-log.max_ops", "nurt-trash.max_age", "nurt-trash.max_size"] {
             assert_eq!(loaded.source(key), *level, "{key} at {level}");
         }
         if top == 0 {
-            assert_eq!(journal.max_ops, StepLimit::Limited(30));
+            assert_eq!(config.nurt_log.max_ops, StepLimit::Limited(30));
             continue;
         }
         let (ops, age, size) = journal_values(top);
         assert_eq!(
-            journal.max_ops,
+            config.nurt_log.max_ops,
             ops.parse::<StepLimit>().unwrap(),
             "{level}"
         );
@@ -208,9 +209,9 @@ fn a_project_cannot_trust_itself() {
 #[test]
 fn journal_keys_of_an_untrusted_project_are_ignored() {
     let setup = Setup::new();
-    setup.project_file("[journal]\nmax_ops = 3\n");
+    setup.project_file("[nurt-log]\nmax_ops = 3\n");
     let loaded = setup.load(ConfigSources::isolated(), &TestHost::linux());
-    assert_eq!(loaded.config().journal.max_ops, StepLimit::Limited(30));
+    assert_eq!(loaded.config().nurt_log.max_ops, StepLimit::Limited(30));
     assert_eq!(loaded.notes()[0].kind, ConfigNoteKind::TrashConfigIgnored);
 }
 
@@ -218,7 +219,7 @@ fn journal_keys_of_an_untrusted_project_are_ignored() {
 fn trusted_project_values_are_raised_to_the_project_floor() {
     let setup = Setup::new();
     let user = setup.file("user.toml", &setup.trust());
-    setup.project_file("[journal]\nmax_ops = 3\nmax_age = \"1m\"\n");
+    setup.project_file("[nurt-trash]\nmax_age = \"1m\"\n\n[nurt-log]\nmax_ops = 3\n");
     let loaded = setup.load(
         ConfigSources::new()
             .with_files(None, Some(user))
@@ -226,7 +227,7 @@ fn trusted_project_values_are_raised_to_the_project_floor() {
         &TestHost::linux(),
     );
     assert!(loaded.project().unwrap().trusted);
-    assert_eq!(loaded.source("journal.max_ops"), ConfigLevel::Project);
+    assert_eq!(loaded.source("nurt-log.max_ops"), ConfigLevel::Project);
     let limits = loaded.journal_limits();
     assert_eq!(limits.max_ops, StepLimit::Limited(10));
     assert_eq!(limits.max_age, "5m".parse::<AgeLimit>().unwrap());
@@ -258,7 +259,7 @@ fn golden_trusted_project_applies_its_journal_keys() {
 fn system_floor_raises_user_limits() {
     let setup = Setup::new();
     let system = golden_dir().join("system-server.toml");
-    let user = setup.file("user.toml", "[journal]\nmax_ops = 15\nmax_age = \"2h\"\n");
+    let user = setup.file("user.toml", "[nurt-trash]\nmax_age = \"2h\"\n\n[nurt-log]\nmax_ops = 15\n");
     let loaded = setup.load(
         ConfigSources::new()
             .with_files(Some(system), Some(user))
@@ -268,7 +269,7 @@ fn system_floor_raises_user_limits() {
     let limits = loaded.journal_limits();
     assert_eq!(limits.max_ops, StepLimit::Limited(20));
     assert_eq!(limits.raised.len(), 1);
-    assert_eq!(limits.raised[0].key, "journal.max_ops");
+    assert_eq!(limits.raised[0].key, "nurt-log.max_ops");
     assert_eq!(limits.raised[0].floor, FloorSource::Configured);
     assert_eq!(limits.max_age, "2h".parse::<AgeLimit>().unwrap());
 }
@@ -348,10 +349,10 @@ fn config_file_variable_must_name_an_absolute_existing_file() {
 
 #[test]
 fn invalid_environment_values_are_rejected() {
-    let host = TestHost::linux().with_var("NURT_JOURNAL", "maybe");
+    let host = TestHost::linux().with_var("NURT_TRASH", "maybe");
     let error = ConfigLoader::new(&ConfigSources::new().with_files(None, None), &host).unwrap_err();
     assert_eq!(error.status(), AbiStatus::Arg);
-    let host = TestHost::linux().with_var("NURT_JOURNAL_MAX_OPS", "0");
+    let host = TestHost::linux().with_var("NURT_LOG_MAX_OPS", "0");
     assert!(ConfigLoader::new(&ConfigSources::new().with_files(None, None), &host).is_err());
 }
 

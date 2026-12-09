@@ -79,7 +79,7 @@ rename per entry and only while no transaction of that directory is open. The
 registry of the account (`volumes.json`) records the earlier directory, so
 that the directory a manifest or an index row names is translated to the
 current one. The files `seq` and `ops.jsonl` move into the command log directory the
-same way. The key `journal.dir_name` (default `.nurt`) names the directory that
+same way. The key `nurt-trash.dir_name` (default `.nurt`) names the directory that
 holds `nurt.log` and `nurt.trash` without the system directories; Windows
 always uses it.
 
@@ -523,7 +523,7 @@ space may release part of an entry, which then becomes `partial`.
 
 The step limit and the age limit do not expire the entries of a session that has
 not ended. A session has ended when the newest entry of the session is older
-than `journal.session_idle` (measured as the age of an entry is, by the wall
+than `nurt-log.session_idle` (measured as the age of an entry is, by the wall
 clock that never moves backwards, so that suspension and power-off count and a
 wall clock moved backwards never keeps a session open; default 4 hours, `0s`
 ends a session at once). Entries without a session belong to no session. The
@@ -579,8 +579,8 @@ numbers in the `detail` of the marker.
 
 An operation that the trash could not keep is stopped before it runs and needs
 the approval of the call (`E_APPROVAL_REQUIRED`) when the trash can forecast it
-(`JournalStore::forecast`): its previous content exceeds `journal.max_op_size`
-or the size budget with `journal.oversize = skip`, the journal is disabled, or
+(`JournalStore::forecast`): its previous content exceeds `nurt-trash.max_op_size`
+or the size budget with `nurt-trash.oversize = skip`, the journal is disabled, or
 its volume holds no trash and no other volume can take the content. The plan
 of the stopped operation and the irreversible marker of each target are shown
 as for a preview.

@@ -13,7 +13,7 @@
 //!
 //! An expired entry leaves `tomb/<N>.json` in the journal directory of its
 //! volume: the metrics shown by `history`, without data and without any
-//! expiry time. At most `journal.history_keep` tombstones are kept per
+//! expiry time. At most `nurt-log.history_keep` tombstones are kept per
 //! volume; older ones are removed first.
 
 use nurt_contracts::env::WallTime;

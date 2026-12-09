@@ -19,14 +19,14 @@
 //! replaced as a whole.
 //!
 //! A project file comes from a repository and is not trusted. It may set only
-//! `scope.base`, `scope.project_roots`, `report.*` and `run.*`; `journal.*` is
+//! `scope.base`, `scope.project_roots`, `report.*` and `run.*`; `nurt-trash.*` and `nurt-log.*` is
 //! honoured only for projects listed in `scope.trusted_projects`. Trust keys
 //! (`scope.trust*`) and `service.*` in a project file are ignored and reported
 //! as `trust_config_ignored`, so that a repository can never trust itself. The
 //! rule is the pure function [`allowed_at`]; [`resolve`] applies it while
 //! merging the levels and records the level that set every key.
 //!
-//! Protection floors (`journal.floor.*`) are configuration keys like any
+//! Protection floors (`nurt-log.floor.*`, `nurt-trash.floor.*`) are configuration keys like any
 //! other; raising lower limits to the floor is part of the retention rules of
 //! the journal, which receives the effective values together with their
 //! levels from [`Resolved::source`].
@@ -37,14 +37,14 @@
 //! use nurt_contracts::config::{Config, ConfigLayer, ConfigLevel, resolve};
 //!
 //! let user: serde_json::Map<String, serde_json::Value> =
-//!     serde_json::from_str(r#"{"journal": {"max_ops": 50}}"#).unwrap();
+//!     serde_json::from_str(r#"{"nurt-log": {"max_ops": 50}}"#).unwrap();
 //! let layers = [ConfigLayer::new(ConfigLevel::User, "nurt.toml", user)];
 //! let resolved = resolve(&layers, false).unwrap();
 //!
-//! assert_eq!(resolved.config.journal.max_ops.to_string(), "50");
-//! assert_eq!(resolved.source("journal.max_ops"), ConfigLevel::User);
-//! assert_eq!(resolved.source("journal.max_age"), ConfigLevel::Builtin);
-//! assert_eq!(Config::default().journal.max_ops.to_string(), "30");
+//! assert_eq!(resolved.config.nurt_log.max_ops.to_string(), "50");
+//! assert_eq!(resolved.source("nurt-log.max_ops"), ConfigLevel::User);
+//! assert_eq!(resolved.source("nurt-trash.max_age"), ConfigLevel::Builtin);
+//! assert_eq!(Config::default().nurt_log.max_ops.to_string(), "30");
 //! ```
 
 use std::collections::HashSet;
@@ -88,7 +88,7 @@ pub const PROJECT_FLOOR_MAX_AGE: AgeLimit =
 pub const PROJECT_KEYS: &[&str] = &["scope.base", "scope.project_roots", "report.*", "run.*"];
 
 /// Keys a project file may set only when the project is trusted.
-pub const TRUSTED_PROJECT_KEYS: &[&str] = &["journal.*"];
+pub const TRUSTED_PROJECT_KEYS: &[&str] = &["nurt-trash.*", "nurt-log.*"];
 
 /// Keys that a project file can never set; they are ignored and reported as
 /// `trust_config_ignored`. `scope.trust*` is also refused at the run-time
@@ -97,7 +97,7 @@ pub const TRUST_KEYS: &[&str] = &["scope.trust*", "service.*", "privilege.*"];
 
 /// Tables whose keys are chosen by the user (names of variables, languages,
 /// mount points) rather than fixed by the format.
-pub const OPEN_TABLES: &[&str] = &["run.env_defaults", "code.servers", "journal.volume"];
+pub const OPEN_TABLES: &[&str] = &["run.env_defaults", "code.servers", "nurt-trash.volume"];
 
 /// Error of parsing a configuration value from its text form.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -840,7 +840,7 @@ pub enum SizeLimit {
     /// Absolute logical bytes.
     Bytes(SizeSetting),
     /// Percentage of the volume capacity, clamped to
-    /// `journal.max_size_min..=journal.max_size_max`.
+    /// `nurt-trash.max_size_min..=nurt-trash.max_size_max`.
     OfCapacity(Percent),
     /// Percentage of the free space including journal data, clamped like
     /// [`SizeLimit::OfCapacity`].
@@ -1253,8 +1253,12 @@ pub struct Config {
     pub correction: CorrectionConfig,
     /// Base directory, project directories and trusted projects.
     pub scope: ScopeConfig,
-    /// Journal of changes: retention, floors and volumes.
-    pub journal: JournalConfig,
+    /// Keeping previous content in the trash: retention, floor and volumes.
+    #[serde(rename = "nurt-trash")]
+    pub nurt_trash: NurtTrashConfig,
+    /// Steps of the operation log: step limit, floor and sessions.
+    #[serde(rename = "nurt-log")]
+    pub nurt_log: NurtLogConfig,
     /// Free space reserve and the space service.
     pub space: SpaceConfig,
     /// Programs started with `run`.
@@ -1393,7 +1397,7 @@ pub struct ScopeConfig {
     /// them are reported as `outside_project`. Default empty.
     pub project_roots: Vec<String>,
     /// Key `scope.trusted_projects`, variable `NURT_TRUSTED_PROJECTS`:
-    /// projects whose `.nurt.toml` may change `journal.*`. Set only in the
+    /// projects whose `.nurt.toml` may change `nurt-trash.*` and `nurt-log.*`. Set only in the
     /// system or user file, the `NURT_CONFIG` file or the variable; never in a
     /// project file or at run time. Default empty.
     pub trusted_projects: Vec<String>,
@@ -1434,80 +1438,65 @@ impl Default for ScopeConfig {
     }
 }
 
-/// Section `[journal]`.
+/// Section `[nurt-trash]`: keeping the previous content of changed files in
+/// the trash (`nurt.trash`), so that `undo` can restore it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 #[non_exhaustive]
-pub struct JournalConfig {
-    /// Key `journal.enabled`, variable `NURT_JOURNAL`: record changes in the
-    /// journal. Default `true`.
+pub struct NurtTrashConfig {
+    /// Key `nurt-trash.enabled`, variable `NURT_TRASH`: keep the previous
+    /// content of changes in the trash. Default `true`.
     pub enabled: bool,
-    /// Key `journal.max_ops`, variable `NURT_JOURNAL_MAX_OPS`: number of
-    /// recent changing operations that can be undone (`1..100000` or
-    /// `unlimited`). Default `30`.
-    pub max_ops: StepLimit,
-    /// Key `journal.max_age`, variable `NURT_JOURNAL_MAX_AGE`: how long the
-    /// journal keeps previous content (`10s..365d` or `unlimited`). Default
+    /// Key `nurt-trash.max_age`, variable `NURT_TRASH_MAX_AGE`: how long the
+    /// trash keeps previous content (`10s..365d` or `unlimited`). Default
     /// `30m`.
     pub max_age: AgeLimit,
-    /// Key `journal.max_size`, variable `NURT_JOURNAL_MAX_SIZE`: size budget
+    /// Key `nurt-trash.max_size`, variable `NURT_TRASH_MAX_SIZE`: size budget
     /// per volume (size, percentage of capacity, percentage of free space or
     /// `unlimited`). Default `unlimited`; the space reserve always applies.
     pub max_size: SizeLimit,
-    /// Key `journal.max_size_min`: lower clamp of percentage budgets. Default
-    /// `2gib`.
+    /// Key `nurt-trash.max_size_min`: lower clamp of percentage budgets.
+    /// Default `2gib`.
     pub max_size_min: SizeSetting,
-    /// Key `journal.max_size_max`: upper clamp of percentage budgets. Default
-    /// `50gib`.
+    /// Key `nurt-trash.max_size_max`: upper clamp of percentage budgets.
+    /// Default `50gib`.
     pub max_size_max: SizeSetting,
-    /// Key `journal.max_size_total`: budget summed over all volumes. Default
-    /// `unlimited`.
+    /// Key `nurt-trash.max_size_total`: budget summed over all volumes.
+    /// Default `unlimited`.
     pub max_size_total: ByteLimit,
-    /// Key `journal.max_op_size`, variable `NURT_JOURNAL_MAX_OP_SIZE`: limit
+    /// Key `nurt-trash.max_op_size`, variable `NURT_TRASH_MAX_OP_SIZE`: limit
     /// of a single operation. Default `unlimited`.
     pub max_op_size: ByteLimit,
-    /// Key `journal.oversize`, variable `NURT_JOURNAL_OVERSIZE`: operation
+    /// Key `nurt-trash.oversize`, variable `NURT_TRASH_OVERSIZE`: operation
     /// larger than the budget (`skip` or `keep`). Default `skip`.
     pub oversize: Oversize,
-    /// Key `journal.age_clock`: clock of entry age (`wall` or `active`).
+    /// Key `nurt-trash.age_clock`: clock of entry age (`wall` or `active`).
     /// Default `wall`.
     pub age_clock: AgeClock,
-    /// Keys `journal.floor.*`: protection floors.
-    pub floor: JournalFloor,
-    /// Key `journal.pin_max_age`: default duration of `trash.pin`. Default
+    /// Keys `nurt-trash.floor.*`: protection floor of the age limit.
+    pub floor: NurtTrashFloor,
+    /// Key `nurt-trash.pin_max_age`: default duration of `trash.pin`. Default
     /// `24h`.
     pub pin_max_age: DurationSetting,
-    /// Key `journal.session_idle`: time without an operation of a session after
-    /// which the session counts as ended. The entries of a session that has not
-    /// ended are kept whatever their number and age (`max_ops`, `max_age`);
-    /// the entries of an ended session expire by the limits. The size budget and
-    /// the need for free space apply to every entry. Default `4h`.
-    pub session_idle: DurationSetting,
-    /// Key `journal.overwrite`, variable `NURT_JOURNAL_OVERWRITE`: keeping
+    /// Key `nurt-trash.overwrite`, variable `NURT_TRASH_OVERWRITE`: keeping
     /// overwritten files (`exchange` or `clone_or_copy`). Default `exchange`.
     pub overwrite: OverwriteStrategy,
-    /// Key `journal.count_undo_as_op`: an undo counts as a step. Default
-    /// `true`.
-    pub count_undo_as_op: bool,
-    /// Key `journal.history_keep`: number of expired entries whose metrics are
-    /// kept for `history`. Default `1000`.
-    pub history_keep: u32,
-    /// Key `journal.dir_name`: name of the directory that holds the command
+    /// Key `nurt-trash.dir_name`: name of the directory that holds the command
     /// log (`nurt.log`) and the trash (`nurt.trash`) on a volume without the
     /// system directories that `nurt setup` prepares. Default `.nurt`.
     pub dir_name: String,
-    /// Keys `journal.volumes.*`: journal on network and removable volumes.
+    /// Keys `nurt-trash.volumes.*`: trash on network and removable volumes.
     pub volumes: VolumeClasses,
-    /// Keys `journal.volume."<mount point>".*`: settings of one volume.
+    /// Keys `nurt-trash.volume."<mount point>".*`: settings of one volume.
     /// Default empty.
     pub volume: IndexMap<String, VolumeOverride>,
 }
 
-impl Default for JournalConfig {
+impl Default for NurtTrashConfig {
+    /// Built-in values of `[nurt-trash]`, the lowest configuration level.
     fn default() -> Self {
         Self {
             enabled: true,
-            max_ops: StepLimit::Limited(30),
             max_age: AgeLimit::Limited(DurationSetting::from_secs(30 * 60)),
             max_size: SizeLimit::Unlimited,
             max_size_min: SizeSetting::from_gib(2),
@@ -1516,12 +1505,9 @@ impl Default for JournalConfig {
             max_op_size: ByteLimit::Unlimited,
             oversize: Oversize::Skip,
             age_clock: AgeClock::Wall,
-            floor: JournalFloor::default(),
+            floor: NurtTrashFloor::default(),
             pin_max_age: DurationSetting::from_secs(24 * 3600),
-            session_idle: DurationSetting::from_secs(4 * 3600),
             overwrite: OverwriteStrategy::Exchange,
-            count_undo_as_op: true,
-            history_keep: 1000,
             dir_name: ".nurt".to_owned(),
             volumes: VolumeClasses::default(),
             volume: IndexMap::new(),
@@ -1529,34 +1515,107 @@ impl Default for JournalConfig {
     }
 }
 
-/// Section `[journal.floor]`: lowest limits that other settings cannot go
-/// below. Lower values are raised to the floor and the change is noted in
-/// `log.status`. Values that come from a project file are raised at least
-/// to [`PROJECT_FLOOR_MAX_OPS`] and [`PROJECT_FLOOR_MAX_AGE`].
+/// Section `[nurt-log]`: steps of the operation log (`nurt.log`) that `undo`
+/// can reverse.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+#[non_exhaustive]
+pub struct NurtLogConfig {
+    /// Key `nurt-log.max_ops`, variable `NURT_LOG_MAX_OPS`: number of recent
+    /// changing operations that can be undone (`1..100000` or `unlimited`).
+    /// Default `30`.
+    pub max_ops: StepLimit,
+    /// Keys `nurt-log.floor.*`: protection floor of the step limit.
+    pub floor: NurtLogFloor,
+    /// Key `nurt-log.session_idle`: time without an operation of a session
+    /// after which the session counts as ended. The entries of a session that
+    /// has not ended are kept whatever their number and age
+    /// (`nurt-log.max_ops`, `nurt-trash.max_age`); the entries of an ended
+    /// session expire by the limits. The size budget and the need for free
+    /// space apply to every entry. Default `4h`.
+    pub session_idle: DurationSetting,
+    /// Key `nurt-log.count_undo_as_op`: an undo counts as a step. Default
+    /// `true`.
+    pub count_undo_as_op: bool,
+    /// Key `nurt-log.history_keep`: number of expired entries whose metrics
+    /// are kept for `history`. Default `1000`.
+    pub history_keep: u32,
+}
+
+impl Default for NurtLogConfig {
+    /// Built-in values of `[nurt-log]`, the lowest configuration level.
+    fn default() -> Self {
+        Self {
+            max_ops: StepLimit::Limited(30),
+            floor: NurtLogFloor::default(),
+            session_idle: DurationSetting::from_secs(4 * 3600),
+            count_undo_as_op: true,
+            history_keep: 1000,
+        }
+    }
+}
+
+/// Section `[nurt-trash.floor]`: lowest age limit that other settings cannot
+/// go below. A lower value is raised to the floor and the change is noted in
+/// `log.status`. A value that comes from a project file is raised at least to
+/// [`PROJECT_FLOOR_MAX_AGE`].
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+#[non_exhaustive]
+pub struct NurtTrashFloor {
+    /// Key `nurt-trash.floor.max_age`: lowest age limit. Default none.
+    pub max_age: Option<AgeLimit>,
+}
+
+/// Section `[nurt-log.floor]`: lowest step limit that other settings cannot
+/// go below. A lower value is raised to the floor and the change is noted in
+/// `log.status`. A value that comes from a project file is raised at least to
+/// [`PROJECT_FLOOR_MAX_OPS`].
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+#[non_exhaustive]
+pub struct NurtLogFloor {
+    /// Key `nurt-log.floor.max_ops`: lowest step limit. Default none.
+    pub max_ops: Option<StepLimit>,
+}
+
+/// Effective protection floors: the step limit of `[nurt-log.floor]` and the
+/// age limit of `[nurt-trash.floor]` together.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 #[non_exhaustive]
 pub struct JournalFloor {
-    /// Key `journal.floor.max_ops`: lowest step limit. Default none.
+    /// Lowest step limit (`nurt-log.floor.max_ops`). Default none.
     pub max_ops: Option<StepLimit>,
-    /// Key `journal.floor.max_age`: lowest age limit. Default none.
+    /// Lowest age limit (`nurt-trash.floor.max_age`). Default none.
     pub max_age: Option<AgeLimit>,
 }
 
-/// Section `[journal.volumes]`.
+impl JournalFloor {
+    /// Floors of a configuration.
+    #[must_use]
+    pub fn of(trash: &NurtTrashConfig, log: &NurtLogConfig) -> Self {
+        Self {
+            max_ops: log.floor.max_ops,
+            max_age: trash.floor.max_age,
+        }
+    }
+}
+
+/// Section `[nurt-trash.volumes]`.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 #[non_exhaustive]
 pub struct VolumeClasses {
-    /// Key `journal.volumes.network`, variable `NURT_JOURNAL_NETWORK`: keep a
+    /// Key `nurt-trash.volumes.network`, variable `NURT_TRASH_NETWORK`: keep a
     /// journal on network volumes. Default `false`.
     pub network: bool,
-    /// Key `journal.volumes.removable`, variable `NURT_JOURNAL_REMOVABLE`:
+    /// Key `nurt-trash.volumes.removable`, variable `NURT_TRASH_REMOVABLE`:
     /// keep a journal on removable volumes. Default `false`.
     pub removable: bool,
 }
 
-/// Table `[journal.volume."<mount point>"]`: settings of one volume; absent
+/// Table `[nurt-trash.volume."<mount point>"]`: settings of one volume; absent
 /// keys are inherited.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
@@ -2604,7 +2663,7 @@ impl KeyAccess {
 ///   time, so that neither a repository nor a request can grant trust;
 /// * `service.*` and `privilege.*` are ignored in a project file;
 /// * a project file may set `scope.base`, `scope.project_roots`, `report.*`
-///   and `run.*`, and `journal.*` only for a trusted project; other keys are
+///   and `run.*`, and `nurt-trash.*` and `nurt-log.*` only for a trusted project; other keys are
 ///   ignored.
 ///
 /// # Examples
@@ -2614,7 +2673,7 @@ impl KeyAccess {
 ///
 /// assert_eq!(allowed_at(ConfigLevel::Project, "run.timeout"), KeyAccess::Allowed);
 /// assert_eq!(
-///     allowed_at(ConfigLevel::Project, "journal.max_ops"),
+///     allowed_at(ConfigLevel::Project, "nurt-log.max_ops"),
 ///     KeyAccess::TrustedProjectOnly
 /// );
 /// assert_eq!(
@@ -2631,6 +2690,9 @@ pub fn allowed_at(level: ConfigLevel, key: &str) -> KeyAccess {
     access(level, section, field)
 }
 
+/// Access of the key `section.field` at `level`: trust keys are ignored at
+/// the project and run-time levels, and a key of the project file is allowed,
+/// ignored or limited to a trusted project according to its section.
 fn access(level: ConfigLevel, section: &str, field: &str) -> KeyAccess {
     let trust_key = section == "scope" && field.starts_with("trust");
     if trust_key && matches!(level, ConfigLevel::Project | ConfigLevel::Runtime) {
@@ -2643,7 +2705,7 @@ fn access(level: ConfigLevel, section: &str, field: &str) -> KeyAccess {
         "service" | "privilege" => KeyAccess::Ignored(ConfigNoteKind::TrustConfigIgnored),
         "report" | "run" => KeyAccess::Allowed,
         "scope" if matches!(field, "base" | "project_roots") => KeyAccess::Allowed,
-        "journal" => KeyAccess::TrustedProjectOnly,
+        "nurt-trash" | "nurt-log" => KeyAccess::TrustedProjectOnly,
         _ => KeyAccess::Ignored(ConfigNoteKind::ProjectConfigIgnored),
     }
 }
@@ -2762,11 +2824,11 @@ impl Resolved {
 ///
 /// Layers are applied in increasing level; layers of the same level keep
 /// their order (a later one wins). Every leaf key is first checked with
-/// [`allowed_at`] (keys under `journal.*` of a project file need
+/// [`allowed_at`] (keys under `nurt-trash.*` and `nurt-log.*` of a project file need
 /// `project_trusted`); keys that are not applied, and keys the format does
 /// not define, are returned as notes. Tables merge key by key; scalars and
-/// arrays replace the lower value, except that `journal.floor.max_ops` and
-/// `journal.floor.max_age` keep the highest value of all layers, because a
+/// arrays replace the lower value, except that `nurt-log.floor.max_ops` and
+/// `nurt-trash.floor.max_age` keep the highest value of all layers, because a
 /// floor can only raise protection.
 ///
 /// # Errors
@@ -2863,6 +2925,28 @@ pub fn known_keys() -> Result<Vec<String>, ConfigError> {
     Ok(keys)
 }
 
+/// Section that release 0.1.9 and earlier used for the keys of
+/// `[nurt-trash]` and `[nurt-log]`.
+const FORMER_SECTION: &str = "journal";
+
+/// New name of a key of the former section: the step limit, its floor and the
+/// session keys moved to `[nurt-log]`, every other key to `[nurt-trash]`.
+fn renamed_key(segments: &[String]) -> Option<String> {
+    let (first, rest) = segments.split_first()?;
+    if first != FORMER_SECTION {
+        return None;
+    }
+    let fields: Vec<&str> = rest.iter().map(String::as_str).collect();
+    let section = match fields.as_slice() {
+        ["max_ops" | "session_idle" | "count_undo_as_op" | "history_keep", ..]
+        | ["floor", "max_ops", ..] => "nurt-log",
+        _ => "nurt-trash",
+    };
+    let mut renamed = vec![section.to_owned()];
+    renamed.extend(rest.iter().cloned());
+    Some(display_key(&renamed))
+}
+
 fn default_values() -> Result<Map<String, Json>, ConfigError> {
     match serde_json::to_value(Config::default()) {
         Ok(Json::Object(map)) => Ok(map),
@@ -2871,6 +2955,13 @@ fn default_values() -> Result<Map<String, Json>, ConfigError> {
     }
 }
 
+/// Decides whether `key` of `layer` is taken: an unknown key and a key that
+/// the level may not set give a note, every other key gives `None`.
+///
+/// # Errors
+///
+/// Returns a [`ConfigError`] naming the key and the layer for a key of the
+/// former `[journal]` section and for a value given for a table.
 fn gate(
     known: &KnownKeys,
     layer: &ConfigLayer,
@@ -2878,6 +2969,13 @@ fn gate(
     key: &str,
     project_trusted: bool,
 ) -> Result<Option<ConfigNoteKind>, ConfigError> {
+    if let Some(renamed) = renamed_key(segments) {
+        return Err(ConfigError::at(
+            layer,
+            key,
+            format!("the key is renamed to `{renamed}`"),
+        ));
+    }
     match known.classify(segments, key) {
         KeyKind::Unknown => return Ok(Some(ConfigNoteKind::UnknownKey)),
         KeyKind::Table => {
@@ -2896,19 +2994,19 @@ fn gate(
         .err())
 }
 
-/// Whether `value` for a key of `journal.floor.*` is lower than the floor
+/// Whether `value` for a key of `nurt-log.floor.*`, `nurt-trash.floor.*` is lower than the floor
 /// that a lower level already set: a floor can only raise protection, so the
 /// higher floor stays.
 fn lowers_floor(merged: &Map<String, Json>, segments: &[String], value: &Json) -> bool {
     let [section, table, field] = segments else {
         return false;
     };
-    if section != "journal" || table != "floor" {
+    if !matches!(section.as_str(), "nurt-trash" | "nurt-log") || table != "floor" {
         return false;
     }
     let Some(current) = merged
         .get(section)
-        .and_then(|journal| journal.get(table))
+        .and_then(|values| values.get(table))
         .and_then(|floor| floor.get(field))
     else {
         return false;
@@ -2989,14 +3087,14 @@ impl KnownKeys {
     }
 
     /// Whether a key inside an open table names a field of its entry:
-    /// `journal.volume."<mount>".<field>` and `code.servers."<language>".<field>`
+    /// `nurt-trash.volume."<mount>".<field>` and `code.servers."<language>".<field>`
     /// have fixed fields, `run.env_defaults` takes any name.
     fn is_entry_field(&self, segments: &[String]) -> bool {
         let [section, table, _, field, ..] = segments else {
             return true;
         };
         match (section.as_str(), table.as_str()) {
-            ("journal", "volume") => self.volume_fields.contains(field),
+            ("nurt-trash", "volume") => self.volume_fields.contains(field),
             ("code", "servers") => self.server_fields.contains(field),
             _ => true,
         }
@@ -3074,7 +3172,7 @@ fn set_path(root: &mut Map<String, Json>, segments: &[String], value: Json) {
 /// use nurt_contracts::config::display_key;
 ///
 /// let segments = ["journal", "volume", "/mnt/data", "max_size"].map(String::from);
-/// assert_eq!(display_key(&segments), "journal.volume.\"/mnt/data\".max_size");
+/// assert_eq!(display_key(&segments), "nurt-trash.volume.\"/mnt/data\".max_size");
 /// ```
 #[must_use]
 pub fn display_key(segments: &[String]) -> String {
@@ -3141,25 +3239,25 @@ pub const ENV_VARS: &[EnvVar] = &[
         "scope.trusted_projects",
         EnvKind::List,
     ),
-    env("NURT_JOURNAL", "journal.enabled", EnvKind::Bool),
-    env("NURT_JOURNAL_MAX_OPS", "journal.max_ops", EnvKind::Text),
-    env("NURT_JOURNAL_MAX_AGE", "journal.max_age", EnvKind::Text),
-    env("NURT_JOURNAL_MAX_SIZE", "journal.max_size", EnvKind::Text),
+    env("NURT_TRASH", "nurt-trash.enabled", EnvKind::Bool),
+    env("NURT_LOG_MAX_OPS", "nurt-log.max_ops", EnvKind::Text),
+    env("NURT_TRASH_MAX_AGE", "nurt-trash.max_age", EnvKind::Text),
+    env("NURT_TRASH_MAX_SIZE", "nurt-trash.max_size", EnvKind::Text),
     env(
-        "NURT_JOURNAL_MAX_OP_SIZE",
-        "journal.max_op_size",
+        "NURT_TRASH_MAX_OP_SIZE",
+        "nurt-trash.max_op_size",
         EnvKind::Text,
     ),
-    env("NURT_JOURNAL_OVERSIZE", "journal.oversize", EnvKind::Text),
-    env("NURT_JOURNAL_OVERWRITE", "journal.overwrite", EnvKind::Text),
+    env("NURT_TRASH_OVERSIZE", "nurt-trash.oversize", EnvKind::Text),
+    env("NURT_TRASH_OVERWRITE", "nurt-trash.overwrite", EnvKind::Text),
     env(
-        "NURT_JOURNAL_NETWORK",
-        "journal.volumes.network",
+        "NURT_TRASH_NETWORK",
+        "nurt-trash.volumes.network",
         EnvKind::Bool,
     ),
     env(
-        "NURT_JOURNAL_REMOVABLE",
-        "journal.volumes.removable",
+        "NURT_TRASH_REMOVABLE",
+        "nurt-trash.volumes.removable",
         EnvKind::Bool,
     ),
     env("NURT_SPACE_RESERVE", "space.reserve", EnvKind::Text),
@@ -3194,10 +3292,10 @@ pub const ENV_VARS: &[EnvVar] = &[
 /// ```
 /// use nurt_contracts::config::{ConfigLevel, env_layer, resolve};
 ///
-/// let layer = env_layer([("NURT_JOURNAL_MAX_OPS", "50"), ("HOME", "/home/user")], ':').unwrap();
+/// let layer = env_layer([("NURT_LOG_MAX_OPS", "50"), ("HOME", "/home/user")], ':').unwrap();
 /// let resolved = resolve(&[layer], false).unwrap();
-/// assert_eq!(resolved.config.journal.max_ops.to_string(), "50");
-/// assert_eq!(resolved.source("journal.max_ops"), ConfigLevel::Environment);
+/// assert_eq!(resolved.config.nurt_log.max_ops.to_string(), "50");
+/// assert_eq!(resolved.source("nurt-log.max_ops"), ConfigLevel::Environment);
 /// ```
 pub fn env_layer<I, K, V>(vars: I, list_separator: char) -> Result<ConfigLayer, ConfigError>
 where
@@ -3300,13 +3398,14 @@ mod tests {
         assert_eq!(error.level, Some(ConfigLevel::Environment));
     }
 
+    /// Checks that project file cannot set journal keys of an untrusted project.
     #[test]
     fn project_file_cannot_set_journal_keys_of_an_untrusted_project() {
         let values: Map<String, Json> =
-            serde_json::from_str(r#"{"journal": {"max_ops": 5}, "output": {"head": 3}}"#).unwrap();
+            serde_json::from_str(r#"{"nurt-log": {"max_ops": 5}, "output": {"head": 3}}"#).unwrap();
         let layers = [ConfigLayer::new(ConfigLevel::Project, ".nurt.toml", values)];
         let untrusted = resolve(&layers, false).unwrap();
-        assert_eq!(untrusted.config.journal.max_ops, StepLimit::Limited(30));
+        assert_eq!(untrusted.config.nurt_log.max_ops, StepLimit::Limited(30));
         let kinds: Vec<_> = untrusted.notes.iter().map(|note| note.kind).collect();
         assert_eq!(
             kinds,
@@ -3316,8 +3415,8 @@ mod tests {
             ]
         );
         let trusted = resolve(&layers, true).unwrap();
-        assert_eq!(trusted.config.journal.max_ops, StepLimit::Limited(5));
-        assert_eq!(trusted.source("journal.max_ops"), ConfigLevel::Project);
+        assert_eq!(trusted.config.nurt_log.max_ops, StepLimit::Limited(5));
+        assert_eq!(trusted.source("nurt-log.max_ops"), ConfigLevel::Project);
     }
 
     #[test]
@@ -3353,16 +3452,33 @@ mod tests {
         assert_eq!(resolved.notes[0].key, "nosuch.x");
     }
 
+    /// Checks that a value given for a table names the key level and origin.
     #[test]
     fn a_value_given_for_a_table_names_the_key_level_and_origin() {
-        let values: Map<String, Json> = serde_json::from_str(r#"{"journal": 5}"#).unwrap();
+        let values: Map<String, Json> = serde_json::from_str(r#"{"nurt-trash": 5}"#).unwrap();
         let layers = [ConfigLayer::new(ConfigLevel::User, "nurt.toml", values)];
         let error = resolve(&layers, false).unwrap_err();
-        assert_eq!(error.key.as_deref(), Some("journal"));
+        assert_eq!(error.key.as_deref(), Some("nurt-trash"));
         assert_eq!(error.level, Some(ConfigLevel::User));
         assert_eq!(error.origin.as_deref(), Some("nurt.toml"));
     }
 
+    /// Checks that a key of the former journal section names the new key.
+    #[test]
+    fn a_key_of_the_former_journal_section_names_the_new_key() {
+        for (former, renamed) in [
+            (r#"{"journal": {"max_ops": 5}}"#, "nurt-log.max_ops"),
+            (r#"{"journal": {"max_age": "1h"}}"#, "nurt-trash.max_age"),
+            (r#"{"journal": {"floor": {"max_ops": 5}}}"#, "nurt-log.floor.max_ops"),
+        ] {
+            let values: Map<String, Json> = serde_json::from_str(former).unwrap();
+            let layers = [ConfigLayer::new(ConfigLevel::User, "nurt.toml", values)];
+            let error = resolve(&layers, false).unwrap_err();
+            assert!(error.message.contains(renamed), "{former}: {}", error.message);
+        }
+    }
+
+    /// Checks that higher levels win regardless of the order of the layers.
     #[test]
     fn higher_levels_win_regardless_of_the_order_of_the_layers() {
         let layer = |level, text: &str| {
@@ -3370,41 +3486,43 @@ mod tests {
             ConfigLayer::new(level, "layer", values)
         };
         let layers = [
-            layer(ConfigLevel::Environment, r#"{"journal": {"max_ops": 50}}"#),
+            layer(ConfigLevel::Environment, r#"{"nurt-log": {"max_ops": 50}}"#),
             layer(
                 ConfigLevel::User,
-                r#"{"journal": {"max_ops": 40}, "run": {"timeout": "10s"}}"#,
+                r#"{"nurt-log": {"max_ops": 40}, "run": {"timeout": "10s"}}"#,
             ),
             layer(ConfigLevel::User, r#"{"run": {"timeout": "20s"}}"#),
         ];
         let resolved = resolve(&layers, false).unwrap();
-        assert_eq!(resolved.config.journal.max_ops, StepLimit::Limited(50));
-        assert_eq!(resolved.source("journal.max_ops"), ConfigLevel::Environment);
+        assert_eq!(resolved.config.nurt_log.max_ops, StepLimit::Limited(50));
+        assert_eq!(resolved.source("nurt-log.max_ops"), ConfigLevel::Environment);
         assert_eq!(resolved.config.run.timeout.as_millis(), 20_000);
     }
 
+    /// Checks that settings of one volume are keyed by the mount point.
     #[test]
     fn settings_of_one_volume_are_keyed_by_the_mount_point() {
         let values: Map<String, Json> =
-            serde_json::from_str(r#"{"journal": {"volume": {"/mnt/a.b": {"max_ops": 5}}}}"#)
+            serde_json::from_str(r#"{"nurt-trash": {"volume": {"/mnt/a.b": {"max_ops": 5}}}}"#)
                 .unwrap();
-        let key = r#"journal.volume."/mnt/a.b".max_ops"#;
+        let key = r#"nurt-trash.volume."/mnt/a.b".max_ops"#;
         let user = [ConfigLayer::new(
             ConfigLevel::User,
             "nurt.toml",
             values.clone(),
         )];
         let resolved = resolve(&user, false).unwrap();
-        let volume = resolved.config.journal.volume.get("/mnt/a.b").unwrap();
+        let volume = resolved.config.nurt_trash.volume.get("/mnt/a.b").unwrap();
         assert_eq!(volume.max_ops, Some(StepLimit::Limited(5)));
         assert_eq!(resolved.source(key), ConfigLevel::User);
         let project = [ConfigLayer::new(ConfigLevel::Project, ".nurt.toml", values)];
         let ignored = resolve(&project, false).unwrap();
-        assert!(ignored.config.journal.volume.is_empty());
+        assert!(ignored.config.nurt_trash.volume.is_empty());
         assert_eq!(ignored.notes[0].kind, ConfigNoteKind::TrashConfigIgnored);
         assert_eq!(ignored.notes[0].key, key);
     }
 
+    /// Checks that keys are written with quotes where toml requires them.
     #[test]
     fn keys_are_written_with_quotes_where_toml_requires_them() {
         let segments = ["a", "b c", "d\"e", "f\\g", ""].map(String::from);
@@ -3439,9 +3557,9 @@ mod tests {
         for var in ENV_VARS {
             assert!(known.iter().any(|key| key == var.key), "{}", var.key);
         }
-        assert!(known.iter().any(|key| key == "journal.pin_max_age"));
-        assert!(known.iter().any(|key| key == "journal.volume"));
-        assert!(!known.iter().any(|key| key.starts_with("journal.volume.")));
+        assert!(known.iter().any(|key| key == "nurt-trash.pin_max_age"));
+        assert!(known.iter().any(|key| key == "nurt-trash.volume"));
+        assert!(!known.iter().any(|key| key.starts_with("nurt-trash.volume.")));
     }
 }
 

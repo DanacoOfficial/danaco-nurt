@@ -119,7 +119,7 @@
           "default": []
         },
         "trusted_projects": {
-          "description": "Key `scope.trusted_projects`, variable `NURT_TRUSTED_PROJECTS`:\nprojects whose `.nurt.toml` may change `journal.*`. Set only in the\nsystem or user file, the `NURT_CONFIG` file or the variable; never in a\nproject file or at run time. Default empty.",
+          "description": "Key `scope.trusted_projects`, variable `NURT_TRUSTED_PROJECTS`:\nprojects whose `.nurt.toml` may change `nurt-trash.*` and `nurt-log.*`. Set only in the\nsystem or user file, the `NURT_CONFIG` file or the variable; never in a\nproject file or at run time. Default empty.",
           "type": "array",
           "items": {
             "type": "string"
@@ -166,102 +166,79 @@
         }
       ]
     },
-    "JournalConfig": {
-      "description": "Section `[journal]`.",
+    "NurtTrashConfig": {
+      "description": "Section `[nurt-trash]`: keeping the previous content of changed files in\nthe trash (`nurt.trash`), so that `undo` can restore it.",
       "type": "object",
       "properties": {
         "enabled": {
-          "description": "Key `journal.enabled`, variable `NURT_JOURNAL`: record changes in the\njournal. Default `true`.",
+          "description": "Key `nurt-trash.enabled`, variable `NURT_TRASH`: keep the previous\ncontent of changes in the trash. Default `true`.",
           "type": "boolean",
           "default": true
         },
-        "max_ops": {
-          "description": "Key `journal.max_ops`, variable `NURT_JOURNAL_MAX_OPS`: number of\nrecent changing operations that can be undone (`1..100000` or\n`unlimited`). Default `30`.",
-          "$ref": "#/$defs/StepLimit",
-          "default": 30
-        },
         "max_age": {
-          "description": "Key `journal.max_age`, variable `NURT_JOURNAL_MAX_AGE`: how long the\njournal keeps previous content (`10s..365d` or `unlimited`). Default\n`30m`.",
+          "description": "Key `nurt-trash.max_age`, variable `NURT_TRASH_MAX_AGE`: how long the\ntrash keeps previous content (`10s..365d` or `unlimited`). Default\n`30m`.",
           "$ref": "#/$defs/AgeLimit",
           "default": "30m"
         },
         "max_size": {
-          "description": "Key `journal.max_size`, variable `NURT_JOURNAL_MAX_SIZE`: size budget\nper volume (size, percentage of capacity, percentage of free space or\n`unlimited`). Default `unlimited`; the space reserve always applies.",
+          "description": "Key `nurt-trash.max_size`, variable `NURT_TRASH_MAX_SIZE`: size budget\nper volume (size, percentage of capacity, percentage of free space or\n`unlimited`). Default `unlimited`; the space reserve always applies.",
           "$ref": "#/$defs/SizeLimit",
           "default": "unlimited"
         },
         "max_size_min": {
-          "description": "Key `journal.max_size_min`: lower clamp of percentage budgets. Default\n`2gib`.",
+          "description": "Key `nurt-trash.max_size_min`: lower clamp of percentage budgets.\nDefault `2gib`.",
           "$ref": "#/$defs/SizeSetting",
           "default": "2gib"
         },
         "max_size_max": {
-          "description": "Key `journal.max_size_max`: upper clamp of percentage budgets. Default\n`50gib`.",
+          "description": "Key `nurt-trash.max_size_max`: upper clamp of percentage budgets.\nDefault `50gib`.",
           "$ref": "#/$defs/SizeSetting",
           "default": "50gib"
         },
         "max_size_total": {
-          "description": "Key `journal.max_size_total`: budget summed over all volumes. Default\n`unlimited`.",
+          "description": "Key `nurt-trash.max_size_total`: budget summed over all volumes.\nDefault `unlimited`.",
           "$ref": "#/$defs/ByteLimit",
           "default": "unlimited"
         },
         "max_op_size": {
-          "description": "Key `journal.max_op_size`, variable `NURT_JOURNAL_MAX_OP_SIZE`: limit\nof a single operation. Default `unlimited`.",
+          "description": "Key `nurt-trash.max_op_size`, variable `NURT_TRASH_MAX_OP_SIZE`: limit\nof a single operation. Default `unlimited`.",
           "$ref": "#/$defs/ByteLimit",
           "default": "unlimited"
         },
         "oversize": {
-          "description": "Key `journal.oversize`, variable `NURT_JOURNAL_OVERSIZE`: operation\nlarger than the budget (`skip` or `keep`). Default `skip`.",
+          "description": "Key `nurt-trash.oversize`, variable `NURT_TRASH_OVERSIZE`: operation\nlarger than the budget (`skip` or `keep`). Default `skip`.",
           "$ref": "#/$defs/Oversize",
           "default": "skip"
         },
         "age_clock": {
-          "description": "Key `journal.age_clock`: clock of entry age (`wall` or `active`).\nDefault `wall`.",
+          "description": "Key `nurt-trash.age_clock`: clock of entry age (`wall` or `active`).\nDefault `wall`.",
           "$ref": "#/$defs/AgeClock",
           "default": "wall"
         },
         "floor": {
-          "description": "Keys `journal.floor.*`: protection floors.",
-          "$ref": "#/$defs/JournalFloor",
+          "description": "Keys `nurt-trash.floor.*`: protection floor of the age limit.",
+          "$ref": "#/$defs/NurtTrashFloor",
           "default": {
-            "max_ops": null,
             "max_age": null
           }
         },
         "pin_max_age": {
-          "description": "Key `journal.pin_max_age`: default duration of `trash.pin`. Default\n`24h`.",
+          "description": "Key `nurt-trash.pin_max_age`: default duration of `trash.pin`. Default\n`24h`.",
           "$ref": "#/$defs/DurationSetting",
           "default": "1d"
         },
-        "session_idle": {
-          "description": "Key `journal.session_idle`: time without an operation of a session after\nwhich the session counts as ended. The entries of a session that has not\nended are kept whatever their number and age (`max_ops`, `max_age`);\nthe entries of an ended session expire by the limits. The size budget and\nthe need for free space apply to every entry. Default `4h`.",
-          "$ref": "#/$defs/DurationSetting",
-          "default": "4h"
-        },
         "overwrite": {
-          "description": "Key `journal.overwrite`, variable `NURT_JOURNAL_OVERWRITE`: keeping\noverwritten files (`exchange` or `clone_or_copy`). Default `exchange`.",
+          "description": "Key `nurt-trash.overwrite`, variable `NURT_TRASH_OVERWRITE`: keeping\noverwritten files (`exchange` or `clone_or_copy`). Default `exchange`.",
           "$ref": "#/$defs/OverwriteStrategy",
           "default": "exchange"
         },
-        "count_undo_as_op": {
-          "description": "Key `journal.count_undo_as_op`: an undo counts as a step. Default\n`true`.",
-          "type": "boolean",
-          "default": true
-        },
-        "history_keep": {
-          "description": "Key `journal.history_keep`: number of expired entries whose metrics are\nkept for `history`. Default `1000`.",
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0,
-          "default": 1000
-        },
         "dir_name": {
-          "description": "Key `journal.dir_name`: name of the directory that holds the command\nlog (`nurt.log`) and the trash (`nurt.trash`) on a volume without the\nsystem directories that `nurt setup` prepares. Default `.nurt`.",
+          "description": "Key `nurt-trash.dir_name`: name of the directory that holds the command\nlog (`nurt.log`) and the trash (`nurt.trash`) on a volume without the\nsystem directories that `nurt setup` prepares. Default `.nurt`.",
           "type": "string",
           "default": ".nurt"
         },
         "volumes": {
-          "description": "Keys `journal.volumes.*`: journal on network and removable volumes.",
+          "description": "Keys `nurt-trash.volumes.*`: trash on network and removable volumes.",
           "$ref": "#/$defs/VolumeClasses",
           "default": {
             "network": false,
@@ -269,7 +246,7 @@
           }
         },
         "volume": {
-          "description": "Keys `journal.volume.\"<mount point>\".*`: settings of one volume.\nDefault empty.",
+          "description": "Keys `nurt-trash.volume.\"<mount point>\".*`: settings of one volume.\nDefault empty.",
           "type": "object",
           "additionalProperties": {
             "$ref": "#/$defs/VolumeOverride"
@@ -277,19 +254,6 @@
           "default": {}
         }
       }
-    },
-    "StepLimit": {
-      "description": "Number of steps 1..100000, or \"unlimited\".",
-      "anyOf": [
-        {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 100000
-        },
-        {
-          "const": "unlimited"
-        }
-      ]
     },
     "AgeLimit": {
       "description": "Duration 10s..365d (for example \"30m\"), or \"unlimited\".",
@@ -352,24 +316,12 @@
         }
       ]
     },
-    "JournalFloor": {
-      "description": "Section `[journal.floor]`: lowest limits that other settings cannot go\nbelow. Lower values are raised to the floor and the change is noted in\n`log.status`. Values that come from a project file are raised at least\nto [`PROJECT_FLOOR_MAX_OPS`] and [`PROJECT_FLOOR_MAX_AGE`].",
+    "NurtTrashFloor": {
+      "description": "Section `[nurt-trash.floor]`: lowest age limit that other settings cannot\ngo below. A lower value is raised to the floor and the change is noted in\n`log.status`. A value that comes from a project file is raised at least to\n[`PROJECT_FLOOR_MAX_AGE`].",
       "type": "object",
       "properties": {
-        "max_ops": {
-          "description": "Key `journal.floor.max_ops`: lowest step limit. Default none.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/StepLimit"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
         "max_age": {
-          "description": "Key `journal.floor.max_age`: lowest age limit. Default none.",
+          "description": "Key `nurt-trash.floor.max_age`: lowest age limit. Default none.",
           "anyOf": [
             {
               "$ref": "#/$defs/AgeLimit"
@@ -398,23 +350,23 @@
       ]
     },
     "VolumeClasses": {
-      "description": "Section `[journal.volumes]`.",
+      "description": "Section `[nurt-trash.volumes]`.",
       "type": "object",
       "properties": {
         "network": {
-          "description": "Key `journal.volumes.network`, variable `NURT_JOURNAL_NETWORK`: keep a\njournal on network volumes. Default `false`.",
+          "description": "Key `nurt-trash.volumes.network`, variable `NURT_TRASH_NETWORK`: keep a\njournal on network volumes. Default `false`.",
           "type": "boolean",
           "default": false
         },
         "removable": {
-          "description": "Key `journal.volumes.removable`, variable `NURT_JOURNAL_REMOVABLE`:\nkeep a journal on removable volumes. Default `false`.",
+          "description": "Key `nurt-trash.volumes.removable`, variable `NURT_TRASH_REMOVABLE`:\nkeep a journal on removable volumes. Default `false`.",
           "type": "boolean",
           "default": false
         }
       }
     },
     "VolumeOverride": {
-      "description": "Table `[journal.volume.\"<mount point>\"]`: settings of one volume; absent\nkeys are inherited.",
+      "description": "Table `[nurt-trash.volume.\"<mount point>\"]`: settings of one volume; absent\nkeys are inherited.",
       "type": "object",
       "properties": {
         "enabled": {
@@ -499,6 +451,72 @@
           "minimum": 0
         }
       ]
+    },
+    "StepLimit": {
+      "description": "Number of steps 1..100000, or \"unlimited\".",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        {
+          "const": "unlimited"
+        }
+      ]
+    },
+    "NurtLogConfig": {
+      "description": "Section `[nurt-log]`: steps of the operation log (`nurt.log`) that `undo`\ncan reverse.",
+      "type": "object",
+      "properties": {
+        "max_ops": {
+          "description": "Key `nurt-log.max_ops`, variable `NURT_LOG_MAX_OPS`: number of recent\nchanging operations that can be undone (`1..100000` or `unlimited`).\nDefault `30`.",
+          "$ref": "#/$defs/StepLimit",
+          "default": 30
+        },
+        "floor": {
+          "description": "Keys `nurt-log.floor.*`: protection floor of the step limit.",
+          "$ref": "#/$defs/NurtLogFloor",
+          "default": {
+            "max_ops": null
+          }
+        },
+        "session_idle": {
+          "description": "Key `nurt-log.session_idle`: time without an operation of a session\nafter which the session counts as ended. The entries of a session that\nhas not ended are kept whatever their number and age\n(`nurt-log.max_ops`, `nurt-trash.max_age`); the entries of an ended\nsession expire by the limits. The size budget and the need for free\nspace apply to every entry. Default `4h`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "4h"
+        },
+        "count_undo_as_op": {
+          "description": "Key `nurt-log.count_undo_as_op`: an undo counts as a step. Default\n`true`.",
+          "type": "boolean",
+          "default": true
+        },
+        "history_keep": {
+          "description": "Key `nurt-log.history_keep`: number of expired entries whose metrics\nare kept for `history`. Default `1000`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 1000
+        }
+      }
+    },
+    "NurtLogFloor": {
+      "description": "Section `[nurt-log.floor]`: lowest step limit that other settings cannot\ngo below. A lower value is raised to the floor and the change is noted in\n`log.status`. A value that comes from a project file is raised at least to\n[`PROJECT_FLOOR_MAX_OPS`].",
+      "type": "object",
+      "properties": {
+        "max_ops": {
+          "description": "Key `nurt-log.floor.max_ops`: lowest step limit. Default none.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StepLimit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      }
     },
     "SpaceConfig": {
       "description": "Section `[space]`.",
@@ -1853,12 +1871,11 @@
         "free_dirs": []
       }
     },
-    "journal": {
-      "description": "Journal of changes: retention, floors and volumes.",
-      "$ref": "#/$defs/JournalConfig",
+    "nurt-trash": {
+      "description": "Keeping previous content in the trash: retention, floor and volumes.",
+      "$ref": "#/$defs/NurtTrashConfig",
       "default": {
         "enabled": true,
-        "max_ops": 30,
         "max_age": "30m",
         "max_size": "unlimited",
         "max_size_min": "2gib",
@@ -1868,20 +1885,29 @@
         "oversize": "skip",
         "age_clock": "wall",
         "floor": {
-          "max_ops": null,
           "max_age": null
         },
         "pin_max_age": "1d",
-        "session_idle": "4h",
         "overwrite": "exchange",
-        "count_undo_as_op": true,
-        "history_keep": 1000,
         "dir_name": ".nurt",
         "volumes": {
           "network": false,
           "removable": false
         },
         "volume": {}
+      }
+    },
+    "nurt-log": {
+      "description": "Steps of the operation log: step limit, floor and sessions.",
+      "$ref": "#/$defs/NurtLogConfig",
+      "default": {
+        "max_ops": 30,
+        "floor": {
+          "max_ops": null
+        },
+        "session_idle": "4h",
+        "count_undo_as_op": true,
+        "history_keep": 1000
       }
     },
     "space": {

@@ -178,9 +178,9 @@ fn user_file_overrides_selected_keys() {
         syntax
     });
     assert_eq!(config.output.language, Language::Pl);
-    assert_eq!(config.journal.max_ops, StepLimit::Limited(100));
+    assert_eq!(config.nurt_log.max_ops, StepLimit::Limited(100));
     assert_eq!(
-        config.journal.max_age,
+        config.nurt_trash.max_age,
         AgeLimit::Limited(DurationSetting::from_secs(86_400))
     );
     assert_eq!(config.run.env_defaults["GOFLAGS"], "-mod=mod");
@@ -197,17 +197,17 @@ fn system_file_sets_server_policy() {
     let (config, notes) = load("system-server.toml", false);
     assert!(notes.is_empty(), "{notes:?}");
     assert_eq!(
-        config.journal.max_size,
+        config.nurt_trash.max_size,
         SizeLimit::OfCapacity(Percent::from_percent(10))
     );
-    assert_eq!(config.journal.floor.max_ops, Some(StepLimit::Limited(20)));
+    assert_eq!(config.nurt_log.floor.max_ops, Some(StepLimit::Limited(20)));
     assert_eq!(
-        config.journal.floor.max_age,
+        config.nurt_trash.floor.max_age,
         Some(AgeLimit::Limited(DurationSetting::from_secs(3600)))
     );
     assert_eq!(config.service.mode, ServiceMode::System);
     assert_eq!(config.scope.trusted_projects, ["/srv/app"]);
-    let data = &config.journal.volume["/srv/data"];
+    let data = &config.nurt_trash.volume["/srv/data"];
     assert_eq!(data.max_ops, Some(StepLimit::Limited(100)));
     assert_eq!(data.enabled, Some(true));
 }
@@ -216,7 +216,7 @@ fn system_file_sets_server_policy() {
 fn embedding_file_sets_floors_and_catalogs() {
     let (config, notes) = load("embedding-engine.toml", false);
     assert!(notes.is_empty(), "{notes:?}");
-    assert_eq!(config.journal.floor.max_ops, Some(StepLimit::Limited(10)));
+    assert_eq!(config.nurt_log.floor.max_ops, Some(StepLimit::Limited(10)));
     assert_eq!(config.programs.catalogs.len(), 2);
     assert!(
         matches!(&config.programs.catalogs[0], CatalogSource::Path(path) if path == "/opt/catalogs/tools.json")
@@ -238,20 +238,20 @@ fn trusted_project_file_applies_journal_keys() {
     assert_eq!(config.scope.base.as_deref(), Some("/home/user/project"));
     assert_eq!(config.run.timeout, DurationSetting::from_secs(600));
     assert_eq!(config.report.mass_threshold, 500);
-    assert_eq!(config.journal.max_ops, StepLimit::Limited(50));
+    assert_eq!(config.nurt_log.max_ops, StepLimit::Limited(50));
 }
 
 #[test]
 fn untrusted_project_file_keeps_journal_defaults() {
     let (config, notes) = load("project-trusted.toml", false);
-    assert_eq!(config.journal.max_ops, StepLimit::Limited(30));
+    assert_eq!(config.nurt_log.max_ops, StepLimit::Limited(30));
     assert_eq!(config.run.timeout, DurationSetting::from_secs(600));
     assert!(
         notes
             .iter()
             .all(|(kind, _)| *kind == ConfigNoteKind::TrashConfigIgnored)
     );
-    assert!(notes.iter().any(|(_, key)| key == "journal.max_ops"));
+    assert!(notes.iter().any(|(_, key)| key == "nurt-log.max_ops"));
 }
 
 #[test]

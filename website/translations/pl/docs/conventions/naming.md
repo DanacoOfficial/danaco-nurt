@@ -77,7 +77,7 @@ grupa `git.` dla systemu kontroli wersji).
 | Wartości wyliczenia | małe litery | `asc`, `desc`, `directory`, `overwrite` |
 | Typy rekordów | małe litery | `entry`, `line`, `match`, `job` |
 | Kody błędów | `E_` i następujące po nim słowa pisane wielkimi literami | `E_NOT_FOUND`, `E_ASSERT` |
-| Klucze konfiguracji | `section.key`, małe litery `snake_case` | `journal.max_ops` |
+| Klucze konfiguracji | `section.key`, małe litery `snake_case` | `nurt-log.max_ops` |
 
 Pełne słowa są preferowane wobec skrótów (`directory`, a nie `dir`; `instant`,
 a nie `timestamp`). Skróty są używane wyłącznie wtedy, gdy są terminem

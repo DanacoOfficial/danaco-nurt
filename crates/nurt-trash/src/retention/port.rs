@@ -85,7 +85,7 @@ pub(crate) enum StepKind {
     /// and the undo entry created after a failed verification; one step.
     Operation,
     /// An undo or redo requested by the user; one step unless
-    /// `journal.count_undo_as_op` is false.
+    /// `nurt-log.count_undo_as_op` is false.
     Undo,
     /// Journal maintenance that does not count (`trash.limits` with user
     /// scope).

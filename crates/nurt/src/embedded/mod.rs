@@ -306,7 +306,7 @@ impl fmt::Debug for Embedded {
 ///
 /// let embedded = Embedded::builder()
 ///     .isolated_configuration()
-///     .config(json!({"journal": {"max_ops": 50}}))
+///     .config(json!({"nurt-log": {"max_ops": 50}}))
 ///     .session("review-42")
 ///     .without_state_dir()
 ///     .open()?;

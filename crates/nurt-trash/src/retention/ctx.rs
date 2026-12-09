@@ -71,7 +71,7 @@ const REMOVE_PARALLELISM: usize = 1;
 const MAINTENANCE_OP: OpId = OpId(0);
 
 /// Kinds of the undo and redo entries, which count as steps only with
-/// `journal.count_undo_as_op`.
+/// `nurt-log.count_undo_as_op`.
 const UNDO_KINDS: [&str; 2] = ["undo", "redo"];
 
 /// Journal store context seen through [`RetentionStore`].
@@ -893,6 +893,8 @@ mod tests {
     }
 
     impl Env {
+        /// Creates the test world with the limits `settings` in the user
+        /// configuration layer.
         fn new(settings: Value) -> Self {
             let clock = Arc::new(VirtualClock::default());
             let fs = MemFs::builder()
@@ -908,7 +910,7 @@ mod tests {
                 }
             }
             fs.seed_dir(&state_dir()).unwrap();
-            let values = json!({ "journal": settings });
+            let values = crate::retention::resolve::config_sections(settings);
             Self {
                 fs: Arc::new(fs),
                 clock,

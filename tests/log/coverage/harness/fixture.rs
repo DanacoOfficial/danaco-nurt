@@ -19,7 +19,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use nurt_contracts::config::{ConfigLevel, JournalConfig, SpaceConfig};
+use nurt_contracts::config::{ConfigLevel, NurtLogConfig, NurtTrashConfig, SpaceConfig};
 use nurt_contracts::fs::{AbsPath, Fs, FsWrite};
 use nurt_contracts::journal::{
     Expect, HistoryQuery, JournalState, JournalStore, Mutation, OpId, OpState, OperationRecord,
@@ -64,7 +64,7 @@ impl VolumeSpec {
 pub(crate) struct Setting {
     /// Level of the setting.
     pub(crate) level: ConfigLevel,
-    /// Key, for example `journal.max_ops`.
+    /// Key, for example `nurt-log.max_ops`.
     pub(crate) key: &'static str,
     /// Value as JSON, or as text when it is not valid JSON (`40m`).
     pub(crate) value: String,
@@ -73,9 +73,12 @@ pub(crate) struct Setting {
 /// Options of a fixture.
 #[derive(Debug, Clone)]
 pub(crate) struct FixtureOptions {
-    /// Journal settings of the user level. Values equal to the built-in
-    /// defaults are not written, so the built-in level stays their source.
-    pub(crate) journal: JournalConfig,
+    /// Settings of `[nurt-trash]` at the user level. Values equal to the
+    /// built-in defaults are not written, so the built-in level stays their
+    /// source.
+    pub(crate) nurt_trash: NurtTrashConfig,
+    /// Settings of `[nurt-log]` at the user level, written like `nurt_trash`.
+    pub(crate) nurt_log: NurtLogConfig,
     /// Space settings.
     pub(crate) space: SpaceConfig,
     /// Simulated volumes; the first one is the working volume.
@@ -85,7 +88,7 @@ pub(crate) struct FixtureOptions {
     pub(crate) mounted: Vec<PathBuf>,
     /// The space service runs.
     pub(crate) service_alive: bool,
-    /// Settings of other levels, applied over `journal`.
+    /// Settings of other levels, applied over `nurt_trash` and `nurt_log`.
     pub(crate) settings: Vec<Setting>,
     /// The working volume is an overlay mount and entries seeded before the
     /// first operation lie in its lower layer.
@@ -103,7 +106,8 @@ pub(crate) struct FixtureOptions {
 impl Default for FixtureOptions {
     fn default() -> Self {
         Self {
-            journal: JournalConfig::default(),
+            nurt_trash: NurtTrashConfig::default(),
+            nurt_log: NurtLogConfig::default(),
             space: SpaceConfig::default(),
             volumes: vec![VolumeSpec::STANDARD],
             mounted: Vec::new(),
@@ -374,7 +378,7 @@ impl Fixture {
     /// Snapshot of volume `index` without the journal directory and the
     /// directories of content kept by the cascade of preservation paths.
     pub(crate) fn snapshot_of(&self, index: usize) -> TreeSnapshot {
-        let journal_dir = services::journal_dir_name(&self.options.journal);
+        let journal_dir = services::journal_dir_name(&self.options.nurt_trash);
         TreeSnapshot::take(
             self.fs.as_ref(),
             self.volume(index),

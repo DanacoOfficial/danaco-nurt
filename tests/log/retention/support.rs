@@ -36,16 +36,16 @@ pub(crate) const SECOND: Duration = Duration::from_secs(1);
 
 /// Options of the scenarios: 30 steps, 30 minutes, 20 GiB, oversized
 /// operations skipped, a 500 GB volume and a running space service. Sessions
-/// end at once (`journal.session_idle = 0s`), so that the step and age limits
+/// end at once (`nurt-log.session_idle = 0s`), so that the step and age limits
 /// apply to every entry; the scenarios of the exemption of a session that has
 /// not ended use [`session_options`].
 pub(crate) fn options() -> FixtureOptions {
     let mut options = FixtureOptions::default();
-    options.journal.session_idle = DurationSetting::from_secs(0);
-    options.journal.max_ops = StepLimit::Limited(STEPS);
-    options.journal.max_age = "30m".parse::<AgeLimit>().expect("age limit is valid");
-    options.journal.max_size = "20gib".parse::<SizeLimit>().expect("size limit is valid");
-    options.journal.oversize = Oversize::Skip;
+    options.nurt_log.session_idle = DurationSetting::from_secs(0);
+    options.nurt_log.max_ops = StepLimit::Limited(STEPS);
+    options.nurt_trash.max_age = "30m".parse::<AgeLimit>().expect("age limit is valid");
+    options.nurt_trash.max_size = "20gib".parse::<SizeLimit>().expect("size limit is valid");
+    options.nurt_trash.oversize = Oversize::Skip;
     options
 }
 
@@ -53,7 +53,7 @@ pub(crate) fn options() -> FixtureOptions {
 /// operation.
 pub(crate) fn session_options(idle: Duration) -> FixtureOptions {
     let mut options = options();
-    options.journal.session_idle = DurationSetting::from_secs(idle.as_secs());
+    options.nurt_log.session_idle = DurationSetting::from_secs(idle.as_secs());
     options
 }
 
@@ -61,13 +61,13 @@ pub(crate) fn session_options(idle: Duration) -> FixtureOptions {
 pub(crate) fn unlimited(steps: bool, age: bool, size: bool) -> FixtureOptions {
     let mut options = options();
     if steps {
-        options.journal.max_ops = StepLimit::Unlimited;
+        options.nurt_log.max_ops = StepLimit::Unlimited;
     }
     if age {
-        options.journal.max_age = AgeLimit::Unlimited;
+        options.nurt_trash.max_age = AgeLimit::Unlimited;
     }
     if size {
-        options.journal.max_size = SizeLimit::Unlimited;
+        options.nurt_trash.max_size = SizeLimit::Unlimited;
     }
     options
 }

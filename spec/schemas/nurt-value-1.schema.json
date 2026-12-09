@@ -8612,7 +8612,7 @@
               "type": "null"
             }
           ],
-          "description": "Earliest time at which the age limit (`journal.max_age`) expires\nthe operation, so that `undo` stops working; absent for an\noperation that is not available, for a pinned one and when the age\nis unlimited. The step limit, the size budget and the need for\nspace can expire it earlier, and the entries of a session that has\nnot ended expire later."
+          "description": "Earliest time at which the age limit (`nurt-trash.max_age`) expires\nthe operation, so that `undo` stops working; absent for an\noperation that is not available, for a pinned one and when the age\nis unlimited. The step limit, the size budget and the need for\nspace can expire it earlier, and the entries of a session that has\nnot ended expire later."
         },
         "expired_by": {
           "type": [

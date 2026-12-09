@@ -70,9 +70,10 @@ fn language_and_scope_defaults() {
 
 #[test]
 fn journal_limit_defaults() {
-    let journal = Config::default().journal;
+    let config = Config::default();
+    let journal = &config.nurt_trash;
     assert!(journal.enabled);
-    assert_eq!(journal.max_ops, StepLimit::Limited(30));
+    assert_eq!(config.nurt_log.max_ops, StepLimit::Limited(30));
     assert_eq!(
         journal.max_age,
         AgeLimit::Limited(DurationSetting::from_secs(30 * 60))
@@ -88,13 +89,14 @@ fn journal_limit_defaults() {
 
 #[test]
 fn journal_storage_defaults() {
-    let journal = Config::default().journal;
-    assert_eq!(journal.floor.max_ops, None);
+    let config = Config::default();
+    let journal = &config.nurt_trash;
+    assert_eq!(config.nurt_log.floor.max_ops, None);
     assert_eq!(journal.floor.max_age, None);
     assert_eq!(journal.pin_max_age, DurationSetting::from_secs(24 * 3600));
-    assert_eq!(journal.session_idle, DurationSetting::from_secs(4 * 3600));
+    assert_eq!(config.nurt_log.session_idle, DurationSetting::from_secs(4 * 3600));
     assert_eq!(journal.overwrite, OverwriteStrategy::Exchange);
-    assert_eq!(journal.history_keep, 1000);
+    assert_eq!(config.nurt_log.history_keep, 1000);
     assert_eq!(journal.dir_name, ".nurt");
     assert!(!journal.volumes.network);
     assert!(!journal.volumes.removable);
@@ -214,7 +216,7 @@ fn reference_file_lists_every_key_with_its_default() {
         .unwrap()
         .into_iter()
         .filter(|key| !unset.contains(key))
-        .filter(|key| key != "journal.volume")
+        .filter(|key| key != "nurt-trash.volume")
         .filter(|key| {
             if OPEN_TABLES.contains(&key.as_str()) {
                 !resolved
@@ -317,9 +319,9 @@ fn published_schema_constant_is_the_approved_file() {
 
 #[test]
 fn volume_settings_and_signing_source_are_read() {
-    let text = "[journal.volume.\"/mnt/data\"]\nmax_size = \"10%\"\n\n[git.signing]\nopenpgp_source = \"key_file\"\n";
+    let text = "[nurt-trash.volume.\"/mnt/data\"]\nmax_size = \"10%\"\n\n[git.signing]\nopenpgp_source = \"key_file\"\n";
     let config: Config = toml::from_str(text).unwrap();
-    let volume = &config.journal.volume["/mnt/data"];
+    let volume = &config.nurt_trash.volume["/mnt/data"];
     assert_eq!(volume.max_size, Some("10%".parse().unwrap()));
     assert_eq!(
         config.git.signing.openpgp_source,

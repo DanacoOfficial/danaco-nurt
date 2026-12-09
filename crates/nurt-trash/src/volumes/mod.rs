@@ -29,7 +29,7 @@ pub(crate) mod testfs;
 
 use std::sync::Arc;
 
-use nurt_contracts::config::JournalConfig;
+use nurt_contracts::config::NurtTrashConfig;
 use nurt_contracts::fs::{
     AbsPath, FileKind, Follow, FsErrorKind, FsResult, FsWrite, ScopePurpose, TxScope, VolumeInfo,
 };
@@ -95,7 +95,7 @@ pub enum JournalPlace {
 /// without preservation.
 pub fn resolve(
     fs: &dyn FsWrite,
-    config: &JournalConfig,
+    config: &NurtTrashConfig,
     registry: &Registry,
     target: &AbsPath,
 ) -> FsResult<Resolved> {
@@ -109,7 +109,7 @@ pub fn resolve(
 /// then along the paths of `within` from the top.
 fn place(
     fs: &dyn FsWrite,
-    config: &JournalConfig,
+    config: &NurtTrashConfig,
     registry: &Registry,
     volume: &VolumeInfo,
     within: &[AbsPath],
@@ -179,7 +179,7 @@ fn current(
 /// at the highest writable directory of the volume.
 fn select_trash(
     fs: &dyn FsWrite,
-    config: &JournalConfig,
+    config: &NurtTrashConfig,
     volume: &VolumeInfo,
     within: &[AbsPath],
 ) -> FsResult<Option<AbsPath>> {
@@ -262,7 +262,7 @@ fn record(volume: &VolumeInfo, dir: &AbsPath, previous: Vec<AbsPath>) -> VolumeR
 /// (for example the home directory of the account) that lie on the volume.
 pub struct JournalDirectories {
     fs: Arc<dyn FsWrite>,
-    config: JournalConfig,
+    config: NurtTrashConfig,
     registry: Registry,
     anchor_paths: Vec<AbsPath>,
     availability: Option<Arc<dyn VolumeAvailability>>,
@@ -287,13 +287,13 @@ impl<F: Fn(&AbsPath) -> bool + Send + Sync> VolumeAvailability for F {
 }
 
 impl JournalDirectories {
-    /// Journal directories over `fs` with the `[journal]` configuration, the
+    /// Journal directories over `fs` with the `[nurt-trash]` configuration, the
     /// registry of the account and the paths searched for an anchor when the
     /// mount point of a volume is not writable.
     #[must_use]
     pub fn new(
         fs: Arc<dyn FsWrite>,
-        config: JournalConfig,
+        config: NurtTrashConfig,
         registry: Registry,
         anchor_paths: Vec<AbsPath>,
     ) -> Self {
@@ -430,7 +430,7 @@ impl VolumeJournals for JournalDirectories {
 mod tests {
     use std::sync::Arc;
 
-    use nurt_contracts::config::{JournalConfig, VolumeOverride};
+    use nurt_contracts::config::{NurtTrashConfig, VolumeOverride};
     use nurt_contracts::fs::{FsErrorKind, FsWrite, RenameMode, SpaceInfo, VolumeKind};
     use nurt_contracts::journal::InactiveReason;
 
@@ -502,10 +502,11 @@ mod tests {
         );
     }
 
+    /// Checks that volume resolution creates and records journal directory once.
     #[test]
     fn creates_and_records_journal_directory_once() {
         let (fs, registry) = setup();
-        let config = JournalConfig::default();
+        let config = NurtTrashConfig::default();
         let target = abs("/home/user/project/notes.txt");
         let first = resolve(&fs, &config, &registry, &target).unwrap();
         let dir = format!("/home/user/{}", expected_name());
@@ -530,12 +531,13 @@ mod tests {
         assert_eq!(fs.calls().len(), calls);
     }
 
+    /// Checks that volume resolution reports ineligible volume without writing.
     #[test]
     fn reports_ineligible_volume_without_writing() {
         let (fs, registry) = setup();
         let resolved = resolve(
             &fs,
-            &JournalConfig::default(),
+            &NurtTrashConfig::default(),
             &registry,
             &abs("/tmp/build/out.o"),
         )
@@ -548,10 +550,11 @@ mod tests {
         assert!(fs.calls().is_empty());
     }
 
+    /// Checks that volume resolution enables memory volume by per volume setting.
     #[test]
     fn enables_memory_volume_by_per_volume_setting() {
         let (fs, registry) = setup();
-        let mut config = JournalConfig::default();
+        let mut config = NurtTrashConfig::default();
         let mut settings = VolumeOverride::default();
         settings.enabled = Some(true);
         config
@@ -564,6 +567,7 @@ mod tests {
         );
     }
 
+    /// Checks that volume resolution reports no anchor when volume is not writable.
     #[test]
     fn reports_no_anchor_when_volume_is_not_writable() {
         let (fs, registry) = setup();
@@ -571,7 +575,7 @@ mod tests {
         fs.deny_write("/home/user/project");
         let resolved = resolve(
             &fs,
-            &JournalConfig::default(),
+            &NurtTrashConfig::default(),
             &registry,
             &abs("/home/user/project/notes.txt"),
         )
@@ -582,10 +586,11 @@ mod tests {
         );
     }
 
+    /// Checks that volume resolution recreates journal directory that disappeared.
     #[test]
     fn recreates_journal_directory_that_disappeared() {
         let (fs, registry) = setup();
-        let config = JournalConfig::default();
+        let config = NurtTrashConfig::default();
         let target = abs("/mnt/data/file");
         let first = resolve(&fs, &config, &registry, &target).unwrap();
         let dir = journal_dir(&first);
@@ -603,10 +608,11 @@ mod tests {
         assert!(fs.exists(&format!("{dir}/CACHEDIR.TAG")));
     }
 
+    /// Checks that volume resolution detects another volume mounted at the same place.
     #[test]
     fn detects_another_volume_mounted_at_the_same_place() {
         let (fs, registry) = setup();
-        let config = JournalConfig::default();
+        let config = NurtTrashConfig::default();
         let target = abs("/mnt/data/file");
         resolve(&fs, &config, &registry, &target).unwrap();
 
@@ -634,10 +640,11 @@ mod tests {
         assert_eq!(registry.load(&replaced).unwrap()[0].id.dev, 5);
     }
 
+    /// Checks that volume resolution follows volume mounted at another place.
     #[test]
     fn follows_volume_mounted_at_another_place() {
         let (fs, registry) = setup();
-        let config = JournalConfig::default();
+        let config = NurtTrashConfig::default();
         resolve(&fs, &config, &registry, &abs("/mnt/data/file")).unwrap();
 
         let moved = TestFs::new();
@@ -666,10 +673,11 @@ mod tests {
         assert_eq!(registry.load(&moved).unwrap().len(), 2);
     }
 
+    /// Checks that volume resolution passes on file system failures.
     #[test]
     fn passes_on_file_system_failures() {
         let (fs, registry) = setup();
-        let config = JournalConfig::default();
+        let config = NurtTrashConfig::default();
         let failures = [
             ("volume", "/mnt/data", FsErrorKind::Io),
             ("open_read", "/home/user/.local", FsErrorKind::Io),
@@ -683,6 +691,7 @@ mod tests {
         }
     }
 
+    /// Checks that the journal of an overlay lives in the upper layer and that directories of the lower layer need a copy.
     #[test]
     fn overlay_journal_lives_in_upper_layer_and_lower_directories_need_copy() {
         let fs = TestFs::new();
@@ -698,7 +707,7 @@ mod tests {
         let registry = Registry::new(abs("/home/user/.local/state/nurt"));
         let resolved = resolve(
             &fs,
-            &JournalConfig::default(),
+            &NurtTrashConfig::default(),
             &registry,
             &abs("/usr/share/doc/tool"),
         )
@@ -736,13 +745,14 @@ mod tests {
         );
     }
 
+    /// Checks that volume resolution locates journals for the journal store.
     #[test]
     fn locates_journals_for_the_journal_store() {
         let (fs, registry) = setup();
         let fs = Arc::new(fs);
         let journals = JournalDirectories::new(
             fs.clone(),
-            JournalConfig::default(),
+            NurtTrashConfig::default(),
             registry,
             vec![abs("/home/user"), abs("/mnt/data/other")],
         );
@@ -780,13 +790,14 @@ mod tests {
         assert!(journals.active().is_empty());
     }
 
+    /// Checks that a volume without a trash has every other trash as a fallback.
     #[test]
     fn a_volume_without_a_trash_has_every_other_trash_as_a_fallback() {
         let (fs, registry) = setup();
         let fs = Arc::new(fs);
         let journals = JournalDirectories::new(
             fs.clone(),
-            JournalConfig::default(),
+            NurtTrashConfig::default(),
             registry,
             vec![abs("/home/user"), abs("/mnt/data/other")],
         );
@@ -820,6 +831,7 @@ mod tests {
         );
     }
 
+    /// Checks that a volume without a configured anchor gets its journal near the target.
     #[test]
     fn a_volume_without_a_configured_anchor_gets_its_journal_near_the_target() {
         let (fs, registry) = setup();
@@ -830,7 +842,7 @@ mod tests {
         let fs = Arc::new(fs);
         let journals = JournalDirectories::new(
             fs.clone(),
-            JournalConfig::default(),
+            NurtTrashConfig::default(),
             registry,
             vec![abs("/home/user")],
         );
@@ -847,6 +859,7 @@ mod tests {
         assert_eq!(journals.locate(&root), JournalLocation::Active(dir));
     }
 
+    /// Checks that skipped volumes are left out of the listing and get no journal.
     #[test]
     fn skipped_volumes_are_left_out_of_the_listing_and_get_no_journal() {
         let (fs, registry) = setup();
@@ -854,7 +867,7 @@ mod tests {
         let anchors = vec![abs("/home/user"), abs("/mnt/data/other")];
         let plain = JournalDirectories::new(
             fs.clone(),
-            JournalConfig::default(),
+            NurtTrashConfig::default(),
             registry.clone(),
             anchors.clone(),
         );
@@ -865,7 +878,7 @@ mod tests {
         let silent = abs("/mnt/data");
         let gated = JournalDirectories::new(
             fs.clone(),
-            JournalConfig::default(),
+            NurtTrashConfig::default(),
             registry.clone(),
             anchors,
         )

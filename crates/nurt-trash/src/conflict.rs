@@ -728,9 +728,9 @@ pub(crate) fn expired_error(entries: &[(OpId, Option<ExpiryReason>)]) -> Error {
 /// Plain statement of why the trash released an entry.
 pub(crate) fn expiry_cause(reason: ExpiryReason) -> &'static str {
     match reason {
-        ExpiryReason::Ops => "it fell out of the step limit of the trash (journal.max_ops)",
-        ExpiryReason::Time => "its time in the trash ran out (journal.max_age)",
-        ExpiryReason::Size => "it was released for the size budget of the trash (journal.max_size)",
+        ExpiryReason::Ops => "it fell out of the step limit of the trash (nurt-log.max_ops)",
+        ExpiryReason::Time => "its time in the trash ran out (nurt-trash.max_age)",
+        ExpiryReason::Size => "it was released for the size budget of the trash (nurt-trash.max_size)",
         ExpiryReason::Space => "it was released to give free space on the volume to other programs",
         ExpiryReason::Purge => "it was released by trash.purge",
         _ => "it expired",

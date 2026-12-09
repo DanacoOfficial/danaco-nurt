@@ -120,7 +120,7 @@ second_volume_after = { entries = [
 "#;
 
 /// Configuration of `exec/absent`; the runner replaces the placeholder.
-const MOUNT_CONFIG: &str = "[journal.volume.\"${work_mount}\"]\nmax_size = \"1mib\"\n";
+const MOUNT_CONFIG: &str = "[nurt-trash.volume.\"${work_mount}\"]\nmax_size = \"1mib\"\n";
 
 fn suite() -> tempfile::TempDir {
     let root = tempfile::tempdir().unwrap();

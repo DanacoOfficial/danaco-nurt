@@ -26,7 +26,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::Duration;
 
-use nurt_contracts::config::{ConfigLayer, ConfigLevel, JournalConfig};
+use nurt_contracts::config::{ConfigLayer, ConfigLevel, NurtTrashConfig};
 use nurt_contracts::env::Clock;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
@@ -104,7 +104,7 @@ pub(crate) fn bind(
     let raw = volumes.fs();
     let mut anchored = volumes.roots().to_vec();
     anchored.push(volumes.state_dir().clone());
-    let holders = journal_dirs(raw.as_ref(), &anchored, &options.journal);
+    let holders = journal_dirs(raw.as_ref(), &anchored, &options.nurt_trash);
     let trash: Vec<AbsPath> = holders
         .iter()
         .map(|holder| {
@@ -127,7 +127,7 @@ pub(crate) fn bind(
     for root in volumes.roots() {
         let volume = raw.volume(root).expect("volume of a fixture root is known");
         if matches!(
-            evaluate_eligibility(&volume, &options.journal),
+            evaluate_eligibility(&volume, &options.nurt_trash),
             Eligibility::Inactive(_)
         ) {
             audit.add_unjournaled_root(root.clone());
@@ -138,7 +138,7 @@ pub(crate) fn bind(
     let catalog = Arc::new(JournalCatalog::default());
     let link = Arc::new(FixtureLink {
         fs: raw.clone(),
-        journal: options.journal.clone(),
+        journal: options.nurt_trash.clone(),
         volumes: volumes.roots().to_vec(),
         alive: options.service_alive,
         service: OnceLock::new(),
@@ -162,7 +162,7 @@ pub(crate) fn bind(
     .expect("retention settings of the fixture are valid");
     let journals = JournalDirectories::new(
         fs.clone(),
-        options.journal.clone(),
+        options.nurt_trash.clone(),
         Registry::new(volumes.state_dir().clone()),
         Vec::new(),
     );
@@ -178,7 +178,7 @@ pub(crate) fn bind(
         Arc::new(limits),
         volumes.state_dir().clone(),
     )
-    .overwrite(options.journal.overwrite)
+    .overwrite(options.nurt_trash.overwrite)
     .user_config(user_config)
     .space_reporter(admission)
     .provider(values);
@@ -192,7 +192,7 @@ pub(crate) fn bind(
 
 /// Name of the journal directory on the host system: the configured name,
 /// with the suffix `.noindex` that the journal adds on macOS.
-pub(crate) fn journal_dir_name(config: &JournalConfig) -> String {
+pub(crate) fn journal_dir_name(config: &NurtTrashConfig) -> String {
     if cfg!(target_os = "macos") && !config.dir_name.ends_with(".noindex") {
         format!("{}.noindex", config.dir_name)
     } else {
@@ -203,7 +203,7 @@ pub(crate) fn journal_dir_name(config: &JournalConfig) -> String {
 /// Directory of the configured name at the mount point of every volume, where
 /// the journal keeps the command log and the trash (`nurt.log`,
 /// `nurt.trash`) when no system directory exists.
-fn journal_dirs(fs: &dyn Fs, roots: &[AbsPath], config: &JournalConfig) -> Vec<AbsPath> {
+fn journal_dirs(fs: &dyn Fs, roots: &[AbsPath], config: &NurtTrashConfig) -> Vec<AbsPath> {
     let name = journal_dir_name(config);
     roots
         .iter()
@@ -239,9 +239,14 @@ impl StateOracle for EntryStates {
 /// at the user level, then every setting at its level.
 fn layers(options: &FixtureOptions) -> Vec<ConfigLayer> {
     let mut maps: Vec<Map<String, Value>> = ConfigLevel::ALL.iter().map(|_| Map::new()).collect();
-    let user = changed_journal_settings(&options.journal);
-    if !user.is_empty() {
-        maps[level_index(ConfigLevel::User)].insert("journal".to_owned(), Value::Object(user));
+    let user = &mut maps[level_index(ConfigLevel::User)];
+    for (section, values) in [
+        ("nurt-trash", changed_settings(&options.nurt_trash)),
+        ("nurt-log", changed_settings(&options.nurt_log)),
+    ] {
+        if !values.is_empty() {
+            user.insert(section.to_owned(), Value::Object(values));
+        }
     }
     for setting in &options.settings {
         insert_key(
@@ -265,12 +270,11 @@ fn level_index(level: ConfigLevel) -> usize {
         .expect("every level is listed")
 }
 
-/// Journal settings that differ from the built-in defaults, so that the
+/// Settings of a section that differ from the built-in defaults, so that the
 /// built-in level stays the source of the others.
-fn changed_journal_settings(journal: &JournalConfig) -> Map<String, Value> {
-    let actual = serde_json::to_value(journal).expect("journal settings serialize");
-    let builtin =
-        serde_json::to_value(JournalConfig::default()).expect("journal settings serialize");
+fn changed_settings<T: serde::Serialize + Default>(values: &T) -> Map<String, Value> {
+    let actual = serde_json::to_value(values).expect("section settings serialize");
+    let builtin = serde_json::to_value(T::default()).expect("section settings serialize");
     let (Value::Object(actual), Value::Object(builtin)) = (actual, builtin) else {
         panic!("journal settings serialize as a table");
     };
@@ -286,7 +290,7 @@ fn setting_value(text: &str) -> Value {
     serde_json::from_str(text).unwrap_or_else(|_| Value::String(text.to_owned()))
 }
 
-/// Inserts `value` under a dotted key such as `journal.floor.max_ops`.
+/// Inserts `value` under a dotted key such as `nurt-log.floor.max_ops`.
 fn insert_key(map: &mut Map<String, Value>, key: &str, value: Value) {
     match key.split_once('.') {
         None => {
@@ -366,7 +370,7 @@ impl EntryCatalog for JournalCatalog {
 /// from the options, and a reclaim pass at every wake while it runs.
 struct FixtureLink {
     fs: Arc<dyn FsWrite>,
-    journal: JournalConfig,
+    journal: NurtTrashConfig,
     volumes: Vec<AbsPath>,
     alive: bool,
     service: OnceLock<Weak<SpaceAdmission>>,

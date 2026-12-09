@@ -31,7 +31,7 @@ undoable after newer operations, time and other entries would have expired
 it. Pinning never protects an entry from reclaim when the volume needs space
 for the user: free space for the user always has priority.
 
-Without `until` the pin lasts `journal.pin_max_age` (24 hours by default).
+Without `until` the pin lasts `nurt-trash.pin_max_age` (24 hours by default).
 Pinning a pinned entry again replaces its pin. `release: true` removes the
 pins; released entries that are over a limit at that moment expire at once
 and are listed in `expired`.

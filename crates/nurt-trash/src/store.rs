@@ -294,7 +294,7 @@ pub trait EntryCatalog: Send + Sync {
 /// Settings of the journal store that are not retention limits.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Settings {
-    /// Strategy of keeping overwritten files (`journal.overwrite`).
+    /// Strategy of keeping overwritten files (`nurt-trash.overwrite`).
     pub(crate) overwrite: OverwriteStrategy,
     /// Longest wait for a lock.
     pub(crate) lock_timeout: Duration,

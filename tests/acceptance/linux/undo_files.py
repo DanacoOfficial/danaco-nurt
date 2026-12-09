@@ -188,7 +188,7 @@ class Session:
         config = os.path.join(home, "nurt.toml")
         with open(config, "w", encoding="utf-8") as handle:
             for mount in volumes:
-                handle.write('[journal.volume."%s"]\nenabled = true\n\n' % mount)
+                handle.write('[nurt-trash.volume."%s"]\nenabled = true\n\n' % mount)
         self.env = dict(
             os.environ,
             HOME=home,

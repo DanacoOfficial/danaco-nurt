@@ -35,16 +35,16 @@ An entry expires when any of three limits is exceeded:
 
 | Limit | Key | Meaning |
 |---|---|---|
-| `steps` | `journal.max_ops` | entry `n` expires when the number of later changing operations reaches the limit; a bulk operation, an undo and a redo count as one operation each |
-| `age` | `journal.max_age` | entry expires when its age reaches the limit; the age is measured by `journal.age_clock` |
-| `size` | `journal.max_size` | when the bytes held on a volume exceed the budget, the oldest entries expire until the bytes held fit |
+| `steps` | `nurt-log.max_ops` | entry `n` expires when the number of later changing operations reaches the limit; a bulk operation, an undo and a redo count as one operation each |
+| `age` | `nurt-trash.max_age` | entry expires when its age reaches the limit; the age is measured by `nurt-trash.age_clock` |
+| `size` | `nurt-trash.max_size` | when the bytes held on a volume exceed the budget, the oldest entries expire until the bytes held fit |
 
 `unlimited` switches a limit off. Free space for the user is protected in
 every case: the trash never keeps data below the space reserve of a volume.
 
 The step limit and the age limit do not expire the entries of a session that
 has not ended: a session has ended when it made no operation for
-`journal.session_idle` (4 hours by default), and until then all its entries
+`nurt-log.session_idle` (4 hours by default), and until then all its entries
 stay undoable whatever their number and age, also after `steps` or `age` is
 lowered. The size budget and the need for free space apply to every entry, so
 a lack of space still releases content, never refuses an operation, and is
@@ -54,11 +54,11 @@ belong to no session and expire by the limits.
 Each limit is resolved on its own from seven levels, in increasing
 precedence: built-in defaults, the system file, the user file, the project
 file `.nurt.toml` (only for a trusted project), the file named by
-`NURT_CONFIG`, the `NURT_JOURNAL_*` environment variables and run-time
-settings made by this command. `journal.volume."<mount>".*` takes precedence
+`NURT_CONFIG`, the `NURT_TRASH_*` and `NURT_LOG_MAX_OPS` environment variables and run-time
+settings made by this command. `nurt-trash.volume."<mount>".*` takes precedence
 over the general key of the same level.
 
-A protection floor, `journal.floor.max_ops` and `journal.floor.max_age`, is
+A protection floor, `nurt-log.floor.max_ops` and `nurt-trash.floor.max_age`, is
 set by an administrator in the system file or by an embedding application.
 A lower value from any level, including this command, is raised to the floor
 and reported with `raised_to_floor`. Values from a project file are raised to
@@ -72,8 +72,8 @@ nothing.
 
 `scope: session` keeps the limits until the session of the request ends, or
 until `session.ttl` passes without calls of the session. `scope: user` writes
-the `[journal]` section of the user configuration file, or the
-`[journal.volume."<mount>"]` table with `volume`, keeping its comments and
+the sections `[nurt-log]` (step limit) and `[nurt-trash]` (age limit, size budget) of the user configuration file, or the
+`[nurt-trash.volume."<mount>"]` table with `volume`, keeping its comments and
 layout. Missing directories of the file are created. The change is recorded
 as a trash entry of kind `trash.limits` that does not count as a step;
 `undo` of that entry restores the previous content of the file. `scope: user`

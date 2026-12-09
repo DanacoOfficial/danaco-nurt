@@ -432,7 +432,7 @@ pub(crate) fn complete_reclaim(
     let completed = expiry::complete_reap(ctx, op);
     store.remove_reaped(&journal.mount, op)?;
     let expired = completed?;
-    let keep = expiry::resolve_config(&store)?.config.journal.history_keep;
+    let keep = expiry::resolve_config(&store)?.config.nurt_log.history_keep;
     tomb::prune(&store, &journal.mount, keep)?;
     Ok(expired)
 }

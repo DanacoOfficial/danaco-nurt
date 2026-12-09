@@ -42,7 +42,7 @@ use crate::store::{self, JournalCtx};
 /// Version of the pin file format.
 pub(crate) const PIN_FILE_VERSION: u32 = 1;
 
-/// Pin duration used when the request sets none (`journal.pin_max_age`).
+/// Pin duration used when the request sets none (`nurt-trash.pin_max_age`).
 pub(crate) const DEFAULT_PIN_MAX_AGE: Duration = Duration::from_hours(24);
 
 /// Number of the scope of pin file writes, which belong to no entry.
@@ -159,7 +159,7 @@ pub(crate) trait PinBackend: EntrySource {
     /// Replaces the pin file of one volume atomically.
     fn write_pins(&self, volume: &VolumeId, pins: &PinSet) -> Result<()>;
 
-    /// Configured default pin duration (`journal.pin_max_age`).
+    /// Configured default pin duration (`nurt-trash.pin_max_age`).
     fn pin_max_age(&self) -> Duration;
 
     /// Expires every entry over a limit, now that a pin no longer protects
@@ -190,7 +190,7 @@ fn volume_journal(ctx: &JournalCtx, volume: &VolumeId) -> Result<Option<JournalL
 }
 
 /// Pin files in the journal directories of the journal store. The default
-/// pin duration is `journal.pin_max_age`, or [`DEFAULT_PIN_MAX_AGE`] when the
+/// pin duration is `nurt-trash.pin_max_age`, or [`DEFAULT_PIN_MAX_AGE`] when the
 /// configuration is invalid; releasing runs an expiry pass.
 impl PinBackend for JournalCtx {
     fn read_pins(&self, volume: &VolumeId) -> Result<PinSet> {
@@ -218,9 +218,11 @@ impl PinBackend for JournalCtx {
         Ok(())
     }
 
+    /// Default pin duration from `nurt-trash.pin_max_age`, or the built-in
+    /// duration when the configuration cannot be resolved.
     fn pin_max_age(&self) -> Duration {
         retention::expiry::resolve_config(&CtxStore(self)).map_or(DEFAULT_PIN_MAX_AGE, |resolved| {
-            resolved.config.journal.pin_max_age.as_std()
+            resolved.config.nurt_trash.pin_max_age.as_std()
         })
     }
 

@@ -153,7 +153,7 @@ const CALL_FORM_CODES: [ErrorCode; 7] = [
 ///     .with_sources(ConfigSources::isolated())
 ///     .without_state_dir();
 /// let engine = Engine::open(config).unwrap();
-/// assert_eq!(engine.config().journal.max_ops.to_string(), "30");
+/// assert_eq!(engine.config().nurt_log.max_ops.to_string(), "30");
 /// ```
 pub struct EngineConfig {
     clock: Arc<dyn Clock>,

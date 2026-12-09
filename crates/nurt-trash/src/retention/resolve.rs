@@ -17,22 +17,22 @@
 //! of one volume:
 //!
 //! * every setting is resolved on its own; the value comes from the highest
-//!   level that sets it, and `journal.volume."<mount>".*` takes precedence
+//!   level that sets it, and `nurt-trash.volume."<mount>".*` takes precedence
 //!   over the general key of the same level;
 //! * limits set by `trash.limits` for a session form the run-time level;
 //! * a value from a project file is raised to at least
 //!   [`PROJECT_FLOOR_MAX_OPS`] and [`PROJECT_FLOOR_MAX_AGE`];
-//! * a value below `journal.floor.*` is raised to the floor, whatever level
-//!   set it; `unlimited` satisfies every floor;
+//! * a value below `nurt-log.floor.*` or `nurt-trash.floor.*` is raised to
+//!   the floor, whatever level set it; `unlimited` satisfies every floor;
 //! * a percentage size budget is converted to bytes for the volume and
-//!   clamped to `journal.max_size_min..=journal.max_size_max`.
+//!   clamped to `nurt-trash.max_size_min..=nurt-trash.max_size_max`.
 
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::sync::Arc;
 
 use nurt_contracts::config::{
-    AgeLimit, ConfigLayer, ConfigLevel, ConfigNoteKind, JournalConfig, JournalFloor,
+    AgeLimit, ConfigLayer, ConfigLevel, ConfigNoteKind, JournalFloor, NurtLogConfig, NurtTrashConfig,
     PROJECT_FLOOR_MAX_AGE, PROJECT_FLOOR_MAX_OPS, Percent, Resolved, SettingParseError, SizeLimit,
     StepLimit, display_key, resolve as config_resolve,
 };
@@ -45,14 +45,14 @@ use super::limits::{SESSION_DIR, sessions_from_contents};
 use crate::store::RetentionLimits;
 
 /// Key of the step limit.
-pub(crate) const MAX_OPS_KEY: &str = "journal.max_ops";
+pub(crate) const MAX_OPS_KEY: &str = "nurt-log.max_ops";
 /// Key of the age limit.
-pub(crate) const MAX_AGE_KEY: &str = "journal.max_age";
-const OVERSIZE_KEY: &str = "journal.oversize";
-const AGE_CLOCK_KEY: &str = "journal.age_clock";
-const MAX_OP_SIZE_KEY: &str = "journal.max_op_size";
-const FLOOR_MAX_OPS_KEY: &str = "journal.floor.max_ops";
-const FLOOR_MAX_AGE_KEY: &str = "journal.floor.max_age";
+pub(crate) const MAX_AGE_KEY: &str = "nurt-trash.max_age";
+const OVERSIZE_KEY: &str = "nurt-trash.oversize";
+const AGE_CLOCK_KEY: &str = "nurt-trash.age_clock";
+const MAX_OP_SIZE_KEY: &str = "nurt-trash.max_op_size";
+const FLOOR_MAX_OPS_KEY: &str = "nurt-log.floor.max_ops";
+const FLOOR_MAX_AGE_KEY: &str = "nurt-trash.floor.max_age";
 
 /// Hundredths of a percent in a whole.
 const HUNDREDTHS_IN_WHOLE: u128 = 10_000;
@@ -146,7 +146,7 @@ impl RuntimeLimits {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ResolutionInput<'a> {
     /// Mount point in the language form, as written in
-    /// `journal.volume."<mount>"`.
+    /// `nurt-trash.volume."<mount>"`.
     pub(crate) mount: &'a str,
     /// Capacity of the volume in bytes.
     pub(crate) capacity: u64,
@@ -178,9 +178,14 @@ impl<'a> RetentionResolver<'a> {
         Self { resolved, runtime }
     }
 
-    /// Journal section of the merged configuration.
-    pub(crate) fn journal(&self) -> &'a JournalConfig {
-        &self.resolved.config.journal
+    /// Section `[nurt-trash]` of the merged configuration.
+    pub(crate) fn journal(&self) -> &'a NurtTrashConfig {
+        &self.resolved.config.nurt_trash
+    }
+
+    /// Section `[nurt-log]` of the merged configuration.
+    pub(crate) fn log(&self) -> &'a NurtLogConfig {
+        &self.resolved.config.nurt_log
     }
 
     /// Effective limits of one volume with their sources.
@@ -196,7 +201,7 @@ impl<'a> RetentionResolver<'a> {
         let mut max_ops = self.pick(
             input.mount,
             "max_ops",
-            journal.max_ops,
+            self.log().max_ops,
             configured.and_then(|volume| volume.max_ops),
             [runtime_all.steps, runtime_volume.steps],
         );
@@ -247,7 +252,7 @@ impl<'a> RetentionResolver<'a> {
         .flatten()
         .max()?;
         Some(Sourced {
-            value: self.journal().floor.clone(),
+            value: JournalFloor::of(self.journal(), self.log()),
             source,
             raised_to_floor: false,
         })
@@ -292,6 +297,9 @@ impl<'a> RetentionResolver<'a> {
         }
     }
 
+    /// Value of `field` for the volume `mount` from the highest level among
+    /// the general key, the volume key and the run-time limits; at the same
+    /// level a value of the volume wins.
     fn pick<T: Copy>(
         &self,
         mount: &str,
@@ -302,7 +310,7 @@ impl<'a> RetentionResolver<'a> {
     ) -> Sourced<T> {
         let mut best = Candidate {
             value: general,
-            level: self.resolved.source(&format!("journal.{field}")),
+            level: self.resolved.source(&general_key(field)),
             volume: false,
         };
         let [runtime_all, runtime_volume] = runtime;
@@ -335,8 +343,10 @@ impl<'a> RetentionResolver<'a> {
         }
     }
 
+    /// Floor of the step limit (`nurt-log.floor.max_ops`) and the level that
+    /// set it.
     fn floor_steps(&self) -> Option<(StepLimit, ConfigLevel)> {
-        self.journal()
+        self.log()
             .floor
             .max_ops
             .map(|floor| (floor, self.resolved.source(FLOOR_MAX_OPS_KEY)))
@@ -382,6 +392,47 @@ fn age_below(value: AgeLimit, minimum: AgeLimit) -> bool {
     }
 }
 
+/// Configuration key of a general limit: the step limit lives in `[nurt-log]`,
+/// the age limit and the size budget in `[nurt-trash]`.
+fn general_key(field: &str) -> String {
+    format!("{}.{field}", general_section(field))
+}
+
+/// Section of a general limit: `[nurt-log]` for the step limit, `[nurt-trash]`
+/// for the others.
+fn general_section(field: &str) -> &'static str {
+    if field == "max_ops" { "nurt-log" } else { "nurt-trash" }
+}
+
+/// Values of a configuration layer built from the limits of a test: the step
+/// limit, its floor and the session keys go to `[nurt-log]`, the others to
+/// `[nurt-trash]`.
+#[cfg(test)]
+pub(crate) fn config_sections(settings: serde_json::Value) -> serde_json::Value {
+    let mut trash = serde_json::Map::new();
+    let mut log = serde_json::Map::new();
+    let serde_json::Value::Object(fields) = settings else {
+        return serde_json::json!({});
+    };
+    for (field, value) in fields {
+        match (field.as_str(), value) {
+            ("max_ops" | "session_idle" | "count_undo_as_op" | "history_keep", value) => {
+                log.insert(field, value);
+            }
+            ("floor", serde_json::Value::Object(mut floor)) => {
+                if let Some(max_ops) = floor.remove("max_ops") {
+                    log.insert(field.clone(), serde_json::json!({ "max_ops": max_ops }));
+                }
+                trash.insert(field, serde_json::Value::Object(floor));
+            }
+            (_, value) => {
+                trash.insert(field, value);
+            }
+        }
+    }
+    serde_json::json!({ "nurt-trash": trash, "nurt-log": log })
+}
+
 /// Size budget in bytes of a volume; `None` when unlimited.
 ///
 /// Percentages are clamped to `max_size_min..=max_size_max`; when the
@@ -390,7 +441,7 @@ fn age_below(value: AgeLimit, minimum: AgeLimit) -> bool {
 pub(crate) fn budget_bytes(
     limit: SizeLimit,
     input: &ResolutionInput<'_>,
-    journal: &JournalConfig,
+    journal: &NurtTrashConfig,
 ) -> Option<u64> {
     let clamp = |bytes: u64| {
         bytes
@@ -449,7 +500,7 @@ fn reparse<T: std::str::FromStr<Err = SettingParseError>>(text: &str) -> Result<
 /// Dotted key of a setting of one volume, quoted as the configuration
 /// loader records it.
 fn volume_key(mount: &str, field: &str) -> String {
-    display_key(&["journal", "volume", mount, field].map(str::to_owned))
+    display_key(&["nurt-trash", "volume", mount, field].map(str::to_owned))
 }
 
 /// Effective retention limits for the journal store, resolved from the
@@ -622,11 +673,13 @@ mod tests {
                 .map(|index| {
                     layer(
                         SOURCE_LEVELS[index],
-                        json!({ "journal": {
-                            "max_ops": 20 + index,
-                            "max_age": format!("{}m", 10 + index),
-                            "max_size": format!("{}gib", 1 + index),
-                        }}),
+                        json!({
+                            "nurt-log": { "max_ops": 20 + index },
+                            "nurt-trash": {
+                                "max_age": format!("{}m", 10 + index),
+                                "max_size": format!("{}gib", 1 + index),
+                            },
+                        }),
                     )
                 })
                 .collect();
@@ -658,7 +711,7 @@ mod tests {
         ];
         for level in SOURCE_LEVELS {
             for (field, value) in &dimensions {
-                let layers = [layer(level, json!({ "journal": { *field: value } }))];
+                let layers = [layer(level, json!({ general_section(field): { *field: value } }))];
                 let resolved = merged(&layers, true);
                 let limits = effective(&resolved, None);
                 let sources = [
@@ -683,11 +736,12 @@ mod tests {
         }
     }
 
+    /// Checks that session limits take the runtime level.
     #[test]
     fn session_limits_take_the_runtime_level() {
         let layers = [layer(
             ConfigLevel::Environment,
-            json!({ "journal": { "max_ops": 50, "max_age": "1h", "max_size": "9gib" } }),
+            json!({ "nurt-log": { "max_ops": 50 }, "nurt-trash": { "max_age": "1h", "max_size": "9gib" } }),
         )];
         let resolved = merged(&layers, false);
         let mut runtime = RuntimeLimits::default();
@@ -708,12 +762,13 @@ mod tests {
         assert_eq!(limits.max_size.source, ConfigLevel::Runtime);
     }
 
+    /// Checks that environment variables resolve at their level.
     #[test]
     fn environment_variables_resolve_at_their_level() {
         let environment = env_layer(
             [
-                ("NURT_JOURNAL_MAX_OPS", "75"),
-                ("NURT_JOURNAL_MAX_SIZE", "10%"),
+                ("NURT_LOG_MAX_OPS", "75"),
+                ("NURT_TRASH_MAX_SIZE", "10%"),
             ],
             ':',
         )
@@ -725,14 +780,15 @@ mod tests {
         assert_eq!(limits.max_size_bytes, Some(50 * GIB));
     }
 
+    /// Checks that volume override wins within its level.
     #[test]
     fn volume_override_wins_within_its_level() {
         let layers = [layer(
             ConfigLevel::User,
-            json!({ "journal": {
-                "max_ops": 50,
-                "volume": { MOUNT: { "max_ops": 40, "max_age": "2h" } },
-            }}),
+            json!({
+                "nurt-log": { "max_ops": 50 },
+                "nurt-trash": { "volume": { MOUNT: { "max_ops": 40, "max_age": "2h" } } },
+            }),
         )];
         let resolved = merged(&layers, false);
         let limits = effective(&resolved, None);
@@ -747,16 +803,17 @@ mod tests {
         assert_eq!(other.max_ops.value, StepLimit::Limited(50));
     }
 
+    /// Checks that volume size budget overrides the general budget.
     #[test]
     fn volume_size_budget_overrides_the_general_budget() {
         let layers = [
             layer(
                 ConfigLevel::System,
-                json!({ "journal": { "max_size": "20gib" } }),
+                json!({ "nurt-trash": { "max_size": "20gib" } }),
             ),
             layer(
                 ConfigLevel::User,
-                json!({ "journal": {
+                json!({ "nurt-trash": {
                     "max_size": "8gib",
                     "volume": { MOUNT: { "max_size": "2%" } },
                 }}),
@@ -790,16 +847,17 @@ mod tests {
         assert_eq!(session.max_size.source, ConfigLevel::Runtime);
     }
 
+    /// Checks that general key of higher level overrides volume override.
     #[test]
     fn general_key_of_higher_level_overrides_volume_override() {
         let layers = [
             layer(
                 ConfigLevel::User,
-                json!({ "journal": { "volume": { MOUNT: { "max_ops": 40 } } } }),
+                json!({ "nurt-trash": { "volume": { MOUNT: { "max_ops": 40 } } } }),
             ),
             layer(
                 ConfigLevel::ConfigFile,
-                json!({ "journal": { "max_ops": 60 } }),
+                json!({ "nurt-log": { "max_ops": 60 } }),
             ),
         ];
         let resolved = merged(&layers, false);
@@ -831,11 +889,12 @@ mod tests {
         );
     }
 
+    /// Checks that untrusted project limits are ignored with a note.
     #[test]
     fn untrusted_project_limits_are_ignored_with_a_note() {
         let project = layer(
             ConfigLevel::Project,
-            json!({ "journal": { "max_ops": 1, "max_age": "10s" } }),
+            json!({ "nurt-log": { "max_ops": 1 }, "nurt-trash": { "max_age": "10s" } }),
         );
         let resolved = merged(&[project], false);
         let resolver = RetentionResolver::new(&resolved, None);
@@ -850,6 +909,7 @@ mod tests {
         );
     }
 
+    /// Checks that project cannot trust itself.
     #[test]
     fn project_cannot_trust_itself() {
         let project = layer(
@@ -857,7 +917,7 @@ mod tests {
             json!({
                 "scope": { "trusted_projects": ["/home/user/app"] },
                 "service": { "mode": "system" },
-                "journal": { "max_ops": 12 },
+                "nurt-log": { "max_ops": 12 },
             }),
         );
         let resolved = merged(&[project], false);
@@ -877,11 +937,12 @@ mod tests {
         );
     }
 
+    /// Checks that trusted project limits apply.
     #[test]
     fn trusted_project_limits_apply() {
         let project = layer(
             ConfigLevel::Project,
-            json!({ "journal": { "max_ops": 40 } }),
+            json!({ "nurt-log": { "max_ops": 40 } }),
         );
         let resolved = merged(&[project], true);
         let resolver = RetentionResolver::new(&resolved, None);
@@ -891,11 +952,12 @@ mod tests {
         assert!(resolver.notes(&limits).is_empty());
     }
 
+    /// Checks that trusted project values are raised to the project minimum.
     #[test]
     fn trusted_project_values_are_raised_to_the_project_minimum() {
         let project = layer(
             ConfigLevel::Project,
-            json!({ "journal": { "max_ops": 3, "max_age": "1m" } }),
+            json!({ "nurt-log": { "max_ops": 3 }, "nurt-trash": { "max_age": "1m" } }),
         );
         let resolved = merged(&[project], true);
         let resolver = RetentionResolver::new(&resolved, None);
@@ -918,11 +980,12 @@ mod tests {
         );
     }
 
+    /// Checks that trusted project volume values are raised to the project minimum.
     #[test]
     fn trusted_project_volume_values_are_raised_to_the_project_minimum() {
         let project = layer(
             ConfigLevel::Project,
-            json!({ "journal": { "volume": { MOUNT: { "max_ops": 3, "max_age": "1m" } } } }),
+            json!({ "nurt-trash": { "volume": { MOUNT: { "max_ops": 3, "max_age": "1m" } } } }),
         );
         let resolved = merged(&[project], true);
         let limits = effective(&resolved, None);
@@ -932,12 +995,13 @@ mod tests {
         assert!(limits.max_ops.raised_to_floor && limits.max_age.raised_to_floor);
     }
 
+    /// Checks that untrusted project volume values are ignored.
     #[test]
     fn untrusted_project_volume_values_are_ignored() {
-        let user = layer(ConfigLevel::User, json!({ "journal": { "max_ops": 40 } }));
+        let user = layer(ConfigLevel::User, json!({ "nurt-log": { "max_ops": 40 } }));
         let project = layer(
             ConfigLevel::Project,
-            json!({ "journal": { "volume": { MOUNT: { "max_ops": 3 } } } }),
+            json!({ "nurt-trash": { "volume": { MOUNT: { "max_ops": 3 } } } }),
         );
         let resolved = merged(&[user, project], false);
         let limits = effective(&resolved, None);
@@ -945,16 +1009,17 @@ mod tests {
         assert_eq!(limits.max_ops.source, ConfigLevel::User);
     }
 
+    /// Checks that system floor raises lower values of every level.
     #[test]
     fn system_floor_raises_lower_values_of_every_level() {
         let system = layer(
             ConfigLevel::System,
-            json!({ "journal": { "floor": { "max_ops": 20, "max_age": "10m" } } }),
+            json!({ "nurt-log": { "floor": { "max_ops": 20 } }, "nurt-trash": { "floor": { "max_age": "10m" } } }),
         );
         for level in &SOURCE_LEVELS[1..] {
             let lower = layer(
                 *level,
-                json!({ "journal": { "max_ops": 12, "max_age": "5m" } }),
+                json!({ "nurt-log": { "max_ops": 12 }, "nurt-trash": { "max_age": "5m" } }),
             );
             let resolved = merged(&[system.clone(), lower], true);
             let limits = effective(&resolved, None);
@@ -966,11 +1031,12 @@ mod tests {
         }
     }
 
+    /// Checks that floor applies to session limits.
     #[test]
     fn floor_applies_to_session_limits() {
         let host = layer(
             ConfigLevel::ConfigFile,
-            json!({ "journal": { "floor": { "max_ops": 15 } } }),
+            json!({ "nurt-log": { "floor": { "max_ops": 15 } } }),
         );
         let resolved = merged(&[host], false);
         let mut runtime = RuntimeLimits::default();
@@ -991,11 +1057,12 @@ mod tests {
         );
     }
 
+    /// Checks that floor raises builtin defaults and keeps higher values.
     #[test]
     fn floor_raises_builtin_defaults_and_keeps_higher_values() {
         let system = layer(
             ConfigLevel::System,
-            json!({ "journal": { "floor": { "max_ops": 50 } } }),
+            json!({ "nurt-log": { "floor": { "max_ops": 50 } } }),
         );
         let resolved = merged(std::slice::from_ref(&system), false);
         let limits = effective(&resolved, None);
@@ -1003,7 +1070,7 @@ mod tests {
         assert!(limits.max_ops.raised_to_floor);
         assert!(!limits.max_age.raised_to_floor);
 
-        let user = layer(ConfigLevel::User, json!({ "journal": { "max_ops": 80 } }));
+        let user = layer(ConfigLevel::User, json!({ "nurt-log": { "max_ops": 80 } }));
         let resolved = merged(&[system, user], false);
         let limits = effective(&resolved, None);
         assert_eq!(limits.max_ops.value, StepLimit::Limited(80));
@@ -1011,16 +1078,17 @@ mod tests {
         assert!(!limits.max_ops.raised_to_floor);
     }
 
+    /// Checks that unlimited satisfies every floor.
     #[test]
     fn unlimited_satisfies_every_floor() {
         let layers = [
             layer(
                 ConfigLevel::System,
-                json!({ "journal": { "floor": { "max_ops": 100, "max_age": "1d" } } }),
+                json!({ "nurt-log": { "floor": { "max_ops": 100 } }, "nurt-trash": { "floor": { "max_age": "1d" } } }),
             ),
             layer(
                 ConfigLevel::User,
-                json!({ "journal": { "max_ops": "unlimited", "max_age": "unlimited" } }),
+                json!({ "nurt-log": { "max_ops": "unlimited" }, "nurt-trash": { "max_age": "unlimited" } }),
             ),
         ];
         let resolved = merged(&layers, false);
@@ -1030,11 +1098,12 @@ mod tests {
         assert!(!limits.max_ops.raised_to_floor && !limits.max_age.raised_to_floor);
     }
 
+    /// Checks that unlimited floor raises every limited value.
     #[test]
     fn unlimited_floor_raises_every_limited_value() {
         let layers = [layer(
             ConfigLevel::System,
-            json!({ "journal": { "floor": { "max_ops": "unlimited", "max_age": "unlimited" } } }),
+            json!({ "nurt-log": { "floor": { "max_ops": "unlimited" } }, "nurt-trash": { "floor": { "max_age": "unlimited" } } }),
         )];
         let resolved = merged(&layers, false);
         let limits = effective(&resolved, None);
@@ -1042,12 +1111,13 @@ mod tests {
         assert_eq!(limits.max_age.value, AgeLimit::Unlimited);
     }
 
+    /// Checks that size forms resolve to bytes with clamping.
     #[test]
     fn size_forms_resolve_to_bytes_with_clamping() {
         let budget = |text: &str, capacity: u64, free: u64| {
             let layers = [layer(
                 ConfigLevel::User,
-                json!({ "journal": { "max_size": text } }),
+                json!({ "nurt-trash": { "max_size": text } }),
             )];
             let resolved = merged(&layers, false);
             RetentionResolver::new(&resolved, None)
@@ -1069,11 +1139,12 @@ mod tests {
         assert_eq!(budget("unlimited", 500, 200), None);
     }
 
+    /// Checks that misconfigured clamp keeps the upper bound.
     #[test]
     fn misconfigured_clamp_keeps_the_upper_bound() {
         let layers = [layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_size": "1%", "max_size_min": "8gib", "max_size_max": "4gib" } }),
+            json!({ "nurt-trash": { "max_size": "1%", "max_size_min": "8gib", "max_size_max": "4gib" } }),
         )];
         let resolved = merged(&layers, false);
         assert_eq!(effective(&resolved, None).max_size_bytes, Some(4 * GIB));
@@ -1153,11 +1224,12 @@ mod tests {
         assert_eq!(share_of(100, Percent::from_percent(1)), 1);
     }
 
+    /// Checks that byte budgets are not clamped to the limits of percentage budgets.
     #[test]
     fn byte_budgets_are_not_clamped_to_the_limits_of_percentage_budgets() {
         let layers = [layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_size": "4mib" } }),
+            json!({ "nurt-trash": { "max_size": "4mib" } }),
         )];
         let resolved = merged(&layers, false);
         assert_eq!(effective(&resolved, None).max_size_bytes, Some(4 << 20));
@@ -1200,22 +1272,24 @@ mod tests {
         assert!(!runtime.is_empty());
     }
 
+    /// Checks that volume keys are quoted like the loader.
     #[test]
     fn volume_keys_are_quoted_like_the_loader() {
         assert_eq!(
             volume_key("/mnt/data", "max_ops"),
-            "journal.volume.\"/mnt/data\".max_ops"
+            "nurt-trash.volume.\"/mnt/data\".max_ops"
         );
         assert_eq!(
             volume_key("data-1", "max_age"),
-            "journal.volume.data-1.max_age"
+            "nurt-trash.volume.data-1.max_age"
         );
         assert_eq!(
             volume_key("C:/a\"b\\", "max_ops"),
-            "journal.volume.\"C:/a\\\"b\\\\\".max_ops"
+            "nurt-trash.volume.\"C:/a\\\"b\\\\\".max_ops"
         );
     }
 
+    /// Checks that configured limits combine configuration and session files.
     #[test]
     fn configured_limits_combine_configuration_and_session_files() {
         let root = AbsPath::for_test("/");
@@ -1230,7 +1304,7 @@ mod tests {
         let fs = Arc::new(fs);
         let layers = [layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_age": "1h", "max_size": "1gib" } }),
+            json!({ "nurt-trash": { "max_age": "1h", "max_size": "1gib" } }),
         )];
         let limits = ConfiguredLimits::new(&layers, false, fs.clone(), &state).unwrap();
         let volume = fs.volume(&state).unwrap();
@@ -1250,12 +1324,13 @@ mod tests {
         assert_eq!(after.max_ops.source, ConfigLevel::Runtime);
     }
 
+    /// Checks that configured limits reject an invalid configuration.
     #[test]
     fn configured_limits_reject_an_invalid_configuration() {
         let fs = Arc::new(MemFs::new().unwrap());
         let layers = [layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_ops": 0 } }),
+            json!({ "nurt-log": { "max_ops": 0 } }),
         )];
         let state = AbsPath::for_test("/state");
         let error = ConfiguredLimits::new(&layers, false, fs, &state)

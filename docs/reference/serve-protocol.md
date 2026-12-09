@@ -141,7 +141,7 @@ Unknown members are ignored.
 | `ast` | string | Version of `nurt-ast/1`. |
 | `report` | string | Version of `nurt-report/1`. |
 | `catalog_rev` | `null` | The engine does not report a catalog revision. |
-| `features` | array of string | Features of the build, for example `stub`, and `journal` when `journal.enabled` is `true` and changes can be undone. |
+| `features` | array of string | Features of the build, for example `stub`, and `journal` when `nurt-trash.enabled` is `true` and changes can be undone. |
 | `groups` | array of string | Command groups whose services the engine provides. |
 | `limits.max_inflight` | integer | Requests executed at the same time (default 16). |
 | `limits.max_message_bytes` | integer | Size limit of one received message (default 16777216). |

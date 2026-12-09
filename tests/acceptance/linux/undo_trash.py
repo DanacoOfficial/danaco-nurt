@@ -69,11 +69,11 @@ def reasons(report):
 
 
 def scenario_oversize_needs_approval(binary, session, d):
-    """A change above `journal.max_op_size` is stopped before it runs and then undone only as irreversible."""
+    """A change above `nurt-trash.max_op_size` is stopped before it runs and then undone only as irreversible."""
     f = d + "/big.txt"
     HARNESS.write_file(f, BIG)
     before = HARNESS.snapshot([d])
-    env = {"NURT_JOURNAL_MAX_OP_SIZE": "1kib"}
+    env = {"NURT_TRASH_MAX_OP_SIZE": "1kib"}
     program = 'write "%s" "new\\n" mode: overwrite' % f
     report = call(binary, session, program, env)
     if code(report) != "E_APPROVAL_REQUIRED":
@@ -97,7 +97,7 @@ def scenario_raised_limit_keeps_undo(binary, session, d):
     f = d + "/big.txt"
     HARNESS.write_file(f, BIG)
     before = HARNESS.snapshot([d])
-    env = {"NURT_JOURNAL_MAX_OP_SIZE": "1mib"}
+    env = {"NURT_TRASH_MAX_OP_SIZE": "1mib"}
     report = call(binary, session, 'write "%s" "new\\n" mode: overwrite' % f, env)
     if HARNESS.failure(report):
         return "change: " + HARNESS.failure(report)
@@ -109,11 +109,11 @@ def scenario_raised_limit_keeps_undo(binary, session, d):
 
 
 def scenario_oversize_keep_needs_no_approval(binary, session, d):
-    """With `journal.oversize = keep` an operation above the budget is kept and undone."""
+    """With `nurt-trash.oversize = keep` an operation above the budget is kept and undone."""
     f = d + "/big.txt"
     HARNESS.write_file(f, "y" * (2 << 20))
     before = HARNESS.snapshot([d])
-    env = {"NURT_JOURNAL_MAX_SIZE": "1mib", "NURT_JOURNAL_MAX_OP_SIZE": "unlimited", "NURT_JOURNAL_OVERSIZE": "keep"}
+    env = {"NURT_TRASH_MAX_SIZE": "1mib", "NURT_TRASH_MAX_OP_SIZE": "unlimited", "NURT_TRASH_OVERSIZE": "keep"}
     report = call(binary, session, 'write "%s" "new\\n" mode: overwrite' % f, env)
     if HARNESS.failure(report):
         return "change: " + HARNESS.failure(report)
@@ -129,7 +129,7 @@ def scenario_preview_names_oversize(binary, session, d):
     f = d + "/big.txt"
     HARNESS.write_file(f, BIG)
     before = HARNESS.snapshot([d])
-    env = {"NURT_JOURNAL_MAX_OP_SIZE": "1kib"}
+    env = {"NURT_TRASH_MAX_OP_SIZE": "1kib"}
     report = call(binary, session, 'write "%s" "new\\n" mode: overwrite preview: true' % f, env)
     if "too_large_for_trash" not in json.dumps(report):
         return "the preview does not name too_large_for_trash"
@@ -150,9 +150,8 @@ def history_row(binary, session, op, env=None):
     return None
 
 
-def scenario_released_entries_are_named(binary, session, d):
-    """An operation that releases older entries names them; history and undo say why they expired."""
-    env = {"NURT_JOURNAL_MAX_SIZE": "1mib", "NURT_JOURNAL_MAX_OP_SIZE": "unlimited"}
+def release_entries(binary, session, d, env):
+    """Overwrite files until a report names the first operation as released; return the error, the operations and the named entries."""
     files = ["%s/f%d.txt" % (d, n) for n in range(3)]
     source = d + "/replacement.txt"
     HARNESS.write_file(source, "b" * 600000)
@@ -169,11 +168,20 @@ def scenario_released_entries_are_named(binary, session, d):
         path = files[step % len(files)]
         report = call(binary, session, 'copy "%s" "%s" on_conflict: overwrite' % (source, path), env, approve=True)
         if HARNESS.failure(report):
-            return "change: " + HARNESS.failure(report)
+            return "change: " + HARNESS.failure(report), ops, named
         ops.append(report.get("op"))
         named += [entry for entry in report.get("irreversible") or [] if entry.get("reason") == "trash_entries_expired"]
         if step >= 2 and str(ops[0]) in json.dumps(named):
             break
+    return None, ops, named
+
+
+def scenario_released_entries_are_named(binary, session, d):
+    """An operation that releases older entries names them; history and undo say why they expired."""
+    env = {"NURT_TRASH_MAX_SIZE": "1mib", "NURT_TRASH_MAX_OP_SIZE": "unlimited"}
+    error, ops, named = release_entries(binary, session, d, env)
+    if error:
+        return error
     if not named:
         return "no operation named the entries that it released"
     if str(ops[0]) not in json.dumps(named):
@@ -185,7 +193,7 @@ def scenario_released_entries_are_named(binary, session, d):
     if code(undo) != "E_TRASH_EXPIRED":
         return "undo of the released operation: %s" % (HARNESS.failure(undo) or "succeeded")
     message = (undo.get("error") or {}).get("message", "")
-    if "journal.max_size" not in message:
+    if "nurt-trash.max_size" not in message:
         return "the error does not name the size budget: %s" % message
     return None
 
@@ -200,7 +208,7 @@ def config_file(d, text):
 
 def scenario_expiry_is_shown_and_explained(binary, session, d):
     """History shows when an operation expires; after that undo says that the age limit expired it."""
-    path = config_file(d, '[journal]\nmax_age = "10s"\nsession_idle = "0s"\n')
+    path = config_file(d, '[nurt-trash]\nmax_age = "10s"\n[nurt-log]\nsession_idle = "0s"\n')
     env = {"NURT_CONFIG": path}
     f = d + "/f.txt"
     HARNESS.write_file(f, "before\n")
@@ -222,7 +230,7 @@ def scenario_expiry_is_shown_and_explained(binary, session, d):
     undo = call(binary, session, "undo %s" % op, env)
     if code(undo) != "E_TRASH_EXPIRED":
         return "undo of the expired operation: %s" % (HARNESS.failure(undo) or "succeeded")
-    if "journal.max_age" not in (undo.get("error") or {}).get("message", ""):
+    if "nurt-trash.max_age" not in (undo.get("error") or {}).get("message", ""):
         return "the error does not name the age limit: %s" % undo.get("error")
     return None
 

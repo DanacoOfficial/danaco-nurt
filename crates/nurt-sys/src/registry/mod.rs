@@ -325,7 +325,7 @@ impl RegistryProvider {
     }
 
     /// Takes a snapshot of a key or value for the journal, keeping at most
-    /// `max_bytes` of data (`journal.max_op_size`).
+    /// `max_bytes` of data (`nurt-trash.max_op_size`).
     ///
     /// A larger state is not kept: the snapshot is `None` and the preimage
     /// carries `too_large_for_trash`. Volatile and symbolic link keys

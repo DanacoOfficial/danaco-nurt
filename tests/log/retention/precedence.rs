@@ -33,9 +33,9 @@ impl Dimension {
 
     fn key(self) -> &'static str {
         match self {
-            Self::Steps => "journal.max_ops",
-            Self::Age => "journal.max_age",
-            Self::Size => "journal.max_size",
+            Self::Steps => "nurt-log.max_ops",
+            Self::Age => "nurt-trash.max_age",
+            Self::Size => "nurt-trash.max_size",
         }
     }
 
@@ -162,7 +162,7 @@ fn precedence_table_covers_every_level_and_dimension() {
 
 #[test]
 fn retention_settings_follow_configuration_level_precedence() {
-    let builtin = FixtureOptions::default().journal;
+    let builtin = FixtureOptions::default();
     let mut failures = Vec::new();
     for case in cases() {
         let options = FixtureOptions {
@@ -173,9 +173,9 @@ fn retention_settings_follow_configuration_level_precedence() {
         let (value, source) = case.dimension.effective(&fixture.status().limits);
         let expected = if case.level == ConfigLevel::Builtin {
             match case.dimension {
-                Dimension::Steps => serde_json::to_value(builtin.max_ops),
-                Dimension::Age => serde_json::to_value(builtin.max_age),
-                Dimension::Size => serde_json::to_value(builtin.max_size),
+                Dimension::Steps => serde_json::to_value(builtin.nurt_log.max_ops),
+                Dimension::Age => serde_json::to_value(builtin.nurt_trash.max_age),
+                Dimension::Size => serde_json::to_value(builtin.nurt_trash.max_size),
             }
             .expect("limit serializes")
         } else {

@@ -80,7 +80,7 @@ jedna zmiana nazwy na wpis i tylko wtedy, gdy w tamtym katalogu nie ma
 otwartej transakcji. Rejestr konta (`volumes.json`) zapisuje wcześniejszy
 katalog, dzięki czemu katalog wskazany w manifeście lub w wierszu indeksu jest
 tłumaczony na bieżący. Pliki `seq` i `ops.jsonl` przechodzą w ten sam sposób do katalogu kosza
-poleceń. Klucz `journal.dir_name` (domyślnie `.nurt`) nazywa
+poleceń. Klucz `nurt-trash.dir_name` (domyślnie `.nurt`) nazywa
 katalog z `nurt.log` i `nurt.trash` używany bez katalogów systemowych; Windows
 używa go zawsze.
 
@@ -534,7 +534,7 @@ odzyskiwanie miejsca może zwolnić część wpisu, który wtedy staje się `par
 
 Limit kroków i limit wieku nie powodują wygasania wpisów sesji, która się nie
 zakończyła. Sesja się zakończyła, gdy najnowszy wpis sesji jest starszy niż
-`journal.session_idle` (mierzony tak jak wiek wpisu, zegarem ściennym, który nigdy nie cofa się,
+`nurt-log.session_idle` (mierzony tak jak wiek wpisu, zegarem ściennym, który nigdy nie cofa się,
 więc uśpienie i wyłączenie zasilania się liczą, a cofnięty zegar ścienny nigdy nie utrzymuje
 otwartej sesji; domyślnie 4 godziny, `0s`
 kończy sesję natychmiast). Wpisy bez sesji nie należą do żadnej sesji. Budżet

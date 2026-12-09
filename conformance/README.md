@@ -290,7 +290,7 @@ share, for example `C:/`. The values are escaped for a TOML basic string, so a
 placeholder is written inside double quotes:
 
 ```toml
-[journal.volume."${work_mount}"]
+[nurt-trash.volume."${work_mount}"]
 max_size = "1mib"
 ```
 

@@ -7551,6 +7551,7 @@ mod tests {
         )
     }
 
+    /// Checks that the forecast names an operation above the single operation limit.
     #[test]
     fn the_forecast_names_an_operation_above_the_single_operation_limit() {
         let env = Env::new();
@@ -7562,7 +7563,7 @@ mod tests {
         assert_eq!(found.not_kept[0].reason, Irreversible::TooLargeForTrash);
         assert_eq!(found.not_kept[0].count, Some(1));
         let detail = found.not_kept[0].detail.as_deref().unwrap();
-        assert!(detail.contains("journal.max_op_size"), "{detail}");
+        assert!(detail.contains("nurt-trash.max_op_size"), "{detail}");
         assert!(forecast_of(&env, &a, 10).is_clean());
     }
 

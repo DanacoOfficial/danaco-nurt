@@ -77,7 +77,7 @@ the `git.` group for the version control system).
 | Enumeration values | lower case | `asc`, `desc`, `directory`, `overwrite` |
 | Record types | lower case | `entry`, `line`, `match`, `job` |
 | Error codes | `E_` followed by upper case words | `E_NOT_FOUND`, `E_ASSERT` |
-| Configuration keys | `section.key`, lower case `snake_case` | `journal.max_ops` |
+| Configuration keys | `section.key`, lower case `snake_case` | `nurt-log.max_ops` |
 
 Full words are preferred to abbreviations (`directory`, not `dir`; `instant`,
 not `timestamp`). Abbreviations are used only when they are the standard term

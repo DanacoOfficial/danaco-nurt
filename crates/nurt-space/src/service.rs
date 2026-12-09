@@ -27,7 +27,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use nurt_contracts::config::{JournalConfig, SpaceConfig};
+use nurt_contracts::config::{NurtTrashConfig, SpaceConfig};
 use nurt_contracts::env::{BootId, Clock};
 use nurt_contracts::error::{Error, Result};
 use nurt_contracts::fs::{AbsPath, Fs, FsErrorKind, FsWrite, VolumeId, VolumeInfo};
@@ -414,7 +414,7 @@ pub fn run(service: &mut dyn SpaceService, clock: &dyn Clock, cancel: &CancelTok
 pub struct RegistryLink {
     fs: Arc<dyn Fs>,
     clock: Arc<dyn Clock>,
-    journal: JournalConfig,
+    journal: NurtTrashConfig,
     space: SpaceConfig,
     registry: Registry,
     probe: Arc<dyn ServiceProbe>,
@@ -422,14 +422,14 @@ pub struct RegistryLink {
 }
 
 impl RegistryLink {
-    /// Link over a file system, a clock, the `[journal]` and `[space]`
+    /// Link over a file system, a clock, the `[nurt-trash]` and `[space]`
     /// configuration, the registry of the account and the transport to the
     /// service.
     #[must_use]
     pub fn new(
         fs: Arc<dyn Fs>,
         clock: Arc<dyn Clock>,
-        journal: JournalConfig,
+        journal: NurtTrashConfig,
         space: SpaceConfig,
         registry: Registry,
         probe: Arc<dyn ServiceProbe>,
@@ -500,7 +500,7 @@ mod tests {
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 
-    use nurt_contracts::config::{JournalConfig, SpaceConfig};
+    use nurt_contracts::config::{NurtTrashConfig, SpaceConfig};
     use nurt_contracts::env::Clock;
     use nurt_contracts::error::{Error, ErrorCode, Result};
     use nurt_contracts::fs::{AbsPath, Fs, FsError, FsErrorKind, FsWrite, VolumeId, VolumeInfo};
@@ -539,6 +539,7 @@ mod tests {
     }
 
     impl World {
+        /// Creates the two volumes, the registry and the journal directories.
         fn new() -> Self {
             let clock = Arc::new(VirtualClock::default());
             let fs = MemFs::builder()
@@ -549,7 +550,7 @@ mod tests {
                 .unwrap();
             fs.seed_dir(&abs("/home/user")).unwrap();
             let registry = Registry::new(abs("/home/user/.local/state/nurt"));
-            let config = JournalConfig::default();
+            let config = NurtTrashConfig::default();
             let dirs = ["/home/user/notes.txt", "/mnt/data/file"]
                 .into_iter()
                 .map(|target| {
@@ -1052,13 +1053,14 @@ mod tests {
         assert!(run(&mut module, &*world.clock, &CancelToken::new()).is_err());
     }
 
+    /// Checks that the registry link reports volumes, eligibility and liveness, and wakes the service.
     #[test]
     fn registry_link_reports_volumes_eligibility_liveness_and_wakes() {
         let world = World::new();
         let link = RegistryLink::new(
             Arc::new(world.fs.clone()),
             world.clock.clone(),
-            JournalConfig::default(),
+            NurtTrashConfig::default(),
             SpaceConfig::default(),
             world.registry.clone(),
             world.probe.clone(),
@@ -1093,13 +1095,14 @@ mod tests {
         );
     }
 
+    /// Checks that liveness down means no preservation through the link.
     #[test]
     fn liveness_down_means_no_preservation_through_the_link() {
         let world = World::new();
         let link = RegistryLink::new(
             Arc::new(world.fs.clone()),
             world.clock.clone(),
-            JournalConfig::default(),
+            NurtTrashConfig::default(),
             SpaceConfig::default(),
             world.registry.clone(),
             world.probe.clone(),
@@ -1266,6 +1269,7 @@ mod tests {
         assert_eq!(module.ping(), ServiceLiveness::Alive);
     }
 
+    /// Checks that link lists only the volumes that answer.
     #[test]
     fn link_lists_only_the_volumes_that_answer() {
         let world = World::new();
@@ -1275,7 +1279,7 @@ mod tests {
         let link = RegistryLink::new(
             Arc::new(world.fs.clone()),
             world.clock.clone(),
-            JournalConfig::default(),
+            NurtTrashConfig::default(),
             probing_config(),
             world.registry.clone(),
             world.probe.clone(),
@@ -1331,6 +1335,7 @@ mod tests {
         assert_eq!(*journal.seen.lock().unwrap(), Some(1));
     }
 
+    /// Checks that a volume mounted below a silent one is not refused.
     #[test]
     fn a_volume_mounted_below_a_silent_one_is_not_refused() {
         let clock = Arc::new(VirtualClock::default());
@@ -1344,7 +1349,7 @@ mod tests {
         fs.seed_dir(&abs("/home/user")).unwrap();
         let registry = Registry::new(abs("/home/user/.local/state/nurt"));
         for target in ["/home/user/a", "/mnt/data/a", "/mnt/data/sub/b"] {
-            resolve(&fs, &JournalConfig::default(), &registry, &abs(target)).unwrap();
+            resolve(&fs, &NurtTrashConfig::default(), &registry, &abs(target)).unwrap();
         }
         let records = registry.load(&fs).unwrap();
         assert_eq!(records.len(), 3);

@@ -244,7 +244,7 @@ fn entries_expire_by_age_and_steps_when_the_session_has_ended() {
 #[test]
 fn only_the_entries_over_the_step_limit_expire_when_the_session_has_ended() {
     let mut options = support::session_options(SESSION_IDLE);
-    options.journal.max_age = AgeLimit::Unlimited;
+    options.nurt_trash.max_age = AgeLimit::Unlimited;
     let fixture = Fixture::open(options);
     let ops = fill(&fixture, STEPS_TO_EXPIRE + 5);
     fixture.clock.advance(SESSION_IDLE - SECOND);
@@ -276,14 +276,14 @@ const SMALL_BUDGET: u64 = 20 * MIB;
 
 fn small_budget_options() -> FixtureOptions {
     let mut options = support::options();
-    options.journal.max_size = "20mib".parse().expect("size limit is valid");
+    options.nurt_trash.max_size = "20mib".parse().expect("size limit is valid");
     options
 }
 
 #[test]
 fn operation_over_size_budget_is_not_preserved() {
     let mut options = small_budget_options();
-    options.journal.oversize = Oversize::Skip;
+    options.nurt_trash.oversize = Oversize::Skip;
     let fixture = Fixture::open(options);
     let earlier = small_write(&fixture, 0);
     let handle = large_write(&fixture, "large.bin", 25 * MIB);
@@ -304,7 +304,7 @@ fn operation_over_size_budget_is_not_preserved() {
 #[test]
 fn oversize_keep_preserves_entry_over_budget() {
     let mut options = small_budget_options();
-    options.journal.oversize = Oversize::Keep;
+    options.nurt_trash.oversize = Oversize::Keep;
     let fixture = Fixture::open(options);
     let earlier = small_write(&fixture, 0);
     let handle = large_write(&fixture, "large.bin", 25 * MIB);
@@ -534,7 +534,7 @@ fn restart_reviews_entries_before_first_operation() {
 fn suspension_ages_entries_on_wall_clock_only() {
     for (clock, expired) in [(AgeClock::Wall, true), (AgeClock::Active, false)] {
         let mut options = support::options();
-        options.journal.age_clock = clock;
+        options.nurt_trash.age_clock = clock;
         let fixture = Fixture::open(options);
         let op = small_write(&fixture, 0);
         fixture.clock.suspend(2 * HOUR);
@@ -562,7 +562,7 @@ fn untrusted_project_settings_and_self_trust_are_ignored() {
     let mut options = support::options();
     options.project_trusted = false;
     options.settings = vec![
-        setting(ConfigLevel::Project, "journal.max_ops", "1"),
+        setting(ConfigLevel::Project, "nurt-log.max_ops", "1"),
         setting(ConfigLevel::Project, "scope.trusted_projects", "[\".\"]"),
     ];
     let fixture = Fixture::open(options);
@@ -582,7 +582,7 @@ fn untrusted_project_settings_and_self_trust_are_ignored() {
     );
 
     let mut trusted = support::options();
-    trusted.settings = vec![setting(ConfigLevel::Project, "journal.max_ops", "12")];
+    trusted.settings = vec![setting(ConfigLevel::Project, "nurt-log.max_ops", "12")];
     let fixture = Fixture::open(trusted);
     let limits = fixture.status().limits;
     assert_eq!(limits.max_ops.value, StepLimit::Limited(12));
@@ -598,8 +598,8 @@ const PROJECT_MIN_AGE: Duration = Duration::from_secs(5 * 60);
 fn project_runtime_and_user_limits_are_raised_to_floor() {
     let mut options = support::options();
     options.settings = vec![
-        setting(ConfigLevel::Project, "journal.max_ops", "1"),
-        setting(ConfigLevel::Project, "journal.max_age", "\"1m\""),
+        setting(ConfigLevel::Project, "nurt-log.max_ops", "1"),
+        setting(ConfigLevel::Project, "nurt-trash.max_age", "\"1m\""),
     ];
     let fixture = Fixture::open(options);
     let limits = fixture.status().limits;
@@ -614,8 +614,8 @@ fn project_runtime_and_user_limits_are_raised_to_floor() {
     assert!(limits.max_age.raised_to_floor);
 
     let mut options = support::options();
-    options.journal.max_ops = StepLimit::Limited(15);
-    options.settings = vec![setting(ConfigLevel::System, "journal.floor.max_ops", "20")];
+    options.nurt_log.max_ops = StepLimit::Limited(15);
+    options.settings = vec![setting(ConfigLevel::System, "nurt-log.floor.max_ops", "20")];
     let fixture = Fixture::open(options);
     let status = fixture.status();
     assert_eq!(status.limits.max_ops.value, StepLimit::Limited(20));
@@ -794,7 +794,7 @@ const STATUS_STEPS: u32 = 25;
 #[test]
 fn status_reports_entries_bytes_oldest_and_limit_sources() {
     let mut options = support::options();
-    options.journal.max_ops = StepLimit::Limited(STATUS_STEPS);
+    options.nurt_log.max_ops = StepLimit::Limited(STATUS_STEPS);
     let fixture = Fixture::open(options);
     let ops = fill(&fixture, 3);
     let status = fixture.status();
@@ -818,16 +818,16 @@ fn status_reports_entries_bytes_oldest_and_limit_sources() {
 #[test]
 fn scenario_options_state_the_documented_limits() {
     let options: FixtureOptions = support::options();
-    assert_eq!(options.journal.max_ops, StepLimit::Limited(STEPS));
+    assert_eq!(options.nurt_log.max_ops, StepLimit::Limited(STEPS));
     assert_eq!(
-        options.journal.max_age,
+        options.nurt_trash.max_age,
         "30m".parse().expect("age is valid")
     );
     assert_eq!(
-        options.journal.max_size,
+        options.nurt_trash.max_size,
         "20gib".parse().expect("size is valid")
     );
-    assert_eq!(options.journal.oversize, Oversize::Skip);
+    assert_eq!(options.nurt_trash.oversize, Oversize::Skip);
     assert_eq!(options.volumes, vec![VolumeSpec::STANDARD]);
 }
 

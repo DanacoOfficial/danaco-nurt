@@ -184,7 +184,7 @@ impl Env {
         }
         fs.seed_dir(&path(STATE_DIR)).unwrap();
         fs.seed_dir(&path("/home/user/docs")).unwrap();
-        let values = json!({ "journal": settings });
+        let values = crate::retention::resolve::config_sections(settings.clone());
         Self {
             fs: Arc::new(fs),
             clock,
@@ -1108,7 +1108,7 @@ fn a_commit_without_a_review_interval_leaves_the_limits_to_the_sweep() {
 #[test]
 fn user_scope_writes_the_configuration_file_in_an_undoable_entry() {
     let env = Env::new(&json!({}));
-    let original = "# account settings\n[journal]\nmax_age = \"1h\"\n";
+    let original = "# account settings\n[nurt-trash]\nmax_age = \"1h\"\n";
     let config = env.seed(USER_CONFIG, original.as_bytes());
     let journal = env.journal_with_user_config();
     for name in ["a", "b", "c"] {
@@ -1124,7 +1124,7 @@ fn user_scope_writes_the_configuration_file_in_an_undoable_entry() {
     assert_eq!(limits.max_ops.source, ConfigLevel::User);
     let written = String::from_utf8(env.read(&config)).unwrap();
     assert!(
-        written.starts_with("# account settings\n[journal]\n"),
+        written.starts_with("# account settings\n[nurt-trash]\n"),
         "{written}"
     );
     assert!(written.contains("max_age = \"1h\""), "{written}");
@@ -1150,7 +1150,7 @@ fn user_scope_creates_the_missing_configuration_directories() {
     let outcome = journal.limits(&user_steps(5)).unwrap();
     assert!(outcome.applied && outcome.expiring.is_empty());
     let written = String::from_utf8(env.read(&path(USER_CONFIG))).unwrap();
-    assert!(written.contains("[journal]"), "{written}");
+    assert!(written.contains("[nurt-log]"), "{written}");
     assert!(written.contains("max_ops = 5"), "{written}");
     assert!(!env.index_row(OpId(1)).counts_as_step);
 

@@ -40,10 +40,10 @@ Limity są limitami woluminu niezależnie od zakresu.
 Obowiązujące limity są rozstrzygane z siedmiu poziomów konfiguracji, w rosnącej
 kolejności pierwszeństwa: wartości domyślne wbudowane, plik systemowy, plik
 użytkownika, plik projektu `.nurt.toml` (tylko dla zaufanego projektu), plik
-wskazany przez `NURT_CONFIG`, zmienne środowiskowe `NURT_JOURNAL_*` oraz
+wskazany przez `NURT_CONFIG`, zmienne środowiskowe `NURT_TRASH_*` i `NURT_LOG_MAX_OPS` oraz
 ustawienia czasu wykonania z `trash.limits`. Każdy limit jest raportowany
-wraz z poziomem, który go ustawił. Dolny próg ochrony (`journal.floor.max_ops`,
-`journal.floor.max_age`) podnosi niższe wartości z dowolnego poziomu; podniesiony
+wraz z poziomem, który go ustawił. Dolny próg ochrony (`nurt-log.floor.max_ops`,
+`nurt-trash.floor.max_age`) podnosi niższe wartości z dowolnego poziomu; podniesiony
 limit ma źródło `floor`.
 
 | Pole | Znaczenie |
@@ -55,7 +55,7 @@ limit ma źródło `floor`.
 | `bytes_expiring` | bajty logiczne wpisów, które są zwalniane |
 | `bytes_reclaimable` | część `bytes`, którą odzyskiwanie miejsca może teraz zwolnić: wpisy, które można cofnąć, wpisy częściowe i wpisy cofnięte |
 | `entries_in_active_sessions` | wpisy, których limity `steps` i `age` jeszcze nie wygaszają, bo sesja, która je wykonała, jeszcze się nie skończyła |
-| `session_idle` | czas bez operacji, po którym sesja jest zakończona (`journal.session_idle`) |
+| `session_idle` | czas bez operacji, po którym sesja jest zakończona (`nurt-log.session_idle`) |
 | `limits` | limity `steps`, `age` i `size`, każdy z `name`, `value`, `source`, `scope` i `floor` |
 | `volume` | punkt montowania woluminu |
 | `oldest` | czas zatwierdzenia najstarszego wpisu, który można cofnąć |

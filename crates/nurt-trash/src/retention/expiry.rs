@@ -14,10 +14,10 @@
 //! An entry expires when any limit is exceeded:
 //!
 //! * steps: the distance of entry `n`, the number of counted committed
-//!   entries with a number greater than `n`, reaches `journal.max_ops`;
-//! * age: the age of the entry reaches `journal.max_age`;
+//!   entries with a number greater than `n`, reaches `nurt-log.max_ops`;
+//! * age: the age of the entry reaches `nurt-trash.max_age`;
 //! * size: the logical bytes held on a volume exceed its budget, or the
-//!   bytes held on all volumes exceed `journal.max_size_total`.
+//!   bytes held on all volumes exceed `nurt-trash.max_size_total`.
 //!
 //! Entries over the step or age limit are removed first, oldest first; then
 //! entries over a size budget, oldest first. An entry is a unit: a bulk
@@ -111,7 +111,7 @@ pub(crate) struct ExpiryInput<'a> {
     /// Entry ages at the moment of the plan.
     pub(crate) ages: AgeEvaluator<'a>,
     /// Time without an operation after which a session counts as ended
-    /// (`journal.session_idle`), measured by the wall clock as the age of an
+    /// (`nurt-log.session_idle`), measured by the wall clock as the age of an
     /// entry is: a wall clock moved backwards never keeps a session open, and
     /// suspension and power-off count. The entries of a session that has not
     /// ended are exempt from the step and age limits.
@@ -240,7 +240,7 @@ pub(crate) fn in_active_sessions(input: &ExpiryInput<'_>) -> BTreeSet<OpId> {
 }
 
 /// Sessions that have not ended: the newest entry of the session is younger
-/// than `journal.session_idle`. The entries of such a session stay undoable
+/// than `nurt-log.session_idle`. The entries of such a session stay undoable
 /// whatever their number and age; the limits apply to them after the session
 /// ends. Entries without a session belong to no session.
 fn active_sessions<'a>(own: &'a Groups<'a>, input: &ExpiryInput<'_>) -> BTreeSet<&'a str> {
@@ -455,22 +455,25 @@ impl Snapshot {
 
     /// Seconds without an operation after which a session has ended.
     pub(crate) fn session_idle_secs(&self) -> u64 {
-        self.resolved.config.journal.session_idle.as_std().as_secs()
+        self.resolved.config.nurt_log.session_idle.as_std().as_secs()
     }
 
+    /// Input of the expiry plan: entries, steps, `limits` and the settings of
+    /// `[nurt-trash]` and `[nurt-log]`.
     fn input<'a>(&'a self, limits: &'a BTreeMap<AbsPath, EffectiveRetention>) -> ExpiryInput<'a> {
-        let journal = &self.resolved.config.journal;
+        let journal = &self.resolved.config.nurt_trash;
+        let log = &self.resolved.config.nurt_log;
         ExpiryInput {
             entries: &self.entries,
             steps: &self.steps,
             limits,
-            count_undo_as_op: journal.count_undo_as_op,
+            count_undo_as_op: log.count_undo_as_op,
             max_size_total: match journal.max_size_total {
                 ByteLimit::Bytes(size) => Some(size.bytes()),
                 ByteLimit::Unlimited => None,
             },
             ages: AgeEvaluator::new(&self.age, &self.now),
-            session_idle: journal.session_idle.as_std(),
+            session_idle: log.session_idle.as_std(),
             account: self.account.as_deref(),
         }
     }
@@ -503,13 +506,21 @@ impl Snapshot {
         self.reclaim(store, plan, Busy::Skip)
     }
 
+    /// Discards the rolled-back entries over `history_keep`, expires the
+    /// planned entries under the `busy` policy and records the clock
+    /// observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns `E_IO` when an entry cannot be reclaimed or the clock state
+    /// cannot be written.
     fn reclaim(
         &mut self,
         store: &dyn RetentionStore,
         plan: &[ExpiredEntry],
         busy: Busy,
     ) -> Result<Reclaimed> {
-        let history_keep = self.resolved.config.journal.history_keep;
+        let history_keep = self.resolved.config.nurt_log.history_keep;
         discard_rolled_back(store, &self.entries, history_keep)?;
         let reclaimed = execute(store, &self.entries, plan, history_keep, busy)?;
         self.age.observe(&self.now);
@@ -851,7 +862,7 @@ pub(crate) fn purge_store(
 /// expired, and `E_IO` when it cannot be completed.
 pub(crate) fn complete_reap_store(store: &dyn RetentionStore, op: OpId) -> Result<ExpiredEntry> {
     let volumes = store.volumes()?;
-    let history_keep = resolve_config(store)?.config.journal.history_keep;
+    let history_keep = resolve_config(store)?.config.nurt_log.history_keep;
     let mut reason = None;
     for volume in &volumes {
         for part in store.entries(&volume.mount)? {
@@ -1131,7 +1142,7 @@ pub(crate) fn admit_size(
                 reason: ExpiryReason::Size,
             })
             .collect();
-        let history_keep = resolve_config(&store)?.config.journal.history_keep;
+        let history_keep = resolve_config(&store)?.config.nurt_log.history_keep;
         execute(&store, &entries, &plan, history_keep, Busy::Fail)?;
     }
     Ok(admission)
@@ -1168,8 +1179,10 @@ mod tests {
             .collect()
     }
 
+    /// Effective retention of the volume `/home` for the limits `journal`
+    /// given in the user configuration layer.
     fn effective(journal: Value) -> EffectiveRetention {
-        let values = json!({ "journal": journal });
+        let values = crate::retention::resolve::config_sections(journal);
         let layer = ConfigLayer::new(
             ConfigLevel::User,
             "user.toml",
@@ -1237,6 +1250,7 @@ mod tests {
         );
     }
 
+    /// Checks that the idle time of a session is configurable and zero ends it at once.
     #[test]
     fn the_idle_time_of_a_session_is_configurable_and_zero_ends_it_at_once() {
         let store = store();
@@ -1244,7 +1258,7 @@ mod tests {
         store.set_clock(2 * HOUR);
         store.layer(
             ConfigLevel::User,
-            json!({ "journal": { "session_idle": "0s" } }),
+            json!({ "nurt-log": { "session_idle": "0s" } }),
         );
         assert_eq!(
             expired(&sweep_store(&store).unwrap()),
@@ -1256,17 +1270,18 @@ mod tests {
         kept.set_clock(2 * HOUR);
         kept.layer(
             ConfigLevel::User,
-            json!({ "journal": { "session_idle": "90m" } }),
+            json!({ "nurt-log": { "session_idle": "90m" } }),
         );
         assert!(sweep_store(&kept).unwrap().expired.is_empty());
     }
 
+    /// Checks that the size budget still applies to a session that has not ended.
     #[test]
     fn the_size_budget_still_applies_to_a_session_that_has_not_ended() {
         let store = store();
         store.layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_size": "2gib" } }),
+            json!({ "nurt-trash": { "max_size": "2gib" } }),
         );
         for op in 1..=3 {
             let mut facts = of_session(op, Some("s1"), op);
@@ -1354,6 +1369,7 @@ mod tests {
         );
     }
 
+    /// Checks that undo counts as a step unless disabled.
     #[test]
     fn undo_counts_as_a_step_unless_disabled() {
         let build = || {
@@ -1374,7 +1390,7 @@ mod tests {
         let uncounted = build();
         uncounted.layer(
             ConfigLevel::User,
-            json!({ "journal": { "count_undo_as_op": false } }),
+            json!({ "nurt-log": { "count_undo_as_op": false } }),
         );
         assert!(sweep_store(&uncounted).unwrap().expired.is_empty());
     }
@@ -1405,12 +1421,13 @@ mod tests {
         assert_eq!(store.live("/home"), [2]);
     }
 
+    /// Checks that size budget expires the oldest entries first.
     #[test]
     fn size_budget_expires_the_oldest_entries_first() {
         let store = store();
         store.layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_size": "20gib" } }),
+            json!({ "nurt-trash": { "max_size": "20gib" } }),
         );
         for op in 1..=3 {
             store.add(sized(op, "/home", 8 * GIB), StepKind::Operation);
@@ -1420,12 +1437,13 @@ mod tests {
         assert_eq!(report.bytes, 8 * GIB);
     }
 
+    /// Checks that oversize keep protects an entry above the budget.
     #[test]
     fn oversize_keep_protects_an_entry_above_the_budget() {
         let keep = store();
         keep.layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_size": "20gib", "oversize": "keep" } }),
+            json!({ "nurt-trash": { "max_size": "20gib", "oversize": "keep" } }),
         );
         keep.add(sized(1, "/home", 5 * GIB), StepKind::Operation);
         keep.add(sized(2, "/home", 25 * GIB), StepKind::Operation);
@@ -1438,7 +1456,7 @@ mod tests {
         let skip = store();
         skip.layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_size": "20gib" } }),
+            json!({ "nurt-trash": { "max_size": "20gib" } }),
         );
         skip.add(sized(1, "/home", 5 * GIB), StepKind::Operation);
         skip.add(sized(2, "/home", 25 * GIB), StepKind::Operation);
@@ -1448,13 +1466,14 @@ mod tests {
         );
     }
 
+    /// Checks that volumes have independent budgets.
     #[test]
     fn volumes_have_independent_budgets() {
         let store = store();
         store.volume("/mnt/data", 500 * GIB, 200 * GIB);
         store.layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_size": "10gib" } }),
+            json!({ "nurt-trash": { "max_size": "10gib" } }),
         );
         store.add(sized(1, "/home", 6 * GIB), StepKind::Operation);
         store.add(sized(2, "/mnt/data", 6 * GIB), StepKind::Operation);
@@ -1466,13 +1485,14 @@ mod tests {
         assert_eq!(store.live("/mnt/data"), [2]);
     }
 
+    /// Checks that total budget expires the oldest entry of any volume.
     #[test]
     fn total_budget_expires_the_oldest_entry_of_any_volume() {
         let store = store();
         store.volume("/mnt/data", 500 * GIB, 200 * GIB);
         store.layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_size_total": "10gib" } }),
+            json!({ "nurt-trash": { "max_size_total": "10gib" } }),
         );
         store.add(sized(1, "/mnt/data", 6 * GIB), StepKind::Operation);
         store.add(sized(2, "/home", 6 * GIB), StepKind::Operation);
@@ -1483,12 +1503,13 @@ mod tests {
         assert_eq!(store.live("/home"), [2]);
     }
 
+    /// Checks that overdue entries expire before the size budget in a stable order.
     #[test]
     fn overdue_entries_expire_before_the_size_budget_in_a_stable_order() {
         let store = store();
         store.layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_ops": 2, "max_size": "2gib" } }),
+            json!({ "nurt-log": { "max_ops": 2 }, "nurt-trash": { "max_size": "2gib" } }),
         );
         store.add(sized(1, "/home", GIB), StepKind::Operation);
         store.add(sized(2, "/home", GIB), StepKind::Operation);
@@ -1518,11 +1539,12 @@ mod tests {
         facts
     }
 
+    /// Checks that the step limit of one account does not expire the entries of another.
     #[test]
     fn the_step_limit_of_one_account_does_not_expire_the_entries_of_another() {
         let store = store();
         store.set_account("a");
-        store.layer(ConfigLevel::User, json!({ "journal": { "max_ops": 1 } }));
+        store.layer(ConfigLevel::User, json!({ "nurt-log": { "max_ops": 1 } }));
         store.add(owned(1, "b"), StepKind::Operation);
         store.add(owned(2, "a"), StepKind::Operation);
         store.add(owned(3, "a"), StepKind::Operation);
@@ -1540,13 +1562,14 @@ mod tests {
         assert_eq!(store.live("/home"), [1, 5]);
     }
 
+    /// Checks that the age limit of one account does not expire the entries of another.
     #[test]
     fn the_age_limit_of_one_account_does_not_expire_the_entries_of_another() {
         let store = store();
         store.set_account("a");
         store.layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_ops": "unlimited", "max_age": "1h" } }),
+            json!({ "nurt-log": { "max_ops": "unlimited" }, "nurt-trash": { "max_age": "1h" } }),
         );
         store.add(owned(1, "b"), StepKind::Operation);
         store.add(owned(2, "a"), StepKind::Operation);
@@ -1556,13 +1579,14 @@ mod tests {
         assert_eq!(store.live("/home"), [1]);
     }
 
+    /// Checks that the shared size budget evicts only entries of the account.
     #[test]
     fn the_shared_size_budget_evicts_only_entries_of_the_account() {
         let store = store();
         store.set_account("a");
         store.layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_ops": "unlimited", "max_size": "1gib" } }),
+            json!({ "nurt-log": { "max_ops": "unlimited" }, "nurt-trash": { "max_size": "1gib" } }),
         );
         let mut foreign = sized(1, "/home", GIB);
         foreign.account = Some("b".to_owned());
@@ -1575,12 +1599,13 @@ mod tests {
         assert_eq!(store.live("/home"), [1]);
     }
 
+    /// Checks that pinned entries survive the step, age and size limits.
     #[test]
     fn pinned_entries_survive_steps_age_and_size() {
         let store = store();
         store.layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_size": "1mib" } }),
+            json!({ "nurt-trash": { "max_size": "1mib" } }),
         );
         let mut pinned = entry(1, "/home");
         pinned.pinned = true;
@@ -1592,13 +1617,14 @@ mod tests {
         assert_eq!(store.live("/home"), [1]);
     }
 
+    /// Checks that an entry on several volumes expires as a whole.
     #[test]
     fn entry_on_several_volumes_expires_as_a_whole() {
         let store = store();
         store.volume("/mnt/data", 500 * GIB, 200 * GIB);
         store.layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_size": "4gib" } }),
+            json!({ "nurt-trash": { "max_size": "4gib" } }),
         );
         store.add(sized(1, "/home", 5 * GIB), StepKind::Operation);
         store.add(sized(1, "/mnt/data", MIB), StepKind::Operation);
@@ -1996,12 +2022,13 @@ mod tests {
         );
     }
 
+    /// Checks that size budget is exceeded only by a byte above it.
     #[test]
     fn size_budget_is_exceeded_only_by_a_byte_above_it() {
         let store = store();
         store.layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_size": "20gib" } }),
+            json!({ "nurt-trash": { "max_size": "20gib" } }),
         );
         store.add(sized(1, "/home", 10 * GIB), StepKind::Operation);
         store.add(sized(2, "/home", 10 * GIB), StepKind::Operation);
@@ -2014,12 +2041,13 @@ mod tests {
         assert_eq!(store.live("/home"), [2, 3]);
     }
 
+    /// Checks that total budget is exceeded only by a byte above it.
     #[test]
     fn total_budget_is_exceeded_only_by_a_byte_above_it() {
         let store = store();
         store.layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_size_total": "10gib" } }),
+            json!({ "nurt-trash": { "max_size_total": "10gib" } }),
         );
         store.add(sized(1, "/home", 5 * GIB), StepKind::Operation);
         store.add(sized(2, "/home", 5 * GIB), StepKind::Operation);
@@ -2031,12 +2059,13 @@ mod tests {
         );
     }
 
+    /// Checks that unlimited steps and age never expire entries.
     #[test]
     fn unlimited_steps_and_age_never_expire_entries() {
         let store = store();
         store.layer(
             ConfigLevel::User,
-            json!({ "journal": { "max_ops": "unlimited", "max_age": "unlimited" } }),
+            json!({ "nurt-log": { "max_ops": "unlimited" }, "nurt-trash": { "max_age": "unlimited" } }),
         );
         store.commit("/home", 1..=100);
         store.set_clock(10 * 365 * 24 * 3600);
@@ -2239,10 +2268,11 @@ mod tests {
         );
     }
 
+    /// Checks that invalid configuration is reported.
     #[test]
     fn invalid_configuration_is_reported() {
         let store = store();
-        store.layer(ConfigLevel::User, json!({ "journal": { "max_ops": 0 } }));
+        store.layer(ConfigLevel::User, json!({ "nurt-log": { "max_ops": 0 } }));
         assert_eq!(sweep_store(&store).unwrap_err().code(), ErrorCode::Config);
     }
 }

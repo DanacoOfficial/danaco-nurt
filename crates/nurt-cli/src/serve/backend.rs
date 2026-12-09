@@ -262,10 +262,12 @@ impl EngineBackend {
 }
 
 impl Backend for EngineBackend {
+    /// Summary of the engine: version, features (with the journal feature
+    /// when `nurt-trash.enabled` is set) and service groups.
     fn summary(&self) -> Summary {
         let info = self.engine.info();
         let mut features = info.features;
-        if self.engine.config().journal.enabled {
+        if self.engine.config().nurt_trash.enabled {
             features.push(JOURNAL_FEATURE.to_owned());
         }
         Summary {

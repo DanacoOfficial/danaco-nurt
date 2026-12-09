@@ -86,13 +86,13 @@ fn assert_error(
 }
 
 /// Options with the given step limit and sessions that end at once
-/// (`journal.session_idle = 0s`), so that the step limit applies to the
+/// (`nurt-log.session_idle = 0s`), so that the step limit applies to the
 /// entries of the cases; the entries of a session that has not ended are
 /// exempt from the step and age limits.
 fn limits_options(steps: u32) -> FixtureOptions {
     let mut options = FixtureOptions::default();
-    options.journal.max_ops = StepLimit::Limited(steps);
-    options.journal.session_idle = DurationSetting::from_secs(0);
+    options.nurt_log.max_ops = StepLimit::Limited(steps);
+    options.nurt_log.session_idle = DurationSetting::from_secs(0);
     options
 }
 

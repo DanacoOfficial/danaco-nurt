@@ -263,7 +263,7 @@ fn world() -> World {
         NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     );
     let embedded = nurt_core::config::toml_table(
-        &format!("[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n"),
+        &format!("[nurt-trash]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n"),
         "test",
     )
     .unwrap();

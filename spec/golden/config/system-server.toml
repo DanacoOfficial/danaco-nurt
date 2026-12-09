@@ -8,17 +8,19 @@
 [scope]
 trusted_projects = ["/srv/app"]
 
-[journal]
+[nurt-trash]
 max_size = "10%"
 max_size_min = "2gib"
 max_size_max = "50gib"
 oversize = "skip"
 
-[journal.floor]
-max_ops = 20
+[nurt-trash.floor]
 max_age = "1h"
 
-[journal.volume."/srv/data"]
+[nurt-log.floor]
+max_ops = 20
+
+[nurt-trash.volume."/srv/data"]
 enabled = true
 max_ops = 100
 max_age = "1d"

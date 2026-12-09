@@ -74,7 +74,7 @@ wyłącznie:
 |---|---|
 | `scope.base`, `scope.project_roots` | zawsze |
 | `report.*`, `run.*` | zawsze |
-| `journal.*` | tylko dla projektu zaufanego |
+| `nurt-trash.*` and `nurt-log.*` | tylko dla projektu zaufanego |
 
 Projekt jest zaufany, gdy jego katalog jest wymieniony w
 `scope.trusted_projects`. Listę można ustawić w pliku systemowym, w pliku
@@ -90,7 +90,7 @@ Klucze, które nie są stosowane, są zgłaszane za pomocą tych kodów `notable
 | `scope.trust*` | project, runtime | `trust_config_ignored` |
 | `service.*` | project | `trust_config_ignored` |
 | `privilege.*` | project | `trust_config_ignored` |
-| `journal.*` | projekt, który nie jest zaufany | `trash_config_ignored` |
+| `nurt-trash.*` and `nurt-log.*` | projekt, który nie jest zaufany | `trash_config_ignored` |
 | każdy inny klucz spoza powyższej listy | project | `project_config_ignored` |
 
 Reguła jest dostępna dla implementacji jako czysta funkcja
@@ -98,7 +98,7 @@ Reguła jest dostępna dla implementacji jako czysta funkcja
 
 ## 4. Progi ochronne {#4-protection-floors}
 
-`journal.floor.max_ops` i `journal.floor.max_age` są najniższymi limitami
+`nurt-log.floor.max_ops` i `nurt-trash.floor.max_age` są najniższymi limitami
 kroków i wieku kosza. Niższa wartość efektywna, z dowolnego poziomu, jest
 podnoszona do progu, a zmiana jest odnotowywana w `log.status`; `unlimited`
 jest powyżej każdego progu. Wartości pochodzące z pliku projektu są podnoszone
@@ -138,15 +138,15 @@ rozmiary używają największej jednostki, która dokładnie reprezentuje warto�
 | `NURT_BASE` | `scope.base` | tekst |
 | `NURT_PROJECT_ROOTS` | `scope.project_roots` | lista |
 | `NURT_TRUSTED_PROJECTS` | `scope.trusted_projects` | lista |
-| `NURT_JOURNAL` | `journal.enabled` | wartość logiczna |
-| `NURT_JOURNAL_MAX_OPS` | `journal.max_ops` | tekst |
-| `NURT_JOURNAL_MAX_AGE` | `journal.max_age` | tekst |
-| `NURT_JOURNAL_MAX_SIZE` | `journal.max_size` | tekst |
-| `NURT_JOURNAL_MAX_OP_SIZE` | `journal.max_op_size` | tekst |
-| `NURT_JOURNAL_OVERSIZE` | `journal.oversize` | tekst |
-| `NURT_JOURNAL_OVERWRITE` | `journal.overwrite` | tekst |
-| `NURT_JOURNAL_NETWORK` | `journal.volumes.network` | wartość logiczna |
-| `NURT_JOURNAL_REMOVABLE` | `journal.volumes.removable` | wartość logiczna |
+| `NURT_TRASH` | `nurt-trash.enabled` | wartość logiczna |
+| `NURT_LOG_MAX_OPS` | `nurt-log.max_ops` | tekst |
+| `NURT_TRASH_MAX_AGE` | `nurt-trash.max_age` | tekst |
+| `NURT_TRASH_MAX_SIZE` | `nurt-trash.max_size` | tekst |
+| `NURT_TRASH_MAX_OP_SIZE` | `nurt-trash.max_op_size` | tekst |
+| `NURT_TRASH_OVERSIZE` | `nurt-trash.oversize` | tekst |
+| `NURT_TRASH_OVERWRITE` | `nurt-trash.overwrite` | tekst |
+| `NURT_TRASH_NETWORK` | `nurt-trash.volumes.network` | wartość logiczna |
+| `NURT_TRASH_REMOVABLE` | `nurt-trash.volumes.removable` | wartość logiczna |
 | `NURT_SPACE_RESERVE` | `space.reserve` | tekst |
 | `NURT_SPACE_SOFT` | `space.soft` | tekst |
 | `NURT_SPACE_POLL_MS` | `space.poll_ms` | liczba całkowita |
@@ -167,7 +167,7 @@ rozmiary używają największej jednostki, która dokładnie reprezentuje warto�
 Wartości logiczne to `1`, `true`, `yes`, `on`, `0`, `false`, `no` lub `off` (w
 dowolnej wielkości liter). Listy są rozdzielane znakiem `:` (`;` w systemie
 Windows); puste elementy są pomijane. Tekst jest konwertowany według typu
-klucza, więc `NURT_JOURNAL_MAX_OPS=unlimited` i `NURT_JOURNAL_MAX_OPS=30` są
+klucza, więc `NURT_LOG_MAX_OPS=unlimited` i `NURT_LOG_MAX_OPS=30` są
 obie poprawne. Klient HTTP respektuje także standardowe zmienne `HTTP_PROXY`,
 `HTTPS_PROXY` i `NO_PROXY`. Pozostałe zmienne są ignorowane.
 
@@ -200,7 +200,7 @@ obowiązuje zachowanie opisane w kolumnie znaczenia.
 |---|---|---|---|
 | `scope.base` | ścieżka | brak | katalog bezwzględny dla ścieżek względnych |
 | `scope.project_roots` | lista ścieżek | `[]` | katalogi projektów; zmiany poza nimi są raportowane jako `outside_project` |
-| `scope.trusted_projects` | lista ścieżek | `[]` | projekty, których `.nurt.toml` może zmieniać `journal.*` (sekcja 3) |
+| `scope.trusted_projects` | lista ścieżek | `[]` | projekty, których `.nurt.toml` może zmieniać `nurt-trash.*` and `nurt-log.*` (sekcja 3) |
 | `scope.approve_targets` | liczba całkowita | `5000` | liczba celów, od której zmiana nie jest stosowana bez zatwierdzenia; `0` wyłącza kontrolę; nie jest kluczem pliku projektu |
 | `scope.approve_bytes` | rozmiar | `10gib` | rozmiar zmiany (większy z rozmiarów przed zmianą i po niej, zsumowany po celach), od którego zmiana nie jest stosowana bez zatwierdzenia; `0` wyłącza kontrolę; nie jest kluczem pliku projektu |
 | `scope.zones` | wartość logiczna | `true` | reguła stref ryzyka: zmiana poza strefą wolną, polecenie ze skutkiem zewnętrznym lub nieodwracalnym i operacja z podwyższonymi uprawnieniami wymagają zatwierdzenia niezależnie od rozmiaru; `false` pozostawia tylko progi; nie jest kluczem pliku projektu |
@@ -222,31 +222,33 @@ Wywołanie, które nie deklaruje projektu, `scope.free_dirs` ani `base`, nie ma 
 
 Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, plan skutku i błąd `E_APPROVAL_REQUIRED` z `fix` zawierającym ten sam program. `error.message` podaje strefę i przyczynę w jednym wierszu, na przykład ``git.push needs approval (zone: approval): external effect; irreversible effect``, a `error.details` zawiera `zone` (`free` dla progu w strefie wolnej, `approval` dla reguły stref), `reason` (ten sam wiersz bez polecenia), `outside` (liczba zmian poza strefą wolną) oraz pola progów. Plik projektu nie może ustawić `scope.zones` ani `scope.free_dirs`: repozytorium nie może rozszerzyć strefy wolnej ani wyłączyć reguły.
 
-### 7.4 `[journal]` {#74-journal}
+### 7.4 `[nurt-trash]` i `[nurt-log]` {#74-nurt-trash-i-nurt-log}
+
+`[nurt-trash]` obejmuje przechowywanie poprzedniej treści w koszu (`nurt.trash`): retencję według wieku i rozmiaru, próg wieku i woluminy. `[nurt-log]` obejmuje kroki dziennika operacji (`nurt.log`), które `undo` może cofnąć: limit kroków, jego próg i sesje. Wydanie 0.1.9 i wcześniejsze miały jedną sekcję `[journal]`; klucz tej sekcji jest błędem konfiguracji, a komunikat podaje nowy klucz (na przykład `journal.max_ops` → `nurt-log.max_ops`, `journal.max_age` → `nurt-trash.max_age`). Zmienne `NURT_JOURNAL_*` mają nowe nazwy `NURT_TRASH_*` i `NURT_LOG_MAX_OPS`.
 
 | Klucz | Typ | Wartość domyślna | Znaczenie |
 |---|---|---|---|
-| `journal.enabled` | wartość logiczna | `true` | zapisywanie zmian w koszu |
-| `journal.max_ops` | limit kroków | `30` | liczba ostatnich operacji zmieniających, które można cofnąć |
-| `journal.max_age` | limit wieku | `30m` | jak długo poprzednia zawartość jest przechowywana |
-| `journal.max_size` | budżet rozmiaru | `unlimited` | budżet rozmiaru na wolumin; rezerwa miejsca zawsze obowiązuje |
-| `journal.max_size_min` | rozmiar | `2gib` | dolne ograniczenie budżetów procentowych |
-| `journal.max_size_max` | rozmiar | `50gib` | górne ograniczenie budżetów procentowych |
-| `journal.max_size_total` | limit bajtów | `unlimited` | budżet sumowany dla wszystkich woluminów |
-| `journal.max_op_size` | limit bajtów | `unlimited` | limit pojedynczej operacji |
-| `journal.oversize` | `skip`, `keep` | `skip` | operacja większa niż budżet: wykonana bez zachowania poprzedniej zawartości (raportowana jako nieodwracalna) albo zachowana ponad budżet |
-| `journal.age_clock` | `wall`, `active` | `wall` | wpisy starzeją się według czasu zegarowego albo tylko wtedy, gdy komputer pracuje |
-| `journal.floor.max_ops` | limit kroków | brak | najniższy limit kroków (sekcja 4) |
-| `journal.floor.max_age` | limit wieku | brak | najniższy limit wieku (sekcja 4) |
-| `journal.pin_max_age` | czas trwania | `24h` | domyślny czas trwania `trash.pin` |
-| `journal.session_idle` | czas trwania | `4h` | czas bez operacji, po którym sesja jest uznawana za zakończoną; wpisy sesji, która się nie zakończyła, są wyłączone spod `journal.max_ops` i `journal.max_age` |
-| `journal.overwrite` | `exchange`, `clone_or_copy` | `exchange` | zachowywanie nadpisywanych plików |
-| `journal.count_undo_as_op` | wartość logiczna | `true` | cofnięcie liczy się jako krok |
-| `journal.history_keep` | liczba całkowita | `1000` | wygasłe wpisy, których metryki są zachowywane dla `history` |
-| `journal.dir_name` | tekst | `.nurt` | katalog z `nurt.log` i `nurt.trash` na woluminie bez katalogów systemowych `nurt setup` |
-| `journal.volumes.network` | wartość logiczna | `false` | prowadzenie kosza na woluminach sieciowych |
-| `journal.volumes.removable` | wartość logiczna | `false` | prowadzenie kosza na woluminach wymiennych |
-| `journal.volume` | tabela według punktu montowania | pusta | ustawienia jednego woluminu: `enabled`, `reserve`, `soft`, `max_ops`, `max_age`, `max_size`; nieobecne klucze są dziedziczone |
+| `nurt-trash.enabled` | wartość logiczna | `true` | zapisywanie zmian w koszu |
+| `nurt-log.max_ops` | limit kroków | `30` | liczba ostatnich operacji zmieniających, które można cofnąć |
+| `nurt-trash.max_age` | limit wieku | `30m` | jak długo poprzednia zawartość jest przechowywana |
+| `nurt-trash.max_size` | budżet rozmiaru | `unlimited` | budżet rozmiaru na wolumin; rezerwa miejsca zawsze obowiązuje |
+| `nurt-trash.max_size_min` | rozmiar | `2gib` | dolne ograniczenie budżetów procentowych |
+| `nurt-trash.max_size_max` | rozmiar | `50gib` | górne ograniczenie budżetów procentowych |
+| `nurt-trash.max_size_total` | limit bajtów | `unlimited` | budżet sumowany dla wszystkich woluminów |
+| `nurt-trash.max_op_size` | limit bajtów | `unlimited` | limit pojedynczej operacji |
+| `nurt-trash.oversize` | `skip`, `keep` | `skip` | operacja większa niż budżet: wykonana bez zachowania poprzedniej zawartości (raportowana jako nieodwracalna) albo zachowana ponad budżet |
+| `nurt-trash.age_clock` | `wall`, `active` | `wall` | wpisy starzeją się według czasu zegarowego albo tylko wtedy, gdy komputer pracuje |
+| `nurt-log.floor.max_ops` | limit kroków | brak | najniższy limit kroków (sekcja 4) |
+| `nurt-trash.floor.max_age` | limit wieku | brak | najniższy limit wieku (sekcja 4) |
+| `nurt-trash.pin_max_age` | czas trwania | `24h` | domyślny czas trwania `trash.pin` |
+| `nurt-log.session_idle` | czas trwania | `4h` | czas bez operacji, po którym sesja jest uznawana za zakończoną; wpisy sesji, która się nie zakończyła, są wyłączone spod `nurt-log.max_ops` i `nurt-trash.max_age` |
+| `nurt-trash.overwrite` | `exchange`, `clone_or_copy` | `exchange` | zachowywanie nadpisywanych plików |
+| `nurt-log.count_undo_as_op` | wartość logiczna | `true` | cofnięcie liczy się jako krok |
+| `nurt-log.history_keep` | liczba całkowita | `1000` | wygasłe wpisy, których metryki są zachowywane dla `history` |
+| `nurt-trash.dir_name` | tekst | `.nurt` | katalog z `nurt.log` i `nurt.trash` na woluminie bez katalogów systemowych `nurt setup` |
+| `nurt-trash.volumes.network` | wartość logiczna | `false` | prowadzenie kosza na woluminach sieciowych |
+| `nurt-trash.volumes.removable` | wartość logiczna | `false` | prowadzenie kosza na woluminach wymiennych |
+| `nurt-trash.volume` | tabela według punktu montowania | pusta | ustawienia jednego woluminu: `enabled`, `reserve`, `soft`, `max_ops`, `max_age`, `max_size`; nieobecne klucze są dziedziczone |
 
 ### 7.5 `[space]` {#75-space}
 

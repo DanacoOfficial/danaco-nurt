@@ -2,7 +2,7 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 # The age limit of the journal is at least ten seconds.
-# Rejected key: journal.max_age
+# Rejected key: nurt-trash.max_age
 
-[journal]
+[nurt-trash]
 max_age = "5s"

@@ -3696,7 +3696,7 @@ record_struct! {
         /// Protected from expiry by steps, age and size, but not from the need
         /// for space.
         pinned: bool,
-        /// Earliest time at which the age limit (`journal.max_age`) expires
+        /// Earliest time at which the age limit (`nurt-trash.max_age`) expires
         /// the operation, so that `undo` stops working; absent for an
         /// operation that is not available, for a pinned one and when the age
         /// is unlimited. The step limit, the size budget and the need for

@@ -14,8 +14,8 @@
 //! The forecast applies the decisions that the transaction takes before it
 //! copies anything, without changing the world: the class of the volume and
 //! the volume that holds its trash, the state of the space service, and the
-//! limits `journal.max_op_size` and `journal.max_size` with the handling
-//! `journal.oversize = skip`. Failures that the cascade of preservation paths
+//! limits `nurt-trash.max_op_size` and `nurt-trash.max_size` with the handling
+//! `nurt-trash.oversize = skip`. Failures that the cascade of preservation paths
 //! can overcome (a full disk, a failed write) are not forecast, because the
 //! cascade keeps the content in most of them. A volume without a trash is
 //! forecast when no other volume takes its trash: the cascade then keeps the
@@ -34,9 +34,9 @@ use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 use crate::store::{JournalCtx, JournalLocation};
 
 /// Setting of the limit of a single operation.
-const OP_SIZE_LIMIT: &str = "journal.max_op_size";
+const OP_SIZE_LIMIT: &str = "nurt-trash.max_op_size";
 /// Setting of the size budget of a volume.
-const SIZE_BUDGET: &str = "journal.max_size";
+const SIZE_BUDGET: &str = "nurt-trash.max_size";
 
 /// Bytes shown with a unit, for the description of a limit.
 fn bytes_text(bytes: u64) -> String {
@@ -117,7 +117,7 @@ fn refusal(ctx: &JournalCtx, group: &Group, op_size: u64) -> Option<(Irreversibl
     let limits = ctx.limits.effective(&trash);
     too_large(&limits, op_size).map(|(limit, name)| {
         let remedy = if name == SIZE_BUDGET {
-            "raise the limit with trash.limits or set journal.oversize to keep"
+            "raise the limit with trash.limits or set nurt-trash.oversize to keep"
         } else {
             "raise the limit with trash.limits"
         };

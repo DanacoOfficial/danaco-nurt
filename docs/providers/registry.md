@@ -115,7 +115,7 @@ Undo restores the kept state exactly; the time of the last write of restored
 keys is the time of the restoration. Volatile keys and symbolic link keys
 inside a subtree are not kept: the report marks them
 `irreversible: previous_content_not_kept`. A state larger than
-`journal.max_op_size` is not kept and is marked
+`nurt-trash.max_op_size` is not kept and is marked
 `irreversible: too_large_for_trash`; the change is still made.
 
 A change below `HKCU/Environment` or

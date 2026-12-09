@@ -65,7 +65,7 @@ use crate::merge::{self, Merge};
 use crate::store::{self, JournalCtx};
 use crate::tx::{self, Link, RecordedMeta};
 
-/// Whether undo and redo entries count as steps (`journal.count_undo_as_op`).
+/// Whether undo and redo entries count as steps (`nurt-log.count_undo_as_op`).
 const COUNT_UNDO_AS_OP: bool = true;
 
 /// Permission bits of a restored directory whose bits were not recorded.
@@ -111,7 +111,7 @@ pub(crate) struct RestorePlan {
     /// Bound program of the call; `None` for a rollback after a failed
     /// check, which records the program of the source entry.
     pub(crate) program: Option<BoundDocument>,
-    /// The entry counts towards the step limit (`journal.count_undo_as_op`).
+    /// The entry counts towards the step limit (`nurt-log.count_undo_as_op`).
     pub(crate) counts_as_step: bool,
     /// Scope recorded in the entry.
     pub(crate) scope: UndoScope,
@@ -3855,6 +3855,7 @@ mod tests {
         assert_eq!(journal.world(), prior);
     }
 
+    /// Checks that undo of an expired entry says why it expired.
     #[test]
     fn undo_of_an_expired_entry_says_why_it_expired() {
         let journal = TestJournal::new();
@@ -3870,7 +3871,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::JournalExpired);
         assert_eq!(error.details["reasons"], serde_json::json!({"1": "time"}));
         assert!(
-            error.message.contains("journal.max_age"),
+            error.message.contains("nurt-trash.max_age"),
             "{}",
             error.message
         );
