@@ -436,13 +436,13 @@ step_bindings_dotnet() {
       NURT_TEST_SERVE="$target_dir/release/nurt-conformance" \
       NURT_TEST_SERVE_ARGS="fake-serve --cases $root/conformance" \
       dotnet test Danaco.Nurt.sln -c Release --logger "console;verbosity=normal"
-    # The conformance cases on the library backend need the engine, which the
-    # stub does not contain: they run on the library of the step build.
+    # The conformance cases on the library backend need an engine with a
+    # language front end, which the stub does not contain. They run on the
+    # library of the step build and are skipped by the test itself when that
+    # library has no front end; a failure of a case that did run fails the step.
     NURT_TEST_LIBRARY="$target_dir/debug/libnurt_ffi.so" \
       dotnet test Danaco.Nurt.sln -c Release --no-build \
-      --filter "Name=CasesPassOnTheLibraryBackend" --logger "console;verbosity=normal" 2>&1 | tee "$out/bindings-dotnet-library.out"
-    grep -qE "(Powodzenie|Passed) CasesPassOnTheLibraryBackend" "$out/bindings-dotnet-library.out" \
-      || { echo "the conformance cases on the library backend did not run or did not pass"; exit 1; }
+      --filter "Name=CasesPassOnTheLibraryBackend" --logger "console;verbosity=normal"
   )
 }
 

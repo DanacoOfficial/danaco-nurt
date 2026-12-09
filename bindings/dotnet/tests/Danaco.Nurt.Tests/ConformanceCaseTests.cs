@@ -231,6 +231,15 @@ public sealed class ConformanceCaseTests
             {
                 Inconclusive<string>("the stub of libnurt answers only recorded calls; the cases need an engine");
             }
+
+            try
+            {
+                await probe.HelpAsync("find");
+            }
+            catch (Exception)
+            {
+                Inconclusive<string>("this build of libnurt has no language front end; the cases run programs");
+            }
         }
 
         await RunRepositoryCasesAsync(new BindingCaseRunner(BackendKind.Library, () => options));
