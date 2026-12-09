@@ -9,7 +9,7 @@ The corpus of the TOML, INI, property and environment formats is in
 
 | Directory | Files | Content |
 |---|---|---|
-| `corpus/toml/own/` | 7 | `Cargo.toml`, `pyproject.toml`, `rust-toolchain.toml`, `netlify.toml`, Hugo `config.toml`, dates and numbers, strings and tables |
+| `corpus/toml/own/` | 7 | `cargo-manifest.toml` (a Cargo manifest), `pyproject.toml`, `rust-toolchain.toml`, `netlify.toml`, Hugo `config.toml`, dates and numbers, strings and tables |
 | `corpus/toml/own/generated/` | 30 | combinations of three of ten fragments: the four date kinds, integer radixes and special floats, arrays of tables, the four string styles, inline tables, dotted keys, multi-line arrays with comments, nested arrays of tables, empty tables |
 | `third_party/toml/toml-test/` | 189 valid, 371 invalid | `toml-test`; valid documents are also run through the harness |
 | `corpus/ini/<profile>/` | 8 | one or two files per profile |
