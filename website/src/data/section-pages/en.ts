@@ -303,18 +303,18 @@ export const sectionPagesEn: SectionPagesContent = {
   project: {
     release: {
       eyebrow: 'Current release',
-      title: 'Version 0.1.8',
-      version: '0.1.8',
-      date: '6 December 2026',
-      text: 'The journal of changes is split into the operation log nurt.log and the trash nurt.trash, which nurt setup can place in system directories. New: git.init, named arguments in the calls of functions inside expressions, the params argument of the nurt tool, signed commits of git.merge, git.rebase and git.pull, and one text budget for every response.',
+      title: 'Version 0.1.9',
+      version: '0.1.9',
+      date: '9 December 2026',
+      text: 'The paths that run names outside watch are recorded for undo, and an irreversible effect of run needs an approval. accounts.*, groups.*, mount, unmount, modules.* and sysctl.set write journal entries on Linux. The release contains the changes of 0.1.8: the operation log nurt.log and the trash nurt.trash, git.init, named arguments in expressions and signed merge, rebase and pull.',
       actions: [
         { label: 'Releases', path: '/project/releases/' },
         { label: 'Current state', path: '/project/status/' },
       ],
       timeline: [
-        { label: '2026-12-06', title: 'Version 0.1.8', text: 'The operation log and the trash as two stores, nurt setup, git.init, named arguments in expressions, the params argument of the nurt tool and signed merge, rebase and pull.' },
+        { label: '2026-12-09', title: 'Version 0.1.9', text: 'Recording of the paths that run names outside watch, approval of an irreversible effect, journal entries for system administration commands on Linux and the conformance of the sh and bash interpreter.' },
+        { label: '2026-12-06', title: 'Version 0.1.8 (released with 0.1.9)', text: 'The operation log and the trash as two stores, nurt setup, git.init, named arguments in expressions, the params argument of the nurt tool and signed merge, rebase and pull.' },
         { label: '2026-12-04', title: 'Version 0.1.7', text: 'The interpreters cmd, pwsh, node, npm and npx, nurt as sh and bash, and five new command groups.' },
-        { label: '2026-12-03', title: 'Version 0.1.6', text: 'Fixes: protected paths, approvals, comparisons of types, the undo of a changed file and help in Polish.' },
       ],
     },
     numbers: { eyebrow: 'The repository', title: 'The project in numbers' },
@@ -323,7 +323,7 @@ export const sectionPagesEn: SectionPagesContent = {
       title: 'Linux, Windows and macOS',
       lead: 'nurt on Linux and macOS, nurt.exe on Windows. The executable requires no libraries or runtimes beyond the operating system.',
       table: {
-        columns: ['System', 'Architectures', 'Archives of release 0.1.8'],
+        columns: ['System', 'Architectures', 'Archives of release 0.1.9'],
         rows: [
           ['Linux', 'x86-64, aarch64', 'glibc and static musl'],
           ['Windows', 'x86-64, aarch64', 'MSVC, as an archive and as a setup wizard'],

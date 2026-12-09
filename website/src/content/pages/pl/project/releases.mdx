@@ -1,11 +1,11 @@
 ---
 title: Wydania
-description: "Historia wydań Danaco Nurt od 0.1.0 z 22 listopada 2026 do 0.1.8 z 6 grudnia 2026, z opisem zmian i weryfikacją pobranych plików."
+description: "Historia wydań Danaco Nurt od 0.1.0 z 22 listopada 2026 do 0.1.9 z 9 grudnia 2026, z opisem zmian i weryfikacją pobranych plików."
 section: project
 order: 1
 eyebrow: Projekt
-lead: "Osiem wydań od 22 listopada do 6 grudnia 2026, każde z opisem nowych funkcji, zmian i poprawek."
-updated: 2026-12-06
+lead: "Dziewięć wersji od 22 listopada do 9 grudnia 2026, każda z opisem nowych funkcji, zmian i poprawek."
+updated: 2026-12-09
 related: [project/status, project/versioning, quality/supply-chain]
 keywords: [wydania, dziennik zmian, archiwa, sumy kontrolne, podpis]
 ---
@@ -19,47 +19,53 @@ keywords: [wydania, dziennik zmian, archiwa, sumy kontrolne, podpis]
 <Timeline
   items={[
     {
-      label: '2026-12-06',
-      title: 'Wersja 0.1.8',
-      text: 'Dziennik staje się dwoma magazynami, logiem operacji nurt.log i koszem nurt.trash, które nurt setup umieszcza w katalogach systemowych. git.init, podpisane rewizje git.merge, git.rebase i git.pull, argumenty nazwane w wywołaniach funkcji wewnątrz wyrażeń, argument params narzędzia nurt oraz jeden limit tekstu każdej odpowiedzi.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md',
+      label: '2026-12-09',
+      title: 'Wersja 0.1.9',
+      text: 'Ścieżki, które run wskazuje poza watch, są zapisywane na potrzeby undo, a nieodwracalny skutek run wymaga zatwierdzenia; accounts.*, groups.*, mount, unmount, modules.* i sysctl.set zapisują wpisy w dzienniku w Linuksie; undo i redo zachowują więcej metadanych plików i cofają drzewo 3000 plików w kilka sekund; interpreter sh i bash odpowiada bashowi 5 i dash w przypadkach korpusu zgodności. Wydanie zawiera zmiany wersji 0.1.8.',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/CHANGELOG.md',
       current: true,
+    },
+    {
+      label: '2026-12-06',
+      title: 'Wersja 0.1.8 (wydana razem z 0.1.9)',
+      text: 'Dziennik staje się dwoma magazynami, logiem operacji nurt.log i koszem nurt.trash, które nurt setup umieszcza w katalogach systemowych. git.init, podpisane rewizje git.merge, git.rebase i git.pull, argumenty nazwane w wywołaniach funkcji wewnątrz wyrażeń, argument params narzędzia nurt oraz jeden limit tekstu każdej odpowiedzi.',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/CHANGELOG.md',
     },
     {
       label: '2026-12-04',
       title: 'Wersja 0.1.7',
       text: 'Plik wykonywalny uruchamia pliki wsadowe, skrypty PowerShell, programy Node.js i pakiety npm bez cmd.exe, PowerShella, .NET i Node.js na komputerze oraz zastępuje sh i bash. Nowe grupy dla TCP i UDP, zdalnych hostów, Active Directory, IIS, Hyper-V i Microsoft Defender; programy łączone potokami i przekierowaniami bez powłoki.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/CHANGELOG.md',
     },
     {
       label: '2026-12-03',
       title: 'Wersja 0.1.6',
       text: 'Wydanie poprawek do 0.1.5: ścieżki chronione odrzucane także przez dowiązania i przy podniesionych uprawnieniach, żaden efekt w argumencie potoku nie omija zatwierdzenia, zatwierdzanie połączeń z adresami lokalnymi, błąd typu przy porównaniu wartości różnych typów, cofnięcie z force zachowujące późniejsze zmiany innych wierszy oraz pomoc po polsku.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/CHANGELOG.md',
     },
     {
       label: '2026-11-30',
       title: 'Wersja 0.1.5',
       text: 'Trwałe usuwanie poleceniem erase, sesje z katalogiem bazowym, znacznikami, podsumowaniem i cofnięciem całej sesji, receptury, project.check, verify obejmujące kilka kroków, zatwierdzanie dużych zmian i zmian poza projektem, kontrola wolnego miejsca oraz pierwszy wiersz z werdyktem w każdym wyniku.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/CHANGELOG.md',
     },
     {
       label: '2026-11-29',
       title: 'Wersja 0.1.3',
       text: 'Odpowiedzi podawane w częściach, które czyta dalej polecenie next, katalog bazowy sesji interaktywnej, sygnatura polecenia w błędach jego wywołania oraz krótsze wyniki read, lines i info.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/CHANGELOG.md',
     },
     {
       label: '2026-11-28',
       title: 'Wersja 0.1.2',
       text: 'Kreator instalacji dla Windows, wyszukiwanie i zamiana wyrażeniem regularnym w czasie proporcjonalnym do liczby dopasowań, kontrola statyczna przyjmująca każdy poprawny literał, kosz działający na woluminie danych macOS oraz około czterokrotnie mniejsze archiwum biblioteki dla musl. Wydanie ma archiwa dla Linuksa i Windows; dla macOS program buduje się ze źródeł.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/CHANGELOG.md',
     },
     {
       label: '2026-11-27',
       title: 'Wersja 0.1.1',
       text: 'Konstrukcje sterujące, polecenia administracyjne, podniesienie uprawnień, polecenie next, krótka odpowiedź polecenia run, szybszy kosz przy wielu małych plikach, zaktualizowane zależności i statyczne łączenie liblzma w Linuksie.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/CHANGELOG.md',
     },
     {
       label: '2026-11-22',
@@ -70,11 +76,32 @@ keywords: [wydania, dziennik zmian, archiwa, sumy kontrolne, podpis]
   ]}
 />
 
-[Dziennik zmian](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md) stosuje Keep a Changelog 1.1.0 i Semantic Versioning 2.0.0.
+[Dziennik zmian](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/CHANGELOG.md) stosuje Keep a Changelog 1.1.0 i Semantic Versioning 2.0.0.
+
+## Wersja 0.1.9
+
+Wydanie 0.1.9 ma datę 2026-12-09 i zawiera zmiany wersji 0.1.8 (sekcja poniżej).
+
+**Zmieniono.**
+
+- `run` dodaje do obserwowanego zakresu ścieżki, które jego wiersz poleceń wskazuje poza `watch`, dzięki czemu `undo` je przywraca. Program usuwający lub nadpisujący, który wskazuje katalog systemowy albo drzewo liczące więcej niż 2000 wpisów, jest zapowiadany jako nieodwracalny i wymaga zatwierdzenia. Podgląd ma pole `outside_watch`, a uwaga `detection_scope` podaje, że `undo` obejmuje wyłącznie zmiany wewnątrz `watch`.
+- `E_APPROVAL_REQUIRED` zawiera `irreversible: true` dla skutku nieodwracalnego, a potwierdzenie `erase` informuje, że `undo` nie przywróci celów.
+- `retry` bez `wait` uruchamia zadanie ponownie w tle i zwraca jego rekord po potwierdzeniu startu, tak jak `run background: true`; `wait:` zachowuje swoje znaczenie.
+- `redo` przyjmuje numer cofniętej operacji oraz numer cofnięcia, które ją cofnęło.
+- Podgląd `mount` kończy się błędem `E_NOT_FOUND`, gdy urządzenie lub punkt montowania nie istnieje, oraz `E_INVALID_VALUE`, gdy punkt montowania nie jest katalogiem (Linux, macOS).
+
+**Poprawiono.** Między innymi:
+
+- `select name, mount` zachowuje `mount` jako drugie pole.
+- `sysctl.set`, `groups.*`, `accounts.*`, `mount`, `unmount` i `modules.*` zapisują wpis w dzienniku, więc `undo` i `redo` mogą je wskazać (Linux); `undo` przywraca także pliki, które taka zmiana edytowała lub usunęła.
+- `undo` i `redo` zachowują czas modyfikacji pliku zapisanego w miejscu, dziury pliku rzadkiego, usunięty potok, gniazdo lub plik urządzenia oraz czas modyfikacji odtworzonego dowiązania symbolicznego. Cofnięcie kopii drzewa 3000 plików trwało 167 s, a teraz trwa kilka sekund.
+- `idle_timeout` polecenia `run` nie kończy już programu, który czeka na blokadę pliku albo tkwi w nieprzerywalnym oczekiwaniu na dysk (Linux).
+- Interpreter `sh` i `bash` (`nurt-shcompat`) odpowiada bashowi 5 i dash w przypadkach korpusu zgodności.
+- Budowa wydania dla celów aarch64 Linux za pomocą `zig cc` nie przekazuje już `--export-dynamic-symbol`.
 
 ## Wersja 0.1.8
 
-Wydanie 0.1.8 ma datę 2026-12-06.
+Wydanie 0.1.8 ma datę 2026-12-06; jego zmiany wchodzą do wydania 0.1.9.
 
 **Dodano: dwa magazyny zamiast jednego dziennika.** Log operacji `nurt.log` przechowuje sekwencję, indeks operacji i blokadę konta; kosz `nurt.trash` przechowuje wpisy z poprzednią zawartością, po jednym na wolumin. Po `sudo nurt setup` leżą w `/var/lib/nurt.log/<uid>`, `/var/lib/nurt.trash/<uid>` i `<mount>/.nurt.trash/<uid>`; bez niego w `.nurt/nurt.log` i `.nurt/nurt.trash` w najwyższym zapisywalnym katalogu woluminu. Poleceniami magazynu są [`log.status`](/pl/docs/commands/log.status/) oraz `trash.space`, `trash.limits`, `trash.pin` i `trash.purge`, w miejsce poleceń `journal.*`, a kody błędów to `E_LOG_*`.
 
@@ -243,7 +270,7 @@ Pierwsze wydanie z datą 2026-11-22. Dodano:
 
 ## Archiwa
 
-Definicje pakowania w [packaging/](https://github.com/DanacoOfficial/danaco-nurt/tree/v0.1.8/packaging) nazywają archiwum programu `nurt-<version>-<target>`, a archiwum biblioteki `nurt-lib-<version>-<target>`. Archiwa wydania 0.1.8 mają postać `.tar.gz` dla Linuksa oraz `.zip` dla Windows.
+Definicje pakowania w [packaging/](https://github.com/DanacoOfficial/danaco-nurt/tree/v0.1.9/packaging) nazywają archiwum programu `nurt-<version>-<target>`, a archiwum biblioteki `nurt-lib-<version>-<target>`. Archiwa wydania 0.1.9 mają postać `.tar.gz` dla Linuksa oraz `.zip` dla Windows.
 
 | Cel | Postać |
 |---|---|
@@ -256,7 +283,7 @@ Archiwum programu dla Linuksa zawiera `nurt`, dowiązania `sh`, `bash`, `pwsh`, 
 
 ## Weryfikacja pobranego pliku
 
-Wydanie ma plik `checksums.txt` z sumami SHA-256 archiwów oraz odłączony podpis OpenPGP `checksums.txt.asc`. Kluczem jest `Danaco Nurt (Danaco Holding Group Sp. z o.o.)`, odcisk `5BEC C5F4 067A 8392 8961 8DB7 65E3 E606 1204 E0FC`, opublikowany jako `packaging/release/danaco-nurt.asc`.
+Wydanie ma plik `checksums.txt` z sumami SHA-256 archiwów oraz odłączony podpis OpenPGP `checksums.txt.asc`. Wydania od 0.1.8 są podpisane kluczem o odcisku `F6F1 FF0D A87F DE26 E453  7B50 C54E D0C4 ED9C 0643`, a wydania od 0.1.0 do 0.1.7 kluczem o odcisku `5BEC C5F4 067A 8392 8961  8DB7 65E3 E606 1204 E0FC`. Klucz publiczny znajduje się w katalogu `packaging/release/` repozytorium. Wynik `gpg --verify` podaje odcisk klucza głównego; podpis jest uznany tylko wtedy, gdy odcisk zgadza się z odciskiem wersji wydania.
 
 ```sh
 gpg --import danaco-nurt.asc
@@ -264,7 +291,7 @@ gpg --verify checksums.txt.asc checksums.txt
 sha256sum --check checksums.txt
 ```
 
-Tagi od `v0.1.5` są podpisane tym samym kluczem (`git tag -v`); tagi od `v0.1.0` do `v0.1.3` mają podpis klucza rewizji Danaco Official. `nurt.exe` i kreator instalacji mają podpis Authenticode. `install.sh` i `install.ps1` sprawdzają sumę SHA-256 przed instalacją; `install.sh` sprawdza także podpis `checksums.txt`, gdy otrzyma klucz publiczny w opcji `--public-key`. Pełna procedura jest w [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/SECURITY.md) i na stronie [łańcuch dostaw](/pl/quality/supply-chain/).
+Tagi od `v0.1.5` do `v0.1.7` są podpisane kluczem `5BEC…` (`git tag -v`); tagi od `v0.1.0` do `v0.1.3` mają podpis klucza rewizji Danaco Official. `nurt.exe` i kreator instalacji mają podpis Authenticode. `install.sh` i `install.ps1` sprawdzają sumę SHA-256 przed instalacją; `install.sh` sprawdza także podpis `checksums.txt`, gdy otrzyma klucz publiczny w opcji `--public-key`. Pełna procedura jest w [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/SECURITY.md) i na stronie [łańcuch dostaw](/pl/quality/supply-chain/).
 
 ## Kanały publikacji
 

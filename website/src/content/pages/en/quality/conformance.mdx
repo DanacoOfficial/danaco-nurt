@@ -34,7 +34,7 @@ The directory `spec/` holds the documents of the language (the catalog, configur
 
 ## Conformance tests
 
-`conformance/` holds the cases of the suite in data files and the runner is the program `nurt-conformance`. The suite talks to an implementation only through the protocol `nurt-rpc/1` of `nurt serve --stdio`, so an implementation written in any language can be tested:
+`conformance/` holds the cases of the suite in data files and the runner is the program `nurt-conformance`. The suite communicates with an implementation only through the protocol `nurt-rpc/1` of `nurt serve --stdio`, so an implementation written in any language can be tested:
 
 ```sh
 nurt-conformance run --impl "nurt serve --stdio" --report nurt-conformance.json

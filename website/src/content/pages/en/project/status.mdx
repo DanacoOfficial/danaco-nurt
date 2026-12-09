@@ -4,23 +4,32 @@ description: "Danaco Nurt project status: the current version, supported systems
 section: project
 order: 2
 eyebrow: Project
-lead: "The current version of Danaco Nurt is 0.1.8, released on 6 December 2026."
-updated: 2026-12-06
+lead: "The current version of Danaco Nurt is 0.1.9, dated 9 December 2026."
+updated: 2026-12-09
 related: [project/releases, project/versioning, quality/testing, product/platforms]
-keywords: [current state, version 0.1.8, systems, architectures, interfaces, command catalog]
+keywords: [current state, version 0.1.9, systems, architectures, interfaces, command catalog]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Version 0.1.8
+## Version 0.1.9
 
-Danaco Nurt is a command shell and a language where every change can be undone, built for people and AI agents. The current version is 0.1.8, dated 6 December 2026. The language front end, the engine, the command catalog, the undo log, the command line program, the Model Context Protocol server, the language server and the C interface are implemented and work together.
+Danaco Nurt is a command shell and a language where every change can be undone, built for people and AI agents. The current version is 0.1.9, dated 9 December 2026. The language front end, the engine, the command catalog, the undo log, the command line program, the Model Context Protocol server, the language server and the C interface are implemented and work together.
 
-The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md) and on the [releases](/project/releases/) page. The rules of versioning are on the [versioning](/project/versioning/) page.
+The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/CHANGELOG.md) and on the [releases](/project/releases/) page. The rules of versioning are on the [versioning](/project/versioning/) page.
 
-Version 0.1.8 brought:
+Version 0.1.9 changed:
+
+- `run` adds the paths that its command line names outside `watch` to the watched scope, so that `undo` restores them; a removing or overwriting program that names a system directory or a tree of more than 2000 entries is announced as irreversible and needs the approval ([`run`](/docs/commands/run/));
+- `E_APPROVAL_REQUIRED` carries `irreversible: true` for an irreversible effect;
+- `retry` without `wait` starts the job again in the background, and `redo` accepts the number of the undone operation;
+- `sysctl.set`, `groups.*`, `accounts.*`, `mount`, `unmount` and `modules.*` write a journal entry, so `undo` and `redo` can name them (Linux);
+- `undo` and `redo` keep the modification time of a file written in place, the holes of a sparse file and removed pipes, sockets and device nodes; the undo of the copy of a tree of 3000 files no longer reads the mount table once per file;
+- the interpreter of `sh` and `bash` (`nurt-shcompat`) follows bash 5 and dash in the cases of a conformance corpus.
+
+The changes of version 0.1.8 are released with 0.1.9. Version 0.1.8 brought:
 
 - two stores in place of one: the operation log `nurt.log` and the trash `nurt.trash`, which the subcommand `nurt setup` places in system directories ([trash and rollback](/product/trash-and-undo/));
 - [`git.init`](/docs/commands/git.init/), and signed commits of `git.merge`, `git.rebase` and `git.pull` through the signing path of `git.commit`;
@@ -63,13 +72,13 @@ Version 0.1.3 gave responses in parts that [`next`](/docs/commands/next/) reads 
   <Fact id="scenarios" />
 </Stats>
 
-The test numbers belong to version 0.1.8; the [testing](/quality/testing/) page lists what they cover.
+The numbers of the tests were measured on version 0.1.8; the [testing](/quality/testing/) page lists what they cover.
 
 ## Systems and architectures
 
 Danaco Nurt is one executable for each operating system: `nurt` on Linux and macOS, `nurt.exe` on Windows. The executable has no runtime dependencies beyond the system itself.
 
-| System | Architectures | Archives of release 0.1.8 |
+| System | Architectures | Archives of release 0.1.9 |
 |---|---|---|
 | Linux | x86-64, aarch64 | glibc and static musl |
 | Windows | x86-64, aarch64 | MSVC, as an archive and as a setup wizard |
@@ -81,7 +90,7 @@ On Linux the executable links liblzma statically and runs on a system without `l
 
 | Interface | Identifier | Version |
 |---|---|---|
-| Program | `nurt` | 0.1.8, Semantic Versioning 2.0.0 |
+| Program | `nurt` | 0.1.9, Semantic Versioning 2.0.0 |
 | Syntax tree | `nurt-ast/1` | 1.2; documents of version 1.1 are read unchanged |
 | Bound tree | `nurt-bound/1` | 1 |
 | Command catalog | `nurt-catalog/1` | 1 |

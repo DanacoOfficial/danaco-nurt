@@ -1,6 +1,6 @@
 {
   "name": "danaco-nurt-website",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "private": true,
   "type": "module",
   "description": "The website of Danaco Nurt, a command shell and language where every change can be undone.",
@@ -23,6 +23,7 @@
     "indexnow": "node scripts/indexnow.mjs",
     "fonts": "python3 scripts/build_fonts.py $FONT_SOURCE src/assets/fonts",
     "icons": "node scripts/build-icons.mjs",
+    "diagrams": "node scripts/build-diagrams.mjs",
     "downloads": "node scripts/build-downloads.mjs",
     "predev": "node scripts/sync-repository-files.mjs && node scripts/build-downloads.mjs",
     "training": "python3 scripts/build_training_packs.py",

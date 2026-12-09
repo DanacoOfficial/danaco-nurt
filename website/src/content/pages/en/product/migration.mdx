@@ -32,12 +32,14 @@ A conversion based on an assumption that concerns the object of a change require
 
 ## Differences
 
-- **Absolute paths.** Paths are absolute and quoted, with `/` as the separator on every system, and relative paths are resolved against the call parameter `base`. The notation `cd D && CMD` with an absolute path on the same line is converted into the `cwd` parameter of the `run` command; the working directory of a program is specified with the `cwd` parameter.
-- **Records instead of text.** Commands return records with named fields; therefore, `ps aux` corresponds to the `processes` command, and subsequent commands filter the results by field.
-- **One modifying command per pipeline.** A pipeline containing two modifying commands joined by `&&` or `;` ends with the error `E_ONE_EFFECT`, and the first proposal places these changes in a `steps { … }` block. A `steps` block forms one trash entry and is executed atomically.
-- **Privilege elevation as a parameter.** Privilege elevation is specified with the parameter `privilege: elevated` on the command that requires it; `sudo -i` and `su` end with the error `E_AMBIGUOUS`, because a session with elevated privileges is not a command. The program never requests a password.
-- **Recursion by default.** The equivalents of `rm -rf` and `cp -r` require no `-r` parameter, and a non-existent path is skipped.
-- **Rollback of changes.** File changes are recorded in the trash and can be reviewed and rolled back with the `history` and `undo` commands; effects outside the file system are marked as irreversible unless the command has an inverse operation.
+| Aspect | bash or PowerShell | Nurt |
+|---|---|---|
+| Paths | relative or absolute, with the separator of the system | absolute and quoted, `/` on every system; relative paths are resolved against the call parameter `base`; `cd D && CMD` with an absolute path becomes the parameter `cwd` of `run` |
+| Output | text that the next program parses | records with named fields; `ps aux` is `processes`, and the next command filters by field |
+| Several changes in one line | joined by `&&` or `;` | one modifying command per pipeline; two joined by `&&` or `;` end with `E_ONE_EFFECT`, and the first proposal is a `steps { … }` block, which is one trash entry and atomic |
+| Privilege elevation | `sudo`, `doas`, `run0`, `su` | the parameter `privilege: elevated` on the command that requires it; `sudo -i` and `su` end with `E_AMBIGUOUS`; the program never requests a password |
+| Recursion | `-r` for `rm` and `cp` | by default; a non-existent path is skipped |
+| Rollback | not part of the shell | file changes are recorded in the trash and rolled back with `history` and `undo`; effects outside the file system are irreversible unless the command has an inverse operation |
 
 ## Equivalent commands
 

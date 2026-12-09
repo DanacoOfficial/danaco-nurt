@@ -18,7 +18,7 @@ Danaco Nurt is one executable for each operating system: `nurt` on Linux and mac
 
 ## Systems and archives
 
-The code is built and tested on the systems of the first table. The second table lists the release archives of release 0.1.3.
+The code is built and tested on the systems of the first table. The second table lists the release archives of release 0.1.9.
 
 | System | Architectures of the code | Release archive | Tests |
 |---|---|---|---|
@@ -44,7 +44,7 @@ The setup program for Windows requires Windows 10 version 1809 (build 17763) or 
 | NuGet (library binding) | `Danaco.Nurt` | not published; the repository has no publishing step |
 | Maven (library binding) | `pl.danaco-group:nurt` | not published; the repository has no publishing step |
 
-Every release publishes SHA-256 sums of its artifacts. The installers `install.sh` and `install.ps1` verify the sum before they place the executable.
+Every release publishes the SHA-256 sums of its artifacts in `checksums.txt` and the detached OpenPGP signature of that file in `checksums.txt.asc`. The releases from 0.1.8 are signed with the key of the fingerprint `F6F1 FF0D A87F DE26 E453  7B50 C54E D0C4 ED9C 0643`, and the releases 0.1.0 to 0.1.7 with the key of the fingerprint `5BEC C5F4 067A 8392 8961  8DB7 65E3 E606 1204 E0FC`. The installers `install.sh` and `install.ps1` verify the sum before they place the executable.
 
 ## Install on Linux and macOS
 
@@ -52,7 +52,7 @@ Every release publishes SHA-256 sums of its artifacts. The installers `install.s
 curl -fsSL https://nurt.danaco-group.pl/install.sh | sh
 ```
 
-The script installs `nurt` into `$HOME/.local/bin` and needs no privileges. Next to `nurt` it creates the symbolic links `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` and `npx` to it (see the section "Run without bash, PowerShell, cmd and Node.js"); a file of one of those names that is not a link to `nurt` stays as it is. `--no-interpreter-links` creates no links. On Linux it takes the static musl archive when the release has one and the glibc archive otherwise. For a system-wide installation run the script as root with `--bin-dir /usr/local/bin`. The option `--public-key` verifies the signature of `checksums.txt`; the key and the procedure are in `SECURITY.md`.
+The script installs `nurt` into `$HOME/.local/bin` and needs no privileges. Next to `nurt` it creates the symbolic links `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` and `npx` to it (see the section "Run without bash, PowerShell, cmd and Node.js"); a file of one of those names that is not a link to `nurt` stays as it is. `--no-interpreter-links` creates no links. On Linux it takes the static musl archive when the release has one and the glibc archive otherwise. For a system-wide installation run the script as root with `--bin-dir /usr/local/bin`. The option `--public-key` verifies the signature of `checksums.txt` with the given public key; the fingerprints of the signing keys are in the section "Release artifacts".
 
 ## Install on Windows
 
