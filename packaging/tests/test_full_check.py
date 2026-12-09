@@ -55,7 +55,7 @@ REQUIRED_STEPS = (
 
 # Tools that the script itself needs; the tests give it these and nothing else
 # when a step must find a tool missing.
-SCRIPT_TOOLS = ("bash", "env", "dirname", "sed", "tr", "ls", "date", "mkdir", "cat", "rm", "uname", "grep", "head", "sha256sum")
+SCRIPT_TOOLS = ("bash", "env", "dirname", "sed", "tr", "ls", "date", "mkdir", "cat", "rm", "uname", "grep", "head", "tail", "sha256sum", "python3", "git", "stat")
 
 CARGO = """#!/bin/bash
 echo "cargo $*" >> "$STUB_LOG"
@@ -175,7 +175,7 @@ class ScriptTextTest(unittest.TestCase):
     def test_the_usage_names_the_options(self):
         done = subprocess.run(["bash", str(SCRIPT), "--help"], capture_output=True, text=True, check=False)
         self.assertEqual(done.returncode, 2)
-        for text in ("--out", "--base", "--only", "--skip", "--scope", "--allow-dirty", "--list"):
+        for text in ("--out", "--base", "--only", "--skip", "--scope", "--allow-dirty", "--keep-logs", "--list"):
             self.assertIn(text, done.stderr)
 
 
@@ -216,7 +216,7 @@ class RunTest(unittest.TestCase):
         env = {"PATH": str(self.bin), "STUB_LOG": str(self.log), "HOME": str(self.dir)}
         env.update({key: str(value) for key, value in extra.items()})
         return subprocess.run(
-            [shutil.which("bash"), str(SCRIPT), "--out", str(self.out), *arguments],
+            [shutil.which("bash"), str(SCRIPT), "--out", str(self.out), "--keep-logs", *arguments],
             capture_output=True,
             text=True,
             check=False,
@@ -247,6 +247,17 @@ class RunTest(unittest.TestCase):
         self.assertIn("stub failure", (self.out / "fmt.log").read_text())
         self.assertEqual((self.out / "exit-code.txt").read_text().strip(), "1")
 
+    def test_the_logs_are_printed_in_the_summary_and_removed_without_keep_logs(self):
+        env = {"PATH": str(self.bin), "STUB_LOG": str(self.log), "HOME": str(self.dir), "STUB_CARGO_FAIL_WORD": "fmt"}
+        done = subprocess.run(
+            [shutil.which("bash"), str(SCRIPT), "--out", str(self.out), "--only", "fmt"],
+            capture_output=True, text=True, check=False, env=env,
+        )
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("last lines of the log of fmt", done.stdout)
+        self.assertIn("stub failure", done.stdout)
+        self.assertFalse(self.out.exists())
+
     def test_a_missing_tool_skips_the_step_with_the_tool_in_the_reason(self):
         done = self.run_script("--only", "actionlint")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
@@ -261,7 +272,7 @@ class RunTest(unittest.TestCase):
 
     def test_a_missing_base_fails_the_step_commits(self):
         done = subprocess.run(
-            ["bash", str(SCRIPT), "--only", "commits", "--base", "no-such-ref-for-the-test", "--out", str(self.out)],
+            ["bash", str(SCRIPT), "--only", "commits", "--base", "no-such-ref-for-the-test", "--out", str(self.out), "--keep-logs"],
             capture_output=True,
             text=True,
             check=False,

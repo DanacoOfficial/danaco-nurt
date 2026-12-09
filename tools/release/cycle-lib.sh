@@ -94,16 +94,36 @@ cycle_prune_target() {
   printf '%s: %s\n' "${cycle_name:-cycle}" "$text" >&2
 }
 
-# Paths that the script removes when it ends and functions that it calls then.
+# Paths that the script removes when it ends, the functions that print its summary
+# before that and the functions that it calls after that.
 cycle_cleanup_paths=()
+cycle_summary_functions=()
 cycle_cleanup_functions=()
 
-# Removes the registered paths permanently (not to the trash) and calls the
-# registered functions. The traps call it once; a second call finds nothing to do.
+# The exit code of the script, set when it ends; a summary function reads it.
+# shellcheck disable=SC2034
+cycle_exit_code=0
+
+# Removes files and directories permanently. The program rm of the server of the
+# project moves what it removes to a trash directory, which frees no space; the
+# system program at /bin/rm removes the data.
+cycle_rm() {
+  local tool=/bin/rm
+  if [ ! -x "$tool" ]; then tool="rm"; fi
+  "$tool" -rf -- "$@"
+}
+
+# Calls the summary functions, removes the registered paths permanently (not to
+# the trash) and calls the registered functions. The traps call it once; a second
+# call finds nothing to do.
 cycle_cleanup() {
   local path function_name
+  for function_name in "${cycle_summary_functions[@]}"; do
+    "$function_name" || true
+  done
+  cycle_summary_functions=()
   for path in "${cycle_cleanup_paths[@]}"; do
-    rm -rf -- "$path"
+    cycle_rm "$path"
   done
   cycle_cleanup_paths=()
   for function_name in "${cycle_cleanup_functions[@]}"; do
@@ -115,9 +135,16 @@ cycle_cleanup() {
 # Installs the cleanup on the normal end, on an error end, on an interrupt and
 # on a termination of the script.
 cycle_install_cleanup() {
-  trap cycle_cleanup EXIT
-  trap 'cycle_cleanup; exit 130' INT
-  trap 'cycle_cleanup; exit 143' TERM
+  trap 'cycle_exit_code=$?; cycle_cleanup' EXIT
+  trap 'cycle_exit_code=130; cycle_cleanup; exit 130' INT
+  trap 'cycle_exit_code=143; cycle_cleanup; exit 143' TERM
+}
+
+# Registers a function that prints the summary of the script at its end, before
+# the registered paths are removed; the function reads cycle_exit_code.
+cycle_summarize_at_exit() {
+  cycle_summary_functions+=("$1")
+  cycle_install_cleanup
 }
 
 # Registers paths for removal at the end of the script.

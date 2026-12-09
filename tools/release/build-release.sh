@@ -65,7 +65,7 @@ set -euo pipefail
 #
 #   tools/release/build-release.sh <version> <output-dir>
 #       [--sign <gnupg-home> <key-id>] [--codesign <p12-file> <password-file>]
-#       [--no-windows] [--no-setup]
+#       [--no-windows] [--no-setup] [--keep-output]
 #
 #   --sign         sign checksums.txt with the key <key-id> of the GnuPG home
 #                  <gnupg-home> (checksums.txt.asc) and verify the signature
@@ -76,6 +76,12 @@ set -euo pipefail
 #   --no-windows   skip the Windows targets (and so the setup wizards); not
 #                  allowed with --sign or --codesign
 #   --no-setup     build the Windows archives but not the setup wizards
+#   --keep-output  keep the output directory; without it the script prints the
+#                  summary (the time of every step, the artifacts with their
+#                  sizes and the checksums, the step that failed) and then
+#                  removes the output directory, also after an error or an
+#                  interrupt; the release command keeps the directory until the
+#                  artifacts are published
 #
 # Environment (all optional):
 #
@@ -132,7 +138,14 @@ usage() {
   exit 2
 }
 
-log() { printf '[build-release] %s\n' "$*" >&2; }
+# Every message is a step of the run; the summary lists the steps with their times.
+step_log=()
+current_step="start"
+log() {
+  printf '[build-release] %s\n' "$*" >&2
+  current_step="$*"
+  step_log+=("$SECONDS|$*")
+}
 die() { printf '[build-release] error: %s\n' "$*" >&2; exit 1; }
 
 version=""
@@ -142,6 +155,7 @@ gnupg_home=""
 key_id=""
 windows=1
 setup=1
+keep_output=0
 codesign=0
 codesign_p12=""
 codesign_pass=""
@@ -163,8 +177,9 @@ while [ $# -gt 0 ]; do
       shift 3
       ;;
     --no-windows) windows=0; shift ;;
-    --no-setup) setup=0; shift ;;
-    -h | --help) usage ;;
+  --no-setup) setup=0; shift ;;
+  --keep-output) keep_output=1; shift ;;
+-h | --help) usage ;;
     -*) usage ;;
     *)
       if [ -z "$version" ]; then version="$1"
@@ -389,6 +404,47 @@ mkdir -p "$work"
 # The work directory goes at the end of the run, also after an error, an interrupt or a
 # termination; it is removed permanently, not to the trash.
 cycle_remove_at_exit "$work"
+
+# Prints the summary of the run when the script ends: the time of every step, the
+# step that failed, the artifacts with their sizes, the checksums and the disk use.
+# The artifacts are read from the output directory, which is removed right after
+# the summary unless --keep-output was given.
+summarize_build() {
+  local index=0 count="${#step_log[@]}" entry next started file file_size
+  printf '\n[build-release] summary: version %s, exit code %s\n' "$version" "$cycle_exit_code" >&2
+  if [ "$cycle_exit_code" -ne 0 ]; then
+    printf '[build-release] failed during: %s\n' "$current_step" >&2
+  fi
+  while [ "$index" -lt "$count" ]; do
+    entry="${step_log[$index]}"
+    started="${entry%%|*}"
+    if [ "$((index + 1))" -lt "$count" ]; then
+      next="${step_log[$((index + 1))]%%|*}"
+    else
+      next="$SECONDS"
+    fi
+    printf '[build-release]   %5ss  %s\n' "$((next - started))" "${entry#*|}" >&2
+    index=$((index + 1))
+  done
+  for file in "$output"/*; do
+    if [ -f "$file" ]; then
+  file_size=$(stat -c %s "$file") || file_size=unknown
+  printf '[build-release]   %12s bytes  %s\n' "$file_size" "${file##*/}" >&2
+fi
+  done
+  if [ -f "$output/checksums.txt" ]; then
+    printf '[build-release] checksums.txt:\n' >&2
+    sed 's/^/[build-release]   /' "$output/checksums.txt" >&2
+  fi
+  printf '[build-release] ' >&2
+  cycle_disk_line "$target_dir" >&2
+  printf '\n' >&2
+}
+target_dir=""
+cycle_summarize_at_exit summarize_build
+if [ "$keep_output" -eq 0 ]; then
+  cycle_remove_at_exit "$output"
+fi
 
 cd "$root"
 

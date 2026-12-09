@@ -17,9 +17,9 @@ The order of a release, the branches and the rule that `main` equals the current
 
 | Script | Purpose |
 |---|---|
-| `full-check.sh [--out <dir>] [--base <ref>] [--only <steps>] [--skip <steps>] [--scope full\|changed] [--allow-dirty] [--list]` | Runs every check of the continuous integration workflow `ci.yml` and of the binding workflows on the head of a release branch, with a log per step, a summary and an exit code. |
+| `full-check.sh [--out <dir>] [--base <ref>] [--only <steps>] [--skip <steps>] [--scope full\|changed] [--allow-dirty] [--keep-logs] [--list]` | Runs every check of the continuous integration workflow `ci.yml` and of the binding workflows on the head of a release branch, with a log per step, a summary and an exit code. |
 | `scenarios.sh <nurt> <results-dir>` | Repeats the functional scenarios T01–T21 and 2.11 against a built executable. |
-| `build-release.sh <version> <output-dir> [--sign <gnupg-home> <key-id>] [--codesign <p12-file> <password-file>] [--no-windows] [--no-setup]` | Builds, packs, checksums and optionally signs the release archives and the Windows setup wizards. |
+| `build-release.sh <version> <output-dir> [--sign <gnupg-home> <key-id>] [--codesign <p12-file> <password-file>] [--no-windows] [--no-setup] [--keep-output]` | Builds, packs, checksums and optionally signs the release archives and the Windows setup wizards. |
 | `measure_cycle.py [--out <file>] [--steps <steps>]` | Measures the time and the disk use of the compile, test and release build steps. |
 | `clean-linux-check.sh <archive.tar.gz>` | Runs a Linux archive in a container of a minimal image. |
 | `scenario_table.py <results-file>` | Renders the result lines of `scenarios.sh` as a table; used by `scenarios.sh`. |
@@ -63,7 +63,7 @@ The steps run in this order and all of them run even when one fails, so that one
 | `bindings-java` | The version and `mvn verify` of `bindings/java`, with the stub of `nurt-ffi` |
 | `generated-files` | Fails when `--check` is used by a generator in `tools`, in `.github/workflows` or in `bindings/*/tools` and the script does not name that generator (`KNOWN_CHECK_SCRIPTS`), so that a new generated file cannot be left out of the full check. |
 
-Each step writes `<step>.log` to the output directory (default `$TMPDIR/nurt-full-check-<commit>-<time>`; it must be absent or empty). `summary.txt` has one line per step with a tab between the fields: `PASS`, `FAIL` or `SKIP`, the step, the seconds and the reason (for `FAIL` the exit code and the log, for `SKIP` the missing tool). `exit-code.txt` holds the exit code of the script: 0 when no step failed, 1 when at least one did, and 2 for a usage error.
+Each step writes `<step>.log` to the output directory (default `$TMPDIR/nurt-full-check-<commit>-<time>`; it must be absent or empty). The summary on the standard output holds the status and time of every step, the last 15 lines of the log of every failed step, the disk use before and after and the exit code; after it the script removes the output directory and the logs, also after an error or an interrupt, unless `--keep-logs` is given. `summary.txt` has one line per step with a tab between the fields: `PASS`, `FAIL` or `SKIP`, the step, the seconds and the reason (for `FAIL` the exit code and the log, for `SKIP` the missing tool). `exit-code.txt` holds the exit code of the script: 0 when no step failed, 1 when at least one did, and 2 for a usage error.
 
 A step is skipped only when a tool that it needs is not installed (`cargo-deny`, `shellcheck`, `actionlint`, `mypy`, `ruff`, `node`, `go`, `dotnet`, `java`, `mvn`). The skip names the tool. A skipped step has not passed: install the tool and run the step again (`--only <step>`), or accept the skip when the merge is approved. `RUSTUP_HOME` and `RUSTUP_TOOLCHAIN` are taken from the caller.
 
@@ -181,6 +181,10 @@ The signature uses SHA-256, the name "Danaco Nurt" and the address of the projec
 | `packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem` | Self-signed certificate `CN=Danaco Nurt` of the releases 0.1.1 to 0.1.5, kept to verify them; the script does not use it. |
 
 To trust the signature on Windows, install the authority as administrator: `copy danaco-root-ca.pem danaco-root-ca.cer`, `certutil -addstore Root danaco-root-ca.cer` (or import it into "Trusted Root Certification Authorities"). Verification: `Get-AuthenticodeSignature .\nurt.exe` (status `Valid`) or `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt.exe`. The releases 0.1.1 to 0.1.5 verify with `-CAfile packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`.
+
+### Summary and removal of the output of build-release.sh
+
+At its end `build-release.sh` prints on the standard error the summary of the run: the version and the exit code, the step that failed (the last message of the script) when the exit code is not 0, the seconds of every step (every `build <target>` and `pack <target>` message), the size of every file of the output directory, the content of `checksums.txt` (the sums of the artifacts) and the disk use. The standard error of the script is the log of the run, so the failing command is above the summary. After the summary the script removes the output directory permanently (not to the trash), also after an error, an interrupt or a termination, because the artifacts are read from the summary and published by the release command. `--keep-output` keeps the directory; the release command uses it until the artifacts are published and removes it itself.
 
 ## clean-linux-check.sh
 

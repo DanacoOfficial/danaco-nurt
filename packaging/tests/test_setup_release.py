@@ -189,7 +189,7 @@ class ScriptTextTest(unittest.TestCase):
     def test_the_usage_names_the_new_options(self):
         done = subprocess.run(["bash", str(SCRIPT), "--help"], capture_output=True, text=True, check=False)
         self.assertEqual(done.returncode, 2)
-        for text in ("--codesign", "--no-setup", "--no-windows", "<p12-file>", "<password-file>"):
+        for text in ("--codesign", "--no-setup", "--no-windows", "--keep-output", "<p12-file>", "<password-file>"):
             self.assertIn(text, done.stderr)
 
     def test_the_setup_files_are_listed_in_the_checksums_before_the_signature(self):
@@ -344,7 +344,7 @@ class PipelineTest(unittest.TestCase):
             else:
                 env[key] = str(value)
         return subprocess.run(
-            ["bash", str(SCRIPT), self.version, str(self.out), *arguments],
+            ["bash", str(SCRIPT), self.version, str(self.out), "--keep-output", *arguments],
             capture_output=True,
             text=True,
             check=False,

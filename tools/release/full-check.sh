@@ -29,7 +29,9 @@ set -euo pipefail
 # continues after a failed step so that one run shows every failure. Each step
 # writes <out>/<step>.log; the script writes <out>/summary.txt (one line per
 # step: status, step, seconds, reason) and <out>/exit-code.txt, prints the
-# summary and exits with the code.
+# summary (the status and time of every step, the last lines of the log of a
+# failed step, the disk use) and exits with the code. After that the script
+# removes <out>, also after an error and after an interrupt; --keep-logs keeps it.
 #
 # Scope. The default scope is the whole workspace. With --scope changed the
 # script takes the files that differ from the base (tools/release/cycle_scope.py),
@@ -79,7 +81,7 @@ set -euo pipefail
 # Usage:
 #
 #   tools/release/full-check.sh [--out <dir>] [--base <ref>] [--only <steps>]
-#       [--skip <steps>] [--scope full|changed] [--allow-dirty] [--list]
+#       [--skip <steps>] [--scope full|changed] [--allow-dirty] [--keep-logs] [--list]
 #
 #   --out          directory of the logs; must not exist or must be empty;
 #                  default $TMPDIR/nurt-full-check-<commit>-<time>
@@ -89,6 +91,7 @@ set -euo pipefail
 #   --skip         run all steps except the listed ones (comma-separated)
 #   --scope        full (default) or changed, as described above
 #   --allow-dirty  do not fail the step head on a working tree with changes
+#   --keep-logs    keep the directory of the logs after the summary
 #   --list         print the names of the steps and exit
 #
 # Environment (all optional): RUSTUP_HOME and RUSTUP_TOOLCHAIN as for cargo;
@@ -115,7 +118,7 @@ STEPS=(
 
 # The scripts whose "--check" option the step generated-files knows: the Python
 # binding checks the generated types, and this script runs that check.
-KNOWN_CHECK_SCRIPTS=" gen_types.py full-check.sh "
+KNOWN_CHECK_SCRIPTS=" gen_types.py full-check.sh work_status.py "
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cycle_name=full-check
@@ -134,6 +137,7 @@ skip=""
 allow_dirty=0
 list=0
 scope=full
+keep_logs=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -142,8 +146,9 @@ while [ $# -gt 0 ]; do
     --only) [ $# -ge 2 ] || usage; only="$2"; shift 2 ;;
     --skip) [ $# -ge 2 ] || usage; skip="$2"; shift 2 ;;
     --scope) [ $# -ge 2 ] || usage; scope="$2"; shift 2 ;;
+    --keep-logs) keep_logs=1; shift ;;
     --allow-dirty) allow_dirty=1; shift ;;
-    --list) list=1; shift ;;
+--list) list=1; shift ;;
     -h | --help) usage ;;
     *) usage ;;
   esac
@@ -204,6 +209,8 @@ if [ -e "$out" ] && [ -n "${substitution_1}" ]; then
 fi
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
+# The logs are read from the summary below; the directory goes at the end of the run.
+if [ "$keep_logs" -eq 0 ]; then cycle_remove_at_exit "$out"; fi
 
 # The build directory is the one of the project configuration, shared by every
 # checkout; a variable that names another one stops the script.
@@ -593,21 +600,27 @@ for name in "${STEPS[@]}"; do
       printf 'SKIP\t%s\t%ss\t%s\n' "$name" "$seconds" "$reason" >>"$summary"
       ;;
     *)
-      printf 'FAIL\t%s\t%ss\texit code %s, see %s\n' "$name" "$seconds" "$code" "$log" >>"$summary"
+      printf 'FAIL\t%s\t%ss\texit code %s, the last lines of the log follow the summary\n' "$name" "$seconds" "$code" >>"$summary"
       failed=$((failed + 1))
       ;;
   esac
-  rm -f "$skip_file"
+  cycle_rm "$skip_file"
 done
 
 printf '\n'
 cat "$summary"
+while IFS=$'\t' read -r status step _seconds _reason; do
+  if [ "$status" = FAIL ]; then
+    printf '\n[full-check] last lines of the log of %s:\n' "$step"
+    tail -n 15 "$out/$step.log" | sed 's/^/  /'
+  fi
+done <"$summary"
 if [ "$failed" -eq 0 ]; then result=0; else result=1; fi
 printf '%s\n' "$result" >"$out/exit-code.txt"
 cycle_prune_target
 disk_after="$(cycle_disk_line "$target_dir")"
 printf '\n[full-check] before: %s\n[full-check] after:  %s\n' "$disk_before" "$disk_after"
-printf '[full-check] %s step(s) failed; logs and summary in %s; exit code %s\n' "$failed" "$out" "$result"
+printf '[full-check] %s step(s) failed; exit code %s\n' "$failed" "$result"
 exit "$result"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
