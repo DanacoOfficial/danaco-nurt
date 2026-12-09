@@ -325,6 +325,7 @@ class PipelineTest(unittest.TestCase):
             "SOURCE_DATE_EPOCH": "1700000000",
             "NURT_RELEASE_MUSL": "0",
             "NURT_RELEASE_AARCH64": "0",
+            "NURT_RELEASE_PARALLEL": "0",
             "NURT_MSVC_CLANG": str(self.stubs / "clang"),
             "STUB_LOG": str(self.log),
             "STUB_DIR": str(self.stubs),
@@ -400,6 +401,25 @@ class PipelineTest(unittest.TestCase):
         for command in commands:
             self.assertIn("--release --locked", command)
             self.assertIn(str(ROOT / "packaging" / "windows-installer" / "Cargo.toml"), command)
+
+    def test_the_targets_are_built_in_parallel_and_then_packed_in_order(self):
+        done = self.build(NURT_RELEASE_PARALLEL="1")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("build the targets in parallel", done.stderr)
+        builds = [line for line in self.lines() if line.startswith("cargo build --release --locked --target x86_64-unknown-linux-gnu")]
+        self.assertGreaterEqual(len(builds), 1)
+        for target in WINDOWS_TARGETS:
+            self.assertTrue((self.out / self.archive_name(target)).is_file())
+
+    def test_a_failed_parallel_build_prints_the_end_of_its_log(self):
+        done = self.build(NURT_RELEASE_PARALLEL="1", STUB_CARGO_FAIL="1")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("the last lines of its log", done.stderr)
+
+    def test_an_invalid_parallel_mode_is_refused(self):
+        done = self.build(NURT_RELEASE_PARALLEL="maybe")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("NURT_RELEASE_PARALLEL must be", done.stderr)
 
     def test_no_setup_builds_the_archives_only(self):
         done = self.build("--no-setup")

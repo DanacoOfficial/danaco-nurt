@@ -88,6 +88,9 @@ set -euo pipefail
 #   NURT_RELEASE_MUSL   auto (default), 1 or 0: build the musl target of x86_64
 #                       (build mode, auto: when the target is installed; a
 #                       release always builds it and rejects 0)
+#   NURT_RELEASE_PARALLEL  auto (default) or 1: build the targets at the same time
+#                       (the Linux targets one process each, the Windows targets
+#                       one after another); 0: one after another
 #   NURT_RELEASE_AARCH64  auto (default), 1 or 0: build the aarch64 Linux
 #                       targets (glibc and musl); build mode, auto: needs both
 #                       installed targets and zig; a release always builds
@@ -668,6 +671,59 @@ docgen="$target_dir/release/nurt-docgen"
 "$docgen" man --root "$root" --out "$work/man" --date "$date_text" --version "$version"
 "$docgen" completions --root "$root" --out "$work/completions"
 "$docgen" site --root "$root" --out "$work/site" --version "$version"
+
+# Builds the targets at the same time: the Linux targets one process each, the Windows
+# targets one after another in one process (cargo-xwin fills its cache of the Windows
+# SDK on the first use, which two processes must not do together). The final link of
+# the program uses one core for minutes (lto thin, codegen-units 1), so the targets
+# overlap there. The loop below builds every target again and finds it up to date,
+# so the packing, the signing and the checks stay in the order of the targets. The
+# logs of the builds are in the work directory; the last lines of a failed one are
+# printed. NURT_RELEASE_PARALLEL=0 builds the targets one after another.
+build_targets_in_parallel() {
+  local target index status=0 pids=() names=() windows_chain=()
+  mkdir -p "$work/build-logs"
+  for target in "${targets[@]}"; do
+    case "$target" in
+      *-windows-*) windows_chain+=("$target") ;;
+      *)
+        build_target "$target" >"$work/build-logs/$target.log" 2>&1 &
+        pids+=("$!")
+        names+=("$target")
+        ;;
+    esac
+  done
+  if [ "${#windows_chain[@]}" -gt 0 ]; then
+    build_windows_chain >"$work/build-logs/windows.log" 2>&1 &
+    pids+=("$!")
+    names+=(windows)
+  fi
+  for index in "${!pids[@]}"; do
+    if ! wait "${pids[$index]}"; then
+      status=1
+      log "the build of ${names[$index]} failed; the last lines of its log:"
+      tail -n 20 "$work/build-logs/${names[$index]}.log" >&2
+    fi
+  done
+  [ "$status" -eq 0 ] || die "the parallel build failed"
+}
+
+# Builds the Windows targets of the run one after another.
+build_windows_chain() {
+  local target
+  for target in "${targets[@]}"; do
+    case "$target" in
+      *-windows-*) build_target "$target" ;;
+    esac
+  done
+}
+
+parallel_mode="${NURT_RELEASE_PARALLEL:-auto}"
+case "$parallel_mode" in auto | 1 | 0) ;; *) die "NURT_RELEASE_PARALLEL must be auto, 1 or 0" ;; esac
+if [ "$parallel_mode" != 0 ] && [ "${#targets[@]}" -gt 1 ]; then
+  log "build the targets in parallel: ${targets[*]}"
+  build_targets_in_parallel
+fi
 
 for target in "${targets[@]}"; do
   log "build $target"
