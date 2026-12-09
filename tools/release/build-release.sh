@@ -65,7 +65,7 @@ set -euo pipefail
 #
 #   tools/release/build-release.sh <version> <output-dir>
 #       [--sign <gnupg-home> <key-id>] [--codesign <p12-file> <password-file>]
-#       [--no-windows] [--no-setup] [--keep-output]
+#       [--release] [--no-windows] [--no-setup] [--keep-output]
 #
 #   --sign         sign checksums.txt with the key <key-id> of the GnuPG home
 #                  <gnupg-home> (checksums.txt.asc) and verify the signature
@@ -73,6 +73,15 @@ set -euo pipefail
 #                  after it is built with Authenticode (osslsigncode), using
 #                  the PKCS#12 file <p12-file> and the password that the file
 #                  <password-file> holds
+#   --release      build a release and sign it with the signing configuration of
+#                  the account, so that no key is named in the command: the file
+#                  $NURT_RELEASE_SIGNING_CONFIG, default
+#                  ~/.config/danaco-nurt/release-signing.conf, holds lines KEY=VALUE
+#                  (paths and identifiers, never the content of a key):
+#                  GNUPGHOME and SIGNING_KEY_ID (checksums.txt.asc), CODESIGN_P12 and
+#                  CODESIGN_PASSWORD_FILE (Authenticode); a pair is used when it is
+#                  complete, and --sign and --codesign given in the same command
+#                  replace the pair of the file
 #   --no-windows   skip the Windows targets (and so the setup wizards); not
 #                  allowed with --sign or --codesign
 #   --no-setup     build the Windows archives but not the setup wizards
@@ -159,6 +168,7 @@ key_id=""
 windows=1
 setup=1
 keep_output=0
+use_config=0
 codesign=0
 codesign_p12=""
 codesign_pass=""
@@ -180,9 +190,10 @@ while [ $# -gt 0 ]; do
       shift 3
       ;;
     --no-windows) windows=0; shift ;;
-  --no-setup) setup=0; shift ;;
-  --keep-output) keep_output=1; shift ;;
--h | --help) usage ;;
+    --no-setup) setup=0; shift ;;
+    --keep-output) keep_output=1; shift ;;
+    --release) use_config=1; shift ;;
+    -h | --help) usage ;;
     -*) usage ;;
     *)
       if [ -z "$version" ]; then version="$1"
@@ -194,6 +205,39 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$version" ] && [ -n "$output" ] || usage
+
+# Reads the signing configuration of the account (lines KEY=VALUE, no code is run)
+# and sets the signing options that the command line did not set.
+signing_config="${NURT_RELEASE_SIGNING_CONFIG:-${HOME:-}/.config/danaco-nurt/release-signing.conf}"
+load_signing_config() {
+  local key value config_home="" config_key="" config_p12="" config_password=""
+  if [ ! -f "$signing_config" ]; then
+    die "no signing configuration: create $signing_config with the lines GNUPGHOME=<directory>, SIGNING_KEY_ID=<key identifier>, CODESIGN_P12=<file> and CODESIGN_PASSWORD_FILE=<file>"
+  fi
+  while IFS='=' read -r key value || [ -n "$key" ]; do
+    case "$key" in
+      "" | "#"*) ;;
+      GNUPGHOME) config_home="$value" ;;
+      SIGNING_KEY_ID) config_key="$value" ;;
+      CODESIGN_P12) config_p12="$value" ;;
+      CODESIGN_PASSWORD_FILE) config_password="$value" ;;
+      *) die "unknown key $key in $signing_config" ;;
+    esac
+  done <"$signing_config"
+  if [ -n "$config_home" ] || [ -n "$config_key" ]; then
+    [ -n "$config_home" ] && [ -n "$config_key" ] || die "$signing_config needs both GNUPGHOME and SIGNING_KEY_ID"
+    if [ "$sign" -eq 0 ]; then sign=1; gnupg_home="$config_home"; key_id="$config_key"; fi
+  fi
+  if [ -n "$config_p12" ] || [ -n "$config_password" ]; then
+    [ -n "$config_p12" ] && [ -n "$config_password" ] || die "$signing_config needs both CODESIGN_P12 and CODESIGN_PASSWORD_FILE"
+    if [ "$codesign" -eq 0 ]; then codesign=1; codesign_p12="$config_p12"; codesign_pass="$config_password"; fi
+  fi
+  if [ "$sign" -eq 0 ] && [ "$codesign" -eq 0 ]; then
+    die "$signing_config names no key: set GNUPGHOME and SIGNING_KEY_ID, or CODESIGN_P12 and CODESIGN_PASSWORD_FILE"
+  fi
+}
+
+if [ "$use_config" -eq 1 ]; then load_signing_config; fi
 printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
   || die "invalid version: $version"
 

@@ -20,7 +20,7 @@ The order of a release, the branches and the rule that `main` equals the current
 | `full-check.sh [options of danaco-git-test]` | The full check of a release branch: one call of `danaco-git-test` with the scope `release`, which runs `tests/run-all.sh` in its area `shell-tests`. |
 | `tests/run-all.sh [--out <dir>] [--base <ref>] [--only <steps>] [--skip <steps>] [--scope full\|changed] [--allow-dirty] [--keep-logs] [--no-cache] [--list]` | Runs every check of the continuous integration workflow `ci.yml` and of the binding workflows on the head of a release branch, with a log per step, a summary and an exit code. |
 | `scenarios.sh <nurt> <results-dir>` | Repeats the functional scenarios T01–T21 and 2.11 against a built executable. |
-| `build-release.sh <version> <output-dir> [--sign <gnupg-home> <key-id>] [--codesign <p12-file> <password-file>] [--no-windows] [--no-setup] [--keep-output]` | Builds, packs, checksums and optionally signs the release archives and the Windows setup wizards. |
+| `build-release.sh <version> <output-dir> [--sign <gnupg-home> <key-id>] [--codesign <p12-file> <password-file>] [--release] [--no-windows] [--no-setup] [--keep-output]` | Builds, packs, checksums and optionally signs the release archives and the Windows setup wizards. |
 | `measure_cycle.py [--out <file>] [--steps <steps>]` | Measures the time and the disk use of the compile, test and release build steps. |
 | `clean-linux-check.sh <archive.tar.gz>` | Runs a Linux archive in a container of a minimal image. |
 | `scenario_table.py <results-file>` | Renders the result lines of `scenarios.sh` as a table; used by `scenarios.sh`. |
@@ -162,7 +162,20 @@ For the targets built with zig the script sets `CC_<target>`, `AR_<target>` (`pa
 
 The layout has two archives per target: `nurt-<version>-<target>` with the executable and `nurt-lib-<version>-<target>` with the shared library (`libnurt.so.1`, `libnurt.1.dylib` or `nurt.dll`) and the header. On musl targets the library is static: the build passes `libnurt_ffi.a`, and the archive holds `libnurt.a`, `nurt.h` and a `nurt.pc` whose `Libs.private` lists the libraries of a static link. One call of `pack.py` with `--library` writes both archives. Both archives are listed in `checksums.txt`.
 
-The environment of the build (`CARGO_TARGET_DIR`, `RUSTUP_TOOLCHAIN`, `RUSTC_WRAPPER`) is taken from the caller. The output directory must be empty or absent. A key is never read from a default location: `--sign` requires an explicit GnuPG home.
+The environment of the build (`CARGO_TARGET_DIR`, `RUSTUP_TOOLCHAIN`, `RUSTC_WRAPPER`) is taken from the caller. The output directory must be empty or absent. `--release` reads the signing configuration of the account (below); `--sign` and `--codesign` still name the keys in the command and replace the pair of the file.
+
+### Signing configuration of the account
+
+`build-release.sh <version> <output-dir> --release` builds and signs a release without any key in the command. It reads the file `~/.config/danaco-nurt/release-signing.conf` (`NURT_RELEASE_SIGNING_CONFIG` names another file), which holds lines `KEY=VALUE` with paths and identifiers, never the content of a key; the script does not run the file as a shell script, and a key that it does not know is an error:
+
+| Key | Value | Used for |
+|---|---|---|
+| `GNUPGHOME` | the directory of the GnuPG home of the release key | `checksums.txt.asc` |
+| `SIGNING_KEY_ID` | the identifier of the release key | `checksums.txt.asc` |
+| `CODESIGN_P12` | the PKCS#12 file of the code signing certificate | Authenticode signature of `nurt.exe` and of the wizards |
+| `CODESIGN_PASSWORD_FILE` | the file that holds the password of the PKCS#12 file | Authenticode signature |
+
+A pair is used when both of its keys are given; a pair with one key is an error, and a file without any pair is an error. `--sign` and `--codesign` in the same command replace the pair of the file. A run with a signature is a release: it builds the six targets (see above).
 
 ### Setup wizard and Authenticode signature
 
