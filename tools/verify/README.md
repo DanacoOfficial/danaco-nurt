@@ -31,7 +31,7 @@ w którym leży skrypt, niezależnie od bieżącego katalogu i zmiennych `GIT_*`
 
 ```text
 python3 -I tools/verify/verify.py --level pre-commit   # hak pre-commit: zmiany w indeksie
-python3 -I tools/verify/verify.py --level pre-push     # hak pre-push: pliki zmienione względem gałęzi bazowej, commity, testy dotknięte zmianą
+python3 -I tools/verify/verify.py --level pre-push     # kontrola pull requestu, raz: pliki zmienione względem gałęzi bazowej, commity, testy dotknięte zmianą (hak pre-push uruchamia tylko gitleaks)
 python3 -I tools/verify/verify.py --level full         # przed dodaniem do kolejki scalania: wszystkie obszary zakresu full
 python3 -I tools/verify/verify.py --level release      # pełna weryfikacja z audytem zależności i testami niestabilnymi
 python3 -I tools/verify/verify.py --level full --post-status   # informacyjny status commita danaco/verification dla HEAD

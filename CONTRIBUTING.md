@@ -164,8 +164,8 @@ checks apply.
 The first level is the local verification. The Danaco program
 `danaco-git-test` (engine `danaco_git_test`) checks pull requests, commits,
 branches and merges on the machine of the contributor. The git hooks `pre-commit` and `pre-push` in
-`.githooks` start it (`git config core.hooksPath .githooks`), the script
-`tools/verify/verify.py` is its entry point, the configuration is
+`.githooks` (`git config core.hooksPath .githooks`) run the checks that belong to their stage, and the script
+`tools/verify/verify.py` is the entry point of the program, the configuration is
 `.github/verify.json` (mode `report`) and the accepted exceptions are in
 `.github/verify-exceptions.tsv`. The agent runs it by hand with
 `danaco-git-test --level pre-push` (or with the MCP tool GitTest),
@@ -173,6 +173,17 @@ and after the level `full` or `release` it posts the commit status
 `danaco/verification` (`--post-status`). Only the workflow `branch-policy.yml`
 and the workflows that publish packages (`release: published`) run on GitHub
 for every change.
+
+Every stage runs its own check once, and a later stage does not repeat the check
+of an earlier one:
+
+| Stage | Check |
+|---|---|
+| Commit | the static checks of the changed files, in at most 30 seconds (hook `pre-commit`) |
+| Push | gitleaks on the pushed commits and the refusal of a push to `main` (hook `pre-push`); no check of the code |
+| Pull request | the check of the head of the pull request, once; the agent does not wait for it |
+| Merge | the valid result of that check for the same tree of files: `full-check.sh` records a passed step under the hash of the git tree and does not run it again for the same content |
+| Release | the build from the same commit, without the tests again; only the run of the built programs |
 
 The second level is the full run (`ci.yml` and the workflows of the bindings,
 of the integrations and of the benchmark oracles): it compiles, lints and tests

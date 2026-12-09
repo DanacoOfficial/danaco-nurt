@@ -96,8 +96,9 @@ are allowed on it without checks, for as long as its pull request into
    pull request passes the checks of
    [CONTRIBUTING.md](../../CONTRIBUTING.md#checks-before-a-pull-request) and
    the local verification of `danaco-git-test`
-   (`danaco-git-test --level pre-push`), which the git hooks in
-   `.githooks` also run on the commit and on the push.
+   (`danaco-git-test --level pre-push`), run once for the pull request; the
+   hook `pre-commit` in `.githooks` runs the static checks of the changed
+   files on the commit, and the hook `pre-push` runs only gitleaks.
 3. When the work is complete, the release commit is merged into
    `release-X.Y.Z` by a pull request: the version in `Cargo.toml` and the other version fields,
    the file headers of the changed files, and the section `[X.Y.Z]` of
@@ -134,8 +135,9 @@ The checks have two levels.
 
 The local verification is done by the Danaco program `danaco-git-test`
 (engine `danaco_git_test`), which checks pull requests, commits, branches and
-merges on the machine of the contributor. The git hooks `pre-commit` and
-`pre-push` in `.githooks` start it (`core.hooksPath=.githooks`), the script
+merges on the machine of the contributor. The git hook `pre-commit` in
+`.githooks` starts it for the staged files (`core.hooksPath=.githooks`), the
+hook `pre-push` runs only gitleaks and refuses a push to `main`, the script
 `tools/verify/verify.py` is its entry point, the configuration is
 `.github/verify.json` (mode `report`) and the accepted exceptions are in
 `.github/verify-exceptions.tsv`. The agent runs it by hand with
