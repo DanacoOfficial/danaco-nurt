@@ -44,6 +44,8 @@ Faza etapu wybiera interfejs, który wywołuje moduł wykonawczy: `ReadStage::ex
 
 Etapy wymieniają rekordy w `RecordStream`, leniwym iteratorze wyników. Etap pobiera rekordy z wejścia w miarę potrzeby, więc potok trzyma całe wejście w pamięci tylko tam, gdzie etap musi, jak `sort`, `last` i `group`; taki etap zbiera dane w granicach limitu, a przekroczenie `limits.max_records` kończy się błędem `E_LIMIT`. Błąd kończy program ([specyfikacja rekordów](/pl/docs/specification/records/)).
 
+<Diagram name="execution-steps" locale="pl" />
+
 ## Zmiany, kosz i raport
 
 W kroku 4 polecenie modyfikujące zapisuje znacznik encji (entity tag) każdego odczytanego celu i zwraca plan. Podgląd (`preview`) zgłasza ten plan i się zatrzymuje, a krok apply używa tego samego planu, więc podgląd pokazuje dokładnie te cele, które wykonanie zmienia. W kroku 5 moduł wykonawczy otwiera transakcję kosza. Wszystkie cele są deklarowane, a ich poprzedni stan jest zachowywany przed pierwszą zmianą; kosz porównuje znaczniki encji (`E_STALE` przy niezgodności). Etap nigdy nie zatwierdza: zatwierdza moduł wykonawczy po powodzeniu, a po niepowodzeniu lub anulowaniu cofa zmiany. Polecenia wykonywane po modyfikacji odczytują rekordy opisujące zmiany w kroku 5a i nigdy nie wprowadzają zmian; zmiany wycofuje tylko `verify`.

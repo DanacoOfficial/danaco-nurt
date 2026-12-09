@@ -25,6 +25,8 @@ let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(
 
 Każde polecenie potoku przyjmuje rekordy i zwraca rekordy, pojedynczą wartość albo wynik pusty; żadne polecenie nie analizuje tekstu wyjściowego innego polecenia. Wszystkie konstrukcje opisuje [przewodnik po języku](/pl/docs/guide/language/). Polecenia wymagające całego wejścia w pamięci, takie jak `sort`, `last` i `group`, działają z limitem: przekroczenie wartości `limits.max_records` kończy wykonanie błędem `E_LIMIT`, a rekordy nie są pomijane bez powiadomienia.
 
+<Diagram name="pipeline" locale="pl" />
+
 ## Wartości, rekordy i ścieżki kluczy
 
 | Rodzaj | Zapis | Przykład |

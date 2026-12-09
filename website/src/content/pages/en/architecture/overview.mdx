@@ -16,18 +16,20 @@ keywords: [architecture, crates, layers, repository, engine]
 
 ## System structure
 
-Danaco Nurt is a Cargo workspace. The manifest declares version 0.1.8, edition 2024, the minimum Rust version 1.98 and the license Apache-2.0, and every directory of `crates/` is a member. The workspace lint `unsafe_code` is set to `deny`. A crate that calls operating system interfaces, a foreign library or the JavaScript engine allows it for the crate, the module or the function that makes the call (`nurt-fs` does so at the head of its `lib.rs`); `nurt-types`, for example, forbids unsafe code outright. The workspace lints also require documentation of every public item, report a `pub` item that `lib.rs` does not expose, and flag `unwrap`, `expect`, `panic`, `dbg!`, `todo!` and direct printing in library code.
+Danaco Nurt is a Cargo workspace. The manifest declares version 0.1.9, edition 2024, the minimum Rust version 1.98 and the license Apache-2.0, and every directory of `crates/` is a member. The workspace lint `unsafe_code` is set to `deny`. A crate that calls operating system interfaces, a foreign library or the JavaScript engine allows it for the crate, the module or the function that makes the call (`nurt-fs` does so at the head of its `lib.rs`); `nurt-types`, for example, forbids unsafe code outright. The workspace lints also require documentation of every public item, report a `pub` item that `lib.rs` does not expose, and flag `unwrap`, `expect`, `panic`, `dbg!`, `todo!` and direct printing in library code.
 
 <Stats>
   <Fact id="crates" />
   <Fact id="specFiles" />
 </Stats>
 
-A program travels through the system in one direction. Text is parsed into a syntax tree, the tree is bound to the command catalog and checked, the plan is built, the executor runs the stages and passes records between them, the commands apply changes through the trash, and the report describes the effects. The [engine](/architecture/engine/) page follows one program through these steps. The entry points do not implement the language themselves: the C interface, the protocol server, the command line interface and the integrations all call the same Rust facade, `Engine` of `nurt-core`. A request that arrives through any of them is the same document, `nurt-request/1`, and the answer is the same response, `nurt-response/1`, with the change report `nurt-report/1`.
+A program passes through the system in one direction. Text is parsed into a syntax tree, the tree is bound to the command catalog and checked, the plan is built, the executor runs the stages and passes records between them, the commands apply changes through the trash, and the report describes the effects. The [engine](/architecture/engine/) page follows one program through these steps. The entry points do not implement the language themselves: the C interface, the protocol server, the command line interface and the integrations all call the same Rust facade, `Engine` of `nurt-core`. A request that arrives through any of them is the same document, `nurt-request/1`, and the answer is the same response, `nurt-response/1`, with the change report `nurt-report/1`.
+
+<Diagram name="interfaces" />
 
 ## Architecture layers
 
-The table names the crates of each functional layer. The crate `nurt-contracts` sits under all of them and holds the shared contracts: syntax trees, records, errors, the stage interface, the report, the trash and the configuration. `nurt-types` holds the values and records of the language.
+The table names the crates of each functional layer. The crate `nurt-contracts` is the lowest layer, below all of them, and holds the shared contracts: syntax trees, records, errors, the stage interface, the report, the trash and the configuration. `nurt-types` holds the values and records of the language.
 
 | Layer | Role | Crates |
 |---|---|---|

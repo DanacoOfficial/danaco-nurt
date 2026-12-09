@@ -61,6 +61,8 @@ A rollback is a separate entry with its own number and preserves the current sta
   The parameter `preview: true` determines the objects of an operation without making any change, and `assert` stops a program before the change if the number of objects differs from the expected number. `undo` allows the changes of a program that passed verification but produced an unintended result to be rolled back.
 </Callout>
 
+<Diagram name="change-cycle" />
+
 ## Changes outside the file system
 
 A change outside the file system is rolled back when the engine can derive the inverse operation from the recorded state. Since version 0.1.1, this applies to `start` and `stop` of services (the opposite command), to `enable` and `disable` for the start types `disabled` and `automatic`, and to changes of the firewall, routes, DNS, accounts, groups, mounts, kernel parameters and time zone (restoration of the previous values). The complete list is given in the [administration guide](/docs/guides/administration/). A change without an inverse operation is listed in the `irreversible` field of the report together with its reason, such as `service_changed`, `package_changed` or `no_space_for_copy`.

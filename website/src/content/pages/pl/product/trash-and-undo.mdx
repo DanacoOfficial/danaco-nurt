@@ -61,6 +61,8 @@ Wycofanie jest odrębnym wpisem z własnym numerem i zachowuje bieżący stan pr
   Parametr `preview: true` wyznacza obiekty operacji bez wprowadzania zmian, a `assert` przerywa program przed zmianą, jeżeli liczba obiektów różni się od oczekiwanej. `undo` umożliwia wycofanie skutków programu, który mimo weryfikacji wprowadził niepożądane zmiany.
 </Callout>
 
+<Diagram name="change-cycle" locale="pl" />
+
 ## Zmiany poza systemem plików
 
 Zmiana poza systemem plików jest wycofywana, jeżeli silnik może wyznaczyć operację odwrotną na podstawie zarejestrowanego stanu. Od wersji 0.1.1 dotyczy to poleceń `start` i `stop` usług (polecenie przeciwne), poleceń `enable` i `disable` dla typów uruchamiania `disabled` i `automatic` oraz zmian zapory, tras, DNS, kont, grup, montowań, parametrów jądra i strefy czasowej (przywrócenie poprzednich wartości). Pełny wykaz zawiera [przewodnik po administracji](/pl/docs/guides/administration/). Zmiana bez operacji odwrotnej jest wymieniana w polu `irreversible` raportu wraz z przyczyną, na przykład `service_changed`, `package_changed` lub `no_space_for_copy`.
