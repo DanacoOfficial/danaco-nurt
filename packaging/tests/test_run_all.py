@@ -17,6 +17,7 @@ are checked without a build. The step that scans the repository for generated
 files reads files only and runs on the repository itself.
 """
 
+import json
 import os
 import re
 import shutil
@@ -191,6 +192,10 @@ class FullCheckTest(unittest.TestCase):
     def test_the_script_calls_the_program_with_the_scope_release(self):
         text = FULL_CHECK.read_text(encoding="utf-8")
         self.assertIn('tools/verify/verify.py" --scope release --mode block', text)
+
+    def test_the_check_names_the_platforms_of_the_release(self):
+        configuration = json.loads((ROOT / ".github" / "git-test.json").read_text(encoding="utf-8"))
+        self.assertEqual(configuration["platforms"], ["linux", "windows-x64", "windows-arm64"])
 
     def test_the_budgets_of_the_levels_are_those_of_the_cycle(self):
         code = (

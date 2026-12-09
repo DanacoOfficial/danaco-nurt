@@ -3,6 +3,7 @@
   "mode": "block",
   "base": "origin/main",
   "step_timeout": 1800,
+  "platforms": ["linux", "windows-x64", "windows-arm64"],
   "areas": {
     "headers": {"comment_language": "en"}
   }
