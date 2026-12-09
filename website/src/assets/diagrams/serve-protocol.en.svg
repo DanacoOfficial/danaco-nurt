@@ -1,3 +1,13 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/src/assets/diagrams/serve-protocol.en.svg -->
+<!-- Responsibility:   Diagram "A session of the protocol nurt-rpc/1" in the language en, written by website/scripts/build-diagrams.mjs; edit the script, not this file. -->
+<!-- Dependencies:     none. -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.9, 2026-12-09 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 400 585" role="img" aria-labelledby="dg-serve-protocol-t dg-serve-protocol-d">
 <title id="dg-serve-protocol-t">A session of the protocol nurt-rpc/1</title>
 <desc id="dg-serve-protocol-d">The host starts nurt serve --stdio and sends initialize with the protocol nurt-rpc/1; the server answers with the versions, features, groups and limits. A run request produces nurt/event notifications from exec.started to exec.finished and then the response nurt-response/1 with the report nurt-report/1. A cancel request is answered with cancelled and the cancelled run with the error -32002 and E_CANCELLED. shutdown makes the server answer the requests in flight and exit with code 0. Framing is ndjson or content-length, and before initialize every other method except shutdown gets -32600.</desc>
@@ -45,12 +55,15 @@
 <text class="dg-m" x="188" y="351" text-anchor="middle">request_id or job_id</text>
 <line class="dg-line" x1="304" y1="411" x2="72" y2="411" marker-end="url(#dg-serve-protocol-head)"/>
 <text class="dg-c" x="188" y="391" text-anchor="middle">{cancelled: boolean}</text>
-<text class="dg-m" x="188" y="405" text-anchor="middle">the cancelled run: -32002, E_CANCELLED</text>
+<text class="dg-m" x="188" y="405" text-anchor="middle">the run gets -32002, E_CANCELLED</text>
 <line class="dg-line" x1="72" y1="465" x2="304" y2="465" marker-end="url(#dg-serve-protocol-head)"/>
 <text class="dg-c" x="188" y="457" text-anchor="middle">shutdown</text>
 <line class="dg-line" x1="304" y1="519" x2="72" y2="519" marker-end="url(#dg-serve-protocol-head)"/>
 <text class="dg-t" x="188" y="499" text-anchor="middle">null, exit code 0</text>
 <text class="dg-m" x="188" y="513" text-anchor="middle">after the requests in flight</text>
 <text class="dg-s" x="200" y="557" text-anchor="middle">Framing: ndjson (default) or content-length.</text>
-<text class="dg-s" x="200" y="573" text-anchor="middle">Before initialize every other method gets -32600.</text>
+<text class="dg-s" x="200" y="573" text-anchor="middle">Before initialize every method but shutdown gets -32600.</text>
 </svg>
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

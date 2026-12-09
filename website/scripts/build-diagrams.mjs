@@ -38,7 +38,7 @@ const diagrams = {
       { lines: [['sort size order: desc', 'c'], [t(['transform: orders by a field', 'transformacja: porządkuje według pola']), 'm']], label: 'entry' },
       { lines: [['first 20', 'c'], [t(['transform: keeps the first records', 'transformacja: zachowuje pierwsze rekordy']), 'm']], label: t(['records of the result', 'rekordy wyniku']) },
       { lines: [[t(['One modifying stage (optional)', 'Jeden etap zmieniający (opcjonalny)']), 'h'], [t(['remove, replace, move, run, …', 'remove, replace, move, run, …']), 'c']], tone: 'dash', label: t(['records of the effect', 'rekordy skutku']), dashArrow: true },
-      { lines: [[t(['Stages after the effect (optional)', 'Etapy po skutku (opcjonalne)']), 'h'], ['assert, filter, select, first, last, skip, count, sort', 'm']], tone: 'dash', dashArrow: true },
+      { lines: [[t(['Stages after the effect (optional)', 'Etapy po skutku (opcjonalne)']), 'h'], ['assert, filter, select, first, last, skip,', 'm'], ['count, sort, group, lines, parse, split', 'm']], tone: 'dash', dashArrow: true },
       { lines: [[t(['verify (optional, the last stage)', 'verify (opcjonalny, ostatni etap)']), 'h'], [t(['a failure rolls the effect back', 'niepowodzenie wycofuje skutek']), 'm']], tone: 'dash' },
     ];
     // The report closes the flow; it is a stage of the executor, not of the program.
@@ -131,7 +131,7 @@ const diagrams = {
       ['left-dash', ['nurt/event', 'c'], 'exec.started … exec.finished'],
       ['left', [t(['response', 'odpowiedź']), 't'], t(['nurt-response/1 with nurt-report/1', 'nurt-response/1 z nurt-report/1'])],
       ['right', ['cancel', 'c'], t(['request_id or job_id', 'request_id lub job_id'])],
-      ['left', ['{cancelled: boolean}', 'c'], t(['the cancelled run: -32002, E_CANCELLED', 'anulowane run: -32002, E_CANCELLED'])],
+      ['left', ['{cancelled: boolean}', 'c'], t(['the run gets -32002, E_CANCELLED', 'anulowane run: -32002, E_CANCELLED'])],
       ['right', ['shutdown', 'c'], ''],
       ['left', [t(['null, exit code 0', 'null, kod wyjścia 0']), 't'], t(['after the requests in flight', 'po żądaniach w toku'])],
     ];
@@ -152,7 +152,7 @@ const diagrams = {
     });
     const notes = lastY + 38;
     d.text(200, notes, t(['Framing: ndjson (default) or content-length.', 'Ramkowanie: ndjson (domyślne) albo content-length.']), { kind: 's', anchor: 'middle', maxWidth: 376 });
-    d.text(200, notes + 16, t(['Before initialize every other method gets -32600.', 'Przed initialize każda inna metoda dostaje -32600.']), { kind: 's', anchor: 'middle', maxWidth: 376 });
+    d.text(200, notes + 16, t(['Before initialize every method but shutdown gets -32600.', 'Przed initialize metody poza shutdown dają -32600.']), { kind: 's', anchor: 'middle', maxWidth: 376 });
     return {
       height: notes + 28,
       title: t(['A session of the protocol nurt-rpc/1', 'Sesja protokołu nurt-rpc/1']),
@@ -286,7 +286,7 @@ for (const [name, draw] of Object.entries(diagrams)) {
   for (const locale of ['en', 'pl']) {
     const diagram = new Diagram(name);
     const { height, title, description } = draw(pick(locale), diagram);
-    writeFileSync(path.join(outputDirectory, `${name}.${locale}.svg`), diagram.render({ title, description, height }));
+    writeFileSync(path.join(outputDirectory, `${name}.${locale}.svg`), diagram.render({ title, description, height, locale }));
     written += 1;
   }
 }

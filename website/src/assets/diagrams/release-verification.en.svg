@@ -1,3 +1,13 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/src/assets/diagrams/release-verification.en.svg -->
+<!-- Responsibility:   Diagram "Verifying a downloaded release" in the language en, written by website/scripts/build-diagrams.mjs; edit the script, not this file. -->
+<!-- Dependencies:     none. -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.9, 2026-12-09 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 400 502" role="img" aria-labelledby="dg-release-verification-t dg-release-verification-d">
 <title id="dg-release-verification-t">Verifying a downloaded release</title>
 <desc id="dg-release-verification-d">Six steps. Take the program archive, checksums.txt and checksums.txt.asc of the release. Import the public key with gpg --import. Verify the signature with gpg --verify checksums.txt.asc checksums.txt. Compare the fingerprint of the primary key: releases 0.1.8 and later are signed with F6F1 FF0D A87F DE26 E453 7B50 C54E D0C4 ED9C 0643 and releases 0.1.0 to 0.1.7 with 5BEC C5F4 067A 8392 8961 8DB7 65E3 E606 1204 E0FC. Check the archives with sha256sum --check checksums.txt, then use the archive. A failed check at any step means that the files are not used.</desc>
@@ -49,3 +59,6 @@
 <text class="dg-h" x="200" y="457.5" text-anchor="middle">Use the verified archive</text>
 <text class="dg-s" x="200" y="490" text-anchor="middle">A failed check at any step: do not use the files.</text>
 </svg>
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

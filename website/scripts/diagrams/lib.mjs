@@ -86,7 +86,24 @@ export class Diagram {
     this.parts.push(`<polyline class="dg-line${dash ? ' dg-line--dash' : ''}" points="${points.map((p) => p.join(',')).join(' ')}" marker-end="url(#${this.id}-head)"/>`);
   }
 
-  render({ title, description, height }) {
+  render({ title, description, height, locale }) {
+    const header = [
+      'Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.',
+      'Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl',
+      'https://github.com/DanacoOfficial | support@danaco-group.pl',
+      '',
+      `Module:           website/src/assets/diagrams/${this.name}.${locale}.svg`,
+      `Responsibility:   Diagram "${title}" in the language ${locale}, written by website/scripts/build-diagrams.mjs; edit the script, not this file.`,
+      'Dependencies:     none.',
+      'Author:           Danaco Official',
+      'Version:          0.1.9, 2026-12-09',
+      'License:          see the LICENSE file or https://www.danaco-group.pl',
+    ].map((line) => `<!-- ${line} -->`.replace('<!--  -->', '<!-- -->')).join('\n');
+    const footer = [
+      'Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.',
+      'Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl',
+      'Support: support@danaco-group.pl',
+    ].map((line) => `<!-- ${line} -->`).join('\n');
     const style = `<style>
 .dg-box{fill:var(--bg-raised,#fff);stroke:var(--line-strong,#c3c8ce);stroke-width:1.2}
 .dg-box--accent{fill:var(--accent-soft,rgba(163,114,42,.1));stroke:var(--accent,#c9a15a)}
@@ -105,13 +122,15 @@ export class Diagram {
 .dg-a{fill:var(--accent-text,#8a5e1f);font-weight:600}
 </style>`;
     const marker = `<marker id="${this.id}-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="dg-head" d="M0 0 10 5 0 10z"/></marker>`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 ${this.width} ${height}" role="img" aria-labelledby="${this.id}-t ${this.id}-d">
+    return `${header}
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 ${this.width} ${height}" role="img" aria-labelledby="${this.id}-t ${this.id}-d">
 <title id="${this.id}-t">${escapeXml(title)}</title>
 <desc id="${this.id}-d">${escapeXml(description)}</desc>
 ${style}
 <defs>${marker}</defs>
 ${this.parts.join('\n')}
 </svg>
+${footer}
 `;
   }
 }

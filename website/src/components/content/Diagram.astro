@@ -21,7 +21,7 @@ const source = files[`../../assets/diagrams/${name}.${locale}.svg`];
 if (!source) {
   throw new Error(`unknown diagram: ${name} (${locale}); run "node scripts/build-diagrams.mjs" and check the name`);
 }
-const svg = source.replace(/<style>[\s\S]*?<\/style>\n?/, '').trim();
+const svg = source.replace(/<!--[\s\S]*?-->\n?/g, '').replace(/<style>[\s\S]*?<\/style>\n?/, '').trim();
 const title = /<title[^>]*>([\s\S]*?)<\/title>/.exec(svg)?.[1] ?? name;
 ---
 

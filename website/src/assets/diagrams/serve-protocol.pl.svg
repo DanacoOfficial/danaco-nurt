@@ -1,3 +1,13 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/src/assets/diagrams/serve-protocol.pl.svg -->
+<!-- Responsibility:   Diagram "Sesja protokołu nurt-rpc/1" in the language pl, written by website/scripts/build-diagrams.mjs; edit the script, not this file. -->
+<!-- Dependencies:     none. -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.9, 2026-12-09 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 400 585" role="img" aria-labelledby="dg-serve-protocol-t dg-serve-protocol-d">
 <title id="dg-serve-protocol-t">Sesja protokołu nurt-rpc/1</title>
 <desc id="dg-serve-protocol-d">Host uruchamia nurt serve --stdio i wysyła initialize z protokołem nurt-rpc/1; serwer odpowiada wersjami, funkcjami, grupami i limitami. Żądanie run daje powiadomienia nurt/event od exec.started do exec.finished, a następnie odpowiedź nurt-response/1 z raportem nurt-report/1. Na żądanie cancel serwer odpowiada polem cancelled, a anulowane run kończy się błędem -32002 i E_CANCELLED. shutdown powoduje, że serwer odpowiada na żądania w toku i kończy działanie z kodem 0. Ramkowanie to ndjson albo content-length, a przed initialize każda inna metoda poza shutdown dostaje -32600.</desc>
@@ -52,5 +62,8 @@
 <text class="dg-t" x="188" y="499" text-anchor="middle">null, kod wyjścia 0</text>
 <text class="dg-m" x="188" y="513" text-anchor="middle">po żądaniach w toku</text>
 <text class="dg-s" x="200" y="557" text-anchor="middle">Ramkowanie: ndjson (domyślne) albo content-length.</text>
-<text class="dg-s" x="200" y="573" text-anchor="middle">Przed initialize każda inna metoda dostaje -32600.</text>
+<text class="dg-s" x="200" y="573" text-anchor="middle">Przed initialize metody poza shutdown dają -32600.</text>
 </svg>
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -1,3 +1,13 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/src/assets/diagrams/config-precedence.en.svg -->
+<!-- Responsibility:   Diagram "The precedence of the configuration" in the language en, written by website/scripts/build-diagrams.mjs; edit the script, not this file. -->
+<!-- Dependencies:     none. -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.9, 2026-12-09 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 400 319" role="img" aria-labelledby="dg-config-precedence-t dg-config-precedence-d">
 <title id="dg-config-precedence-t">The precedence of the configuration</title>
 <desc id="dg-config-precedence-d">Seven levels, from the strongest: 7 the parameters of the call, 6 the variables NURT_*, 5 the file named by NURT_CONFIG, 4 the file .nurt.toml of the project, 3 the user file nurt.toml, 2 the system file nurt.toml and 1 the built-in defaults. A later level overrides an earlier one. The paths shown are those of Linux.</desc>
@@ -40,3 +50,6 @@
 <line class="dg-line" x1="372" y1="281" x2="372" y2="14" marker-end="url(#dg-config-precedence-head)"/>
 <text class="dg-s" x="200" y="307" text-anchor="middle">Later levels override earlier ones. Paths: Linux.</text>
 </svg>
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

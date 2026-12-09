@@ -1,3 +1,13 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/src/assets/diagrams/install-flow.en.svg -->
+<!-- Responsibility:   Diagram "The installation by install.sh" in the language en, written by website/scripts/build-diagrams.mjs; edit the script, not this file. -->
+<!-- Dependencies:     none. -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.9, 2026-12-09 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 400 507" role="img" aria-labelledby="dg-install-flow-t dg-install-flow-d">
 <title id="dg-install-flow-t">The installation by install.sh</title>
 <desc id="dg-install-flow-d">install.sh detects the system and the architecture, downloads checksums.txt of the release, verifies its signature checksums.txt.asc when a public key is given with --public-key and gpg is installed, downloads the archive of the target, verifies the SHA-256 digest of the archive against checksums.txt and stops on a mismatch, installs nurt into $HOME/.local/bin or the directory of --bin-dir, and creates the links sh, bash, pwsh, powershell, node, npm and npx unless --no-interpreter-links is given.</desc>
@@ -47,3 +57,6 @@
 <text class="dg-h" x="200" y="466.5" text-anchor="middle">Create the links</text>
 <text class="dg-c" x="200" y="484.5" text-anchor="middle">sh, bash, pwsh, powershell, node, npm, npx</text>
 </svg>
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

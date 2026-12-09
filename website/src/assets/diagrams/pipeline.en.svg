@@ -1,4 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 400 622" role="img" aria-labelledby="dg-pipeline-t dg-pipeline-d">
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/src/assets/diagrams/pipeline.en.svg -->
+<!-- Responsibility:   Diagram "A program as a pipeline of stages" in the language en, written by website/scripts/build-diagrams.mjs; edit the script, not this file. -->
+<!-- Dependencies:     none. -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.9, 2026-12-09 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 400 640" role="img" aria-labelledby="dg-pipeline-t dg-pipeline-d">
 <title id="dg-pipeline-t">A program as a pipeline of stages</title>
 <desc id="dg-pipeline-d">The program find, filter, sort, first as a pipeline. The command find reads the file system and produces records of the kind entry with the fields path, name, size and modified. filter keeps the records that match a condition, sort orders them by a field and first keeps the first records; each stage passes its records to the next. After these stages a program may have one modifying stage, stages that read the records of its effect and a verify stage; the run ends with a report.</desc>
 <style>
@@ -44,16 +54,20 @@
 <text class="dg-c" x="200" y="362.5" text-anchor="middle">remove, replace, move, run, …</text>
 <line class="dg-line dg-line--dash" x1="48" y1="375" x2="48" y2="403" marker-end="url(#dg-pipeline-head)"/>
 <text class="dg-m" x="60" y="393">records of the effect</text>
-<rect class="dg-box dg-box--dash" x="12" y="403" width="376" height="51" rx="6"/>
+<rect class="dg-box dg-box--dash" x="12" y="403" width="376" height="69" rx="6"/>
 <text class="dg-h" x="200" y="423.5" text-anchor="middle">Stages after the effect (optional)</text>
-<text class="dg-m" x="200" y="441.5" text-anchor="middle">assert, filter, select, first, last, skip, count, sort</text>
-<line class="dg-line dg-line--dash" x1="48" y1="454" x2="48" y2="482" marker-end="url(#dg-pipeline-head)"/>
-<rect class="dg-box dg-box--dash" x="12" y="482" width="376" height="51" rx="6"/>
-<text class="dg-h" x="200" y="502.5" text-anchor="middle">verify (optional, the last stage)</text>
-<text class="dg-m" x="200" y="520.5" text-anchor="middle">a failure rolls the effect back</text>
-<line class="dg-line" x1="48" y1="533" x2="48" y2="561" marker-end="url(#dg-pipeline-head)"/>
-<text class="dg-m" x="60" y="551">effect and result</text>
-<rect class="dg-box dg-box--accent" x="12" y="561" width="376" height="51" rx="6"/>
-<text class="dg-h" x="200" y="581.5" text-anchor="middle">Report</text>
-<text class="dg-m" x="200" y="599.5" text-anchor="middle">nurt-report/1: text, JSON, Markdown</text>
+<text class="dg-m" x="200" y="441.5" text-anchor="middle">assert, filter, select, first, last, skip,</text>
+<text class="dg-m" x="200" y="459.5" text-anchor="middle">count, sort, group, lines, parse, split</text>
+<line class="dg-line dg-line--dash" x1="48" y1="472" x2="48" y2="500" marker-end="url(#dg-pipeline-head)"/>
+<rect class="dg-box dg-box--dash" x="12" y="500" width="376" height="51" rx="6"/>
+<text class="dg-h" x="200" y="520.5" text-anchor="middle">verify (optional, the last stage)</text>
+<text class="dg-m" x="200" y="538.5" text-anchor="middle">a failure rolls the effect back</text>
+<line class="dg-line" x1="48" y1="551" x2="48" y2="579" marker-end="url(#dg-pipeline-head)"/>
+<text class="dg-m" x="60" y="569">effect and result</text>
+<rect class="dg-box dg-box--accent" x="12" y="579" width="376" height="51" rx="6"/>
+<text class="dg-h" x="200" y="599.5" text-anchor="middle">Report</text>
+<text class="dg-m" x="200" y="617.5" text-anchor="middle">nurt-report/1: text, JSON, Markdown</text>
 </svg>
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->
