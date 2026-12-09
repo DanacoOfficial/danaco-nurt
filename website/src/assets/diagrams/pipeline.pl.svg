@@ -1,0 +1,73 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/src/assets/diagrams/pipeline.pl.svg -->
+<!-- Responsibility:   Diagram "Program jako potok etapów" in the language pl, written by website/scripts/build-diagrams.mjs; edit the script, not this file. -->
+<!-- Dependencies:     none. -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.9, 2026-12-09 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 400 640" role="img" aria-labelledby="dg-pipeline-t dg-pipeline-d">
+<title id="dg-pipeline-t">Program jako potok etapów</title>
+<desc id="dg-pipeline-d">Program find, filter, sort, first jako potok. Polecenie find odczytuje system plików i tworzy rekordy rodzaju entry z polami path, name, size i modified. filter zachowuje rekordy spełniające warunek, sort porządkuje je według pola, a first zachowuje pierwsze rekordy; każdy etap przekazuje swoje rekordy następnemu. Po tych etapach program może mieć jeden etap zmieniający, etapy odczytujące rekordy jego skutku oraz etap verify; wykonanie kończy się raportem.</desc>
+<style>
+.dg-box{fill:var(--bg-raised,#fff);stroke:var(--line-strong,#c3c8ce);stroke-width:1.2}
+.dg-box--accent{fill:var(--accent-soft,rgba(163,114,42,.1));stroke:var(--accent,#c9a15a)}
+.dg-box--muted{fill:var(--bg-sunken,#edeff1)}
+.dg-box--pipe{stroke:var(--pipe,#0a7ea4)}
+.dg-box--dash{stroke-dasharray:5 4}
+.dg-line{fill:none;stroke:var(--text-muted,#4a515c);stroke-width:1.4}
+.dg-line--dash{stroke-dasharray:4 4}
+.dg-head{fill:var(--text-muted,#4a515c)}
+.dg-t,.dg-m,.dg-h,.dg-c,.dg-a,.dg-s,.dg-f{font-family:var(--font-sans,system-ui,sans-serif);font-size:13px;fill:var(--text,#0b0c0e)}
+.dg-m{fill:var(--text-muted,#4a515c);font-size:12px}
+.dg-s{fill:var(--text-muted,#4a515c);font-size:11.5px}
+.dg-h{font-weight:600}
+.dg-c,.dg-f{font-family:var(--font-mono,ui-monospace,monospace);font-size:12px}
+.dg-f{font-size:11px}
+.dg-a{fill:var(--accent-text,#8a5e1f);font-weight:600}
+</style>
+<defs><marker id="dg-pipeline-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="dg-head" d="M0 0 10 5 0 10z"/></marker></defs>
+<rect class="dg-box" x="12" y="8" width="376" height="51" rx="6"/>
+<text class="dg-c" x="200" y="28.5" text-anchor="middle">find "/home/user/project" glob: "**/*.go"</text>
+<text class="dg-m" x="200" y="46.5" text-anchor="middle">źródło: odczytuje i tworzy rekordy</text>
+<line class="dg-line" x1="48" y1="59" x2="48" y2="87" marker-end="url(#dg-pipeline-head)"/>
+<text class="dg-m" x="60" y="77">entry: path, name, size, modified, …</text>
+<rect class="dg-box" x="12" y="87" width="376" height="51" rx="6"/>
+<text class="dg-c" x="200" y="107.5" text-anchor="middle">filter size &gt; 1mb and modified &gt; ago(24h)</text>
+<text class="dg-m" x="200" y="125.5" text-anchor="middle">transformacja: zachowuje pasujące rekordy</text>
+<line class="dg-line" x1="48" y1="138" x2="48" y2="166" marker-end="url(#dg-pipeline-head)"/>
+<text class="dg-m" x="60" y="156">entry</text>
+<rect class="dg-box" x="12" y="166" width="376" height="51" rx="6"/>
+<text class="dg-c" x="200" y="186.5" text-anchor="middle">sort size order: desc</text>
+<text class="dg-m" x="200" y="204.5" text-anchor="middle">transformacja: porządkuje według pola</text>
+<line class="dg-line" x1="48" y1="217" x2="48" y2="245" marker-end="url(#dg-pipeline-head)"/>
+<text class="dg-m" x="60" y="235">entry</text>
+<rect class="dg-box" x="12" y="245" width="376" height="51" rx="6"/>
+<text class="dg-c" x="200" y="265.5" text-anchor="middle">first 20</text>
+<text class="dg-m" x="200" y="283.5" text-anchor="middle">transformacja: zachowuje pierwsze rekordy</text>
+<line class="dg-line" x1="48" y1="296" x2="48" y2="324" marker-end="url(#dg-pipeline-head)"/>
+<text class="dg-m" x="60" y="314">rekordy wyniku</text>
+<rect class="dg-box dg-box--dash" x="12" y="324" width="376" height="51" rx="6"/>
+<text class="dg-h" x="200" y="344.5" text-anchor="middle">Jeden etap zmieniający (opcjonalny)</text>
+<text class="dg-c" x="200" y="362.5" text-anchor="middle">remove, replace, move, run, …</text>
+<line class="dg-line dg-line--dash" x1="48" y1="375" x2="48" y2="403" marker-end="url(#dg-pipeline-head)"/>
+<text class="dg-m" x="60" y="393">rekordy skutku</text>
+<rect class="dg-box dg-box--dash" x="12" y="403" width="376" height="69" rx="6"/>
+<text class="dg-h" x="200" y="423.5" text-anchor="middle">Etapy po skutku (opcjonalne)</text>
+<text class="dg-m" x="200" y="441.5" text-anchor="middle">assert, filter, select, first, last, skip,</text>
+<text class="dg-m" x="200" y="459.5" text-anchor="middle">count, sort, group, lines, parse, split</text>
+<line class="dg-line dg-line--dash" x1="48" y1="472" x2="48" y2="500" marker-end="url(#dg-pipeline-head)"/>
+<rect class="dg-box dg-box--dash" x="12" y="500" width="376" height="51" rx="6"/>
+<text class="dg-h" x="200" y="520.5" text-anchor="middle">verify (opcjonalny, ostatni etap)</text>
+<text class="dg-m" x="200" y="538.5" text-anchor="middle">niepowodzenie wycofuje skutek</text>
+<line class="dg-line" x1="48" y1="551" x2="48" y2="579" marker-end="url(#dg-pipeline-head)"/>
+<text class="dg-m" x="60" y="569">skutek i wynik</text>
+<rect class="dg-box dg-box--accent" x="12" y="579" width="376" height="51" rx="6"/>
+<text class="dg-h" x="200" y="599.5" text-anchor="middle">Raport</text>
+<text class="dg-m" x="200" y="617.5" text-anchor="middle">nurt-report/1: tekst, JSON, Markdown</text>
+</svg>
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

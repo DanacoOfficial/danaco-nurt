@@ -41,6 +41,8 @@ Błędy protokołu używają kodów JSON-RPC (od `-32700` do `-32603`), a błąd
 
 Pierwsze żądanie sesji, jak w [wersjach i zgodności](/pl/docs/integrators/versioning/).
 
+<Diagram name="serve-protocol" locale="pl" />
+
 ## Zdarzenia i wykonanie zdalne
 
 Gdy w `initialize` ustawiono `capabilities.events`, każde wykonanie `run` wysyła powiadomienia `nurt/event`. Parametrami jest dokument `nurt-event/1`, który `libnurt` dostarcza także do `nurt_event_cb`. Każde zdarzenie ma typ `t`, numer `seq` od 1 w obrębie wykonania, czas oraz, gdy żądanie ma identyfikator, `request`. Zdarzenia jednego wykonania przychodzą w kolejności `seq`, zaczynają się od `exec.started`, kończą na `exec.finished` i poprzedzają odpowiedź na żądanie.

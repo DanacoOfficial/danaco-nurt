@@ -4,23 +4,32 @@ description: "Stan projektu Danaco Nurt: bieżąca wersja, obsługiwane systemy 
 section: project
 order: 2
 eyebrow: Projekt
-lead: "Bieżąca wersja Danaco Nurt to 0.1.8, wydana 6 grudnia 2026."
+lead: "Bieżąca wersja Danaco Nurt to 0.1.9 z datą 9 grudnia 2026."
 updated: 2026-12-06
 related: [project/releases, project/versioning, quality/testing, product/platforms]
-keywords: [stan bieżący, wersja 0.1.8, systemy, architektury, interfejsy, katalog poleceń]
+keywords: [stan bieżący, wersja 0.1.9, systemy, architektury, interfejsy, katalog poleceń]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Wersja 0.1.8
+## Wersja 0.1.9
 
-Danaco Nurt to powłoka poleceń i język, w których każdą zmianę można cofnąć, zbudowane dla ludzi i agentów AI. Bieżąca wersja to 0.1.8 z datą 6 grudnia 2026. Front-end języka, silnik, katalog poleceń, kosz cofania, program wiersza poleceń, serwer Model Context Protocol, serwer języka i interfejs C są zaimplementowane i działają razem.
+Danaco Nurt to powłoka poleceń i język, w których każdą zmianę można cofnąć, zbudowane dla ludzi i agentów AI. Bieżąca wersja to 0.1.9 z datą 9 grudnia 2026. Front-end języka, silnik, katalog poleceń, kosz cofania, program wiersza poleceń, serwer Model Context Protocol, serwer języka i interfejs C są zaimplementowane i działają razem.
 
-Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji; zmianę między wersjami 0.x zapisuje [dziennik zmian](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CHANGELOG.md) oraz strona [wydania](/pl/project/releases/). Zasady wersjonowania opisuje strona [wersjonowanie](/pl/project/versioning/).
+Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji; zmianę między wersjami 0.x zapisuje [dziennik zmian](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/CHANGELOG.md) oraz strona [wydania](/pl/project/releases/). Zasady wersjonowania opisuje strona [wersjonowanie](/pl/project/versioning/).
 
-Wersja 0.1.8 przyniosła:
+Wersja 0.1.9 zmieniła:
+
+- `run` dodaje do obserwowanego zakresu ścieżki, które jego wiersz poleceń wskazuje poza `watch`, dzięki czemu `undo` je przywraca; program usuwający lub nadpisujący, który wskazuje katalog systemowy albo drzewo liczące więcej niż 2000 wpisów, jest zapowiadany jako nieodwracalny i wymaga zatwierdzenia ([`run`](/pl/docs/commands/run/));
+- `E_APPROVAL_REQUIRED` zawiera `irreversible: true` dla skutku nieodwracalnego;
+- `retry` bez `wait` uruchamia zadanie ponownie w tle, a `redo` przyjmuje numer cofniętej operacji;
+- `sysctl.set`, `groups.*`, `accounts.*`, `mount`, `unmount` i `modules.*` zapisują wpis w dzienniku, więc `undo` i `redo` mogą je wskazać (Linux);
+- `undo` i `redo` zachowują więcej metadanych plików, a cofnięcie kopii drzewa 3000 plików trwa kilka sekund;
+- interpreter `sh` i `bash` (`nurt-shcompat`) odpowiada bashowi 5 i dash w przypadkach korpusu zgodności.
+
+Zmiany wersji 0.1.8 wchodzą do wydania 0.1.9. Wersja 0.1.8 przyniosła:
 
 - dwa magazyny zamiast jednego dziennika: log operacji `nurt.log` i kosz `nurt.trash`, które podpolecenie `nurt setup` umieszcza w katalogach systemowych ([kosz i wycofywanie](/pl/product/trash-and-undo/));
 - [`git.init`](/pl/docs/commands/git.init/) oraz podpisane rewizje `git.merge`, `git.rebase` i `git.pull` przez ścieżkę podpisu `git.commit`;
@@ -63,13 +72,13 @@ Wersja 0.1.3 wprowadziła odpowiedzi w częściach, które czyta dalej [`next`](
   <Fact id="scenarios" />
 </Stats>
 
-Liczby testów dotyczą wersji 0.1.8; zakres testów opisuje strona [testowanie](/pl/quality/testing/).
+Liczby testów zmierzono dla wersji 0.1.9; zakres testów opisuje strona [testowanie](/pl/quality/testing/).
 
 ## Systemy i architektury
 
 Danaco Nurt to jeden plik wykonywalny dla każdego systemu operacyjnego: `nurt` w Linuksie i macOS, `nurt.exe` w Windows. Plik wykonywalny nie ma zależności uruchomieniowych poza samym systemem.
 
-| System | Architektury | Archiwa wydania 0.1.8 |
+| System | Architektury | Archiwa wydania 0.1.9 |
 |---|---|---|
 | Linux | x86-64, aarch64 | glibc i statyczne musl |
 | Windows | x86-64, aarch64 | MSVC, jako archiwum i jako kreator instalacji |
@@ -81,7 +90,7 @@ W Linuksie plik wykonywalny łączy liblzma statycznie i działa w systemie bez 
 
 | Interfejs | Identyfikator | Wersja |
 |---|---|---|
-| Program | `nurt` | 0.1.8, Semantic Versioning 2.0.0 |
+| Program | `nurt` | 0.1.9, Semantic Versioning 2.0.0 |
 | Drzewo składni | `nurt-ast/1` | 1.2; dokumenty wersji 1.1 są czytane bez zmian |
 | Drzewo powiązane | `nurt-bound/1` | 1 |
 | Katalog poleceń | `nurt-catalog/1` | 1 |

@@ -462,7 +462,7 @@ nurt serve --stdio | --socket <path> [--framing ndjson|content-length] [--stub <
 | Parametr | Typ | Wartość domyślna | Znaczenie |
 |---|---|---|---|
 | `--stdio` | flaga | brak | Obsługuje jednego klienta na standardowym wejściu i wyjściu. |
-| `--socket <path>` | ścieżka | brak | Zarezerwowane dla transportu przez gniazdo lokalne. Opcja jest rozpoznawana i w wydaniu 0.1.8 kończy działanie z kodem wyjścia 3; należy łączyć się przez `--stdio`. |
+| `--socket <path>` | ścieżka | brak | Zarezerwowane dla transportu przez gniazdo lokalne. Opcja jest rozpoznawana i w wydaniu 0.1.9 kończy działanie z kodem wyjścia 3; należy łączyć się przez `--stdio`. |
 | `--framing` | `ndjson` lub `content-length` | `ndjson` | Ramkowanie komunikatów. |
 | `--stub <directory>` | ścieżka | brak | Odpowiada na żądania z zarejestrowanych przypadków zamiast z silnika. Wymaga funkcji `stub`; bez niej polecenie kończy działanie z kodem wyjścia 3. |
 

@@ -49,7 +49,7 @@ The exported functions fall into groups: version and information (`nurt_abi_vers
 
 ## Version numbers
 
-The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers, separate from the product version 0.1.8; a change between 0.x versions is recorded in the changelog.
+The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers, separate from the product version 0.1.9; a change between 0.x versions is recorded in the changelog.
 
 | Interface | Version | Rule |
 |---|---|---|
@@ -73,7 +73,7 @@ See [the extensions reference](/docs/reference/extensions/).
 
 ## Language bindings
 
-The directory `bindings/` holds five bindings. Each of them has two backends: the library backend loads `libnurt` into the calling process, and the process backend starts `nurt serve --stdio` and speaks JSON-RPC 2.0 (`nurt-rpc/1`) to it. The bindings therefore relate to the engine through these two interfaces, and each of them returns the same JSON documents.
+The directory `bindings/` holds five bindings. Each of them has two backends: the library backend loads `libnurt` into the calling process, and the process backend starts `nurt serve --stdio` and communicates with it by JSON-RPC 2.0 (`nurt-rpc/1`). The bindings therefore relate to the engine through these two interfaces, and each of them returns the same JSON documents.
 
 | Binding | Package | Backends | Requirements |
 |---|---|---|---|

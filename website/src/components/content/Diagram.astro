@@ -1,0 +1,31 @@
+---
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           website.src.components.content.Diagram
+// Responsibility:   A diagram of the site: the static SVG file of the name and the language from src/assets/diagrams (written by scripts/build-diagrams.mjs) placed inline, so that it takes the colours of the theme of the page, with its title as the caption. The style element of the file is left out because the rules are in the style file of the component.
+// Dependencies:     website.src.assets.diagrams, website.src.styles.components.diagram
+
+import '../../styles/components/diagram.css';
+import type { Locale } from '../../../config/i18n';
+
+interface Props {
+  name: string;
+  locale?: Locale;
+}
+
+const files = import.meta.glob<string>('../../assets/diagrams/*.svg', { query: '?raw', import: 'default', eager: true });
+const { name, locale = 'en' } = Astro.props;
+const source = files[`../../assets/diagrams/${name}.${locale}.svg`];
+if (!source) {
+  throw new Error(`unknown diagram: ${name} (${locale}); run "node scripts/build-diagrams.mjs" and check the name`);
+}
+const svg = source.replace(/<!--[\s\S]*?-->\n?/g, '').replace(/<style>[\s\S]*?<\/style>\n?/, '').trim();
+const title = /<title[^>]*>([\s\S]*?)<\/title>/.exec(svg)?.[1] ?? name;
+---
+
+<figure class="diagram">
+  <Fragment set:html={svg} />
+  <figcaption class="diagram__caption">{title}</figcaption>
+</figure>

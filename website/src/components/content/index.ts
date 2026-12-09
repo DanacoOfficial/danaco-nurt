@@ -14,6 +14,7 @@ import BrandImage from './BrandImage.astro';
 import Callout from './Callout.astro';
 import Card from './Card.astro';
 import CardGrid from './CardGrid.astro';
+import Diagram from './Diagram.astro';
 import Fact from './Fact.astro';
 import Facts from './Facts.astro';
 import Stat from './Stat.astro';
@@ -34,6 +35,7 @@ export const mdxComponents = {
   Callout,
   Card,
   CardGrid,
+  Diagram,
   Fact,
   Facts,
   Stat,

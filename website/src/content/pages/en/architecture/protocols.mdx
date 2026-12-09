@@ -41,6 +41,8 @@ Errors of the protocol use the codes of JSON-RPC (`-32700` to `-32603`), and an 
 
 The first request of a session, as in [versions and compatibility](/docs/integrators/versioning/).
 
+<Diagram name="serve-protocol" />
+
 ## Events and remote execution
 
 With `capabilities.events` set in `initialize`, each execution of `run` sends notifications `nurt/event`. The parameters are the document `nurt-event/1`, which `libnurt` also delivers to `nurt_event_cb`. Each event has a type `t`, a number `seq` from 1 within the execution, the time and, when the request has an identifier, `request`. The events of one execution arrive in the order of `seq`, begin with `exec.started`, end with `exec.finished` and precede the reply to the request.
@@ -99,7 +101,7 @@ The description holds the core group and then the selected optional groups, so t
 | Tool definition | follows `nurt-request/1` | a new option becomes a new optional argument; tool names and existing arguments do not change within a major version |
 | Command catalog | `catalog_version` | commands and parameters are added within a major version; descriptions are revised between minor versions |
 
-The conformance suite `nurt-conformance` talks to an implementation only through `nurt serve --stdio`, so a host pins the major version of the formats it uses and checks an implementation with the same cases. The schemas of all documents are in `spec/schemas/`.
+The conformance suite `nurt-conformance` communicates with an implementation only through `nurt serve --stdio`, so a host pins the major version of the formats it uses and checks an implementation with the same cases. The schemas of all documents are in `spec/schemas/`.
 
 ## See also
 
