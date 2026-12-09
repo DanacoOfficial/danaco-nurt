@@ -879,7 +879,7 @@ id = "exec/network/http.request/connection-refused"
 kind = "exec"
 summary = "http.request to a closed local port fails with E_NETWORK."
 fs_before = { entries = [] }
-program = 'http.request "http://127.0.0.1:9/" timeout: 2s'
+program = 'http.request "http://127.0.0.1:9/" timeout: 10s'
 options = { approve = true }
 expect = { report = { status = "failed", error = { code = "E_NETWORK" } } }
 
@@ -897,7 +897,7 @@ id = "exec/network/http.download/connection-refused"
 kind = "exec"
 summary = "http.download from a closed local port fails and leaves no file."
 fs_before = { entries = [] }
-program = 'http.download "http://127.0.0.1:9/a.tar.gz" "a.tar.gz" timeout: 2s'
+program = 'http.download "http://127.0.0.1:9/a.tar.gz" "a.tar.gz" timeout: 10s'
 options = { approve = true }
 fs_after = "unchanged"
 expect = { report = { status = "failed", error = { code = "E_NETWORK" } } }

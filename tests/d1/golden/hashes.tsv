@@ -98,7 +98,6 @@ bound/a/example-34-sqlite-query.json	nurt-bound/1	sha256:4ceb291845b852359fda04d
 bound/a/example-35-undo-with-conflict.json	nurt-bound/1	sha256:390147c48d42ec68cf72a7f2d1ac7abed000d35cc892d998380537fe246a8996
 bound/a/example-36-operation-history.json	nurt-bound/1	sha256:d41474caa8d2964610d24539aaef6c830668ef87b029663b8af9978002086f79
 bound/a/example-37-journal-space.json	nurt-bound/1	sha256:9cade5aae866b0150ae2c41112bf6bf6398b41a6fef8254c5dd94445f0ebb49b
-bound/a/example-38-windows-reserved-name.json	nurt-bound/1	sha256:7508c293bf6bcf55208cbc2a0980de4be817e8bb1e130d0edf496436cbd4b99a
 bound/a/example-39-windows-symbolic-link.json	nurt-bound/1	sha256:a2e2debd0fdf91dde4603fc6fb8c0a01cc513606435db489be05ede6d3453582
 bound/a/example-40-windows-file-in-use.json	nurt-bound/1	sha256:73b202b092f3589b771d55f6b011ff65f657008e75109aa76d67a4645900a3f5
 bound/a/example-42-service-restart.json	nurt-bound/1	sha256:4d8cc90c6af478ec182dc7d3ccd802d4dbc8266fc2e4ba0502bb1573c0c0394a

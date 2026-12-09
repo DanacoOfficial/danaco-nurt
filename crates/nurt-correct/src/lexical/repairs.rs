@@ -118,6 +118,7 @@ impl RepairPolicy for LexicalRepairs<'_> {
             self.pipe_notation(&site),
             self.missing_pipe(&site),
             self.commas(&site),
+            escaped_closing_quote(&site),
             close_text(&site),
             drop_quote(&site),
         ]
@@ -446,6 +447,33 @@ fn swallowed_argument(site: &Site<'_>) -> Option<usize> {
     None
 }
 
+/// Rule `L08` for a text whose closing quote is escaped: a Windows path ends in
+/// a separator before its quote (`"C:\src\" glob: "*.go"`), so `\"` keeps the
+/// text open and the text swallows the next named argument. Removing the
+/// backslash closes the text before the name; the separator at the end of the
+/// path is not needed.
+fn escaped_closing_quote(site: &Site<'_>) -> Option<Repair> {
+    let before = site.tokens.get(..site.failure.index)?;
+    for token in before.iter().rev() {
+        match token.kind {
+            TokenKind::Nl => return None,
+            TokenKind::Text => {
+                let written = site.text.get(token.range.clone())?;
+                let Some(at) = argument_name_in(written) else {
+                    continue;
+                };
+                let head = written.get(..at)?;
+                if head.ends_with("\\\"") && !head.ends_with("\\\\\"") {
+                    let backslash = token.range.start + at - 2;
+                    return Some(Repair::delete(Rule::L08.id(), backslash..backslash + 1));
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 /// Offset in a written text of the space before ` name: `, where `name` is an
 /// identifier of the language.
 fn argument_name_in(written: &str) -> Option<usize> {
@@ -633,6 +661,16 @@ mod tests {
         assert_eq!(rules(&repaired), ["L10"]);
         let nested = repair(Variant::A, "verify (run [\"go\", \"build\"").expect("repaired");
         assert_eq!(nested.source, "verify (run [\"go\", \"build\"])");
+    }
+
+    #[test]
+    fn closes_a_windows_path_whose_last_separator_escapes_the_quote() {
+        let written = r#"find "C:\\proj\\src\" glob: "*.go""#;
+        let repaired = repair(Variant::A, written).expect("repaired");
+        assert_eq!(repaired.source, r#"find "C:\\proj\\src" glob: "*.go""#);
+        assert_eq!(rules(&repaired), ["L08"]);
+        let escaped = repair(Variant::A, r#"find "C:\\" glob: "*.go""#).expect("parsed");
+        assert!(escaped.repairs.is_empty());
     }
 
     #[test]

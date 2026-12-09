@@ -61,6 +61,10 @@ emoji crates/nurt-doc/src/service/mod.rs
 emoji crates/nurt-proc/src/output/tests/decode.rs
 emoji crates/nurt-sys/src/services/windows.rs
 
+# The mark of the product drawn in half blocks is the main drawing of the
+# session banner; the block characters are the picture, not decoration.
+emoji crates/nurt-contracts/src/product.rs
+
 # Names of the client platform in the description of the command that prints the
 # tool definition for it; the platform is the subject of the command.
 tool-mention crates/nurt-cli/src/tool_definition.rs

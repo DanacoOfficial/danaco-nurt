@@ -16,7 +16,8 @@ fs_after = "unchanged"
 id = "errors/parse/escape-unknown-sequence"
 kind = "error"
 code = "E_ESCAPE"
-summary = "An unknown escape sequence in a text is an escape error."
+summary = "An unknown escape sequence in a text is an escape error; on Windows a backslash in a path is a separator, so the case runs on Unix."
+requires = ["os:unix"]
 program = 'find "src\q"'
 expect = { report = { status = "failed", error = { code = "E_ESCAPE" } } }
 fs_after = "unchanged"

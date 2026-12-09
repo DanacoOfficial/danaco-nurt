@@ -1581,6 +1581,21 @@ mod tests {
     }
 
     #[test]
+    fn closes_a_windows_path_that_ends_in_an_escaped_quote() {
+        let tables = load_embedded().expect("embedded tables");
+        let result = front_for_binding(
+            r#"find "C:\proj\src\" glob: "*.go""#,
+            &syntax(Variant::A, true),
+            &CorrectionConfig::default(),
+            &tables,
+            &Commands,
+            None,
+        )
+        .expect("corrected");
+        assert_eq!(rules(&result), ["L08"]);
+        assert_eq!(result.source, r#"find "C:\proj\src" glob: "*.go""#);
+    }
+    #[test]
     fn closes_brackets_and_reports_the_repair_in_the_text_as_written() {
         let result = run("verify (run [\"go\", \"build\"] cwd: \"/a\"");
         assert_eq!(rules(&result), ["L10"]);

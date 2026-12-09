@@ -587,6 +587,14 @@ def command_typos(catalog: dict[str, suite.Command]) -> Writer:
     return w
 
 
+WINDOWS_SYSTEM_PROGRAMS = frozenset({"openfiles"})
+"""Programs of every Windows installation whose name equals a written command name in any letter case.
+
+Windows finds programs without regard to letter case, so the correction runs such a program on
+Windows instead of correcting the name; the cases of these names run on Unix.
+"""
+
+
 def camel(name: str) -> str:
     """Returns a snake case name in camel case."""
     head, *rest = name.split("_")
@@ -618,13 +626,18 @@ def conventions(catalog: dict[str, suite.Command]) -> Writer:
             prefix = ".".join(parts[:-1] + [""])
             for style, written in (("kebab", leaf.replace("_", "-")), ("camel", camel(leaf))):
                 full = prefix + written
+                requires = requires_for(cmd)
+                if full.lower() in WINDOWS_SYSTEM_PROGRAMS:
+                    if "os:windows" in requires:
+                        continue
+                    requires = requires or ("os:unix",)
                 w.add(
                     f"{slug(name)}/{style}",
                     f"The command name {name} in {style} case.",
                     seed(name, full),
                     seed(name),
                     [{"rule": "L04", "class": "C", "from": full, "to": name}],
-                    requires=requires_for(cmd),
+                    requires=requires,
                 )
         for param in parameter_candidates(cmd):
             value = param.default

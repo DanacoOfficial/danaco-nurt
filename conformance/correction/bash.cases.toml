@@ -660,7 +660,8 @@ id = "correction/bash/b17-sed-other-script"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "A sed script without a counterpart runs the program as written (B61)."
+requires = ["os:unix"]
+summary = "A sed script without a counterpart runs the program as written (B61); the rule needs sed in the search path, as on Unix."
 method = "correct"
 program = "sed -e 'y/abc/xyz/' /home/user/app/a.txt"
 
@@ -672,7 +673,8 @@ id = "correction/bash/b18-awk-program"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "An awk program beyond printing fields runs the program as written (B61)."
+requires = ["os:unix"]
+summary = "An awk program beyond printing fields runs the program as written (B61); the rule needs awk in the search path, as on Unix."
 method = "correct"
 program = "awk 'BEGIN { s = 0 } { s += $1 } END { print s }' /home/user/app/a.txt"
 
