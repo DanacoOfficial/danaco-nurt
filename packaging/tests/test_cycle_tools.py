@@ -367,6 +367,65 @@ class PreflightTest(unittest.TestCase):
         self.assertIn("version 0.1.10 differs", done.stderr)
 
 
+@unittest.skipIf(shutil.which("bash") is None or shutil.which("openssl") is None, "bash or openssl is not installed")
+class SigningCheckTest(unittest.TestCase):
+    """The check of the signatures of the release in cycle-lib.sh, with a stand-in for gpg."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.dir = Path(self.temp.name)
+        self.bin = self.dir / "bin"
+        self.bin.mkdir()
+        self.password = self.dir / "pass.txt"
+        self.password.write_text("secret\n", encoding="utf-8")
+        self.p12 = self.dir / "key.p12"
+        key, certificate = self.dir / "key.pem", self.dir / "certificate.pem"
+        for command in (
+            ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(key), "-out", str(certificate), "-subj", "/CN=test", "-days", "2"],
+            ["openssl", "pkcs12", "-export", "-out", str(self.p12), "-inkey", str(key), "-in", str(certificate), "-passout", f"file:{self.password}"],
+        ):
+            subprocess.run(command, capture_output=True, check=True)
+        self.set_gpg(0)
+
+    def set_gpg(self, code):
+        gpg = self.bin / "gpg"
+        gpg.write_text(f"#!/bin/bash\necho \"gpg $*\" >> \"{self.dir}/gpg.log\"\nexit {code}\n", encoding="utf-8")
+        gpg.chmod(0o755)
+
+    def check(self, config):
+        path = self.dir / "release-signing.conf"
+        if config is not None:
+            path.write_text(config, encoding="utf-8")
+        script = f'root="{self.dir}"; cycle_name=test; . "{LIBRARY}"; cycle_check_signing; printf "%s\\n" "${{cycle_problems[@]}}"'
+        env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", NURT_RELEASE_SIGNING_CONFIG=str(path), TMPDIR=str(self.dir))
+        return subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False, env=env).stdout
+
+    def complete(self):
+        return f"GNUPGHOME={self.dir}/home\nSIGNING_KEY_ID=ABCD\nCODESIGN_P12={self.p12}\nCODESIGN_PASSWORD_FILE={self.password}\n"
+
+    def test_a_complete_and_working_configuration_has_no_problem(self):
+        self.assertEqual(self.check(self.complete()).strip(), "")
+        log = (self.dir / "gpg.log").read_text(encoding="utf-8")
+        self.assertIn("--detach-sign -u ABCD", log)
+        self.assertIn("--verify", log)
+
+    def test_a_missing_configuration_is_a_problem_that_names_the_file(self):
+        self.assertIn("no signing configuration", self.check(None))
+
+    def test_a_key_that_cannot_sign_a_probe_file_is_a_problem(self):
+        self.set_gpg(2)
+        self.assertIn("gpg cannot sign a probe file with the key ABCD", self.check(self.complete()))
+
+    def test_an_unreadable_or_wrong_certificate_is_a_problem(self):
+        text = self.check(f"CODESIGN_P12={self.dir}/none.p12\nCODESIGN_PASSWORD_FILE={self.password}\n")
+        self.assertIn("is not readable", text)
+        wrong = self.dir / "wrong.txt"
+        wrong.write_text("other\n", encoding="utf-8")
+        text = self.check(f"CODESIGN_P12={self.p12}\nCODESIGN_PASSWORD_FILE={wrong}\n")
+        self.assertIn("openssl cannot read the certificate", text)
+
+
 if __name__ == "__main__":
     unittest.main()
 

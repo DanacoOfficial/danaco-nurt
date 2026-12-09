@@ -210,37 +210,21 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$version" ] && [ -n "$output" ] || usage
 
-# Reads the signing configuration of the account (lines KEY=VALUE, no code is run)
-# and sets the signing options that the command line did not set.
-signing_config="${NURT_RELEASE_SIGNING_CONFIG:-${HOME:-}/.config/danaco-nurt/release-signing.conf}"
+# Sets the signing options that the command line did not set from the signing
+# configuration of the account (cycle_read_signing_config of cycle-lib.sh).
 load_signing_config() {
-  local key value config_home="" config_key="" config_p12="" config_password=""
-  if [ ! -f "$signing_config" ]; then
-    die "no signing configuration: create $signing_config with the lines GNUPGHOME=<directory>, SIGNING_KEY_ID=<key identifier>, CODESIGN_P12=<file> and CODESIGN_PASSWORD_FILE=<file>"
+  cycle_read_signing_config || die "$cycle_config_error"
+  if [ -n "$cycle_sign_home" ] && [ "$sign" -eq 0 ]; then
+    sign=1
+    gnupg_home="$cycle_sign_home"
+    key_id="$cycle_sign_id"
   fi
-  while IFS='=' read -r key value || [ -n "$key" ]; do
-    case "$key" in
-      "" | "#"*) ;;
-      GNUPGHOME) config_home="$value" ;;
-      SIGNING_KEY_ID) config_key="$value" ;;
-      CODESIGN_P12) config_p12="$value" ;;
-      CODESIGN_PASSWORD_FILE) config_password="$value" ;;
-      *) die "unknown key $key in $signing_config" ;;
-    esac
-  done <"$signing_config"
-  if [ -n "$config_home" ] || [ -n "$config_key" ]; then
-    [ -n "$config_home" ] && [ -n "$config_key" ] || die "$signing_config needs both GNUPGHOME and SIGNING_KEY_ID"
-    if [ "$sign" -eq 0 ]; then sign=1; gnupg_home="$config_home"; key_id="$config_key"; fi
-  fi
-  if [ -n "$config_p12" ] || [ -n "$config_password" ]; then
-    [ -n "$config_p12" ] && [ -n "$config_password" ] || die "$signing_config needs both CODESIGN_P12 and CODESIGN_PASSWORD_FILE"
-    if [ "$codesign" -eq 0 ]; then codesign=1; codesign_p12="$config_p12"; codesign_pass="$config_password"; fi
-  fi
-  if [ "$sign" -eq 0 ] && [ "$codesign" -eq 0 ]; then
-    die "$signing_config names no key: set GNUPGHOME and SIGNING_KEY_ID, or CODESIGN_P12 and CODESIGN_PASSWORD_FILE"
+  if [ -n "$cycle_sign_p12" ] && [ "$codesign" -eq 0 ]; then
+    codesign=1
+    codesign_p12="$cycle_sign_p12"
+    codesign_pass="$cycle_sign_pass_file"
   fi
 }
-
 if [ "$use_config" -eq 1 ]; then load_signing_config; fi
 printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
   || die "invalid version: $version"

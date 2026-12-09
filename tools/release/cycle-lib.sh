@@ -248,6 +248,101 @@ cycle_check_disk() {
   fi
 }
 
+# The signing configuration of the account: lines KEY=VALUE with paths and identifiers,
+# never the content of a key (see tools/release/README.md). The file is read, not run.
+cycle_signing_config="${NURT_RELEASE_SIGNING_CONFIG:-${HOME:-}/.config/danaco-nurt/release-signing.conf}"
+cycle_sign_home=""
+cycle_sign_id=""
+cycle_sign_p12=""
+cycle_sign_pass_file=""
+cycle_config_error=""
+
+# Reads the signing configuration into cycle_sign_home, cycle_sign_id, cycle_sign_p12
+# and cycle_sign_pass_file. Returns 1 and sets cycle_config_error when the file is missing,
+# holds an unknown key, holds a pair with one key or holds no pair.
+cycle_read_signing_config() {
+  local key value
+  cycle_sign_home=""
+  cycle_sign_id=""
+  cycle_sign_p12=""
+  cycle_sign_pass_file=""
+  if [ ! -f "$cycle_signing_config" ]; then
+    cycle_config_error="no signing configuration: create $cycle_signing_config with the lines GNUPGHOME=<directory>, SIGNING_KEY_ID=<key identifier>, CODESIGN_P12=<file> and CODESIGN_PASSWORD_FILE=<file>"
+    return 1
+  fi
+  while IFS='=' read -r key value || [ -n "$key" ]; do
+    case "$key" in
+      "" | "#"*) ;;
+      GNUPGHOME) cycle_sign_home="$value" ;;
+      SIGNING_KEY_ID) cycle_sign_id="$value" ;;
+      CODESIGN_P12) cycle_sign_p12="$value" ;;
+      CODESIGN_PASSWORD_FILE) cycle_sign_pass_file="$value" ;;
+      *)
+        cycle_config_error="unknown key $key in $cycle_signing_config"
+        return 1
+        ;;
+    esac
+  done <"$cycle_signing_config"
+  if { [ -n "$cycle_sign_home" ] || [ -n "$cycle_sign_id" ]; } && { [ -z "$cycle_sign_home" ] || [ -z "$cycle_sign_id" ]; }; then
+    cycle_config_error="$cycle_signing_config needs both GNUPGHOME and SIGNING_KEY_ID"
+    return 1
+  fi
+  if { [ -n "$cycle_sign_p12" ] || [ -n "$cycle_sign_pass_file" ]; } && { [ -z "$cycle_sign_p12" ] || [ -z "$cycle_sign_pass_file" ]; }; then
+    cycle_config_error="$cycle_signing_config needs both CODESIGN_P12 and CODESIGN_PASSWORD_FILE"
+    return 1
+  fi
+  if [ -z "$cycle_sign_home" ] && [ -z "$cycle_sign_p12" ]; then
+    cycle_config_error="$cycle_signing_config names no key: set GNUPGHOME and SIGNING_KEY_ID, or CODESIGN_P12 and CODESIGN_PASSWORD_FILE"
+    return 1
+  fi
+}
+
+# Signs a probe file with the release key of the configuration and verifies the
+# signature; the key must sign without a question. The probe file is cycle_probe.
+cycle_probe=""
+cycle_probe_gpg() {
+  GNUPGHOME="$cycle_sign_home" gpg --batch --yes --armor --detach-sign -u "$cycle_sign_id" --output "$cycle_probe.asc" "$cycle_probe" &&
+    GNUPGHOME="$cycle_sign_home" gpg --batch --verify "$cycle_probe.asc" "$cycle_probe"
+}
+
+# Prints the certificate of the PKCS#12 file of the configuration in PEM form.
+cycle_certificate_pem() {
+  openssl pkcs12 -in "$cycle_sign_p12" -clcerts -nokeys -passin "file:$cycle_sign_pass_file"
+}
+
+# Tells whether the certificate on the standard input is valid now.
+cycle_certificate_valid() {
+  openssl x509 -noout -checkend 0
+}
+
+# Checks the signatures of the release: the key of checksums.txt.asc signs a probe file
+# without a question, the PKCS#12 file and its password file are readable and the
+# certificate has not expired. A problem is added with cycle_problem.
+cycle_check_signing() {
+  local text certificate
+  if ! cycle_read_signing_config; then
+    cycle_problem "signing: $cycle_config_error"
+    return 0
+  fi
+  if [ -n "$cycle_sign_home" ]; then
+    cycle_probe="${TMPDIR:-/tmp}/nurt-probe-$$"
+    printf 'probe\n' >"$cycle_probe"
+    if ! text="$(cycle_probe_gpg 2>&1)"; then
+      cycle_problem "signing: gpg cannot sign a probe file with the key $cycle_sign_id in $cycle_sign_home: $text"
+    fi
+    cycle_rm "$cycle_probe" "$cycle_probe.asc"
+  fi
+  if [ -n "$cycle_sign_p12" ]; then
+    if [ ! -r "$cycle_sign_p12" ] || [ ! -r "$cycle_sign_pass_file" ]; then
+      cycle_problem "signing: $cycle_sign_p12 or $cycle_sign_pass_file is not readable"
+    elif ! certificate="$(cycle_certificate_pem 2>&1)"; then
+      cycle_problem "signing: openssl cannot read the certificate of $cycle_sign_p12 with its password file"
+    elif ! printf '%s\n' "$certificate" | cycle_certificate_valid >/dev/null 2>&1; then
+      cycle_problem "signing: the certificate of $cycle_sign_p12 has expired"
+    fi
+  fi
+}
+
 # Runs the checks of the release before the first build and prints the problems
 # together. A check of the signatures (cycle_check_signing) and a check of the versions of
 # the components (cycle_check_versions) run when the library defines them. Argument: the
