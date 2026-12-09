@@ -295,6 +295,28 @@ class BudgetTest(unittest.TestCase):
         self.assertEqual(done.stdout.split(), ["30", "300", "900", "1200", "1800"])
 
 
+@unittest.skipIf(shutil.which("bash") is None, "bash is not installed")
+class CopyListedFilesTest(unittest.TestCase):
+    """The copy of the files of a list, which the hygiene steps of a change scan."""
+
+    def test_the_listed_files_are_copied_with_their_directories_and_the_others_are_left_out(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repository"
+            (root / "a" / "b").mkdir(parents=True)
+            (root / "a" / "b" / "listed.txt").write_text("one\n", encoding="utf-8")
+            (root / "top.txt").write_text("two\n", encoding="utf-8")
+            (root / "other.txt").write_text("three\n", encoding="utf-8")
+            (root / "link.txt").symlink_to(root / "top.txt")
+            list_file = Path(directory) / "list"
+            list_file.write_text("a/b/listed.txt\ntop.txt\ngone.txt\nlink.txt\na\n", encoding="utf-8")
+            copy = Path(directory) / "copy"
+            copy.mkdir()
+            script = f'root="{root}"; . "{LIBRARY}"; cycle_copy_listed_files "{list_file}" "{copy}"'
+            subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True)
+            copied = sorted(str(path.relative_to(copy)) for path in copy.rglob("*") if path.is_file())
+        self.assertEqual(copied, ["a/b/listed.txt", "top.txt"])
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -98,9 +98,10 @@ class ScriptTextTest(unittest.TestCase):
             'RUSTDOCFLAGS="-D warnings" cargo doc "${packages[@]}" --no-deps --locked',
             "cargo deny --locked check bans licenses sources",
             "cargo deny --locked check advisories",
-            "bash tools/ci/repo-hygiene.sh --only content",
-            "bash tools/ci/repo-hygiene.sh --only style",
-            "bash tools/ci/repo-hygiene.sh --only headers",
+            'bash tools/ci/repo-hygiene.sh --only "$group"',
+            "run_hygiene content",
+            "run_hygiene style",
+            "run_hygiene headers",
             'bash tools/ci/check-commits.sh "$base..HEAD"',
         ):
             with self.subTest(command=command):

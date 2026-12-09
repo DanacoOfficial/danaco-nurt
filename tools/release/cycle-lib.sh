@@ -94,6 +94,20 @@ cycle_prune_target() {
   printf '%s: %s\n' "${cycle_name:-cycle}" "$text" >&2
 }
 
+# Copies the files that a list names (one path per line, relative to the repository)
+# into a directory, with their directories. Paths that no longer exist, links and
+# directories are left out.
+cycle_copy_listed_files() {
+  local list="$1" destination="$2" path parent
+  while IFS= read -r path; do
+    if [ -f "$root/$path" ] && [ ! -L "$root/$path" ]; then
+      parent="${path%/*}"
+      if [ "$parent" != "$path" ]; then mkdir -p "$destination/$parent"; fi
+      cp -- "$root/$path" "$destination/$path"
+    fi
+  done <"$list"
+}
+
 # Time budgets in seconds of the levels of the development cycle: the hook of a
 # commit, the check of a change, the full check, the build of the release and the
 # whole release. The budget of the hook is kept by danaco-git-test (level

@@ -46,7 +46,8 @@ set -euo pipefail
 # script takes the files that differ from the base (tools/release/cycle_scope.py),
 # the crates that own them and the crates that depend on those, and runs only the
 # steps that the change needs, for these crates only: clippy, build, test,
-# doctest and doc take -p <crate> instead of --workspace. The full check runs once,
+# doctest and doc take -p <crate> instead of --workspace, and the hygiene steps scan
+# only a copy of the changed files; the full scan, which takes minutes, runs in the full scope. The full check runs once,
 # on the pull request or in the release command.
 #
 #   head                  commit, branch, toolchain; the working tree must be clean
@@ -259,6 +260,9 @@ if [ "$scope" = changed ]; then
     scope_key="${scope_key%,}"
     if [ -z "$scope_key" ]; then scope_key=none; fi
   fi
+  # The hygiene steps scan the changed files only; the full scan runs in the full scope.
+changed_files="$out/changed-files.txt"
+{ git diff --name-only --no-renames "$base"; git ls-files --others --exclude-standard; } | sort -u >"$changed_files"
 fi
 
 # The steps whose result depends on the crates of the scope.
@@ -381,16 +385,32 @@ step_advisories() {
   cargo deny --locked check advisories
 }
 
+# Runs a group of the hygiene check. In the scope changed it runs on a copy of the changed
+# files in a temporary directory: the script scans the directory that it runs in when that
+# is not a git work tree, with the allow list of the repository.
+run_hygiene() {
+  local group="$1" copy status=0
+  if [ "$scope" != changed ]; then
+    NURT_HYGIENE_REQUIRE_EXTERNAL=0 bash tools/ci/repo-hygiene.sh --only "$group"
+    return
+  fi
+  copy=$(mktemp -d "${TMPDIR:-/tmp}/nurt-hygiene-XXXXXX")
+  cycle_copy_listed_files "$changed_files" "$copy"
+  (cd "$copy" && NURT_HYGIENE_REQUIRE_EXTERNAL=0 NURT_HYGIENE_ALLOW_FILE="$root/tools/ci/hygiene-allow.txt" bash "$root/tools/ci/repo-hygiene.sh" --only "$group") || status=$?
+  cycle_rm "$copy"
+  return "$status"
+}
+
 step_hygiene_content() {
-  NURT_HYGIENE_REQUIRE_EXTERNAL=0 bash tools/ci/repo-hygiene.sh --only content
+  run_hygiene content
 }
 
 step_hygiene_style() {
-  bash tools/ci/repo-hygiene.sh --only style
+  run_hygiene style
 }
 
 step_hygiene_headers() {
-  bash tools/ci/repo-hygiene.sh --only headers
+  run_hygiene headers
 }
 
 step_commits() {
