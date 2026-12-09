@@ -194,8 +194,14 @@ on Windows).
 Run the test suite:
 
 ```sh
-cargo test --workspace --locked
+cargo nextest run --workspace --locked
+cargo test --workspace --doc --locked
 ```
+
+While you change the code, run only the crates that the change touches
+(`cargo nextest run -p <crate>` or `tools/release/full-check.sh --scope changed`);
+the full check runs once, on the pull request and in the release. See
+[CONTRIBUTING.md](CONTRIBUTING.md#checks-before-a-pull-request).
 
 ## Repository layout
 

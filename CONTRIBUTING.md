@@ -185,6 +185,23 @@ of an earlier one:
 | Merge | the valid result of that check for the same tree of files: `full-check.sh` records a passed step under the hash of the git tree and does not run it again for the same content |
 | Release | the build from the same commit, without the tests again; only the run of the built programs |
 
+Work with the code. While the code changes, run only the incremental check of the
+crates that the change touches, from the warm build directory, which takes seconds
+to a few minutes:
+
+```sh
+cargo clippy -p <crate> --all-targets --locked -- -D warnings
+cargo nextest run -p <crate> --locked
+tools/release/full-check.sh --scope changed      # the same for every touched crate and its dependents
+```
+
+The full check (`tools/release/full-check.sh`) and the build of the release run once,
+in the release command and on the pull request, not after each fix. Build in the
+build directory of the project configuration (`.cargo/config.toml`) and do not set
+`CARGO_TARGET_DIR`: one directory keeps the compiled dependencies for every checkout.
+The scripts of `tools/release` remove their temporary files and their results when
+they end; remove what you create besides them.
+
 The second level is the full run (`ci.yml` and the workflows of the bindings,
 of the integrations and of the benchmark oracles): it compiles, lints and tests
 on Linux, macOS and Windows. It is started manually, once, at the release, on
