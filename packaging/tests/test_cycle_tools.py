@@ -9,7 +9,7 @@
 # Version:          0.1.9, 2026-12-09
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-"""Tests of tools/release/cycle_scope.py and cycle_disk.py."""
+"""Tests of tools/release/cycle_scope.py, cycle_disk.py, cycle_result.py and cycle-lib.sh."""
 
 import importlib.util
 import fcntl
@@ -37,6 +37,7 @@ def load(name):
 
 scope = load("cycle_scope")
 disk = load("cycle_disk")
+result = load("cycle_result")
 LIBRARY = TOOLS / "cycle-lib.sh"
 
 
@@ -182,6 +183,53 @@ class DiskTest(unittest.TestCase):
         os.environ["CARGO_TARGET_DIR"] = "/elsewhere"
         self.assertIn("CARGO_TARGET_DIR=/elsewhere", disk.environment_problem(root))
         del os.environ["CARGO_TARGET_DIR"]
+
+
+class ResultTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        saved = os.environ.get("NURT_CHECK_RESULTS_DIR")
+        os.environ["NURT_CHECK_RESULTS_DIR"] = str(Path(self.temp.name) / "results")
+        self.addCleanup(lambda: os.environ.pop("NURT_CHECK_RESULTS_DIR") if saved is None else os.environ.update(NURT_CHECK_RESULTS_DIR=saved))
+
+    def test_a_scope_that_covers_another(self):
+        self.assertTrue(result.covers("all", "a,b"))
+        self.assertTrue(result.covers("a,b,c", "a,b"))
+        self.assertFalse(result.covers("a,b", "a,c"))
+        self.assertFalse(result.covers("a,b", "all"))
+
+    def test_the_scope_text_is_canonical(self):
+        self.assertEqual(result.normalize_scope("b, a,b"), "a,b")
+        self.assertEqual(result.normalize_scope(""), "all")
+
+    def test_a_recorded_pass_answers_for_the_same_tree_only(self):
+        result.record("tree1", "clippy", "PASS", 12, "all")
+        self.assertEqual(result.cached_pass("tree1", "clippy", "a,b")["seconds"], 12)
+        self.assertIsNone(result.cached_pass("tree2", "clippy", "all"))
+        self.assertIsNone(result.cached_pass("tree1", "fmt", "all"))
+
+    def test_a_failure_is_not_a_cached_pass(self):
+        result.record("tree1", "clippy", "PASS", 12, "a")
+        result.record("tree1", "clippy", "FAIL", 3, "a")
+        self.assertIsNone(result.cached_pass("tree1", "clippy", "a"))
+
+    def test_the_tree_hash_ignores_the_commit_and_follows_the_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repository = Path(directory)
+
+            def git(*arguments):
+                return subprocess.run(["git", "-c", "commit.gpgsign=false", *arguments], cwd=repository, check=True, capture_output=True, text=True)
+
+            git("init", "-q")
+            (repository / "a.txt").write_text("one\n", encoding="utf-8")
+            git("add", ".")
+            git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "first")
+            clean = result.tree_hash(repository)
+            git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "second")
+            self.assertEqual(result.tree_hash(repository), clean)
+            (repository / "a.txt").write_text("two\n", encoding="utf-8")
+            self.assertNotEqual(result.tree_hash(repository), clean)
 
 
 @unittest.skipIf(shutil.which("bash") is None, "bash is not installed")

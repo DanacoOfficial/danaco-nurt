@@ -258,6 +258,29 @@ class RunTest(unittest.TestCase):
         self.assertIn("stub failure", done.stdout)
         self.assertFalse(self.out.exists())
 
+    def test_a_step_that_passed_for_the_tree_is_not_run_again(self):
+        results = self.dir / "results"
+        first = self.run_script("--only", "fmt", NURT_CHECK_RESULTS_DIR=results)
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+        self.assertEqual(self.log.read_text().count("cargo fmt"), 1)
+        shutil.rmtree(self.out)
+        second = self.run_script("--only", "fmt", NURT_CHECK_RESULTS_DIR=results)
+        self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
+        self.assertEqual(self.log.read_text().count("cargo fmt"), 1)
+        self.assertIn("cached", self.summary()["fmt"][1])
+        shutil.rmtree(self.out)
+        third = self.run_script("--only", "fmt", "--no-cache", NURT_CHECK_RESULTS_DIR=results)
+        self.assertEqual(third.returncode, 0, third.stdout + third.stderr)
+        self.assertEqual(self.log.read_text().count("cargo fmt"), 2)
+
+    def test_a_failed_step_is_not_cached(self):
+        results = self.dir / "results"
+        self.run_script("--only", "fmt", STUB_CARGO_FAIL_WORD="fmt", NURT_CHECK_RESULTS_DIR=results)
+        shutil.rmtree(self.out)
+        again = self.run_script("--only", "fmt", NURT_CHECK_RESULTS_DIR=results)
+        self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+        self.assertEqual(self.log.read_text().count("cargo fmt"), 2)
+
     def test_a_missing_tool_skips_the_step_with_the_tool_in_the_reason(self):
         done = self.run_script("--only", "actionlint")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)

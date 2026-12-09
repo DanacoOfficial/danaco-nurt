@@ -33,6 +33,15 @@ set -euo pipefail
 # failed step, the disk use) and exits with the code. After that the script
 # removes <out>, also after an error and after an interrupt; --keep-logs keeps it.
 #
+# Result per tree. A step that passed is recorded under the hash of the git tree
+# that was checked, with the crates of its scope (tools/release/cycle_result.py).
+# The same tree is not checked again: the step is reported as PASS with the note
+# "cached", so the merge of the same content into another branch, and the release
+# of it, repeat nothing; after a fix only the steps and the crates that the
+# difference touches run. A result of the whole workspace covers a result of some
+# crates. The steps head and commits always run. --no-cache runs every step.
+# NURT_CHECK_RESULTS_DIR names the directory of the results.
+#
 # Scope. The default scope is the whole workspace. With --scope changed the
 # script takes the files that differ from the base (tools/release/cycle_scope.py),
 # the crates that own them and the crates that depend on those, and runs only the
@@ -81,7 +90,7 @@ set -euo pipefail
 # Usage:
 #
 #   tools/release/full-check.sh [--out <dir>] [--base <ref>] [--only <steps>]
-#       [--skip <steps>] [--scope full|changed] [--allow-dirty] [--keep-logs] [--list]
+#       [--skip <steps>] [--scope full|changed] [--allow-dirty] [--keep-logs] [--no-cache] [--list]
 #
 #   --out          directory of the logs; must not exist or must be empty;
 #                  default $TMPDIR/nurt-full-check-<commit>-<time>
@@ -92,6 +101,7 @@ set -euo pipefail
 #   --scope        full (default) or changed, as described above
 #   --allow-dirty  do not fail the step head on a working tree with changes
 #   --keep-logs    keep the directory of the logs after the summary
+#   --no-cache     run the steps that already passed for this tree
 #   --list         print the names of the steps and exit
 #
 # Environment (all optional): RUSTUP_HOME and RUSTUP_TOOLCHAIN as for cargo;
@@ -141,6 +151,7 @@ allow_dirty=0
 list=0
 scope=full
 keep_logs=0
+use_cache=1
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -150,7 +161,8 @@ while [ $# -gt 0 ]; do
     --skip) [ $# -ge 2 ] || usage; skip="$2"; shift 2 ;;
     --scope) [ $# -ge 2 ] || usage; scope="$2"; shift 2 ;;
     --keep-logs) keep_logs=1; shift ;;
-    --allow-dirty) allow_dirty=1; shift ;;
+    --no-cache) use_cache=0; shift ;;
+--allow-dirty) allow_dirty=1; shift ;;
 --list) list=1; shift ;;
     -h | --help) usage ;;
     *) usage ;;
@@ -248,6 +260,9 @@ if [ "$scope" = changed ]; then
     if [ -z "$scope_key" ]; then scope_key=none; fi
   fi
 fi
+
+# The steps whose result depends on the crates of the scope.
+CRATE_STEPS=" clippy build test doctest doc differential patterns "
 
 # Ends a step as skipped; the argument is the reason, which names the tool.
 skip_step() {
@@ -571,7 +586,13 @@ step_generated_files() {
 summary="$out/summary.txt"
 : >"$summary"
 failed=0
-printf '[full-check] out: %s\n' "$out"
+# A step that passed is recorded under the hash of the git tree that was checked (see
+# tools/release/cycle_result.py); the same tree is not checked again.
+tree=""
+if [ "$use_cache" -eq 1 ]; then
+  tree=$(cycle_tool cycle_result.py tree --root "$root") || tree=""
+fi
+printf '[full-check] out: %s, scope: %s, tree: %s\n' "$out" "$scope" "${tree:-not recorded}"
 
 for name in "${STEPS[@]}"; do
   selected "$name" || continue
@@ -587,18 +608,37 @@ for name in "${STEPS[@]}"; do
         ;;
     esac
   fi
+  # The scope of the result: the crates of the scope for the steps of the crates, the
+  # base for the hygiene steps of a change, otherwise everything.
+  step_scope=all
+  case "$CRATE_STEPS" in *" $name "*) step_scope="$scope_key" ;; esac
+  case "$name" in
+    hygiene-*) if [ "$scope" = changed ]; then step_scope="changed@$base"; fi ;;
+  esac
+  cacheable=0
+  case "$name" in head | commits) ;; *) if [ -n "$tree" ]; then cacheable=1; fi ;; esac
+  if [ "$cacheable" -eq 1 ] && cached=$(cycle_tool cycle_result.py get --tree "$tree" --step "$name" --scope "$step_scope"); then
+    printf '[full-check] %s: cached\n' "$name"
+    printf 'PASS\t%s\t0s\tcached, passed in %ss for this tree\n' "$name" "$cached" >>"$summary"
+    continue
+  fi
   started="$(date +%s)"
   printf '[full-check] %s\n' "$name"
   code=0
-  (
+(
     cd "$root" || exit 1
     set -e
     "$function_name"
   ) >"$log" 2>&1 || code=$?
   seconds=$(($(date +%s) - started))
   case "$code" in
-    0) printf 'PASS\t%s\t%ss\t\n' "$name" "$seconds" >>"$summary" ;;
-    77)
+    0)
+      printf 'PASS\t%s\t%ss\t\n' "$name" "$seconds" >>"$summary"
+      if [ "$cacheable" -eq 1 ]; then
+        cycle_tool cycle_result.py put --tree "$tree" --step "$name" --status PASS --seconds "$seconds" --scope "$step_scope" || true
+      fi
+      ;;
+77)
       reason="$(cat "$skip_file" 2>/dev/null || echo skipped)"
       printf 'SKIP\t%s\t%ss\t%s\n' "$name" "$seconds" "$reason" >>"$summary"
       ;;
