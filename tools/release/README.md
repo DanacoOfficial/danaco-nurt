@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Release scripts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-07 -->
+<!-- Version:          0.1.9, 2026-12-09 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Release scripts
@@ -20,6 +20,7 @@ The order of a release, the branches and the rule that `main` equals the current
 | `full-check.sh [--out <dir>] [--base <ref>] [--only <steps>] [--skip <steps>] [--allow-dirty] [--list]` | Runs every check of the continuous integration workflow `ci.yml` and of the binding workflows on the head of a release branch, with a log per step, a summary and an exit code. |
 | `scenarios.sh <nurt> <results-dir>` | Repeats the functional scenarios T01–T21 and 2.11 against a built executable. |
 | `build-release.sh <version> <output-dir> [--sign <gnupg-home> <key-id>] [--codesign <p12-file> <password-file>] [--no-windows] [--no-setup]` | Builds, packs, checksums and optionally signs the release archives and the Windows setup wizards. |
+| `measure_cycle.py [--out <file>] [--steps <steps>]` | Measures the time and the disk use of the compile, test and release build steps. |
 | `clean-linux-check.sh <archive.tar.gz>` | Runs a Linux archive in a container of a minimal image. |
 | `scenario_table.py <results-file>` | Renders the result lines of `scenarios.sh` as a table; used by `scenarios.sh`. |
 
@@ -187,6 +188,30 @@ tools/release/work_status.py --list LIST.md --repo REPO --base COMMIT --ref orig
 ```
 
 Rewrites the state of a release work list shared by two agents. The list holds one six-column table between `<!-- work-status:start -->` and `<!-- work-status:end -->`: ID, state and title for each agent; a row with an empty ID and a bold title is a topic heading. An item is done (✅) when a commit in `COMMIT..REF` of the scanned references or of the agent worktree carries the trailer `Item: <ID>`; the first open item of an agent is in progress (🔄) while the newest JSONL transcript of the agent has a record from the last `--idle` minutes (default 10), paused (⏸) otherwise; a rejected item (❌) keeps its state. Three status rows show the last tool call of each agent, the number of done items and the uncommitted files of its worktree. `--check` prints the table instead of writing it; the file is replaced atomically. The hook `.githooks/commit-msg` requires the trailer on the branches matched by `git config commit.itemBranches` and checks the IDs against `git config commit.itemList`; without `commit.itemBranches` the hook does nothing.
+
+## measure_cycle.py
+
+```sh
+tools/release/measure_cycle.py --out "$TMPDIR/cycle.tsv" [--steps compile,tests] [--touch crates/nurt-cli/src/main.rs]
+```
+
+Measures the steps of the development cycle one after another and writes one tab-separated line per measurement: step, seconds, size of the shared build directory in MiB, free space of the disk in MiB and a note. The steps are `compile` (`cargo build --workspace --all-targets --locked`; the note says `cold` when the build directory was empty), `compile-unchanged`, `compile-one-file` (after `--touch` set the modification time of one source file), `tests` (`cargo nextest run --workspace`), `doctests` and `release-build` (`build-release.sh`, one line per target and one for the whole run, unsigned, without the setup wizards). The release build writes to a temporary directory that the script removes before it ends, also after an error or an interrupt. The script uses the build directory of the project configuration and does not set `CARGO_TARGET_DIR`. Run it once before the changes of a topic and once after them, and compare the files.
+
+### Baseline of release 0.1.9
+
+The values come from the full check of `v0.1.9` on 32 cores (`full-check.sh`, 2026-12-09) and from one run of `measure_cycle.py` on the same host while another build used the shared directory. The compile and test times of the whole workspace in one run of the tools are not known for a cold directory, and the time of the release build of each of the six targets is not known; the run that measures them is part of the acceptance of a topic that changes the cycle.
+
+| Measurement | Value |
+|---|---|
+| Full check, all steps | about 40 min |
+| `test` (`cargo test --workspace`, 736 test targets in sequence) | 1042 s, of which 954 s of test execution; the coverage suite of the cases of the log alone 327 s |
+| `hygiene-style`, `hygiene-content`, `hygiene-headers` | 275 s, 170 s, 98 s (543 s together, full scan of the repository) |
+| `bindings-python-test`, `build`, `patterns` | 215 s, 145 s, 102 s |
+| `compile`, build directory of 11.8 GiB at the start, nearly cold | 164 s |
+| `compile-unchanged` | 1.3 s |
+| `compile-one-file` (`crates/nurt-cli/src/main.rs`) | 3.4 s |
+| Build directory after `compile` | 83.7 GiB; one run of the full check in its own directory: 96.8 GiB (137267 files) |
+| Free space of `/danaco-nexus` | 345 GiB before and 275 GiB after the run |
 
 ## Tests
 
