@@ -80,7 +80,7 @@ export function docsLoader(): Loader {
       store.clear();
       for (const file of files) {
         const parsed = readSource(file.text, file.stem);
-        const body = tableCodeBars(literalAngleBrackets(rewriteLinks(parsed.body, file.repositoryPath, urls as UrlMap)));
+        const body = explicitHeadings(tableCodeBars(literalAngleBrackets(rewriteLinks(parsed.body, file.repositoryPath, urls as UrlMap))));
         const order = typeof parsed.front.order === 'number' ? parsed.front.order : undefined;
         const data = await parseData({
           id: file.id,
@@ -114,7 +114,7 @@ export function docsLoader(): Loader {
 /** Directory of the Polish translations, laid out by the repository path of each English original. */
 const translationsDirectory = 'translations/pl';
 
-/** Turns a heading with an explicit identifier, "## Opis {#description}", into an HTML heading that keeps the identifier of the English original. */
+/** Turns a heading with an explicit identifier, "## Opis {#description}", into a heading without the marker that keeps the identifier of the English original. The English pages use it too, so that no marker appears in a heading or in the table of contents. */
 function explicitHeadings(markdown: string): string {
   let fenced = false;
   return markdown

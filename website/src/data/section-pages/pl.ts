@@ -165,7 +165,7 @@ export const sectionPagesPl: SectionPagesContent = {
   },
 
   quality: {
-    numbers: { eyebrow: 'Wyniki', title: 'Wyniki testów wydania 0.1.8' },
+    numbers: { eyebrow: 'Wyniki', title: 'Wyniki testów wydania 0.1.9' },
     checks: {
       eyebrow: 'Co jest sprawdzane',
       title: 'Te same kontrole przed każdym wydaniem',
@@ -174,13 +174,13 @@ export const sectionPagesPl: SectionPagesContent = {
       table: {
         columns: ['Kontrola', 'Co weryfikuje', 'Wynik'],
         rows: [
-          ['Testy jednostkowe i integracyjne', 'działanie modułów i poleceń zgodnie ze specyfikacją', '19 274 zaliczone (wersja 0.1.8, Linux, 6 grudnia 2026)'],
-          ['Testy porównawcze z Git', 'polecenia `git.*` dają ten sam stan repozytorium co `git`, a ich wycofanie przywraca stan początkowy', '778 z 778 zgodnych (wersja 0.1.8)'],
-          ['Scenariusze na czystym systemie', 'działanie archiwów wydania w minimalnej instalacji Debian 13', '18 z 19 scenariuszy linuksowych zaliczonych (T12, cofnięcie 3000 plików, przekroczył limit 60 s) z archiwum `gnu` (wersja 0.1.8)'],
+          ['Testy jednostkowe i integracyjne', 'działanie modułów i poleceń zgodnie ze specyfikacją', '20 619 zaliczonych (wersja 0.1.9, Linux, 9 grudnia 2026)'],
+          ['Testy porównawcze z Git', 'polecenia `git.*` dają ten sam stan repozytorium co `git`, a ich wycofanie przywraca stan początkowy', '778 z 778 zgodnych (wersja 0.1.9)'],
+          ['Scenariusze na czystym systemie', 'działanie archiwów wydania w minimalnej instalacji Debian 13', '19 z 19 scenariuszy linuksowych zaliczonych, 3 pominięte, bo wymagają Windows, z archiwum `gnu` (wersja 0.1.9)'],
           ['Pokrycie kodu', 'udział wierszy kodu wykonywanych przez testy', 'wymagane 80 procent dla całego projektu i 90 procent dla sześciu modułów krytycznych'],
-          ['Analiza statyczna i formatowanie', 'formatowanie kodu, ostrzeżenia kompilatora i clippy', '`fmt` bez zmian; `clippy -D warnings` bez ostrzeżeń na Linuksie i Windows (wersja 0.1.8)'],
-          ['Polityka zależności', 'licencje, źródła i znane podatności bibliotek zewnętrznych', 'zaliczona, bez uwag (wersja 0.1.8)'],
-          ['Testy pakietów', 'poprawność instalatorów, pakietów i manifestów', '275 testów skryptów wydania zaliczonych, 1 pominięty (wersja 0.1.8)'],
+          ['Analiza statyczna i formatowanie', 'formatowanie kodu, ostrzeżenia kompilatora i clippy', '`fmt` bez zmian; `clippy -D warnings` bez ostrzeżeń na Linuksie (wersja 0.1.9)'],
+          ['Polityka zależności', 'licencje, źródła i znane podatności bibliotek zewnętrznych', 'zaliczona, bez uwag (wersja 0.1.9)'],
+          ['Testy pakietów', 'poprawność instalatorów, pakietów i manifestów', '277 testów skryptów wydania zaliczonych, 1 pominięty (wersja 0.1.9)'],
         ],
       },
     },
@@ -303,18 +303,18 @@ export const sectionPagesPl: SectionPagesContent = {
   project: {
     release: {
       eyebrow: 'Bieżące wydanie',
-      title: 'Wersja 0.1.8',
-      version: '0.1.8',
-      date: '6 grudnia 2026',
-      text: 'Dziennik zmian dzieli się na log operacji nurt.log i kosz nurt.trash, które nurt setup może umieścić w katalogach systemowych. Nowości: git.init, argumenty nazwane w wywołaniach funkcji wewnątrz wyrażeń, argument params narzędzia nurt, podpisane rewizje z git.merge, git.rebase i git.pull oraz jeden limit tekstu każdej odpowiedzi.',
+      title: 'Wersja 0.1.9',
+      version: '0.1.9',
+      date: '9 grudnia 2026',
+      text: 'Ścieżki, które run wskazuje poza watch, są zapisywane na potrzeby undo, a nieodwracalny skutek run wymaga zatwierdzenia. accounts.*, groups.*, mount, unmount, modules.* i sysctl.set zapisują wpisy w dzienniku w systemie Linux. Wydanie zawiera zmiany wersji 0.1.8: log operacji nurt.log i kosz nurt.trash, git.init, argumenty nazwane w wyrażeniach oraz podpisane scalanie, przebazowanie i pobieranie.',
       actions: [
         { label: 'Wydania', path: '/project/releases/' },
         { label: 'Stan bieżący', path: '/project/status/' },
       ],
       timeline: [
-        { label: '2026-12-06', title: 'Wersja 0.1.8', text: 'Log operacji i kosz jako dwa magazyny, nurt setup, git.init, argumenty nazwane w wyrażeniach, argument params narzędzia nurt oraz podpisane scalanie, przebazowanie i pobieranie.' },
+        { label: '2026-12-09', title: 'Wersja 0.1.9', text: 'Zapis ścieżek, które run wskazuje poza watch, zatwierdzenie nieodwracalnego skutku, wpisy w dzienniku dla poleceń administracji systemem w Linuksie oraz zgodność interpretera sh i bash.' },
+        { label: '2026-12-06', title: 'Wersja 0.1.8 (wydana razem z 0.1.9)', text: 'Log operacji i kosz jako dwa magazyny, nurt setup, git.init, argumenty nazwane w wyrażeniach, argument params narzędzia nurt oraz podpisane scalanie, przebazowanie i pobieranie.' },
         { label: '2026-12-04', title: 'Wersja 0.1.7', text: 'Interpretery cmd, pwsh, node, npm i npx, nurt jako sh i bash oraz pięć nowych grup poleceń.' },
-        { label: '2026-12-03', title: 'Wersja 0.1.6', text: 'Poprawki: ścieżki chronione, zatwierdzanie, porównania typów, cofnięcie zmienionego pliku i pomoc po polsku.' },
       ],
     },
     numbers: { eyebrow: 'Repozytorium', title: 'Projekt w liczbach' },
@@ -323,7 +323,7 @@ export const sectionPagesPl: SectionPagesContent = {
       title: 'Linux, Windows i macOS',
       lead: 'nurt w systemach Linux i macOS, nurt.exe w Windows. Plik wykonywalny nie wymaga żadnych bibliotek ani środowisk uruchomieniowych poza systemem operacyjnym.',
       table: {
-        columns: ['System', 'Architektury', 'Archiwa wydania 0.1.8'],
+        columns: ['System', 'Architektury', 'Archiwa wydania 0.1.9'],
         rows: [
           ['Linux', 'x86-64, aarch64', 'glibc i statyczne musl'],
           ['Windows', 'x86-64, aarch64', 'MSVC, jako archiwum i jako kreator instalacji'],

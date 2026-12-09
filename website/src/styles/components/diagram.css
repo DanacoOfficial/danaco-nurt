@@ -1,0 +1,119 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/* */
+/* Module:           website/src/styles/components/diagram.css */
+/* Responsibility:   The diagram: a framed figure with an inline SVG whose boxes, lines and text take the colours of the theme of the page. The rules of the classes dg-* repeat the style element that scripts/diagrams/lib.mjs writes into each SVG file for the use of the file on its own. */
+/* Dependencies:     website.src.styles.tokens */
+/* Author:           Danaco Official */
+/* Version:          0.1.9, 2026-12-09 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
+
+.diagram {
+  margin-block: var(--space-6);
+  padding: var(--space-4);
+  max-width: 32rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2);
+  background: var(--bg-soft);
+}
+
+@media (max-width: 30rem) {
+  .diagram {
+    padding: var(--space-3);
+  }
+}
+
+.diagram__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram__caption {
+  margin-top: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.dg-box {
+  fill: var(--bg-raised);
+  stroke: var(--line-strong);
+  stroke-width: 1.2;
+}
+
+.dg-box--accent {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+
+.dg-box--muted {
+  fill: var(--bg-sunken);
+}
+
+.dg-box--pipe {
+  stroke: var(--pipe);
+}
+
+.dg-box--dash {
+  stroke-dasharray: 5 4;
+}
+
+.dg-line {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.4;
+}
+
+.dg-line--dash {
+  stroke-dasharray: 4 4;
+}
+
+.dg-head {
+  fill: var(--text-muted);
+}
+
+.dg-t,
+.dg-m,
+.dg-h,
+.dg-c,
+.dg-a,
+.dg-s,
+.dg-f {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  fill: var(--text);
+}
+
+.dg-m {
+  fill: var(--text-muted);
+  font-size: 12px;
+}
+
+.dg-s {
+  fill: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.dg-h {
+  font-weight: 600;
+}
+
+.dg-c,
+.dg-f {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.dg-f {
+  font-size: 11px;
+}
+
+.dg-a {
+  fill: var(--accent-text);
+  font-weight: 600;
+}
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

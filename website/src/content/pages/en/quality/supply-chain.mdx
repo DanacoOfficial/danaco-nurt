@@ -28,7 +28,7 @@ The policy is the file `deny.toml`, checked by `cargo deny --locked check`. All 
 
 Banned crates include `openssl` and `openssl-sys` (TLS uses rustls), `git2` and `libgit2-sys` (Git support is `gix`), `curl-sys`, `serde_yaml` (unmaintained), `sequoia-openpgp` (LGPL; OpenPGP signatures are made by GnuPG started as a program) and `unrar` (its licence forbids creating a RAR compressor). The workspace code is licensed under Apache-2.0; the crate `nurt-pdf-extract` is a copy of `pdf-extract` 0.12.1 under MIT.
 
-In the workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/workflows/ci.yml) the job `deny` runs `bans licenses sources` and `advisories` as separate steps in the full run of a release, which is started manually once on the head of the branch `release-X.Y.Z`, runs in parallel with the release and does not hold it; a new security advisory stops that run, and a defect that its result shows is fixed by a new pull request. The local verification of `danaco-git-test` (git hooks in `.githooks`, `danaco-git-test --level pre-push`) runs `bans licenses sources` only. The check of version 0.1.8 passed with no findings (6 December 2026).
+In the workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/.github/workflows/ci.yml) the job `deny` runs `bans licenses sources` and `advisories` as separate steps in the full run of a release, which is started manually once on the head of the branch `release-X.Y.Z`, runs in parallel with the release and does not hold it; a new security advisory stops that run, and a defect that its result shows is fixed by a new pull request. The local verification of `danaco-git-test` (git hooks in `.githooks`, `danaco-git-test --level pre-push`) runs `bans licenses sources` only. The check of version 0.1.8 passed with no findings (6 December 2026).
 
 ## Lock files and fuzz testing
 
@@ -46,18 +46,24 @@ The targets of `nurt-syntax` cover the parser of program text and the JSON and C
 
 The script `tools/release/build-release.sh <version> <output-dir> [--sign <gnupg-home> <key-id>]` builds and packs the archives, writes `checksums.txt` and, with `--sign`, a detached armoured signature `checksums.txt.asc`, which it verifies with `gpg --verify`. A key is never read from a default location: `--sign` needs an explicit GnuPG home. A run with `--sign` or `--codesign` builds the full set of targets (Linux gnu and musl, x86_64 and aarch64; Windows x86_64 and aarch64) and, before the first build, stops with the list of every missing Rust target or tool and the command that installs it; it never leaves a target out. `packaging/release/pack.py` assembles each archive: the entries are sorted, owned by root and carry the time given by `SOURCE_DATE_EPOCH` (the commit time of `HEAD` when unset), so that the same inputs give the same archive.
 
-The script builds the executable and the C library for Linux on x86-64 and aarch64 in glibc and musl forms, and for Windows on x86-64 and aarch64 with MSVC. The release of 0.1.8 has the archives of six targets, a program archive and a library archive for each, and the setup wizard for Windows on x86-64 and aarch64. The variable `NURT_MSVC_CLANG` names the clang of the MSVC wrappers of the Windows build. The Linux musl and aarch64 builds use `zig cc` through the wrappers in `packaging/release`.
+The script builds the executable and the C library for Linux on x86-64 and aarch64 in glibc and musl forms, and for Windows on x86-64 and aarch64 with MSVC. The release of 0.1.9 has the archives of six targets, a program archive and a library archive for each, and the setup wizard for Windows on x86-64 and aarch64. The variable `NURT_MSVC_CLANG` names the clang of the MSVC wrappers of the Windows build. The Linux musl and aarch64 builds use `zig cc` through the wrappers in `packaging/release`.
 
 The workflow `release.yml` ("Publish packages", started with a version) builds the musl archive from the tag, downloads the archives of the release and runs `sha256sum --check --strict checksums.txt`. It checks with `tools/ci/check-dependencies.sh` that Linux binaries name no shared library outside `libc.so.6`, `libm.so.6`, `libgcc_s.so.1`, the dynamic loaders and `linux-vdso.so.1`. It then signs the checksums and the apt repository, builds the Debian packages, renders the manifests, updates the Homebrew tap and the Scoop bucket, and installs the published packages on clean systems. Actions used by the workflows are pinned to commit hashes.
 
 ## Verifying a release
 
-Every release carries `checksums.txt` and its signature `checksums.txt.asc`. The key, as named in `SECURITY.md`:
+Every release carries `checksums.txt` and its detached OpenPGP signature `checksums.txt.asc`. The signing key depends on the version of the release:
 
-```text
-Danaco Nurt (Danaco Holding Group Sp. z o.o.) <support@danaco-group.pl>
-5BEC C5F4 067A 8392 8961  8DB7 65E3 E606 1204 E0FC
-```
+| Releases | Fingerprint of the signing key |
+|---|---|
+| 0.1.8 and later | `F6F1 FF0D A87F DE26 E453  7B50 C54E D0C4 ED9C 0643` |
+| 0.1.0 to 0.1.7 | `5BEC C5F4 067A 8392 8961  8DB7 65E3 E606 1204 E0FC` |
+
+The first release published with the key `F6F1…` is 0.1.9.
+
+<Diagram name="release-verification" />
+
+The verification has three commands:
 
 ```sh
 gpg --import danaco-nurt.asc
@@ -65,7 +71,7 @@ gpg --verify checksums.txt.asc checksums.txt
 sha256sum --check checksums.txt
 ```
 
-The public key is `packaging/release/danaco-nurt.asc`. The tag of every release is signed with the same key (`git tag -v`). The file `checksums.txt` lists the SHA-256 sums of all files of the release, and `checksums.txt.asc` is its signature. `nurt.exe` and the setup files carry an Authenticode signature. Since version 0.1.6 the signer is `CN=Danaco Holding Group Sp. z o.o.` (`packaging/release/danaco-nurt-codesign.pem`, valid to 2029-12-03), issued by the certification authority of the company, `CN=Danaco Holding Group Root CA` (`packaging/release/danaco-root-ca.pem`, valid to 2046-12-03, SHA-256 `72:A6:A4:F3:70:53:47:0E:03:37:0D:1C:D7:E5:FA:E2:48:35:9A:65:44:56:82:A7:23:30:82:41:C2:D2:E6:D0`). The release script verifies every signed file with `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem` and stops when the signature, the signer or the chain is wrong. On Windows, install the authority as administrator (`copy danaco-root-ca.pem danaco-root-ca.cer`, then `certutil -addstore Root danaco-root-ca.cer`, or import it into "Trusted Root Certification Authorities") and check a file with `Get-AuthenticodeSignature .\nurt.exe`; on Linux and macOS use the `osslsigncode` command above. The releases 0.1.1 to 0.1.5 are signed with a self-signed certificate (`CN=Danaco Nurt`), kept as `packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`.
+The output of `gpg --verify` names the fingerprint of the primary key. The signature is accepted only when that fingerprint equals the fingerprint in the table for the version of the release. The public key is in the directory `packaging/release/` of the repository. The file `checksums.txt` lists the SHA-256 sums of all files of the release, and `checksums.txt.asc` is its signature. `nurt.exe` and the setup files carry an Authenticode signature. Since version 0.1.6 the signer is `CN=Danaco Holding Group Sp. z o.o.` (`packaging/release/danaco-nurt-codesign.pem`, valid to 2029-12-03), issued by the certification authority of the company, `CN=Danaco Holding Group Root CA` (`packaging/release/danaco-root-ca.pem`, valid to 2046-12-03, SHA-256 `72:A6:A4:F3:70:53:47:0E:03:37:0D:1C:D7:E5:FA:E2:48:35:9A:65:44:56:82:A7:23:30:82:41:C2:D2:E6:D0`). The release script verifies every signed file with `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem` and stops when the signature, the signer or the chain is wrong. On Windows, install the authority as administrator (`copy danaco-root-ca.pem danaco-root-ca.cer`, then `certutil -addstore Root danaco-root-ca.cer`, or import it into "Trusted Root Certification Authorities") and check a file with `Get-AuthenticodeSignature .\nurt.exe`; on Linux and macOS use the `osslsigncode` command above. The releases 0.1.1 to 0.1.5 are signed with a self-signed certificate (`CN=Danaco Nurt`), kept as `packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`.
 
 ## Commit signatures and sign-off
 

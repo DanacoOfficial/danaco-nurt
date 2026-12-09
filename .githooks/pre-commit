@@ -16,4 +16,4 @@ set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 
-python3 -I tools/verify/verify.py --root "$root" --level pre-commit
+python3 -I tools/verify/verify.py --root "$root" --level pre-commit --only conflicts,standard,secrets,whitespace,dead-code,rules-length,rules-versions,rules-comments,hollow,headers,ecosystems

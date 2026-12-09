@@ -44,6 +44,8 @@ The phase of a stage selects the interface the executor calls: `ReadStage::execu
 
 Stages exchange records in a `RecordStream`, a lazy iterator of results. A stage pulls records from its input as needed, so a pipeline holds its whole input in memory only where a stage must, as `sort`, `last` and `group` do; such a stage collects within a bound, and exceeding `limits.max_records` fails with `E_LIMIT`. An error ends the program ([records specification](/docs/specification/records/)).
 
+<Diagram name="execution-steps" />
+
 ## Changes, the trash and the report
 
 In step 4 the effect stage records the entity tag of every target it read and returns a plan. A preview reports this plan and stops, and the apply step uses the same plan, so a preview shows exactly the targets that an execution changes. In step 5 the executor opens a trash transaction. All targets are declared and their previous state is preserved before the first change, and the trash compares entity tags (`E_STALE` on mismatch). The stage never commits: the executor commits on success and rolls back on failure or cancellation. Stages after the effect read the records of the effect in step 5a and never apply changes; only `verify` rolls the changes back.

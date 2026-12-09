@@ -74,7 +74,7 @@ Rozszerzenia dodają polecenia, formaty dokumentów i gramatyki bez modyfikacji 
 | Funkcja devcontainer | `ghcr.io/danacoofficial/features/nurt:1` instaluje archiwum musl w katalogu `/usr/local/bin` w obrazach opartych na Debianie, Ubuntu, Alpine i Red Hat |
 | obrazy kontenerów | `nurt`, `nurt-ci` i `nurt-devcontainer` dla platform `linux/amd64` i `linux/arm64` |
 
-Punktem wejścia obrazu `nurt` jest program `nurt`; obraz `nurt-ci` domyślnie uruchamia `nurt` i wykonuje dowolne polecenie zadania CI. Przykłady użycia zawierają procesy w katalogu `.github/workflows`, na przykład [bindings-python.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/workflows/bindings-python.yml), [integrations-setup-nurt.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/workflows/integrations-setup-nurt.yml) i [integrations-containers.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/workflows/integrations-containers.yml). Przykładowy krok procesu korzystający z akcji:
+Punktem wejścia obrazu `nurt` jest program `nurt`; obraz `nurt-ci` domyślnie uruchamia `nurt` i wykonuje dowolne polecenie zadania CI. Przykłady użycia zawierają procesy w katalogu `.github/workflows`, na przykład [bindings-python.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/.github/workflows/bindings-python.yml), [integrations-setup-nurt.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/.github/workflows/integrations-setup-nurt.yml) i [integrations-containers.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/.github/workflows/integrations-containers.yml). Przykładowy krok procesu korzystający z akcji:
 
 ```yaml
 steps:

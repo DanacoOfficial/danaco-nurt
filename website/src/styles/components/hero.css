@@ -71,6 +71,17 @@
   }
 }
 
+/* In one column the text spans the whole width, so the moving trace is not shown behind it and the still trace stays faint. */
+@media (max-width: 63.99rem) {
+  .hero.stream-trace::before {
+    opacity: 0.3;
+  }
+
+  .hero.stream-trace::after {
+    display: none;
+  }
+}
+
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* Support: support@danaco-group.pl */

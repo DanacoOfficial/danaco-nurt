@@ -18,7 +18,7 @@ Danaco Nurt to jeden plik wykonywalny dla każdego systemu operacyjnego: `nurt` 
 
 ## Systemy i archiwa {#systems-and-archives}
 
-Kod jest budowany i testowany w systemach z pierwszej tabeli. Druga tabela wymienia archiwa wydania 0.1.2.
+Kod jest budowany i testowany w systemach z pierwszej tabeli. Druga tabela wymienia archiwa wydania 0.1.9.
 
 | System | Architektury kodu | Archiwum wydania | Testy |
 |---|---|---|---|
@@ -44,7 +44,7 @@ Program instalacyjny dla Windows wymaga Windows 10 w wersji 1809 (kompilacja 177
 | NuGet (powiązanie biblioteki) | `Danaco.Nurt` | niepublikowane; repozytorium nie ma etapu publikacji |
 | Maven (powiązanie biblioteki) | `pl.danaco-group:nurt` | niepublikowane; repozytorium nie ma etapu publikacji |
 
-Każde wydanie publikuje sumy SHA-256 swoich artefaktów. Instalatory `install.sh` i `install.ps1` weryfikują sumę, zanim umieszczą plik wykonywalny.
+Każde wydanie publikuje sumy SHA-256 swoich artefaktów w pliku `checksums.txt` oraz odłączony podpis OpenPGP tego pliku w `checksums.txt.asc`. Wydania od 0.1.8 są podpisane kluczem o odcisku `F6F1 FF0D A87F DE26 E453  7B50 C54E D0C4 ED9C 0643`, a wydania od 0.1.0 do 0.1.7 kluczem o odcisku `5BEC C5F4 067A 8392 8961  8DB7 65E3 E606 1204 E0FC`. Instalatory `install.sh` i `install.ps1` weryfikują sumę, zanim umieszczą plik wykonywalny.
 
 ## Instalacja w Linuksie i macOS {#install-on-linux-and-macos}
 
@@ -52,7 +52,7 @@ Każde wydanie publikuje sumy SHA-256 swoich artefaktów. Instalatory `install.s
 curl -fsSL https://nurt.danaco-group.pl/install.sh | sh
 ```
 
-Skrypt instaluje `nurt` w `$HOME/.local/bin` i nie wymaga uprawnień. Obok `nurt` tworzy dowiązania symboliczne `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` i `npx` do niego (zob. sekcja „Praca bez bash, PowerShell, cmd i Node.js”); plik o jednej z tych nazw, który nie jest dowiązaniem do `nurt`, pozostaje bez zmian. `--no-interpreter-links` nie tworzy dowiązań. W Linuksie pobiera statyczne archiwum musl, gdy wydanie je zawiera, a w przeciwnym razie archiwum glibc. Aby zainstalować w całym systemie, uruchom skrypt jako root z `--bin-dir /usr/local/bin`. Opcja `--public-key` weryfikuje podpis `checksums.txt`; klucz i procedura znajdują się w `SECURITY.md`.
+Skrypt instaluje `nurt` w `$HOME/.local/bin` i nie wymaga uprawnień. Obok `nurt` tworzy dowiązania symboliczne `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` i `npx` do niego (zob. sekcja „Praca bez bash, PowerShell, cmd i Node.js”); plik o jednej z tych nazw, który nie jest dowiązaniem do `nurt`, pozostaje bez zmian. `--no-interpreter-links` nie tworzy dowiązań. W Linuksie pobiera statyczne archiwum musl, gdy wydanie je zawiera, a w przeciwnym razie archiwum glibc. Aby zainstalować w całym systemie, uruchom skrypt jako root z `--bin-dir /usr/local/bin`. Opcja `--public-key` weryfikuje podpis `checksums.txt` podanym kluczem publicznym; odciski kluczy podpisu podaje sekcja „Artefakty”.
 
 ## Instalacja w Windows {#install-on-windows}
 
@@ -89,10 +89,10 @@ Każda zmiana jest zapisywana w dzienniku `setup-journal.jsonl` w folderze insta
 Tryb cichy instaluje bez okna:
 
 ```text
-nurt-0.1.8-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.8-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.8-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
-nurt-0.1.8-x86_64-pc-windows-msvc-setup.exe /S --undo
+nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
+nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --undo
 ```
 
 | Przełącznik | Skutek |

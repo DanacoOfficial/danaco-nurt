@@ -20,7 +20,7 @@ const { title = 'nurt', class: className } = Astro.props;
 <figure class:list={['terminal', className]}>
   <figcaption class="terminal__bar">
     <span class="terminal__dots" aria-hidden="true"><i></i><i></i><i></i></span>
-    <span class="terminal__title">{title}</span>
+    <span class="terminal__title" title={title}>{title}</span>
   </figcaption>
   <div class="terminal__body">
     <slot />

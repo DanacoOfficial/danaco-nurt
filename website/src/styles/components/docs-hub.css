@@ -36,7 +36,8 @@
   display: grid;
   gap: var(--space-7);
   grid-template-columns: minmax(0, 1fr);
-  padding: var(--space-7);
+  /* The padding grows with the window, so a phone keeps most of its width for the text. */
+  padding: clamp(var(--space-5), 4vw, var(--space-7));
   border: 1px solid var(--line-strong, var(--line));
   background: var(--bg-raised);
 }

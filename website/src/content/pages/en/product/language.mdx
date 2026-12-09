@@ -25,6 +25,8 @@ let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(
 
 Each command in a pipeline accepts records and returns records, a single value or an empty result; no command parses the text output of another command. All constructs are described in the [language guide](/docs/guide/language/). Commands that require the entire input in memory, such as `sort`, `last` and `group`, operate within a limit: exceeding `limits.max_records` terminates execution with `E_LIMIT`, and records are never discarded without notice.
 
+<Diagram name="pipeline" />
+
 ## Values, records and key paths
 
 | Kind | Notation | Example |

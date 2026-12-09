@@ -1,0 +1,62 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/src/assets/diagrams/install-flow.en.svg -->
+<!-- Responsibility:   Diagram "The installation by install.sh" in the language en, written by website/scripts/build-diagrams.mjs; edit the script, not this file. -->
+<!-- Dependencies:     none. -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.9, 2026-12-09 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 400 507" role="img" aria-labelledby="dg-install-flow-t dg-install-flow-d">
+<title id="dg-install-flow-t">The installation by install.sh</title>
+<desc id="dg-install-flow-d">install.sh detects the system and the architecture, downloads checksums.txt of the release, verifies its signature checksums.txt.asc when a public key is given with --public-key and gpg is installed, downloads the archive of the target, verifies the SHA-256 digest of the archive against checksums.txt and stops on a mismatch, installs nurt into $HOME/.local/bin or the directory of --bin-dir, and creates the links sh, bash, pwsh, powershell, node, npm and npx unless --no-interpreter-links is given.</desc>
+<style>
+.dg-box{fill:var(--bg-raised,#fff);stroke:var(--line-strong,#c3c8ce);stroke-width:1.2}
+.dg-box--accent{fill:var(--accent-soft,rgba(163,114,42,.1));stroke:var(--accent,#c9a15a)}
+.dg-box--muted{fill:var(--bg-sunken,#edeff1)}
+.dg-box--pipe{stroke:var(--pipe,#0a7ea4)}
+.dg-box--dash{stroke-dasharray:5 4}
+.dg-line{fill:none;stroke:var(--text-muted,#4a515c);stroke-width:1.4}
+.dg-line--dash{stroke-dasharray:4 4}
+.dg-head{fill:var(--text-muted,#4a515c)}
+.dg-t,.dg-m,.dg-h,.dg-c,.dg-a,.dg-s,.dg-f{font-family:var(--font-sans,system-ui,sans-serif);font-size:13px;fill:var(--text,#0b0c0e)}
+.dg-m{fill:var(--text-muted,#4a515c);font-size:12px}
+.dg-s{fill:var(--text-muted,#4a515c);font-size:11.5px}
+.dg-h{font-weight:600}
+.dg-c,.dg-f{font-family:var(--font-mono,ui-monospace,monospace);font-size:12px}
+.dg-f{font-size:11px}
+.dg-a{fill:var(--accent-text,#8a5e1f);font-weight:600}
+</style>
+<defs><marker id="dg-install-flow-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="dg-head" d="M0 0 10 5 0 10z"/></marker></defs>
+<rect class="dg-box" x="12" y="8" width="376" height="51" rx="6"/>
+<text class="dg-c" x="200" y="28.5" text-anchor="middle">install.sh</text>
+<text class="dg-m" x="200" y="46.5" text-anchor="middle">detects the system and the architecture</text>
+<line class="dg-line" x1="48" y1="59" x2="48" y2="81" marker-end="url(#dg-install-flow-head)"/>
+<rect class="dg-box" x="12" y="81" width="376" height="51" rx="6"/>
+<text class="dg-h" x="200" y="101.5" text-anchor="middle">Download checksums.txt</text>
+<text class="dg-m" x="200" y="119.5" text-anchor="middle">of the latest release or of NURT_VERSION</text>
+<line class="dg-line" x1="48" y1="132" x2="48" y2="154" marker-end="url(#dg-install-flow-head)"/>
+<rect class="dg-box dg-box--dash" x="12" y="154" width="376" height="51" rx="6"/>
+<text class="dg-h" x="200" y="174.5" text-anchor="middle">Verify the signature (optional)</text>
+<text class="dg-m" x="200" y="192.5" text-anchor="middle">only with --public-key and gpg: checksums.txt.asc</text>
+<line class="dg-line" x1="48" y1="205" x2="48" y2="227" marker-end="url(#dg-install-flow-head)"/>
+<rect class="dg-box" x="12" y="227" width="376" height="51" rx="6"/>
+<text class="dg-h" x="200" y="247.5" text-anchor="middle">Download the archive of the target</text>
+<text class="dg-c" x="200" y="265.5" text-anchor="middle">nurt-&lt;version&gt;-&lt;target&gt;.tar.gz</text>
+<line class="dg-line" x1="48" y1="278" x2="48" y2="300" marker-end="url(#dg-install-flow-head)"/>
+<rect class="dg-box dg-box--accent" x="12" y="300" width="376" height="51" rx="6"/>
+<text class="dg-h" x="200" y="320.5" text-anchor="middle">Verify the SHA-256 digest</text>
+<text class="dg-m" x="200" y="338.5" text-anchor="middle">of the archive against checksums.txt; a mismatch stops</text>
+<line class="dg-line" x1="48" y1="351" x2="48" y2="373" marker-end="url(#dg-install-flow-head)"/>
+<rect class="dg-box" x="12" y="373" width="376" height="51" rx="6"/>
+<text class="dg-h" x="200" y="393.5" text-anchor="middle">Install nurt</text>
+<text class="dg-m" x="200" y="411.5" text-anchor="middle">into $HOME/.local/bin or --bin-dir</text>
+<line class="dg-line" x1="48" y1="424" x2="48" y2="446" marker-end="url(#dg-install-flow-head)"/>
+<rect class="dg-box dg-box--muted" x="12" y="446" width="376" height="51" rx="6"/>
+<text class="dg-h" x="200" y="466.5" text-anchor="middle">Create the links</text>
+<text class="dg-c" x="200" y="484.5" text-anchor="middle">sh, bash, pwsh, powershell, node, npm, npx</text>
+</svg>
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

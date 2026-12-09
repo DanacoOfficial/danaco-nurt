@@ -16,7 +16,7 @@ keywords: [architektura, moduły, warstwy, repozytorium, silnik]
 
 ## Struktura systemu
 
-Danaco Nurt to przestrzeń robocza Cargo. Manifest deklaruje wersję 0.1.8, edycję 2024, minimalną wersję Rust 1.98 i licencję Apache-2.0, a każdy katalog w `crates/` jest jej członkiem. Lint przestrzeni roboczej `unsafe_code` ma wartość `deny`. Moduł, który wywołuje interfejsy systemu operacyjnego, bibliotekę zewnętrzną albo silnik JavaScript, zezwala na nie dla crate'a, modułu albo funkcji wykonującej wywołanie (`nurt-fs` robi to na początku swojego `lib.rs`); `nurt-types` na przykład całkowicie zabrania kodu `unsafe`. Linty przestrzeni roboczej wymagają także dokumentacji każdego elementu publicznego, zgłaszają element `pub`, którego `lib.rs` nie udostępnia, i oznaczają `unwrap`, `expect`, `panic`, `dbg!`, `todo!` oraz bezpośrednie drukowanie w kodzie bibliotek.
+Danaco Nurt to przestrzeń robocza Cargo. Manifest deklaruje wersję 0.1.9, edycję 2024, minimalną wersję Rust 1.98 i licencję Apache-2.0, a każdy katalog w `crates/` jest jej członkiem. Lint przestrzeni roboczej `unsafe_code` ma wartość `deny`. Moduł, który wywołuje interfejsy systemu operacyjnego, bibliotekę zewnętrzną albo silnik JavaScript, zezwala na nie dla crate'a, modułu albo funkcji wykonującej wywołanie (`nurt-fs` robi to na początku swojego `lib.rs`); `nurt-types` na przykład całkowicie zabrania kodu `unsafe`. Linty przestrzeni roboczej wymagają także dokumentacji każdego elementu publicznego, zgłaszają element `pub`, którego `lib.rs` nie udostępnia, i oznaczają `unwrap`, `expect`, `panic`, `dbg!`, `todo!` oraz bezpośrednie drukowanie w kodzie bibliotek.
 
 <Stats>
   <Fact id="crates" />
@@ -25,9 +25,11 @@ Danaco Nurt to przestrzeń robocza Cargo. Manifest deklaruje wersję 0.1.8, edyc
 
 Program przechodzi przez system w jednym kierunku. Tekst jest parsowany do drzewa składni, drzewo jest weryfikowane z definicjami poleceń i sprawdzane, powstaje plan, moduł wykonawczy uruchamia etapy i przekazuje między nimi rekordy, polecenia wprowadzają zmiany za pośrednictwem kosza, a raport opisuje zmiany. Strona o [silniku](/pl/architecture/engine/) prowadzi jeden program przez te kroki. Punkty wejścia same nie implementują języka: interfejs C, serwer protokołu, interfejs wiersza poleceń i integracje wywołują tę samą fasadę Rust, `Engine` z modułu `nurt-core`. Żądanie, które przychodzi dowolnym z nich, jest tym samym dokumentem, `nurt-request/1`, a odpowiedzią jest ta sama odpowiedź `nurt-response/1` z raportem zmian `nurt-report/1`.
 
+<Diagram name="interfaces" locale="pl" />
+
 ## Warstwy architektury
 
-Tabela wymienia moduły każdej warstwy funkcjonalnej. Moduł `nurt-contracts` leży pod wszystkimi i zawiera wspólne kontrakty: drzewa składni, rekordy, błędy, interfejs etapu, raport, kosz i konfigurację. Moduł `nurt-types` zawiera wartości i rekordy języka.
+Tabela wymienia moduły każdej warstwy funkcjonalnej. Moduł `nurt-contracts` jest najniższą warstwą, poniżej wszystkich, i zawiera wspólne kontrakty: drzewa składni, rekordy, błędy, interfejs etapu, raport, kosz i konfigurację. Moduł `nurt-types` zawiera wartości i rekordy języka.
 
 | Warstwa | Rola | Moduły |
 |---|---|---|
