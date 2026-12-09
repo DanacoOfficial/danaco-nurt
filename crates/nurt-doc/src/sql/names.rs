@@ -6,7 +6,7 @@
 // Responsibility:   Database names of `ATTACH` and `VACUUM INTO`: plain paths and `file:` URIs, and their resolution like every path argument.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Database names of `ATTACH` and `VACUUM INTO`: plain paths and `file:`

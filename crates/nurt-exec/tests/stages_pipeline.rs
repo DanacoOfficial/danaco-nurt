@@ -6,7 +6,7 @@
 // Responsibility:   Pipelines of record stages run by the executor over a counting test source: results and the number of records read from the source.
 // Dependencies:     common, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pipelines of record stages run by the executor over a counting test

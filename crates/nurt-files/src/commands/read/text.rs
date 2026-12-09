@@ -6,7 +6,7 @@
 // Responsibility:   Text content of files for `read`.
 // Dependencies:     nurt_contracts, nurt_notebook, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text content of files for `read`: loading and decoding, `content`

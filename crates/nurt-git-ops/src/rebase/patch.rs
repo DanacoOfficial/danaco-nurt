@@ -6,7 +6,7 @@
 // Responsibility:   Patch identifiers and patch text of commits.
 // Dependencies:     bstr, gix, gix_imara_diff, nurt_contracts, sha1
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Patch identifiers and patch text of commits.

@@ -6,7 +6,7 @@
 // Responsibility:   Execution of a planned repository change in one journal transaction.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of a planned repository change in one journal transaction.

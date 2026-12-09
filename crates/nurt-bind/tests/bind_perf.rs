@@ -6,7 +6,7 @@
 // Responsibility:   Time of reading, correction and binding of the conformance programs.
 // Dependencies:     bind_support, nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the implementation registry: registration and resolution by the pair of a command and an input record kind.
 // Dependencies:     common, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the implementation registry: registration and resolution by the

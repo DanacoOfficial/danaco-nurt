@@ -6,7 +6,7 @@
 // Responsibility:   Coverage cases of the journal commands and of the parameters common to every command, run against the journal implementation itself.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Coverage cases of the journal commands and of the parameters common to

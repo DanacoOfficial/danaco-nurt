@@ -6,7 +6,7 @@
 // Responsibility:   Supervision of one hosted module: start on a dedicated thread, health polling, restart with a growing delay and a restart rate limit.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Supervision of one hosted module: start on a dedicated thread, health

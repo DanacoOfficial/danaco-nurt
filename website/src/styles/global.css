@@ -6,7 +6,7 @@
 /* Responsibility:   Entry point of the global styles: the order in which the foundation files are loaded. Component styles are loaded by the components themselves. */
 /* Dependencies:     the foundation files of website.src.styles */
 /* Author:           Danaco Official */
-/* Version:          0.1.8, 2026-12-08 */
+/* Version:          0.1.9, 2026-12-08 */
 /* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 @import './fonts.css';

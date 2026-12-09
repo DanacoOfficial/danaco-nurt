@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `session.changes` command: the files changed in a session as `change` records, with operations, line counts and one difference per file.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `session.changes` command: the files changed in a session as

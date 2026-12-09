@@ -6,7 +6,7 @@
 // Responsibility:   Runner of pipeline arguments (`verify check:`, `write from:`).
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runner of pipeline arguments (`verify check:`, `write from:`).

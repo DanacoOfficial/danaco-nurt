@@ -6,7 +6,7 @@
 // Responsibility:   The host of a worker thread: its own runtime, event loop and environment, the script of the worker and the exit sequence.
 // Dependencies:     std, nurt_js, nurt_node_bindings, crate::host, crate::exit_code
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.9, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The host of a worker thread.

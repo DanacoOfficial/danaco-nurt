@@ -6,7 +6,7 @@
 // Responsibility:   XPath 1.0 evaluation over the emulated XmlDocument tree.
 // Dependencies:     nurt-ps-bcl::xml
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! XPath 1.0 for `SelectNodes` and `SelectSingleNode`.

@@ -6,7 +6,7 @@
 // Responsibility:   Byte edits that replace, insert and remove values of a parsed document.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Byte edits that replace, insert and remove values of a parsed document.

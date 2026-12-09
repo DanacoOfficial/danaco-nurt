@@ -6,7 +6,7 @@
 // Responsibility:   The terminal session played on the home page: a change of three files and its undo, recorded on 2026-12-06 with nurt 0.1.8 from the release archive x86_64-unknown-linux-gnu, the program read from standard input in the directory app. The text is the output of the program; the directory is shortened to /home/user/app, the paths of the output are relative to the base directory of the session, the numbers of the journal entries are those of the recording, and the differences of a.go and c.go, after the replacement and after the undo, and the note many_per_file are left out.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 export type SessionTone = 'prompt' | 'indicator' | 'input' | 'plain' | 'status' | 'dim' | 'removed' | 'added' | 'heading';

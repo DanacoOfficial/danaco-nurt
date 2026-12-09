@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('permission') binding: the permission model, which is switched off.
 // Dependencies:     nurt_js, crate::environment
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `permission` binding.

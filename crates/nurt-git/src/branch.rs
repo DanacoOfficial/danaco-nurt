@@ -6,7 +6,7 @@
 // Responsibility:   The `git.branch` command.
 // Dependencies:     bstr, command, gix_hash, gix_ref, nurt_contracts, sha2, switch, trash
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.branch` command.

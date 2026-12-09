@@ -6,7 +6,7 @@
 // Responsibility:   Seeded generator of crash points and corpus driver.
 // Dependencies:     nurt_contracts, nurt_fs, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Seeded generator of crash points and corpus driver.

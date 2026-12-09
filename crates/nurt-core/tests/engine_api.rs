@@ -6,7 +6,7 @@
 // Responsibility:   Public interface of the engine.
 // Dependencies:     nurt_contracts, nurt_sys, nurt_testkit, serde_json, tempfile
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Public interface of the engine: envelope rules and defaults, sessions,

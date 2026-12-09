@@ -6,7 +6,7 @@
 // Responsibility:   The elements that enter with motion. The same list is written in the style layer (motion.css), which hides these elements before their entrance; both lists must stay equal.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 export const revealSelectors: readonly string[] = [

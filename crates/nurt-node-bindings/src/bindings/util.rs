@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('util') binding: object inspection helpers, lazy properties, handle type guessing and call sites.
 // Dependencies:     nurt_js, libc, crate::bindings::builtins, crate::dotenv, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.9, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `util` binding.

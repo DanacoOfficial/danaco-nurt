@@ -6,7 +6,7 @@
 // Responsibility:   Selectors of `read`: line ranges, the last lines, the lines around the matches of a pattern, Markdown sections, code symbols, document keys and notebook cells.
 // Dependencies:     nurt_contracts, nurt_notebook, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selectors of `read`: line ranges, the last lines, the lines around the

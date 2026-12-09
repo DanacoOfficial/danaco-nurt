@@ -6,7 +6,7 @@
 // Responsibility:   Exchange of control requests between a requester and the process that supervises a job.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Exchange of control requests between a requester and the process that

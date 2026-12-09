@@ -6,7 +6,7 @@
 // Responsibility:   `copy` with the default `preserve: true` and `move` keep the times and the permission bits of the files they place, also from one volume to another.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `copy` with the default `preserve: true` and `move` keep the times and the

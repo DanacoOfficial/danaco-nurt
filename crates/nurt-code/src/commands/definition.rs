@@ -6,7 +6,7 @@
 // Responsibility:   The `code.definition` stage.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.definition` stage.

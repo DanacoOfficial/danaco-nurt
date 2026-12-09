@@ -6,7 +6,7 @@
 // Responsibility:   ES module resolution: ESM_RESOLVE, PACKAGE_RESOLVE, format determination.
 // Dependencies:     url, crate::resolver, crate::exports, crate::cjs
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! ES module resolution.

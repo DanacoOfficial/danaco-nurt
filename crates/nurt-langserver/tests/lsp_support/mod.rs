@@ -6,7 +6,7 @@
 // Responsibility:   Client side of in-memory language server sessions and a matcher for expected protocol messages.
 // Dependencies:     lsp_server, nurt_bind, nurt_contracts, nurt_help, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Client side of in-memory language server sessions and a matcher for

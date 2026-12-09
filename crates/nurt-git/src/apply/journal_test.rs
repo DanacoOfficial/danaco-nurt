@@ -6,7 +6,7 @@
 // Responsibility:   Journal test double that applies mutations to the real file system.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal test double that applies mutations to the real file system.

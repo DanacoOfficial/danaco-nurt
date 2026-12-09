@@ -6,7 +6,7 @@
 // Responsibility:   The one place where a line of POSIX shell text without a translation is handed to the compatibility interpreter.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The one place where a line of POSIX shell text without a translation is

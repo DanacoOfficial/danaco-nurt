@@ -6,7 +6,7 @@
 // Responsibility:   Process kill runner on the real file system of a temporary directory.
 // Dependencies:     nurt_crashfs
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process kill runner on the real file system of a temporary directory.

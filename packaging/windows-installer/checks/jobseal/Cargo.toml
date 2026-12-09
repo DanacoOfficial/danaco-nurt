@@ -6,7 +6,7 @@
 # Responsibility:   Test harness that runs the tests of the job seal of the setup wizard on any platform.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.9, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # The setup wizard builds only on Windows. This package compiles the module
@@ -15,7 +15,7 @@
 
 [package]
 name = "nurt-setup-jobseal-check"
-version = "0.1.8"
+version = "0.1.9"
 edition = "2024"
 rust-version = "1.98"
 license = "Apache-2.0"

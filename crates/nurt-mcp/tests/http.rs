@@ -6,7 +6,7 @@
 // Responsibility:   Streamable HTTP transport, against the mock engine on an ephemeral port.
 // Dependencies:     common, serde_json, tokio
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-30
+// Version:          0.1.9, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Streamable HTTP transport, against the mock engine on an ephemeral port.

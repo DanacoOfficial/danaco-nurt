@@ -6,7 +6,7 @@
 // Responsibility:   Conformance and edit runs over the JSON and JSONC corpus in `tests/d5/corpus` and the JSON Test Suite in `tests/d5/third_party/json/jsontestsuite`.
 // Dependencies:     indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conformance and edit runs over the JSON and JSONC corpus in

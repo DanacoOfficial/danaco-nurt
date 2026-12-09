@@ -6,7 +6,7 @@
 // Responsibility:   Tests of `git.init`: a new and an existing directory, a bare repository, the initial branch, the refusals and the rollback.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::path::{Path, PathBuf};

@@ -6,7 +6,7 @@
 // Responsibility:   Transfer and rebase engines that a pull composes.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Transfer and rebase engines that a pull composes.

@@ -6,7 +6,7 @@
 // Responsibility:   WebSocket (RFC 6455): handshake keys, frames, fragmentation, ping and close, for the server and the client.
 // Dependencies:     base64, getrandom, sha1
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! WebSocket (RFC 6455): handshake keys, frames, fragmentation, ping and

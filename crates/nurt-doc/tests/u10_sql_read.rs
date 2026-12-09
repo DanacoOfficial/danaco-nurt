@@ -6,7 +6,7 @@
 // Responsibility:   Reading SQLite databases with `sql` and the checks that keep a read from changing files.
 // Dependencies:     nurt_contracts, rusqlite, u10_support
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading SQLite databases with `sql` and the checks that keep a read from

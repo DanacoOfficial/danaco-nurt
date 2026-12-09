@@ -6,7 +6,7 @@
 // Responsibility:   A run that other stages depend on is waited for, not moved to the background.
 // Dependencies:     nurt_contracts, nurt_core, nurt_fs, tempfile
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A `run` inside `steps`, in the check of `verify` or before a stage that

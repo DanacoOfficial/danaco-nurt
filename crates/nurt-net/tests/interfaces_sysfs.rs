@@ -6,7 +6,7 @@
 // Responsibility:   `network.interfaces` on Linux: a synthetic `/sys/class/net` and `/proc/net` tree below a system root, and the interfaces of the host.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `network.interfaces` on Linux: a synthetic `/sys/class/net` and

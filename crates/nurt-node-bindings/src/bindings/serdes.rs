@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('serdes') binding: the Serializer and Deserializer classes of the V8 wire format, version 15.
 // Dependencies:     nurt_js, crate::bindings::messaging, crate::environment
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.9, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `serdes` binding.

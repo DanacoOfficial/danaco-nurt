@@ -6,7 +6,7 @@
 // Responsibility:   The journaled run of the npm commands that change the files of a project.
 // Dependencies:     nurt-npm, nurt-core, nurt-contracts, nurt-interp-host
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The journaled run of the npm commands that change a project.

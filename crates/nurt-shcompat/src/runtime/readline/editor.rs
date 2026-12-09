@@ -6,7 +6,7 @@
 // Responsibility:   Carries the key maps of `bind` and of the init file over to the line editor of the interactive shell.
 // Dependencies:     readline, reedline
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Carries the key maps of `bind` and of the init file over to the line editor

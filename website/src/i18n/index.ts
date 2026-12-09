@@ -6,7 +6,7 @@
 // Responsibility:   Access to the interface dictionary of a language and the formatting of dates in that language.
 // Dependencies:     website.config.i18n, website.src.i18n.ui.en, website.src.i18n.ui.pl
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { Locale } from '../../config/i18n';

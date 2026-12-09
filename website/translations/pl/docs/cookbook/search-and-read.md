@@ -10,7 +10,7 @@ title: Wyszukiwanie i odczyt
 <!-- Responsibility:   Documents Searching and reading. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-11-30 -->
+<!-- Version:          0.1.9, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Wyszukiwanie i odczyt {#searching-and-reading}
 

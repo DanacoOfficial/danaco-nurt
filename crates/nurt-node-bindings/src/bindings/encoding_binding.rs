@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('encoding_binding') binding: UTF-8 for TextEncoder and TextDecoder, IDNA for url.parse.
 // Dependencies:     nurt_js, url, crate::environment, crate::errors, crate::bindings::buffer
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `encoding_binding` binding.

@@ -6,7 +6,7 @@
 // Responsibility:   The web app manifest of the site, written with the deployment base so that it is correct on a subdomain and on a path.
 // Dependencies:     website.config.site, website.config.seo, website.src.lib.urls
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { APIRoute } from 'astro';

@@ -6,7 +6,7 @@
 // Responsibility:   Typing of YAML plain scalars and the quoting rules of YAML, INI and environment files.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::config::YamlVersion;

@@ -6,7 +6,7 @@
 // Responsibility:   Data set of pairs "task → Danaco Nurt program", `nurt-bench-pair/2`.
 // Dependencies:     nurt_contracts, nurt_core, nurt_testkit, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Data set of pairs "task → Danaco Nurt program", `nurt-bench-pair/2`.

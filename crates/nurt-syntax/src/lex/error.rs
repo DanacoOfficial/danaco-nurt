@@ -6,7 +6,7 @@
 // Responsibility:   Lexical error: `E_LEXICAL` for an invalid token, `E_ESCAPE` for an invalid escape sequence in a text.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::fmt;

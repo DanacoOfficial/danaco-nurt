@@ -6,7 +6,7 @@
 // Responsibility:   Loader of the YAML Test Suite in its source format.
 // Dependencies:     saphyr
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Loader of the YAML Test Suite in its source format.

@@ -6,7 +6,7 @@
 // Responsibility:   Examples of the page of `edit` and the behaviour of `edit` on the virtual file system.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of the page of `edit` and the behaviour of `edit` on the virtual

@@ -6,7 +6,7 @@
 // Responsibility:   Assembly of the journal of the running process.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_trash, nurt_space, nurt_sys
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of the journal of the running process.

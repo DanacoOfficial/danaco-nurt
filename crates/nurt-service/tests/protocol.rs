@@ -6,7 +6,7 @@
 // Responsibility:   Service host over its control channel.
 // Dependencies:     nurt_contracts, nurt_sched, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Service host over its control channel: protocol, heartbeat, instance

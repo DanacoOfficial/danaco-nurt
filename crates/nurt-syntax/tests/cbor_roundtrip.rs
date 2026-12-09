@@ -6,7 +6,7 @@
 // Responsibility:   Round trips JSON ↔ CBOR ↔ tree of the golden trees and of generated trees.
 // Dependencies:     hash_support, nurt_contracts, proptest
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Round trips JSON ↔ CBOR ↔ tree of the golden trees and of generated trees.

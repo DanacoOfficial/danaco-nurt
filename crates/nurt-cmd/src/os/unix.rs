@@ -6,7 +6,7 @@
 // Responsibility:   Signal and process-group calls of Unix systems behind safe functions.
 // Dependencies:     the C library linked by the standard library
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `signal` and `kill` behind safe functions.

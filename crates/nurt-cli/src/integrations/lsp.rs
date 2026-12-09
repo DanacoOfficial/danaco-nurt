@@ -6,7 +6,7 @@
 // Responsibility:   The `lsp` subcommand: the language server on the standard streams.
 // Dependencies:     nurt_bind, nurt_catalog, nurt_help, nurt_langserver
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `lsp` subcommand: the language server on the standard streams.

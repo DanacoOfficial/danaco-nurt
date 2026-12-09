@@ -6,7 +6,7 @@
 // Responsibility:   Package scripts and commands given by the user.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-30
+// Version:          0.1.9, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Package scripts and commands given by the user.

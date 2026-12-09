@@ -12,7 +12,7 @@ since: 0.1.1
 <!-- Responsibility:   Documents network.dns_set.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- Version:          0.1.9, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # network.dns_set

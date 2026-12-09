@@ -6,7 +6,7 @@
 # Responsibility:   Script test_release_scripts.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-11-28
+# Version:          0.1.9, 2026-11-28
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of tools/release: the result table of the scenarios and the arguments of the scripts."""

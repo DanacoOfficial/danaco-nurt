@@ -10,7 +10,7 @@ summary: Żądania HTTP i serwer HTTP, WebSocket, pobieranie, rozwiązywanie naz
 <!-- Responsibility:   Documents network.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- Version:          0.1.9, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Grupa network

@@ -6,7 +6,7 @@
 // Responsibility:   SSH transport of the Git operations with the built-in client, host key verification and recording of accepted host keys.
 // Dependencies:     known_hosts, nurt_contracts, nurt_testkit, transport
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-28
+// Version:          0.1.9, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! SSH transport.

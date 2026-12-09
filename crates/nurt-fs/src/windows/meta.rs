@@ -6,7 +6,7 @@
 // Responsibility:   Conversion of Windows file information to the portable metadata model.
 // Dependencies:     attributes, nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-28
+// Version:          0.1.9, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion of Windows file information to the portable metadata model.

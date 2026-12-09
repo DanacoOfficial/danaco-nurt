@@ -6,7 +6,7 @@
 // Responsibility:   Dialect profiles of INI documents with their separators, comment rules, quoting, continuations and handling of repeated keys.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-28
+// Version:          0.1.9, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! INI dialects.

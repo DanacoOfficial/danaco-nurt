@@ -6,7 +6,7 @@
 // Responsibility:   Compare-Object and Tee-Object.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Compare-Object` and `Tee-Object`.

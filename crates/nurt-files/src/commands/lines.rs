@@ -6,7 +6,7 @@
 // Responsibility:   The `lines` command: the lines of a file, or of input content, as `line` records.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `lines` command: the lines of a file, or of input content, as `line`

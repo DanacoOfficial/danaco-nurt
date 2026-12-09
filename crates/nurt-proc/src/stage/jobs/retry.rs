@@ -6,7 +6,7 @@
 // Responsibility:   The `retry` command: runs the command of a finished job again.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-03
+// Version:          0.1.9, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `retry` command: runs the command of a finished job again.

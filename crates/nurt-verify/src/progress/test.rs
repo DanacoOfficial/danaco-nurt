@@ -6,7 +6,7 @@
 // Responsibility:   Progress of a running test run, read from the output of the framework.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-30
+// Version:          0.1.9, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Progress of a running test run, read from the output of the framework.

@@ -6,7 +6,7 @@
 // Responsibility:   Runs the upstream PowerShell tests (layer T1) and compares the result with the expectations.
 // Dependencies:     tempfile, toml
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Layer T1 of the conformance corpus: the tests of `PowerShell/PowerShell` at

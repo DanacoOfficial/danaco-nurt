@@ -6,7 +6,7 @@
 // Responsibility:   Values, objects, types, commands and execution of the PowerShell 7 interpreter.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values, objects, types, commands and execution of the PowerShell 7

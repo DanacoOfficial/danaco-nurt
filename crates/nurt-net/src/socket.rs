@@ -6,7 +6,7 @@
 // Responsibility:   The commands net.tcp and net.udp: one exchange of bytes over a TCP connection or a UDP datagram, as a client or as a server.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `net.tcp` and `net.udp`.

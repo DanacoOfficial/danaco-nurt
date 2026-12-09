@@ -6,7 +6,7 @@
 // Responsibility:   Coverage procedure of one table row, run by a stand-in command that drives the transaction as the command of the row does.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-30
+// Version:          0.1.9, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Coverage procedure of one table row, run by a stand-in command that drives

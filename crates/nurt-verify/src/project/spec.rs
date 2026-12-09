@@ -6,7 +6,7 @@
 // Responsibility:   Parameters of a running project check and the data a background job keeps to finish it.
 // Dependencies:     serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameters of a running project check and the data a background job keeps

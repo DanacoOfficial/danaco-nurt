@@ -6,7 +6,7 @@
 // Responsibility:   Protocol tests of `nurt serve` answering from the recorded stub cases.
 // Dependencies:     nurt_contracts, nurt_ffi, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Protocol tests of `nurt serve` answering from the recorded stub cases.

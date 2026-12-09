@@ -7,7 +7,7 @@
 # Responsibility:   Clean-machine acceptance of the PowerShell interpreter on Linux (B1-B13).
 # Dependencies:     bash, coreutils, python3, git (B7), sudo (B9)
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-04
+# Version:          0.1.9, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 #
 # Runs the scenarios B1 to B13 of the clean-machine criteria of the PowerShell

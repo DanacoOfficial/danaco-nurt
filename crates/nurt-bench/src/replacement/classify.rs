@@ -6,7 +6,7 @@
 // Responsibility:   Classification of the statements of a migration report by the way Danaco Nurt runs them.
 // Dependencies:     error
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Classification of the statements of a migration report by the way Danaco

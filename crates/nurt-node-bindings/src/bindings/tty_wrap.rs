@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('tty_wrap') binding: terminal stream handles, window size and raw mode.
 // Dependencies:     nurt_js, libc, windows-sys, crate::bindings::stream_wrap
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.9, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `tty_wrap` binding.

@@ -6,7 +6,7 @@
 // Responsibility:   The MODP groups of RFC 2409 and RFC 3526 for crypto.getDiffieHellman.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.9, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The MODP groups of RFC 2409 (`modp1`, `modp2`) and RFC 3526 (`modp5` to

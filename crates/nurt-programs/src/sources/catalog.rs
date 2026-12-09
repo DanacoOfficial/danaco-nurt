@@ -6,7 +6,7 @@
 // Responsibility:   External catalogs in the format `nurt-program-catalog/1`.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! External catalogs in the format `nurt-program-catalog/1`.

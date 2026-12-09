@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the stages independent of the service manager, and test doubles shared with the tests of the backends.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the stages independent of the service manager, and test doubles

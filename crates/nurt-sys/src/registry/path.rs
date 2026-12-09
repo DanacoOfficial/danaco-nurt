@@ -6,7 +6,7 @@
 // Responsibility:   Syntax of `registry:` paths and their mapping to provider keys.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-28
+// Version:          0.1.9, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Syntax of `registry:` paths and their mapping to provider keys.
