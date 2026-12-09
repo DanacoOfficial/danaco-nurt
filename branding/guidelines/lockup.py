@@ -7,7 +7,7 @@
 # Responsibility:   Writes the wordmark and the lockups of Danaco Nurt as SVG files, with the name set in an open font and converted to outlines.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-08
+# Version:          0.1.9, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Write the wordmark and the lockups of Danaco Nurt as SVG files.
 

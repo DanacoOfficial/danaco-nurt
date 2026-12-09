@@ -6,7 +6,7 @@
 // Responsibility:   Parameters of changing commands that took their default and whose default decides the effect.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-30
+// Version:          0.1.9, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameters of changing commands that took their default and whose default

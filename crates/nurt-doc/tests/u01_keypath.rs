@@ -6,7 +6,7 @@
 // Responsibility:   Key path vectors of `tests/d5/data/u01/keypath.toml` and the round trip of the canonical printer.
 // Dependencies:     KeyPathErrorKind, nurt_contracts, proptest, serde_json, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Key path vectors of `tests/d5/data/u01/keypath.toml` and the round trip

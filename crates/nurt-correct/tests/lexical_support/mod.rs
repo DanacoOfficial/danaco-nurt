@@ -6,7 +6,7 @@
 // Responsibility:   Helpers shared by the lexical correction tests: a command catalog read from the repository and the cases of the lexical correction corpus.
 // Dependencies:     nurt_contracts, serde_json, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

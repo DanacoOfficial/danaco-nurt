@@ -10,7 +10,7 @@ order: 8
 <!-- Responsibility:   Describes the configuration format `nurt-config/1`: the files, their order and the keys. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.9, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Konfiguracja {#configuration}
 

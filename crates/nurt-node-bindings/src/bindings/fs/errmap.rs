@@ -6,7 +6,7 @@
 // Responsibility:   Mapping of file system and journal errors to libuv codes and Node errors.
 // Dependencies:     nurt_contracts, nurt_js, crate::uv, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mapping of errors to the errors that Node throws.

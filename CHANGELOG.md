@@ -6,7 +6,7 @@
 <!-- Responsibility:   Release notes of Danaco Nurt: the notable changes of every version in the Keep a Changelog format. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- Version:          0.1.9, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -19,6 +19,11 @@ The language, the syntax tree, the command catalog and the C interface carry
 their own version numbers, described in the specification.
 
 ## [Unreleased]
+
+## [0.1.9] - 2026-12-09
+
+The version 0.1.8 was not published on GitHub; its changes are released with
+0.1.9.
 
 ### Changed
 
@@ -42,6 +47,10 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- The release build of the aarch64 Linux targets (gnu and musl) with `zig cc`
+  no longer passes `--export-dynamic-symbol`, which the linker of zig rejects
+  (`packaging/release/zig-cc-aarch64-linux-gnu.sh`,
+  `packaging/release/zig-cc-aarch64-linux-musl.sh`).
 - `select name, mount` keeps `mount` as the second field: after the comma is
   removed, a command name in the place of a parameter that collects several
   arguments (`select FIELDS...`) is no longer read as a new stage.
@@ -3872,7 +3881,8 @@ First release.
   the publisher as unverified until a certificate of a public authority replaces
   it.
 
-[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.7...HEAD
+[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.9...HEAD
+[0.1.9]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.7...v0.1.9
 [0.1.7]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.3...v0.1.5

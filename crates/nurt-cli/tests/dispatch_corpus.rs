@@ -6,7 +6,7 @@
 // Responsibility:   Corpus of invocations with the expected resolution.
 // Dependencies:     Expect
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Corpus of invocations with the expected resolution: a subcommand is chosen

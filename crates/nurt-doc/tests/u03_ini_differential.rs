@@ -6,7 +6,7 @@
 // Responsibility:   Differential tests of the INI and property readers.
 // Dependencies:     ini, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Differential tests of the INI and property readers: Git configuration

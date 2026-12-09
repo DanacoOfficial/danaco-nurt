@@ -6,7 +6,7 @@
 // Responsibility:   Identity of the site: names, product facts, repository addresses and the deployment address.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 export const deploymentModes = {

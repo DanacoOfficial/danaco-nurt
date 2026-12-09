@@ -6,7 +6,7 @@
 // Responsibility:   Revisions to merge and the names merge messages give them.
 // Dependencies:     bstr, gix_hash, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Revisions to merge and the names merge messages give them.

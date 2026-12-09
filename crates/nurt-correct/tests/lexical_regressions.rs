@@ -6,7 +6,7 @@
 // Responsibility:   Inputs that once made the front part of correction run without end.
 // Dependencies:     lexical_support, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

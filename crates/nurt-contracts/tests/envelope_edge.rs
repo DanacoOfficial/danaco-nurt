@@ -6,7 +6,7 @@
 // Responsibility:   Boundaries of the request envelope and the response: path and duration notation, option rules, error messages and the form of the JSON documents.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Boundaries of the request envelope and the response: path and duration

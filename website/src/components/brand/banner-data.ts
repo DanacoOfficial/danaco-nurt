@@ -6,7 +6,7 @@
 // Responsibility:   The drawings of the start banner of the program nurt as shipped in release 0.1.1 (half blocks and 7-bit ASCII) with the role of each cell; the source is crates/nurt-contracts/src/product.rs.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 export const bannerBlocks = [

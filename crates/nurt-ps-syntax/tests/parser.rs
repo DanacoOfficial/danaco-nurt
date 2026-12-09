@@ -6,7 +6,7 @@
 // Responsibility:   Parser tests: inputs with the expected shape of the tree or the expected errors.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parser tests. Every case names a source text, fragments that the compact

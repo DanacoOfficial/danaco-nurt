@@ -6,7 +6,7 @@
 // Responsibility:   Conformance cases of the record stages in `conformance/cases/stages`.
 // Dependencies:     nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conformance cases of the record stages in `conformance/cases/stages`.

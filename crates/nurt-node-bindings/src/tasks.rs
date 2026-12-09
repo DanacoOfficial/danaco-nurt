@@ -6,7 +6,7 @@
 // Responsibility:   The tick queue of process.nextTick and the tracking of unhandled rejections.
 // Dependencies:     std, nurt_js, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The tick queue and the tracking of rejected promises.

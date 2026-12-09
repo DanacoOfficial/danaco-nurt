@@ -6,7 +6,7 @@
 // Responsibility:   Corpus tests of YAML sequences, anchors, merge keys, documents, comments and tags.
 // Dependencies:     nurt_contracts, serde_json, u06_support
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Corpus tests of YAML sequences, anchors, merge keys, documents, comments

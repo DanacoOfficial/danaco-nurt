@@ -7,7 +7,7 @@
 # Responsibility:   Scenario: the maintainer scripts of installed Debian packages parse under the interpreter.
 # Dependencies:     common.sh, dpkg
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-07
+# Version:          0.1.9, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #

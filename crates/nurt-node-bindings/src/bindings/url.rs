@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('url') binding: WHATWG URL parsing, setters and the component offsets of Ada.
 // Dependencies:     nurt_js, url, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `url` binding.

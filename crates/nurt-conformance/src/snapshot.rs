@@ -6,7 +6,7 @@
 // Responsibility:   File system snapshot `nurt-fs-snapshot/1`.
 // Dependencies:     base64, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system snapshot `nurt-fs-snapshot/1`.

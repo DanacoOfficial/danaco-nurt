@@ -6,7 +6,7 @@
 // Responsibility:   Planning of changes on the node tree of a property list, shared by the binary, XML and ASCII forms.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning of changes on the node tree of a property list, shared by the

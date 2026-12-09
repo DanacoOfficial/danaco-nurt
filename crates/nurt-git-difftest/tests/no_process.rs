@@ -6,7 +6,7 @@
 // Responsibility:   Checks of the product crates of the Git commands: no process is started outside the hook module, and no native Git, TLS or HTTP library is linked.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks of the product crates of the Git commands: no process is started

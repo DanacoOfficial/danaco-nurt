@@ -6,7 +6,7 @@
 // Responsibility:   Subresource integrity strings of tarballs: computation and verification.
 // Dependencies:     sha1, sha2, base64, hex
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Integrity of tarballs.

@@ -6,7 +6,7 @@
 // Responsibility:   Progress events and progress lines of the test and analysis commands, with the test program standing in for the tools.
 // Dependencies:     analyze_support, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Progress events and progress lines of the test and analysis commands, with

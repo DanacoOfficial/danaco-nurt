@@ -7,7 +7,7 @@
 # Responsibility:   Prepares a Debian 13 machine for the clean-machine acceptance.
 # Dependencies:     bash, sudo, apt-get, tar
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-04
+# Version:          0.1.9, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 #
 # Prepares a disposable Debian 13 machine for the scenarios of ps.sh and

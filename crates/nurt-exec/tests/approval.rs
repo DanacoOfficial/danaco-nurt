@@ -6,7 +6,7 @@
 // Responsibility:   Approval of changes that reach the thresholds of a large change.
 // Dependencies:     nurt_contracts, nurt_exec, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Approval of changes that reach the thresholds of a large change.

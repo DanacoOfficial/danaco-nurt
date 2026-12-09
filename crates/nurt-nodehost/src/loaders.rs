@@ -6,7 +6,7 @@
 // Responsibility:   The module loaders of the node personality: the resolver, the module host of the engine, the CommonJS loader natives and the main entry point.
 // Dependencies:     nurt_js, nurt_node_bindings, nurt_node_resolve, url
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.9, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The module loaders of the node personality.

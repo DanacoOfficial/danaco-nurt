@@ -6,7 +6,7 @@
 // Responsibility:   The handlers `on_signal` run when a signal cancels the program, and `exec` ends the program.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The handlers `on_signal` run when a signal cancels the program, and `exec`

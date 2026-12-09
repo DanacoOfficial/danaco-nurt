@@ -6,7 +6,7 @@
 // Responsibility:   The `git.push` command.
 // Dependencies:     bstr, gix, nurt_contracts, nurt_git, nurt_git_transport
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.push` command.

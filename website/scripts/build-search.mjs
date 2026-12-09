@@ -6,7 +6,7 @@
 // Responsibility:   Builds the search index of the site with the Pagefind program from the built pages in dist/.
 // Dependencies:     node:child_process, the pagefind program on the path.
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { spawnSync } from 'node:child_process';

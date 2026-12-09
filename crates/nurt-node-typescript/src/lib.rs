@@ -6,7 +6,7 @@
 // Responsibility:   TypeScript type stripping with the behavior of Node.js 26 for the Node host.
 // Dependencies:     swc_ts_fast_strip, swc_common, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! TypeScript type stripping with the behavior of Node.js 26.

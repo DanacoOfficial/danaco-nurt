@@ -6,7 +6,7 @@
 // Responsibility:   The analysis commands through the public stage list, with the test program standing in for the analyzers and formatters.
 // Dependencies:     analyze_support, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-03
+// Version:          0.1.9, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The analysis commands through the public stage list, with the test

@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the index of a list written right after a value.
 // Dependencies:     nurt-syntax, nurt-contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `@xs[0]` is the call `at(@xs, 0)`.

@@ -6,7 +6,7 @@
 // Responsibility:   Holds the Response class, apart from the conversion, so that errors.ts imports it without a cycle.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { Report, ReportError, ResponseEnvelope } from "./types.js";

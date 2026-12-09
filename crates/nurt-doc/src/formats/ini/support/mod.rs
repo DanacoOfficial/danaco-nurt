@@ -6,7 +6,7 @@
 // Responsibility:   Text, key tree and error helpers shared by the INI, properties, env and TOML formats.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text, key tree and error helpers shared by the INI, properties, env and

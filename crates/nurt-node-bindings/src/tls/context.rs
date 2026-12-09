@@ -6,7 +6,7 @@
 // Responsibility:   The state of a SecureContext and the construction of the rustls client and server configurations from it.
 // Dependencies:     rustls, rustls-native-certs, crate::tls::pem, crate::tls::verify
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.9, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The state of a `SecureContext`.

@@ -6,7 +6,7 @@
 // Responsibility:   The agent loop of the benchmark, identical in every condition.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-29
+// Version:          0.1.9, 2026-11-29
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The agent loop of the benchmark, identical in every condition.

@@ -6,7 +6,7 @@
 // Responsibility:   Repository access, identity, content filters, trees and journaled writes shared by the checkpoint and working tree commands.
 // Dependencies:     gix, nurt_contracts, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repository access, identity, content filters, trees and journaled writes

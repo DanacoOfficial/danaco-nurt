@@ -6,7 +6,7 @@
 // Responsibility:   Largest integer that a literal may denote, `2^53 - 1`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::ops::Range;

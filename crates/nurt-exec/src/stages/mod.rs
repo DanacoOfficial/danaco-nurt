@@ -6,7 +6,7 @@
 // Responsibility:   Record stages of the core command set.
 // Dependencies:     aggregate, check, filter, nurt_contracts, order, text
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Record stages of the core command set.

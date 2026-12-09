@@ -6,7 +6,7 @@
 // Responsibility:   Planning of a commit: the content selected for the tree, the parents, the identities, the message settings and the checks that run before any change.
 // Dependencies:     bstr, gix, gix_ref, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning of a commit: the content selected for the tree, the parents, the

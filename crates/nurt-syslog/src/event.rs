@@ -6,7 +6,7 @@
 // Responsibility:   The log event that every log reader produces and its conversion to the record log_event.
 // Dependencies:     indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-28
+// Version:          0.1.9, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log events.

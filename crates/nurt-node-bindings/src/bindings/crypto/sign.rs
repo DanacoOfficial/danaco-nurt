@@ -6,7 +6,7 @@
 // Responsibility:   Signatures and RSA encryption of the crypto binding: RSA PKCS#1 v1.5 and PSS, ECDSA, Ed25519, OAEP, the Sign, Verify and SignJob classes and publicEncrypt with its siblings.
 // Dependencies:     nurt_js, rsa, p256, p384, p521, ed25519-dalek, crate::bindings::crypto
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Signatures and RSA encryption.

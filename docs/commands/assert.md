@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `assert` command: stop the program with E_ASSERT unless the records meet one condition. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- Version:          0.1.9, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # assert

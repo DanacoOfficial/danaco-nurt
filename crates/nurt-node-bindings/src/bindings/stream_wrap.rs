@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('stream_wrap') binding and the stream core shared by TTY, Pipe and TCP handles.
 // Dependencies:     nurt_js, crate::environment, crate::loop_api, crate::uv, crate::bindings::buffer
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `stream_wrap` binding and the stream handles.

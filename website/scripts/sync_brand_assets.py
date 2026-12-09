@@ -7,7 +7,7 @@
 # Responsibility:   Copies the brand files that the site publishes from the production pack of the identity into the public directory.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-08
+# Version:          0.1.9, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Copy the brand files that the site publishes from the production pack.
 

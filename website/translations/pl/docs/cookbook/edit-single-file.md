@@ -10,7 +10,7 @@ title: Edycja pojedynczego pliku
 <!-- Responsibility:   Documents Editing a single file. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-11-30 -->
+<!-- Version:          0.1.9, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Edycja pojedynczego pliku {#editing-a-single-file}
 

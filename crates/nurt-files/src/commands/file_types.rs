@@ -6,7 +6,7 @@
 // Responsibility:   File types of the `file_type` parameter of `find` and `search` and of the `exclude_file_type` parameter of `search`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File types of the `file_type` parameter of `find` and `search` and of the

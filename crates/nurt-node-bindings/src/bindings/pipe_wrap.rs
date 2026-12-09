@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('pipe_wrap') binding: pipe stream handles over descriptors and child process pipes.
 // Dependencies:     nurt_js, crate::bindings::stream_wrap, crate::local_socket
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.9, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `pipe_wrap` binding.

@@ -5303,7 +5303,7 @@ dependencies = [
 
 [[package]]
 name = "nurt"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "nurt-cli",
  "nurt-contracts",
@@ -5315,7 +5315,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-archive"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "bzip2",
  "flate2",
@@ -5332,7 +5332,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-bench"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "base64 0.23.1",
  "clap",
@@ -5354,7 +5354,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-bind"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "globset",
  "hex",
@@ -5373,7 +5373,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-catalog"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "hex",
  "nurt-contracts",
@@ -5387,7 +5387,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-cli"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "ciborium",
  "comfy-table",
@@ -5427,7 +5427,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-cmd"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "codepage",
  "encoding_rs",
@@ -5444,7 +5444,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-code"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "ast-grep-core",
  "globset",
@@ -5486,7 +5486,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-conformance"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -5508,7 +5508,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-contracts"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "ciborium",
  "hex",
@@ -5525,7 +5525,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-core"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "jsonschema",
  "nurt-bind",
@@ -5569,7 +5569,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-correct"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "hex",
  "jiff 1.0.2",
@@ -5589,7 +5589,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-crashfs"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "num-traits",
  "nurt-contracts",
@@ -5606,7 +5606,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-directory"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "indexmap",
  "ldap3",
@@ -5618,7 +5618,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-doc"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "csv",
  "encoding_rs",
@@ -5645,7 +5645,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-docgen"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "clap",
  "clap_complete",
@@ -5660,7 +5660,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-exec"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "num-traits",
  "nurt-catalog",
@@ -5676,7 +5676,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-ext"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "flate2",
  "hex",
@@ -5697,7 +5697,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-ffi"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "jsonschema",
  "nurt-catalog",
@@ -5713,7 +5713,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-files"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "encoding_rs",
  "fancy-regex",
@@ -5742,7 +5742,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-fs"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "core-foundation 0.10.1",
  "flate2",
@@ -5766,7 +5766,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-git"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "bstr",
  "gix",
@@ -5804,7 +5804,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-git-difftest"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "gix",
  "hex",
@@ -5826,7 +5826,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-git-ops"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "bstr",
  "gix",
@@ -5858,7 +5858,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-git-transport"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "base64 0.23.1",
  "bstr",
@@ -5897,7 +5897,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-help"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "nurt-catalog",
  "nurt-contracts",
@@ -5908,14 +5908,14 @@ dependencies = [
 
 [[package]]
 name = "nurt-interp-host"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "nurt-js"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "num-traits",
  "rquickjs",
@@ -5924,7 +5924,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-js-test262"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "nurt-js",
  "serde",
@@ -5935,7 +5935,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-langserver"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "lsp-server",
  "lsp-types",
@@ -5951,7 +5951,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-log"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "crc32fast",
  "nurt-contracts",
@@ -5961,7 +5961,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-lspclient"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "crossbeam-channel",
  "lsp-types",
@@ -5979,7 +5979,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-mcp"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "axum",
  "nurt-contracts",
@@ -5996,7 +5996,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-migrate"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "nurt-bind",
  "nurt-contracts",
@@ -6010,7 +6010,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-napi"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "libloading 0.9.1",
  "num-traits",
@@ -6020,7 +6020,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-net"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "base64 0.23.1",
  "blake3",
@@ -6055,7 +6055,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-node"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "napi",
  "napi-build",
@@ -6068,7 +6068,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-node-bindings"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "aes",
  "argon2",
@@ -6127,14 +6127,14 @@ dependencies = [
 
 [[package]]
 name = "nurt-node-lib"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "nurt-js",
 ]
 
 [[package]]
 name = "nurt-node-resolve"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "num-traits",
  "percent-encoding",
@@ -6144,7 +6144,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-node-typescript"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "serde_json",
  "swc_common",
@@ -6153,7 +6153,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-nodehost"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "libc",
  "num-traits",
@@ -6168,7 +6168,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-notebook"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "num-traits",
  "nurt-contracts",
@@ -6180,7 +6180,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-npm"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "base64 0.23.1",
  "flate2",
@@ -6213,7 +6213,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-plan"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "indexmap",
  "jsonschema",
@@ -6226,7 +6226,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-proc"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "chardetng",
  "encoding_rs",
@@ -6252,7 +6252,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-programs"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "bzip2",
  "chardetng",
@@ -6284,7 +6284,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-ps"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "base64 0.23.1",
  "crossterm",
@@ -6299,7 +6299,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-ps-bcl"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "aes",
  "base64 0.23.1",
@@ -6327,7 +6327,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-ps-cmdlets"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "fancy-regex",
  "getrandom 0.4.3",
@@ -6347,7 +6347,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-ps-modules"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "nurt-ps-runtime",
  "tempfile",
@@ -6355,7 +6355,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-ps-pester"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "nurt-ps-runtime",
  "tempfile",
@@ -6364,7 +6364,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-ps-runtime"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "fancy-regex",
  "indexmap",
@@ -6378,14 +6378,14 @@ dependencies = [
 
 [[package]]
 name = "nurt-ps-syntax"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "num-traits",
 ]
 
 [[package]]
 name = "nurt-remote"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "base64 0.23.1",
  "md-5",
@@ -6397,7 +6397,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-report"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "ciborium",
  "jsonschema",
@@ -6412,7 +6412,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-sched"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "croner",
  "hex",
@@ -6428,7 +6428,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-service"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "fs4",
  "jiff 1.0.2",
@@ -6448,7 +6448,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-shcompat"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "libc",
  "nix 0.32.0",
@@ -6461,7 +6461,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-space"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "crc32fast",
  "nurt-contracts",
@@ -6476,7 +6476,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-syntax"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "ciborium",
  "hex",
@@ -6493,7 +6493,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-sys"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "bzip2",
  "core-foundation 0.10.1",
@@ -6531,7 +6531,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-syslog"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "globset",
  "indexmap",
@@ -6557,7 +6557,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-testkit"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "base64 0.23.1",
  "jiff 1.0.2",
@@ -6571,7 +6571,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-text"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "aho-corasick",
  "blake3",
@@ -6597,7 +6597,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-tooldef"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "jsonschema",
  "nurt-contracts",
@@ -6607,7 +6607,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-trash"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "base64 0.23.1",
  "crc32fast",
@@ -6632,7 +6632,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-types"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "fastrand",
  "jiff 1.0.2",
@@ -6647,7 +6647,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-verify"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "hex",
  "ignore",

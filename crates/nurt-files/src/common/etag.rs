@@ -6,7 +6,7 @@
 // Responsibility:   Entity tags: text form, observed state of targets and `E_STALE`.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-03
+// Version:          0.1.9, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entity tags: text form, observed state of targets and `E_STALE`.

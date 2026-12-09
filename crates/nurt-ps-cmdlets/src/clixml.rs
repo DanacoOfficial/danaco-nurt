@@ -6,7 +6,7 @@
 // Responsibility:   The CLIXML serialization format of PowerShell: writer, reader and the small XML parser behind it.
 // Dependencies:     nurt_ps_runtime, rust_decimal, num_bigint
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The CLIXML serialization format of PowerShell (`Export-Clixml`,

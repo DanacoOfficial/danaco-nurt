@@ -6,7 +6,7 @@
 // Responsibility:   Conversion of byte offsets of a document text to lines and columns.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::services::{TextPosition, TextSpan};

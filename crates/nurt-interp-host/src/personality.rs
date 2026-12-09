@@ -6,7 +6,7 @@
 // Responsibility:   Selection of the interpreter by the program name and by the override variable.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of the interpreter for one start of the Nurt executable.

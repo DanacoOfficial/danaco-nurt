@@ -6,7 +6,7 @@
 // Responsibility:   Literal path limits of the history commands and comparison of two trees within them.
 // Dependencies:     bstr, gix
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Literal path limits of the history commands and comparison of two trees

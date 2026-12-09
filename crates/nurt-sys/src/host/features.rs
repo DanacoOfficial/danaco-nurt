@@ -6,7 +6,7 @@
 // Responsibility:   Closed vocabulary of the `features` field of the `host` record.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Closed vocabulary of the `features` field of the `host` record.

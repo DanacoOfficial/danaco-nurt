@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents code.outline. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-11-28 -->
+<!-- Version:          0.1.9, 2026-11-28 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # code.outline

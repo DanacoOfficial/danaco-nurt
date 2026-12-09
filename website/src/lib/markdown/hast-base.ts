@@ -6,7 +6,7 @@
 // Responsibility:   Hast plugin of the Sätteri Markdown processor that puts the deployment base in front of the root-relative links and images of rendered Markdown, so that the same content works on a subdomain and on a path of the company domain.
 // Dependencies:     satteri, website.config.site
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { defineHastPlugin } from 'satteri';

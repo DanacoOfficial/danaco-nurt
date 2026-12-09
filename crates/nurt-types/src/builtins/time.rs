@@ -6,7 +6,7 @@
 // Responsibility:   Functions of time: the text of an instant in a layout and its parts in a time zone.
 // Dependencies:     jiff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Functions of time: `format_time` writes an instant in a layout,

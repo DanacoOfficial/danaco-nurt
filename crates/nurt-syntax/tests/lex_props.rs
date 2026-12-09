@@ -6,7 +6,7 @@
 // Responsibility:   Properties of the lexer: lossless coverage, monotonic spans, agreement of the tolerant and the strict mode and absence of panics.
 // Dependencies:     nurt_contracts, proptest
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Properties of the lexer: lossless coverage, monotonic spans, agreement of

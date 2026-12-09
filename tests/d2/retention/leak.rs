@@ -6,7 +6,7 @@
 // Responsibility:   Results of operations carry no expiry time and nothing from which one can be derived; retention state is reported only by `log.status`.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Results of operations carry no expiry time and nothing from which one can

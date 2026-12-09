@@ -6,7 +6,7 @@
 // Responsibility:   Directories of the installation: defaults of the scopes, folders of the user, places of shortcuts and of the configuration.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-28
+// Version:          0.1.9, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Directories of the installation.

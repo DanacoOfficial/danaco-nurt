@@ -6,7 +6,7 @@
 // Responsibility:   Routes of the output of the programs of a byte pipe: to the next program, to the captured output and to counters.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Routes of the output of the programs of a byte pipe.

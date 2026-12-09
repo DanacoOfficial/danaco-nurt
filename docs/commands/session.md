@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Reference of the `session` command: show or change the state of the session: base directory, environment variables and virtual environment. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- Version:          0.1.9, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # session

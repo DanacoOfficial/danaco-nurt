@@ -6,7 +6,7 @@
 // Responsibility:   Content merge drivers: the built-in drivers of `gix-merge` and the detection of drivers configured as programs (`merge.<name>.driver`).
 // Dependencies:     bstr, gix_merge, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Content merge drivers: the built-in drivers of `gix-merge` and the

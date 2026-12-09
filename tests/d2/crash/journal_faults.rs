@@ -6,7 +6,7 @@
 // Responsibility:   Fault injection into the journal transaction protocol.
 // Dependencies:     nurt_contracts, nurt_crashfs
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fault injection into the journal transaction protocol.

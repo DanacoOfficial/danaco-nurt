@@ -6,7 +6,7 @@
 // Responsibility:   Parsing of XML documents into a lossless tree: byte ranges of every syntactic part, rejection of malformed documents, key resolution and the value model.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsing of XML documents into a lossless tree: byte ranges of every

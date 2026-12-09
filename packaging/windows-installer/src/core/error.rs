@@ -6,7 +6,7 @@
 // Responsibility:   Error type of the setup program: a stable code for the catalog of the window and a detail for the log.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-28
+// Version:          0.1.9, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Error type of the setup program.

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the setup wizard of Danaco Nurt for Windows: steps, files, switches, journal, build, signing and limits. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.9, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Setup wizard for Windows
@@ -104,11 +104,11 @@ The switches `--elevated`, `--resume <file>`, `--worker <file> --job-sha256 <sum
 Examples:
 
 ```text
-nurt-0.1.8-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.8-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.8-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path --version 0.1.8
-nurt-0.1.8-x86_64-pc-windows-msvc-setup.exe /S --repair
-nurt-0.1.8-x86_64-pc-windows-msvc-setup.exe /S --undo --remove-config
+nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path --version 0.1.9
+nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --repair
+nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --undo --remove-config
 ```
 
 ## What an installation writes
@@ -163,7 +163,7 @@ Every line has the fields `n` (number of the entry, 0 for `begin`), `t` (UTC tim
 Example (paths shortened by line breaks only in this document; each entry is one line in the file):
 
 ```text
-{"n":0,"t":"2026-11-28T09:14:02Z","op":"begin","format":"nurt-setup-journal/1","version":"0.1.8","target":"x86_64-pc-windows-msvc","bin":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin","root":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt","options":{"scope":"user","dir":"","path":true,"docs":true,"start_menu":true,"terminal_profile":false,"terminal_default":false,"desktop":false,"quick_launch":false,"completions":false,"write_config":true,"config":{"language":"en","color":"auto","syntax":"a"}}}
+{"n":0,"t":"2026-11-28T09:14:02Z","op":"begin","format":"nurt-setup-journal/1","version":"0.1.9","target":"x86_64-pc-windows-msvc","bin":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin","root":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt","options":{"scope":"user","dir":"","path":true,"docs":true,"start_menu":true,"terminal_profile":false,"terminal_default":false,"desktop":false,"quick_launch":false,"completions":false,"write_config":true,"config":{"language":"en","color":"auto","syntax":"a"}}}
 {"n":1,"t":"2026-11-28T09:14:02Z","op":"create_dirs","paths":["C:\\Users\\user\\AppData\\Local\\Programs\\Nurt","C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin"]}
 {"n":2,"t":"2026-11-28T09:14:03Z","op":"write_files","dir":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin","files":[{"path":"nurt.exe","sha256":"<64 hexadecimal digits>","size":7898112,"replaced":false}]}
 {"n":3,"t":"2026-11-28T09:14:04Z","op":"registry","scope":"user","keys":[{"key":"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DanacoNurt","previous":{"existed":false,"values":[]}},{"key":"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\nurt.exe","previous":{"existed":false,"values":[]}}]}
@@ -215,13 +215,13 @@ cargo xwin clippy --manifest-path packaging/windows-installer/Cargo.toml --targe
 Verification on Windows:
 
 ```text
-Get-AuthenticodeSignature .\nurt-0.1.8-x86_64-pc-windows-msvc-setup.exe | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
+Get-AuthenticodeSignature .\nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
 ```
 
 `Status` is `Valid` when the Danaco authority is installed and `UnknownError` or `NotTrusted` when it is not; the signer subject is `CN=Danaco Holding Group Sp. z o.o.`. Verification on Linux:
 
 ```text
-osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt-0.1.8-x86_64-pc-windows-msvc-setup.exe
+osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe
 ```
 
 The command exits with 0 when the signature, the digest and the chain to the given authority are valid. The files of the releases 0.1.1 to 0.1.5 are signed with the self-signed certificate `CN=Danaco Nurt`, kept as `packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`; verify them with that file as `-CAfile`. The SHA-256 sums of the setup files are in `checksums.txt` of the release, which is signed with GnuPG (`checksums.txt.asc`).

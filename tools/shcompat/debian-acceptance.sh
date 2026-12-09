@@ -7,7 +7,7 @@
 # Responsibility:   Acceptance scenario on Debian 13: bash and dash are removed and Nurt serves as /bin/sh and /bin/bash.
 # Dependencies:     bash, dpkg-deb, apt-get, systemctl, git, make, nurt binary
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-07
+# Version:          0.1.9, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #

@@ -6,7 +6,7 @@
 // Responsibility:   Running one test262 test on the engine of nurt-js in its strict, sloppy or module form.
 // Dependencies:     nurt-js, crate::metadata
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Running a test.

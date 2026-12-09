@@ -6,7 +6,7 @@
 // Responsibility:   Checks the authored pages against the map of the site: every slug of config/sections.ts has a page in every locale and no page lies outside the map, the front matter names its own section, the description is 40 to 220 characters long, every related slug exists, the prose of a page stays within 1000 words, and no page carries a phrase that announces an absence, a limit or a justification (the editorial rule of authoring.md). The exit code is 1 when a check fails.
 // Dependencies:     node:fs, node:path, yaml, website.config.sections
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';

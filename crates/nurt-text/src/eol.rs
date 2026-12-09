@@ -6,7 +6,7 @@
 // Responsibility:   Line terminators: detection, conversion, per-line preservation and positions.
 // Dependencies:     memchr, nurt_contracts, similar
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Line terminators: detection, conversion, per-line preservation and

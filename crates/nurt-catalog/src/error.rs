@@ -6,7 +6,7 @@
 // Responsibility:   Error for a catalog that failed loading or a registration that failed validation; every problem is listed in the `issues` detail.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::error::{Error, ErrorCode};

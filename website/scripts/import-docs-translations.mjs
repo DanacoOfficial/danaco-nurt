@@ -6,7 +6,7 @@
 // Responsibility:   Copies the Polish translations of the documentation of the release into website/translations/pl/, each file at the repository path of its English original (docs/commands/replace.md, spec/grammar.md), so the documentation loader finds a translation by the path of the source. A delivered file replaces the file at its path; a translation written in the repository for a file outside the delivered set stays.
 // Dependencies:     node:fs, node:path
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';

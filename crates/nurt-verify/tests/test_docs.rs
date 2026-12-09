@@ -6,7 +6,7 @@
 // Responsibility:   The pages of `test.run`, `test.failed`, `test.show` and `test.list` agree with the catalog and have the sections and examples of a command page.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The pages of `test.run`, `test.failed`, `test.show` and `test.list` agree

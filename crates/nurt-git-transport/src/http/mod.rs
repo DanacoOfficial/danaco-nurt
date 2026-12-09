@@ -6,7 +6,7 @@
 // Responsibility:   Smart HTTP client backend.
 // Dependencies:     backend, failure, gix_transport, settings
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Smart HTTP client backend.

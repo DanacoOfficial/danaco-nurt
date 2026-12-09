@@ -6,7 +6,7 @@
 // Responsibility:   Hast plugin of the Sätteri Markdown processor that links the first mention of a term of the product in a document to the page that describes it, in the language of the document. Only running text is linked: a paragraph, a list item or a definition; text in a link or a linked card, in code and in a heading stays as it is, and a page does not link to itself.
 // Dependencies:     satteri, website.config.site, website.src.lib.markdown.hast-command-links (document marker)
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { defineHastPlugin } from 'satteri';

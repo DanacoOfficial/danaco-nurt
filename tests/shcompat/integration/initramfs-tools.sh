@@ -7,7 +7,7 @@
 # Responsibility:   Scenario: the scripts of initramfs-tools run under the interpreter.
 # Dependencies:     common.sh, initramfs-tools
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-07
+# Version:          0.1.9, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #

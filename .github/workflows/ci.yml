@@ -6,7 +6,7 @@
 # Responsibility:   Runs the repository checks of a release, once on request: hygiene, formatting, clippy, tests on Linux and Windows, documentation, dependency policy, cross-target checks and the Linux acceptance of the Node.js host.
 # Dependencies:     tools/ci/repo-hygiene.sh, tools/ci/check-commits.sh, tests/acceptance/linux/prepare.sh, tests/acceptance/linux/node.sh
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-08
+# Version:          0.1.9, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: CI

@@ -6,7 +6,7 @@
 // Responsibility:   Enumeration of the objects a push must send.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Enumeration of the objects a push must send.

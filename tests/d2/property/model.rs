@@ -6,7 +6,7 @@
 // Responsibility:   Reference model of retention by steps and age, against which the journal is compared after random sequences of operations.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reference model of retention by steps and age, against which the journal

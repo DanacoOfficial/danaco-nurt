@@ -6,7 +6,7 @@
 // Responsibility:   Agreement of the fields set on typed records in src/stage/test/finish.rs with the fields of their record kinds.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-28
+// Version:          0.1.9, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Agreement of the fields set on typed records in `src/stage/test/finish.rs` with the fields of

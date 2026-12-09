@@ -6,7 +6,7 @@
 // Responsibility:   Planning of the file changes of a reference transaction.
 // Dependencies:     apply, bstr, gix_hash, gix_ref, indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning of the file changes of a reference transaction.

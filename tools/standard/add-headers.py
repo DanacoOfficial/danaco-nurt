@@ -7,7 +7,7 @@
 # Responsibility:   Adds the producer header and footer to tracked files that lack them (preview and write modes).
 # Dependencies:     git, python3 (standard library only), tools/standard/check-project-standard.py
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-07
+# Version:          0.1.9, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Uzupełnianie nagłówków i stopek producenta w plikach repozytorium.
 

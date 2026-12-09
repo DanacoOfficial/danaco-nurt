@@ -6,7 +6,7 @@
 # Responsibility:   Package manifest of the host that runs JavaScript with the Node.js personality.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-07
+# Version:          0.1.9, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [package]
@@ -28,7 +28,7 @@ workspace = true
 nurt-interp-host = { workspace = true }
 nurt-js = { path = "../nurt-js", version = "0.1.6" }
 nurt-node-bindings = { path = "../nurt-node-bindings", version = "0.1.6" }
-nurt-napi = { path = "../nurt-napi", version = "0.1.8" }
+nurt-napi = { path = "../nurt-napi", version = "0.1.9" }
 nurt-node-resolve = { path = "../nurt-node-resolve", version = "0.1.6" }
 libc = { workspace = true }
 url = { workspace = true }

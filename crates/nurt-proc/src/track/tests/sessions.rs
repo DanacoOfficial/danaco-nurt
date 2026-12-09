@@ -6,7 +6,7 @@
 // Responsibility:   Changes of other sessions in a watched directory are left out and counted.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Two sessions write in one watched directory: the list of the run holds

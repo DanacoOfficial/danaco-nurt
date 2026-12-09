@@ -6,7 +6,7 @@
 // Responsibility:   System.IO.File, Directory, FileInfo, DirectoryInfo and DriveInfo.
 // Dependencies:     nurt-ps-runtime, sysinfo
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system types.

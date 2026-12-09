@@ -6,7 +6,7 @@
 // Responsibility:   Certificate verifiers of the TLS engine that record the outcome with OpenSSL error codes instead of aborting the handshake.
 // Dependencies:     rustls, x509-parser
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.9, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The certificate verifiers.

@@ -6,7 +6,7 @@
 // Responsibility:   The set of documentation addresses that have a Polish page: the page of every translated file in translations/pl and the landing page of every documentation section; read once from the file system when the site is built.
 // Dependencies:     node:fs, node:path, website.config.docs, website.src.lib.docs.urls
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { existsSync, readdirSync } from 'node:fs';

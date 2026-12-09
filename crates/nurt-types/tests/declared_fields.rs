@@ -6,7 +6,7 @@
 // Responsibility:   A field that a record kind declares and a record lacks reads as null.
 // Dependencies:     nurt_contracts, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A field that the kind of a record declares and one record lacks (the
