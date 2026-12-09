@@ -47,7 +47,7 @@ The steps run in this order and all of them run even when one fails, so that one
 | `patterns` | Refreshes the patterns of the contracts (`NURT_BLESS=1 cargo test -p nurt-contracts`), of the bindings (`NURT_REGENERATE_GOLDEN=1`, test `bind_golden`), of the correction corpus (`NURT_REGENERATE_CORPUS=1`, `nurt-correct`), of the hashes (`NURT_BLESS=1`, test `hash_golden` of `nurt-syntax`) and of the tool definitions (`NURT_BLESS=1`, `nurt-tooldef`), and fails when any file changes. |
 | `clippy` | `cargo clippy --workspace --all-targets --locked -- -D warnings` (`-p <crate>` for the crates of the scope `changed`) |
 | `build` | `cargo build --workspace --all-targets --locked` (the same scope rule) |
-| `test` | `cargo test --workspace --locked --no-fail-fast` (the same scope rule); `NURT_REQUIRE_C_TOOLCHAIN=1` and `NURT_REQUIRE_MANDOC=1` are set when `clang` and `mandoc` are installed. |
+| `test` | `cargo nextest run --workspace --locked --no-fail-fast` (the same scope rule; the runner starts every test, also every case of one test binary, in its own process and runs them in parallel, and stops a test after ten minutes, `.config/nextest.toml`); `NURT_REQUIRE_C_TOOLCHAIN=1` and `NURT_REQUIRE_MANDOC=1` are set when `clang` and `mandoc` are installed. |
 | `doctest` | `cargo test --workspace --doc --locked` (for the scope `changed`, the touched crates with a library) |
 | `differential` | The differential tests of `nurt-files` (Linux). |
 | `doc` | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS=-D warnings` (the same scope rule) |

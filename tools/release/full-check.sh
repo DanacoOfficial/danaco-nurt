@@ -56,7 +56,7 @@ set -euo pipefail
 #                         definition patterns and fails when anything changes
 #   clippy                cargo clippy --workspace --all-targets --locked -D warnings
 #   build                 cargo build --workspace --all-targets --locked
-#   test                  cargo test --workspace --locked --no-fail-fast
+#   test                  cargo nextest run --workspace --locked --no-fail-fast
 #   doctest               cargo test --workspace --doc --locked
 #   differential          the differential tests of nurt-files (Linux)
 #   doc                   cargo doc --workspace --no-deps --locked, RUSTDOCFLAGS -D warnings
@@ -353,7 +353,15 @@ step_test() {
     echo "mandoc is not installed: the lint of the manual pages is not required"
   fi
   [ "$scope_key" != none ] || skip_step "no crate is touched by the change"
-  cargo test "${packages[@]}" --locked --no-fail-fast
+  # The runner starts every test in its own process and runs the tests in parallel,
+  # also the cases of one test binary; it does not run documentation tests, which the
+  # step doctest runs. A test that runs longer than the limit of .config/nextest.toml
+  # is stopped.
+  if [ "$scope_key" = all ]; then
+    cargo nextest run --workspace --locked --no-fail-fast --no-tests=fail
+  else
+    cargo nextest run "${packages[@]}" --locked --no-fail-fast --no-tests=pass
+  fi
 }
 
 step_doctest() {
