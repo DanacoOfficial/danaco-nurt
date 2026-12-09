@@ -47,16 +47,19 @@ records nor events contain environment values.
 
 Only finished jobs can be repeated. A program that the console ends because of
 a limit or cancellation fails the call as in `run`; when several jobs are
-repeated, the error has `effect_applied` set once any of them started. When the new program runs longer than
-`wait`, it continues in the background; the result is then a `job` record and
-the stages after `retry` are skipped (`post_stages_deferred`).
+repeated, the error has `effect_applied` set once any of them started. Without
+`wait` the call returns as soon as the start of the program is confirmed, as
+`run background: true` does, so a long program does not hold the call. When the
+new program runs longer than `wait`, it continues in the background; the result
+is then a `job` record and the stages after `retry` are skipped
+(`post_stages_deferred`).
 
 ## Parameters
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `timeout` | `duration` | the time limit of the original job | Time limit of the program. |
-| `wait` | `duration \| enum(forever)` | the default wait of run | Time to wait for the program before it continues as a job. |
+| `wait` | `duration \| enum(forever)` | the confirmation of the start, as with run background: true | Time to wait for the program before it continues as a job; without it the job is started again in the background and the call returns its job record. |
 
 ## Input and output
 
@@ -80,14 +83,20 @@ background.
 
 ## Examples
 
-Repeat job `j7`.
+Repeat job `j7` and wait until it ends.
 
 ```nurt example
-jobs "j7" |> retry
+jobs "j7" |> retry wait: forever
 ```
 
 ```text expected
 exit_code: 0
+```
+
+Repeat job `j7` in the background and return its job record at once.
+
+```nurt example
+jobs "j7" |> retry
 ```
 
 Repeat job `j7` with a longer time limit and wait until it ends.

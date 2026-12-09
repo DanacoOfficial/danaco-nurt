@@ -16,13 +16,13 @@ use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::journal::{MutationTx, OpId, PinOutcome, PinRequest};
-use nurt_contracts::record::EffectStatus;
+use nurt_contracts::record::{EffectStatus, OperationState};
 use nurt_contracts::report::Irreversible;
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, StageDescriptor,
     StageImpl, StageInput, StaticInfo,
 };
-use nurt_contracts::value::{Fields, Value};
+use nurt_contracts::value::{Fields, Record, Value};
 
 use super::{Params, records};
 
@@ -133,11 +133,32 @@ impl EffectStage for Pin {
         &'a self,
         args: &'a BoundArgs,
         _input: StageInput<'a>,
-        _ctx: &'a ExecCtx,
+        ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
-        parse(args)?;
+        let parsed = parse(args)?;
+        // The preview states how many of the entries the call would pin or
+        // release, so that an existing entry is not reported as matching
+        // nothing; an entry that cannot be read counts as not available.
+        let store = super::store(ctx)?;
+        let available = parsed
+            .ids
+            .iter()
+            .filter(|op| {
+                store.details(**op).is_ok_and(|details| {
+                    matches!(
+                        details.record.state,
+                        OperationState::Available | OperationState::Partial
+                    )
+                })
+            })
+            .count();
         let mut plan = EffectPlan::new();
-        plan.preview.push(records::planned(NAME));
+        plan.preview
+            .push(Record::from(nurt_contracts::record::Effect {
+                targets: Some(records::count(available)),
+                action: Some(if parsed.release { "release" } else { "pin" }.to_owned()),
+                ..records::effect(NAME, EffectStatus::Planned)
+            }));
         Ok(plan)
     }
 

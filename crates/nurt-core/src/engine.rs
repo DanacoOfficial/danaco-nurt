@@ -2985,6 +2985,20 @@ fn lists_targets(operation: &OperationOutcome) -> bool {
     let Some(effect) = &operation.effect else {
         return true;
     };
+    // An exchange with the network (`ws.connect`, `net.tcp`, `net.udp`,
+    // `http.serve`) returns what it received as records of its own kind and
+    // changes no listed target: its records are its outcome, not a selection
+    // that came out empty.
+    let exchanged = effect.changes.is_empty()
+        && !operation.result.records.is_empty()
+        && operation
+            .result
+            .records
+            .iter()
+            .all(|record| record.kind == RecordKind::Map);
+    if exchanged {
+        return false;
+    }
     targets_listed(
         !effect.changes.is_empty(),
         effect.preview.iter().chain(&operation.result.records),
@@ -2994,19 +3008,31 @@ fn lists_targets(operation: &OperationOutcome) -> bool {
 /// The number of targets that the `effect` records of an operation state
 /// when the operation lists no changes: the entries that `trash.pin` pinned,
 /// the processes that `suspend` stopped. The report counts them as targets.
+///
+/// The planned records of the preview and the records of the result describe
+/// the same targets, so they are not added up: the result counts when it has
+/// `effect` records with the field `targets`, the preview otherwise.
 fn stated_targets(operation: &OperationOutcome) -> u64 {
-    let preview = operation
-        .effect
-        .iter()
-        .flat_map(|effect| effect.preview.iter());
-    preview
-        .chain(&operation.result.records)
-        .filter(|record| record.kind == RecordKind::Effect)
-        .filter_map(|record| match record.get("targets") {
-            Some(Value::Int(number)) => u64::try_from(*number).ok(),
-            _ => None,
+    let stated = |records: &mut dyn Iterator<Item = &Record>| -> Option<u64> {
+        let mut total: Option<u64> = None;
+        for record in records.filter(|record| record.kind == RecordKind::Effect) {
+            if let Some(Value::Int(number)) = record.get("targets") {
+                let number = u64::try_from(*number).unwrap_or(0);
+                total = Some(total.unwrap_or(0).saturating_add(number));
+            }
+        }
+        total
+    };
+    stated(&mut operation.result.records.iter())
+        .or_else(|| {
+            stated(
+                &mut operation
+                    .effect
+                    .iter()
+                    .flat_map(|effect| effect.preview.iter()),
+            )
         })
-        .fold(0, u64::saturating_add)
+        .unwrap_or(0)
 }
 
 /// [`lists_targets`] for an effect with or without changes and the records

@@ -1,7 +1,7 @@
 ---
 command: network.interfaces
 group: network
-summary: List network interfaces with addresses, MAC address, state and MTU.
+summary: List network interfaces with addresses, MAC address, the field up (true when the interface is up) and MTU.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

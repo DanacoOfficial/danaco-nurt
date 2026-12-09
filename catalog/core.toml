@@ -2224,8 +2224,8 @@ name = "wait"
 type = "duration | enum(forever)"
 values = ["forever"]
 waits = true
-default_note = "the default wait of run"
-summary = "Time to wait for the program before it continues as a job."
+default_note = "the confirmation of the start, as with run background: true"
+summary = "Time to wait for the program before it continues as a job; without it the job is started again in the background and the call returns its job record."
 
 [[command]]
 name = "session"
@@ -2543,7 +2543,7 @@ name = "id"
 type = "int"
 position = 1
 default_note = "the latest undone operation"
-summary = "Undone operation to apply again."
+summary = "Undone operation to apply again: the number of the undone operation or of the undo that undid it."
 
 [[command]]
 name = "help"

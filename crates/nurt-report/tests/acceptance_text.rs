@@ -678,6 +678,18 @@ fn a_binary_file_and_a_change_of_mode_have_their_own_lines() {
 }
 
 #[test]
+fn an_unchanged_mode_has_no_mode_lines() {
+    let rows = vec![
+        hunk("/home/user/project/run.sh", (1, 1), (1, 1), &["-a", "+b"])
+            .with("old_mode", text_of("100644"))
+            .with("new_mode", text_of("100644")),
+    ];
+    let shown = text(&diff_report(rows), Verbosity::Normal);
+    assert!(!shown.contains("old mode"), "{shown}");
+    assert!(!shown.contains("new mode"), "{shown}");
+}
+
+#[test]
 fn the_detailed_text_and_named_fields_keep_the_table_of_hunks() {
     let report = diff_report(diff_rows());
     let detailed = text(&report, Verbosity::Detailed);

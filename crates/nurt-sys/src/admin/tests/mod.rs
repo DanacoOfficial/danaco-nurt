@@ -1110,6 +1110,13 @@ fn outputs_of_the_system_programs_are_parsed() {
     use super::mounts::{parse_findmnt, parse_mount_list};
     let passwd = parse_passwd("ann:x:1001:1001:Ann,,,:/srv/ann:/bin/bash").unwrap();
     assert_eq!((passwd.uid, passwd.comment.as_str()), (Some(1001), "Ann"));
+    let commented =
+        parse_passwd("ann:x:1001:1001:Ann Smith (former admin, ops),Room 4:/srv/ann:/bin/bash")
+            .unwrap();
+    assert_eq!(
+        commented.comment, "Ann Smith (former admin, ops),Room 4",
+        "the whole comment field is kept, not only its first part"
+    );
     assert!(parse_locked("ann L 2020-01-01 0 99999 7 -1"));
     assert!(!parse_locked("ann P 2020-01-01"));
     let dscl = parse_dscl(

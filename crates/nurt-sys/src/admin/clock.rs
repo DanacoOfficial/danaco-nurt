@@ -33,7 +33,7 @@ use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, ExternalProgram,
     InputKinds, RecordStream, StageDescriptor, StageImpl, StageInput, StageOutput, StaticInfo,
 };
-use nurt_contracts::value::Value;
+use nurt_contracts::value::{Instant, Value};
 
 use super::effects::{effect_record, marker, state_change, unchanged};
 use super::native::NativeOp;
@@ -118,6 +118,14 @@ pub fn date_and_time(instant: &str) -> Option<(String, String)> {
     let (date, time) = instant.split_once('T')?;
     let time = time.split(['.', 'Z', '+']).next()?;
     (date.len() == 10 && time.len() == 8).then(|| (date.to_owned(), time.to_owned()))
+}
+
+/// Current time of the clock as `YYYY-MM-DDTHH:MM:SSZ`, the form of the
+/// requested time.
+fn clock_reading(ctx: &ExecCtx) -> Option<String> {
+    let nanos = i64::try_from(ctx.clock().now().unix_nanos()).ok()?;
+    let text = Instant::from_unix_nanos(nanos).to_string();
+    date_and_time(&text).map(|(date, time)| format!("{date}T{time}Z"))
 }
 
 enum Request {
@@ -387,10 +395,13 @@ impl EffectStage for ClockCommand {
                 Some(read_ntp(&tool)?),
                 if *on { ON } else { OFF }.to_owned(),
             ),
-            Request::Set(time) => (None, time.clone()),
+            // The reading of the clock is shown as the state before; it is not
+            // compared, because the clock moves on before the change.
+            Request::Set(time) => (clock_reading(ctx), time.clone()),
         };
         let mut plan = EffectPlan::new();
-        if before.as_deref() == Some(after.as_str()) {
+        let comparable = !matches!(wanted, Request::Set(_));
+        if comparable && before.as_deref() == Some(after.as_str()) {
             plan.notable.push(unchanged(
                 self.target(),
                 "the system already holds this value",
@@ -594,13 +605,17 @@ mod tests {
     }
 
     #[test]
-    fn setting_the_time_has_no_previous_value() {
+    fn setting_the_time_shows_the_reading_of_the_clock_as_the_previous_value() {
         let process = FakeProcess::new();
         let ctx = ctx(System::Linux, &process);
         let instant = "2026-11-21T09:12:00Z".parse().unwrap();
         let request = args("clock.set", &[("time", Value::Instant(instant))]);
         let plan = ClockCommand::SET.plan(&request, input(), &ctx).unwrap();
-        assert_eq!(plan.changes[0].before, None);
+        let before = plan.changes[0]
+            .before
+            .as_deref()
+            .expect("the reading of the clock");
+        assert!(before.ends_with('Z') && before.contains('T'), "{before}");
         assert_eq!(plan.irreversible.len(), 1);
         assert!(process.lines().is_empty());
     }

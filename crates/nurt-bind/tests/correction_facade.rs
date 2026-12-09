@@ -224,6 +224,29 @@ fn moves_positional_arguments_before_named_ones() {
 }
 
 #[test]
+fn a_command_name_after_a_comma_in_select_stays_a_field() {
+    // `mount` is a command, but `select` collects any number of fields, so
+    // after the comma is removed it is the second field, not a new stage.
+    let error = corrected("find \"/srv/app\" |> select name, mount").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::UnknownField, "{error:?}");
+    assert_eq!(error.data().found.as_deref(), Some("mount"));
+    let outcome = corrected("find \"/srv/app\" |> select name, path").unwrap();
+    assert_eq!(rules(&outcome), ["L15"]);
+    assert!(
+        outcome.canonical.ends_with("select name path"),
+        "{}",
+        outcome.canonical
+    );
+}
+
+#[test]
+fn an_unknown_parameter_is_not_renamed_to_one_that_cannot_take_its_value() {
+    let error = corrected("notebook.cells \"/srv/a.ipynb\" cell: 3").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::UnknownParam, "{error:?}");
+    assert_eq!(error.data().found.as_deref(), Some("cell"));
+}
+
+#[test]
 fn splits_a_stage_at_a_missing_pipe_when_the_program_does_not_bind() {
     let outcome = corrected("find \"/srv/app\" glob: \"*.go\" search /x/").unwrap();
     assert_eq!(rules(&outcome), ["L14"]);

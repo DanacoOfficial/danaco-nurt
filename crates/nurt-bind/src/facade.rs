@@ -35,7 +35,7 @@ use nurt_contracts::config::{Config, SyntaxConfig};
 use nurt_contracts::error::{At, Candidate as ErrorCandidate, Error, ErrorCode, Stage};
 use nurt_contracts::kinds::SyntaxVariant;
 use nurt_contracts::report::TextPosition;
-use nurt_contracts::spec::{ParamType, ScalarType};
+use nurt_contracts::spec::{ParamSpec, ParamType, ScalarType};
 use nurt_correct::candidates::{self, Candidate, Clock, Store};
 use nurt_correct::lexical::paths::{escape_error_in, escaped_texts};
 use nurt_correct::lexical::tree::{TreeChange, TreeRule, reorder_arguments, split_missing_pipes};
@@ -989,12 +989,27 @@ impl CatalogView for CommandView<'_> {
                     .map(|form| form.positional.iter().map(String::as_str).collect()),
             )
             .any(|names| {
-                names
-                    .get(position)
-                    .and_then(|name| spec.param(name))
+                positional_at(&names, position, |name| spec.param(name))
                     .is_some_and(|param| takes(&param.ty, shape))
             })
     }
+}
+
+/// Parameter that receives the positional argument at `position`: the
+/// parameter at that place, or the last one when it is repeated and collects
+/// every further argument (`select FIELDS...`).
+fn positional_at<'a>(
+    names: &[&str],
+    position: usize,
+    param: impl Fn(&str) -> Option<&'a ParamSpec>,
+) -> Option<&'a ParamSpec> {
+    if let Some(name) = names.get(position) {
+        return param(name);
+    }
+    names
+        .last()
+        .and_then(|name| param(name))
+        .filter(|last| last.repeated)
 }
 
 /// Whether a value of the shape fits a place of the type.

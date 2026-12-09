@@ -28,6 +28,9 @@ use crate::verdict::{self, Diagnostics};
 pub(crate) const SEPARATOR: &str = " \u{b7} ";
 const ARROW: &str = "\u{2192}";
 const MINUS: char = '\u{2212}';
+/// Side of a state change that has no value: the state did not exist before
+/// or does not exist after.
+const ABSENT: &str = "absent";
 const ELLIPSIS: &str = "\u{2026}";
 const HASH_DIGITS: usize = 8;
 
@@ -263,8 +266,18 @@ pub(crate) fn change_cells(change: &Change) -> ChangeCells {
             change.removed.unwrap_or(0)
         ));
     }
-    if let (Some(before), Some(after)) = (&change.before, &change.after) {
-        detail.push(format!("{before} {ARROW} {after}"));
+    // A state that comes into being (`accounts.create`, `route_add`, a
+    // scheduled `power.restart`) or ends has one side only; the other side is
+    // written as `absent`, so the line still states the change.
+    match (&change.before, &change.after) {
+        (Some(before), Some(after)) => detail.push(format!("{before} {ARROW} {after}")),
+        (None, Some(after)) if change.action == ChangeAction::State => {
+            detail.push(format!("{ABSENT} {ARROW} {after}"));
+        }
+        (Some(before), None) if change.action == ChangeAction::State => {
+            detail.push(format!("{before} {ARROW} {ABSENT}"));
+        }
+        _ => {}
     }
     ChangeCells {
         detail: detail.join(" "),
@@ -370,7 +383,10 @@ fn file_header(out: &mut Vec<String>, row: &Record, path: &str, binary: bool, ba
         Some("deleted") => (format!("a/{old}"), "/dev/null".to_owned()),
         _ => (format!("a/{old}"), format!("b/{new}")),
     };
-    if let (Some(before), Some(after)) = (field_str(row, "old_mode"), field_str(row, "new_mode")) {
+    // As in git, the mode lines appear only when the mode changed.
+    if let (Some(before), Some(after)) = (field_str(row, "old_mode"), field_str(row, "new_mode"))
+        && before != after
+    {
         out.push(format!("old mode {before}"));
         out.push(format!("new mode {after}"));
     }
@@ -739,10 +755,17 @@ pub(crate) fn error_facts_for(error: &Error, detailed: bool) -> Vec<(String, Str
         }
         facts.push(("location".to_owned(), place));
     }
+    // The label `help` already names the call: a topic written as a call
+    // (`help directory.find`) loses its prefix, so the line does not read
+    // `help help directory.find`.
+    let help = error
+        .help
+        .as_ref()
+        .map(|topic| topic.strip_prefix("help ").unwrap_or(topic).to_owned());
     let singles = [
         ("found", &error.found),
         ("problem", &error.problem),
-        ("help", &error.help),
+        ("help", &help),
     ];
     for (label, value) in singles {
         facts.extend(value.iter().map(|value| (label.to_owned(), value.clone())));
@@ -934,6 +957,34 @@ mod tests {
         let cells = change_cells(&deleted);
         assert_eq!(cells.detail, "delete");
         assert_eq!(cells.sizes, "12b");
+    }
+
+    #[test]
+    fn a_state_with_one_side_names_the_other_side_absent() {
+        let mut created = Change::new("clock:time", ChangeAction::State);
+        created.after = Some("2030-01-01T00:00:00Z".to_owned());
+        assert_eq!(
+            change_cells(&created).detail,
+            "state absent \u{2192} 2030-01-01T00:00:00Z"
+        );
+        let mut removed = Change::new("route:default", ChangeAction::State);
+        removed.before = Some("via 192.0.2.1".to_owned());
+        assert_eq!(
+            change_cells(&removed).detail,
+            "state via 192.0.2.1 \u{2192} absent"
+        );
+    }
+
+    #[test]
+    fn a_help_topic_written_as_a_call_is_shown_once() {
+        let error = Error::new(ErrorCode::Unsupported, "no").with_help("help directory.find");
+        let facts = error_facts(&error);
+        assert!(
+            facts
+                .iter()
+                .any(|(label, value)| label == "help" && value == "directory.find"),
+            "{facts:?}"
+        );
     }
 
     #[test]

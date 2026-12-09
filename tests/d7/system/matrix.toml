@@ -1202,7 +1202,7 @@ command = "clock.set"
 level = "native"
 systems = ["linux", "windows", "macos"]
 crate = "nurt-sys"
-test = "setting_the_time_has_no_previous_value"
+test = "setting_the_time_shows_the_reading_of_the_clock_as_the_previous_value"
 
 [[case]]
 command = "clock.ntp"

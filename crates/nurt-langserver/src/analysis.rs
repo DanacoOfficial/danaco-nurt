@@ -512,8 +512,10 @@ impl CatalogView for View<'_> {
 
     fn can_take_argument(&self, command: &str, position: usize, shape: ArgumentShape) -> bool {
         self.commands.get(command).is_some_and(|spec| {
-            spec.positional()
+            let positional = spec.positional();
+            positional
                 .get(position)
+                .or_else(|| positional.last().filter(|last| last.repeated))
                 .is_some_and(|param| accepts(&param.ty, shape))
         })
     }

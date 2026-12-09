@@ -31,9 +31,47 @@ their own version numbers, described in the specification.
 - `E_APPROVAL_REQUIRED` says that the change cannot be undone and carries
   `irreversible: true` for an irreversible effect; the confirmation of `erase`
   says that `undo` cannot bring the targets back.
+- `retry` without `wait` starts the job again in the background and returns its
+  job record once the start is confirmed, as `run background: true` does; a
+  long program no longer holds the call. `wait:` keeps its meaning.
+- `redo` accepts the number of the undone operation as well as the number of
+  the undo that undid it.
+- A preview of `mount` fails with `E_NOT_FOUND` when the device, given as an
+  absolute path, or the mount point does not exist, and with
+  `E_INVALID_VALUE` when the mount point is not a directory (Linux, macOS).
 
 ### Fixed
 
+- `select name, mount` keeps `mount` as the second field: after the comma is
+  removed, a command name in the place of a parameter that collects several
+  arguments (`select FIELDS...`) is no longer read as a new stage.
+- A preview of `package.remove` of a package that is not installed says that
+  nothing matched and runs no program; a preview of `package.*` no longer needs
+  the superuser, which only the change itself requires.
+- A preview of `start`, `enable` and the other service commands counts one
+  target for one service; the planned and the final `effect` records of the
+  same targets are no longer added up.
+- The state line of a change with one side (`accounts.create`, `route_add`,
+  `power.*`) names the other side `absent`; `clock.set` shows the time of the
+  clock before the change.
+- `ws.connect`, `net.tcp`, `net.udp` and `http.serve` no longer add the note
+  `nothing_matched` to the records they received.
+- `accounts.modify` reads and records the whole comment field of an account,
+  commas included, so the preview shows it and `undo` restores it.
+- `E_ARITY` counts the positional parameters that are given by name and names
+  them, instead of saying that the command takes 0 positional arguments.
+- An unknown parameter is no longer corrected to a parameter that cannot take
+  its value (`cell: 3` is not `cell_type: 3`); the error is `E_UNKNOWN_PARAM`.
+- The help line of an error names the topic once (`help directory.find`, not
+  `help help directory.find`).
+- The summary of `network.interfaces` names the field `up`, which the records
+  have, instead of `state`.
+- `git.diff` writes the lines `old mode` and `new mode` only when the mode
+  changed.
+- `code.actions` lists an action that the language server returns for several
+  diagnostics once.
+- A preview of `trash.pin` counts the available entries it would pin or
+  release instead of saying that nothing matched.
 - `sysctl.set`, `groups.*`, `accounts.*`, `mount`, `unmount` and `modules.*`
   write a journal entry, so `undo` and `redo` can name them (Linux). `undo`
   also gives back the files such a change edited or removed: the persistent
