@@ -39,7 +39,7 @@ use serde_json::{Value, json};
 const SPEC_GOLDEN: &str = "spec/golden/ast";
 
 /// Golden program files of the language, one directory per variant.
-const LANGUAGE_GOLDEN: &str = "tests/d1/golden/ast";
+const LANGUAGE_GOLDEN: &str = "tests/language/golden/ast";
 
 /// Smallest number of golden program files expected in each variant.
 const MIN_FILES: usize = 10;

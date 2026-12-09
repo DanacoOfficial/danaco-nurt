@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-doc/tests/u01_keypath.rs
-// Responsibility:   Key path vectors of `tests/d5/data/u01/keypath.toml` and the round trip of the canonical printer.
+// Responsibility:   Key path vectors of `tests/documents/data/u01/keypath.toml` and the round trip of the canonical printer.
 // Dependencies:     KeyPathErrorKind, nurt_contracts, proptest, serde_json, toml_edit
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Key path vectors of `tests/d5/data/u01/keypath.toml` and the round trip
+//! Key path vectors of `tests/documents/data/u01/keypath.toml` and the round trip
 //! of the canonical printer.
 // Helpers outside `#[test]` functions fail the test on invalid fixtures.
 #![allow(clippy::expect_used)]
@@ -40,7 +40,7 @@ fn vectors() -> DocumentMut {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5/data/u01/keypath.toml");
+    .join("../../tests/documents/data/u01/keypath.toml");
     std::fs::read_to_string(&path)
         .expect("vector file is readable")
         .parse()

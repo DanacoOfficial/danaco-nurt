@@ -58,7 +58,7 @@ fn checked_files() -> Vec<PathBuf> {
     files(&crate_root.join("src/normalize"), &mut out);
     files(&crate_root.join("src/lexical"), &mut out);
     files(
-        &repository_root().join("tests/d1/correction/lexical"),
+        &repository_root().join("tests/language/correction/lexical"),
         &mut out,
     );
     let tests = fs::read_dir(crate_root.join("tests"))

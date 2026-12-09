@@ -1152,7 +1152,7 @@ fn used_programs(files: &[ProductionFile], site: &Site) -> Option<Vec<String>> {
 #[test]
 fn static_admin_calls_name_approved_programs() {
     let root = workspace_root();
-    let call = Regex::new(r#"Call\s*::\s*(?:new|owned)\s*\(\s*""#).expect("pattern is valid");
+    let call = Regex::new("Call\\s*::\\s*(?:new|owned)\\s*\\(\\s*\"").expect("pattern is valid");
     let admin = Regex::new(
         r"^crates/nurt-sys/src/admin/(clock\.rs|effects\.rs|tool\.rs|firewall/|network/)",
     )
@@ -1244,7 +1244,7 @@ fn domain_files(root: &Path) -> Vec<PathBuf> {
     for name in domain_commands(root).keys() {
         files.push(docs.join("commands").join(format!("{name}.md")));
     }
-    files.extend(files_under(&root.join("tests").join("d7")));
+    files.extend(files_under(&root.join("tests").join("system")));
     files.retain(|p| p.is_file());
     files
 }
@@ -1991,7 +1991,7 @@ const SCENARIOS: [&str; 15] = [
 const RUN_SCRIPTS: [&str; 3] = ["run-linux.sh", "run-windows.ps1", "run-macos.sh"];
 
 fn matrix_dir(root: &Path) -> PathBuf {
-    root.join("tests").join("d7").join("system")
+    root.join("tests").join("system").join("system")
 }
 
 fn matrix(root: &Path) -> toml::Table {
@@ -2022,7 +2022,7 @@ fn strings(table: &toml::Table, key: &str) -> Vec<String> {
 }
 
 /// Names of the functions defined in the Rust files of each crate of
-/// [`CRATES`], including the test targets below `tests/d7`.
+/// [`CRATES`], including the test targets below `tests/system`.
 fn test_index(root: &Path) -> BTreeMap<&'static str, BTreeSet<String>> {
     let function = Regex::new(r"\bfn\s+([a-z][a-z0-9_]*)\s*[(<]").expect("pattern is valid");
     let names_in = |files: Vec<PathBuf>| {
@@ -2034,7 +2034,7 @@ fn test_index(root: &Path) -> BTreeMap<&'static str, BTreeSet<String>> {
         }
         names
     };
-    let shared = names_in(files_under(&root.join("tests").join("d7")));
+    let shared = names_in(files_under(&root.join("tests").join("system")));
     CRATES
         .iter()
         .map(|krate| {

@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-doc/tests/u07_xml_corpus.rs
-// Responsibility:   Round trip over the XML corpus `tests/d5/corpus/xml/core`.
+// Responsibility:   Round trip over the XML corpus `tests/documents/corpus/xml/core`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Round trip over the XML corpus `tests/d5/corpus/xml/core`.
+//! Round trip over the XML corpus `tests/documents/corpus/xml/core`.
 //!
 //! For every file: the tree keeps the bytes (identity), setting the current
 //! value of every node changes nothing (idempotence), and up to
@@ -20,8 +20,8 @@
 //! `E_UNSUPPORTED_CONSTRUCT`; they are counted by construct name.
 //!
 //! The value model is compared with the output of `yq -p xml -o json`
-//! (yq 4.53.6) stored in `tests/d5/data/u07/yq`; documented differences
-//! are listed in `tests/d5/data/u07/yq-known-differences.txt`.
+//! (yq 4.53.6) stored in `tests/documents/data/u07/yq`; documented differences
+//! are listed in `tests/documents/data/u07/yq-known-differences.txt`.
 
 // Helpers outside `#[test]` functions fail the test on invalid fixtures.
 #![allow(clippy::unwrap_used, clippy::panic)]
@@ -53,7 +53,7 @@ fn data_dir(relative: &str) -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5")
+    .join("../../tests/documents")
     .join(relative)
 }
 

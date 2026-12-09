@@ -11,7 +11,7 @@
 
 //! The format `xml` through the document model: registration, detection,
 //! changes in other encodings and the round-trip harness of the shared
-//! guards on `tests/d5/corpus/xml/core`.
+//! guards on `tests/documents/corpus/xml/core`.
 #![cfg(feature = "testing")]
 // Failing tests report the panic itself, so `unwrap` is the intended way to
 // stop on a broken fixture.
@@ -43,7 +43,7 @@ fn corpus() -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5/corpus/xml/core")
+    .join("../../tests/documents/corpus/xml/core")
 }
 
 fn key(text: &str) -> KeyPath {

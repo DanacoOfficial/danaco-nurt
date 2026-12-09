@@ -55,7 +55,7 @@ fn corpus(format: &str) -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5/corpus")
+    .join("../../tests/documents/corpus")
     .join(format)
 }
 

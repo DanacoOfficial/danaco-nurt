@@ -51,7 +51,7 @@ fn data(path: &str) -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5")
+    .join("../../tests/documents")
     .join(path)
 }
 

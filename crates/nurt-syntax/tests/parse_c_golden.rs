@@ -11,7 +11,7 @@
 
 //! Variant C texts of the reference tasks parse to their golden trees.
 //!
-//! Golden files live in `tests/d1/golden/ast/c`: `<name>.nurt` is the program
+//! Golden files live in `tests/language/golden/ast/c`: `<name>.nurt` is the program
 //! text, `<name>.json` the expected surface tree without spans and `<name>.hash`
 //! its `ast_hash`.
 
@@ -39,7 +39,7 @@ fn golden_directory() -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d1/golden/ast/c")
+    .join("../../tests/language/golden/ast/c")
 }
 
 fn task_names() -> Vec<String> {

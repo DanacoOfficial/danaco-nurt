@@ -47,7 +47,7 @@ use nurt_syntax::print::print;
 use serde_json::Value;
 
 /// Corpus directory, relative to the repository root.
-const CORPORA: &str = "tests/d1/correction";
+const CORPORA: &str = "tests/language/correction";
 
 /// Largest share of `E_AMBIGUOUS` among decided changing programs whose
 /// intent is unambiguous.

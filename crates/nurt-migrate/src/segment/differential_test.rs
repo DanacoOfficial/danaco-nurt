@@ -33,7 +33,7 @@ use super::{Segment, SegmentKind, segment};
 use crate::language::ScriptLanguage;
 
 /// Directory of the migration test data, relative to the crate.
-const DATA_DIRECTORY: &str = "../../tests/d1/corpus/migrate";
+const DATA_DIRECTORY: &str = "../../tests/language/corpus/migrate";
 
 /// Directories of scripts with their language and extension.
 const SUITES: [(&str, &str, ScriptLanguage); 4] = [

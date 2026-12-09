@@ -97,7 +97,7 @@ fn golden_programs() -> Vec<Vec<char>> {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d1/golden/ast/b");
+    .join("../../tests/language/golden/ast/b");
     let mut paths: Vec<_> = fs::read_dir(dir)
         .unwrap()
         .map(|entry| entry.unwrap().path())

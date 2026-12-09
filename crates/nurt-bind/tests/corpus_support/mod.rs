@@ -15,7 +15,7 @@
 //! Runner of the correction corpora through the full pipeline: reading with
 //! lexical correction, binding with correction, the invariants and the
 //! policy. The format of the corpora is described in
-//! `tests/d1/correction/format.md`.
+//! `tests/language/correction/format.md`.
 
 #![allow(
     clippy::indexing_slicing,

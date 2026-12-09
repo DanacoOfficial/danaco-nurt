@@ -13,7 +13,7 @@
 //! with the `csv` crate, and changes of single cells and rows that leave
 //! every other value and byte of the file as it was.
 //!
-//! The corpus is `tests/d5/corpus/csv`: RFC 4180 quoting, fields over
+//! The corpus is `tests/documents/corpus/csv`: RFC 4180 quoting, fields over
 //! several lines, every separator, CRLF, byte order marks, files without a
 //! header and without a final line break.
 
@@ -47,7 +47,7 @@ fn corpus() -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5/corpus/csv")
+    .join("../../tests/documents/corpus/csv")
 }
 
 fn files() -> Vec<PathBuf> {

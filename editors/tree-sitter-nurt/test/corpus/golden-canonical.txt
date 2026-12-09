@@ -1,5 +1,5 @@
 =============================================================
-tests/d1/golden/ast/a/task-01-largest-go-files.canonical.nurt
+tests/language/golden/ast/a/task-01-largest-go-files.canonical.nurt
 =============================================================
 
 find "/srv/app" glob: "**/*.go"
@@ -46,7 +46,7 @@ find "/srv/app" glob: "**/*.go"
       (integer))))
 
 ==============================================================================
-tests/d1/golden/ast/a/task-02-replace-identifier-expected-count.canonical.nurt
+tests/language/golden/ast/a/task-02-replace-identifier-expected-count.canonical.nurt
 ==============================================================================
 
 search /oldName\(/ "/srv/app/src" glob: "**/*.go"
@@ -80,7 +80,7 @@ search /oldName\(/ "/srv/app/src" glob: "**/*.go"
       (string))))
 
 ===================================================================
-tests/d1/golden/ast/a/task-03-remove-temporary-files.canonical.nurt
+tests/language/golden/ast/a/task-03-remove-temporary-files.canonical.nurt
 ===================================================================
 
 find "/srv/app/build" glob: "**/*.tmp"
@@ -103,7 +103,7 @@ find "/srv/app/build" glob: "**/*.tmp"
         (identifier)))))
 
 =========================================================
-tests/d1/golden/ast/a/task-04-set-json-key.canonical.nurt
+tests/language/golden/ast/a/task-04-set-json-key.canonical.nurt
 =========================================================
 
 set "/srv/app/package.json" key: "scripts.test" value: "vitest"
@@ -124,7 +124,7 @@ set "/srv/app/package.json" key: "scripts.test" value: "vitest"
         (string)))))
 
 ============================================================
-tests/d1/golden/ast/a/task-05-rename-function.canonical.nurt
+tests/language/golden/ast/a/task-05-rename-function.canonical.nurt
 ============================================================
 
 code.symbols "oldName" path: ["/srv/app/src"] kind: function
@@ -154,7 +154,7 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function
       (string))))
 
 ===============================================================
-tests/d1/golden/ast/a/task-06-named-result-count.canonical.nurt
+tests/language/golden/ast/a/task-06-named-result-count.canonical.nurt
 ===============================================================
 
 let recent = find "/srv/app/src" glob: "**/*.ts"
@@ -191,7 +191,7 @@ let recent = find "/srv/app/src" glob: "**/*.ts"
         (identifier)))))
 
 ============================================================
-tests/d1/golden/ast/a/task-07-tests-exit-code.canonical.nurt
+tests/language/golden/ast/a/task-07-tests-exit-code.canonical.nurt
 ============================================================
 
 run ["go", "test", "./..."] cwd: "/srv/app"
@@ -220,7 +220,7 @@ run ["go", "test", "./..."] cwd: "/srv/app"
         (integer)))))
 
 ===========================================================
-tests/d1/golden/ast/a/task-08-append-to-file.canonical.nurt
+tests/language/golden/ast/a/task-08-append-to-file.canonical.nurt
 ===========================================================
 
 write "/srv/app/.gitignore" "node_modules/\n" mode: append
@@ -239,7 +239,7 @@ write "/srv/app/.gitignore" "node_modules/\n" mode: append
         (identifier)))))
 
 ===================================================================
-tests/d1/golden/ast/a/task-09-insert-line-after-line.canonical.nurt
+tests/language/golden/ast/a/task-09-insert-line-after-line.canonical.nurt
 ===================================================================
 
 lines "/srv/app/main.go"
@@ -271,7 +271,7 @@ lines "/srv/app/main.go"
         (identifier)))))
 
 ==========================================================
-tests/d1/golden/ast/a/task-10-move-old-logs.canonical.nurt
+tests/language/golden/ast/a/task-10-move-old-logs.canonical.nurt
 ==========================================================
 
 find "/var/log/app" glob: "*.log" depth: 1
@@ -310,7 +310,7 @@ find "/var/log/app" glob: "*.log" depth: 1
         (string)))))
 
 ============================================================
-tests/d1/golden/ast/a/task-11-extract-archive.canonical.nurt
+tests/language/golden/ast/a/task-11-extract-archive.canonical.nurt
 ============================================================
 
 archive.extract "/srv/dl/data.tar.gz" into: "/srv/data"
@@ -329,7 +329,7 @@ archive.extract "/srv/dl/data.tar.gz" into: "/srv/data"
         (string)))))
 
 ====================================================================
-tests/d1/golden/ast/a/task-12-replace-verify-rollback.canonical.nurt
+tests/language/golden/ast/a/task-12-replace-verify-rollback.canonical.nurt
 ====================================================================
 
 search /oldName\(/ "/srv/app/src" glob: "**/*.go"
@@ -379,7 +379,7 @@ search /oldName\(/ "/srv/app/src" glob: "**/*.go"
               (integer))))))))
 
 ================================================================
-tests/d1/golden/ast/a/task-13-transactional-edits.canonical.nurt
+tests/language/golden/ast/a/task-13-transactional-edits.canonical.nurt
 ================================================================
 
 edit "/srv/app/main.go" changes: [
@@ -427,7 +427,7 @@ edit "/srv/app/main.go" changes: [
                 (integer)))))))))
 
 ===========================================================
-tests/d1/golden/ast/a/task-14-background-job.canonical.nurt
+tests/language/golden/ast/a/task-14-background-job.canonical.nurt
 ===========================================================
 
 run ["npm", "run", "build"] cwd: "/srv/app" background: true

@@ -33,7 +33,7 @@ fn suite() -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5/third_party/toml/toml-test")
+    .join("../../tests/documents/third_party/toml/toml-test")
 }
 
 /// Invalid cases of TOML 1.0 that TOML 1.1 accepts: times without seconds,

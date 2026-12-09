@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-bind/tests/corpus_all.rs
-// Responsibility:   Every correction corpus of `tests/d1/correction` run through the full pipeline, with the measures of each corpus directory.
+// Responsibility:   Every correction corpus of `tests/language/correction` run through the full pipeline, with the measures of each corpus directory.
 // Dependencies:     corpus_support
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
@@ -12,7 +12,7 @@
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-//! Every correction corpus of `tests/d1/correction` run through the full
+//! Every correction corpus of `tests/language/correction` run through the full
 //! pipeline, with the measures of each corpus directory. Run with
 //! `cargo test -p nurt-bind --test corpus_all -- --ignored`.
 
@@ -23,7 +23,7 @@ use std::fs;
 use corpus_support::{read_cases, run, workspace};
 
 /// Directory of the correction corpora, relative to the workspace.
-const CORPORA: &str = "tests/d1/correction";
+const CORPORA: &str = "tests/language/correction";
 
 /// Largest share of `E_AMBIGUOUS` among unambiguous programs that change
 /// the world.

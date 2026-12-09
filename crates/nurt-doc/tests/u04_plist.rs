@@ -14,7 +14,7 @@
 //! from the XML samples, and changes of single values that leave every
 //! other value and byte of the file as it was.
 //!
-//! The corpus is `tests/d5/corpus/plist`: XML in tabs, two and four spaces,
+//! The corpus is `tests/documents/corpus/plist`: XML in tabs, two and four spaces,
 //! CRLF, comments, CDATA, character references and a byte order mark, and
 //! ASCII property lists with comments, strings files, typed GNUstep values,
 //! hexadecimal data and escapes. Binary property lists are written by the
@@ -54,7 +54,7 @@ fn corpus() -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5/corpus/plist")
+    .join("../../tests/documents/corpus/plist")
 }
 
 fn files() -> Vec<PathBuf> {

@@ -287,7 +287,7 @@ const ACCEPTED: &str = "-";
 
 #[test]
 fn invalid_golden_trees_give_their_codes() {
-    let directory = workspace().join("tests/d1/golden/invalid");
+    let directory = workspace().join("tests/language/golden/invalid");
     let index = read(&directory.join("expected.tsv"));
     let mut checked = 0;
     for row in index.lines().skip(1) {

@@ -48,7 +48,7 @@ pub(crate) fn suite_dir() -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5/third_party/yaml/yaml-test-suite")
+    .join("../../tests/documents/third_party/yaml/yaml-test-suite")
 }
 
 /// Every case of the suite, sorted by identifier.

@@ -12,7 +12,7 @@
 //! Golden programs of the call notation (variant B).
 //!
 //! Every task, example and extra program of `spec/golden/ast` has a variant B
-//! text of the same name in `tests/d1/golden/ast/b`. Both notations describe
+//! text of the same name in `tests/language/golden/ast/b`. Both notations describe
 //! the same program, so the variant B text parses into the surface tree of
 //! the word notation, compared without spans and metadata, and has its
 //! recorded `ast_hash`. The task programs and some examples are written by
@@ -49,7 +49,7 @@ fn repository_root() -> PathBuf {
 }
 
 fn variant_b_dir() -> PathBuf {
-    repository_root().join("tests/d1/golden/ast/b")
+    repository_root().join("tests/language/golden/ast/b")
 }
 
 fn word_notation_dir() -> PathBuf {
@@ -57,7 +57,7 @@ fn word_notation_dir() -> PathBuf {
 }
 
 fn canonical_word_notation_dir() -> PathBuf {
-    repository_root().join("tests/d1/golden/ast/a")
+    repository_root().join("tests/language/golden/ast/a")
 }
 
 fn blessing() -> bool {

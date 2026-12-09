@@ -179,7 +179,7 @@ fn reference_texts() -> Vec<String> {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d1/golden/ast/c");
+    .join("../../tests/language/golden/ast/c");
     let mut paths: Vec<_> = fs::read_dir(&directory)
         .expect("variant C golden directory exists")
         .map(|entry| entry.expect("directory entry").path())

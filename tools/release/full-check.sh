@@ -10,6 +10,8 @@
 # Version:          0.1.9, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
+set -euo pipefail
+
 #
 # Full check of a release branch.
 #
@@ -87,7 +89,6 @@
 
 # The step functions are called by name from the loop at the end of the script.
 # shellcheck disable=SC2329
-set -uo pipefail
 
 STEPS=(
   head fmt patterns clippy build test doctest differential doc docgen-repository
@@ -164,7 +165,7 @@ if [ -z "$out" ]; then
   short="$(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo unknown)"
   out="${TMPDIR:-/tmp}/nurt-full-check-$short-$(date -u +%Y%m%dT%H%M%SZ)"
 fi
-substitution_1=$(ls -A "$out")
+substitution_1=$(ls -A "$out" 2>/dev/null || true)
 if [ -e "$out" ] && [ -n "${substitution_1}" ]; then
   printf '[full-check] error: output directory is not empty: %s\n' "$out" >&2
   exit 2
@@ -308,14 +309,14 @@ step_commits() {
 
 step_shell_scripts() {
   need shellcheck
-  # The scripts under tests/d1/corpus/migrate and tests/d5/corpus/code are inputs of the
+  # The scripts under tests/language/corpus/migrate and tests/documents/corpus/code are inputs of the
   # migration and symbol tests and contain faulty shell code on purpose.
   # The scripts under tests/corpus/scripts are frozen copies of public
   # scripts and of the scripts of this repository, kept unchanged. The scripts
   # under crates/nurt-shcompat/tests/corpus are the conformance cases of the
   # shell compatibility tests and contain faulty shell code on purpose. The
   # set is the set of the job Shell scripts of ci.yml.
-  git ls-files -z '*.sh' ':!tests/d1/corpus/migrate' ':!tests/d5/corpus/code' ':!tests/corpus/scripts' ':!crates/nurt-shcompat/tests/corpus' \
+  git ls-files -z '*.sh' ':!tests/language/corpus/migrate' ':!tests/documents/corpus/code' ':!tests/corpus/scripts' ':!crates/nurt-shcompat/tests/corpus' \
     | xargs -0 --no-run-if-empty shellcheck --shell=bash
 }
 
@@ -502,12 +503,12 @@ for name in "${STEPS[@]}"; do
   skip_file="$out/$name.skip"
   started="$(date +%s)"
   printf '[full-check] %s\n' "$name"
+  code=0
   (
     cd "$root" || exit 1
     set -e
     "$function_name"
-  ) >"$log" 2>&1
-  code=$?
+  ) >"$log" 2>&1 || code=$?
   seconds=$(($(date +%s) - started))
   case "$code" in
     0) printf 'PASS\t%s\t%ss\t\n' "$name" "$seconds" >>"$summary" ;;

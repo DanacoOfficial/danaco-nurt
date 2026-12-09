@@ -1,5 +1,5 @@
 ======================================================
-tests/d1/golden/ast/b/example-01-largest-go-files.nurt
+tests/language/golden/ast/b/example-01-largest-go-files.nurt
 ======================================================
 
 find("/srv/app", glob: "**/*.go") |> filter(size > 1mb and modified > ago(24h)) |> sort(size, order: desc) |> first(20)
@@ -43,7 +43,7 @@ find("/srv/app", glob: "**/*.go") |> filter(size > 1mb and modified > ago(24h)) 
       (integer))))
 
 =========================================================
-tests/d1/golden/ast/b/example-08-sort-into-same-file.nurt
+tests/language/golden/ast/b/example-08-sort-into-same-file.nurt
 =========================================================
 
 lines("/srv/data/data.txt") |> sort(text) |> write("/srv/data/data.txt", mode: overwrite)
@@ -71,7 +71,7 @@ lines("/srv/data/data.txt") |> sort(text) |> write("/srv/data/data.txt", mode: o
         (identifier)))))
 
 =======================================================
-tests/d1/golden/ast/b/example-11-preserve-encoding.nurt
+tests/language/golden/ast/b/example-11-preserve-encoding.nurt
 =======================================================
 
 replace("Zürich", "Genève", in: ["/srv/legacy/file.txt"])
@@ -91,7 +91,7 @@ replace("Zürich", "Genève", in: ["/srv/legacy/file.txt"])
           (string))))))
 
 ===========================================================
-tests/d1/golden/ast/b/example-22-remove-matching-lines.nurt
+tests/language/golden/ast/b/example-22-remove-matching-lines.nurt
 ===========================================================
 
 lines("/srv/app/config.ini") |> filter(text ~ /^\s*debug\s*=/) |> remove()
@@ -118,7 +118,7 @@ lines("/srv/app/config.ini") |> filter(text ~ /^\s*debug\s*=/) |> remove()
         (identifier)))))
 
 =========================================================
-tests/d1/golden/ast/b/example-23-transactional-edits.nurt
+tests/language/golden/ast/b/example-23-transactional-edits.nurt
 =========================================================
 
 edit("/srv/app/main.go", changes: [{replace: "oldName(", with: "newName(", occurrence: 1}, {insert: "// updated", line: 3, position: before}, {delete_lines: 10..12}], expect: 3)
@@ -165,7 +165,7 @@ edit("/srv/app/main.go", changes: [{replace: "oldName(", with: "newName(", occur
         (integer)))))
 
 ==============================================================
-tests/d1/golden/ast/b/example-24-read-range-and-unchanged.nurt
+tests/language/golden/ast/b/example-24-read-range-and-unchanged.nurt
 ==============================================================
 
 read("/srv/app/main.go", around: /func main/, context: 3, line_numbers: true)
@@ -199,7 +199,7 @@ read("/srv/app/main.go", unchanged_since: "1a2b3c4d")
         (string)))))
 
 ====================================================
-tests/d1/golden/ast/b/example-25-multiline-file.nurt
+tests/language/golden/ast/b/example-25-multiline-file.nurt
 ====================================================
 
 write("/srv/app/Dockerfile", r#"FROM alpine:3.20
@@ -221,7 +221,7 @@ CMD ["sh"]
         (identifier)))))
 
 =============================================================
-tests/d1/golden/ast/b/example-26-replace-verify-rollback.nurt
+tests/language/golden/ast/b/example-26-replace-verify-rollback.nurt
 =============================================================
 
 search(/oldName\(/, "/srv/app/src", glob: "**/*.go") |> replace("newName(") |> verify(run(["go", "build", "./..."], cwd: "/srv/app") |> assert(exit_code: 0))
@@ -269,7 +269,7 @@ search(/oldName\(/, "/srv/app/src", glob: "**/*.go") |> replace("newName(") |> v
               (integer))))))))
 
 ==============================================
-tests/d1/golden/ast/b/example-44-schedule.nurt
+tests/language/golden/ast/b/example-44-schedule.nurt
 ==============================================
 
 schedule.create("backup", cron: "0 3 * * *", action: (run(["backup"], cwd: "/srv")))
@@ -300,7 +300,7 @@ schedule.create("backup", cron: "0 3 * * *", action: (run(["backup"], cwd: "/srv
                 (string)))))))))
 
 =====================================================
-tests/d1/golden/ast/b/example-47-object-pipeline.nurt
+tests/language/golden/ast/b/example-47-object-pipeline.nurt
 =====================================================
 
 processes() |> filter(memory > 500mb) |> sort(memory, order: desc) |> select(pid, name, memory)

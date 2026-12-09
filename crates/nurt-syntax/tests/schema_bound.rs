@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-syntax/tests/schema_bound.rs
-// Responsibility:   Bound golden trees of `tests/d1/golden/bound/<variant>/` against the published schema `nurt-bound/1` and the invariants of `validate_bound`.
+// Responsibility:   Bound golden trees of `tests/language/golden/bound/<variant>/` against the published schema `nurt-bound/1` and the invariants of `validate_bound`.
 // Dependencies:     hash_support, serde_json
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Bound golden trees of `tests/d1/golden/bound/<variant>/` against the
+//! Bound golden trees of `tests/language/golden/bound/<variant>/` against the
 //! published schema `nurt-bound/1` and the invariants of `validate_bound`.
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

@@ -40,7 +40,7 @@ fn data() -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5")
+    .join("../../tests/documents")
 }
 
 /// Harness operations for formats whose values are text.
@@ -248,7 +248,7 @@ fn the_registry_detects_every_format_by_name() {
 }
 
 /// Refusals with `E_UNSUPPORTED_CONSTRUCT` by construct name, per corpus
-/// set, as recorded in `tests/d5/data/u03/roundtrip-stats.json`.
+/// set, as recorded in `tests/documents/data/u03/roundtrip-stats.json`.
 fn unsupported_counts() -> serde_json::Value {
     let mut sets: Vec<(String, Summary)> = vec![
         (

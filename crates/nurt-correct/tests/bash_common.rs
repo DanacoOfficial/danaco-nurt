@@ -34,7 +34,7 @@ fn common_commands_translate_in_script_mode() {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d1/corpus/migrate/common-500/bash.txt");
+    .join("../../tests/language/corpus/migrate/common-500/bash.txt");
     let text = std::fs::read_to_string(path).expect("the list of common commands");
     let mut translated = 0;
     let mut failed = Vec::new();

@@ -27,7 +27,7 @@ paths = [
   '''^crates/nurt-net/src/serve/websocket\.rs$''',
   '''^crates/nurt-files/tests/parity/fixtures\.toml$''',
   '''^tests/corpus/agent-commands/.*\.jsonl$''',
-  '''^tests/d5/data/.*\.json$''',
+  '''^tests/documents/data/.*\.json$''',
   '''^website/config/seo\.ts$''',
 ]
 
