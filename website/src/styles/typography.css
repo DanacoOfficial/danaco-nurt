@@ -212,6 +212,13 @@ h4 {
   overflow-wrap: anywhere;
 }
 
+/* From the width of a tablet a short identifier in a cell is not cut: a break inside a word happens only when the word is wider than the column. */
+@media (min-width: 48rem) {
+  .prose td > code {
+    overflow-wrap: break-word;
+  }
+}
+
 /* Wherever a table stands as a table, the script of the tables marks it by how much room it has. With the most room a piece of code stays on one line and no word is cut; with less room code wraps between its words; with still less only code may break inside a name; a table without a mark breaks anywhere, so it never exceeds the text. */
 @media (min-width: 46.0625rem) {
   .prose .table--whole-code th,

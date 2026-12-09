@@ -26,7 +26,7 @@ Wersja 0.1.9 zmieniła:
 - `E_APPROVAL_REQUIRED` zawiera `irreversible: true` dla skutku nieodwracalnego;
 - `retry` bez `wait` uruchamia zadanie ponownie w tle, a `redo` przyjmuje numer cofniętej operacji;
 - `sysctl.set`, `groups.*`, `accounts.*`, `mount`, `unmount` i `modules.*` zapisują wpis w dzienniku, więc `undo` i `redo` mogą je wskazać (Linux);
-- `undo` i `redo` zachowują czas modyfikacji pliku zapisanego w miejscu, dziury pliku rzadkiego oraz usunięte potoki, gniazda i pliki urządzeń; cofnięcie kopii drzewa 3000 plików nie odczytuje już tablicy montowań dla każdego pliku z osobna;
+- `undo` i `redo` zachowują więcej metadanych plików, a cofnięcie kopii drzewa 3000 plików trwa kilka sekund;
 - interpreter `sh` i `bash` (`nurt-shcompat`) odpowiada bashowi 5 i dash w przypadkach korpusu zgodności.
 
 Zmiany wersji 0.1.8 wchodzą do wydania 0.1.9. Wersja 0.1.8 przyniosła:

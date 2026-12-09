@@ -26,7 +26,7 @@ Version 0.1.9 changed:
 - `E_APPROVAL_REQUIRED` carries `irreversible: true` for an irreversible effect;
 - `retry` without `wait` starts the job again in the background, and `redo` accepts the number of the undone operation;
 - `sysctl.set`, `groups.*`, `accounts.*`, `mount`, `unmount` and `modules.*` write a journal entry, so `undo` and `redo` can name them (Linux);
-- `undo` and `redo` keep the modification time of a file written in place, the holes of a sparse file and removed pipes, sockets and device nodes; the undo of the copy of a tree of 3000 files no longer reads the mount table once per file;
+- `undo` and `redo` keep more file metadata, and the undo of the copy of a tree of 3000 files takes seconds;
 - the interpreter of `sh` and `bash` (`nurt-shcompat`) follows bash 5 and dash in the cases of a conformance corpus.
 
 The changes of version 0.1.8 are released with 0.1.9. Version 0.1.8 brought:
