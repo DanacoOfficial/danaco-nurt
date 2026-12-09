@@ -283,7 +283,7 @@ work-marker tests/language/correction/*
 work-marker crates/nurt-correct/src/bash/detect.rs
 
 # Test input: Rust source text that contains the attribute as data.
-allow-attribute crates/nurt-sys/tests/d7_static.rs
+allow-attribute crates/nurt-sys/tests/static_checks.rs
 
 # Test input: a line of Rust source text with an inner lint attribute, checked
 # as data by the comment recogniser of the hover command.

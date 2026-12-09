@@ -1,7 +1,7 @@
 # Property list corpus
 
-Property lists used by `crates/nurt-doc/tests/u04_plist.rs` and
-`crates/nurt-doc/tests/u04_corpus.rs`. Every file is written byte for byte.
+Property lists used by `crates/nurt-doc/tests/plist.rs` and
+`crates/nurt-doc/tests/corpus.rs`. Every file is written byte for byte.
 
 | Files | Construct |
 |---|---|
