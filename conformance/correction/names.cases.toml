@@ -116,9 +116,9 @@ summary = "A changing command name at distance 1 is corrected when the whole pro
 method = "correct"
 program = 'attirbutes "/home/user/app/run.sh" mode: "0755"'
 
-[case.expect]
-ran = 'attributes "/home/user/app/run.sh" mode: "0755"'
-corrections = [{ rule = "L01", class = "F", from = "attirbutes", to = "attributes" }]
+[case.expect.report.error]
+code = "E_AMBIGUOUS"
+candidates = [{ program = "attributes \"/home/user/app/run.sh\" mode: \"0755\"" }]
 
 [[case]]
 id = "correction/names/l01-program-search-two-edits"
@@ -142,9 +142,9 @@ summary = "A stage name after a pipe is corrected like a command at the start."
 method = "correct"
 program = 'jobs "j1" |> sotp'
 
-[case.expect]
-ran = 'jobs "j1" |> stop'
-corrections = [{ rule = "L01", class = "F", from = "sotp", to = "stop" }]
+[case.expect.report.error]
+code = "E_AMBIGUOUS"
+candidates = [{ program = "jobs \"j1\"\n|> stop" }]
 
 [[case]]
 id = "correction/names/l01-move-transposed"
@@ -155,9 +155,9 @@ summary = "The name mvoe is one transposition from move and three edits from rem
 method = "correct"
 program = 'mvoe "/home/user/a.txt" to: "/home/user/b.txt"'
 
-[case.expect]
-ran = 'move "/home/user/a.txt" to: "/home/user/b.txt"'
-corrections = [{ rule = "L01", class = "F", from = "mvoe", to = "move" }]
+[case.expect.report.error]
+code = "E_AMBIGUOUS"
+candidates = [{ program = "move \"/home/user/a.txt\" to: \"/home/user/b.txt\"" }]
 
 [[case]]
 id = "correction/names/l01-hosts-extra-letter"
@@ -694,7 +694,7 @@ method = "correct"
 program = 'gci "/home/user/app"'
 
 [case.expect]
-ran = 'list "/home/user/app"'
+ran = "list \"/home/user/app\" hidden: false"
 
 [[case]]
 id = "correction/names/l06-kind-parameter"

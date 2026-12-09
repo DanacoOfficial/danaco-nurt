@@ -529,4 +529,3 @@ method = "correct"
 program = 'list "/home/user/Find"'
 
 absent = ["/ran", "/report", "/corrections/*"]
-

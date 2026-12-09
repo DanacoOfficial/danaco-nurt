@@ -1222,7 +1222,7 @@
           }
         ]
       },
-      "program": "read \"a.log.gz\" decompress: none",
+      "program": "read \"a.log.gz\" decompress: none view: hex",
       "expect": {
         "report": {
           "status": "ok"

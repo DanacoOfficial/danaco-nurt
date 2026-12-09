@@ -888,12 +888,12 @@ id = "correction/bash/b27-kebab-flag"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "A find predicate without a counterpart runs the program as written (B61)."
+summary = "A long flag in kebab case names the parameter in snake case."
 method = "correct"
 program = 'find "/home/user/app" --case-sensitive=false'
 
 [case.expect]
-ran = "run [\"find\", \"/home/user/app\", \"--case-sensitive=false\"]"
+ran = 'find "/home/user/app" case_sensitive: false'
 
 [[case]]
 id = "correction/bash/b27-flag-without-counterpart"

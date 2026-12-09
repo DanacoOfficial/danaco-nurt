@@ -202,9 +202,14 @@ impl EffectStage for Attributes {
             .iter()
             .map(|target| target.flags.clone())
             .collect();
+        // The entries below a directory are changed before the directory: a
+        // mode that takes away the search right of a directory (`0600`) would
+        // otherwise make the entries below it unreachable. The changes are
+        // reported in the order of the plan.
         let ops: Vec<FileOp> = state
             .targets
             .into_iter()
+            .rev()
             .map(|target| FileOp::set_meta(target.path, target.change).expecting(target.expect))
             .collect();
         let mut changes = if ops.is_empty() {
@@ -212,6 +217,7 @@ impl EffectStage for Attributes {
         } else {
             apply_changes(tx, ops)?
         };
+        changes.reverse();
         for (change, flags) in changes.iter_mut().zip(flags) {
             change.flags = flags_field(&flags);
         }

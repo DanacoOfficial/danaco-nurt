@@ -30,6 +30,13 @@ Standard output carries protocol messages only. Diagnostics of the process
 go to standard error or, after `initialize` with events enabled, to `log`
 events.
 
+When the configuration is not valid (a value of the wrong type or out of
+range, or a file that does not parse), the server still
+starts and answers `initialize`. Every later call except `schema` then
+returns a report with the status `failed` and the error `E_CONFIG`, whose
+details name the key, the level and the file of the invalid value; the
+client corrects the file and starts the server again.
+
 ## Framing
 
 | Framing | Form of one message |
@@ -98,7 +105,8 @@ is not processed. The server never waits for the end of the input.
 `variant` defaults to the variant of the configuration; `subject` and
 `topic` default to `core`. `schema` accepts `ast`, `bound`, `report`, `request`,
 `response`, `config`, `catalog`, `catalog-result`, `value`, `tool`,
-`fs-snapshot`, `check`, `rpc` and `event`. `what` selects
+`fs-snapshot`, `check`, `rpc` and `event`; another name is the JSON-RPC
+error `-32602` with the known names in `data.accepted`. `what` selects
 `{"group": name}` (the commands of a group) or `{"command": name}` (the
 specification of a command); `null` or absent returns the groups. `query`
 is the query of `history` as an object or as the text of an object; an

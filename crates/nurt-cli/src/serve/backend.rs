@@ -318,6 +318,43 @@ impl Backend for EngineBackend {
     }
 }
 
+/// Backend of a server whose engine could not open because the configuration
+/// is not valid.
+///
+/// The connection stays open, so that a client receives the language error
+/// `E_CONFIG` with the key and the file of the invalid value in the result of
+/// every call, instead of a closed stream. `schema` is answered, since it
+/// does not depend on the configuration.
+pub(crate) struct InvalidConfigBackend {
+    error: Error,
+}
+
+impl InvalidConfigBackend {
+    /// Backend that answers every call with `error`.
+    pub(crate) fn new(error: Error) -> Self {
+        Self { error }
+    }
+}
+
+impl Backend for InvalidConfigBackend {
+    fn summary(&self) -> Summary {
+        Summary {
+            version: env!("CARGO_PKG_VERSION").to_owned(),
+            abi: None,
+            features: Vec::new(),
+            groups: Vec::new(),
+        }
+    }
+
+    fn call(&self, call: Call, _context: &CallContext<'_>) -> Result<Value, RpcError> {
+        match call {
+            Call::Schema(params) => call::schema(&params.name),
+            Call::Rejected { method, error } => call::failure(method, *error),
+            other => call::failure(other.method(), self.error.clone()),
+        }
+    }
+}
+
 /// `request` with the session of the connection when it names none.
 fn with_session(mut request: Request, session: Option<&str>) -> Request {
     if request.options.session.is_none() {

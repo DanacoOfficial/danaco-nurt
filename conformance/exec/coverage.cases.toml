@@ -16,12 +16,12 @@ format = "nurt-conformance-cases/1"
 [[case]]
 id = "exec/core/erase/preview"
 kind = "exec"
-summary = "A preview of erase plans the permanent removal of a file and removes nothing."
+summary = "A preview of erase without confirm removes nothing and fails with E_CONFIRM, which carries the token of the permanent removal."
 fs_before = { entries = [{ path = "a.txt", type = "file", content_utf8 = "x\n" }] }
 program = 'erase "a.txt"'
 options = { preview = true }
 fs_after = "unchanged"
-expect = { report = { status = "planned", kind = "erase" } }
+expect = { report = { status = "failed", kind = "erase", error = { code = "E_CONFIRM", problem = "confirmation_required" } } }
 
 [[case]]
 id = "exec/core/erase/nothing-matched"
@@ -56,9 +56,9 @@ expect = { report = { status = "ok", kind = "recipe" } }
 [[case]]
 id = "exec/core/recipe/create-preview"
 kind = "exec"
-summary = "A preview of recipe create plans the saved program and saves nothing."
+summary = "A preview of recipe save plans the saved program and saves nothing."
 fs_before = { entries = [] }
-program = 'recipe create "nurt-conformance-recipe" program: "list \"/\""'
+program = 'recipe save "nurt-conformance-recipe" program: "list \"/\""'
 options = { preview = true }
 expect = { report = { status = "planned", kind = "recipe" } }
 
@@ -92,11 +92,18 @@ expect = { report = { status = "ok", kind = "session" } }
 [[case]]
 id = "exec/core/session/set-base-preview"
 kind = "exec"
-summary = "A preview of session base plans the change of the base directory of the session."
+summary = "A preview of session base shows the base the call would set and keeps the stored settings; session is a command that reads (catalog effect read)."
 fs_before = { entries = [] }
+
+[[case.step]]
 program = 'session base: "${base}"'
-options = { session = "nurt-conformance-session", preview = true }
-expect = { report = { status = "planned", kind = "session" } }
+options = { session = "nurt-conformance-session-preview", preview = true }
+expect = { report = { status = "ok", kind = "session", records = { rows = [{ fields = { base = { v = "${base}" } } }] } } }
+
+[[case.step]]
+program = 'session'
+options = { session = "nurt-conformance-session-preview" }
+expect = { report = { status = "ok", kind = "session", records = { rows = [{ fields = { base = { t = "null" } } }] } } }
 
 # session.changes, session.mark, session.summary
 
@@ -184,19 +191,19 @@ expect = { report = { status = "ok", kind = "signals" } }
 [[case]]
 id = "exec/system/stdin/empty"
 kind = "exec"
-summary = "stdin of a process without input returns no records."
+summary = "stdin of a server whose standard input carries the protocol is not available."
 fs_before = { entries = [] }
 program = 'stdin'
-expect = { report = { status = "ok", kind = "stdin", records = { matched = 0 } } }
+expect = { report = { status = "failed", kind = "stdin", error = { code = "E_UNSUPPORTED" } } }
 
 [[case]]
 id = "exec/system/exec/preview"
 kind = "exec"
-summary = "A preview of exec plans the replacement of the console process and starts nothing."
+summary = "exec in a server, whose process answers other requests, is refused and starts nothing."
 fs_before = { entries = [] }
 program = 'exec ["make", "test"] cwd: "${base}"'
 options = { preview = true }
-expect = { report = { status = "planned", kind = "exec" } }
+expect = { report = { status = "failed", kind = "exec", error = { code = "E_UNSUPPORTED", problem = "process_not_replaceable" } } }
 
 [[case]]
 id = "exec/system/environment.set/preview"
@@ -219,11 +226,11 @@ expect = { report = { status = "planned", kind = "environment.unset" } }
 [[case]]
 id = "exec/system/disown/no-jobs"
 kind = "exec"
-summary = "disown without jobs changes nothing."
+summary = "disown of an unknown job fails with E_UNKNOWN_JOB and changes nothing."
 fs_before = { entries = [] }
 program = 'jobs "nurt-conformance-absent" |> disown'
 options = { preview = true }
-expect = { report = { status = "planned" } }
+expect = { report = { status = "failed", error = { code = "E_UNKNOWN_JOB" } } }
 
 [[case]]
 id = "exec/system/renice/without-input"

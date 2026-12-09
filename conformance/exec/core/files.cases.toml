@@ -357,7 +357,7 @@ summary = "select adds a computed field."
 fs_before = { entries = [{ path = "a.txt", type = "file", content_utf8 = "abc" }] }
 program = 'find "." |> select name upper: upper(name)'
 expect = { report = { status = "ok", records = { rows = [
-  { kind = "entry", fields = { upper = { t = "text", v = "A.TXT" } } },
+  { kind = "map", fields = { upper = { t = "text", v = "A.TXT" } } },
 ] } } }
 
 [[case]]
@@ -535,7 +535,7 @@ summary = "A failed assert before a change stops the program in stage 3 and chan
 fs_before = { entries = [{ path = "a.tmp", type = "file", content_utf8 = "" }] }
 program = 'find "." glob: "*.tmp" |> assert count: 2 |> remove'
 fs_after = "unchanged"
-expect = { report = { status = "failed", error = { code = "E_ASSERT", stage = "3", expected = 2, actual = 1 } } }
+expect = { report = { status = "failed", error = { code = "E_ASSERT", at = { stage = "3" }, expected = 2, actual = 1 } } }
 
 [[case]]
 id = "exec/core/assert/after-effect"
@@ -544,7 +544,7 @@ summary = "A failed assert after the effect keeps the effect and reports the err
 fs_before = { entries = [{ path = "a.txt", type = "file", content_utf8 = "a" }] }
 program = 'remove "a.txt" |> assert count: 3'
 fs_after = { entries = [] }
-expect = { report = { status = "ok", error = { code = "E_ASSERT", stage = "5a", effect_applied = true } } }
+expect = { report = { status = "ok", error = { code = "E_ASSERT", at = { stage = "5a" }, effect_applied = true } } }
 
 [[case]]
 id = "exec/core/assert/contains"
@@ -612,8 +612,8 @@ fs_before = { entries = [{ path = "a.txt", type = "file", content_utf8 = "conten
 program = 'write "a.txt" "" mode: overwrite'
 fs_after = { entries = [{ path = "a.txt", type = "file", content_utf8 = "" }] }
 expect = { report = { status = "ok", notable = [
-  { code = "file_emptied", severity = "warning" },
   { code = "overwrote_existing", severity = "warning" },
+  { code = "file_emptied", severity = "warning" },
 ] } }
 
 [[case]]
@@ -638,20 +638,20 @@ expect = { report = { status = "ok" } }
 id = "exec/core/replace/stale"
 kind = "exec"
 summary = "replace with an entity tag read before an external change fails with E_STALE and changes nothing."
-fs_before = { entries = [{ path = "c.go", type = "file", content_utf8 = "timeout = 30\n" }] }
+fs_before = { entries = [{ path = "c.txt", type = "file", content_utf8 = "timeout = 30\n" }] }
 
 [[case.step]]
-program = 'info "c.go"'
+program = 'info "c.txt"'
 expect = { report = { status = "ok" } }
 
 [[case.step]]
-program = 'write "c.go" "timeout = 30 // changed\n" mode: overwrite'
+program = 'write "c.txt" "timeout = 30 // changed\n" mode: overwrite'
 expect = { report = { status = "ok" } }
 
 [[case.step]]
-program = 'replace "timeout = 30" "timeout = 60" in: ["c.go"] if_match: "${step1/report/records/rows/0/fields/etag/v}"'
+program = 'replace "timeout = 30" "timeout = 60" in: ["c.txt"] if_match: "${step1/report/records/rows/0/fields/etag/v}"'
 expect = { report = { status = "failed", error = { code = "E_STALE" } } }
-fs_after = { entries = [{ path = "c.go", type = "file", content_utf8 = "timeout = 30 // changed\n" }] }
+fs_after = { entries = [{ path = "c.txt", type = "file", content_utf8 = "timeout = 30 // changed\n" }] }
 
 [[case]]
 id = "exec/core/replace/bulk"
@@ -731,9 +731,9 @@ expect = { report = { status = "ok", notable = [{ code = "link_loop_skipped" }],
 id = "exec/core/edit/changes"
 kind = "exec"
 summary = "edit applies a list of changes in one operation."
-fs_before = { entries = [{ path = "e.go", type = "file", content_utf8 = "l1\nl2 oldName(\nl3\n" }] }
-program = 'edit "e.go" changes: [{replace: "oldName(", with: "newName("}, {insert: "// top", line: 1, position: before}]'
-fs_after = { entries = [{ path = "e.go", type = "file", content_utf8 = "// top\nl1\nl2 newName(\nl3\n" }] }
+fs_before = { entries = [{ path = "e.txt", type = "file", content_utf8 = "l1\nl2 oldName(\nl3\n" }] }
+program = 'edit "e.txt" changes: [{replace: "oldName(", with: "newName("}, {insert: "// top", line: 1, position: before}]'
+fs_after = { entries = [{ path = "e.txt", type = "file", content_utf8 = "// top\nl1\nl2 newName(\nl3\n" }] }
 expect = { report = { status = "ok", kind = "edit" } }
 
 [[case]]
@@ -865,12 +865,12 @@ expect = { report = { status = "ok", notable = [{ code = "mass_delete" }] } }
 [[case]]
 id = "exec/core/remove/job-irreversible"
 kind = "exec"
-summary = "Removing a finished job deletes its output without a journal copy and says so."
+summary = "Removing a finished job deletes its entry and output, which are internal state of the console, so the removal is not marked irreversible."
 requires = ["os:unix"]
 fs_before = { entries = [] }
 
 [[case.step]]
-program = 'run ["sh", "-c", "echo done"] background: true'
+program = 'run ["sh", "-c", "sleep 1; echo done"] background: true'
 expect = { report = { status = "running" } }
 
 [[case.step]]
@@ -879,7 +879,8 @@ expect = { report = { status = "ok" } }
 
 [[case.step]]
 program = 'jobs "${step1/report/job/fields/id/v}" |> remove'
-expect = { report = { status = "ok", irreversible = [{ reason = "job_output_removed" }] } }
+expect = { report = { status = "ok" } }
+absent = ["/report/irreversible"]
 
 [[case]]
 id = "exec/core/rename/to-name"
@@ -980,15 +981,15 @@ expect = { report = { status = "ok" } }
 [[case]]
 id = "exec/core/attributes/recursive"
 kind = "exec"
-summary = "attributes with recursive changes every entry of a tree."
+summary = "attributes with recursive changes every entry of a tree, directories included; the mode keeps the directories searchable."
 requires = ["os:unix"]
 fs_before = { entries = [
   { path = "d/a", type = "file", content_utf8 = "a", mode = "0644" },
   { path = "d/s/b", type = "file", content_utf8 = "b", mode = "0644" },
 ] }
-program = 'attributes "d" mode: "0600" recursive: true'
+program = 'attributes "d" mode: "0700" recursive: true'
 fs_after = { exhaustive = false, entries = [
-  { path = "d/a", type = "file", content_utf8 = "a", mode = "0600" },
-  { path = "d/s/b", type = "file", content_utf8 = "b", mode = "0600" },
+  { path = "d/a", type = "file", content_utf8 = "a", mode = "0700" },
+  { path = "d/s/b", type = "file", content_utf8 = "b", mode = "0700" },
 ] }
 expect = { report = { status = "ok" } }

@@ -13,7 +13,7 @@ requires = ["os:unix"]
 fs_before = { entries = [] }
 program = 'run ["sh", "-c", "echo hello; exit 3"] cwd: "${base}"'
 fs_after = "unchanged"
-expect = { report = { status = "ok", kind = "run", exec = { command = ["sh", "-c", "echo hello; exit 3"], cwd = "${base}", exit_code = 3, stdout = "hello\n", timed_out = false }, notable = [{ code = "exit_nonzero", count = 3 }] } }
+expect = { report = { status = "ok", kind = "run", exec = { kind = "exec", fields = { command = { v = [{ v = "sh" }, { v = "-c" }, { v = "echo hello; exit 3" }] }, cwd = { v = "${base}" }, exit_code = { v = 3 }, stdout = { v = "hello" }, stdout_bytes = { v = 6 }, timed_out = { v = false } } }, notable = [{ code = "deprecated_shell" }, { code = "exit_nonzero", count = 3 }, { code = "detection_scope" }] } }
 
 [[case]]
 id = "exec/core/run/assert-exit-code"
@@ -22,7 +22,7 @@ summary = "assert exit_code after run reports a failed check with the effect kep
 requires = ["os:unix"]
 fs_before = { entries = [] }
 program = 'run ["sh", "-c", "exit 1"] cwd: "${base}" |> assert exit_code: 0'
-expect = { report = { status = "ok", error = { code = "E_ASSERT", stage = "5a" } } }
+expect = { report = { status = "ok", error = { code = "E_ASSERT", at = { stage = "5a" } } } }
 
 [[case]]
 id = "exec/core/run/missing-working-directory"
@@ -53,10 +53,10 @@ fs_after = { entries = [
   { path = "a.txt", type = "file", content_utf8 = "new\n" },
   { path = "b.txt", type = "file", content_utf8 = "b\n" },
 ] }
-expect = { report = { status = "ok", exec = { changes = [
-  { path = "${base}/a.txt", action = "modify" },
-  { path = "${base}/b.txt", action = "create" },
-] } } }
+expect = { report = { status = "ok", exec = { fields = { changes = { v = [
+  { v = { fields = { path = { v = "${base}/a.txt" }, action = { v = "modify" } } } },
+  { v = { fields = { path = { v = "${base}/b.txt" }, action = { v = "create" } } } },
+] } } } } }
 
 [[case]]
 id = "exec/core/run/irreversible-without-preimage"
@@ -85,7 +85,7 @@ summary = "run passes the given environment variables."
 requires = ["os:unix"]
 fs_before = { entries = [] }
 program = 'run ["sh", "-c", "printf %s \"$GREETING\""] cwd: "${base}" env: {GREETING: "hi"}'
-expect = { report = { status = "ok", exec = { stdout = "hi", env_keys = ["GREETING"] } } }
+expect = { report = { status = "ok", exec = { fields = { stdout = { v = "hi" }, env_keys = { v = [{ v = "GREETING" }] } } } } }
 
 [[case]]
 id = "exec/core/run/stdin"
@@ -94,7 +94,7 @@ summary = "run feeds the given text to standard input."
 requires = ["os:unix"]
 fs_before = { entries = [] }
 program = 'run ["sh", "-c", "cat"] cwd: "${base}" stdin: "piped\n"'
-expect = { report = { status = "ok", exec = { stdout = "piped\n" } } }
+expect = { report = { status = "ok", exec = { fields = { stdout = { v = "piped" }, stdout_bytes = { v = 6 } } } } }
 
 [[case]]
 id = "exec/core/run/output-filter"
@@ -103,7 +103,7 @@ summary = "run with filter shows only the matching output lines."
 requires = ["os:unix"]
 fs_before = { entries = [] }
 program = 'run ["sh", "-c", "printf \"ok 1\\nFAIL 2\\nok 3\\n\""] cwd: "${base}" filter: /FAIL/'
-expect = { report = { status = "ok", exec = { stdout = "FAIL 2\n" } } }
+expect = { report = { status = "ok", exec = { fields = { stdout = { v = "FAIL 2" } } } } }
 
 [[case]]
 id = "exec/core/run/legacy-output-encoding"
@@ -112,7 +112,7 @@ summary = "run decodes output in the given legacy encoding."
 requires = ["os:unix"]
 fs_before = { entries = [{ path = "l.txt", type = "file", content_base64 = "jmlsaW5hCg==" }] }
 program = 'run ["cat", "l.txt"] cwd: "${base}" output_encoding: "windows-1250"'
-expect = { report = { status = "ok", exec = { stdout = "Žilina\n", decoded_as = "windows-1250" } } }
+expect = { report = { status = "ok", exec = { fields = { stdout = { v = "Žilina" }, decoded_as = { v = "windows-1250" } } } } }
 
 [[case]]
 id = "exec/core/run/background"
@@ -121,7 +121,7 @@ summary = "run with background true returns a running job at once."
 requires = ["os:unix"]
 fs_before = { entries = [] }
 program = 'run ["sh", "-c", "sleep 2"] cwd: "${base}" background: true'
-expect = { report = { status = "running", job = { state = "running" } } }
+expect = { report = { status = "running", job = { kind = "job", fields = { state = { v = "running" } } } } }
 
 [[case]]
 id = "exec/core/jobs/wait-for-result"
@@ -131,7 +131,7 @@ requires = ["os:unix"]
 fs_before = { entries = [] }
 
 [[case.step]]
-program = 'run ["sh", "-c", "echo done"] cwd: "${base}" background: true'
+program = 'run ["sh", "-c", "sleep 1; echo done"] cwd: "${base}" background: true'
 expect = { report = { status = "running" } }
 
 [[case.step]]
@@ -148,11 +148,11 @@ requires = ["os:unix"]
 fs_before = { entries = [] }
 
 [[case.step]]
-program = 'run ["sh", "-c", "printf \"1\\n2\\n3\\n\""] cwd: "${base}" background: true'
+program = 'run ["sh", "-c", "sleep 0.3; printf \"1\\n2\\n3\\n\""] cwd: "${base}" background: true'
 
 [[case.step]]
 program = 'jobs "${step1/report/job/fields/id/v}" wait: 10s tail: 1 view: output'
-expect = { report = { status = "ok", records = { rows = [{ kind = "job", fields = { stdout = { t = "text", v = "3\n" } } }] } } }
+expect = { report = { status = "ok", records = { rows = [{ kind = "job", fields = { stdout = { t = "text", v = "3" } } }] } } }
 
 [[case]]
 id = "exec/core/jobs/unknown"
@@ -217,7 +217,7 @@ requires = ["os:unix"]
 fs_before = { entries = [] }
 
 [[case.step]]
-program = 'run ["sh", "-c", "true"] cwd: "${base}" background: true'
+program = 'run ["sh", "-c", "sleep 0.3"] cwd: "${base}" background: true'
 
 [[case.step]]
 program = 'jobs "${step1/report/job/fields/id/v}" wait: 10s'
@@ -234,7 +234,7 @@ requires = ["os:unix"]
 fs_before = { entries = [] }
 
 [[case.step]]
-program = 'run ["sh", "-c", "echo x >> log.txt"] cwd: "${base}" background: true'
+program = 'run ["sh", "-c", "sleep 1; echo x >> log.txt"] cwd: "${base}" background: true'
 
 [[case.step]]
 program = 'jobs "${step1/report/job/fields/id/v}" wait: 10s'
@@ -356,7 +356,7 @@ program = 'remove "a.txt"'
 [[case.step]]
 program = "undo"
 expect = { report = { status = "ok", kind = "undo", op = "<volatile>" } }
-fs_after = "unchanged"
+fs_after = { entries = [{ path = "a.txt", type = "file", content_utf8 = "a" }] }
 
 [[case]]
 id = "exec/core/undo/nothing"
@@ -445,7 +445,7 @@ expect = { report = { status = "ok" } }
 [[case]]
 id = "exec/core/help/unknown-topic"
 kind = "exec"
-summary = "help of an unknown command suggests near names."
+summary = "help of an unknown topic fails with E_UNKNOWN_NAME and lists near names."
 fs_before = { entries = [] }
 program = 'help "fnid"'
-expect = { report = { status = "ok" } }
+expect = { report = { status = "failed", error = { code = "E_UNKNOWN_NAME", found = "fnid" } } }

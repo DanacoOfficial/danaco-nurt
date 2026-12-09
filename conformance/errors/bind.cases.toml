@@ -146,8 +146,8 @@ fs_after = "unchanged"
 id = "errors/bind/syntax-pattern-unbalanced"
 kind = "error"
 code = "E_PATTERN_SYNTAX"
-summary = "A syntax pattern that does not parse in its language is a pattern error."
-program = 'search "fn $NAME(" "." mode: syntax language: rust'
+summary = "A syntax pattern that does not parse in its language is a pattern error, also when no file of the language is found; a pattern that the parser of the language recovers, such as an unclosed parenthesis, is not."
+program = '''search ")))" "." mode: syntax language: rust'''
 expect = { report = { status = "failed", error = { code = "E_PATTERN_SYNTAX" } } }
 fs_after = "unchanged"
 
@@ -156,7 +156,7 @@ id = "errors/bind/document-query"
 kind = "error"
 code = "E_QUERY"
 summary = "A document query that does not compile is a query error."
-program = 'query "a.json" "..["'
+program = 'query "..[" path: "a.json"'
 fs_before = { entries = [{ path = "a.json", type = "file", content_utf8 = "{}\n" }] }
 expect = { report = { status = "failed", error = { code = "E_QUERY" } } }
 fs_after = "unchanged"

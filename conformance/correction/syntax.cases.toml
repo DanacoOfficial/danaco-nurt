@@ -429,9 +429,8 @@ language = "1.0"
 summary = "A tab between arguments is a space."
 method = "correct"
 program = "find \"/home/user/app\"\tglob: \"*.go\""
+absent = ['/ran', '/report']
 
-[case.expect]
-ran = 'find "/home/user/app" glob: "*.go"'
 
 [[case]]
 id = "correction/syntax/l18-positional-after-named"

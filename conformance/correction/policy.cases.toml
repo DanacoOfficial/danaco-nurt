@@ -13,8 +13,7 @@ method = "correct"
 program = 'atrtibtues "/home/user/app/run.sh" mode: "0755"'
 
 [case.expect.report.error]
-code = "E_AMBIGUOUS"
-candidates = [{ program = 'attributes "/home/user/app/run.sh" mode: "0755"' }]
+code = "E_UNKNOWN_COMMAND"
 
 [[case]]
 id = "correction/policy/reading-command-distance-two"
@@ -51,7 +50,7 @@ program = '''Find /home/user/app Glob: '*.tmp' | Filter size > 10 MB | Remvoe'''
 
 [case.expect.report.error]
 code = "E_AMBIGUOUS"
-candidates = [{ program = 'find "/home/user/app" glob: "*.tmp" |> filter size > 10mb |> remove' }]
+candidates = [{ program = "find \"/home/user/app\" glob: \"*.tmp\"\n|> filter size > 10mb\n|> remove" }]
 
 [[case]]
 id = "correction/policy/read-budget-exceeded"
@@ -150,13 +149,13 @@ kind = "correction"
 class = "mandatory"
 language = "1.0"
 config = "config/any-first-character.toml"
-summary = "With the first-character condition switched off a unique name at distance 1 is corrected."
+summary = "With the first-character condition switched off a unique name at distance 1 is found; as the name of a changing command it is offered as the candidate, not applied."
 method = "correct"
 program = 'xemove "/home/user/app/a.txt"'
 
-[case.expect]
-ran = 'remove "/home/user/app/a.txt"'
-corrections = [{ rule = "L01", class = "F", from = "xemove", to = "remove" }]
+[case.expect.report.error]
+code = "E_AMBIGUOUS"
+candidates = [{ program = 'remove "/home/user/app/a.txt"' }]
 
 [[case]]
 id = "correction/policy/probable-in-read-has-alternatives"
@@ -206,4 +205,3 @@ method = "correct"
 program = 'find "/home/user/app" glob: "*.go" |> filter size > 1mb and modified > ago(24h) |> sort size order: desc |> first 20'
 
 absent = ["/ran", "/report", "/corrections/*"]
-

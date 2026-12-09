@@ -523,7 +523,7 @@ id = "exec/notebook/notebook.ops/insert-and-remove"
 kind = "exec"
 summary = "notebook.ops applies several cell operations in one write."
 fs_before = { entries = [{ path = "a.ipynb", type = "file", content_utf8 = "{\"cells\": [{\"cell_type\": \"markdown\", \"id\": \"m\", \"metadata\": {}, \"source\": [\"# A\"]}], \"metadata\": {}, \"nbformat\": 4, \"nbformat_minor\": 5}\n" }] }
-program = 'notebook.ops "a.ipynb" changes: [{op: "insert", index: 1, cell_type: "code", source: "x = 1"}, {op: "remove", index: 0}]'
+program = 'notebook.ops "a.ipynb" changes: [{action: "insert", index: 1, cell_type: "code", source: "x = 1"}, {action: "remove", index: 0}]'
 expect = { report = { status = "ok" } }
 
 [[case]]
@@ -880,6 +880,7 @@ kind = "exec"
 summary = "http.request to a closed local port fails with E_NETWORK."
 fs_before = { entries = [] }
 program = 'http.request "http://127.0.0.1:9/" timeout: 2s'
+options = { approve = true }
 expect = { report = { status = "failed", error = { code = "E_NETWORK" } } }
 
 [[case]]
@@ -897,6 +898,7 @@ kind = "exec"
 summary = "http.download from a closed local port fails and leaves no file."
 fs_before = { entries = [] }
 program = 'http.download "http://127.0.0.1:9/a.tar.gz" "a.tar.gz" timeout: 2s'
+options = { approve = true }
 fs_after = "unchanged"
 expect = { report = { status = "failed", error = { code = "E_NETWORK" } } }
 
@@ -1053,18 +1055,18 @@ expect = { report = { status = "ok", records = { type = "schedule_run", matched 
 id = "exec/journal/log.status/state"
 kind = "exec"
 class = "optional:journal"
-summary = "log.status reports the entries and the active limits."
+summary = "log.status reports the entries and the active limits as log_state records, one per volume that holds a trash; a fresh state has none."
 fs_before = { entries = [] }
 program = "log.status"
-expect = { report = { status = "ok", kind = "log.status", records = { type = "log_state", matched = 1 } } }
+expect = { report = { status = "ok", kind = "log.status", records = { type = "log_state" } } }
 
 [[case]]
 id = "exec/journal/trash.space/volumes"
 kind = "exec"
 class = "optional:journal"
-summary = "trash.space reports free and reclaimable space."
+summary = "trash.space reports free and reclaimable space as volume records, one per volume that holds a trash; a volume without a trash is E_NOT_FOUND."
 fs_before = { entries = [] }
-program = 'trash.space volume: "${base}"'
+program = "trash.space"
 expect = { report = { status = "ok", records = { type = "volume" } } }
 
 [[case]]
@@ -1089,10 +1091,11 @@ expect = { report = { records = { rows = [{ kind = "operation", fields = { pinne
 id = "exec/journal/trash.limits/read"
 kind = "exec"
 class = "optional:journal"
-summary = "trash.limits without parameters only reads the limits."
+summary = "trash.limits without parameters only reads the limits of the volumes that hold a trash and changes nothing; a fresh state has no such volume."
 fs_before = { entries = [] }
 program = "trash.limits"
-expect = { report = { status = "ok", records = { type = "log_state" } } }
+expect = { report = { status = "ok", kind = "trash.limits" } }
+fs_after = "unchanged"
 
 [[case]]
 id = "exec/journal/trash.purge/irreversible"
@@ -1106,6 +1109,7 @@ program = 'write "a.txt" "a" mode: create'
 
 [[case.step]]
 program = "trash.purge up_to: ${step1/report/op}"
+options = { approve = true }
 expect = { report = { status = "ok", kind = "trash.purge", irreversible = [{ reason = "purged" }] } }
 
 [[case.step]]

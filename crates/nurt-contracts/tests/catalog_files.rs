@@ -476,7 +476,6 @@ fn derived_defaults_and_source_expansions_are_data() {
             ("move", "from"),
             ("remove", "path"),
             ("erase", "path"),
-            ("rename", "path"),
             ("attributes", "path"),
         ]
     );

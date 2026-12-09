@@ -44,7 +44,7 @@
         "report": {
           "status": "failed",
           "error": {
-            "code": "E_DOC_PARSE"
+            "code": "E_ROLLED_BACK"
           }
         }
       },
@@ -172,7 +172,7 @@
         "report": {
           "status": "failed",
           "error": {
-            "code": "E_DOC_PARSE"
+            "code": "E_ROLLED_BACK"
           }
         }
       },
@@ -221,7 +221,7 @@
         "report": {
           "status": "failed",
           "error": {
-            "code": "E_DOC_PARSE"
+            "code": "E_ROLLED_BACK"
           }
         }
       },
@@ -2118,6 +2118,9 @@
           "notable": [
             {
               "code": "binary_target"
+            },
+            {
+              "code": "encoding_preserved"
             }
           ]
         }
@@ -2653,6 +2656,7 @@
             {
               "path": "${base}/a.txt",
               "lines": [
+                " alpha",
                 "-beta",
                 "+BETA"
               ]

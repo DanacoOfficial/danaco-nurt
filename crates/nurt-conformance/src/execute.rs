@@ -559,7 +559,12 @@ impl CaseRun<'_, '_> {
         };
         self.check_schema(None, "ast", "/ast", tree);
         if let Some(expected) = golden.surface(variant) {
-            self.compare_tree(&check, expected, tree);
+            if check.starts_with("print and parse") {
+                let expected = printed_form(expected, tree);
+                self.compare_tree(&check, &expected, tree);
+            } else {
+                self.compare_tree(&check, expected, tree);
+            }
         }
         Ok(())
     }
@@ -625,6 +630,52 @@ impl CaseRun<'_, '_> {
                 ..Failure::new(difference.message)
             });
         }
+    }
+}
+
+/// Expected tree of a printed and parsed program.
+///
+/// A printer writes a structured `key` node as a text literal in canonical
+/// key notation, so the parsed program has a `text` node in its place
+/// (`spec/syntax-tree.md`, section 4, rule 2). Where the expected tree has a
+/// `key` node and the parsed tree has a non-empty `text` node, the expected
+/// tree takes the parsed node; every other node stays as expected.
+fn printed_form(expected: &Value, actual: &Value) -> Value {
+    match (expected, actual) {
+        (Value::Object(wanted), Value::Object(found)) => {
+            let is_key = wanted.get("t").and_then(Value::as_str) == Some("key");
+            let is_text = found.get("t").and_then(Value::as_str) == Some("text")
+                && found
+                    .get("v")
+                    .and_then(Value::as_str)
+                    .is_some_and(|text| !text.is_empty());
+            if is_key && is_text {
+                return actual.clone();
+            }
+            Value::Object(
+                wanted
+                    .iter()
+                    .map(|(name, member)| {
+                        let value = match found.get(name) {
+                            Some(other) => printed_form(member, other),
+                            None => member.clone(),
+                        };
+                        (name.clone(), value)
+                    })
+                    .collect(),
+            )
+        }
+        (Value::Array(wanted), Value::Array(found)) => Value::Array(
+            wanted
+                .iter()
+                .enumerate()
+                .map(|(index, member)| match found.get(index) {
+                    Some(other) => printed_form(member, other),
+                    None => member.clone(),
+                })
+                .collect(),
+        ),
+        _ => expected.clone(),
     }
 }
 

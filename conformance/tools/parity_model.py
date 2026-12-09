@@ -133,7 +133,9 @@ def records(kind: str, rows: list[dict] | None = None, matched: int | None = Non
     """Returns the expected member records of a reading program."""
     out: dict = {"type": kind}
     if rows is not None:
-        out["rows"] = rows
+        # The member `rows` is optional in a report and absent for an empty result.
+        if rows:
+            out["rows"] = rows
         out["matched"] = len(rows) if matched is None else matched
     elif matched is not None:
         out["matched"] = matched
@@ -228,7 +230,9 @@ class Collection:
                 case["options"] = options
             if report is not None:
                 case["expect"] = {"report": report}
-            case["fs_after"] = after
+            # `after=None` leaves the tree after the call unchecked, for content the engine generates.
+            if after is not None:
+                case["fs_after"] = after
         self.cases.append(case)
 
     def render(self) -> str:

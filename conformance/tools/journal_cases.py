@@ -208,6 +208,16 @@ def call(program: str | None = None, *, report: dict | None = None, after: objec
     return out
 
 
+def in_session(steps: list[dict]) -> list[dict]:
+    """Gives every program step the session of the case.
+
+    The limits that `trash.limits` sets without a scope belong to the session of the request, so the
+    changes that the limits must expire are made in the same session.
+    """
+    return [{**step, "options": {**SESSION, **step.get("options", {})}} if "program" in step else step
+            for step in steps]
+
+
 def undo(n: int, restored: dict) -> dict:
     """Returns a step that undoes the operation of step `n` and expects the tree `restored`."""
     return call(f"undo {op(n)}", report=UNDONE, after=restored)
@@ -259,10 +269,14 @@ class Coverage:
                    extra=extra)
 
     def marked(self, key: str, summary: str, program: str, kind: str, reason: str,
-               requires: tuple[str, ...] = ()) -> None:
-        """Adds a case of one call whose report must name an irreversible reason."""
-        self.c.add(key, summary, tree({}), program, feature=JOURNAL, requires=requires,
-                   report=irreversible(kind, reason))
+               requires: tuple[str, ...] = (), options: dict | None = None) -> None:
+        """Adds a case of one call whose report must name an irreversible reason; `options` approves the call."""
+        if options is None:
+            self.c.add(key, summary, tree({}), program, feature=JOURNAL, requires=requires,
+                       report=irreversible(kind, reason))
+            return
+        self.c.add(key, summary, tree({}), feature=JOURNAL, requires=requires,
+                   steps=[call(program, report=irreversible(kind, reason), options=options)])
 
 
 def core_rows(b: Coverage) -> None:
@@ -298,7 +312,8 @@ def core_rows(b: Coverage) -> None:
         call(f'info "{REGISTRY}/value"', report={"status": "ok", "records": entry_rows(False)}),
     ], requires=windows)
     b.marked("write-special-file", "A write to a special file is reported as irreversible.",
-             'write "/dev/null" "x\\n" mode: append', "write", "special_file", requires=("os:unix",))
+             'write "/dev/null" "x\\n" mode: append', "write", "special_file", requires=("os:unix",),
+             options=APPROVED)
     b.reversible("replace", "Undo of a replacement restores the previous bytes.", text,
                  'replace "beta" "BETA" in: ["a.txt"]', "replace", changed(TEXT, a_dot_txt="alpha\nBETA\n"))
     b.reversible("insert", "Undo of an insertion restores the previous bytes.", text,
@@ -347,7 +362,7 @@ def core_rows(b: Coverage) -> None:
     ], requires=windows)
     unix = ("os:unix",)
     b.steps("remove-job", "Removing a finished job is reported as irreversible.", tree({}), [
-        call('run ["sh", "-c", "echo done"] cwd: "${base}" background: true'),
+        call('run ["sh", "-c", "sleep 1; echo done"] cwd: "${base}" background: true'),
         call(f'jobs "{job(1)}" wait: 10s'),
         call(f'jobs "{job(1)}" |> remove', report=irreversible("remove", "job_output_removed")),
     ], requires=unix)
@@ -397,14 +412,14 @@ def core_rows(b: Coverage) -> None:
     ], requires=unix)
     log_once = tree({"log.txt": "x\n"})
     b.steps("retry", "Undo of a retried program restores the files of the retry only.", tree({}), [
-        call('run ["sh", "-c", "echo x >> log.txt"] cwd: "${base}" background: true'),
+        call('run ["sh", "-c", "sleep 1; echo x >> log.txt"] cwd: "${base}" background: true'),
         call(f'jobs "{job(1)}" wait: 10s', after=log_once),
         call(f'jobs "{job(1)}" |> retry wait: forever', report=ok("retry"), after=tree({"log.txt": "x\nx\n"})),
         undo(3, log_once),
     ], requires=unix)
     b.steps("retry/unpreserved", "A retry that changes a file without a kept copy is reported as irreversible.",
             tree({}), [
-                call('run ["sh", "-c", "echo x >> log.txt"] cwd: "${base}" background: true'),
+                call('run ["sh", "-c", "sleep 1; echo x >> log.txt"] cwd: "${base}" background: true'),
                 call(f'jobs "{job(1)}" wait: 10s'),
                 call(f'jobs "{job(1)}" |> retry wait: forever',
                      report=irreversible("retry", "previous_content_not_kept")),
@@ -462,8 +477,8 @@ def group_rows(b: Coverage) -> None:
         ("notebook.copy", NOTEBOOK_ONE, 'notebook.copy "a.ipynb" from: 0 to: 1'),
         ("notebook.normalize", NOTEBOOK_OLD, 'notebook.normalize "a.ipynb"'),
         ("notebook.ops", NOTEBOOK_ONE,
-         'notebook.ops "a.ipynb" changes: [{op: "insert", index: 1, cell_type: "code", source: "x = 1"}, '
-         '{op: "remove", index: 0}]'),
+         'notebook.ops "a.ipynb" changes: [{action: "insert", index: 1, cell_type: "code", source: "x = 1"}, '
+         '{action: "remove", index: 0}]'),
         ("notebook.remove", NOTEBOOK_ONE, 'notebook.remove "a.ipynb" id: "m"'),
         ("notebook.clear-outputs", NOTEBOOK_OUTPUT, 'notebook.clear_outputs "a.ipynb"'),
         ("notebook.export", NOTEBOOK_CODE, 'notebook.export "a.ipynb" to: "a.py" format: script'),
@@ -523,12 +538,12 @@ def network_rows(b: Coverage) -> None:
     text = tree(TEXT)
     b.steps("http.request-save", "Undo of a saved response removes the saved file.", text, [
         call('http.request "${http_base}/files/a.txt" save: "out.txt"', report=ok("http.request"),
-             after=changed(TEXT, out_dot_txt="served\n")),
+             after=changed(TEXT, out_dot_txt="served\n"), options=APPROVED),
         undo(1, text),
     ], requires=http, extra=served)
     b.steps("http.download", "Undo of a download removes the downloaded file.", text, [
         call('http.download "${http_base}/files/a.txt" "d.txt"', report=ok("http.download"),
-             after=changed(TEXT, d_dot_txt="served\n")),
+             after=changed(TEXT, d_dot_txt="served\n"), options=APPROVED),
         undo(1, text),
     ], requires=http, extra=served)
     for method, body in (("post", ' json: {name: "a"}'), ("put", ' json: {name: "a"}'),
@@ -536,7 +551,8 @@ def network_rows(b: Coverage) -> None:
         b.steps(f"http.request-{method}", f"A {method} request is reported as irreversible and changes no file.",
                 text, [
                     call(f'http.request "${{http_base}}/echo/item" method: {method}{body}',
-                         report=irreversible("http.request", "network"), after=UNCHANGED),
+                         report=irreversible("http.request", "network"), after=UNCHANGED,
+                         options=APPROVED),
                 ], requires=http)
 
 
@@ -587,7 +603,7 @@ def schedule_and_tool_rows(b: Coverage) -> None:
         call(f"history {op(1)}", report={"status": "ok", "records": operation(pinned={"t": "bool", "v": False})}),
     ])
     b.steps("trash.pin-release", "Entries that expire after a released pin are reported and cannot be undone.",
-            text, [
+            text, in_session([
                 call('write "n.txt" "new\\n" mode: create', report=ok("write")),
                 call('write "m.txt" "more\\n" mode: create', report=ok("write")),
                 call(f"trash.pin [{op(1)}]", report=ok("trash.pin")),
@@ -596,19 +612,19 @@ def schedule_and_tool_rows(b: Coverage) -> None:
                      report=irreversible("trash.pin", "trash_entries_expired")),
                 call(f"undo {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
                 call(f"history {op(1)}", report={"status": "ok", "records": operation(state=enum("expired"))}),
-            ])
+            ]))
     b.steps("trash.limits-session",
-            "Lowered limits of the session expire entries; undo of the limits does not restore them.", text, [
+            "Lowered limits of the session expire entries; undo of the limits does not restore them.", text, in_session([
         call('write "n.txt" "new\\n" mode: create', report=ok("write")),
         call('write "m.txt" "more\\n" mode: create', report=ok("write")),
         call("trash.limits steps: 1", report=irreversible("trash.limits", "trash_entries_expired")),
         call(f"undo {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
         call(f"undo {op(3)}", report=UNDONE),
         call(f"undo {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
-    ])
+    ]))
     b.steps("trash.purge-id", "A purged entry is reported as irreversible and cannot be undone.", text, [
         call('write "n.txt" "new\\n" mode: create', report=ok("write")),
-        call(f"trash.purge id: [{op(1)}]", report=irreversible("trash.purge", "purged")),
+        call(f"trash.purge id: [{op(1)}]", report=irreversible("trash.purge", "purged"), options=APPROVED),
         call(f"undo {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
         call(f"history {op(1)}", report={"status": "ok", "records": operation(state=enum("expired"))}),
     ])
@@ -648,13 +664,15 @@ def forms_rows(b: Coverage) -> None:
             ], requires=("os:windows",))
     b.steps("run-background", "Undo of a background job restores the watched files that the job changed.",
             tree({"a.txt": "old\n"}), [
-                call('run ["sh", "-c", "echo new > a.txt"] cwd: "${base}" background: true watch: ["${base}"]'),
+                call('run ["sh", "-c", "sleep 1; echo new > a.txt"] cwd: "${base}" background: true watch: ["${base}"]'),
                 call(f'jobs "{job(1)}" wait: 10s', after=tree({"a.txt": "new\n"})),
                 call("undo", report=UNDONE, after=tree({"a.txt": "old\n"})),
             ], requires=unix)
     b.c.add("run-external", "A program that matches a pattern of effects outside the computer is reported as "
-            "irreversible.", tree({}), 'run ["echo", "external"] cwd: "${base}"', feature=JOURNAL, requires=unix,
-            config=EXTERNAL_PATTERN, report=irreversible("run", "external_effect"))
+            "irreversible.", tree({}), feature=JOURNAL, requires=unix, config=EXTERNAL_PATTERN, steps=[
+                call('run ["echo", "external"] cwd: "${base}"', report=irreversible("run", "external_effect"),
+                     options=APPROVED),
+            ])
     b.c.add("patch-create", "Undo of a patch that adds a file removes the file.", tree(TEXT), feature=JOURNAL, steps=[
         call('patch "--- /dev/null\\n+++ b/n.txt\\n@@ -0,0 +1 @@\\n+new\\n" root: "${base}" strip: 1',
              report=ok("patch"), after=changed(TEXT, n_dot_txt="new\n")),
@@ -678,7 +696,8 @@ def forms_rows(b: Coverage) -> None:
     b.steps("trash.purge", "Purged entries up to an operation are reported as irreversible and cannot be undone.",
             text, [
                 call('write "n.txt" "new\\n" mode: create', report=ok("write")),
-                call(f"trash.purge up_to: {op(1)}", report=irreversible("trash.purge", "purged")),
+                call(f"trash.purge up_to: {op(1)}", report=irreversible("trash.purge", "purged"),
+                     options=APPROVED),
                 call(f"undo {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
             ])
     http = ("fixture:http",)
@@ -686,13 +705,13 @@ def forms_rows(b: Coverage) -> None:
     b.steps("http.download-overwrite", "Undo of a download over an existing file restores the previous bytes.",
             old, [
                 call('http.download "${http_base}/files/a.txt" "d.txt" resume: false', report=ok("http.download"),
-                     after=changed(TEXT, d_dot_txt="served\n")),
+                     after=changed(TEXT, d_dot_txt="served\n"), options=APPROVED),
                 undo(1, old),
             ], requires=http, extra={"http_files": tree({"a.txt": "served\n"})})
     partial = changed(TEXT, d_dot_txt="serv")
     b.steps("http.download-resume", "Undo of a resumed download restores the partial file.", partial, [
         call('http.download "${http_base}/files/a.txt" "d.txt"', report=ok("http.download"),
-             after=changed(TEXT, d_dot_txt="served\n")),
+             after=changed(TEXT, d_dot_txt="served\n"), options=APPROVED),
         undo(1, partial),
     ], requires=http, extra={"http_files": tree({"a.txt": "served\n"})})
     replace = 'replace "beta" "BETA" in: ["a.txt"]'
@@ -794,7 +813,7 @@ def no_effect_own_rows(b: Coverage) -> None:
         call('sql "app.db" "select x from t"', report=ok("sql"), absent=no_entry),
     ])
     b.steps("jobs", "Reading a job creates no journal entry.", tree({}), [
-        call('run ["sh", "-c", "echo done"] cwd: "${base}" background: true'),
+        call('run ["sh", "-c", "sleep 1; echo done"] cwd: "${base}" background: true'),
         call(f'jobs "{job(1)}" wait: 10s', report={"status": "ok"}, absent=no_entry),
         call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
     ], requires=unix)
@@ -804,7 +823,8 @@ def no_effect_own_rows(b: Coverage) -> None:
         call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
     ])
     b.steps("http.request", "A request that only reads a resource creates no journal entry.", tree(TEXT), [
-        call('http.request "${http_base}/files/a.txt"', report=ok("http.request"), absent=no_entry),
+        call('http.request "${http_base}/files/a.txt"', report=ok("http.request"), absent=no_entry,
+             options=APPROVED),
         call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
     ], requires=("fixture:http",), extra={"http_files": tree({"a.txt": "served\n"})})
     b.steps("schedule.history", "Reading the history of a schedule creates no journal entry.", tree({}), [
@@ -1180,22 +1200,22 @@ def expiry_semantics(c: Collection) -> None:
     """Expiry by the retention limits and an inactive journal."""
     text = tree(TEXT)
     c.add("expiry-steps", "An entry beyond the step limit expires and cannot be undone.", text, feature=JOURNAL,
-          steps=[
+          steps=in_session([
               call("trash.limits steps: 2", report=ok("trash.limits")),
               call('write "x.txt" "x\\n" mode: create', report=ok("write")),
               call('write "y.txt" "y\\n" mode: create', report=ok("write")),
               call('write "z.txt" "z\\n" mode: create', report=ok("write")),
               call(f"undo {op(2)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
               call(f"history {op(2)}", report={"status": "ok", "records": operation(state=enum("expired"))}),
-          ])
+          ]))
     c.add("expiry-in-selection", "Undo to an operation fails and changes nothing when the selection has an "
-          "expired entry.", text, feature=JOURNAL, steps=[
+          "expired entry.", text, feature=JOURNAL, steps=in_session([
               call("trash.limits steps: 2", report=ok("trash.limits")),
               call('write "x.txt" "x\\n" mode: create', report=ok("write")),
               call('write "y.txt" "y\\n" mode: create', report=ok("write")),
               call('write "z.txt" "z\\n" mode: create', report=ok("write")),
               call(f"undo to: {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
-          ])
+          ]))
     c.add("expiry-age", "An entry older than the age limit expires on the test clock.", text, feature="testkit",
           requires=("feature:journal",), steps=[
               call("trash.limits age: 1h", report=ok("trash.limits")),
@@ -1221,21 +1241,21 @@ def expiry_semantics(c: Collection) -> None:
           ])
     halves = {"x.txt": HALF_BUDGET, "y.txt": HALF_BUDGET}
     c.add("expiry-size", "The oldest entry expires when the kept content exceeds the size limit.", tree(halves),
-          feature=JOURNAL, steps=[
+          feature=JOURNAL, steps=in_session([
               call("trash.limits size: 1kib", report=ok("trash.limits")),
               call('write "x.txt" "new\\n" mode: overwrite', report=ok("write")),
               call('write "y.txt" "new\\n" mode: overwrite', report=ok("write")),
               call(f"undo {op(2)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
               undo(3, tree({"x.txt": "new\n", "y.txt": HALF_BUDGET})),
-          ])
+          ]))
     c.add("pin-protects-from-limits", "A pinned entry survives lowered limits and can still be undone.", text,
-          feature=JOURNAL, steps=[
+          feature=JOURNAL, steps=in_session([
               call('write "n.txt" "new\\n" mode: create', report=ok("write")),
               call(f"trash.pin [{op(1)}]", report=ok("trash.pin")),
               call('write "m.txt" "more\\n" mode: create', report=ok("write")),
               call("trash.limits steps: 1", report=irreversible("trash.limits", "trash_entries_expired")),
               undo(1, changed(TEXT, m_dot_txt="more\n")),
-          ])
+          ]))
     c.add("pin-release-within-limits", "Releasing a pin within the limits expires nothing; the entry can be undone.",
           text, feature=JOURNAL, steps=[
               call('write "n.txt" "new\\n" mode: create', report=ok("write")),

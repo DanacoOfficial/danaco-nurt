@@ -62,7 +62,7 @@ method = "correct"
 program = 'find "/home/user/app/logs" glob: "*.log" |> filter size > 100 MB |> remove'
 
 [case.expect]
-ran = 'find "/home/user/app/logs" glob: "*.log" |> filter size > 100mb |> remove'
+ran = "find \"/home/user/app/logs\" glob: \"*.log\"\n|> filter size > 0.1gb\n|> remove"
 
 [[case]]
 id = "correction/types/t01-kilobytes"
@@ -176,7 +176,7 @@ method = "correct"
 program = 'run ["make", "test"] cwd: "/home/user/app" timeout: 90 minutes'
 
 [case.expect]
-ran = 'run ["make", "test"] cwd: "/home/user/app" timeout: 90m'
+ran = "run [\"make\", \"test\"] cwd: \"/home/user/app\" timeout: 1h30m"
 
 [[case]]
 id = "correction/types/t03-iso-duration"

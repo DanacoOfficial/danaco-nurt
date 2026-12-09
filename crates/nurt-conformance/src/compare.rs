@@ -127,6 +127,10 @@ fn walk(
                 out.push(difference(path, &message, Some(expected), Some(actual)));
                 return;
             }
+            if path.last().is_some_and(|name| name == UNORDERED_LIST) {
+                walk_unordered(wanted, found, subset, path, out);
+                return;
+            }
             for (index, (item, value)) in wanted.iter().zip(found).enumerate() {
                 path.push(index.to_string());
                 walk(item, value, subset, path, out);
@@ -153,6 +157,49 @@ fn walk(
                 ));
             }
         }
+    }
+}
+
+/// Member whose list is compared without regard to order: the entries of
+/// `notable` are ordered by severity, and their order within one severity is
+/// not specified (`spec/report.md`).
+const UNORDERED_LIST: &str = "notable";
+
+/// Compares two lists of the same length without regard to order. Every
+/// expected item takes the first actual item not yet taken that matches it
+/// completely; an expected item without such a match is compared with the
+/// first actual item not yet taken, and its differences are reported.
+fn walk_unordered(
+    wanted: &[Value],
+    found: &[Value],
+    subset: bool,
+    path: &mut Vec<String>,
+    out: &mut Vec<Difference>,
+) {
+    let mut taken = vec![false; found.len()];
+    let mut unmatched = Vec::new();
+    for item in wanted {
+        let matching = found.iter().enumerate().position(|(index, value)| {
+            if taken[index] {
+                return false;
+            }
+            let mut probe = Vec::new();
+            walk(item, value, subset, &mut path.clone(), &mut probe);
+            probe.is_empty()
+        });
+        match matching {
+            Some(index) => taken[index] = true,
+            None => unmatched.push(item),
+        }
+    }
+    for item in unmatched {
+        let Some(index) = taken.iter().position(|used| !used) else {
+            break;
+        };
+        taken[index] = true;
+        path.push(index.to_string());
+        walk(item, &found[index], subset, path, out);
+        path.pop();
     }
 }
 

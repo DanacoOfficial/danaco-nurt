@@ -567,19 +567,25 @@
       "fs_before": {
         "entries": []
       },
-      "program": "write \"/dev/null\" \"x\\n\" mode: append",
-      "expect": {
-        "report": {
-          "status": "ok",
-          "kind": "write",
-          "irreversible": [
-            {
-              "reason": "special_file"
+      "step": [
+        {
+          "program": "write \"/dev/null\" \"x\\n\" mode: append",
+          "options": {
+            "approve": true
+          },
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "write",
+              "irreversible": [
+                {
+                  "reason": "special_file"
+                }
+              ]
             }
-          ]
+          }
         }
-      },
-      "fs_after": "unchanged"
+      ]
     },
     {
       "id": "journal/coverage/replace",
@@ -1664,7 +1670,7 @@
       },
       "step": [
         {
-          "program": "run [\"sh\", \"-c\", \"echo done\"] cwd: \"${base}\" background: true"
+          "program": "run [\"sh\", \"-c\", \"sleep 1; echo done\"] cwd: \"${base}\" background: true"
         },
         {
           "program": "jobs \"${step1/report/job/fields/id/v}\" wait: 10s"
@@ -2565,7 +2571,7 @@
       },
       "step": [
         {
-          "program": "run [\"sh\", \"-c\", \"echo x >> log.txt\"] cwd: \"${base}\" background: true"
+          "program": "run [\"sh\", \"-c\", \"sleep 1; echo x >> log.txt\"] cwd: \"${base}\" background: true"
         },
         {
           "program": "jobs \"${step1/report/job/fields/id/v}\" wait: 10s",
@@ -2631,7 +2637,7 @@
       },
       "step": [
         {
-          "program": "run [\"sh\", \"-c\", \"echo x >> log.txt\"] cwd: \"${base}\" background: true"
+          "program": "run [\"sh\", \"-c\", \"sleep 1; echo x >> log.txt\"] cwd: \"${base}\" background: true"
         },
         {
           "program": "jobs \"${step1/report/job/fields/id/v}\" wait: 10s"
@@ -3555,7 +3561,7 @@
       },
       "step": [
         {
-          "program": "notebook.ops \"a.ipynb\" changes: [{op: \"insert\", index: 1, cell_type: \"code\", source: \"x = 1\"}, {op: \"remove\", index: 0}]",
+          "program": "notebook.ops \"a.ipynb\" changes: [{action: \"insert\", index: 1, cell_type: \"code\", source: \"x = 1\"}, {action: \"remove\", index: 0}]",
           "expect": {
             "report": {
               "status": "ok",
@@ -4398,6 +4404,9 @@
       "step": [
         {
           "program": "http.request \"${http_base}/files/a.txt\" save: \"out.txt\"",
+          "options": {
+            "approve": true
+          },
           "expect": {
             "report": {
               "status": "ok",
@@ -4483,6 +4492,9 @@
       "step": [
         {
           "program": "http.download \"${http_base}/files/a.txt\" \"d.txt\"",
+          "options": {
+            "approve": true
+          },
           "expect": {
             "report": {
               "status": "ok",
@@ -4559,6 +4571,9 @@
       "step": [
         {
           "program": "http.request \"${http_base}/echo/item\" method: post json: {name: \"a\"}",
+          "options": {
+            "approve": true
+          },
           "expect": {
             "report": {
               "status": "ok",
@@ -4599,6 +4614,9 @@
       "step": [
         {
           "program": "http.request \"${http_base}/echo/item\" method: put json: {name: \"a\"}",
+          "options": {
+            "approve": true
+          },
           "expect": {
             "report": {
               "status": "ok",
@@ -4639,6 +4657,9 @@
       "step": [
         {
           "program": "http.request \"${http_base}/echo/item\" method: patch json: {name: \"a\"}",
+          "options": {
+            "approve": true
+          },
           "expect": {
             "report": {
               "status": "ok",
@@ -4679,6 +4700,9 @@
       "step": [
         {
           "program": "http.request \"${http_base}/echo/item\" method: delete",
+          "options": {
+            "approve": true
+          },
           "expect": {
             "report": {
               "status": "ok",
@@ -4719,6 +4743,9 @@
       "step": [
         {
           "program": "http.request \"${http_base}/echo/item\" method: options",
+          "options": {
+            "approve": true
+          },
           "expect": {
             "report": {
               "status": "ok",
@@ -5062,6 +5089,9 @@
               "status": "ok",
               "kind": "write"
             }
+          },
+          "options": {
+            "session": "nurt-conformance-session"
           }
         },
         {
@@ -5071,6 +5101,9 @@
               "status": "ok",
               "kind": "write"
             }
+          },
+          "options": {
+            "session": "nurt-conformance-session"
           }
         },
         {
@@ -5080,10 +5113,16 @@
               "status": "ok",
               "kind": "trash.pin"
             }
+          },
+          "options": {
+            "session": "nurt-conformance-session"
           }
         },
         {
-          "program": "trash.limits steps: 1"
+          "program": "trash.limits steps: 1",
+          "options": {
+            "session": "nurt-conformance-session"
+          }
         },
         {
           "program": "trash.pin [${step1/report/op}] release: true",
@@ -5097,6 +5136,9 @@
                 }
               ]
             }
+          },
+          "options": {
+            "session": "nurt-conformance-session"
           }
         },
         {
@@ -5109,7 +5151,10 @@
               }
             }
           },
-          "fs_after": "unchanged"
+          "fs_after": "unchanged",
+          "options": {
+            "session": "nurt-conformance-session"
+          }
         },
         {
           "program": "history ${step1/report/op}",
@@ -5132,6 +5177,9 @@
                 "matched": 1
               }
             }
+          },
+          "options": {
+            "session": "nurt-conformance-session"
           }
         }
       ]
@@ -5163,6 +5211,9 @@
               "status": "ok",
               "kind": "write"
             }
+          },
+          "options": {
+            "session": "nurt-conformance-session"
           }
         },
         {
@@ -5172,6 +5223,9 @@
               "status": "ok",
               "kind": "write"
             }
+          },
+          "options": {
+            "session": "nurt-conformance-session"
           }
         },
         {
@@ -5186,6 +5240,9 @@
                 }
               ]
             }
+          },
+          "options": {
+            "session": "nurt-conformance-session"
           }
         },
         {
@@ -5198,7 +5255,10 @@
               }
             }
           },
-          "fs_after": "unchanged"
+          "fs_after": "unchanged",
+          "options": {
+            "session": "nurt-conformance-session"
+          }
         },
         {
           "program": "undo ${step3/report/op}",
@@ -5207,6 +5267,9 @@
               "status": "ok",
               "kind": "undo"
             }
+          },
+          "options": {
+            "session": "nurt-conformance-session"
           }
         },
         {
@@ -5219,7 +5282,10 @@
               }
             }
           },
-          "fs_after": "unchanged"
+          "fs_after": "unchanged",
+          "options": {
+            "session": "nurt-conformance-session"
+          }
         }
       ]
     },
@@ -5254,6 +5320,9 @@
         },
         {
           "program": "trash.purge id: [${step1/report/op}]",
+          "options": {
+            "approve": true
+          },
           "expect": {
             "report": {
               "status": "ok",
@@ -5730,7 +5799,7 @@
       },
       "step": [
         {
-          "program": "run [\"sh\", \"-c\", \"echo new > a.txt\"] cwd: \"${base}\" background: true watch: [\"${base}\"]"
+          "program": "run [\"sh\", \"-c\", \"sleep 1; echo new > a.txt\"] cwd: \"${base}\" background: true watch: [\"${base}\"]"
         },
         {
           "program": "jobs \"${step1/report/job/fields/id/v}\" wait: 10s",
@@ -5776,19 +5845,25 @@
       "fs_before": {
         "entries": []
       },
-      "program": "run [\"echo\", \"external\"] cwd: \"${base}\"",
-      "expect": {
-        "report": {
-          "status": "ok",
-          "kind": "run",
-          "irreversible": [
-            {
-              "reason": "external_effect"
+      "step": [
+        {
+          "program": "run [\"echo\", \"external\"] cwd: \"${base}\"",
+          "options": {
+            "approve": true
+          },
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "run",
+              "irreversible": [
+                {
+                  "reason": "external_effect"
+                }
+              ]
             }
-          ]
+          }
         }
-      },
-      "fs_after": "unchanged"
+      ]
     },
     {
       "id": "journal/coverage/patch-create",
@@ -6124,6 +6199,9 @@
         },
         {
           "program": "trash.purge up_to: ${step1/report/op}",
+          "options": {
+            "approve": true
+          },
           "expect": {
             "report": {
               "status": "ok",
@@ -6189,6 +6267,9 @@
       "step": [
         {
           "program": "http.download \"${http_base}/files/a.txt\" \"d.txt\" resume: false",
+          "options": {
+            "approve": true
+          },
           "expect": {
             "report": {
               "status": "ok",
@@ -6284,6 +6365,9 @@
       "step": [
         {
           "program": "http.download \"${http_base}/files/a.txt\" \"d.txt\"",
+          "options": {
+            "approve": true
+          },
           "expect": {
             "report": {
               "status": "ok",
@@ -10424,7 +10508,7 @@
       },
       "step": [
         {
-          "program": "trash.space volume: \"${base}\"",
+          "program": "trash.space",
           "expect": {
             "report": {
               "status": "ok"
@@ -10900,7 +10984,7 @@
       },
       "step": [
         {
-          "program": "run [\"sh\", \"-c\", \"echo done\"] cwd: \"${base}\" background: true"
+          "program": "run [\"sh\", \"-c\", \"sleep 1; echo done\"] cwd: \"${base}\" background: true"
         },
         {
           "program": "jobs \"${step1/report/job/fields/id/v}\" wait: 10s",
@@ -11002,6 +11086,9 @@
       "step": [
         {
           "program": "http.request \"${http_base}/files/a.txt\"",
+          "options": {
+            "approve": true
+          },
           "expect": {
             "report": {
               "status": "ok",

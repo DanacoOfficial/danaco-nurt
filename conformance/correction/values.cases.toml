@@ -248,10 +248,7 @@ let changed = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago
 @chnaged |> count"""
 
 [case.expect]
-ran = """
-let changed = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(1h)
-@changed |> count"""
-corrections = [{ rule = "V04", class = "F", from = "@chnaged", to = "@changed" }]
+ran = "let changed = find \"/home/user/app/src\" glob: \"**/*.ts\"\n|> filter modified > ago(1h)\n@changed |> count"
 
 [[case]]
 id = "correction/values/v04-unknown-name"

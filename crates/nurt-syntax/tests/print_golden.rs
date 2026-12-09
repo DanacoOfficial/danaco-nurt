@@ -144,6 +144,10 @@ fn structured_key_prints_as_key_path_text_and_is_rejected_by_try_print() {
         print::try_print(&document, Variant::A),
         Err(PrintError::Unprintable { node: "key", .. })
     ));
+    assert_eq!(
+        print::print_keys_as_text(&document, Variant::A).unwrap(),
+        print::print(&document, Variant::A)
+    );
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

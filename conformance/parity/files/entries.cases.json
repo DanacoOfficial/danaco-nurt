@@ -1002,7 +1002,30 @@
           "status": "ok"
         }
       },
-      "fs_after": "unchanged"
+      "fs_after": {
+        "entries": [
+          {
+            "path": "a.txt",
+            "type": "file",
+            "content_utf8": "a\n"
+          },
+          {
+            "path": "dir/b.txt",
+            "type": "file",
+            "content_utf8": "b\n"
+          },
+          {
+            "path": "dir/sub/c.txt",
+            "type": "file",
+            "content_utf8": "c\n"
+          },
+          {
+            "path": "keep.txt",
+            "type": "file",
+            "content_utf8": "k\n"
+          }
+        ]
+      }
     },
     {
       "id": "parity/files/entries/create-file-exists-error",

@@ -295,6 +295,16 @@ impl<'a> Deletions<'a> {
         self.all_paths.push(path);
         if target.entry == EntryKind::Directory {
             self.directories.push(target);
+            // The files removed with the directory count toward `mass_files`
+            // like files deleted one by one; the bytes of the tree are not
+            // known, so the size threshold is not affected.
+            if let Some(inside) = target.files_inside.filter(|count| *count > 0) {
+                self.files = self.files.saturating_add(inside);
+                match &mut self.ancestor {
+                    Some(prefix) => shrink_to_common(prefix, path),
+                    None => self.ancestor = Some(path.to_owned()),
+                }
+            }
             return;
         }
         if !target.entry.is_file() {

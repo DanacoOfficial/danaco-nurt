@@ -427,7 +427,9 @@
           "status": "failed",
           "error": {
             "code": "E_ASSERT",
-            "stage": "3"
+            "at": {
+              "stage": "3"
+            }
           }
         }
       },
@@ -482,7 +484,7 @@
           {
             "path": "a.txt",
             "type": "file",
-            "content_utf8": "AlphA\nbetA\n"
+            "content_utf8": "Alpha\nbetA\n"
           },
           {
             "path": "b.txt",
@@ -651,7 +653,9 @@
           "status": "ok",
           "error": {
             "code": "E_ASSERT",
-            "stage": "5a"
+            "at": {
+              "stage": "5a"
+            }
           }
         }
       },

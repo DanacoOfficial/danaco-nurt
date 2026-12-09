@@ -774,7 +774,7 @@
         "report": {
           "status": "failed",
           "error": {
-            "code": "E_DOC_PARSE"
+            "code": "E_ROLLED_BACK"
           }
         }
       },

@@ -304,11 +304,11 @@ Files named `*.cases.toml` or `*.cases.json` hold many cases:
 format = "nurt-conformance-cases/1"
 
 [[case]]
-id = "errors/parse/lexical-unterminated-text"
+id = "errors/parse/lexical-unexpected-character"
 kind = "error"
 code = "E_LEXICAL"
-summary = "an unterminated text is a lexical error"
-program = 'find "/home/user'
+summary = "a character outside the language is a lexical error"
+program = 'find "/home/user" §'
 expect = { report = { status = "failed", error = { code = "E_LEXICAL" } } }
 fs_after = "unchanged"
 ```
@@ -324,7 +324,7 @@ resolved against the directory of the collection file.
 
 | Mode | Rule |
 |---|---|
-| `subset` | Every member of an expected object must be present in the actual object and match; members not listed are ignored. Arrays must have the same length and match element by element. Other values must be equal. |
+| `subset` | Every member of an expected object must be present in the actual object and match; members not listed are ignored. Arrays must have the same length and match element by element; a list named `notable` matches in any order, because the order of notable entries of one severity is not specified. Other values must be equal. |
 | `exact` | The values must be equal. |
 | `tree` | The hash forms of two syntax trees must be equal. |
 

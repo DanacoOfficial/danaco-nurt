@@ -61,7 +61,7 @@ fs_after = { entries = [
 [case.expect.report]
 status = "ok"
 kind = "move"
-ran = 'move "${base}/a.txt" to: "${base}/archive"'
+ran = 'move "${base}/a.txt" "${base}/archive"'
 notable = [{ code = "to_is_dir" }]
 
 [[case]]
@@ -155,8 +155,8 @@ kind = "remove"
 id = "correction/targets/b16-sed-changes-nothing"
 kind = "correction"
 summary = "An ambiguous correction of a change runs nothing."
-program = "sed -i 's/a(/b(/' ${base}/f.txt"
-fs_before = { entries = [{ path = "f.txt", type = "file", content_utf8 = "a(1)\n" }] }
+program = "sed -i 's/a+/b/' ${base}/f.txt"
+fs_before = { entries = [{ path = "f.txt", type = "file", content_utf8 = "aa+1\n" }] }
 fs_after = "unchanged"
 
 [case.expect.report]
