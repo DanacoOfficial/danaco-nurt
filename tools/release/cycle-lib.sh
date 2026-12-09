@@ -41,6 +41,46 @@ cycle_require_shared_target() {
   cycle_tool cycle_disk.py check-environment --root "$root" || exit 1
 }
 
+# Least free space of the disk before a build in GiB (NURT_MIN_FREE_GIB, default 150).
+cycle_min_free_gib="${NURT_MIN_FREE_GIB:-150}"
+
+# The build directory that the three functions below work on; set by their caller.
+cycle_dir=""
+
+cycle_free_gib() {
+  cycle_tool cycle_disk.py free --dir "$cycle_dir"
+}
+
+cycle_used_gib() {
+  cycle_tool cycle_disk.py usage --dir "$cycle_dir"
+}
+
+cycle_guard_text() {
+  cycle_tool cycle_disk.py guard --dir "$cycle_dir" --min-free-gib "$cycle_min_free_gib" --limit-gib "$cycle_target_limit_gib" 2>&1
+}
+
+# Prints one line with the free space of the disk and the size of the build
+# directory (argument: the directory, default the configured one), for the
+# summary of a check or of a build.
+cycle_disk_line() {
+  cycle_dir="${1:-$(cycle_target_dir)}"
+  printf 'disk free %s GiB, build directory %s GiB (%s)' "$(cycle_free_gib)" "$(cycle_used_gib)" "$cycle_dir"
+}
+
+# Checks the free space before a build (argument: the build directory, default
+# the configured one). Below the minimum the build directory is pruned inside
+# (see cycle_prune_target), and when that frees too little the script stops with
+# exit code 1 and the message instead of filling the disk.
+cycle_disk_guard() {
+  local text
+  cycle_dir="${1:-$(cycle_target_dir)}"
+  if ! text="$(cycle_guard_text)"; then
+    printf '%s: error: %s\n' "${cycle_name:-cycle}" "$text" >&2
+    exit 1
+  fi
+  printf '%s: %s\n' "${cycle_name:-cycle}" "$text" >&2
+}
+
 # Size limit of the shared build directory in GiB (NURT_TARGET_LIMIT_GIB, default 150).
 cycle_target_limit_gib="${NURT_TARGET_LIMIT_GIB:-150}"
 

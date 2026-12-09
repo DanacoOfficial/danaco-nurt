@@ -145,6 +145,17 @@ class DiskTest(unittest.TestCase):
         disk.prune(self.target, 10 * 1024, dry_run=True)
         self.assertTrue((self.target / "debug/deps/a").exists())
 
+    def test_the_guard_stops_when_the_disk_stays_below_the_minimum(self):
+        self.profile("debug", [("deps/a", 10, 10)])
+        ok, message = disk.guard(self.target, 1 << 60, 1 << 60)
+        self.assertFalse(ok)
+        self.assertIn("free space on the disk", message)
+
+    def test_the_guard_passes_when_the_disk_has_room(self):
+        self.profile("debug", [("deps/a", 10, 10)])
+        ok, _ = disk.guard(self.target, 1, 1 << 40)
+        self.assertTrue(ok)
+
     def test_the_configuration_of_the_project_names_the_build_directory(self):
         root = Path(self.temp.name) / "repository" / "checkout"
         (root).mkdir(parents=True)

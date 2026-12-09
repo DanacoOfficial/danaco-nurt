@@ -102,6 +102,9 @@ set -euo pipefail
 #                       when unset
 #   CARGO_TARGET_DIR    build directory; the target directory of the workspace
 #                       when unset
+#   NURT_MIN_FREE_GIB, NURT_TARGET_LIMIT_GIB  least free space of the disk
+#                       before the build and size limit of the build directory
+#                       in GiB (150 each); see tools/release/cycle-lib.sh
 #
 # The output directory receives the archives, the setup wizards, checksums.txt
 # and, with --sign, checksums.txt.asc. The directory must not exist or must be
@@ -120,6 +123,9 @@ WINDOWS=x86_64-pc-windows-msvc
 WINDOWS_ARM=aarch64-pc-windows-msvc
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cycle_name=build-release
+# shellcheck source=tools/release/cycle-lib.sh
+. "$root/tools/release/cycle-lib.sh"
 
 usage() {
   sed -n '/^# Usage:/,/^# The output/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
@@ -391,6 +397,11 @@ date_text="$(date -u -d "@$epoch" +%Y-%m-%d)"
 target_dir="${CARGO_TARGET_DIR:-$(cargo metadata --no-deps --format-version 1 \
   | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')}"
 
+# The free space of the disk is checked before the first target is built: below the
+# minimum (NURT_MIN_FREE_GIB, default 150 GiB) the build directory is pruned inside,
+# and when that does not suffice the script stops instead of filling the disk.
+cycle_disk_guard "$target_dir"
+
 log "version $version, targets: ${targets[*]}"
 for entry in ${skipped[@]+"${skipped[@]}"}; do log "skipped target: $entry"; done
 
@@ -434,8 +445,9 @@ remove_stale_clang_cl_link() {
   cache="${XWIN_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/cargo-xwin}"
   link="$cache/clang-cl"
   if [ -L "$link" ] && [ ! -e "$link" ]; then
-    echo "[build-release] removing the broken link $link -> $(readlink "$link")"
-    rm -f "$link"
+  broken_target="$(readlink -- "$link")"
+  echo "[build-release] removing the broken link $link -> $broken_target"
+  rm -f "$link"
   fi
 }
 
@@ -689,12 +701,14 @@ check_c_example() {
   done
   if [ -e "$dir/lib/libnurt.so.1" ]; then ln -sf libnurt.so.1 "$dir/lib/libnurt.so"; fi
   case "$target" in *-linux-musl) static=(--static) ;; esac
-  local flags
-  flags="$(PKG_CONFIG_PATH="$lib" pkg-config --define-variable=libdir="$dir/lib" \
-    --define-variable=includedir="$lib" ${static[@]+"${static[@]}"} --cflags --libs nurt)"
-  # The flags are words of one command line; the paths hold no spaces.
-  # shellcheck disable=SC2086
-  $compiler $extra "$root/examples/c/hello.c" $flags -o "$dir/hello"
+  local flags compiler_words flag_words
+flags="$(PKG_CONFIG_PATH="$lib" pkg-config --define-variable=libdir="$dir/lib" \
+  --define-variable=includedir="$lib" "${static[@]}" --cflags --libs nurt)"
+# The compiler, the extra flags and the flags of pkg-config are words of one
+# command line; the paths hold no spaces.
+read -r -a compiler_words <<<"$compiler $extra"
+read -r -a flag_words <<<"$flags"
+"${compiler_words[@]}" "$root/examples/c/hello.c" "${flag_words[@]}" -o "$dir/hello"
   LD_LIBRARY_PATH="$dir/lib" "$dir/hello" | tee "$dir/hello.out"
   grep -Eqx 'nurt [0-9]+\.[0-9]+\.[0-9]+.*' "$dir/hello.out" || die "the C example of $target printed no version"
 }

@@ -99,6 +99,8 @@ set -euo pipefail
 # a directory of its own. NURT_TARGET_LIMIT_GIB (default 150) limits the size of
 # the build directory: at the end the script removes artifacts inside it, oldest
 # first, until it is within the limit (tools/release/cycle_disk.py prune).
+# NURT_MIN_FREE_GIB (default 150) is the least free space of the disk before the
+# first step; the output shows the disk use before and after the run.
 #
 # Exit code: 0 no step failed, 1 at least one step failed, 2 usage error.
 
@@ -195,6 +197,10 @@ out="$(cd "$out" && pwd)"
 # checkout; a variable that names another one stops the script.
 cycle_require_shared_target
 target_dir="$(cycle_target_dir)"
+# The free space of the disk is checked before the first step: below the minimum the
+# build directory is pruned inside, and when that does not suffice the script stops.
+disk_before="$(cycle_disk_line "$target_dir")"
+cycle_disk_guard "$target_dir"
 skip_file=""
 
 # The scope of the run: the crate arguments of cargo, the key of the scope and the
@@ -587,7 +593,9 @@ cat "$summary"
 if [ "$failed" -eq 0 ]; then result=0; else result=1; fi
 printf '%s\n' "$result" >"$out/exit-code.txt"
 cycle_prune_target
-printf '\n[full-check] %s step(s) failed; logs and summary in %s; exit code %s\n' "$failed" "$out" "$result"
+disk_after="$(cycle_disk_line "$target_dir")"
+printf '\n[full-check] before: %s\n[full-check] after:  %s\n' "$disk_before" "$disk_after"
+printf '[full-check] %s step(s) failed; logs and summary in %s; exit code %s\n' "$failed" "$out" "$result"
 exit "$result"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
