@@ -10,6 +10,8 @@
 # Version:          0.1.9, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
+# The step functions are called by name from the loop at the end of the script.
+# shellcheck disable=SC2329
 set -euo pipefail
 
 #
@@ -28,6 +30,13 @@ set -euo pipefail
 # writes <out>/<step>.log; the script writes <out>/summary.txt (one line per
 # step: status, step, seconds, reason) and <out>/exit-code.txt, prints the
 # summary and exits with the code.
+#
+# Scope. The default scope is the whole workspace. With --scope changed the
+# script takes the files that differ from the base (tools/release/cycle_scope.py),
+# the crates that own them and the crates that depend on those, and runs only the
+# steps that the change needs, for these crates only: clippy, build, test,
+# doctest and doc take -p <crate> instead of --workspace. The full check runs once,
+# on the pull request or in the release command.
 #
 #   head                  commit, branch, toolchain; the working tree must be clean
 #   fmt                   cargo fmt --all --check
@@ -70,14 +79,15 @@ set -euo pipefail
 # Usage:
 #
 #   tools/release/full-check.sh [--out <dir>] [--base <ref>] [--only <steps>]
-#       [--skip <steps>] [--allow-dirty] [--list]
+#       [--skip <steps>] [--scope full|changed] [--allow-dirty] [--list]
 #
 #   --out          directory of the logs; must not exist or must be empty;
 #                  default $TMPDIR/nurt-full-check-<commit>-<time>
-#   --base         base of the range that the step commits checks;
-#                  default origin/main
+#   --base         base of the range that the step commits checks and of the
+#                  scope changed; default origin/main
 #   --only         run only the listed steps (comma-separated)
 #   --skip         run all steps except the listed ones (comma-separated)
+#   --scope        full (default) or changed, as described above
 #   --allow-dirty  do not fail the step head on a working tree with changes
 #   --list         print the names of the steps and exit
 #
@@ -86,9 +96,6 @@ set -euo pipefail
 # keeps outside the repository.
 #
 # Exit code: 0 no step failed, 1 at least one step failed, 2 usage error.
-
-# The step functions are called by name from the loop at the end of the script.
-# shellcheck disable=SC2329
 
 STEPS=(
   head fmt patterns clippy build test doctest differential doc docgen-repository
@@ -116,6 +123,7 @@ only=""
 skip=""
 allow_dirty=0
 list=0
+scope=full
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -123,6 +131,7 @@ while [ $# -gt 0 ]; do
     --base) [ $# -ge 2 ] || usage; base="$2"; shift 2 ;;
     --only) [ $# -ge 2 ] || usage; only="$2"; shift 2 ;;
     --skip) [ $# -ge 2 ] || usage; skip="$2"; shift 2 ;;
+    --scope) [ $# -ge 2 ] || usage; scope="$2"; shift 2 ;;
     --allow-dirty) allow_dirty=1; shift ;;
     --list) list=1; shift ;;
     -h | --help) usage ;;
@@ -150,6 +159,7 @@ validate_names() {
   done
 }
 if [ -n "$only" ] && [ -n "$skip" ]; then usage; fi
+case "$scope" in full | changed) ;; *) usage ;; esac
 validate_names "$only"
 validate_names "$skip"
 
@@ -176,6 +186,30 @@ out="$(cd "$out" && pwd)"
 target_dir="${CARGO_TARGET_DIR:-$root/target}"
 export CARGO_TARGET_DIR="$target_dir"
 skip_file=""
+
+# The scope of the run: the crate arguments of cargo, the key of the scope and the
+# steps that the change needs.
+packages=(--workspace)
+library_packages=(--workspace)
+scope_key=all
+needed_steps=""
+if [ "$scope" = changed ]; then
+  git rev-parse --verify --quiet "$base^{commit}" >/dev/null \
+    || { printf '[full-check] error: the base %s does not exist; fetch it or pass --base\n' "$base" >&2; exit 2; }
+  scope_tool="$root/tools/release/cycle_scope.py"
+  crates="$(python3 -I "$scope_tool" crates --base "$base" --root "$root")" || exit 2
+  library_crates="$(python3 -I "$scope_tool" crates --libraries --base "$base" --root "$root")" || exit 2
+  needed_steps="$(python3 -I "$scope_tool" steps --base "$base" --root "$root" | tr '\n' ' ')" || exit 2
+  if [ "$crates" != all ]; then
+    packages=()
+    for crate in $crates; do packages+=(-p "$crate"); done
+    library_packages=()
+    for crate in $library_crates; do library_packages+=(-p "$crate"); done
+    scope_key="$(printf '%s' "$crates" | tr '\n' ',')"
+    scope_key="${scope_key%,}"
+    if [ -z "$scope_key" ]; then scope_key=none; fi
+  fi
+fi
 
 # Ends a step as skipped; the argument is the reason, which names the tool.
 skip_step() {
@@ -238,11 +272,13 @@ step_patterns() {
 }
 
 step_clippy() {
-  cargo clippy --workspace --all-targets --locked -- -D warnings
+  [ "$scope_key" != none ] || skip_step "no crate is touched by the change"
+  cargo clippy "${packages[@]}" --all-targets --locked -- -D warnings
 }
 
 step_build() {
-  cargo build --workspace --all-targets --locked
+  [ "$scope_key" != none ] || skip_step "no crate is touched by the change"
+  cargo build "${packages[@]}" --all-targets --locked
 }
 
 step_test() {
@@ -259,11 +295,13 @@ step_test() {
   else
     echo "mandoc is not installed: the lint of the manual pages is not required"
   fi
-  cargo test --workspace --locked --no-fail-fast
+  [ "$scope_key" != none ] || skip_step "no crate is touched by the change"
+  cargo test "${packages[@]}" --locked --no-fail-fast
 }
 
 step_doctest() {
-  cargo test --workspace --doc --locked
+  [ "${#library_packages[@]}" -gt 0 ] || skip_step "no library crate is touched by the change"
+  cargo test "${library_packages[@]}" --doc --locked
 }
 
 step_differential() {
@@ -272,7 +310,8 @@ step_differential() {
 }
 
 step_doc() {
-  RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
+  [ "$scope_key" != none ] || skip_step "no crate is touched by the change"
+  RUSTDOCFLAGS="-D warnings" cargo doc "${packages[@]}" --no-deps --locked
 }
 
 step_docgen_repository() {
@@ -501,6 +540,15 @@ for name in "${STEPS[@]}"; do
   function_name="step_${name//-/_}"
   log="$out/$name.log"
   skip_file="$out/$name.skip"
+  if [ "$scope" = changed ] && [ -z "$only" ]; then
+    case " $needed_steps " in
+      *" $name "*) ;;
+      *)
+        printf 'SKIP\t%s\t0s\tnot needed for the change\n' "$name" >>"$summary"
+        continue
+        ;;
+    esac
+  fi
   started="$(date +%s)"
   printf '[full-check] %s\n' "$name"
   code=0

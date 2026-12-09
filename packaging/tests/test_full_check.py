@@ -90,12 +90,12 @@ class ScriptTextTest(unittest.TestCase):
     def test_the_commands_of_the_continuous_integration_are_run(self):
         for command in (
             "cargo fmt --all --check",
-            "cargo clippy --workspace --all-targets --locked -- -D warnings",
-            "cargo build --workspace --all-targets --locked",
-            "cargo test --workspace --locked --no-fail-fast",
-            "cargo test --workspace --doc --locked",
+            'cargo clippy "${packages[@]}" --all-targets --locked -- -D warnings',
+            'cargo build "${packages[@]}" --all-targets --locked',
+            'cargo test "${packages[@]}" --locked --no-fail-fast',
+            'cargo test "${library_packages[@]}" --doc --locked',
             "cargo test -p nurt-files --features differential --locked --no-fail-fast --test 'differential_*'",
-            'RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked',
+            'RUSTDOCFLAGS="-D warnings" cargo doc "${packages[@]}" --no-deps --locked',
             "cargo deny --locked check bans licenses sources",
             "cargo deny --locked check advisories",
             "bash tools/ci/repo-hygiene.sh --only content",
@@ -175,7 +175,7 @@ class ScriptTextTest(unittest.TestCase):
     def test_the_usage_names_the_options(self):
         done = subprocess.run(["bash", str(SCRIPT), "--help"], capture_output=True, text=True, check=False)
         self.assertEqual(done.returncode, 2)
-        for text in ("--out", "--base", "--only", "--skip", "--allow-dirty", "--list"):
+        for text in ("--out", "--base", "--only", "--skip", "--scope", "--allow-dirty", "--list"):
             self.assertIn(text, done.stderr)
 
 

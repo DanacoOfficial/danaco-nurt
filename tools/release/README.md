@@ -17,7 +17,7 @@ The order of a release, the branches and the rule that `main` equals the current
 
 | Script | Purpose |
 |---|---|
-| `full-check.sh [--out <dir>] [--base <ref>] [--only <steps>] [--skip <steps>] [--allow-dirty] [--list]` | Runs every check of the continuous integration workflow `ci.yml` and of the binding workflows on the head of a release branch, with a log per step, a summary and an exit code. |
+| `full-check.sh [--out <dir>] [--base <ref>] [--only <steps>] [--skip <steps>] [--scope full\|changed] [--allow-dirty] [--list]` | Runs every check of the continuous integration workflow `ci.yml` and of the binding workflows on the head of a release branch, with a log per step, a summary and an exit code. |
 | `scenarios.sh <nurt> <results-dir>` | Repeats the functional scenarios T01–T21 and 2.11 against a built executable. |
 | `build-release.sh <version> <output-dir> [--sign <gnupg-home> <key-id>] [--codesign <p12-file> <password-file>] [--no-windows] [--no-setup]` | Builds, packs, checksums and optionally signs the release archives and the Windows setup wizards. |
 | `measure_cycle.py [--out <file>] [--steps <steps>]` | Measures the time and the disk use of the compile, test and release build steps. |
@@ -34,6 +34,8 @@ tools/release/full-check.sh --list
 
 The workflow `ci.yml` and the workflows of the bindings (`bindings-*.yml`), of the integrations and of the benchmark oracles run only on request (`workflow_dispatch`), once, at the release, on the head of `release-X.Y.Z` (`gh workflow run <file> --ref release-X.Y.Z`); a pull request, a push and a schedule do not start them, and the run goes in parallel with the release and does not hold it: a defect that its result shows is fixed by a new pull request. Pull requests, commits, branches and merges are verified locally by the Danaco program `danaco-git-test` (git hooks in `.githooks`, `tools/verify/verify.py`, `.github/verify.json`, `.github/verify-exceptions.tsv`; `danaco-git-test --level pre-push`). The full check repeats the checks of the full run, adds the refresh of the patterns and the checks of every binding, and runs them before the merge, on a clean tree of the head of `release-X.Y.Z` (`--allow-dirty` records a tree with changes and does not fail on it). The release is merged into `main` only after the full check is green: the summary has no `FAIL` and the exit code is 0. The rule is part of [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md#the-full-check).
 
+Scope of the change. The default scope is the whole workspace. With `--scope changed` the script takes the files that differ from `--base` (`tools/release/cycle_scope.py crates` and `steps`), the crates that own them and every crate that depends on those (the graph of `cargo metadata`), and runs only the steps that the change needs, for these crates only. A change of `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `rustfmt.toml`, `clippy.toml`, `deny.toml` or `.cargo/config.toml` touches every crate. A step that the change does not need is a `SKIP` with the reason `not needed for the change`. The scope `changed` serves the work with the code; the full scope runs once, on the pull request or in the release command.
+
 The steps run in this order and all of them run even when one fails, so that one run lists every fault:
 
 | Step | What it runs |
@@ -41,12 +43,12 @@ The steps run in this order and all of them run even when one fails, so that one
 | `head` | Commit, branch, versions of `rustc` and `cargo`; fails on a working tree with changes. |
 | `fmt` | `cargo fmt --all --check` |
 | `patterns` | Refreshes the patterns of the contracts (`NURT_BLESS=1 cargo test -p nurt-contracts`), of the bindings (`NURT_REGENERATE_GOLDEN=1`, test `bind_golden`), of the correction corpus (`NURT_REGENERATE_CORPUS=1`, `nurt-correct`), of the hashes (`NURT_BLESS=1`, test `hash_golden` of `nurt-syntax`) and of the tool definitions (`NURT_BLESS=1`, `nurt-tooldef`), and fails when any file changes. |
-| `clippy` | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
-| `build` | `cargo build --workspace --all-targets --locked` |
-| `test` | `cargo test --workspace --locked --no-fail-fast`; `NURT_REQUIRE_C_TOOLCHAIN=1` and `NURT_REQUIRE_MANDOC=1` are set when `clang` and `mandoc` are installed. |
-| `doctest` | `cargo test --workspace --doc --locked` |
+| `clippy` | `cargo clippy --workspace --all-targets --locked -- -D warnings` (`-p <crate>` for the crates of the scope `changed`) |
+| `build` | `cargo build --workspace --all-targets --locked` (the same scope rule) |
+| `test` | `cargo test --workspace --locked --no-fail-fast` (the same scope rule); `NURT_REQUIRE_C_TOOLCHAIN=1` and `NURT_REQUIRE_MANDOC=1` are set when `clang` and `mandoc` are installed. |
+| `doctest` | `cargo test --workspace --doc --locked` (for the scope `changed`, the touched crates with a library) |
 | `differential` | The differential tests of `nurt-files` (Linux). |
-| `doc` | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS=-D warnings` |
+| `doc` | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS=-D warnings` (the same scope rule) |
 | `docgen-repository` | `cargo test -p nurt-docgen --test repository` |
 | `deny`, `advisories` | `cargo deny check bans licenses sources` and `cargo deny check advisories` |
 | `hygiene-content`, `hygiene-style`, `hygiene-headers` | `tools/ci/repo-hygiene.sh --only content`, `--only style` and `--only headers` |
