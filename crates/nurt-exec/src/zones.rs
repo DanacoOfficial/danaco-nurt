@@ -182,7 +182,7 @@ impl FreeZone {
     }
 
     fn place(&self, path: &str) -> Place {
-        // A target in the native form of Windows (`C:\Users\...`) is judged
+        // A target in the native form of Windows (`C:\work\a.txt`) is judged
         // in the canonical form of the roots of the zone.
         let canonical_path = if path.contains('\\') {
             canonical(path)

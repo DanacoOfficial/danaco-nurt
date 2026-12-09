@@ -229,8 +229,8 @@ pub trait Frontend: Send + Sync {
         let corrected = self.correct(text, variant, config)?;
         let bound = self.bind(&corrected.ast, config)?;
         Ok(Compiled {
+            ast_hash: bound_hash(&bound),
             bound,
-            ast_hash: ast_hash(&corrected.ast),
             corrections: corrected.corrections,
             ran: corrected.ran,
         })
