@@ -12,8 +12,10 @@
 """Tests of tools/release/cycle_scope.py and cycle_disk.py."""
 
 import importlib.util
+import fcntl
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from pathlib import Path
@@ -91,6 +93,57 @@ class DiskTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
+        self.target = Path(self.temp.name) / "target"
+
+    def profile(self, path, files):
+        """Create a profile directory of cargo with files of the given sizes in kibibytes and ages in seconds."""
+        for part in ("deps", ".fingerprint"):
+            (self.target / path / part).mkdir(parents=True, exist_ok=True)
+        (self.target / path / ".cargo-lock").write_bytes(b"")
+        now = time.time()
+        for name, kibibytes, age in files:
+            file = self.target / path / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(b"x" * 1024 * kibibytes)
+            os.utime(file, (now - age, now - age))
+
+    def test_a_directory_under_the_limit_is_left_alone(self):
+        self.profile("debug", [("deps/a", 100, 10)])
+        self.assertEqual(disk.prune(self.target, 10 * 1024 * 1024), 0)
+        self.assertTrue((self.target / "debug/deps/a").exists())
+
+    def test_the_incremental_caches_go_first(self):
+        self.profile("debug", [("deps/a", 100, 10), ("incremental/x/y", 300, 10)])
+        removed = disk.prune(self.target, 150 * 1024)
+        self.assertGreaterEqual(removed, 300 * 1024)
+        self.assertFalse((self.target / "debug/incremental").exists())
+        self.assertTrue((self.target / "debug/deps/a").exists())
+
+    def test_the_profiles_of_other_targets_go_before_the_host_profiles(self):
+        self.profile("debug", [("deps/a", 100, 10)])
+        self.profile("aarch64-unknown-linux-gnu/debug", [("deps/b", 300, 10)])
+        disk.prune(self.target, 150 * 1024)
+        self.assertFalse((self.target / "aarch64-unknown-linux-gnu/debug/deps/b").exists())
+        self.assertTrue((self.target / "debug/deps/a").exists())
+
+    def test_the_oldest_files_of_the_host_profile_go_last_and_the_directory_stays(self):
+        self.profile("debug", [("deps/old", 200, 1000), ("deps/new", 200, 10)])
+        disk.prune(self.target, 250 * 1024)
+        self.assertFalse((self.target / "debug/deps/old").exists())
+        self.assertTrue((self.target / "debug/deps/new").exists())
+        self.assertTrue(self.target.is_dir())
+
+    def test_a_profile_that_another_process_holds_is_skipped(self):
+        self.profile("debug", [("deps/a", 500, 1000)])
+        with open(self.target / "debug/.cargo-lock", "a+b") as holder:
+            fcntl.flock(holder.fileno(), fcntl.LOCK_EX)
+            self.assertEqual(disk.prune(self.target, 10 * 1024), 0)
+        self.assertTrue((self.target / "debug/deps/a").exists())
+
+    def test_a_dry_run_removes_nothing(self):
+        self.profile("debug", [("deps/a", 500, 1000)])
+        disk.prune(self.target, 10 * 1024, dry_run=True)
+        self.assertTrue((self.target / "debug/deps/a").exists())
 
     def test_the_configuration_of_the_project_names_the_build_directory(self):
         root = Path(self.temp.name) / "repository" / "checkout"

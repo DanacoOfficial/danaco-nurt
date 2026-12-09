@@ -41,6 +41,19 @@ cycle_require_shared_target() {
   cycle_tool cycle_disk.py check-environment --root "$root" || exit 1
 }
 
+# Size limit of the shared build directory in GiB (NURT_TARGET_LIMIT_GIB, default 150).
+cycle_target_limit_gib="${NURT_TARGET_LIMIT_GIB:-150}"
+
+# Prunes the shared build directory to its limit. The artifacts are removed
+# inside the directory, oldest first (incremental caches, other targets, the
+# outdated files of the dependencies); the directory is not emptied and a profile
+# that a running cargo holds is skipped.
+cycle_prune_target() {
+  local text
+  text="$(cycle_tool cycle_disk.py prune --dir "$(cycle_target_dir)" --limit-gib "$cycle_target_limit_gib")"
+  printf '%s: %s\n' "${cycle_name:-cycle}" "$text" >&2
+}
+
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

@@ -96,7 +96,9 @@ set -euo pipefail
 # repository. CARGO_TARGET_DIR must not name another directory than the build
 # directory of the project configuration (.cargo/config.toml): the variable has
 # precedence over the configuration, and the script stops instead of building in
-# a directory of its own.
+# a directory of its own. NURT_TARGET_LIMIT_GIB (default 150) limits the size of
+# the build directory: at the end the script removes artifacts inside it, oldest
+# first, until it is within the limit (tools/release/cycle_disk.py prune).
 #
 # Exit code: 0 no step failed, 1 at least one step failed, 2 usage error.
 
@@ -584,6 +586,7 @@ printf '\n'
 cat "$summary"
 if [ "$failed" -eq 0 ]; then result=0; else result=1; fi
 printf '%s\n' "$result" >"$out/exit-code.txt"
+cycle_prune_target
 printf '\n[full-check] %s step(s) failed; logs and summary in %s; exit code %s\n' "$failed" "$out" "$result"
 exit "$result"
 
