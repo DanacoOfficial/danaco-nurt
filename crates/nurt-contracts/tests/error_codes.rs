@@ -16,7 +16,7 @@
 //! error codes and in every published schema, and every code used in the
 //! specification and the documentation is a known code.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(clippy::indexing_slicing, reason = "tests index data whose shape they build or check; an index out of range fails the test")]
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;

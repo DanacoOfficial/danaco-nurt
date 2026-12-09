@@ -19,7 +19,7 @@
 //! that fits none of these forms is kept as raw text, so that programs of
 //! stages outside this crate still parse.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(clippy::indexing_slicing, reason = "tests index data whose shape they build or check; an index out of range fails the test")]
 /// Literal value of the notation.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Lit {

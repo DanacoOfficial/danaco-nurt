@@ -85,7 +85,7 @@ keeps the files at or below a path. `glob` keeps the files whose path matches
 the pattern; a pattern without a separator, such as `*.rs`, matches file names
 at any depth. `agent` selects the session of another agent; without it the
 session of the call is used, as in `history`. A call without a session and
-without `agent` fails with `E_INVALID_VALUE`.
+without `agent` fails with `E_MISSING_PARAM`.
 
 Targets that are not files (registry values, repository references) are not
 listed. The command reads the files that the session changed; a file that
@@ -152,7 +152,8 @@ session.changes agent: "agent-a"
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_INVALID_VALUE` | the call has no session and no `agent`, a pattern is not valid, or `since` is empty | set the request option `session` or give `agent` |
+| `E_MISSING_PARAM` | the call has no session and no `agent` | set the request option `session` or give `agent` |
+| `E_INVALID_VALUE` | a pattern is not valid, or `since` is empty | give a valid pattern or a non-empty `since` |
 | `E_NOT_FOUND` | the session has no mark of that name | list the marks with `session.mark` |
 | `E_IO` | a file or the content kept by the trash cannot be read | check the file and `log.status` |
 

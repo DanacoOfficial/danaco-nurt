@@ -16,7 +16,7 @@
 //! the workspace is translated in a live call and compared with its expected
 //! reaction. All differences of one run are reported together.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(clippy::indexing_slicing, reason = "tests index data whose shape they build or check; an index out of range fails the test")]
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 

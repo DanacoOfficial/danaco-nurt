@@ -45,8 +45,8 @@ describe("the real engine", { skip }, () => {
   it("reports its formats in info", async () => {
     await withClient(engine(), async (client) => {
       const info = await client.info();
-      assert.equal(info.formats.ast, "1.1");
-      assert.equal(info.formats.bound, "1.1");
+      assert.equal(info.formats.ast, "1.2");
+      assert.equal(info.formats.bound, "1.2");
       assert.equal(typeof info.version, "string");
     });
   });
@@ -117,7 +117,7 @@ describe("the real engine", { skip }, () => {
       const checked = await client.check('list "/tmp"');
       assert.equal(typeof checked.bound, "object");
       const parsed = await client.parse('list "/tmp"');
-      assert.equal(parsed.ast.nurt, "1.1");
+      assert.equal(parsed.ast.nurt, "1.2");
       assert.ok((await client.print(parsed.ast)).startsWith("list"));
       const broken = await client.parse("list (");
       assert.equal(broken.report.error.code, "E_SYNTAX");

@@ -1,0 +1,528 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+format = "nurt-conformance-cases/1"
+
+# Commands of the core, text, session, verify, system, network, remote,
+# directory, Defender, Hyper-V and IIS groups. The cases change nothing outside
+# their directory: a call that would change the system or reach another host
+# runs as a preview (`preview = true`), names a target that does not exist or
+# runs on a system where the command is not available. The commands of IIS
+# other than iis.state read and change the configuration file that the
+# parameter `config` names, which works on every system.
+
+# erase
+
+[[case]]
+id = "exec/core/erase/preview"
+kind = "exec"
+summary = "A preview of erase plans the permanent removal of a file and removes nothing."
+fs_before = { entries = [{ path = "a.txt", type = "file", content_utf8 = "x\n" }] }
+program = 'erase "a.txt"'
+options = { preview = true }
+fs_after = "unchanged"
+expect = { report = { status = "planned", kind = "erase" } }
+
+[[case]]
+id = "exec/core/erase/nothing-matched"
+kind = "exec"
+summary = "erase of a path that does not exist changes nothing."
+fs_before = { entries = [] }
+program = 'erase "absent.txt"'
+options = { preview = true }
+fs_after = "unchanged"
+expect = { report = { status = "planned", kind = "erase" } }
+
+[[case]]
+id = "exec/core/erase/missing-path-error"
+kind = "exec"
+summary = "erase with on_missing: error of a path that does not exist fails with E_NOT_FOUND."
+fs_before = { entries = [] }
+program = 'erase "absent.txt" on_missing: error'
+options = { preview = true }
+fs_after = "unchanged"
+expect = { report = { status = "failed", kind = "erase", error = { code = "E_NOT_FOUND" } } }
+
+# recipe
+
+[[case]]
+id = "exec/core/recipe/list"
+kind = "exec"
+summary = "recipe list returns the saved programs."
+fs_before = { entries = [] }
+program = 'recipe list'
+expect = { report = { status = "ok", kind = "recipe" } }
+
+[[case]]
+id = "exec/core/recipe/create-preview"
+kind = "exec"
+summary = "A preview of recipe create plans the saved program and saves nothing."
+fs_before = { entries = [] }
+program = 'recipe create "nurt-conformance-recipe" program: "list \"/\""'
+options = { preview = true }
+expect = { report = { status = "planned", kind = "recipe" } }
+
+[[case]]
+id = "exec/core/recipe/show-unknown"
+kind = "exec"
+summary = "recipe show of a name that is not saved fails with E_NOT_FOUND."
+fs_before = { entries = [] }
+program = 'recipe show "nurt-conformance-absent"'
+expect = { report = { status = "failed", kind = "recipe", error = { code = "E_NOT_FOUND" } } }
+
+# session
+
+[[case]]
+id = "exec/core/session/without-session"
+kind = "exec"
+summary = "session without a session of the call fails with E_MISSING_PARAM."
+fs_before = { entries = [] }
+program = 'session'
+expect = { report = { status = "failed", kind = "session", error = { code = "E_MISSING_PARAM" } } }
+
+[[case]]
+id = "exec/core/session/show"
+kind = "exec"
+summary = "session shows the state of the session of the call."
+fs_before = { entries = [] }
+program = 'session'
+options = { session = "nurt-conformance-session" }
+expect = { report = { status = "ok", kind = "session" } }
+
+[[case]]
+id = "exec/core/session/set-base-preview"
+kind = "exec"
+summary = "A preview of session base plans the change of the base directory of the session."
+fs_before = { entries = [] }
+program = 'session base: "${base}"'
+options = { session = "nurt-conformance-session", preview = true }
+expect = { report = { status = "planned", kind = "session" } }
+
+# session.changes, session.mark, session.summary
+
+[[case]]
+id = "exec/session/session.changes/without-session"
+kind = "exec"
+summary = "session.changes without a session fails with E_MISSING_PARAM."
+fs_before = { entries = [] }
+program = 'session.changes'
+expect = { report = { status = "failed", kind = "session.changes", error = { code = "E_MISSING_PARAM" } } }
+
+[[case]]
+id = "exec/session/session.changes/empty"
+kind = "exec"
+summary = "session.changes of a session without operations returns no files."
+fs_before = { entries = [] }
+program = 'session.changes'
+options = { session = "nurt-conformance-session" }
+expect = { report = { status = "ok", kind = "session.changes", records = { matched = 0 } } }
+
+[[case]]
+id = "exec/session/session.mark/preview"
+kind = "exec"
+summary = "A preview of session.mark plans the mark and records nothing."
+fs_before = { entries = [] }
+program = 'session.mark "nurt-conformance-mark"'
+options = { session = "nurt-conformance-session", preview = true }
+expect = { report = { status = "planned", kind = "session.mark" } }
+
+[[case]]
+id = "exec/session/session.summary/without-session"
+kind = "exec"
+summary = "session.summary without a session fails with E_MISSING_PARAM."
+fs_before = { entries = [] }
+program = 'session.summary'
+expect = { report = { status = "failed", kind = "session.summary", error = { code = "E_MISSING_PARAM" } } }
+
+# project.check
+
+[[case]]
+id = "exec/verify/project.check/unknown-project"
+kind = "exec"
+summary = "project.check of a directory without a recognised project and without commands fails with E_MISSING_PARAM."
+fs_before = { entries = [{ path = "notes.txt", type = "file", content_utf8 = "x\n" }] }
+program = 'project.check "${base}"'
+fs_after = "unchanged"
+expect = { report = { status = "failed", kind = "project.check", error = { code = "E_MISSING_PARAM" } } }
+
+# ask, eval
+
+[[case]]
+id = "exec/text/ask/no-terminal"
+kind = "exec"
+summary = "ask without a terminal fails with E_INTERACTIVE."
+fs_before = { entries = [] }
+program = 'ask "Name: "'
+expect = { report = { status = "failed", kind = "ask", error = { code = "E_INTERACTIVE" } } }
+
+[[case]]
+id = "exec/text/eval/expression"
+kind = "exec"
+summary = "eval runs a reading program given as text and returns its records."
+fs_before = { entries = [] }
+program = 'eval "evaluate 6 * 7"'
+expect = { report = { status = "ok", kind = "eval" } }
+
+# system
+
+[[case]]
+id = "exec/system/limits/list"
+kind = "exec"
+summary = "limits lists the limits that a started program inherits."
+fs_before = { entries = [] }
+program = 'limits'
+expect = { report = { status = "ok", kind = "limits" } }
+
+[[case]]
+id = "exec/system/signals/list"
+kind = "exec"
+summary = "signals lists the signals of the system."
+fs_before = { entries = [] }
+program = 'signals'
+expect = { report = { status = "ok", kind = "signals" } }
+
+[[case]]
+id = "exec/system/stdin/empty"
+kind = "exec"
+summary = "stdin of a process without input returns no records."
+fs_before = { entries = [] }
+program = 'stdin'
+expect = { report = { status = "ok", kind = "stdin", records = { matched = 0 } } }
+
+[[case]]
+id = "exec/system/exec/preview"
+kind = "exec"
+summary = "A preview of exec plans the replacement of the console process and starts nothing."
+fs_before = { entries = [] }
+program = 'exec ["make", "test"] cwd: "${base}"'
+options = { preview = true }
+expect = { report = { status = "planned", kind = "exec" } }
+
+[[case]]
+id = "exec/system/environment.set/preview"
+kind = "exec"
+summary = "A preview of environment.set plans the persistent variable and sets nothing."
+fs_before = { entries = [] }
+program = 'environment.set "NURT_CONFORMANCE_VARIABLE" "1"'
+options = { preview = true }
+expect = { report = { status = "planned", kind = "environment.set" } }
+
+[[case]]
+id = "exec/system/environment.unset/preview"
+kind = "exec"
+summary = "A preview of environment.unset plans the removal of a persistent variable and removes nothing."
+fs_before = { entries = [] }
+program = 'environment.unset "NURT_CONFORMANCE_VARIABLE"'
+options = { preview = true }
+expect = { report = { status = "planned", kind = "environment.unset" } }
+
+[[case]]
+id = "exec/system/disown/no-jobs"
+kind = "exec"
+summary = "disown without jobs changes nothing."
+fs_before = { entries = [] }
+program = 'jobs "nurt-conformance-absent" |> disown'
+options = { preview = true }
+expect = { report = { status = "planned" } }
+
+[[case]]
+id = "exec/system/renice/without-input"
+kind = "exec"
+summary = "renice takes jobs or processes from the input; without them it fails with E_TYPE."
+fs_before = { entries = [] }
+program = 'renice 10'
+expect = { report = { status = "failed", error = { code = "E_TYPE" } } }
+
+[[case]]
+id = "exec/system/signal/without-input"
+kind = "exec"
+summary = "signal takes jobs or processes from the input; without them it fails with E_TYPE."
+fs_before = { entries = [] }
+program = 'signal hup'
+expect = { report = { status = "failed", error = { code = "E_TYPE" } } }
+
+# network
+
+[[case]]
+id = "exec/network/http.serve/preview"
+kind = "exec"
+summary = "A preview of http.serve plans the server and listens on no port."
+fs_before = { entries = [] }
+program = 'http.serve 8080 root: "${base}"'
+options = { preview = true }
+expect = { report = { status = "planned", kind = "http.serve" } }
+
+[[case]]
+id = "exec/network/ws.connect/preview"
+kind = "exec"
+summary = "A preview of ws.connect plans the connection and opens none."
+fs_before = { entries = [] }
+program = 'ws.connect "ws://127.0.0.1:9/ws" send: "hello"'
+options = { preview = true }
+expect = { report = { status = "planned", kind = "ws.connect" } }
+
+[[case]]
+id = "exec/network/net.tcp/preview"
+kind = "exec"
+summary = "A preview of net.tcp plans the connection and opens none."
+fs_before = { entries = [] }
+program = 'net.tcp "127.0.0.1" 9 receive: line'
+options = { preview = true }
+expect = { report = { status = "planned", kind = "net.tcp" } }
+
+[[case]]
+id = "exec/network/net.udp/preview"
+kind = "exec"
+summary = "A preview of net.udp plans the datagram and sends none."
+fs_before = { entries = [] }
+program = 'net.udp "127.0.0.1" 9 send: "ping" receive: none'
+options = { preview = true }
+expect = { report = { status = "planned", kind = "net.udp" } }
+
+# remote
+
+[[case]]
+id = "exec/remote/remote.exec/preview"
+kind = "exec"
+summary = "A preview of remote.exec plans the command on the host and connects to none."
+fs_before = { entries = [] }
+program = 'remote.exec "nurt-conformance.invalid" "uname -r"'
+options = { preview = true }
+expect = { report = { status = "planned", kind = "remote.exec" } }
+
+[[case]]
+id = "exec/remote/remote.run/preview"
+kind = "exec"
+summary = "A preview of remote.run plans the program on the host and connects to none."
+fs_before = { entries = [] }
+program = 'remote.run "nurt-conformance.invalid" "disks"'
+options = { preview = true }
+expect = { report = { status = "planned", kind = "remote.run" } }
+
+# directory: without a directory server the commands stop before they connect.
+
+[[case]]
+id = "exec/directory/directory.find/no-server"
+kind = "exec"
+summary = "directory.find without a directory server fails with E_MISSING_PARAM before it connects."
+fs_before = { entries = [] }
+program = 'directory.find "alice" kind: user'
+options = { preview = true }
+expect = { report = { status = "failed", kind = "directory.find", error = { code = "E_MISSING_PARAM" } } }
+
+[[case]]
+id = "exec/directory/directory.account/no-server"
+kind = "exec"
+summary = "directory.account without a directory server fails with E_MISSING_PARAM before it connects."
+fs_before = { entries = [] }
+program = 'directory.account "alice" action: disable'
+options = { preview = true }
+expect = { report = { status = "failed", kind = "directory.account", error = { code = "E_MISSING_PARAM" } } }
+
+[[case]]
+id = "exec/directory/directory.create/no-server"
+kind = "exec"
+summary = "directory.create without a directory server fails with E_MISSING_PARAM before it connects."
+fs_before = { entries = [] }
+program = 'directory.create kind: group name: "nurt-conformance-group"'
+options = { preview = true }
+expect = { report = { status = "failed", kind = "directory.create", error = { code = "E_MISSING_PARAM" } } }
+
+[[case]]
+id = "exec/directory/directory.modify/no-server"
+kind = "exec"
+summary = "directory.modify without a directory server fails with E_MISSING_PARAM before it connects."
+fs_before = { entries = [] }
+program = 'directory.modify "alice" kind: user set: {"title": "Engineer"}'
+options = { preview = true }
+expect = { report = { status = "failed", kind = "directory.modify", error = { code = "E_MISSING_PARAM" } } }
+
+[[case]]
+id = "exec/directory/directory.member/no-server"
+kind = "exec"
+summary = "directory.member without a directory server fails with E_MISSING_PARAM before it connects."
+fs_before = { entries = [] }
+program = 'directory.member "ops" members: ["alice"]'
+options = { preview = true }
+expect = { report = { status = "failed", kind = "directory.member", error = { code = "E_MISSING_PARAM" } } }
+
+[[case]]
+id = "exec/directory/directory.password/no-server"
+kind = "exec"
+summary = "directory.password without a directory server fails with E_MISSING_PARAM before it connects."
+fs_before = { entries = [] }
+program = 'directory.password "alice" "Temp-Passw0rd-1"'
+options = { preview = true }
+expect = { report = { status = "failed", kind = "directory.password", error = { code = "E_MISSING_PARAM" } } }
+
+[[case]]
+id = "exec/directory/directory.remove/no-server"
+kind = "exec"
+summary = "directory.remove without a directory server fails with E_MISSING_PARAM before it connects."
+fs_before = { entries = [] }
+program = 'directory.remove "alice" kind: user'
+options = { preview = true }
+expect = { report = { status = "failed", kind = "directory.remove", error = { code = "E_MISSING_PARAM" } } }
+
+# Defender, Hyper-V and the state of IIS are available only on Windows.
+
+[[case]]
+id = "exec/defender/defender.status/other-system"
+kind = "exec"
+requires = ["os:unix"]
+summary = "defender.status on another system fails with E_OS_ONLY."
+fs_before = { entries = [] }
+program = 'defender.status'
+options = { preview = true }
+expect = { report = { status = "failed", error = { code = "E_OS_ONLY" } } }
+
+[[case]]
+id = "exec/defender/defender.scan/other-system"
+kind = "exec"
+requires = ["os:unix"]
+summary = "defender.scan on another system fails with E_OS_ONLY."
+fs_before = { entries = [] }
+program = 'defender.scan'
+options = { preview = true }
+expect = { report = { status = "failed", error = { code = "E_OS_ONLY" } } }
+
+[[case]]
+id = "exec/defender/defender.update/other-system"
+kind = "exec"
+requires = ["os:unix"]
+summary = "defender.update on another system fails with E_OS_ONLY."
+fs_before = { entries = [] }
+program = 'defender.update'
+options = { preview = true }
+expect = { report = { status = "failed", error = { code = "E_OS_ONLY" } } }
+
+[[case]]
+id = "exec/defender/defender.exclusion/other-system"
+kind = "exec"
+requires = ["os:unix"]
+summary = "defender.exclusion on another system fails with E_OS_ONLY."
+fs_before = { entries = [] }
+program = 'defender.exclusion "C:/src/app/target"'
+options = { preview = true }
+expect = { report = { status = "failed", error = { code = "E_OS_ONLY" } } }
+
+[[case]]
+id = "exec/hyperv/vm.list/other-system"
+kind = "exec"
+requires = ["os:unix"]
+summary = "vm.list on another system fails with E_OS_ONLY."
+fs_before = { entries = [] }
+program = 'vm.list'
+options = { preview = true }
+expect = { report = { status = "failed", error = { code = "E_OS_ONLY" } } }
+
+[[case]]
+id = "exec/hyperv/vm.power/other-system"
+kind = "exec"
+requires = ["os:unix"]
+summary = "vm.power on another system fails with E_OS_ONLY."
+fs_before = { entries = [] }
+program = 'vm.power "web01" action: start'
+options = { preview = true }
+expect = { report = { status = "failed", error = { code = "E_OS_ONLY" } } }
+
+[[case]]
+id = "exec/hyperv/vm.create/other-system"
+kind = "exec"
+requires = ["os:unix"]
+summary = "vm.create on another system fails with E_OS_ONLY."
+fs_before = { entries = [] }
+program = 'vm.create machine "web02" memory: 2gib'
+options = { preview = true }
+expect = { report = { status = "failed", error = { code = "E_OS_ONLY" } } }
+
+[[case]]
+id = "exec/hyperv/vm.modify/other-system"
+kind = "exec"
+requires = ["os:unix"]
+summary = "vm.modify on another system fails with E_OS_ONLY."
+fs_before = { entries = [] }
+program = 'vm.modify "web01" memory: 4gib'
+options = { preview = true }
+expect = { report = { status = "failed", error = { code = "E_OS_ONLY" } } }
+
+[[case]]
+id = "exec/hyperv/vm.remove/other-system"
+kind = "exec"
+requires = ["os:unix"]
+summary = "vm.remove on another system fails with E_OS_ONLY."
+fs_before = { entries = [] }
+program = 'vm.remove "web02"'
+options = { preview = true }
+expect = { report = { status = "failed", error = { code = "E_OS_ONLY" } } }
+
+[[case]]
+id = "exec/hyperv/vm.checkpoint/other-system"
+kind = "exec"
+requires = ["os:unix"]
+summary = "vm.checkpoint on another system fails with E_OS_ONLY."
+fs_before = { entries = [] }
+program = 'vm.checkpoint "web01" checkpoint: "before-update"'
+options = { preview = true }
+expect = { report = { status = "failed", error = { code = "E_OS_ONLY" } } }
+
+[[case]]
+id = "exec/iis/iis.state/other-system"
+kind = "exec"
+requires = ["os:unix"]
+summary = "iis.state on another system fails with E_OS_ONLY."
+fs_before = { entries = [] }
+program = 'iis.state stop "shop"'
+options = { preview = true }
+expect = { report = { status = "failed", error = { code = "E_OS_ONLY" } } }
+
+# IIS configuration in a file named by `config`.
+
+[[case]]
+id = "exec/iis/iis.list/config-file"
+kind = "exec"
+summary = "iis.list lists the sites of the configuration file."
+fs_before = { entries = [{ path = "applicationHost.config", type = "file", content_utf8 = '<?xml version="1.0" encoding="UTF-8"?><configuration><system.applicationHost><applicationPools><add name="DefaultAppPool" managedRuntimeVersion="v4.0" /></applicationPools><sites><site name="shop" id="1"><application path="/"><virtualDirectory path="/" physicalPath="D:/sites/shop" /></application><bindings><binding protocol="http" bindingInformation="*:80:" /></bindings></site></sites></system.applicationHost></configuration>' }] }
+program = 'iis.list config: "${base}/applicationHost.config"'
+fs_after = "unchanged"
+expect = { report = { status = "ok", kind = "iis.list" } }
+
+[[case]]
+id = "exec/iis/iis.site/config-file"
+kind = "exec"
+summary = "A preview of iis.site create plans the new site and changes no file."
+fs_before = { entries = [{ path = "applicationHost.config", type = "file", content_utf8 = '<?xml version="1.0" encoding="UTF-8"?><configuration><system.applicationHost><applicationPools><add name="DefaultAppPool" managedRuntimeVersion="v4.0" /></applicationPools><sites><site name="shop" id="1"><application path="/"><virtualDirectory path="/" physicalPath="D:/sites/shop" /></application><bindings><binding protocol="http" bindingInformation="*:80:" /></bindings></site></sites></system.applicationHost></configuration>' }] }
+program = 'iis.site create "api" path: "D:/sites/api" port: 8081 config: "${base}/applicationHost.config"'
+options = { preview = true }
+fs_after = "unchanged"
+expect = { report = { status = "planned", kind = "iis.site" } }
+
+[[case]]
+id = "exec/iis/iis.pool/config-file"
+kind = "exec"
+summary = "A preview of iis.pool create plans the new pool and changes no file."
+fs_before = { entries = [{ path = "applicationHost.config", type = "file", content_utf8 = '<?xml version="1.0" encoding="UTF-8"?><configuration><system.applicationHost><applicationPools><add name="DefaultAppPool" managedRuntimeVersion="v4.0" /></applicationPools><sites><site name="shop" id="1"><application path="/"><virtualDirectory path="/" physicalPath="D:/sites/shop" /></application><bindings><binding protocol="http" bindingInformation="*:80:" /></bindings></site></sites></system.applicationHost></configuration>' }] }
+program = 'iis.pool create "ApiPool" config: "${base}/applicationHost.config"'
+options = { preview = true }
+fs_after = "unchanged"
+expect = { report = { status = "planned", kind = "iis.pool" } }
+
+[[case]]
+id = "exec/iis/iis.binding/config-file"
+kind = "exec"
+summary = "A preview of iis.binding add plans the new binding and changes no file."
+fs_before = { entries = [{ path = "applicationHost.config", type = "file", content_utf8 = '<?xml version="1.0" encoding="UTF-8"?><configuration><system.applicationHost><applicationPools><add name="DefaultAppPool" managedRuntimeVersion="v4.0" /></applicationPools><sites><site name="shop" id="1"><application path="/"><virtualDirectory path="/" physicalPath="D:/sites/shop" /></application><bindings><binding protocol="http" bindingInformation="*:80:" /></bindings></site></sites></system.applicationHost></configuration>' }] }
+program = 'iis.binding add "shop" port: 8082 config: "${base}/applicationHost.config"'
+options = { preview = true }
+fs_after = "unchanged"
+expect = { report = { status = "planned", kind = "iis.binding" } }
+
+[[case]]
+id = "exec/iis/iis.app/config-file"
+kind = "exec"
+summary = "A preview of iis.app add plans the new application and changes no file."
+fs_before = { entries = [{ path = "applicationHost.config", type = "file", content_utf8 = '<?xml version="1.0" encoding="UTF-8"?><configuration><system.applicationHost><applicationPools><add name="DefaultAppPool" managedRuntimeVersion="v4.0" /></applicationPools><sites><site name="shop" id="1"><application path="/"><virtualDirectory path="/" physicalPath="D:/sites/shop" /></application><bindings><binding protocol="http" bindingInformation="*:80:" /></bindings></site></sites></system.applicationHost></configuration>' }] }
+program = 'iis.app add "shop" "/api" physical_path: "D:/sites/shop-api" config: "${base}/applicationHost.config"'
+options = { preview = true }
+fs_after = "unchanged"
+expect = { report = { status = "planned", kind = "iis.app" } }

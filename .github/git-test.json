@@ -1,0 +1,8 @@
+{
+  "schema": "danaco.git-test/1",
+  "mode": "block",
+  "base": "origin/main",
+  "areas": {
+    "headers": {"comment_language": "en"}
+  }
+}

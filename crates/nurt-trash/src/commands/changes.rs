@@ -79,7 +79,7 @@ pub(super) fn target_session(ctx: &ExecCtx, agent: Option<&str>) -> Result<Sessi
         Some(agent) => Ok(SessionId(agent.to_owned())),
         None => super::session(ctx).ok_or_else(|| {
             Error::new(
-                ErrorCode::InvalidValue,
+                ErrorCode::MissingParam,
                 "the changes of a session need a session; set the request option `session` or give `agent`",
             )
         }),

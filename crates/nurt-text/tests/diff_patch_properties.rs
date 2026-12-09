@@ -15,7 +15,7 @@
 //! with a carriage return and lines that differ only in white space, so that
 //! repeated lines and ambiguous alignments are frequent.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(clippy::indexing_slicing, reason = "tests index data whose shape they build or check; an index out of range fails the test")]
 use nurt_text::diff::{Hunk, Unified, unified_diff};
 use nurt_text::patch::{ApplyOptions, FileChange, Patch, apply_hunks, plan};
 use proptest::prelude::*;

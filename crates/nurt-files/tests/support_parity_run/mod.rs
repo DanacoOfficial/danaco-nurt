@@ -22,7 +22,7 @@
 
 // Each test target links a different subset of the helpers.
 #![allow(dead_code)]
-#![allow(clippy::indexing_slicing)]
+#![allow(clippy::indexing_slicing, reason = "tests index data whose shape they build or check; an index out of range fails the test")]
 pub(crate) mod bind;
 pub(crate) mod program;
 pub(crate) mod report;

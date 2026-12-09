@@ -12,7 +12,7 @@
 //! Coverage cases of the journal commands and of the parameters common to
 //! every command, run against the journal implementation itself.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(clippy::indexing_slicing, reason = "tests index data whose shape they build or check; an index out of range fails the test")]
 use nurt_contracts::config::{DurationSetting, SizeOrPercent, SizeSetting, StepLimit};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{AbsPath, Follow};

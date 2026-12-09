@@ -13,7 +13,7 @@ method = "correct"
 program = '''find "/home/user/app" glob: '*.go''''
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go"'
+ran = 'find "/home/user/app" glob: "*.go"'
 corrections = [{ rule = "L07", class = "C" }]
 
 [[case]]
@@ -26,7 +26,7 @@ method = "correct"
 program = '''replace 'oldName(' 'newName(' in: ["/home/user/app/a.go"]'''
 
 [case.expect]
-program = 'replace "oldName(" "newName(" in: ["/home/user/app/a.go"]'
+ran = 'replace "oldName(" "newName(" in: ["/home/user/app/a.go"]'
 
 [[case]]
 id = "correction/syntax/l07-typographic-quotes"
@@ -38,7 +38,7 @@ method = "correct"
 program = 'read “/home/user/app/a.txt”'
 
 [case.expect]
-program = 'read "/home/user/app/a.txt"'
+ran = 'read "/home/user/app/a.txt"'
 corrections = [{ rule = "L07", class = "C" }]
 
 [[case]]
@@ -51,7 +51,7 @@ method = "correct"
 program = 'read „/home/user/app/a.txt”'
 
 [case.expect]
-program = 'read "/home/user/app/a.txt"'
+ran = 'read "/home/user/app/a.txt"'
 
 [[case]]
 id = "correction/syntax/l07-guillemets"
@@ -63,7 +63,7 @@ method = "correct"
 program = 'read «/home/user/app/a.txt»'
 
 [case.expect]
-program = 'read "/home/user/app/a.txt"'
+ran = 'read "/home/user/app/a.txt"'
 
 [[case]]
 id = "correction/syntax/l07-single-quotes-with-double-quote-inside"
@@ -75,7 +75,7 @@ method = "correct"
 program = '''write "/home/user/app/a.txt" 'say "hi"' mode: create'''
 
 [case.expect]
-program = 'write "/home/user/app/a.txt" r#"say "hi""# mode: create'
+ran = 'write "/home/user/app/a.txt" r#"say "hi""# mode: create'
 
 [[case]]
 id = "correction/syntax/l08-unterminated-in-read"
@@ -87,7 +87,7 @@ method = "correct"
 program = 'read "/home/user/app/a.txt'
 
 [case.expect]
-program = 'read "/home/user/app/a.txt"'
+ran = 'read "/home/user/app/a.txt"'
 corrections = [{ rule = "L08", class = "P" }]
 
 [[case]]
@@ -99,7 +99,7 @@ summary = "A missing closing quote in the target of a change is not repaired; th
 method = "correct"
 program = 'remove "/home/user/app/old.log'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_AMBIGUOUS"
 candidates = [{ program = 'remove "/home/user/app/old.log"' }]
 
@@ -112,7 +112,7 @@ summary = "Closing a quote at the end of the line would swallow the target; the 
 method = "correct"
 program = 'replace "x" "newName( in: ["/home/user/app/b.go"]'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_AMBIGUOUS"
 
 [[case]]
@@ -125,7 +125,7 @@ method = "correct"
 program = 'read "/home/user/app/a.txt"" |> count'
 
 [case.expect]
-program = 'read "/home/user/app/a.txt" |> count'
+ran = 'read "/home/user/app/a.txt" |> count'
 corrections = [{ rule = "L09", class = "P" }]
 
 [[case]]
@@ -138,7 +138,7 @@ method = "correct"
 program = 'search /oldName\(/ "/home/user/app/src" |> replace "newName(" |> verify (run ["go", "build"] cwd: "/home/user/app"'
 
 [case.expect]
-program = 'search /oldName\(/ "/home/user/app/src" |> replace "newName(" |> verify (run ["go", "build"] cwd: "/home/user/app")'
+ran = 'search /oldName\(/ "/home/user/app/src" |> replace "newName(" |> verify (run ["go", "build"] cwd: "/home/user/app")'
 corrections = [{ rule = "L10", class = "S" }]
 
 [[case]]
@@ -151,7 +151,7 @@ method = "correct"
 program = 'info ["/home/user/app/a.txt", "/home/user/app/b.txt"'
 
 [case.expect]
-program = 'info ["/home/user/app/a.txt", "/home/user/app/b.txt"]'
+ran = 'info ["/home/user/app/a.txt", "/home/user/app/b.txt"]'
 corrections = [{ rule = "L10", class = "S" }]
 
 [[case]]
@@ -164,7 +164,7 @@ method = "correct"
 program = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"'
 
 [case.expect]
-program = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"])'
+ran = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"])'
 
 [[case]]
 id = "correction/syntax/l11-variant-b-unclosed-before-pipe"
@@ -177,7 +177,7 @@ method = "correct"
 program = 'find("/home/user/app" |> count()'
 
 [case.expect]
-program = 'find("/home/user/app") |> count()'
+ran = 'find("/home/user/app") |> count()'
 corrections = [{ rule = "L11", class = "S" }]
 
 [[case]]
@@ -190,7 +190,7 @@ method = "correct"
 program = 'find "/home/user/app" |> count)'
 
 [case.expect]
-program = 'find "/home/user/app" |> count'
+ran = 'find "/home/user/app" |> count'
 corrections = [{ rule = "L12", class = "S" }]
 
 [[case]]
@@ -204,7 +204,7 @@ method = "correct"
 program = 'find("/home/user/app") |> count())'
 
 [case.expect]
-program = 'find("/home/user/app") |> count()'
+ran = 'find("/home/user/app") |> count()'
 
 [[case]]
 id = "correction/syntax/l13-single-bar"
@@ -216,7 +216,7 @@ method = "correct"
 program = 'find "/home/user/app" | search /TODO/'
 
 [case.expect]
-program = 'find "/home/user/app" |> search /TODO/'
+ran = 'find "/home/user/app" |> search /TODO/'
 corrections = [{ rule = "L13", class = "C", from = "|", to = "|>" }]
 
 [[case]]
@@ -229,7 +229,7 @@ method = "correct"
 program = 'find "/home/user/app" |-> search /TODO/'
 
 [case.expect]
-program = 'find "/home/user/app" |> search /TODO/'
+ran = 'find "/home/user/app" |> search /TODO/'
 corrections = [{ rule = "L13", class = "C", from = "|->", to = "|>" }]
 
 [[case]]
@@ -242,7 +242,7 @@ method = "correct"
 program = 'find "/home/user/app" -> search /TODO/'
 
 [case.expect]
-program = 'find "/home/user/app" |> search /TODO/'
+ran = 'find "/home/user/app" |> search /TODO/'
 corrections = [{ rule = "L13", class = "C", from = "->", to = "|>" }]
 
 [[case]]
@@ -255,7 +255,7 @@ method = "correct"
 program = 'find "/home/user/app" | > count'
 
 [case.expect]
-program = 'find "/home/user/app" |> count'
+ran = 'find "/home/user/app" |> count'
 corrections = [{ rule = "L13", class = "C" }]
 
 [[case]]
@@ -268,7 +268,7 @@ method = "correct"
 program = 'find "/home/user/app/build" glob: "*.tmp" | remove'
 
 [case.expect]
-program = 'find "/home/user/app/build" glob: "*.tmp" |> remove'
+ran = 'find "/home/user/app/build" glob: "*.tmp" |> remove'
 corrections = [{ rule = "L13", class = "C", from = "|", to = "|>" }]
 
 [[case]]
@@ -281,7 +281,7 @@ method = "correct"
 program = 'find "/home/user/app/build" glob: "*.tmp" -> remove'
 
 [case.expect]
-program = 'find "/home/user/app/build" glob: "*.tmp" |> remove'
+ran = 'find "/home/user/app/build" glob: "*.tmp" |> remove'
 corrections = [{ rule = "L13", class = "C", from = "->", to = "|>" }]
 
 [[case]]
@@ -294,7 +294,7 @@ method = "correct"
 program = 'search /oldName/ "/home/user/app/src" |-> replace "newName"'
 
 [case.expect]
-program = 'search /oldName/ "/home/user/app/src" |> replace "newName"'
+ran = 'search /oldName/ "/home/user/app/src" |> replace "newName"'
 corrections = [{ rule = "L13", class = "C", from = "|->", to = "|>" }]
 
 [[case]]
@@ -307,7 +307,7 @@ method = "correct"
 program = 'find "/home/user/app" -> filter size > 1kb -> sort size order: desc -> first 5'
 
 [case.expect]
-program = 'find "/home/user/app" |> filter size > 1kb |> sort size order: desc |> first 5'
+ran = 'find "/home/user/app" |> filter size > 1kb |> sort size order: desc |> first 5'
 
 [[case]]
 id = "correction/syntax/l14-missing-pipe"
@@ -319,7 +319,7 @@ method = "correct"
 program = 'find "/home/user/app" glob: "*.go" search /TODO/'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go" |> search /TODO/'
+ran = 'find "/home/user/app" glob: "*.go" |> search /TODO/'
 corrections = [{ rule = "L14", class = "S" }]
 
 [[case]]
@@ -332,7 +332,7 @@ method = "correct"
 program = 'find "/home/user/app" glob: "*.go" count'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go" |> count'
+ran = 'find "/home/user/app" glob: "*.go" |> count'
 
 [[case]]
 id = "correction/syntax/l15-comma-in-variant-a"
@@ -344,7 +344,7 @@ method = "correct"
 program = 'find "/home/user/app", glob: "*.go"'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go"'
+ran = 'find "/home/user/app" glob: "*.go"'
 corrections = [{ rule = "L15", class = "S" }]
 
 [[case]]
@@ -357,7 +357,7 @@ method = "correct"
 program = 'copy "/home/user/a.txt", to: "/home/user/b.txt"'
 
 [case.expect]
-program = 'copy "/home/user/a.txt" to: "/home/user/b.txt"'
+ran = 'copy "/home/user/a.txt" to: "/home/user/b.txt"'
 
 [[case]]
 id = "correction/syntax/l15-comma-in-list-kept"
@@ -368,8 +368,8 @@ summary = "Commas inside a list are part of the list and stay."
 method = "correct"
 program = 'info ["/home/user/a.txt", "/home/user/b.txt"]'
 
-[case.expect]
-program = 'info ["/home/user/a.txt", "/home/user/b.txt"]'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/syntax/l15-variant-b-missing-comma"
@@ -382,7 +382,7 @@ method = "correct"
 program = 'find("/home/user/app" glob: "*.go")'
 
 [case.expect]
-program = 'find("/home/user/app", glob: "*.go")'
+ran = 'find("/home/user/app", glob: "*.go")'
 
 [[case]]
 id = "correction/syntax/l16-equals-sign"
@@ -394,7 +394,7 @@ method = "correct"
 program = 'find "/home/user/app" glob="*.go"'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go"'
+ran = 'find "/home/user/app" glob: "*.go"'
 corrections = [{ rule = "L16", class = "C" }]
 
 [[case]]
@@ -407,7 +407,7 @@ method = "correct"
 program = "find\u00a0\"/home/user/app\""
 
 [case.expect]
-program = 'find "/home/user/app"'
+ran = 'find "/home/user/app"'
 
 [[case]]
 id = "correction/syntax/l17-zero-width-space-in-name"
@@ -419,7 +419,7 @@ method = "correct"
 program = "fi\u200bnd \"/home/user/app\""
 
 [case.expect]
-program = 'find "/home/user/app"'
+ran = 'find "/home/user/app"'
 
 [[case]]
 id = "correction/syntax/l17-tab-as-space"
@@ -431,7 +431,7 @@ method = "correct"
 program = "find \"/home/user/app\"\tglob: \"*.go\""
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go"'
+ran = 'find "/home/user/app" glob: "*.go"'
 
 [[case]]
 id = "correction/syntax/l18-positional-after-named"
@@ -443,7 +443,7 @@ method = "correct"
 program = 'find glob: "*.go" "/home/user/app"'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go"'
+ran = 'find "/home/user/app" glob: "*.go"'
 corrections = [{ rule = "L18", class = "C" }]
 
 [[case]]
@@ -456,7 +456,7 @@ method = "correct"
 program = 'search glob: "*.go" "TODO" "/home/user/app"'
 
 [case.expect]
-program = 'search "TODO" "/home/user/app" glob: "*.go"'
+ran = 'search "TODO" "/home/user/app" glob: "*.go"'
 
 [[case]]
 id = "correction/syntax/l19-trailing-slash"
@@ -468,7 +468,7 @@ method = "correct"
 program = 'list "/home/user/app/"'
 
 [case.expect]
-program = 'list "/home/user/app"'
+ran = 'list "/home/user/app"'
 corrections = [{ rule = "L19", class = "C" }]
 
 [[case]]
@@ -480,8 +480,8 @@ summary = "The root directory keeps its only slash."
 method = "correct"
 program = 'list "/"'
 
-[case.expect]
-program = 'list "/"'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/syntax/l19-doubled-slash"
@@ -493,7 +493,7 @@ method = "correct"
 program = 'read "/home//user/app/a.txt"'
 
 [case.expect]
-program = 'read "/home/user/app/a.txt"'
+ran = 'read "/home/user/app/a.txt"'
 
 [[case]]
 id = "correction/syntax/l19-backslashes-on-windows"
@@ -506,7 +506,7 @@ method = "correct"
 program = 'find "C:\proj\src\" glob: "*.go"'
 
 [case.expect]
-program = 'find "C:/proj/src" glob: "*.go"'
+ran = 'find "C:/proj/src" glob: "*.go"'
 
 [[case]]
 id = "correction/syntax/l19-drive-letter-on-windows"
@@ -519,7 +519,7 @@ method = "correct"
 program = 'list "c:/proj"'
 
 [case.expect]
-program = 'list "C:/proj"'
+ran = 'list "C:/proj"'
 
 [[case]]
 id = "correction/syntax/l19-unc-prefix-kept-on-windows"
@@ -532,7 +532,7 @@ method = "correct"
 program = 'list "//server/share/docs/"'
 
 [case.expect]
-program = 'list "//server/share/docs"'
+ran = 'list "//server/share/docs"'
 
 [[case]]
 id = "correction/syntax/l20-variant-b-in-variant-a"
@@ -544,7 +544,7 @@ method = "correct"
 program = 'find("/home/user/app", glob: "*.go")'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go"'
+ran = 'find "/home/user/app" glob: "*.go"'
 corrections = [{ rule = "L20", class = "C" }]
 
 [[case]]
@@ -557,7 +557,7 @@ method = "correct"
 program = 'find /home/user/app glob: "*.go"'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go"'
+ran = 'find "/home/user/app" glob: "*.go"'
 corrections = [{ rule = "L21", class = "C" }]
 
 [[case]]
@@ -570,7 +570,7 @@ method = "correct"
 program = "remove /home/user/app/build/old.log"
 
 [case.expect]
-program = 'remove "/home/user/app/build/old.log"'
+ran = 'remove "/home/user/app/build/old.log"'
 corrections = [{ rule = "L21", class = "C" }]
 
 [[case]]
@@ -583,7 +583,7 @@ method = "correct"
 program = '''find /home/user/app glob: '*.go' | filter size > 10 MB'''
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go" |> filter size > 10mb'
+ran = 'find "/home/user/app" glob: "*.go" |> filter size > 10mb'
 
 [[case]]
 id = "correction/syntax/l22-regex-in-path-place"
@@ -595,7 +595,7 @@ method = "correct"
 program = "list /etc/"
 
 [case.expect]
-program = 'list "/etc"'
+ran = 'list "/etc"'
 corrections = [{ rule = "L22", class = "S" }]
 
 [[case]]
@@ -608,7 +608,7 @@ method = "correct"
 program = 'find /var/log/ glob: "*.log"'
 
 [case.expect]
-program = 'find "/var/log" glob: "*.log"'
+ran = 'find "/var/log" glob: "*.log"'
 
 [[case]]
 id = "correction/syntax/l22-regex-kept-in-pattern-place"
@@ -619,8 +619,8 @@ summary = "A regular expression in a place that accepts one stays a regular expr
 method = "correct"
 program = 'search /etc/ "/home/user/app"'
 
-[case.expect]
-program = 'search /etc/ "/home/user/app"'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/syntax/l24-escape-in-regex-place"
@@ -632,7 +632,7 @@ method = "correct"
 program = 'search "\d+" "/home/user/app"'
 
 [case.expect]
-program = 'search /\d+/ "/home/user/app"'
+ran = 'search /\d+/ "/home/user/app"'
 corrections = [{ rule = "L24", class = "P" }]
 
 [[case]]
@@ -644,5 +644,5 @@ summary = "An unknown escape in a place of type text is an escape error with hel
 method = "correct"
 program = 'write "/home/user/app/a.txt" "a\d" mode: create'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_ESCAPE"

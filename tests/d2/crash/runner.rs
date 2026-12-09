@@ -17,7 +17,7 @@
 //! The parent kills it at a seeded moment and checks that the state file
 //! holds one complete version and that recovery leaves no temporary file.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(clippy::indexing_slicing, reason = "tests index data whose shape they build or check; an index out of range fails the test")]
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};

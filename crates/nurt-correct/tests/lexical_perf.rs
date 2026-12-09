@@ -15,7 +15,7 @@
 //! Time of the front part of correction, measured in a release build:
 //! `cargo test -p nurt-correct --release --test lexical_perf -- --ignored`.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(clippy::indexing_slicing, reason = "tests index data whose shape they build or check; an index out of range fails the test")]
 mod lexical_support;
 
 use std::time::{Duration, Instant};

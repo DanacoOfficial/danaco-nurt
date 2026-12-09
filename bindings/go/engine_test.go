@@ -69,7 +69,7 @@ func TestEngineInfoReportsTheFormats(t *testing.T) {
 	}
 	info := engineJSON(t, raw)
 	formats, _ := info["formats"].(map[string]any)
-	if formats["ast"] != "1.1" || formats["bound"] != "1.1" {
+	if formats["ast"] != "1.2" || formats["bound"] != "1.2" {
 		t.Fatalf("formats = %v", formats)
 	}
 	if _, ok := info["version"].(string); !ok {

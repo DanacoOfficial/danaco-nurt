@@ -13,7 +13,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filter size > 10 MB'
 
 [case.expect]
-program = 'find "/home/user/app" |> filter size > 10mb'
+ran = 'find "/home/user/app" |> filter size > 10mb'
 corrections = [{ rule = "T01", class = "C" }]
 
 [[case]]
@@ -26,7 +26,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filter size > 10Mb'
 
 [case.expect]
-program = 'find "/home/user/app" |> filter size > 10mb'
+ran = 'find "/home/user/app" |> filter size > 10mb'
 
 [[case]]
 id = "correction/types/t01-unit-name"
@@ -38,7 +38,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filter size > 10 megabytes'
 
 [case.expect]
-program = 'find "/home/user/app" |> filter size > 10mb'
+ran = 'find "/home/user/app" |> filter size > 10mb'
 
 [[case]]
 id = "correction/types/t01-binary-unit"
@@ -50,7 +50,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filter size > 1.5 GiB'
 
 [case.expect]
-program = 'find "/home/user/app" |> filter size > 1.5gib'
+ran = 'find "/home/user/app" |> filter size > 1.5gib'
 
 [[case]]
 id = "correction/types/t01-size-in-change"
@@ -62,7 +62,7 @@ method = "correct"
 program = 'find "/home/user/app/logs" glob: "*.log" |> filter size > 100 MB |> remove'
 
 [case.expect]
-program = 'find "/home/user/app/logs" glob: "*.log" |> filter size > 100mb |> remove'
+ran = 'find "/home/user/app/logs" glob: "*.log" |> filter size > 100mb |> remove'
 
 [[case]]
 id = "correction/types/t01-kilobytes"
@@ -74,7 +74,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filter size >= 512 KB'
 
 [case.expect]
-program = 'find "/home/user/app" |> filter size >= 512kb'
+ran = 'find "/home/user/app" |> filter size >= 512kb'
 
 [[case]]
 id = "correction/types/t02-single-letter-unit-in-read"
@@ -86,7 +86,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filter size > 10M'
 
 [case.expect]
-program = 'find "/home/user/app" |> filter size > 10mib'
+ran = 'find "/home/user/app" |> filter size > 10mib'
 corrections = [{ rule = "T02", class = "P" }]
 
 [[case]]
@@ -98,7 +98,7 @@ summary = "A single-letter unit in a changing program selects different targets 
 method = "correct"
 program = 'find "/home/user/app" |> filter size > 10M |> remove'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_AMBIGUOUS"
 candidates = [
   { program = 'find "/home/user/app" |> filter size > 10mib |> remove' },
@@ -115,7 +115,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filter size < 64k'
 
 [case.expect]
-program = 'find "/home/user/app" |> filter size < 64kib'
+ran = 'find "/home/user/app" |> filter size < 64kib'
 
 [[case]]
 id = "correction/types/t02-giga-in-change"
@@ -126,7 +126,7 @@ summary = "The unit G in a changing program is ambiguous."
 method = "correct"
 program = 'find "/home/user/backups" |> filter size > 2G |> remove'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_AMBIGUOUS"
 
 [[case]]
@@ -139,7 +139,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filter modified > ago(2 days)'
 
 [case.expect]
-program = 'find "/home/user/app" |> filter modified > ago(2d)'
+ran = 'find "/home/user/app" |> filter modified > ago(2d)'
 corrections = [{ rule = "T03", class = "C" }]
 
 [[case]]
@@ -152,7 +152,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filter modified > ago(1 hour)'
 
 [case.expect]
-program = 'find "/home/user/app" |> filter modified > ago(1h)'
+ran = 'find "/home/user/app" |> filter modified > ago(1h)'
 
 [[case]]
 id = "correction/types/t03-duration-abbreviation"
@@ -164,7 +164,7 @@ method = "correct"
 program = 'jobs "j1" wait: 1hr'
 
 [case.expect]
-program = 'jobs "j1" wait: 1h'
+ran = 'jobs "j1" wait: 1h'
 
 [[case]]
 id = "correction/types/t03-duration-minutes"
@@ -176,7 +176,7 @@ method = "correct"
 program = 'run ["make", "test"] cwd: "/home/user/app" timeout: 90 minutes'
 
 [case.expect]
-program = 'run ["make", "test"] cwd: "/home/user/app" timeout: 90m'
+ran = 'run ["make", "test"] cwd: "/home/user/app" timeout: 90m'
 
 [[case]]
 id = "correction/types/t03-iso-duration"
@@ -188,7 +188,7 @@ method = "correct"
 program = 'jobs "j1" wait: PT1H'
 
 [case.expect]
-program = 'jobs "j1" wait: 1h'
+ran = 'jobs "j1" wait: 1h'
 
 [[case]]
 id = "correction/types/t03-months-uncorrectable"
@@ -199,7 +199,7 @@ summary = "Months have no fixed duration and are not corrected."
 method = "correct"
 program = 'find "/home/user/app" |> filter modified < ago(2 months)'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNCORRECTABLE"
 
 [[case]]
@@ -212,7 +212,7 @@ method = "correct"
 program = 'list "/home/user/app" hidden: yes'
 
 [case.expect]
-program = 'list "/home/user/app" hidden: true'
+ran = 'list "/home/user/app" hidden: true'
 corrections = [{ rule = "T04", class = "C" }]
 
 [[case]]
@@ -225,7 +225,7 @@ method = "correct"
 program = 'list "/home/user/app" hidden: off'
 
 [case.expect]
-program = 'list "/home/user/app" hidden: false'
+ran = 'list "/home/user/app" hidden: false'
 
 [[case]]
 id = "correction/types/t04-quoted-true"
@@ -237,7 +237,7 @@ method = "correct"
 program = 'search "x" "/home/user/app" whole_word: "true"'
 
 [case.expect]
-program = 'search "x" "/home/user/app" whole_word: true'
+ran = 'search "x" "/home/user/app" whole_word: true'
 
 [[case]]
 id = "correction/types/t04-capital-true"
@@ -249,7 +249,7 @@ method = "correct"
 program = 'search "x" "/home/user/app" invert: True'
 
 [case.expect]
-program = 'search "x" "/home/user/app" invert: true'
+ran = 'search "x" "/home/user/app" invert: true'
 
 [[case]]
 id = "correction/types/t04-number-one"
@@ -261,7 +261,7 @@ method = "correct"
 program = 'search "x" "/home/user/app" multiline: 1'
 
 [case.expect]
-program = 'search "x" "/home/user/app" multiline: true'
+ran = 'search "x" "/home/user/app" multiline: true'
 
 [[case]]
 id = "correction/types/t04-recursive-yes-in-change"
@@ -273,7 +273,7 @@ method = "correct"
 program = 'attributes "/home/user/app/bin" mode: "0755" recursive: yes'
 
 [case.expect]
-program = 'attributes "/home/user/app/bin" mode: "0755" recursive: true'
+ran = 'attributes "/home/user/app/bin" mode: "0755" recursive: true'
 
 [[case]]
 id = "correction/types/t05-integral-number"
@@ -285,7 +285,7 @@ method = "correct"
 program = 'list "/home/user/app" depth: 2.0'
 
 [case.expect]
-program = 'list "/home/user/app" depth: 2'
+ran = 'list "/home/user/app" depth: 2'
 corrections = [{ rule = "T05", class = "C" }]
 
 [[case]]
@@ -298,7 +298,7 @@ method = "correct"
 program = 'find "/home/user/app" |> first 40.0'
 
 [case.expect]
-program = 'find "/home/user/app" |> first 40'
+ran = 'find "/home/user/app" |> first 40'
 
 [[case]]
 id = "correction/types/t06-dash-range"
@@ -310,7 +310,7 @@ method = "correct"
 program = 'read "/home/user/app/a.txt" lines: 10-20'
 
 [case.expect]
-program = 'read "/home/user/app/a.txt" lines: 10..20'
+ran = 'read "/home/user/app/a.txt" lines: 10..20'
 corrections = [{ rule = "T06", class = "C" }]
 
 [[case]]
@@ -323,7 +323,7 @@ method = "correct"
 program = 'read "/home/user/app/a.txt" lines: 10:20'
 
 [case.expect]
-program = 'read "/home/user/app/a.txt" lines: 10..20'
+ran = 'read "/home/user/app/a.txt" lines: 10..20'
 
 [[case]]
 id = "correction/types/t06-at-least-count"
@@ -335,7 +335,7 @@ method = "correct"
 program = 'find "/home/user/app" glob: "*.go" |> assert count: >=40'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go" |> assert count: 40..'
+ran = 'find "/home/user/app" glob: "*.go" |> assert count: 40..'
 
 [[case]]
 id = "correction/types/t07-text-as-regex-in-read"
@@ -347,7 +347,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filter name ~ "test"'
 
 [case.expect]
-program = 'find "/home/user/app" |> filter name ~ /test/'
+ran = 'find "/home/user/app" |> filter name ~ /test/'
 corrections = [{ rule = "T07", class = "P" }]
 
 [[case]]
@@ -359,7 +359,7 @@ summary = "A text after the match operator selects the targets of a change; the 
 method = "correct"
 program = 'find "/home/user/app" |> filter name ~ "tmp" |> remove'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_AMBIGUOUS"
 
 [[case]]
@@ -372,7 +372,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filter modified > yesterday'
 
 [case.expect]
-program = 'find "/home/user/app" |> filter modified > ago(1d)'
+ran = 'find "/home/user/app" |> filter modified > ago(1d)'
 corrections = [{ rule = "T08", class = "P" }]
 
 [[case]]
@@ -385,7 +385,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filter modified > last week'
 
 [case.expect]
-program = 'find "/home/user/app" |> filter modified > ago(7d)'
+ran = 'find "/home/user/app" |> filter modified > ago(7d)'
 
 [[case]]
 id = "correction/types/t08-instant-in-change"
@@ -396,7 +396,7 @@ summary = "An interpreted instant that selects targets of a change is not applie
 method = "correct"
 program = 'find "/home/user/app/logs" |> filter modified < last week |> remove'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_AMBIGUOUS"
 
 [[case]]
@@ -409,7 +409,7 @@ method = "correct"
 program = 'write "/home/user/app/.gitignore" "dist/\n" mode: add'
 
 [case.expect]
-program = 'write "/home/user/app/.gitignore" "dist/\n" mode: append'
+ran = 'write "/home/user/app/.gitignore" "dist/\n" mode: append'
 
 [[case]]
 id = "correction/types/t09-mode-replace"
@@ -421,7 +421,7 @@ method = "correct"
 program = 'write "/home/user/app/a.txt" "x\n" mode: replace'
 
 [case.expect]
-program = 'write "/home/user/app/a.txt" "x\n" mode: overwrite'
+ran = 'write "/home/user/app/a.txt" "x\n" mode: overwrite'
 
 [[case]]
 id = "correction/types/t09-mode-truncate"
@@ -433,4 +433,4 @@ method = "correct"
 program = 'write "/home/user/app/a.txt" "x\n" mode: truncate'
 
 [case.expect]
-program = 'write "/home/user/app/a.txt" "x\n" mode: overwrite'
+ran = 'write "/home/user/app/a.txt" "x\n" mode: overwrite'

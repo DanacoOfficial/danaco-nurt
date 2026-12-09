@@ -222,6 +222,48 @@ SEEDS: dict[str, str] = {
     "session.changes": "{cmd}",
     "session.mark": '{cmd} "start"',
     "session.summary": "{cmd}",
+    "ask": '{cmd} "Port? " default: "8080"',
+    "defender.exclusion": '{cmd} "C:/src/app/target"',
+    "defender.scan": '{cmd} custom path: "C:/Users/user/Downloads"',
+    "defender.status": "{cmd}",
+    "defender.update": "{cmd} source: microsoft_update",
+    "directory.account": '{cmd} "alice" action: disable',
+    "directory.create": '{cmd} kind: group name: "all-staff"',
+    "directory.find": '{cmd} "alice" kind: user',
+    "directory.member": '{cmd} "ops" members: ["alice", "bob"]',
+    "directory.modify": '{cmd} "alice" kind: user set: {"title": "Lead Engineer"}',
+    "directory.password": '{cmd} "alice" "Temp-Passw0rd-1" must_change: true',
+    "directory.remove": '{cmd} "alice" kind: user',
+    "disown": 'jobs "j1" |> {cmd}',
+    "environment.set": '{cmd} "EDITOR" "vim"',
+    "environment.unset": '{cmd} "EDITOR"',
+    "eval": '{cmd} "evaluate 6 * 7"',
+    "exec": '{cmd} ["/usr/bin/make", "test"] cwd: "/home/user/app"',
+    "git.init": '{cmd} "/home/user/app" initial_branch: "main"',
+    "http.serve": '{cmd} 8080 root: "/home/user/www"',
+    "iis.app": '{cmd} add "shop" "/api" physical_path: "D:/sites/shop-api"',
+    "iis.binding": '{cmd} add "shop" port: 80 host: "www.shop.example.com"',
+    "iis.list": "{cmd} kind: pool",
+    "iis.pool": '{cmd} create "ApiPool" runtime: "none"',
+    "iis.site": '{cmd} create "shop" path: "D:/sites/shop" port: 8080',
+    "iis.state": '{cmd} stop "shop"',
+    "limits": "{cmd}",
+    "net.tcp": '{cmd} "mail.example.org" 25 receive: line',
+    "net.udp": '{cmd} "192.0.2.123" 123 send: "ping" timeout: 2s',
+    "remote.exec": '{cmd} "web01" "uname -r" user: "deploy"',
+    "remote.run": '{cmd} "web01" "disks" user: "deploy"',
+    "renice": 'jobs "j1" |> {cmd} 10',
+    "signal": 'jobs "j1" |> {cmd} usr1',
+    "signals": "{cmd}",
+    "stdin": "{cmd}",
+    "vm.checkpoint": '{cmd} "web01" checkpoint: "before-update"',
+    "vm.create": '{cmd} machine "web02" memory: 2gib processors: 2',
+    "vm.list": '{cmd} "web*"',
+    "vm.modify": '{cmd} "web01" memory: 4gib',
+    "vm.power": '{cmd} "web01" action: start',
+    "vm.remove": '{cmd} "web02"',
+    "watch": '{cmd} "/home/user/app/config.toml" count: 1 duration: 10m',
+    "ws.connect": '{cmd} "ws://localhost:8080/ws" send: "hello"',
 }
 """Valid seed program of every command; `{cmd}` marks the stage under test, which is last."""
 
@@ -332,15 +374,24 @@ class Writer:
         out.append(f"summary = {toml_string(summary)}")
         out.append('method = "correct"')
         out.append(f"program = {toml_string(program)}")
+        # The result of `correct` holds `ast`, and `ran` and `corrections`
+        # only when the engine corrected the program; a language error is a
+        # response whose report has the status failed and the error in
+        # `report.error`, as the protocol of `nurt serve` states.
+        changed = expect_program is not None and expect_program != program
+        if error is None and not changed:
+            absent = ["/ran", "/report"] + ([] if corrections else ["/corrections/*"])
+            out.append("absent = [" + ", ".join(toml_string(a) for a in absent) + "]")
         out.append("")
         if error is not None:
-            out.append("[case.expect.error]")
+            out.append("[case.expect.report.error]")
             out.append(f"code = {toml_string(error)}")
             if candidate is not None:
                 out.append(f"candidates = [{{ program = {toml_string(candidate)} }}]")
-        else:
+        elif changed or corrections:
             out.append("[case.expect]")
-            out.append(f"program = {toml_string(expect_program or program)}")
+            if changed:
+                out.append(f"ran = {toml_string(expect_program)}")
             if corrections is not None:
                 items = []
                 for c in corrections:

@@ -12,7 +12,7 @@ summary = "lest is one edit from list and from last; no command is chosen."
 method = "correct"
 program = 'lest "/home/user/app"'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_COMMAND"
 
 [[case]]
@@ -24,7 +24,7 @@ summary = "lst is one edit from list, last and ls; no command is chosen."
 method = "correct"
 program = 'lst "/home/user/app"'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_COMMAND"
 
 [[case]]
@@ -36,7 +36,7 @@ summary = "skop is one edit from skip and from stop; the changing stop is not ch
 method = "correct"
 program = 'jobs "j1" |> skop'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_COMMAND"
 
 [[case]]
@@ -48,7 +48,7 @@ summary = "reod is one edit from redo and from read; neither is chosen."
 method = "correct"
 program = "reod 3"
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_COMMAND"
 
 [[case]]
@@ -60,7 +60,7 @@ summary = "indo is one edit from info and from undo; neither is chosen."
 method = "correct"
 program = "indo 3"
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_COMMAND"
 
 [[case]]
@@ -72,7 +72,7 @@ summary = "hast is one edit from hash, host and last; no command is chosen."
 method = "correct"
 program = "hast"
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_COMMAND"
 
 [[case]]
@@ -84,7 +84,7 @@ summary = "rstart is one edit from restart and from start; neither changing comm
 method = "correct"
 program = 'services name: "nginx" |> rstart'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_COMMAND"
 
 [[case]]
@@ -96,7 +96,7 @@ summary = "emove is one edit from remove and from move; the kind of change is ne
 method = "correct"
 program = 'emove "/home/user/app/a.txt"'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_COMMAND"
 
 [[case]]
@@ -108,7 +108,7 @@ summary = "Names of three characters are corrected only by the synonym table."
 method = "correct"
 program = 'rnu ["make"] cwd: "/home/user/app"'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_COMMAND"
 
 [[case]]
@@ -120,7 +120,7 @@ summary = "sat is one edit from set but set is too short for a distance correcti
 method = "correct"
 program = 'sat "/home/user/app/package.json" key: "version" value: "1.0.0"'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_COMMAND"
 
 [[case]]
@@ -132,7 +132,7 @@ summary = "A name of six characters two edits away is not corrected."
 method = "correct"
 program = 'rmvoe "/home/user/app/a.txt"'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_COMMAND"
 
 [[case]]
@@ -144,7 +144,7 @@ summary = "A prefix shared by several parameters names none of them."
 method = "correct"
 program = 'search "x" "/home/user/app" excl: ["*.min.js"]'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_PARAM"
 
 [[case]]
@@ -156,8 +156,8 @@ summary = "A file name that looks like a misspelt command stays as written."
 method = "correct"
 program = 'read "/home/user/notes/remvoe.txt"'
 
-[case.expect]
-program = 'read "/home/user/notes/remvoe.txt"'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/directory-named-like-command"
@@ -168,8 +168,8 @@ summary = "A directory named like a command stays as written."
 method = "correct"
 program = 'list "/home/user/list"'
 
-[case.expect]
-program = 'list "/home/user/list"'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/search-text-like-command"
@@ -180,8 +180,8 @@ summary = "A search text that looks like a misspelt command stays as written."
 method = "correct"
 program = 'search "fnid" "/home/user/app"'
 
-[case.expect]
-program = 'search "fnid" "/home/user/app"'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/replacement-text-kept"
@@ -192,8 +192,8 @@ summary = "Pattern and replacement texts of a change are never corrected."
 method = "correct"
 program = 'replace "remvoe" "remove" in: ["/home/user/app/a.txt"]'
 
-[case.expect]
-program = 'replace "remvoe" "remove" in: ["/home/user/app/a.txt"]'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/written-text-like-command"
@@ -204,8 +204,8 @@ summary = "Written content that looks like a program stays as written."
 method = "correct"
 program = 'write "/home/user/app/a.txt" "remvoe | count" mode: create'
 
-[case.expect]
-program = 'write "/home/user/app/a.txt" "remvoe | count" mode: create'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/work-as-path"
@@ -216,8 +216,8 @@ summary = "The word work inside a path is not the command jobs."
 method = "correct"
 program = 'list "/home/user/work"'
 
-[case.expect]
-program = 'list "/home/user/work"'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/path-named-like-flag"
@@ -228,8 +228,8 @@ summary = "A quoted path that starts with a dash is a path, not a flag."
 method = "correct"
 program = 'remove "/home/user/app/-rf"'
 
-[case.expect]
-program = 'remove "/home/user/app/-rf"'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/program-arguments-kept"
@@ -240,8 +240,8 @@ summary = "Arguments of a launched program are content; shell flags inside them 
 method = "correct"
 program = 'run ["rm", "-rf", "build"] cwd: "/home/user/app"'
 
-[case.expect]
-program = 'run ["rm", "-rf", "build"] cwd: "/home/user/app"'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/program-arguments-with-pipe"
@@ -252,8 +252,8 @@ summary = "A bar inside a program argument is not a pipe."
 method = "correct"
 program = 'run ["grep", "-E", "a|b", "log.txt"] cwd: "/home/user/app"'
 
-[case.expect]
-program = 'run ["grep", "-E", "a|b", "log.txt"] cwd: "/home/user/app"'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/bar-inside-text"
@@ -264,8 +264,8 @@ summary = "A bar inside a text is not a pipe."
 method = "correct"
 program = 'search "a|b" "/home/user/app"'
 
-[case.expect]
-program = 'search "a|b" "/home/user/app"'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/arrow-inside-text"
@@ -276,8 +276,8 @@ summary = "An arrow inside a text is not a pipe."
 method = "correct"
 program = 'replace "a->b" "a=>b" in: ["/home/user/app/a.txt"]'
 
-[case.expect]
-program = 'replace "a->b" "a=>b" in: ["/home/user/app/a.txt"]'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/size-inside-text"
@@ -288,8 +288,8 @@ summary = "A size notation inside a text is content."
 method = "correct"
 program = 'write "/home/user/app/a.txt" "10 MB" mode: create'
 
-[case.expect]
-program = 'write "/home/user/app/a.txt" "10 MB" mode: create'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/typographic-quotes-inside-text"
@@ -300,8 +300,8 @@ summary = "Typographic quotes inside a text are content, not delimiters."
 method = "correct"
 program = 'write "/home/user/app/a.txt" "„quoted“ and “quoted”" mode: create'
 
-[case.expect]
-program = 'write "/home/user/app/a.txt" "„quoted“ and “quoted”" mode: create'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/apostrophe-inside-text"
@@ -312,8 +312,8 @@ summary = "An apostrophe inside a text is content."
 method = "correct"
 program = '''write "/home/user/app/a.txt" "it's" mode: create'''
 
-[case.expect]
-program = '''write "/home/user/app/a.txt" "it's" mode: create'''
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/backslash-in-raw-text"
@@ -324,8 +324,8 @@ summary = "Backslashes inside a raw text are content."
 method = "correct"
 program = 'search r#"C:\temp"# "/home/user/app"'
 
-[case.expect]
-program = 'search r#"C:\temp"# "/home/user/app"'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/double-slash-in-url"
@@ -336,8 +336,8 @@ summary = "Slashes of an address are not path separators."
 method = "correct"
 program = 'http.request "https://example.com//api/"'
 
-[case.expect]
-program = 'http.request "https://example.com//api/"'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/trailing-slash-in-glob"
@@ -348,8 +348,8 @@ summary = "A trailing slash of a glob is part of the pattern."
 method = "correct"
 program = 'find "/home/user/app" glob: "**/build/" type: directory'
 
-[case.expect]
-program = 'find "/home/user/app" glob: "**/build/" type: directory'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/letter-case-of-literals"
@@ -360,8 +360,8 @@ summary = "Letter case of paths and globs is kept."
 method = "correct"
 program = 'find "/home/user/App" glob: "*.GO"'
 
-[case.expect]
-program = 'find "/home/user/App" glob: "*.GO"'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/regex-kept"
@@ -372,8 +372,8 @@ summary = "A regular expression that contains a path is a regular expression in 
 method = "correct"
 program = 'search /\/etc\/passwd/ "/home/user/app"'
 
-[case.expect]
-program = 'search /\/etc\/passwd/ "/home/user/app"'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/numbers-kept"
@@ -384,8 +384,8 @@ summary = "Numbers of first, depth and assert are never changed."
 method = "correct"
 program = 'find "/home/user/app" depth: 3 |> assert count: 12 |> first 7'
 
-[case.expect]
-program = 'find "/home/user/app" depth: 3 |> assert count: 12 |> first 7'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/nurt-find-not-bash"
@@ -396,8 +396,8 @@ summary = "find with Nurt arguments is not a shell habit."
 method = "correct"
 program = 'find "/home/user/app" glob: "*.go"'
 
-[case.expect]
-program = 'find "/home/user/app" glob: "*.go"'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/nurt-sleep-not-bash"
@@ -408,8 +408,8 @@ summary = "sleep with a duration is the Nurt command."
 method = "correct"
 program = "sleep 5s"
 
-[case.expect]
-program = "sleep 5s"
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/no-default-inserted"
@@ -420,7 +420,7 @@ summary = "Mode parameters are never filled in by the correction."
 method = "correct"
 program = 'write "/home/user/app/a.txt" "x"'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_MISSING_PARAM"
 
 [[case]]
@@ -432,7 +432,7 @@ summary = "A mode value far from every value is not guessed."
 method = "correct"
 program = 'write "/home/user/app/a.txt" "x" mode: upsert'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_VALUE"
 
 [[case]]
@@ -444,7 +444,7 @@ summary = "A value equally close to two values is not corrected."
 method = "correct"
 program = 'find "/home/user/app" |> sort size order: dsc'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_VALUE"
 
 [[case]]
@@ -456,7 +456,7 @@ summary = "A field equally close to mode and mime is not corrected."
 method = "correct"
 program = 'find "/home/user/app" |> filter mome == "0644"'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_FIELD"
 
 [[case]]
@@ -470,7 +470,7 @@ program = """
 let changed = find "/home/user/app/src"
 @chnagde |> count"""
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_UNKNOWN_NAME"
 
 [[case]]
@@ -482,7 +482,7 @@ summary = "A single-letter size unit in a change is offered in both readings."
 method = "correct"
 program = 'find "/home/user/app/logs" |> filter size > 5M |> remove'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_AMBIGUOUS"
 
 [[case]]
@@ -495,7 +495,7 @@ method = "correct"
 program = "find /etc/"
 
 [case.expect]
-program = 'find "/etc"'
+ran = 'find "/etc"'
 
 [[case]]
 id = "correction/adversarial/glob-in-text-place"
@@ -506,8 +506,8 @@ summary = "A glob in a text place stays a text."
 method = "correct"
 program = 'search "*.go" "/home/user/app"'
 
-[case.expect]
-program = 'search "*.go" "/home/user/app"'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/unicode-path"
@@ -518,8 +518,8 @@ summary = "Non-ASCII letters of a path are kept."
 method = "correct"
 program = 'read "/home/user/docs/Zürich café ÅÆØ.txt"'
 
-[case.expect]
-program = 'read "/home/user/docs/Zürich café ÅÆØ.txt"'
+absent = ["/ran", "/report", "/corrections/*"]
+
 
 [[case]]
 id = "correction/adversarial/capitalised-path-segment"
@@ -530,5 +530,5 @@ summary = "A path segment equal to a command name in another letter case is kept
 method = "correct"
 program = 'list "/home/user/Find"'
 
-[case.expect]
-program = 'list "/home/user/Find"'
+absent = ["/ran", "/report", "/corrections/*"]
+

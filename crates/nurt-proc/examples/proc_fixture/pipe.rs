@@ -24,7 +24,7 @@
 //! | `fd-read` | number | writes the content of the descriptor with that number to standard output |
 //! | `fd-open` | number | exits with 0 when the descriptor with that number is open, with 3 when it is not |
 
-#![allow(clippy::indexing_slicing)]
+#![allow(clippy::indexing_slicing, reason = "the fixture slices its buffers to the lengths that the reads and writes return")]
 use std::io::{Read, Write};
 use std::process::ExitCode;
 use std::time::Duration;

@@ -71,7 +71,7 @@ pub(crate) fn preserve_copy(
     Ok(mode)
 }
 
-/// Flushes the data of a copy that was just made. A copy of a file whose
+/// Flushes the data of a newly made copy. A copy of a file whose
 /// permission bits refuse writing (a pack file of a repository, a file with
 /// mode `0444`) cannot be opened for writing: its owner gets the write bit
 /// while the copy is flushed, and the bits of the file are restored after.

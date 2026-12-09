@@ -194,7 +194,54 @@ pub fn front_for_binding(
     read(text, syntax, correction, tables, catalog, base, true)
 }
 
+/// Reads a program text and reads the corrected program again until it needs
+/// no correction.
+///
+/// A correction can produce a text that is itself read differently: the
+/// stray bracket of `if]` hides the shell keyword `if`, which the first
+/// reading does not treat as a habit of another shell. The corrected program
+/// is read once more, so that its reading is the reading of the same text
+/// written directly: an error of that reading is the error of the program,
+/// and its further corrections follow the first ones, without a position in
+/// the text as written.
 fn read(
+    text: &str,
+    syntax: &SyntaxConfig,
+    correction: &CorrectionConfig,
+    tables: &Tables,
+    catalog: &dyn CatalogView,
+    base: Option<&str>,
+    keep_escapes: bool,
+) -> Result<Front, Error> {
+    let first = read_once(text, syntax, correction, tables, catalog, base, keep_escapes)?;
+    if first.corrections.is_empty() || first.source == text {
+        return Ok(first);
+    }
+    let again = read_once(&first.source, syntax, correction, tables, catalog, base, keep_escapes)?;
+    if again.corrections.is_empty() {
+        return Ok(first);
+    }
+    let mut corrections = first.corrections;
+    let numbered = corrections.len();
+    corrections.extend(again.corrections.into_iter().enumerate().map(|(index, mut later)| {
+        later.at = None;
+        later.id = format!("C{}", numbered + index + 1);
+        later
+    }));
+    let mut assumptions = first.assumptions;
+    assumptions.extend(again.assumptions);
+    Ok(Front {
+        document: again.document,
+        corrections,
+        alternatives: first.alternatives,
+        assumptions,
+        normalized: first.normalized,
+        source: again.source,
+    })
+}
+
+/// Reads a program text once; see [`read`].
+fn read_once(
     text: &str,
     syntax: &SyntaxConfig,
     correction: &CorrectionConfig,
