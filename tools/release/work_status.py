@@ -62,6 +62,7 @@ START = "<!-- work-status:start -->"
 END = "<!-- work-status:end -->"
 ITEM_ID = re.compile(r"^\d+\.\d+$")
 TOPIC = re.compile(r"^\*\*(.+)\*\*$")
+CALL_TIME = re.compile(r"^\d\d:\d\d UTC · ")
 STATE_DONE, STATE_ACTIVE, STATE_PAUSED, STATE_TODO, STATE_REJECTED = "✅", "🔄", "⏸", "⬜", "❌"
 TOOL_PREFIX = "mcp__Danaco__"
 SUMMARY_CHARS = 90
@@ -220,7 +221,11 @@ def last_activity(transcript: Path | None) -> tuple[dt.datetime | None, str]:
         tail = handle.read().decode("utf-8", errors="replace").splitlines()
     records = [record for record in map(load_record, reversed(tail)) if record is not None]
     last_time = next((when for when in map(record_time, records) if when is not None), None)
+    if last_time is None:
+        last_time = dt.datetime.fromtimestamp(transcript.stat().st_mtime, dt.timezone.utc)
     last_call = next((call for call in map(record_call, records) if call is not None), "brak wywołań narzędzi")
+    if not CALL_TIME.match(last_call):
+        last_call = last_time.strftime("%H:%M UTC") + " · " + last_call
     return last_time, last_call
 
 
