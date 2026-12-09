@@ -52,6 +52,17 @@ fn run(program: &Path, args: &[&str], variables: &[(&str, &str)]) -> Output {
     for (name, value) in variables {
         command.env(name, value);
     }
+    // A copy of the executable written by another test thread can still be
+    // open for writing in a child of that thread; starting it fails with
+    // `ETXTBSY` until that child ends.
+    for _ in 0..50 {
+        match command.output() {
+            Err(error) if error.kind() == std::io::ErrorKind::ExecutableFileBusy => {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            other => return other.unwrap(),
+        }
+    }
     command.output().unwrap()
 }
 
