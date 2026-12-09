@@ -179,6 +179,15 @@ tools/release/clean-linux-check.sh /tmp/release-0.1.9/nurt-0.1.9-x86_64-unknown-
 
 The archive is mounted read-only into a container of `debian:stable-slim` (glibc archive) or `alpine:latest` (musl archive; checked as well when it lies next to the glibc archive). The container has no network. It unpacks the archive, runs `nurt version` and `nurt doctor`, overwrites a file, runs `undo` and compares the file with its original content. `NURT_CONTAINER_ENGINE` selects `docker` or `podman`; without it the first engine that answers `info` is used (rootless `podman` without subordinate user identifiers cannot unpack the images). The images must be present or pullable by the engine.
 
+## work_status.py
+
+```sh
+tools/release/work_status.py --list LIST.md --repo REPO --base COMMIT --ref origin/release-0.1.10 \
+    --agent 'Agent 1=WORKTREE=TRANSCRIPT' --agent 'Agent 2=WORKTREE=TRANSCRIPT'
+```
+
+Rewrites the state of a release work list shared by two agents. The list holds one six-column table between `<!-- work-status:start -->` and `<!-- work-status:end -->`: ID, state and title for each agent; a row with an empty ID and a bold title is a topic heading. An item is done (✅) when a commit in `COMMIT..REF` of the scanned references or of the agent worktree carries the trailer `Item: <ID>`; the first open item of an agent is in progress (🔄) while the newest JSONL transcript of the agent has a record from the last `--idle` minutes (default 10), paused (⏸) otherwise; a rejected item (❌) keeps its state. Three status rows show the last tool call of each agent, the number of done items and the uncommitted files of its worktree. `--check` prints the table instead of writing it; the file is replaced atomically. The hook `.githooks/commit-msg` requires the trailer on the branches matched by `git config danaco.itemBranches` and checks the IDs against `git config danaco.itemList`; without `danaco.itemBranches` the hook does nothing.
+
 ## Tests
 
 `python3 -I -m unittest discover -s packaging/tests -p 'test_release_scripts.py'` tests the parsing of the scenario results and the argument handling of the scripts. `python3 -I -m unittest discover -s packaging/tests -p 'test_setup_release.py'` tests the options `--no-setup`, `--no-windows` and `--codesign`, the check of the version of the wizard and the order of the steps of `build-release.sh`. `python3 -I -m unittest discover -s packaging/tests -p 'test_windows_resources.py'` finds every Windows resource template of the repository (`*.rc.in`, `*.rc` and any file with a `VERSIONINFO` statement, so a template that moves or is added is checked without a change of the test) and requires `FileDescription` and `ProductName` to be `Danaco Nurt` and `CompanyName` to be `Danaco Holding Group Sp. z o.o.`; the descriptions "Danaco Nurt setup" and "Danaco Nurt command shell" of the release 0.1.5 fail it. The release workflow (`packaging.yml`, job `unit`) and `tools/release/full-check.sh` run it together with the other packaging tests.
