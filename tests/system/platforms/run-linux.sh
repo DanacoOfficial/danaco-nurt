@@ -3,8 +3,8 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           tests/system/system/run-macos.sh
-# Responsibility:   Runs the cross-system tests of the system, log, network, schedule, service and program crates on macOS.
+# Module:           tests/system/platforms/run-linux.sh
+# Responsibility:   Runs the cross-system tests of the system, log, network, schedule, service and program crates on Linux.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          0.1.9, 2026-12-08
@@ -13,7 +13,7 @@
 set -euo pipefail
 
 # Runs the cross-system tests of the system, log, network, schedule, service
-# and program crates on macOS.
+# and program crates on Linux.
 #
 # Environment:
 #   NURT_IT_SRC         root of a clone of the repository; default: the clone
@@ -39,28 +39,31 @@ export NURT_IT_PRIVILEGED=${NURT_IT_PRIVILEGED:-0}
 
 crates=(-p nurt-sys -p nurt-syslog -p nurt-net -p nurt-sched -p nurt-service -p nurt-programs)
 
-agents="$HOME/Library/LaunchAgents"
-domain="gui/$(id -u)"
-# Test agent of the launchd tests and the agent of the service scenarios.
-labels=(org.example.nurt-test nurt.service)
-existing=()
-for label in "${labels[@]}"; do
-  [[ -e $agents/$label.plist ]] && existing+=("$label")
-done
+user_unit="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/nurt-service.service"
+system_unit=/etc/systemd/system/nurt-service.service
+had_user_unit=0
+had_system_unit=0
+[[ -e $user_unit ]] && had_user_unit=1
+[[ -e $system_unit ]] && had_system_unit=1
 
-# Removes the agents that an interrupted run left behind; agents that
-# existed before the run stay.
+# Removes the service units that an interrupted run of the service scenarios
+# left behind; units that existed before the run stay.
 # shellcheck disable=SC2329 # runs through the trap below
 cleanup() {
-  local label
-  for label in "${labels[@]}"; do
-    if
-      [[ " ${existing[*]-} " != *" $label "* && -e "$agents/$label.plist" ]]
-    then
-      launchctl bootout "$domain/$label" >/dev/null 2>&1 || true
-      rm -f "$agents/$label.plist"
-    fi
-  done
+  if
+    [[ "$had_user_unit" == 0 && -e "$user_unit" ]]
+  then
+    systemctl --user disable --now nurt-service.service >/dev/null 2>&1 || true
+    rm -f "$user_unit"
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+  fi
+  if
+    [[ "$had_system_unit" == 0 && -e "$system_unit" && "$NURT_IT_PRIVILEGED" == 1 ]]
+  then
+    systemctl disable --now nurt-service.service >/dev/null 2>&1 || true
+    rm -f "$system_unit"
+    systemctl daemon-reload >/dev/null 2>&1 || true
+  fi
 }
 trap cleanup EXIT INT TERM
 
@@ -105,7 +108,7 @@ run_suite() {
 }
 
 mkdir -p "$out"
-printf '{"system": "macos", "suites": [' >"$out/summary.json"
+printf '{"system": "linux", "suites": [' >"$out/summary.json"
 separator=""
 result=0
 for suite in ${suites//,/ }; do

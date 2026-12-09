@@ -20,8 +20,8 @@
 //! `E_UNSUPPORTED_CONSTRUCT`; they are counted by construct name.
 //!
 //! The value model is compared with the output of `yq -p xml -o json`
-//! (yq 4.53.6) stored in `tests/documents/data/u07/yq`; documented differences
-//! are listed in `tests/documents/data/u07/yq-known-differences.txt`.
+//! (yq 4.53.6) stored in `tests/documents/data/xml-yq/yq`; documented differences
+//! are listed in `tests/documents/data/xml-yq/yq-known-differences.txt`.
 
 // Helpers outside `#[test]` functions fail the test on invalid fixtures.
 #![allow(clippy::unwrap_used, clippy::panic)]
@@ -439,7 +439,7 @@ fn corpus_round_trip_preserves_identity_and_isolates_changes() {
 }
 
 fn known_differences() -> BTreeMap<String, String> {
-    fs::read_to_string(data_dir("data/u07/yq-known-differences.txt"))
+    fs::read_to_string(data_dir("data/xml-yq/yq-known-differences.txt"))
         .unwrap()
         .lines()
         .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
@@ -455,7 +455,7 @@ fn value_model_matches_yq_output() {
     let mut matching_known = Vec::new();
     for (file, text) in corpus() {
         let expected_text =
-            fs::read_to_string(data_dir(&format!("data/u07/yq/{file}.json"))).unwrap();
+            fs::read_to_string(data_dir(&format!("data/xml-yq/yq/{file}.json"))).unwrap();
         let expected: serde_json::Value = serde_json::from_str(&expected_text).unwrap();
         let actual = XmlTree::parse(&text)
             .unwrap()

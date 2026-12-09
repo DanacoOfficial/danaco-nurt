@@ -1991,7 +1991,7 @@ const SCENARIOS: [&str; 15] = [
 const RUN_SCRIPTS: [&str; 3] = ["run-linux.sh", "run-windows.ps1", "run-macos.sh"];
 
 fn matrix_dir(root: &Path) -> PathBuf {
-    root.join("tests").join("system").join("system")
+    root.join("tests").join("system").join("platforms")
 }
 
 fn matrix(root: &Path) -> toml::Table {

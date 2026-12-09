@@ -102,7 +102,7 @@ zbus = { workspace = true, features = ["p2p"] }
 
 [[test]]
 name = "docs_groups"
-path = "../../tests/system/u15/docs_groups.rs"
+path = "../../tests/system/documentation/docs_groups.rs"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

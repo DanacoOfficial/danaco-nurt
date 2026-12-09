@@ -103,7 +103,7 @@ pub(crate) fn corpus_dir(format: &str) -> PathBuf {
 
 /// Data directory of the XML entity and encoding tests.
 pub(crate) fn data_dir() -> PathBuf {
-    repository_root().join("tests/documents/data/u08")
+    repository_root().join("tests/documents/data/xml-conformance")
 }
 
 /// Regular files below `dir` in sorted order.

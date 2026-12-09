@@ -18,7 +18,7 @@ macro_rules! fixture {
     ($name:literal) => {
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../tests/system/u07/",
+            "/../../tests/system/launchctl/",
             $name
         ))
     };

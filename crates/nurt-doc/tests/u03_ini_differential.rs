@@ -14,7 +14,7 @@
 //! `rust-ini`, and property files against `java.util.Properties`.
 //!
 //! The expected results of Git and of the Java library are recorded under
-//! `tests/documents/data/u03`; the recorded results are compared in every run, and
+//! `tests/documents/data/roundtrip`; the recorded results are compared in every run, and
 //! the installed `git` is run again when it is in the search path.
 // Helpers outside `#[test]` functions fail the test on unexpected errors.
 #![allow(clippy::unwrap_used, clippy::panic)]
@@ -98,7 +98,7 @@ fn sorted(mut entries: Vec<GitEntry>) -> Vec<GitEntry> {
 
 /// Pairs of a Git configuration file and its recorded list.
 fn git_cases() -> Vec<(PathBuf, PathBuf)> {
-    let data = root().join("data/u03/git-config");
+    let data = root().join("data/roundtrip/git-config");
     let corpus = root().join("corpus/ini");
     let mut cases = vec![
         (data.join("edge.gitconfig"), data.join("edge.list")),
@@ -290,7 +290,7 @@ fn read_properties(bytes: &[u8]) -> BTreeMap<String, String> {
 
 #[test]
 fn properties_read_as_java_util_properties_does() {
-    let text = String::from_utf8(read(&root().join("data/u03/java-properties.json"))).unwrap();
+    let text = String::from_utf8(read(&root().join("data/roundtrip/java-properties.json"))).unwrap();
     let recorded: serde_json::Value = serde_json::from_str(&text).unwrap();
     let files = recorded["files"].as_object().unwrap();
     assert!(files.len() >= 100, "{} files", files.len());

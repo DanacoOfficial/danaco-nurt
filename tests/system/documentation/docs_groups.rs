@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           tests/system/u15/docs_groups.rs
+// Module:           tests/system/documentation/docs_groups.rs
 // Responsibility:   Consistency of the pages of the command groups with the command catalog.
 // Dependencies:     regex
 // Author:           Danaco Official

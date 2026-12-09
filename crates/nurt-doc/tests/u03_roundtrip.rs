@@ -248,7 +248,7 @@ fn the_registry_detects_every_format_by_name() {
 }
 
 /// Refusals with `E_UNSUPPORTED_CONSTRUCT` by construct name, per corpus
-/// set, as recorded in `tests/documents/data/u03/roundtrip-stats.json`.
+/// set, as recorded in `tests/documents/data/roundtrip/roundtrip-stats.json`.
 fn unsupported_counts() -> serde_json::Value {
     let mut sets: Vec<(String, Summary)> = vec![
         (
@@ -300,7 +300,7 @@ fn unsupported_counts() -> serde_json::Value {
 #[test]
 fn unsupported_constructs_match_the_recorded_counts() {
     let actual = unsupported_counts();
-    let path = data().join("data/u03/roundtrip-stats.json");
+    let path = data().join("data/roundtrip/roundtrip-stats.json");
     let recorded: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     assert_eq!(

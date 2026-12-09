@@ -11,7 +11,7 @@
 
 //! Well-formedness conformance of XML reading.
 //!
-//! The repository suite `tests/documents/data/u08/conformance.toml` runs by default.
+//! The repository suite `tests/documents/data/xml-conformance/conformance.toml` runs by default.
 //! The W3C XML Conformance Test Suite is not redistributable; the ignored
 //! test `w3c_suite_classifies_well_formedness` downloads it into a temporary
 //! directory, checks its SHA-256 digest and applies the same criteria. It

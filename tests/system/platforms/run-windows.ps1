@@ -2,7 +2,7 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           tests/system/system/run-windows.ps1
+# Module:           tests/system/platforms/run-windows.ps1
 # Responsibility:   Script run-windows.ps1.
 # Dependencies:     none
 # Author:           Danaco Official

@@ -27,4 +27,4 @@ UTF-8 byte order mark.
 | `misc-*.xml` | comments and processing instructions outside the root, repeated names, deep nesting, non-ASCII text |
 
 The output of `yq -p xml -o json` (yq 4.53.6) for every file is stored in
-`tests/documents/data/u07/yq`.
+`tests/documents/data/xml-yq/yq`.
