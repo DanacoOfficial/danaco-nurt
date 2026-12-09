@@ -87,9 +87,10 @@ Time budgets. The development cycle has budgets, and a run that exceeds one says
 | Check of a change (`run-all.sh --scope changed`) | 300 s | `run-all.sh` |
 | Full check (`full-check.sh`, `tests/run-all.sh`) | 900 s | `tests/run-all.sh` |
 | Build of the release (`build-release.sh`) | 1200 s | `build-release.sh` |
+| Check of the release (`full-check.sh`, `danaco-git-test` level `release`) | 1800 s | `danaco-git-test` |
 | Whole release | 1800 s | the release command |
 
-The seconds of every step are in the summary of each script, so a step that takes the budget can be seen and cut. `measure_cycle.py` measures the compile, test and build steps with the disk use.
+`tools/verify/verify.py` sets the budgets of the levels of `danaco-git-test` (30 s for a commit, 300 s for the push level, 900 s for the full level, 1800 s for the release level) in `DANACO_CODE_MCP_GIT_TEST_BUDGET_<LEVEL>_SECONDS` unless the caller sets them, so the hooks and `full-check.sh` report a run over its budget. The seconds of every step are in the summary of each script, so a step that takes the budget can be seen and cut. `measure_cycle.py` measures the compile, test and build steps with the disk use.
 
 ## scenarios.sh
 

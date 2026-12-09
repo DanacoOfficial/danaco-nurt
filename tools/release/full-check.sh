@@ -27,7 +27,8 @@ set -euo pipefail
 #   tools/release/full-check.sh [options of danaco-git-test]
 #
 # The options go to tools/verify/verify.py, for example --areas shell-tests or
-# --format json.
+# --format json. The budget of the run is 1800 s, set by tools/verify/verify.py in
+# DANACO_CODE_MCP_GIT_TEST_BUDGET_RELEASE_SECONDS; the program reports a run over it.
 #
 # Exit code: 0 the check passed, 1 it did not, 2 an error of the call.
 

@@ -29,6 +29,9 @@ PACKAGE = "danaco_git_test"
 COMMAND = "danaco-git-test"
 REPOSITORY_PACKAGE = os.path.join(REPOSITORY, "services", "git-test", "src")
 ROOT_OPTIONS = ("--root", "--path")
+# Time budgets in seconds of the levels of the check (the table of tools/release/README.md): the hook of a commit,
+# the check of a change, the full check and the check of the release.
+BUDGETS = {"PRE_COMMIT": 30, "PRE_PUSH": 300, "FULL": 900, "RELEASE": 1800}
 
 
 def holds_package(directory: str) -> bool:
@@ -41,6 +44,12 @@ def with_root(argv: list[str]) -> list[str]:
     if any(item in ROOT_OPTIONS or item.startswith(tuple(option + "=" for option in ROOT_OPTIONS)) for item in argv):
         return argv
     return ["--root", REPOSITORY, *argv]
+
+
+def set_budgets() -> None:
+    """Set the time budget of every level in the variables of danaco-git-test unless the caller has set them."""
+    for level, seconds in BUDGETS.items():
+        os.environ.setdefault(f"DANACO_CODE_MCP_GIT_TEST_BUDGET_{level}_SECONDS", str(seconds))
 
 
 def check_scope(argv: list[str]) -> str:
@@ -66,6 +75,7 @@ def main(argv: list[str] | None = None) -> int:
     """Pass the arguments to the package and return its exit code; without the package the exit code is 2."""
     arguments = with_root(list(sys.argv[1:] if argv is None else argv))
     os.environ.setdefault("NURT_CHECK_SCOPE", check_scope(arguments))
+    set_budgets()
     if holds_package(REPOSITORY_PACKAGE):
         return run_package(REPOSITORY_PACKAGE, arguments)
     command = shutil.which(COMMAND)

@@ -192,6 +192,30 @@ class FullCheckTest(unittest.TestCase):
         text = FULL_CHECK.read_text(encoding="utf-8")
         self.assertIn('tools/verify/verify.py" --scope release --mode block', text)
 
+    def test_the_budgets_of_the_levels_are_those_of_the_cycle(self):
+        code = (
+            "import sys, os; sys.path.insert(0, sys.argv[1]); import verify; verify.set_budgets(); "
+            "print(*[os.environ[f'DANACO_CODE_MCP_GIT_TEST_BUDGET_{name}_SECONDS'] for name in ('PRE_COMMIT', 'PRE_PUSH', 'FULL', 'RELEASE')])"
+        )
+        environment = {key: value for key, value in os.environ.items() if "BUDGET" not in key}
+        done = subprocess.run(
+            ["python3", "-I", "-c", code, str(ROOT / "tools" / "verify")],
+            capture_output=True, text=True, check=True, env=environment,
+        )
+        self.assertEqual(done.stdout.split(), ["30", "300", "900", "1800"])
+
+    def test_a_budget_that_the_caller_set_is_kept(self):
+        code = (
+            "import sys, os; sys.path.insert(0, sys.argv[1]); import verify; verify.set_budgets(); "
+            "print(os.environ['DANACO_CODE_MCP_GIT_TEST_BUDGET_RELEASE_SECONDS'])"
+        )
+        environment = dict(os.environ, DANACO_CODE_MCP_GIT_TEST_BUDGET_RELEASE_SECONDS="60")
+        done = subprocess.run(
+            ["python3", "-I", "-c", code, str(ROOT / "tools" / "verify")],
+            capture_output=True, text=True, check=True, env=environment,
+        )
+        self.assertEqual(done.stdout.strip(), "60")
+
     def test_the_scope_of_the_program_reaches_the_script_of_the_steps(self):
         done = subprocess.run(
             ["python3", "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import verify; print(verify.check_scope(sys.argv[2:]))", str(ROOT / "tools" / "verify"), "--level", "pre-push"],
