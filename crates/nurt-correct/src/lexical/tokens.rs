@@ -309,10 +309,16 @@ impl Pass<'_, '_> {
             && self.glued(index + 1)
             && self.kind(index + 2) == Some(PieceKind::Number);
         if colon_range {
-            let end = self.piece(index + 2).map_or(range.end, |piece| piece.range.end);
-            let range_text = self.text.get(range.start..end).unwrap_or_default().to_owned();
+            let end = self
+                .piece(index + 2)
+                .map_or(range.end, |piece| piece.range.end);
+            let range_text = self
+                .text
+                .get(range.start..end)
+                .unwrap_or_default()
+                .to_owned();
             self.prepared
-                .push(Edit::new(range.start..end, &format!("\"{range_text}\"")));
+                .push(Edit::new(range.start..end, format!("\"{range_text}\"")));
             return index + 3;
         }
         let digits = written
@@ -324,7 +330,8 @@ impl Pass<'_, '_> {
         }
         if !unit.is_empty() {
             if !LANGUAGE_UNITS.contains(&unit) && is_unit_word(tables, unit) {
-                self.prepared.push(Edit::new(range, &format!("\"{written}\"")));
+                self.prepared
+                    .push(Edit::new(range, format!("\"{written}\"")));
             }
             return index + 1;
         }
@@ -346,10 +353,8 @@ impl Pass<'_, '_> {
         let Some(end) = self.piece(next).map(|piece| piece.range.end) else {
             return index + 1;
         };
-        self.prepared.push(Edit::new(
-            range.start..end,
-            &format!("\"{number} {word}\""),
-        ));
+        self.prepared
+            .push(Edit::new(range.start..end, format!("\"{number} {word}\"")));
         next + 1
     }
 
@@ -380,7 +385,7 @@ impl Pass<'_, '_> {
                 };
                 let written = self.text.get(start..end).unwrap_or_default().to_owned();
                 self.prepared
-                    .push(Edit::new(start..end, &format!("\"{written}\"")));
+                    .push(Edit::new(start..end, format!("\"{written}\"")));
                 self.command_expected = false;
                 index + 2
             }
@@ -465,7 +470,8 @@ impl Pass<'_, '_> {
             return false;
         }
         let (_, name) = self.name_chain(index, true);
-        super::names_command(self.context.catalog, &name) || (self.context.is_habit)(self.slice(index))
+        super::names_command(self.context.catalog, &name)
+            || (self.context.is_habit)(self.slice(index))
     }
 
     /// Joins words connected by `.` or, when `hyphens` is set, by `-`, with no
@@ -501,7 +507,10 @@ impl Pass<'_, '_> {
         }
         let (hyphen_last, _) = self.name_chain(index, true);
         if let Some(separator) = self.named_separator(hyphen_last) {
-            if let Some(dash) = self.flag_start(index).filter(|_| self.slice(separator) == "=") {
+            if let Some(dash) = self
+                .flag_start(index)
+                .filter(|_| self.slice(separator) == "=")
+            {
                 self.flag_with_value(dash, hyphen_last, separator);
                 return separator + 1;
             }
@@ -583,7 +592,10 @@ impl Pass<'_, '_> {
         if self.kind(next) != Some(PieceKind::Word) || self.glued(index) {
             return None;
         }
-        let (first, second) = (self.piece(index)?.range.clone(), self.piece(next)?.range.clone());
+        let (first, second) = (
+            self.piece(index)?.range.clone(),
+            self.piece(next)?.range.clone(),
+        );
         let between = self.text.get(first.end..second.start)?;
         if !between.chars().all(|c| c == ' ' || c == '\t') || self.named_separator(next).is_some() {
             return None;
@@ -591,7 +603,7 @@ impl Pass<'_, '_> {
         let phrase = format!("{} {}", self.slice(index), self.slice(next));
         tables.unit(UnitKind::Instant, &phrase)?;
         self.prepared
-            .push(Edit::new(first.start..second.end, &format!("\"{phrase}\"")));
+            .push(Edit::new(first.start..second.end, format!("\"{phrase}\"")));
         Some(next + 1)
     }
 
@@ -614,7 +626,12 @@ impl Pass<'_, '_> {
             SyntaxVariant::C if self.brackets.last() != Some(&'[') => "=",
             _ => ": ",
         };
-        self.change(start..end, Rule::L16, &format!("{name}{separator}"), CorrectionKind::Param);
+        self.change(
+            start..end,
+            Rule::L16,
+            &format!("{name}{separator}"),
+            CorrectionKind::Param,
+        );
     }
 
     fn value_word_kind(&self, index: usize, last: usize) -> CorrectionKind {

@@ -17,7 +17,10 @@
 
 // Each test target links a different subset of the generator.
 #![allow(dead_code)]
-#![allow(clippy::indexing_slicing, reason = "tests index data whose shape they build or check; an index out of range fails the test")]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};

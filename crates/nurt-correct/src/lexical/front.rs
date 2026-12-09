@@ -239,21 +239,43 @@ fn read(
     base: Option<&str>,
     keep_escapes: bool,
 ) -> Result<Front, Error> {
-    let first = read_once(text, syntax, correction, tables, catalog, base, keep_escapes)?;
+    let first = read_once(
+        text,
+        syntax,
+        correction,
+        tables,
+        catalog,
+        base,
+        keep_escapes,
+    )?;
     if first.corrections.is_empty() || first.source == text {
         return Ok(first);
     }
-    let again = read_once(&first.source, syntax, correction, tables, catalog, base, keep_escapes)?;
+    let again = read_once(
+        &first.source,
+        syntax,
+        correction,
+        tables,
+        catalog,
+        base,
+        keep_escapes,
+    )?;
     if again.corrections.is_empty() {
         return Ok(first);
     }
     let mut corrections = first.corrections;
     let numbered = corrections.len();
-    corrections.extend(again.corrections.into_iter().enumerate().map(|(index, mut later)| {
-        later.at = None;
-        later.id = format!("C{}", numbered + index + 1);
-        later
-    }));
+    corrections.extend(
+        again
+            .corrections
+            .into_iter()
+            .enumerate()
+            .map(|(index, mut later)| {
+                later.at = None;
+                later.id = format!("C{}", numbered + index + 1);
+                later
+            }),
+    );
     let mut assumptions = first.assumptions;
     assumptions.extend(again.assumptions);
     Ok(Front {
@@ -800,9 +822,7 @@ fn with_variable_uses(text: &str, ranges: Vec<Range<usize>>) -> Vec<Range<usize>
     let mut assigned: Vec<String> = Vec::new();
     for range in ranges {
         let statement = text.get(range.clone()).unwrap_or_default();
-        let uses = assigned
-            .iter()
-            .any(|name| uses_variable(statement, name));
+        let uses = assigned.iter().any(|name| uses_variable(statement, name));
         match joined.last_mut() {
             Some(last) if uses => last.end = range.end,
             _ => {
@@ -903,19 +923,20 @@ fn command_habit(statement: &str, context: &TokenContext<'_>) -> Option<HabitKin
     let alone = statement.trim() == first;
     // `sleep 5`: an integer where the command of the same name takes a
     // duration with a unit.
-    let foreign_argument = statement
-        .split_whitespace()
-        .skip(1)
-        .enumerate()
-        .any(|(position, word)| {
-            word.bytes().all(|byte| byte.is_ascii_digit())
-                && context
-                    .catalog
-                    .can_take_argument(first, position, ArgumentShape::Number)
-                && !context
-                    .catalog
-                    .can_take_argument(first, position, ArgumentShape::Integer)
-        });
+    let foreign_argument =
+        statement
+            .split_whitespace()
+            .skip(1)
+            .enumerate()
+            .any(|(position, word)| {
+                word.bytes().all(|byte| byte.is_ascii_digit())
+                    && context
+                        .catalog
+                        .can_take_argument(first, position, ArgumentShape::Number)
+                    && !context
+                        .catalog
+                        .can_take_argument(first, position, ArgumentShape::Integer)
+            });
     if (has_flag || has_list || alone) && bash::detect(statement) {
         return Some(HabitKind::Notation);
     }
@@ -1846,7 +1867,6 @@ mod tests {
             .expect("position");
         assert_eq!((at.line, at.column, at.length), (3, 4, Some(1)));
     }
-
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

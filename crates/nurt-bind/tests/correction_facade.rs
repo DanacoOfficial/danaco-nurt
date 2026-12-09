@@ -647,18 +647,34 @@ fn drops_a_short_flag_without_a_parameter_in_the_fix() {
 #[test]
 fn reads_literals_of_expressions_and_functions_with_the_type_rules() {
     for (written, rule, canonical) in [
-        ("find \"/srv\" |> filter size > 10 megabytes", "T01", "filter size > 10mb"),
-        ("find \"/srv\" |> filter modified > ago(2 days)", "T03", "ago(2d)"),
+        (
+            "find \"/srv\" |> filter size > 10 megabytes",
+            "T01",
+            "filter size > 10mb",
+        ),
+        (
+            "find \"/srv\" |> filter modified > ago(2 days)",
+            "T03",
+            "ago(2d)",
+        ),
         ("list \"/srv\" depth: 2.0", "T05", "depth: 2"),
         ("read \"/srv/a.txt\" lines: 10-20", "T06", "lines: 10..20"),
         ("read \"/srv/a.txt\" lines: 10:20", "T06", "lines: 10..20"),
         ("find \"/srv\" |> assert count: >=40", "T06", "count: 40.."),
         ("find \"/srv\" |> filter name ~ \"test\"", "T07", "~ /test/"),
-        ("find \"/srv\" |> filter modified > last week", "T08", "ago(7d)"),
+        (
+            "find \"/srv\" |> filter modified > last week",
+            "T08",
+            "ago(7d)",
+        ),
     ] {
         let outcome = corrected(written).unwrap_or_else(|error| panic!("{written}: {error:?}"));
         assert_eq!(rules(&outcome), [rule], "{written}");
-        assert!(outcome.canonical.contains(canonical), "{}", outcome.canonical);
+        assert!(
+            outcome.canonical.contains(canonical),
+            "{}",
+            outcome.canonical
+        );
     }
 }
 

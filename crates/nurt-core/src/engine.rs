@@ -55,7 +55,8 @@ use nurt_contracts::fs::{AbsPath, Fs, RegistryAccess};
 use nurt_contracts::journal::{HistoryQuery, JournalStore, OperationRecord, VolumeSpace};
 use nurt_contracts::kinds::{EffectKind, SyntaxVariant};
 use nurt_contracts::report::{
-    ChangeAction, Notable, NotableEntry, REPORT_VERSION, RecordsPage, Report, ReportPart, ReportStatus, Timing,
+    ChangeAction, Notable, NotableEntry, REPORT_VERSION, RecordsPage, Report, ReportPart,
+    ReportStatus, Timing,
 };
 use nurt_contracts::schema;
 use nurt_contracts::services::Services;

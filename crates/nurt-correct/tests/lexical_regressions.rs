@@ -62,7 +62,9 @@ fn the_printed_correction_needs_no_further_correction() {
                 continue;
             };
             let again = front(&printed, &syntax(variant), &correction(), &tables, &catalog)
-                .unwrap_or_else(|error| panic!("{text:?} in {variant:?}: {printed:?} is not read again: {error:?}"));
+                .unwrap_or_else(|error| {
+                    panic!("{text:?} in {variant:?}: {printed:?} is not read again: {error:?}")
+                });
             assert!(
                 again.corrections.is_empty(),
                 "{text:?} in {variant:?}: {printed:?} is corrected again: {:?}",

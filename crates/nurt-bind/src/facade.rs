@@ -586,8 +586,11 @@ impl Request<'_> {
                     .alternatives
                     .iter()
                     .filter_map(|alternative| {
-                        let mut edits: Vec<Edit> =
-                            self.applied.iter().map(|other| other.edit.clone()).collect();
+                        let mut edits: Vec<Edit> = self
+                            .applied
+                            .iter()
+                            .map(|other| other.edit.clone())
+                            .collect();
                         edits.get_mut(index)?.change = Change::Expr(alternative.clone());
                         let mut surface = self.document.clone();
                         write_edits(&mut surface, edits.iter()).ok()?;
@@ -751,29 +754,29 @@ fn check_rebinding(
     }
 }
 
-/// The lexical corrections and the corrections of binding, in the order of
-/// their position, numbered.
 /// Moves the position of a binding error from the source of the reading to the
 /// text as written.
 fn error_as_written(mut error: Error, written: &impl Fn(TextPosition) -> TextPosition) -> Error {
-    if let Some(at) = error.at.as_mut() {
-        if let (Some(line), Some(column)) = (at.line, at.column) {
-            let moved = written(TextPosition {
-                line,
-                column,
-                length: at.length,
-            });
-            at.line = Some(moved.line);
-            at.column = Some(moved.column);
-            at.length = moved.length;
-        }
+    if let Some(at) = error.at.as_mut()
+        && let (Some(line), Some(column)) = (at.line, at.column)
+    {
+        let moved = written(TextPosition {
+            line,
+            column,
+            length: at.length,
+        });
+        at.line = Some(moved.line);
+        at.column = Some(moved.column);
+        at.length = moved.length;
     }
     error
 }
 
 /// Fragment of `text` at a position with a length.
 fn fragment(text: &str, at: TextPosition) -> Option<&str> {
-    let line = text.split('\n').nth(usize::try_from(at.line.checked_sub(1)?).ok()?)?;
+    let line = text
+        .split('\n')
+        .nth(usize::try_from(at.line.checked_sub(1)?).ok()?)?;
     let skip = usize::try_from(at.column.checked_sub(1)?).ok()?;
     let length = usize::try_from(at.length?).ok()?;
     let start = line.char_indices().nth(skip).map(|(offset, _)| offset)?;
@@ -801,6 +804,8 @@ fn unquote_prepared(correction: &mut Correction, text: &str) {
     }
 }
 
+/// The lexical corrections and the corrections of binding, in the order of
+/// their position, numbered.
 fn merged(lexical: &[Correction], applied: &[Applied]) -> Vec<Correction> {
     let mut corrections: Vec<Correction> = lexical.to_vec();
     corrections.extend(applied.iter().map(|applied| applied.correction.clone()));

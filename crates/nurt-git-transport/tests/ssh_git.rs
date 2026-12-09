@@ -21,7 +21,10 @@
 // Test code: a failed `unwrap` fails the test, and the reference `git` program
 // is started directly because the tests compare against it.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::disallowed_methods)]
-#![allow(clippy::indexing_slicing, reason = "tests index data whose shape they build or check; an index out of range fails the test")]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};

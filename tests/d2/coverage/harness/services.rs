@@ -18,7 +18,10 @@
 //! (`SpaceAdmission`), which also reports `trash.space`. The space service
 //! of a fixture runs in the process of the test: a wake reclaims at once.
 
-#![allow(clippy::indexing_slicing, reason = "tests index data whose shape they build or check; an index out of range fails the test")]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::Duration;

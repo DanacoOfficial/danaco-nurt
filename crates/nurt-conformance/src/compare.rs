@@ -176,29 +176,24 @@ fn walk_unordered(
     path: &mut Vec<String>,
     out: &mut Vec<Difference>,
 ) {
-    let mut taken = vec![false; found.len()];
+    let mut free: Vec<(usize, &Value)> = found.iter().enumerate().collect();
     let mut unmatched = Vec::new();
     for item in wanted {
-        let matching = found.iter().enumerate().position(|(index, value)| {
-            if taken[index] {
-                return false;
-            }
+        let matching = free.iter().position(|(_, value)| {
             let mut probe = Vec::new();
             walk(item, value, subset, &mut path.clone(), &mut probe);
             probe.is_empty()
         });
         match matching {
-            Some(index) => taken[index] = true,
+            Some(slot) => {
+                free.remove(slot);
+            }
             None => unmatched.push(item),
         }
     }
-    for item in unmatched {
-        let Some(index) = taken.iter().position(|used| !used) else {
-            break;
-        };
-        taken[index] = true;
+    for (item, (index, value)) in unmatched.into_iter().zip(free) {
         path.push(index.to_string());
-        walk(item, &found[index], subset, path, out);
+        walk(item, value, subset, path, out);
         path.pop();
     }
 }

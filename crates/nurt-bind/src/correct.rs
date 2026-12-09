@@ -817,7 +817,9 @@ impl<'a> Binder<'a> {
         let integer;
         let (written, span) = match expr {
             Expr::Text { v, span } => (Written::quoted(v), *span),
-            Expr::Ident { v, span } => (Written::bare(corrector.written_word(v).unwrap_or(v)), *span),
+            Expr::Ident { v, span } => {
+                (Written::bare(corrector.written_word(v).unwrap_or(v)), *span)
+            }
             Expr::Int { v, span } if scalar == ScalarType::Bool => {
                 integer = v.to_string();
                 (Written::bare(&integer), *span)

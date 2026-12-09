@@ -20,7 +20,10 @@
 
 // Assertions in tests unwrap results and panic on unexpected values.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-#![allow(clippy::indexing_slicing, reason = "tests index data whose shape they build or check; an index out of range fails the test")]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use std::path::PathBuf;
 
 use nurt_contracts::config::ReportConfig;

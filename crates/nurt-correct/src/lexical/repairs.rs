@@ -450,26 +450,28 @@ fn swallowed_argument(site: &Site<'_>) -> Option<usize> {
 /// identifier of the language.
 fn argument_name_in(written: &str) -> Option<usize> {
     let bytes = written.as_bytes();
-    let mut index = 1;
-    while index + 1 < bytes.len() {
-        if bytes[index] == b' ' {
-            let start = index + 1;
-            let mut end = start;
-            while end < bytes.len()
-                && (bytes[end].is_ascii_lowercase()
-                    || bytes[end] == b'_'
-                    || (end > start && bytes[end].is_ascii_digit()))
-            {
-                end += 1;
-            }
-            let named = end > start
-                && bytes.get(end) == Some(&b':')
-                && bytes.get(end + 1).is_none_or(|after| *after == b' ' || *after == b'"');
-            if named {
-                return Some(index);
-            }
+    let name_byte = |at: usize, start: usize| {
+        bytes.get(at).is_some_and(|byte| {
+            byte.is_ascii_lowercase() || *byte == b'_' || (at > start && byte.is_ascii_digit())
+        })
+    };
+    for index in 1..bytes.len().saturating_sub(1) {
+        if bytes.get(index) != Some(&b' ') {
+            continue;
         }
-        index += 1;
+        let start = index + 1;
+        let mut end = start;
+        while name_byte(end, start) {
+            end += 1;
+        }
+        let named = end > start
+            && bytes.get(end) == Some(&b':')
+            && bytes
+                .get(end + 1)
+                .is_none_or(|after| *after == b' ' || *after == b'"');
+        if named {
+            return Some(index);
+        }
     }
     None
 }

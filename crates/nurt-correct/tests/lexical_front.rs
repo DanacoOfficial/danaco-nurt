@@ -17,7 +17,10 @@
 //! correction invariants that a surface tree shows, idempotence, properties
 //! and a deterministic mutation run.
 
-#![allow(clippy::indexing_slicing, reason = "tests index data whose shape they build or check; an index out of range fails the test")]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 mod lexical_support;
 
 use std::collections::BTreeMap;

@@ -25,7 +25,10 @@
 //! compared. Two programs are the same when they bind, without correction, to
 //! the same tree, so that `to: "/b"` and a positional `"/b"` are one program.
 
-#![allow(clippy::indexing_slicing, reason = "tests index data whose shape they build or check; an index out of range fails the test")]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 mod bind_support;
 
 use std::fmt::Write as _;
