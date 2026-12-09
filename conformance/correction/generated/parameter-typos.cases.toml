@@ -289,7 +289,7 @@ method = "correct"
 program = 'find "/home/user/app" |> archive.create "/home/user/a.zip" fromat: auto'
 
 [case.expect]
-ran = 'find "/home/user/app" |> archive.create "/home/user/a.zip" format: auto'
+ran = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\" format: auto"
 corrections = [{ rule = 'L02', class = 'F', from = 'fromat', to = 'format' }]
 
 [[case]]
@@ -302,7 +302,7 @@ method = "correct"
 program = 'find "/home/user/app" |> archive.create "/home/user/a.zip" flolow_links: false'
 
 [case.expect]
-ran = 'find "/home/user/app" |> archive.create "/home/user/a.zip" follow_links: false'
+ran = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\" follow_links: false"
 corrections = [{ rule = 'L02', class = 'F', from = 'flolow_links', to = 'follow_links' }]
 
 [[case]]
@@ -315,7 +315,7 @@ method = "correct"
 program = 'find "/home/user/app" |> archive.create "/home/user/a.zip" fol: false'
 
 [case.expect]
-ran = 'find "/home/user/app" |> archive.create "/home/user/a.zip" follow_links: false'
+ran = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\" follow_links: false"
 corrections = [{ rule = 'L05', class = 'F', from = 'fol', to = 'follow_links' }]
 
 [[case]]
@@ -926,7 +926,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" socpe: project'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" scope: project'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" scope: project"
 corrections = [{ rule = 'L02', class = 'F', from = 'socpe', to = 'scope' }]
 
 [[case]]
@@ -939,7 +939,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" icnlude_comments: false'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" include_comments: false'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" include_comments: false"
 corrections = [{ rule = 'L02', class = 'F', from = 'icnlude_comments', to = 'include_comments' }]
 
 [[case]]
@@ -952,7 +952,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" include_c: false'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" include_comments: false'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" include_comments: false"
 corrections = [{ rule = 'L05', class = 'F', from = 'include_c', to = 'include_comments' }]
 
 [[case]]
@@ -965,7 +965,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" icnlude_strings: false'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" include_strings: false'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" include_strings: false"
 corrections = [{ rule = 'L02', class = 'F', from = 'icnlude_strings', to = 'include_strings' }]
 
 [[case]]
@@ -978,7 +978,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" include_s: false'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" include_strings: false'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" include_strings: false"
 corrections = [{ rule = 'L05', class = 'F', from = 'include_s', to = 'include_strings' }]
 
 [[case]]
@@ -991,7 +991,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" suorce: auto'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" source: auto'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" source: auto"
 corrections = [{ rule = 'L02', class = 'F', from = 'suorce', to = 'source' }]
 
 [[case]]
@@ -1669,7 +1669,7 @@ method = "correct"
 program = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} atuh: auto'
 
 [case.expect]
-ran = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} auth: auto'
+ran = 'directory.modify "alice" kind: user set: {title: "Lead Engineer"} auth: auto'
 corrections = [{ rule = 'L02', class = 'F', from = 'atuh', to = 'auth' }]
 
 [[case]]
@@ -1682,7 +1682,7 @@ method = "correct"
 program = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} vreify_tls: true'
 
 [case.expect]
-ran = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} verify_tls: true'
+ran = 'directory.modify "alice" kind: user set: {title: "Lead Engineer"} verify_tls: true'
 corrections = [{ rule = 'L02', class = 'F', from = 'vreify_tls', to = 'verify_tls' }]
 
 [[case]]
@@ -1695,7 +1695,7 @@ method = "correct"
 program = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} ver: true'
 
 [case.expect]
-ran = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} verify_tls: true'
+ran = 'directory.modify "alice" kind: user set: {title: "Lead Engineer"} verify_tls: true'
 corrections = [{ rule = 'L05', class = 'F', from = 'ver', to = 'verify_tls' }]
 
 [[case]]
@@ -3593,7 +3593,7 @@ method = "correct"
 program = 'find "/home/user/app" |> group extension kepe_items: false'
 
 [case.expect]
-ran = 'find "/home/user/app" |> group extension keep_items: false'
+ran = "find \"/home/user/app\"\n|> group extension keep_items: false"
 corrections = [{ rule = 'L02', class = 'F', from = 'kepe_items', to = 'keep_items' }]
 
 [[case]]
@@ -3606,7 +3606,7 @@ method = "correct"
 program = 'find "/home/user/app" |> group extension kee: false'
 
 [case.expect]
-ran = 'find "/home/user/app" |> group extension keep_items: false'
+ran = "find \"/home/user/app\"\n|> group extension keep_items: false"
 corrections = [{ rule = 'L05', class = 'F', from = 'kee', to = 'keep_items' }]
 
 [[case]]
@@ -3879,7 +3879,7 @@ method = "correct"
 program = 'http.download "https://example.com/a.tar.gz" "/home/user/a.tar.gz" tmieout: 300s'
 
 [case.expect]
-ran = 'http.download "https://example.com/a.tar.gz" "/home/user/a.tar.gz" timeout: 300s'
+ran = 'http.download "https://example.com/a.tar.gz" "/home/user/a.tar.gz" timeout: 5m'
 corrections = [{ rule = 'L02', class = 'F', from = 'tmieout', to = 'timeout' }]
 
 [[case]]
@@ -3892,7 +3892,7 @@ method = "correct"
 program = 'http.download "https://example.com/a.tar.gz" "/home/user/a.tar.gz" tim: 300s'
 
 [case.expect]
-ran = 'http.download "https://example.com/a.tar.gz" "/home/user/a.tar.gz" timeout: 300s'
+ran = 'http.download "https://example.com/a.tar.gz" "/home/user/a.tar.gz" timeout: 5m'
 corrections = [{ rule = 'L05', class = 'F', from = 'tim', to = 'timeout' }]
 
 [[case]]
@@ -5778,7 +5778,7 @@ method = "correct"
 program = 'services name: "nginx" |> restart wiat: 10s'
 
 [case.expect]
-ran = 'services name: "nginx" |> restart wait: 10s'
+ran = "services name: \"nginx\"\n|> restart wait: 10s"
 corrections = [{ rule = 'L02', class = 'F', from = 'wiat', to = 'wait' }]
 
 [[case]]
@@ -5817,7 +5817,7 @@ method = "correct"
 program = 'run ["make", "test"] cwd: "/home/user/app" ilde_timeout: 60s'
 
 [case.expect]
-ran = 'run ["make", "test"] cwd: "/home/user/app" idle_timeout: 60s'
+ran = 'run ["make", "test"] cwd: "/home/user/app" idle_timeout: 1m'
 corrections = [{ rule = 'L02', class = 'F', from = 'ilde_timeout', to = 'idle_timeout' }]
 
 [[case]]
@@ -5830,7 +5830,7 @@ method = "correct"
 program = 'run ["make", "test"] cwd: "/home/user/app" idl: 60s'
 
 [case.expect]
-ran = 'run ["make", "test"] cwd: "/home/user/app" idle_timeout: 60s'
+ran = 'run ["make", "test"] cwd: "/home/user/app" idle_timeout: 1m'
 corrections = [{ rule = 'L05', class = 'F', from = 'idl', to = 'idle_timeout' }]
 
 [[case]]
@@ -6181,7 +6181,7 @@ method = "correct"
 program = 'jobs "j1" |> signal usr1 gorup: false'
 
 [case.expect]
-ran = 'jobs "j1" |> signal usr1 group: false'
+ran = "jobs \"j1\"\n|> signal usr1 group: false"
 corrections = [{ rule = 'L02', class = 'F', from = 'gorup', to = 'group' }]
 
 [[case]]
@@ -6194,7 +6194,7 @@ method = "correct"
 program = 'find "/home/user/app" |> sort size odrer: asc'
 
 [case.expect]
-ran = 'find "/home/user/app" |> sort size order: asc'
+ran = "find \"/home/user/app\"\n|> sort size order: asc"
 corrections = [{ rule = 'L02', class = 'F', from = 'odrer', to = 'order' }]
 
 [[case]]
@@ -6220,7 +6220,7 @@ method = "correct"
 program = 'services name: "nginx" |> start wiat: 10s'
 
 [case.expect]
-ran = 'services name: "nginx" |> start wait: 10s'
+ran = "services name: \"nginx\"\n|> start wait: 10s"
 corrections = [{ rule = 'L02', class = 'F', from = 'wiat', to = 'wait' }]
 
 [[case]]
@@ -6311,7 +6311,7 @@ method = "correct"
 program = 'jobs "j1" |> stop sginal: terminate'
 
 [case.expect]
-ran = 'jobs "j1" |> stop signal: terminate'
+ran = "jobs \"j1\"\n|> stop signal: terminate"
 corrections = [{ rule = 'L02', class = 'F', from = 'sginal', to = 'signal' }]
 
 [[case]]
@@ -6324,7 +6324,7 @@ method = "correct"
 program = 'jobs "j1" |> stop garce: 5s'
 
 [case.expect]
-ran = 'jobs "j1" |> stop grace: 5s'
+ran = "jobs \"j1\"\n|> stop grace: 5s"
 corrections = [{ rule = 'L02', class = 'F', from = 'garce', to = 'grace' }]
 
 [[case]]
@@ -6642,32 +6642,6 @@ ran = 'trash.purge up_to: 3 scope: session'
 corrections = [{ rule = 'L02', class = 'F', from = 'socpe', to = 'scope' }]
 
 [[case]]
-id = 'correction/generated/parameter-typos/undo/session-ssesion'
-kind = "correction"
-class = "mandatory"
-language = "1.0"
-summary = 'The parameter name ssesion is within the distance threshold of session only.'
-method = "correct"
-program = 'undo 3 ssesion: false'
-
-[case.expect]
-ran = 'undo 3 session: false'
-corrections = [{ rule = 'L02', class = 'F', from = 'ssesion', to = 'session' }]
-
-[[case]]
-id = 'correction/generated/parameter-typos/undo/session-prefix'
-kind = "correction"
-class = "mandatory"
-language = "1.0"
-summary = 'The prefix ses names only the parameter session.'
-method = "correct"
-program = 'undo 3 ses: false'
-
-[case.expect]
-ran = 'undo 3 session: false'
-corrections = [{ rule = 'L05', class = 'F', from = 'ses', to = 'session' }]
-
-[[case]]
 id = 'correction/generated/parameter-typos/undo/all-sessions-all-esssions'
 kind = "correction"
 class = "mandatory"
@@ -6755,7 +6729,7 @@ method = "correct"
 program = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0) alolw_incomplete: false'
 
 [case.expect]
-ran = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0) allow_incomplete: false'
+ran = "replace \"a\" \"b\" in: [\"/home/user/app/a.txt\"]\n|> verify (run [\"make\", \"test\"] cwd: \"/home/user/app\" |> assert exit_code: 0) allow_incomplete: false"
 corrections = [{ rule = 'L02', class = 'F', from = 'alolw_incomplete', to = 'allow_incomplete' }]
 
 [[case]]
@@ -6768,7 +6742,7 @@ method = "correct"
 program = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0) all: false'
 
 [case.expect]
-ran = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0) allow_incomplete: false'
+ran = "replace \"a\" \"b\" in: [\"/home/user/app/a.txt\"]\n|> verify (run [\"make\", \"test\"] cwd: \"/home/user/app\" |> assert exit_code: 0) allow_incomplete: false"
 corrections = [{ rule = 'L05', class = 'F', from = 'all', to = 'allow_incomplete' }]
 
 [[case]]

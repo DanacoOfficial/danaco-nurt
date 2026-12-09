@@ -339,8 +339,10 @@ value:
    rewritten to start with `${base}`, every text that starts with the
    directory of the case on the second volume to start with
    `${second_volume}`, and the separators of the rest of the path are written
-   as `/`; every occurrence of the address of the local HTTP server is
-   replaced by `${http_base}`.
+   as `/`; every further occurrence of the path of `work` with `/` as
+   separator inside a text, such as a path in the program of `ran`, is
+   replaced by `${base}`; every occurrence of the address of the local HTTP
+   server is replaced by `${http_base}`.
 
 Numbers are equal when their values are equal (`1` equals `1.0`).
 

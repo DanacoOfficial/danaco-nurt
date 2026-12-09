@@ -309,6 +309,13 @@ to = "depth"
 rule = "L06"
 class = "C"
 kind = "param"
+from = ["kind"]
+to = "type"
+
+[[entry]]
+rule = "L06"
+class = "C"
+kind = "param"
 from = ["dest", "destination"]
 to = "to"
 

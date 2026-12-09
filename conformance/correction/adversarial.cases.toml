@@ -416,12 +416,10 @@ id = "correction/adversarial/no-default-inserted"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "Mode parameters are never filled in by the correction."
+summary = "The correction fills in no parameter: a write without mode takes the default auto of the catalog and is not corrected."
 method = "correct"
 program = 'write "/home/user/app/a.txt" "x"'
-
-[case.expect.report.error]
-code = "E_MISSING_PARAM"
+absent = ['/ran', '/report', '/corrections']
 
 [[case]]
 id = "correction/adversarial/mode-value-far"

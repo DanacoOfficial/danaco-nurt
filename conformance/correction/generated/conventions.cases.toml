@@ -666,7 +666,7 @@ method = "correct"
 program = 'find "/home/user/app" |> ARCHIVE.CREATE "/home/user/a.zip"'
 
 [case.expect]
-ran = 'find "/home/user/app" |> archive.create "/home/user/a.zip"'
+ran = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\""
 corrections = [{ rule = 'L03', class = 'C', from = 'ARCHIVE.CREATE', to = 'archive.create' }]
 
 [[case]]
@@ -679,7 +679,7 @@ method = "correct"
 program = 'find "/home/user/app" |> archive.create "/home/user/a.zip" Format: auto'
 
 [case.expect]
-ran = 'find "/home/user/app" |> archive.create "/home/user/a.zip" format: auto'
+ran = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\" format: auto"
 corrections = [{ rule = 'L03', class = 'C', from = 'Format', to = 'format' }]
 
 [[case]]
@@ -692,7 +692,7 @@ method = "correct"
 program = 'find "/home/user/app" |> archive.create "/home/user/a.zip" followLinks: false'
 
 [case.expect]
-ran = 'find "/home/user/app" |> archive.create "/home/user/a.zip" follow_links: false'
+ran = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\" follow_links: false"
 corrections = [{ rule = 'L04', class = 'C', from = 'followLinks', to = 'follow_links' }]
 
 [[case]]
@@ -705,7 +705,7 @@ method = "correct"
 program = 'find "/home/user/app" |> archive.create "/home/user/a.zip" follow-links: false'
 
 [case.expect]
-ran = 'find "/home/user/app" |> archive.create "/home/user/a.zip" follow_links: false'
+ran = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\" follow_links: false"
 corrections = [{ rule = 'L04', class = 'C', from = 'follow-links', to = 'follow_links' }]
 
 [[case]]
@@ -718,7 +718,7 @@ method = "correct"
 program = 'find "/home/user/app" |> archive.create "/home/user/a.zip" FollowLinks: false'
 
 [case.expect]
-ran = 'find "/home/user/app" |> archive.create "/home/user/a.zip" follow_links: false'
+ran = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\" follow_links: false"
 corrections = [{ rule = 'L04', class = 'C', from = 'FollowLinks', to = 'follow_links' }]
 
 [[case]]
@@ -926,7 +926,7 @@ method = "correct"
 program = 'find "/home/user/app" glob: "*.tmp" |> ASSERT count: 1..'
 
 [case.expect]
-ran = 'find "/home/user/app" glob: "*.tmp" |> assert count: 1..'
+ran = "find \"/home/user/app\" glob: \"*.tmp\"\n|> assert count: 1.."
 corrections = [{ rule = 'L03', class = 'C', from = 'ASSERT', to = 'assert' }]
 
 [[case]]
@@ -1589,7 +1589,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> CODE.RENAME "newName"'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName"'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\""
 corrections = [{ rule = 'L03', class = 'C', from = 'CODE.RENAME', to = 'code.rename' }]
 
 [[case]]
@@ -1602,7 +1602,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" Scope: project'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" scope: project'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" scope: project"
 corrections = [{ rule = 'L03', class = 'C', from = 'Scope', to = 'scope' }]
 
 [[case]]
@@ -1615,7 +1615,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" includeComments: false'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" include_comments: false'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" include_comments: false"
 corrections = [{ rule = 'L04', class = 'C', from = 'includeComments', to = 'include_comments' }]
 
 [[case]]
@@ -1628,7 +1628,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" include-comments: false'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" include_comments: false'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" include_comments: false"
 corrections = [{ rule = 'L04', class = 'C', from = 'include-comments', to = 'include_comments' }]
 
 [[case]]
@@ -1641,7 +1641,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" IncludeComments: false'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" include_comments: false'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" include_comments: false"
 corrections = [{ rule = 'L04', class = 'C', from = 'IncludeComments', to = 'include_comments' }]
 
 [[case]]
@@ -1654,7 +1654,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" includeStrings: false'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" include_strings: false'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" include_strings: false"
 corrections = [{ rule = 'L04', class = 'C', from = 'includeStrings', to = 'include_strings' }]
 
 [[case]]
@@ -1667,7 +1667,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" include-strings: false'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" include_strings: false'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" include_strings: false"
 corrections = [{ rule = 'L04', class = 'C', from = 'include-strings', to = 'include_strings' }]
 
 [[case]]
@@ -1680,7 +1680,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" IncludeStrings: false'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" include_strings: false'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" include_strings: false"
 corrections = [{ rule = 'L04', class = 'C', from = 'IncludeStrings', to = 'include_strings' }]
 
 [[case]]
@@ -1693,7 +1693,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" Source: auto'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" source: auto'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" source: auto"
 corrections = [{ rule = 'L03', class = 'C', from = 'Source', to = 'source' }]
 
 [[case]]
@@ -1706,7 +1706,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" checkReferences: true'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" check_references: true'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" check_references: true"
 corrections = [{ rule = 'L04', class = 'C', from = 'checkReferences', to = 'check_references' }]
 
 [[case]]
@@ -1719,7 +1719,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" check-references: true'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" check_references: true'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" check_references: true"
 corrections = [{ rule = 'L04', class = 'C', from = 'check-references', to = 'check_references' }]
 
 [[case]]
@@ -1732,7 +1732,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" CheckReferences: true'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" check_references: true'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" check_references: true"
 corrections = [{ rule = 'L04', class = 'C', from = 'CheckReferences', to = 'check_references' }]
 
 [[case]]
@@ -1745,7 +1745,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" Language: "auto"'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" language: "auto"'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" language: \"auto\""
 corrections = [{ rule = 'L03', class = 'C', from = 'Language', to = 'language' }]
 
 [[case]]
@@ -2187,7 +2187,7 @@ method = "correct"
 program = 'find "/home/user/app" |> COUNT'
 
 [case.expect]
-ran = 'find "/home/user/app" |> count'
+ran = "find \"/home/user/app\"\n|> count"
 corrections = [{ rule = 'L03', class = 'C', from = 'COUNT', to = 'count' }]
 
 [[case]]
@@ -2401,7 +2401,7 @@ method = "correct"
 program = 'find "/home/user/app" |> DESCRIBE'
 
 [case.expect]
-ran = 'find "/home/user/app" |> describe'
+ran = "find \"/home/user/app\"\n|> describe"
 corrections = [{ rule = 'L03', class = 'C', from = 'DESCRIBE', to = 'describe' }]
 
 [[case]]
@@ -2960,7 +2960,7 @@ method = "correct"
 program = 'DIRECTORY.MODIFY "alice" kind: user set: {"title": "Lead Engineer"}'
 
 [case.expect]
-ran = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"}'
+ran = 'directory.modify "alice" kind: user set: {title: "Lead Engineer"}'
 corrections = [{ rule = 'L03', class = 'C', from = 'DIRECTORY.MODIFY', to = 'directory.modify' }]
 
 [[case]]
@@ -2973,7 +2973,7 @@ method = "correct"
 program = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} Tls: ldaps'
 
 [case.expect]
-ran = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} tls: ldaps'
+ran = 'directory.modify "alice" kind: user set: {title: "Lead Engineer"} tls: ldaps'
 corrections = [{ rule = 'L03', class = 'C', from = 'Tls', to = 'tls' }]
 
 [[case]]
@@ -2986,7 +2986,7 @@ method = "correct"
 program = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} Auth: auto'
 
 [case.expect]
-ran = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} auth: auto'
+ran = 'directory.modify "alice" kind: user set: {title: "Lead Engineer"} auth: auto'
 corrections = [{ rule = 'L03', class = 'C', from = 'Auth', to = 'auth' }]
 
 [[case]]
@@ -2999,7 +2999,7 @@ method = "correct"
 program = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} verifyTls: true'
 
 [case.expect]
-ran = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} verify_tls: true'
+ran = 'directory.modify "alice" kind: user set: {title: "Lead Engineer"} verify_tls: true'
 corrections = [{ rule = 'L04', class = 'C', from = 'verifyTls', to = 'verify_tls' }]
 
 [[case]]
@@ -3012,7 +3012,7 @@ method = "correct"
 program = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} verify-tls: true'
 
 [case.expect]
-ran = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} verify_tls: true'
+ran = 'directory.modify "alice" kind: user set: {title: "Lead Engineer"} verify_tls: true'
 corrections = [{ rule = 'L04', class = 'C', from = 'verify-tls', to = 'verify_tls' }]
 
 [[case]]
@@ -3025,7 +3025,7 @@ method = "correct"
 program = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} VerifyTls: true'
 
 [case.expect]
-ran = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} verify_tls: true'
+ran = 'directory.modify "alice" kind: user set: {title: "Lead Engineer"} verify_tls: true'
 corrections = [{ rule = 'L04', class = 'C', from = 'VerifyTls', to = 'verify_tls' }]
 
 [[case]]
@@ -3233,7 +3233,7 @@ method = "correct"
 program = 'services name: "nginx" |> DISABLE'
 
 [case.expect]
-ran = 'services name: "nginx" |> disable'
+ran = "services name: \"nginx\"\n|> disable"
 corrections = [{ rule = 'L03', class = 'C', from = 'DISABLE', to = 'disable' }]
 
 [[case]]
@@ -3285,7 +3285,7 @@ method = "correct"
 program = 'jobs "j1" |> DISOWN'
 
 [case.expect]
-ran = 'jobs "j1" |> disown'
+ran = "jobs \"j1\"\n|> disown"
 corrections = [{ rule = 'L03', class = 'C', from = 'DISOWN', to = 'disown' }]
 
 [[case]]
@@ -3298,7 +3298,7 @@ method = "correct"
 program = 'find "/home/user/app" |> DISTINCT extension'
 
 [case.expect]
-ran = 'find "/home/user/app" |> distinct extension'
+ran = "find \"/home/user/app\"\n|> distinct extension"
 corrections = [{ rule = 'L03', class = 'C', from = 'DISTINCT', to = 'distinct' }]
 
 [[case]]
@@ -3389,7 +3389,7 @@ method = "correct"
 program = 'services name: "nginx" |> ENABLE'
 
 [case.expect]
-ran = 'services name: "nginx" |> enable'
+ran = "services name: \"nginx\"\n|> enable"
 corrections = [{ rule = 'L03', class = 'C', from = 'ENABLE', to = 'enable' }]
 
 [[case]]
@@ -3636,7 +3636,7 @@ method = "correct"
 program = 'find "/home/user/app" |> FILTER size > 1kb'
 
 [case.expect]
-ran = 'find "/home/user/app" |> filter size > 1kb'
+ran = "find \"/home/user/app\"\n|> filter size > 1kb"
 corrections = [{ rule = 'L03', class = 'C', from = 'FILTER', to = 'filter' }]
 
 [[case]]
@@ -4130,7 +4130,7 @@ method = "correct"
 program = 'find "/home/user/app" |> FIRST 5'
 
 [case.expect]
-ran = 'find "/home/user/app" |> first 5'
+ran = "find \"/home/user/app\"\n|> first 5"
 corrections = [{ rule = 'L03', class = 'C', from = 'FIRST', to = 'first' }]
 
 [[case]]
@@ -6236,7 +6236,7 @@ method = "correct"
 program = 'find "/home/user/app" |> GROUP extension'
 
 [case.expect]
-ran = 'find "/home/user/app" |> group extension'
+ran = "find \"/home/user/app\"\n|> group extension"
 corrections = [{ rule = 'L03', class = 'C', from = 'GROUP', to = 'group' }]
 
 [[case]]
@@ -6249,7 +6249,7 @@ method = "correct"
 program = 'find "/home/user/app" |> group extension keepItems: false'
 
 [case.expect]
-ran = 'find "/home/user/app" |> group extension keep_items: false'
+ran = "find \"/home/user/app\"\n|> group extension keep_items: false"
 corrections = [{ rule = 'L04', class = 'C', from = 'keepItems', to = 'keep_items' }]
 
 [[case]]
@@ -6262,7 +6262,7 @@ method = "correct"
 program = 'find "/home/user/app" |> group extension keep-items: false'
 
 [case.expect]
-ran = 'find "/home/user/app" |> group extension keep_items: false'
+ran = "find \"/home/user/app\"\n|> group extension keep_items: false"
 corrections = [{ rule = 'L04', class = 'C', from = 'keep-items', to = 'keep_items' }]
 
 [[case]]
@@ -6275,7 +6275,7 @@ method = "correct"
 program = 'find "/home/user/app" |> group extension KeepItems: false'
 
 [case.expect]
-ran = 'find "/home/user/app" |> group extension keep_items: false'
+ran = "find \"/home/user/app\"\n|> group extension keep_items: false"
 corrections = [{ rule = 'L04', class = 'C', from = 'KeepItems', to = 'keep_items' }]
 
 [[case]]
@@ -6639,7 +6639,7 @@ method = "correct"
 program = 'http.download "https://example.com/a.tar.gz" "/home/user/a.tar.gz" Timeout: 300s'
 
 [case.expect]
-ran = 'http.download "https://example.com/a.tar.gz" "/home/user/a.tar.gz" timeout: 300s'
+ran = 'http.download "https://example.com/a.tar.gz" "/home/user/a.tar.gz" timeout: 5m'
 corrections = [{ rule = 'L03', class = 'C', from = 'Timeout', to = 'timeout' }]
 
 [[case]]
@@ -7954,7 +7954,7 @@ method = "correct"
 program = 'find "/home/user/app" |> LAST 5'
 
 [case.expect]
-ran = 'find "/home/user/app" |> last 5'
+ran = "find \"/home/user/app\"\n|> last 5"
 corrections = [{ rule = 'L03', class = 'C', from = 'LAST', to = 'last' }]
 
 [[case]]
@@ -9113,7 +9113,7 @@ method = "correct"
 program = 'lines "/home/user/app/a.log" |> PARSE /(?P<level>[A-Z]+): (?P<text>.*)/'
 
 [case.expect]
-ran = 'lines "/home/user/app/a.log" |> parse /(?P<level>[A-Z]+): (?P<text>.*)/'
+ran = "lines \"/home/user/app/a.log\"\n|> parse /(?P<level>[A-Z]+): (?P<text>.*)/"
 corrections = [{ rule = 'L03', class = 'C', from = 'PARSE', to = 'parse' }]
 
 [[case]]
@@ -9568,7 +9568,7 @@ method = "correct"
 program = 'project.check "/home/user/app" Wait: 120s'
 
 [case.expect]
-ran = 'project.check "/home/user/app" wait: 120s'
+ran = 'project.check "/home/user/app" wait: 2m'
 corrections = [{ rule = 'L03', class = 'C', from = 'Wait', to = 'wait' }]
 
 [[case]]
@@ -10387,7 +10387,7 @@ method = "correct"
 program = 'jobs "j1" |> RENICE 10'
 
 [case.expect]
-ran = 'jobs "j1" |> renice 10'
+ran = "jobs \"j1\"\n|> renice 10"
 corrections = [{ rule = 'L03', class = 'C', from = 'RENICE', to = 'renice' }]
 
 [[case]]
@@ -10738,7 +10738,7 @@ method = "correct"
 program = 'services name: "nginx" |> RESTART'
 
 [case.expect]
-ran = 'services name: "nginx" |> restart'
+ran = "services name: \"nginx\"\n|> restart"
 corrections = [{ rule = 'L03', class = 'C', from = 'RESTART', to = 'restart' }]
 
 [[case]]
@@ -10751,7 +10751,7 @@ method = "correct"
 program = 'services name: "nginx" |> restart Wait: 10s'
 
 [case.expect]
-ran = 'services name: "nginx" |> restart wait: 10s'
+ran = "services name: \"nginx\"\n|> restart wait: 10s"
 corrections = [{ rule = 'L03', class = 'C', from = 'Wait', to = 'wait' }]
 
 [[case]]
@@ -10764,7 +10764,7 @@ method = "correct"
 program = 'jobs "j1" |> RESUME'
 
 [case.expect]
-ran = 'jobs "j1" |> resume'
+ran = "jobs \"j1\"\n|> resume"
 corrections = [{ rule = 'L03', class = 'C', from = 'RESUME', to = 'resume' }]
 
 [[case]]
@@ -10777,7 +10777,7 @@ method = "correct"
 program = 'jobs "j1" |> RETRY'
 
 [case.expect]
-ran = 'jobs "j1" |> retry'
+ran = "jobs \"j1\"\n|> retry"
 corrections = [{ rule = 'L03', class = 'C', from = 'RETRY', to = 'retry' }]
 
 [[case]]
@@ -10816,7 +10816,7 @@ method = "correct"
 program = 'run ["make", "test"] cwd: "/home/user/app" idleTimeout: 60s'
 
 [case.expect]
-ran = 'run ["make", "test"] cwd: "/home/user/app" idle_timeout: 60s'
+ran = 'run ["make", "test"] cwd: "/home/user/app" idle_timeout: 1m'
 corrections = [{ rule = 'L04', class = 'C', from = 'idleTimeout', to = 'idle_timeout' }]
 
 [[case]]
@@ -10829,7 +10829,7 @@ method = "correct"
 program = 'run ["make", "test"] cwd: "/home/user/app" idle-timeout: 60s'
 
 [case.expect]
-ran = 'run ["make", "test"] cwd: "/home/user/app" idle_timeout: 60s'
+ran = 'run ["make", "test"] cwd: "/home/user/app" idle_timeout: 1m'
 corrections = [{ rule = 'L04', class = 'C', from = 'idle-timeout', to = 'idle_timeout' }]
 
 [[case]]
@@ -10842,7 +10842,7 @@ method = "correct"
 program = 'run ["make", "test"] cwd: "/home/user/app" IdleTimeout: 60s'
 
 [case.expect]
-ran = 'run ["make", "test"] cwd: "/home/user/app" idle_timeout: 60s'
+ran = 'run ["make", "test"] cwd: "/home/user/app" idle_timeout: 1m'
 corrections = [{ rule = 'L04', class = 'C', from = 'IdleTimeout', to = 'idle_timeout' }]
 
 [[case]]
@@ -12103,7 +12103,7 @@ method = "correct"
 program = 'find "/home/user/app" |> SELECT name size'
 
 [case.expect]
-ran = 'find "/home/user/app" |> select name size'
+ran = "find \"/home/user/app\"\n|> select name size"
 corrections = [{ rule = 'L03', class = 'C', from = 'SELECT', to = 'select' }]
 
 [[case]]
@@ -12298,7 +12298,7 @@ method = "correct"
 program = 'jobs "j1" |> SIGNAL usr1'
 
 [case.expect]
-ran = 'jobs "j1" |> signal usr1'
+ran = "jobs \"j1\"\n|> signal usr1"
 corrections = [{ rule = 'L03', class = 'C', from = 'SIGNAL', to = 'signal' }]
 
 [[case]]
@@ -12311,7 +12311,7 @@ method = "correct"
 program = 'jobs "j1" |> signal usr1 Group: false'
 
 [case.expect]
-ran = 'jobs "j1" |> signal usr1 group: false'
+ran = "jobs \"j1\"\n|> signal usr1 group: false"
 corrections = [{ rule = 'L03', class = 'C', from = 'Group', to = 'group' }]
 
 [[case]]
@@ -12337,7 +12337,7 @@ method = "correct"
 program = 'find "/home/user/app" |> SKIP 5'
 
 [case.expect]
-ran = 'find "/home/user/app" |> skip 5'
+ran = "find \"/home/user/app\"\n|> skip 5"
 corrections = [{ rule = 'L03', class = 'C', from = 'SKIP', to = 'skip' }]
 
 [[case]]
@@ -12363,7 +12363,7 @@ method = "correct"
 program = 'find "/home/user/app" |> SORT size'
 
 [case.expect]
-ran = 'find "/home/user/app" |> sort size'
+ran = "find \"/home/user/app\"\n|> sort size"
 corrections = [{ rule = 'L03', class = 'C', from = 'SORT', to = 'sort' }]
 
 [[case]]
@@ -12376,7 +12376,7 @@ method = "correct"
 program = 'find "/home/user/app" |> sort size Order: asc'
 
 [case.expect]
-ran = 'find "/home/user/app" |> sort size order: asc'
+ran = "find \"/home/user/app\"\n|> sort size order: asc"
 corrections = [{ rule = 'L03', class = 'C', from = 'Order', to = 'order' }]
 
 [[case]]
@@ -12389,7 +12389,7 @@ method = "correct"
 program = 'lines "/home/user/app/a.csv" |> SPLIT ","'
 
 [case.expect]
-ran = 'lines "/home/user/app/a.csv" |> split ","'
+ran = "lines \"/home/user/app/a.csv\"\n|> split \",\""
 corrections = [{ rule = 'L03', class = 'C', from = 'SPLIT', to = 'split' }]
 
 [[case]]
@@ -12428,7 +12428,7 @@ method = "correct"
 program = 'services name: "nginx" |> START'
 
 [case.expect]
-ran = 'services name: "nginx" |> start'
+ran = "services name: \"nginx\"\n|> start"
 corrections = [{ rule = 'L03', class = 'C', from = 'START', to = 'start' }]
 
 [[case]]
@@ -12441,7 +12441,7 @@ method = "correct"
 program = 'services name: "nginx" |> start Wait: 10s'
 
 [case.expect]
-ran = 'services name: "nginx" |> start wait: 10s'
+ran = "services name: \"nginx\"\n|> start wait: 10s"
 corrections = [{ rule = 'L03', class = 'C', from = 'Wait', to = 'wait' }]
 
 [[case]]
@@ -12545,7 +12545,7 @@ method = "correct"
 program = 'jobs "j1" |> STOP'
 
 [case.expect]
-ran = 'jobs "j1" |> stop'
+ran = "jobs \"j1\"\n|> stop"
 corrections = [{ rule = 'L03', class = 'C', from = 'STOP', to = 'stop' }]
 
 [[case]]
@@ -12558,7 +12558,7 @@ method = "correct"
 program = 'jobs "j1" |> stop Signal: terminate'
 
 [case.expect]
-ran = 'jobs "j1" |> stop signal: terminate'
+ran = "jobs \"j1\"\n|> stop signal: terminate"
 corrections = [{ rule = 'L03', class = 'C', from = 'Signal', to = 'signal' }]
 
 [[case]]
@@ -12571,7 +12571,7 @@ method = "correct"
 program = 'jobs "j1" |> stop Grace: 5s'
 
 [case.expect]
-ran = 'jobs "j1" |> stop grace: 5s'
+ran = "jobs \"j1\"\n|> stop grace: 5s"
 corrections = [{ rule = 'L03', class = 'C', from = 'Grace', to = 'grace' }]
 
 [[case]]
@@ -12584,7 +12584,7 @@ method = "correct"
 program = 'find "/home/user/app" |> SUMMARIZE size'
 
 [case.expect]
-ran = 'find "/home/user/app" |> summarize size'
+ran = "find \"/home/user/app\"\n|> summarize size"
 corrections = [{ rule = 'L03', class = 'C', from = 'SUMMARIZE', to = 'summarize' }]
 
 [[case]]
@@ -12597,7 +12597,7 @@ method = "correct"
 program = 'jobs "j1" |> SUSPEND'
 
 [case.expect]
-ran = 'jobs "j1" |> suspend'
+ran = "jobs \"j1\"\n|> suspend"
 corrections = [{ rule = 'L03', class = 'C', from = 'SUSPEND', to = 'suspend' }]
 
 [[case]]
@@ -13058,19 +13058,6 @@ ran = 'undo 3'
 corrections = [{ rule = 'L03', class = 'C', from = 'UNDO', to = 'undo' }]
 
 [[case]]
-id = 'correction/generated/conventions/undo/param-session-capital'
-kind = "correction"
-class = "mandatory"
-language = "1.0"
-summary = 'The parameter session of undo with a capital letter.'
-method = "correct"
-program = 'undo 3 Session: false'
-
-[case.expect]
-ran = 'undo 3 session: false'
-corrections = [{ rule = 'L03', class = 'C', from = 'Session', to = 'session' }]
-
-[[case]]
 id = 'correction/generated/conventions/undo/param-all-sessions-camel'
 kind = "correction"
 class = "mandatory"
@@ -13184,7 +13171,7 @@ method = "correct"
 program = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> VERIFY (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0)'
 
 [case.expect]
-ran = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0)'
+ran = "replace \"a\" \"b\" in: [\"/home/user/app/a.txt\"]\n|> verify (run [\"make\", \"test\"] cwd: \"/home/user/app\" |> assert exit_code: 0)"
 corrections = [{ rule = 'L03', class = 'C', from = 'VERIFY', to = 'verify' }]
 
 [[case]]
@@ -13197,7 +13184,7 @@ method = "correct"
 program = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0) allowIncomplete: false'
 
 [case.expect]
-ran = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0) allow_incomplete: false'
+ran = "replace \"a\" \"b\" in: [\"/home/user/app/a.txt\"]\n|> verify (run [\"make\", \"test\"] cwd: \"/home/user/app\" |> assert exit_code: 0) allow_incomplete: false"
 corrections = [{ rule = 'L04', class = 'C', from = 'allowIncomplete', to = 'allow_incomplete' }]
 
 [[case]]
@@ -13210,7 +13197,7 @@ method = "correct"
 program = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0) allow-incomplete: false'
 
 [case.expect]
-ran = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0) allow_incomplete: false'
+ran = "replace \"a\" \"b\" in: [\"/home/user/app/a.txt\"]\n|> verify (run [\"make\", \"test\"] cwd: \"/home/user/app\" |> assert exit_code: 0) allow_incomplete: false"
 corrections = [{ rule = 'L04', class = 'C', from = 'allow-incomplete', to = 'allow_incomplete' }]
 
 [[case]]
@@ -13223,7 +13210,7 @@ method = "correct"
 program = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0) AllowIncomplete: false'
 
 [case.expect]
-ran = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0) allow_incomplete: false'
+ran = "replace \"a\" \"b\" in: [\"/home/user/app/a.txt\"]\n|> verify (run [\"make\", \"test\"] cwd: \"/home/user/app\" |> assert exit_code: 0) allow_incomplete: false"
 corrections = [{ rule = 'L04', class = 'C', from = 'AllowIncomplete', to = 'allow_incomplete' }]
 
 [[case]]

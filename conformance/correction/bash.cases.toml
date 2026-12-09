@@ -37,43 +37,43 @@ method = "correct"
 program = "rm -f /home/user/app/a.log /home/user/app/b.log"
 
 [case.expect]
-ran = 'remove ["/home/user/app/a.log", "/home/user/app/b.log"]'
+ran = "remove \"/home/user/app/a.log\" \"/home/user/app/b.log\""
 
 [[case]]
 id = "correction/bash/b01-rm-quoted-path"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "A quoted shell path with a space is one path."
+summary = "A quoted shell path with a space is one path; rm without -f fails on a missing path."
 method = "correct"
 program = 'rm -r "/home/user/my dir"'
 
 [case.expect]
-ran = 'remove "/home/user/my dir"'
+ran = "remove \"/home/user/my dir\" on_missing: error"
 
 [[case]]
 id = "correction/bash/b01-rm-single-quoted-path"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "A single-quoted shell path keeps its bytes."
+summary = "A single-quoted shell path keeps its bytes; rm without -f fails on a missing path."
 method = "correct"
 program = "rm '/home/user/a $b.txt'"
 
 [case.expect]
-ran = 'remove "/home/user/a $b.txt"'
+ran = "remove \"/home/user/a $b.txt\" on_missing: error"
 
 [[case]]
 id = "correction/bash/b02-rm-glob"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "A shell glob of rm matches one directory level and skips hidden files."
+summary = "A shell glob of rm matches one directory level and skips hidden files; rm without -f fails on a missing path."
 method = "correct"
 program = "rm /home/user/app/build/*.tmp"
 
 [case.expect]
-ran = 'find "/home/user/app/build" glob: "*.tmp" depth: 1 hidden: false |> remove'
+ran = "find \"/home/user/app/build\" glob: \"*.tmp\" depth: 1 hidden: false\n|> remove on_missing: error"
 
 [[case]]
 id = "correction/bash/b02-rm-rf-glob"
@@ -85,7 +85,7 @@ method = "correct"
 program = "rm -rf /home/user/app/cache/*"
 
 [case.expect]
-ran = 'find "/home/user/app/cache" glob: "*" depth: 1 hidden: false |> remove'
+ran = "find \"/home/user/app/cache\" glob: \"*\" depth: 1 hidden: false\n|> remove"
 
 [[case]]
 id = "correction/bash/b03-mv"
@@ -97,7 +97,7 @@ method = "correct"
 program = "mv /home/user/a.txt /home/user/b.txt"
 
 [case.expect]
-ran = 'move "/home/user/a.txt" to: "/home/user/b.txt"'
+ran = "move \"/home/user/a.txt\" \"/home/user/b.txt\""
 
 [[case]]
 id = "correction/bash/b03-mv-into-directory-path"
@@ -109,19 +109,19 @@ method = "correct"
 program = "mv /home/user/a.txt /home/user/archive"
 
 [case.expect]
-ran = 'move "/home/user/a.txt" to: "/home/user/archive"'
+ran = "move \"/home/user/a.txt\" \"/home/user/archive\""
 
 [[case]]
 id = "correction/bash/b04-cp-r"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "cp -r copies a directory; recursion is the default."
+summary = "cp -r copies a directory; recursion is the default, and the attributes are not kept, as cp without -p."
 method = "correct"
 program = "cp -r /home/user/app/dist /home/user/backup"
 
 [case.expect]
-ran = 'copy "/home/user/app/dist" to: "/home/user/backup"'
+ran = "copy \"/home/user/app/dist\" to: \"/home/user/backup\" preserve: false"
 
 [[case]]
 id = "correction/bash/b04-cp-a"
@@ -140,12 +140,12 @@ id = "correction/bash/b04-cp-file"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "cp copies a file."
+summary = "cp copies a file without keeping its attributes, as cp without -p."
 method = "correct"
 program = "cp /home/user/a.txt /home/user/b.txt"
 
 [case.expect]
-ran = 'copy "/home/user/a.txt" to: "/home/user/b.txt"'
+ran = "copy \"/home/user/a.txt\" to: \"/home/user/b.txt\" preserve: false"
 
 [[case]]
 id = "correction/bash/b05-mkdir-p"
@@ -164,12 +164,12 @@ id = "correction/bash/b05-mkdir-several"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "mkdir with several paths creates all of them."
+summary = "mkdir with several paths creates all of them; without -p a missing parent is an error."
 method = "correct"
 program = "mkdir /home/user/a /home/user/b"
 
 [case.expect]
-ran = 'create ["/home/user/a", "/home/user/b"] type: directory'
+ran = "create \"/home/user/a\" \"/home/user/b\" type: directory parents: false"
 
 [[case]]
 id = "correction/bash/b06-touch"
@@ -277,7 +277,7 @@ method = "correct"
 program = "cat /home/user/a.txt /home/user/b.txt"
 
 [case.expect]
-ran = 'read ["/home/user/a.txt", "/home/user/b.txt"]'
+ran = "read \"/home/user/a.txt\" \"/home/user/b.txt\""
 
 [[case]]
 id = "correction/bash/b11-head-n"
@@ -337,31 +337,31 @@ method = "correct"
 program = "wc -l /home/user/app/a.txt"
 
 [case.expect]
-ran = 'lines "/home/user/app/a.txt" |> count'
+ran = "lines \"/home/user/app/a.txt\"\n|> count"
 
 [[case]]
 id = "correction/bash/b13-ls"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "ls without -a hides hidden entries."
+summary = "ls of a directory is list of that directory."
 method = "correct"
 program = "ls /home/user/app"
 
 [case.expect]
-ran = 'list "/home/user/app" hidden: false'
+ran = "list \"/home/user/app\""
 
 [[case]]
 id = "correction/bash/b13-ls-la"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "ls -la shows hidden entries, the default of list."
+summary = "ls -la shows hidden entries, the default of list, with the columns of the long format."
 method = "correct"
 program = "ls -la /home/user/app"
 
 [case.expect]
-ran = 'list "/home/user/app"'
+ran = "list \"/home/user/app\"\n|> select [mode, owner, group, size, modified, name]"
 
 [[case]]
 id = "correction/bash/b13-ls-glob"
@@ -373,19 +373,19 @@ method = "correct"
 program = "ls /home/user/app/*.go"
 
 [case.expect]
-ran = 'find "/home/user/app" glob: "*.go" depth: 1'
+ran = "find \"/home/user/app\" glob: \"*.go\" depth: 1 hidden: false"
 
 [[case]]
 id = "correction/bash/b14-find-name"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "find -name matches the name at any depth."
+summary = "find -name matches the name at any depth and every entry type, as find without -type."
 method = "correct"
 program = 'find /home/user/app -name "*.go"'
 
 [case.expect]
-ran = 'find "/home/user/app" glob: "**/*.go"'
+ran = "find \"/home/user/app\" glob: \"**/*.go\" type: any"
 
 [[case]]
 id = "correction/bash/b14-find-type-f"
@@ -421,7 +421,7 @@ method = "correct"
 program = 'find /home/user/app -maxdepth 2 -name "*.json"'
 
 [case.expect]
-ran = 'find "/home/user/app" glob: "**/*.json" depth: 2'
+ran = "find \"/home/user/app\" depth: 2 glob: \"**/*.json\" type: any"
 
 [[case]]
 id = "correction/bash/b14-find-mtime"
@@ -433,7 +433,7 @@ method = "correct"
 program = 'find /home/user/app -name "*.log" -mtime -7'
 
 [case.expect]
-ran = 'find "/home/user/app" glob: "**/*.log" |> filter modified > ago(7d)'
+ran = "find \"/home/user/app\" glob: \"**/*.log\" type: any\n|> filter modified > ago(7d)"
 
 [[case]]
 id = "correction/bash/b14-find-iname"
@@ -445,7 +445,7 @@ method = "correct"
 program = 'find /home/user/app -iname "readme*"'
 
 [case.expect]
-ran = 'find "/home/user/app" glob: "**/readme*" case_sensitive: false'
+ran = "find \"/home/user/app\" glob: \"**/readme*\" case_sensitive: false type: any"
 
 [[case]]
 id = "correction/bash/b14-find-delete"
@@ -457,19 +457,19 @@ method = "correct"
 program = 'find /home/user/app -name "*.tmp" -delete'
 
 [case.expect]
-ran = 'find "/home/user/app" glob: "**/*.tmp" |> remove'
+ran = "find \"/home/user/app\" glob: \"**/*.tmp\" type: any\n|> remove"
 
 [[case]]
 id = "correction/bash/b15-grep-literal"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "grep -rn with a pattern without special characters searches the text; recursion and line numbers are the defaults."
+summary = "grep -rn reads its pattern as a regular expression; recursion and line numbers are the defaults."
 method = "correct"
 program = 'grep -rn "TODO" /home/user/app/src'
 
 [case.expect]
-ran = 'search "TODO" "/home/user/app/src"'
+ran = "search /TODO/ \"/home/user/app/src\""
 
 [[case]]
 id = "correction/bash/b15-grep-basic-regex-read"
@@ -481,8 +481,7 @@ method = "correct"
 program = 'grep -rn "oldName(" /home/user/app/src'
 
 [case.expect]
-ran = 'search "oldName(" "/home/user/app/src"'
-corrections = [{ rule = "B15", class = "P" }]
+ran = "search \"oldName(\" \"/home/user/app/src\""
 
 [[case]]
 id = "correction/bash/b15-grep-i"
@@ -494,7 +493,7 @@ method = "correct"
 program = "grep -i todo /home/user/app/a.txt"
 
 [case.expect]
-ran = 'search "todo" "/home/user/app/a.txt" case_sensitive: false'
+ran = "search /todo/ \"/home/user/app/a.txt\" case_sensitive: false"
 
 [[case]]
 id = "correction/bash/b15-grep-v"
@@ -506,7 +505,7 @@ method = "correct"
 program = "grep -v DEBUG /home/user/app/a.log"
 
 [case.expect]
-ran = 'search "DEBUG" "/home/user/app/a.log" invert: true'
+ran = "search /DEBUG/ \"/home/user/app/a.log\" invert: true"
 
 [[case]]
 id = "correction/bash/b15-grep-w"
@@ -518,7 +517,7 @@ method = "correct"
 program = "grep -w id /home/user/app/a.go"
 
 [case.expect]
-ran = 'search "id" "/home/user/app/a.go" whole_word: true'
+ran = "search /id/ \"/home/user/app/a.go\" whole_word: true"
 
 [[case]]
 id = "correction/bash/b15-grep-context"
@@ -530,7 +529,7 @@ method = "correct"
 program = "grep -C 2 panic /home/user/app/a.log"
 
 [case.expect]
-ran = 'search "panic" "/home/user/app/a.log" context: 2'
+ran = "search /panic/ \"/home/user/app/a.log\" context: 2"
 
 [[case]]
 id = "correction/bash/b15-grep-l"
@@ -542,7 +541,7 @@ method = "correct"
 program = "grep -rl TODO /home/user/app"
 
 [case.expect]
-ran = 'search "TODO" "/home/user/app" output: files'
+ran = "search /TODO/ \"/home/user/app\" output: files"
 
 [[case]]
 id = "correction/bash/b15-grep-c"
@@ -554,7 +553,7 @@ method = "correct"
 program = "grep -c TODO /home/user/app/a.go"
 
 [case.expect]
-ran = 'search "TODO" "/home/user/app/a.go" output: counts'
+ran = "search /TODO/ \"/home/user/app/a.go\" output: counts"
 
 [[case]]
 id = "correction/bash/b15-grep-e"
@@ -601,24 +600,24 @@ id = "correction/bash/b16-sed-plain-word"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "Every sed substitution in a change is a probable reading and is offered, not applied."
+summary = "sed -i with a substitution with g replaces every match in the file."
 method = "correct"
 program = "sed -i 's/foo/bar/g' /home/user/app/a.txt"
 
-[case.expect.report.error]
-code = "E_AMBIGUOUS"
+[case.expect]
+ran = "replace /foo/ \"bar\" in: [\"/home/user/app/a.txt\"]"
 
 [[case]]
 id = "correction/bash/b16-sed-first-only"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "A substitution without g replaces the first occurrence; the program is offered with the pattern anchored to the first match of a line."
+summary = "sed -i with a substitution without g replaces the first match of each line; the pattern is anchored to that match."
 method = "correct"
 program = "sed -i 's/foo/bar/' /home/user/app/a.txt"
 
-[case.expect.report.error]
-code = "E_AMBIGUOUS"
+[case.expect]
+ran = "replace /^(.*?)(foo)/ \"${1}bar\" in: [\"/home/user/app/a.txt\"]"
 
 [[case]]
 id = "correction/bash/b17-sed-print-range"
@@ -642,43 +641,43 @@ method = "correct"
 program = "sed -i '3d' /home/user/app/a.txt"
 
 [case.expect]
-ran = 'lines "/home/user/app/a.txt" 3 |> remove'
+ran = "lines \"/home/user/app/a.txt\" 3\n|> remove"
 
 [[case]]
 id = "correction/bash/b17-sed-delete-pattern"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "Removing lines by a basic regular expression in a change is offered, not applied."
+summary = "sed -i with /re/d removes the matching lines of the file."
 method = "correct"
 program = "sed -i '/DEBUG/d' /home/user/app/a.log"
 
-[case.expect.report.error]
-code = "E_AMBIGUOUS"
+[case.expect]
+ran = "lines \"/home/user/app/a.log\"\n|> filter text ~ /DEBUG/\n|> remove"
 
 [[case]]
 id = "correction/bash/b17-sed-other-script"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "Other sed scripts are not translated."
+summary = "A sed script without a counterpart runs the program as written (B61)."
 method = "correct"
 program = "sed -e 'y/abc/xyz/' /home/user/app/a.txt"
 
-[case.expect.report.error]
-code = "E_UNCORRECTABLE"
+[case.expect]
+ran = "run [\"sed\", \"-e\", \"y/abc/xyz/\", \"/home/user/app/a.txt\"]"
 
 [[case]]
 id = "correction/bash/b18-awk-program"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "An awk program beyond printing fields is not translated."
+summary = "An awk program beyond printing fields runs the program as written (B61)."
 method = "correct"
 program = "awk 'BEGIN { s = 0 } { s += $1 } END { print s }' /home/user/app/a.txt"
 
-[case.expect.report.error]
-code = "E_UNCORRECTABLE"
+[case.expect]
+ran = "run [\"awk\", \"BEGIN { s = 0 } { s += $1 } END { print s }\", \"/home/user/app/a.txt\"]"
 
 [[case]]
 id = "correction/bash/b19-echo-overwrite"
@@ -817,12 +816,12 @@ id = "correction/bash/b23-or"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "An alternative branch with || has no counterpart."
+summary = "An alternative branch with || runs the second command when the first fails."
 method = "correct"
 program = "make test || echo failed"
 
-[case.expect.report.error]
-code = "E_UNCORRECTABLE"
+[case.expect]
+ran = "steps {\n    let r1 = run [\"make\", \"test\"]\n    when not @r1.exit_code == 0 {\n        evaluate \"failed\"\n    }\n}"
 
 [[case]]
 id = "correction/bash/b24-cat-grep"
@@ -834,7 +833,7 @@ method = "correct"
 program = "cat /home/user/app/a.log | grep ERROR"
 
 [case.expect]
-ran = 'read "/home/user/app/a.log" |> search "ERROR"'
+ran = "read \"/home/user/app/a.log\"\n|> search \"ERROR\""
 
 [[case]]
 id = "correction/bash/b24-find-wc"
@@ -846,7 +845,7 @@ method = "correct"
 program = 'find /home/user/app -name "*.go" | wc -l'
 
 [case.expect]
-ran = 'find "/home/user/app" glob: "**/*.go" |> count'
+ran = "find \"/home/user/app\" glob: \"**/*.go\" type: any\n|> count"
 
 [[case]]
 id = "correction/bash/b25-variable-in-text"
@@ -865,12 +864,12 @@ id = "correction/bash/b27-long-flag"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "A long flag with a value names a parameter of the command."
+summary = "A find predicate without a counterpart runs the program as written (B61)."
 method = "correct"
 program = 'find "/home/user/app" --glob "*.go"'
 
 [case.expect]
-ran = 'find "/home/user/app" glob: "*.go"'
+ran = "run [\"find\", \"/home/user/app\", \"--glob\", \"*.go\"]"
 
 [[case]]
 id = "correction/bash/b27-long-flag-equals"
@@ -889,12 +888,12 @@ id = "correction/bash/b27-kebab-flag"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "A long flag in kebab case names the parameter in snake case."
+summary = "A find predicate without a counterpart runs the program as written (B61)."
 method = "correct"
 program = 'find "/home/user/app" --case-sensitive=false'
 
 [case.expect]
-ran = 'find "/home/user/app" case_sensitive: false'
+ran = "run [\"find\", \"/home/user/app\", \"--case-sensitive=false\"]"
 
 [[case]]
 id = "correction/bash/b27-flag-without-counterpart"
@@ -914,24 +913,24 @@ id = "correction/bash/b28-sudo"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "Privilege elevation has no counterpart."
+summary = "sudo before a command is the translation of the command with privilege: elevated."
 method = "correct"
 program = "sudo rm /etc/x"
 
-[case.expect.report.error]
-code = "E_UNCORRECTABLE"
+[case.expect]
+ran = "remove \"/etc/x\" on_missing: error privilege: elevated"
 
 [[case]]
 id = "correction/bash/b28-sudo-install"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "sudo before a package manager is not translated."
+summary = "sudo before a package manager is the translation with privilege: elevated."
 method = "correct"
 program = "sudo apt install curl"
 
-[case.expect.report.error]
-code = "E_UNCORRECTABLE"
+[case.expect]
+ran = "package.install [\"curl\"] manager: apt privilege: elevated"
 
 [[case]]
 id = "correction/bash/b29-background"
@@ -950,12 +949,13 @@ id = "correction/bash/b29-nohup"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "nohup with & starts the program in the background."
+summary = "nohup with & starts a program in the background; the working directory is not given, so the fix states it."
 method = "correct"
 program = "nohup /home/user/app/server &"
 
-[case.expect]
-ran = 'run ["/home/user/app/server"] background: true'
+[case.expect.report.error]
+code = "E_UNCORRECTABLE"
+fix = ["run [\"/home/user/app/server\"] cwd: \"/home/user/app\" background: true"]
 
 [[case]]
 id = "correction/bash/b30-time"
@@ -991,7 +991,7 @@ method = "correct"
 program = "cd /home/user/app && FOO=1 make"
 
 [case.expect]
-ran = 'run ["make"] cwd: "/home/user/app" env: {FOO: "1"}'
+ran = "run [\"make\"] cwd: \"/home/user/app\" env: {\"FOO\": \"1\"}"
 
 [[case]]
 id = "correction/bash/b31-env-command"
@@ -1003,7 +1003,7 @@ method = "correct"
 program = "cd /home/user/app && env DEBUG=1 make test"
 
 [case.expect]
-ran = 'run ["make", "test"] cwd: "/home/user/app" env: {DEBUG: "1"}'
+ran = "run [\"make\", \"test\"] cwd: \"/home/user/app\" env: {\"DEBUG\": \"1\"}"
 
 [[case]]
 id = "correction/bash/b31-export"
@@ -1015,7 +1015,7 @@ method = "correct"
 program = "cd /home/user/app && export GOOS=linux; go build"
 
 [case.expect]
-ran = 'run ["go", "build"] cwd: "/home/user/app" env: {GOOS: "linux"}'
+ran = "run [\"go\", \"build\"] cwd: \"/home/user/app\" env: {\"GOOS\": \"linux\"}"
 
 [[case]]
 id = "correction/bash/b32-curl-get"
@@ -1034,24 +1034,24 @@ id = "correction/bash/b32-curl-output"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "curl -o saves the body to a file."
+summary = "curl -o saves the body to a file; without -L redirects are not followed."
 method = "correct"
 program = "curl -o /home/user/a.tar.gz https://example.com/a.tar.gz"
 
 [case.expect]
-ran = 'http.request "https://example.com/a.tar.gz" save: "/home/user/a.tar.gz"'
+ran = "http.request \"https://example.com/a.tar.gz\" save: \"/home/user/a.tar.gz\" follow_redirects: false"
 
 [[case]]
 id = "correction/bash/b32-curl-post"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "curl -X POST with a header and data is a POST request."
+summary = "curl -X POST with a header and data is a POST request; without -L redirects are not followed."
 method = "correct"
 program = '''curl -X POST -H "Content-Type: application/json" -d '{"a":1}' https://example.com/api'''
 
 [case.expect]
-ran = 'http.request "https://example.com/api" method: post headers: {"Content-Type": "application/json"} body: r#"{"a":1}"#'
+ran = "http.request \"https://example.com/api\" method: post headers: {\"Content-Type\": \"application/json\"} body: r#\"{\"a\":1}\"# follow_redirects: false"
 
 [[case]]
 id = "correction/bash/b32-wget"
@@ -1076,19 +1076,19 @@ program = 'find /home/user/app -name "*.tmp" | xargs rm'
 
 [case.expect.report.error]
 code = "E_AMBIGUOUS"
-candidates = [{ program = 'find "/home/user/app" glob: "**/*.tmp" |> remove' }]
+candidates = [{ program = "find \"/home/user/app\" glob: \"**/*.tmp\" type: any\n|> remove on_missing: error" }]
 
 [[case]]
 id = "correction/bash/b33-exec-rm"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "find -exec rm is a probable reading of a change and is offered, not applied."
+summary = "find -exec rm removes exactly the found entries; rm without -f fails on a missing path."
 method = "correct"
 program = 'find /home/user/app -name "*.tmp" -exec rm {} +'
 
-[case.expect.report.error]
-code = "E_AMBIGUOUS"
+[case.expect]
+ran = "find \"/home/user/app\" glob: \"**/*.tmp\" type: any\n|> remove on_missing: error"
 
 [[case]]
 id = "correction/bash/b34-tar-extract"
@@ -1112,7 +1112,7 @@ method = "correct"
 program = "tar -czf /home/user/app.tar.gz /home/user/app"
 
 [case.expect]
-ran = 'find "/home/user/app" |> archive.create "/home/user/app.tar.gz"'
+ran = "find \"/home/user/app\" type: any\n|> archive.create \"/home/user/app.tar.gz\" format: tar_gz base: \"/\""
 
 [[case]]
 id = "correction/bash/b34-unzip"
@@ -1136,19 +1136,19 @@ method = "correct"
 program = "zip -r /home/user/app.zip /home/user/app"
 
 [case.expect]
-ran = 'find "/home/user/app" |> archive.create "/home/user/app.zip"'
+ran = "find \"/home/user/app\" type: any\n|> archive.create \"/home/user/app.zip\" format: zip base: \"/\""
 
 [[case]]
 id = "correction/bash/b34-gzip"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "gzip compresses a file."
+summary = "gzip compresses a file and removes the source, as gzip without -k."
 method = "correct"
 program = "gzip /home/user/app/a.log"
 
 [case.expect]
-ran = 'compress "/home/user/app/a.log"'
+ran = "compress \"/home/user/app/a.log\" keep: false"
 
 [[case]]
 id = "correction/bash/b34-gunzip"
@@ -1208,7 +1208,7 @@ method = "correct"
 program = "ss -ltnp"
 
 [case.expect]
-ran = "ports"
+ran = "ports protocol: tcp"
 
 [[case]]
 id = "correction/bash/b35-netstat"
@@ -1220,7 +1220,7 @@ method = "correct"
 program = "netstat -tlnp"
 
 [case.expect]
-ran = "ports"
+ran = "ports protocol: tcp"
 
 [[case]]
 id = "correction/bash/b35-env"
@@ -1304,7 +1304,7 @@ method = "correct"
 program = "kill 1234"
 
 [case.expect]
-ran = "processes pid: 1234 |> stop"
+ran = "processes pid: 1234\n|> stop"
 
 [[case]]
 id = "correction/bash/b36-kill-9"
@@ -1316,7 +1316,7 @@ method = "correct"
 program = "kill -9 1234"
 
 [case.expect]
-ran = "processes pid: 1234 |> stop signal: kill"
+ran = "processes pid: 1234\n|> stop signal: kill"
 
 [[case]]
 id = "correction/bash/b37-diff"
@@ -1340,7 +1340,7 @@ method = "correct"
 program = "du -sh /home/user/app"
 
 [case.expect]
-ran = 'find "/home/user/app" |> summarize size'
+ran = "find \"/home/user/app\"\n|> summarize size"
 
 [[case]]
 id = "correction/bash/b63-tr-upper"
@@ -1352,7 +1352,7 @@ method = "correct"
 program = "cat /home/user/app/a.txt | tr a-z A-Z"
 
 [case.expect]
-ran = 'lines "/home/user/app/a.txt" |> select text: upper(text)'
+ran = "lines \"/home/user/app/a.txt\"\n|> select text: upper(text)"
 
 [[case]]
 id = "correction/bash/b63-tr-lower"
@@ -1364,7 +1364,7 @@ method = "correct"
 program = "cat /home/user/app/a.txt | tr '[:upper:]' '[:lower:]'"
 
 [case.expect]
-ran = 'lines "/home/user/app/a.txt" |> select text: lower(text)'
+ran = "lines \"/home/user/app/a.txt\"\n|> select text: lower(text)"
 
 [[case]]
 id = "correction/bash/b37-du-subdirectories"
@@ -1407,12 +1407,13 @@ id = "correction/bash/b37-iconv"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "iconv converts the encoding of a file."
+summary = "iconv writes the converted text to standard output; the translation converts the file in place, so it is offered, not applied."
 method = "correct"
 program = "iconv -f cp1250 -t utf-8 /home/user/app/legacy.txt"
 
-[case.expect]
-ran = 'convert "/home/user/app/legacy.txt" encoding: "utf-8"'
+[case.expect.report.error]
+code = "E_AMBIGUOUS"
+candidates = [{ program = "convert \"/home/user/app/legacy.txt\" encoding: \"utf-8\"" }]
 
 [[case]]
 id = "correction/bash/b37-dos2unix"
@@ -1467,36 +1468,36 @@ id = "correction/bash/b39-for-loop"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "A loop is not translated."
+summary = "A loop over a glob is each over the found entries."
 method = "correct"
 program = "for f in /home/user/app/*.log; do rm $f; done"
 
-[case.expect.report.error]
-code = "E_UNCORRECTABLE"
+[case.expect]
+ran = "each (find \"/home/user/app\" glob: \"*.log\" depth: 1 hidden: false) as f {\n    remove @f.path on_missing: error\n}"
 
 [[case]]
 id = "correction/bash/b39-if"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "A conditional is not translated."
+summary = "A conditional with a file test is when with exists and the type of the entry."
 method = "correct"
 program = "if [ -f /home/user/a.txt ]; then rm /home/user/a.txt; fi"
 
-[case.expect.report.error]
-code = "E_UNCORRECTABLE"
+[case.expect]
+ran = "when exists(\"/home/user/a.txt\") and ((info \"/home/user/a.txt\" |> first 1)).type == \"file\" {\n    remove \"/home/user/a.txt\" on_missing: error\n}"
 
 [[case]]
 id = "correction/bash/b39-while"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "A while loop is not translated."
+summary = "A while loop is while with the translated body."
 method = "correct"
 program = "while true; do sleep 1; done"
 
-[case.expect.report.error]
-code = "E_UNCORRECTABLE"
+[case.expect]
+ran = "while true {\n    sleep 1s\n}"
 
 [[case]]
 id = "correction/bash/b40-systemctl-restart"
@@ -1508,7 +1509,7 @@ method = "correct"
 program = "systemctl restart nginx"
 
 [case.expect]
-ran = 'services name: "nginx" |> restart'
+ran = "services name: \"nginx\"\n|> restart"
 
 [[case]]
 id = "correction/bash/b40-service-restart"
@@ -1520,7 +1521,7 @@ method = "correct"
 program = "service nginx restart"
 
 [case.expect]
-ran = 'services name: "nginx" |> restart'
+ran = "services name: \"nginx\"\n|> restart"
 
 [[case]]
 id = "correction/bash/b40-systemctl-enable"
@@ -1532,31 +1533,31 @@ method = "correct"
 program = "systemctl enable nginx"
 
 [case.expect]
-ran = 'services name: "nginx" |> enable'
+ran = "services name: \"nginx\"\n|> enable"
 
 [[case]]
 id = "correction/bash/b40-apt-install"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "apt install installs a package."
+summary = "apt install installs a package with the manager apt."
 method = "correct"
 program = "apt install -y curl"
 
 [case.expect]
-ran = 'package.install ["curl"]'
+ran = "package.install [\"curl\"] manager: apt"
 
 [[case]]
 id = "correction/bash/b40-brew-install"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "brew install installs a package."
+summary = "brew install installs a package with the manager brew."
 method = "correct"
 program = "brew install jq"
 
 [case.expect]
-ran = 'package.install ["jq"]'
+ran = "package.install [\"jq\"] manager: brew"
 
 [[case]]
 id = "correction/bash/b40-date"

@@ -323,7 +323,7 @@ method = "correct"
 program = 'Find "/home/user/app" |> Count'
 
 [case.expect]
-ran = 'find "/home/user/app" |> count'
+ran = "find \"/home/user/app\"\n|> count"
 
 [[case]]
 id = "correction/names/l04-camel-case-param"
@@ -514,7 +514,7 @@ method = "correct"
 program = 'find "/home/user/app" |> head 5'
 
 [case.expect]
-ran = 'find "/home/user/app" |> first 5'
+ran = "find \"/home/user/app\"\n|> first 5"
 
 [[case]]
 id = "correction/names/l06-take"
@@ -526,7 +526,7 @@ method = "correct"
 program = 'find "/home/user/app" |> take 3'
 
 [case.expect]
-ran = 'find "/home/user/app" |> first 3'
+ran = "find \"/home/user/app\"\n|> first 3"
 
 [[case]]
 id = "correction/names/l06-limit"
@@ -538,7 +538,7 @@ method = "correct"
 program = 'find "/home/user/app" |> limit 10'
 
 [case.expect]
-ran = 'find "/home/user/app" |> first 10'
+ran = "find \"/home/user/app\"\n|> first 10"
 
 [[case]]
 id = "correction/names/l06-tail"
@@ -550,7 +550,7 @@ method = "correct"
 program = 'find "/home/user/app" |> sort modified |> tail 3'
 
 [case.expect]
-ran = 'find "/home/user/app" |> sort modified |> last 3'
+ran = "find \"/home/user/app\"\n|> sort modified\n|> last 3"
 
 [[case]]
 id = "correction/names/l06-uniq"
@@ -562,7 +562,7 @@ method = "correct"
 program = 'find "/home/user/app" |> uniq extension'
 
 [case.expect]
-ran = 'find "/home/user/app" |> distinct extension'
+ran = "find \"/home/user/app\"\n|> distinct extension"
 
 [[case]]
 id = "correction/names/l06-length"
@@ -574,7 +574,7 @@ method = "correct"
 program = 'find "/home/user/app" glob: "*.go" |> length'
 
 [case.expect]
-ran = 'find "/home/user/app" glob: "*.go" |> count'
+ran = "find \"/home/user/app\" glob: \"*.go\"\n|> count"
 
 [[case]]
 id = "correction/names/l06-len"
@@ -586,7 +586,7 @@ method = "correct"
 program = 'find "/home/user/app" |> len'
 
 [case.expect]
-ran = 'find "/home/user/app" |> count'
+ran = "find \"/home/user/app\"\n|> count"
 
 [[case]]
 id = "correction/names/l06-where"
@@ -598,7 +598,7 @@ method = "correct"
 program = 'find "/home/user/app" |> where size > 1kb'
 
 [case.expect]
-ran = 'find "/home/user/app" |> filter size > 1kb'
+ran = "find \"/home/user/app\"\n|> filter size > 1kb"
 
 [[case]]
 id = "correction/names/l06-stat"
@@ -682,7 +682,7 @@ method = "correct"
 program = 'processes name: "sleep" |> kill'
 
 [case.expect]
-ran = 'processes name: "sleep" |> stop'
+ran = "processes name: \"sleep\"\n|> stop"
 
 [[case]]
 id = "correction/names/l06-gci"

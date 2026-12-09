@@ -131,7 +131,7 @@ pub fn bind_with_correction(
     }
     let programs = context.programs.clone();
     let view = CommandView::new(catalog, &programs);
-    let read = match front_for_binding(
+    let (read, as_written) = match front_for_binding(
         text,
         &syntax,
         &config.correction,
@@ -139,12 +139,20 @@ pub fn bind_with_correction(
         &view,
         context.base.as_deref(),
     ) {
-        Ok(read) => read,
-        Err(error) if config.correction.enabled => {
+        Ok(read) => (read, true),
+        Err(error) if config.correction.enabled => (
             read_with_paths_quoted(text, &syntax, config, tables, &view, &context, catalog)
-                .unwrap_or(Err(error))?
-        }
+                .unwrap_or(Err(error))?,
+            false,
+        ),
         Err(error) => return Err(error),
+    };
+    let written = |at: TextPosition| {
+        if as_written {
+            read.written_position(text, at)
+        } else {
+            at
+        }
     };
     if !config.correction.enabled {
         let context = context.with_corr_rev(UNCORRECTED_REV);
@@ -158,12 +166,13 @@ pub fn bind_with_correction(
         });
     }
     let context = context.with_corr_rev(tables.corr_rev());
-    let corrector = Corrector::new(tables, &config.correction, &read.source);
+    let corrector =
+        Corrector::new(tables, &config.correction, &read.source).with_lexical(&read.corrections);
     let Tree {
         document,
-        changes,
+        mut changes,
         bound,
-        applied,
+        mut applied,
     } = bind_tree(
         &read.document,
         catalog,
@@ -171,12 +180,22 @@ pub fn bind_with_correction(
         &corrector,
         &view,
         variant,
-    )?;
+    )
+    .map_err(|error| error_as_written(error, &written))?;
     check_escapes(&read.source, &applied)?;
     let mut surface = document.clone();
     write_edits(&mut surface, applied.iter().map(|applied| &applied.edit))?;
     if !applied.is_empty() {
         check_rebinding(&surface, &bound, catalog, &context)?;
+    }
+    for correction in changes
+        .iter_mut()
+        .chain(applied.iter_mut().map(|applied| &mut applied.correction))
+    {
+        correction.at = correction.at.map(&written);
+        if as_written {
+            unquote_prepared(correction, text);
+        }
     }
     let mut lexical = read.corrections.clone();
     lexical.extend(changes);
@@ -198,6 +217,18 @@ pub fn bind_with_correction(
     request.check_meaning()?;
     let canonical = print(&surface, variant)?;
     request.check_policy(&canonical)?;
+    let alternatives = request.program_alternatives();
+    let mut corrections = corrections;
+    for correction in &mut corrections {
+        let programs = alternatives.iter().find(|(applied, _)| {
+            applied.rule == correction.rule
+                && applied.at == correction.at
+                && applied.from == correction.from
+        });
+        if let Some((_, programs)) = programs.filter(|(_, programs)| !programs.is_empty()) {
+            correction.alternatives.clone_from(programs);
+        }
+    }
     Ok(Outcome {
         bound,
         surface,
@@ -543,6 +574,31 @@ impl Request<'_> {
         error
     }
 
+    /// For every correction with other readings, the whole programs with
+    /// each other reading, which the caller can send as they are.
+    fn program_alternatives(&self) -> Vec<(Correction, Vec<String>)> {
+        self.applied
+            .iter()
+            .enumerate()
+            .filter(|(_, applied)| !applied.alternatives.is_empty())
+            .map(|(index, applied)| {
+                let programs = applied
+                    .alternatives
+                    .iter()
+                    .filter_map(|alternative| {
+                        let mut edits: Vec<Edit> =
+                            self.applied.iter().map(|other| other.edit.clone()).collect();
+                        edits.get_mut(index)?.change = Change::Expr(alternative.clone());
+                        let mut surface = self.document.clone();
+                        write_edits(&mut surface, edits.iter()).ok()?;
+                        print(&surface, self.variant).ok()
+                    })
+                    .collect();
+                (applied.correction.clone(), programs)
+            })
+            .collect()
+    }
+
     /// Programs with the other readings of the probable corrections, and
     /// the other readings of the lexical repairs.
     fn alternative_programs(&self, probable: usize) -> Vec<Candidate> {
@@ -697,6 +753,54 @@ fn check_rebinding(
 
 /// The lexical corrections and the corrections of binding, in the order of
 /// their position, numbered.
+/// Moves the position of a binding error from the source of the reading to the
+/// text as written.
+fn error_as_written(mut error: Error, written: &impl Fn(TextPosition) -> TextPosition) -> Error {
+    if let Some(at) = error.at.as_mut() {
+        if let (Some(line), Some(column)) = (at.line, at.column) {
+            let moved = written(TextPosition {
+                line,
+                column,
+                length: at.length,
+            });
+            at.line = Some(moved.line);
+            at.column = Some(moved.column);
+            at.length = moved.length;
+        }
+    }
+    error
+}
+
+/// Fragment of `text` at a position with a length.
+fn fragment(text: &str, at: TextPosition) -> Option<&str> {
+    let line = text.split('\n').nth(usize::try_from(at.line.checked_sub(1)?).ok()?)?;
+    let skip = usize::try_from(at.column.checked_sub(1)?).ok()?;
+    let length = usize::try_from(at.length?).ok()?;
+    let start = line.char_indices().nth(skip).map(|(offset, _)| offset)?;
+    let end = line
+        .get(start..)?
+        .char_indices()
+        .nth(length)
+        .map_or(line.len(), |(offset, _)| start + offset);
+    line.get(start..end)
+}
+
+/// Writes the text as written into a correction of a literal that the
+/// reading quoted for its typed place (`10 megabytes` read as the text
+/// `"10 megabytes"`).
+fn unquote_prepared(correction: &mut Correction, text: &str) {
+    let Some(written) = correction.at.and_then(|at| fragment(text, at)) else {
+        return;
+    };
+    let quoted = correction.from.len() == written.len() + 2
+        && correction.from.starts_with('"')
+        && correction.from.ends_with('"')
+        && correction.from.get(1..correction.from.len() - 1) == Some(written);
+    if quoted {
+        correction.from = written.to_owned();
+    }
+}
+
 fn merged(lexical: &[Correction], applied: &[Applied]) -> Vec<Correction> {
     let mut corrections: Vec<Correction> = lexical.to_vec();
     corrections.extend(applied.iter().map(|applied| applied.correction.clone()));
@@ -1050,6 +1154,7 @@ fn scalar_takes(scalar: ScalarType, shape: ArgumentShape) -> bool {
             scalar,
             S::Int | S::Number | S::Size | S::Duration | S::Range | S::Percent
         ),
+        ArgumentShape::Integer => matches!(scalar, S::Int | S::Number | S::Range),
         _ => false,
     }
 }

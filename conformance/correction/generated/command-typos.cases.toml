@@ -407,7 +407,7 @@ program = 'find "/home/user/app" |> acrhive.create "/home/user/a.zip"'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'find "/home/user/app" |> archive.create "/home/user/a.zip"' }]
+candidates = [{ program = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\"" }]
 
 [[case]]
 id = 'correction/generated/command-typos/archive-create/arhcive-create'
@@ -420,7 +420,7 @@ program = 'find "/home/user/app" |> arhcive.create "/home/user/a.zip"'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'find "/home/user/app" |> archive.create "/home/user/a.zip"' }]
+candidates = [{ program = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\"" }]
 
 [[case]]
 id = 'correction/generated/command-typos/archive-create/arcihve-create'
@@ -433,7 +433,7 @@ program = 'find "/home/user/app" |> arcihve.create "/home/user/a.zip"'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'find "/home/user/app" |> archive.create "/home/user/a.zip"' }]
+candidates = [{ program = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\"" }]
 
 [[case]]
 id = 'correction/generated/command-typos/archive-extract/acrhive-extract'
@@ -536,7 +536,7 @@ method = "correct"
 program = 'find "/home/user/app" glob: "*.tmp" |> asesrt count: 1..'
 
 [case.expect]
-ran = 'find "/home/user/app" glob: "*.tmp" |> assert count: 1..'
+ran = "find \"/home/user/app\" glob: \"*.tmp\"\n|> assert count: 1.."
 corrections = [{ rule = 'L01', class = 'F', from = 'asesrt', to = 'assert' }]
 
 [[case]]
@@ -549,7 +549,7 @@ method = "correct"
 program = 'find "/home/user/app" glob: "*.tmp" |> assret count: 1..'
 
 [case.expect]
-ran = 'find "/home/user/app" glob: "*.tmp" |> assert count: 1..'
+ran = "find \"/home/user/app\" glob: \"*.tmp\"\n|> assert count: 1.."
 corrections = [{ rule = 'L01', class = 'F', from = 'assret', to = 'assert' }]
 
 [[case]]
@@ -562,7 +562,7 @@ method = "correct"
 program = 'find "/home/user/app" glob: "*.tmp" |> assetr count: 1..'
 
 [case.expect]
-ran = 'find "/home/user/app" glob: "*.tmp" |> assert count: 1..'
+ran = "find \"/home/user/app\" glob: \"*.tmp\"\n|> assert count: 1.."
 corrections = [{ rule = 'L01', class = 'F', from = 'assetr', to = 'assert' }]
 
 [[case]]
@@ -1343,7 +1343,7 @@ program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |>
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName"' }]
+candidates = [{ program = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\"" }]
 
 [[case]]
 id = 'correction/generated/command-typos/code-rename/coed-rename'
@@ -1356,7 +1356,7 @@ program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |>
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName"' }]
+candidates = [{ program = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\"" }]
 
 [[case]]
 id = 'correction/generated/command-typos/code-rename/code-ername'
@@ -1369,7 +1369,7 @@ program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |>
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName"' }]
+candidates = [{ program = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\"" }]
 
 [[case]]
 id = 'correction/generated/command-typos/code-symbols/cdoe-symbols'
@@ -1602,7 +1602,7 @@ method = "correct"
 program = 'find "/home/user/app" |> cuont'
 
 [case.expect]
-ran = 'find "/home/user/app" |> count'
+ran = "find \"/home/user/app\"\n|> count"
 corrections = [{ rule = 'L01', class = 'F', from = 'cuont', to = 'count' }]
 
 [[case]]
@@ -1615,7 +1615,7 @@ method = "correct"
 program = 'find "/home/user/app" |> conut'
 
 [case.expect]
-ran = 'find "/home/user/app" |> count'
+ran = "find \"/home/user/app\"\n|> count"
 corrections = [{ rule = 'L01', class = 'F', from = 'conut', to = 'count' }]
 
 [[case]]
@@ -1628,7 +1628,7 @@ method = "correct"
 program = 'find "/home/user/app" |> coutn'
 
 [case.expect]
-ran = 'find "/home/user/app" |> count'
+ran = "find \"/home/user/app\"\n|> count"
 corrections = [{ rule = 'L01', class = 'F', from = 'coutn', to = 'count' }]
 
 [[case]]
@@ -1901,7 +1901,7 @@ method = "correct"
 program = 'find "/home/user/app" |> dsecribe'
 
 [case.expect]
-ran = 'find "/home/user/app" |> describe'
+ran = "find \"/home/user/app\"\n|> describe"
 corrections = [{ rule = 'L01', class = 'F', from = 'dsecribe', to = 'describe' }]
 
 [[case]]
@@ -1914,7 +1914,7 @@ method = "correct"
 program = 'find "/home/user/app" |> decsribe'
 
 [case.expect]
-ran = 'find "/home/user/app" |> describe'
+ran = "find \"/home/user/app\"\n|> describe"
 corrections = [{ rule = 'L01', class = 'F', from = 'decsribe', to = 'describe' }]
 
 [[case]]
@@ -1927,7 +1927,7 @@ method = "correct"
 program = 'find "/home/user/app" |> desrcibe'
 
 [case.expect]
-ran = 'find "/home/user/app" |> describe'
+ran = "find \"/home/user/app\"\n|> describe"
 corrections = [{ rule = 'L01', class = 'F', from = 'desrcibe', to = 'describe' }]
 
 [[case]]
@@ -1940,7 +1940,7 @@ method = "correct"
 program = 'find "/home/user/app" |> dsercibe'
 
 [case.expect]
-ran = 'find "/home/user/app" |> describe'
+ran = "find \"/home/user/app\"\n|> describe"
 corrections = [{ rule = 'L01', class = 'F', from = 'dsercibe', to = 'describe' }]
 
 [[case]]
@@ -2162,7 +2162,7 @@ program = 'driectory.modify "alice" kind: user set: {"title": "Lead Engineer"}'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"}' }]
+candidates = [{ program = 'directory.modify "alice" kind: user set: {title: "Lead Engineer"}' }]
 
 [[case]]
 id = 'correction/generated/command-typos/directory-modify/dierctory-modify'
@@ -2175,7 +2175,7 @@ program = 'dierctory.modify "alice" kind: user set: {"title": "Lead Engineer"}'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"}' }]
+candidates = [{ program = 'directory.modify "alice" kind: user set: {title: "Lead Engineer"}' }]
 
 [[case]]
 id = 'correction/generated/command-typos/directory-modify/dircetory-modify'
@@ -2188,7 +2188,7 @@ program = 'dircetory.modify "alice" kind: user set: {"title": "Lead Engineer"}'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"}' }]
+candidates = [{ program = 'directory.modify "alice" kind: user set: {title: "Lead Engineer"}' }]
 
 [[case]]
 id = 'correction/generated/command-typos/directory-password/driectory-password'
@@ -2279,7 +2279,7 @@ program = 'services name: "nginx" |> dsiable'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'services name: "nginx" |> disable' }]
+candidates = [{ program = "services name: \"nginx\"\n|> disable" }]
 
 [[case]]
 id = 'correction/generated/command-typos/disable/diasble'
@@ -2292,7 +2292,7 @@ program = 'services name: "nginx" |> diasble'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'services name: "nginx" |> disable' }]
+candidates = [{ program = "services name: \"nginx\"\n|> disable" }]
 
 [[case]]
 id = 'correction/generated/command-typos/disable/disbale'
@@ -2305,7 +2305,7 @@ program = 'services name: "nginx" |> disbale'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'services name: "nginx" |> disable' }]
+candidates = [{ program = "services name: \"nginx\"\n|> disable" }]
 
 [[case]]
 id = 'correction/generated/command-typos/disks/dsiks'
@@ -2435,7 +2435,7 @@ program = 'jobs "j1" |> dsiown'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> disown' }]
+candidates = [{ program = "jobs \"j1\"\n|> disown" }]
 
 [[case]]
 id = 'correction/generated/command-typos/disown/dioswn'
@@ -2448,7 +2448,7 @@ program = 'jobs "j1" |> dioswn'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> disown' }]
+candidates = [{ program = "jobs \"j1\"\n|> disown" }]
 
 [[case]]
 id = 'correction/generated/command-typos/disown/diswon'
@@ -2461,7 +2461,7 @@ program = 'jobs "j1" |> diswon'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> disown' }]
+candidates = [{ program = "jobs \"j1\"\n|> disown" }]
 
 [[case]]
 id = 'correction/generated/command-typos/distinct/dsitinct'
@@ -2473,7 +2473,7 @@ method = "correct"
 program = 'find "/home/user/app" |> dsitinct extension'
 
 [case.expect]
-ran = 'find "/home/user/app" |> distinct extension'
+ran = "find \"/home/user/app\"\n|> distinct extension"
 corrections = [{ rule = 'L01', class = 'F', from = 'dsitinct', to = 'distinct' }]
 
 [[case]]
@@ -2486,7 +2486,7 @@ method = "correct"
 program = 'find "/home/user/app" |> ditsinct extension'
 
 [case.expect]
-ran = 'find "/home/user/app" |> distinct extension'
+ran = "find \"/home/user/app\"\n|> distinct extension"
 corrections = [{ rule = 'L01', class = 'F', from = 'ditsinct', to = 'distinct' }]
 
 [[case]]
@@ -2499,7 +2499,7 @@ method = "correct"
 program = 'find "/home/user/app" |> disitnct extension'
 
 [case.expect]
-ran = 'find "/home/user/app" |> distinct extension'
+ran = "find \"/home/user/app\"\n|> distinct extension"
 corrections = [{ rule = 'L01', class = 'F', from = 'disitnct', to = 'distinct' }]
 
 [[case]]
@@ -2512,7 +2512,7 @@ method = "correct"
 program = 'find "/home/user/app" |> dsiitnct extension'
 
 [case.expect]
-ran = 'find "/home/user/app" |> distinct extension'
+ran = "find \"/home/user/app\"\n|> distinct extension"
 corrections = [{ rule = 'L01', class = 'F', from = 'dsiitnct', to = 'distinct' }]
 
 [[case]]
@@ -2542,13 +2542,13 @@ code = 'E_AMBIGUOUS'
 candidates = [{ program = 'edit "/home/user/app/a.txt" changes: [{replace: "a", with: "b"}]' }]
 
 [[case]]
-id = 'correction/generated/command-typos/edit/eit'
+id = 'correction/generated/command-typos/edit/edt'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name eit is one edit from the changing command edit; the correction is offered, not applied.'
+summary = 'The command name edt is one edit from the changing command edit; the correction is offered, not applied.'
 method = "correct"
-program = 'eit "/home/user/app/a.txt" changes: [{replace: "a", with: "b"}]'
+program = 'edt "/home/user/app/a.txt" changes: [{replace: "a", with: "b"}]'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
@@ -2565,7 +2565,7 @@ program = 'services name: "nginx" |> eanble'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'services name: "nginx" |> enable' }]
+candidates = [{ program = "services name: \"nginx\"\n|> enable" }]
 
 [[case]]
 id = 'correction/generated/command-typos/enable/enbale'
@@ -2578,7 +2578,7 @@ program = 'services name: "nginx" |> enbale'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'services name: "nginx" |> enable' }]
+candidates = [{ program = "services name: \"nginx\"\n|> enable" }]
 
 [[case]]
 id = 'correction/generated/command-typos/enable/enalbe'
@@ -2591,7 +2591,7 @@ program = 'services name: "nginx" |> enalbe'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'services name: "nginx" |> enable' }]
+candidates = [{ program = "services name: \"nginx\"\n|> enable" }]
 
 [[case]]
 id = 'correction/generated/command-typos/environment/evnironment'
@@ -2750,13 +2750,13 @@ code = 'E_AMBIGUOUS'
 candidates = [{ program = 'erase "/home/user/app/tmp"' }]
 
 [[case]]
-id = 'correction/generated/command-typos/erase/ease'
+id = 'correction/generated/command-typos/erase/erse'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name ease is one edit from the changing command erase; the correction is offered, not applied.'
+summary = 'The command name erse is one edit from the changing command erase; the correction is offered, not applied.'
 method = "correct"
-program = 'ease "/home/user/app/tmp"'
+program = 'erse "/home/user/app/tmp"'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
@@ -2902,7 +2902,7 @@ method = "correct"
 program = 'find "/home/user/app" |> fliter size > 1kb'
 
 [case.expect]
-ran = 'find "/home/user/app" |> filter size > 1kb'
+ran = "find \"/home/user/app\"\n|> filter size > 1kb"
 corrections = [{ rule = 'L01', class = 'F', from = 'fliter', to = 'filter' }]
 
 [[case]]
@@ -2915,7 +2915,7 @@ method = "correct"
 program = 'find "/home/user/app" |> fitler size > 1kb'
 
 [case.expect]
-ran = 'find "/home/user/app" |> filter size > 1kb'
+ran = "find \"/home/user/app\"\n|> filter size > 1kb"
 corrections = [{ rule = 'L01', class = 'F', from = 'fitler', to = 'filter' }]
 
 [[case]]
@@ -2928,7 +2928,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filetr size > 1kb'
 
 [case.expect]
-ran = 'find "/home/user/app" |> filter size > 1kb'
+ran = "find \"/home/user/app\"\n|> filter size > 1kb"
 corrections = [{ rule = 'L01', class = 'F', from = 'filetr', to = 'filter' }]
 
 [[case]]
@@ -2958,17 +2958,17 @@ ran = 'find "/home/user/app" glob: "*.go"'
 corrections = [{ rule = 'L01', class = 'F', from = 'fidn', to = 'find' }]
 
 [[case]]
-id = 'correction/generated/command-typos/find/fnd'
+id = 'correction/generated/command-typos/find/fin'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name fnd is one edit from find and from no other name.'
+summary = 'The command name fin is one edit from find and from no other name.'
 method = "correct"
-program = 'fnd "/home/user/app" glob: "*.go"'
+program = 'fin "/home/user/app" glob: "*.go"'
 
 [case.expect]
 ran = 'find "/home/user/app" glob: "*.go"'
-corrections = [{ rule = 'L01', class = 'F', from = 'fnd', to = 'find' }]
+corrections = [{ rule = 'L01', class = 'F', from = 'fin', to = 'find' }]
 
 [[case]]
 id = 'correction/generated/command-typos/firewall-allow/friewall-allow'
@@ -3149,7 +3149,7 @@ method = "correct"
 program = 'find "/home/user/app" |> frist 5'
 
 [case.expect]
-ran = 'find "/home/user/app" |> first 5'
+ran = "find \"/home/user/app\"\n|> first 5"
 corrections = [{ rule = 'L01', class = 'F', from = 'frist', to = 'first' }]
 
 [[case]]
@@ -3162,7 +3162,7 @@ method = "correct"
 program = 'find "/home/user/app" |> fisrt 5'
 
 [case.expect]
-ran = 'find "/home/user/app" |> first 5'
+ran = "find \"/home/user/app\"\n|> first 5"
 corrections = [{ rule = 'L01', class = 'F', from = 'fisrt', to = 'first' }]
 
 [[case]]
@@ -3175,7 +3175,7 @@ method = "correct"
 program = 'find "/home/user/app" |> firts 5'
 
 [case.expect]
-ran = 'find "/home/user/app" |> first 5'
+ran = "find \"/home/user/app\"\n|> first 5"
 corrections = [{ rule = 'L01', class = 'F', from = 'firts', to = 'first' }]
 
 [[case]]
@@ -4189,7 +4189,7 @@ method = "correct"
 program = 'find "/home/user/app" |> gorup extension'
 
 [case.expect]
-ran = 'find "/home/user/app" |> group extension'
+ran = "find \"/home/user/app\"\n|> group extension"
 corrections = [{ rule = 'L01', class = 'F', from = 'gorup', to = 'group' }]
 
 [[case]]
@@ -4202,7 +4202,7 @@ method = "correct"
 program = 'find "/home/user/app" |> gruop extension'
 
 [case.expect]
-ran = 'find "/home/user/app" |> group extension'
+ran = "find \"/home/user/app\"\n|> group extension"
 corrections = [{ rule = 'L01', class = 'F', from = 'gruop', to = 'group' }]
 
 [[case]]
@@ -4215,7 +4215,7 @@ method = "correct"
 program = 'find "/home/user/app" |> gropu extension'
 
 [case.expect]
-ran = 'find "/home/user/app" |> group extension'
+ran = "find \"/home/user/app\"\n|> group extension"
 corrections = [{ rule = 'L01', class = 'F', from = 'gropu', to = 'group' }]
 
 [[case]]
@@ -4401,17 +4401,17 @@ ran = 'hash "/home/user/app/a.txt"'
 corrections = [{ rule = 'L01', class = 'F', from = 'hahs', to = 'hash' }]
 
 [[case]]
-id = 'correction/generated/command-typos/hash/hsh'
+id = 'correction/generated/command-typos/hash/hah'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name hsh is one edit from hash and from no other name.'
+summary = 'The command name hah is one edit from hash and from no other name.'
 method = "correct"
-program = 'hsh "/home/user/app/a.txt"'
+program = 'hah "/home/user/app/a.txt"'
 
 [case.expect]
 ran = 'hash "/home/user/app/a.txt"'
-corrections = [{ rule = 'L01', class = 'F', from = 'hsh', to = 'hash' }]
+corrections = [{ rule = 'L01', class = 'F', from = 'hah', to = 'hash' }]
 
 [[case]]
 id = 'correction/generated/command-typos/help/hlep'
@@ -5024,7 +5024,7 @@ method = "correct"
 program = 'find "/home/user/app" |> lsat 5'
 
 [case.expect]
-ran = 'find "/home/user/app" |> last 5'
+ran = "find \"/home/user/app\"\n|> last 5"
 corrections = [{ rule = 'L01', class = 'F', from = 'lsat', to = 'last' }]
 
 [[case]]
@@ -5037,7 +5037,7 @@ method = "correct"
 program = 'find "/home/user/app" |> lats 5'
 
 [case.expect]
-ran = 'find "/home/user/app" |> last 5'
+ran = "find \"/home/user/app\"\n|> last 5"
 corrections = [{ rule = 'L01', class = 'F', from = 'lats', to = 'last' }]
 
 [[case]]
@@ -5050,7 +5050,7 @@ method = "correct"
 program = 'find "/home/user/app" |> laast 5'
 
 [case.expect]
-ran = 'find "/home/user/app" |> last 5'
+ran = "find \"/home/user/app\"\n|> last 5"
 corrections = [{ rule = 'L01', class = 'F', from = 'laast', to = 'last' }]
 
 [[case]]
@@ -5158,17 +5158,17 @@ ran = 'list "/home/user/app"'
 corrections = [{ rule = 'L01', class = 'F', from = 'lits', to = 'list' }]
 
 [[case]]
-id = 'correction/generated/command-typos/list/lit'
+id = 'correction/generated/command-typos/list/liist'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name lit is one edit from list and from no other name.'
+summary = 'The command name liist is one edit from list and from no other name.'
 method = "correct"
-program = 'lit "/home/user/app"'
+program = 'liist "/home/user/app"'
 
 [case.expect]
 ran = 'list "/home/user/app"'
-corrections = [{ rule = 'L01', class = 'F', from = 'lit', to = 'list' }]
+corrections = [{ rule = 'L01', class = 'F', from = 'liist', to = 'list' }]
 
 [[case]]
 id = 'correction/generated/command-typos/log-status/lgo-status'
@@ -5236,30 +5236,30 @@ ran = 'logs'
 corrections = [{ rule = 'L01', class = 'F', from = 'lgos', to = 'logs' }]
 
 [[case]]
-id = 'correction/generated/command-typos/logs/losg'
+id = 'correction/generated/command-typos/logs/loogs'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name losg is one edit from logs and from no other name.'
+summary = 'The command name loogs is one edit from logs and from no other name.'
 method = "correct"
-program = 'losg'
+program = 'loogs'
 
 [case.expect]
 ran = 'logs'
-corrections = [{ rule = 'L01', class = 'F', from = 'losg', to = 'logs' }]
+corrections = [{ rule = 'L01', class = 'F', from = 'loogs', to = 'logs' }]
 
 [[case]]
-id = 'correction/generated/command-typos/logs/log'
+id = 'correction/generated/command-typos/logs/loggs'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name log is one edit from logs and from no other name.'
+summary = 'The command name loggs is one edit from logs and from no other name.'
 method = "correct"
-program = 'log'
+program = 'loggs'
 
 [case.expect]
 ran = 'logs'
-corrections = [{ rule = 'L01', class = 'F', from = 'log', to = 'logs' }]
+corrections = [{ rule = 'L01', class = 'F', from = 'loggs', to = 'logs' }]
 
 [[case]]
 id = 'correction/generated/command-typos/modules-load/mdoules-load'
@@ -5801,17 +5801,17 @@ ran = 'next'
 corrections = [{ rule = 'L01', class = 'F', from = 'netx', to = 'next' }]
 
 [[case]]
-id = 'correction/generated/command-typos/next/nxt'
+id = 'correction/generated/command-typos/next/neext'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name nxt is one edit from next and from no other name.'
+summary = 'The command name neext is one edit from next and from no other name.'
 method = "correct"
-program = 'nxt'
+program = 'neext'
 
 [case.expect]
 ran = 'next'
-corrections = [{ rule = 'L01', class = 'F', from = 'nxt', to = 'next' }]
+corrections = [{ rule = 'L01', class = 'F', from = 'neext', to = 'next' }]
 
 [[case]]
 id = 'correction/generated/command-typos/notebook-cells/ntoebook-cells'
@@ -6490,19 +6490,6 @@ code = 'E_AMBIGUOUS'
 candidates = [{ program = 'package.upgrade' }]
 
 [[case]]
-id = 'correction/generated/command-typos/parse/pasre'
-kind = "correction"
-class = "mandatory"
-language = "1.0"
-summary = 'The command name pasre is one edit from parse and from no other name.'
-method = "correct"
-program = 'lines "/home/user/app/a.log" |> pasre /(?P<level>[A-Z]+): (?P<text>.*)/'
-
-[case.expect]
-ran = 'lines "/home/user/app/a.log" |> parse /(?P<level>[A-Z]+): (?P<text>.*)/'
-corrections = [{ rule = 'L01', class = 'F', from = 'pasre', to = 'parse' }]
-
-[[case]]
 id = 'correction/generated/command-typos/parse/pares'
 kind = "correction"
 class = "mandatory"
@@ -6512,7 +6499,7 @@ method = "correct"
 program = 'lines "/home/user/app/a.log" |> pares /(?P<level>[A-Z]+): (?P<text>.*)/'
 
 [case.expect]
-ran = 'lines "/home/user/app/a.log" |> parse /(?P<level>[A-Z]+): (?P<text>.*)/'
+ran = "lines \"/home/user/app/a.log\"\n|> parse /(?P<level>[A-Z]+): (?P<text>.*)/"
 corrections = [{ rule = 'L01', class = 'F', from = 'pares', to = 'parse' }]
 
 [[case]]
@@ -6525,8 +6512,21 @@ method = "correct"
 program = 'lines "/home/user/app/a.log" |> prse /(?P<level>[A-Z]+): (?P<text>.*)/'
 
 [case.expect]
-ran = 'lines "/home/user/app/a.log" |> parse /(?P<level>[A-Z]+): (?P<text>.*)/'
+ran = "lines \"/home/user/app/a.log\"\n|> parse /(?P<level>[A-Z]+): (?P<text>.*)/"
 corrections = [{ rule = 'L01', class = 'F', from = 'prse', to = 'parse' }]
+
+[[case]]
+id = 'correction/generated/command-typos/parse/pare'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The command name pare is one edit from parse and from no other name.'
+method = "correct"
+program = 'lines "/home/user/app/a.log" |> pare /(?P<level>[A-Z]+): (?P<text>.*)/'
+
+[case.expect]
+ran = "lines \"/home/user/app/a.log\"\n|> parse /(?P<level>[A-Z]+): (?P<text>.*)/"
+corrections = [{ rule = 'L01', class = 'F', from = 'pare', to = 'parse' }]
 
 [[case]]
 id = 'correction/generated/command-typos/patch/ptach'
@@ -7075,30 +7075,30 @@ ran = 'read "/home/user/app/a.txt"'
 corrections = [{ rule = 'L01', class = 'F', from = 'raed', to = 'read' }]
 
 [[case]]
-id = 'correction/generated/command-typos/read/rad'
+id = 'correction/generated/command-typos/read/reead'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name rad is one edit from read and from no other name.'
+summary = 'The command name reead is one edit from read and from no other name.'
 method = "correct"
-program = 'rad "/home/user/app/a.txt"'
+program = 'reead "/home/user/app/a.txt"'
 
 [case.expect]
 ran = 'read "/home/user/app/a.txt"'
-corrections = [{ rule = 'L01', class = 'F', from = 'rad', to = 'read' }]
+corrections = [{ rule = 'L01', class = 'F', from = 'reead', to = 'read' }]
 
 [[case]]
-id = 'correction/generated/command-typos/read/rea'
+id = 'correction/generated/command-typos/read/reaad'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name rea is one edit from read and from no other name.'
+summary = 'The command name reaad is one edit from read and from no other name.'
 method = "correct"
-program = 'rea "/home/user/app/a.txt"'
+program = 'reaad "/home/user/app/a.txt"'
 
 [case.expect]
 ran = 'read "/home/user/app/a.txt"'
-corrections = [{ rule = 'L01', class = 'F', from = 'rea', to = 'read' }]
+corrections = [{ rule = 'L01', class = 'F', from = 'reaad', to = 'read' }]
 
 [[case]]
 id = 'correction/generated/command-typos/recipe/rceipe'
@@ -7153,26 +7153,26 @@ code = 'E_AMBIGUOUS'
 candidates = [{ program = 'redo 3' }]
 
 [[case]]
-id = 'correction/generated/command-typos/redo/rdo'
+id = 'correction/generated/command-typos/redo/reedo'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name rdo is one edit from the changing command redo; the correction is offered, not applied.'
+summary = 'The command name reedo is one edit from the changing command redo; the correction is offered, not applied.'
 method = "correct"
-program = 'rdo 3'
+program = 'reedo 3'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
 candidates = [{ program = 'redo 3' }]
 
 [[case]]
-id = 'correction/generated/command-typos/redo/reo'
+id = 'correction/generated/command-typos/redo/reddo'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name reo is one edit from the changing command redo; the correction is offered, not applied.'
+summary = 'The command name reddo is one edit from the changing command redo; the correction is offered, not applied.'
 method = "correct"
-program = 'reo 3'
+program = 'reddo 3'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
@@ -7345,7 +7345,7 @@ program = 'jobs "j1" |> rneice 10'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> renice 10' }]
+candidates = [{ program = "jobs \"j1\"\n|> renice 10" }]
 
 [[case]]
 id = 'correction/generated/command-typos/renice/reince'
@@ -7358,7 +7358,7 @@ program = 'jobs "j1" |> reince 10'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> renice 10' }]
+candidates = [{ program = "jobs \"j1\"\n|> renice 10" }]
 
 [[case]]
 id = 'correction/generated/command-typos/renice/rencie'
@@ -7371,7 +7371,7 @@ program = 'jobs "j1" |> rencie 10'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> renice 10' }]
+candidates = [{ program = "jobs \"j1\"\n|> renice 10" }]
 
 [[case]]
 id = 'correction/generated/command-typos/replace/rpelace'
@@ -7423,7 +7423,7 @@ program = 'services name: "nginx" |> rsetart'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'services name: "nginx" |> restart' }]
+candidates = [{ program = "services name: \"nginx\"\n|> restart" }]
 
 [[case]]
 id = 'correction/generated/command-typos/restart/retsart'
@@ -7436,7 +7436,7 @@ program = 'services name: "nginx" |> retsart'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'services name: "nginx" |> restart' }]
+candidates = [{ program = "services name: \"nginx\"\n|> restart" }]
 
 [[case]]
 id = 'correction/generated/command-typos/restart/resatrt'
@@ -7449,7 +7449,7 @@ program = 'services name: "nginx" |> resatrt'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'services name: "nginx" |> restart' }]
+candidates = [{ program = "services name: \"nginx\"\n|> restart" }]
 
 [[case]]
 id = 'correction/generated/command-typos/resume/rseume'
@@ -7462,7 +7462,7 @@ program = 'jobs "j1" |> rseume'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> resume' }]
+candidates = [{ program = "jobs \"j1\"\n|> resume" }]
 
 [[case]]
 id = 'correction/generated/command-typos/resume/reusme'
@@ -7475,7 +7475,7 @@ program = 'jobs "j1" |> reusme'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> resume' }]
+candidates = [{ program = "jobs \"j1\"\n|> resume" }]
 
 [[case]]
 id = 'correction/generated/command-typos/resume/resmue'
@@ -7488,7 +7488,7 @@ program = 'jobs "j1" |> resmue'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> resume' }]
+candidates = [{ program = "jobs \"j1\"\n|> resume" }]
 
 [[case]]
 id = 'correction/generated/command-typos/retry/rtery'
@@ -7501,7 +7501,7 @@ program = 'jobs "j1" |> rtery'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> retry' }]
+candidates = [{ program = "jobs \"j1\"\n|> retry" }]
 
 [[case]]
 id = 'correction/generated/command-typos/retry/rerty'
@@ -7514,7 +7514,7 @@ program = 'jobs "j1" |> rerty'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> retry' }]
+candidates = [{ program = "jobs \"j1\"\n|> retry" }]
 
 [[case]]
 id = 'correction/generated/command-typos/retry/retyr'
@@ -7527,7 +7527,7 @@ program = 'jobs "j1" |> retyr'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> retry' }]
+candidates = [{ program = "jobs \"j1\"\n|> retry" }]
 
 [[case]]
 id = 'correction/generated/command-typos/schedule-create/shcedule-create'
@@ -7877,7 +7877,7 @@ method = "correct"
 program = 'find "/home/user/app" |> sleect name size'
 
 [case.expect]
-ran = 'find "/home/user/app" |> select name size'
+ran = "find \"/home/user/app\"\n|> select name size"
 corrections = [{ rule = 'L01', class = 'F', from = 'sleect', to = 'select' }]
 
 [[case]]
@@ -7890,7 +7890,7 @@ method = "correct"
 program = 'find "/home/user/app" |> seelct name size'
 
 [case.expect]
-ran = 'find "/home/user/app" |> select name size'
+ran = "find \"/home/user/app\"\n|> select name size"
 corrections = [{ rule = 'L01', class = 'F', from = 'seelct', to = 'select' }]
 
 [[case]]
@@ -7903,7 +7903,7 @@ method = "correct"
 program = 'find "/home/user/app" |> selcet name size'
 
 [case.expect]
-ran = 'find "/home/user/app" |> select name size'
+ran = "find \"/home/user/app\"\n|> select name size"
 corrections = [{ rule = 'L01', class = 'F', from = 'selcet', to = 'select' }]
 
 [[case]]
@@ -8054,52 +8054,39 @@ id = 'correction/generated/command-typos/session-mark/ssesion-mark'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name ssesion.mark is one edit from session.mark and from no other name.'
+summary = 'The command name ssesion.mark is one edit from the changing command session.mark; the correction is offered, not applied.'
 method = "correct"
 program = 'ssesion.mark "start"'
 
-[case.expect]
-ran = 'session.mark "start"'
-corrections = [{ rule = 'L01', class = 'F', from = 'ssesion.mark', to = 'session.mark' }]
+[case.expect.report.error]
+code = 'E_AMBIGUOUS'
+candidates = [{ program = 'session.mark "start"' }]
 
 [[case]]
 id = 'correction/generated/command-typos/session-mark/sesison-mark'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name sesison.mark is one edit from session.mark and from no other name.'
+summary = 'The command name sesison.mark is one edit from the changing command session.mark; the correction is offered, not applied.'
 method = "correct"
 program = 'sesison.mark "start"'
 
-[case.expect]
-ran = 'session.mark "start"'
-corrections = [{ rule = 'L01', class = 'F', from = 'sesison.mark', to = 'session.mark' }]
+[case.expect.report.error]
+code = 'E_AMBIGUOUS'
+candidates = [{ program = 'session.mark "start"' }]
 
 [[case]]
 id = 'correction/generated/command-typos/session-mark/sessoin-mark'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name sessoin.mark is one edit from session.mark and from no other name.'
+summary = 'The command name sessoin.mark is one edit from the changing command session.mark; the correction is offered, not applied.'
 method = "correct"
 program = 'sessoin.mark "start"'
 
-[case.expect]
-ran = 'session.mark "start"'
-corrections = [{ rule = 'L01', class = 'F', from = 'sessoin.mark', to = 'session.mark' }]
-
-[[case]]
-id = 'correction/generated/command-typos/session-mark/sseison-mark'
-kind = "correction"
-class = "mandatory"
-language = "1.0"
-summary = 'The command name sseison.mark is two edits from session.mark, a long name of a reading command.'
-method = "correct"
-program = 'sseison.mark "start"'
-
-[case.expect]
-ran = 'session.mark "start"'
-corrections = [{ rule = 'L01', class = 'F', from = 'sseison.mark', to = 'session.mark' }]
+[case.expect.report.error]
+code = 'E_AMBIGUOUS'
+candidates = [{ program = 'session.mark "start"' }]
 
 [[case]]
 id = 'correction/generated/command-typos/session-summary/ssesion-summary'
@@ -8164,7 +8151,7 @@ program = 'jobs "j1" |> sginal usr1'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> signal usr1' }]
+candidates = [{ program = "jobs \"j1\"\n|> signal usr1" }]
 
 [[case]]
 id = 'correction/generated/command-typos/signal/singal'
@@ -8177,7 +8164,7 @@ program = 'jobs "j1" |> singal usr1'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> signal usr1' }]
+candidates = [{ program = "jobs \"j1\"\n|> signal usr1" }]
 
 [[case]]
 id = 'correction/generated/command-typos/signal/siganl'
@@ -8190,7 +8177,7 @@ program = 'jobs "j1" |> siganl usr1'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> signal usr1' }]
+candidates = [{ program = "jobs \"j1\"\n|> signal usr1" }]
 
 [[case]]
 id = 'correction/generated/command-typos/signals/sginals'
@@ -8241,7 +8228,7 @@ method = "correct"
 program = 'find "/home/user/app" |> sikp 5'
 
 [case.expect]
-ran = 'find "/home/user/app" |> skip 5'
+ran = "find \"/home/user/app\"\n|> skip 5"
 corrections = [{ rule = 'L01', class = 'F', from = 'sikp', to = 'skip' }]
 
 [[case]]
@@ -8254,21 +8241,21 @@ method = "correct"
 program = 'find "/home/user/app" |> skpi 5'
 
 [case.expect]
-ran = 'find "/home/user/app" |> skip 5'
+ran = "find \"/home/user/app\"\n|> skip 5"
 corrections = [{ rule = 'L01', class = 'F', from = 'skpi', to = 'skip' }]
 
 [[case]]
-id = 'correction/generated/command-typos/skip/sip'
+id = 'correction/generated/command-typos/skip/ski'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name sip is one edit from skip and from no other name.'
+summary = 'The command name ski is one edit from skip and from no other name.'
 method = "correct"
-program = 'find "/home/user/app" |> sip 5'
+program = 'find "/home/user/app" |> ski 5'
 
 [case.expect]
-ran = 'find "/home/user/app" |> skip 5'
-corrections = [{ rule = 'L01', class = 'F', from = 'sip', to = 'skip' }]
+ran = "find \"/home/user/app\"\n|> skip 5"
+corrections = [{ rule = 'L01', class = 'F', from = 'ski', to = 'skip' }]
 
 [[case]]
 id = 'correction/generated/command-typos/sleep/selep'
@@ -8319,7 +8306,7 @@ method = "correct"
 program = 'find "/home/user/app" |> srot size'
 
 [case.expect]
-ran = 'find "/home/user/app" |> sort size'
+ran = "find \"/home/user/app\"\n|> sort size"
 corrections = [{ rule = 'L01', class = 'F', from = 'srot', to = 'sort' }]
 
 [[case]]
@@ -8332,7 +8319,7 @@ method = "correct"
 program = 'find "/home/user/app" |> sotr size'
 
 [case.expect]
-ran = 'find "/home/user/app" |> sort size'
+ran = "find \"/home/user/app\"\n|> sort size"
 corrections = [{ rule = 'L01', class = 'F', from = 'sotr', to = 'sort' }]
 
 [[case]]
@@ -8345,7 +8332,7 @@ method = "correct"
 program = 'find "/home/user/app" |> soort size'
 
 [case.expect]
-ran = 'find "/home/user/app" |> sort size'
+ran = "find \"/home/user/app\"\n|> sort size"
 corrections = [{ rule = 'L01', class = 'F', from = 'soort', to = 'sort' }]
 
 [[case]]
@@ -8358,7 +8345,7 @@ method = "correct"
 program = 'lines "/home/user/app/a.csv" |> slpit ","'
 
 [case.expect]
-ran = 'lines "/home/user/app/a.csv" |> split ","'
+ran = "lines \"/home/user/app/a.csv\"\n|> split \",\""
 corrections = [{ rule = 'L01', class = 'F', from = 'slpit', to = 'split' }]
 
 [[case]]
@@ -8371,7 +8358,7 @@ method = "correct"
 program = 'lines "/home/user/app/a.csv" |> spilt ","'
 
 [case.expect]
-ran = 'lines "/home/user/app/a.csv" |> split ","'
+ran = "lines \"/home/user/app/a.csv\"\n|> split \",\""
 corrections = [{ rule = 'L01', class = 'F', from = 'spilt', to = 'split' }]
 
 [[case]]
@@ -8384,7 +8371,7 @@ method = "correct"
 program = 'lines "/home/user/app/a.csv" |> splti ","'
 
 [case.expect]
-ran = 'lines "/home/user/app/a.csv" |> split ","'
+ran = "lines \"/home/user/app/a.csv\"\n|> split \",\""
 corrections = [{ rule = 'L01', class = 'F', from = 'splti', to = 'split' }]
 
 [[case]]
@@ -8398,7 +8385,7 @@ program = 'services name: "nginx" |> satrt'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'services name: "nginx" |> start' }]
+candidates = [{ program = "services name: \"nginx\"\n|> start" }]
 
 [[case]]
 id = 'correction/generated/command-typos/start/sttart'
@@ -8411,7 +8398,7 @@ program = 'services name: "nginx" |> sttart'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'services name: "nginx" |> start' }]
+candidates = [{ program = "services name: \"nginx\"\n|> start" }]
 
 [[case]]
 id = 'correction/generated/command-typos/start/staart'
@@ -8424,7 +8411,7 @@ program = 'services name: "nginx" |> staart'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'services name: "nginx" |> start' }]
+candidates = [{ program = "services name: \"nginx\"\n|> start" }]
 
 [[case]]
 id = 'correction/generated/command-typos/stdin/sdtin'
@@ -8476,7 +8463,7 @@ program = 'jobs "j1" |> sotp'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> stop' }]
+candidates = [{ program = "jobs \"j1\"\n|> stop" }]
 
 [[case]]
 id = 'correction/generated/command-typos/stop/stpo'
@@ -8489,20 +8476,20 @@ program = 'jobs "j1" |> stpo'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> stop' }]
+candidates = [{ program = "jobs \"j1\"\n|> stop" }]
 
 [[case]]
-id = 'correction/generated/command-typos/stop/sop'
+id = 'correction/generated/command-typos/stop/sto'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name sop is one edit from the changing command stop; the correction is offered, not applied.'
+summary = 'The command name sto is one edit from the changing command stop; the correction is offered, not applied.'
 method = "correct"
-program = 'jobs "j1" |> sop'
+program = 'jobs "j1" |> sto'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> stop' }]
+candidates = [{ program = "jobs \"j1\"\n|> stop" }]
 
 [[case]]
 id = 'correction/generated/command-typos/summarize/smumarize'
@@ -8514,7 +8501,7 @@ method = "correct"
 program = 'find "/home/user/app" |> smumarize size'
 
 [case.expect]
-ran = 'find "/home/user/app" |> summarize size'
+ran = "find \"/home/user/app\"\n|> summarize size"
 corrections = [{ rule = 'L01', class = 'F', from = 'smumarize', to = 'summarize' }]
 
 [[case]]
@@ -8527,7 +8514,7 @@ method = "correct"
 program = 'find "/home/user/app" |> sumamrize size'
 
 [case.expect]
-ran = 'find "/home/user/app" |> summarize size'
+ran = "find \"/home/user/app\"\n|> summarize size"
 corrections = [{ rule = 'L01', class = 'F', from = 'sumamrize', to = 'summarize' }]
 
 [[case]]
@@ -8540,7 +8527,7 @@ method = "correct"
 program = 'find "/home/user/app" |> summraize size'
 
 [case.expect]
-ran = 'find "/home/user/app" |> summarize size'
+ran = "find \"/home/user/app\"\n|> summarize size"
 corrections = [{ rule = 'L01', class = 'F', from = 'summraize', to = 'summarize' }]
 
 [[case]]
@@ -8553,7 +8540,7 @@ method = "correct"
 program = 'find "/home/user/app" |> smuamrize size'
 
 [case.expect]
-ran = 'find "/home/user/app" |> summarize size'
+ran = "find \"/home/user/app\"\n|> summarize size"
 corrections = [{ rule = 'L01', class = 'F', from = 'smuamrize', to = 'summarize' }]
 
 [[case]]
@@ -8567,7 +8554,7 @@ program = 'jobs "j1" |> ssupend'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> suspend' }]
+candidates = [{ program = "jobs \"j1\"\n|> suspend" }]
 
 [[case]]
 id = 'correction/generated/command-typos/suspend/supsend'
@@ -8580,7 +8567,7 @@ program = 'jobs "j1" |> supsend'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> suspend' }]
+candidates = [{ program = "jobs \"j1\"\n|> suspend" }]
 
 [[case]]
 id = 'correction/generated/command-typos/suspend/susepnd'
@@ -8593,7 +8580,7 @@ program = 'jobs "j1" |> susepnd'
 
 [case.expect.report.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'jobs "j1" |> suspend' }]
+candidates = [{ program = "jobs \"j1\"\n|> suspend" }]
 
 [[case]]
 id = 'correction/generated/command-typos/sysctl-set/ssyctl-set'
@@ -9028,19 +9015,6 @@ code = 'E_AMBIGUOUS'
 candidates = [{ program = 'undo 3' }]
 
 [[case]]
-id = 'correction/generated/command-typos/unmount/umnount'
-kind = "correction"
-class = "mandatory"
-language = "1.0"
-summary = 'The command name umnount is one edit from the changing command unmount; the correction is offered, not applied.'
-method = "correct"
-program = 'umnount "/mnt/data"'
-
-[case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'unmount "/mnt/data"' }]
-
-[[case]]
 id = 'correction/generated/command-typos/unmount/unomunt'
 kind = "correction"
 class = "mandatory"
@@ -9067,6 +9041,19 @@ code = 'E_AMBIGUOUS'
 candidates = [{ program = 'unmount "/mnt/data"' }]
 
 [[case]]
+id = 'correction/generated/command-typos/unmount/unmonut'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The command name unmonut is one edit from the changing command unmount; the correction is offered, not applied.'
+method = "correct"
+program = 'unmonut "/mnt/data"'
+
+[case.expect.report.error]
+code = 'E_AMBIGUOUS'
+candidates = [{ program = 'unmount "/mnt/data"' }]
+
+[[case]]
 id = 'correction/generated/command-typos/verify/vreify'
 kind = "correction"
 class = "mandatory"
@@ -9076,7 +9063,7 @@ method = "correct"
 program = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> vreify (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0)'
 
 [case.expect]
-ran = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0)'
+ran = "replace \"a\" \"b\" in: [\"/home/user/app/a.txt\"]\n|> verify (run [\"make\", \"test\"] cwd: \"/home/user/app\" |> assert exit_code: 0)"
 corrections = [{ rule = 'L01', class = 'F', from = 'vreify', to = 'verify' }]
 
 [[case]]
@@ -9089,7 +9076,7 @@ method = "correct"
 program = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> veirfy (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0)'
 
 [case.expect]
-ran = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0)'
+ran = "replace \"a\" \"b\" in: [\"/home/user/app/a.txt\"]\n|> verify (run [\"make\", \"test\"] cwd: \"/home/user/app\" |> assert exit_code: 0)"
 corrections = [{ rule = 'L01', class = 'F', from = 'veirfy', to = 'verify' }]
 
 [[case]]
@@ -9102,7 +9089,7 @@ method = "correct"
 program = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verfiy (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0)'
 
 [case.expect]
-ran = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"] cwd: "/home/user/app" |> assert exit_code: 0)'
+ran = "replace \"a\" \"b\" in: [\"/home/user/app/a.txt\"]\n|> verify (run [\"make\", \"test\"] cwd: \"/home/user/app\" |> assert exit_code: 0)"
 corrections = [{ rule = 'L01', class = 'F', from = 'verfiy', to = 'verify' }]
 
 [[case]]

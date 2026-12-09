@@ -445,7 +445,7 @@ method = "correct"
 program = "Test-Path /home/user/app/a.txt -PathType Leaf"
 
 [case.expect]
-ran = 'info "/home/user/app/a.txt" |> assert all: type == "file"'
+ran = "info \"/home/user/app/a.txt\"\n|> assert all: type == \"file\""
 
 [[case]]
 id = "correction/powershell/p12-get-item"
@@ -759,7 +759,7 @@ method = "correct"
 program = "Stop-Process -Id 1234"
 
 [case.expect]
-ran = "processes pid: 1234 |> stop"
+ran = "processes pid: 1234\n|> stop"
 
 [[case]]
 id = "correction/powershell/p22-stop-process-force"
@@ -771,7 +771,7 @@ method = "correct"
 program = "Stop-Process -Id 1234 -Force"
 
 [case.expect]
-ran = "processes pid: 1234 |> stop signal: kill"
+ran = "processes pid: 1234\n|> stop signal: kill"
 
 [[case]]
 id = "correction/powershell/p23-start-process"
@@ -831,7 +831,7 @@ method = "correct"
 program = "Restart-Service -Name nginx"
 
 [case.expect]
-ran = 'services name: "nginx" |> restart'
+ran = "services name: \"nginx\"\n|> restart"
 
 [[case]]
 id = "correction/powershell/p24-stop-service"
@@ -843,7 +843,7 @@ method = "correct"
 program = "Stop-Service nginx"
 
 [case.expect]
-ran = 'services name: "nginx" |> stop'
+ran = "services name: \"nginx\"\n|> stop"
 
 [[case]]
 id = "correction/powershell/p24-start-service"
@@ -855,7 +855,7 @@ method = "correct"
 program = "Start-Service -Name nginx"
 
 [case.expect]
-ran = 'services name: "nginx" |> start'
+ran = "services name: \"nginx\"\n|> start"
 
 [[case]]
 id = "correction/powershell/p24-set-service-automatic"
@@ -867,7 +867,7 @@ method = "correct"
 program = "Set-Service -Name nginx -StartupType Automatic"
 
 [case.expect]
-ran = 'services name: "nginx" |> enable'
+ran = "services name: \"nginx\"\n|> enable"
 
 [[case]]
 id = "correction/powershell/p24-set-service-disabled"
@@ -879,7 +879,7 @@ method = "correct"
 program = "Set-Service -Name nginx -StartupType Disabled"
 
 [case.expect]
-ran = 'services name: "nginx" |> disable'
+ran = "services name: \"nginx\"\n|> disable"
 
 [[case]]
 id = "correction/powershell/p25-invoke-webrequest-outfile"
@@ -927,7 +927,7 @@ method = "correct"
 program = "Invoke-RestMethod https://example.com/api/items"
 
 [case.expect]
-ran = 'http.request "https://example.com/api/items" |> select body'
+ran = "http.request \"https://example.com/api/items\"\n|> select body"
 
 [[case]]
 id = "correction/powershell/p26-get-date"
@@ -1011,7 +1011,7 @@ method = "correct"
 program = "Compress-Archive -Path /home/user/app -DestinationPath /home/user/app.zip"
 
 [case.expect]
-ran = 'find "/home/user/app" |> archive.create "/home/user/app.zip"'
+ran = "find \"/home/user/app\"\n|> archive.create \"/home/user/app.zip\""
 
 [[case]]
 id = "correction/powershell/p30-set-location"

@@ -55,7 +55,7 @@ method = "correct"
 program = 'find "/home/user/app" |> archive.create "/home/user/a.zip" format: atuo'
 
 [case.expect]
-ran = 'find "/home/user/app" |> archive.create "/home/user/a.zip" format: auto'
+ran = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\" format: auto"
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -159,7 +159,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" scope: porject'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" scope: project'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" scope: project"
 corrections = [{ rule = 'V01', class = 'F', from = 'porject', to = 'project' }]
 
 [[case]]
@@ -172,7 +172,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" source: atuo'
 
 [case.expect]
-ran = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" source: auto'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" source: auto"
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -420,7 +420,7 @@ method = "correct"
 program = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} tls: ladps'
 
 [case.expect]
-ran = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} tls: ldaps'
+ran = 'directory.modify "alice" kind: user set: {title: "Lead Engineer"} tls: ldaps'
 corrections = [{ rule = 'V01', class = 'F', from = 'ladps', to = 'ldaps' }]
 
 [[case]]
@@ -433,7 +433,7 @@ method = "correct"
 program = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} auth: atuo'
 
 [case.expect]
-ran = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} auth: auto'
+ran = 'directory.modify "alice" kind: user set: {title: "Lead Engineer"} auth: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -1760,7 +1760,7 @@ method = "correct"
 program = 'jobs "j1" |> stop signal: treminate'
 
 [case.expect]
-ran = 'jobs "j1" |> stop signal: terminate'
+ran = "jobs \"j1\"\n|> stop signal: terminate"
 corrections = [{ rule = 'V01', class = 'F', from = 'treminate', to = 'terminate' }]
 
 [[case]]

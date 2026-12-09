@@ -1193,15 +1193,7 @@
           ]
         }
       },
-      "fs_after": {
-        "entries": [
-          {
-            "path": "c.json",
-            "type": "file",
-            "content_utf8": "{\"a\": 1, \"b\": {\"c\": 2}}\n"
-          }
-        ]
-      }
+      "fs_after": "unchanged"
     },
     {
       "id": "parity/files/edit/set-without-create",
@@ -1328,7 +1320,7 @@
           }
         ]
       },
-      "program": "patch \"--- a/a.txt\\n+++ b/a.txt\\n@@ -1,2 +1,2 @@\\n one\\n-two\\n+TWO\\n\" root: \".\"",
+      "program": "patch \"--- a/a.txt\\n+++ b/a.txt\\n@@ -1,2 +1,2 @@\\n one\\n-two\\n+TWO\\n\" root: \".\" strip: 1",
       "expect": {
         "report": {
           "status": "ok",
@@ -1358,7 +1350,7 @@
           }
         ]
       },
-      "program": "patch \"--- a/a.txt\\n+++ b/a.txt\\n@@ -1,2 +1,2 @@\\n one\\n-two\\n+TWO\\n\" root: \".\"",
+      "program": "patch \"--- a/a.txt\\n+++ b/a.txt\\n@@ -1,2 +1,2 @@\\n one\\n-two\\n+TWO\\n\" root: \".\" strip: 1",
       "expect": {
         "report": {
           "status": "failed",

@@ -750,7 +750,10 @@ def exec_steps(case: suite.Case) -> list[dict] | None:
     return steps
 
 
-NO_EFFECT_OWN_CASES = ("sql", "jobs", "archive.list", "http.request", "schedule.history", "test.show", "analyze.show")
+NO_EFFECT_OWN_CASES = (
+    "sql", "jobs", "archive.list", "http.request", "schedule.history", "test.show", "analyze.show",
+    "ask", "session.summary", "directory.find", "vm.list", "defender.status",
+)
 """No-effect rows without a derived case: no exec case only reads for them, so `no_effect_own_rows` writes them out.
 
 A row that has a case of its own in the other functions, such as `sleep` and `remove-job`, is not derived either."""
@@ -817,6 +820,146 @@ def no_effect_own_rows(b: Coverage) -> None:
         call('analyze.show "a-absent"', report=failed("E_UNKNOWN_ANALYSIS"), absent=no_entry),
         call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
     ])
+    # The commands below fail in the test environment, which has no terminal,
+    # no session, no directory server and no Windows; the failure creates no
+    # entry either.
+    b.steps("ask", "A question without a terminal creates no journal entry.", tree({}), [
+        call('ask "Name: "', report=failed("E_INTERACTIVE"), absent=no_entry),
+        call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+    ])
+    b.steps("session.summary", "A summary without a session creates no journal entry.", tree({}), [
+        call("session.summary", report=failed("E_MISSING_PARAM"), absent=no_entry),
+        call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+    ])
+    b.steps("directory.find", "A directory query without a server creates no journal entry.", tree({}), [
+        call('directory.find "alice" kind: user', report=failed("E_MISSING_PARAM"), absent=no_entry),
+        call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+    ])
+    b.steps("vm.list", "Listing virtual machines on another system creates no journal entry.", tree({}), [
+        call("vm.list", report=failed("E_OS_ONLY"), absent=no_entry),
+        call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+    ], requires=unix)
+    b.steps("defender.status", "Reading Defender on another system creates no journal entry.", tree({}), [
+        call("defender.status", report=failed("E_OS_ONLY"), absent=no_entry),
+        call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+    ], requires=unix)
+
+
+IIS_CONFIG = (
+    '<?xml version="1.0" encoding="UTF-8"?><configuration><system.applicationHost><applicationPools>'
+    '<add name="DefaultAppPool" managedRuntimeVersion="v4.0" /></applicationPools><sites><site name="shop" id="1">'
+    '<application path="/"><virtualDirectory path="/" physicalPath="D:/sites/shop" /></application><bindings>'
+    '<binding protocol="http" bindingInformation="*:80:" /></bindings></site></sites></system.applicationHost>'
+    '</configuration>')
+"""Configuration file of IIS with one site and one application pool, for the cases of the commands `iis.*`."""
+
+
+APPROVED = {"approve": True}
+"""Request options of a call that needs the approval of the caller: an external effect or a job of the session."""
+SESSION = {"session": "nurt-conformance-session"}
+"""Request options that give a call a session."""
+
+
+def failing_row(b: Coverage, key: str, summary: str, program: str, code: str,
+                requires: tuple[str, ...] = (), options: dict | None = None) -> None:
+    """Adds a case of a call that fails before it changes anything: the failure creates no journal entry."""
+    b.steps(key, summary, tree({}), [
+        call(program, report=failed(code), absent=["/report/op"], options=options),
+        call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+    ], requires=requires)
+
+
+def job_row(b: Coverage, key: str, command: str, cleanup: bool, options: dict | None = None) -> None:
+    """Adds a case of a command on a job of the session that is reported as irreversible."""
+    steps = [
+        call(SLEEPER),
+        call(f'jobs "{job(1)}" |> {command}', report=irreversible(key, "process_state_changed"), options=options),
+    ]
+    if cleanup:
+        steps.append(call(f'jobs "{job(1)}" |> stop signal: kill', setup_only=True))
+    b.steps(key, f"The command {key} on a job is reported as irreversible.", tree({}), steps,
+            requires=("os:unix",))
+
+
+def host_rows(b: Coverage) -> None:
+    """Rows of the groups core, system, network, session, verify, remote, directory, Defender, Hyper-V and IIS."""
+    unix = ("os:unix",)
+    text = tree(TEXT)
+    erased = changed(TEXT, a_dot_txt=REMOVED)
+    b.steps("erase", "Erase keeps no copy: the report names the reason and undo finds nothing to restore.", text, [
+        call('erase "a.txt"', report=failed("E_CONFIRM"), after=UNCHANGED),
+        call('erase "a.txt" confirm: "${step1/report/error/details/token}"',
+             report=irreversible("erase", "previous_content_not_kept"), after=erased),
+        call(f"undo {op(2)}", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+    ])
+    job_row(b, "signal", "signal hup", cleanup=False)
+    job_row(b, "renice", "renice 10", cleanup=True)
+    job_row(b, "disown", "disown", cleanup=False, options=APPROVED)
+    b.steps("exec", "A server cannot be replaced by a program: the call fails and creates no journal entry.",
+            tree({}), [
+                call('exec ["nurt-conformance-absent-program"] cwd: "${base}"', report=failed("E_UNSUPPORTED"),
+                     absent=["/report/op"]),
+                call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+            ])
+    b.steps("net.udp", "A datagram is reported as irreversible and changes no file.", text, [
+        call('net.udp "127.0.0.1" 9 send: "ping" receive: none', report=irreversible("net.udp", "network"),
+             after=UNCHANGED, options=APPROVED),
+    ])
+    failing_row(b, "net.tcp", "A connection that fails creates no journal entry.",
+                'net.tcp "127.0.0.1" 9 receive: line', "E_NETWORK", options=APPROVED)
+    failing_row(b, "remote.exec", "A command on a host that cannot be reached fails and creates no journal entry.",
+                'remote.exec "nurt-conformance.invalid" "uname -r"', "E_NETWORK", options=APPROVED)
+    failing_row(b, "remote.run", "A program on a host that cannot be reached fails and creates no journal entry.",
+                'remote.run "nurt-conformance.invalid" "disks"', "E_NETWORK", options=APPROVED)
+    b.steps("session.mark", "A mark is not an entry of the journal: the report has no operation and undo finds none.",
+            tree({}), [
+                call('session.mark "nurt-conformance-mark"', report=ok("session.mark"), absent=["/report/op"],
+                     options=SESSION),
+                call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED, options=SESSION),
+            ])
+    b.steps("project.check", "Undo of a check removes the files that the command of its step wrote.", text, [
+        call('project.check "${base}" steps: [build] commands: {build: ["sh", "-c", "echo built > out.txt"]}',
+             report=ok("project.check"), after=changed(TEXT, out_dot_txt="built\n")),
+        call("undo", report=UNDONE, after=text),
+    ], requires=unix)
+    for key, program in (
+            ("environment.set", 'environment.set "1NURT" "x"'),
+            ("environment.unset", 'environment.unset "1NURT"')):
+        failing_row(b, key, f"The command {key} with a name that is not a variable fails and creates no journal "
+                            "entry; the profile file of the account lies outside the directory of the case.",
+                    program, "E_INVALID_VALUE")
+    for key, program in (
+            ("defender.scan", "defender.scan"),
+            ("defender.update", "defender.update"),
+            ("defender.exclusion", 'defender.exclusion "C:/src/app/target"'),
+            ("vm.create", 'vm.create machine "web02" memory: 2gib'),
+            ("vm.modify", 'vm.modify "web01" memory: 4gib'),
+            ("vm.remove", 'vm.remove "web02"'),
+            ("vm.power", 'vm.power "web01" action: start'),
+            ("vm.checkpoint", 'vm.checkpoint "web01" checkpoint: "before-update"'),
+            ("iis.state", 'iis.state stop "shop"')):
+        failing_row(b, key, f"The command {key} on another system fails and creates no journal entry.", program,
+                    "E_OS_ONLY", requires=unix)
+    for key, program in (
+            ("directory.create", 'directory.create kind: group name: "nurt-conformance-group"'),
+            ("directory.modify", 'directory.modify "alice" kind: user set: {"title": "Engineer"}'),
+            ("directory.remove", 'directory.remove "alice" kind: user'),
+            ("directory.password", 'directory.password "alice" "Temp-Passw0rd-1"'),
+            ("directory.member", 'directory.member "ops" members: ["alice"]'),
+            ("directory.account", 'directory.account "alice" action: disable')):
+        failing_row(b, key, f"The command {key} without a directory server fails and creates no journal entry.",
+                    program, "E_MISSING_PARAM")
+    config = tree({"applicationHost.config": IIS_CONFIG})
+    config_path = '${base}/applicationHost.config'
+    for key, program in (
+            ("iis.site", f'iis.site create "api" path: "D:/sites/api" port: 8081 config: "{config_path}"'),
+            ("iis.pool", f'iis.pool create "ApiPool" config: "{config_path}"'),
+            ("iis.binding", f'iis.binding add "shop" port: 8082 config: "{config_path}"'),
+            ("iis.app", f'iis.app add "shop" "/api" physical_path: "D:/sites/shop-api" config: "{config_path}"')):
+        b.steps(key, f"Undo of {key} restores the configuration file byte for byte.", config, [
+            call(program, report=ok(key), options=APPROVED),
+            undo(1, config),
+        ])
 
 
 def coverage() -> Collection:
@@ -827,6 +970,7 @@ def coverage() -> Collection:
     network_rows(b)
     schedule_and_tool_rows(b)
     forms_rows(b)
+    host_rows(b)
     no_effect_rows(b)
     no_effect_own_rows(b)
     return b.c

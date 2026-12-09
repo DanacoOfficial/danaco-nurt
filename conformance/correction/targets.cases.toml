@@ -238,8 +238,8 @@ fs_after = "unchanged"
 [case.step.expect.report]
 status = "failed"
 error = { code = "E_AMBIGUOUS", candidates = [
-  { rank = 1, program = 'find "${base}" glob: "*.bin" |> filter size > 1kib |> remove' },
-  { rank = 2, program = 'find "${base}" glob: "*.bin" |> filter size > 1kb |> remove' },
+  { rank = 1, program = "find \"${base}\" glob: \"*.bin\"\n|> filter size > 1kib\n|> remove" },
+  { rank = 2, program = "find \"${base}\" glob: \"*.bin\"\n|> filter size > 1kb\n|> remove" },
 ] }
 
 [[case.step]]

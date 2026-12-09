@@ -125,7 +125,7 @@ method = "correct"
 program = 'read "/home/user/app/a.txt"" |> count'
 
 [case.expect]
-ran = 'read "/home/user/app/a.txt" |> count'
+ran = "read \"/home/user/app/a.txt\"\n|> count"
 corrections = [{ rule = "L09", class = "P" }]
 
 [[case]]
@@ -138,7 +138,7 @@ method = "correct"
 program = 'search /oldName\(/ "/home/user/app/src" |> replace "newName(" |> verify (run ["go", "build"] cwd: "/home/user/app"'
 
 [case.expect]
-ran = 'search /oldName\(/ "/home/user/app/src" |> replace "newName(" |> verify (run ["go", "build"] cwd: "/home/user/app")'
+ran = "search /oldName\\(/ \"/home/user/app/src\"\n|> replace \"newName(\"\n|> verify (run [\"go\", \"build\"] cwd: \"/home/user/app\")"
 corrections = [{ rule = "L10", class = "S" }]
 
 [[case]]
@@ -164,7 +164,7 @@ method = "correct"
 program = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"'
 
 [case.expect]
-ran = 'replace "a" "b" in: ["/home/user/app/a.txt"] |> verify (run ["make", "test"])'
+ran = "replace \"a\" \"b\" in: [\"/home/user/app/a.txt\"]\n|> verify (run [\"make\", \"test\"])"
 
 [[case]]
 id = "correction/syntax/l11-variant-b-unclosed-before-pipe"
@@ -177,7 +177,7 @@ method = "correct"
 program = 'find("/home/user/app" |> count()'
 
 [case.expect]
-ran = 'find("/home/user/app") |> count()'
+ran = "find(\"/home/user/app\")\n|> count()"
 corrections = [{ rule = "L11", class = "S" }]
 
 [[case]]
@@ -190,7 +190,7 @@ method = "correct"
 program = 'find "/home/user/app" |> count)'
 
 [case.expect]
-ran = 'find "/home/user/app" |> count'
+ran = "find \"/home/user/app\"\n|> count"
 corrections = [{ rule = "L12", class = "S" }]
 
 [[case]]
@@ -204,7 +204,7 @@ method = "correct"
 program = 'find("/home/user/app") |> count())'
 
 [case.expect]
-ran = 'find("/home/user/app") |> count()'
+ran = "find(\"/home/user/app\")\n|> count()"
 
 [[case]]
 id = "correction/syntax/l13-single-bar"
@@ -216,7 +216,7 @@ method = "correct"
 program = 'find "/home/user/app" | search /TODO/'
 
 [case.expect]
-ran = 'find "/home/user/app" |> search /TODO/'
+ran = "find \"/home/user/app\"\n|> search /TODO/"
 corrections = [{ rule = "L13", class = "C", from = "|", to = "|>" }]
 
 [[case]]
@@ -229,7 +229,7 @@ method = "correct"
 program = 'find "/home/user/app" |-> search /TODO/'
 
 [case.expect]
-ran = 'find "/home/user/app" |> search /TODO/'
+ran = "find \"/home/user/app\"\n|> search /TODO/"
 corrections = [{ rule = "L13", class = "C", from = "|->", to = "|>" }]
 
 [[case]]
@@ -242,7 +242,7 @@ method = "correct"
 program = 'find "/home/user/app" -> search /TODO/'
 
 [case.expect]
-ran = 'find "/home/user/app" |> search /TODO/'
+ran = "find \"/home/user/app\"\n|> search /TODO/"
 corrections = [{ rule = "L13", class = "C", from = "->", to = "|>" }]
 
 [[case]]
@@ -255,7 +255,7 @@ method = "correct"
 program = 'find "/home/user/app" | > count'
 
 [case.expect]
-ran = 'find "/home/user/app" |> count'
+ran = "find \"/home/user/app\"\n|> count"
 corrections = [{ rule = "L13", class = "C" }]
 
 [[case]]
@@ -268,7 +268,7 @@ method = "correct"
 program = 'find "/home/user/app/build" glob: "*.tmp" | remove'
 
 [case.expect]
-ran = 'find "/home/user/app/build" glob: "*.tmp" |> remove'
+ran = "find \"/home/user/app/build\" glob: \"*.tmp\"\n|> remove"
 corrections = [{ rule = "L13", class = "C", from = "|", to = "|>" }]
 
 [[case]]
@@ -281,7 +281,7 @@ method = "correct"
 program = 'find "/home/user/app/build" glob: "*.tmp" -> remove'
 
 [case.expect]
-ran = 'find "/home/user/app/build" glob: "*.tmp" |> remove'
+ran = "find \"/home/user/app/build\" glob: \"*.tmp\"\n|> remove"
 corrections = [{ rule = "L13", class = "C", from = "->", to = "|>" }]
 
 [[case]]
@@ -294,7 +294,7 @@ method = "correct"
 program = 'search /oldName/ "/home/user/app/src" |-> replace "newName"'
 
 [case.expect]
-ran = 'search /oldName/ "/home/user/app/src" |> replace "newName"'
+ran = "search /oldName/ \"/home/user/app/src\"\n|> replace \"newName\""
 corrections = [{ rule = "L13", class = "C", from = "|->", to = "|>" }]
 
 [[case]]
@@ -307,7 +307,7 @@ method = "correct"
 program = 'find "/home/user/app" -> filter size > 1kb -> sort size order: desc -> first 5'
 
 [case.expect]
-ran = 'find "/home/user/app" |> filter size > 1kb |> sort size order: desc |> first 5'
+ran = "find \"/home/user/app\"\n|> filter size > 1kb\n|> sort size order: desc\n|> first 5"
 
 [[case]]
 id = "correction/syntax/l14-missing-pipe"
@@ -319,7 +319,7 @@ method = "correct"
 program = 'find "/home/user/app" glob: "*.go" search /TODO/'
 
 [case.expect]
-ran = 'find "/home/user/app" glob: "*.go" |> search /TODO/'
+ran = "find \"/home/user/app\" glob: \"*.go\"\n|> search /TODO/"
 corrections = [{ rule = "L14", class = "S" }]
 
 [[case]]
@@ -332,7 +332,7 @@ method = "correct"
 program = 'find "/home/user/app" glob: "*.go" count'
 
 [case.expect]
-ran = 'find "/home/user/app" glob: "*.go" |> count'
+ran = "find \"/home/user/app\" glob: \"*.go\"\n|> count"
 
 [[case]]
 id = "correction/syntax/l15-comma-in-variant-a"
@@ -583,7 +583,7 @@ method = "correct"
 program = '''find /home/user/app glob: '*.go' | filter size > 10 MB'''
 
 [case.expect]
-ran = 'find "/home/user/app" glob: "*.go" |> filter size > 10mb'
+ran = "find \"/home/user/app\" glob: \"*.go\"\n|> filter size > 10mb"
 
 [[case]]
 id = "correction/syntax/l22-regex-in-path-place"
@@ -596,7 +596,7 @@ program = "list /etc/"
 
 [case.expect]
 ran = 'list "/etc"'
-corrections = [{ rule = "L22", class = "S" }]
+corrections = [{ rule = "L22", class = "S" }, { rule = "L19", class = "C", to = '"/etc"' }]
 
 [[case]]
 id = "correction/syntax/l22-regex-in-path-place-of-find"

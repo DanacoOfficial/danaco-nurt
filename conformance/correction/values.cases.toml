@@ -26,19 +26,17 @@ method = "correct"
 program = 'find "/home/user/app" |> sort size order: descending'
 
 [case.expect]
-ran = 'find "/home/user/app" |> sort size order: desc'
+ran = "find \"/home/user/app\"\n|> sort size order: desc"
 
 [[case]]
 id = "correction/values/v01-signal-term"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "The signal term is terminate; the changing stage and its input are unchanged."
+summary = "The signal name term is a value of the enumeration of stop and is not corrected."
 method = "correct"
 program = 'processes name: "sleep" |> stop signal: term'
-
-[case.expect]
-ran = 'processes name: "sleep" |> stop signal: terminate'
+absent = ['/ran', '/report']
 
 [[case]]
 id = "correction/values/v01-typo-name"
@@ -113,7 +111,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filter mtime > ago(1h)'
 
 [case.expect]
-ran = 'find "/home/user/app" |> filter modified > ago(1h)'
+ran = "find \"/home/user/app\"\n|> filter modified > ago(1h)"
 corrections = [{ rule = "V02" }]
 
 [[case]]
@@ -126,7 +124,7 @@ method = "correct"
 program = 'find "/home/user/app" |> sort LastWriteTime'
 
 [case.expect]
-ran = 'find "/home/user/app" |> sort modified'
+ran = "find \"/home/user/app\"\n|> sort modified"
 
 [[case]]
 id = "correction/values/v02-filename"
@@ -138,7 +136,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filter filename == "main.go"'
 
 [case.expect]
-ran = 'find "/home/user/app" |> filter name == "main.go"'
+ran = "find \"/home/user/app\"\n|> filter name == \"main.go\""
 
 [[case]]
 id = "correction/values/v02-length"
@@ -150,7 +148,7 @@ method = "correct"
 program = 'find "/home/user/app" |> sort length order: desc'
 
 [case.expect]
-ran = 'find "/home/user/app" |> sort size order: desc'
+ran = "find \"/home/user/app\"\n|> sort size order: desc"
 
 [[case]]
 id = "correction/values/v02-ext"
@@ -162,7 +160,7 @@ method = "correct"
 program = 'find "/home/user/app" |> group ext'
 
 [case.expect]
-ran = 'find "/home/user/app" |> group extension'
+ran = "find \"/home/user/app\"\n|> group extension"
 
 [[case]]
 id = "correction/values/v02-line-number"
@@ -174,7 +172,7 @@ method = "correct"
 program = 'lines "/home/user/app/a.txt" |> filter line_number > 10'
 
 [case.expect]
-ran = 'lines "/home/user/app/a.txt" |> filter no > 10'
+ran = "lines \"/home/user/app/a.txt\"\n|> filter no > 10"
 
 [[case]]
 id = "correction/values/v02-kind"
@@ -186,7 +184,7 @@ method = "correct"
 program = 'list "/home/user/app" |> filter kind == "directory"'
 
 [case.expect]
-ran = 'list "/home/user/app" |> filter type == "directory"'
+ran = "list \"/home/user/app\"\n|> filter type == \"directory\""
 
 [[case]]
 id = "correction/values/v02-field-typo"
@@ -198,7 +196,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filter sise > 1kb'
 
 [case.expect]
-ran = 'find "/home/user/app" |> filter size > 1kb'
+ran = "find \"/home/user/app\"\n|> filter size > 1kb"
 corrections = [{ rule = "V02", class = "F", from = "sise", to = "size" }]
 
 [[case]]
@@ -211,7 +209,7 @@ method = "correct"
 program = 'find "/home/user/app" type: dir |> filter mtime > ago(1h) |> sort length order: ascending'
 
 [case.expect]
-ran = 'find "/home/user/app" type: directory |> filter modified > ago(1h) |> sort size order: asc'
+ran = "find \"/home/user/app\" type: directory\n|> filter modified > ago(1h)\n|> sort size order: asc"
 
 [[case]]
 id = "correction/values/v03-lowercase"
@@ -223,7 +221,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filter lowercase(name) == "readme.md"'
 
 [case.expect]
-ran = 'find "/home/user/app" |> filter lower(name) == "readme.md"'
+ran = "find \"/home/user/app\"\n|> filter lower(name) == \"readme.md\""
 corrections = [{ rule = "V03" }]
 
 [[case]]
@@ -236,7 +234,7 @@ method = "correct"
 program = 'find "/home/user/app" |> filter length(name) > 20'
 
 [case.expect]
-ran = 'find "/home/user/app" |> filter len(name) > 20'
+ran = "find \"/home/user/app\"\n|> filter len(name) > 20"
 
 [[case]]
 id = "correction/values/v04-let-name"
@@ -253,7 +251,7 @@ let changed = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago
 ran = """
 let changed = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(1h)
 @changed |> count"""
-corrections = [{ rule = "V04", class = "F", from = "chnaged", to = "changed" }]
+corrections = [{ rule = "V04", class = "F", from = "@chnaged", to = "@changed" }]
 
 [[case]]
 id = "correction/values/v04-unknown-name"

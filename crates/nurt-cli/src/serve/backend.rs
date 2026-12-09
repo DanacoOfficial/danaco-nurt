@@ -32,6 +32,10 @@ use super::call::{
 };
 use super::protocol::{self, EVENT_METHOD, RpcError};
 
+/// Feature of an engine whose changes are recorded in the journal and can be
+/// undone.
+const JOURNAL_FEATURE: &str = "journal";
+
 /// Interval at which a running request checks whether it was cancelled.
 const CANCEL_POLL: Duration = Duration::from_millis(10);
 
@@ -260,10 +264,14 @@ impl EngineBackend {
 impl Backend for EngineBackend {
     fn summary(&self) -> Summary {
         let info = self.engine.info();
+        let mut features = info.features;
+        if self.engine.config().journal.enabled {
+            features.push(JOURNAL_FEATURE.to_owned());
+        }
         Summary {
             version: info.version,
             abi: None,
-            features: info.features,
+            features,
             groups: info.services,
         }
     }

@@ -93,10 +93,17 @@ fn a_text_for_an_enumeration_offers_the_bare_word() {
 
 #[test]
 fn an_integer_for_a_duration_offers_the_seconds() {
-    let error = corrected("sleep 5").unwrap_err();
+    let error = corrected("run [\"make\"] timeout: 90").unwrap_err();
     assert_eq!(error.code(), ErrorCode::Type);
-    assert_eq!(error.fix, ["sleep 5s"], "{error:?}");
+    // The fix is a canonical program, so 90 seconds are printed as `1m30s`.
+    assert_eq!(error.fix, ["run [\"make\"] timeout: 1m30s"], "{error:?}");
     assert!(corrected("sleep 5s").is_ok());
+}
+
+#[test]
+fn sleep_with_a_number_of_seconds_is_the_shell_habit() {
+    let outcome = corrected("sleep 5").unwrap();
+    assert_eq!(outcome.canonical, "sleep 5s");
 }
 
 #[test]

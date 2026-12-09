@@ -196,7 +196,11 @@ impl CaseRun<'_, '_> {
     /// Rewrites the directories and the address of the workspace in an
     /// actual value to their placeholders.
     fn normalize_actual(&self, value: &mut Value) {
-        normalize::rewrite_base(value, &self.workspace.work.to_string_lossy());
+        let work = self.workspace.work.to_string_lossy();
+        normalize::rewrite_base(value, &work);
+        // A path of `work` inside a longer text, such as a program in `ran`.
+        let slashed = work.trim_end_matches(['/', '\\']).replace('\\', "/");
+        normalize::rewrite_occurrences(value, &slashed, normalize::BASE_PLACEHOLDER);
         if let Some(second) = self.workspace.second_volume {
             normalize::rewrite_path(value, &second.to_string_lossy(), SECOND_VOLUME_PLACEHOLDER);
         }

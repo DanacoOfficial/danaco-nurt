@@ -95,6 +95,54 @@ impl Binder<'_> {
                 }
                 _ => error,
             },
+            Expr::Bin {
+                op: BinOp::Sub,
+                l,
+                r,
+                span,
+            } if matches!(r.as_ref(), Expr::Ident { .. }) && !takes_number(ty) => {
+                let Expr::Ident { v: flag, .. } = r.as_ref() else {
+                    return error;
+                };
+                let flagged = BindError::new(
+                    ErrorCode::Uncorrectable,
+                    format!(
+                        "`-{flag}` is a flag of another shell; `{}` has no parameter written as a flag",
+                        place.command
+                    ),
+                )
+                .at(*span)
+                .found(format!("-{flag}"))
+                .help(place.command.to_owned());
+                match self.program_keeping_left(*span, l) {
+                    Some(program) => flagged.fix(program),
+                    None => flagged,
+                }
+            }
+            // `remove "/a" -rf`: a short flag read as a negated word.
+            Expr::Un {
+                op: UnOp::Neg,
+                x,
+                span,
+            } if matches!(x.as_ref(), Expr::Ident { .. }) && !takes_number(ty) => {
+                let Expr::Ident { v: flag, .. } = x.as_ref() else {
+                    return error;
+                };
+                let flagged = BindError::new(
+                    ErrorCode::Uncorrectable,
+                    format!(
+                        "`-{flag}` is a flag of another shell; `{}` has no parameter written as a flag",
+                        place.command
+                    ),
+                )
+                .at(*span)
+                .found(format!("-{flag}"))
+                .help(place.command.to_owned());
+                match self.program_without_argument(*span) {
+                    Some(program) => flagged.fix(program),
+                    None => flagged,
+                }
+            }
             Expr::Int { v, span } => match self.unit_literal(*v, ty) {
                 Some(replacement) => match self.program_replacing(*span, &replacement) {
                     Some(program) => error.fix(program),
@@ -618,6 +666,18 @@ impl Binder<'_> {
                         Expr::Sub { p, span } if function == "format" && !self.allow_sub => {
                             self.output_pipeline(p, *span)?
                         }
+                        // A duration in words: `ago(2 days)` is `ago(2d)` (`T03`).
+                        Expr::Text { .. } | Expr::Ident { .. } if function == "ago" => {
+                            let place = Place {
+                                command: "ago",
+                                param: "duration",
+                                per_record: true,
+                            };
+                            match self.typed_literal(arg, ScalarType::Duration, place) {
+                                Some(corrected) => corrected?,
+                                None => self.expression(arg)?,
+                            }
+                        }
                         other => self.expression(other)?,
                     });
                 }
@@ -632,7 +692,11 @@ impl Binder<'_> {
                 x: Box::new(self.expression(x)?),
             }),
             Expr::Bin { op, l, r, span } => {
-                let (bound_l, bound_r) = (self.expression(l)?, self.right_operand(*op, r)?);
+                let bound_l = self.expression(l)?;
+                let bound_r = match self.measure_literal(*op, &bound_l, r) {
+                    Some(corrected) => corrected?,
+                    None => self.right_operand(*op, r)?,
+                };
                 self.check_operation(*op, (l, &bound_l), (r, &bound_r), *span)?;
                 Ok(BoundExpr::Bin {
                     op: *op,
@@ -734,6 +798,50 @@ impl Binder<'_> {
         }
     }
 
+    /// Reads the literal compared with a field of type size or duration as a
+    /// value of that type with the rules `T01` to `T08`: `size > 10 MB` is
+    /// `size > 10mb`. `None` when the left operand is no such field or the
+    /// right operand is no text or bare word.
+    fn measure_literal(
+        &mut self,
+        op: BinOp,
+        left: &BoundExpr,
+        right: &Expr,
+    ) -> Option<Result<BoundExpr, BindError>> {
+        if !matches!(right, Expr::Text { .. } | Expr::Ident { .. }) {
+            return None;
+        }
+        let scalar = match op {
+            BinOp::Match | BinOp::NotMatch => {
+                // A text with the escapes of a regular expression is read by
+                // `L24` as the one reading; `T07` reads the other texts.
+                let Expr::Text { span, .. } = right else {
+                    return None;
+                };
+                let regex = ParamType::Scalar(ScalarType::Regex);
+                if !matches!(self.escape_reading(*span, &regex), Ok(None)) {
+                    return None;
+                }
+                ScalarType::Regex
+            }
+            BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
+                match self.operand(left)? {
+                    Operand::Field(ValueType::Size) => ScalarType::Size,
+                    Operand::Field(ValueType::Duration) => ScalarType::Duration,
+                    Operand::Field(ValueType::Instant) => ScalarType::Instant,
+                    _ => return None,
+                }
+            }
+            _ => return None,
+        };
+        let place = Place {
+            command: "",
+            param: "",
+            per_record: true,
+        };
+        self.typed_literal(right, scalar, place)
+    }
+
     /// Binds the right operand of an operator; the text with escapes that
     /// follows `~` or `!~` is a regular expression (`L24`).
     fn right_operand(&mut self, op: BinOp, expr: &Expr) -> Result<BoundExpr, BindError> {
@@ -771,6 +879,26 @@ impl Binder<'_> {
 }
 
 /// Whether a type has the alternative `text`.
+/// Whether a place takes a number, where `a - b` is a subtraction and not a
+/// value followed by a flag.
+fn takes_number(ty: &ParamType) -> bool {
+    ty.alternatives().iter().any(|alternative| {
+        matches!(
+            alternative,
+            ParamType::Scalar(
+                ScalarType::Int
+                    | ScalarType::Number
+                    | ScalarType::Size
+                    | ScalarType::Duration
+                    | ScalarType::Instant
+                    | ScalarType::Range
+                    | ScalarType::Expression
+                    | ScalarType::Any
+            )
+        )
+    })
+}
+
 fn takes_text(ty: &ParamType) -> bool {
     ty.alternatives()
         .iter()

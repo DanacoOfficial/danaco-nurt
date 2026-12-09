@@ -27,6 +27,7 @@ Usage:
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -286,6 +287,113 @@ def toml_string(value: str) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
+MAX_LINE_WIDTH = 100
+"""Width of a line of the canonical printer (crates/nurt-syntax, print)."""
+
+
+def top_level_stages(program: str) -> list[str]:
+    """Splits a one-line program at the `|>` outside texts and brackets."""
+    stages: list[str] = []
+    depth = 0
+    quote = ""
+    start = 0
+    i = 0
+    while i < len(program):
+        ch = program[i]
+        if quote:
+            if ch == "\\" and quote == '"':
+                i += 2
+                continue
+            if ch == quote:
+                quote = ""
+        elif ch in "\"'":
+            quote = ch
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif depth == 0 and program.startswith(" |> ", i):
+            stages.append(program[start:i])
+            i += 4
+            start = i
+            continue
+        i += 1
+    stages.append(program[start:])
+    return stages
+
+
+DURATION_UNITS = (("d", 86_400_000), ("h", 3_600_000), ("m", 60_000), ("s", 1_000), ("ms", 1))
+"""Units of a duration that the canonical printer writes, largest first."""
+
+DURATION = re.compile(r"(?<![\w.\"])((?:\d+(?:ms|[smhdw]))+)(?![\w\"])")
+BARE_KEY = re.compile(r"^[a-z_][a-z0-9_]*$")
+
+
+def canonical_duration(text: str) -> str:
+    """Returns a duration literal in the units of the canonical printer: `300s` is `5m`."""
+    lengths = dict(DURATION_UNITS) | {"w": 604_800_000}
+    total = sum(int(count) * lengths[unit] for count, unit in re.findall(r"(\d+)(ms|[smhdw])", text))
+    if total == 0:
+        return "0s"
+    parts: list[str] = []
+    for unit, length in DURATION_UNITS:
+        count, total = divmod(total, length)
+        if count:
+            parts.append(f"{count}{unit}")
+    return "".join(parts)
+
+
+def canonical_literals(program: str) -> str:
+    """Writes the literals of a program as the canonical printer does.
+
+    Outside texts, a duration is written in the largest units, and a quoted
+    map key that is a valid name loses its quotes: `{"title": "x"}` is
+    `{title: "x"}`.
+    """
+    out: list[str] = []
+    i = 0
+    while i < len(program):
+        if program[i] == '"':
+            j = i + 1
+            while j < len(program) and program[j] != '"':
+                j += 2 if program[j] == "\\" else 1
+            literal = program[i:j + 1]
+            key = literal[1:-1]
+            if program[j + 1:j + 2] == ":" and BARE_KEY.match(key) and out and "".join(out).rstrip().endswith(("{", ",")):
+                out.append(key)
+            else:
+                out.append(literal)
+            i = j + 1
+            continue
+        match = DURATION.match(program, i)
+        if match and (i == 0 or not (program[i - 1].isalnum() or program[i - 1] in "._")):
+            out.append(canonical_duration(match.group(1)))
+            i = match.end()
+            continue
+        out.append(program[i])
+        i += 1
+    return "".join(out)
+
+
+def canonical(program: str) -> str:
+    """Returns a one-line program in the layout of the canonical printer.
+
+    A pipeline whose first stage has arguments is printed with every further
+    stage on its own line; another pipeline stays on one line while it fits
+    the line width.
+    """
+    if "\n" in program:
+        return program
+    program = canonical_literals(program)
+    stages = top_level_stages(program)
+    if len(stages) == 1:
+        return program
+    head_has_arguments = " " in stages[0].strip()
+    if not head_has_arguments and len(program) <= MAX_LINE_WIDTH:
+        return program
+    return "\n|> ".join(stage.strip() for stage in stages)
+
+
 def edits(name: str) -> list[str]:
     """Returns single typing errors of a name that keep its first character.
 
@@ -387,11 +495,11 @@ class Writer:
             out.append("[case.expect.report.error]")
             out.append(f"code = {toml_string(error)}")
             if candidate is not None:
-                out.append(f"candidates = [{{ program = {toml_string(candidate)} }}]")
+                out.append(f"candidates = [{{ program = {toml_string(canonical(candidate))} }}]")
         elif changed or corrections:
             out.append("[case.expect]")
             if changed:
-                out.append(f"ran = {toml_string(expect_program)}")
+                out.append(f"ran = {toml_string(canonical(expect_program))}")
             if corrections is not None:
                 items = []
                 for c in corrections:
@@ -549,15 +657,29 @@ def conventions(catalog: dict[str, suite.Command]) -> Writer:
 
 
 def parameter_candidates(cmd: suite.Command) -> list[suite.Param]:
-    """Returns the named parameters with a default that the seed of a command can take."""
+    """Returns the named parameters with a default that the seed of a command can take.
+
+    A parameter of an exclusive group is left out when the seed already gives
+    another member of the group, named or as a positional argument: `undo 3`
+    gives `id`, so `session` would be a conflict and not a correction.
+    """
     if cmd.name in SKIPPED_PARAMS:
         return []
     written = SEEDS[cmd.name].split("{cmd}", 1)[1]
+    first = written.split()[0] if written.split() else ""
+    has_positional = bool(first) and not first.endswith(":") and not first.startswith("|>")
+    given_groups = {
+        p.exclusive_group
+        for p in cmd.params.values()
+        if p.exclusive_group and (f"{p.name}:" in written or (p.position is not None and has_positional))
+    }
     out = []
     for p in cmd.params.values():
         if p.position is not None or p.default is None:
             continue
         if f"{p.name}:" in written:
+            continue
+        if p.exclusive_group and p.exclusive_group in given_groups:
             continue
         if p.default in ("all",) or p.default.startswith("[") and p.default != "[]":
             continue
@@ -698,13 +820,12 @@ def adversarial(catalog: dict[str, suite.Command]) -> Writer:
         if len(name) >= 8 and cmd.changing:
             for found in two_edits(name):
                 r = suite.resolve_command(found, catalog)
-                if r.outcome == "ambiguous" and r.name == name:
+                if r.outcome == "none" and r.distance == 2 and r.tied == (name,) and found[:1] == name[:1]:
                     w.add(
                         f"changing-distance-two/{slug(name)}-{slug(found)}",
-                        f"The name {found} is two edits from the changing command {name}; the correction is offered, not applied.",
+                        f"The name {found} is two edits from the changing command {name}, which is corrected only at distance 1.",
                         seed(name, found),
-                        error="E_AMBIGUOUS",
-                        candidate=seed(name),
+                        error="E_UNKNOWN_COMMAND",
                         requires=req,
                     )
                     break

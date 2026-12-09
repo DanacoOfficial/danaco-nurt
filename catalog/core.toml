@@ -1543,8 +1543,7 @@ name = "source"
 input = ["none"]
 positional = ["pattern", "with"]
 required = ["path", "replacement"]
-expand = "path"
-summary = "Rename the given entry."
+summary = "Rename the given entry, or the files of a directory selected by glob, file_type, hidden and gitignore."
 
 [[command.form]]
 name = "stage"

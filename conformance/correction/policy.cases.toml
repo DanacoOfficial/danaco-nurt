@@ -38,7 +38,7 @@ method = "correct"
 program = 'Find /home/user/app/build Glob: "*.tmp" | remove'
 
 [case.expect]
-ran = 'find "/home/user/app/build" glob: "*.tmp" |> remove'
+ran = "find \"/home/user/app/build\" glob: \"*.tmp\"\n|> remove"
 
 [[case]]
 id = "correction/policy/effect-budget-exceeded"
@@ -64,7 +64,7 @@ program = '''Find /home/user/app Glob: '*.go' Type: File | Filter Size > 10 MB |
 
 [case.expect.report.error]
 code = "E_AMBIGUOUS"
-candidates = [{ program = 'find "/home/user/app" glob: "*.go" type: file |> filter size > 10mb |> sort size order: desc |> first 5' }]
+candidates = [{ program = "find \"/home/user/app\" glob: \"*.go\" type: file\n|> filter size > 10mb\n|> sort size order: desc\n|> first 5" }]
 
 [[case]]
 id = "correction/policy/configured-budget"
@@ -112,12 +112,12 @@ kind = "correction"
 class = "mandatory"
 language = "1.0"
 config = "config/correction-disabled.toml"
-summary = "With correction disabled a single bar is a syntax error."
+summary = "With correction disabled a single bar is not a token of the language and is not corrected."
 method = "correct"
 program = 'find "/home/user/app" | count'
 
 [case.expect.report.error]
-code = "E_SYNTAX"
+code = "E_LEXICAL"
 
 [[case]]
 id = "correction/policy/disabled-correct-program"
@@ -168,8 +168,8 @@ method = "correct"
 program = 'find "/home/user/app" |> filter size > 10M'
 
 [case.expect]
-ran = 'find "/home/user/app" |> filter size > 10mib'
-corrections = [{ rule = "T02", class = "P", alternatives = ['find "/home/user/app" |> filter size > 10mb'] }]
+ran = "find \"/home/user/app\"\n|> filter size > 10mib"
+corrections = [{ rule = "T02", class = "P", alternatives = ["find \"/home/user/app\"\n|> filter size > 10mb"] }]
 
 [[case]]
 id = "correction/policy/structural-in-change"

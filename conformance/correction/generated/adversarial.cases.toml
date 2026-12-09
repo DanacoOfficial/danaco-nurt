@@ -68,13 +68,12 @@ id = 'correction/generated/adversarial/changing-distance-two/accounts-create-aco
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name acocnuts.create is two edits from the changing command accounts.create; the correction is offered, not applied.'
+summary = 'The name acocnuts.create is two edits from the changing command accounts.create, which is corrected only at distance 1.'
 method = "correct"
 program = 'acocnuts.create "deploy" shell: "/bin/sh"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'accounts.create "deploy" shell: "/bin/sh"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-acocunts-create'
@@ -126,13 +125,12 @@ id = 'correction/generated/adversarial/changing-distance-two/accounts-modify-aco
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name acocnuts.modify is two edits from the changing command accounts.modify; the correction is offered, not applied.'
+summary = 'The name acocnuts.modify is two edits from the changing command accounts.modify, which is corrected only at distance 1.'
 method = "correct"
 program = 'acocnuts.modify "deploy" shell: "/bin/sh"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'accounts.modify "deploy" shell: "/bin/sh"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-acocunts-modify'
@@ -184,13 +182,12 @@ id = 'correction/generated/adversarial/changing-distance-two/accounts-password-a
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name acocnuts.password is two edits from the changing command accounts.password; the correction is offered, not applied.'
+summary = 'The name acocnuts.password is two edits from the changing command accounts.password, which is corrected only at distance 1.'
 method = "correct"
 program = 'acocnuts.password "deploy" "s3cret"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'accounts.password "deploy" "s3cret"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-acocunts-password'
@@ -242,13 +239,12 @@ id = 'correction/generated/adversarial/changing-distance-two/accounts-remove-aco
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name acocnuts.remove is two edits from the changing command accounts.remove; the correction is offered, not applied.'
+summary = 'The name acocnuts.remove is two edits from the changing command accounts.remove, which is corrected only at distance 1.'
 method = "correct"
 program = 'acocnuts.remove "deploy" keep_home: true'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'accounts.remove "deploy" keep_home: true' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-acocunts-remove'
@@ -300,13 +296,12 @@ id = 'correction/generated/adversarial/changing-distance-two/analyze-check-aanyl
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name aanylze.check is two edits from the changing command analyze.check; the correction is offered, not applied.'
+summary = 'The name aanylze.check is two edits from the changing command analyze.check, which is corrected only at distance 1.'
 method = "correct"
 program = 'aanylze.check "/home/user/app"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'analyze.check "/home/user/app"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-aanlyze-check'
@@ -358,13 +353,12 @@ id = 'correction/generated/adversarial/changing-distance-two/analyze-format-aany
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name aanylze.format is two edits from the changing command analyze.format; the correction is offered, not applied.'
+summary = 'The name aanylze.format is two edits from the changing command analyze.format, which is corrected only at distance 1.'
 method = "correct"
 program = 'aanylze.format "/home/user/app/src"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'analyze.format "/home/user/app/src"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-aanlyze-format'
@@ -506,13 +500,12 @@ id = 'correction/generated/adversarial/changing-distance-two/archive-create-acri
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name acrihve.create is two edits from the changing command archive.create; the correction is offered, not applied.'
+summary = 'The name acrihve.create is two edits from the changing command archive.create, which is corrected only at distance 1.'
 method = "correct"
 program = 'find "/home/user/app" |> acrihve.create "/home/user/a.zip"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'find "/home/user/app" |> archive.create "/home/user/a.zip"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-acrhive-create'
@@ -564,13 +557,12 @@ id = 'correction/generated/adversarial/changing-distance-two/archive-extract-acr
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name acrihve.extract is two edits from the changing command archive.extract; the correction is offered, not applied.'
+summary = 'The name acrihve.extract is two edits from the changing command archive.extract, which is corrected only at distance 1.'
 method = "correct"
 program = 'acrihve.extract "/home/user/app/a.zip" into: "/home/user/out"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-acrhive-extract'
@@ -748,13 +740,12 @@ id = 'correction/generated/adversarial/changing-distance-two/attributes-atrtbiut
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name atrtbiutes is two edits from the changing command attributes; the correction is offered, not applied.'
+summary = 'The name atrtbiutes is two edits from the changing command attributes, which is corrected only at distance 1.'
 method = "correct"
 program = 'atrtbiutes "/home/user/app/run.sh" mode: "0755"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'attributes "/home/user/app/run.sh" mode: "0755"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-atrtibutes'
@@ -806,13 +797,12 @@ id = 'correction/generated/adversarial/changing-distance-two/clock-ntp-colkc-ntp
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name colkc.ntp is two edits from the changing command clock.ntp; the correction is offered, not applied.'
+summary = 'The name colkc.ntp is two edits from the changing command clock.ntp, which is corrected only at distance 1.'
 method = "correct"
 program = 'colkc.ntp on'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'clock.ntp on' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-colck-ntp'
@@ -864,13 +854,12 @@ id = 'correction/generated/adversarial/changing-distance-two/clock-set-colkc-set
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name colkc.set is two edits from the changing command clock.set; the correction is offered, not applied.'
+summary = 'The name colkc.set is two edits from the changing command clock.set, which is corrected only at distance 1.'
 method = "correct"
 program = 'colkc.set "2030-01-01T00:00:00Z"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'clock.set "2030-01-01T00:00:00Z"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-colck-set'
@@ -922,13 +911,12 @@ id = 'correction/generated/adversarial/changing-distance-two/clock-timezone-set-
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name colkc.timezone_set is two edits from the changing command clock.timezone_set; the correction is offered, not applied.'
+summary = 'The name colkc.timezone_set is two edits from the changing command clock.timezone_set, which is corrected only at distance 1.'
 method = "correct"
 program = 'colkc.timezone_set "Europe/Warsaw"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'clock.timezone_set "Europe/Warsaw"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-colck-timezone-set'
@@ -1160,13 +1148,12 @@ id = 'correction/generated/adversarial/changing-distance-two/code-edit-cdoe-deit
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name cdoe.deit is two edits from the changing command code.edit; the correction is offered, not applied.'
+summary = 'The name cdoe.deit is two edits from the changing command code.edit, which is corrected only at distance 1.'
 method = "correct"
 program = 'cdoe.deit "/home/user/app/src/main.rs" "main" action: remove'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'code.edit "/home/user/app/src/main.rs" "main" action: remove' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-cdoe-edit'
@@ -1533,13 +1520,12 @@ id = 'correction/generated/adversarial/changing-distance-two/code-rename-cdoe-er
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name cdoe.ername is two edits from the changing command code.rename; the correction is offered, not applied.'
+summary = 'The name cdoe.ername is two edits from the changing command code.rename, which is corrected only at distance 1.'
 method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> cdoe.ername "newName"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-cdoe-rename'
@@ -1681,13 +1667,12 @@ id = 'correction/generated/adversarial/changing-distance-two/compress-cmorpess'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name cmorpess is two edits from the changing command compress; the correction is offered, not applied.'
+summary = 'The name cmorpess is two edits from the changing command compress, which is corrected only at distance 1.'
 method = "correct"
 program = 'cmorpess "/home/user/app/a.log"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'compress "/home/user/app/a.log"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-cmopress'
@@ -1943,13 +1928,12 @@ id = 'correction/generated/adversarial/changing-distance-two/decompress-dcemopre
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name dcemopress is two edits from the changing command decompress; the correction is offered, not applied.'
+summary = 'The name dcemopress is two edits from the changing command decompress, which is corrected only at distance 1.'
 method = "correct"
 program = 'dcemopress "/home/user/app/a.log.gz"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'decompress "/home/user/app/a.log.gz"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-dceompress'
@@ -2003,13 +1987,12 @@ kind = "correction"
 class = "mandatory"
 language = "1.0"
 requires = ['os:windows']
-summary = 'The name dfeneder.exclusion is two edits from the changing command defender.exclusion; the correction is offered, not applied.'
+summary = 'The name dfeneder.exclusion is two edits from the changing command defender.exclusion, which is corrected only at distance 1.'
 method = "correct"
 program = 'dfeneder.exclusion "C:/src/app/target"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'defender.exclusion "C:/src/app/target"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-dfeender-exclusion'
@@ -2063,13 +2046,12 @@ kind = "correction"
 class = "mandatory"
 language = "1.0"
 requires = ['os:windows']
-summary = 'The name dfeneder.scan is two edits from the changing command defender.scan; the correction is offered, not applied.'
+summary = 'The name dfeneder.scan is two edits from the changing command defender.scan, which is corrected only at distance 1.'
 method = "correct"
 program = 'dfeneder.scan custom path: "C:/Users/user/Downloads"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'defender.scan custom path: "C:/Users/user/Downloads"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-dfeender-scan'
@@ -2169,13 +2151,12 @@ kind = "correction"
 class = "mandatory"
 language = "1.0"
 requires = ['os:windows']
-summary = 'The name dfeneder.update is two edits from the changing command defender.update; the correction is offered, not applied.'
+summary = 'The name dfeneder.update is two edits from the changing command defender.update, which is corrected only at distance 1.'
 method = "correct"
 program = 'dfeneder.update source: microsoft_update'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'defender.update source: microsoft_update' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-dfeender-update'
@@ -2317,13 +2298,12 @@ id = 'correction/generated/adversarial/changing-distance-two/directory-account-d
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name dricetory.account is two edits from the changing command directory.account; the correction is offered, not applied.'
+summary = 'The name dricetory.account is two edits from the changing command directory.account, which is corrected only at distance 1.'
 method = "correct"
 program = 'dricetory.account "alice" action: disable'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'directory.account "alice" action: disable' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-driectory-account'
@@ -2375,13 +2355,12 @@ id = 'correction/generated/adversarial/changing-distance-two/directory-create-dr
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name dricetory.create is two edits from the changing command directory.create; the correction is offered, not applied.'
+summary = 'The name dricetory.create is two edits from the changing command directory.create, which is corrected only at distance 1.'
 method = "correct"
 program = 'dricetory.create kind: group name: "all-staff"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'directory.create kind: group name: "all-staff"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-driectory-create'
@@ -2478,13 +2457,12 @@ id = 'correction/generated/adversarial/changing-distance-two/directory-member-dr
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name dricetory.member is two edits from the changing command directory.member; the correction is offered, not applied.'
+summary = 'The name dricetory.member is two edits from the changing command directory.member, which is corrected only at distance 1.'
 method = "correct"
 program = 'dricetory.member "ops" members: ["alice", "bob"]'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'directory.member "ops" members: ["alice", "bob"]' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-driectory-member'
@@ -2536,13 +2514,12 @@ id = 'correction/generated/adversarial/changing-distance-two/directory-modify-dr
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name dricetory.modify is two edits from the changing command directory.modify; the correction is offered, not applied.'
+summary = 'The name dricetory.modify is two edits from the changing command directory.modify, which is corrected only at distance 1.'
 method = "correct"
 program = 'dricetory.modify "alice" kind: user set: {"title": "Lead Engineer"}'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"}' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-driectory-modify'
@@ -2594,13 +2571,12 @@ id = 'correction/generated/adversarial/changing-distance-two/directory-password-
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name dricetory.password is two edits from the changing command directory.password; the correction is offered, not applied.'
+summary = 'The name dricetory.password is two edits from the changing command directory.password, which is corrected only at distance 1.'
 method = "correct"
 program = 'dricetory.password "alice" "Temp-Passw0rd-1" must_change: true'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'directory.password "alice" "Temp-Passw0rd-1" must_change: true' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-driectory-password'
@@ -2652,13 +2628,12 @@ id = 'correction/generated/adversarial/changing-distance-two/directory-remove-dr
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name dricetory.remove is two edits from the changing command directory.remove; the correction is offered, not applied.'
+summary = 'The name dricetory.remove is two edits from the changing command directory.remove, which is corrected only at distance 1.'
 method = "correct"
 program = 'dricetory.remove "alice" kind: user'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'directory.remove "alice" kind: user' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-driectory-remove'
@@ -2824,13 +2799,12 @@ id = 'correction/generated/adversarial/changing-distance-two/disks-format-dsisk-
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name dsisk.format is two edits from the changing command disks.format; the correction is offered, not applied.'
+summary = 'The name dsisk.format is two edits from the changing command disks.format, which is corrected only at distance 1.'
 method = "correct"
 program = 'dsisk.format "/dev/sdb1" fs: ext4 label: "data"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'disks.format "/dev/sdb1" fs: ext4 label: "data"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-dsiks-format'
@@ -2882,13 +2856,12 @@ id = 'correction/generated/adversarial/changing-distance-two/disks-partition-dsi
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name dsisk.partition is two edits from the changing command disks.partition; the correction is offered, not applied.'
+summary = 'The name dsisk.partition is two edits from the changing command disks.partition, which is corrected only at distance 1.'
 method = "correct"
 program = 'dsisk.partition "/dev/sdb" action: create size: 10gb'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'disks.partition "/dev/sdb" action: create size: 10gb' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-dsiks-partition'
@@ -3189,13 +3162,12 @@ id = 'correction/generated/adversarial/changing-distance-two/environment-set-evn
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name evnrionment.set is two edits from the changing command environment.set; the correction is offered, not applied.'
+summary = 'The name evnrionment.set is two edits from the changing command environment.set, which is corrected only at distance 1.'
 method = "correct"
 program = 'evnrionment.set "EDITOR" "vim"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'environment.set "EDITOR" "vim"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-evnironment-set'
@@ -3271,13 +3243,12 @@ id = 'correction/generated/adversarial/changing-distance-two/environment-unset-e
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name evnrionment.unset is two edits from the changing command environment.unset; the correction is offered, not applied.'
+summary = 'The name evnrionment.unset is two edits from the changing command environment.unset, which is corrected only at distance 1.'
 method = "correct"
 program = 'evnrionment.unset "EDITOR"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'environment.unset "EDITOR"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-evnironment-unset'
@@ -3623,13 +3594,12 @@ id = 'correction/generated/adversarial/changing-distance-two/firewall-allow-friw
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name friweall.allow is two edits from the changing command firewall.allow; the correction is offered, not applied.'
+summary = 'The name friweall.allow is two edits from the changing command firewall.allow, which is corrected only at distance 1.'
 method = "correct"
 program = 'friweall.allow 8080 protocol: tcp'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'firewall.allow 8080 protocol: tcp' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-friewall-allow'
@@ -3681,13 +3651,12 @@ id = 'correction/generated/adversarial/changing-distance-two/firewall-deny-friwe
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name friweall.deny is two edits from the changing command firewall.deny; the correction is offered, not applied.'
+summary = 'The name friweall.deny is two edits from the changing command firewall.deny, which is corrected only at distance 1.'
 method = "correct"
 program = 'friweall.deny 8080 protocol: tcp'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'firewall.deny 8080 protocol: tcp' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-friewall-deny'
@@ -3739,13 +3708,12 @@ id = 'correction/generated/adversarial/changing-distance-two/firewall-remove-fri
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name friweall.remove is two edits from the changing command firewall.remove; the correction is offered, not applied.'
+summary = 'The name friweall.remove is two edits from the changing command firewall.remove, which is corrected only at distance 1.'
 method = "correct"
 program = 'friweall.remove 8080 protocol: tcp'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'firewall.remove 8080 protocol: tcp' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-friewall-remove'
@@ -3944,13 +3912,12 @@ id = 'correction/generated/adversarial/changing-distance-two/git-branch-gti-rban
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gti.rbanch is two edits from the changing command git.branch; the correction is offered, not applied.'
+summary = 'The name gti.rbanch is two edits from the changing command git.branch, which is corrected only at distance 1.'
 method = "correct"
 program = 'gti.rbanch "/home/user/app"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'git.branch "/home/user/app"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gti-branch'
@@ -4002,13 +3969,12 @@ id = 'correction/generated/adversarial/changing-distance-two/git-checkpoint-gti-
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gti.hceckpoint is two edits from the changing command git.checkpoint; the correction is offered, not applied.'
+summary = 'The name gti.hceckpoint is two edits from the changing command git.checkpoint, which is corrected only at distance 1.'
 method = "correct"
 program = 'gti.hceckpoint "/home/user/app" action: list'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'git.checkpoint "/home/user/app" action: list' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gti-checkpoint'
@@ -4060,13 +4026,12 @@ id = 'correction/generated/adversarial/changing-distance-two/git-clone-gti-lcone
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gti.lcone is two edits from the changing command git.clone; the correction is offered, not applied.'
+summary = 'The name gti.lcone is two edits from the changing command git.clone, which is corrected only at distance 1.'
 method = "correct"
 program = 'gti.lcone "https://example.com/repo.git" "/home/user/repo"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'git.clone "https://example.com/repo.git" "/home/user/repo"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gti-clone'
@@ -4118,13 +4083,12 @@ id = 'correction/generated/adversarial/changing-distance-two/git-commit-gti-ocmm
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gti.ocmmit is two edits from the changing command git.commit; the correction is offered, not applied.'
+summary = 'The name gti.ocmmit is two edits from the changing command git.commit, which is corrected only at distance 1.'
 method = "correct"
 program = 'gti.ocmmit "/home/user/app" message: "fix: parser"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'git.commit "/home/user/app" message: "fix: parser"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gti-commit'
@@ -4221,13 +4185,12 @@ id = 'correction/generated/adversarial/changing-distance-two/git-fetch-gti-eftch
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gti.eftch is two edits from the changing command git.fetch; the correction is offered, not applied.'
+summary = 'The name gti.eftch is two edits from the changing command git.fetch, which is corrected only at distance 1.'
 method = "correct"
 program = 'gti.eftch "/home/user/app"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'git.fetch "/home/user/app"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gti-fetch'
@@ -4279,13 +4242,12 @@ id = 'correction/generated/adversarial/changing-distance-two/git-init-gti-niit'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gti.niit is two edits from the changing command git.init; the correction is offered, not applied.'
+summary = 'The name gti.niit is two edits from the changing command git.init, which is corrected only at distance 1.'
 method = "correct"
 program = 'gti.niit "/home/user/app" initial_branch: "main"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'git.init "/home/user/app" initial_branch: "main"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gti-init'
@@ -4394,13 +4356,12 @@ id = 'correction/generated/adversarial/changing-distance-two/git-merge-gti-emrge
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gti.emrge is two edits from the changing command git.merge; the correction is offered, not applied.'
+summary = 'The name gti.emrge is two edits from the changing command git.merge, which is corrected only at distance 1.'
 method = "correct"
 program = 'gti.emrge "/home/user/app" branch: "feature"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'git.merge "/home/user/app" branch: "feature"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gti-merge'
@@ -4452,13 +4413,12 @@ id = 'correction/generated/adversarial/changing-distance-two/git-pull-gti-upll'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gti.upll is two edits from the changing command git.pull; the correction is offered, not applied.'
+summary = 'The name gti.upll is two edits from the changing command git.pull, which is corrected only at distance 1.'
 method = "correct"
 program = 'gti.upll "/home/user/app"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'git.pull "/home/user/app"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gti-pull'
@@ -4510,13 +4470,12 @@ id = 'correction/generated/adversarial/changing-distance-two/git-push-gti-upsh'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gti.upsh is two edits from the changing command git.push; the correction is offered, not applied.'
+summary = 'The name gti.upsh is two edits from the changing command git.push, which is corrected only at distance 1.'
 method = "correct"
 program = 'gti.upsh "/home/user/app" branch: "main"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'git.push "/home/user/app" branch: "main"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gti-push'
@@ -4568,13 +4527,12 @@ id = 'correction/generated/adversarial/changing-distance-two/git-rebase-gti-erba
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gti.erbase is two edits from the changing command git.rebase; the correction is offered, not applied.'
+summary = 'The name gti.erbase is two edits from the changing command git.rebase, which is corrected only at distance 1.'
 method = "correct"
 program = 'gti.erbase "/home/user/app" onto: "main"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'git.rebase "/home/user/app" onto: "main"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gti-rebase'
@@ -4626,13 +4584,12 @@ id = 'correction/generated/adversarial/changing-distance-two/git-reset-gti-erset
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gti.erset is two edits from the changing command git.reset; the correction is offered, not applied.'
+summary = 'The name gti.erset is two edits from the changing command git.reset, which is corrected only at distance 1.'
 method = "correct"
 program = 'gti.erset "/home/user/app" revision: "HEAD~1"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'git.reset "/home/user/app" revision: "HEAD~1"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gti-reset'
@@ -4684,13 +4641,12 @@ id = 'correction/generated/adversarial/changing-distance-two/git-resolve-gti-ers
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gti.ersolve is two edits from the changing command git.resolve; the correction is offered, not applied.'
+summary = 'The name gti.ersolve is two edits from the changing command git.resolve, which is corrected only at distance 1.'
 method = "correct"
 program = 'gti.ersolve "/home/user/app" action: list'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'git.resolve "/home/user/app" action: list' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gti-resolve'
@@ -4742,13 +4698,12 @@ id = 'correction/generated/adversarial/changing-distance-two/git-restore-gti-ers
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gti.erstore is two edits from the changing command git.restore; the correction is offered, not applied.'
+summary = 'The name gti.erstore is two edits from the changing command git.restore, which is corrected only at distance 1.'
 method = "correct"
 program = 'gti.erstore "/home/user/app" paths: ["/home/user/app/a.txt"]'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'git.restore "/home/user/app" paths: ["/home/user/app/a.txt"]' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gti-restore'
@@ -4914,13 +4869,12 @@ id = 'correction/generated/adversarial/changing-distance-two/git-stage-gti-tsage
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gti.tsage is two edits from the changing command git.stage; the correction is offered, not applied.'
+summary = 'The name gti.tsage is two edits from the changing command git.stage, which is corrected only at distance 1.'
 method = "correct"
 program = 'gti.tsage "/home/user/app" action: list'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'git.stage "/home/user/app" action: list' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gti-stage'
@@ -4972,13 +4926,12 @@ id = 'correction/generated/adversarial/changing-distance-two/git-stash-gti-tsash
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gti.tsash is two edits from the changing command git.stash; the correction is offered, not applied.'
+summary = 'The name gti.tsash is two edits from the changing command git.stash, which is corrected only at distance 1.'
 method = "correct"
 program = 'gti.tsash "/home/user/app" action: list'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'git.stash "/home/user/app" action: list' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gti-stash'
@@ -5075,13 +5028,12 @@ id = 'correction/generated/adversarial/changing-distance-two/git-switch-gti-wsit
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gti.wsitch is two edits from the changing command git.switch; the correction is offered, not applied.'
+summary = 'The name gti.wsitch is two edits from the changing command git.switch, which is corrected only at distance 1.'
 method = "correct"
 program = 'gti.wsitch "/home/user/app" branch: "main"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'git.switch "/home/user/app" branch: "main"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gti-switch'
@@ -5190,13 +5142,12 @@ id = 'correction/generated/adversarial/changing-distance-two/git-worktree-gti-ow
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gti.owrktree is two edits from the changing command git.worktree; the correction is offered, not applied.'
+summary = 'The name gti.owrktree is two edits from the changing command git.worktree, which is corrected only at distance 1.'
 method = "correct"
 program = 'gti.owrktree "/home/user/app" action: list'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'git.worktree "/home/user/app" action: list' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gti-worktree'
@@ -5305,13 +5256,12 @@ id = 'correction/generated/adversarial/changing-distance-two/groups-add-member-g
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gorpus.add_member is two edits from the changing command groups.add_member; the correction is offered, not applied.'
+summary = 'The name gorpus.add_member is two edits from the changing command groups.add_member, which is corrected only at distance 1.'
 method = "correct"
 program = 'gorpus.add_member "staff2" "deploy"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'groups.add_member "staff2" "deploy"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gorups-add-member'
@@ -5363,13 +5313,12 @@ id = 'correction/generated/adversarial/changing-distance-two/groups-create-gorpu
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gorpus.create is two edits from the changing command groups.create; the correction is offered, not applied.'
+summary = 'The name gorpus.create is two edits from the changing command groups.create, which is corrected only at distance 1.'
 method = "correct"
 program = 'gorpus.create "staff2"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'groups.create "staff2"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gorups-create'
@@ -5421,13 +5370,12 @@ id = 'correction/generated/adversarial/changing-distance-two/groups-remove-gorpu
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gorpus.remove is two edits from the changing command groups.remove; the correction is offered, not applied.'
+summary = 'The name gorpus.remove is two edits from the changing command groups.remove, which is corrected only at distance 1.'
 method = "correct"
 program = 'gorpus.remove "staff2"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'groups.remove "staff2"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gorups-remove'
@@ -5479,13 +5427,12 @@ id = 'correction/generated/adversarial/changing-distance-two/groups-remove-membe
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name gorpus.remove_member is two edits from the changing command groups.remove_member; the correction is offered, not applied.'
+summary = 'The name gorpus.remove_member is two edits from the changing command groups.remove_member, which is corrected only at distance 1.'
 method = "correct"
 program = 'gorpus.remove_member "staff2" "deploy"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'groups.remove_member "staff2" "deploy"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-gorups-remove-member'
@@ -5741,13 +5688,12 @@ id = 'correction/generated/adversarial/changing-distance-two/http-download-htpt-
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name htpt.odwnload is two edits from the changing command http.download; the correction is offered, not applied.'
+summary = 'The name htpt.odwnload is two edits from the changing command http.download, which is corrected only at distance 1.'
 method = "correct"
 program = 'htpt.odwnload "https://example.com/a.tar.gz" "/home/user/a.tar.gz"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'http.download "https://example.com/a.tar.gz" "/home/user/a.tar.gz"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-htpt-download'
@@ -5799,13 +5745,12 @@ id = 'correction/generated/adversarial/changing-distance-two/http-request-htpt-e
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name htpt.erquest is two edits from the changing command http.request; the correction is offered, not applied.'
+summary = 'The name htpt.erquest is two edits from the changing command http.request, which is corrected only at distance 1.'
 method = "correct"
 program = 'htpt.erquest "https://example.com/api"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'http.request "https://example.com/api"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-htpt-request'
@@ -5857,13 +5802,12 @@ id = 'correction/generated/adversarial/changing-distance-two/http-serve-htpt-esr
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name htpt.esrve is two edits from the changing command http.serve; the correction is offered, not applied.'
+summary = 'The name htpt.esrve is two edits from the changing command http.serve, which is corrected only at distance 1.'
 method = "correct"
 program = 'htpt.esrve 8080 root: "/home/user/www"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'http.serve 8080 root: "/home/user/www"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-htpt-serve'
@@ -5972,13 +5916,12 @@ id = 'correction/generated/adversarial/changing-distance-two/iis-binding-isi-ibn
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name isi.ibnding is two edits from the changing command iis.binding; the correction is offered, not applied.'
+summary = 'The name isi.ibnding is two edits from the changing command iis.binding, which is corrected only at distance 1.'
 method = "correct"
 program = 'isi.ibnding add "shop" port: 80 host: "www.shop.example.com"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'iis.binding add "shop" port: 80 host: "www.shop.example.com"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-isi-binding'
@@ -6075,13 +6018,12 @@ id = 'correction/generated/adversarial/changing-distance-two/iis-pool-isi-opol'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name isi.opol is two edits from the changing command iis.pool; the correction is offered, not applied.'
+summary = 'The name isi.opol is two edits from the changing command iis.pool, which is corrected only at distance 1.'
 method = "correct"
 program = 'isi.opol create "ApiPool" runtime: "none"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'iis.pool create "ApiPool" runtime: "none"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-isi-pool'
@@ -6133,13 +6075,12 @@ id = 'correction/generated/adversarial/changing-distance-two/iis-site-isi-iste'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name isi.iste is two edits from the changing command iis.site; the correction is offered, not applied.'
+summary = 'The name isi.iste is two edits from the changing command iis.site, which is corrected only at distance 1.'
 method = "correct"
 program = 'isi.iste create "shop" path: "D:/sites/shop" port: 8080'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'iis.site create "shop" path: "D:/sites/shop" port: 8080' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-isi-site'
@@ -6219,13 +6160,12 @@ kind = "correction"
 class = "mandatory"
 language = "1.0"
 requires = ['os:windows']
-summary = 'The name isi.tsate is two edits from the changing command iis.state; the correction is offered, not applied.'
+summary = 'The name isi.tsate is two edits from the changing command iis.state, which is corrected only at distance 1.'
 method = "correct"
 program = 'isi.tsate stop "shop"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'iis.state stop "shop"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-isi-state'
@@ -6768,13 +6708,12 @@ kind = "correction"
 class = "mandatory"
 language = "1.0"
 requires = ['os:linux']
-summary = 'The name mdolues.load is two edits from the changing command modules.load; the correction is offered, not applied.'
+summary = 'The name mdolues.load is two edits from the changing command modules.load, which is corrected only at distance 1.'
 method = "correct"
 program = 'mdolues.load "dummy"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'modules.load "dummy"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-mdoules-load'
@@ -6854,13 +6793,12 @@ kind = "correction"
 class = "mandatory"
 language = "1.0"
 requires = ['os:linux']
-summary = 'The name mdolues.unload is two edits from the changing command modules.unload; the correction is offered, not applied.'
+summary = 'The name mdolues.unload is two edits from the changing command modules.unload, which is corrected only at distance 1.'
 method = "correct"
 program = 'mdolues.unload "dummy"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'modules.unload "dummy"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-mdoules-unload'
@@ -7116,13 +7054,12 @@ id = 'correction/generated/adversarial/changing-distance-two/network-dns-set-nte
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name nteowrk.dns_set is two edits from the changing command network.dns_set; the correction is offered, not applied.'
+summary = 'The name nteowrk.dns_set is two edits from the changing command network.dns_set, which is corrected only at distance 1.'
 method = "correct"
 program = 'nteowrk.dns_set ["1.1.1.1"]'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'network.dns_set ["1.1.1.1"]' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-ntework-dns-set'
@@ -7309,13 +7246,12 @@ id = 'correction/generated/adversarial/changing-distance-two/network-route-add-n
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name nteowrk.route_add is two edits from the changing command network.route_add; the correction is offered, not applied.'
+summary = 'The name nteowrk.route_add is two edits from the changing command network.route_add, which is corrected only at distance 1.'
 method = "correct"
 program = 'nteowrk.route_add "198.51.100.0/24" gateway: "192.0.2.1"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'network.route_add "198.51.100.0/24" gateway: "192.0.2.1"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-ntework-route-add'
@@ -7367,13 +7303,12 @@ id = 'correction/generated/adversarial/changing-distance-two/network-route-remov
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name nteowrk.route_remove is two edits from the changing command network.route_remove; the correction is offered, not applied.'
+summary = 'The name nteowrk.route_remove is two edits from the changing command network.route_remove, which is corrected only at distance 1.'
 method = "correct"
 program = 'nteowrk.route_remove "198.51.100.0/24" gateway: "192.0.2.1"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'network.route_remove "198.51.100.0/24" gateway: "192.0.2.1"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-ntework-route-remove'
@@ -7407,18 +7342,6 @@ method = "correct"
 program = "write \"/home/user/notes/ntework-route_remove.txt\" \"ntework.route_remove\\n\" mode: create"
 absent = ['/ran', '/report', '/corrections/*']
 
-
-[[case]]
-id = 'correction/generated/adversarial/tie/next-net'
-kind = "correction"
-class = "mandatory"
-language = "1.0"
-summary = 'The name net is equally close to next and set; no command is chosen.'
-method = "correct"
-program = 'net'
-
-[case.expect.report.error]
-code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/first-character/next'
@@ -7527,13 +7450,12 @@ id = 'correction/generated/adversarial/changing-distance-two/notebook-clear-outp
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name ntobeook.clear_outputs is two edits from the changing command notebook.clear_outputs; the correction is offered, not applied.'
+summary = 'The name ntobeook.clear_outputs is two edits from the changing command notebook.clear_outputs, which is corrected only at distance 1.'
 method = "correct"
 program = 'ntobeook.clear_outputs "/home/user/app/a.ipynb"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'notebook.clear_outputs "/home/user/app/a.ipynb"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-ntoebook-clear-outputs'
@@ -7597,13 +7519,12 @@ id = 'correction/generated/adversarial/changing-distance-two/notebook-copy-ntobe
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name ntobeook.copy is two edits from the changing command notebook.copy; the correction is offered, not applied.'
+summary = 'The name ntobeook.copy is two edits from the changing command notebook.copy, which is corrected only at distance 1.'
 method = "correct"
 program = 'ntobeook.copy "/home/user/app/a.ipynb" from: 1 to: 2'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'notebook.copy "/home/user/app/a.ipynb" from: 1 to: 2' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-ntoebook-copy'
@@ -7655,13 +7576,12 @@ id = 'correction/generated/adversarial/changing-distance-two/notebook-export-nto
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name ntobeook.export is two edits from the changing command notebook.export; the correction is offered, not applied.'
+summary = 'The name ntobeook.export is two edits from the changing command notebook.export, which is corrected only at distance 1.'
 method = "correct"
 program = 'ntobeook.export "/home/user/app/a.ipynb" to: "/home/user/app/a.py" format: script'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'notebook.export "/home/user/app/a.ipynb" to: "/home/user/app/a.py" format: script' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-ntoebook-export'
@@ -7713,13 +7633,12 @@ id = 'correction/generated/adversarial/changing-distance-two/notebook-insert-nto
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name ntobeook.insert is two edits from the changing command notebook.insert; the correction is offered, not applied.'
+summary = 'The name ntobeook.insert is two edits from the changing command notebook.insert, which is corrected only at distance 1.'
 method = "correct"
 program = 'ntobeook.insert "/home/user/app/a.ipynb" index: 1 cell_type: code source: "print(1)"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'notebook.insert "/home/user/app/a.ipynb" index: 1 cell_type: code source: "print(1)"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-ntoebook-insert'
@@ -7771,13 +7690,12 @@ id = 'correction/generated/adversarial/changing-distance-two/notebook-move-ntobe
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name ntobeook.move is two edits from the changing command notebook.move; the correction is offered, not applied.'
+summary = 'The name ntobeook.move is two edits from the changing command notebook.move, which is corrected only at distance 1.'
 method = "correct"
 program = 'ntobeook.move "/home/user/app/a.ipynb" from: 1 to: 2'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'notebook.move "/home/user/app/a.ipynb" from: 1 to: 2' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-ntoebook-move'
@@ -7829,13 +7747,12 @@ id = 'correction/generated/adversarial/changing-distance-two/notebook-normalize-
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name ntobeook.normalize is two edits from the changing command notebook.normalize; the correction is offered, not applied.'
+summary = 'The name ntobeook.normalize is two edits from the changing command notebook.normalize, which is corrected only at distance 1.'
 method = "correct"
 program = 'ntobeook.normalize "/home/user/app/a.ipynb"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'notebook.normalize "/home/user/app/a.ipynb"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-ntoebook-normalize'
@@ -7887,13 +7804,12 @@ id = 'correction/generated/adversarial/changing-distance-two/notebook-ops-ntobeo
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name ntobeook.ops is two edits from the changing command notebook.ops; the correction is offered, not applied.'
+summary = 'The name ntobeook.ops is two edits from the changing command notebook.ops, which is corrected only at distance 1.'
 method = "correct"
 program = 'ntobeook.ops "/home/user/app/a.ipynb" changes: [{op: "remove", index: 2}]'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'notebook.ops "/home/user/app/a.ipynb" changes: [{op: "remove", index: 2}]' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-ntoebook-ops'
@@ -7969,13 +7885,12 @@ id = 'correction/generated/adversarial/changing-distance-two/notebook-remove-nto
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name ntobeook.remove is two edits from the changing command notebook.remove; the correction is offered, not applied.'
+summary = 'The name ntobeook.remove is two edits from the changing command notebook.remove, which is corrected only at distance 1.'
 method = "correct"
 program = 'ntobeook.remove "/home/user/app/a.ipynb" index: 2'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'notebook.remove "/home/user/app/a.ipynb" index: 2' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-ntoebook-remove'
@@ -8027,13 +7942,12 @@ id = 'correction/generated/adversarial/changing-distance-two/notebook-replace-nt
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name ntobeook.replace is two edits from the changing command notebook.replace; the correction is offered, not applied.'
+summary = 'The name ntobeook.replace is two edits from the changing command notebook.replace, which is corrected only at distance 1.'
 method = "correct"
 program = 'ntobeook.replace "/home/user/app/a.ipynb" index: 1 source: "print(2)"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'notebook.replace "/home/user/app/a.ipynb" index: 1 source: "print(2)"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-ntoebook-replace'
@@ -8130,13 +8044,12 @@ id = 'correction/generated/adversarial/changing-distance-two/package-install-pca
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name pcaakge.install is two edits from the changing command package.install; the correction is offered, not applied.'
+summary = 'The name pcaakge.install is two edits from the changing command package.install, which is corrected only at distance 1.'
 method = "correct"
 program = 'pcaakge.install ["curl"]'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'package.install ["curl"]' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-pcakage-install'
@@ -8233,13 +8146,12 @@ id = 'correction/generated/adversarial/changing-distance-two/package-remove-pcaa
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name pcaakge.remove is two edits from the changing command package.remove; the correction is offered, not applied.'
+summary = 'The name pcaakge.remove is two edits from the changing command package.remove, which is corrected only at distance 1.'
 method = "correct"
 program = 'pcaakge.remove ["curl"]'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'package.remove ["curl"]' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-pcakage-remove'
@@ -8336,13 +8248,12 @@ id = 'correction/generated/adversarial/changing-distance-two/package-upgrade-pca
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name pcaakge.upgrade is two edits from the changing command package.upgrade; the correction is offered, not applied.'
+summary = 'The name pcaakge.upgrade is two edits from the changing command package.upgrade, which is corrected only at distance 1.'
 method = "correct"
 program = 'pcaakge.upgrade'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'package.upgrade' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-pcakage-upgrade'
@@ -8402,49 +8313,37 @@ program = 'lines "/home/user/app/a.log" |> qarse /(?P<level>[A-Z]+): (?P<text>.*
 code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
-id = 'correction/generated/adversarial/literal/path-pasre'
+id = 'correction/generated/adversarial/literal/path-pares'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name pasre inside a literal is content and stays as written.'
+summary = 'The name pares inside a literal is content and stays as written.'
 method = "correct"
-program = 'read "/home/user/notes/pasre.txt"'
+program = 'read "/home/user/notes/pares.txt"'
 absent = ['/ran', '/report', '/corrections/*']
 
 
 [[case]]
-id = 'correction/generated/adversarial/literal/text-pasre'
+id = 'correction/generated/adversarial/literal/text-pares'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name pasre inside a literal is content and stays as written.'
+summary = 'The name pares inside a literal is content and stays as written.'
 method = "correct"
-program = 'search "pasre" "/home/user/app"'
+program = 'search "pares" "/home/user/app"'
 absent = ['/ran', '/report', '/corrections/*']
 
 
 [[case]]
-id = 'correction/generated/adversarial/literal/write-pasre'
+id = 'correction/generated/adversarial/literal/write-pares'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name pasre inside a literal is content and stays as written.'
+summary = 'The name pares inside a literal is content and stays as written.'
 method = "correct"
-program = "write \"/home/user/notes/pasre.txt\" \"pasre\\n\" mode: create"
+program = "write \"/home/user/notes/pares.txt\" \"pares\\n\" mode: create"
 absent = ['/ran', '/report', '/corrections/*']
 
-
-[[case]]
-id = 'correction/generated/adversarial/threshold/patch-ptahc'
-kind = "correction"
-class = "mandatory"
-language = "1.0"
-summary = 'The name ptahc is two edits from patch, beyond the threshold of a name of 5 characters.'
-method = "correct"
-program = 'ptahc from: "/home/user/app/fix.diff" root: "/home/user/app"'
-
-[case.expect.report.error]
-code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-ptach'
@@ -8553,13 +8452,12 @@ id = 'correction/generated/adversarial/changing-distance-two/power-cancel-pwore-
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name pwore.cancel is two edits from the changing command power.cancel; the correction is offered, not applied.'
+summary = 'The name pwore.cancel is two edits from the changing command power.cancel, which is corrected only at distance 1.'
 method = "correct"
 program = 'pwore.cancel'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'power.cancel' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-pwoer-cancel'
@@ -8611,13 +8509,12 @@ id = 'correction/generated/adversarial/changing-distance-two/power-restart-pwore
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name pwore.restart is two edits from the changing command power.restart; the correction is offered, not applied.'
+summary = 'The name pwore.restart is two edits from the changing command power.restart, which is corrected only at distance 1.'
 method = "correct"
 program = 'pwore.restart delay: 5m'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'power.restart delay: 5m' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-pwoer-restart'
@@ -8669,13 +8566,12 @@ id = 'correction/generated/adversarial/changing-distance-two/power-shutdown-pwor
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name pwore.shutdown is two edits from the changing command power.shutdown; the correction is offered, not applied.'
+summary = 'The name pwore.shutdown is two edits from the changing command power.shutdown, which is corrected only at distance 1.'
 method = "correct"
 program = 'pwore.shutdown delay: 5m'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'power.shutdown delay: 5m' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-pwoer-shutdown'
@@ -8952,13 +8848,12 @@ id = 'correction/generated/adversarial/changing-distance-two/project-check-porej
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name porejct.check is two edits from the changing command project.check; the correction is offered, not applied.'
+summary = 'The name porejct.check is two edits from the changing command project.check, which is corrected only at distance 1.'
 method = "correct"
 program = 'porejct.check "/home/user/app"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'project.check "/home/user/app"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-porject-check'
@@ -9226,13 +9121,12 @@ id = 'correction/generated/adversarial/changing-distance-two/remote-exec-rmetoe-
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name rmetoe.exec is two edits from the changing command remote.exec; the correction is offered, not applied.'
+summary = 'The name rmetoe.exec is two edits from the changing command remote.exec, which is corrected only at distance 1.'
 method = "correct"
 program = 'rmetoe.exec "web01" "uname -r" user: "deploy"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'remote.exec "web01" "uname -r" user: "deploy"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-rmeote-exec'
@@ -9284,13 +9178,12 @@ id = 'correction/generated/adversarial/changing-distance-two/remote-run-rmetoe-r
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name rmetoe.run is two edits from the changing command remote.run; the correction is offered, not applied.'
+summary = 'The name rmetoe.run is two edits from the changing command remote.run, which is corrected only at distance 1.'
 method = "correct"
 program = 'rmetoe.run "web01" "disks" user: "deploy"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'remote.run "web01" "disks" user: "deploy"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-rmeote-run'
@@ -9789,13 +9682,12 @@ id = 'correction/generated/adversarial/changing-distance-two/schedule-create-shc
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name shcdeule.create is two edits from the changing command schedule.create; the correction is offered, not applied.'
+summary = 'The name shcdeule.create is two edits from the changing command schedule.create, which is corrected only at distance 1.'
 method = "correct"
 program = 'shcdeule.create "backup" every: 1h action: (run ["make", "backup"] cwd: "/home/user/app")'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'schedule.create "backup" every: 1h action: (run ["make", "backup"] cwd: "/home/user/app")' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-shcedule-create'
@@ -9937,13 +9829,12 @@ id = 'correction/generated/adversarial/changing-distance-two/schedule-pause-shcd
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name shcdeule.pause is two edits from the changing command schedule.pause; the correction is offered, not applied.'
+summary = 'The name shcdeule.pause is two edits from the changing command schedule.pause, which is corrected only at distance 1.'
 method = "correct"
 program = 'shcdeule.pause "s1"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'schedule.pause "s1"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-shcedule-pause'
@@ -9995,13 +9886,12 @@ id = 'correction/generated/adversarial/changing-distance-two/schedule-remove-shc
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name shcdeule.remove is two edits from the changing command schedule.remove; the correction is offered, not applied.'
+summary = 'The name shcdeule.remove is two edits from the changing command schedule.remove, which is corrected only at distance 1.'
 method = "correct"
 program = 'shcdeule.remove "s1"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'schedule.remove "s1"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-shcedule-remove'
@@ -10053,13 +9943,12 @@ id = 'correction/generated/adversarial/changing-distance-two/schedule-resume-shc
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name shcdeule.resume is two edits from the changing command schedule.resume; the correction is offered, not applied.'
+summary = 'The name shcdeule.resume is two edits from the changing command schedule.resume, which is corrected only at distance 1.'
 method = "correct"
 program = 'shcdeule.resume "s1"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'schedule.resume "s1"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-shcedule-resume'
@@ -10111,13 +10000,12 @@ id = 'correction/generated/adversarial/changing-distance-two/schedule-run-shcdeu
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name shcdeule.run is two edits from the changing command schedule.run; the correction is offered, not applied.'
+summary = 'The name shcdeule.run is two edits from the changing command schedule.run, which is corrected only at distance 1.'
 method = "correct"
 program = 'shcdeule.run "s1"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'schedule.run "s1"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-shcedule-run'
@@ -10421,6 +10309,18 @@ language = "1.0"
 summary = 'The name qession.mark differs from session.mark in the first character, which is never corrected.'
 method = "correct"
 program = 'qession.mark "start"'
+
+[case.expect.report.error]
+code = 'E_UNKNOWN_COMMAND'
+
+[[case]]
+id = 'correction/generated/adversarial/changing-distance-two/session-mark-sseison-mark'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name sseison.mark is two edits from the changing command session.mark, which is corrected only at distance 1.'
+method = "correct"
+program = 'sseison.mark "start"'
 
 [case.expect.report.error]
 code = 'E_UNKNOWN_COMMAND'
@@ -10918,13 +10818,13 @@ absent = ['/ran', '/report', '/corrections/*']
 
 
 [[case]]
-id = 'correction/generated/adversarial/threshold/sql-sq'
+id = 'correction/generated/adversarial/threshold/sql-slq'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name sq is outside the distance threshold of sql.'
+summary = 'The name slq is outside the distance threshold of sql.'
 method = "correct"
-program = 'sq "/home/user/app/app.db" "select 1"'
+program = 'slq "/home/user/app/app.db" "select 1"'
 
 [case.expect.report.error]
 code = 'E_UNKNOWN_COMMAND'
@@ -11233,13 +11133,12 @@ kind = "correction"
 class = "mandatory"
 language = "1.0"
 requires = ['os:unix']
-summary = 'The name ssytcl.set is two edits from the changing command sysctl.set; the correction is offered, not applied.'
+summary = 'The name ssytcl.set is two edits from the changing command sysctl.set, which is corrected only at distance 1.'
 method = "correct"
 program = 'ssytcl.set "net.ipv4.ip_forward" 1'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'sysctl.set "net.ipv4.ip_forward" 1' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-ssyctl-set'
@@ -11291,13 +11190,12 @@ id = 'correction/generated/adversarial/changing-distance-two/test-failed-tset-af
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name tset.afiled is two edits from the changing command test.failed; the correction is offered, not applied.'
+summary = 'The name tset.afiled is two edits from the changing command test.failed, which is corrected only at distance 1.'
 method = "correct"
 program = 'tset.afiled'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'test.failed' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-tset-failed'
@@ -11394,13 +11292,12 @@ id = 'correction/generated/adversarial/changing-distance-two/test-run-tset-urn'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name tset.urn is two edits from the changing command test.run; the correction is offered, not applied.'
+summary = 'The name tset.urn is two edits from the changing command test.run, which is corrected only at distance 1.'
 method = "correct"
 program = 'tset.urn "/home/user/app"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'test.run "/home/user/app"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-tset-run'
@@ -11497,13 +11394,12 @@ id = 'correction/generated/adversarial/changing-distance-two/trash-limits-tarhs-
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name tarhs.limits is two edits from the changing command trash.limits; the correction is offered, not applied.'
+summary = 'The name tarhs.limits is two edits from the changing command trash.limits, which is corrected only at distance 1.'
 method = "correct"
 program = 'tarhs.limits'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'trash.limits' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-tarsh-limits'
@@ -11555,13 +11451,12 @@ id = 'correction/generated/adversarial/changing-distance-two/trash-pin-tarhs-pin
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name tarhs.pin is two edits from the changing command trash.pin; the correction is offered, not applied.'
+summary = 'The name tarhs.pin is two edits from the changing command trash.pin, which is corrected only at distance 1.'
 method = "correct"
 program = 'tarhs.pin 3'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'trash.pin 3' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-tarsh-pin'
@@ -11613,13 +11508,12 @@ id = 'correction/generated/adversarial/changing-distance-two/trash-purge-tarhs-p
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name tarhs.purge is two edits from the changing command trash.purge; the correction is offered, not applied.'
+summary = 'The name tarhs.purge is two edits from the changing command trash.purge, which is corrected only at distance 1.'
 method = "correct"
 program = 'tarhs.purge up_to: 3'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'trash.purge up_to: 3' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-tarsh-purge'
@@ -11757,25 +11651,13 @@ absent = ['/ran', '/report', '/corrections/*']
 
 
 [[case]]
-id = 'correction/generated/adversarial/tie/unmount-umount'
+id = 'correction/generated/adversarial/threshold/unmount-unomnut'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name umount is equally close to unmount and mount; no command is chosen.'
+summary = 'The name unomnut is two edits from unmount, beyond the threshold of a name of 7 characters.'
 method = "correct"
-program = 'umount "/mnt/data"'
-
-[case.expect.report.error]
-code = 'E_UNKNOWN_COMMAND'
-
-[[case]]
-id = 'correction/generated/adversarial/threshold/unmount-umnuont'
-kind = "correction"
-class = "mandatory"
-language = "1.0"
-summary = 'The name umnuont is two edits from unmount, beyond the threshold of a name of 7 characters.'
-method = "correct"
-program = 'umnuont "/mnt/data"'
+program = 'unomnut "/mnt/data"'
 
 [case.expect.report.error]
 code = 'E_UNKNOWN_COMMAND'
@@ -11793,35 +11675,35 @@ program = 'qnmount "/mnt/data"'
 code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
-id = 'correction/generated/adversarial/literal/path-umnount'
+id = 'correction/generated/adversarial/literal/path-unomunt'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name umnount inside a literal is content and stays as written.'
+summary = 'The name unomunt inside a literal is content and stays as written.'
 method = "correct"
-program = 'read "/home/user/notes/umnount.txt"'
+program = 'read "/home/user/notes/unomunt.txt"'
 absent = ['/ran', '/report', '/corrections/*']
 
 
 [[case]]
-id = 'correction/generated/adversarial/literal/text-umnount'
+id = 'correction/generated/adversarial/literal/text-unomunt'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name umnount inside a literal is content and stays as written.'
+summary = 'The name unomunt inside a literal is content and stays as written.'
 method = "correct"
-program = 'search "umnount" "/home/user/app"'
+program = 'search "unomunt" "/home/user/app"'
 absent = ['/ran', '/report', '/corrections/*']
 
 
 [[case]]
-id = 'correction/generated/adversarial/literal/write-umnount'
+id = 'correction/generated/adversarial/literal/write-unomunt'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name umnount inside a literal is content and stays as written.'
+summary = 'The name unomunt inside a literal is content and stays as written.'
 method = "correct"
-program = "write \"/home/user/notes/umnount.txt\" \"umnount\\n\" mode: create"
+program = "write \"/home/user/notes/unomunt.txt\" \"unomunt\\n\" mode: create"
 absent = ['/ran', '/report', '/corrections/*']
 
 
@@ -11901,13 +11783,12 @@ kind = "correction"
 class = "mandatory"
 language = "1.0"
 requires = ['os:windows']
-summary = 'The name vm.hccekpoint is two edits from the changing command vm.checkpoint; the correction is offered, not applied.'
+summary = 'The name vm.hccekpoint is two edits from the changing command vm.checkpoint, which is corrected only at distance 1.'
 method = "correct"
 program = 'vm.hccekpoint "web01" checkpoint: "before-update"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'vm.checkpoint "web01" checkpoint: "before-update"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-vm-hceckpoint'
@@ -11961,13 +11842,12 @@ kind = "correction"
 class = "mandatory"
 language = "1.0"
 requires = ['os:windows']
-summary = 'The name vm.rcaete is two edits from the changing command vm.create; the correction is offered, not applied.'
+summary = 'The name vm.rcaete is two edits from the changing command vm.create, which is corrected only at distance 1.'
 method = "correct"
 program = 'vm.rcaete machine "web02" memory: 2gib processors: 2'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'vm.create machine "web02" memory: 2gib processors: 2' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-vm-rceate'
@@ -12080,13 +11960,12 @@ kind = "correction"
 class = "mandatory"
 language = "1.0"
 requires = ['os:windows']
-summary = 'The name vm.omidfy is two edits from the changing command vm.modify; the correction is offered, not applied.'
+summary = 'The name vm.omidfy is two edits from the changing command vm.modify, which is corrected only at distance 1.'
 method = "correct"
 program = 'vm.omidfy "web01" memory: 4gib'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'vm.modify "web01" memory: 4gib' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-vm-omdify'
@@ -12140,13 +12019,12 @@ kind = "correction"
 class = "mandatory"
 language = "1.0"
 requires = ['os:windows']
-summary = 'The name vm.opewr is two edits from the changing command vm.power; the correction is offered, not applied.'
+summary = 'The name vm.opewr is two edits from the changing command vm.power, which is corrected only at distance 1.'
 method = "correct"
 program = 'vm.opewr "web01" action: start'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'vm.power "web01" action: start' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-vm-opwer'
@@ -12200,13 +12078,12 @@ kind = "correction"
 class = "mandatory"
 language = "1.0"
 requires = ['os:windows']
-summary = 'The name vm.eromve is two edits from the changing command vm.remove; the correction is offered, not applied.'
+summary = 'The name vm.eromve is two edits from the changing command vm.remove, which is corrected only at distance 1.'
 method = "correct"
 program = 'vm.eromve "web02"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'vm.remove "web02"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-vm-ermove'
@@ -12240,18 +12117,6 @@ method = "correct"
 program = "write \"/home/user/notes/vm-ermove.txt\" \"vm.ermove\\n\" mode: create"
 absent = ['/ran', '/report', '/corrections/*']
 
-
-[[case]]
-id = 'correction/generated/adversarial/threshold/watch-wtahc'
-kind = "correction"
-class = "mandatory"
-language = "1.0"
-summary = 'The name wtahc is two edits from watch, beyond the threshold of a name of 5 characters.'
-method = "correct"
-program = 'wtahc "/home/user/app/config.toml" count: 1 duration: 10m'
-
-[case.expect.report.error]
-code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-wtach'
@@ -12305,13 +12170,12 @@ kind = "correction"
 class = "mandatory"
 language = "1.0"
 requires = ['os:windows']
-summary = 'The name wniodws.cim is two edits from the changing command windows.cim; the correction is offered, not applied.'
+summary = 'The name wniodws.cim is two edits from the changing command windows.cim, which is corrected only at distance 1.'
 method = "correct"
 program = 'wniodws.cim "Win32_OperatingSystem"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'windows.cim "Win32_OperatingSystem"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-wnidows-cim'
@@ -12408,13 +12272,12 @@ id = 'correction/generated/adversarial/changing-distance-two/ws-connect-ws-ocnen
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name ws.ocnenct is two edits from the changing command ws.connect; the correction is offered, not applied.'
+summary = 'The name ws.ocnenct is two edits from the changing command ws.connect, which is corrected only at distance 1.'
 method = "correct"
 program = 'ws.ocnenct "ws://localhost:8080/ws" send: "hello"'
 
 [case.expect.report.error]
-code = 'E_AMBIGUOUS'
-candidates = [{ program = 'ws.connect "ws://localhost:8080/ws" send: "hello"' }]
+code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-ws-ocnnect'
