@@ -203,6 +203,73 @@ cycle_make_temp_dir() {
   cycle_remove_at_exit "$cycle_temp_dir"
 }
 
+# Preflight of the release. Every check adds its problems to cycle_problems with
+# cycle_problem, and cycle_preflight prints them together, so that one run shows
+# every fault before anything is built or checked.
+cycle_problems=()
+
+# Adds a problem to the list.
+cycle_problem() {
+  cycle_problems+=("$*")
+}
+
+# Checks that CHANGELOG.md holds the section of the version or the section Unreleased.
+# Argument: the version.
+cycle_check_changelog() {
+  local version="$1"
+  if ! grep -Eq "^## \[(${version//./\\.}|Unreleased)\]" "$root/CHANGELOG.md"; then
+    cycle_problem "CHANGELOG.md has no section [$version] and no section [Unreleased]"
+  fi
+}
+
+# Checks the toolchain of the release: build-release.sh with --preflight checks the Rust
+# standard library of every target, zig, cargo-xwin, the resource compiler, clang, gpg and
+# the signing configuration, and ends before it builds anything. Argument: the version.
+cycle_version=""
+cycle_toolchain_text() {
+  bash "$root/tools/release/build-release.sh" "$cycle_version" "${TMPDIR:-/tmp}/nurt-preflight-$$" --release --preflight 2>&1
+}
+
+cycle_check_toolchain() {
+  local text
+  cycle_version="$1"
+  if ! text="$(cycle_toolchain_text)"; then
+    cycle_problem "toolchain: $text"
+  fi
+}
+
+# Checks the free space of the disk, without pruning the build directory.
+cycle_check_disk() {
+  local free
+  cycle_dir="$(cycle_target_dir)"
+  free="$(cycle_free_gib)"
+  if ! awk -v free="$free" -v minimum="$cycle_min_free_gib" 'BEGIN { exit !(free + 0 >= minimum + 0) }'; then
+    cycle_problem "the disk has $free GiB free, less than the minimum of $cycle_min_free_gib GiB (NURT_MIN_FREE_GIB)"
+  fi
+}
+
+# Runs the checks of the release before the first build and prints the problems
+# together. A check of the signatures (cycle_check_signing) and a check of the versions of
+# the components (cycle_check_versions) run when the library defines them. Argument: the
+# version. Returns 1 when there is a problem.
+cycle_preflight() {
+  local version="$1" entry
+  cycle_problems=()
+  cycle_check_toolchain "$version"
+  cycle_check_changelog "$version"
+  cycle_check_disk
+  if declare -F cycle_check_signing >/dev/null; then cycle_check_signing; fi
+  if declare -F cycle_check_versions >/dev/null; then cycle_check_versions "$version"; fi
+  if [ "${#cycle_problems[@]}" -gt 0 ]; then
+    printf '%s: the preflight found %s problem(s):\n' "${cycle_name:-cycle}" "${#cycle_problems[@]}" >&2
+    for entry in "${cycle_problems[@]}"; do
+      printf '  - %s\n' "$entry" >&2
+    done
+    return 1
+  fi
+  printf '%s: the preflight passed\n' "${cycle_name:-cycle}" >&2
+}
+
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

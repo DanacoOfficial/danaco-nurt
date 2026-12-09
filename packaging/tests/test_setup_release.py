@@ -462,6 +462,13 @@ class PipelineTest(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("NURT_RELEASE_PARALLEL must be", done.stderr)
 
+    def test_the_preflight_checks_and_ends_without_a_build_or_an_output_directory(self):
+        done = self.build("--preflight")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("the preflight passed", done.stderr)
+        self.assertFalse([line for line in self.lines() if line.startswith("cargo build") or line.startswith("cargo xwin")])
+        self.assertFalse(self.out.exists())
+
     def test_no_setup_builds_the_archives_only(self):
         done = self.build("--no-setup")
         self.assertEqual(done.returncode, 0, done.stderr)

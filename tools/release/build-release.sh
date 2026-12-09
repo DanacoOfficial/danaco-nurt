@@ -65,7 +65,7 @@ set -euo pipefail
 #
 #   tools/release/build-release.sh <version> <output-dir>
 #       [--sign <gnupg-home> <key-id>] [--codesign <p12-file> <password-file>]
-#       [--release] [--no-windows] [--no-setup] [--keep-output]
+#       [--release] [--no-windows] [--no-setup] [--keep-output] [--preflight]
 #
 #   --sign         sign checksums.txt with the key <key-id> of the GnuPG home
 #                  <gnupg-home> (checksums.txt.asc) and verify the signature
@@ -82,6 +82,8 @@ set -euo pipefail
 #                  CODESIGN_PASSWORD_FILE (Authenticode); a pair is used when it is
 #                  complete, and --sign and --codesign given in the same command
 #                  replace the pair of the file
+#   --preflight    check the toolchain, the tools and the signing options and end
+#                  without building anything; the release command runs it first
 #   --no-windows   skip the Windows targets (and so the setup wizards); not
 #                  allowed with --sign or --codesign
 #   --no-setup     build the Windows archives but not the setup wizards
@@ -169,6 +171,7 @@ windows=1
 setup=1
 keep_output=0
 use_config=0
+preflight_only=0
 codesign=0
 codesign_p12=""
 codesign_pass=""
@@ -193,6 +196,7 @@ while [ $# -gt 0 ]; do
     --no-setup) setup=0; shift ;;
     --keep-output) keep_output=1; shift ;;
     --release) use_config=1; shift ;;
+    --preflight) preflight_only=1; shift ;;
     -h | --help) usage ;;
     -*) usage ;;
     *)
@@ -443,6 +447,10 @@ preflight() {
   fi
 }
 preflight
+if [ "$preflight_only" -eq 1 ]; then
+  log "the preflight passed"
+  exit 0
+fi
 
 mkdir -p "$output"
 output="$(cd "$output" && pwd)"

@@ -317,6 +317,56 @@ class CopyListedFilesTest(unittest.TestCase):
         self.assertEqual(copied, ["a/b/listed.txt", "top.txt"])
 
 
+@unittest.skipIf(shutil.which("bash") is None, "bash is not installed")
+class PreflightTest(unittest.TestCase):
+    """The preflight of the release in cycle-lib.sh, run in a repository of its own with a stand-in for build-release.sh."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name) / "repository"
+        release = self.root / "tools" / "release"
+        release.mkdir(parents=True)
+        (release / "cycle_disk.py").symlink_to(TOOLS / "cycle_disk.py")
+        (release / "cycle-lib.sh").symlink_to(LIBRARY)
+        self.toolchain = release / "build-release.sh"
+        self.toolchain.write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+        (self.root / "CHANGELOG.md").write_text("# Changelog\n\n## [Unreleased]\n\n## [0.1.9] - 2026-12-08\n", encoding="utf-8")
+        (self.root / ".cargo").mkdir()
+        (self.root / ".cargo" / "config.toml").write_text(f'[build]\ntarget-dir = "{self.temp.name}/target"\n', encoding="utf-8")
+
+    def preflight(self, version="0.1.10", minimum="0", extra=""):
+        script = f'root="{self.root}"; cycle_name=test; . "{self.root}/tools/release/cycle-lib.sh"; {extra} cycle_preflight {version}'
+        env = dict(os.environ, NURT_MIN_FREE_GIB=minimum)
+        return subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False, env=env)
+
+    def test_a_repository_without_a_problem_passes(self):
+        done = self.preflight()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("the preflight passed", done.stderr)
+
+    def test_every_problem_is_printed_in_one_run(self):
+        self.toolchain.write_text("#!/bin/bash\necho 'zig is not installed'\nexit 1\n", encoding="utf-8")
+        (self.root / "CHANGELOG.md").write_text("# Changelog\n\n## [0.1.9]\n", encoding="utf-8")
+        done = self.preflight(minimum="100000000")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("3 problem(s)", done.stderr)
+        self.assertIn("toolchain: zig is not installed", done.stderr)
+        self.assertIn("CHANGELOG.md has no section [0.1.10]", done.stderr)
+        self.assertIn("less than the minimum", done.stderr)
+
+    def test_the_section_of_the_version_satisfies_the_changelog(self):
+        (self.root / "CHANGELOG.md").write_text("# Changelog\n\n## [0.1.10] - 2026-12-10\n", encoding="utf-8")
+        self.assertEqual(self.preflight().returncode, 0)
+
+    def test_the_checks_of_the_signatures_and_of_the_versions_run_when_they_are_defined(self):
+        extra = 'cycle_check_signing() { cycle_problem "the signature is not ready"; }; cycle_check_versions() { cycle_problem "version $1 differs"; };'
+        done = self.preflight(extra=extra)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("the signature is not ready", done.stderr)
+        self.assertIn("version 0.1.10 differs", done.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
 
