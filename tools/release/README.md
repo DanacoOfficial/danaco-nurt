@@ -164,6 +164,19 @@ The layout has two archives per target: `nurt-<version>-<target>` with the execu
 
 The environment of the build (`CARGO_TARGET_DIR`, `RUSTUP_TOOLCHAIN`, `RUSTC_WRAPPER`) is taken from the caller. The output directory must be empty or absent. `--release` reads the signing configuration of the account (below); `--sign` and `--codesign` still name the keys in the command and replace the pair of the file.
 
+### Who signs what
+
+A release is signed by three keys with three roles. The agent that runs the release does not look for a key and does not ask for one: the commits and tags use the key of the git configuration of the account, and `build-release.sh --release` finds the two other keys through the signing configuration below.
+
+| Role | Key | Where the command finds it |
+|---|---|---|
+| Commits and tags (`v<version>`) | the GnuPG key of the account, Danaco Official | the global git configuration of the account: `user.signingkey`, `commit.gpgsign` and `tag.gpgsign`; every commit and tag is signed without a command-line option |
+| `checksums.txt.asc` of the release | the GnuPG release key of Nurt | `GNUPGHOME` and `SIGNING_KEY_ID` of the signing configuration; the key signs without a question |
+| Authenticode signature of `nurt.exe` and of the setup wizards | the code signing certificate `CN=Danaco Holding Group Sp. z o.o.` | `CODESIGN_P12` and `CODESIGN_PASSWORD_FILE` of the signing configuration; `osslsigncode` signs |
+| The workflows of GitHub Actions | none | the repository holds no secrets: the key of the release stays on the server of the account, the workflows build and the release command signs |
+
+The preflight of the release signs a probe file with the release key, opens the PKCS#12 file with its password file and reads the expiry date of the certificate, so a missing or expired key stops the release before the build.
+
 ### Signing configuration of the account
 
 `build-release.sh <version> <output-dir> --release` builds and signs a release without any key in the command. It reads the file `~/.config/danaco-nurt/release-signing.conf` (`NURT_RELEASE_SIGNING_CONFIG` names another file), which holds lines `KEY=VALUE` with paths and identifiers, never the content of a key; the script does not run the file as a shell script, and a key that it does not know is an error:
