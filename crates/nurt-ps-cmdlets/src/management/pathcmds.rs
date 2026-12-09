@@ -6,7 +6,7 @@
 // Responsibility:   Resolve-Path, Convert-Path, Split-Path, Join-Path and Get-PSProvider.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Resolve-Path`, `Convert-Path`, `Split-Path`, `Join-Path` and

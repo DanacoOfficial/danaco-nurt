@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (changes).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::error::ErrorCode;
@@ -214,7 +214,7 @@ fn a_call_without_a_session_needs_agent() {
     let env = Env::new();
     let ctx = env.ctx_with(NAME, |options| options.session = None);
     let error = read(&Changes, &call(NAME, &[]), &ctx).unwrap_err();
-    assert_eq!(error.code, ErrorCode::InvalidValue);
+    assert_eq!(error.code, ErrorCode::MissingParam);
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -6,7 +6,7 @@
 // Responsibility:   Selection of parts of a page: sections, pattern matches, the blocks that best match a query, and the outline of a long page.
 // Dependencies:     regex
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of parts of a page: sections, pattern matches, the blocks that

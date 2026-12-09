@@ -4,11 +4,11 @@
 format = "nurt-conformance-cases/1"
 
 [[case]]
-id = "errors/parse/lexical-unterminated-text"
+id = "errors/parse/lexical-unexpected-character"
 kind = "error"
 code = "E_LEXICAL"
-summary = "An unterminated text is a lexical error and changes nothing."
-program = 'find "src'
+summary = "A character outside the language is a lexical error and changes nothing; an unterminated text is closed by the correction (L08)."
+program = 'find "src" §'
 expect = { report = { status = "failed", error = { code = "E_LEXICAL", at = { stage = "0" } } } }
 fs_after = "unchanged"
 
@@ -16,7 +16,8 @@ fs_after = "unchanged"
 id = "errors/parse/escape-unknown-sequence"
 kind = "error"
 code = "E_ESCAPE"
-summary = "An unknown escape sequence in a text is an escape error."
+summary = "An unknown escape sequence in a text is an escape error; on Windows a backslash in a path is a separator, so the case runs on Unix."
+requires = ["os:unix"]
 program = 'find "src\q"'
 expect = { report = { status = "failed", error = { code = "E_ESCAPE" } } }
 fs_after = "unchanged"
@@ -25,8 +26,8 @@ fs_after = "unchanged"
 id = "errors/parse/syntax-unclosed-list"
 kind = "error"
 code = "E_SYNTAX"
-summary = "An unclosed list is a syntax error with a position."
-program = 'find "src" glob: ["*.go"'
+summary = "An unclosed list followed by an argument is a syntax error with a position; an unclosed list at the end is closed by the correction."
+program = 'find "src" glob: ["*.go" depth: 2'
 expect = { report = { status = "failed", error = { code = "E_SYNTAX", at = { stage = "0" } } } }
 fs_after = "unchanged"
 
@@ -35,7 +36,7 @@ id = "errors/parse/ambiguous-correction-of-change"
 kind = "error"
 code = "E_AMBIGUOUS"
 summary = "A correction of the command name of a changing program is offered as candidates, not applied."
-program = 'rmove "old.log"'
+program = 'remvoe "old.log"'
 fs_before = { entries = [{ path = "old.log", type = "file", content_utf8 = "x" }] }
 expect = { report = { status = "failed", error = { code = "E_AMBIGUOUS" } } }
 fs_after = "unchanged"
@@ -44,8 +45,8 @@ fs_after = "unchanged"
 id = "errors/parse/uncorrectable-shell-pipeline"
 kind = "error"
 code = "E_UNCORRECTABLE"
-summary = "A shell pipeline with flags cannot be corrected and is answered with a way forward."
-program = 'find . -name "*.tmp" | xargs rm'
+summary = "A shell pipeline without a translation cannot be corrected and is answered with a way forward."
+program = '''ls -la | awk '{print $9}' | xargs rm'''
 expect = { report = { status = "failed", error = { code = "E_UNCORRECTABLE" } } }
 fs_after = "unchanged"
 
@@ -90,7 +91,7 @@ fs_after = "unchanged"
 id = "errors/parse/config-unknown-key"
 kind = "error"
 code = "E_CONFIG"
-summary = "An unknown key of the configuration file is reported with its location."
+summary = "A value of the wrong type in the configuration file is reported with its key in the result of the call; the server stays open."
 config = "invalid-config.toml"
 program = 'find "."'
 expect = { report = { status = "failed", error = { code = "E_CONFIG" } } }

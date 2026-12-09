@@ -6,7 +6,7 @@
 // Responsibility:   Combined differences of a merge result against all of its parents, in the condensed form that `git show` writes for merges.
 // Dependencies:     bstr
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Combined differences of a merge result against all of its parents, in the

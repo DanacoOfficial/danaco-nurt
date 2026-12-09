@@ -6,7 +6,7 @@
 // Responsibility:   Journal store on the in-memory file system, driven through the journal interface and the entry catalog.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal store on the in-memory file system, driven through the journal
@@ -46,7 +46,7 @@ const OTHER_STATE_DIR: &str = "/home/other/.local/state/nurt";
 const OTHER_FILE: &str = "/home/user/docs/other.txt";
 const NOTES: &str = "/home/user/docs/notes.txt";
 const USER_CONFIG: &str = "/home/user/.config/nurt/config.toml";
-/// Just over the built-in age limit of 30 minutes.
+/// One minute over the built-in age limit of 30 minutes.
 const PAST_AGE_LIMIT: Duration = Duration::from_secs(31 * 60);
 /// Review interval of the journals that repeat the expiry review rarely.
 const REVIEW_INTERVAL: Duration = Duration::from_secs(60 * 60);

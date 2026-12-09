@@ -6,7 +6,7 @@
 # Responsibility:   Script generate_correction.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.9, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Generates the mutation and adversarial corpora of the correction suite.
@@ -27,6 +27,7 @@ Usage:
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -222,6 +223,48 @@ SEEDS: dict[str, str] = {
     "session.changes": "{cmd}",
     "session.mark": '{cmd} "start"',
     "session.summary": "{cmd}",
+    "ask": '{cmd} "Port? " default: "8080"',
+    "defender.exclusion": '{cmd} "C:/src/app/target"',
+    "defender.scan": '{cmd} custom path: "C:/Users/user/Downloads"',
+    "defender.status": "{cmd}",
+    "defender.update": "{cmd} source: microsoft_update",
+    "directory.account": '{cmd} "alice" action: disable',
+    "directory.create": '{cmd} kind: group name: "all-staff"',
+    "directory.find": '{cmd} "alice" kind: user',
+    "directory.member": '{cmd} "ops" members: ["alice", "bob"]',
+    "directory.modify": '{cmd} "alice" kind: user set: {"title": "Lead Engineer"}',
+    "directory.password": '{cmd} "alice" "Temp-Passw0rd-1" must_change: true',
+    "directory.remove": '{cmd} "alice" kind: user',
+    "disown": 'jobs "j1" |> {cmd}',
+    "environment.set": '{cmd} "EDITOR" "vim"',
+    "environment.unset": '{cmd} "EDITOR"',
+    "eval": '{cmd} "evaluate 6 * 7"',
+    "exec": '{cmd} ["/usr/bin/make", "test"] cwd: "/home/user/app"',
+    "git.init": '{cmd} "/home/user/app" initial_branch: "main"',
+    "http.serve": '{cmd} 8080 root: "/home/user/www"',
+    "iis.app": '{cmd} add "shop" "/api" physical_path: "D:/sites/shop-api"',
+    "iis.binding": '{cmd} add "shop" port: 80 host: "www.shop.example.com"',
+    "iis.list": "{cmd} kind: pool",
+    "iis.pool": '{cmd} create "ApiPool" runtime: "none"',
+    "iis.site": '{cmd} create "shop" path: "D:/sites/shop" port: 8080',
+    "iis.state": '{cmd} stop "shop"',
+    "limits": "{cmd}",
+    "net.tcp": '{cmd} "mail.example.org" 25 receive: line',
+    "net.udp": '{cmd} "192.0.2.123" 123 send: "ping" timeout: 2s',
+    "remote.exec": '{cmd} "web01" "uname -r" user: "deploy"',
+    "remote.run": '{cmd} "web01" "disks" user: "deploy"',
+    "renice": 'jobs "j1" |> {cmd} 10',
+    "signal": 'jobs "j1" |> {cmd} usr1',
+    "signals": "{cmd}",
+    "stdin": "{cmd}",
+    "vm.checkpoint": '{cmd} "web01" checkpoint: "before-update"',
+    "vm.create": '{cmd} machine "web02" memory: 2gib processors: 2',
+    "vm.list": '{cmd} "web*"',
+    "vm.modify": '{cmd} "web01" memory: 4gib',
+    "vm.power": '{cmd} "web01" action: start',
+    "vm.remove": '{cmd} "web02"',
+    "watch": '{cmd} "/home/user/app/config.toml" count: 1 duration: 10m',
+    "ws.connect": '{cmd} "ws://localhost:8080/ws" send: "hello"',
 }
 """Valid seed program of every command; `{cmd}` marks the stage under test, which is last."""
 
@@ -242,6 +285,113 @@ def toml_string(value: str) -> str:
     if "'" not in value and "\n" not in value and "\\" not in value:
         return f"'{value}'"
     return json.dumps(value, ensure_ascii=False)
+
+
+MAX_LINE_WIDTH = 100
+"""Width of a line of the canonical printer (crates/nurt-syntax, print)."""
+
+
+def top_level_stages(program: str) -> list[str]:
+    """Splits a one-line program at the `|>` outside texts and brackets."""
+    stages: list[str] = []
+    depth = 0
+    quote = ""
+    start = 0
+    i = 0
+    while i < len(program):
+        ch = program[i]
+        if quote:
+            if ch == "\\" and quote == '"':
+                i += 2
+                continue
+            if ch == quote:
+                quote = ""
+        elif ch in "\"'":
+            quote = ch
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif depth == 0 and program.startswith(" |> ", i):
+            stages.append(program[start:i])
+            i += 4
+            start = i
+            continue
+        i += 1
+    stages.append(program[start:])
+    return stages
+
+
+DURATION_UNITS = (("d", 86_400_000), ("h", 3_600_000), ("m", 60_000), ("s", 1_000), ("ms", 1))
+"""Units of a duration that the canonical printer writes, largest first."""
+
+DURATION = re.compile(r"(?<![\w.\"])((?:\d+(?:ms|[smhdw]))+)(?![\w\"])")
+BARE_KEY = re.compile(r"^[a-z_][a-z0-9_]*$")
+
+
+def canonical_duration(text: str) -> str:
+    """Returns a duration literal in the units of the canonical printer: `300s` is `5m`."""
+    lengths = dict(DURATION_UNITS) | {"w": 604_800_000}
+    total = sum(int(count) * lengths[unit] for count, unit in re.findall(r"(\d+)(ms|[smhdw])", text))
+    if total == 0:
+        return "0s"
+    parts: list[str] = []
+    for unit, length in DURATION_UNITS:
+        count, total = divmod(total, length)
+        if count:
+            parts.append(f"{count}{unit}")
+    return "".join(parts)
+
+
+def canonical_literals(program: str) -> str:
+    """Writes the literals of a program as the canonical printer does.
+
+    Outside texts, a duration is written in the largest units, and a quoted
+    map key that is a valid name loses its quotes: `{"title": "x"}` is
+    `{title: "x"}`.
+    """
+    out: list[str] = []
+    i = 0
+    while i < len(program):
+        if program[i] == '"':
+            j = i + 1
+            while j < len(program) and program[j] != '"':
+                j += 2 if program[j] == "\\" else 1
+            literal = program[i:j + 1]
+            key = literal[1:-1]
+            if program[j + 1:j + 2] == ":" and BARE_KEY.match(key) and out and "".join(out).rstrip().endswith(("{", ",")):
+                out.append(key)
+            else:
+                out.append(literal)
+            i = j + 1
+            continue
+        match = DURATION.match(program, i)
+        if match and (i == 0 or not (program[i - 1].isalnum() or program[i - 1] in "._")):
+            out.append(canonical_duration(match.group(1)))
+            i = match.end()
+            continue
+        out.append(program[i])
+        i += 1
+    return "".join(out)
+
+
+def canonical(program: str) -> str:
+    """Returns a one-line program in the layout of the canonical printer.
+
+    A pipeline whose first stage has arguments is printed with every further
+    stage on its own line; another pipeline stays on one line while it fits
+    the line width.
+    """
+    if "\n" in program:
+        return program
+    program = canonical_literals(program)
+    stages = top_level_stages(program)
+    if len(stages) == 1:
+        return program
+    head_has_arguments = " " in stages[0].strip()
+    if not head_has_arguments and len(program) <= MAX_LINE_WIDTH:
+        return program
+    return "\n|> ".join(stage.strip() for stage in stages)
 
 
 def edits(name: str) -> list[str]:
@@ -332,15 +482,24 @@ class Writer:
         out.append(f"summary = {toml_string(summary)}")
         out.append('method = "correct"')
         out.append(f"program = {toml_string(program)}")
+        # The result of `correct` holds `ast`, and `ran` and `corrections`
+        # only when the engine corrected the program; a language error is a
+        # response whose report has the status failed and the error in
+        # `report.error`, as the protocol of `nurt serve` states.
+        changed = expect_program is not None and expect_program != program
+        if error is None and not changed:
+            absent = ["/ran", "/report"] + ([] if corrections else ["/corrections/*"])
+            out.append("absent = [" + ", ".join(toml_string(a) for a in absent) + "]")
         out.append("")
         if error is not None:
-            out.append("[case.expect.error]")
+            out.append("[case.expect.report.error]")
             out.append(f"code = {toml_string(error)}")
             if candidate is not None:
-                out.append(f"candidates = [{{ program = {toml_string(candidate)} }}]")
-        else:
+                out.append(f"candidates = [{{ program = {toml_string(canonical(candidate))} }}]")
+        elif changed or corrections:
             out.append("[case.expect]")
-            out.append(f"program = {toml_string(expect_program or program)}")
+            if changed:
+                out.append(f"ran = {toml_string(canonical(expect_program))}")
             if corrections is not None:
                 items = []
                 for c in corrections:
@@ -428,6 +587,14 @@ def command_typos(catalog: dict[str, suite.Command]) -> Writer:
     return w
 
 
+WINDOWS_SYSTEM_PROGRAMS = frozenset({"openfiles"})
+"""Programs of every Windows installation whose name equals a written command name in any letter case.
+
+Windows finds programs without regard to letter case, so the correction runs such a program on
+Windows instead of correcting the name; the cases of these names run on Unix.
+"""
+
+
 def camel(name: str) -> str:
     """Returns a snake case name in camel case."""
     head, *rest = name.split("_")
@@ -459,13 +626,18 @@ def conventions(catalog: dict[str, suite.Command]) -> Writer:
             prefix = ".".join(parts[:-1] + [""])
             for style, written in (("kebab", leaf.replace("_", "-")), ("camel", camel(leaf))):
                 full = prefix + written
+                requires = requires_for(cmd)
+                if full.lower() in WINDOWS_SYSTEM_PROGRAMS:
+                    if "os:windows" in requires:
+                        continue
+                    requires = requires or ("os:unix",)
                 w.add(
                     f"{slug(name)}/{style}",
                     f"The command name {name} in {style} case.",
                     seed(name, full),
                     seed(name),
                     [{"rule": "L04", "class": "C", "from": full, "to": name}],
-                    requires=requires_for(cmd),
+                    requires=requires,
                 )
         for param in parameter_candidates(cmd):
             value = param.default
@@ -498,15 +670,29 @@ def conventions(catalog: dict[str, suite.Command]) -> Writer:
 
 
 def parameter_candidates(cmd: suite.Command) -> list[suite.Param]:
-    """Returns the named parameters with a default that the seed of a command can take."""
+    """Returns the named parameters with a default that the seed of a command can take.
+
+    A parameter of an exclusive group is left out when the seed already gives
+    another member of the group, named or as a positional argument: `undo 3`
+    gives `id`, so `session` would be a conflict and not a correction.
+    """
     if cmd.name in SKIPPED_PARAMS:
         return []
     written = SEEDS[cmd.name].split("{cmd}", 1)[1]
+    first = written.split()[0] if written.split() else ""
+    has_positional = bool(first) and not first.endswith(":") and not first.startswith("|>")
+    given_groups = {
+        p.exclusive_group
+        for p in cmd.params.values()
+        if p.exclusive_group and (f"{p.name}:" in written or (p.position is not None and has_positional))
+    }
     out = []
     for p in cmd.params.values():
         if p.position is not None or p.default is None:
             continue
         if f"{p.name}:" in written:
+            continue
+        if p.exclusive_group and p.exclusive_group in given_groups:
             continue
         if p.default in ("all",) or p.default.startswith("[") and p.default != "[]":
             continue
@@ -647,13 +833,12 @@ def adversarial(catalog: dict[str, suite.Command]) -> Writer:
         if len(name) >= 8 and cmd.changing:
             for found in two_edits(name):
                 r = suite.resolve_command(found, catalog)
-                if r.outcome == "ambiguous" and r.name == name:
+                if r.outcome == "none" and r.distance == 2 and r.tied == (name,) and found[:1] == name[:1]:
                     w.add(
                         f"changing-distance-two/{slug(name)}-{slug(found)}",
-                        f"The name {found} is two edits from the changing command {name}; the correction is offered, not applied.",
+                        f"The name {found} is two edits from the changing command {name}, which is corrected only at distance 1.",
                         seed(name, found),
-                        error="E_AMBIGUOUS",
-                        candidate=seed(name),
+                        error="E_UNKNOWN_COMMAND",
                         requires=req,
                     )
                     break

@@ -6,7 +6,7 @@
 // Responsibility:   Panic boundary and conversion of the arguments of exported functions.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.9, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Panic boundary and conversion of the arguments of exported functions.

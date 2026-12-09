@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of the feature tour: choosing a tab by pointer or keyboard shows its panel, and while the tour is in view and not in use the tabs advance on their own every few seconds. With reduced motion the tabs never advance on their own.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 const interval = 7000;

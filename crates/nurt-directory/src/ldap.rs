@@ -6,7 +6,7 @@
 // Responsibility:   The connection to an LDAP server: bind, paged searches, changes and the mapping of LDAP result codes to errors.
 // Dependencies:     ldap3, nurt_contracts, rustls
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The connection to an LDAP server: bind, paged searches, changes and the

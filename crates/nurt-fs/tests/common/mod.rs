@@ -6,7 +6,7 @@
 // Responsibility:   Fixtures shared by the Windows back end tests.
 // Dependencies:     nurt_contracts, tempfile, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixtures shared by the Windows back end tests: temporary directories,

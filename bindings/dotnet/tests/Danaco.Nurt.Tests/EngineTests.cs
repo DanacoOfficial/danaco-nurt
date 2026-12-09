@@ -79,8 +79,8 @@ public sealed class EngineTests
 
         JsonElement info = await client.InfoAsync();
 
-        Assert.AreEqual("1.1", info.GetProperty("formats").GetProperty("ast").GetString());
-        Assert.AreEqual("1.1", info.GetProperty("formats").GetProperty("bound").GetString());
+        Assert.AreEqual("1.2", info.GetProperty("formats").GetProperty("ast").GetString());
+        Assert.AreEqual("1.2", info.GetProperty("formats").GetProperty("bound").GetString());
         Assert.AreEqual(JsonValueKind.String, info.GetProperty("version").ValueKind);
     }
 
@@ -177,7 +177,7 @@ public sealed class EngineTests
         Assert.IsTrue(check.Result.TryGetProperty("bound", out _));
         ParseResult parsed = await client.ParseAsync("list \"/tmp\"");
         Assert.IsNull(parsed.Error);
-        Assert.AreEqual("1.1", parsed.Ast!.Value.GetProperty("nurt").GetString());
+        Assert.AreEqual("1.2", parsed.Ast!.Value.GetProperty("nurt").GetString());
         StringAssert.StartsWith(await client.PrintAsync(parsed.Ast.Value), "list");
         ParseResult broken = await client.ParseAsync("list (");
         Assert.AreEqual("E_SYNTAX", broken.Error!.Code);

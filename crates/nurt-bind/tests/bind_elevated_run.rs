@@ -6,7 +6,7 @@
 // Responsibility:   `run ["sudo", ...]` written in Nurt is corrected into the same `run` without the elevation program and with `privilege: elevated`.
 // Dependencies:     bind_support, nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `run ["sudo", ...]` written in Nurt is corrected into the same `run`

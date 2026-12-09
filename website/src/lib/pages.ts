@@ -6,7 +6,7 @@
 // Responsibility:   Access to the authored pages: the pages of a language, the pages of a section in the order of the sections map, and the logical path of a page.
 // Dependencies:     astro:content, website.config.sections, website.config.i18n
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { getCollection, type CollectionEntry } from 'astro:content';

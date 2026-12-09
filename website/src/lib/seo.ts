@@ -6,7 +6,7 @@
 // Responsibility:   The title and the description of a page as search engines show them: a title of at most 60 characters that drops its middle parts when it is longer, a description between 70 and 160 characters made of whole sentences and never cut with an ellipsis, and the description of a command page built from the summary of the command.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 /** Lengths that search engines show without cutting the text. */

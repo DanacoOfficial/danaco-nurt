@@ -6,7 +6,7 @@
 // Responsibility:   Differences in Git format: hunks with stable identifiers, statistics, word differences, whitespace handling and moved blocks.
 // Dependencies:     canonical, command, funcname, hunk, id, lines, moved, nurt_contracts, rename, select, source, words
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Differences in Git format: hunks with stable identifiers, statistics, word differences, whitespace handling and moved blocks.

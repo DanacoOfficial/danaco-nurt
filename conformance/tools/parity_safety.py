@@ -6,7 +6,7 @@
 # Responsibility:   Script parity_safety.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.9, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Parity scenarios of the safety tools: undo, redo, transactions, checks and unusual effects.
@@ -52,6 +52,10 @@ CHANGES = [
     ("bulk-replace", 'replace "a" "A" in: ["."] glob: "**/*.txt"',
      dict(a_dot_txt="AlphA\nbetA\n", b_dot_txt="brAvo\n", dir__c_dot_txt="chArlie\n", dir__sub__d_dot_txt="deltA\n")),
 ]
+FIRST_PER_LINE = dict(a_dot_txt="Alpha\nbetA\n", b_dot_txt="brAvo\n", dir__c_dot_txt="chArlie\n",
+                      dir__sub__d_dot_txt="deltA\n")
+"""Tree after a replacement of the `match` records of `search "a"`: every matching line is one record with the
+position of its first match, so only that match is replaced (docs/commands/search.md)."""
 BULK_FILES = 4
 BULK_REPLACEMENTS = 6
 
@@ -186,17 +190,17 @@ def transaction_scenarios() -> Collection:
           report={"status": "ok"}, after=after({"b_dot_txt": REMOVED}))
     c.add("assert-before-fails", "A failed assertion before the change changes nothing.", fs,
           'find "." glob: "**/*.txt" |> assert count: 3 |> remove',
-          report={"status": "failed", "error": {"code": "E_ASSERT", "stage": "3"}})
+          report={"status": "failed", "error": {"code": "E_ASSERT", "at": {"stage": "3"}}})
     c.add("assert-paths", "An assertion on the number of files of a search holds before a replacement.", fs,
           f'search "a" "." glob: "**/*.txt" |> assert paths: {BULK_FILES} |> replace "A"', report={"status": "ok"},
-          after=after(CHANGES[-1][2]))
+          after=after(FIRST_PER_LINE))
     c.add("assert-paths-fails", "A wrong expected number of files changes nothing.", fs,
           'search "a" "." glob: "**/*.txt" |> assert paths: 1 |> replace "A"',
           report={"status": "failed", "error": {"code": "E_ASSERT"}})
     c.add("assert-empty", "An assertion that nothing matched holds.", fs, 'find "." glob: "**/*.tmp" |> assert empty: true',
           report={"status": "ok"})
     c.add("assert-after-effect", "An assertion after the effect keeps the effect and reports the error.", fs,
-          'remove "b.txt" |> assert count: 5', report={"status": "ok", "error": {"code": "E_ASSERT", "stage": "5a"}},
+          'remove "b.txt" |> assert count: 5', report={"status": "ok", "error": {"code": "E_ASSERT", "at": {"stage": "5a"}}},
           after=after({"b_dot_txt": REMOVED}))
     c.add("replace-expect-range", "A replacement with an expected range of replacements applies.", fs,
           'replace "a" "A" in: ["a.txt"] expect: 1..5', report={"status": "ok"},
@@ -217,14 +221,14 @@ def check_scenarios() -> Collection:
     c = Collection("safety", "checks")
     fs = tree(BASE)
     c.add("validate-json-reject", "A change that breaks a JSON document is rejected.", fs,
-          'replace "\\"app\\"," "\\"app\\"" in: ["c.json"]', report={"status": "failed", "error": {"code": "E_DOC_PARSE"}})
+          'replace "\\"app\\"," "\\"app\\"" in: ["c.json"]', report={"status": "failed", "error": {"code": "E_ROLLED_BACK"}})
     c.add("validate-json-warn", "With validate warn a breaking change applies and is reported.", fs,
           'replace "\\"app\\"," "\\"app\\"" in: ["c.json"] validate: warn', report={"status": "ok"},
           after=after({"c_dot_json": '{\n  "name": "app"\n  "version": "1.0.0"\n}\n'}))
     c.add("validate-toml-reject", "A write of a broken TOML document is rejected.", fs,
-          'write "c.toml" "[a\\nb = \\n" mode: create', report={"status": "failed", "error": {"code": "E_DOC_PARSE"}})
+          'write "c.toml" "[a\\nb = \\n" mode: create', report={"status": "failed", "error": {"code": "E_ROLLED_BACK"}})
     c.add("validate-yaml-reject", "A write of a broken YAML document is rejected.", fs,
-          'write "c.yaml" "a: [1, 2\\n" mode: create', report={"status": "failed", "error": {"code": "E_DOC_PARSE"}})
+          'write "c.yaml" "a: [1, 2\\n" mode: create', report={"status": "failed", "error": {"code": "E_ROLLED_BACK"}})
     c.add("validate-off", "With validate off any text is written.", fs, 'write "c.yaml" "a: [1, 2\\n" mode: create validate: off',
           report={"status": "ok"}, after=after({"c_dot_yaml": "a: [1, 2\n"}))
     many = {f"logs/{i:03d}.log": "x\n" for i in range(120)}
@@ -260,7 +264,8 @@ def check_scenarios() -> Collection:
           report={"status": "ok", "notable": [{"code": "line_ending_changed"}]}, after=after({"w_dot_txt": "one\ntwo\n"}))
     c.add("binary-target", "Changing a binary file is reported.", tree({"b.bin": b"\x00a\x00"}),
           'replace "a" "b" in: ["b.bin"] binary: text',
-          report={"status": "ok", "notable": [{"code": "binary_target"}]}, after=tree({"b.bin": b"\x00b\x00"}))
+          report={"status": "ok", "notable": [{"code": "binary_target"}, {"code": "encoding_preserved"}]},
+          after=tree({"b.bin": b"\x00b\x00"}))
     for name, program in (
         ("write", 'write "a.txt" "x\\n" mode: overwrite'), ("replace", 'replace "a" "b" in: ["a.txt"]'),
         ("remove", 'remove "dir"'), ("move", 'move "a.txt" to: "z.txt"'), ("create", 'create "n" type: directory'),
@@ -274,7 +279,7 @@ def check_scenarios() -> Collection:
           report={"status": "ok", "summary": {"files_modified": BULK_FILES, "replacements": BULK_REPLACEMENTS}},
           after=after(CHANGES[-1][2]))
     c.add("change-diff", "The report of a replacement carries the difference.", fs, 'replace "beta" "BETA" in: ["a.txt"]',
-          report={"status": "ok", "diff": [{"path": "${base}/a.txt", "lines": ["-beta", "+BETA"]}]},
+          report={"status": "ok", "diff": [{"path": "${base}/a.txt", "lines": [" alpha", "-beta", "+BETA"]}]},
           after=after({"a_dot_txt": "alpha\nBETA\n"}))
     return c
 

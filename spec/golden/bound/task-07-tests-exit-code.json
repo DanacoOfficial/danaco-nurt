@@ -1,8 +1,8 @@
 {
   "nurt": "1.2",
   "bound": "1.2",
-  "catalog_rev": "cat-1",
-  "corr_rev": "corr-1",
+  "catalog_rev": "sha256:2b8d44460ac488a496fc483a2f40801ce18ef81c83ac907684b3a8369427b1f0",
+  "corr_rev": "sha256:20eac2e66fd6eae9029abc1167ba447f5982c16164265e9b5dbd5f90867f69bf",
   "program": {
     "statements": [
       {
@@ -31,14 +31,33 @@
                     "v": "./..."
                   }
                 ]
-              }
+              },
+              "span": [
+                1,
+                5,
+                1,
+                28
+              ]
+            },
+            {
+              "name": "line",
+              "value": {
+                "t": "null"
+              },
+              "default": true
             },
             {
               "name": "cwd",
               "value": {
                 "t": "path",
                 "v": "/srv/app"
-              }
+              },
+              "span": [
+                1,
+                29,
+                1,
+                44
+              ]
             },
             {
               "name": "env",
@@ -57,6 +76,20 @@
             },
             {
               "name": "stdin",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "terminal",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "answers",
               "value": {
                 "t": "null"
               },
@@ -113,16 +146,22 @@
             {
               "name": "head",
               "value": {
-                "t": "int",
-                "v": 20
+                "t": "null"
               },
               "default": true
             },
             {
               "name": "tail",
               "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "max_bytes",
+              "value": {
                 "t": "int",
-                "v": 40
+                "v": 1048576
               },
               "default": true
             },
@@ -209,6 +248,55 @@
               "default": true
             },
             {
+              "name": "io_priority",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "umask",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "max_open_files",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "max_processes",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "max_file_size",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "max_stack",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "core_dump",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
               "name": "label",
               "value": {
                 "t": "null"
@@ -258,7 +346,168 @@
                 "v": false
               },
               "default": true
+            },
+            {
+              "name": "shell",
+              "value": {
+                "t": "enum",
+                "v": "none"
+              },
+              "default": true
+            },
+            {
+              "name": "stdin_file",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "fds",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "input",
+              "value": {
+                "t": "enum",
+                "v": "args"
+              },
+              "default": true
+            },
+            {
+              "name": "pipe",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "pipefail",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "as_file",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "as_sink",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "coproc",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "send",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "receive",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "until",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "close",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "stdout",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "stderr",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "mode",
+              "value": {
+                "t": "enum",
+                "v": "overwrite"
+              },
+              "default": true
+            },
+            {
+              "name": "tee",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "retry",
+              "value": {
+                "t": "int",
+                "v": 0
+              },
+              "default": true
+            },
+            {
+              "name": "retry_on",
+              "value": {
+                "t": "enum",
+                "v": "transient"
+              },
+              "default": true
+            },
+            {
+              "name": "retry_codes",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "retry_delay",
+              "value": {
+                "t": "dur",
+                "v": 2000
+              },
+              "default": true
             }
+          ],
+          "span": [
+            1,
+            1,
+            1,
+            44
           ]
         },
         "stages": [
@@ -288,7 +537,13 @@
                   "t": "range",
                   "lo": 0,
                   "hi": 0
-                }
+                },
+                "span": [
+                  2,
+                  11,
+                  2,
+                  23
+                ]
               },
               {
                 "name": "all",
@@ -325,8 +580,20 @@
                 },
                 "default": true
               }
+            ],
+            "span": [
+              2,
+              4,
+              2,
+              23
             ]
           }
+        ],
+        "span": [
+          1,
+          1,
+          2,
+          23
         ]
       }
     ]

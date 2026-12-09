@@ -6,7 +6,7 @@
 // Responsibility:   Front end answering from prepared syntax and bound trees.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Front end answering from prepared syntax and bound trees.
@@ -235,10 +235,10 @@ impl Frontend for FixtureFrontend {
         _variant: Option<SyntaxVariant>,
         _config: &Config,
     ) -> Result<Compiled, Error> {
-        let (ast, bound) = self.lookup(text)?;
+        let (_, bound) = self.lookup(text)?;
         Ok(Compiled {
             bound: bound.clone(),
-            ast_hash: ast.and_then(crate::frontend::ast_hash),
+            ast_hash: crate::frontend::bound_hash(bound),
             corrections: Vec::new(),
             ran: None,
         })

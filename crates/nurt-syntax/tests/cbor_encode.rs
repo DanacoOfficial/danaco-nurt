@@ -6,7 +6,7 @@
 // Responsibility:   Deterministic CBOR encoding (RFC 8949, section 4.2.1).
 // Dependencies:     hash_support, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Deterministic CBOR encoding (RFC 8949, section 4.2.1).
@@ -18,7 +18,10 @@
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 mod hash_support;
 
 use hash_support::all_trees;

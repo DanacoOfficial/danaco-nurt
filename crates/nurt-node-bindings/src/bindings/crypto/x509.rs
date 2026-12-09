@@ -6,7 +6,7 @@
 // Responsibility:   The X509Certificate class of the crypto binding: parsing of PEM and DER certificates, their fields, host, IP and e-mail checks and the verification of signatures.
 // Dependencies:     nurt_js, x509-parser, crate::tls::certificate, crate::bindings::crypto
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `X509Certificate`.

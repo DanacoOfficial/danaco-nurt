@@ -6,7 +6,7 @@
 // Responsibility:   Diagnostics, quick fixes and formatting of a document.
 // Dependencies:     ScalarType, lsp_types, nurt_bind, nurt_contracts, nurt_correct, nurt_syntax, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Diagnostics, quick fixes and formatting of a document.
@@ -512,8 +512,10 @@ impl CatalogView for View<'_> {
 
     fn can_take_argument(&self, command: &str, position: usize, shape: ArgumentShape) -> bool {
         self.commands.get(command).is_some_and(|spec| {
-            spec.positional()
+            let positional = spec.positional();
+            positional
                 .get(position)
+                .or_else(|| positional.last().filter(|last| last.repeated))
                 .is_some_and(|param| accepts(&param.ty, shape))
         })
     }

@@ -6,7 +6,7 @@
 # Responsibility:   Paths of the repository that Git does not track.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.9, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Build outputs.
@@ -26,11 +26,17 @@ perf.data
 perf.data.old
 flamegraph.svg
 
-# Fuzzing outputs.
-/fuzz/target/
-/fuzz/corpus/
-/fuzz/artifacts/
-/fuzz/coverage/
+# Fuzzing outputs of the fuzz directories of the crates.
+**/fuzz/target/
+**/fuzz/corpus/
+**/fuzz/artifacts/
+**/fuzz/coverage/
+
+# Dependencies and outputs of the tests of the bindings, the editors and the
+# integration examples.
+node_modules/
+/bindings/java/**/target/
+/bindings/dotnet/**/TestResults/
 
 # Journal directories created by the program in a working copy.
 .nurt/

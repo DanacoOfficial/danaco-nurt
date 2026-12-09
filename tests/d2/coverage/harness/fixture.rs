@@ -6,13 +6,16 @@
 // Responsibility:   Fixture of the journal under test: volumes, the journal bound to them, a read view of the file system and a virtual clock.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixture of the journal under test: volumes, the journal bound to them, a
 //! read view of the file system and a virtual clock.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use std::path::PathBuf;
 use std::sync::Arc;
 

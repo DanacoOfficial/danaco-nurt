@@ -6,7 +6,7 @@
 // Responsibility:   The text of results that the acceptance test found wanting: jobs, runs, tests, decisions, findings and tables.
 // Dependencies:     nurt_contracts, nurt_report, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The text of a finished job, a cut run, a timeout, a failed test, a request
@@ -675,6 +675,18 @@ fn a_binary_file_and_a_change_of_mode_have_their_own_lines() {
         ],
         "{shown}"
     );
+}
+
+#[test]
+fn an_unchanged_mode_has_no_mode_lines() {
+    let rows = vec![
+        hunk("/home/user/project/run.sh", (1, 1), (1, 1), &["-a", "+b"])
+            .with("old_mode", text_of("100644"))
+            .with("new_mode", text_of("100644")),
+    ];
+    let shown = text(&diff_report(rows), Verbosity::Normal);
+    assert!(!shown.contains("old mode"), "{shown}");
+    assert!(!shown.contains("new mode"), "{shown}");
 }
 
 #[test]

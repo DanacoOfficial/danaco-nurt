@@ -6,7 +6,7 @@
 // Responsibility:   Differential tests of the value model against `yq`.
 // Dependencies:     nurt_contracts, serde_json, u08_support
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Differential tests of the value model against `yq`.
@@ -27,7 +27,10 @@
 // Helper functions of this test target are not `#[test]` functions, which
 // `allow-unwrap-in-tests` and `allow-panic-in-tests` cover.
 #![allow(clippy::unwrap_used, clippy::panic)]
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 mod u08_support;
 
 use std::collections::{BTreeMap, BTreeSet};

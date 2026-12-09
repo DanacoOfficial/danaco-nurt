@@ -6,7 +6,7 @@
 // Responsibility:   The `code.actions` stage.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.actions` stage.
@@ -95,8 +95,13 @@ impl CodeActions {
             shared::require_server(self.semantic.as_deref(), source, COMMAND, |provider| {
                 provider.code_actions(ctx, &target.scope(), &range)
             })?;
+        // A server answers once per diagnostic of the range, so one action
+        // can come several times; each title and kind is listed once, in the
+        // order of the answer.
+        let mut seen = std::collections::HashSet::new();
         Ok(actions
             .into_iter()
+            .filter(|action| seen.insert((action.title.clone(), action.kind.clone())))
             .map(|action| {
                 CodeAction {
                     path: shared::record_path(&target.path),

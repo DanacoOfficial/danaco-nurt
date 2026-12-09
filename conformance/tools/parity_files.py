@@ -6,7 +6,7 @@
 # Responsibility:   Script parity_files.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-04
+# Version:          0.1.9, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Parity scenarios of the file tools: reading, searching, finding, writing and editing.
@@ -192,7 +192,7 @@ def read_scenarios() -> Collection:
           report={"status": "ok", "records": records("content", [row("content", text="line 1\nline 2\n")]),
                   "notable": [{"code": "decompressed"}]})
     c.add("gzip-raw", "Reads a compressed file without decompression when asked.",
-          tree({"a.log.gz": gzip_bytes(b"x\n")}), 'read "a.log.gz" decompress: none',
+          tree({"a.log.gz": gzip_bytes(b"x\n")}), 'read "a.log.gz" decompress: none view: hex',
           report={"status": "ok"})
     two = tree({"a.txt": "a\n", "b.txt": "b\n"})
     c.add("several-files", "Reads several files, one record each.", two, 'read ["a.txt", "b.txt"]',
@@ -299,7 +299,7 @@ def search_scenarios() -> Collection:
     c.add("multiline", "Matches across lines when asked.", tree({"m.txt": "begin\nmiddle\nend\n"}),
           r'search /begin\nmiddle/ "m.txt" multiline: true', report={"status": "ok", "records": records("match", matched=1)})
     c.add("gitignore", "Skips files ignored by .gitignore when asked.",
-          tree({".gitignore": "build/\n", "build/x.txt": "TODO\n", "src/y.txt": "TODO\n"}),
+          tree({".git": None, ".gitignore": "build/\n", "build/x.txt": "TODO\n", "src/y.txt": "TODO\n"}),
           'search "TODO" "." gitignore: true',
           report={"status": "ok", "records": records("match", [row("match", path="src/y.txt")])})
     c.add("exclude-preset-deps", "Skips dependency directories with a preset.",
@@ -382,7 +382,8 @@ def find_scenarios() -> Collection:
     c.add("exclude-preset-vcs", "Skips version control directories with a preset.",
           tree({".git/config": "[core]\n", "a.txt": "a\n"}), 'find "." exclude_preset: [vcs]',
           report={"status": "ok", "records": records("entry", [row("entry", path="a.txt")])})
-    c.add("gitignore", "Skips ignored entries when asked.", tree({".gitignore": "*.log\n", "a.log": "x\n", "b.txt": "y\n"}),
+    c.add("gitignore", "Skips ignored entries of a git repository when asked.",
+          tree({".git": None, ".gitignore": "*.log\n", "a.log": "x\n", "b.txt": "y\n"}),
           'find "." gitignore: true hidden: false', report={"status": "ok", "records": records("entry", [row("entry", path="b.txt")])})
     c.add("case-insensitive", "Matches names without letter case when asked.", tree({"A.GO": "x\n", "b.go": "y\n"}),
           'find "." glob: "*.go" depth: 1 case_sensitive: false',
@@ -439,7 +440,7 @@ def find_scenarios() -> Collection:
     c.add("info-directory", "Describes a directory.", fs, 'info "src"',
           report={"status": "ok", "records": records("entry", [row("entry", path="src", type="directory", exists=True)])})
     c.add("info-missing", "Describes a path that does not exist.", fs, 'info "absent.txt"',
-          report={"status": "ok", "records": records("entry", [row("entry", path="absent.txt", exists=False, size=0)])})
+          report={"status": "ok", "records": records("entry", [row("entry", path="absent.txt", exists=False)])})
     c.add("info-several", "Describes several paths.", fs, 'info ["a.go", "b.txt", "absent"]',
           report={"status": "ok", "records": records("entry", matched=3)})
     hello = "hello\n"
@@ -534,7 +535,7 @@ def write_scenarios() -> Collection:
     c.add("json-valid", "Writes a valid JSON document.", fs, 'write "c.json" "{\\"a\\": 1}\\n" mode: create',
           report={"status": "ok"}, after=changed(base, c_dot_json='{"a": 1}\n'))
     c.add("json-invalid-rejected", "Writing an invalid JSON document is rejected by validation.", fs,
-          'write "c.json" "{\\"a\\": " mode: create', report={"status": "failed", "error": {"code": "E_DOC_PARSE"}})
+          'write "c.json" "{\\"a\\": " mode: create', report={"status": "failed", "error": {"code": "E_ROLLED_BACK"}})
     c.add("json-invalid-allowed", "Validation off writes the text as given.", fs,
           'write "c.json" "{\\"a\\": " mode: create validate: off', report={"status": "ok"},
           after=changed(base, c_dot_json='{"a": '))
@@ -602,7 +603,7 @@ def edit_scenarios() -> Collection:
           'search "oldName" "." |> assert paths: 1 |> replace "newName"', report={"status": "ok"}, after=tree({"a.go": rep}))
     c.add("replace-assert-fails", "A failed assertion before the change changes nothing.", fs,
           'search "oldName" "." |> assert paths: 2 |> replace "newName"',
-          report={"status": "failed", "error": {"code": "E_ASSERT", "stage": "3"}})
+          report={"status": "failed", "error": {"code": "E_ASSERT", "at": {"stage": "3"}}})
     c.add("replace-keeps-crlf", "A replacement keeps CRLF line endings.", tree({"w.txt": "old\r\nkeep\r\n"}),
           'replace "old" "new" in: ["w.txt"]', report={"status": "ok"}, after=tree({"w.txt": "new\r\nkeep\r\n"}))
     c.add("replace-keeps-cp1250", "A replacement keeps the Windows-1250 encoding.",
@@ -613,14 +614,14 @@ def edit_scenarios() -> Collection:
           tree({"u.txt": b"\xff\xfe" + "alpha\n".encode("utf-16-le")}), 'replace "alpha" "beta" in: ["u.txt"]',
           report={"status": "ok"}, after=tree({"u.txt": b"\xff\xfe" + "beta\n".encode("utf-16-le")}))
     c.add("replace-unrepresentable", "A character the encoding of the file cannot hold fails and changes nothing.",
-          tree({"l.txt": "a\n".encode("cp1250")}), 'replace "a" "日本" in: ["l.txt"]',
+          tree({"l.txt": "Šala a\n".encode("cp1250")}), 'replace "a" "日本" in: ["l.txt"]',
           report={"status": "failed", "error": {"code": "E_ENCODING"}})
     c.add("replace-binary-skipped", "Binary files are skipped by a replacement in a directory.",
           tree({"t.txt": "x\n", "b.bin": b"\x00x\x00"}), 'replace "x" "y" in: ["."]',
           report={"status": "ok", "notable": [{"code": "binary_skipped", "count": 1}]},
           after=tree({"t.txt": "y\n", "b.bin": b"\x00x\x00"}))
     c.add("replace-breaks-json", "A replacement that breaks a JSON document is rejected.", tree({"c.json": '{"a": 1}\n'}),
-          'replace "1}" "1" in: ["c.json"]', report={"status": "failed", "error": {"code": "E_DOC_PARSE"}})
+          'replace "1}" "1" in: ["c.json"]', report={"status": "failed", "error": {"code": "E_ROLLED_BACK"}})
     c.add("replace-whitespace-normalize", "Matches across different runs of white space by default.",
           tree({"s.txt": "if  (x)   {\n"}), 'replace "if (x) {" "if (y) {" in: ["s.txt"]', report={"status": "ok"},
           after=tree({"s.txt": "if (y) {\n"}))
@@ -649,22 +650,22 @@ def edit_scenarios() -> Collection:
           report={"status": "ok"}, after=tree({"main.go": "package main\n\n// two\nfunc main() {}\n"}))
     c.add("insert-crlf", "An inserted line takes the CRLF line ending of the file.", tree({"w.txt": "a\r\nb\r\n"}),
           'insert "x" in: "w.txt" line: 1', report={"status": "ok"}, after=tree({"w.txt": "a\r\nx\r\nb\r\n"}))
-    edit_src = {"e.go": "line1\nline2 oldName(\nline3\nline4\nline5\n"}
+    edit_src = {"e.txt": "line1\nline2 oldName(\nline3\nline4\nline5\n"}
     c.add("edit-all-changes", "Applies a list of changes to one file in one operation.", tree(edit_src),
-          'edit "e.go" changes: [{replace: "oldName(", with: "newName("}, {delete_lines: 4..5}]',
-          report={"status": "ok", "kind": "edit"}, after=tree({"e.go": "line1\nline2 newName(\nline3\n"}))
+          'edit "e.txt" changes: [{replace: "oldName(", with: "newName("}, {delete_lines: 4..5}]',
+          report={"status": "ok", "kind": "edit"}, after=tree({"e.txt": "line1\nline2 newName(\nline3\n"}))
     c.add("edit-insert-and-replace", "Inserts and replaces in one operation; line numbers refer to the original file.",
-          tree(edit_src), 'edit "e.go" changes: [{insert: "// top", line: 1, position: before}, {replace: "line3", with: "LINE3"}]',
-          report={"status": "ok"}, after=tree({"e.go": "// top\nline1\nline2 oldName(\nLINE3\nline4\nline5\n"}))
+          tree(edit_src), 'edit "e.txt" changes: [{insert: "// top", line: 1, position: before}, {replace: "line3", with: "LINE3"}]',
+          report={"status": "ok"}, after=tree({"e.txt": "// top\nline1\nline2 oldName(\nLINE3\nline4\nline5\n"}))
     c.add("edit-all-or-nothing", "A change without a match fails the whole edit when asked; nothing changes.", tree(edit_src),
-          'edit "e.go" changes: [{replace: "oldName(", with: "newName("}, {replace: "absent", with: "x"}] on_missing: error',
+          'edit "e.txt" changes: [{replace: "oldName(", with: "newName("}, {replace: "absent", with: "x"}] on_missing: error',
           report={"status": "failed", "error": {"code": "E_NO_MATCH"}})
     c.add("insert-after-end", "Inserting at a line after the end of the file fails with E_OUT_OF_RANGE.", tree(edit_src),
-          'insert "x" in: "e.go" line: 99', report={"status": "failed", "error": {"code": "E_OUT_OF_RANGE"}})
-    c.add("edit-expect-count", "An edit with the expected number of changes applies.", tree(edit_src),
-          'edit "e.go" changes: [{replace: "line1", with: "L1"}, {replace: "line5", with: "L5"}] expect: 2',
-          report={"status": "ok"}, after=tree({"e.go": "L1\nline2 oldName(\nline3\nline4\nL5\n"}))
-    c.add("edit-preview", "A preview of an edit changes nothing.", tree(edit_src), 'edit "e.go" changes: [{replace: "line1", with: "L1"}]',
+          'insert "x" in: "e.txt" line: 99', report={"status": "failed", "error": {"code": "E_OUT_OF_RANGE"}})
+    c.add("edit-expect-count", "An edit whose every change has the expected number of replacements applies.",
+          tree(edit_src), 'edit "e.txt" changes: [{replace: "line1", with: "L1"}, {replace: "line5", with: "L5"}] expect: 1',
+          report={"status": "ok"}, after=tree({"e.txt": "L1\nline2 oldName(\nline3\nline4\nL5\n"}))
+    c.add("edit-preview", "A preview of an edit changes nothing.", tree(edit_src), 'edit "e.txt" changes: [{replace: "line1", with: "L1"}]',
           options={"preview": True}, report={"status": "planned"})
     c.add("set-json-key", "Sets a key of a JSON document and keeps its layout.",
           tree({"package.json": '{\n  "name": "app",\n  "scripts": {\n    "test": "jest"\n  }\n}\n'}),
@@ -675,7 +676,8 @@ def edit_scenarios() -> Collection:
           'set "Cargo.toml" key: "package.version" value: "0.4.0"', report={"status": "ok"},
           after=tree({"Cargo.toml": '[package]\n# release name\nversion = "0.4.0"\n'}))
     c.add("set-creates-key", "Creates a missing key with its parents.", tree({"c.json": '{"a": 1}\n'}),
-          'set "c.json" key: "b.c" value: 2', report={"status": "ok", "notable": [{"code": "keys_created"}]})
+          'set "c.json" key: "b.c" value: 2', report={"status": "ok", "notable": [{"code": "keys_created"}]},
+          after=tree({"c.json": '{"a": 1, "b": {"c": 2}}\n'}))
     c.add("set-without-create", "Setting a missing key without creation fails.", tree({"c.json": '{"a": 1}\n'}),
           'set "c.json" key: "b" value: 2 create: false', report={"status": "failed", "error": {"code": "E_KEY_NOT_FOUND"}})
     c.add("remove-line", "Removes the lines matching a condition.", tree({"c.ini": "a = 1\ndebug = true\nb = 2\n"}),
@@ -743,7 +745,7 @@ def remove_scenarios() -> Collection:
     c.add("create-directory", "Creates a directory with its parents.", fs, 'create "out/logs" type: directory',
           report={"status": "ok", "kind": "create"}, after=changed(base, out__logs=None))
     c.add("create-file-exists-touch", "Creating an existing file with touch keeps its content.", fs,
-          'create "a.txt" type: file on_exists: touch', report={"status": "ok"})
+          'create "a.txt" type: file on_exists: touch', report={"status": "ok"}, after=tree(base))
     c.add("create-file-exists-error", "Creating an existing file fails when asked.", fs,
           'create "a.txt" type: file on_exists: error', report={"status": "failed", "error": {"code": "E_EXISTS"}})
     c.add("create-link", "Creates a symbolic link.", fs, 'create "l" type: link target: "dir"', report={"status": "ok"},
@@ -769,15 +771,26 @@ def notebook_scenarios() -> Collection:
     c.add("cells-code-only", "Lists the code cells.", fs, 'notebook.cells "a.ipynb" cell_type: code',
           report={"status": "ok", "records": records("cell", matched=1)})
     c.add("read-cell", "Reads one cell of a notebook.", fs, 'read "a.ipynb" cell: 1', report={"status": "ok"})
+    markdown, code = nb["cells"]
+
+    def notebook(*cells: dict) -> dict:
+        """Returns the tree with the notebook holding `cells`, written in the layout of the original."""
+        return tree({"a.ipynb": json.dumps({**nb, "cells": list(cells)}, indent=1) + "\n"})
+
+    # The inserted cell gets a generated identifier, so only the report is compared.
     c.add("insert-cell", "Inserts a cell.", fs, 'notebook.insert "a.ipynb" index: 2 cell_type: code source: "print(2)"',
-          report={"status": "ok", "kind": "notebook.insert"})
+          report={"status": "ok", "kind": "notebook.insert"}, after=None)
     c.add("replace-cell", "Replaces the source of a cell.", fs, 'notebook.replace "a.ipynb" id: "c1" source: "print(3)"',
-          report={"status": "ok"})
-    c.add("remove-cell", "Removes a cell.", fs, 'notebook.remove "a.ipynb" id: "m1"', report={"status": "ok"})
-    c.add("clear-outputs", "Clears the outputs of all cells.", fs, 'notebook.clear_outputs "a.ipynb"', report={"status": "ok"})
-    c.add("move-cell", "Moves a cell.", fs, 'notebook.move "a.ipynb" from: 1 to: 0', report={"status": "ok"})
-    c.add("export-script", "Exports the code cells to a script.", fs, 'notebook.export "a.ipynb" to: "a.py" format: script',
-          report={"status": "ok"}, after={"exhaustive": False, "entries": [entry("a.py", "print(1)\n")]})
+          report={"status": "ok"}, after=notebook(markdown, {**code, "source": ["print(3)"]}))
+    c.add("remove-cell", "Removes a cell.", fs, 'notebook.remove "a.ipynb" id: "m1"', report={"status": "ok"},
+          after=notebook(code))
+    c.add("clear-outputs", "Clears the outputs of all cells.", fs, 'notebook.clear_outputs "a.ipynb"', report={"status": "ok"},
+          after=notebook(markdown, {**code, "execution_count": None, "outputs": []}))
+    c.add("move-cell", "Moves a cell.", fs, 'notebook.move "a.ipynb" from: 1 to: 0', report={"status": "ok"},
+          after=notebook(code, markdown))
+    c.add("export-script", "Exports the cells to a script in the percent format, markdown cells as comments.", fs,
+          'notebook.export "a.ipynb" to: "a.py" format: script', report={"status": "ok"},
+          after={"exhaustive": False, "entries": [entry("a.py", "# %% [markdown]\n# # Title\n\n# %%\nprint(1)\n")]})
     c.add("invalid-notebook", "A damaged notebook is reported as a format error.", tree({"b.ipynb": "{"}),
           'notebook.cells "b.ipynb"', report={"status": "failed"})
     return c

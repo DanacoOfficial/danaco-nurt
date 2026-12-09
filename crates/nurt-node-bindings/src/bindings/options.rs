@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('options') binding: the table of command line options and their current values.
 // Dependencies:     nurt_js, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `options` binding.

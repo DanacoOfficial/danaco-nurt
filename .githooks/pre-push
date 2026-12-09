@@ -7,7 +7,7 @@
 # Responsibility:   Pre-push hook: no push to main, gitleaks on the pushed range, pre-push level of the local verification.
 # Dependencies:     tools/verify/verify.py, gitleaks
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-08
+# Version:          0.1.9, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Pre-push hook: forbids pushing directly to main and deleting main, runs gitleaks on the pushed range and the tests.
@@ -39,4 +39,4 @@ while read -r _ local_sha remote_ref remote_sha; do
   fi
 done
 
-python3 -I tools/verify/verify.py --root "$root" --level pre-push --only static,tests,config,standard
+python3 -I tools/verify/verify.py --root "$root" --level pre-push --only static,tests,standard

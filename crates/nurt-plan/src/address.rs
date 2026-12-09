@@ -6,7 +6,7 @@
 // Responsibility:   Network addresses written as literals: URLs and the `user@host:path` form of SSH remotes.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Network addresses written as literals: URLs and the `user@host:path`

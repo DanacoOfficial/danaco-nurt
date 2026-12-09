@@ -6,7 +6,7 @@
 // Responsibility:   Classification of source spans as code, comments or strings.
 // Dependencies:     nurt_contracts, tree_sitter
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Classification of source spans as code, comments or strings.

@@ -6,7 +6,7 @@
 # Responsibility:   Builds the training packages of the website in website/training from the repository: the pair data set (candidates of nurt-bench, each program checked by the engine), the chat and tool-call forms of the pairs, the tool definitions of every format, and the documentation corpus. Writes manifest.json with the counts, the sizes and the SHA-256 sums.
 # Dependencies:     the executables nurt and nurt-bench of the same release, the directories bench/, docs/ and spec/ of the repository
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-08
+# Version:          0.1.9, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Builds the training packages of the website from the repository.

@@ -6,7 +6,7 @@
 // Responsibility:   Search of a reader line by line with a bounded buffer.
 // Dependencies:     grep_regex, grep_searcher
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Search of a reader line by line with a bounded buffer.

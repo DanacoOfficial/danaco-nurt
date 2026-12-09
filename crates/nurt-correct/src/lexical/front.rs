@@ -6,7 +6,7 @@
 // Responsibility:   Front part of correction: from program text to a surface tree.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Front part of correction: from program text to a surface tree.
@@ -58,7 +58,7 @@ use super::locate::{Locator, offset_of};
 use super::repairs::LexicalRepairs;
 use super::rules::{Rule, number_corrections};
 use super::scan::{Piece, PieceKind, scan};
-use super::tokens::{TokenContext, rewrite, rewrite_located};
+use super::tokens::{TokenContext, prepares_literals, rewrite, rewrite_located};
 use super::tree::{TreeChange, TreeRule, reorder_arguments, split_missing_pipes};
 use super::{ArgumentShape, CatalogView};
 use crate::bash::{self, Assumption, TranslateContext};
@@ -96,6 +96,8 @@ pub struct Front {
     pub normalized: String,
     /// The text the tree was parsed from.
     pub source: String,
+    /// Map from byte offsets of [`Front::source`] to the text as written.
+    pub positions: PositionMap,
 }
 
 impl Front {
@@ -107,7 +109,31 @@ impl Front {
             assumptions: Vec::new(),
             normalized: text.to_owned(),
             source: text.to_owned(),
+            positions: PositionMap::identity(text.len()),
         }
+    }
+
+    /// Position in `written`, the text as written, of the position `at` of
+    /// [`Front::source`]; the binder positions its corrections and errors in
+    /// the source, which earlier corrections may have changed.
+    #[must_use]
+    pub fn written_position(&self, written: &str, at: TextPosition) -> TextPosition {
+        let start = offset_of(&self.source, at.line, at.column);
+        let chars = usize::try_from(at.length.unwrap_or(0)).unwrap_or(usize::MAX);
+        let end = start
+            + self
+                .source
+                .get(start..)
+                .unwrap_or_default()
+                .chars()
+                .take(chars)
+                .map(char::len_utf8)
+                .sum::<usize>();
+        let mut mapped = Locator::new(written, self.positions.clone()).at(start..end);
+        if at.length.is_none() {
+            mapped.length = None;
+        }
+        mapped
     }
 }
 
@@ -194,7 +220,77 @@ pub fn front_for_binding(
     read(text, syntax, correction, tables, catalog, base, true)
 }
 
+/// Reads a program text and reads the corrected program again until it needs
+/// no correction.
+///
+/// A correction can produce a text that is itself read differently: the
+/// stray bracket of `if]` hides the shell keyword `if`, which the first
+/// reading does not treat as a habit of another shell. The corrected program
+/// is read once more, so that its reading is the reading of the same text
+/// written directly: an error of that reading is the error of the program,
+/// and its further corrections follow the first ones, without a position in
+/// the text as written.
 fn read(
+    text: &str,
+    syntax: &SyntaxConfig,
+    correction: &CorrectionConfig,
+    tables: &Tables,
+    catalog: &dyn CatalogView,
+    base: Option<&str>,
+    keep_escapes: bool,
+) -> Result<Front, Error> {
+    let first = read_once(
+        text,
+        syntax,
+        correction,
+        tables,
+        catalog,
+        base,
+        keep_escapes,
+    )?;
+    if first.corrections.is_empty() || first.source == text {
+        return Ok(first);
+    }
+    let again = read_once(
+        &first.source,
+        syntax,
+        correction,
+        tables,
+        catalog,
+        base,
+        keep_escapes,
+    )?;
+    if again.corrections.is_empty() {
+        return Ok(first);
+    }
+    let mut corrections = first.corrections;
+    let numbered = corrections.len();
+    corrections.extend(
+        again
+            .corrections
+            .into_iter()
+            .enumerate()
+            .map(|(index, mut later)| {
+                later.at = None;
+                later.id = format!("C{}", numbered + index + 1);
+                later
+            }),
+    );
+    let mut assumptions = first.assumptions;
+    assumptions.extend(again.assumptions);
+    Ok(Front {
+        document: again.document,
+        corrections,
+        alternatives: first.alternatives,
+        assumptions,
+        normalized: first.normalized,
+        source: again.source,
+        positions: first.positions.then(&again.positions),
+    })
+}
+
+/// Reads a program text once; see [`read`].
+fn read_once(
     text: &str,
     syntax: &SyntaxConfig,
     correction: &CorrectionConfig,
@@ -210,6 +306,7 @@ fn read(
         variant,
         catalog,
         is_habit: &is_habit,
+        units: Some(tables),
     };
     let keep_escapes = keep_escapes && correction.enabled;
     let read_strict = if keep_escapes {
@@ -218,7 +315,11 @@ fn read(
         parse
     };
     let strict = match read_strict(text, variant, &options) {
-        Ok(document) if !correction.enabled || !has_habit_statement(text, &context, tables) => {
+        Ok(document)
+            if !correction.enabled
+                || !(has_habit_statement(text, &context, tables)
+                    || prepares_literals(text, &context)) =>
+        {
             return Ok(Front::strict(text, document));
         }
         Err(error) if !correction.enabled => return Err(error.into()),
@@ -226,7 +327,7 @@ fn read(
     };
     let mut work = Work::new(text, normalize(text));
     work.translate_habits(&context, tables, base)?;
-    if strict.is_ok() && work.text == work.normalized {
+    if strict.is_ok() && work.text == work.normalized && !prepares_literals(&work.text, &context) {
         return strict
             .map(|document| Front::strict(text, document))
             .map_err(Into::into);
@@ -312,7 +413,7 @@ impl<'a> Work<'a> {
         let variant = context.variant;
         let locator = self.locator();
         let mut edits = Vec::new();
-        for range in statements(&self.text) {
+        for range in with_variable_uses(&self.text, statements(&self.text)) {
             let statement = self.text.get(range.clone()).unwrap_or_default();
             let kind = habit_statement(statement, context, tables);
             if parses(statement, variant) && kind.is_none() {
@@ -323,13 +424,14 @@ impl<'a> Work<'a> {
             }
             if kind == Some(HabitKind::Program) {
                 if let Some(stage) = program_stage(&self.text, &range, variant, base)? {
-                    let start = locator.at(stage.range.start..stage.range.start);
+                    let written = self.text.get(stage.range.clone()).unwrap_or_default();
+                    let offset = stage.range.start;
                     self.corrections.extend(
                         stage
                             .habit
                             .rules
                             .into_iter()
-                            .map(|correction| shift(correction, start)),
+                            .map(|correction| relocate(correction, written, offset, &locator)),
                     );
                     self.assumptions.extend(stage.habit.assumptions);
                     edits.push(Edit::new(stage.range, stage.printed));
@@ -344,12 +446,11 @@ impl<'a> Work<'a> {
             let Ok(printed) = try_print(&habit.tree, variant) else {
                 continue;
             };
-            let start = locator.at(range.start..range.start);
             self.corrections.extend(
                 habit
                     .rules
                     .into_iter()
-                    .map(|correction| shift(correction, start)),
+                    .map(|correction| relocate(correction, statement, range.start, &locator)),
             );
             self.assumptions.extend(habit.assumptions);
             edits.push(Edit::new(range, printed.trim_end()));
@@ -516,7 +617,7 @@ impl<'a> Work<'a> {
         } else {
             self.map.clone()
         };
-        let source_locator = Locator::new(self.original, source_map);
+        let source_locator = Locator::new(self.original, source_map.clone());
         let mut document = repaired.document;
         let changes: Vec<TreeChange> = split_missing_pipes(&mut document, catalog)
             .into_iter()
@@ -540,6 +641,7 @@ impl<'a> Work<'a> {
             assumptions: self.assumptions.clone(),
             normalized: self.normalized.clone(),
             source: repaired.source,
+            positions: source_map,
         }
     }
 }
@@ -673,7 +775,7 @@ fn habit_statement(
         return None;
     }
     if context.catalog.is_command(first) {
-        return is_command_habit(statement, context).then_some(HabitKind::Notation);
+        return command_habit(statement, context);
     }
     let Some(synonym) = tables.synonym_entry(NameKind::Command, first) else {
         if bash::detect(statement) || powershell::detect(statement) {
@@ -684,8 +786,78 @@ fn habit_statement(
     if bash::detect(statement) || powershell::detect(statement) {
         return Some(HabitKind::Notation);
     }
-    (gives_bare_word(statement, &synonym.to, context) && bash::detect_by_word(statement))
-        .then_some(HabitKind::Word)
+    let foreign_argument = gives_bare_word(statement, &synonym.to, context)
+        || gives_unquoted_path(statement, &synonym.to, context);
+    (foreign_argument && bash::detect_by_word(statement)).then_some(HabitKind::Word)
+}
+
+/// Whether a statement gives the command `target` an argument of the shell
+/// that the command cannot take at its place: an unquoted absolute path
+/// where no text is taken (`head /srv/a.log` read as `first`, which takes a
+/// count) or a number where no number is taken (`kill 4132` read as `stop`,
+/// which takes no argument).
+fn gives_unquoted_path(statement: &str, target: &str, context: &TokenContext<'_>) -> bool {
+    statement
+        .split_whitespace()
+        .skip(1)
+        .filter(|word| !word.starts_with('-'))
+        .enumerate()
+        .any(|(position, word)| {
+            let shape = if word.len() > 1 && word.starts_with('/') {
+                ArgumentShape::Text
+            } else if word.bytes().all(|byte| byte.is_ascii_digit()) {
+                ArgumentShape::Number
+            } else {
+                return false;
+            };
+            !context.catalog.can_take_argument(target, position, shape)
+        })
+}
+
+/// Joins a statement that assigns a PowerShell variable, `$files = …`, with the
+/// statements after it that use the variable, so that the translation of the
+/// assignment and of its uses is one statement with `let` and `@files`.
+fn with_variable_uses(text: &str, ranges: Vec<Range<usize>>) -> Vec<Range<usize>> {
+    let mut joined: Vec<Range<usize>> = Vec::new();
+    let mut assigned: Vec<String> = Vec::new();
+    for range in ranges {
+        let statement = text.get(range.clone()).unwrap_or_default();
+        let uses = assigned.iter().any(|name| uses_variable(statement, name));
+        match joined.last_mut() {
+            Some(last) if uses => last.end = range.end,
+            _ => {
+                assigned.clear();
+                joined.push(range.clone());
+            }
+        }
+        if let Some(name) = variable_assignment(statement) {
+            assigned.push(name.to_owned());
+        }
+    }
+    joined
+}
+
+/// Name of the variable that a statement `$name = …` assigns.
+fn variable_assignment(statement: &str) -> Option<&str> {
+    let rest = statement.trim_start().strip_prefix('$')?;
+    let end = rest
+        .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .unwrap_or(rest.len());
+    let (name, after) = rest.split_at(end);
+    let after = after.trim_start();
+    let assigns = after.starts_with('=') && !after.starts_with("==");
+    (!name.is_empty() && assigns).then_some(name)
+}
+
+/// Whether a statement uses the variable `$name`.
+fn uses_variable(statement: &str, name: &str) -> bool {
+    let pattern = format!("${name}");
+    statement.match_indices(&pattern).any(|(at, _)| {
+        statement
+            .get(at + pattern.len()..)
+            .and_then(|rest| rest.chars().next())
+            .is_none_or(|next| !(next.is_ascii_alphanumeric() || next == '_'))
+    })
 }
 
 /// Whether a word is an assignment of the shell, `NAME=value`.
@@ -727,13 +899,13 @@ fn gives_bare_word(statement: &str, target: &str, context: &TokenContext<'_>) ->
 /// (`sort -u`) or a list separator `;` (`select c in a b; do …`), which Nurt
 /// has no notation for, or is that word alone when the word exists only in
 /// the shell (`disown`).
-fn is_command_habit(statement: &str, context: &TokenContext<'_>) -> bool {
+fn command_habit(statement: &str, context: &TokenContext<'_>) -> Option<HabitKind> {
     let first = statement
         .split(char::is_whitespace)
         .next()
         .unwrap_or_default();
     if !(context.is_habit)(first) || !context.catalog.is_command(first) {
-        return false;
+        return None;
     }
     let pieces = scan(statement);
     let has_flag = pieces.windows(3).any(|window| {
@@ -749,7 +921,26 @@ fn is_command_habit(statement: &str, context: &TokenContext<'_>) -> bool {
         .iter()
         .any(|piece| piece.kind == PieceKind::Punct && piece.text(statement) == ";");
     let alone = statement.trim() == first;
-    (has_flag || has_list || alone) && bash::detect(statement)
+    // `sleep 5`: an integer where the command of the same name takes a
+    // duration with a unit.
+    let foreign_argument =
+        statement
+            .split_whitespace()
+            .skip(1)
+            .enumerate()
+            .any(|(position, word)| {
+                word.bytes().all(|byte| byte.is_ascii_digit())
+                    && context
+                        .catalog
+                        .can_take_argument(first, position, ArgumentShape::Number)
+                    && !context
+                        .catalog
+                        .can_take_argument(first, position, ArgumentShape::Integer)
+            });
+    if (has_flag || has_list || alone) && bash::detect(statement) {
+        return Some(HabitKind::Notation);
+    }
+    (foreign_argument && bash::detect_by_word(statement)).then_some(HabitKind::Word)
 }
 
 /// Byte ranges of the stages of a statement: the parts between the pipes
@@ -993,14 +1184,31 @@ fn powershell_habit(
     })
 }
 
-/// Moves the position of a correction made on a statement alone to the
-/// statement that starts at `start`.
-fn shift(mut correction: Correction, start: TextPosition) -> Correction {
-    if let Some(at) = &mut correction.at {
-        if at.line == 1 {
-            at.column = at.column.saturating_add(start.column.saturating_sub(1));
+/// Moves the position of a correction made on `statement` alone, which starts
+/// at byte `offset` of the current text, to the text as written; earlier
+/// passes may have changed the text before and inside the statement.
+fn relocate(
+    mut correction: Correction,
+    statement: &str,
+    offset: usize,
+    locator: &Locator<'_>,
+) -> Correction {
+    if let Some(at) = correction.at {
+        let start = offset_of(statement, at.line, at.column);
+        let chars = usize::try_from(at.length.unwrap_or(0)).unwrap_or(usize::MAX);
+        let end = start
+            + statement
+                .get(start..)
+                .unwrap_or_default()
+                .chars()
+                .take(chars)
+                .map(char::len_utf8)
+                .sum::<usize>();
+        let mut mapped = locator.at(offset + start..offset + end);
+        if at.length.is_none() {
+            mapped.length = None;
         }
-        at.line = at.line.saturating_add(start.line.saturating_sub(1));
+        correction.at = Some(mapped);
     }
     correction
 }
@@ -1373,6 +1581,21 @@ mod tests {
     }
 
     #[test]
+    fn closes_a_windows_path_that_ends_in_an_escaped_quote() {
+        let tables = load_embedded().expect("embedded tables");
+        let result = front_for_binding(
+            r#"find "C:\proj\src\" glob: "*.go""#,
+            &syntax(Variant::A, true),
+            &CorrectionConfig::default(),
+            &tables,
+            &Commands,
+            None,
+        )
+        .expect("corrected");
+        assert_eq!(rules(&result), ["L08"]);
+        assert_eq!(result.source, r#"find "C:\proj\src" glob: "*.go""#);
+    }
+    #[test]
     fn closes_brackets_and_reports_the_repair_in_the_text_as_written() {
         let result = run("verify (run [\"go\", \"build\"] cwd: \"/a\"");
         assert_eq!(rules(&result), ["L10"]);
@@ -1641,24 +1864,23 @@ mod tests {
     }
 
     #[test]
-    fn shifts_positions_of_statement_corrections() {
+    fn relocates_statement_corrections_to_the_text_as_written() {
         let correction = Rule::L13.record(
             TextPosition {
                 line: 1,
-                column: 4,
+                column: 3,
                 length: Some(1),
             },
             "|",
             "|>",
             CorrectionKind::Pipe,
         );
-        let start = TextPosition {
-            line: 3,
-            column: 2,
-            length: None,
-        };
-        let at = shift(correction, start).at.expect("position");
-        assert_eq!((at.line, at.column), (3, 5));
+        let text = "x\n\n a | b";
+        let locator = Locator::identity(text);
+        let at = relocate(correction, " a | b".trim_start(), 4, &locator)
+            .at
+            .expect("position");
+        assert_eq!((at.line, at.column, at.length), (3, 4, Some(1)));
     }
 }
 

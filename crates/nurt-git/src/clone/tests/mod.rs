@@ -6,7 +6,7 @@
 // Responsibility:   Repository with three commits on `main`, a branch `topic` one commit behind, a branch `gone` two commits behind and an annotated tag `v1` on the first commit.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::path::{Path, PathBuf};

@@ -6,7 +6,7 @@
 // Responsibility:   IBM code page 852, the DOS Central European code page.
 // Dependencies:     oem_cp
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! IBM code page 852, the DOS Central European code page.

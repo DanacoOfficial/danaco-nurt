@@ -6,7 +6,7 @@
 # Responsibility:   Script test_implementation.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-04
+# Version:          0.1.9, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests against the real artifacts: the stub build of ``libnurt`` and ``nurt serve``.
@@ -71,6 +71,20 @@ class LibraryStubTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.library = support.implementation_library()
+        # The default library of the Cargo target directory is often a build
+        # without the feature stub, which answers with the engine instead of
+        # the recorded cases; such a build is named once instead of failing
+        # every test of the class.
+        probe = Nurt(backend="library", library=cls.library)
+        try:
+            features = probe.info().get("features", [])
+        finally:
+            probe.close()
+        if "stub" not in features:
+            raise unittest.SkipTest(
+                f"{cls.library} is a build of libnurt without the feature stub; "
+                "set NURT_TEST_LIBRARY to a build with --features stub"
+            )
         cls.directory = tempfile.mkdtemp(prefix="nurt-stub-cases-")
         stub_cases(Path(cls.directory))
         cls.saved = os.environ.get(STUB_DIR_VARIABLE)
@@ -219,7 +233,7 @@ class ServeProcessTest(unittest.TestCase):
 
     def test_info_describes_the_engine(self) -> None:
         info = self.open().info()
-        self.assertEqual(info["formats"]["ast"], "1.1")
+        self.assertEqual(info["formats"]["ast"], "1.2")
         self.assertIsInstance(info["version"], str)
 
     def test_catalog_lists_the_command_groups(self) -> None:
@@ -325,7 +339,7 @@ class ServeProcessTest(unittest.TestCase):
         nurt = self.open()
         parsed = nurt.parse('list "/tmp"')
         self.assertTrue(parsed.ok)
-        self.assertEqual((parsed.ast or {}).get("nurt"), "1.1")
+        self.assertEqual((parsed.ast or {}).get("nurt"), "1.2")
         self.assertTrue(nurt.print(parsed.ast).startswith("list"))
         broken = nurt.parse("list (")
         self.assertFalse(broken.ok)

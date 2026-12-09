@@ -6,7 +6,7 @@
 // Responsibility:   Lines moved within a file and copied between files, attributed to the commit that wrote them, as `git blame -M` and `-C` attribute them.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lines moved within a file and copied between files, attributed to the

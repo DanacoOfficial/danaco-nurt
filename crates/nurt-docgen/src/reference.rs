@@ -6,7 +6,7 @@
 // Responsibility:   Sections of a command page that are generated from the catalog.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sections of a command page that are generated from the catalog.

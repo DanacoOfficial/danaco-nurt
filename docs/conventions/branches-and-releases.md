@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the branches, the order of a release and the state of main. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-07 -->
+<!-- Version:          0.1.9, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Branches and releases
@@ -95,8 +95,8 @@ are allowed on it without checks, for as long as its pull request into
 2. The work branches are merged into `release-X.Y.Z` by pull requests. Each
    pull request passes the checks of
    [CONTRIBUTING.md](../../CONTRIBUTING.md#checks-before-a-pull-request) and
-   the local verification of `danaco-project-verify`
-   (`danaco-project-verify --level pre-push`), which the git hooks in
+   the local verification of `danaco-git-test`
+   (`danaco-git-test --level pre-push`), which the git hooks in
    `.githooks` also run on the commit and on the push.
 3. When the work is complete, the release commit is merged into
    `release-X.Y.Z` by a pull request: the version in `Cargo.toml` and the other version fields,
@@ -132,14 +132,14 @@ published without the merge into `main`.
 
 The checks have two levels.
 
-The local verification is done by the Danaco program `danaco-project-verify`
-(engine `danaco_verify`), which checks pull requests, commits, branches and
+The local verification is done by the Danaco program `danaco-git-test`
+(engine `danaco_git_test`), which checks pull requests, commits, branches and
 merges on the machine of the contributor. The git hooks `pre-commit` and
 `pre-push` in `.githooks` start it (`core.hooksPath=.githooks`), the script
 `tools/verify/verify.py` is its entry point, the configuration is
 `.github/verify.json` (mode `report`) and the accepted exceptions are in
 `.github/verify-exceptions.tsv`. The agent runs it by hand with
-`danaco-project-verify --level pre-push` (or with the MCP tool ProjectVerify),
+`danaco-git-test --level pre-push` (or with the MCP tool GitTest),
 and after the level `full` or `release` it posts the commit status
 `danaco/verification` (`--post-status`). On GitHub remain the workflow
 `branch-policy.yml`, the workflows that publish packages

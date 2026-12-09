@@ -7,7 +7,7 @@
 # Responsibility:   Runs the full check of a release branch: every check of the continuous integration workflow ci.yml and of the binding workflows, plus the refresh of the patterns.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-07
+# Version:          0.1.9, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #
@@ -334,11 +334,41 @@ step_bindings_python_types() {
   (cd bindings/python && python3 tools/gen_types.py --check)
 }
 
-step_bindings_python_test() {
-  need python3
+# Builds the artifacts that the tests of the bindings run against: the library
+# of nurt-ffi with the feature stub and nurt-conformance (release), next to the
+# nurt executable of the step build. The tests of the real engine and of the
+# stub library are skipped by the bindings when these artifacts are not named,
+# so every step of the bindings names them and none of these tests is skipped.
+engine_artifacts() {
+  [ -x "$target_dir/debug/nurt" ] \
+    || { echo "missing $target_dir/debug/nurt; run the step build first"; exit 1; }
   [ -x "$target_dir/debug/nurt-conformance" ] \
     || { echo "missing $target_dir/debug/nurt-conformance; run the step build first"; exit 1; }
-  (cd bindings/python && python3 -m compileall -q src tools tests && python3 -m unittest discover -s tests -v)
+  (cd "$root" && cargo build --locked --release -p nurt-ffi --features stub && cargo build --locked --release -p nurt-conformance)
+  stub_library=""
+  for candidate in "$target_dir/release/libnurt_ffi.so" "$target_dir/release/libnurt_ffi.dylib"; do
+    if [ -f "$candidate" ]; then stub_library="$candidate"; fi
+  done
+  test -n "$stub_library" || { echo "no library of nurt-ffi in $target_dir/release"; exit 1; }
+  export NURT_TEST_EXECUTABLE="$target_dir/debug/nurt"
+  export NURT_STUB_DIR="$root/crates/nurt-ffi/tests/fixtures/stub"
+}
+
+step_bindings_python_test() {
+  need python3
+  engine_artifacts
+  (
+    cd bindings/python
+    python3 -m compileall -q src tools tests
+    NURT_TEST_LIBRARY="$stub_library" \
+      NURT_TEST_CONFORMANCE_SERVER="$target_dir/debug/nurt-conformance" \
+      python3 -m unittest discover -s tests -v 2>&1 | tee "$out/bindings-python-unittest.out"
+    # A skipped test of the real artifacts is a test that did not run.
+    if grep -E "^test_.* \(test_implementation\..*\.\.\. skipped" "$out/bindings-python-unittest.out"; then
+      echo "tests of the real artifacts were skipped"
+      exit 1
+    fi
+  )
 }
 
 step_bindings_python_mypy() {
@@ -349,14 +379,20 @@ step_bindings_python_mypy() {
 
 step_bindings_python_ruff() {
   need python3
-  python3 -m ruff --version >/dev/null 2>&1 || skip_step "tool not installed: ruff"
-  (cd bindings/python && python3 -m ruff check src tools tests)
+  # ruff is a Python module or a standalone executable.
+  if python3 -m ruff --version >/dev/null 2>&1; then
+    ruff=(python3 -m ruff)
+  elif command -v ruff >/dev/null 2>&1; then
+    ruff=(ruff)
+  else
+    skip_step "tool not installed: ruff"
+  fi
+  (cd bindings/python && "${ruff[@]}" check src tools tests)
 }
 
 step_bindings_node() {
   need node npm
-  [ -x "$target_dir/debug/nurt-conformance" ] \
-    || { echo "missing $target_dir/debug/nurt-conformance; run the step build first"; exit 1; }
+  engine_artifacts
   (
     cd bindings/node
     npm install --no-audit --no-fund --ignore-scripts
@@ -368,6 +404,7 @@ step_bindings_node() {
 
 step_bindings_go() {
   need go
+  engine_artifacts
   (
     cd bindings/go
     test -z "$(gofmt -l .)" || { gofmt -l .; echo "gofmt: files need formatting"; exit 1; }
@@ -393,14 +430,19 @@ step_bindings_dotnet() {
     package="$(sed -n 's:.*<Version Condition="[^"]*">\(.*\)</Version>.*:\1:p' Directory.Build.props)"
     test -n "$package" && test "$package" = "$(workspace_version)" \
       || { echo "the version of the .NET package ($package) differs from the workspace"; exit 1; }
+    engine_artifacts
     dotnet build Danaco.Nurt.sln -c Release
-    dotnet test Danaco.Nurt.sln -c Release --no-build
-    (cd "$root" && cargo build --locked --release -p nurt-ffi --features stub && cargo build --locked --release -p nurt-conformance)
-    NURT_TEST_LIBRARY="$target_dir/release/libnurt_ffi.so" \
+    NURT_TEST_LIBRARY="$stub_library" \
       NURT_TEST_SERVE="$target_dir/release/nurt-conformance" \
       NURT_TEST_SERVE_ARGS="fake-serve --cases $root/conformance" \
-      NURT_STUB_DIR="$root/crates/nurt-ffi/tests/fixtures/stub" \
       dotnet test Danaco.Nurt.sln -c Release --logger "console;verbosity=normal"
+    # The conformance cases on the library backend need an engine with a
+    # language front end, which the stub does not contain. They run on the
+    # library of the step build and are skipped by the test itself when that
+    # library has no front end; a failure of a case that did run fails the step.
+    NURT_TEST_LIBRARY="$target_dir/debug/libnurt_ffi.so" \
+      dotnet test Danaco.Nurt.sln -c Release --no-build \
+      --filter "Name=CasesPassOnTheLibraryBackend" --logger "console;verbosity=normal"
   )
 }
 
@@ -412,16 +454,9 @@ step_bindings_java() {
     client="$(sed -n 's/.*CLIENT_VERSION = "\(.*\)";/\1/p' nurt/src/main/java/pl/danacogroup/nurt/internal/ProcessBackend.java)"
     test -n "$project" && test "$project" = "$(workspace_version)" && test "$project" = "$client" \
       || { echo "the version of the Java project ($project) or of the client ($client) differs from the workspace"; exit 1; }
-    (cd "$root" && cargo build --locked --release -p nurt-ffi --features stub && cargo build --locked --release -p nurt-conformance)
-    release="$target_dir/release"
-    library=""
-    for candidate in "$release/libnurt_ffi.so" "$release/libnurt_ffi.dylib"; do
-      if [ -f "$candidate" ]; then library="$candidate"; fi
-    done
-    test -n "$library" || { echo "no library of nurt-ffi in $release"; exit 1; }
-    NURT_LIBRARY="$library" \
-      NURT_CONFORMANCE="$release/nurt-conformance" \
-      NURT_STUB_DIR="$root/crates/nurt-ffi/tests/fixtures/stub" \
+    engine_artifacts
+    NURT_LIBRARY="$stub_library" \
+      NURT_CONFORMANCE="$target_dir/release/nurt-conformance" \
       mvn -B -ntp verify
   )
 }

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Typing errors in enumeration values.
 # Written by conformance/tools/generate_correction.py; edit the generator, not this file.
 
@@ -13,7 +16,7 @@ method = "correct"
 program = 'analyze.check "/home/user/app" fail_on: erorr'
 
 [case.expect]
-program = 'analyze.check "/home/user/app" fail_on: error'
+ran = 'analyze.check "/home/user/app" fail_on: error'
 corrections = [{ rule = 'V01', class = 'F', from = 'erorr', to = 'error' }]
 
 [[case]]
@@ -26,7 +29,7 @@ method = "correct"
 program = 'analyze.check "/home/user/app" min_severity: ifno'
 
 [case.expect]
-program = 'analyze.check "/home/user/app" min_severity: info'
+ran = 'analyze.check "/home/user/app" min_severity: info'
 corrections = [{ rule = 'V01', class = 'F', from = 'ifno', to = 'info' }]
 
 [[case]]
@@ -39,7 +42,7 @@ method = "correct"
 program = 'analyze.show min_severity: ifno'
 
 [case.expect]
-program = 'analyze.show min_severity: info'
+ran = 'analyze.show min_severity: info'
 corrections = [{ rule = 'V01', class = 'F', from = 'ifno', to = 'info' }]
 
 [[case]]
@@ -52,7 +55,7 @@ method = "correct"
 program = 'find "/home/user/app" |> archive.create "/home/user/a.zip" format: atuo'
 
 [case.expect]
-program = 'find "/home/user/app" |> archive.create "/home/user/a.zip" format: auto'
+ran = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\" format: auto"
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -65,7 +68,7 @@ method = "correct"
 program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_conflict: oevrwrite'
 
 [case.expect]
-program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_conflict: overwrite'
+ran = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_conflict: overwrite'
 corrections = [{ rule = 'V01', class = 'F', from = 'oevrwrite', to = 'overwrite' }]
 
 [[case]]
@@ -78,7 +81,7 @@ method = "correct"
 program = 'code.call_hierarchy "/home/user/app/src/main.rs" line: 10 column: 5 direction: btoh'
 
 [case.expect]
-program = 'code.call_hierarchy "/home/user/app/src/main.rs" line: 10 column: 5 direction: both'
+ran = 'code.call_hierarchy "/home/user/app/src/main.rs" line: 10 column: 5 direction: both'
 corrections = [{ rule = 'V01', class = 'F', from = 'btoh', to = 'both' }]
 
 [[case]]
@@ -91,7 +94,7 @@ method = "correct"
 program = 'code.diagnostics "/home/user/app/src" severity: hnit'
 
 [case.expect]
-program = 'code.diagnostics "/home/user/app/src" severity: hint'
+ran = 'code.diagnostics "/home/user/app/src" severity: hint'
 corrections = [{ rule = 'V01', class = 'F', from = 'hnit', to = 'hint' }]
 
 [[case]]
@@ -104,7 +107,33 @@ method = "correct"
 program = 'code.diagnostics "/home/user/app/src" source: atuo'
 
 [case.expect]
-program = 'code.diagnostics "/home/user/app/src" source: auto'
+ran = 'code.diagnostics "/home/user/app/src" source: auto'
+corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
+
+[[case]]
+id = 'correction/generated/value-typos/code-edit/validate-rjeect'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value rjeect of validate is within the distance threshold of reject only.'
+method = "correct"
+program = 'code.edit "/home/user/app/src/main.rs" "main" action: remove validate: rjeect'
+
+[case.expect]
+ran = 'code.edit "/home/user/app/src/main.rs" "main" action: remove validate: reject'
+corrections = [{ rule = 'V01', class = 'F', from = 'rjeect', to = 'reject' }]
+
+[[case]]
+id = 'correction/generated/value-typos/code-read/source-atuo'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value atuo of source is within the distance threshold of auto only.'
+method = "correct"
+program = 'code.read "/home/user/app/src/main.rs" "main" source: atuo'
+
+[case.expect]
+ran = 'code.read "/home/user/app/src/main.rs" "main" source: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -117,7 +146,7 @@ method = "correct"
 program = 'code.references "/home/user/app/src/main.rs" line: 10 column: 5 scope: porject'
 
 [case.expect]
-program = 'code.references "/home/user/app/src/main.rs" line: 10 column: 5 scope: project'
+ran = 'code.references "/home/user/app/src/main.rs" line: 10 column: 5 scope: project'
 corrections = [{ rule = 'V01', class = 'F', from = 'porject', to = 'project' }]
 
 [[case]]
@@ -130,7 +159,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" scope: porject'
 
 [case.expect]
-program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" scope: project'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" scope: project"
 corrections = [{ rule = 'V01', class = 'F', from = 'porject', to = 'project' }]
 
 [[case]]
@@ -143,7 +172,7 @@ method = "correct"
 program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" source: atuo'
 
 [case.expect]
-program = 'code.symbols "oldName" path: ["/home/user/app/src"] kind: function |> code.rename "newName" source: auto'
+ran = "code.symbols \"oldName\" path: [\"/home/user/app/src\"] kind: function\n|> code.rename \"newName\" source: auto"
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -156,7 +185,7 @@ method = "correct"
 program = 'code.symbols "parse" path: ["/home/user/app/src"] match: fzuzy'
 
 [case.expect]
-program = 'code.symbols "parse" path: ["/home/user/app/src"] match: fuzzy'
+ran = 'code.symbols "parse" path: ["/home/user/app/src"] match: fuzzy'
 corrections = [{ rule = 'V01', class = 'F', from = 'fzuzy', to = 'fuzzy' }]
 
 [[case]]
@@ -169,7 +198,7 @@ method = "correct"
 program = 'code.symbols "parse" path: ["/home/user/app/src"] source: atuo'
 
 [case.expect]
-program = 'code.symbols "parse" path: ["/home/user/app/src"] source: auto'
+ran = 'code.symbols "parse" path: ["/home/user/app/src"] source: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -182,7 +211,7 @@ method = "correct"
 program = 'compress "/home/user/app/a.log" algorithm: gizp'
 
 [case.expect]
-program = 'compress "/home/user/app/a.log" algorithm: gzip'
+ran = 'compress "/home/user/app/a.log" algorithm: gzip'
 corrections = [{ rule = 'V01', class = 'F', from = 'gizp', to = 'gzip' }]
 
 [[case]]
@@ -195,7 +224,7 @@ method = "correct"
 program = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: oevrwrite'
 
 [case.expect]
-program = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: overwrite'
+ran = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: overwrite'
 corrections = [{ rule = 'V01', class = 'F', from = 'oevrwrite', to = 'overwrite' }]
 
 [[case]]
@@ -208,7 +237,7 @@ method = "correct"
 program = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" clone: atuo'
 
 [case.expect]
-program = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" clone: auto'
+ran = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" clone: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -221,8 +250,256 @@ method = "correct"
 program = 'create "/home/user/app/out" type: directory on_exists: sikp'
 
 [case.expect]
-program = 'create "/home/user/app/out" type: directory on_exists: skip'
+ran = 'create "/home/user/app/out" type: directory on_exists: skip'
 corrections = [{ rule = 'V01', class = 'F', from = 'sikp', to = 'skip' }]
+
+[[case]]
+id = 'correction/generated/value-typos/defender-exclusion/kind-ptah'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:windows']
+summary = 'The value ptah of kind is within the distance threshold of path only.'
+method = "correct"
+program = 'defender.exclusion "C:/src/app/target" kind: ptah'
+
+[case.expect]
+ran = 'defender.exclusion "C:/src/app/target" kind: path'
+corrections = [{ rule = 'V01', class = 'F', from = 'ptah', to = 'path' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-account/kind-uesr'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value uesr of kind is within the distance threshold of user only.'
+method = "correct"
+program = 'directory.account "alice" action: disable kind: uesr'
+
+[case.expect]
+ran = 'directory.account "alice" action: disable kind: user'
+corrections = [{ rule = 'V01', class = 'F', from = 'uesr', to = 'user' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-account/tls-ladps'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value ladps of tls is within the distance threshold of ldaps only.'
+method = "correct"
+program = 'directory.account "alice" action: disable tls: ladps'
+
+[case.expect]
+ran = 'directory.account "alice" action: disable tls: ldaps'
+corrections = [{ rule = 'V01', class = 'F', from = 'ladps', to = 'ldaps' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-account/auth-atuo'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value atuo of auth is within the distance threshold of auto only.'
+method = "correct"
+program = 'directory.account "alice" action: disable auth: atuo'
+
+[case.expect]
+ran = 'directory.account "alice" action: disable auth: auto'
+corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-create/group-scope-golbal'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value golbal of group_scope is within the distance threshold of global only.'
+method = "correct"
+program = 'directory.create kind: group name: "all-staff" group_scope: golbal'
+
+[case.expect]
+ran = 'directory.create kind: group name: "all-staff" group_scope: global'
+corrections = [{ rule = 'V01', class = 'F', from = 'golbal', to = 'global' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-create/tls-ladps'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value ladps of tls is within the distance threshold of ldaps only.'
+method = "correct"
+program = 'directory.create kind: group name: "all-staff" tls: ladps'
+
+[case.expect]
+ran = 'directory.create kind: group name: "all-staff" tls: ldaps'
+corrections = [{ rule = 'V01', class = 'F', from = 'ladps', to = 'ldaps' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-create/auth-atuo'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value atuo of auth is within the distance threshold of auto only.'
+method = "correct"
+program = 'directory.create kind: group name: "all-staff" auth: atuo'
+
+[case.expect]
+ran = 'directory.create kind: group name: "all-staff" auth: auto'
+corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-find/search-scope-sbutree'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value sbutree of search_scope is within the distance threshold of subtree only.'
+method = "correct"
+program = 'directory.find "alice" kind: user search_scope: sbutree'
+
+[case.expect]
+ran = 'directory.find "alice" kind: user search_scope: subtree'
+corrections = [{ rule = 'V01', class = 'F', from = 'sbutree', to = 'subtree' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-find/tls-ladps'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value ladps of tls is within the distance threshold of ldaps only.'
+method = "correct"
+program = 'directory.find "alice" kind: user tls: ladps'
+
+[case.expect]
+ran = 'directory.find "alice" kind: user tls: ldaps'
+corrections = [{ rule = 'V01', class = 'F', from = 'ladps', to = 'ldaps' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-find/auth-atuo'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value atuo of auth is within the distance threshold of auto only.'
+method = "correct"
+program = 'directory.find "alice" kind: user auth: atuo'
+
+[case.expect]
+ran = 'directory.find "alice" kind: user auth: auto'
+corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-member/tls-ladps'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value ladps of tls is within the distance threshold of ldaps only.'
+method = "correct"
+program = 'directory.member "ops" members: ["alice", "bob"] tls: ladps'
+
+[case.expect]
+ran = 'directory.member "ops" members: ["alice", "bob"] tls: ldaps'
+corrections = [{ rule = 'V01', class = 'F', from = 'ladps', to = 'ldaps' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-member/auth-atuo'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value atuo of auth is within the distance threshold of auto only.'
+method = "correct"
+program = 'directory.member "ops" members: ["alice", "bob"] auth: atuo'
+
+[case.expect]
+ran = 'directory.member "ops" members: ["alice", "bob"] auth: auto'
+corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-modify/tls-ladps'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value ladps of tls is within the distance threshold of ldaps only.'
+method = "correct"
+program = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} tls: ladps'
+
+[case.expect]
+ran = 'directory.modify "alice" kind: user set: {title: "Lead Engineer"} tls: ldaps'
+corrections = [{ rule = 'V01', class = 'F', from = 'ladps', to = 'ldaps' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-modify/auth-atuo'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value atuo of auth is within the distance threshold of auto only.'
+method = "correct"
+program = 'directory.modify "alice" kind: user set: {"title": "Lead Engineer"} auth: atuo'
+
+[case.expect]
+ran = 'directory.modify "alice" kind: user set: {title: "Lead Engineer"} auth: auto'
+corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-password/kind-uesr'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value uesr of kind is within the distance threshold of user only.'
+method = "correct"
+program = 'directory.password "alice" "Temp-Passw0rd-1" must_change: true kind: uesr'
+
+[case.expect]
+ran = 'directory.password "alice" "Temp-Passw0rd-1" must_change: true kind: user'
+corrections = [{ rule = 'V01', class = 'F', from = 'uesr', to = 'user' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-password/tls-ladps'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value ladps of tls is within the distance threshold of ldaps only.'
+method = "correct"
+program = 'directory.password "alice" "Temp-Passw0rd-1" must_change: true tls: ladps'
+
+[case.expect]
+ran = 'directory.password "alice" "Temp-Passw0rd-1" must_change: true tls: ldaps'
+corrections = [{ rule = 'V01', class = 'F', from = 'ladps', to = 'ldaps' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-password/auth-atuo'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value atuo of auth is within the distance threshold of auto only.'
+method = "correct"
+program = 'directory.password "alice" "Temp-Passw0rd-1" must_change: true auth: atuo'
+
+[case.expect]
+ran = 'directory.password "alice" "Temp-Passw0rd-1" must_change: true auth: auto'
+corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-remove/tls-ladps'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value ladps of tls is within the distance threshold of ldaps only.'
+method = "correct"
+program = 'directory.remove "alice" kind: user tls: ladps'
+
+[case.expect]
+ran = 'directory.remove "alice" kind: user tls: ldaps'
+corrections = [{ rule = 'V01', class = 'F', from = 'ladps', to = 'ldaps' }]
+
+[[case]]
+id = 'correction/generated/value-typos/directory-remove/auth-atuo'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value atuo of auth is within the distance threshold of auto only.'
+method = "correct"
+program = 'directory.remove "alice" kind: user auth: atuo'
+
+[case.expect]
+ran = 'directory.remove "alice" kind: user auth: auto'
+corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
 id = 'correction/generated/value-typos/edit/whitespace-nromalize'
@@ -234,21 +511,21 @@ method = "correct"
 program = 'edit "/home/user/app/a.txt" changes: [{replace: "a", with: "b"}] whitespace: nromalize'
 
 [case.expect]
-program = 'edit "/home/user/app/a.txt" changes: [{replace: "a", with: "b"}] whitespace: normalize'
+ran = 'edit "/home/user/app/a.txt" changes: [{replace: "a", with: "b"}] whitespace: normalize'
 corrections = [{ rule = 'V01', class = 'F', from = 'nromalize', to = 'normalize' }]
 
 [[case]]
-id = 'correction/generated/value-typos/edit/on-missing-sikp'
+id = 'correction/generated/value-typos/edit/on-missing-erorr'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The value sikp of on_missing is within the distance threshold of skip only.'
+summary = 'The value erorr of on_missing is within the distance threshold of error only.'
 method = "correct"
-program = 'edit "/home/user/app/a.txt" changes: [{replace: "a", with: "b"}] on_missing: sikp'
+program = 'edit "/home/user/app/a.txt" changes: [{replace: "a", with: "b"}] on_missing: erorr'
 
 [case.expect]
-program = 'edit "/home/user/app/a.txt" changes: [{replace: "a", with: "b"}] on_missing: skip'
-corrections = [{ rule = 'V01', class = 'F', from = 'sikp', to = 'skip' }]
+ran = 'edit "/home/user/app/a.txt" changes: [{replace: "a", with: "b"}] on_missing: error'
+corrections = [{ rule = 'V01', class = 'F', from = 'erorr', to = 'error' }]
 
 [[case]]
 id = 'correction/generated/value-typos/edit/validate-rjeect'
@@ -260,7 +537,7 @@ method = "correct"
 program = 'edit "/home/user/app/a.txt" changes: [{replace: "a", with: "b"}] validate: rjeect'
 
 [case.expect]
-program = 'edit "/home/user/app/a.txt" changes: [{replace: "a", with: "b"}] validate: reject'
+ran = 'edit "/home/user/app/a.txt" changes: [{replace: "a", with: "b"}] validate: reject'
 corrections = [{ rule = 'V01', class = 'F', from = 'rjeect', to = 'reject' }]
 
 [[case]]
@@ -273,8 +550,60 @@ method = "correct"
 program = 'environment scope: porcess'
 
 [case.expect]
-program = 'environment scope: process'
+ran = 'environment scope: process'
 corrections = [{ rule = 'V01', class = 'F', from = 'porcess', to = 'process' }]
+
+[[case]]
+id = 'correction/generated/value-typos/environment-set/scope-uesr'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value uesr of scope is within the distance threshold of user only.'
+method = "correct"
+program = 'environment.set "EDITOR" "vim" scope: uesr'
+
+[case.expect]
+ran = 'environment.set "EDITOR" "vim" scope: user'
+corrections = [{ rule = 'V01', class = 'F', from = 'uesr', to = 'user' }]
+
+[[case]]
+id = 'correction/generated/value-typos/environment-unset/scope-uesr'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value uesr of scope is within the distance threshold of user only.'
+method = "correct"
+program = 'environment.unset "EDITOR" scope: uesr'
+
+[case.expect]
+ran = 'environment.unset "EDITOR" scope: user'
+corrections = [{ rule = 'V01', class = 'F', from = 'uesr', to = 'user' }]
+
+[[case]]
+id = 'correction/generated/value-typos/erase/on-missing-sikp'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value sikp of on_missing is within the distance threshold of skip only.'
+method = "correct"
+program = 'erase "/home/user/app/tmp" on_missing: sikp'
+
+[case.expect]
+ran = 'erase "/home/user/app/tmp" on_missing: skip'
+corrections = [{ rule = 'V01', class = 'F', from = 'sikp', to = 'skip' }]
+
+[[case]]
+id = 'correction/generated/value-typos/exec/priority-nromal'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value nromal of priority is within the distance threshold of normal only.'
+method = "correct"
+program = 'exec ["/usr/bin/make", "test"] cwd: "/home/user/app" priority: nromal'
+
+[case.expect]
+ran = 'exec ["/usr/bin/make", "test"] cwd: "/home/user/app" priority: normal'
+corrections = [{ rule = 'V01', class = 'F', from = 'nromal', to = 'normal' }]
 
 [[case]]
 id = 'correction/generated/value-typos/find/type-flie'
@@ -286,7 +615,7 @@ method = "correct"
 program = 'find "/home/user/app" glob: "*.go" type: flie'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go" type: file'
+ran = 'find "/home/user/app" glob: "*.go" type: file'
 corrections = [{ rule = 'V01', class = 'F', from = 'flie', to = 'file' }]
 
 [[case]]
@@ -299,7 +628,7 @@ method = "correct"
 program = 'find "/home/user/app" glob: "*.go" sort: ptah'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go" sort: path'
+ran = 'find "/home/user/app" glob: "*.go" sort: path'
 corrections = [{ rule = 'V01', class = 'F', from = 'ptah', to = 'path' }]
 
 [[case]]
@@ -312,7 +641,7 @@ method = "correct"
 program = 'find "/home/user/app" glob: "*.go" view: falt'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go" view: flat'
+ran = 'find "/home/user/app" glob: "*.go" view: flat'
 corrections = [{ rule = 'V01', class = 'F', from = 'falt', to = 'flat' }]
 
 [[case]]
@@ -325,7 +654,7 @@ method = "correct"
 program = 'firewall.allow 8080 protocol: tcp direction: ibnound'
 
 [case.expect]
-program = 'firewall.allow 8080 protocol: tcp direction: inbound'
+ran = 'firewall.allow 8080 protocol: tcp direction: inbound'
 corrections = [{ rule = 'V01', class = 'F', from = 'ibnound', to = 'inbound' }]
 
 [[case]]
@@ -338,7 +667,7 @@ method = "correct"
 program = 'firewall.allow 8080 protocol: tcp backend: atuo'
 
 [case.expect]
-program = 'firewall.allow 8080 protocol: tcp backend: auto'
+ran = 'firewall.allow 8080 protocol: tcp backend: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -351,7 +680,7 @@ method = "correct"
 program = 'firewall.deny 8080 protocol: tcp direction: ibnound'
 
 [case.expect]
-program = 'firewall.deny 8080 protocol: tcp direction: inbound'
+ran = 'firewall.deny 8080 protocol: tcp direction: inbound'
 corrections = [{ rule = 'V01', class = 'F', from = 'ibnound', to = 'inbound' }]
 
 [[case]]
@@ -364,7 +693,7 @@ method = "correct"
 program = 'firewall.deny 8080 protocol: tcp backend: atuo'
 
 [case.expect]
-program = 'firewall.deny 8080 protocol: tcp backend: auto'
+ran = 'firewall.deny 8080 protocol: tcp backend: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -377,7 +706,7 @@ method = "correct"
 program = 'firewall.remove 8080 protocol: tcp direction: ibnound'
 
 [case.expect]
-program = 'firewall.remove 8080 protocol: tcp direction: inbound'
+ran = 'firewall.remove 8080 protocol: tcp direction: inbound'
 corrections = [{ rule = 'V01', class = 'F', from = 'ibnound', to = 'inbound' }]
 
 [[case]]
@@ -390,7 +719,7 @@ method = "correct"
 program = 'firewall.remove 8080 protocol: tcp backend: atuo'
 
 [case.expect]
-program = 'firewall.remove 8080 protocol: tcp backend: auto'
+ran = 'firewall.remove 8080 protocol: tcp backend: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -403,7 +732,33 @@ method = "correct"
 program = 'firewall.rules backend: atuo'
 
 [case.expect]
-program = 'firewall.rules backend: auto'
+ran = 'firewall.rules backend: auto'
+corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
+
+[[case]]
+id = 'correction/generated/value-typos/git-branch/action-lsit'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value lsit of action is within the distance threshold of list only.'
+method = "correct"
+program = 'git.branch "/home/user/app" action: lsit'
+
+[case.expect]
+ran = 'git.branch "/home/user/app" action: list'
+corrections = [{ rule = 'V01', class = 'F', from = 'lsit', to = 'list' }]
+
+[[case]]
+id = 'correction/generated/value-typos/git-commit/sign-atuo'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value atuo of sign is within the distance threshold of auto only.'
+method = "correct"
+program = 'git.commit "/home/user/app" message: "fix: parser" sign: atuo'
+
+[case.expect]
+ran = 'git.commit "/home/user/app" message: "fix: parser" sign: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -416,7 +771,7 @@ method = "correct"
 program = 'git.merge "/home/user/app" branch: "feature" action: satrt'
 
 [case.expect]
-program = 'git.merge "/home/user/app" branch: "feature" action: start'
+ran = 'git.merge "/home/user/app" branch: "feature" action: start'
 corrections = [{ rule = 'V01', class = 'F', from = 'satrt', to = 'start' }]
 
 [[case]]
@@ -429,7 +784,33 @@ method = "correct"
 program = 'git.merge "/home/user/app" branch: "feature" fast_forward: atuo'
 
 [case.expect]
-program = 'git.merge "/home/user/app" branch: "feature" fast_forward: auto'
+ran = 'git.merge "/home/user/app" branch: "feature" fast_forward: auto'
+corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
+
+[[case]]
+id = 'correction/generated/value-typos/git-merge/sign-atuo'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value atuo of sign is within the distance threshold of auto only.'
+method = "correct"
+program = 'git.merge "/home/user/app" branch: "feature" sign: atuo'
+
+[case.expect]
+ran = 'git.merge "/home/user/app" branch: "feature" sign: auto'
+corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
+
+[[case]]
+id = 'correction/generated/value-typos/git-pull/sign-atuo'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value atuo of sign is within the distance threshold of auto only.'
+method = "correct"
+program = 'git.pull "/home/user/app" sign: atuo'
+
+[case.expect]
+ran = 'git.pull "/home/user/app" sign: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -442,8 +823,21 @@ method = "correct"
 program = 'git.rebase "/home/user/app" onto: "main" action: satrt'
 
 [case.expect]
-program = 'git.rebase "/home/user/app" onto: "main" action: start'
+ran = 'git.rebase "/home/user/app" onto: "main" action: start'
 corrections = [{ rule = 'V01', class = 'F', from = 'satrt', to = 'start' }]
+
+[[case]]
+id = 'correction/generated/value-typos/git-rebase/sign-atuo'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value atuo of sign is within the distance threshold of auto only.'
+method = "correct"
+program = 'git.rebase "/home/user/app" onto: "main" sign: atuo'
+
+[case.expect]
+ran = 'git.rebase "/home/user/app" onto: "main" sign: auto'
+corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
 id = 'correction/generated/value-typos/git-reset/mode-mxied'
@@ -455,7 +849,7 @@ method = "correct"
 program = 'git.reset "/home/user/app" revision: "HEAD~1" mode: mxied'
 
 [case.expect]
-program = 'git.reset "/home/user/app" revision: "HEAD~1" mode: mixed'
+ran = 'git.reset "/home/user/app" revision: "HEAD~1" mode: mixed'
 corrections = [{ rule = 'V01', class = 'F', from = 'mxied', to = 'mixed' }]
 
 [[case]]
@@ -468,8 +862,21 @@ method = "correct"
 program = 'git.status "/home/user/app" untracked: nromal'
 
 [case.expect]
-program = 'git.status "/home/user/app" untracked: normal'
+ran = 'git.status "/home/user/app" untracked: normal'
 corrections = [{ rule = 'V01', class = 'F', from = 'nromal', to = 'normal' }]
+
+[[case]]
+id = 'correction/generated/value-typos/git-tag/action-lsit'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value lsit of action is within the distance threshold of list only.'
+method = "correct"
+program = 'git.tag "/home/user/app" action: lsit'
+
+[case.expect]
+ran = 'git.tag "/home/user/app" action: list'
+corrections = [{ rule = 'V01', class = 'F', from = 'lsit', to = 'list' }]
 
 [[case]]
 id = 'correction/generated/value-typos/hash/algorithm-sah256'
@@ -481,7 +888,7 @@ method = "correct"
 program = 'hash "/home/user/app/a.txt" algorithm: sah256'
 
 [case.expect]
-program = 'hash "/home/user/app/a.txt" algorithm: sha256'
+ran = 'hash "/home/user/app/a.txt" algorithm: sha256'
 corrections = [{ rule = 'V01', class = 'F', from = 'sah256', to = 'sha256' }]
 
 [[case]]
@@ -494,7 +901,7 @@ method = "correct"
 program = 'help "find" kind: cmomand'
 
 [case.expect]
-program = 'help "find" kind: command'
+ran = 'help "find" kind: command'
 corrections = [{ rule = 'V01', class = 'F', from = 'cmomand', to = 'command' }]
 
 [[case]]
@@ -507,7 +914,7 @@ method = "correct"
 program = 'http.request "https://example.com/api" extract: cnotent'
 
 [case.expect]
-program = 'http.request "https://example.com/api" extract: content'
+ran = 'http.request "https://example.com/api" extract: content'
 corrections = [{ rule = 'V01', class = 'F', from = 'cnotent', to = 'content' }]
 
 [[case]]
@@ -520,7 +927,7 @@ method = "correct"
 program = 'http.request "https://example.com/api" links: ilnine'
 
 [case.expect]
-program = 'http.request "https://example.com/api" links: inline'
+ran = 'http.request "https://example.com/api" links: inline'
 corrections = [{ rule = 'V01', class = 'F', from = 'ilnine', to = 'inline' }]
 
 [[case]]
@@ -533,7 +940,7 @@ method = "correct"
 program = 'http.request "https://example.com/api" outline: atuo'
 
 [case.expect]
-program = 'http.request "https://example.com/api" outline: auto'
+ran = 'http.request "https://example.com/api" outline: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -546,8 +953,74 @@ method = "correct"
 program = 'http.request "https://example.com/api" cache: bpyass'
 
 [case.expect]
-program = 'http.request "https://example.com/api" cache: bypass'
+ran = 'http.request "https://example.com/api" cache: bypass'
 corrections = [{ rule = 'V01', class = 'F', from = 'bpyass', to = 'bypass' }]
+
+[[case]]
+id = 'correction/generated/value-typos/iis-app/kind-aplpication'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value aplpication of kind is within the distance threshold of application only.'
+method = "correct"
+program = 'iis.app add "shop" "/api" physical_path: "D:/sites/shop-api" kind: aplpication'
+
+[case.expect]
+ran = 'iis.app add "shop" "/api" physical_path: "D:/sites/shop-api" kind: application'
+corrections = [{ rule = 'V01', class = 'F', from = 'aplpication', to = 'application' }]
+
+[[case]]
+id = 'correction/generated/value-typos/iis-binding/protocol-htpt'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value htpt of protocol is within the distance threshold of http only.'
+method = "correct"
+program = 'iis.binding add "shop" port: 80 host: "www.shop.example.com" protocol: htpt'
+
+[case.expect]
+ran = 'iis.binding add "shop" port: 80 host: "www.shop.example.com" protocol: http'
+corrections = [{ rule = 'V01', class = 'F', from = 'htpt', to = 'http' }]
+
+[[case]]
+id = 'correction/generated/value-typos/iis-pool/pipeline-itnegrated'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value itnegrated of pipeline is within the distance threshold of integrated only.'
+method = "correct"
+program = 'iis.pool create "ApiPool" runtime: "none" pipeline: itnegrated'
+
+[case.expect]
+ran = 'iis.pool create "ApiPool" runtime: "none" pipeline: integrated'
+corrections = [{ rule = 'V01', class = 'F', from = 'itnegrated', to = 'integrated' }]
+
+[[case]]
+id = 'correction/generated/value-typos/iis-site/protocol-htpt'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value htpt of protocol is within the distance threshold of http only.'
+method = "correct"
+program = 'iis.site create "shop" path: "D:/sites/shop" port: 8080 protocol: htpt'
+
+[case.expect]
+ran = 'iis.site create "shop" path: "D:/sites/shop" port: 8080 protocol: http'
+corrections = [{ rule = 'V01', class = 'F', from = 'htpt', to = 'http' }]
+
+[[case]]
+id = 'correction/generated/value-typos/iis-state/kind-stie'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:windows']
+summary = 'The value stie of kind is within the distance threshold of site only.'
+method = "correct"
+program = 'iis.state stop "shop" kind: stie'
+
+[case.expect]
+ran = 'iis.state stop "shop" kind: site'
+corrections = [{ rule = 'V01', class = 'F', from = 'stie', to = 'site' }]
 
 [[case]]
 id = 'correction/generated/value-typos/info/hash-nnoe'
@@ -559,7 +1032,7 @@ method = "correct"
 program = 'info "/home/user/app/a.txt" hash: nnoe'
 
 [case.expect]
-program = 'info "/home/user/app/a.txt" hash: none'
+ran = 'info "/home/user/app/a.txt" hash: none'
 corrections = [{ rule = 'V01', class = 'F', from = 'nnoe', to = 'none' }]
 
 [[case]]
@@ -572,7 +1045,7 @@ method = "correct"
 program = 'insert "x" in: "/home/user/app/a.txt" line: 1 position: atfer'
 
 [case.expect]
-program = 'insert "x" in: "/home/user/app/a.txt" line: 1 position: after'
+ran = 'insert "x" in: "/home/user/app/a.txt" line: 1 position: after'
 corrections = [{ rule = 'V01', class = 'F', from = 'atfer', to = 'after' }]
 
 [[case]]
@@ -585,7 +1058,7 @@ method = "correct"
 program = 'insert "x" in: "/home/user/app/a.txt" line: 1 validate: rjeect'
 
 [case.expect]
-program = 'insert "x" in: "/home/user/app/a.txt" line: 1 validate: reject'
+ran = 'insert "x" in: "/home/user/app/a.txt" line: 1 validate: reject'
 corrections = [{ rule = 'V01', class = 'F', from = 'rjeect', to = 'reject' }]
 
 [[case]]
@@ -598,7 +1071,7 @@ method = "correct"
 program = 'jobs stream: btoh'
 
 [case.expect]
-program = 'jobs stream: both'
+ran = 'jobs stream: both'
 corrections = [{ rule = 'V01', class = 'F', from = 'btoh', to = 'both' }]
 
 [[case]]
@@ -611,21 +1084,8 @@ method = "correct"
 program = 'jobs view: sattus'
 
 [case.expect]
-program = 'jobs view: status'
+ran = 'jobs view: status'
 corrections = [{ rule = 'V01', class = 'F', from = 'sattus', to = 'status' }]
-
-[[case]]
-id = 'correction/generated/value-typos/journal-limits/scope-ssesion'
-kind = "correction"
-class = "mandatory"
-language = "1.0"
-summary = 'The value ssesion of scope is within the distance threshold of session only.'
-method = "correct"
-program = 'trash.limits scope: ssesion'
-
-[case.expect]
-program = 'trash.limits scope: session'
-corrections = [{ rule = 'V01', class = 'F', from = 'ssesion', to = 'session' }]
 
 [[case]]
 id = 'correction/generated/value-typos/list/sort-nmae'
@@ -637,7 +1097,7 @@ method = "correct"
 program = 'list "/home/user/app" sort: nmae'
 
 [case.expect]
-program = 'list "/home/user/app" sort: name'
+ran = 'list "/home/user/app" sort: name'
 corrections = [{ rule = 'V01', class = 'F', from = 'nmae', to = 'name' }]
 
 [[case]]
@@ -650,8 +1110,21 @@ method = "correct"
 program = 'list "/home/user/app" view: falt'
 
 [case.expect]
-program = 'list "/home/user/app" view: flat'
+ran = 'list "/home/user/app" view: flat'
 corrections = [{ rule = 'V01', class = 'F', from = 'falt', to = 'flat' }]
+
+[[case]]
+id = 'correction/generated/value-typos/log-status/scope-acocunt'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value acocunt of scope is within the distance threshold of account only.'
+method = "correct"
+program = 'log.status scope: acocunt'
+
+[case.expect]
+ran = 'log.status scope: account'
+corrections = [{ rule = 'V01', class = 'F', from = 'acocunt', to = 'account' }]
 
 [[case]]
 id = 'correction/generated/value-typos/logs/level-ifno'
@@ -663,7 +1136,7 @@ method = "correct"
 program = 'logs level: ifno'
 
 [case.expect]
-program = 'logs level: info'
+ran = 'logs level: info'
 corrections = [{ rule = 'V01', class = 'F', from = 'ifno', to = 'info' }]
 
 [[case]]
@@ -676,7 +1149,7 @@ method = "correct"
 program = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: oevrwrite'
 
 [case.expect]
-program = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: overwrite'
+ran = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: overwrite'
 corrections = [{ rule = 'V01', class = 'F', from = 'oevrwrite', to = 'overwrite' }]
 
 [[case]]
@@ -689,7 +1162,7 @@ method = "correct"
 program = 'notebook.cells "/home/user/app/a.ipynb" outputs: nnoe'
 
 [case.expect]
-program = 'notebook.cells "/home/user/app/a.ipynb" outputs: none'
+ran = 'notebook.cells "/home/user/app/a.ipynb" outputs: none'
 corrections = [{ rule = 'V01', class = 'F', from = 'nnoe', to = 'none' }]
 
 [[case]]
@@ -702,7 +1175,7 @@ method = "correct"
 program = 'notebook.cells "/home/user/app/a.ipynb" scope: suorce'
 
 [case.expect]
-program = 'notebook.cells "/home/user/app/a.ipynb" scope: source'
+ran = 'notebook.cells "/home/user/app/a.ipynb" scope: source'
 corrections = [{ rule = 'V01', class = 'F', from = 'suorce', to = 'source' }]
 
 [[case]]
@@ -715,7 +1188,7 @@ method = "correct"
 program = 'notebook.cells "/home/user/app/a.ipynb" view: otuline'
 
 [case.expect]
-program = 'notebook.cells "/home/user/app/a.ipynb" view: outline'
+ran = 'notebook.cells "/home/user/app/a.ipynb" view: outline'
 corrections = [{ rule = 'V01', class = 'F', from = 'otuline', to = 'outline' }]
 
 [[case]]
@@ -728,7 +1201,7 @@ method = "correct"
 program = 'package.install ["curl"] manager: atuo'
 
 [case.expect]
-program = 'package.install ["curl"] manager: auto'
+ran = 'package.install ["curl"] manager: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -741,7 +1214,7 @@ method = "correct"
 program = 'package.list manager: atuo'
 
 [case.expect]
-program = 'package.list manager: auto'
+ran = 'package.list manager: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -754,7 +1227,7 @@ method = "correct"
 program = 'package.remove ["curl"] manager: atuo'
 
 [case.expect]
-program = 'package.remove ["curl"] manager: auto'
+ran = 'package.remove ["curl"] manager: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -767,7 +1240,7 @@ method = "correct"
 program = 'package.search "curl" manager: atuo'
 
 [case.expect]
-program = 'package.search "curl" manager: auto'
+ran = 'package.search "curl" manager: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -780,7 +1253,7 @@ method = "correct"
 program = 'package.upgrade manager: atuo'
 
 [case.expect]
-program = 'package.upgrade manager: auto'
+ran = 'package.upgrade manager: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -793,7 +1266,7 @@ method = "correct"
 program = 'patch from: "/home/user/app/fix.diff" root: "/home/user/app" validate: rjeect'
 
 [case.expect]
-program = 'patch from: "/home/user/app/fix.diff" root: "/home/user/app" validate: reject'
+ran = 'patch from: "/home/user/app/fix.diff" root: "/home/user/app" validate: reject'
 corrections = [{ rule = 'V01', class = 'F', from = 'rjeect', to = 'reject' }]
 
 [[case]]
@@ -806,8 +1279,34 @@ method = "correct"
 program = 'ports state: lsiten'
 
 [case.expect]
-program = 'ports state: listen'
+ran = 'ports state: listen'
 corrections = [{ rule = 'V01', class = 'F', from = 'lsiten', to = 'listen' }]
+
+[[case]]
+id = 'correction/generated/value-typos/project-check/stop-on-frist-failure'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value frist_failure of stop_on is within the distance threshold of first_failure only.'
+method = "correct"
+program = 'project.check "/home/user/app" stop_on: frist_failure'
+
+[case.expect]
+ran = 'project.check "/home/user/app" stop_on: first_failure'
+corrections = [{ rule = 'V01', class = 'F', from = 'frist_failure', to = 'first_failure' }]
+
+[[case]]
+id = 'correction/generated/value-typos/project-check/since-lsat'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value lsat of since is within the distance threshold of last only.'
+method = "correct"
+program = 'project.check "/home/user/app" since: lsat'
+
+[case.expect]
+ran = 'project.check "/home/user/app" since: last'
+corrections = [{ rule = 'V01', class = 'F', from = 'lsat', to = 'last' }]
 
 [[case]]
 id = 'correction/generated/value-typos/read/view-flul'
@@ -819,7 +1318,7 @@ method = "correct"
 program = 'read "/home/user/app/a.txt" view: flul'
 
 [case.expect]
-program = 'read "/home/user/app/a.txt" view: full'
+ran = 'read "/home/user/app/a.txt" view: full'
 corrections = [{ rule = 'V01', class = 'F', from = 'flul', to = 'full' }]
 
 [[case]]
@@ -832,7 +1331,7 @@ method = "correct"
 program = 'read "/home/user/app/a.txt" mode: txet'
 
 [case.expect]
-program = 'read "/home/user/app/a.txt" mode: text'
+ran = 'read "/home/user/app/a.txt" mode: text'
 corrections = [{ rule = 'V01', class = 'F', from = 'txet', to = 'text' }]
 
 [[case]]
@@ -845,8 +1344,47 @@ method = "correct"
 program = 'read "/home/user/app/a.txt" decompress: atuo'
 
 [case.expect]
-program = 'read "/home/user/app/a.txt" decompress: auto'
+ran = 'read "/home/user/app/a.txt" decompress: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
+
+[[case]]
+id = 'correction/generated/value-typos/recipe/mode-cerate'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value cerate of mode is within the distance threshold of create only.'
+method = "correct"
+program = 'recipe list mode: cerate'
+
+[case.expect]
+ran = 'recipe list mode: create'
+corrections = [{ rule = 'V01', class = 'F', from = 'cerate', to = 'create' }]
+
+[[case]]
+id = 'correction/generated/value-typos/remote-exec/auth-nltm'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value nltm of auth is within the distance threshold of ntlm only.'
+method = "correct"
+program = 'remote.exec "web01" "uname -r" user: "deploy" auth: nltm'
+
+[case.expect]
+ran = 'remote.exec "web01" "uname -r" user: "deploy" auth: ntlm'
+corrections = [{ rule = 'V01', class = 'F', from = 'nltm', to = 'ntlm' }]
+
+[[case]]
+id = 'correction/generated/value-typos/remote-run/auth-nltm'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value nltm of auth is within the distance threshold of ntlm only.'
+method = "correct"
+program = 'remote.run "web01" "disks" user: "deploy" auth: nltm'
+
+[case.expect]
+ran = 'remote.run "web01" "disks" user: "deploy" auth: ntlm'
+corrections = [{ rule = 'V01', class = 'F', from = 'nltm', to = 'ntlm' }]
 
 [[case]]
 id = 'correction/generated/value-typos/remove/on-missing-sikp'
@@ -858,7 +1396,7 @@ method = "correct"
 program = 'remove "/home/user/app/a.txt" on_missing: sikp'
 
 [case.expect]
-program = 'remove "/home/user/app/a.txt" on_missing: skip'
+ran = 'remove "/home/user/app/a.txt" on_missing: skip'
 corrections = [{ rule = 'V01', class = 'F', from = 'sikp', to = 'skip' }]
 
 [[case]]
@@ -871,7 +1409,20 @@ method = "correct"
 program = 'rename path: "/home/user/app/a.txt" to: "b.txt" on_conflict: erorr'
 
 [case.expect]
-program = 'rename path: "/home/user/app/a.txt" to: "b.txt" on_conflict: error'
+ran = 'rename path: "/home/user/app/a.txt" to: "b.txt" on_conflict: error'
+corrections = [{ rule = 'V01', class = 'F', from = 'erorr', to = 'error' }]
+
+[[case]]
+id = 'correction/generated/value-typos/rename/on-missing-erorr'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value erorr of on_missing is within the distance threshold of error only.'
+method = "correct"
+program = 'rename path: "/home/user/app/a.txt" to: "b.txt" on_missing: erorr'
+
+[case.expect]
+ran = 'rename path: "/home/user/app/a.txt" to: "b.txt" on_missing: error'
 corrections = [{ rule = 'V01', class = 'F', from = 'erorr', to = 'error' }]
 
 [[case]]
@@ -884,7 +1435,7 @@ method = "correct"
 program = 'replace "a" "b" in: ["/home/user/app/a.txt"] mode: atuo'
 
 [case.expect]
-program = 'replace "a" "b" in: ["/home/user/app/a.txt"] mode: auto'
+ran = 'replace "a" "b" in: ["/home/user/app/a.txt"] mode: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -897,7 +1448,7 @@ method = "correct"
 program = 'replace "a" "b" in: ["/home/user/app/a.txt"] whitespace: nromalize'
 
 [case.expect]
-program = 'replace "a" "b" in: ["/home/user/app/a.txt"] whitespace: normalize'
+ran = 'replace "a" "b" in: ["/home/user/app/a.txt"] whitespace: normalize'
 corrections = [{ rule = 'V01', class = 'F', from = 'nromalize', to = 'normalize' }]
 
 [[case]]
@@ -910,7 +1461,7 @@ method = "correct"
 program = 'replace "a" "b" in: ["/home/user/app/a.txt"] on_missing: sikp'
 
 [case.expect]
-program = 'replace "a" "b" in: ["/home/user/app/a.txt"] on_missing: skip'
+ran = 'replace "a" "b" in: ["/home/user/app/a.txt"] on_missing: skip'
 corrections = [{ rule = 'V01', class = 'F', from = 'sikp', to = 'skip' }]
 
 [[case]]
@@ -923,7 +1474,7 @@ method = "correct"
 program = 'replace "a" "b" in: ["/home/user/app/a.txt"] validate: rjeect'
 
 [case.expect]
-program = 'replace "a" "b" in: ["/home/user/app/a.txt"] validate: reject'
+ran = 'replace "a" "b" in: ["/home/user/app/a.txt"] validate: reject'
 corrections = [{ rule = 'V01', class = 'F', from = 'rjeect', to = 'reject' }]
 
 [[case]]
@@ -936,7 +1487,7 @@ method = "correct"
 program = 'replace "a" "b" in: ["/home/user/app/a.txt"] binary: sikp'
 
 [case.expect]
-program = 'replace "a" "b" in: ["/home/user/app/a.txt"] binary: skip'
+ran = 'replace "a" "b" in: ["/home/user/app/a.txt"] binary: skip'
 corrections = [{ rule = 'V01', class = 'F', from = 'sikp', to = 'skip' }]
 
 [[case]]
@@ -949,8 +1500,21 @@ method = "correct"
 program = 'run ["make", "test"] cwd: "/home/user/app" show: atuo'
 
 [case.expect]
-program = 'run ["make", "test"] cwd: "/home/user/app" show: auto'
+ran = 'run ["make", "test"] cwd: "/home/user/app" show: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
+
+[[case]]
+id = 'correction/generated/value-typos/run/dedupe-iedntical'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value iedntical of dedupe is within the distance threshold of identical only.'
+method = "correct"
+program = 'run ["make", "test"] cwd: "/home/user/app" dedupe: iedntical'
+
+[case.expect]
+ran = 'run ["make", "test"] cwd: "/home/user/app" dedupe: identical'
+corrections = [{ rule = 'V01', class = 'F', from = 'iedntical', to = 'identical' }]
 
 [[case]]
 id = 'correction/generated/value-typos/run/track-changes-atuo'
@@ -962,7 +1526,7 @@ method = "correct"
 program = 'run ["make", "test"] cwd: "/home/user/app" track_changes: atuo'
 
 [case.expect]
-program = 'run ["make", "test"] cwd: "/home/user/app" track_changes: auto'
+ran = 'run ["make", "test"] cwd: "/home/user/app" track_changes: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -975,8 +1539,60 @@ method = "correct"
 program = 'run ["make", "test"] cwd: "/home/user/app" priority: nromal'
 
 [case.expect]
-program = 'run ["make", "test"] cwd: "/home/user/app" priority: normal'
+ran = 'run ["make", "test"] cwd: "/home/user/app" priority: normal'
 corrections = [{ rule = 'V01', class = 'F', from = 'nromal', to = 'normal' }]
+
+[[case]]
+id = 'correction/generated/value-typos/run/shell-nnoe'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value nnoe of shell is within the distance threshold of none only.'
+method = "correct"
+program = 'run ["make", "test"] cwd: "/home/user/app" shell: nnoe'
+
+[case.expect]
+ran = 'run ["make", "test"] cwd: "/home/user/app" shell: none'
+corrections = [{ rule = 'V01', class = 'F', from = 'nnoe', to = 'none' }]
+
+[[case]]
+id = 'correction/generated/value-typos/run/input-agrs'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value agrs of input is within the distance threshold of args only.'
+method = "correct"
+program = 'run ["make", "test"] cwd: "/home/user/app" input: agrs'
+
+[case.expect]
+ran = 'run ["make", "test"] cwd: "/home/user/app" input: args'
+corrections = [{ rule = 'V01', class = 'F', from = 'agrs', to = 'args' }]
+
+[[case]]
+id = 'correction/generated/value-typos/run/mode-oevrwrite'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value oevrwrite of mode is within the distance threshold of overwrite only.'
+method = "correct"
+program = 'run ["make", "test"] cwd: "/home/user/app" mode: oevrwrite'
+
+[case.expect]
+ran = 'run ["make", "test"] cwd: "/home/user/app" mode: overwrite'
+corrections = [{ rule = 'V01', class = 'F', from = 'oevrwrite', to = 'overwrite' }]
+
+[[case]]
+id = 'correction/generated/value-typos/run/retry-on-tarnsient'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value tarnsient of retry_on is within the distance threshold of transient only.'
+method = "correct"
+program = 'run ["make", "test"] cwd: "/home/user/app" retry_on: tarnsient'
+
+[case.expect]
+ran = 'run ["make", "test"] cwd: "/home/user/app" retry_on: transient'
+corrections = [{ rule = 'V01', class = 'F', from = 'tarnsient', to = 'transient' }]
 
 [[case]]
 id = 'correction/generated/value-typos/schedule-create/on-missed-sikp'
@@ -988,7 +1604,7 @@ method = "correct"
 program = 'schedule.create "backup" every: 1h action: (run ["make", "backup"] cwd: "/home/user/app") on_missed: sikp'
 
 [case.expect]
-program = 'schedule.create "backup" every: 1h action: (run ["make", "backup"] cwd: "/home/user/app") on_missed: skip'
+ran = 'schedule.create "backup" every: 1h action: (run ["make", "backup"] cwd: "/home/user/app") on_missed: skip'
 corrections = [{ rule = 'V01', class = 'F', from = 'sikp', to = 'skip' }]
 
 [[case]]
@@ -1001,7 +1617,7 @@ method = "correct"
 program = 'schedule.create "backup" every: 1h action: (run ["make", "backup"] cwd: "/home/user/app") overlap: sikp'
 
 [case.expect]
-program = 'schedule.create "backup" every: 1h action: (run ["make", "backup"] cwd: "/home/user/app") overlap: skip'
+ran = 'schedule.create "backup" every: 1h action: (run ["make", "backup"] cwd: "/home/user/app") overlap: skip'
 corrections = [{ rule = 'V01', class = 'F', from = 'sikp', to = 'skip' }]
 
 [[case]]
@@ -1014,7 +1630,7 @@ method = "correct"
 program = 'search "TODO" "/home/user/app" mode: atuo'
 
 [case.expect]
-program = 'search "TODO" "/home/user/app" mode: auto'
+ran = 'search "TODO" "/home/user/app" mode: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -1027,7 +1643,7 @@ method = "correct"
 program = 'search "TODO" "/home/user/app" output: mtaches'
 
 [case.expect]
-program = 'search "TODO" "/home/user/app" output: matches'
+ran = 'search "TODO" "/home/user/app" output: matches'
 corrections = [{ rule = 'V01', class = 'F', from = 'mtaches', to = 'matches' }]
 
 [[case]]
@@ -1040,7 +1656,7 @@ method = "correct"
 program = 'search "TODO" "/home/user/app" binary: sikp'
 
 [case.expect]
-program = 'search "TODO" "/home/user/app" binary: skip'
+ran = 'search "TODO" "/home/user/app" binary: skip'
 corrections = [{ rule = 'V01', class = 'F', from = 'sikp', to = 'skip' }]
 
 [[case]]
@@ -1053,7 +1669,7 @@ method = "correct"
 program = 'search "TODO" "/home/user/app" whitespace: eaxct'
 
 [case.expect]
-program = 'search "TODO" "/home/user/app" whitespace: exact'
+ran = 'search "TODO" "/home/user/app" whitespace: exact'
 corrections = [{ rule = 'V01', class = 'F', from = 'eaxct', to = 'exact' }]
 
 [[case]]
@@ -1066,7 +1682,7 @@ method = "correct"
 program = 'search "TODO" "/home/user/app" sort: ptah'
 
 [case.expect]
-program = 'search "TODO" "/home/user/app" sort: path'
+ran = 'search "TODO" "/home/user/app" sort: path'
 corrections = [{ rule = 'V01', class = 'F', from = 'ptah', to = 'path' }]
 
 [[case]]
@@ -1079,8 +1695,21 @@ method = "correct"
 program = 'services scope: ssytem'
 
 [case.expect]
-program = 'services scope: system'
+ran = 'services scope: system'
 corrections = [{ rule = 'V01', class = 'F', from = 'ssytem', to = 'system' }]
+
+[[case]]
+id = 'correction/generated/value-typos/session-summary/format-mrakdown'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value mrakdown of format is within the distance threshold of markdown only.'
+method = "correct"
+program = 'session.summary format: mrakdown'
+
+[case.expect]
+ran = 'session.summary format: markdown'
+corrections = [{ rule = 'V01', class = 'F', from = 'mrakdown', to = 'markdown' }]
 
 [[case]]
 id = 'correction/generated/value-typos/set/format-atuo'
@@ -1092,7 +1721,7 @@ method = "correct"
 program = 'set "/home/user/app/package.json" key: "scripts.test" value: "vitest" format: atuo'
 
 [case.expect]
-program = 'set "/home/user/app/package.json" key: "scripts.test" value: "vitest" format: auto'
+ran = 'set "/home/user/app/package.json" key: "scripts.test" value: "vitest" format: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -1105,8 +1734,21 @@ method = "correct"
 program = 'set "/home/user/app/package.json" key: "scripts.test" value: "vitest" validate: rjeect'
 
 [case.expect]
-program = 'set "/home/user/app/package.json" key: "scripts.test" value: "vitest" validate: reject'
+ran = 'set "/home/user/app/package.json" key: "scripts.test" value: "vitest" validate: reject'
 corrections = [{ rule = 'V01', class = 'F', from = 'rjeect', to = 'reject' }]
+
+[[case]]
+id = 'correction/generated/value-typos/stdin/as-lnies'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value lnies of as is within the distance threshold of lines only.'
+method = "correct"
+program = 'stdin as: lnies'
+
+[case.expect]
+ran = 'stdin as: lines'
+corrections = [{ rule = 'V01', class = 'F', from = 'lnies', to = 'lines' }]
 
 [[case]]
 id = 'correction/generated/value-typos/stop/signal-treminate'
@@ -1118,7 +1760,7 @@ method = "correct"
 program = 'jobs "j1" |> stop signal: treminate'
 
 [case.expect]
-program = 'jobs "j1" |> stop signal: terminate'
+ran = "jobs \"j1\"\n|> stop signal: terminate"
 corrections = [{ rule = 'V01', class = 'F', from = 'treminate', to = 'terminate' }]
 
 [[case]]
@@ -1131,8 +1773,34 @@ method = "correct"
 program = 'test.run "/home/user/app" framework: atuo'
 
 [case.expect]
-program = 'test.run "/home/user/app" framework: auto'
+ran = 'test.run "/home/user/app" framework: auto'
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
+
+[[case]]
+id = 'correction/generated/value-typos/trash-limits/scope-ssesion'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value ssesion of scope is within the distance threshold of session only.'
+method = "correct"
+program = 'trash.limits scope: ssesion'
+
+[case.expect]
+ran = 'trash.limits scope: session'
+corrections = [{ rule = 'V01', class = 'F', from = 'ssesion', to = 'session' }]
+
+[[case]]
+id = 'correction/generated/value-typos/trash-purge/scope-ssesion'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value ssesion of scope is within the distance threshold of session only.'
+method = "correct"
+program = 'trash.purge up_to: 3 scope: ssesion'
+
+[case.expect]
+ran = 'trash.purge up_to: 3 scope: session'
+corrections = [{ rule = 'V01', class = 'F', from = 'ssesion', to = 'session' }]
 
 [[case]]
 id = 'correction/generated/value-typos/undo/on-conflict-rpeort'
@@ -1144,8 +1812,36 @@ method = "correct"
 program = 'undo 3 on_conflict: rpeort'
 
 [case.expect]
-program = 'undo 3 on_conflict: report'
+ran = 'undo 3 on_conflict: report'
 corrections = [{ rule = 'V01', class = 'F', from = 'rpeort', to = 'report' }]
+
+[[case]]
+id = 'correction/generated/value-typos/vm-checkpoint/action-cerate'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:windows']
+summary = 'The value cerate of action is within the distance threshold of create only.'
+method = "correct"
+program = 'vm.checkpoint "web01" checkpoint: "before-update" action: cerate'
+
+[case.expect]
+ran = 'vm.checkpoint "web01" checkpoint: "before-update" action: create'
+corrections = [{ rule = 'V01', class = 'F', from = 'cerate', to = 'create' }]
+
+[[case]]
+id = 'correction/generated/value-typos/vm-list/kind-mcahine'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:windows']
+summary = 'The value mcahine of kind is within the distance threshold of machine only.'
+method = "correct"
+program = 'vm.list "web*" kind: mcahine'
+
+[case.expect]
+ran = 'vm.list "web*" kind: machine'
+corrections = [{ rule = 'V01', class = 'F', from = 'mcahine', to = 'machine' }]
 
 [[case]]
 id = 'correction/generated/value-typos/write/line-ending-kepe'
@@ -1157,7 +1853,7 @@ method = "correct"
 program = "write \"/home/user/app/a.txt\" \"x\\n\" mode: create line_ending: kepe"
 
 [case.expect]
-program = "write \"/home/user/app/a.txt\" \"x\\n\" mode: create line_ending: keep"
+ran = "write \"/home/user/app/a.txt\" \"x\\n\" mode: create line_ending: keep"
 corrections = [{ rule = 'V01', class = 'F', from = 'kepe', to = 'keep' }]
 
 [[case]]
@@ -1170,7 +1866,7 @@ method = "correct"
 program = "write \"/home/user/app/a.txt\" \"x\\n\" mode: create format: atuo"
 
 [case.expect]
-program = "write \"/home/user/app/a.txt\" \"x\\n\" mode: create format: auto"
+ran = "write \"/home/user/app/a.txt\" \"x\\n\" mode: create format: auto"
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
@@ -1183,5 +1879,5 @@ method = "correct"
 program = "write \"/home/user/app/a.txt\" \"x\\n\" mode: create validate: rjeect"
 
 [case.expect]
-program = "write \"/home/user/app/a.txt\" \"x\\n\" mode: create validate: reject"
+ran = "write \"/home/user/app/a.txt\" \"x\\n\" mode: create validate: reject"
 corrections = [{ rule = 'V01', class = 'F', from = 'rjeect', to = 'reject' }]

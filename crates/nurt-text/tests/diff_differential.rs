@@ -6,7 +6,7 @@
 // Responsibility:   Byte comparison of the unified rendering with GNU `diff -u`.
 // Dependencies:     proptest
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Byte comparison of the unified rendering with GNU `diff -u`.
@@ -16,7 +16,10 @@
 //! It passes without checking anything when `diff` is missing or is not GNU
 //! diffutils.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use std::fs;
 use std::io;
 use std::path::Path;

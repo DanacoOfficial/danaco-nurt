@@ -6,7 +6,7 @@
 // Responsibility:   Tests of process.stdin for a pipe, a file, an empty device and an unread descriptor.
 // Dependencies:     nurt_interp_host, nurt_nodehost, libc
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.9, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `process.stdin` of the node personality. Descriptor 0 is shared by

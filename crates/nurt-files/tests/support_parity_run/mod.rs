@@ -6,7 +6,7 @@
 // Responsibility:   Execution of the parity scenarios on the stages of this crate.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of the parity scenarios on the stages of this crate.
@@ -22,7 +22,10 @@
 
 // Each test target links a different subset of the helpers.
 #![allow(dead_code)]
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 pub(crate) mod bind;
 pub(crate) mod program;
 pub(crate) mod report;

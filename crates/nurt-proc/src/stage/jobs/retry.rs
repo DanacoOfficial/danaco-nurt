@@ -6,7 +6,7 @@
 // Responsibility:   The `retry` command: runs the command of a finished job again.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-03
+// Version:          0.1.9, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `retry` command: runs the command of a finished job again.
@@ -23,7 +23,8 @@ use nurt_contracts::value::{Record, RecordKind};
 use super::args::{Wait, duration, input_jobs, wait};
 use crate::iface::{Components, RunWait};
 use crate::jobs::{
-    Action, JobStore, check_action, end_notes, exec_record, external_effect, run_host,
+    Action, JobStore, START_CONFIRMATION, check_action, end_notes, exec_record, external_effect,
+    run_host,
 };
 use crate::spawn::Platform;
 use crate::stage::run::limit_error;
@@ -50,7 +51,11 @@ impl StageImpl for Retry {
 
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         duration(args, "timeout")?;
-        let waits = !matches!(wait(args)?, Wait::For(limit) if limit.is_zero());
+        let waits = match wait(args)? {
+            Wait::Default => false,
+            Wait::For(limit) => !limit.is_zero(),
+            Wait::Forever => true,
+        };
         Ok(StaticInfo {
             waits,
             ..StaticInfo::default()
@@ -92,9 +97,11 @@ impl EffectStage for Retry {
         let ids: Vec<String> = plan.take_state().unwrap_or_default();
         let store = JobStore::open(ctx, &self.components)?;
         let timeout = duration(args, "timeout")?;
+        // A job is started again as a job: without `wait` the call returns
+        // once the start is confirmed, as `run background: true` does, so a
+        // long program does not hold the call.
         let wait = match wait(args)? {
-            Wait::Default if ctx.foreground() => None,
-            Wait::Default => Some(ctx.config().run.wait.as_std()),
+            Wait::Default => Some(START_CONFIRMATION),
             Wait::For(limit) => Some(limit),
             Wait::Forever => None,
         };

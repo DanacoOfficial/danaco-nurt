@@ -6,7 +6,7 @@
 // Responsibility:   Binding of one stage to its command signature.
 // Dependencies:     nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of one stage to its command signature.
@@ -761,8 +761,10 @@ fn assign_positional<'s>(
     positional: &[(usize, &'s Arg)],
     written: &mut [Option<Written<'s>>],
 ) -> Result<(), BindError> {
-    let names: Vec<&str> = positional_names(spec, form)
-        .into_iter()
+    let all_names: Vec<&str> = positional_names(spec, form);
+    let names: Vec<&str> = all_names
+        .iter()
+        .copied()
         .filter(|name| {
             spec.params
                 .iter()
@@ -778,7 +780,19 @@ fn assign_positional<'s>(
     let targets = distribute(names.len(), repeated, positional.len());
     if targets.len() < positional.len() {
         let extra = positional.get(targets.len()).map(|(_, arg)| *arg);
-        return Err(too_many(stage, spec, &names, positional.len(), extra));
+        let by_name: Vec<&str> = all_names
+            .iter()
+            .copied()
+            .filter(|name| !names.contains(name))
+            .collect();
+        return Err(too_many(
+            stage,
+            spec,
+            &names,
+            &by_name,
+            positional.len(),
+            extra,
+        ));
     }
     for (target, arg) in targets.into_iter().zip(positional) {
         let Some(position) = names
@@ -1244,25 +1258,44 @@ fn unknown_param(spec: &StageSpec, accepted: &Accepted<'_>, name: &str, arg: &Ar
         .help(spec.name.clone())
 }
 
+/// `E_ARITY` for more positional arguments than free places. `names` are the
+/// places still free; `by_name` the positional parameters that the stage
+/// already gives by name, which take no positional argument.
 fn too_many(
     stage: &Stage,
     spec: &StageSpec,
     names: &[&str],
+    by_name: &[&str],
     count: usize,
     extra: Option<&Arg>,
 ) -> BindError {
     let expected: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
-    BindError::new(
-        ErrorCode::Arity,
+    let total = names.len() + by_name.len();
+    let places = match total {
+        0 => "no positional argument".to_owned(),
+        1 => "1 positional argument".to_owned(),
+        n => format!("{n} positional arguments"),
+    };
+    let message = if by_name.is_empty() {
         format!(
-            "`{}` takes {} positional arguments here and {count} are given; name the other arguments",
+            "`{}` takes {places} and {count} are given; name the other arguments",
+            spec.name
+        )
+    } else {
+        let given: Vec<String> = by_name.iter().map(|name| format!("`{name}`")).collect();
+        let is = if given.len() == 1 { "is" } else { "are" };
+        let homeless = count.saturating_sub(names.len());
+        let have = if homeless == 1 { "has" } else { "have" };
+        format!(
+            "`{}` takes {places}, but {} {is} also given by name, so {homeless} of the {count} positional arguments {have} no place; give each parameter once, by position or by name",
             spec.name,
-            names.len()
-        ),
-    )
-    .at(extra.and_then(|arg| arg.span).or(stage.span))
-    .expected(&expected)
-    .help(spec.name.clone())
+            given.join(", "),
+        )
+    };
+    BindError::new(ErrorCode::Arity, message)
+        .at(extra.and_then(|arg| arg.span).or(stage.span))
+        .expected(&expected)
+        .help(spec.name.clone())
 }
 
 fn os_name(os: Os) -> &'static str {

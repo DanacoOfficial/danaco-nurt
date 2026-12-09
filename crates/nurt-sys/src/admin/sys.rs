@@ -6,7 +6,7 @@
 // Responsibility:   The system seen by the administration commands: programs that read and change it, files that describe it, the clock and the operating system.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The system seen by the administration commands: programs that read and
@@ -132,6 +132,28 @@ impl Output {
     }
 }
 
+/// Kind of the object at a path of the system.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PathKind {
+    /// Nothing exists at the path.
+    Missing,
+    /// A directory.
+    Directory,
+    /// A file, a device or another object that is not a directory.
+    Other,
+}
+
+/// Kind of the object at `path`, following links; `None` when it cannot be
+/// examined, for example for lack of rights.
+fn probe_path(path: &str) -> Option<PathKind> {
+    match std::fs::metadata(path) {
+        Ok(meta) if meta.is_dir() => Some(PathKind::Directory),
+        Ok(_) => Some(PathKind::Other),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some(PathKind::Missing),
+        Err(_) => None,
+    }
+}
+
 /// The system that the commands read and change.
 pub(crate) trait Sys {
     /// Operating system family.
@@ -152,6 +174,12 @@ pub(crate) trait Sys {
     /// Fails with `E_PERMISSION` or `E_IO` when the file exists but cannot be
     /// read.
     fn read_file(&self, path: &str) -> Result<Option<String>>;
+
+    /// Kind of the object at `path`; `None` when the system is not inspected
+    /// (test doubles) or the path cannot be examined.
+    fn path_kind(&self, _path: &str) -> Option<PathKind> {
+        None
+    }
 
     /// Nanoseconds since the Unix epoch.
     fn now_nanos(&self) -> i128;
@@ -341,6 +369,10 @@ impl Sys for CtxSys<'_> {
         read_text(path)
     }
 
+    fn path_kind(&self, path: &str) -> Option<PathKind> {
+        probe_path(path)
+    }
+
     fn now_nanos(&self) -> i128 {
         self.ctx.clock().now().unix_nanos()
     }
@@ -430,6 +462,10 @@ impl Sys for ProcessSys {
 
     fn read_file(&self, path: &str) -> Result<Option<String>> {
         read_text(path)
+    }
+
+    fn path_kind(&self, path: &str) -> Option<PathKind> {
+        probe_path(path)
     }
 
     fn now_nanos(&self) -> i128 {

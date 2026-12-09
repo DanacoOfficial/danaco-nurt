@@ -6,7 +6,7 @@
 // Responsibility:   Language front end assembled from the language crates.
 // Dependencies:     nurt_bind, nurt_catalog, nurt_contracts, nurt_correct, nurt_help, nurt_syntax, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-28
+// Version:          0.1.9, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Language front end assembled from the language crates.
@@ -32,10 +32,10 @@ use nurt_help::help::{HelpQuery, TopicKind, render};
 use nurt_help::variant::CatalogNames;
 use nurt_syntax::fmt::convert;
 use nurt_syntax::parse::{ParseOptions, parse};
-use nurt_syntax::print::{PrintError, name_positional, try_print};
+use nurt_syntax::print::{PrintError, name_positional, print_keys_as_text};
 use serde_json::json;
 
-use crate::frontend::{Compiled, Corrected, Frontend, ast_hash};
+use crate::frontend::{Compiled, Corrected, Frontend, bound_hash};
 
 /// Language front end of the executable.
 #[derive(Debug)]
@@ -118,6 +118,17 @@ fn unquoted(topic: &str) -> &str {
         .unwrap_or(topic)
 }
 
+/// Decodes a syntax tree `nurt-ast/1` from JSON with every check of the
+/// format. A newer minor version is `E_AST_VERSION`. An unknown member, a
+/// wrong type or a broken rule of the tree is `E_AST_SCHEMA`.
+///
+/// # Errors
+///
+/// Returns `E_AST_VERSION` or `E_AST_SCHEMA`.
+pub fn decode_ast(value: serde_json::Value) -> Result<AstDocument, Error> {
+    nurt_syntax::json::decode_surface_value(value).map_err(Error::from)
+}
+
 impl Frontend for LanguageFrontend {
     fn bind_params(
         &self,
@@ -159,16 +170,26 @@ impl Frontend for LanguageFrontend {
     }
 
     fn bind(&self, ast: &AstDocument, config: &Config) -> Result<BoundDocument, Error> {
+        // A tree given by the caller is checked as a decoded document is. The
+        // version and the rules of the format (flag order, safe integers,
+        // reserved words, spreads) come before binding.
+        let value = serde_json::to_value(ast).map_err(|error| {
+            Error::new(
+                ErrorCode::AstSchema,
+                format!("the syntax tree cannot be encoded as JSON: {error}"),
+            )
+        })?;
+        decode_ast(value)?;
         nurt_bind::bind(ast, &self.bind_catalog, &bind_context(config)).map_err(Error::from)
     }
 
     fn print(&self, ast: &AstDocument, variant: SyntaxVariant) -> Result<String, Error> {
         if variant != SyntaxVariant::C {
-            return try_print(ast, variant).map_err(print_error);
+            return print_keys_as_text(ast, variant).map_err(print_error);
         }
         let catalog = self.help_catalog()?;
         let named = name_positional(ast, &CatalogNames(&catalog)).map_err(print_error)?;
-        try_print(&named, variant).map_err(print_error)
+        print_keys_as_text(&named, variant).map_err(print_error)
     }
 
     fn format(
@@ -245,9 +266,10 @@ impl Frontend for LanguageFrontend {
     ) -> Result<Compiled, Error> {
         let outcome = self.outcome(text, variant, config)?;
         let ran = (!outcome.corrections.is_empty()).then_some(outcome.canonical);
+        let hash = bound_hash(&outcome.bound);
         Ok(Compiled {
             bound: outcome.bound,
-            ast_hash: ast_hash(&outcome.surface),
+            ast_hash: hash,
             corrections: outcome.corrections.into_iter().map(Into::into).collect(),
             ran,
         })

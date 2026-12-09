@@ -6,7 +6,7 @@
 // Responsibility:   The `session` command: base directory, environment and virtual environment of a session.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `session` command: base directory, environment and virtual
@@ -107,7 +107,9 @@ impl ReadStage for Session {
             state.limits = limits;
             changed = true;
         }
-        if changed {
+        // A preview shows the settings the call would give and keeps the
+        // stored ones.
+        if changed && ctx.options().preview != Some(true) {
             session_state::store(state_dir, id, &state)?;
         }
         Ok(StageOutput::records(RecordStream::once(record(

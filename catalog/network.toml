@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/network.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.9, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -325,7 +325,7 @@ effect = "read"
 implementation = "builtin"
 input = ["none"]
 output = ["network_interface"]
-summary = "List network interfaces with addresses, MAC address, state and MTU."
+summary = "List network interfaces with addresses, MAC address, the field up (true when the interface is up) and MTU."
 
 [[command]]
 name = "http.serve"

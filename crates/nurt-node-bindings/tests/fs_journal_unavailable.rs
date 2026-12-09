@@ -6,7 +6,7 @@
 // Responsibility:   Test of invariant C1: a journal that is requested but missing never refuses an operation.
 // Dependencies:     nurt_node_bindings, tempfile
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The journal is requested (`NURT_NODE_UNDO=on`) but the host installed no

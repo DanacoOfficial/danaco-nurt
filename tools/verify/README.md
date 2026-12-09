@@ -6,25 +6,25 @@
 <!-- Responsibility:   Describes the local full verification: package lookup, levels, areas, configuration, exceptions and the commit status. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-07 -->
+<!-- Version:          0.1.9, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Pełna weryfikacja lokalna
 
 Weryfikacja działa wyłącznie lokalnie; po stronie GitHub nie wykonuje się żaden test ani analiza (GitHub Actions wyłączone).
 Skrypt `tools/verify/verify.py` nie zawiera własnych kontroli: przekazuje wywołanie pakietowi
-`danaco_verify` (polecenie `danaco-project-verify`), czyli temu samemu silnikowi, którego używa narzędzie MCP `ProjectVerify`. Skrypt jest identyczny w każdym
+`danaco_git_test` (polecenie `danaco-git-test`), czyli temu samemu silnikowi, którego używa narzędzie MCP `GitTest`. Skrypt jest identyczny w każdym
 repozytorium Danaco. Obszary kontroli, reguły i korpus wstrzykniętych błędów leżą wyłącznie w pakiecie (repozytorium `danaco-code-mcp`, katalog
-`services/verify`); zmiana kontroli trafia do wszystkich repozytoriów z kolejnym wydaniem serwera MCP Danaco.
+`services/git-test`); zmiana kontroli trafia do wszystkich repozytoriów z kolejnym wydaniem serwera MCP Danaco.
 
 ## Wyszukiwanie pakietu
 
 | Kolejność | Miejsce | Sposób uruchomienia |
 |---|---|---|
-| 1 | katalog `services/verify/src` repozytorium, w którym leży skrypt (repozytorium rozwijające pakiet) | w procesie skryptu |
-| 2 | polecenie `danaco-project-verify` na `PATH`: dowiązanie do uruchamiacza `services/verify/bin/danaco-project-verify` wydania produkcyjnego serwera MCP Danaco | osobny proces z tymi samymi argumentami |
+| 1 | katalog `services/git-test/src` repozytorium, w którym leży skrypt (repozytorium rozwijające pakiet) | w procesie skryptu |
+| 2 | polecenie `danaco-git-test` na `PATH`: program `/danaco-nexus/danaco-programs/bin/danaco-git-test` wydania produkcyjnego serwera MCP Danaco | osobny proces z tymi samymi argumentami |
 
-Bez pakietu skrypt kończy się kodem 2 i komunikatem `verify: brak pakietu danaco_verify`. Bez opcji `--root` i `--path` korzeniem jest repozytorium,
+Bez pakietu skrypt kończy się kodem 2 i komunikatem `verify: brak pakietu danaco_git_test`. Bez opcji `--root` i `--path` korzeniem jest repozytorium,
 w którym leży skrypt, niezależnie od bieżącego katalogu i zmiennych `GIT_*` ustawianych przez haki.
 
 ## Wywołanie

@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (undo).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::error::ErrorCode;
@@ -249,7 +249,7 @@ fn a_session_undo_needs_a_session() {
     let anonymous = env.ctx_with(NAME, |options| options.session = None);
     let args = call(NAME, &[("session", Value::Bool(true))]);
     let error = plan(&Undo, &args, &anonymous).unwrap_err();
-    assert_eq!(error.code, ErrorCode::InvalidValue);
+    assert_eq!(error.code, ErrorCode::MissingParam);
     assert_eq!(env.read(&a), b"a1");
 }
 

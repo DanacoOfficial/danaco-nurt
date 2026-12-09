@@ -6,7 +6,7 @@
 <!-- Responsibility:   Package page of the Node.js client of Danaco Nurt: installation, use of the client and the supported platforms. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- Version:          0.1.9, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt

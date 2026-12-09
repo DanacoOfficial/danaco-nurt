@@ -6,7 +6,7 @@
 // Responsibility:   The `search` command: search file content for literal text, regular expressions or syntax patterns.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `search` command: search file content for literal text, regular
@@ -195,6 +195,14 @@ impl ReadStage for Search {
     ) -> Result<StageOutput<'a>> {
         let params = Params::read(args, ctx)?;
         let matcher = Matcher::new(&params)?;
+        // A syntax pattern of a given language is compiled before any file is
+        // read, so a pattern that does not parse fails with `E_PATTERN_SYNTAX`
+        // also when no file of the language is found.
+        if let (Matcher::Syntax(syntax), Some(language), Some(service)) =
+            (&matcher, &params.language, ctx.code())
+        {
+            syntax.compiled(service, language, true)?;
+        }
         let run = Arc::new(Run::new(params, matcher, ctx));
         let source = input.is_none();
         let results: ResultIter<'a> = if source {

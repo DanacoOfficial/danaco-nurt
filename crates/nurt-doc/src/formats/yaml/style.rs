@@ -6,7 +6,7 @@
 // Responsibility:   Layout of new block content: indentation step, placement of lists under keys, line break, and the columns where new content of a node starts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Layout of new block content: indentation step, placement of lists under

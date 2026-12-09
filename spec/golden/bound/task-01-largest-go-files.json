@@ -1,8 +1,8 @@
 {
   "nurt": "1.2",
   "bound": "1.2",
-  "catalog_rev": "cat-1",
-  "corr_rev": "corr-1",
+  "catalog_rev": "sha256:2b8d44460ac488a496fc483a2f40801ce18ef81c83ac907684b3a8369427b1f0",
+  "corr_rev": "sha256:20eac2e66fd6eae9029abc1167ba447f5982c16164265e9b5dbd5f90867f69bf",
   "program": {
     "statements": [
       {
@@ -23,14 +23,26 @@
                     "v": "/srv/app"
                   }
                 ]
-              }
+              },
+              "span": [
+                1,
+                6,
+                1,
+                16
+              ]
             },
             {
               "name": "glob",
               "value": {
                 "t": "glob",
                 "v": "**/*.go"
-              }
+              },
+              "span": [
+                1,
+                17,
+                1,
+                32
+              ]
             },
             {
               "name": "type",
@@ -64,6 +76,14 @@
               "default": true
             },
             {
+              "name": "vcs",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
               "name": "gitignore",
               "value": {
                 "t": "bool",
@@ -81,6 +101,14 @@
             },
             {
               "name": "exclude_preset",
+              "value": {
+                "t": "list",
+                "items": []
+              },
+              "default": true
+            },
+            {
+              "name": "file_type",
               "value": {
                 "t": "list",
                 "items": []
@@ -126,6 +154,12 @@
               },
               "default": true
             }
+          ],
+          "span": [
+            1,
+            1,
+            1,
+            32
           ]
         },
         "stages": [
@@ -170,8 +204,20 @@
                       ]
                     }
                   }
-                }
+                },
+                "span": [
+                  2,
+                  11,
+                  2,
+                  45
+                ]
               }
+            ],
+            "span": [
+              2,
+              4,
+              2,
+              45
             ]
           },
           {
@@ -190,15 +236,33 @@
                       "name": "size"
                     }
                   ]
-                }
+                },
+                "span": [
+                  3,
+                  9,
+                  3,
+                  13
+                ]
               },
               {
                 "name": "order",
                 "value": {
                   "t": "enum",
                   "v": "desc"
-                }
+                },
+                "span": [
+                  3,
+                  14,
+                  3,
+                  25
+                ]
               }
+            ],
+            "span": [
+              3,
+              4,
+              3,
+              25
             ]
           },
           {
@@ -212,10 +276,28 @@
                 "value": {
                   "t": "int",
                   "v": 20
-                }
+                },
+                "span": [
+                  4,
+                  10,
+                  4,
+                  12
+                ]
               }
+            ],
+            "span": [
+              4,
+              4,
+              4,
+              12
             ]
           }
+        ],
+        "span": [
+          1,
+          1,
+          4,
+          12
         ]
       }
     ]

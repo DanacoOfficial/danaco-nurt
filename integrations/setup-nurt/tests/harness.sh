@@ -7,7 +7,7 @@
 # Responsibility:   Minimal assertion harness shared by the setup-nurt tests.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-07
+# Version:          0.1.9, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Minimal assertion harness shared by the setup-nurt tests.

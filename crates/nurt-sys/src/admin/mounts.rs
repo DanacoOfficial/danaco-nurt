@@ -6,7 +6,7 @@
 // Responsibility:   `mount` and `unmount`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `mount` and `unmount`.
@@ -28,7 +28,7 @@ use nurt_contracts::stage::BoundArgs;
 use serde::{Deserialize, Serialize};
 
 use super::native::{MountRequest, NativeOp};
-use super::sys::{Call, Sys, attempt};
+use super::sys::{Call, PathKind, Sys, attempt};
 use super::{Plan, StateChange, args};
 
 /// File that lists the mounts made at boot on Linux.
@@ -91,6 +91,7 @@ fn mount(sys: &dyn Sys, args: &BoundArgs, mount_point: &str, persistent: bool) -
     if !fstype.is_empty() {
         args::name("file system type", &fstype, false)?;
     }
+    check_paths(sys, &device, mount_point)?;
     let options = args::list(args, "options")?.unwrap_or_default();
     for option in &options {
         args::operand("mount option", option)?;
@@ -156,6 +157,39 @@ fn mount(sys: &dyn Sys, args: &BoundArgs, mount_point: &str, persistent: bool) -
         )],
         ..Plan::default()
     })
+}
+
+/// Rejects, before anything runs and also in a preview, a mount whose device
+/// is a path that does not exist or whose mount point is not an existing
+/// directory. A device that is not an absolute path (`tmpfs`, `UUID=...`,
+/// `host:/export`) is named for the system, not looked up; neither is a mount
+/// point of Windows.
+fn check_paths(sys: &dyn Sys, device: &str, mount_point: &str) -> Result<()> {
+    if device.starts_with('/') && sys.path_kind(device) == Some(PathKind::Missing) {
+        return Err(Error::new(
+            ErrorCode::NotFound,
+            format!("device `{device}` does not exist"),
+        )
+        .with_found(device.to_owned()));
+    }
+    // A drive letter of Windows exists only once the volume is mounted.
+    if sys.os() == Os::Windows {
+        return Ok(());
+    }
+    match sys.path_kind(mount_point) {
+        Some(PathKind::Missing) => Err(Error::new(
+            ErrorCode::NotFound,
+            format!("mount point `{mount_point}` does not exist; create the directory first"),
+        )
+        .with_found(mount_point.to_owned())
+        .with_fix(format!("create \"{mount_point}\" type: directory"))),
+        Some(PathKind::Other) => Err(Error::new(
+            ErrorCode::InvalidValue,
+            format!("mount point `{mount_point}` is not a directory"),
+        )
+        .with_found(mount_point.to_owned())),
+        _ => Ok(()),
+    }
 }
 
 fn unmount(sys: &dyn Sys, mount_point: &str, persistent: bool) -> Result<Plan> {

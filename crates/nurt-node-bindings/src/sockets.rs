@@ -6,7 +6,7 @@
 // Responsibility:   Unix socket calls shared by the UDP and the pipe bindings: socket creation with options, socket addresses and descriptor options.
 // Dependencies:     libc, std
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.9, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Unix socket calls that the standard library does not offer.

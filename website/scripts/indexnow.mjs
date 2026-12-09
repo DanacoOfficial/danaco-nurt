@@ -6,7 +6,7 @@
 // Responsibility:   Tells the search engines that take part in IndexNow (Bing, Yandex, Seznam, Naver) which pages of a deployed release exist, so that they visit the changed pages without waiting for their own schedule. The addresses come from the sitemap of the release directory; the key file of the release proves that the site owns the key. Run after the release is live.
 // Dependencies:     node:fs, node:path, website.config.seo, website.config.site
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //
 // Usage: node scripts/indexnow.mjs <release-directory> [--dry-run]

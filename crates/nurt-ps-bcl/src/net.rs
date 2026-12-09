@@ -6,7 +6,7 @@
 // Responsibility:   System.Net: IPAddress, Dns, WebUtility, HttpUtility, TcpClient, Ping, ServicePointManager.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Net` types other than HTTP (see `http.rs`).

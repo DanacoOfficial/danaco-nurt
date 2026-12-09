@@ -6,7 +6,7 @@
 // Responsibility:   Marks the table of contents entry of the heading that is in view while the page is read.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('.toc a[href^="#"]'));

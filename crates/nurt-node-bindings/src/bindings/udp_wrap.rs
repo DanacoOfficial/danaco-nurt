@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('udp_wrap') binding: UDP sockets for dgram on the poller of the event loop.
 // Dependencies:     nurt_js, mio, crate::environment, crate::loop_api, crate::sockets, crate::uv, crate::bindings::fs::codec
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `udp_wrap` binding.

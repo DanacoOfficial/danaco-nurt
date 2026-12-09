@@ -14,6 +14,8 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
+    <!-- The tests run on the .NET 8 runtime, or on a later major runtime where .NET 8 is not installed. -->
+    <RollForward>Major</RollForward>
     <RootNamespace>Danaco.Nurt.TestServer</RootNamespace>
     <IsPackable>false</IsPackable>
     <InvariantGlobalization>true</InvariantGlobalization>

@@ -6,7 +6,7 @@
 // Responsibility:   Parser of POSIX sh and bash text into a syntax tree.
 // Dependencies:     ast, command, cond, dialect, error, word
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parser of POSIX sh and bash text into a syntax tree.
@@ -233,7 +233,7 @@ impl Parser {
             self.need_more = false;
             return Err(self.eof_error());
         }
-        // A closing token that stands on the line just read is an error of this
+        // A closing token that stands on the line that was read last is an error of this
         // line; one at the start of the next line belongs to the next call.
         let at_line_start = self.pos == 0 || self.src.get(self.pos - 1) == Some(&'\n');
         if let Some(c) = self.peek()

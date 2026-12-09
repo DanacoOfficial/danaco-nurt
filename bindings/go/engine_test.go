@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the process backend against the real engine nurt serve --stdio.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -69,7 +69,7 @@ func TestEngineInfoReportsTheFormats(t *testing.T) {
 	}
 	info := engineJSON(t, raw)
 	formats, _ := info["formats"].(map[string]any)
-	if formats["ast"] != "1.1" || formats["bound"] != "1.1" {
+	if formats["ast"] != "1.2" || formats["bound"] != "1.2" {
 		t.Fatalf("formats = %v", formats)
 	}
 	if _, ok := info["version"].(string); !ok {

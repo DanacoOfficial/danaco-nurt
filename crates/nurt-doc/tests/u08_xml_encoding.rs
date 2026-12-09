@@ -6,7 +6,7 @@
 // Responsibility:   Declared encodings of XML documents.
 // Dependencies:     nurt_contracts, u08_support
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Declared encodings of XML documents: detection, decoding, encoding back
@@ -18,7 +18,10 @@
 // Helper functions of this test target are not `#[test]` functions, which
 // `allow-unwrap-in-tests` covers.
 #![allow(clippy::unwrap_used)]
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 mod u08_support;
 
 use nurt_contracts::error::{ErrorCode, Result};

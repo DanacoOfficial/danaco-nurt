@@ -6,7 +6,7 @@
 // Responsibility:   Control constructs run end to end: the language front end, the planner, the executor, the journal and `undo`, over a real directory.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Control constructs run end to end: the language front end, the planner,
@@ -1271,6 +1271,10 @@ fn an_effect_picked_by_a_value_that_is_not_a_literal_is_refused_in_a_condition()
 }
 
 fn field_condition_is_refused_before_any_effect(condition: &str) -> bool {
+    field_condition_is_refused_with(condition, ErrorCode::Type)
+}
+
+fn field_condition_is_refused_with(condition: &str, expected: ErrorCode) -> bool {
     let world = world();
     world.put("src/a.log", "a");
     let response = world.run(&format!(
@@ -1280,7 +1284,7 @@ fn field_condition_is_refused_before_any_effect(condition: &str) -> bool {
     ));
     assert_eq!(
         code(&response),
-        Some(ErrorCode::Type),
+        Some(expected),
         "{condition}: {:?}",
         response.report.error
     );
@@ -1294,7 +1298,6 @@ fn every_misuse_of_a_field_of_a_known_type_is_refused_before_any_effect() {
     for condition in [
         "f.size ~ \"x\"",
         "f.size > 1",
-        "f.name ~ \"txt\"",
         "f.size ~ /x/",
         "f.size !~ \"x\"",
         "f.name < 3",
@@ -1313,6 +1316,17 @@ fn every_misuse_of_a_field_of_a_known_type_is_refused_before_any_effect() {
     ] {
         assert!(field_condition_is_refused_before_any_effect(condition));
     }
+}
+
+/// A text after `~` is corrected to a pattern (`/txt/`); in a loop that
+/// removes files the correction touches the target of a change, so the
+/// program is refused with the corrected program as a candidate.
+#[test]
+fn a_text_pattern_in_a_condition_of_a_change_is_offered_as_a_candidate() {
+    assert!(field_condition_is_refused_with(
+        "f.name ~ \"txt\"",
+        ErrorCode::Ambiguous
+    ));
 }
 
 #[test]

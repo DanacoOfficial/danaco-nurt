@@ -6,7 +6,7 @@
 // Responsibility:   Engine over a virtual file system for the pipeline tests of the interfaces.
 // Dependencies:     nurt_contracts, nurt_core, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Engine over a virtual file system for the pipeline tests of the

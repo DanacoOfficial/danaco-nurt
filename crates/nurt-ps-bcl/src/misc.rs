@@ -6,7 +6,7 @@
 // Responsibility:   System.Object, interfaces and types without members of their own.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Object` and the types that exist only so that scripts can name

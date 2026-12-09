@@ -6,7 +6,7 @@
 // Responsibility:   Binding of the control constructs and of the boolean shorthand: every check happens before any effect and names the nearest correct form.
 // Dependencies:     bind_support, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-30
+// Version:          0.1.9, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of the control constructs and of the boolean shorthand: every

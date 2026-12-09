@@ -6,7 +6,7 @@
 // Responsibility:   Conversion between positions in program text and protocol positions.
 // Dependencies:     lsp_types, proptest
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion between positions in program text and protocol positions.

@@ -6,7 +6,7 @@
 // Responsibility:   Command line tree of `nurt`, shell completions and manual pages of the subcommands.
 // Dependencies:     clap, clap_complete, nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command line tree of `nurt`, shell completions and manual pages of the subcommands.

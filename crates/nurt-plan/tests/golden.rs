@@ -6,7 +6,7 @@
 // Responsibility:   Plans of the golden bound trees: the split into execution steps, the effect class and the check without effect.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Plans of the golden bound trees: the split into execution steps, the
@@ -94,10 +94,11 @@ fn every_golden_file_has_an_expected_plan() {
 fn golden_files_plan_into_expected_steps() {
     let registry = common::registry();
     for (name, expected) in PLANS {
-        let plan = nurt_plan::plan(&common::golden(name), &registry)
-            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        let document = common::golden(name);
+        let plan =
+            nurt_plan::plan(&document, &registry).unwrap_or_else(|error| panic!("{name}: {error}"));
         assert_eq!(common::plan_outline(&plan), *expected, "{name}");
-        assert_eq!(plan.catalog_rev, "cat-1");
+        assert_eq!(plan.catalog_rev, document.catalog_rev, "{name}");
         assert!(!plan.is_script(), "{name}");
     }
 }

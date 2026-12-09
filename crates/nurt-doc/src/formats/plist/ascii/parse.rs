@@ -6,7 +6,7 @@
 // Responsibility:   Parser of ASCII (OpenStep) property lists that keeps the byte range of every key, value, separator and bracket.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parser of ASCII (OpenStep) property lists that keeps the byte range of

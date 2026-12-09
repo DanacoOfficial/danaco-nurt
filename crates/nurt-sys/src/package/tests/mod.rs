@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the package stages with a directory root and recording mocks.
 // Dependencies:     nurt_contracts, nurt_programs
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-28
+// Version:          0.1.9, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the package stages with a directory root and recording mocks.
@@ -533,8 +533,33 @@ fn install_without_root_is_privilege_error_before_any_program() {
     let stage = PackageChange::new(env_for(&dir, false), Action::Install);
     let ctx = context(Some(process.clone()), None);
     let args = BoundArgs::new("package.install").with("names", names(&["curl"]), false);
-    let error = stage.plan(&args, input(), &ctx).expect_err("error");
+    // The preview needs no superuser: it reads the databases only.
+    let plan = stage.plan(&args, input(), &ctx).expect("plan without root");
+    assert_eq!(plan.changes.len(), 1);
+    let mut tx = RecordingTx::default();
+    let Err(error) = stage.apply(&args, plan, &mut tx, &ctx) else {
+        panic!("the change needs root");
+    };
     assert_eq!(error.code(), ErrorCode::Privilege);
+    assert!(tx.markers.is_empty());
+    assert!(process.calls.lock().expect("calls").is_empty());
+}
+
+#[test]
+fn removing_a_package_that_is_not_installed_matches_nothing() {
+    let dir = apt_root(STATUS, &[]);
+    let process = Arc::new(RecordingProcess::default());
+    let stage = PackageChange::new(env_for(&dir, false), Action::Remove);
+    let ctx = context(Some(process.clone()), None);
+    let args = BoundArgs::new("package.remove").with("names", names(&["nano"]), false);
+    let plan = stage.plan(&args, input(), &ctx).expect("plan");
+    assert!(plan.changes.is_empty());
+    assert!(plan.preview.is_empty());
+    assert!(plan.irreversible.is_empty());
+    let mut tx = RecordingTx::default();
+    let outcome = stage.apply(&args, plan, &mut tx, &ctx).expect("apply");
+    assert!(outcome.changes.is_empty());
+    assert!(tx.markers.is_empty());
     assert!(process.calls.lock().expect("calls").is_empty());
 }
 

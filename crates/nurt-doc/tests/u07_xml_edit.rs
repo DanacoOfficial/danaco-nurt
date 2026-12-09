@@ -6,7 +6,7 @@
 // Responsibility:   Edits of XML documents: text and CDATA, attributes, empty elements, new and removed elements, namespaces and changes of the value type.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Edits of XML documents: text and CDATA, attributes, empty elements, new
@@ -17,7 +17,10 @@
 
 // Helpers outside `#[test]` functions fail the test on invalid fixtures.
 #![allow(clippy::unwrap_used, clippy::panic)]
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::keypath::KeyPath;
 use nurt_contracts::value::{Fields, Value};

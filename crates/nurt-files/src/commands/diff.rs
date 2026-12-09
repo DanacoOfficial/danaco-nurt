@@ -6,7 +6,7 @@
 // Responsibility:   `diff`: line differences of files, directory trees and contents as `hunk` records.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `diff`: line differences of files, directory trees and contents as `hunk`

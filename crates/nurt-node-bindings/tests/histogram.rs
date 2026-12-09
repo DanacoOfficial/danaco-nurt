@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the Histogram handle of internalBinding('performance').
 // Dependencies:     nurt_js, nurt_node_bindings
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.9, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the histogram handles of `internalBinding('performance')`. The

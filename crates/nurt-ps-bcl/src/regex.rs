@@ -6,7 +6,7 @@
 // Responsibility:   System.Text.RegularExpressions on the fancy-regex engine.
 // Dependencies:     nurt-ps-runtime, fancy-regex, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Text.RegularExpressions`: `Regex`, `Match`, `Group`, `Capture`

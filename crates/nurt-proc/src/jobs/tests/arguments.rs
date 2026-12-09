@@ -6,7 +6,7 @@
 // Responsibility:   Arguments and static checks of the job commands, and the values the commands pass on to output capture and to the running process.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Arguments and static checks of the job commands, and the values the
@@ -216,8 +216,8 @@ fn stop_checks_its_signal_and_grace_time() {
 }
 
 #[test]
-fn retry_waits_unless_its_wait_is_zero() {
-    assert!(check("retry", &BoundArgs::new("retry")).unwrap().waits);
+fn retry_starts_in_the_background_unless_its_wait_is_given() {
+    assert!(!check("retry", &BoundArgs::new("retry")).unwrap().waits);
     let forever = BoundArgs::new("retry").with("wait", word("forever"), false);
     assert!(check("retry", &forever).unwrap().waits);
     let zero = BoundArgs::new("retry").with("wait", duration_value(0), false);

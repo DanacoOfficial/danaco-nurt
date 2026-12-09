@@ -6,7 +6,7 @@
 // Responsibility:   Preserved content and metadata files.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Preserved content and metadata files.
@@ -71,7 +71,7 @@ pub(crate) fn preserve_copy(
     Ok(mode)
 }
 
-/// Flushes the data of a copy that was just made. A copy of a file whose
+/// Flushes the data of a newly made copy. A copy of a file whose
 /// permission bits refuse writing (a pack file of a repository, a file with
 /// mode `0444`) cannot be opened for writing: its owner gets the write bit
 /// while the copy is flushed, and the bits of the file are restored after.

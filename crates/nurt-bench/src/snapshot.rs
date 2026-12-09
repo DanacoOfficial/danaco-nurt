@@ -6,7 +6,7 @@
 // Responsibility:   File trees in the format `nurt-fs-snapshot/1`.
 // Dependencies:     base64, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File trees in the format `nurt-fs-snapshot/1`.

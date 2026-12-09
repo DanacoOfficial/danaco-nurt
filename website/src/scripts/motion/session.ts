@@ -6,7 +6,7 @@
 // Responsibility:   Plays the terminal session of the home page: the input lines are typed character by character, the output lines appear one by one, and the play starts when the window enters the view and stops while it is out of view. The button of the window plays the session again.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 const typingDelay = 26;

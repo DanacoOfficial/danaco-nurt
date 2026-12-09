@@ -7,7 +7,7 @@
 # Responsibility:   Repository hygiene check.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-11-27
+# Version:          0.1.9, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #
@@ -430,11 +430,13 @@ check_external_pattern() {
 }
 
 # Promotional and evaluative words. The technical terms for file signatures
-# and literal constants ("m[a]gic bytes", "m[a]gic number") are permitted.
+# and literal constants ("m[a]gic bytes", "m[a]gic number") are permitted, also
+# in the hyphenated form of the rule name "m[a]gic-number" of the exceptions of
+# the verification.
 check_promotional_word() {
   select_files promotional-word
   grep_files -iwE 'p[o]werful(ly)?|s[e]amless(ly)?|r[o]bust(ly|ness)?|b[l]azing(ly)?|e[l]egant(ly)?|e[f]fortless(ly)?|c[u]tting-edge|c[o]mprehensive(ly)?|s[i]mply|j[u]st|e[a]sily|m[a]gic(al|ally)?'
-  drop_hits -iE 'm[a]gic (bytes?|numbers?|values?)'
+  drop_hits -iE 'm[a]gic[ -](bytes?|numbers?|values?)'
   report_hits promotional-word
 }
 

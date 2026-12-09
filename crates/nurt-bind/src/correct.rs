@@ -6,7 +6,7 @@
 // Responsibility:   Correction of names, values and literals during binding.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction of names, values and literals during binding.
@@ -22,8 +22,9 @@
 //! errors with the nearest names in `expected`.
 
 use std::cell::OnceCell;
+use std::collections::HashMap;
 
-use nurt_contracts::ast::{Arg, Expr, Ref, Span, Stage};
+use nurt_contracts::ast::{Arg, BinOp, Expr, Ref, Span, Stage};
 use nurt_contracts::bound::BoundExpr;
 use nurt_contracts::config::CorrectionConfig;
 use nurt_contracts::error::ErrorCode;
@@ -64,6 +65,10 @@ pub(crate) struct Corrector<'t> {
     /// refer to it.
     pub(crate) source: &'t str,
     commands: OnceCell<NameIndex>,
+    /// Bare words that the lexical rules `L03` and `L04` wrote in lower case,
+    /// by the written form after the rule; `None` when two written forms gave
+    /// the same word.
+    folded_words: HashMap<String, Option<String>>,
 }
 
 impl<'t> Corrector<'t> {
@@ -75,7 +80,35 @@ impl<'t> Corrector<'t> {
             options: Options::from(config),
             source,
             commands: OnceCell::new(),
+            folded_words: HashMap::new(),
         }
+    }
+
+    /// Keeps the written forms of the bare words that the lexical rules
+    /// folded, so that a word read as text (`L25`) keeps the case of its
+    /// characters: `grep ERROR` searches for `ERROR`, not for `error`.
+    #[must_use]
+    pub(crate) fn with_lexical(mut self, corrections: &[Correction]) -> Self {
+        let folding = [Rule::L03.rule_id(), Rule::L04.rule_id()];
+        for correction in corrections {
+            if correction.kind != CorrectionKind::Value || !folding.contains(&correction.rule) {
+                continue;
+            }
+            self.folded_words
+                .entry(correction.to.clone())
+                .and_modify(|written| {
+                    if written.as_deref() != Some(correction.from.as_str()) {
+                        *written = None;
+                    }
+                })
+                .or_insert_with(|| Some(correction.from.clone()));
+        }
+        self
+    }
+
+    /// Written form of a bare word that the lexical rules folded to `word`.
+    fn written_word(&self, word: &str) -> Option<&str> {
+        self.folded_words.get(word).and_then(Option::as_deref)
     }
 
     /// Command names of the catalog with their synonyms and the habit words
@@ -327,6 +360,32 @@ fn type_target(scalar: ScalarType) -> Option<TypeTarget> {
     })
 }
 
+/// Whether a written value may be a value of the type, judged by its literal
+/// form alone. Only a number written for a place that takes no number (an
+/// enumeration, a truth value, a path, a regular expression) is ruled out;
+/// any other value is left to the binder and its corrections.
+fn value_may_fit(value: &Expr, ty: &ParamType) -> bool {
+    let is_number = matches!(
+        value,
+        Expr::Int { .. } | Expr::Num { .. } | Expr::Size { .. } | Expr::Dur { .. }
+    );
+    !is_number || takes_number(ty)
+}
+
+/// Whether some alternative of the type takes a number.
+fn takes_number(ty: &ParamType) -> bool {
+    match ty {
+        ParamType::Enum(_) => false,
+        ParamType::Scalar(scalar) => !matches!(
+            scalar,
+            ScalarType::Bool | ScalarType::Path | ScalarType::Regex | ScalarType::Glob
+        ),
+        ParamType::List(inner) => takes_number(inner),
+        ParamType::Union(alternatives) => alternatives.iter().any(takes_number),
+        _ => true,
+    }
+}
+
 /// Whether the parameter selects the mode of an effect; its value is never
 /// completed from a prefix.
 fn is_mode(place: Place<'_>) -> bool {
@@ -560,6 +619,16 @@ impl<'a> Binder<'a> {
             if !accepted.contains(&found.to.as_str()) {
                 continue;
             }
+            // A name is not corrected to a parameter that cannot take the
+            // value written for it (`cell: 3` is not `cell_type: 3`): the
+            // binder then reports the unknown name, not a type error of a
+            // parameter that was never written.
+            if spec
+                .param(&found.to)
+                .is_some_and(|param| !value_may_fit(&arg.value, &param.ty))
+            {
+                continue;
+            }
             let applied = Applied::new(
                 found.correction(name),
                 arg.span,
@@ -748,11 +817,31 @@ impl<'a> Binder<'a> {
         let integer;
         let (written, span) = match expr {
             Expr::Text { v, span } => (Written::quoted(v), *span),
-            Expr::Ident { v, span } => (Written::bare(v), *span),
+            Expr::Ident { v, span } => {
+                (Written::bare(corrector.written_word(v).unwrap_or(v)), *span)
+            }
             Expr::Int { v, span } if scalar == ScalarType::Bool => {
                 integer = v.to_string();
                 (Written::bare(&integer), *span)
             }
+            // `2.0` where an integer is expected (`T05`).
+            Expr::Num { v, span } if scalar == ScalarType::Int => {
+                integer = format!("{v:?}");
+                (Written::bare(&integer), *span)
+            }
+            // `10-20` where a range is expected (`T06`).
+            Expr::Bin {
+                op: BinOp::Sub,
+                l,
+                r,
+                span,
+            } if scalar == ScalarType::Range => match (l.as_ref(), r.as_ref()) {
+                (Expr::Int { v: low, .. }, Expr::Int { v: high, .. }) => {
+                    integer = format!("{low}-{high}");
+                    (Written::bare(&integer), *span)
+                }
+                _ => return None,
+            },
             _ => return None,
         };
         let context = types::Context {
@@ -793,23 +882,24 @@ impl<'a> Binder<'a> {
     /// program that only reads and answer `E_AMBIGUOUS` with the corrected
     /// program for a program that changes something.
     pub(crate) fn bare_word_as_text(&mut self, expr: &Expr) -> Option<BoundExpr> {
-        self.active()?;
+        let corrector = self.active()?;
         let Expr::Ident { v, span } = expr else {
             return None;
         };
+        let text = corrector.written_word(v).unwrap_or(v).to_owned();
         let correction = Correction::new(
             Rule::L25.rule_id(),
             Rule::L25.class(),
             v.clone(),
-            quoted(v),
+            quoted(&text),
             CorrectionKind::Text,
         );
         let change = Change::Expr(Expr::Text {
-            v: v.clone(),
+            v: text.clone(),
             span: None,
         });
         self.record(Applied::new(correction, *span, change));
-        Some(BoundExpr::Text { v: v.clone() })
+        Some(BoundExpr::Text { v: text })
     }
 
     /// Returns the path written as a regular expression in a path place

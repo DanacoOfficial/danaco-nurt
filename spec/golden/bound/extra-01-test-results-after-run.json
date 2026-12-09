@@ -1,8 +1,8 @@
 {
   "nurt": "1.2",
   "bound": "1.2",
-  "catalog_rev": "cat-1",
-  "corr_rev": "corr-1",
+  "catalog_rev": "sha256:2b8d44460ac488a496fc483a2f40801ce18ef81c83ac907684b3a8369427b1f0",
+  "corr_rev": "sha256:20eac2e66fd6eae9029abc1167ba447f5982c16164265e9b5dbd5f90867f69bf",
   "program": {
     "statements": [
       {
@@ -18,7 +18,13 @@
               "value": {
                 "t": "path",
                 "v": "/srv/app"
-              }
+              },
+              "span": [
+                1,
+                10,
+                1,
+                20
+              ]
             },
             {
               "name": "framework",
@@ -58,10 +64,33 @@
               "default": true
             },
             {
+              "name": "coverage",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "coverage_file",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
               "name": "timeout",
               "value": {
                 "t": "dur",
                 "v": 1800000
+              },
+              "default": true
+            },
+            {
+              "name": "wait",
+              "value": {
+                "t": "dur",
+                "v": 3000
               },
               "default": true
             },
@@ -89,6 +118,12 @@
               },
               "default": true
             }
+          ],
+          "span": [
+            1,
+            1,
+            1,
+            20
           ]
         },
         "stages": [
@@ -111,10 +146,28 @@
                     "t": "text",
                     "v": "failed"
                   }
-                }
+                },
+                "span": [
+                  1,
+                  31,
+                  1,
+                  49
+                ]
               }
+            ],
+            "span": [
+              1,
+              24,
+              1,
+              49
             ]
           }
+        ],
+        "span": [
+          1,
+          1,
+          1,
+          49
         ]
       }
     ]

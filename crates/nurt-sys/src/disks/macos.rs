@@ -6,7 +6,7 @@
 // Responsibility:   Volumes of macOS, read with `getmntinfo` and the volume resource keys of Core Foundation.
 // Dependencies:     core_foundation, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Volumes of macOS, read with `getmntinfo` and the volume resource keys of

@@ -6,7 +6,7 @@
 // Responsibility:   Generator of the Danaco Nurt documentation.
 // Dependencies:     error
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Generator of the Danaco Nurt documentation.

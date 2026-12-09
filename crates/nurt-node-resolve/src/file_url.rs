@@ -6,7 +6,7 @@
 // Responsibility:   Conversion between file system paths and file: URLs, for POSIX and Windows paths.
 // Dependencies:     url, percent-encoding, crate::platform, crate::error
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion between paths and `file:` URLs.

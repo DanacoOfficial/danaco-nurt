@@ -6,7 +6,7 @@
 // Responsibility:   Whole-stream decompression, detection of the algorithm and the names of decompressed files.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Whole-stream decompression, detection of the algorithm and the names of

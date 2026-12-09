@@ -6,7 +6,7 @@
 // Responsibility:   Choice of the integration step once the fetched heads are known.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Choice of the integration step once the fetched heads are known.

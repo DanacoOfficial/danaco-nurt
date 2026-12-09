@@ -6,7 +6,7 @@
 // Responsibility:   The `serve` subcommand: the protocol server on the standard streams.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-30
+// Version:          0.1.9, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `serve` subcommand: the protocol server on the standard streams.
@@ -147,7 +147,15 @@ pub fn start(
     }
     let options = match &arguments.stub {
         Some(directory) => stub_options(directory)?,
-        None => ServeOptions::engine(source.open_resident()?),
+        None => match source.open_resident() {
+            Ok(engine) => ServeOptions::engine(engine),
+            // An invalid configuration is reported in the result of every
+            // call, so the client learns the key and the file of the value.
+            Err(error) if error.config_error().is_some() => {
+                ServeOptions::invalid_config(error.to_error())
+            }
+            Err(error) => return Err(error.into()),
+        },
     };
     Ok(serve::run(
         options.with_framing(arguments.framing),

@@ -7,7 +7,7 @@
 # Responsibility:   Builds the site of a version with the repository at the tag of that version.
 # Dependencies:     git, node, npm, the installed dependencies of website/ (node_modules)
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-11-30
+# Version:          0.1.9, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #

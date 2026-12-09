@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Danaco Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-07 -->
+<!-- Version:          0.1.9, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <picture>
@@ -19,7 +19,7 @@
 Danaco Nurt is a command shell and language where every change can be undone,
 built for people and AI agents. One tool for Linux, Windows and macOS.
 
-[![Version 0.1.8](https://img.shields.io/badge/version-0.1.8-blue)](https://github.com/DanacoOfficial/danaco-nurt/releases)
+[![Version 0.1.9](https://img.shields.io/badge/version-0.1.9-blue)](https://github.com/DanacoOfficial/danaco-nurt/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![CI status](https://github.com/DanacoOfficial/danaco-nurt/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DanacoOfficial/danaco-nurt/actions/workflows/ci.yml)
 
@@ -41,12 +41,12 @@ the `nurt` executable and produces the animation.
 
 ## Status
 
-The current version is 0.1.8; the first release was 0.1.0. The language front
+The current version is 0.1.9; the first release was 0.1.0. The language front
 end, the engine, the command catalog, the undo log, the command line
 program, the Model Context Protocol server, the language server, the C
 interface and the interpreters that run batch files, PowerShell scripts,
 Node.js programs and npm packages under the names `cmd`, `pwsh`, `node`, `npm`
-and `npx` are implemented and work together. Release 0.1.8 provides archives
+and `npx` are implemented and work together. Release 0.1.9 provides archives
 for Linux (glibc and musl, x86_64 and aarch64) and Windows (MSVC, x86_64 and
 aarch64); macOS is built from source. The
 release is not stable: the language, the syntax tree, the command catalog, the
@@ -96,7 +96,7 @@ find "/home/user/project" glob: "**/*.go"
 The commands below are taken from the installation instructions on the website:
 [Installation](https://nurt.danaco-group.pl/docs/guide/installation/) and
 [Platforms and installation](https://nurt.danaco-group.pl/product/platforms/).
-Release 0.1.8 provides archives for Linux and Windows; on macOS, build the
+Release 0.1.9 provides archives for Linux and Windows; on macOS, build the
 program from source (see [Building from source](#building-from-source)).
 
 ### Linux and macOS

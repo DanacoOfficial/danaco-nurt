@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.review. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-03 -->
+<!-- Version:          0.1.9, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.review

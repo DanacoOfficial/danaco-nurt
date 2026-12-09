@@ -6,7 +6,7 @@
 // Responsibility:   Reference model of retention by steps and age, against which the journal is compared after random sequences of operations.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reference model of retention by steps and age, against which the journal
@@ -23,7 +23,10 @@
 //! expired reaches the idle time of the model; with an idle time of zero every
 //! session has ended at once and the limits apply to every entry.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use std::time::Duration;
 
 /// Step of a random sequence.

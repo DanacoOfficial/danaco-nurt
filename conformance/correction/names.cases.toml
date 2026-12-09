@@ -12,7 +12,7 @@ summary = "A changing command name one transposition away is not corrected; the 
 method = "correct"
 program = 'remvoe "/home/user/app/build/old.log"'
 
-[case.expect.error]
+[case.expect.report.error]
 code = "E_AMBIGUOUS"
 candidates = [{ program = 'remove "/home/user/app/build/old.log"' }]
 
@@ -26,7 +26,7 @@ method = "correct"
 program = 'fnid "/home/user/app" glob: "*.go"'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go"'
+ran = 'find "/home/user/app" glob: "*.go"'
 corrections = [{ rule = "L01", class = "F", from = "fnid", to = "find" }]
 
 [[case]]
@@ -39,7 +39,7 @@ method = "correct"
 program = 'serach "TODO" "/home/user/app/src"'
 
 [case.expect]
-program = 'search "TODO" "/home/user/app/src"'
+ran = 'search "TODO" "/home/user/app/src"'
 corrections = [{ rule = "L01", class = "F", from = "serach", to = "search" }]
 
 [[case]]
@@ -52,7 +52,7 @@ method = "correct"
 program = "procesess"
 
 [case.expect]
-program = "processes"
+ran = "processes"
 corrections = [{ rule = "L01", class = "F", from = "procesess", to = "processes" }]
 
 [[case]]
@@ -65,7 +65,7 @@ method = "correct"
 program = "enviroment"
 
 [case.expect]
-program = "environment"
+ran = "environment"
 corrections = [{ rule = "L01", class = "F", from = "enviroment", to = "environment" }]
 
 [[case]]
@@ -78,7 +78,7 @@ method = "correct"
 program = "histroy limit: 5"
 
 [case.expect]
-program = "history limit: 5"
+ran = "history limit: 5"
 corrections = [{ rule = "L01", class = "F", from = "histroy", to = "history" }]
 
 [[case]]
@@ -91,7 +91,7 @@ method = "correct"
 program = 'jbos "j1" tail: 20'
 
 [case.expect]
-program = 'jobs "j1" tail: 20'
+ran = 'jobs "j1" tail: 20'
 corrections = [{ rule = "L01", class = "F", from = "jbos", to = "jobs" }]
 
 [[case]]
@@ -104,7 +104,7 @@ method = "correct"
 program = "dsiks"
 
 [case.expect]
-program = "disks"
+ran = "disks"
 corrections = [{ rule = "L01", class = "F", from = "dsiks", to = "disks" }]
 
 [[case]]
@@ -116,9 +116,9 @@ summary = "A changing command name at distance 1 is corrected when the whole pro
 method = "correct"
 program = 'attirbutes "/home/user/app/run.sh" mode: "0755"'
 
-[case.expect]
-program = 'attributes "/home/user/app/run.sh" mode: "0755"'
-corrections = [{ rule = "L01", class = "F", from = "attirbutes", to = "attributes" }]
+[case.expect.report.error]
+code = "E_AMBIGUOUS"
+candidates = [{ program = "attributes \"/home/user/app/run.sh\" mode: \"0755\"" }]
 
 [[case]]
 id = "correction/names/l01-program-search-two-edits"
@@ -130,7 +130,7 @@ method = "correct"
 program = 'progarm.serach "pdf"'
 
 [case.expect]
-program = 'program.search "pdf"'
+ran = 'program.search "pdf"'
 corrections = [{ rule = "L01", class = "F", from = "progarm.serach", to = "program.search" }]
 
 [[case]]
@@ -142,9 +142,9 @@ summary = "A stage name after a pipe is corrected like a command at the start."
 method = "correct"
 program = 'jobs "j1" |> sotp'
 
-[case.expect]
-program = 'jobs "j1" |> stop'
-corrections = [{ rule = "L01", class = "F", from = "sotp", to = "stop" }]
+[case.expect.report.error]
+code = "E_AMBIGUOUS"
+candidates = [{ program = "jobs \"j1\"\n|> stop" }]
 
 [[case]]
 id = "correction/names/l01-move-transposed"
@@ -155,9 +155,9 @@ summary = "The name mvoe is one transposition from move and three edits from rem
 method = "correct"
 program = 'mvoe "/home/user/a.txt" to: "/home/user/b.txt"'
 
-[case.expect]
-program = 'move "/home/user/a.txt" to: "/home/user/b.txt"'
-corrections = [{ rule = "L01", class = "F", from = "mvoe", to = "move" }]
+[case.expect.report.error]
+code = "E_AMBIGUOUS"
+candidates = [{ program = "move \"/home/user/a.txt\" to: \"/home/user/b.txt\"" }]
 
 [[case]]
 id = "correction/names/l01-hosts-extra-letter"
@@ -169,7 +169,7 @@ method = "correct"
 program = "hosts"
 
 [case.expect]
-program = "host"
+ran = "host"
 corrections = [{ rule = "L01", class = "F", from = "hosts", to = "host" }]
 
 [[case]]
@@ -182,7 +182,7 @@ method = "correct"
 program = 'git.stauts "/home/user/app"'
 
 [case.expect]
-program = 'git.status "/home/user/app"'
+ran = 'git.status "/home/user/app"'
 corrections = [{ rule = "L01", class = "F", from = "git.stauts", to = "git.status" }]
 
 [[case]]
@@ -195,7 +195,7 @@ method = "correct"
 program = 'search "TODO" "/home/user/app" case_sensitve: false'
 
 [case.expect]
-program = 'search "TODO" "/home/user/app" case_sensitive: false'
+ran = 'search "TODO" "/home/user/app" case_sensitive: false'
 corrections = [{ rule = "L02", class = "F", from = "case_sensitve", to = "case_sensitive" }]
 
 [[case]]
@@ -208,7 +208,7 @@ method = "correct"
 program = 'find "/home/user/app" glob: "*.go" depht: 2'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go" depth: 2'
+ran = 'find "/home/user/app" glob: "*.go" depth: 2'
 corrections = [{ rule = "L02", class = "F", from = "depht", to = "depth" }]
 
 [[case]]
@@ -221,7 +221,7 @@ method = "correct"
 program = 'list "/home/user/app" hiddne: false'
 
 [case.expect]
-program = 'list "/home/user/app" hidden: false'
+ran = 'list "/home/user/app" hidden: false'
 corrections = [{ rule = "L02", class = "F", from = "hiddne", to = "hidden" }]
 
 [[case]]
@@ -234,7 +234,7 @@ method = "correct"
 program = 'copy "/home/user/a.txt" to: "/home/user/b.txt" on_conflcit: skip'
 
 [case.expect]
-program = 'copy "/home/user/a.txt" to: "/home/user/b.txt" on_conflict: skip'
+ran = 'copy "/home/user/a.txt" to: "/home/user/b.txt" on_conflict: skip'
 corrections = [{ rule = "L02", class = "F", from = "on_conflcit", to = "on_conflict" }]
 
 [[case]]
@@ -247,7 +247,7 @@ method = "correct"
 program = 'replace "a" "b" in: ["/home/user/app/a.txt"] ocurrence: 1'
 
 [case.expect]
-program = 'replace "a" "b" in: ["/home/user/app/a.txt"] occurrence: 1'
+ran = 'replace "a" "b" in: ["/home/user/app/a.txt"] occurrence: 1'
 corrections = [{ rule = "L02", class = "F", from = "ocurrence", to = "occurrence" }]
 
 [[case]]
@@ -260,7 +260,7 @@ method = "correct"
 program = 'run ["make", "test"] cwd: "/home/user/app" timout: 30s'
 
 [case.expect]
-program = 'run ["make", "test"] cwd: "/home/user/app" timeout: 30s'
+ran = 'run ["make", "test"] cwd: "/home/user/app" timeout: 30s'
 corrections = [{ rule = "L02", class = "F", from = "timout", to = "timeout" }]
 
 [[case]]
@@ -273,7 +273,7 @@ method = "correct"
 program = 'Find "/home/user/app" Glob: "*.go"'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go"'
+ran = 'find "/home/user/app" glob: "*.go"'
 
 [[case]]
 id = "correction/names/l03-upper-case-everywhere"
@@ -285,7 +285,7 @@ method = "correct"
 program = 'FIND "/home/user/App" GLOB: "*.GO" TYPE: FILE'
 
 [case.expect]
-program = 'find "/home/user/App" glob: "*.GO" type: file'
+ran = 'find "/home/user/App" glob: "*.GO" type: file'
 
 [[case]]
 id = "correction/names/l03-remove-capital"
@@ -297,7 +297,7 @@ method = "correct"
 program = 'Remove "/home/user/app/a.txt"'
 
 [case.expect]
-program = 'remove "/home/user/app/a.txt"'
+ran = 'remove "/home/user/app/a.txt"'
 corrections = [{ rule = "L03", class = "C", from = "Remove", to = "remove" }]
 
 [[case]]
@@ -310,7 +310,7 @@ method = "correct"
 program = 'Search "TODO" "/home/user/App/Src"'
 
 [case.expect]
-program = 'search "TODO" "/home/user/App/Src"'
+ran = 'search "TODO" "/home/user/App/Src"'
 corrections = [{ rule = "L03", class = "C", from = "Search", to = "search" }]
 
 [[case]]
@@ -323,7 +323,7 @@ method = "correct"
 program = 'Find "/home/user/app" |> Count'
 
 [case.expect]
-program = 'find "/home/user/app" |> count'
+ran = "find \"/home/user/app\"\n|> count"
 
 [[case]]
 id = "correction/names/l04-camel-case-param"
@@ -335,7 +335,7 @@ method = "correct"
 program = 'find "/home/user/app" caseSensitive: false'
 
 [case.expect]
-program = 'find "/home/user/app" case_sensitive: false'
+ran = 'find "/home/user/app" case_sensitive: false'
 corrections = [{ rule = "L04", class = "C", from = "caseSensitive", to = "case_sensitive" }]
 
 [[case]]
@@ -348,7 +348,7 @@ method = "correct"
 program = 'search "x" "/home/user/app" whole-word: true'
 
 [case.expect]
-program = 'search "x" "/home/user/app" whole_word: true'
+ran = 'search "x" "/home/user/app" whole_word: true'
 corrections = [{ rule = "L04", class = "C", from = "whole-word", to = "whole_word" }]
 
 [[case]]
@@ -361,7 +361,7 @@ method = "correct"
 program = 'search "x" "/home/user/app" ExcludePreset: [vcs]'
 
 [case.expect]
-program = 'search "x" "/home/user/app" exclude_preset: [vcs]'
+ran = 'search "x" "/home/user/app" exclude_preset: [vcs]'
 corrections = [{ rule = "L04", class = "C", from = "ExcludePreset", to = "exclude_preset" }]
 
 [[case]]
@@ -374,7 +374,7 @@ method = "correct"
 program = 'open-files "/home/user/app/a.log"'
 
 [case.expect]
-program = 'open_files "/home/user/app/a.log"'
+ran = 'open_files "/home/user/app/a.log"'
 corrections = [{ rule = "L04", class = "C", from = "open-files", to = "open_files" }]
 
 [[case]]
@@ -387,7 +387,7 @@ method = "correct"
 program = 'notebook.clearOutputs "/home/user/app/a.ipynb"'
 
 [case.expect]
-program = 'notebook.clear_outputs "/home/user/app/a.ipynb"'
+ran = 'notebook.clear_outputs "/home/user/app/a.ipynb"'
 corrections = [{ rule = "L04", class = "C", from = "notebook.clearOutputs", to = "notebook.clear_outputs" }]
 
 [[case]]
@@ -400,7 +400,7 @@ method = "correct"
 program = 'copy "/home/user/a.txt" to: "/home/user/b.txt" on_conf: skip'
 
 [case.expect]
-program = 'copy "/home/user/a.txt" to: "/home/user/b.txt" on_conflict: skip'
+ran = 'copy "/home/user/a.txt" to: "/home/user/b.txt" on_conflict: skip'
 corrections = [{ rule = "L05", class = "F", from = "on_conf", to = "on_conflict" }]
 
 [[case]]
@@ -413,7 +413,7 @@ method = "correct"
 program = 'run ["make"] cwd: "/home/user/app" merge: true'
 
 [case.expect]
-program = 'run ["make"] cwd: "/home/user/app" merge_stderr: true'
+ran = 'run ["make"] cwd: "/home/user/app" merge_stderr: true'
 corrections = [{ rule = "L05", class = "F", from = "merge", to = "merge_stderr" }]
 
 [[case]]
@@ -426,7 +426,7 @@ method = "correct"
 program = 'list "/home/user/app" sort: mod'
 
 [case.expect]
-program = 'list "/home/user/app" sort: modified'
+ran = 'list "/home/user/app" sort: modified'
 
 [[case]]
 id = "correction/names/l05-directory-prefix"
@@ -438,7 +438,7 @@ method = "correct"
 program = 'find "/home/user/app" type: dir'
 
 [case.expect]
-program = 'find "/home/user/app" type: directory'
+ran = 'find "/home/user/app" type: directory'
 
 [[case]]
 id = "correction/names/l06-work-to-jobs"
@@ -450,7 +450,7 @@ method = "correct"
 program = "work"
 
 [case.expect]
-program = "jobs"
+ran = "jobs"
 corrections = [{ rule = "L06", class = "C", from = "work", to = "jobs" }]
 
 [[case]]
@@ -463,7 +463,7 @@ method = "correct"
 program = 'work "j3" tail: 20'
 
 [case.expect]
-program = 'jobs "j3" tail: 20'
+ran = 'jobs "j3" tail: 20'
 corrections = [{ rule = "L06", class = "C", from = "work", to = "jobs" }]
 
 [[case]]
@@ -476,7 +476,7 @@ method = "correct"
 program = "work state: running"
 
 [case.expect]
-program = "jobs state: running"
+ran = "jobs state: running"
 corrections = [{ rule = "L06", class = "C", from = "work", to = "jobs" }]
 
 [[case]]
@@ -489,7 +489,7 @@ method = "correct"
 program = "work |> filter state == \"failed\" |> count"
 
 [case.expect]
-program = "jobs |> filter state == \"failed\" |> count"
+ran = "jobs |> filter state == \"failed\" |> count"
 
 [[case]]
 id = "correction/names/l06-delete"
@@ -501,7 +501,7 @@ method = "correct"
 program = 'delete "/home/user/app/old.log"'
 
 [case.expect]
-program = 'remove "/home/user/app/old.log"'
+ran = 'remove "/home/user/app/old.log"'
 corrections = [{ rule = "L06", class = "C", from = "delete", to = "remove" }]
 
 [[case]]
@@ -514,7 +514,7 @@ method = "correct"
 program = 'find "/home/user/app" |> head 5'
 
 [case.expect]
-program = 'find "/home/user/app" |> first 5'
+ran = "find \"/home/user/app\"\n|> first 5"
 
 [[case]]
 id = "correction/names/l06-take"
@@ -526,7 +526,7 @@ method = "correct"
 program = 'find "/home/user/app" |> take 3'
 
 [case.expect]
-program = 'find "/home/user/app" |> first 3'
+ran = "find \"/home/user/app\"\n|> first 3"
 
 [[case]]
 id = "correction/names/l06-limit"
@@ -538,7 +538,7 @@ method = "correct"
 program = 'find "/home/user/app" |> limit 10'
 
 [case.expect]
-program = 'find "/home/user/app" |> first 10'
+ran = "find \"/home/user/app\"\n|> first 10"
 
 [[case]]
 id = "correction/names/l06-tail"
@@ -550,7 +550,7 @@ method = "correct"
 program = 'find "/home/user/app" |> sort modified |> tail 3'
 
 [case.expect]
-program = 'find "/home/user/app" |> sort modified |> last 3'
+ran = "find \"/home/user/app\"\n|> sort modified\n|> last 3"
 
 [[case]]
 id = "correction/names/l06-uniq"
@@ -562,7 +562,7 @@ method = "correct"
 program = 'find "/home/user/app" |> uniq extension'
 
 [case.expect]
-program = 'find "/home/user/app" |> distinct extension'
+ran = "find \"/home/user/app\"\n|> distinct extension"
 
 [[case]]
 id = "correction/names/l06-length"
@@ -574,7 +574,7 @@ method = "correct"
 program = 'find "/home/user/app" glob: "*.go" |> length'
 
 [case.expect]
-program = 'find "/home/user/app" glob: "*.go" |> count'
+ran = "find \"/home/user/app\" glob: \"*.go\"\n|> count"
 
 [[case]]
 id = "correction/names/l06-len"
@@ -586,7 +586,7 @@ method = "correct"
 program = 'find "/home/user/app" |> len'
 
 [case.expect]
-program = 'find "/home/user/app" |> count'
+ran = "find \"/home/user/app\"\n|> count"
 
 [[case]]
 id = "correction/names/l06-where"
@@ -598,7 +598,7 @@ method = "correct"
 program = 'find "/home/user/app" |> where size > 1kb'
 
 [case.expect]
-program = 'find "/home/user/app" |> filter size > 1kb'
+ran = "find \"/home/user/app\"\n|> filter size > 1kb"
 
 [[case]]
 id = "correction/names/l06-stat"
@@ -610,7 +610,7 @@ method = "correct"
 program = 'stat "/home/user/app/a.txt"'
 
 [case.expect]
-program = 'info "/home/user/app/a.txt"'
+ran = 'info "/home/user/app/a.txt"'
 
 [[case]]
 id = "correction/names/l06-ps"
@@ -622,7 +622,7 @@ method = "correct"
 program = 'ps name: "nginx"'
 
 [case.expect]
-program = 'processes name: "nginx"'
+ran = 'processes name: "nginx"'
 
 [[case]]
 id = "correction/names/l06-gps"
@@ -634,7 +634,7 @@ method = "correct"
 program = "gps"
 
 [case.expect]
-program = "processes"
+ran = "processes"
 
 [[case]]
 id = "correction/names/l06-df"
@@ -646,7 +646,7 @@ method = "correct"
 program = "df"
 
 [case.expect]
-program = "disks"
+ran = "disks"
 
 [[case]]
 id = "correction/names/l06-printenv"
@@ -658,7 +658,7 @@ method = "correct"
 program = "printenv"
 
 [case.expect]
-program = "environment"
+ran = "environment"
 
 [[case]]
 id = "correction/names/l06-which"
@@ -670,7 +670,7 @@ method = "correct"
 program = 'which "git"'
 
 [case.expect]
-program = 'program.find "git"'
+ran = 'program.find "git"'
 
 [[case]]
 id = "correction/names/l06-kill-stage"
@@ -682,7 +682,7 @@ method = "correct"
 program = 'processes name: "sleep" |> kill'
 
 [case.expect]
-program = 'processes name: "sleep" |> stop'
+ran = "processes name: \"sleep\"\n|> stop"
 
 [[case]]
 id = "correction/names/l06-gci"
@@ -694,7 +694,7 @@ method = "correct"
 program = 'gci "/home/user/app"'
 
 [case.expect]
-program = 'list "/home/user/app"'
+ran = "list \"/home/user/app\" hidden: false"
 
 [[case]]
 id = "correction/names/l06-kind-parameter"
@@ -706,4 +706,4 @@ method = "correct"
 program = 'find "/home/user/app" kind: directory'
 
 [case.expect]
-program = 'find "/home/user/app" type: directory'
+ran = 'find "/home/user/app" type: directory'

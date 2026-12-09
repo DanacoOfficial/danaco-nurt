@@ -6,7 +6,7 @@
 # Responsibility:   Script mock_server.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-11-27
+# Version:          0.1.9, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Mock of ``nurt serve --stdio`` for the tests of the Python binding.

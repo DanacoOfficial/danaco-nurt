@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of a command name to a program, a batch file or a document through PATH and PATHEXT.
 // Dependencies:     builtins::core
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of a command name through `PATH` and `PATHEXT`.

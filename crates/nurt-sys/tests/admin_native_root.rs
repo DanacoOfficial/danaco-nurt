@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the native interfaces of the administration commands against the real system, run with no program on the search path.
 // Dependencies:     admin_support, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the native interfaces of the administration commands against the
@@ -23,7 +23,10 @@
 #![cfg(target_os = "linux")]
 // Test code asserts with unwrap, expect and panic.
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::value::Value;
 use nurt_sys::admin::clock::ClockCommand;

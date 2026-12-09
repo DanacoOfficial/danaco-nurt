@@ -6,7 +6,7 @@
 // Responsibility:   Content collections: the authored pages in two languages, the imported documentation and the translations of the imported documentation.
 // Dependencies:     astro:content, astro/loaders, website.config.sections, website.src.lib.docs.loader
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { defineCollection, z } from 'astro:content';

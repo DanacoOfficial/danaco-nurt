@@ -7,7 +7,7 @@
 # Responsibility:   Checks that the interpreter reads every shell script of the system as the reference shells do.
 # Dependencies:     python3 (standard library only), /usr/bin/bash, /usr/bin/dash
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-08
+# Version:          0.1.9, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Compares the syntax check of the interpreter with that of bash and dash.

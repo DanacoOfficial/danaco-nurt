@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Reference of the `recipe` command: save a program under a name, and list, show, run or remove saved programs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- Version:          0.1.9, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # recipe

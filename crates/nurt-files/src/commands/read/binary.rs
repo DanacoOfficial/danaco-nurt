@@ -6,7 +6,7 @@
 // Responsibility:   Content of `read` that is not text: pages of PDF documents, images, hexadecimal dumps and compressed files read after decompression.
 // Dependencies:     image, nurt_archive, nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Content of `read` that is not text: pages of PDF documents, images,

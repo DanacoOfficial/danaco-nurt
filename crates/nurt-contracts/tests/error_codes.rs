@@ -6,7 +6,7 @@
 // Responsibility:   The list of error codes is the same in the code, in the specification and in every published schema.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Tests assert through `unwrap`, `expect` and `panic!`.
@@ -16,7 +16,10 @@
 //! error codes and in every published schema, and every code used in the
 //! specification and the documentation is a known code.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;

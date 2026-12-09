@@ -6,7 +6,7 @@
 // Responsibility:   Binding of programs, statements and pipelines.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of programs, statements and pipelines.
@@ -525,6 +525,35 @@ impl<'a> Binder<'a> {
                 .args
                 .iter_mut()
                 .any(|arg| replace_integer(&mut arg.value, span, replacement))
+        })
+    }
+
+    /// Prints the program with the argument whose value is the operation at
+    /// `span` replaced by its left operand `left`: the program without the
+    /// flag of another shell written after the value (`"/a" -rf`).
+    pub(crate) fn program_keeping_left(&self, span: Option<Span>, left: &Expr) -> Option<String> {
+        let span = span?;
+        self.program_edited(|stage| {
+            stage.args.iter_mut().any(|arg| {
+                let found = matches!(&arg.value, Expr::Bin { span: Some(at), .. } if *at == span);
+                if found {
+                    arg.value = left.clone();
+                }
+                found
+            })
+        })
+    }
+
+    /// Prints the program without the argument whose value has `span`: the
+    /// program without a flag of another shell written as an argument.
+    pub(crate) fn program_without_argument(&self, span: Option<Span>) -> Option<String> {
+        let span = span?;
+        self.program_edited(|stage| {
+            let before = stage.args.len();
+            stage
+                .args
+                .retain(|arg| crate::cast::expr_span(&arg.value) != Some(span));
+            stage.args.len() != before
         })
     }
 

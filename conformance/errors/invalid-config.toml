@@ -2,4 +2,4 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 [output]
-unknown_key_of_the_suite = true
+head = "many"

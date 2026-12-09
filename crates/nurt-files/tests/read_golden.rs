@@ -6,7 +6,7 @@
 // Responsibility:   Examples of the reference page of `read`, run on a virtual file system.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of the reference page of `read`, run on a virtual file system.

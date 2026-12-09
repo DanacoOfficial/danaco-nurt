@@ -6,7 +6,7 @@
 // Responsibility:   Changes of other sessions in a watched directory, found through the journal.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-30
+// Version:          0.1.9, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Changes of other sessions in a watched directory, found through the

@@ -6,7 +6,7 @@
 // Responsibility:   A scanner of XML text with positions and edits that keep the rest of the text as it is.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A scanner of XML text with positions and edits that keep the rest of the

@@ -6,7 +6,7 @@
 // Responsibility:   Loading of the functions of script files named by `import` statements, before a program is bound.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Loading of the functions of script files named by `import` statements,

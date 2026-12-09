@@ -6,7 +6,7 @@
 // Responsibility:   Policy that decides whether a correction is applied.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Policy that decides whether a correction is applied.
@@ -581,6 +581,19 @@ impl SurfaceFacts {
             facts.pipelines.push(names);
             facts.walk_pipeline(pipeline);
         }
+        // A bare word whose case the lexical rules folded is written in the
+        // program as it was typed; a text read from it (`L25`) keeps that
+        // form, so the written form counts as a literal of the program.
+        let folding = [RuleId::L03, RuleId::L04];
+        facts.texts.extend(
+            input
+                .corrections
+                .iter()
+                .filter(|correction| {
+                    correction.kind == CorrectionKind::Value && folding.contains(&correction.rule)
+                })
+                .map(|correction| correction.from.clone()),
+        );
         facts.add_text_numbers(input.tables);
         facts
     }

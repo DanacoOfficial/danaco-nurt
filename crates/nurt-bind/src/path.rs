@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of path literals to canonical absolute paths.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of path literals to canonical absolute paths.
@@ -52,8 +52,59 @@ struct Rooted<'t> {
     rest: &'t str,
 }
 
+/// Device names that Windows reserves, also with an extension (`aux.txt`).
+const WINDOWS_DEVICES: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
+
+/// Prefixes of the numbered device names of Windows (`COM1`, `LPT9`).
+const WINDOWS_NUMBERED_DEVICES: [&str; 2] = ["COM", "LPT"];
+
 /// Resolves a path literal to its canonical absolute form.
+///
+/// On Windows a segment that names a device (`aux.txt`, `COM1`) or ends in a
+/// dot or a space is a name that Windows does not allow, so the path is
+/// foreign to the system (`spec/errors.md`, `E_PATH_FOREIGN`).
 pub(crate) fn resolve(text: &str, host: PathHost<'_>) -> Result<String, PathProblem> {
+    let resolved = resolve_text(text, host)?;
+    if host.os == Os::Windows
+        && !is_provider_path(&resolved)
+        && resolved.split('/').any(windows_reserved_segment)
+    {
+        return Err(PathProblem::Foreign(
+            "a segment of the path is a name that Windows reserves for a device or ends in a dot or a space; choose another name",
+        ));
+    }
+    Ok(resolved)
+}
+
+/// Whether a resolved path belongs to a provider (`registry:/...`).
+fn is_provider_path(path: &str) -> bool {
+    path.split_once(":/")
+        .is_some_and(|(prefix, _)| prefix.len() >= MIN_PROVIDER_LEN)
+}
+
+/// Whether Windows does not allow a segment as the name of an entry. A drive
+/// (`C:`) and the empty segments of the root are allowed.
+fn windows_reserved_segment(segment: &str) -> bool {
+    if segment.is_empty() || segment.ends_with(':') {
+        return false;
+    }
+    if segment.ends_with('.') || segment.ends_with(' ') {
+        return segment != "." && segment != "..";
+    }
+    let stem = segment
+        .split('.')
+        .next()
+        .unwrap_or(segment)
+        .trim_end_matches(' ')
+        .to_ascii_uppercase();
+    WINDOWS_DEVICES.contains(&stem.as_str())
+        || WINDOWS_NUMBERED_DEVICES.iter().any(|prefix| {
+            stem.strip_prefix(prefix)
+                .is_some_and(|digit| digit.len() == 1 && digit.bytes().all(|b| b.is_ascii_digit()))
+        })
+}
+
+fn resolve_text(text: &str, host: PathHost<'_>) -> Result<String, PathProblem> {
     if text.is_empty() {
         return Err(PathProblem::Empty);
     }
@@ -220,6 +271,33 @@ mod tests {
             os: Os::Windows,
             base: None,
             home: None,
+        }
+    }
+
+    #[test]
+    fn a_name_that_windows_reserves_is_foreign_there() {
+        for path in [
+            "C:/work/aux.txt",
+            "C:/work/COM1",
+            "C:/NUL/a",
+            "C:/work/notes.",
+        ] {
+            assert!(
+                matches!(resolve(path, windows()), Err(PathProblem::Foreign(_))),
+                "{path}"
+            );
+            assert!(
+                resolve(&path.replacen("C:", "", 1), linux()).is_ok(),
+                "{path}"
+            );
+        }
+        for path in [
+            "C:/work/console.txt",
+            "C:/work/COM10",
+            "C:/",
+            "registry:/HKCU/aux",
+        ] {
+            assert!(resolve(path, windows()).is_ok(), "{path}");
         }
     }
 

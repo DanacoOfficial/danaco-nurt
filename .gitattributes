@@ -6,7 +6,7 @@
 # Responsibility:   Attributes of the files of the repository: line endings and treatment of generated files.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-08
+# Version:          0.1.9, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Text files are stored with LF line endings and checked out with LF on every

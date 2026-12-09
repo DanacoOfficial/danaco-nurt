@@ -6,7 +6,7 @@
 // Responsibility:   Small element tree of an XML report.
 // Dependencies:     quick_xml
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Small element tree of an XML report.

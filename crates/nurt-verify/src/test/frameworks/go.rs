@@ -6,7 +6,7 @@
 // Responsibility:   The command plan of a test run of go and the parsing of the event stream of go test -json.
 // Dependencies:     nurt_contracts, regex, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Go tests.

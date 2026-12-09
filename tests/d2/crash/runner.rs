@@ -6,7 +6,7 @@
 // Responsibility:   Process kill runner on the real file system of a temporary directory.
 // Dependencies:     nurt_crashfs
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process kill runner on the real file system of a temporary directory.
@@ -17,7 +17,10 @@
 //! The parent kills it at a seeded moment and checks that the state file
 //! holds one complete version and that recovery leaves no temporary file.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};

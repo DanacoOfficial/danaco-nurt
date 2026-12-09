@@ -6,7 +6,7 @@
 // Responsibility:   Selection of the compatibility interpreter and the shared invocation record.
 // Dependencies:     command_line, invocation, os, personality
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Shared layer of the compatibility interpreters of Danaco Nurt.

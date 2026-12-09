@@ -6,7 +6,7 @@
 // Responsibility:   Services of the journal under test and their assembly.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_trash, nurt_space, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Services of the journal under test and their assembly.
@@ -18,7 +18,10 @@
 //! (`SpaceAdmission`), which also reports `trash.space`. The space service
 //! of a fixture runs in the process of the test: a wake reclaims at once.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::Duration;

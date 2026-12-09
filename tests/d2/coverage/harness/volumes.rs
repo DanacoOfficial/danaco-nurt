@@ -6,7 +6,7 @@
 // Responsibility:   Volumes of a fixture and the changes other programs make to them.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, tempfile
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Volumes of a fixture and the changes other programs make to them.

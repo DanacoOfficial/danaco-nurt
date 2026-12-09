@@ -6,7 +6,7 @@
 // Responsibility:   Builder of `nurt-report/1` reports.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Builder of `nurt-report/1` reports.
@@ -429,7 +429,13 @@ impl<'c> ReportBuilder<'c> {
             && report.exec.is_none()
             && report.job.is_none()
             && !said_unchanged;
+        // A command that already stated `nothing_matched` with its path keeps
+        // its own entry, so the report does not repeat the code.
+        let said_nothing = notes
+            .iter()
+            .any(|note| note.code == Notable::NothingMatched);
         if matches_targets
+            && !said_nothing
             && targets.count == 0
             && matches!(report.status, ReportStatus::Ok | ReportStatus::Planned)
         {

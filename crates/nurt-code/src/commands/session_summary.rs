@@ -6,7 +6,7 @@
 // Responsibility:   The `session.summary` stage: a markdown summary of the changes of a session, composed from data only, and its structured form.
 // Dependencies:     nurt_contracts, globset
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `session.summary` stage: a markdown summary of the changes of a
@@ -230,7 +230,7 @@ impl ReadStage for SessionSummary {
             Some(agent) => SessionId(agent.to_owned()),
             None => ctx.options().session.clone().map(SessionId).ok_or_else(|| {
                 Error::new(
-                    ErrorCode::InvalidValue,
+                    ErrorCode::MissingParam,
                     "the summary of a session needs a session; set the request option `session` or give `agent`",
                 )
             })?,

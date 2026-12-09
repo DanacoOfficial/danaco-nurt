@@ -6,7 +6,7 @@
 // Responsibility:   Author and committer identity of new commits and reflog entries.
 // Dependencies:     gix, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Author and committer identity of new commits and reflog entries.

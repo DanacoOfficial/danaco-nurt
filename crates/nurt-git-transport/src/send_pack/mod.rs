@@ -6,7 +6,7 @@
 // Responsibility:   Client side of the send-pack protocol.
 // Dependencies:     advertisement, client, command, file_plan, objects, pack, refs, report
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Client side of the send-pack protocol.

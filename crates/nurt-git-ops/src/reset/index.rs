@@ -6,7 +6,7 @@
 // Responsibility:   Index states built from trees and the file status data of a new index.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Index states built from trees and the file status data of a new index.

@@ -6,7 +6,7 @@
 // Responsibility:   Copies the files of the repository that the site publishes at fixed addresses into public/: the installers (install.sh and install.ps1 at the root of the site, the addresses of the quick install commands) and the JSON schemas of the formats (schema/<name>.schema.json, the addresses named by the identifiers of the schemas). The copies are generated and not committed.
 // Dependencies:     node:fs, node:path
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';

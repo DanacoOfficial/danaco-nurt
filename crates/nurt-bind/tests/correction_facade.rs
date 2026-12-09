@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of `bind_with_correction` that the corpora do not express.
 // Dependencies:     bind_support, nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-06
+// Version:          0.1.9, 2026-12-06
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -221,6 +221,29 @@ fn moves_positional_arguments_before_named_ones() {
     let outcome = corrected("find glob: \"*.go\" \"/srv/app\"").unwrap();
     assert_eq!(rules(&outcome), ["L18"]);
     assert_eq!(outcome.canonical, "find \"/srv/app\" glob: \"*.go\"");
+}
+
+#[test]
+fn a_command_name_after_a_comma_in_select_stays_a_field() {
+    // `mount` is a command, but `select` collects any number of fields, so
+    // after the comma is removed it is the second field, not a new stage.
+    let error = corrected("find \"/srv/app\" |> select name, mount").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::UnknownField, "{error:?}");
+    assert_eq!(error.data().found.as_deref(), Some("mount"));
+    let outcome = corrected("find \"/srv/app\" |> select name, path").unwrap();
+    assert_eq!(rules(&outcome), ["L15"]);
+    assert!(
+        outcome.canonical.ends_with("select name path"),
+        "{}",
+        outcome.canonical
+    );
+}
+
+#[test]
+fn an_unknown_parameter_is_not_renamed_to_one_that_cannot_take_its_value() {
+    let error = corrected("notebook.cells \"/srv/a.ipynb\" cell: 3").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::UnknownParam, "{error:?}");
+    assert_eq!(error.data().found.as_deref(), Some("cell"));
 }
 
 #[test]
@@ -590,6 +613,78 @@ fn offers_only_programs_that_run_when_a_regex_text_has_a_second_reading() {
             .unwrap_or_else(|error| panic!("{}: {error:?}", candidate.program));
         assert!(outcome.corrections.is_empty(), "{}", candidate.program);
     }
+}
+
+#[test]
+fn positions_every_correction_in_the_text_as_written() {
+    let outcome = corrected("cat /srv/a.log | grep ERROR").unwrap();
+    let column = |from: &str| {
+        outcome
+            .corrections
+            .iter()
+            .find(|correction| correction.from == from)
+            .and_then(|correction| correction.at)
+            .map(|at| at.column)
+    };
+    assert_eq!(column("grep"), Some(18));
+    assert_eq!(column("|"), Some(16));
+}
+
+#[test]
+fn reads_a_long_flag_with_a_value_as_a_named_argument() {
+    let outcome = corrected("list \"/srv/app\" --depth=2").unwrap();
+    assert_eq!(rules(&outcome), ["L16"]);
+    assert_eq!(outcome.canonical, "list \"/srv/app\" depth: 2");
+}
+
+#[test]
+fn drops_a_short_flag_without_a_parameter_in_the_fix() {
+    let error = corrected("remove \"/srv/build\" -rf").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Uncorrectable);
+    assert_eq!(error.data().fix, ["remove \"/srv/build\""]);
+}
+
+#[test]
+fn reads_literals_of_expressions_and_functions_with_the_type_rules() {
+    for (written, rule, canonical) in [
+        (
+            "find \"/srv\" |> filter size > 10 megabytes",
+            "T01",
+            "filter size > 10mb",
+        ),
+        (
+            "find \"/srv\" |> filter modified > ago(2 days)",
+            "T03",
+            "ago(2d)",
+        ),
+        ("list \"/srv\" depth: 2.0", "T05", "depth: 2"),
+        ("read \"/srv/a.txt\" lines: 10-20", "T06", "lines: 10..20"),
+        ("read \"/srv/a.txt\" lines: 10:20", "T06", "lines: 10..20"),
+        ("find \"/srv\" |> assert count: >=40", "T06", "count: 40.."),
+        ("find \"/srv\" |> filter name ~ \"test\"", "T07", "~ /test/"),
+        (
+            "find \"/srv\" |> filter modified > last week",
+            "T08",
+            "ago(7d)",
+        ),
+    ] {
+        let outcome = corrected(written).unwrap_or_else(|error| panic!("{written}: {error:?}"));
+        assert_eq!(rules(&outcome), [rule], "{written}");
+        assert!(
+            outcome.canonical.contains(canonical),
+            "{}",
+            outcome.canonical
+        );
+    }
+}
+
+#[test]
+fn gives_whole_programs_as_alternatives_of_a_probable_correction() {
+    let outcome = corrected("find \"/srv\" |> filter size > 10M").unwrap();
+    assert_eq!(
+        outcome.corrections[0].alternatives,
+        ["find \"/srv\"\n|> filter size > 10mb"]
+    );
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -6,7 +6,7 @@
 // Responsibility:   Protocol scenarios of `tests/d1/lsp/scenarios` and the end of sessions.
 // Dependencies:     lsp_server, lsp_support, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Protocol scenarios of `tests/d1/lsp/scenarios` and the end of sessions.
@@ -21,7 +21,10 @@
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 mod lsp_support;
 
 use std::fs;

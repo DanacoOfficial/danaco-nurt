@@ -6,7 +6,7 @@
 // Responsibility:   Command signatures of the catalog and their descriptions.
 // Dependencies:     nurt_contracts, nurt_syntax, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command signatures of the catalog and their descriptions.

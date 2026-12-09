@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Release scripts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-07 -->
+<!-- Version:          0.1.9, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Release scripts
@@ -26,12 +26,12 @@ The order of a release, the branches and the rule that `main` equals the current
 ## full-check.sh
 
 ```sh
-tools/release/full-check.sh --out /tmp/full-check-0.1.8
+tools/release/full-check.sh --out /tmp/full-check-0.1.9
 tools/release/full-check.sh --only fmt,commits --base origin/main
 tools/release/full-check.sh --list
 ```
 
-The workflow `ci.yml` and the workflows of the bindings (`bindings-*.yml`), of the integrations and of the benchmark oracles run only on request (`workflow_dispatch`), once, at the release, on the head of `release-X.Y.Z` (`gh workflow run <file> --ref release-X.Y.Z`); a pull request, a push and a schedule do not start them, and the run goes in parallel with the release and does not hold it: a defect that its result shows is fixed by a new pull request. Pull requests, commits, branches and merges are verified locally by the Danaco program `danaco-project-verify` (git hooks in `.githooks`, `tools/verify/verify.py`, `.github/verify.json`, `.github/verify-exceptions.tsv`; `danaco-project-verify --level pre-push`). The full check repeats the checks of the full run, adds the refresh of the patterns and the checks of every binding, and runs them before the merge, on a clean tree of the head of `release-X.Y.Z` (`--allow-dirty` records a tree with changes and does not fail on it). The release is merged into `main` only after the full check is green: the summary has no `FAIL` and the exit code is 0. The rule is part of [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md#the-full-check).
+The workflow `ci.yml` and the workflows of the bindings (`bindings-*.yml`), of the integrations and of the benchmark oracles run only on request (`workflow_dispatch`), once, at the release, on the head of `release-X.Y.Z` (`gh workflow run <file> --ref release-X.Y.Z`); a pull request, a push and a schedule do not start them, and the run goes in parallel with the release and does not hold it: a defect that its result shows is fixed by a new pull request. Pull requests, commits, branches and merges are verified locally by the Danaco program `danaco-git-test` (git hooks in `.githooks`, `tools/verify/verify.py`, `.github/verify.json`, `.github/verify-exceptions.tsv`; `danaco-git-test --level pre-push`). The full check repeats the checks of the full run, adds the refresh of the patterns and the checks of every binding, and runs them before the merge, on a clean tree of the head of `release-X.Y.Z` (`--allow-dirty` records a tree with changes and does not fail on it). The release is merged into `main` only after the full check is green: the summary has no `FAIL` and the exit code is 0. The rule is part of [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md#the-full-check).
 
 The steps run in this order and all of them run even when one fails, so that one run lists every fault:
 
@@ -86,9 +86,9 @@ Exit code: 0 without a `FAIL`, 1 with at least one `FAIL`, 2 for a usage error. 
 ## build-release.sh
 
 ```sh
-tools/release/build-release.sh 0.1.8 /tmp/release-0.1.8
-tools/release/build-release.sh 0.1.8 /tmp/release-0.1.8 --sign /path/to/gnupg-home KEYID
-tools/release/build-release.sh 0.1.8 /tmp/release-0.1.8 --codesign /path/to/codesign.p12 /path/to/password-file
+tools/release/build-release.sh 0.1.9 /tmp/release-0.1.9
+tools/release/build-release.sh 0.1.9 /tmp/release-0.1.9 --sign /path/to/gnupg-home KEYID
+tools/release/build-release.sh 0.1.9 /tmp/release-0.1.9 --codesign /path/to/codesign.p12 /path/to/password-file
 ```
 
 Steps: build of `nurt-cli` and `nurt-ffi` for the targets of the table below; `nurt-docgen man`, `completions` and `site`; `packaging/release/pack.py` for each target; for each Windows target the setup wizard (below); `checksums.txt`; with `--sign` a detached armored signature `checksums.txt.asc` and `gpg --verify`; then, for the target of the host only, `nurt version` and `nurt doctor` from the unpacked archive of the program and `examples/c/hello.c` built (flags from `pkg-config`) and run against the unpacked archive of the library. On an x86_64 Linux host with a glibc target the static musl library `libnurt.a` of `x86_64-unknown-linux-musl` is checked as well (`pkg-config --static`, `-static`, C compiler `$CC_x86_64_unknown_linux_musl` or `packaging/release/zig-cc-musl.sh`).
@@ -174,7 +174,7 @@ To trust the signature on Windows, install the authority as administrator: `copy
 ## clean-linux-check.sh
 
 ```sh
-tools/release/clean-linux-check.sh /tmp/release-0.1.8/nurt-0.1.8-x86_64-unknown-linux-gnu.tar.gz
+tools/release/clean-linux-check.sh /tmp/release-0.1.9/nurt-0.1.9-x86_64-unknown-linux-gnu.tar.gz
 ```
 
 The archive is mounted read-only into a container of `debian:stable-slim` (glibc archive) or `alpine:latest` (musl archive; checked as well when it lies next to the glibc archive). The container has no network. It unpacks the archive, runs `nurt version` and `nurt doctor`, overwrites a file, runs `undo` and compares the file with its original content. `NURT_CONTAINER_ENGINE` selects `docker` or `podman`; without it the first engine that answers `info` is used (rootless `podman` without subordinate user identifiers cannot unpack the images). The images must be present or pullable by the engine.

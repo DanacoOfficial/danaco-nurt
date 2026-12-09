@@ -6,7 +6,7 @@
 // Responsibility:   Access to the Polish translations of imported documentation pages: which entries have one and the translation of an entry; a translation has the identifier of its English original.
 // Dependencies:     astro:content
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { getCollection, type CollectionEntry } from 'astro:content';

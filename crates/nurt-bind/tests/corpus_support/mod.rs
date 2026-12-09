@@ -6,7 +6,7 @@
 // Responsibility:   Runner of the correction corpora through the full pipeline: reading with lexical correction, binding with correction, the invariants and the policy.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_syntax, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -17,7 +17,10 @@
 //! policy. The format of the corpora is described in
 //! `tests/d1/correction/format.md`.
 
-#![allow(clippy::indexing_slicing)]
+#![allow(
+    clippy::indexing_slicing,
+    reason = "tests index data whose shape they build or check; an index out of range fails the test"
+)]
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};

@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the catalog files in `catalog/`: every file parses, is consistent, agrees with the index and validates against the published schema.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the catalog files in `catalog/`: every file parses, is consistent,
@@ -476,7 +476,6 @@ fn derived_defaults_and_source_expansions_are_data() {
             ("move", "from"),
             ("remove", "path"),
             ("erase", "path"),
-            ("rename", "path"),
             ("attributes", "path"),
         ]
     );

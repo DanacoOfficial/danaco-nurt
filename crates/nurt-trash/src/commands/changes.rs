@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `session.changes` command: the files changed in a session as `change` records, with operations, line counts and one difference per file.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `session.changes` command: the files changed in a session as
@@ -79,7 +79,7 @@ pub(super) fn target_session(ctx: &ExecCtx, agent: Option<&str>) -> Result<Sessi
         Some(agent) => Ok(SessionId(agent.to_owned())),
         None => super::session(ctx).ok_or_else(|| {
             Error::new(
-                ErrorCode::InvalidValue,
+                ErrorCode::MissingParam,
                 "the changes of a session need a session; set the request option `session` or give `agent`",
             )
         }),

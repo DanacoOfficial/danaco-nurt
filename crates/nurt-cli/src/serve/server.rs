@@ -6,7 +6,7 @@
 // Responsibility:   Connection of the server: reading, dispatch, execution and writing.
 // Dependencies:     nurt_contracts, nurt_core, nurt_ffi, nurt_testkit, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-27
+// Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connection of the server: reading, dispatch, execution and writing.
@@ -39,7 +39,7 @@ use nurt_core::Engine;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::backend::{Backend, CallContext, EngineBackend, Events};
+use super::backend::{Backend, CallContext, EngineBackend, Events, InvalidConfigBackend};
 use super::call::{self, CANCEL, Call, INITIALIZE, METHODS, SHUTDOWN};
 use super::framing::{self, Frame, Framing};
 use super::protocol::{self, Incoming, Message, PROTOCOL, RpcError};
@@ -95,6 +95,14 @@ impl ServeOptions {
     #[must_use]
     pub fn engine(engine: Engine) -> Self {
         Self::with_backend(Box::new(EngineBackend::new(engine)))
+    }
+
+    /// Configuration of a server whose engine could not open because the
+    /// configuration is not valid: every call fails with `error`, which is
+    /// `E_CONFIG` with the key of the invalid value.
+    #[must_use]
+    pub fn invalid_config(error: nurt_contracts::error::Error) -> Self {
+        Self::with_backend(Box::new(InvalidConfigBackend::new(error)))
     }
 
     /// Configuration that answers requests from the recorded cases in

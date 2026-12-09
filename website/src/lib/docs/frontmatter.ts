@@ -6,7 +6,7 @@
 // Responsibility:   Reading of a documentation file: the YAML front matter (with a line-by-line reading for files whose front matter is not strict YAML), the title, the description and the body without the header comments.
 // Dependencies:     yaml
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { parse } from 'yaml';

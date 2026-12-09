@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `redo` command: apply an undone operation again. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- Version:          0.1.9, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # redo
@@ -27,8 +27,10 @@ redo [<id>]
 
 `redo` applies again the changes reversed by an undo. `id` is the number of
 the undo operation, as listed by `history` (written `op: N` or `operation: N`,
-it is corrected to `id: N` as for `undo`); without it the latest available
-undo of the session (of the account without a session) is selected.
+it is corrected to `id: N` as for `undo`). The number of the undone operation
+itself is accepted too: it selects the latest available undo that undid that
+operation. Without `id` the latest available undo of the session (of the
+account without a session) is selected.
 
 The undo operation is reversed as a whole. For an undo of one file
 (`undo file:`) or of selected items (`undo N paths:`) only the items that undo
@@ -49,7 +51,7 @@ like any other operation.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `id` | `int` | the latest undone operation | Undone operation to apply again. |
+| `id` | `int` | the latest undone operation | Undone operation to apply again: the number of the undone operation or of the undo that undid it. |
 
 ## Input and output
 

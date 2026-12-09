@@ -6,7 +6,7 @@
 # Responsibility:   Script suite.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.9, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Data model of the conformance cases for execution, journal, correction and parity.
@@ -44,44 +44,34 @@ CLASS = re.compile(r"^(mandatory|optional:[a-z0-9-]+)$")
 CASE_ID = re.compile(r"^[a-z0-9._/-]+$")
 RULE_ID = re.compile(r"^[LTVBP][0-9]{2}$")
 
-SYNONYMS = {
-    "delete": "remove",
-    "del": "remove",
-    "rm": "remove",
-    "work": "jobs",
-    "ls": "list",
-    "dir": "list",
-    "gci": "list",
-    "cat": "read",
-    "type": "read",
-    "gc": "read",
-    "grep": "search",
-    "sls": "search",
-    "findstr": "search",
-    "head": "first",
-    "take": "first",
-    "limit": "first",
-    "tail": "last",
-    "uniq": "distinct",
-    "len": "count",
-    "length": "count",
-    "where": "filter",
-    "stat": "info",
-    "ps": "processes",
-    "gps": "processes",
-    "df": "disks",
-    "kill": "stop",
-    "env": "environment",
-    "printenv": "environment",
-    "which": "program.find",
-}
+TABLES = REPO / "crates" / "nurt-correct" / "tables"
+"""Correction tables that the engine embeds; the model reads the same files."""
+
+
+def _command_synonyms() -> dict[str, str]:
+    """Returns the command synonyms of the table ``synonyms.toml``, written form to command."""
+    document = tomllib.loads((TABLES / "synonyms.toml").read_text(encoding="utf-8"))
+    synonyms: dict[str, str] = {}
+    for entry in document.get("entry", []):
+        if entry.get("kind") == "command" and entry.get("to"):
+            for written in entry.get("from", []):
+                synonyms[written] = entry["to"]
+    return synonyms
+
+
+def _habit_words() -> tuple[str, ...]:
+    """Returns the habit words of the bash and PowerShell habit tables, in file order."""
+    words: list[str] = []
+    for name in ("habits_bash.toml", "habits_powershell.toml"):
+        document = tomllib.loads((TABLES / name).read_text(encoding="utf-8"))
+        words.extend(word for word in document.get("words", []) if word not in words)
+    return tuple(words)
+
+
+SYNONYMS = _command_synonyms()
 """Synonyms of command names that the correction maps without a distance."""
 
-HABITS = (
-    "cd", "ls", "cat", "grep", "sed", "awk", "rm", "mv", "cp", "mkdir", "touch",
-    "chmod", "chown", "ln", "find", "xargs", "head", "tail", "echo", "export",
-    "sudo", "for", "while", "if",
-)
+HABITS = _habit_words()
 """First words of shell statements that are read as shell habits."""
 
 JOURNAL_CHANGING = ("undo", "redo", "trash.purge", "trash.pin", "trash.limits")
@@ -117,6 +107,7 @@ class Param:
     position: int | None
     required: bool
     values: tuple[str, ...]
+    exclusive_group: str | None = None
 
 
 @dataclass(frozen=True)
@@ -130,11 +121,21 @@ class Command:
     effect: str
     params: dict[str, Param]
     os: tuple[str, ...]
+    action_effects: tuple[str, ...] = ()
 
     @property
     def changing(self) -> bool:
-        """Whether the command changes or runs something, which tightens the correction."""
-        return self.category in ("change", "run") or self.name in JOURNAL_CHANGING
+        """Whether the command changes or runs something, which tightens the correction.
+
+        As in the engine: the category is `change` or `run`, or the effect of
+        the command or of one of its actions is other than `read`.
+        """
+        return (
+            self.category in ("change", "run")
+            or self.effect != "read"
+            or any(effect != "read" for effect in self.action_effects)
+            or self.name in JOURNAL_CHANGING
+        )
 
 
 def load_catalog() -> dict[str, Command]:
@@ -154,6 +155,7 @@ def load_catalog() -> dict[str, Command]:
                     position=p.get("position"),
                     required=bool(p.get("required", False)),
                     values=tuple(p.get("values", ())),
+                    exclusive_group=p.get("exclusive_group"),
                 )
             commands[raw["name"]] = Command(
                 name=raw["name"],
@@ -163,6 +165,7 @@ def load_catalog() -> dict[str, Command]:
                 effect=raw["effect"],
                 params=params,
                 os=tuple(raw.get("os", ())),
+                action_effects=tuple(action["effect"] for action in raw.get("effects", ())),
             )
     return commands
 
@@ -486,9 +489,10 @@ def resolve_name(
     """Applies the fuzzy name rules to one written name.
 
     The outcome is `exact` (a known name in another letter case or convention),
-    `fuzzy` (a unique candidate within the threshold), `ambiguous` (a unique
-    candidate of a changing command at distance 2), `tie` (several candidates
-    at the same distance) or `none`.
+    `fuzzy` (a unique candidate within the threshold), `tie` (several
+    candidates at the same distance) or `none`. A changing command is a
+    candidate only at distance 1; at distance 2 the outcome is `none` with the
+    command as the only member of `tied`.
     """
     norm = snake(written)
     if norm in names:
@@ -498,7 +502,10 @@ def resolve_name(
     best = scored[0][0]
     tied = tuple(v for d, v in scored if d == best)
     if len(tied) > 1:
-        return Resolution("tie", None, best, tied)
+        # Names that are all beyond the threshold are no candidates and tie with nothing.
+        if any(v in names and best <= threshold(v) for v in tied):
+            return Resolution("tie", None, best, tied)
+        return Resolution("none", None, best, tied)
     target = tied[0]
     if target not in names:
         return Resolution("none", None, best, tied)
@@ -507,7 +514,7 @@ def resolve_name(
     if require_first_char and norm[:1] != target[:1]:
         return Resolution("none", None, best, tied)
     if changing and changing.get(target) and best > 1:
-        return Resolution("ambiguous", target, best, tied)
+        return Resolution("none", None, best, tied)
     return Resolution("fuzzy", target, best, tied)
 
 
@@ -525,10 +532,11 @@ def resolve_command(written: str, commands: dict[str, Command]) -> Resolution:
     if key in _RESOLVED:
         return _RESOLVED[key]
     norm = snake(written)
-    if norm in SYNONYMS:
-        result = Resolution("synonym", SYNONYMS[norm])
+    synonyms = {snake(word): to for word, to in SYNONYMS.items()}
+    if norm in synonyms:
+        result = Resolution("synonym", synonyms[norm])
     else:
-        competitors = list(SYNONYMS) + list(HABITS)
+        competitors = sorted(set(synonyms) | {snake(word) for word in HABITS})
         changing = {name: c.changing for name, c in commands.items()}
         result = resolve_name(written, list(commands), competitors, changing)
     _RESOLVED[key] = result

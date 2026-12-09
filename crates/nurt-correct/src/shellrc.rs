@@ -6,7 +6,7 @@
 // Responsibility:   Translation of the statements that configure an interactive shell (aliases, prompt, key bindings, edit mode, history, completion) into the words of the Danaco Nurt shell.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of the statements that configure an interactive shell.

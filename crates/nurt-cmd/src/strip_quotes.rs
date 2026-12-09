@@ -6,7 +6,7 @@
 // Responsibility:   Quote rule of the command line after cmd /C and cmd /K.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Quote rule of the command line after `cmd /C` and `cmd /K`.

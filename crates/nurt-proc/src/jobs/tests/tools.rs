@@ -6,7 +6,7 @@
 // Responsibility:   Background jobs of tool runs and the final records built by the finishers of the test and analysis commands.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-11-30
+// Version:          0.1.9, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Background jobs of tool runs and the final records built by the

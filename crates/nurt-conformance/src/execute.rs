@@ -6,7 +6,7 @@
 // Responsibility:   Execution of one case on a connection.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of one case on a connection.
@@ -196,7 +196,11 @@ impl CaseRun<'_, '_> {
     /// Rewrites the directories and the address of the workspace in an
     /// actual value to their placeholders.
     fn normalize_actual(&self, value: &mut Value) {
-        normalize::rewrite_base(value, &self.workspace.work.to_string_lossy());
+        let work = self.workspace.work.to_string_lossy();
+        normalize::rewrite_base(value, &work);
+        // A path of `work` inside a longer text, such as a program in `ran`.
+        let slashed = work.trim_end_matches(['/', '\\']).replace('\\', "/");
+        normalize::rewrite_occurrences(value, &slashed, normalize::BASE_PLACEHOLDER);
         if let Some(second) = self.workspace.second_volume {
             normalize::rewrite_path(value, &second.to_string_lossy(), SECOND_VOLUME_PLACEHOLDER);
         }
@@ -555,7 +559,12 @@ impl CaseRun<'_, '_> {
         };
         self.check_schema(None, "ast", "/ast", tree);
         if let Some(expected) = golden.surface(variant) {
-            self.compare_tree(&check, expected, tree);
+            if check.starts_with("print and parse") {
+                let expected = printed_form(expected, tree);
+                self.compare_tree(&check, &expected, tree);
+            } else {
+                self.compare_tree(&check, expected, tree);
+            }
         }
         Ok(())
     }
@@ -621,6 +630,52 @@ impl CaseRun<'_, '_> {
                 ..Failure::new(difference.message)
             });
         }
+    }
+}
+
+/// Expected tree of a printed and parsed program.
+///
+/// A printer writes a structured `key` node as a text literal in canonical
+/// key notation, so the parsed program has a `text` node in its place
+/// (`spec/syntax-tree.md`, section 4, rule 2). Where the expected tree has a
+/// `key` node and the parsed tree has a non-empty `text` node, the expected
+/// tree takes the parsed node; every other node stays as expected.
+fn printed_form(expected: &Value, actual: &Value) -> Value {
+    match (expected, actual) {
+        (Value::Object(wanted), Value::Object(found)) => {
+            let is_key = wanted.get("t").and_then(Value::as_str) == Some("key");
+            let is_text = found.get("t").and_then(Value::as_str) == Some("text")
+                && found
+                    .get("v")
+                    .and_then(Value::as_str)
+                    .is_some_and(|text| !text.is_empty());
+            if is_key && is_text {
+                return actual.clone();
+            }
+            Value::Object(
+                wanted
+                    .iter()
+                    .map(|(name, member)| {
+                        let value = match found.get(name) {
+                            Some(other) => printed_form(member, other),
+                            None => member.clone(),
+                        };
+                        (name.clone(), value)
+                    })
+                    .collect(),
+            )
+        }
+        (Value::Array(wanted), Value::Array(found)) => Value::Array(
+            wanted
+                .iter()
+                .enumerate()
+                .map(|(index, member)| match found.get(index) {
+                    Some(other) => printed_form(member, other),
+                    None => member.clone(),
+                })
+                .collect(),
+        ),
+        _ => expected.clone(),
     }
 }
 

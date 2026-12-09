@@ -6,7 +6,7 @@
 // Responsibility:   Registration of the commands of an extension.
 // Dependencies:     nurt_catalog, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-04
+// Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registration of the commands of an extension.
