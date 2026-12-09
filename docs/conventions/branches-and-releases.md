@@ -184,17 +184,19 @@ there as well.
 
 The rule: **a release is merged into `main` only after the full check has
 passed on the head of `release-X.Y.Z`.** The full check is the script
-`tools/release/full-check.sh`, run on a clean tree of that head:
+`tools/release/full-check.sh`, run on a clean tree of that head. It calls the
+program `danaco-git-test` with the scope `release`, and the program runs the
+steps that belong to Nurt with `tests/run-all.sh`:
 
 ```sh
-tools/release/full-check.sh --out /tmp/full-check-X.Y.Z
+tools/release/full-check.sh
 ```
 
-It runs the steps `head`, `fmt`, `patterns` (the refresh of the contract,
+The script `tests/run-all.sh` runs the steps `head`, `fmt`, `patterns` (the refresh of the contract,
 golden, corpus, hash and tool definition patterns, which must change nothing),
 `clippy`, `build`, `test`, `doctest`, `differential`, `doc`,
 `docgen-repository`, `deny`, `advisories`, `hygiene-content`, `hygiene-style`,
-`hygiene-headers`, `commits` (`origin/main..HEAD`), `shell-scripts`,
+`hygiene-headers`, `shell-scripts`,
 `actionlint`, `release-tests`, then the checks that the binding workflows run
 (`bindings-python-types`, `bindings-python-test`,
 `bindings-python-mypy`, `bindings-python-ruff`, `bindings-node`, `bindings-go`,
@@ -208,8 +210,8 @@ not installed, and the summary names the tool; the person who merges accepts
 every `SKIP` or installs the tool and runs the step again.
 
 A new workflow of the full run of a release, a new generated file with a `--check`
-option and a new bindings workflow are added to the script in the same pull
-request; `packaging/tests/test_full_check.py` fails otherwise.
+option and a new bindings workflow are added to tests/run-all.sh in the same pull
+request; `packaging/tests/test_run_all.py` fails otherwise.
 
 ## Fix of a published release
 

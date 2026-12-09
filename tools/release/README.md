@@ -13,23 +13,26 @@
 
 Scripts that build, check and verify a release. They run from any directory and locate the repository from their own path.
 
-The order of a release, the branches and the rule that `main` equals the current release are described in [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md). A release is built from the head of the branch `release-X.Y.Z` after the full run of continuous integration and the full check (`full-check.sh`) pass for it, and the branch is merged into `main` only after the full check is green.
+The order of a release, the branches and the rule that `main` equals the current release are described in [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md). A release is built from the head of the branch `release-X.Y.Z` after the full run of continuous integration and the full check (`run-all.sh`) pass for it, and the branch is merged into `main` only after the full check is green.
 
 | Script | Purpose |
 |---|---|
-| `full-check.sh [--out <dir>] [--base <ref>] [--only <steps>] [--skip <steps>] [--scope full\|changed] [--allow-dirty] [--keep-logs] [--list]` | Runs every check of the continuous integration workflow `ci.yml` and of the binding workflows on the head of a release branch, with a log per step, a summary and an exit code. |
+| `full-check.sh [options of danaco-git-test]` | The full check of a release branch: one call of `danaco-git-test` with the scope `release`, which runs `tests/run-all.sh` in its area `shell-tests`. |
+| `tests/run-all.sh [--out <dir>] [--base <ref>] [--only <steps>] [--skip <steps>] [--scope full\|changed] [--allow-dirty] [--keep-logs] [--no-cache] [--list]` | Runs every check of the continuous integration workflow `ci.yml` and of the binding workflows on the head of a release branch, with a log per step, a summary and an exit code. |
 | `scenarios.sh <nurt> <results-dir>` | Repeats the functional scenarios T01–T21 and 2.11 against a built executable. |
 | `build-release.sh <version> <output-dir> [--sign <gnupg-home> <key-id>] [--codesign <p12-file> <password-file>] [--no-windows] [--no-setup] [--keep-output]` | Builds, packs, checksums and optionally signs the release archives and the Windows setup wizards. |
 | `measure_cycle.py [--out <file>] [--steps <steps>]` | Measures the time and the disk use of the compile, test and release build steps. |
 | `clean-linux-check.sh <archive.tar.gz>` | Runs a Linux archive in a container of a minimal image. |
 | `scenario_table.py <results-file>` | Renders the result lines of `scenarios.sh` as a table; used by `scenarios.sh`. |
 
-## full-check.sh
+## full-check.sh and tests/run-all.sh
+
+`tools/release/full-check.sh` is the full check of a release branch: it calls `danaco-git-test` with the scope `release` (`tools/verify/verify.py --scope release --mode block`). The general areas of the program check secrets, commits, headers, names, whitespace, the standard of the project and the rules of the code; its area `shell-tests` runs `tests/run-all.sh`, the steps that belong to Nurt, described below. The script `tests/run-all.sh` also runs alone, for the check of a change (`--scope changed`); the program gives it its scope in `NURT_CHECK_SCOPE`. The last five lines of its output are the disk use, the budget, the failed steps and the exit code, because the program shows the last five lines of the script.
 
 ```sh
-tools/release/full-check.sh --out /tmp/full-check-0.1.9
-tools/release/full-check.sh --only fmt,commits --base origin/main
-tools/release/full-check.sh --list
+tests/run-all.sh --scope changed --keep-logs --out /tmp/run-all-0.1.9
+tests/run-all.sh --only fmt,doc --base origin/main
+tests/run-all.sh --list
 ```
 
 The workflow `ci.yml` and the workflows of the bindings (`bindings-*.yml`), of the integrations and of the benchmark oracles run only on request (`workflow_dispatch`), once, at the release, on the head of `release-X.Y.Z` (`gh workflow run <file> --ref release-X.Y.Z`); a pull request, a push and a schedule do not start them, and the run goes in parallel with the release and does not hold it: a defect that its result shows is fixed by a new pull request. Pull requests, commits, branches and merges are verified locally by the Danaco program `danaco-git-test` (git hooks in `.githooks`, `tools/verify/verify.py`, `.github/verify.json`, `.github/verify-exceptions.tsv`; `danaco-git-test --level pre-push`). The full check repeats the checks of the full run, adds the refresh of the patterns and the checks of every binding, and runs them before the merge, on a clean tree of the head of `release-X.Y.Z` (`--allow-dirty` records a tree with changes and does not fail on it). The release is merged into `main` only after the full check is green: the summary has no `FAIL` and the exit code is 0. The rule is part of [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md#the-full-check).
@@ -54,7 +57,6 @@ The steps run in this order and all of them run even when one fails, so that one
 | `docgen-repository` | `cargo test -p nurt-docgen --test repository` |
 | `deny`, `advisories` | `cargo deny check bans licenses sources` and `cargo deny check advisories` |
 | `hygiene-content`, `hygiene-style`, `hygiene-headers` | `tools/ci/repo-hygiene.sh --only content`, `--only style` and `--only headers` |
-| `commits` | `tools/ci/check-commits.sh <base>..HEAD` (`--base`, default `origin/main`) |
 | `shell-scripts` | ShellCheck of the tracked `*.sh` files, as in the job Shell scripts of `ci.yml`: without the test inputs under `tests/language/corpus/migrate` and `tests/documents/corpus/code` and without the frozen copies under `tests/corpus/scripts` and the conformance cases under `crates/nurt-shcompat/tests/corpus` |
 | `actionlint` | `actionlint` on the workflow files |
 | `release-tests` | `python3 -I -m unittest discover -s packaging/tests -p 'test_*.py'`: the release scripts, the Windows resources, the setup wizard, the manifests and this script |
@@ -69,21 +71,21 @@ Each step writes `<step>.log` to the output directory (default `$TMPDIR/nurt-ful
 
 A step is skipped only when a tool that it needs is not installed (`cargo-deny`, `shellcheck`, `actionlint`, `mypy`, `ruff`, `node`, `go`, `dotnet`, `java`, `mvn`). The skip names the tool. A skipped step has not passed: install the tool and run the step again (`--only <step>`), or accept the skip when the merge is approved. `RUSTUP_HOME` and `RUSTUP_TOOLCHAIN` are taken from the caller.
 
-Build directory. `full-check.sh` builds in the directory that the cargo configuration names (`build.target-dir` of the closest `.cargo/config.toml` from the repository upwards; on the server of the project one directory for every checkout and worktree) and does not set `CARGO_TARGET_DIR`. A variable `CARGO_TARGET_DIR` or `CARGO_BUILD_TARGET_DIR` that names another directory stops the script with exit code 1, because the variable has precedence over the configuration and each checkout would build the dependencies again in a directory of its own. `tools/release/cycle_disk.py configured` prints the directory and `check-environment` runs the comparison; `tools/release/cycle-lib.sh` holds the shell functions that the scripts share.
+Build directory. `run-all.sh` builds in the directory that the cargo configuration names (`build.target-dir` of the closest `.cargo/config.toml` from the repository upwards; on the server of the project one directory for every checkout and worktree) and does not set `CARGO_TARGET_DIR`. A variable `CARGO_TARGET_DIR` or `CARGO_BUILD_TARGET_DIR` that names another directory stops the script with exit code 1, because the variable has precedence over the configuration and each checkout would build the dependencies again in a directory of its own. `tools/release/cycle_disk.py configured` prints the directory and `check-environment` runs the comparison; `tools/release/cycle-lib.sh` holds the shell functions that the scripts share.
 
-Free space of the disk. Before the first step `full-check.sh`, and before the first target `build-release.sh`, run `cycle_disk.py guard`: when the free space of the disk is below `NURT_MIN_FREE_GIB` (default 150 GiB) the build directory is pruned inside as described below, and when that frees too little the script stops with exit code 1 and the message instead of filling the disk. `full-check.sh` prints the free space and the size of the build directory before and after the run.
+Free space of the disk. Before the first step `run-all.sh`, and before the first target `build-release.sh`, run `cycle_disk.py guard`: when the free space of the disk is below `NURT_MIN_FREE_GIB` (default 150 GiB) the build directory is pruned inside as described below, and when that frees too little the script stops with exit code 1 and the message instead of filling the disk. `run-all.sh` prints the free space and the size of the build directory before and after the run.
 
-Limit of the build directory. `NURT_TARGET_LIMIT_GIB` (default 150) is the size limit of the shared build directory. At its end `full-check.sh` runs `cycle_disk.py prune`, which removes artifacts inside the directory until it is within the limit, and never empties it: first the incremental caches (oldest first), then the profile directories of other targets, then the files of `deps`, `build` and `.fingerprint`, oldest first, so the outdated versions of the dependencies go before the current ones. A profile that another cargo process holds (the lock file `.cargo-lock` is locked) is skipped, so a build of another checkout is not disturbed. `cycle_disk.py prune --dry-run` lists what would go.
+Limit of the build directory. `NURT_TARGET_LIMIT_GIB` (default 150) is the size limit of the shared build directory. At its end `run-all.sh` runs `cycle_disk.py prune`, which removes artifacts inside the directory until it is within the limit, and never empties it: first the incremental caches (oldest first), then the profile directories of other targets, then the files of `deps`, `build` and `.fingerprint`, oldest first, so the outdated versions of the dependencies go before the current ones. A profile that another cargo process holds (the lock file `.cargo-lock` is locked) is skipped, so a build of another checkout is not disturbed. `cycle_disk.py prune --dry-run` lists what would go.
 
-Temporary files. The scripts remove what they create when they end: `full-check.sh` removes the build outputs that the steps of the bindings leave in `bindings/` and that git ignores (`git clean -fdX bindings`), and `build-release.sh` removes its work directory `<output>/.work`. The removal runs after a success, after an error, after an interrupt (`INT`) and after a termination (`TERM`) and is permanent, not to the trash (`cycle_remove_at_exit`, `cycle_call_at_exit` and `cycle_make_temp_dir` of `cycle-lib.sh`).
+Temporary files. The scripts remove what they create when they end: `run-all.sh` removes the build outputs that the steps of the bindings leave in `bindings/` and that git ignores (`git clean -fdX bindings`), and `build-release.sh` removes its work directory `<output>/.work`. The removal runs after a success, after an error, after an interrupt (`INT`) and after a termination (`TERM`) and is permanent, not to the trash (`cycle_remove_at_exit`, `cycle_call_at_exit` and `cycle_make_temp_dir` of `cycle-lib.sh`).
 
 Time budgets. The development cycle has budgets, and a run that exceeds one says so in its output (`budget <level>: <seconds>s of <budget>s, within the budget` or `OVER THE BUDGET by <seconds>s`):
 
 | Level | Budget | Kept by |
 |---|---|---|
 | Hook of a commit | 30 s | `danaco-git-test`, level `pre-commit` |
-| Check of a change (`full-check.sh --scope changed`) | 300 s | `full-check.sh` |
-| Full check (`full-check.sh`) | 900 s | `full-check.sh` |
+| Check of a change (`run-all.sh --scope changed`) | 300 s | `run-all.sh` |
+| Full check (`full-check.sh`, `tests/run-all.sh`) | 900 s | `tests/run-all.sh` |
 | Build of the release (`build-release.sh`) | 1200 s | `build-release.sh` |
 | Whole release | 1800 s | the release command |
 
@@ -229,7 +231,7 @@ Measures the steps of the development cycle one after another and writes one tab
 
 ### Baseline of release 0.1.9
 
-The values come from the full check of `v0.1.9` on 32 cores (`full-check.sh`, 2026-12-09) and from one run of `measure_cycle.py` on the same host while another build used the shared directory. The compile and test times of the whole workspace in one run of the tools are not known for a cold directory, and the time of the release build of each of the six targets is not known; the run that measures them is part of the acceptance of a topic that changes the cycle.
+The values come from the full check of `v0.1.9` on 32 cores (`run-all.sh`, 2026-12-09) and from one run of `measure_cycle.py` on the same host while another build used the shared directory. The compile and test times of the whole workspace in one run of the tools are not known for a cold directory, and the time of the release build of each of the six targets is not known; the run that measures them is part of the acceptance of a topic that changes the cycle.
 
 | Measurement | Value |
 |---|---|
@@ -245,7 +247,7 @@ The values come from the full check of `v0.1.9` on 32 cores (`full-check.sh`, 20
 
 ## Tests
 
-`python3 -I -m unittest discover -s packaging/tests -p 'test_release_scripts.py'` tests the parsing of the scenario results and the argument handling of the scripts. `python3 -I -m unittest discover -s packaging/tests -p 'test_setup_release.py'` tests the options `--no-setup`, `--no-windows` and `--codesign`, the check of the version of the wizard and the order of the steps of `build-release.sh`. `python3 -I -m unittest discover -s packaging/tests -p 'test_windows_resources.py'` finds every Windows resource template of the repository (`*.rc.in`, `*.rc` and any file with a `VERSIONINFO` statement, so a template that moves or is added is checked without a change of the test) and requires `FileDescription` and `ProductName` to be `Danaco Nurt` and `CompanyName` to be `Danaco Holding Group Sp. z o.o.`; the descriptions "Danaco Nurt setup" and "Danaco Nurt command shell" of the release 0.1.5 fail it. The release workflow (`packaging.yml`, job `unit`) and `tools/release/full-check.sh` run it together with the other packaging tests.
+`python3 -I -m unittest discover -s packaging/tests -p 'test_release_scripts.py'` tests the parsing of the scenario results and the argument handling of the scripts. `python3 -I -m unittest discover -s packaging/tests -p 'test_setup_release.py'` tests the options `--no-setup`, `--no-windows` and `--codesign`, the check of the version of the wizard and the order of the steps of `build-release.sh`. `python3 -I -m unittest discover -s packaging/tests -p 'test_windows_resources.py'` finds every Windows resource template of the repository (`*.rc.in`, `*.rc` and any file with a `VERSIONINFO` statement, so a template that moves or is added is checked without a change of the test) and requires `FileDescription` and `ProductName` to be `Danaco Nurt` and `CompanyName` to be `Danaco Holding Group Sp. z o.o.`; the descriptions "Danaco Nurt setup" and "Danaco Nurt command shell" of the release 0.1.5 fail it. The release workflow (`packaging.yml`, job `unit`) and `tests/run-all.sh` run it together with the other packaging tests.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

@@ -28,7 +28,7 @@ Usage:
   crates  print the names of the crates of the scope, one per line, or the
           single word "all" when the scope is the whole workspace, or nothing
           when no crate is touched
-  steps   print the names of the steps of tools/release/full-check.sh that the
+  steps   print the names of the steps of tests/run-all.sh that the
           change needs, one per line
   --libraries  print only the crates with a library target (the crates that
           have documentation tests)
@@ -55,7 +55,7 @@ WORKSPACE_FILES = (
 )
 
 # Steps that run on every change, whatever the files are.
-ALWAYS_STEPS = ("head", "commits")
+ALWAYS_STEPS = ("head",)
 
 # Rules that map a path prefix to the steps that the files below it need.
 # The rules are tried in order and all matching rules add their steps.

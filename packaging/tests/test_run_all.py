@@ -2,14 +2,14 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           packaging/tests/test_full_check.py
-# Responsibility:   Tests of tools/release/full-check.sh: the list of steps, the coverage of the workflows of the bindings, the arguments, the log files, the summary and the exit code.
+# Module:           packaging/tests/test_run_all.py
+# Responsibility:   Tests of tests/run-all.sh and tools/release/full-check.sh: the list of steps, the coverage of the workflows of the bindings, the arguments, the log files, the summary and the exit code.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-04
+# Version:          0.1.9, 2026-12-09
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-"""Tests of the full check of a release branch, tools/release/full-check.sh.
+"""Tests of the steps of the check of the repository, tests/run-all.sh, and of the full check, tools/release/full-check.sh.
 
 The tests run the script with a stand-in for cargo that records its arguments
 and fails on demand, so that the steps, the logs, the summary and the exit code
@@ -29,7 +29,8 @@ from pathlib import Path
 import packaging_support as support
 
 ROOT = support.PACKAGING.parent
-SCRIPT = ROOT / "tools" / "release" / "full-check.sh"
+SCRIPT = ROOT / "tests" / "run-all.sh"
+FULL_CHECK = ROOT / "tools" / "release" / "full-check.sh"
 WORKFLOWS = ROOT / ".github" / "workflows"
 
 REQUIRED_STEPS = (
@@ -47,7 +48,6 @@ REQUIRED_STEPS = (
     "hygiene-content",
     "hygiene-style",
     "hygiene-headers",
-    "commits",
     "shell-scripts",
     "actionlint",
     "release-tests",
@@ -103,7 +103,6 @@ class ScriptTextTest(unittest.TestCase):
             "run_hygiene content",
             "run_hygiene style",
             "run_hygiene headers",
-            'bash tools/ci/check-commits.sh "$base..HEAD"',
         ):
             with self.subTest(command=command):
                 self.assertIn(command, self.text)
@@ -179,6 +178,31 @@ class ScriptTextTest(unittest.TestCase):
         self.assertEqual(done.returncode, 2)
         for text in ("--out", "--base", "--only", "--skip", "--scope", "--allow-dirty", "--keep-logs", "--list"):
             self.assertIn(text, done.stderr)
+
+
+class FullCheckTest(unittest.TestCase):
+    """The full check is one call of danaco-git-test with the scope release."""
+
+    def test_the_script_is_valid_bash_and_executable(self):
+        done = subprocess.run(["bash", "-n", str(FULL_CHECK)], capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue(FULL_CHECK.stat().st_mode & stat.S_IXUSR)
+
+    def test_the_script_calls_the_program_with_the_scope_release(self):
+        text = FULL_CHECK.read_text(encoding="utf-8")
+        self.assertIn('tools/verify/verify.py" --scope release --mode block', text)
+
+    def test_the_scope_of_the_program_reaches_the_script_of_the_steps(self):
+        done = subprocess.run(
+            ["python3", "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import verify; print(verify.check_scope(sys.argv[2:]))", str(ROOT / "tools" / "verify"), "--level", "pre-push"],
+            capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(done.stdout.strip(), "changed")
+        done = subprocess.run(
+            ["python3", "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import verify; print(verify.check_scope(sys.argv[2:]))", str(ROOT / "tools" / "verify"), "--scope", "release"],
+            capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(done.stdout.strip(), "full")
 
 
 class GeneratedFilesTest(unittest.TestCase):
@@ -294,17 +318,6 @@ class RunTest(unittest.TestCase):
         done = self.run_script("--skip", ",".join(step for step in listed_steps() if step not in ("fmt", "doctest")))
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(sorted(self.summary()), ["doctest", "fmt"])
-
-    def test_a_missing_base_fails_the_step_commits(self):
-        done = subprocess.run(
-            ["bash", str(SCRIPT), "--only", "commits", "--base", "no-such-ref-for-the-test", "--out", str(self.out), "--keep-logs"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
-        self.assertEqual(self.summary()["commits"][0], "FAIL")
-        self.assertIn("does not exist", (self.out / "commits.log").read_text())
 
     def test_an_unknown_step_is_a_usage_error(self):
         done = self.run_script("--only", "no-such-step")

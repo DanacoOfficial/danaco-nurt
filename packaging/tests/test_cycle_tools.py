@@ -89,7 +89,7 @@ class ScopeTest(unittest.TestCase):
             self.assertIn(name, steps)
 
     def test_a_script_of_the_release_tools_needs_the_shell_check_and_the_release_tests(self):
-        steps = scope.needed_steps(["tools/release/full-check.sh"], set(), False)
+        steps = scope.needed_steps(["tools/release/build-release.sh"], set(), False)
         for name in ("shell-scripts", "release-tests", "generated-files"):
             self.assertIn(name, steps)
 

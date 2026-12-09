@@ -2,6 +2,7 @@
   "schema": "danaco.git-test/1",
   "mode": "block",
   "base": "origin/main",
+  "step_timeout": 1800,
   "areas": {
     "headers": {"comment_language": "en"}
   }

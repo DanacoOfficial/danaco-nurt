@@ -182,7 +182,7 @@ of an earlier one:
 | Commit | the static checks of the changed files, in at most 30 seconds (hook `pre-commit`) |
 | Push | gitleaks on the pushed commits and the refusal of a push to `main` (hook `pre-push`); no check of the code |
 | Pull request | the check of the head of the pull request, once; the agent does not wait for it |
-| Merge | the valid result of that check for the same tree of files: `full-check.sh` records a passed step under the hash of the git tree and does not run it again for the same content |
+| Merge | the valid result of that check for the same tree of files: `tests/run-all.sh` records a passed step under the hash of the git tree and does not run it again for the same content |
 | Release | the build from the same commit, without the tests again; only the run of the built programs |
 
 Work with the code. While the code changes, run only the incremental check of the
@@ -192,7 +192,7 @@ to a few minutes:
 ```sh
 cargo clippy -p <crate> --all-targets --locked -- -D warnings
 cargo nextest run -p <crate> --locked
-tools/release/full-check.sh --scope changed      # the same for every touched crate and its dependents
+tests/run-all.sh --scope changed      # the same for every touched crate and its dependents
 ```
 
 The full check (`tools/release/full-check.sh`) and the build of the release run once,
@@ -209,7 +209,7 @@ the head of the branch `release-X.Y.Z`
 (`gh workflow run <file> --ref release-X.Y.Z`); a pull request, a push, a merge
 group and a schedule do not start it. It runs in parallel with the release and
 does not hold it; a defect that its result shows is fixed by a new pull
-request. The local check `tools/release/full-check.sh` runs the same checks
+request. The local check `tools/release/full-check.sh` (the program `danaco-git-test` with the scope `release`) runs the same checks
 before that run.
 
 ```sh
