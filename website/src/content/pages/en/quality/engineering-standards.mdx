@@ -42,7 +42,7 @@ Commit messages follow Conventional Commits 1.0.0: `<type>(<scope>)[!]: <summary
 feat(trash): record the pre-image of truncated files
 ```
 
-Every commit carries the sign-off of the Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <range>` checks the subject and the trailer of each commit in a range and exits with 1 when any commit is invalid. The local verification of `danaco-project-verify` runs it on the commits of every pull request (hooks `pre-commit` and `pre-push` in `.githooks`), and the job of the same name in `ci.yml` runs it on `origin/main..HEAD` in the full run of a release. The script skips the commits listed in `tools/ci/commits-allow.txt`, which were published before the checks applied to them.
+Every commit carries the sign-off of the Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <range>` checks the subject and the trailer of each commit in a range and exits with 1 when any commit is invalid. The local verification of `danaco-git-test` runs it on the commits of every pull request (hooks `pre-commit` and `pre-push` in `.githooks`), and the job of the same name in `ci.yml` runs it on `origin/main..HEAD` in the full run of a release. The script skips the commits listed in `tools/ci/commits-allow.txt`, which were published before the checks applied to them.
 
 ## Licence headers
 
@@ -62,7 +62,7 @@ The checks `content`, `style` and `headers` of version 0.1.8 passed (6 December 
 
 ## Code review and continuous integration
 
-A pull request is merged only when these commands succeed. Two levels of checks apply: the local verification, which the Danaco program `danaco-project-verify` runs through the git hooks in `.githooks` and which the agent starts by hand with `danaco-project-verify --level pre-push` (configuration `.github/verify.json`, mode `report`, exceptions in `.github/verify-exceptions.tsv`; after the level `full` or `release` it posts the commit status `danaco/verification` with `--post-status`), and the full run of a release on GitHub Actions, started manually once and running in parallel with the release, which runs the formatting, lint and test commands on Linux, macOS and Windows:
+A pull request is merged only when these commands succeed. Two levels of checks apply: the local verification, which the Danaco program `danaco-git-test` runs through the git hooks in `.githooks` and which the agent starts by hand with `danaco-git-test --level pre-push` (configuration `.github/verify.json`, mode `report`, exceptions in `.github/verify-exceptions.tsv`; after the level `full` or `release` it posts the commit status `danaco/verification` with `--post-status`), and the full run of a release on GitHub Actions, started manually once and running in parallel with the release, which runs the formatting, lint and test commands on Linux, macOS and Windows:
 
 ```sh
 cargo fmt --all --check

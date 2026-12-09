@@ -4,15 +4,15 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           tools/verify/verify.py
-# Responsibility:   Entry point of the project verification in a repository: passes the call to the danaco_verify package (command danaco-project-verify).
-# Dependencies:     python3 (standard library), danaco_verify package (this repository or the command danaco-project-verify on PATH)
+# Responsibility:   Entry point of the project verification in a repository: passes the call to the danaco_git_test package (command danaco-git-test).
+# Dependencies:     python3 (standard library), danaco_git_test package (this repository or the command danaco-git-test on PATH)
 # Author:           Danaco Official
 # Version:          0.1.9, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Weryfikacja projektu Danaco w repozytorium: skrypt przekazuje wywołanie pakietowi danaco_verify (polecenie danaco-project-verify) i nie zawiera własnych kontroli.
+"""Weryfikacja projektu Danaco w repozytorium: skrypt przekazuje wywołanie pakietowi danaco_git_test (polecenie danaco-git-test) i nie zawiera własnych kontroli.
 
-Pakiet jest szukany w kolejności: katalog `services/verify/src` tego repozytorium (repozytorium, które rozwija pakiet), potem polecenie
-`danaco-project-verify` na PATH (na serwerze Danaco wskazuje wydanie produkcyjne serwera MCP). Bez pakietu skrypt kończy się kodem 2 z instrukcją.
+Pakiet jest szukany w kolejności: katalog `services/git-test/src` tego repozytorium (repozytorium, które rozwija pakiet), potem polecenie
+`danaco-git-test` na PATH (na serwerze Danaco wskazuje wydanie produkcyjne serwera MCP). Bez pakietu skrypt kończy się kodem 2 z instrukcją.
 Bez opcji `--root` i `--path` korzeniem jest repozytorium, w którym leży skrypt. Opcje i kody wyjścia: `python3 -I tools/verify/verify.py --help`."""
 from __future__ import annotations
 
@@ -24,14 +24,14 @@ import sys
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPOSITORY = os.path.dirname(os.path.dirname(HERE))
-PACKAGE = "danaco_verify"
-COMMAND = "danaco-project-verify"
-REPOSITORY_PACKAGE = os.path.join(REPOSITORY, "services", "verify", "src")
+PACKAGE = "danaco_git_test"
+COMMAND = "danaco-git-test"
+REPOSITORY_PACKAGE = os.path.join(REPOSITORY, "services", "git-test", "src")
 ROOT_OPTIONS = ("--root", "--path")
 
 
 def holds_package(directory: str) -> bool:
-    """Zwraca prawdę, gdy katalog zawiera pakiet danaco_verify z poleceniem."""
+    """Zwraca prawdę, gdy katalog zawiera pakiet danaco_git_test z poleceniem."""
     return os.path.isfile(os.path.join(directory, PACKAGE, "cli.py"))
 
 
@@ -45,7 +45,7 @@ def with_root(argv: list[str]) -> list[str]:
 def run_package(directory: str, argv: list[str]) -> int:
     """Uruchamia polecenie pakietu z katalogu `directory` w tym procesie i zwraca jego kod wyjścia."""
     sys.path.insert(0, directory)
-    from danaco_verify.cli import main as verify
+    from danaco_git_test.cli import main as verify
 
     return verify(argv)
 
@@ -59,7 +59,7 @@ def main(argv: list[str] | None = None) -> int:
     if command is not None:
         return subprocess.run([command, *arguments], check=False).returncode
     print(f"verify: brak pakietu {PACKAGE}: nie ma go w {REPOSITORY_PACKAGE} ani polecenia {COMMAND} na PATH; "
-          f"dodaj do PATH uruchamiacz services/verify/bin/{COMMAND} z wydania serwera danaco-code-mcp", file=sys.stderr)
+          f"dodaj do PATH katalog /danaco-nexus/danaco-programs/bin z poleceniem {COMMAND}", file=sys.stderr)
     return 2
 
 

@@ -42,7 +42,7 @@ Komunikaty commitów stosują Conventional Commits 1.0.0: `<typ>(<zakres>)[!]: <
 feat(journal): record the pre-image of truncated files
 ```
 
-Każdy commit niesie podpis Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <zakres>` sprawdza temat i stopkę każdego commitu w zakresie i kończy się kodem 1, gdy jakikolwiek commit jest nieprawidłowy. Lokalna weryfikacja `danaco-project-verify` uruchamia go dla commitów każdego pull requestu (hooki `pre-commit` i `pre-push` w `.githooks`), a zadanie o tej samej nazwie w `ci.yml` uruchamia go dla `origin/main..HEAD` w pełnym przebiegu wydania. Skrypt pomija commity wymienione w `tools/ci/commits-allow.txt`, opublikowane, zanim objęły je kontrole.
+Każdy commit niesie podpis Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <zakres>` sprawdza temat i stopkę każdego commitu w zakresie i kończy się kodem 1, gdy jakikolwiek commit jest nieprawidłowy. Lokalna weryfikacja `danaco-git-test` uruchamia go dla commitów każdego pull requestu (hooki `pre-commit` i `pre-push` w `.githooks`), a zadanie o tej samej nazwie w `ci.yml` uruchamia go dla `origin/main..HEAD` w pełnym przebiegu wydania. Skrypt pomija commity wymienione w `tools/ci/commits-allow.txt`, opublikowane, zanim objęły je kontrole.
 
 ## Nagłówki licencyjne
 
@@ -62,7 +62,7 @@ Kontrole `content`, `style` i `headers` wersji 0.1.8 zakończyły się powodzeni
 
 ## Przegląd kodu i ciągła integracja
 
-Pull request jest scalany tylko wtedy, gdy te polecenia kończą się powodzeniem. Sprawdzają je dwa poziomy kontroli: weryfikacja lokalna, którą program Danaco `danaco-project-verify` wykonuje przez hooki git w `.githooks` i którą agent uruchamia ręcznie poleceniem `danaco-project-verify --level pre-push` (konfiguracja `.github/verify.json`, tryb `report`, wyjątki w `.github/verify-exceptions.tsv`; po poziomie `full` albo `release` wysyła status commita `danaco/verification` z opcją `--post-status`), oraz pełny przebieg wydania w GitHub Actions, uruchamiany ręcznie raz i działający równolegle z wydaniem, który uruchamia polecenia formatowania, lintu i testów na Linuksie, macOS i Windows:
+Pull request jest scalany tylko wtedy, gdy te polecenia kończą się powodzeniem. Sprawdzają je dwa poziomy kontroli: weryfikacja lokalna, którą program Danaco `danaco-git-test` wykonuje przez hooki git w `.githooks` i którą agent uruchamia ręcznie poleceniem `danaco-git-test --level pre-push` (konfiguracja `.github/verify.json`, tryb `report`, wyjątki w `.github/verify-exceptions.tsv`; po poziomie `full` albo `release` wysyła status commita `danaco/verification` z opcją `--post-status`), oraz pełny przebieg wydania w GitHub Actions, uruchamiany ręcznie raz i działający równolegle z wydaniem, który uruchamia polecenia formatowania, lintu i testów na Linuksie, macOS i Windows:
 
 ```sh
 cargo fmt --all --check
