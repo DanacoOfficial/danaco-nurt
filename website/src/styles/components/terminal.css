@@ -33,7 +33,16 @@
 
 .terminal__dots {
   display: inline-flex;
+  flex: none;
   gap: 0.35rem;
+}
+
+/* The title keeps the bar one line high; a longer title ends with an ellipsis and stays whole in the tooltip and for assistive technology. */
+.terminal__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .terminal__dots i {
