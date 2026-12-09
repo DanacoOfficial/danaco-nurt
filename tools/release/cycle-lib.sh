@@ -18,7 +18,7 @@
 #
 
 # The functions are called by the scripts that source this file, which also set root.
-# shellcheck disable=SC2154,SC2329
+# shellcheck disable=SC2034,SC2154,SC2329
 set -euo pipefail
 
 # Runs a tool of tools/release with the Python interpreter in isolated mode.
@@ -94,6 +94,27 @@ cycle_prune_target() {
   printf '%s: %s\n' "${cycle_name:-cycle}" "$text" >&2
 }
 
+# Time budgets in seconds of the levels of the development cycle: the hook of a
+# commit, the check of a change, the full check, the build of the release and the
+# whole release. The budget of the hook is kept by danaco-git-test (level
+# pre-commit, 30 s); the other budgets are checked by the scripts at their end.
+cycle_budget_hook_commit=30
+cycle_budget_changed_check=300
+cycle_budget_full_check=900
+cycle_budget_release_build=1200
+cycle_budget_release=1800
+
+# Prints the line of a budget: the duration, the budget and whether the budget is
+# kept. Arguments: seconds, budget in seconds, name of the level.
+cycle_budget_text() {
+  local seconds="$1" budget="$2" level="$3"
+  if [ "$seconds" -le "$budget" ]; then
+    printf 'budget %s: %ss of %ss, within the budget' "$level" "$seconds" "$budget"
+  else
+    printf 'budget %s: %ss of %ss, OVER THE BUDGET by %ss' "$level" "$seconds" "$budget" "$((seconds - budget))"
+  fi
+}
+
 # Paths that the script removes when it ends, the functions that print its summary
 # before that and the functions that it calls after that.
 cycle_cleanup_paths=()
@@ -101,7 +122,6 @@ cycle_summary_functions=()
 cycle_cleanup_functions=()
 
 # The exit code of the script, set when it ends; a summary function reads it.
-# shellcheck disable=SC2034
 cycle_exit_code=0
 
 # Removes files and directories permanently. The program rm of the server of the

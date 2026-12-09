@@ -75,6 +75,18 @@ Limit of the build directory. `NURT_TARGET_LIMIT_GIB` (default 150) is the size 
 
 Temporary files. The scripts remove what they create when they end: `full-check.sh` removes the build outputs that the steps of the bindings leave in `bindings/` and that git ignores (`git clean -fdX bindings`), and `build-release.sh` removes its work directory `<output>/.work`. The removal runs after a success, after an error, after an interrupt (`INT`) and after a termination (`TERM`) and is permanent, not to the trash (`cycle_remove_at_exit`, `cycle_call_at_exit` and `cycle_make_temp_dir` of `cycle-lib.sh`).
 
+Time budgets. The development cycle has budgets, and a run that exceeds one says so in its output (`budget <level>: <seconds>s of <budget>s, within the budget` or `OVER THE BUDGET by <seconds>s`):
+
+| Level | Budget | Kept by |
+|---|---|---|
+| Hook of a commit | 30 s | `danaco-git-test`, level `pre-commit` |
+| Check of a change (`full-check.sh --scope changed`) | 300 s | `full-check.sh` |
+| Full check (`full-check.sh`) | 900 s | `full-check.sh` |
+| Build of the release (`build-release.sh`) | 1200 s | `build-release.sh` |
+| Whole release | 1800 s | the release command |
+
+The seconds of every step are in the summary of each script, so a step that takes the budget can be seen and cut. `measure_cycle.py` measures the compile, test and build steps with the disk use.
+
 ## scenarios.sh
 
 ```sh

@@ -227,6 +227,26 @@ class CleanupTest(unittest.TestCase):
         self.assertFalse(created.exists())
 
 
+@unittest.skipIf(shutil.which("bash") is None, "bash is not installed")
+class BudgetTest(unittest.TestCase):
+    """The budget line of cycle-lib.sh."""
+
+    def text(self, seconds, budget):
+        script = f'. "{LIBRARY}"; cycle_budget_text {seconds} {budget} "full check"'
+        return subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True).stdout
+
+    def test_a_run_within_the_budget_says_so(self):
+        self.assertEqual(self.text(100, 900), "budget full check: 100s of 900s, within the budget")
+
+    def test_a_run_over_the_budget_names_the_excess(self):
+        self.assertEqual(self.text(1000, 900), "budget full check: 1000s of 900s, OVER THE BUDGET by 100s")
+
+    def test_the_budgets_are_those_of_the_cycle(self):
+        script = f'. "{LIBRARY}"; echo $cycle_budget_hook_commit $cycle_budget_changed_check $cycle_budget_full_check $cycle_budget_release_build $cycle_budget_release'
+        done = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True)
+        self.assertEqual(done.stdout.split(), ["30", "300", "900", "1200", "1800"])
+
+
 if __name__ == "__main__":
     unittest.main()
 

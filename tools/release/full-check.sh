@@ -103,7 +103,9 @@ set -euo pipefail
 # the build directory: at the end the script removes artifacts inside it, oldest
 # first, until it is within the limit (tools/release/cycle_disk.py prune).
 # NURT_MIN_FREE_GIB (default 150) is the least free space of the disk before the
-# first step; the output shows the disk use before and after the run.
+# first step; the output shows the disk use before and after the run and the time
+# of the run against its budget (300 s for the scope changed, 900 s for the full
+# check); a run over the budget says so.
 #
 # Exit code: 0 no step failed, 1 at least one step failed, 2 usage error.
 
@@ -122,6 +124,7 @@ KNOWN_CHECK_SCRIPTS=" gen_types.py full-check.sh work_status.py "
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cycle_name=full-check
+started_at="$(date +%s)"
 # shellcheck source=tools/release/cycle-lib.sh
 . "$root/tools/release/cycle-lib.sh"
 
@@ -618,6 +621,14 @@ done <"$summary"
 if [ "$failed" -eq 0 ]; then result=0; else result=1; fi
 printf '%s\n' "$result" >"$out/exit-code.txt"
 cycle_prune_target
+elapsed=$(($(date +%s) - started_at))
+printf '\n[full-check] '
+if [ "$scope" = changed ]; then
+  cycle_budget_text "$elapsed" "$cycle_budget_changed_check" "check of the change"
+else
+  cycle_budget_text "$elapsed" "$cycle_budget_full_check" "full check"
+fi
+printf '\n'
 disk_after="$(cycle_disk_line "$target_dir")"
 printf '\n[full-check] before: %s\n[full-check] after:  %s\n' "$disk_before" "$disk_after"
 printf '[full-check] %s step(s) failed; exit code %s\n' "$failed" "$result"

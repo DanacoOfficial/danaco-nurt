@@ -437,6 +437,8 @@ fi
     sed 's/^/[build-release]   /' "$output/checksums.txt" >&2
   fi
   printf '[build-release] ' >&2
+  cycle_budget_text "$SECONDS" "$cycle_budget_release_build" "release build" >&2
+  printf '\n[build-release] ' >&2
   cycle_disk_line "$target_dir" >&2
   printf '\n' >&2
 }
