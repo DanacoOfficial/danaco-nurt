@@ -960,6 +960,7 @@ fn select_redo(
 ) -> Result<(Plan, OpId)> {
     let entry = match undo_entry {
         Some(op) => {
+            let op = undo_that_undid(view, op).unwrap_or(op);
             let entry = entry_gate(view, op)?;
             if !entry.is_undo() {
                 return Err(conflict::nothing_error(&format!(
@@ -983,6 +984,19 @@ fn select_redo(
     let mut plan = Plan::new(UndoScope::Op);
     plan.add_entry(entry, |_| true);
     Ok((plan, entry.op))
+}
+
+/// The newest available undo entry that undid `op`, when `op` is an undone
+/// operation and not an undo itself, so that `redo` accepts the number of
+/// the original operation as well as the number of its undo.
+fn undo_that_undid(view: &View, op: OpId) -> Option<OpId> {
+    let original = view.get(op)?;
+    if original.is_undo() || original.state != EntryState::Undone {
+        return None;
+    }
+    view.newest_first()
+        .find(|entry| entry.is_available() && entry.is_undo() && entry.undo_of.contains(&op))
+        .map(|entry| entry.op)
 }
 
 /// Applies the conflict policy; returns the conflicts overridden by `force`.

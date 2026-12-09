@@ -661,8 +661,23 @@ impl EffectStage for PackageChange {
                 ),
             );
         }
-        exec::check_privilege(manager, (self.env.is_root)(), host.os() != Os::Windows)?;
+        // The superuser is checked in `apply`: a preview reads the databases
+        // and starts no program, so it needs no elevated rights.
         self.check_locks(&host, manager, ctx)?;
+        let read = read_installed(&self.env, &host, manager, ctx);
+        let names = match (&read, self.action) {
+            // Removing a package that is not installed changes nothing, so
+            // such a name is not a target and the plan may match nothing.
+            (Ok(installed), Action::Remove) => names
+                .into_iter()
+                .filter(|name| installed.iter().any(|item| &item.name == name))
+                .collect(),
+            _ => names,
+        };
+        let installed = read.unwrap_or_default();
+        if names.is_empty() && matches!(self.action, Action::Remove) {
+            return Ok(empty_plan(manager));
+        }
         let change = exec::build(manager, self.action, &names, version)?;
         if let (Some(process), Some(first)) = (ctx.process(), change.invocations.first()) {
             process
@@ -678,7 +693,6 @@ impl EffectStage for PackageChange {
         for remark in &change.warnings {
             warn(ctx, remark.clone());
         }
-        let installed = read_installed(&self.env, &host, manager, ctx).unwrap_or_default();
         let targets = self.targets(&host, manager, names, &installed);
         let before: BTreeMap<String, Option<String>> = targets
             .iter()
@@ -720,10 +734,20 @@ impl EffectStage for PackageChange {
         let state = plan
             .take_state::<ChangeState>()
             .ok_or_else(|| Error::new(ErrorCode::StageFailed, "the package change has no plan"))?;
+        if state.targets.is_empty() {
+            return Ok(EffectOutcome::new(StageOutput::records(
+                RecordStream::from_records(Vec::new()),
+            )));
+        }
+        let host = host_env(&self.env, ctx);
+        exec::check_privilege(
+            state.manager,
+            (self.env.is_root)(),
+            host.os() != Os::Windows,
+        )?;
         let marker = change_marker(state.manager, state.targets.len());
         tx.mark_irreversible(marker.clone());
         let failure = run_calls(&state, ctx)?;
-        let host = host_env(&self.env, ctx);
         let after = read_installed(&self.env, &host, state.manager, ctx).unwrap_or_default();
         let mut outcome = EffectOutcome::new(StageOutput::none());
         let mut records = Vec::new();
@@ -757,6 +781,18 @@ impl EffectStage for PackageChange {
         outcome.output = StageOutput::records(RecordStream::from_records(records));
         Ok(outcome)
     }
+}
+
+/// Plan of a change whose requested packages all leave the system as it is
+/// (`package.remove` of packages that are not installed): no target, no
+/// program run, so the report says that nothing matched.
+fn empty_plan(manager: PackageManager) -> EffectPlan {
+    EffectPlan::new().with_state(ChangeState {
+        manager,
+        calls: Vec::new(),
+        targets: Vec::new(),
+        before: BTreeMap::new(),
+    })
 }
 
 /// Runs the invocations of a change in order and stops at the first one

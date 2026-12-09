@@ -327,6 +327,32 @@ fn type_target(scalar: ScalarType) -> Option<TypeTarget> {
     })
 }
 
+/// Whether a written value may be a value of the type, judged by its literal
+/// form alone. Only a number written for a place that takes no number (an
+/// enumeration, a truth value, a path, a regular expression) is ruled out;
+/// any other value is left to the binder and its corrections.
+fn value_may_fit(value: &Expr, ty: &ParamType) -> bool {
+    let is_number = matches!(
+        value,
+        Expr::Int { .. } | Expr::Num { .. } | Expr::Size { .. } | Expr::Dur { .. }
+    );
+    !is_number || takes_number(ty)
+}
+
+/// Whether some alternative of the type takes a number.
+fn takes_number(ty: &ParamType) -> bool {
+    match ty {
+        ParamType::Enum(_) => false,
+        ParamType::Scalar(scalar) => !matches!(
+            scalar,
+            ScalarType::Bool | ScalarType::Path | ScalarType::Regex | ScalarType::Glob
+        ),
+        ParamType::List(inner) => takes_number(inner),
+        ParamType::Union(alternatives) => alternatives.iter().any(takes_number),
+        _ => true,
+    }
+}
+
 /// Whether the parameter selects the mode of an effect; its value is never
 /// completed from a prefix.
 fn is_mode(place: Place<'_>) -> bool {
@@ -558,6 +584,16 @@ impl<'a> Binder<'a> {
                 continue;
             };
             if !accepted.contains(&found.to.as_str()) {
+                continue;
+            }
+            // A name is not corrected to a parameter that cannot take the
+            // value written for it (`cell: 3` is not `cell_type: 3`): the
+            // binder then reports the unknown name, not a type error of a
+            // parameter that was never written.
+            if spec
+                .param(&found.to)
+                .is_some_and(|param| !value_may_fit(&arg.value, &param.ty))
+            {
                 continue;
             }
             let applied = Applied::new(

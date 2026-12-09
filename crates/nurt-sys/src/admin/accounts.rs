@@ -510,7 +510,11 @@ pub(crate) fn parse_passwd(line: &str) -> Option<AccountState> {
     };
     Some(AccountState {
         uid: uid.parse().ok(),
-        comment: comment.split(',').next().unwrap_or_default().to_owned(),
+        // The whole comment field, commas included: `usermod -c` replaces the
+        // whole field, so the recorded value must be the whole field for the
+        // preview to show it and for `undo` to restore it. Only the empty
+        // trailing parts that `adduser` writes (`Ann,,,`) are left out.
+        comment: comment.trim_end_matches(',').to_owned(),
         home: Some((*home).to_owned()),
         shell: Some(shell.to_owned()),
         groups: Vec::new(),
