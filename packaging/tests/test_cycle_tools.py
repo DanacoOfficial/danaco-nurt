@@ -3,16 +3,19 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           packaging/tests/test_cycle_tools.py
-# Responsibility:   Tests of the tools of the development cycle: the scope of a change.
+# Responsibility:   Tests of the tools of the development cycle: the scope of a change and the build directory.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          0.1.9, 2026-12-09
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-"""Tests of tools/release/cycle_scope.py."""
+"""Tests of tools/release/cycle_scope.py and cycle_disk.py."""
 
 import importlib.util
+import os
+import tempfile
 import unittest
+from pathlib import Path
 from pathlib import Path
 
 import packaging_support as support
@@ -28,6 +31,7 @@ def load(name):
 
 
 scope = load("cycle_scope")
+disk = load("cycle_disk")
 
 
 class ScopeTest(unittest.TestCase):
@@ -81,6 +85,35 @@ class ScopeTest(unittest.TestCase):
         steps = scope.needed_steps(["tools/release/full-check.sh"], set(), False)
         for name in ("shell-scripts", "release-tests", "generated-files"):
             self.assertIn(name, steps)
+
+
+class DiskTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+
+    def test_the_configuration_of_the_project_names_the_build_directory(self):
+        root = Path(self.temp.name) / "repository" / "checkout"
+        (root).mkdir(parents=True)
+        (root.parent / ".cargo").mkdir()
+        (root.parent / ".cargo" / "config.toml").write_text('[build]\ntarget-dir = "/shared/build"\n', encoding="utf-8")
+        self.assertEqual(disk.configured_target_directory(root), Path("/shared/build"))
+        (root / ".cargo").mkdir()
+        (root / ".cargo" / "config.toml").write_text('[build]\ntarget-dir = "own"\n', encoding="utf-8")
+        self.assertEqual(disk.configured_target_directory(root), root.resolve() / "own")
+
+    def test_a_variable_with_another_directory_is_a_problem(self):
+        root = Path(self.temp.name) / "checkout"
+        (root / ".cargo").mkdir(parents=True)
+        (root / ".cargo" / "config.toml").write_text('[build]\ntarget-dir = "/shared/build"\n', encoding="utf-8")
+        saved = {name: os.environ.pop(name, None) for name in ("CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR")}
+        self.addCleanup(lambda: [os.environ.__setitem__(name, value) for name, value in saved.items() if value is not None])
+        self.assertEqual(disk.environment_problem(root), "")
+        os.environ["CARGO_TARGET_DIR"] = "/shared/build"
+        self.assertEqual(disk.environment_problem(root), "")
+        os.environ["CARGO_TARGET_DIR"] = "/elsewhere"
+        self.assertIn("CARGO_TARGET_DIR=/elsewhere", disk.environment_problem(root))
+        del os.environ["CARGO_TARGET_DIR"]
 
 
 if __name__ == "__main__":

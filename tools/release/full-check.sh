@@ -91,9 +91,12 @@ set -euo pipefail
 #   --allow-dirty  do not fail the step head on a working tree with changes
 #   --list         print the names of the steps and exit
 #
-# Environment (all optional): CARGO_TARGET_DIR, RUSTUP_HOME and RUSTUP_TOOLCHAIN
-# as for cargo; NURT_HYGIENE_PATTERNS for the patterns that the hygiene check
-# keeps outside the repository.
+# Environment (all optional): RUSTUP_HOME and RUSTUP_TOOLCHAIN as for cargo;
+# NURT_HYGIENE_PATTERNS for the patterns that the hygiene check keeps outside the
+# repository. CARGO_TARGET_DIR must not name another directory than the build
+# directory of the project configuration (.cargo/config.toml): the variable has
+# precedence over the configuration, and the script stops instead of building in
+# a directory of its own.
 #
 # Exit code: 0 no step failed, 1 at least one step failed, 2 usage error.
 
@@ -111,6 +114,9 @@ STEPS=(
 KNOWN_CHECK_SCRIPTS=" gen_types.py full-check.sh "
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cycle_name=full-check
+# shellcheck source=tools/release/cycle-lib.sh
+. "$root/tools/release/cycle-lib.sh"
 
 usage() {
   sed -n '/^# Usage:/,/^# Environment/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//' >&2
@@ -183,8 +189,10 @@ fi
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 
-target_dir="${CARGO_TARGET_DIR:-$root/target}"
-export CARGO_TARGET_DIR="$target_dir"
+# The build directory is the one of the project configuration, shared by every
+# checkout; a variable that names another one stops the script.
+cycle_require_shared_target
+target_dir="$(cycle_target_dir)"
 skip_file=""
 
 # The scope of the run: the crate arguments of cargo, the key of the scope and the

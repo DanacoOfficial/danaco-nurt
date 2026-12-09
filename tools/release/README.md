@@ -65,7 +65,9 @@ The steps run in this order and all of them run even when one fails, so that one
 
 Each step writes `<step>.log` to the output directory (default `$TMPDIR/nurt-full-check-<commit>-<time>`; it must be absent or empty). `summary.txt` has one line per step with a tab between the fields: `PASS`, `FAIL` or `SKIP`, the step, the seconds and the reason (for `FAIL` the exit code and the log, for `SKIP` the missing tool). `exit-code.txt` holds the exit code of the script: 0 when no step failed, 1 when at least one did, and 2 for a usage error.
 
-A step is skipped only when a tool that it needs is not installed (`cargo-deny`, `shellcheck`, `actionlint`, `mypy`, `ruff`, `node`, `go`, `dotnet`, `java`, `mvn`). The skip names the tool. A skipped step has not passed: install the tool and run the step again (`--only <step>`), or accept the skip when the merge is approved. The environment of cargo (`CARGO_TARGET_DIR`, `RUSTUP_HOME`, `RUSTUP_TOOLCHAIN`) is taken from the caller.
+A step is skipped only when a tool that it needs is not installed (`cargo-deny`, `shellcheck`, `actionlint`, `mypy`, `ruff`, `node`, `go`, `dotnet`, `java`, `mvn`). The skip names the tool. A skipped step has not passed: install the tool and run the step again (`--only <step>`), or accept the skip when the merge is approved. `RUSTUP_HOME` and `RUSTUP_TOOLCHAIN` are taken from the caller.
+
+Build directory. `full-check.sh` builds in the directory that the cargo configuration names (`build.target-dir` of the closest `.cargo/config.toml` from the repository upwards; on the server of the project one directory for every checkout and worktree) and does not set `CARGO_TARGET_DIR`. A variable `CARGO_TARGET_DIR` or `CARGO_BUILD_TARGET_DIR` that names another directory stops the script with exit code 1, because the variable has precedence over the configuration and each checkout would build the dependencies again in a directory of its own. `tools/release/cycle_disk.py configured` prints the directory and `check-environment` runs the comparison; `tools/release/cycle-lib.sh` holds the shell functions that the scripts share.
 
 ## scenarios.sh
 
