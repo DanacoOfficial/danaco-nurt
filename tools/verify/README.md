@@ -86,7 +86,7 @@ poziomu; `--scope` bez poziomu uruchamia wszystkie obszary zakresu.
 | `rules-duplicates`, `rules-directories`, `rules-graph`, `rules-documentation` | full, release | powielony kod, układ katalogów, graf importów z cyklami, aktualność dokumentacji | brak |
 | `static-deep` | staged, full, release | typy ścisłe i wzorce błędów | ruff, mypy, tsc, oxlint, go, staticcheck, cargo, squawk, sqlfluff |
 | `tests` | full, release | niezaliczone testy z miejscem błędu w kodzie | pytest, vitest, go, cargo |
-| `race` | full, release | wyścigi danych Go | go |
+| `race` | full, release | wyścigi danych Go oraz ThreadSanitizer i Miri dla Rust; `tools/verify/verify.py` wyłącza ThreadSanitizer i Miri poza zakresem `release` (zmienne `DANACO_CODE_MCP_GIT_TEST_AREA_RACE_THREAD_SANITIZER` i `..._MIRI`), chyba że wywołanie wskazuje obszar `race` albo zmienne ustawił wywołujący | go, cargo, rustc |
 | `hollow` | staged, full, release | testy bez asercji, z tautologią, z samą migawką | brak |
 | `mutation` | full, release | przeżyłe mutanty (zakres `full`: pliki zmienione względem bazy; `release` i `--mutation-scope all`: całe repozytorium) | mutmut, go-mutesting, cargo-mutants, vitest |
 | `migrations` | full, release | migracje PostgreSQL w obie strony na tymczasowym klastrze | initdb, pg_ctl, psql |
