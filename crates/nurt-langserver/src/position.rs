@@ -52,6 +52,7 @@ impl Encoding {
         }
     }
 
+    /// Returns the width of the character in the unit.
     fn width(self, character: char) -> u32 {
         match self {
             Self::Utf16 => count(character.len_utf16()),
@@ -68,6 +69,7 @@ impl Encoding {
     }
 }
 
+/// Converts the count to `u32`, saturating at the maximum.
 fn count(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }
@@ -212,12 +214,14 @@ mod tests {
         }
     }
 
+    /// Returns the offsets of the character boundaries of the text.
     fn boundaries(text: &str) -> Vec<usize> {
         (0..=text.len())
             .filter(|&offset| text.is_char_boundary(offset))
             .collect()
     }
 
+    /// Returns the strategy that generates texts with line breaks and wide characters.
     fn text_strategy() -> impl Strategy<Value = String> {
         let line_breaks_and_wide_characters = proptest::sample::select(vec![
             'a',
@@ -233,6 +237,7 @@ mod tests {
             .prop_map(|characters| characters.into_iter().collect())
     }
 
+    /// Covers the case: negotiates utf32 only when offered.
     #[test]
     fn negotiates_utf32_only_when_offered() {
         assert_eq!(Encoding::negotiate(None), Encoding::Utf16);
@@ -245,6 +250,7 @@ mod tests {
         assert_eq!(Encoding::Utf32.kind(), PositionEncodingKind::UTF32);
     }
 
+    /// Covers the case: counts surrogate pairs in utf16 only.
     #[test]
     fn counts_surrogate_pairs_in_utf16_only() {
         let text = "a\u{1f600}b";
@@ -265,6 +271,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: treats carriage return before line feed as line break.
     #[test]
     fn treats_carriage_return_before_line_feed_as_line_break() {
         let text = "ab\r\ncd";
@@ -277,6 +284,7 @@ mod tests {
         assert_eq!(lines.column_offset(2, 2), 5);
     }
 
+    /// Covers the case: clamps positions outside the text.
     #[test]
     fn clamps_positions_outside_the_text() {
         let lines = Lines::new("ab\ncd");
@@ -287,6 +295,7 @@ mod tests {
         assert_eq!(lines.position(99, Encoding::Utf32), Position::new(1, 2));
     }
 
+    /// Covers the case: converts byte ranges to protocol ranges.
     #[test]
     fn converts_byte_ranges_to_protocol_ranges() {
         let lines = Lines::new("x \"\u{e9}\"\ny");
@@ -295,6 +304,7 @@ mod tests {
     }
 
     proptest! {
+        /// Covers the case: protocol positions round trip.
         #[test]
         fn protocol_positions_round_trip(text in text_strategy()) {
             let lines = Lines::new(&text);
@@ -307,6 +317,7 @@ mod tests {
             }
         }
 
+        /// Covers the case: syntax tree columns round trip.
         #[test]
         fn syntax_tree_columns_round_trip(text in text_strategy()) {
             let lines = Lines::new(&text);
@@ -316,6 +327,7 @@ mod tests {
             }
         }
 
+        /// Covers the case: utf32 characters equal columns outside line breaks.
         #[test]
         fn utf32_characters_equal_columns_outside_line_breaks(text in text_strategy()) {
             let lines = Lines::new(&text);
