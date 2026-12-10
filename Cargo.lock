@@ -5624,6 +5624,7 @@ dependencies = [
  "num-traits",
  "nurt-contracts",
  "nurt-testkit",
+ "nurt-text",
  "plist",
  "proptest",
  "quick-xml",

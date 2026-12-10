@@ -178,6 +178,10 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `set` and `remove` of a key give the difference of the document like `edit`
+  (`diff`, `added`, `removed`) and the hash of the file after the change, so
+  the text of the report shows the hash as `before → after` and the lines that
+  changed.
 - `undo` with `on_conflict: partial` that finds items differing from the log
   fails with `E_LOG_CONFLICT` as before, but the message and the `warnings` of
   the preview now say that `partial` applies only to items released for space
