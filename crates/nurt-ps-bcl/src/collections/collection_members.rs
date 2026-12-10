@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-ps-bcl::collections::part_two
-// Responsibility:   Second part of collections: the items that follow the first part
+// Module:           nurt-ps-bcl::collections::collection_members
+// Responsibility:   Member calls of the list, queue, linked list, set and map types, and the Hashtable and Delegate modules.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10
