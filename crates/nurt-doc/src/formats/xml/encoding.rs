@@ -108,10 +108,12 @@ pub enum XmlContext {
 }
 
 impl XmlContext {
+    /// Reports whether the context accepts character references.
     fn accepts_references(self) -> bool {
         matches!(self, Self::Text | Self::Attribute)
     }
 
+    /// Returns the name of the context.
     fn describe(self) -> &'static str {
         match self {
             Self::Text => "text",
@@ -155,6 +157,7 @@ const OPENERS: [(&str, Markup); 5] = [
 ];
 
 impl Markup {
+    /// Returns the public context of the kind.
     fn context(self) -> XmlContext {
         match self {
             Self::Text => XmlContext::Text,
@@ -319,6 +322,7 @@ pub struct XmlEncoding {
 /// assert_eq!(tree.chunk_value(text)?.as_deref(), Some("caf\u{E9}"));
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `parse_document`.
 pub fn parse_document(
     bytes: &[u8],
     codec: Option<&dyn TextCodecService>,
@@ -520,6 +524,7 @@ impl XmlEncoding {
     /// assert!(written.ends_with(b"<a>\xE9&#x20AC;</a>"));
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `encode_change`.
     pub fn encode_change(
         &self,
         tree: &XmlTree,
@@ -551,6 +556,7 @@ impl XmlEncoding {
         self.encode(&escaped.apply(text)?, codec)
     }
 
+    /// Reports whether the encoding represents the character.
     fn represents(&self, c: char, codec: Option<&dyn TextCodecService>) -> Result<bool> {
         Ok(match &self.charset {
             Charset::Utf8 | Charset::Utf16Le | Charset::Utf16Be => true,
@@ -566,6 +572,7 @@ impl XmlEncoding {
         })
     }
 
+    /// Returns the bytes of the byte order mark.
     fn bom_bytes(&self) -> &'static [u8] {
         match (self.bom, &self.charset) {
             (false, _) => &[],
@@ -575,6 +582,7 @@ impl XmlEncoding {
         }
     }
 
+    /// Returns the text encoding of the document.
     fn codec_encoding(&self) -> TextEncoding {
         TextEncoding {
             label: self.label().to_owned(),
@@ -582,6 +590,7 @@ impl XmlEncoding {
         }
     }
 
+    /// Returns the codec service or an error when it is missing.
     fn require_codec<'c>(
         &self,
         codec: Option<&'c dyn TextCodecService>,
@@ -597,6 +606,7 @@ impl XmlEncoding {
         })
     }
 
+    /// Builds the error of a character that the encoding cannot represent.
     fn unrepresentable(&self, c: char, context: Option<XmlContext>) -> Error {
         let place = context.map_or(String::new(), |context| {
             format!(" inside {}", context.describe())
@@ -623,6 +633,7 @@ struct Escaper<'e, 'c> {
 }
 
 impl<'e, 'c> Escaper<'e, 'c> {
+    /// Creates the writer for the encoding.
     fn new(encoding: &'e XmlEncoding, codec: Option<&'c dyn TextCodecService>) -> Self {
         Self {
             encoding,
@@ -632,6 +643,7 @@ impl<'e, 'c> Escaper<'e, 'c> {
         }
     }
 
+    /// Writes a character in the context to the output.
     fn write(&mut self, c: char, context: XmlContext, out: &mut String) -> Result<()> {
         let representable = match self.known.get(&c) {
             Some(&representable) => representable,
@@ -690,6 +702,7 @@ fn advance(
     position
 }
 
+/// Detects the family of the encoding and the length of the byte order mark.
 fn sniff(bytes: &[u8]) -> Result<(Family, usize)> {
     const UCS4: [[u8; 4]; 6] = [
         [0x00, 0x00, 0xFE, 0xFF],
@@ -759,6 +772,7 @@ fn declaration_head(body: &[u8], family: Family) -> String {
     head
 }
 
+/// Parses the XML declaration at the head of the document.
 fn parse_declaration(head: &str) -> Result<Option<XmlDeclaration>> {
     let Some(rest) = head.strip_prefix("<?xml") else {
         return Ok(None);
@@ -779,10 +793,12 @@ struct DeclarationParser<'a> {
 }
 
 impl<'a> DeclarationParser<'a> {
+    /// Builds a parse error at the current position.
     fn error(&self, message: &str) -> Error {
         parse_error(format!("{message} in the XML declaration"), self.pos)
     }
 
+    /// Skips white space and reports whether any was skipped.
     fn skip_space(&mut self) -> bool {
         let rest = &self.text[self.pos..];
         let len = rest.find(|c| !dtd::is_space(c)).unwrap_or(rest.len());
@@ -790,6 +806,7 @@ impl<'a> DeclarationParser<'a> {
         len > 0
     }
 
+    /// Reads the pseudo attribute of the declaration with the name.
     fn pseudo_attribute(&mut self, name: &str) -> Result<Option<&'a str>> {
         let save = self.pos;
         if !self.skip_space() || !self.text[self.pos..].starts_with(name) {
@@ -816,6 +833,7 @@ impl<'a> DeclarationParser<'a> {
         Ok(Some(value))
     }
 
+    /// Parses the declaration with its version, encoding and standalone flag.
     fn declaration(&mut self) -> Result<XmlDeclaration> {
         let version = self
             .pseudo_attribute("version")?
@@ -850,6 +868,7 @@ impl<'a> DeclarationParser<'a> {
     }
 }
 
+/// Reports whether the text is a valid version number.
 fn is_version(version: &str) -> bool {
     version
         .strip_prefix("1.")
@@ -863,6 +882,7 @@ fn is_encoding_name(name: &str) -> bool {
         && bytes.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
+/// Returns the character set for the label, if it is supported.
 fn charset_for_label(label: &str) -> Option<Charset> {
     let lower = label.to_ascii_lowercase();
     if LATIN1_LABELS.contains(&lower.as_str()) {
@@ -888,6 +908,7 @@ fn charset_for_label(label: &str) -> Option<Charset> {
     }
 }
 
+/// Resolves the character set from the family, the byte order mark and the declaration.
 fn resolve_charset(family: Family, bom: bool, declared: Option<&str>) -> Result<Charset> {
     let Some(label) = declared else {
         return Ok(match family {
@@ -923,6 +944,7 @@ fn resolve_charset(family: Family, bom: bool, declared: Option<&str>) -> Result<
     resolved.ok_or_else(|| contradiction(family, bom, label))
 }
 
+/// Builds the error of a declared label that contradicts the detected family.
 fn contradiction(family: Family, bom: bool, label: &str) -> Error {
     let detected = match family {
         Family::Utf8 if bom => "a UTF-8 byte order mark",
@@ -938,6 +960,7 @@ fn contradiction(family: Family, bom: bool, label: &str) -> Error {
     )
 }
 
+/// Decodes the body as UTF-8.
 fn decode_utf8(body: &[u8], offset: usize) -> Result<String> {
     match std::str::from_utf8(body) {
         Ok(text) => Ok(text.to_owned()),
@@ -948,6 +971,7 @@ fn decode_utf8(body: &[u8], offset: usize) -> Result<String> {
     }
 }
 
+/// Decodes the body as ASCII.
 fn decode_ascii(body: &[u8], offset: usize) -> Result<String> {
     match body.iter().position(|b| !b.is_ascii()) {
         Some(index) => Err(parse_error(
@@ -963,6 +987,7 @@ fn decode_ascii(body: &[u8], offset: usize) -> Result<String> {
 mod tests {
     use super::*;
 
+    /// Covers the case: markup state follows comments cdata and attribute values.
     #[test]
     fn markup_state_follows_comments_cdata_and_attribute_values() {
         let text = "<a x='1>'><!-- > --><![CDATA[ < ]]>t<?p ?></a>";
@@ -981,6 +1006,7 @@ mod tests {
         assert!(contexts.contains(&XmlContext::ProcessingInstruction));
     }
 
+    /// Covers the case: document type declaration ends at its own closing bracket.
     #[test]
     fn document_type_declaration_ends_at_its_own_closing_bracket() {
         let declaration = "<!DOCTYPE a [<!ENTITY e \"x>y\"><!-- > \" --><?p > ?><!ENTITY f 'a>']]>";
@@ -1002,6 +1028,7 @@ mod tests {
         assert_eq!(state, Markup::Text);
     }
 
+    /// Covers the case: declaration without an internal subset ends at the first bracket.
     #[test]
     fn declaration_without_an_internal_subset_ends_at_the_first_bracket() {
         let mut state = Markup::Text;
@@ -1014,6 +1041,7 @@ mod tests {
         assert_eq!(rest, "t");
     }
 
+    /// Covers the case: declaration head reads utf16 units.
     #[test]
     fn declaration_head_reads_utf16_units() {
         let bytes: Vec<u8> = "<?xml version='1.0'?>"
@@ -1026,6 +1054,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: byte order mark contradicting the declaration is rejected.
     #[test]
     fn byte_order_mark_contradicting_the_declaration_is_rejected() {
         let bytes = b"\xEF\xBB\xBF<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><a/>";
@@ -1033,6 +1062,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::DocParse);
     }
 
+    /// Covers the case: ucs4 and ebcdic documents are rejected.
     #[test]
     fn ucs4_and_ebcdic_documents_are_rejected() {
         for bytes in [
@@ -1044,6 +1074,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: malformed declarations are rejected.
     #[test]
     fn malformed_declarations_are_rejected() {
         for bytes in [
@@ -1057,6 +1088,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: undeclared encoding defaults to utf8 and reports invalid bytes.
     #[test]
     fn undeclared_encoding_defaults_to_utf8_and_reports_invalid_bytes() {
         let encoding = XmlEncoding::detect(b"<a/>").unwrap();
@@ -1066,6 +1098,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::DocParse);
     }
 
+    /// Covers the case: utf8 byte order mark is kept when encoding back.
     #[test]
     fn utf8_byte_order_mark_is_kept_when_encoding_back() {
         let bytes = b"\xEF\xBB\xBF<a>\xC3\xA9</a>";
@@ -1076,6 +1109,7 @@ mod tests {
         assert_eq!(encoding.encode(&text, None).unwrap(), bytes);
     }
 
+    /// Covers the case: latin1 document round trips and rejects other characters.
     #[test]
     fn latin1_document_round_trips_and_rejects_other_characters() {
         let bytes = b"<?xml version=\"1.0\" encoding=\"latin1\"?><a>\xE9</a>";
@@ -1087,6 +1121,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Encoding);
     }
 
+    /// Covers the case: ascii document with a high byte is rejected.
     #[test]
     fn ascii_document_with_a_high_byte_is_rejected() {
         let bytes = b"<?xml version=\"1.0\" encoding=\"us-ascii\"?><a>\xE9</a>";
@@ -1097,6 +1132,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: codec encoding without the codec service reports a parse error.
     #[test]
     fn codec_encoding_without_the_codec_service_reports_a_parse_error() {
         let bytes = b"<?xml version=\"1.0\" encoding=\"windows-1250\"?><a/>";
@@ -1108,6 +1144,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unrepresentable characters become references only where references exist.
     #[test]
     fn unrepresentable_characters_become_references_only_where_references_exist() {
         let bytes = b"<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><a/>";
@@ -1129,6 +1166,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: encode change escapes attribute values and rejects comments in latin1.
     #[test]
     fn encode_change_escapes_attribute_values_and_rejects_comments_in_latin1() {
         let bytes = b"<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><a x='1'><!--c--></a>";
@@ -1148,6 +1186,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Encoding);
     }
 
+    /// Covers the case: labels map to charsets.
     #[test]
     fn labels_map_to_charsets() {
         assert_eq!(charset_for_label("Latin1"), Some(Charset::Latin1));

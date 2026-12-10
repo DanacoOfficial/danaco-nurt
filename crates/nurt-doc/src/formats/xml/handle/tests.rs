@@ -13,18 +13,22 @@ use super::*;
 
 const CREATE: SetOptions = SetOptions { create: true };
 
+/// Opens the text as a document for the tests.
 fn open(text: &str) -> XmlHandle {
     XmlHandle::open(text.as_bytes().to_vec()).unwrap()
 }
 
+/// Parses the key path for the tests.
 fn key(text: &str) -> KeyPath {
     KeyPath::parse(text).unwrap()
 }
 
+/// Returns the text of the document for the tests.
 fn text(handle: &XmlHandle) -> &str {
     std::str::from_utf8(handle.text()).unwrap()
 }
 
+/// Covers the case: model tree values match the value of the document.
 #[test]
 fn model_tree_values_match_the_value_of_the_document() {
     let handle = open(
@@ -43,6 +47,7 @@ fn model_tree_values_match_the_value_of_the_document() {
     assert_eq!(found[0].key, key("r.b[0]"));
 }
 
+/// Covers the case: model and xml keys select the same nodes.
 #[test]
 fn model_and_xml_keys_select_the_same_nodes() {
     let handle = open("<a id=\"7\"><b>x<!-- c -->y</b></a>");
@@ -59,6 +64,7 @@ fn model_and_xml_keys_select_the_same_nodes() {
     assert_eq!(handle.tree()[chunk[0].node].name, None);
 }
 
+/// Covers the case: sets text attributes and creates elements.
 #[test]
 fn sets_text_attributes_and_creates_elements() {
     let mut handle = open("<p:a xmlns:p=\"urn:p\">\n  <p:b>1</p:b>\n</p:a>\n");
@@ -79,6 +85,7 @@ fn sets_text_attributes_and_creates_elements() {
     );
 }
 
+/// Covers the case: removes one of repeated elements.
 #[test]
 fn removes_one_of_repeated_elements() {
     let mut handle = open("<deps>\n  <dep>a</dep>\n  <dep>b</dep>\n</deps>\n");
@@ -89,6 +96,7 @@ fn removes_one_of_repeated_elements() {
     assert_eq!(error.found.as_deref(), Some(constructs::XML_DOCUMENT_ROOT));
 }
 
+/// Covers the case: replaces an element by a list and a map.
 #[test]
 fn replaces_an_element_by_a_list_and_a_map() {
     let mut handle = open("<a>\n  <b>1</b>\n  <c id=\"k\" xmlns:q=\"urn:q\">x</c>\n</a>\n");
@@ -108,6 +116,7 @@ fn replaces_an_element_by_a_list_and_a_map() {
     );
 }
 
+/// Covers the case: setting the current value changes nothing.
 #[test]
 fn setting_the_current_value_changes_nothing() {
     let source = "<?xml version=\"1.0\"?>\n<a x=\"1\"><?pi d?><b> t </b></a>\n";
@@ -141,6 +150,7 @@ fn setting_the_current_value_changes_nothing() {
     assert_eq!(text(&handle), source);
 }
 
+/// Covers the case: instructions and declarations are kept as written.
 #[test]
 fn instructions_and_declarations_are_kept_as_written() {
     let mut handle = open("<?xml version=\"1.0\"?>\n<!DOCTYPE a>\n<a><?pi d?></a>");
@@ -164,6 +174,7 @@ fn instructions_and_declarations_are_kept_as_written() {
     );
 }
 
+/// Covers the case: edits documents in single byte and utf16 encodings.
 #[test]
 fn edits_documents_in_single_byte_and_utf16_encodings() {
     let latin = b"<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n<a>caf\xE9</a>\n".to_vec();
@@ -198,6 +209,7 @@ fn edits_documents_in_single_byte_and_utf16_encodings() {
     assert_eq!(handle.encoding().label(), "utf-16le");
 }
 
+/// Covers the case: sniffs xml documents.
 #[test]
 fn sniffs_xml_documents() {
     assert_eq!(
@@ -214,6 +226,7 @@ fn sniffs_xml_documents() {
     assert!(XmlFormat.extensions().contains(&"csproj"));
 }
 
+/// Covers the case: reference reader follows the value model.
 #[test]
 fn reference_reader_follows_the_value_model() {
     let text = "<?xml version=\"1.0\"?><!DOCTYPE r [<!ENTITY e \"E\">]>\r\n<r a=\"x\ty &amp; &#10;\"><b>1</b><b><![CDATA[ 2 ]]></b>t&e;<!-- c -->u<?p q?></r>";
@@ -233,6 +246,7 @@ fn reference_reader_follows_the_value_model() {
     }
 }
 
+/// Covers the case: rejects changes whose meaning differs.
 #[test]
 fn rejects_changes_whose_meaning_differs() {
     let mut handle = open("<a>x<b/>y</a>");
@@ -241,6 +255,7 @@ fn rejects_changes_whose_meaning_differs() {
     assert_eq!(text(&handle), "<a>x<b/>y</a>");
 }
 
+/// Returns the byte offset of the error of the bytes for the tests.
 fn error_byte(bytes: &[u8]) -> u64 {
     let error = XmlHandle::open(bytes.to_vec()).unwrap_err();
     error
@@ -251,6 +266,7 @@ fn error_byte(bytes: &[u8]) -> u64 {
         .unwrap()
 }
 
+/// Covers the case: syntax issue counts bytes of the file after a byte order mark.
 #[test]
 fn syntax_issue_counts_bytes_of_the_file_after_a_byte_order_mark() {
     let plain = b"<a><b></a>".to_vec();
@@ -263,6 +279,7 @@ fn syntax_issue_counts_bytes_of_the_file_after_a_byte_order_mark() {
     assert_eq!(issues[0].span.bytes, ByteRange::new(expected, expected));
 }
 
+/// Covers the case: syntax issue counts bytes of the file in a single byte encoding.
 #[test]
 fn syntax_issue_counts_bytes_of_the_file_in_a_single_byte_encoding() {
     let bytes = b"<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><a>\xE9<b></a>".to_vec();
@@ -274,12 +291,14 @@ fn syntax_issue_counts_bytes_of_the_file_in_a_single_byte_encoding() {
     );
 }
 
+/// Covers the case: syntax issue of a decoding error keeps the offset of the file.
 #[test]
 fn syntax_issue_of_a_decoding_error_keeps_the_offset_of_the_file() {
     let issues = XmlFormat.check_syntax(b"<a>\xFF</a>", &DocOptions::default());
     assert_eq!(issues[0].span.bytes, ByteRange::new(3, 3));
 }
 
+/// Covers the case: codec detects byte order marks and line endings.
 #[test]
 fn codec_detects_byte_order_marks_and_line_endings() {
     let detection = CODEC.detect(b"\xFF\xFEa\x00");

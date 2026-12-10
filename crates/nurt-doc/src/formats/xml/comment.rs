@@ -68,6 +68,7 @@ impl XmlTree {
     /// assert_eq!(tree.comment_before(c), None);
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `comment_before`.
     pub fn comment_before(&self, node: NodeId) -> Option<String> {
         let texts: Vec<&str> = self
             .bound_comments(node)
