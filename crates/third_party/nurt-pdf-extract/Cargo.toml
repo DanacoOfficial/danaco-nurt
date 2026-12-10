@@ -29,7 +29,6 @@ encoding_rs = { workspace = true }
 euclid = { workspace = true }
 log = { workspace = true }
 lopdf = { workspace = true }
-postscript = { workspace = true }
 type1-encoding-parser = { workspace = true }
 unicode-normalization = { workspace = true }
 
