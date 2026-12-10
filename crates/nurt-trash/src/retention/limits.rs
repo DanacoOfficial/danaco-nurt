@@ -750,6 +750,7 @@ mod tests {
         );
     }
 
+    /// Checks that the status of a session counts only its entries.
     #[test]
     fn the_status_of_a_session_counts_only_its_entries() {
         let store = shared_store();
@@ -1118,6 +1119,7 @@ mod tests {
         );
     }
 
+    /// Checks that results carry no expiry time.
     #[test]
     fn results_carry_no_expiry_time() {
         let store = store();
@@ -1240,7 +1242,7 @@ mod tests {
         }
     }
 
-    /// Checks that limits are added to the user layer in their tables.
+    /// Checks that the tested code limits are added to the user layer in their tables.
     #[test]
     fn limits_are_added_to_the_user_layer_in_their_tables() {
         let values = LimitValues {

@@ -935,6 +935,7 @@ mod tests {
         assert_eq!(fixture.git_dir(), fixture.path());
     }
 
+    /// Checks that recording log undoes writes byte for byte.
     #[test]
     fn recording_log_undoes_writes_byte_for_byte() {
         let fixture = RepoBuilder::new()
@@ -961,6 +962,7 @@ mod tests {
         assert_eq!(fixture.snapshot(), before);
     }
 
+    /// Checks that change of an undeclared target panics.
     #[test]
     #[should_panic(expected = "was not declared")]
     fn change_of_an_undeclared_target_panics() {
@@ -969,6 +971,7 @@ mod tests {
         tx.apply(TargetIndex(0), Mutation::Remove).ok();
     }
 
+    /// Checks that create of an existing target fails with exists.
     #[test]
     fn create_of_an_existing_target_fails_with_exists() {
         let fixture = RepoBuilder::new()

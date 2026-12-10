@@ -180,6 +180,7 @@ mod tests {
         assert_eq!(parse_name("00000000001x.json"), None);
     }
 
+    /// Checks that tombstone round trips and has no expiry time.
     #[test]
     fn tombstone_round_trips_and_has_no_expiry_time() {
         let store = MemStore::new();
@@ -212,6 +213,7 @@ mod tests {
         assert_eq!(fields["reason"], "ops");
     }
 
+    /// Checks that invalid tombstone is reported as corrupt.
     #[test]
     fn invalid_tombstone_is_reported_as_corrupt() {
         let store = MemStore::new();
@@ -273,6 +275,7 @@ mod tests {
         }
     }
 
+    /// Checks that listing ignores files that are not tombstones.
     #[test]
     fn listing_ignores_files_that_are_not_tombstones() {
         let store = MemStore::new();
@@ -350,6 +353,7 @@ mod tests {
         assert_eq!(read(&store, &volume, OpId(5)).unwrap(), Some(tombstone));
     }
 
+    /// Checks that unreadable tombstone content is reported as corrupt.
     #[test]
     fn unreadable_tombstone_content_is_reported_as_corrupt() {
         let store = MemStore::new();

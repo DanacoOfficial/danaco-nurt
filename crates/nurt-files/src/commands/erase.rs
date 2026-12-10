@@ -1226,6 +1226,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Checks that a matching token erases and keeps nothing in the log.
     #[allow(clippy::cognitive_complexity)] // one assertion per property of the entry, kept in one table
     #[test]
     fn a_matching_token_erases_and_keeps_nothing_in_the_log() {
@@ -1417,6 +1418,7 @@ mod tests {
         assert!(test.fs().exists(&abs("/data/state/nurt")));
     }
 
+    /// Checks that a tree that holds a trash directory is refused.
     #[test]
     fn a_tree_that_holds_a_trash_directory_is_refused() {
         let test = TestContext::new();
@@ -1631,6 +1633,7 @@ mod tests {
         );
     }
 
+    /// Checks that an entry that cannot be removed does not stop the others.
     #[test]
     fn an_entry_that_cannot_be_removed_does_not_stop_the_others() {
         let test = TestContext::new();

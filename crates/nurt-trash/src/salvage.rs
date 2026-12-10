@@ -864,6 +864,7 @@ mod tests {
         .unwrap();
     }
 
+    /// Checks that the tested code lists damaged entries with readable members.
     #[test]
     fn lists_damaged_entries_with_readable_members() {
         let fs = mem();
@@ -893,6 +894,7 @@ mod tests {
         }));
     }
 
+    /// Checks that extracts preserved data under recorded paths without changing the log.
     #[test]
     fn extracts_preserved_data_under_recorded_paths_without_changing_the_log() {
         let fs = mem();
@@ -916,6 +918,7 @@ mod tests {
         );
     }
 
+    /// Checks that data recorded under the name of the description keeps both files.
     #[test]
     fn data_recorded_under_the_name_of_the_description_keeps_both_files() {
         let fs = mem();
@@ -947,6 +950,7 @@ mod tests {
         assert_eq!(description["op"], 5);
     }
 
+    /// Checks that the tested code refuses an existing destination and a missing entry.
     #[test]
     fn refuses_an_existing_destination_and_a_missing_entry() {
         let fs = mem();
@@ -960,6 +964,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::NotFound);
     }
 
+    /// Checks that extracts what is readable and reports the rest.
     #[test]
     fn extracts_what_is_readable_and_reports_the_rest() {
         let fs = mem();
@@ -1010,6 +1015,7 @@ mod tests {
         );
     }
 
+    /// Checks that healthy entries are not listed.
     #[test]
     fn healthy_entries_are_not_listed() {
         let fs = mem();
@@ -1041,12 +1047,14 @@ mod tests {
         assert!(list(&*fs, &abs(LOG)).unwrap().is_empty());
     }
 
+    /// Checks that listing a missing log yields nothing.
     #[test]
     fn listing_a_missing_log_yields_nothing() {
         let fs = mem();
         assert!(list(&*fs, &abs(LOG)).unwrap().is_empty());
     }
 
+    /// Checks that an entry with a garbage state and no manifest is listed with both damages.
     #[test]
     fn an_entry_with_a_garbage_state_and_no_manifest_is_listed_with_both_damages() {
         let fs = mem();
@@ -1066,6 +1074,7 @@ mod tests {
         assert!(found.targets.is_empty() && found.blobs.is_empty());
     }
 
+    /// Checks that manifests that cannot be verified are listed with the reason.
     #[test]
     fn manifests_that_cannot_be_verified_are_listed_with_the_reason() {
         let fs = mem();
@@ -1187,6 +1196,7 @@ mod tests {
         assert!(targets_of(&serde_json::json!(null)).is_empty());
     }
 
+    /// Checks that extraction keeps recorded traversal inside the directory and numbers duplicates.
     #[test]
     fn extraction_keeps_recorded_traversal_inside_the_directory_and_numbers_duplicates() {
         let fs = mem();
@@ -1226,6 +1236,7 @@ mod tests {
         assert_eq!(paths, ["a/same.txt", "a/same.txt.1"]);
     }
 
+    /// Checks that a tree placed under a numbered name keeps its children below it.
     #[test]
     fn a_tree_placed_under_a_numbered_name_keeps_its_children_below_it() {
         let fs = mem();
@@ -1361,6 +1372,7 @@ mod tests {
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(64))]
 
+        /// Checks that listing never panics on arbitrary entry files.
         #[test]
         fn listing_never_panics_on_arbitrary_entry_files(
             state in proptest::collection::vec(any::<u8>(), 0..32),

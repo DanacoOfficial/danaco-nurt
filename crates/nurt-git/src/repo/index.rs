@@ -680,6 +680,7 @@ mod tests {
         assert_eq!(failure.sample, vec!["a.txt".to_owned()]);
     }
 
+    /// Checks that written index round trips and undo restores it.
     #[test]
     fn written_index_round_trips_and_undo_restores_it() {
         let fixture = RepoBuilder::new()
@@ -706,6 +707,7 @@ mod tests {
         assert_eq!(fixture.snapshot(), before);
     }
 
+    /// Checks that resolve undo records survive a write.
     #[test]
     fn resolve_undo_records_survive_a_write() {
         let fixture = RepoBuilder::new()
@@ -799,6 +801,7 @@ mod tests {
         );
     }
 
+    /// Checks that existing index lock fails with git locked.
     #[test]
     fn existing_index_lock_fails_with_git_locked() {
         let fixture = RepoBuilder::new()

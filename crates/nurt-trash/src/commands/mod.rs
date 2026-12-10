@@ -542,6 +542,7 @@ mod tests {
         }
     }
 
+    /// Checks that registers one stage per log command.
     #[test]
     fn registers_one_stage_per_log_command() {
         let mut stages: Vec<Arc<dyn StageImpl>> = Vec::new();
@@ -654,6 +655,7 @@ mod tests {
         assert_eq!(super::session(&without), None);
     }
 
+    /// Checks that a context without a log store fails.
     #[test]
     fn a_context_without_a_log_store_fails() {
         let ctx = testing::bare_ctx("log.status");

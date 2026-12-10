@@ -924,6 +924,7 @@ mod tests {
         notable.iter().map(|entry| entry.code).collect()
     }
 
+    /// Checks that every change goes through the transaction.
     #[test]
     fn every_change_goes_through_the_transaction() {
         let test = TestContext::with_host(TestHost::linux());
@@ -976,6 +977,7 @@ mod tests {
         );
     }
 
+    /// Checks that values equal to the current ones change nothing.
     #[test]
     fn values_equal_to_the_current_ones_change_nothing() {
         let test = TestContext::with_host(TestHost::linux());

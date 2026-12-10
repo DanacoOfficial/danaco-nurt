@@ -804,6 +804,7 @@ mod tests {
         assert_every_change_declared(&test);
     }
 
+    /// Checks that missing parents fail without parents.
     #[test]
     fn missing_parents_fail_without_parents() {
         let test = TestContext::new();
@@ -833,6 +834,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&abs("/data/a.txt")).unwrap(), b"kept");
     }
 
+    /// Checks that existing entries fail with on exists error or another kind.
     #[test]
     fn existing_entries_fail_with_on_exists_error_or_another_kind() {
         let (test, _) = with_file("/data/a.txt", b"kept");
@@ -887,6 +889,7 @@ mod tests {
         assert_eq!(kind_of(&test, "/data/link"), FileKind::Symlink);
     }
 
+    /// Checks that a path given twice with a unicode name is rejected.
     #[test]
     fn a_path_given_twice_with_a_unicode_name_is_rejected() {
         let test = TestContext::new();
@@ -1044,6 +1047,7 @@ mod tests {
         assert_eq!(last.action, ChangeAction::Create);
     }
 
+    /// Checks that invalid combinations are rejected.
     #[test]
     fn invalid_combinations_are_rejected() {
         let test = TestContext::new();

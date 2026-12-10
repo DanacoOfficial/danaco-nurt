@@ -191,6 +191,7 @@ mod tests {
             .collect()
     }
 
+    /// Checks that every change goes through the transaction.
     #[test]
     fn every_change_goes_through_the_transaction() {
         let test = TestContext::new();
@@ -237,6 +238,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&created).unwrap(), b"n");
     }
 
+    /// Checks that a target changed after the plan fails with stale.
     #[test]
     fn a_target_changed_after_the_plan_fails_with_stale() {
         let test = TestContext::new();
@@ -254,6 +256,7 @@ mod tests {
         assert!(applied_ok(&test).is_empty());
     }
 
+    /// Checks that a target created after the plan fails with stale.
     #[test]
     fn a_target_created_after_the_plan_fails_with_stale() {
         let test = TestContext::new();
@@ -268,6 +271,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"other");
     }
 
+    /// Checks that preserved targets are returned in order.
     #[test]
     fn preserved_targets_are_returned_in_order() {
         let test = TestContext::new();

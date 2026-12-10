@@ -94,6 +94,7 @@ mod tests {
         assert!(stem.chars().all(|c| c == '\u{e9}'));
     }
 
+    /// Checks that the tested code keeps noindex suffix in trash directory name.
     #[test]
     fn keeps_noindex_suffix_in_trash_directory_name() {
         assert!(TRASH_DIR.ends_with(NOINDEX_SUFFIX));

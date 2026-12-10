@@ -2018,6 +2018,7 @@ mod tests {
         assert!(interrupt.take());
     }
 
+    /// Checks that causes of a log problem are listed once and bounded.
     #[test]
     fn causes_of_a_log_problem_are_listed_once_and_bounded() {
         use nurt_contracts::error::{Error, ErrorCode};

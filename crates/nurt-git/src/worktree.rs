@@ -1266,6 +1266,7 @@ mod tests {
         std::fs::read_to_string(path).unwrap()
     }
 
+    /// Checks that add uses an existing empty directory and undo restores it.
     #[test]
     fn add_uses_an_existing_empty_directory_and_undo_restores_it() {
         let fixture = Fixture::new(&[("a.txt", "a\n"), ("d/b.txt", "b\n")]);
@@ -1280,6 +1281,7 @@ mod tests {
         assert!(path.is_dir());
     }
 
+    /// Checks that add writes no reflogs when the repository does not log ref updates.
     #[test]
     fn add_writes_no_reflogs_when_the_repository_does_not_log_ref_updates() {
         let fixture = Fixture::build(
@@ -1307,6 +1309,7 @@ mod tests {
         assert_eq!(err.data().problem.as_deref(), Some("path_exists"));
     }
 
+    /// Checks that state token changes with the names of ignored files.
     #[test]
     fn state_token_changes_with_the_names_of_ignored_files() {
         let fixture = Fixture::build(
@@ -1327,6 +1330,7 @@ mod tests {
         assert_ne!(second, state_token(&fixture.root).unwrap());
     }
 
+    /// Checks that add with new branch writes registration like git and undo removes it.
     #[test]
     fn add_with_new_branch_writes_registration_like_git_and_undo_removes_it() {
         let fixture = Fixture::build(
@@ -1393,6 +1397,7 @@ mod tests {
         );
     }
 
+    /// Checks that add checks out existing branch and names registration after directory.
     #[test]
     fn add_checks_out_existing_branch_and_names_registration_after_directory() {
         let fixture = Fixture::build(
@@ -1426,6 +1431,7 @@ mod tests {
         assert_eq!(read(&second.join("a.txt")), "a\n");
     }
 
+    /// Checks that add with start point creates branch at that commit.
     #[test]
     fn add_with_start_point_creates_branch_at_that_commit() {
         let fixture = Fixture::build(
@@ -1508,6 +1514,7 @@ mod tests {
         assert!(plan.is_ok());
     }
 
+    /// Checks that list reports main linked locked and prunable working trees.
     #[test]
     fn list_reports_main_linked_locked_and_prunable_working_trees() {
         let fixture = Fixture::new(&[("a.txt", "a\n")]);
@@ -1534,6 +1541,7 @@ mod tests {
         assert_eq!(from_linked[0].path.as_str(), display_path(&fixture.root));
     }
 
+    /// Checks that relative gitdir of a registration is resolved against the registration.
     #[test]
     fn relative_gitdir_of_a_registration_is_resolved_against_the_registration() {
         let fixture = Fixture::new(&[("a.txt", "a\n")]);
@@ -1578,6 +1586,7 @@ mod tests {
         assert_eq!(records[0].branch.as_deref(), Some("main"));
     }
 
+    /// Checks that remove clean working tree and undo restores directory and registration.
     #[test]
     fn remove_clean_working_tree_and_undo_restores_directory_and_registration() {
         let fixture = Fixture::new(&[("a.txt", "a\n"), ("d/b.txt", "b\n")]);
@@ -1605,6 +1614,7 @@ mod tests {
         assert_eq!(fixture.state(), before);
     }
 
+    /// Checks that remove refuses modified or untracked files unless forced.
     #[test]
     fn remove_refuses_modified_or_untracked_files_unless_forced() {
         let fixture = Fixture::new(&[("a.txt", "a\n"), (".gitignore", "*.log\n")]);
@@ -1631,6 +1641,7 @@ mod tests {
         assert!(!path.exists());
     }
 
+    /// Checks that remove rejects main locked and unknown working trees.
     #[test]
     fn remove_rejects_main_locked_and_unknown_working_trees() {
         let fixture = Fixture::new(&[("a.txt", "a\n")]);
@@ -1741,6 +1752,7 @@ mod tests {
         }
     }
 
+    /// Checks that stage runs add list and remove from bound arguments.
     #[test]
     fn stage_runs_add_list_and_remove_from_bound_arguments() {
         let fixture = Fixture::new(&[("a.txt", "a\n")]);
@@ -1793,6 +1805,7 @@ mod tests {
         );
     }
 
+    /// Checks that add without branch checks out revision detached.
     #[test]
     fn add_without_branch_checks_out_revision_detached() {
         let fixture = Fixture::build(
@@ -1822,6 +1835,7 @@ mod tests {
         assert_eq!(fixture.state(), before);
     }
 
+    /// Checks that add with local branch as start point checks the branch out.
     #[test]
     fn add_with_local_branch_as_start_point_checks_the_branch_out() {
         let fixture = Fixture::build(
@@ -1841,6 +1855,7 @@ mod tests {
         );
     }
 
+    /// Checks that stage remove with checkpoint keeps the content and checks expected state.
     #[test]
     fn stage_remove_with_checkpoint_keeps_the_content_and_checks_expected_state() {
         let fixture = Fixture::new(&[("a.txt", "a\n")]);

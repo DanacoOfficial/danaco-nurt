@@ -4058,6 +4058,7 @@ mod tests {
         assert_eq!(effect_pipelines(&bound(vec![change(), change()])), 2);
     }
 
+    /// Checks that only an effect that selects targets can match nothing.
     #[test]
     fn only_an_effect_that_selects_targets_can_match_nothing() {
         let effect = |targets: Option<i64>| {

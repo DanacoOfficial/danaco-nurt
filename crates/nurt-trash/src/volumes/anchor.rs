@@ -576,6 +576,7 @@ mod tests {
         );
     }
 
+    /// Checks that the tested code refuses link planted under the trash name.
     #[test]
     fn refuses_link_planted_under_the_trash_name() {
         let (fs, volume) = home();
@@ -603,6 +604,7 @@ mod tests {
         }
     }
 
+    /// Checks that the tested code creates private hidden directory with markers and format files.
     #[test]
     fn creates_private_hidden_directory_with_markers_and_format_files() {
         let (fs, volume) = home();
@@ -639,6 +641,7 @@ mod tests {
         assert_eq!(sorted_children(&fs, root), LOG_ENTRIES);
     }
 
+    /// Checks that adds spotlight and icloud markers on macos.
     #[test]
     fn adds_spotlight_and_icloud_markers_on_macos() {
         let (fs, volume) = home();
@@ -656,6 +659,7 @@ mod tests {
         assert_eq!(fs.read(&format!("{root}/.nosync")), Some(Vec::new()));
     }
 
+    /// Checks that completes existing directory without rewriting files.
     #[test]
     fn completes_existing_directory_without_rewriting_files() {
         let (fs, volume) = home();
@@ -673,6 +677,7 @@ mod tests {
         assert!(fs.is_hidden("/home/user/nurt.trash"));
     }
 
+    /// Checks that the tested code rejects trash directory of another account.
     #[test]
     fn rejects_trash_directory_of_another_account() {
         let (fs, volume) = home();
@@ -683,6 +688,7 @@ mod tests {
         assert_eq!(error.kind, FsErrorKind::PermissionDenied);
     }
 
+    /// Checks that leaves no temporary file when a write fails.
     #[test]
     fn leaves_no_temporary_file_when_a_write_fails() {
         let (fs, volume) = home();
@@ -698,6 +704,7 @@ mod tests {
         }
     }
 
+    /// Checks that concurrent creation yields one directory without errors.
     #[test]
     fn concurrent_creation_yields_one_directory_without_errors() {
         let (fs, volume) = home();

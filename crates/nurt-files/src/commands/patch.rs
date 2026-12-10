@@ -1221,6 +1221,7 @@ mod tests {
         assert!(run.planned.len() == targets.len());
     }
 
+    /// Checks that every mutation goes through the transaction.
     #[test]
     fn every_mutation_goes_through_the_transaction() {
         let test = with_files(&[("/work/a.txt", b"a\n"), ("/work/b.txt", b"b\n")]);
@@ -1344,6 +1345,7 @@ mod tests {
         );
     }
 
+    /// Checks that rejected hunk changes nothing.
     #[test]
     fn rejected_hunk_changes_nothing() {
         let test = with_files(&[("/work/ok.txt", b"1\n"), ("/work/notes.txt", b"p\nq\nr\n")]);
@@ -1408,6 +1410,7 @@ mod tests {
         assert_eq!(zone_offset("+01"), None);
     }
 
+    /// Checks that if match guards the patched file.
     #[test]
     fn if_match_guards_the_patched_file() {
         let test = with_files(&[
@@ -1435,6 +1438,7 @@ mod tests {
 
     const IF_MATCH_NAME: &str = crate::common::params::IF_MATCH;
 
+    /// Checks that a file changed after the plan fails with stale.
     #[test]
     fn a_file_changed_after_the_plan_fails_with_stale() {
         let test = with_files(&[("/work/notes.txt", b"a\nb\nc\n")]);
@@ -1667,6 +1671,7 @@ mod tests {
         assert!(declared(&test).is_empty());
     }
 
+    /// Checks that strip larger than the path fails with format before any change.
     #[test]
     fn strip_larger_than_the_path_fails_with_format_before_any_change() {
         let test = with_files(&[("/work/notes.txt", b"a\nb\nc\n")]);
@@ -1677,6 +1682,7 @@ mod tests {
         assert!(test.log().calls().is_empty());
     }
 
+    /// Checks that apply without the state of the plan fails.
     #[test]
     fn apply_without_the_state_of_the_plan_fails() {
         let test = with_files(&[]);

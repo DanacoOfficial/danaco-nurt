@@ -735,6 +735,7 @@ mod tests {
         assert_eq!(config_value("refs/heads/a"), "refs/heads/a");
     }
 
+    /// Checks that undo of switch restores previous state.
     #[test]
     fn undo_of_switch_restores_previous_state() {
         let fixture = fixture();

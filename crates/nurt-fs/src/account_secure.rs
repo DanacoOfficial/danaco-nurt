@@ -820,6 +820,7 @@ mod tests {
         }
     }
 
+    /// Checks that a file and a directory are given to the account with their modes.
     #[test]
     fn a_file_and_a_directory_are_given_to_the_account_with_their_modes() {
         let root = tempfile::tempdir().unwrap();

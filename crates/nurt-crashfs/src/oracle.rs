@@ -852,6 +852,7 @@ mod tests {
         );
     }
 
+    /// Checks that a captured tree lists entries below the root and honours exclusions.
     #[allow(clippy::disallowed_methods)] // the test builds a transaction scope as the journal does
     #[test]
     fn a_captured_tree_lists_entries_below_the_root_and_honours_exclusions() {

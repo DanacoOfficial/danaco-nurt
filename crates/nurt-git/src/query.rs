@@ -802,6 +802,7 @@ mod tests {
         assert_eq!(statuses.len(), 3);
     }
 
+    /// Checks that an untracked file keeps the staged deletion of its path.
     #[test]
     fn an_untracked_file_keeps_the_staged_deletion_of_its_path() {
         let fixture = fixture();

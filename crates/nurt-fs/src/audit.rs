@@ -670,6 +670,7 @@ mod tests {
         );
     }
 
+    /// Checks that operation on a volume without trash is admitted as untrashed.
     #[test]
     fn operation_on_a_volume_without_trash_is_admitted_as_untrashed() {
         let fs = audited(&[]);
@@ -684,6 +685,7 @@ mod tests {
         assert_eq!(classes, [WriteClass::Unlogged]);
     }
 
+    /// Checks that recovery on a volume without trash panics.
     #[test]
     #[should_panic(expected = "purpose Recovery")]
     fn recovery_on_a_volume_without_trash_panics() {

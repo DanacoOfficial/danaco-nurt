@@ -643,6 +643,7 @@ mod tests {
         }
     }
 
+    /// Checks that log queries report the missing log in the result.
     #[test]
     fn log_queries_report_the_missing_log_in_the_result() {
         let backend = listing();

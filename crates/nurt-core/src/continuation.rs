@@ -1901,6 +1901,7 @@ mod tests {
         }
     }
 
+    /// Checks that a query continues after its cursor without overlap or gap.
     #[test]
     fn a_query_continues_after_its_cursor_without_overlap_or_gap() {
         let log = Log {
@@ -1937,6 +1938,7 @@ mod tests {
         assert_eq!(seen, (1..=90).rev().collect::<Vec<_>>());
     }
 
+    /// Checks that a query without its call cannot be continued.
     #[test]
     fn a_query_without_its_call_cannot_be_continued() {
         let log = Log {

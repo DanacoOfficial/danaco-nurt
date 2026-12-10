@@ -298,6 +298,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::StageFailed);
     }
 
+    /// Checks that add plans the index and reports an effect.
     #[test]
     fn add_plans_the_index_and_reports_an_effect() {
         let fixture = RepoBuilder::new()

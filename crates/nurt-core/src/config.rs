@@ -857,6 +857,7 @@ mod tests {
         loaded.log_limits().clone()
     }
 
+    /// Checks that trusted project log limits are raised to the project floor.
     #[test]
     fn trusted_project_log_limits_are_raised_to_the_project_floor() {
         let limits = project_log_limits(true);

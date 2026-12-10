@@ -677,6 +677,7 @@ mod tests {
         assert!(change.diff.as_ref().is_some_and(|diff| !diff.is_empty()));
     }
 
+    /// Checks that an edit without effect writes nothing.
     #[test]
     fn an_edit_without_effect_writes_nothing() {
         let (effect, bytes, calls) = run("notebook.clear_outputs", &[("index", Value::Int(1))]);

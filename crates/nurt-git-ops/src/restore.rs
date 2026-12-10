@@ -281,6 +281,7 @@ mod tests {
         );
     }
 
+    /// Checks that undo of restore restores local changes.
     #[test]
     fn undo_of_restore_restores_local_changes() {
         let fixture = fixture();

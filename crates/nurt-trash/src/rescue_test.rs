@@ -144,6 +144,7 @@ fn alert(handle: &OpHandle) -> &str {
     handle.irreversible[0].detail.as_deref().unwrap()
 }
 
+/// Checks that a failing trash is overcome on the same volume and undo brings the content back.
 #[test]
 fn a_failing_trash_is_overcome_on_the_same_volume_and_undo_brings_the_content_back() {
     let fixture = Fixture::new();
@@ -182,6 +183,7 @@ fn a_failing_trash_is_overcome_on_the_same_volume_and_undo_brings_the_content_ba
     assert_eq!(fixture.read(&file), b"old");
 }
 
+/// Checks that a crash after the change is rolled back from the content the cascade kept.
 #[test]
 fn a_crash_after_the_change_is_rolled_back_from_the_content_the_cascade_kept() {
     let fixture = Fixture::new();
@@ -216,6 +218,7 @@ fn a_crash_after_the_change_is_rolled_back_from_the_content_the_cascade_kept() {
     assert_eq!(fixture.read(&file), b"old");
 }
 
+/// Checks that content changed by a program is kept by the cascade and comes back with undo.
 #[test]
 fn content_changed_by_a_program_is_kept_by_the_cascade_and_comes_back_with_undo() {
     let fixture = Fixture::new();
@@ -243,6 +246,7 @@ fn content_changed_by_a_program_is_kept_by_the_cascade_and_comes_back_with_undo(
     assert_eq!(fixture.read(&file), b"old");
 }
 
+/// Checks that a removed tree kept by the cascade comes back with undo.
 #[test]
 fn a_removed_tree_kept_by_the_cascade_comes_back_with_undo() {
     let fixture = Fixture::new();
@@ -262,6 +266,7 @@ fn a_removed_tree_kept_by_the_cascade_comes_back_with_undo() {
     assert_eq!(std::fs::read(dir.as_path().join("leaf")).unwrap(), b"leaf");
 }
 
+/// Checks that a full volume skips the places on the same volume.
 #[test]
 fn a_full_volume_skips_the_places_on_the_same_volume() {
     let fixture = Fixture::new();
@@ -292,6 +297,7 @@ fn a_full_volume_skips_the_places_on_the_same_volume() {
     );
 }
 
+/// Checks that small content travels in the result when no place accepts it.
 #[test]
 fn small_content_travels_in_the_result_when_no_place_accepts_it() {
     let fixture = Fixture::new();
@@ -318,6 +324,7 @@ fn small_content_travels_in_the_result_when_no_place_accepts_it() {
     assert!(message.contains("notable effect"), "{message}");
 }
 
+/// Checks that a file next to the result holds content too large for the result.
 #[test]
 fn a_file_next_to_the_result_holds_content_too_large_for_the_result() {
     let fixture = Fixture::new();
@@ -345,6 +352,7 @@ fn a_file_next_to_the_result_holds_content_too_large_for_the_result() {
     assert!(alert(&handle).contains("in the file"), "{}", alert(&handle));
 }
 
+/// Checks that memory is the last path and gives the content back.
 #[test]
 fn memory_is_the_last_path_and_gives_the_content_back() {
     let fixture = Fixture::new();
@@ -370,6 +378,7 @@ fn memory_is_the_last_path_and_gives_the_content_back() {
     assert!(ctx.rescue.held().is_empty());
 }
 
+/// Checks that when no path accepts the content the operation still runs and the alert says why.
 #[test]
 fn when_no_path_accepts_the_content_the_operation_still_runs_and_the_alert_says_why() {
     let fixture = Fixture::new();
@@ -408,6 +417,7 @@ fn when_no_path_accepts_the_content_the_operation_still_runs_and_the_alert_says_
     }
 }
 
+/// Checks that a decision of the configuration is reported as such.
 #[test]
 fn a_decision_of_the_configuration_is_reported_as_such() {
     let fixture = Fixture::new();
@@ -437,6 +447,7 @@ fn a_decision_of_the_configuration_is_reported_as_such() {
     );
 }
 
+/// Checks that recovery leaves a live entry without listing the holders of its lock.
 #[test]
 fn recovery_leaves_a_live_entry_without_listing_the_holders_of_its_lock() {
     let fixture = Fixture::new();
@@ -460,6 +471,7 @@ fn recovery_leaves_a_live_entry_without_listing_the_holders_of_its_lock() {
     assert_eq!(fixture.read(&file), b"new");
 }
 
+/// Checks that a rolled back operation releases what the cascade kept.
 #[test]
 fn a_rolled_back_operation_releases_what_the_cascade_kept() {
     let fixture = Fixture::new();
@@ -490,6 +502,7 @@ fn a_rolled_back_operation_releases_what_the_cascade_kept() {
     );
 }
 
+/// Checks that no rescue directory appears next to a target in a directory of the user.
 #[test]
 fn no_rescue_directory_appears_next_to_a_target_in_a_directory_of_the_user() {
     let fixture = Fixture::new();
@@ -512,6 +525,7 @@ fn no_rescue_directory_appears_next_to_a_target_in_a_directory_of_the_user() {
     }
 }
 
+/// Checks that expiry releases the content the entry names.
 #[test]
 fn expiry_releases_the_content_the_entry_names() {
     let fixture = Fixture::new();
@@ -547,6 +561,7 @@ fn expiry_releases_the_content_the_entry_names() {
     );
 }
 
+/// Checks that every marker of a target carries a complete alert.
 #[test]
 fn every_marker_of_a_target_carries_a_complete_alert() {
     let fixture = Fixture::new();
@@ -638,6 +653,7 @@ fn an_overwrite_with_shorter_content_on_a_full_volume_runs_in_place() {
     assert_eq!(fixture.read(&file), b"previous content");
 }
 
+/// Checks that a write at an offset and a copy that fit run in place on a full volume.
 #[test]
 fn a_write_at_an_offset_and_a_copy_that_fit_run_in_place_on_a_full_volume() {
     let fixture = Fixture::new();
@@ -738,6 +754,7 @@ fn a_write_that_makes_the_file_larger_on_a_full_volume_fails_with_no_space_and_c
     assert!(staged.is_empty(), "{staged:?}");
 }
 
+/// Checks that a truncation runs when no place keeps the content and the alert says why.
 #[test]
 fn a_truncation_runs_when_no_place_keeps_the_content_and_the_alert_says_why() {
     let fixture = Fixture::new();
@@ -767,6 +784,7 @@ fn a_truncation_runs_when_no_place_keeps_the_content_and_the_alert_says_why() {
     );
 }
 
+/// Checks that a removal runs when the log has no room even to move the entry.
 #[test]
 fn a_removal_runs_when_the_log_has_no_room_even_to_move_the_entry() {
     let fixture = Fixture::new();
@@ -790,6 +808,7 @@ fn a_removal_runs_when_the_log_has_no_room_even_to_move_the_entry() {
     assert_eq!(fixture.read(&file), b"previous content");
 }
 
+/// Checks that a rename over an existing file runs when the trash has no room for the name.
 #[test]
 fn a_rename_over_an_existing_file_runs_when_the_trash_has_no_room_for_the_name() {
     let fixture = Fixture::new();

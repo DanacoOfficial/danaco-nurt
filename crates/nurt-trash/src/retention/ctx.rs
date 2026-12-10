@@ -1150,6 +1150,7 @@ mod tests {
         assert_eq!(env.live(HOME), [1, 2, 3, 6]);
     }
 
+    /// Checks that sweep expires the entry over the step limit.
     #[test]
     fn sweep_expires_the_entry_over_the_step_limit() {
         let env = Env::new(json!({}));
@@ -1215,6 +1216,7 @@ mod tests {
         assert_eq!(env.live(HOME).first(), Some(&1));
     }
 
+    /// Checks that sweep keeps every entry while the pin file is damaged.
     #[test]
     fn sweep_keeps_every_entry_while_the_pin_file_is_damaged() {
         let env = Env::new(json!({}));
@@ -1227,6 +1229,7 @@ mod tests {
         assert_eq!(env.live(HOME).len(), 31);
     }
 
+    /// Checks that sweep leaves the entry unchanged while its lock is held.
     #[test]
     fn sweep_leaves_the_entry_unchanged_while_its_lock_is_held() {
         let env = Env::new(json!({}));
@@ -1264,6 +1267,7 @@ mod tests {
         ops.map(|op| seed_lock(env, op)).collect()
     }
 
+    /// Checks that sweep removes the lock files that belong to no entry.
     #[test]
     fn sweep_removes_the_lock_files_that_belong_to_no_entry() {
         let env = Env::new(json!({ "max_age": "7d" }));
@@ -1305,6 +1309,7 @@ mod tests {
         assert!(!env.exists(&young), "the file is removed once it is old");
     }
 
+    /// Checks that sweep keeps the lock file of every kind of entry.
     #[test]
     fn sweep_keeps_the_lock_file_of_every_kind_of_entry() {
         let env = Env::new(json!({}));
@@ -1343,6 +1348,7 @@ mod tests {
         assert!(orphans.iter().all(|path| !env.exists(path)));
     }
 
+    /// Checks that purge removes every orphaned lock file of the selected volume.
     #[test]
     fn purge_removes_every_orphaned_lock_file_of_the_selected_volume() {
         let env = Env::new(json!({}));
@@ -1376,6 +1382,7 @@ mod tests {
         assert_eq!(state.oldest.map(|oldest| oldest.op), Some(OpId(2)));
     }
 
+    /// Checks that session limits expire entries and reach the store limits.
     #[test]
     fn session_limits_expire_entries_and_reach_the_store_limits() {
         let env = Env::new(json!({}));
@@ -1486,6 +1493,7 @@ mod tests {
         );
     }
 
+    /// Checks that share of free space counts the bytes held by the log.
     #[test]
     fn share_of_free_space_counts_the_bytes_held_by_the_log() {
         let env = Env::new(json!({ "max_size": "10%free" }));
@@ -1506,6 +1514,7 @@ mod tests {
             .limits
     }
 
+    /// Checks that admission expires the oldest entries that make room for the operation.
     #[test]
     fn admission_expires_the_oldest_entries_that_make_room_for_the_operation() {
         let env = Env::new(json!({ "max_size": "4mib" }));
@@ -1556,6 +1565,7 @@ mod tests {
         assert_eq!(env.live(HOME), [1, 2, 3]);
     }
 
+    /// Checks that purge releases selected entries and appends an audit record.
     #[test]
     fn purge_releases_selected_entries_and_appends_an_audit_record() {
         let env = Env::new(json!({}));
@@ -1602,6 +1612,7 @@ mod tests {
         assert_eq!(records[0]["released"], json!([1, 2]));
     }
 
+    /// Checks that purge releases an entry on every volume.
     #[test]
     fn purge_releases_an_entry_on_every_volume() {
         let env = Env::new(json!({}));
@@ -1628,6 +1639,7 @@ mod tests {
         }
     }
 
+    /// Checks that complete reap finishes an entry left in the reclaim area.
     #[test]
     fn complete_reap_finishes_an_entry_left_in_the_reclaim_area() {
         let env = Env::new(json!({}));
@@ -1652,6 +1664,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::LogNoop);
     }
 
+    /// Checks that complete reap uses the tombstone when the manifest is gone.
     #[test]
     fn complete_reap_uses_the_tombstone_when_the_manifest_is_gone() {
         let env = Env::new(json!({}));
@@ -1791,6 +1804,7 @@ mod tests {
         assert_eq!(summaries[2].overdue, None);
     }
 
+    /// Checks that catalog refuses a volume without an active trash.
     #[test]
     fn catalog_refuses_a_volume_without_an_active_trash() {
         let env = Env::new(json!({}));
@@ -1802,6 +1816,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Checks that catalog reports unknown entries as nothing to do.
     #[test]
     fn catalog_reports_unknown_entries_as_nothing_to_do() {
         let env = Env::new(json!({}));
@@ -1826,6 +1841,7 @@ mod tests {
         assert!(!env.exists(&trash_of(HOME).pending(unknown).unwrap()));
     }
 
+    /// Checks that catalog marks items released and makes the entry partial.
     #[test]
     fn catalog_marks_items_released_and_makes_the_entry_partial() {
         let env = Env::new(json!({}));
@@ -1852,6 +1868,7 @@ mod tests {
         crate::catalog::finish_release(&ctx, &id, OpId(1)).unwrap();
     }
 
+    /// Checks that catalog reclaims an entry in two steps and keeps its tombstone.
     #[test]
     fn catalog_reclaims_an_entry_in_two_steps_and_keeps_its_tombstone() {
         let env = Env::new(json!({}));

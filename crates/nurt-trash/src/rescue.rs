@@ -858,6 +858,7 @@ mod tests {
         assert!(message.contains("memory (the content is too large)"));
     }
 
+    /// Checks that only failures of the log cascade.
     #[test]
     fn only_failures_of_the_log_cascade() {
         for reason in Irreversible::ALL {

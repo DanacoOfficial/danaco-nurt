@@ -281,6 +281,7 @@ mod tests {
         }
     }
 
+    /// Checks that context carries every double.
     #[test]
     fn context_carries_every_double() {
         let test = TestContext::new();

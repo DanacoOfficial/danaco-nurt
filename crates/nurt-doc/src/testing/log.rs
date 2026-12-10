@@ -417,6 +417,7 @@ mod tests {
         }
     }
 
+    /// Checks that modifying a missing file is refused.
     #[test]
     fn modifying_a_missing_file_is_refused() {
         let log = MemoryLog::new();
@@ -431,6 +432,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::NotFound);
     }
 
+    /// Checks that creating an existing file is refused and a missing one allowed.
     #[test]
     fn creating_an_existing_file_is_refused_and_a_missing_one_allowed() {
         let log = MemoryLog::new().with_file(Path::new("/srv/app/a.json"), b"{}".to_vec());
@@ -454,6 +456,7 @@ mod tests {
         );
     }
 
+    /// Checks that modifying an existing file is allowed and can be undone.
     #[test]
     fn modifying_an_existing_file_is_allowed_and_can_be_undone() {
         let path = Path::new("/srv/app/a.json");

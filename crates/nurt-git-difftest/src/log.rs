@@ -1166,6 +1166,7 @@ mod tests {
         (dir, work, log)
     }
 
+    /// Checks that commits changes and undoes them byte for byte.
     #[test]
     fn commits_changes_and_undoes_them_byte_for_byte() {
         let (_dir, work, log) = setup();
@@ -1202,6 +1203,7 @@ mod tests {
         assert_eq!(log.undo_last().unwrap(), UndoResult::Nothing);
     }
 
+    /// Checks that undo restores the permission bits of a file.
     #[cfg(unix)]
     #[test]
     fn undo_restores_the_permission_bits_of_a_file() {
@@ -1223,6 +1225,7 @@ mod tests {
         assert_eq!(mode & 0o777, 0o640);
     }
 
+    /// Checks that an entry that could not be restored stays undoable.
     #[test]
     fn an_entry_that_could_not_be_restored_stays_undoable() {
         let (dir, work, log) = setup();
@@ -1238,6 +1241,7 @@ mod tests {
         assert!(log.undo_last().is_err());
     }
 
+    /// Checks that replaces a file through a staged write and sets attributes.
     #[test]
     fn replaces_a_file_through_a_staged_write_and_sets_attributes() {
         let (_dir, work, log) = setup();
@@ -1266,6 +1270,7 @@ mod tests {
         assert_eq!(snapshot(&work).unwrap(), before);
     }
 
+    /// Checks that existing lock file fails with exists.
     #[test]
     fn existing_lock_file_fails_with_exists() {
         let (_dir, work, log) = setup();
@@ -1283,6 +1288,7 @@ mod tests {
         );
     }
 
+    /// Checks that stale expectation rolls back earlier changes.
     #[test]
     fn stale_expectation_rolls_back_earlier_changes() {
         let (_dir, work, log) = setup();
@@ -1305,6 +1311,7 @@ mod tests {
         assert_eq!(log.committed(), 0);
     }
 
+    /// Checks that the tested code records protocol violations.
     #[test]
     fn records_protocol_violations() {
         let (_dir, work, log) = setup();
@@ -1327,6 +1334,7 @@ mod tests {
         assert_eq!(log.violations().len(), 3);
     }
 
+    /// Checks that the tested code detects writes outside the transaction.
     #[test]
     fn detects_writes_outside_the_transaction() {
         let (_dir, work, log) = setup();
@@ -1344,6 +1352,7 @@ mod tests {
         assert_eq!(undeclared, vec![work.join("stray")]);
     }
 
+    /// Checks that outcomes keep the declared index of changed targets.
     #[test]
     fn outcomes_keep_the_declared_index_of_changed_targets() {
         let (_dir, work, log) = setup();
@@ -1362,6 +1371,7 @@ mod tests {
         assert_eq!(handle.targets[0].index.0, 1);
     }
 
+    /// Checks that transaction without changes has no entry.
     #[test]
     fn transaction_without_changes_has_no_entry() {
         let (_dir, work, log) = setup();
@@ -1373,6 +1383,7 @@ mod tests {
         assert_eq!(log.committed(), 0);
     }
 
+    /// Checks that deletes and restores directory trees and links.
     #[test]
     fn deletes_and_restores_directory_trees_and_links() {
         let (_dir, work, log) = setup();
@@ -1399,6 +1410,7 @@ mod tests {
         assert_eq!(snapshot(&work).unwrap(), before);
     }
 
+    /// Checks that external writes are restored by rollback.
     #[test]
     fn external_writes_are_restored_by_rollback() {
         let (_dir, work, log) = setup();

@@ -256,6 +256,7 @@ mod tests {
         LockedWrites::new(vec![LockedWrite::new(file, bytes.to_vec())])
     }
 
+    /// Checks that locked write replaces the file and undo restores it.
     #[test]
     fn locked_write_replaces_the_file_and_undo_restores_it() {
         let fixture = RepoBuilder::new().build();
@@ -271,6 +272,7 @@ mod tests {
         assert_eq!(fixture.snapshot(), before);
     }
 
+    /// Checks that locked write creates a missing file and undo removes it.
     #[test]
     fn locked_write_creates_a_missing_file_and_undo_removes_it() {
         let fixture = RepoBuilder::new().build();
@@ -287,6 +289,7 @@ mod tests {
         assert_eq!(fixture.snapshot(), before);
     }
 
+    /// Checks that existing lock fails with git locked before any change.
     #[test]
     fn existing_lock_fails_with_git_locked_before_any_change() {
         let fixture = RepoBuilder::new().build();
@@ -300,6 +303,7 @@ mod tests {
         assert_eq!(fixture.snapshot(), before);
     }
 
+    /// Checks that lock taken after the declaration fails the write.
     #[test]
     fn lock_taken_after_the_declaration_fails_the_write() {
         let fixture = RepoBuilder::new().build();
@@ -313,6 +317,7 @@ mod tests {
         assert_eq!(failure.code, ErrorCode::GitLocked);
     }
 
+    /// Checks that change after the declaration is stale.
     #[test]
     fn change_after_the_declaration_is_stale() {
         let fixture = RepoBuilder::new().build();
@@ -326,6 +331,7 @@ mod tests {
         assert_eq!(failure.code, ErrorCode::Stale);
     }
 
+    /// Checks that content replaced after the read is stale when a read state is given.
     #[test]
     fn content_replaced_after_the_read_is_stale_when_a_read_state_is_given() {
         let fixture = RepoBuilder::new().build();
@@ -342,6 +348,7 @@ mod tests {
         assert_eq!(std::fs::read(&file).unwrap(), b"replaced after the read\n");
     }
 
+    /// Checks that several writes use consecutive targets.
     #[test]
     fn several_writes_use_consecutive_targets() {
         let fixture = RepoBuilder::new().build();

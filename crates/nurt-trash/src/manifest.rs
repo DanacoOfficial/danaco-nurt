@@ -1385,6 +1385,7 @@ pub(crate) mod tests {
         );
     }
 
+    /// Checks that errors have short messages and map to language codes.
     #[test]
     fn errors_have_short_messages_and_map_to_language_codes() {
         let corrupt: Error = ReadError::Format(FormatError::Checksum).into();

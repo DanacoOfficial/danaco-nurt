@@ -794,6 +794,7 @@ mod tests {
         assert!(applied_ok(&test).is_empty());
     }
 
+    /// Checks that every mutation goes through the transaction.
     #[test]
     fn every_mutation_goes_through_the_transaction() {
         let test = with_files(&[
@@ -826,6 +827,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&abs("/data/c.txt")).unwrap(), b"c\n");
     }
 
+    /// Checks that a same size rewrite that kept the modification time fails with stale.
     #[test]
     fn a_same_size_rewrite_that_kept_the_modification_time_fails_with_stale() {
         let test = with_files(&[("/data/a.txt", b"a\r\n")]);
@@ -843,6 +845,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"b\r\n");
     }
 
+    /// Checks that a file changed after the plan fails with stale.
     #[test]
     fn a_file_changed_after_the_plan_fails_with_stale() {
         let test = with_files(&[("/data/a.txt", b"a\r\n")]);
@@ -862,6 +865,7 @@ mod tests {
         assert!(applied_ok(&test).is_empty());
     }
 
+    /// Checks that unrepresentable characters fail before any change.
     #[test]
     fn unrepresentable_characters_fail_before_any_change() {
         let test = with_files(&[
@@ -1027,6 +1031,7 @@ mod tests {
         assert_eq!(run.changes[0].line_ending_after, Some(LineEnding::Crlf));
     }
 
+    /// Checks that apply without the state of the plan fails.
     #[test]
     fn apply_without_the_state_of_the_plan_fails() {
         let test = TestContext::new();

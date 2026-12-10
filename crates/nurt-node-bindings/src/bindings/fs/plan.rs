@@ -897,6 +897,7 @@ pub fn open_write_count() -> usize {
 mod tests {
     use super::{LogState, parse_log_request};
 
+    /// Checks that the variable accepts the usual spellings of on.
     #[test]
     fn the_variable_accepts_the_usual_spellings_of_on() {
         for value in ["on", "ON", " 1 ", "true", "Yes"] {
@@ -907,6 +908,7 @@ mod tests {
         }
     }
 
+    /// Checks that states are distinct.
     #[test]
     fn states_are_distinct() {
         assert_ne!(LogState::Off, LogState::Active);

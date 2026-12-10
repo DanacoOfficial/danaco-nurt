@@ -3713,6 +3713,7 @@ mod tests {
         Some(Node::file(content))
     }
 
+    /// Checks that undo last selects newest entry of the session.
     #[test]
     fn undo_last_selects_newest_entry_of_the_session() {
         let log = TestLog::new();
@@ -3729,6 +3730,7 @@ mod tests {
         assert_eq!(log.get("/home/user/b"), file(b"b"));
     }
 
+    /// Checks that undo last without session selects newest entry of the account.
     #[test]
     fn undo_last_without_session_selects_newest_entry_of_the_account() {
         let log = TestLog::new();
@@ -3742,6 +3744,7 @@ mod tests {
         assert_eq!(outcome.sources, [OpId(2)]);
     }
 
+    /// Checks that undo last skips undo entries and accepts redo entries.
     #[test]
     fn undo_last_skips_undo_entries_and_accepts_redo_entries() {
         let log = TestLog::new();
@@ -3756,6 +3759,7 @@ mod tests {
         assert_eq!(log.get("/home/user/a"), None);
     }
 
+    /// Checks that undo last without candidate reports noop.
     #[test]
     fn undo_last_without_candidate_reports_noop() {
         let log = TestLog::new();
@@ -3783,6 +3787,7 @@ mod tests {
         true
     }
 
+    /// Checks that undo op roundtrip restores overwritten file for every overwrite mode.
     #[test]
     fn undo_op_roundtrip_restores_overwritten_file_for_every_overwrite_mode() {
         let modes = [
@@ -3804,6 +3809,7 @@ mod tests {
         }
     }
 
+    /// Checks that undo op roundtrip restores deleted file and directory.
     #[test]
     fn undo_op_roundtrip_restores_deleted_file_and_directory() {
         let log = TestLog::new();
@@ -3818,6 +3824,7 @@ mod tests {
         assert!(roundtrip(&log, op, &before));
     }
 
+    /// Checks that undo op roundtrip removes created entries.
     #[test]
     fn undo_op_roundtrip_removes_created_entries() {
         let log = TestLog::new();
@@ -3830,6 +3837,7 @@ mod tests {
         assert!(roundtrip(&log, op, &before));
     }
 
+    /// Checks that undo op roundtrip restores metadata append value and rename.
     #[test]
     fn undo_op_roundtrip_restores_metadata_append_value_and_rename() {
         let log = TestLog::new();
@@ -3880,6 +3888,7 @@ mod tests {
         assert!(error.message.contains("free space"), "{}", error.message);
     }
 
+    /// Checks that undo states report expired undone corrupt unknown and transient entries.
     #[test]
     fn undo_states_report_expired_undone_corrupt_unknown_and_transient_entries() {
         let log = TestLog::new();
@@ -3914,6 +3923,7 @@ mod tests {
         );
     }
 
+    /// Checks that undo of external effect only reports noop.
     #[test]
     fn undo_of_external_effect_only_reports_noop() {
         let log = TestLog::new();
@@ -3923,6 +3933,7 @@ mod tests {
         assert_eq!(error.problem.as_deref(), Some("nothing_restorable"));
     }
 
+    /// Checks that conflict kinds report each difference.
     #[test]
     fn conflict_kinds_report_each_difference() {
         let later = TestLog::new();
@@ -3979,6 +3990,7 @@ mod tests {
         );
     }
 
+    /// Checks that conflict writes nothing.
     #[test]
     fn conflict_writes_nothing() {
         type Scenario = (UndoSelector, fn(&TestLog));
@@ -4032,6 +4044,7 @@ mod tests {
         }
     }
 
+    /// Checks that on conflict report lists conflicts and ready programs.
     #[test]
     fn on_conflict_report_lists_conflicts_and_ready_programs() {
         let log = TestLog::new();
@@ -4065,6 +4078,7 @@ mod tests {
         );
     }
 
+    /// Checks that on conflict force keeps current content in the undo entry.
     #[test]
     fn on_conflict_force_keeps_current_content_in_the_undo_entry() {
         let log = TestLog::new();
@@ -4077,6 +4091,7 @@ mod tests {
         assert_eq!(log.get("/home/user/a"), file(b"y"));
     }
 
+    /// Checks that on conflict include later undoes later entries transitively newest first.
     #[test]
     fn on_conflict_include_later_undoes_later_entries_transitively_newest_first() {
         let log = TestLog::new();
@@ -4096,6 +4111,7 @@ mod tests {
         assert_eq!(log.get("/home/user/c"), file(b"c"));
     }
 
+    /// Checks that on conflict include later with expiring later entry changes nothing.
     #[test]
     fn on_conflict_include_later_with_expiring_later_entry_changes_nothing() {
         let log = TestLog::new();
@@ -4110,6 +4126,7 @@ mod tests {
         assert_eq!(log.snapshot(), snapshot);
     }
 
+    /// Checks that on conflict abort reports only the abort.
     #[test]
     fn on_conflict_abort_reports_only_the_abort() {
         let log = TestLog::new();
@@ -4124,6 +4141,7 @@ mod tests {
         assert_eq!(log.get("/home/user/b"), None);
     }
 
+    /// Checks that undo partial entry follows on conflict.
     #[test]
     fn undo_partial_entry_follows_on_conflict() {
         let setup = || {
@@ -4161,6 +4179,7 @@ mod tests {
         }
     }
 
+    /// Checks that undo to undoes the range newest first in one entry.
     #[test]
     fn undo_to_undoes_the_range_newest_first_in_one_entry() {
         let log = TestLog::new();
@@ -4194,6 +4213,7 @@ mod tests {
         assert_eq!(log.entry(OpId(2)).state, EntryState::Undone);
     }
 
+    /// Checks that undo to with conflict in the middle changes nothing.
     #[test]
     fn undo_to_with_conflict_in_the_middle_changes_nothing() {
         let log = TestLog::new();
@@ -4226,6 +4246,7 @@ mod tests {
         assert_eq!(code(undo(&log, &forced)), ErrorCode::LogConflict);
     }
 
+    /// Checks that undo to skips other sessions unless all sessions.
     #[test]
     fn undo_to_skips_other_sessions_unless_all_sessions() {
         let setup = || {
@@ -4265,6 +4286,7 @@ mod tests {
         assert_eq!(log.get("/home/user/b"), None);
     }
 
+    /// Checks that undo to with expired entry in the range reports expired.
     #[test]
     fn undo_to_with_expired_entry_in_the_range_reports_expired() {
         let log = TestLog::new();
@@ -4293,6 +4315,7 @@ mod tests {
         assert_eq!(log.snapshot(), snapshot);
     }
 
+    /// Checks that undo to skips undo pairs and undoes redo inside the range.
     #[test]
     fn undo_to_skips_undo_pairs_and_undoes_redo_inside_the_range() {
         let log = TestLog::new();
@@ -4332,6 +4355,7 @@ mod tests {
         log
     }
 
+    /// Checks that undo file restores state before oldest entry and leaves other targets.
     #[test]
     fn undo_file_restores_state_before_oldest_entry_and_leaves_other_targets() {
         let log = file_history();
@@ -4361,6 +4385,7 @@ mod tests {
         );
     }
 
+    /// Checks that undo file since operation or instant.
     #[test]
     fn undo_file_since_operation_or_instant() {
         let log = file_history();
@@ -4410,6 +4435,7 @@ mod tests {
         assert_eq!(code(undo(&log, &untouched)), ErrorCode::LogNoop);
     }
 
+    /// Checks that undo paths undoes selected items until the entry is undone.
     #[test]
     fn undo_paths_undoes_selected_items_until_the_entry_is_undone() {
         let log = TestLog::new();
@@ -4463,6 +4489,7 @@ mod tests {
         assert_eq!(whole.code, ErrorCode::LogNoop);
     }
 
+    /// Checks that undo paths checks only selected items.
     #[test]
     fn undo_paths_checks_only_selected_items() {
         let log = TestLog::new();
@@ -4498,6 +4525,7 @@ mod tests {
         assert_eq!(error.sample, [nurt_testkit::paths::abs("/home/user/z")]);
     }
 
+    /// Checks that undo entry manifest records sources scope and step.
     #[test]
     fn undo_entry_manifest_records_sources_scope_and_step() {
         let log = TestLog::new();
@@ -4531,6 +4559,7 @@ mod tests {
         assert_eq!(outcome.restored.len(), 2);
     }
 
+    /// Checks that redo selects latest undo of the session.
     #[test]
     fn redo_selects_latest_undo_of_the_session() {
         let log = TestLog::new();
@@ -4557,6 +4586,7 @@ mod tests {
         );
     }
 
+    /// Checks that redo of file scope restores only its items.
     #[test]
     fn redo_of_file_scope_restores_only_its_items() {
         let log = TestLog::new();
@@ -4584,6 +4614,7 @@ mod tests {
         assert_eq!(log.entry(undone.entry).state, EntryState::Undone);
     }
 
+    /// Checks that redo is invalidated by a later operation and requires an undo entry.
     #[test]
     fn redo_is_invalidated_by_a_later_operation_and_requires_an_undo_entry() {
         let log = TestLog::new();
@@ -4598,6 +4629,7 @@ mod tests {
         assert_eq!(not_undo.problem.as_deref(), Some("not_an_undo"));
     }
 
+    /// Checks that undo crash at each point leaves the state before the undo.
     #[test]
     fn undo_crash_at_each_point_leaves_the_state_before_the_undo() {
         let points = [
@@ -4626,6 +4658,7 @@ mod tests {
         }
     }
 
+    /// Checks that undo fault rolls back and reports the error.
     #[test]
     fn undo_fault_rolls_back_and_reports_the_error() {
         let fault = FailAction::Error(nurt_contracts::fs::FsErrorKind::PermissionDenied);
@@ -4705,6 +4738,7 @@ mod tests {
         }
     }
 
+    /// Checks that undo multi volume entry restores every part.
     #[test]
     fn undo_multi_volume_entry_restores_every_part() {
         let log = TestLog::new();
@@ -4722,6 +4756,7 @@ mod tests {
         );
     }
 
+    /// Checks that history no expiry fields.
     #[test]
     fn history_no_expiry_fields() {
         let log = TestLog::new();
@@ -4759,6 +4794,7 @@ mod tests {
         }
     }
 
+    /// Checks that rollback committed restores and marks the source.
     #[test]
     fn rollback_committed_restores_and_marks_the_source() {
         let log = TestLog::new();
@@ -4789,6 +4825,7 @@ mod tests {
         );
     }
 
+    /// Checks that rollback committed reports items not restored.
     #[test]
     fn rollback_committed_reports_items_not_restored() {
         let log = TestLog::new();
@@ -4809,6 +4846,7 @@ mod tests {
         );
     }
 
+    /// Checks that concurrent undo of one entry restores once.
     #[test]
     fn concurrent_undo_of_one_entry_restores_once() {
         let log = TestLog::new();
@@ -4924,6 +4962,7 @@ mod tests {
         }
     }
 
+    /// Checks that entry from parts joins manifests states and item states.
     #[test]
     fn entry_from_parts_joins_manifests_states_and_item_states() {
         let mut first = manifest(7, vec![record(0, "/home/user/a")]);
@@ -4974,6 +5013,7 @@ mod tests {
         assert!(LogEntry::from_parts(&[]).is_none());
     }
 
+    /// Checks that view finds items of parts stored out of index order.
     #[test]
     fn view_finds_items_of_parts_stored_out_of_index_order() {
         let first = manifest(7, vec![record(1, "/home/user/b")]);
@@ -4995,6 +5035,7 @@ mod tests {
         assert_eq!(path_of(2), None);
     }
 
+    /// Checks that apply source updates completes an interrupted update idempotently.
     #[test]
     fn apply_source_updates_completes_an_interrupted_update_idempotently() {
         let log = TestLog::new();
@@ -5026,6 +5067,7 @@ mod tests {
         assert_eq!(log.entry(OpId(1)).state, EntryState::Undone);
     }
 
+    /// Checks that net applied ends a chain of sources that loops.
     #[test]
     fn net_applied_ends_a_chain_of_sources_that_loops() {
         let log = TestLog::new();
@@ -5043,6 +5085,7 @@ mod tests {
         ));
     }
 
+    /// Checks that net applied counts the sources inside the range.
     #[test]
     fn net_applied_counts_the_sources_inside_the_range() {
         let log = TestLog::new();
@@ -5084,6 +5127,7 @@ mod tests {
         assert_eq!(super::fs_path_list(&[]), Some(String::new()));
     }
 
+    /// Checks that rollback reasons map to the cause of the undone entry.
     #[test]
     fn rollback_reasons_map_to_the_cause_of_the_undone_entry() {
         use nurt_contracts::log::UndoneCause;
@@ -5102,6 +5146,7 @@ mod tests {
         );
     }
 
+    /// Checks that undo of a rename reports a recreated source and a changed destination.
     #[test]
     fn undo_of_a_rename_reports_a_recreated_source_and_a_changed_destination() {
         let recreated = TestLog::new();
@@ -5127,6 +5172,7 @@ mod tests {
         assert_eq!(changed.get("/home/user/s"), file(b"x"));
     }
 
+    /// Checks that on conflict force undoes over a later entry.
     #[test]
     fn on_conflict_force_undoes_over_a_later_entry() {
         let log = TestLog::new();
@@ -5140,6 +5186,7 @@ mod tests {
         assert_eq!(log.entry(OpId(2)).state, EntryState::Committed);
     }
 
+    /// Checks that undo to reports a corrupt entry of the range.
     #[test]
     fn undo_to_reports_a_corrupt_entry_of_the_range() {
         let log = TestLog::new();
@@ -5163,6 +5210,7 @@ mod tests {
         assert_eq!(log.snapshot(), snapshot);
     }
 
+    /// Checks that undo to without newer entries reports noop.
     #[test]
     fn undo_to_without_newer_entries_reports_noop() {
         let log = TestLog::new();
@@ -5179,6 +5227,7 @@ mod tests {
         assert_eq!(log.get("/home/user/a"), file(b"a"));
     }
 
+    /// Checks that undo file reports a corrupt entry only when it touched the file.
     #[test]
     fn undo_file_reports_a_corrupt_entry_only_when_it_touched_the_file() {
         let select_a = || {
@@ -5209,6 +5258,7 @@ mod tests {
         assert_eq!(touching.get("/home/user/a"), file(b"a"));
     }
 
+    /// Checks that rollback committed rejects an entry that is not committed.
     #[test]
     fn rollback_committed_rejects_an_entry_that_is_not_committed() {
         let log = TestLog::new();
@@ -5225,6 +5275,7 @@ mod tests {
         assert_eq!(log.get("/home/user/a"), file(b"a"));
     }
 
+    /// Checks that paths conflict offers ready programs with quoted paths.
     #[test]
     fn paths_conflict_offers_ready_programs_with_quoted_paths() {
         let log = TestLog::new();
@@ -5256,6 +5307,7 @@ mod tests {
         );
     }
 
+    /// Checks that redo of an expired or unknown undo entry is refused.
     #[test]
     fn redo_of_an_expired_or_unknown_undo_entry_is_refused() {
         let log = TestLog::new();
@@ -5752,6 +5804,7 @@ mod log_ctx_tests {
         assert_eq!(world.state(op).state, EntryState::Undone);
     }
 
+    /// Checks that undo of a created directory is refused while another program keeps an entry in it.
     #[test]
     fn undo_of_a_created_directory_is_refused_while_another_program_keeps_an_entry_in_it() {
         let world = World::new();
@@ -5824,6 +5877,7 @@ mod log_ctx_tests {
         assert_eq!(world.state(first).state, EntryState::Undone);
     }
 
+    /// Checks that undo of a rename over a file reports a changed destination and force restores both.
     #[test]
     fn undo_of_a_rename_over_a_file_reports_a_changed_destination_and_force_restores_both() {
         let world = World::new();
@@ -5856,6 +5910,7 @@ mod log_ctx_tests {
         assert!(world.ctx.startup.set(Err(failure)).is_ok());
     }
 
+    /// Checks that undo without a started log changes nothing.
     #[test]
     fn undo_without_a_started_log_changes_nothing() {
         let world = World::new();
@@ -5869,6 +5924,7 @@ mod log_ctx_tests {
         assert_eq!(world.state(op).state, EntryState::Committed);
     }
 
+    /// Checks that redo without a started log changes nothing.
     #[test]
     fn redo_without_a_started_log_changes_nothing() {
         let world = World::new();
@@ -5960,6 +6016,7 @@ mod log_ctx_tests {
         ])
     }
 
+    /// Checks that undo redo on the log store reapplies the undone operation.
     #[test]
     fn undo_redo_on_the_log_store_reapplies_the_undone_operation() {
         let world = World::new();
@@ -5974,6 +6031,7 @@ mod log_ctx_tests {
         assert_eq!(world.manifest(redone.entry).redo_of, Some(outcome.entry));
     }
 
+    /// Checks that undo on the log store restores files and records the undo entry.
     #[test]
     fn undo_on_the_log_store_restores_files_and_records_the_undo_entry() {
         let world = World::new();
@@ -5999,6 +6057,7 @@ mod log_ctx_tests {
         assert_eq!(records[1].state, OpState::Undone);
     }
 
+    /// Checks that undo on the log store reports a conflict and writes nothing.
     #[test]
     fn undo_on_the_log_store_reports_a_conflict_and_writes_nothing() {
         let world = World::new();
@@ -6036,6 +6095,7 @@ mod log_ctx_tests {
         assert_eq!(world.read("/a/f").as_deref(), Some(&b"old"[..]));
     }
 
+    /// Checks that force on the log store removes an append and keeps later changes.
     #[test]
     fn force_on_the_log_store_removes_an_append_and_keeps_later_changes() {
         let world = World::new();
@@ -6054,6 +6114,7 @@ mod log_ctx_tests {
         assert_eq!(world.read("/a/f").as_deref(), Some(&b"LATE1\nl2\n"[..]));
     }
 
+    /// Checks that force on the log store keeps later changes of other lines.
     #[test]
     fn force_on_the_log_store_keeps_later_changes_of_other_lines() {
         let world = World::new();
@@ -6096,6 +6157,7 @@ mod log_ctx_tests {
         );
     }
 
+    /// Checks that undo paths on the log store marks items for details.
     #[test]
     fn undo_paths_on_the_log_store_marks_items_for_details() {
         let world = World::new();
@@ -6132,6 +6194,7 @@ mod log_ctx_tests {
         assert_eq!(world.state(op).state, EntryState::Undone);
     }
 
+    /// Checks that undo on the log store restores a tree metadata and a value.
     #[test]
     fn undo_on_the_log_store_restores_a_tree_metadata_and_a_value() {
         let world = World::new();
@@ -6288,6 +6351,7 @@ mod log_ctx_tests {
         assert!(world.registry.values.lock().unwrap().is_empty());
     }
 
+    /// Checks that undo rollback on the log store records the failed check.
     #[test]
     fn undo_rollback_on_the_log_store_records_the_failed_check() {
         let world = World::new();
@@ -6326,6 +6390,7 @@ mod log_ctx_tests {
         }
     }
 
+    /// Checks that pin on the log store keeps pins outside the manifest.
     #[test]
     fn pin_on_the_log_store_keeps_pins_outside_the_manifest() {
         let world = World::new();
@@ -6363,6 +6428,7 @@ mod log_ctx_tests {
         assert!(!history(&world.ctx, &HistoryQuery::default()).unwrap()[0].pinned);
     }
 
+    /// Checks that history on the log store lists tombstones as expired.
     #[test]
     fn history_on_the_log_store_lists_tombstones_as_expired() {
         let world = World::new();
@@ -6418,6 +6484,7 @@ mod log_ctx_tests {
         );
     }
 
+    /// Checks that undo of a provider value with a damaged snapshot reports corruption.
     #[test]
     fn undo_of_a_provider_value_with_a_damaged_snapshot_reports_corruption() {
         let world = World::new();
@@ -6581,6 +6648,7 @@ mod planned_again_tests {
         assert_eq!(calls.get(), 2);
     }
 
+    /// Checks that another failure is returned without a second run.
     #[test]
     fn another_failure_is_returned_without_a_second_run() {
         let calls = Cell::new(0);

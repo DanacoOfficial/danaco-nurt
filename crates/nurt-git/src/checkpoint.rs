@@ -1135,6 +1135,7 @@ mod tests {
         record
     }
 
+    /// Checks that create records untracked and modified files without touching the repository.
     #[test]
     fn create_records_untracked_and_modified_files_without_touching_the_repository() {
         let fixture = Fixture::new(&[
@@ -1167,6 +1168,7 @@ mod tests {
         assert_eq!(fixture.state(), before);
     }
 
+    /// Checks that create numbers checkpoints and keeps label and index.
     #[test]
     fn create_numbers_checkpoints_and_keeps_label_and_index() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
@@ -1191,6 +1193,7 @@ mod tests {
         assert_eq!(listed[0].label.as_deref(), Some("before refactoring"));
     }
 
+    /// Checks that create in repository without commits has no parent.
     #[test]
     fn create_in_repository_without_commits_has_no_parent() {
         let fixture = Fixture::empty();
@@ -1205,6 +1208,7 @@ mod tests {
         assert_eq!(record.files, Some(1));
     }
 
+    /// Checks that delete by identifier and by keep and undo restores references.
     #[test]
     fn delete_by_identifier_and_by_keep_and_undo_restores_references() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
@@ -1292,6 +1296,7 @@ mod tests {
         assert_eq!(malformed.code(), ErrorCode::Arg);
     }
 
+    /// Checks that delete removes packed checkpoint reference.
     #[test]
     fn delete_removes_packed_checkpoint_reference() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
@@ -1325,6 +1330,7 @@ mod tests {
         assert_eq!(fixture.state(), before);
     }
 
+    /// Checks that legacy checkpoints are listed but read only.
     #[test]
     fn legacy_checkpoints_are_listed_but_read_only() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
@@ -1352,6 +1358,7 @@ mod tests {
         assert_eq!(next.id, "cp-5");
     }
 
+    /// Checks that existing lock of reference is reported as locked.
     #[test]
     fn existing_lock_of_reference_is_reported_as_locked() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
@@ -1367,6 +1374,7 @@ mod tests {
         assert!(!err.data().fix.is_empty());
     }
 
+    /// Checks that stage runs create list and delete from bound arguments.
     #[test]
     fn stage_runs_create_list_and_delete_from_bound_arguments() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
@@ -1454,6 +1462,7 @@ mod tests {
         assert_eq!(label_of("plain label\n", "cp-1"), "plain label");
     }
 
+    /// Checks that create leaves out excluded files and restore keeps them.
     #[test]
     fn create_leaves_out_excluded_files_and_restore_keeps_them() {
         let fixture = Fixture::new(&[("a.txt", "one\n"), ("keep.log", "tracked log\n")]);
@@ -1491,6 +1500,7 @@ mod tests {
         assert_eq!(fixture.read("scratch/out.log"), "x\n");
     }
 
+    /// Checks that restore and delete take the label of a checkpoint.
     #[test]
     fn restore_and_delete_take_the_label_of_a_checkpoint() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
@@ -1560,6 +1570,7 @@ mod tests {
         assert_eq!(err.code(), ErrorCode::InvalidValue);
     }
 
+    /// Checks that stage restore saves current state and checks expected state.
     #[test]
     fn stage_restore_saves_current_state_and_checks_expected_state() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);

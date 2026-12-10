@@ -2129,6 +2129,7 @@ mod tests {
         assert_every_change_declared(&test);
     }
 
+    /// Checks that create fails on an existing file without changes.
     #[test]
     fn create_fails_on_an_existing_file_without_changes() {
         let (test, path) = with_file("/data/a.txt", b"old");
@@ -2198,6 +2199,7 @@ mod tests {
         assert_every_change_declared(&test);
     }
 
+    /// Checks that overwrite rejects text the legacy encoding cannot represent.
     #[test]
     fn overwrite_rejects_text_the_legacy_encoding_cannot_represent() {
         let (test, _) = with_file("/data/legacy.txt", CP1250_CRLF);
@@ -2270,6 +2272,7 @@ mod tests {
         assert!(!run.notable.contains(&Notable::FileEmptied));
     }
 
+    /// Checks that identical content is unchanged and declares no target.
     #[test]
     fn identical_content_is_unchanged_and_declares_no_target() {
         let (test, _) = with_file("/data/a.txt", b"same\n");
@@ -2484,6 +2487,7 @@ mod tests {
         Write.plan(&hosts, StageInput::none(), &ctx).unwrap();
     }
 
+    /// Checks that a plan for a directory that cannot be written fails with permission.
     #[test]
     fn a_plan_for_a_directory_that_cannot_be_written_fails_with_permission() {
         let test = data_dir();
@@ -2757,6 +2761,7 @@ mod tests {
         )
     }
 
+    /// Checks that a batch is written in one transaction.
     #[test]
     fn a_batch_is_written_in_one_transaction() {
         let (test, _) = with_file("/data/log.txt", b"one\n");
@@ -2782,6 +2787,7 @@ mod tests {
         assert_every_change_declared(&test);
     }
 
+    /// Checks that a failing batch item changes nothing.
     #[test]
     fn a_failing_batch_item_changes_nothing() {
         let (test, _) = with_file("/data/exists.txt", b"keep");
@@ -2800,6 +2806,7 @@ mod tests {
         assert!(test.log().calls().is_empty());
     }
 
+    /// Checks that batch items are checked.
     #[test]
     fn batch_items_are_checked() {
         let test = data_dir();
@@ -2839,6 +2846,7 @@ mod tests {
         assert!(test.log().calls().is_empty());
     }
 
+    /// Checks that if match with an old etag fails with stale without changes.
     #[test]
     fn if_match_with_an_old_etag_fails_with_stale_without_changes() {
         let (test, path) = with_file("/data/a.txt", b"first\n");
@@ -2864,6 +2872,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"third\n");
     }
 
+    /// Checks that if match with another content hash and the same stat fails with stale.
     #[test]
     fn if_match_with_another_content_hash_and_the_same_stat_fails_with_stale() {
         let (test, path) = with_file("/data/a.txt", b"first\n");
@@ -2895,6 +2904,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"third\n");
     }
 
+    /// Checks that a file changed after the plan is not written.
     #[test]
     fn a_file_changed_after_the_plan_is_not_written() {
         let (test, path) = with_file("/data/a.txt", b"planned\n");
@@ -2909,6 +2919,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"theirs\n");
     }
 
+    /// Checks that preview plans changes without writing.
     #[test]
     fn preview_plans_changes_without_writing() {
         let (test, path) = with_file("/data/a.txt", b"old\n");
@@ -2991,6 +3002,7 @@ mod tests {
         )
     }
 
+    /// Checks that validate takes off warn and reject.
     #[test]
     fn validate_takes_off_warn_and_reject() {
         let test = checked();
@@ -3006,6 +3018,7 @@ mod tests {
         assert_eq!(read(&test, "/data/b.json"), b"{}");
     }
 
+    /// Checks that a new file with a syntax error is rolled back.
     #[test]
     fn a_new_file_with_a_syntax_error_is_rolled_back() {
         let test = checked();
@@ -3265,6 +3278,7 @@ mod tests {
         assert_eq!(read(&test, "/data/a.txt"), b"a\r\nb\r\n");
     }
 
+    /// Checks that unknown modes and negative sizes are rejected before any change.
     #[test]
     fn unknown_modes_and_negative_sizes_are_rejected_before_any_change() {
         let (test, _) = with_file("/data/a.bin", b"abc");

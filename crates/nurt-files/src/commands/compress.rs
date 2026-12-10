@@ -855,6 +855,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&abs("/data/a.txt")).unwrap(), TEXT);
     }
 
+    /// Checks that every mutation goes through the transaction.
     #[test]
     fn every_mutation_goes_through_the_transaction() {
         let test = with_files(&[("/data/a.txt", TEXT), ("/data/b.txt", b"b\n")]);
@@ -891,6 +892,7 @@ mod tests {
         assert_eq!(applied_ok(&test), [TargetIndex(0)]);
     }
 
+    /// Checks that an existing output fails with exists before any change.
     #[test]
     fn an_existing_output_fails_with_exists_before_any_change() {
         let test = with_files(&[("/data/a.txt", TEXT), ("/data/a.txt.gz", b"older")]);
@@ -957,6 +959,7 @@ mod tests {
         assert!(test.fs().exists(&abs("/data/a.txt.zst")));
     }
 
+    /// Checks that data without a signature fails with format in the plan.
     #[test]
     fn data_without_a_signature_fails_with_format_in_the_plan() {
         let test = with_files(&[("/data/a.txt.gz", b"plain text\n")]);
@@ -1079,6 +1082,7 @@ mod tests {
         assert!(plan.changes.is_empty());
     }
 
+    /// Checks that a same size rewrite that kept the modification time fails with stale.
     #[test]
     fn a_same_size_rewrite_that_kept_the_modification_time_fails_with_stale() {
         let test = with_files(&[("/data/a.txt", TEXT)]);
@@ -1098,6 +1102,7 @@ mod tests {
         assert!(!test.fs().exists(&abs("/data/a.txt.gz")));
     }
 
+    /// Checks that a source changed after the plan fails with stale.
     #[test]
     fn a_source_changed_after_the_plan_fails_with_stale() {
         let test = with_files(&[("/data/a.txt", TEXT)]);
@@ -1113,6 +1118,7 @@ mod tests {
         assert!(!test.fs().exists(&abs("/data/a.txt.gz")));
     }
 
+    /// Checks that apply without the state of the plan fails.
     #[test]
     fn apply_without_the_state_of_the_plan_fails() {
         let test = TestContext::new();

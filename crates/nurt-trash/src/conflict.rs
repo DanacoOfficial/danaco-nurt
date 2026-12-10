@@ -946,6 +946,7 @@ mod tests {
         assert_eq!(Expected::before(&kept).hash(), Some(hash_of(b"x")));
     }
 
+    /// Checks that observe fs reports missing entries as absent.
     #[test]
     fn observe_fs_reports_missing_entries_as_absent() {
         let log = TestLog::new();
@@ -970,6 +971,7 @@ mod tests {
         });
     }
 
+    /// Checks that errors carry codes and details.
     #[test]
     fn errors_carry_codes_and_details() {
         let noop = noop_error(OpId(4), Some(EntryState::Undone));
@@ -1241,6 +1243,7 @@ mod tests {
         assert_eq!(*probe.hash_requests.borrow(), [true, false, true]);
     }
 
+    /// Checks that preserved content is checked only for kept files.
     #[test]
     fn preserved_content_is_checked_only_for_kept_files() {
         let recorded = hash_of(b"before");
@@ -1321,6 +1324,7 @@ mod tests {
         assert!(none.blob_calls.borrow().is_empty());
     }
 
+    /// Checks that errors name the expired entries and count the items.
     #[test]
     fn errors_name_the_expired_entries_and_count_the_items() {
         let expired = expired_error(&[(OpId(3), None), (OpId(4), None)]);
@@ -1356,6 +1360,7 @@ mod tests {
         );
     }
 
+    /// Checks that the corrupt error names the entry.
     #[test]
     fn the_corrupt_error_names_the_entry() {
         let corrupt = corrupt_error(OpId(8));
@@ -1363,6 +1368,7 @@ mod tests {
         assert_eq!(corrupt.details["op"], 8);
     }
 
+    /// Checks that conflict errors count the items.
     #[test]
     fn conflict_errors_count_the_items() {
         let conflict = |op: u64| Conflict {
@@ -1390,6 +1396,7 @@ mod tests {
         assert_eq!(partial.details["state"], "partial");
     }
 
+    /// Checks that an entry below a file is observed as absent.
     #[test]
     fn an_entry_below_a_file_is_observed_as_absent() {
         let log = TestLog::new();

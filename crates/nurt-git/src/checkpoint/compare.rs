@@ -438,6 +438,7 @@ mod tests {
             .collect()
     }
 
+    /// Checks that compare with working tree produces unified hunks.
     #[test]
     fn compare_with_working_tree_produces_unified_hunks() {
         let fixture = Fixture::new(&[("src/a.ts", "export const a = 2;\nexport const b = 1;\n")]);
@@ -466,6 +467,7 @@ mod tests {
         assert_eq!(hunk.status, Some(HunkStatus::Modified));
     }
 
+    /// Checks that distant changes form separate hunks with context.
     #[test]
     fn distant_changes_form_separate_hunks_with_context() {
         let original = numbered(30, &[]);
@@ -490,6 +492,7 @@ mod tests {
         assert_eq!(hunks[1].lines[3], "-line 29");
     }
 
+    /// Checks that stat lists created deleted and modified files within paths.
     #[test]
     fn stat_lists_created_deleted_and_modified_files_within_paths() {
         let fixture = Fixture::new(&[
@@ -544,6 +547,7 @@ mod tests {
         );
     }
 
+    /// Checks that compare against checkpoint and revision.
     #[test]
     fn compare_against_checkpoint_and_revision() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
@@ -569,6 +573,7 @@ mod tests {
         assert_eq!(err.code(), ErrorCode::GitRef);
     }
 
+    /// Checks that missing final newline and binary content are marked.
     #[test]
     fn missing_final_newline_and_binary_content_are_marked() {
         let fixture = Fixture::new(&[("t.txt", "a\nb"), ("bin.dat", "x")]);

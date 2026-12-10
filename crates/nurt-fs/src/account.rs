@@ -1426,6 +1426,7 @@ mod tests {
         assert_eq!(seen[0].basic.mode, meta.basic.mode);
     }
 
+    /// Checks that only a mount point of the administrator takes the log of an account.
     #[test]
     fn only_a_mount_point_of_the_administrator_takes_the_log_of_an_account() {
         assert!(administrator_dir(Path::new("/")));
@@ -1436,6 +1437,7 @@ mod tests {
         assert!(!administrator_dir(&own.path().join("missing")));
     }
 
+    /// Checks that trash directories and the state directory belong to the account.
     #[test]
     fn trash_directories_and_the_state_directory_belong_to_the_account() {
         let who = identity();
@@ -1466,6 +1468,7 @@ mod tests {
         assert_eq!(unsafe { libc::chown(text.as_ptr(), uid, gid) }, 0);
     }
 
+    /// Checks that the copy of a root only file is owned by the account and links are not followed.
     #[cfg(target_os = "linux")]
     #[test]
     #[ignore = "needs root"]
@@ -1520,6 +1523,7 @@ mod tests {
         AccountFs::new(crate::system_fs(), own_identity(state)).with_descriptors()
     }
 
+    /// Checks that descriptors create the log tree owned by the account.
     #[test]
     fn descriptors_create_the_log_tree_owned_by_the_account() {
         let dir = tempfile::tempdir().unwrap();
@@ -1543,6 +1547,7 @@ mod tests {
         assert!(fs.create_new(&scope(), &file).is_err());
     }
 
+    /// Checks that descriptors copy a target into the log.
     #[test]
     fn descriptors_copy_a_target_into_the_log() {
         let dir = tempfile::tempdir().unwrap();
@@ -1563,6 +1568,7 @@ mod tests {
         assert!(fs.hard_link(&scope(), &from, &copy).is_err());
     }
 
+    /// Checks that descriptors refuse a link in the log chain.
     #[test]
     fn descriptors_refuse_a_link_in_the_log_chain() {
         let dir = tempfile::tempdir().unwrap();
@@ -1596,6 +1602,7 @@ mod tests {
         assert!(made.as_path().is_dir());
     }
 
+    /// Checks that descriptors give a root made copy to another account and refuse its links.
     #[test]
     #[ignore = "needs root"]
     fn descriptors_give_a_root_made_copy_to_another_account_and_refuse_its_links() {
@@ -1681,6 +1688,7 @@ mod tests {
         assert_eq!(hand_over_state(&who).unwrap(), 0);
     }
 
+    /// Checks that a rename between a target and the trash is reported as across devices.
     #[test]
     fn a_rename_between_a_target_and_the_trash_is_reported_as_across_devices() {
         for descriptors in [false, true] {
@@ -1745,6 +1753,7 @@ mod tests {
         assert_eq!(std::fs::read_dir(outside).unwrap().count(), 3);
     }
 
+    /// Checks that descriptors do not read through a link in the log chain.
     #[test]
     fn descriptors_do_not_read_through_a_link_in_the_log_chain() {
         let root = tempfile::tempdir().unwrap();
@@ -1762,6 +1771,7 @@ mod tests {
         untouched(&outside);
     }
 
+    /// Checks that descriptors do not change in place through a link in the trash chain.
     #[test]
     fn descriptors_do_not_change_in_place_through_a_link_in_the_trash_chain() {
         let root = tempfile::tempdir().unwrap();
@@ -1793,6 +1803,7 @@ mod tests {
         untouched(&outside);
     }
 
+    /// Checks that descriptors do not move or remove through a link in the log chain.
     #[test]
     fn descriptors_do_not_move_or_remove_through_a_link_in_the_log_chain() {
         let root = tempfile::tempdir().unwrap();
@@ -1823,6 +1834,7 @@ mod tests {
         untouched(&outside);
     }
 
+    /// Checks that descriptors read move and remove inside the log.
     #[test]
     fn descriptors_read_move_and_remove_inside_the_log() {
         let root = tempfile::tempdir().unwrap();

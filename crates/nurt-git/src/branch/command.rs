@@ -674,6 +674,7 @@ mod tests {
         assert_eq!(entry.reference, "refs/nurt/trash/old-100");
     }
 
+    /// Checks that create with switch moves head and reports the branch.
     #[test]
     fn create_with_switch_moves_head_and_reports_the_branch() {
         let repo = TestRepo::new();
@@ -1032,6 +1033,7 @@ mod tests {
         assert_eq!(many.code, ErrorCode::InvalidValue);
     }
 
+    /// Checks that target changes map log actions.
     #[test]
     fn target_changes_map_log_actions() {
         let path = AbsPath::new(std::env::temp_dir().join("x")).unwrap();

@@ -842,6 +842,7 @@ mod tests {
         }
     }
 
+    /// Checks that entry paths are inside the trash directory.
     #[test]
     fn entry_paths_are_inside_the_trash_directory() {
         let layout = TrashLayout::new(root());
@@ -892,6 +893,7 @@ mod tests {
         assert_eq!(layout.root(), &root());
     }
 
+    /// Checks that resolve accepts only blob paths.
     #[test]
     fn resolve_accepts_only_blob_paths() {
         let entry = TrashLayout::new(root()).entry(OpId(1)).unwrap();
@@ -994,6 +996,7 @@ mod tests {
         assert_eq!(BlobId::parse("ffffffff00000001"), Some(largest));
     }
 
+    /// Checks that resolve rejects paths that leave the blob directory.
     #[test]
     fn resolve_rejects_paths_that_leave_the_blob_directory() {
         let entry = TrashLayout::new(root()).entry(OpId(1)).unwrap();
@@ -1030,6 +1033,7 @@ mod tests {
         fs.seed_file(&AbsPath::for_test(path), b"x").unwrap();
     }
 
+    /// Checks that listings of a missing log are empty.
     #[test]
     fn listings_of_a_missing_log_are_empty() {
         let fs = log_fs();
@@ -1039,6 +1043,7 @@ mod tests {
         assert_eq!(highest_number(&fs, &log), Ok(None));
     }
 
+    /// Checks that listings return sorted entry numbers and ignore foreign names.
     #[test]
     fn listings_return_sorted_entry_numbers_and_ignore_foreign_names() {
         let fs = log_fs();
@@ -1062,6 +1067,7 @@ mod tests {
         assert_eq!(pending_entries(&fs, &log), Ok(vec![OpId(5)]));
     }
 
+    /// Checks that highest number covers every directory of the trash.
     #[test]
     fn highest_number_covers_every_directory_of_the_trash() {
         let fs = log_fs();

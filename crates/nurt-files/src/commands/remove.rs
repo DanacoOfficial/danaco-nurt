@@ -789,6 +789,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Checks that a file inside a system directory follows the ordinary rules.
     #[test]
     fn a_file_inside_a_system_directory_follows_the_ordinary_rules() {
         let test = TestContext::new();
@@ -798,6 +799,7 @@ mod tests {
         assert_logged(&test);
     }
 
+    /// Checks that the tested code removes files and directories each as one target.
     #[test]
     fn removes_files_and_directories_each_as_one_target() {
         let test = TestContext::new();
@@ -890,6 +892,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Checks that the tested code removes lines and keeps line endings.
     #[test]
     fn removes_lines_and_keeps_line_endings() {
         let test = TestContext::new();
@@ -1054,6 +1057,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Checks that a record of a path that is not valid unicode removes that entry.
     #[cfg(unix)]
     #[test]
     fn a_record_of_a_path_that_is_not_valid_unicode_removes_that_entry() {
@@ -1150,6 +1154,7 @@ mod tests {
         assert!(test.fs().exists(&path));
     }
 
+    /// Checks that the tested code removes ten thousand entries with one target each.
     #[test]
     fn removes_ten_thousand_entries_with_one_target_each() {
         let test = TestContext::new();

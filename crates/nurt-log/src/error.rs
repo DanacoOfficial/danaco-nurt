@@ -141,6 +141,7 @@ mod tests {
         assert_eq!(ReadError::from(fs.clone()).to_string(), fs.to_string());
     }
 
+    /// Checks that malformed content is a corrupt log and a file system error keeps its code.
     #[test]
     fn malformed_content_is_a_corrupt_log_and_a_file_system_error_keeps_its_code() {
         let corrupt = Error::from(ReadError::Format(FormatError::Checksum));

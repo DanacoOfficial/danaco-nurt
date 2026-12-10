@@ -738,6 +738,7 @@ mod tests {
         Value::Regex(Regex::new(source, "").unwrap())
     }
 
+    /// Checks that renames an entry to a new name.
     #[test]
     fn renames_an_entry_to_a_new_name() {
         let test = TestContext::new();
@@ -859,6 +860,7 @@ mod tests {
         );
     }
 
+    /// Checks that a rename onto the old name of another rename waits for it.
     #[test]
     fn a_rename_onto_the_old_name_of_another_rename_waits_for_it() {
         let test = TestContext::new();
@@ -907,6 +909,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Checks that letter case changes and collisions on insensitive volumes.
     #[test]
     fn letter_case_changes_and_collisions_on_insensitive_volumes() {
         let test = TestContext::new();

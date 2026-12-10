@@ -1335,6 +1335,7 @@ mod tests {
         );
     }
 
+    /// Checks that a purge of an entry whose lock is held ends with in use.
     #[test]
     fn a_purge_of_an_entry_whose_lock_is_held_ends_with_in_use() {
         let store = store();
@@ -1642,6 +1643,7 @@ mod tests {
         }
     }
 
+    /// Checks that purge releases all entries of a volume.
     #[test]
     fn purge_releases_all_entries_of_a_volume() {
         let store = store();
@@ -1675,6 +1677,7 @@ mod tests {
         assert_eq!(audit[0]["released"], json!([1, 3, 4]));
     }
 
+    /// Checks that purge up to includes the given entry.
     #[test]
     fn purge_up_to_includes_the_given_entry() {
         let store = store();
@@ -1693,6 +1696,7 @@ mod tests {
         assert_eq!(store.live("/home"), [4, 5]);
     }
 
+    /// Checks that purge by id keeps older entries.
     #[test]
     fn purge_by_id_keeps_older_entries() {
         let store = store();
@@ -1739,6 +1743,7 @@ mod tests {
         }
     }
 
+    /// Checks that the default scope of a purge is the session of the call.
     #[test]
     fn the_default_scope_of_a_purge_is_the_session_of_the_call() {
         let store = two_accounts_and_two_sessions();
@@ -1753,6 +1758,7 @@ mod tests {
         assert_eq!(outcome.released, [OpId(1)]);
     }
 
+    /// Checks that the scope account leaves the entries of other accounts and the preview agrees.
     #[test]
     fn the_scope_account_leaves_the_entries_of_other_accounts_and_the_preview_agrees() {
         let store = two_accounts_and_two_sessions();
@@ -1771,6 +1777,7 @@ mod tests {
         );
     }
 
+    /// Checks that a number that another account holds is never released by an account scope.
     #[test]
     fn a_number_that_another_account_holds_is_never_released_by_an_account_scope() {
         let store = two_accounts_and_two_sessions();
@@ -1783,6 +1790,7 @@ mod tests {
         assert!(purge_store(&store, &request).unwrap().released.is_empty());
     }
 
+    /// Checks that the scope all accounts reaches every entry.
     #[test]
     fn the_scope_all_accounts_reaches_every_entry() {
         let store = two_accounts_and_two_sessions();
@@ -1797,6 +1805,7 @@ mod tests {
         );
     }
 
+    /// Checks that the plan of a purge names the entries and bytes that the purge releases.
     #[test]
     fn the_plan_of_a_purge_names_the_entries_and_bytes_that_the_purge_releases() {
         let store = store();
@@ -1839,6 +1848,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Checks that purge of an unknown volume is not found.
     #[test]
     fn purge_of_an_unknown_volume_is_not_found() {
         let store = store();
@@ -1855,6 +1865,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Checks that interrupted reclaim is completed once.
     #[test]
     fn interrupted_reclaim_is_completed_once() {
         let store = store();
@@ -1950,6 +1961,7 @@ mod tests {
         );
     }
 
+    /// Checks that oversize note reports the smaller exceeded limit.
     #[test]
     fn oversize_note_reports_the_smaller_exceeded_limit() {
         let limits = effective(json!({ "max_size": "4gib", "max_op_size": "2gib" }));
@@ -1999,6 +2011,7 @@ mod tests {
         assert_eq!(Distances::new(&[], true).after(OpId(0)), 0);
     }
 
+    /// Checks that sweep of an empty log expires nothing.
     #[test]
     fn sweep_of_an_empty_log_expires_nothing() {
         let store = store();
@@ -2119,6 +2132,7 @@ mod tests {
         assert!(tomb::list(&store, &mount("/home")).unwrap().is_empty());
     }
 
+    /// Checks that purge of nothing selected releases nothing but is audited.
     #[test]
     fn purge_of_nothing_selected_releases_nothing_but_is_audited() {
         let store = store();
@@ -2191,6 +2205,7 @@ mod tests {
         );
     }
 
+    /// Checks that single operation limit is exceeded only by a byte above it.
     #[test]
     fn single_operation_limit_is_exceeded_only_by_a_byte_above_it() {
         let limits = effective(json!({ "max_op_size": "1gib" }));

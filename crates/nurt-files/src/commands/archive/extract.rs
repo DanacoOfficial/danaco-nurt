@@ -1177,6 +1177,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Exists);
     }
 
+    /// Checks that plans declare the targets the apply step changes.
     #[test]
     fn plans_declare_the_targets_the_apply_step_changes() {
         let test = TestContext::new();

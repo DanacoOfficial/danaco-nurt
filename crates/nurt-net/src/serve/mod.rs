@@ -687,6 +687,7 @@ mod tests {
         assert_eq!(report.get("requests"), Some(&Value::Int(0)));
     }
 
+    /// Checks that a wss client talks to an https server whose certificate it trusts.
     #[test]
     fn a_wss_client_talks_to_an_https_server_whose_certificate_it_trusts() {
         use crate::ws_client::WsConnect;

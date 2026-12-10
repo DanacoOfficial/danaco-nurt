@@ -241,6 +241,7 @@ mod tests {
         assert!(out.is_empty());
     }
 
+    /// Checks that a volume without a trash is not found.
     #[test]
     fn a_volume_without_a_trash_is_not_found() {
         let error = trash_error("the volume has no trash".to_owned());

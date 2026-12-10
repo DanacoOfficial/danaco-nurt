@@ -583,6 +583,7 @@ mod tests {
         path.rsplit('/').next().unwrap_or_default().to_owned()
     }
 
+    /// Checks that restore rewrites recreates and removes files and undo returns the later state.
     #[test]
     fn restore_rewrites_recreates_and_removes_files_and_undo_returns_the_later_state() {
         let fixture = Fixture::new(&[
@@ -630,6 +631,7 @@ mod tests {
         assert_eq!(fixture.state(), changed);
     }
 
+    /// Checks that restore limited to paths leaves other files.
     #[test]
     fn restore_limited_to_paths_leaves_other_files() {
         let fixture = Fixture::new(&[("src/a.txt", "one\n"), ("b.txt", "two\n")]);
@@ -644,6 +646,7 @@ mod tests {
         assert!(!fixture.root.join("src/new.txt").exists());
     }
 
+    /// Checks that restore with index restores staged entries.
     #[test]
     fn restore_with_index_restores_staged_entries() {
         let fixture = Fixture::new(&[("README.md", "readme\n")]);
@@ -660,6 +663,7 @@ mod tests {
         assert_eq!(fixture.state(), before);
     }
 
+    /// Checks that restore errors name the problem.
     #[test]
     fn restore_errors_name_the_problem() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
@@ -678,6 +682,7 @@ mod tests {
         );
     }
 
+    /// Checks that restore detects change after planning.
     #[test]
     fn restore_detects_change_after_planning() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
@@ -693,6 +698,7 @@ mod tests {
         assert_eq!(fixture.read("a.txt"), "three\n");
     }
 
+    /// Checks that restore replaces directory by file and undo brings the directory back.
     #[test]
     fn restore_replaces_directory_by_file_and_undo_brings_the_directory_back() {
         let fixture = Fixture::new(&[("item", "file\n")]);
@@ -717,6 +723,7 @@ mod tests {
             & 0o777
     }
 
+    /// Checks that restore brings back symbolic links and the executable bit.
     #[cfg(unix)]
     #[test]
     fn restore_brings_back_symbolic_links_and_the_executable_bit() {
@@ -750,6 +757,7 @@ mod tests {
         assert_eq!(fixture.state(), before);
     }
 
+    /// Checks that restore recreates a removed symbolic link.
     #[cfg(unix)]
     #[test]
     fn restore_recreates_a_removed_symbolic_link() {
@@ -766,6 +774,7 @@ mod tests {
         );
     }
 
+    /// Checks that restore replacing a directory by a file gives a plain file.
     #[cfg(unix)]
     #[test]
     fn restore_replacing_a_directory_by_a_file_gives_a_plain_file() {
@@ -824,6 +833,7 @@ mod tests {
         .unwrap();
     }
 
+    /// Checks that restore refuses a checkpoint tree with paths that leave the working tree.
     #[test]
     fn restore_refuses_a_checkpoint_tree_with_paths_that_leave_the_working_tree() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
@@ -843,6 +853,7 @@ mod tests {
         }
     }
 
+    /// Checks that restore of other paths ignores an unsafe path outside the scope.
     #[test]
     fn restore_of_other_paths_ignores_an_unsafe_path_outside_the_scope() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
@@ -852,6 +863,7 @@ mod tests {
         assert!(plan_restore(&fixture.root, &request(&["a.txt"], false)).is_ok());
     }
 
+    /// Checks that restore replaces a file that blocks a directory.
     #[test]
     fn restore_replaces_a_file_that_blocks_a_directory() {
         let fixture = Fixture::new(&[("dir/inner.txt", "inner\n")]);

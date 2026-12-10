@@ -898,6 +898,7 @@ mod tests {
         assert_eq!((empty.free, empty.total), (0, 0));
     }
 
+    /// Checks that settle waits for delayed release.
     #[test]
     fn settle_waits_for_delayed_release() {
         let volume = TestVolume::new(1_000);

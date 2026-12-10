@@ -146,6 +146,7 @@ mod tests {
         }
     }
 
+    /// Checks that the plan without an entry announces the effect and an unknown entry is refused.
     #[test]
     fn the_plan_without_an_entry_announces_the_effect_and_an_unknown_entry_is_refused() {
         let env = Env::new();
@@ -158,6 +159,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::LogNoop);
     }
 
+    /// Checks that fails when nothing was undone.
     #[test]
     fn fails_when_nothing_was_undone() {
         let env = Env::new();

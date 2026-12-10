@@ -582,6 +582,7 @@ fn unrelated_histories_are_merged_only_when_allowed() {
     assert_eq!(repo.read("o.txt"), "o\n");
 }
 
+/// Checks that undo restores every action byte for byte.
 #[test]
 fn undo_restores_every_action_byte_for_byte() {
     let cases: [(fn() -> Repo, bool); 3] = [
@@ -605,6 +606,7 @@ fn undo_restores_every_action_byte_for_byte() {
     }
 }
 
+/// Checks that undo restores concluded merge.
 #[test]
 fn undo_restores_concluded_merge() {
     let repo = diverged();
@@ -773,6 +775,7 @@ fn resolved_hunks_of_a_stopped_merge_are_committed_by_continue() {
     assert!(!repo.has_git("MERGE_HEAD"));
 }
 
+/// Checks that undo of a resolution restores the markers and the conflict stages.
 #[test]
 fn undo_of_a_resolution_restores_the_markers_and_the_conflict_stages() {
     let repo = two_hunks();

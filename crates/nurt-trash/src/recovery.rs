@@ -2764,6 +2764,7 @@ mod pass_tests {
         assert!(!world.exists(&World::staged("/a/f", 1, 0)));
     }
 
+    /// Checks that unfinished entry directory is removed and targets untouched.
     #[test]
     fn unfinished_entry_directory_is_removed_and_targets_untouched() {
         let world = World::new();
@@ -3228,6 +3229,7 @@ mod pass_tests {
         digest
     }
 
+    /// Checks that released items are reconciled after interrupted release.
     #[test]
     fn released_items_are_reconciled_after_interrupted_release() {
         let world = World::new();
@@ -3258,6 +3260,7 @@ mod pass_tests {
         assert!(!world.marked(0, 1));
     }
 
+    /// Checks that damaged item state is left for salvage.
     #[test]
     fn damaged_item_state_is_left_for_salvage() {
         let world = World::new();
@@ -3334,6 +3337,7 @@ mod pass_tests {
         assert_eq!(world.state(1, 1), StateRecord::undone(UndoneCause::Crash));
     }
 
+    /// Checks that interrupted undo entry is rolled back and source marks cleared.
     #[test]
     fn interrupted_undo_entry_is_rolled_back_and_source_marks_cleared() {
         let world = World::new();
@@ -3376,6 +3380,7 @@ mod pass_tests {
         );
     }
 
+    /// Checks that missing index row is appended once and the fork is reported.
     #[test]
     fn missing_index_row_is_appended_once_and_the_fork_is_reported() {
         let world = World::new();
@@ -3424,6 +3429,7 @@ mod pass_tests {
         assert_eq!(rows[2].digest(), Some(unindexed_digest));
     }
 
+    /// Checks that part state tells a rollback after the commit from one before it.
     #[test]
     fn part_state_tells_a_rollback_after_the_commit_from_one_before_it() {
         use super::{PartState, part_state};
@@ -3539,6 +3545,7 @@ mod pass_tests {
         );
     }
 
+    /// Checks that garbage state marks entry corrupt.
     #[test]
     fn garbage_state_marks_entry_corrupt() {
         let world = World::new();
@@ -3568,6 +3575,7 @@ mod pass_tests {
         assert!(world.exists(&World::staged("/a/f", 1, 0)));
     }
 
+    /// Checks that entry locked by live transaction is untouched.
     #[test]
     fn entry_locked_by_live_transaction_is_untouched() {
         let world = World::new();
@@ -3708,6 +3716,7 @@ mod pass_tests {
         assert_eq!(world.ctx.startup.get().map(Result::is_ok), Some(true));
     }
 
+    /// Checks that unreadable log fails the gate for every caller.
     #[test]
     fn unreadable_log_fails_the_gate_for_every_caller() {
         let world = World::new();
@@ -3724,6 +3733,7 @@ mod pass_tests {
         assert!(ensure_recovered(&world.ctx).is_err());
     }
 
+    /// Checks that committed entries without markers are not read.
     #[test]
     fn committed_entries_without_markers_are_not_read() {
         let world = World::new();
@@ -3741,6 +3751,7 @@ mod pass_tests {
         assert_rolled_back(&world);
     }
 
+    /// Checks that unreadable markers trigger a full scan that completes rollbacks only.
     #[test]
     fn unreadable_markers_trigger_a_full_scan_that_completes_rollbacks_only() {
         let world = World::new();
@@ -3796,6 +3807,7 @@ mod pass_tests {
         assert_eq!(world.state(0, 2).state, EntryState::Prepared);
     }
 
+    /// Checks that log with unknown format version is untouched.
     #[test]
     fn log_with_unknown_format_version_is_untouched() {
         let world = World::new();
@@ -3809,6 +3821,7 @@ mod pass_tests {
         assert_eq!(world.state(0, 1).state, EntryState::Prepared);
     }
 
+    /// Checks that metadata append and rename targets are rolled back.
     #[test]
     fn metadata_append_and_rename_targets_are_rolled_back() {
         let world = World::new();
@@ -3906,6 +3919,7 @@ mod pass_tests {
         assert_eq!(world.state(0, 1), StateRecord::undone(UndoneCause::Crash));
     }
 
+    /// Checks that provider value and created target are rolled back.
     #[test]
     fn provider_value_and_created_target_are_rolled_back() {
         let world = World::new();
@@ -3961,6 +3975,7 @@ mod pass_tests {
         assert_eq!(world.displaced(1, 1).as_deref(), Some(&b"created"[..]));
     }
 
+    /// Checks that superfluous marker of terminal entry is removed.
     #[test]
     fn superfluous_marker_of_terminal_entry_is_removed() {
         let world = World::new();
@@ -3984,6 +3999,7 @@ mod pass_tests {
         assert_eq!(kind, FileKind::Directory);
     }
 
+    /// Checks that prepared entry without a manifest becomes corrupt without changes.
     #[test]
     fn prepared_entry_without_a_manifest_becomes_corrupt_without_changes() {
         let world = World::new();
@@ -4001,6 +4017,7 @@ mod pass_tests {
         assert!(world.exists(&World::staged("/a/f", 1, 0)));
     }
 
+    /// Checks that prepared entry with a truncated manifest becomes corrupt without changes.
     #[test]
     fn prepared_entry_with_a_truncated_manifest_becomes_corrupt_without_changes() {
         let world = World::new();

@@ -924,6 +924,7 @@ mod tests {
         HistoryQuery::default()
     }
 
+    /// Checks that a rename across volumes counts once in bytes and summary.
     #[test]
     fn a_rename_across_volumes_counts_once_in_bytes_and_summary() {
         use nurt_contracts::log::TargetAction;
@@ -950,6 +951,7 @@ mod tests {
         assert_eq!(summary(&entry), "1 renamed");
     }
 
+    /// Checks that the record of a rename across volumes is found by its role.
     #[test]
     fn the_record_of_a_rename_across_volumes_is_found_by_its_role() {
         use nurt_contracts::log::TargetAction;
@@ -994,6 +996,7 @@ mod tests {
         assert!(record_index(&parts).contains_key(&index));
     }
 
+    /// Checks that history filters by session.
     #[test]
     fn history_filters_by_session() {
         let log = TestLog::new();
@@ -1022,6 +1025,7 @@ mod tests {
             [OpId(3), OpId(1)]
         );
     }
+    /// Checks that history orders by id whatever the wall clock says.
     #[test]
     fn history_orders_by_id_whatever_the_wall_clock_says() {
         let log = TestLog::new();
@@ -1039,6 +1043,7 @@ mod tests {
         assert_eq!(records.iter().map(|r| r.id).collect::<Vec<_>>(), [3, 2, 1]);
     }
 
+    /// Checks that history lists newest first with default limit.
     #[test]
     fn history_lists_newest_first_with_default_limit() {
         let log = TestLog::new();
@@ -1054,6 +1059,7 @@ mod tests {
         assert_eq!(records[19].id, 6);
     }
 
+    /// Checks that history applies id before since and limit.
     #[test]
     fn history_applies_id_before_since_and_limit() {
         let log = TestLog::new();
@@ -1108,6 +1114,7 @@ mod tests {
         assert!(unknown.is_empty());
     }
 
+    /// Checks that history filters by state path and deletions.
     #[test]
     fn history_filters_by_state_path_and_deletions() {
         let log = TestLog::new();
@@ -1154,6 +1161,7 @@ mod tests {
         );
     }
 
+    /// Checks that history hides transient entries and shows corrupt as expired.
     #[test]
     fn history_hides_transient_entries_and_shows_corrupt_as_expired() {
         let log = TestLog::new();
@@ -1170,6 +1178,7 @@ mod tests {
         assert_eq!(records[0].state, OpState::Expired);
     }
 
+    /// Checks that history shows tombstones as expired with metrics.
     #[test]
     fn history_shows_tombstones_as_expired_with_metrics() {
         let log = TestLog::new();
@@ -1185,6 +1194,7 @@ mod tests {
         assert_eq!(records[0].summary, "2 items");
     }
 
+    /// Checks that history shows when an available entry expires by age.
     #[test]
     fn history_shows_when_an_available_entry_expires_by_age() {
         let log = TestLog::new();
@@ -1222,6 +1232,7 @@ mod tests {
         assert_eq!(undone[2].expires, None, "an undone entry has no deadline");
     }
 
+    /// Checks that history names why an entry expired.
     #[test]
     fn history_names_why_an_entry_expired() {
         let log = TestLog::new();
@@ -1237,6 +1248,7 @@ mod tests {
         assert_eq!(records[1].expires, None);
     }
 
+    /// Checks that history marks pinned entries.
     #[test]
     fn history_marks_pinned_entries() {
         let log = TestLog::new();
@@ -1259,6 +1271,7 @@ mod tests {
         assert!(!later[1].pinned);
     }
 
+    /// Checks that history summarizes effects.
     #[test]
     fn history_summarizes_effects() {
         let log = TestLog::new();
@@ -1275,6 +1288,7 @@ mod tests {
         assert_eq!(records[1].summary, "2 created, 1 modified");
     }
 
+    /// Checks that details reports items with undone and released markers.
     #[test]
     fn details_reports_items_with_undone_and_released_markers() {
         let log = TestLog::new();
@@ -1293,6 +1307,7 @@ mod tests {
         assert_eq!(found.items[0].path, fs_path("/home/user/a"));
     }
 
+    /// Checks that details rejects unknown transient and corrupt entries.
     #[test]
     fn details_rejects_unknown_transient_and_corrupt_entries() {
         let log = TestLog::new();
@@ -1325,11 +1340,13 @@ mod tests {
     use super::LogEntry;
     use crate::manifest::{ItemState, Items, Manifest, StateRecord};
 
+    /// Checks that an entry without parts does not exist.
     #[test]
     fn an_entry_without_parts_does_not_exist() {
         assert!(LogEntry::from_parts(&[]).is_none());
     }
 
+    /// Checks that an entry with a committed and a prepared part is in progress and stays unlisted.
     #[test]
     fn an_entry_with_a_committed_and_a_prepared_part_is_in_progress_and_stays_unlisted() {
         for parts in [
@@ -1343,6 +1360,7 @@ mod tests {
         }
     }
 
+    /// Checks that an entry takes the most advanced state of its parts.
     #[test]
     fn an_entry_takes_the_most_advanced_state_of_its_parts() {
         let table = [
@@ -1387,6 +1405,7 @@ mod tests {
         assert!(expired.is_expired());
     }
 
+    /// Checks that an entry reports the metrics hash and items of its manifest.
     #[test]
     #[allow(clippy::cognitive_complexity)] // one scenario with many checks
     fn an_entry_reports_the_metrics_hash_and_items_of_its_manifest() {
@@ -1420,6 +1439,7 @@ mod tests {
         assert!(!entry.in_session(Some(&SessionId("other".to_owned()))));
     }
 
+    /// Checks that an entry reports irreversible targets of its manifest.
     #[test]
     fn an_entry_reports_irreversible_targets_of_its_manifest() {
         use nurt_contracts::report::Irreversible;
@@ -1440,6 +1460,7 @@ mod tests {
         );
     }
 
+    /// Checks that an unsealed manifest has the zero hash and untouched items are restorable.
     #[test]
     fn an_unsealed_manifest_has_the_zero_hash_and_untouched_items_are_restorable() {
         let entry = LogEntry::from_parts(&[part(EntryState::Committed)]).unwrap();
@@ -1453,6 +1474,7 @@ mod tests {
         records.iter().map(|record| record.id).collect()
     }
 
+    /// Checks that history bounds exclude the named entry and a zero limit lists nothing.
     #[test]
     fn history_bounds_exclude_the_named_entry_and_a_zero_limit_lists_nothing() {
         let log = TestLog::new();
@@ -1515,6 +1537,7 @@ mod tests {
         );
     }
 
+    /// Checks that history of an empty log is empty.
     #[test]
     fn history_of_an_empty_log_is_empty() {
         let log = TestLog::new();
@@ -1526,6 +1549,7 @@ mod tests {
         assert!(history(&log, &by_path).unwrap().is_empty());
     }
 
+    /// Checks that details of an expired entry list no items.
     #[test]
     fn details_of_an_expired_entry_list_no_items() {
         let log = TestLog::new();
@@ -1538,6 +1562,7 @@ mod tests {
         assert!(found.items.is_empty());
     }
 
+    /// Checks that history state filter separates available and expired entries.
     #[test]
     fn history_state_filter_separates_available_and_expired_entries() {
         let log = TestLog::new();

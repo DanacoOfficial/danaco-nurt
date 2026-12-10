@@ -186,6 +186,7 @@ mod tests {
         assert_eq!(decode(&bytes), Some(OpId(2)));
     }
 
+    /// Checks that damaged sequence is rebuilt without reusing numbers.
     #[test]
     fn damaged_sequence_is_rebuilt_without_reusing_numbers() {
         let fixture = Fixture::new();
@@ -213,6 +214,7 @@ mod tests {
         assert_eq!(allocate(&ctx), Ok(OpId(43)));
     }
 
+    /// Checks that numbers named by a shared trash are never assigned.
     #[test]
     fn numbers_named_by_a_shared_trash_are_never_assigned() {
         let fixture = Fixture::new();
@@ -230,6 +232,7 @@ mod tests {
         assert_eq!(allocate(&ctx), Ok(OpId(9)));
     }
 
+    /// Checks that every kind of trash name raises the recorded sequence.
     #[test]
     fn every_kind_of_trash_name_raises_the_recorded_sequence() {
         for case in 0..4 {
@@ -251,6 +254,7 @@ mod tests {
         }
     }
 
+    /// Checks that the tested code names that are not entries do not raise the sequence.
     #[test]
     fn names_that_are_not_entries_do_not_raise_the_sequence() {
         let fixture = Fixture::new();

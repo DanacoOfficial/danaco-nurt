@@ -1111,6 +1111,7 @@ mod tests {
         assert!(changes[0].hash_after.is_some());
     }
 
+    /// Checks that overlapping changes change nothing.
     #[test]
     fn overlapping_changes_change_nothing() {
         let (test, path) = with_file("/data/a.txt", b"one\ntwo\nthree\n");
@@ -1139,6 +1140,7 @@ mod tests {
         );
     }
 
+    /// Checks that lines and occurrences outside the file are out of range.
     #[test]
     fn lines_and_occurrences_outside_the_file_are_out_of_range() {
         let (test, path) = with_file("/data/a.txt", b"one\ntwo\n");
@@ -1319,6 +1321,7 @@ mod tests {
         assert!(error.fix.is_empty());
     }
 
+    /// Checks that a same size rewrite between the read and the apply fails with stale.
     #[test]
     fn a_same_size_rewrite_between_the_read_and_the_apply_fails_with_stale() {
         let (test, path) = with_file("/data/a.txt", b"old\n");
@@ -1531,6 +1534,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"a=2\n");
     }
 
+    /// Checks that binary files fail with binary before any change.
     #[test]
     fn binary_files_fail_with_binary_before_any_change() {
         let (test, path) = with_file("/data/a.bin", b"\x7fELF\x00\x01\x02\x00");

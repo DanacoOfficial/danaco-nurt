@@ -720,6 +720,7 @@ mod tests {
         std::mem::take(&mut *events.lock().unwrap())
     }
 
+    /// Checks that start recovers before the first heartbeat and calibrates nothing.
     #[test]
     fn start_recovers_before_the_first_heartbeat_and_calibrates_nothing() {
         let world = World::new();
@@ -741,6 +742,7 @@ mod tests {
         assert_eq!(world.seq(), Some(1));
     }
 
+    /// Checks that failed recovery keeps the module stopped without heartbeat.
     #[test]
     fn failed_recovery_keeps_the_module_stopped_without_heartbeat() {
         let world = World::new();
@@ -757,6 +759,7 @@ mod tests {
         assert_eq!(world.seq(), None);
     }
 
+    /// Checks that restart after forty minutes expires before new data is kept.
     #[test]
     fn restart_after_forty_minutes_expires_before_new_data_is_kept() {
         let world = World::new();
@@ -780,6 +783,7 @@ mod tests {
         assert_eq!(world.caller_view(), ServiceLiveness::Alive);
     }
 
+    /// Checks that heartbeat round runs every heartbeat period and sweeps first.
     #[test]
     fn heartbeat_round_runs_every_heartbeat_period_and_sweeps_first() {
         let world = World::new();
@@ -801,6 +805,7 @@ mod tests {
         assert_eq!(world.caller_view(), ServiceLiveness::Alive);
     }
 
+    /// Checks that tick interval follows the state of the volumes.
     #[test]
     fn tick_interval_follows_the_state_of_the_volumes() {
         let world = World::new();
@@ -833,6 +838,7 @@ mod tests {
         );
     }
 
+    /// Checks that tick delay is never shorter than the minimum period.
     #[test]
     fn tick_delay_is_never_shorter_than_the_minimum_period() {
         let world = World::new();
@@ -854,6 +860,7 @@ mod tests {
         assert_eq!(module.tick(), MIN_POLL_PERIOD);
     }
 
+    /// Checks that resume after two hours of suspend expires before the fresh heartbeat.
     #[test]
     fn resume_after_two_hours_of_suspend_expires_before_the_fresh_heartbeat() {
         let world = World::new();
@@ -873,6 +880,7 @@ mod tests {
         assert_eq!(module.ping(), ServiceLiveness::Alive);
     }
 
+    /// Checks that heartbeat round starts again after reboot.
     #[test]
     fn heartbeat_round_starts_again_after_reboot() {
         let world = World::new();
@@ -889,6 +897,7 @@ mod tests {
         assert_eq!(world.seq(), Some(2));
     }
 
+    /// Checks that stop runs after the reclaim step and marks the heartbeat stopped.
     #[test]
     fn stop_runs_after_the_reclaim_step_and_marks_the_heartbeat_stopped() {
         let world = World::new();
@@ -924,6 +933,7 @@ mod tests {
         assert_eq!(world.seq(), Some(last.seq));
     }
 
+    /// Checks that a pressed volume is calibrated once before its first reclaim.
     #[test]
     fn a_pressed_volume_is_calibrated_once_before_its_first_reclaim() {
         let world = World::new();
@@ -956,6 +966,7 @@ mod tests {
         );
     }
 
+    /// Checks that the tested code keeps errors of steps without stopping.
     #[test]
     fn keeps_errors_of_steps_without_stopping() {
         let world = World::new();
@@ -992,6 +1003,7 @@ mod tests {
         assert_eq!(world.caller_view(), ServiceLiveness::Alive);
     }
 
+    /// Checks that the tested code ignores trash directories of volumes that are gone.
     #[test]
     fn ignores_trash_directories_of_volumes_that_are_gone() {
         let world = World::new();
@@ -1024,6 +1036,7 @@ mod tests {
         assert_eq!(module.last_error().unwrap().code(), ErrorCode::Io);
     }
 
+    /// Checks that host loop runs until cancelled and stops the module.
     #[test]
     fn host_loop_runs_until_cancelled_and_stops_the_module() {
         let world = World::new();
@@ -1309,6 +1322,7 @@ mod tests {
         }
     }
 
+    /// Checks that recovery runs after the probe so it can leave out silent volumes.
     #[test]
     fn recovery_runs_after_the_probe_so_it_can_leave_out_silent_volumes() {
         let world = World::new();

@@ -506,6 +506,7 @@ mod tests {
         }
     }
 
+    /// Checks that facts come from the log targets.
     #[test]
     fn facts_come_from_the_log_targets() {
         let handle = handle(vec![
@@ -530,6 +531,7 @@ mod tests {
         assert!(facts[2].replaced_existing);
     }
 
+    /// Checks that notes give the kind and the content of a directory without a trash target.
     #[test]
     fn notes_give_the_kind_and_the_content_of_a_directory_without_a_trash_target() {
         let mut tree = Change::new(nurt_testkit::paths::abs("/tree"), ChangeAction::Delete);

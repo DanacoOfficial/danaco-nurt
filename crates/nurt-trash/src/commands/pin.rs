@@ -227,6 +227,7 @@ mod tests {
         assert!(!env.pinned(1));
     }
 
+    /// Checks that the tested code refuses a call whose entries are all unavailable.
     #[test]
     fn refuses_a_call_whose_entries_are_all_unavailable() {
         let env = Env::new();

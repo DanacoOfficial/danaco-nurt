@@ -121,6 +121,7 @@ mod tests {
         ));
     }
 
+    /// Checks that a change of the configuration is left to the log.
     #[test]
     fn a_change_of_the_configuration_is_left_to_the_log() {
         let site = [change("iis:site:Shop", None, Some("id 2"))];

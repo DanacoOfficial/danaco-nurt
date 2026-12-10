@@ -1983,6 +1983,7 @@ mod tests {
         })
     }
 
+    /// Checks that line records limit the replacement to their lines.
     #[test]
     fn line_records_limit_the_replacement_to_their_lines() {
         let (test, path) = with_file("/data/a.txt", b"a\na\na\n");
@@ -2031,6 +2032,7 @@ mod tests {
         assert_eq!(plan.changes[0].replacements, Some(4));
     }
 
+    /// Checks that match records are replaced with their groups.
     #[test]
     fn match_records_are_replaced_with_their_groups() {
         let (test, path) = with_file("/data/a.txt", b"key=1\nname=ann\n");
@@ -2319,6 +2321,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"\xef\xbb\xbfnew line");
     }
 
+    /// Checks that match records locate columns in characters not bytes.
     #[test]
     fn match_records_locate_columns_in_characters_not_bytes() {
         let (test, path) = with_file("/data/a.txt", "\u{17c}\u{f3}\u{142}w x\n".as_bytes());

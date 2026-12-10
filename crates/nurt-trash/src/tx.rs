@@ -5317,6 +5317,7 @@ mod tests {
         assert_eq!(env.read(&path), b"new");
     }
 
+    /// Checks that file with several links is written in place.
     #[test]
     fn file_with_several_links_is_written_in_place() {
         let env = Env::new();
@@ -5442,6 +5443,7 @@ mod tests {
         );
     }
 
+    /// Checks that deleting a file with other names holds no bytes.
     #[test]
     fn deleting_a_file_with_other_names_holds_no_bytes() {
         let env = Env::new();
@@ -5702,6 +5704,7 @@ mod tests {
         assert_eq!(preserved[0].irreversible, Some(Irreversible::SpecialFile));
     }
 
+    /// Checks that a removed special file is moved into the log.
     #[test]
     fn a_removed_special_file_is_moved_into_the_log() {
         let env = Env::new();
@@ -5758,6 +5761,7 @@ mod tests {
         assert!(manifests_final < first_commit);
     }
 
+    /// Checks that overlay lower layer is preserved by copy.
     #[test]
     fn overlay_lower_layer_is_preserved_by_copy() {
         let env = Env::new();
@@ -5806,6 +5810,7 @@ mod tests {
         assert!(!env.fixture.exists(&dir));
     }
 
+    /// Checks that move across volumes records source and destination in their trashes.
     #[test]
     fn move_across_volumes_records_source_and_destination_in_their_trashes() {
         let env = Env::new();
@@ -5994,6 +5999,7 @@ mod tests {
         assert_eq!(tx.op(), Some(OpId(1)));
     }
 
+    /// Checks that number named in a shared trash is never assigned.
     #[test]
     fn number_named_in_a_shared_trash_is_never_assigned() {
         let env = Env::new();
@@ -6041,6 +6047,7 @@ mod tests {
         }
     }
 
+    /// Checks that number used by another account on a volume met first is replaced.
     #[test]
     fn number_used_by_another_account_on_a_volume_met_first_is_replaced() {
         let mut env = Env::new();
@@ -6671,6 +6678,7 @@ mod tests {
         }
     }
 
+    /// Checks that a class of volume without trash keeps the content in the cascade.
     #[test]
     fn a_class_of_volume_without_trash_keeps_the_content_in_the_cascade() {
         // A class of volume that holds no trash and that no other volume
@@ -6751,6 +6759,7 @@ mod tests {
         assert_eq!(env.read(&a), b"A");
     }
 
+    /// Checks that oversized operation is not preserved and reports the limit.
     #[test]
     fn oversized_operation_is_not_preserved_and_reports_the_limit() {
         let env = Env::new();
@@ -6774,6 +6783,7 @@ mod tests {
         assert_eq!(request.extra, 3);
     }
 
+    /// Checks that log space and lock failures never fail the operation.
     #[test]
     fn log_space_and_lock_failures_never_fail_the_operation() {
         let env = Env::new();
@@ -7042,6 +7052,7 @@ mod tests {
         }
     }
 
+    /// Checks that linked entry records its sources and runs the update before releasing.
     #[test]
     fn linked_entry_records_its_sources_and_runs_the_update_before_releasing() {
         let env = Env::new();
@@ -7082,6 +7093,7 @@ mod tests {
         assert!(debug.starts_with("Tx"));
     }
 
+    /// Checks that log store begins transactions.
     #[test]
     fn log_store_begins_transactions() {
         use nurt_contracts::log::LogStore as _;
@@ -7332,6 +7344,7 @@ mod tests {
         assert_eq!(env.read(&to), b"to");
     }
 
+    /// Checks that lost race for a number takes a new number instead of giving up the log.
     #[test]
     fn lost_race_for_a_number_takes_a_new_number_instead_of_giving_up_the_log() {
         let env = Env::new();
@@ -7362,6 +7375,7 @@ mod tests {
         assert_eq!(env.read(&a), b"new");
     }
 
+    /// Checks that two state directories sharing a trash never share a number.
     #[test]
     fn two_state_directories_sharing_a_trash_never_share_a_number() {
         let env = Env::new();
@@ -7423,6 +7437,7 @@ mod tests {
         assert_eq!(env.read(&a), b"two");
     }
 
+    /// Checks that failed move of a removed file into the log keeps the file.
     #[test]
     fn failed_move_of_a_removed_file_into_the_log_keeps_the_file() {
         let env = Env::new();
@@ -7567,6 +7582,7 @@ mod tests {
         assert!(forecast_of(&env, &a, 10).is_clean());
     }
 
+    /// Checks that the forecast ignores targets whose content is not kept for undo.
     #[test]
     fn the_forecast_ignores_targets_whose_content_is_not_kept_for_undo() {
         let env = Env::new();
