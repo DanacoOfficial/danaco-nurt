@@ -45,6 +45,8 @@ pub struct NotebookContent {
 /// assert_eq!(content.cells[0].outputs_summary.as_deref(), Some("no outputs"));
 /// # Ok::<(), nurt_notebook::NotebookError>(())
 /// ```
+///
+/// The summary of the outputs is `no outputs` for a cell without outputs.
 pub fn cells_as_content(bytes: &[u8]) -> Result<NotebookContent, NotebookError> {
     let notebook = Notebook::parse(bytes)?;
     let (nbformat, nbformat_minor) = notebook.nbformat();

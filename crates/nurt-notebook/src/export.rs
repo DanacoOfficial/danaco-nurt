@@ -73,6 +73,8 @@ impl Notebook {
     /// );
     /// # Ok::<(), nurt_notebook::NotebookError>(())
     /// ```
+    ///
+    /// The script form starts each cell with a `# %%` marker.
     #[must_use]
     pub fn export(&self, format: ExportFormat) -> String {
         let language = self.language().unwrap_or_default();
@@ -103,12 +105,14 @@ impl Notebook {
     }
 }
 
+/// Returns the text with a single line end.
 fn line_terminated(text: &str) -> String {
     let mut out = text.trim_end_matches(['\n', '\r']).to_owned();
     out.push('\n');
     out
 }
 
+/// Formats the cell as a block of the script with its marker.
 fn script_cell(marker: &str, cell_type: CellType, source: &str) -> String {
     let source = source.trim_end_matches(['\n', '\r']);
     match cell_type {
@@ -167,10 +171,12 @@ mod tests {
       {"cell_type": "raw", "metadata": {}, "source": "raw text"}
     ], "metadata": {"kernelspec": {"language": "python", "name": "python3"}}, "nbformat": 4, "nbformat_minor": 5}"##;
 
+    /// Parses the notebook of the tests.
     fn notebook() -> Notebook {
         Notebook::parse(NOTEBOOK.as_bytes()).unwrap()
     }
 
+    /// Covers the case: exports percent script.
     #[test]
     fn exports_percent_script() {
         assert_eq!(
@@ -179,6 +185,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: exports markdown with text outputs.
     #[test]
     fn exports_markdown_with_text_outputs() {
         assert_eq!(
@@ -187,6 +194,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: exports plain text.
     #[test]
     fn exports_plain_text() {
         assert_eq!(
@@ -195,11 +203,13 @@ mod tests {
         );
     }
 
+    /// Covers the case: lengthens fences around backticks.
     #[test]
     fn lengthens_fences_around_backticks() {
         assert_eq!(fenced("md", "````\nx"), "`````md\n````\nx\n`````\n");
     }
 
+    /// Covers the case: uses language comment markers.
     #[test]
     fn uses_language_comment_markers() {
         assert_eq!(comment_marker("rust"), "//");
@@ -211,6 +221,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: script comments never hold a line break of the reader.
     #[test]
     fn script_comments_never_hold_a_line_break_of_the_reader() {
         let text = "{\"cells\": [{\"cell_type\": \"markdown\", \"metadata\": {}, \
@@ -226,6 +237,7 @@ mod tests {
         assert!(!exported.contains('\r'));
     }
 
+    /// Covers the case: fence info string stays on one line.
     #[test]
     fn fence_info_string_stays_on_one_line() {
         assert_eq!(
@@ -242,6 +254,7 @@ mod tests {
         assert_eq!(exported, "```py\nx\n```\n");
     }
 
+    /// Covers the case: exports empty notebook as empty text.
     #[test]
     fn exports_empty_notebook_as_empty_text() {
         let empty =

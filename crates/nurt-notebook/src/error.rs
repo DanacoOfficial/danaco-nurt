@@ -117,6 +117,8 @@ impl NotebookError {
     /// let error = NotebookError::Version { nbformat: 3 };
     /// assert_eq!(error.code(), ErrorCode::Format);
     /// ```
+    ///
+    /// An unsupported version of the format has the code `Format`.
     #[must_use]
     pub fn code(&self) -> ErrorCode {
         match self {
@@ -182,12 +184,14 @@ impl NotebookError {
         }
     }
 
+    /// Builds the error for a notebook with a wrong structure.
     pub(crate) fn structure(detail: impl Into<String>) -> Self {
         Self::Structure {
             detail: detail.into(),
         }
     }
 
+    /// Builds the error for an invalid change.
     pub(crate) fn invalid(detail: impl Into<String>) -> Self {
         Self::InvalidChange {
             detail: detail.into(),
@@ -198,6 +202,7 @@ impl NotebookError {
 /// The only supported major version of the notebook format.
 pub(crate) const SUPPORTED_MAJOR: u64 = 4;
 
+/// Describes the valid range of indices for the number of cells.
 fn valid_range(len: usize) -> String {
     match len {
         0 => "no cells".to_owned(),
@@ -207,6 +212,7 @@ fn valid_range(len: usize) -> String {
 }
 
 impl fmt::Display for NotebookError {
+    /// Writes the description of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidJson {
@@ -277,6 +283,7 @@ impl fmt::Display for NotebookError {
 }
 
 impl std::error::Error for NotebookError {
+    /// Returns the underlying error of a change.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Change { source, .. } => Some(source.as_ref()),
@@ -289,6 +296,7 @@ impl std::error::Error for NotebookError {
 mod tests {
     use super::*;
 
+    /// Covers the case: maps variants to language codes.
     #[test]
     fn maps_variants_to_language_codes() {
         assert_eq!(
@@ -315,6 +323,7 @@ mod tests {
         assert_eq!(wrapped.code(), ErrorCode::NoMatch);
     }
 
+    /// Covers the case: messages start lowercase without final period.
     #[test]
     fn messages_start_lowercase_without_final_period() {
         let errors = [
@@ -350,6 +359,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: version error reports expected and actual.
     #[test]
     fn version_error_reports_expected_and_actual() {
         let error = NotebookError::Version { nbformat: 3 }.to_error();
@@ -357,6 +367,7 @@ mod tests {
         assert_eq!(error.data().actual, Some(json!(3)));
     }
 
+    /// Covers the case: out of range error names valid indexes.
     #[test]
     fn out_of_range_error_names_valid_indexes() {
         let text = NotebookError::IndexOutOfRange { index: 5, len: 3 }.to_string();

@@ -116,6 +116,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// Covers the case: lines split at every python boundary.
     #[test]
     fn lines_split_at_every_python_boundary() {
         assert_eq!(
@@ -125,6 +126,7 @@ mod tests {
         assert!(lines("").is_empty());
     }
 
+    /// Covers the case: splits like python splitlines.
     #[test]
     fn splits_like_python_splitlines() {
         assert_eq!(split_lines("a\nb\r\nc\rd"), ["a\n", "b\r\n", "c\r", "d"]);
@@ -133,6 +135,7 @@ mod tests {
         assert!(split_lines("").is_empty());
     }
 
+    /// Covers the case: stores text in both forms.
     #[test]
     fn stores_text_in_both_forms() {
         assert_eq!(TextForm::Lines.store("a\nb"), json!(["a\n", "b"]));
@@ -140,6 +143,7 @@ mod tests {
         assert_eq!(TextForm::Single.store("a\nb"), json!("a\nb"));
     }
 
+    /// Covers the case: joins lists and strings.
     #[test]
     fn joins_lists_and_strings() {
         assert_eq!(join(&json!(["a\n", "b"])).as_deref(), Some("a\nb"));

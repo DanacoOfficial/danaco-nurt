@@ -89,6 +89,7 @@ impl Layout {
         out
     }
 
+    /// Appends the JSON text of the value to the output at the depth.
     fn push_value(&self, out: &mut String, value: &Value, depth: usize) {
         match value {
             Value::Null => out.push_str("null"),
@@ -158,6 +159,7 @@ impl Layout {
     }
 }
 
+/// Appends the `\u` escape of the UTF-16 unit.
 fn push_unicode_escape(out: &mut String, unit: u32) {
     out.push_str(&format!("\\u{unit:04x}"));
 }
@@ -478,6 +480,7 @@ impl JsonObject {
         out
     }
 
+    /// Rebuilds the text of the value from the layout at the depth.
     fn rebuild(
         &self,
         layout: &Layout,
@@ -667,6 +670,7 @@ impl Document {
     }
 }
 
+/// Returns the detail of the syntax error as text.
 fn syntax_detail(error: &serde_json::Error) -> String {
     let text = error.to_string();
     match text.find(" at line ") {
@@ -741,6 +745,7 @@ fn detect_ascii_only(text: &str) -> bool {
     false
 }
 
+/// Builds the error for malformed JSON with the detail.
 fn malformed(detail: &str) -> NotebookError {
     NotebookError::InvalidJson {
         line: 0,
@@ -749,10 +754,12 @@ fn malformed(detail: &str) -> NotebookError {
     }
 }
 
+/// Returns the byte at the position.
 fn byte_at(text: &str, position: usize) -> Option<u8> {
     text.as_bytes().get(position).copied()
 }
 
+/// Returns the position of the first byte that is not white space.
 fn skip_ws(text: &str, mut position: usize) -> usize {
     while matches!(byte_at(text, position), Some(b' ' | b'\t' | b'\n' | b'\r')) {
         position += 1;
@@ -875,22 +882,26 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// Parses the document of the test text.
     fn parse(text: &str) -> Document {
         Document::parse(text.as_bytes(), &[]).unwrap()
     }
 
+    /// Covers the case: renders unchanged document verbatim.
     #[test]
     fn renders_unchanged_document_verbatim() {
         let text = "\u{feff} {\n    \"b\" :  1.50,\n    \"a\": [ 1,2 ],\"c\": \"\\u00e9\"\n}\n\n";
         assert_eq!(parse(text).render(&[]), text);
     }
 
+    /// Covers the case: detects jupyter layout.
     #[test]
     fn detects_jupyter_layout() {
         let document = parse("{\n \"a\": 1,\n \"b\": 2\n}\n");
         assert_eq!(document.layout, Layout::default());
     }
 
+    /// Covers the case: detects crlf and four spaces.
     #[test]
     fn detects_crlf_and_four_spaces() {
         let document = parse("{\r\n    \"a\": 1\r\n}\r\n");
@@ -898,6 +909,7 @@ mod tests {
         assert_eq!(document.layout.indent.as_deref(), Some("    "));
     }
 
+    /// Covers the case: detects compact layout.
     #[test]
     fn detects_compact_layout() {
         let document = parse("{\"a\":1,\"b\":2}");
@@ -906,6 +918,7 @@ mod tests {
         assert_eq!(document.layout.colon, ":");
     }
 
+    /// Covers the case: changes only the value of a set member.
     #[test]
     fn changes_only_the_value_of_a_set_member() {
         let mut document = parse("{\n  \"a\":   1,\n  \"b\": [1,  2]\n}");
@@ -916,6 +929,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: setting an equal value keeps the text.
     #[test]
     fn setting_an_equal_value_keeps_the_text() {
         let mut document = parse("{\"a\": 1.0}");
@@ -923,6 +937,7 @@ mod tests {
         assert!(!document.root.is_changed());
     }
 
+    /// Covers the case: inserts new keys in sorted position.
     #[test]
     fn inserts_new_keys_in_sorted_position() {
         let mut document = parse("{\n \"a\": 1,\n \"c\": 3\n}");
@@ -933,6 +948,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: appends new keys to unsorted objects.
     #[test]
     fn appends_new_keys_to_unsorted_objects() {
         let mut document = parse("{\n \"c\": 1,\n \"a\": 3\n}");
@@ -943,6 +959,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: removes members keeping other text.
     #[test]
     fn removes_members_keeping_other_text() {
         let mut document = parse("{\n \"a\": 1,\n \"b\":  2,\n \"c\": 3\n}");
@@ -950,6 +967,7 @@ mod tests {
         assert_eq!(document.render(&[]), "{\n \"a\": 1,\n \"c\": 3\n}");
     }
 
+    /// Covers the case: writes python escapes.
     #[test]
     fn writes_python_escapes() {
         let layout = Layout::default();
@@ -957,6 +975,7 @@ mod tests {
         assert_eq!(text, "\"a\\\"\\\\\\n\\t\\u001bé\"");
     }
 
+    /// Covers the case: writes floats like python.
     #[test]
     fn writes_floats_like_python() {
         let cases = [
@@ -989,6 +1008,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: escapes non ascii in ascii documents.
     #[test]
     fn escapes_non_ascii_in_ascii_documents() {
         let mut document = parse("{\"a\": \"\\u00e9\"}");
@@ -997,6 +1017,7 @@ mod tests {
         assert_eq!(document.render(&[]), "{\"a\": \"\\u017c\\ud83d\\ude00\"}");
     }
 
+    /// Covers the case: writes empty containers on one line.
     #[test]
     fn writes_empty_containers_on_one_line() {
         let layout = Layout::default();
@@ -1006,6 +1027,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reports syntax errors with position.
     #[test]
     fn reports_syntax_errors_with_position() {
         let error = Document::parse(b"{\n \"a\": 1,\n}", &[]).unwrap_err();
@@ -1015,18 +1037,21 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects invalid utf8.
     #[test]
     fn rejects_invalid_utf8() {
         let error = Document::parse(b"{\"a\": \"\xff\"}", &[]).unwrap_err();
         assert_eq!(error, NotebookError::NotUtf8 { offset: 7 });
     }
 
+    /// Covers the case: rejects non object root.
     #[test]
     fn rejects_non_object_root() {
         let error = Document::parse(b"[1]", &[]).unwrap_err();
         assert!(matches!(error, NotebookError::Structure { .. }));
     }
 
+    /// Covers the case: rebuilds array with original gaps.
     #[test]
     fn rebuilds_array_with_original_gaps() {
         let text: Arc<str> = Arc::from("[\n  {\"a\": 1},\n  {\"b\": 2}\n]");
@@ -1039,6 +1064,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: derives separator from single item array.
     #[test]
     fn derives_separator_from_single_item_array() {
         let text: Arc<str> = Arc::from("[\n  {\"a\": 1}\n]");

@@ -38,6 +38,8 @@ impl CellRef {
     /// assert_eq!(CellRef::from_parts(Some(2), None), Some(CellRef::Index(2)));
     /// assert_eq!(CellRef::from_parts(None, None), None);
     /// ```
+    ///
+    /// Neither an index nor an identifier gives `None`.
     #[must_use]
     pub fn from_parts(index: Option<i64>, id: Option<String>) -> Option<Self> {
         match (index, id) {

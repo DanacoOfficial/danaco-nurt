@@ -76,10 +76,12 @@ pub(crate) struct StoredCell<'a> {
 }
 
 impl StoredCell<'_> {
+    /// Returns the identifier of the cell, if it has one.
     pub(crate) fn id(&self) -> Option<&str> {
         self.object.get("id").and_then(Value::as_str)
     }
 
+    /// Returns the source of the cell as one text.
     pub(crate) fn source(&self) -> String {
         self.object
             .get("source")
@@ -87,6 +89,7 @@ impl StoredCell<'_> {
             .unwrap_or_default()
     }
 
+    /// Returns the outputs of the cell.
     pub(crate) fn outputs(&self) -> &[Value] {
         self.object
             .get("outputs")
@@ -243,6 +246,7 @@ fn text_output(output: &Value) -> Value {
 mod tests {
     use super::*;
 
+    /// Builds the object of a code cell for the tests.
     fn code_cell() -> Map<String, Value> {
         json!({
             "cell_type": "code",
@@ -261,6 +265,7 @@ mod tests {
         .unwrap()
     }
 
+    /// Covers the case: summarizes outputs by kind.
     #[test]
     fn summarizes_outputs_by_kind() {
         let members = code_cell();
@@ -272,6 +277,7 @@ mod tests {
         assert_eq!(summarize(&[]), "no outputs");
     }
 
+    /// Covers the case: outline shows first non blank line.
     #[test]
     fn outline_shows_first_non_blank_line() {
         let members = code_cell();
@@ -288,6 +294,7 @@ mod tests {
         assert_eq!(data.id.as_deref(), Some("a1"));
     }
 
+    /// Covers the case: text detail drops binary data.
     #[test]
     fn text_detail_drops_binary_data() {
         let members = code_cell();
@@ -311,6 +318,7 @@ mod tests {
         assert!(data.metadata.is_some());
     }
 
+    /// Covers the case: markdown cells have no output fields.
     #[test]
     fn markdown_cells_have_no_output_fields() {
         let members = json!({"cell_type": "markdown", "metadata": {}, "source": "# T"})
