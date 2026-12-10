@@ -168,6 +168,7 @@ pub fn number_corrections(corrections: &mut [Correction]) {
     }
 }
 
+/// Builds the description of a rule.
 const fn rule(
     id: &'static str,
     class: CorrectionClass,

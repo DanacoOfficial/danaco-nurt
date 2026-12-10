@@ -44,6 +44,7 @@ enum Item {
     Class(&'static str),
 }
 
+/// Translates the tr command to a pipeline.
 pub(crate) fn translate(
     session: &Session<'_>,
     entry: &CommandEntry,
@@ -233,6 +234,7 @@ fn class(items: &[Item]) -> String {
     text
 }
 
+/// Appends the character to the text with an escape when needed.
 fn push_escaped(text: &mut String, c: char) {
     match c {
         '\t' => text.push_str("\\t"),
@@ -323,6 +325,7 @@ fn unescape(chars: &[char], at: usize) -> Option<(char, usize)> {
 mod tests {
     use super::*;
 
+    /// Covers the case: sets are characters ranges and classes.
     #[test]
     fn sets_are_characters_ranges_and_classes() {
         assert_eq!(
@@ -333,6 +336,7 @@ mod tests {
         assert_eq!(parse_set("\\t"), Some(vec![Item::Char('\t')]));
     }
 
+    /// Covers the case: unknown empty and newline sets have no translation.
     #[test]
     fn unknown_empty_and_newline_sets_have_no_translation() {
         for set in ["", "[:foo:]", "\\n", "c-a", "\\q"] {
@@ -340,6 +344,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a class is a character class of the pattern.
     #[test]
     fn a_class_is_a_character_class_of_the_pattern() {
         let items = parse_set("a-c_").unwrap_or_default();
@@ -348,6 +353,7 @@ mod tests {
         assert_eq!(class(&escaped), "[\\]\\^]");
     }
 
+    /// Covers the case: a change of case is a function of the text.
     #[test]
     fn a_change_of_case_is_a_function_of_the_text() {
         assert_eq!(case_change("a-z", "A-Z"), Some("upper"));
@@ -367,6 +373,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: pairs map one character to another.
     #[test]
     fn pairs_map_one_character_to_another() {
         let stages = pairs("ab", "xy").unwrap_or_default();

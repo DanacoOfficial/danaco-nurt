@@ -56,6 +56,7 @@ pub struct Candidate {
 }
 
 impl Candidate {
+    /// Compares two candidates by their rank.
     fn order(&self, other: &Self) -> Ordering {
         (self.probable, self.targets, self.distance, &self.program).cmp(&(
             other.probable,
@@ -88,6 +89,7 @@ impl Candidate {
 /// let order: Vec<&str> = ranked.iter().map(|c| c.program.as_str()).collect();
 /// assert_eq!(order, ["c", "a", "b"]);
 /// ```
+/// The example shows the use of `rank`.
 #[must_use]
 pub fn rank(mut candidates: Vec<Candidate>) -> Vec<Candidate> {
     candidates.sort_by(Candidate::order);
@@ -127,12 +129,14 @@ impl SystemClock {
 }
 
 impl Default for SystemClock {
+    /// Creates the default clock.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl Clock for SystemClock {
+    /// Returns the time since the start.
     fn now(&self) -> Duration {
         self.origin.elapsed()
     }
@@ -159,12 +163,14 @@ impl ManualClock {
 }
 
 impl Clock for ManualClock {
+    /// Returns the time of the manual clock.
     fn now(&self) -> Duration {
         Duration::from_millis(self.millis.load(atomic::Ordering::Relaxed))
     }
 }
 
 impl<C: Clock + ?Sized> Clock for &C {
+    /// Returns the time of the referenced clock.
     fn now(&self) -> Duration {
         (**self).now()
     }
@@ -296,6 +302,7 @@ impl<C: Clock> Store<C> {
         self.sets.is_empty()
     }
 
+    /// Removes the expired sets.
     fn expire(&mut self) {
         let now = self.clock.now();
         let ttl = self.ttl;
@@ -304,6 +311,7 @@ impl<C: Clock> Store<C> {
     }
 }
 
+/// Builds the error of an expired candidate.
 fn expired(id: &str) -> Error {
     Error::new(
         ErrorCode::ExpiredCandidate,

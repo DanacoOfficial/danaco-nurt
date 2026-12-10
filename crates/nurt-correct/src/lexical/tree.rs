@@ -70,6 +70,7 @@ pub struct TreeChange {
 /// assert_eq!(print(&document, Variant::A).trim_end(), "find \"/srv/app\" glob: \"*.go\"");
 /// # Ok::<(), nurt_syntax::error::SyntaxError>(())
 /// ```
+/// The example shows the use of `reorder_arguments`.
 pub fn reorder_arguments(document: &mut AstDocument, variant: Variant) -> Vec<TreeChange> {
     let mut changes = Vec::new();
     for_each_stage(&mut document.program, &mut |stage| {
@@ -120,6 +121,7 @@ pub fn reorder_arguments(document: &mut AstDocument, variant: Variant) -> Vec<Tr
 /// );
 /// # Ok::<(), nurt_syntax::error::SyntaxError>(())
 /// ```
+/// The example shows the use of `split_missing_pipes`.
 pub fn split_missing_pipes(
     document: &mut AstDocument,
     catalog: &dyn CatalogView,
@@ -154,6 +156,7 @@ fn split_with_sub_pipelines(
     split_pipeline(pipeline, catalog, changes);
 }
 
+/// Returns the pipeline of the statement, if it has one.
 fn statement_pipeline(statement: &mut Statement) -> Option<&mut Pipeline> {
     match statement {
         Statement::Let(binding) => Some(&mut binding.value),
@@ -171,6 +174,7 @@ fn for_each_stage(program: &mut Program, visit: &mut dyn FnMut(&mut Stage)) {
     }
 }
 
+/// Visits every stage of the pipeline.
 fn visit_pipeline(pipeline: &mut Pipeline, visit: &mut dyn FnMut(&mut Stage)) {
     if let Head::Stage(stage) = &mut pipeline.head {
         visit_stage(stage, visit);
@@ -180,6 +184,7 @@ fn visit_pipeline(pipeline: &mut Pipeline, visit: &mut dyn FnMut(&mut Stage)) {
     }
 }
 
+/// Visits the stage and the stages nested in its arguments.
 fn visit_stage(stage: &mut Stage, visit: &mut dyn FnMut(&mut Stage)) {
     for arg in &mut stage.args {
         if let Expr::Sub { p, .. } = &mut arg.value {
@@ -189,6 +194,7 @@ fn visit_stage(stage: &mut Stage, visit: &mut dyn FnMut(&mut Stage)) {
     visit(stage);
 }
 
+/// Reorders the arguments of the stage.
 fn reorder_stage(stage: &mut Stage, variant: Variant, changes: &mut Vec<TreeChange>) {
     let first_named = stage.args.iter().position(|arg| arg.name.is_some());
     let misplaced = first_named.is_some_and(|first| {
@@ -214,6 +220,7 @@ fn reorder_stage(stage: &mut Stage, variant: Variant, changes: &mut Vec<TreeChan
     });
 }
 
+/// Splits the stages of the pipeline that miss a separator.
 fn split_pipeline(
     pipeline: &mut Pipeline,
     catalog: &dyn CatalogView,

@@ -77,6 +77,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds a text expression.
     fn text(v: &str) -> Expr {
         Expr::Text {
             v: v.to_owned(),
@@ -84,6 +85,7 @@ mod tests {
         }
     }
 
+    /// Builds a stage with the arguments.
     fn stage(name: &str, args: Vec<Arg>) -> Stage {
         Stage {
             name: name.to_owned(),
@@ -92,6 +94,7 @@ mod tests {
         }
     }
 
+    /// Builds a positional argument.
     fn positional(value: Expr) -> Arg {
         Arg {
             name: None,
@@ -100,6 +103,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: texts use escapes or raw form.
     #[test]
     fn texts_use_escapes_or_raw_form() {
         assert_eq!(print_text("x\n"), "\"x\\n\"");
@@ -107,6 +111,7 @@ mod tests {
         assert_eq!(print_text("a\\d"), "r\"a\\d\"");
     }
 
+    /// Covers the case: stages and pipelines print without final line feed.
     #[test]
     fn stages_and_pipelines_print_without_final_line_feed() {
         let find = stage("find", vec![positional(text("/a"))]);
@@ -125,6 +130,7 @@ mod tests {
         assert_eq!(print_pipeline(&bare), "processes |> count");
     }
 
+    /// Covers the case: documents separate statements by line feeds.
     #[test]
     fn documents_separate_statements_by_line_feeds() {
         let find = Pipeline {
@@ -155,6 +161,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: identifiers are lower case words.
     #[test]
     fn identifiers_are_lower_case_words() {
         assert!(is_identifier("x_1"));
