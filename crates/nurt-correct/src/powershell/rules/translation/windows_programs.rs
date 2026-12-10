@@ -160,6 +160,7 @@ pub(crate) fn value_items(value: &Value) -> Vec<Value> {
     }
 }
 
+/// Translates the value that is set.
 pub(crate) fn set_value(value: &SetValue, span: Span) -> Expr {
     match value {
         SetValue::Bool(flag) => Expr::Bool {
@@ -220,6 +221,7 @@ pub(crate) fn list_items(value: &Value) -> Vec<&Value> {
     }
 }
 
+/// Returns the single expression of the script, if it has one.
 pub(crate) fn single_expression(script: &super::super::super::syntax::Script) -> Option<&Value> {
     match script.statements.as_slice() {
         [
@@ -235,6 +237,7 @@ pub(crate) fn single_expression(script: &super::super::super::syntax::Script) ->
     }
 }
 
+/// Returns the single command of the script, if it has one.
 pub(crate) fn single_command_of(script: &super::super::super::syntax::Script) -> Option<&Command> {
     match script.statements.as_slice() {
         [
@@ -258,10 +261,12 @@ pub(crate) fn renamed_by(variant: &Variant, param: &Param) -> bool {
         .any(|(name, _)| param.name.eq_ignore_ascii_case(name))
 }
 
+/// Reports whether the value is false.
 pub(crate) fn is_false(value: &Value) -> bool {
     matches!(&value.kind, ValueKind::Variable(var) if var.scope.is_none() && var.name.eq_ignore_ascii_case("false"))
 }
 
+/// Reports whether the value is a variable.
 pub(crate) fn is_variable(value: &Value) -> bool {
     matches!(value.kind, ValueKind::Variable(_))
 }

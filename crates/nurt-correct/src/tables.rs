@@ -146,6 +146,7 @@ impl UnitKind {
         }
     }
 
+    /// Parses the text as a kind of table.
     fn parse(text: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.as_str() == text)
     }
@@ -283,6 +284,7 @@ impl Tables {
         Self::index(tables)
     }
 
+    /// Builds the index of the tables.
     fn index(tables: BTreeMap<String, Table>) -> Result<Self, TableError> {
         let synonyms = index_synonyms(tables.get(SYNONYMS))?;
         let units = index_units(tables.get(UNITS))?;
@@ -322,6 +324,7 @@ impl Tables {
     /// assert_eq!(tables.synonym(NameKind::Function, "length"), Some("len"));
     /// assert_eq!(tables.synonym(NameKind::Field, "length"), Some("size"));
     /// ```
+    /// The example shows the use of `synonym`.
     #[must_use]
     pub fn synonym(&self, kind: NameKind, word: &str) -> Option<&str> {
         self.synonym_entry(kind, word)
@@ -414,6 +417,7 @@ impl Tables {
         issues
     }
 
+    /// Reports whether the pair has the own name as the target.
     fn is_own_target(&self, pair: &NamePair) -> bool {
         let target = |word: &str| self.synonym(pair.kind, word).map(fold);
         target(&pair.a) == Some(fold(&pair.b)) || target(&pair.b) == Some(fold(&pair.a))
@@ -444,6 +448,7 @@ pub enum TableIssue {
 }
 
 impl fmt::Display for TableIssue {
+    /// Writes the description of the error of the table.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::SynonymIsName { kind, word } => {
@@ -479,6 +484,7 @@ pub struct TableError {
 }
 
 impl TableError {
+    /// Creates the error of the table at the line.
     fn new(table: &str, line: usize, message: impl Into<String>) -> Self {
         Self {
             table: table.to_owned(),
@@ -489,6 +495,7 @@ impl TableError {
 }
 
 impl fmt::Display for TableError {
+    /// Writes the description of the error of the table.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "correction table `{}`", self.table)?;
         if self.line > 0 {
@@ -512,6 +519,7 @@ impl std::error::Error for TableError {}
 /// let tables = nurt_correct::tables::load_embedded().unwrap();
 /// assert!(tables.corr_rev().starts_with("sha256:"));
 /// ```
+/// The example shows the use of `load_embedded`.
 pub fn load_embedded() -> Result<Tables, TableError> {
     Tables::load(EMBEDDED)
 }
@@ -525,6 +533,7 @@ pub fn corr_rev() -> Result<String, TableError> {
     load_embedded().map(|tables| tables.revision)
 }
 
+/// Parses the text as a table.
 fn parse_table(name: &str, text: &str) -> Result<Table, TableError> {
     let document = Document::parse(text.to_owned()).map_err(|error| {
         let line = error.span().map_or(0, |span| line_of(text, span.start));
@@ -555,6 +564,7 @@ fn parse_table(name: &str, text: &str) -> Result<Table, TableError> {
     })
 }
 
+/// Checks the header of the table.
 fn check_header(name: &str, document: &Document<String>) -> Result<(), TableError> {
     let format = document.get("format").and_then(Item::as_str);
     if format != Some(FORMAT) {
@@ -575,6 +585,7 @@ fn check_header(name: &str, document: &Document<String>) -> Result<(), TableErro
     Ok(())
 }
 
+/// Parses an entry of the table.
 fn parse_entry(name: &str, text: &str, table: &toml_edit::Table) -> Result<Entry, TableError> {
     let line = table.span().map_or(0, |span| line_of(text, span.start));
     let error = |message: String| TableError::new(name, line, message);
@@ -613,6 +624,7 @@ fn parse_entry(name: &str, text: &str, table: &toml_edit::Table) -> Result<Entry
     })
 }
 
+/// Returns the string of the key of the table.
 fn string(
     name: &str,
     line: usize,
@@ -628,6 +640,7 @@ fn string(
     }
 }
 
+/// Returns the list of strings of the item.
 fn strings(name: &str, line: usize, item: &Item, key: &str) -> Result<Vec<String>, TableError> {
     let invalid = || {
         TableError::new(
@@ -647,15 +660,18 @@ fn strings(name: &str, line: usize, item: &Item, key: &str) -> Result<Vec<String
     }
 }
 
+/// Returns the line of the offset.
 fn line_of(text: &str, offset: usize) -> usize {
     text.get(..offset)
         .map_or(0, |before| before.matches('\n').count() + 1)
 }
 
+/// Returns the line of the item.
 fn line_of_item(text: &str, item: &Item) -> usize {
     item.span().map_or(0, |span| line_of(text, span.start))
 }
 
+/// Builds the index of the synonyms.
 fn index_synonyms(
     table: Option<&Table>,
 ) -> Result<HashMap<(NameKind, String), Synonym>, TableError> {
@@ -701,6 +717,7 @@ fn index_synonyms(
     Ok(index)
 }
 
+/// Builds the index of the units.
 fn index_units(table: Option<&Table>) -> Result<HashMap<(UnitKind, String), Unit>, TableError> {
     let mut index = HashMap::new();
     let Some(table) = table else {
@@ -738,6 +755,7 @@ fn index_units(table: Option<&Table>) -> Result<HashMap<(UnitKind, String), Unit
     Ok(index)
 }
 
+/// Builds the set of the habits.
 fn index_habits(tables: &BTreeMap<String, Table>) -> Result<BTreeSet<String>, TableError> {
     let mut habits = BTreeSet::new();
     for name in HABIT_TABLES {
@@ -760,6 +778,7 @@ fn index_habits(tables: &BTreeMap<String, Table>) -> Result<BTreeSet<String>, Ta
     Ok(habits)
 }
 
+/// Returns the revision of the tables.
 fn revision(tables: &BTreeMap<String, Table>) -> String {
     let object: serde_json::Map<String, serde_json::Value> = tables
         .iter()
@@ -773,6 +792,7 @@ fn revision(tables: &BTreeMap<String, Table>) -> String {
     )
 }
 
+/// Converts the pairs of a table to JSON.
 fn table_json<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a Item)>) -> serde_json::Value {
     serde_json::Value::Object(
         pairs
@@ -782,6 +802,7 @@ fn table_json<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a Item)>) -> serde
     )
 }
 
+/// Converts the item to JSON, if it can be converted.
 fn item_json(item: &Item) -> Option<serde_json::Value> {
     match item {
         Item::None => None,
@@ -793,6 +814,7 @@ fn item_json(item: &Item) -> Option<serde_json::Value> {
     }
 }
 
+/// Converts the value to JSON.
 fn value_json(value: &Value) -> serde_json::Value {
     match value {
         Value::String(text) => serde_json::Value::from(text.value().as_str()),
@@ -819,11 +841,13 @@ mod tests {
 
     const HEADER: &str = "format = \"nurt-correction-table/1\"\ntable = \"synonyms\"\n";
 
+    /// Builds the tables of the synonyms from the body for the tests.
     fn synonyms(body: &str) -> Result<Tables, TableError> {
         let text = format!("{HEADER}{body}");
         Tables::load([("synonyms", text.as_str())])
     }
 
+    /// Covers the case: loads the built in tables.
     #[test]
     fn loads_the_built_in_tables() {
         let tables = load_embedded().unwrap();
@@ -841,6 +865,7 @@ mod tests {
         assert_eq!(corr_rev().unwrap(), tables.corr_rev());
     }
 
+    /// Covers the case: revision ignores layout and key order.
     #[test]
     fn revision_ignores_layout_and_key_order() {
         let first = synonyms("[[entry]]\nrule = \"L06\"\nclass = \"C\"\nkind = \"command\"\nfrom = [\"rm\"]\nto = \"remove\"\n").unwrap();
@@ -851,6 +876,7 @@ mod tests {
         assert_eq!(first.corr_rev().len(), REVISION_PREFIX.len() + 64);
     }
 
+    /// Covers the case: rejects invalid headers and entries.
     #[test]
     fn rejects_invalid_headers_and_entries() {
         let wrong_format =
@@ -877,6 +903,7 @@ mod tests {
         assert_eq!(syntax.line, 1);
     }
 
+    /// Covers the case: rejects duplicate and self synonyms.
     #[test]
     fn rejects_duplicate_and_self_synonyms() {
         let twice = synonyms(
@@ -899,6 +926,7 @@ mod tests {
         assert!(duplicate_table.message.contains("twice"));
     }
 
+    /// Covers the case: collects habit words from both shells.
     #[test]
     fn collects_habit_words_from_both_shells() {
         let bash = "format = \"nurt-correction-table/1\"\ntable = \"habits_bash\"\nwords = [\"ls\", \"grep\"]\n";
@@ -916,6 +944,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: checks synonyms against names.
     #[test]
     fn checks_synonyms_against_names() {
         let tables = synonyms(
@@ -936,6 +965,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: converts every toml value to json.
     #[test]
     fn converts_every_toml_value_to_json() {
         let text = "format = \"nurt-correction-table/1\"\ntable = \"units\"\n\

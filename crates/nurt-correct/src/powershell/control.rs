@@ -168,6 +168,7 @@ pub(super) fn applies(tokens: &[Token], script_mode: bool) -> bool {
     false
 }
 
+/// Reports whether the tokens at the index start a control statement.
 fn starts_control(tokens: &[Token], index: usize, script_mode: bool) -> bool {
     let Some(TokenKind::Word(word)) = tokens.get(index).map(|token| &token.kind) else {
         return false;
@@ -188,6 +189,7 @@ fn starts_control(tokens: &[Token], index: usize, script_mode: bool) -> bool {
     }
 }
 
+/// Reports whether the token is the catch keyword.
 fn is_catch(token: &Token) -> bool {
     matches!(&token.kind, TokenKind::Word(word) if word.eq_ignore_ascii_case("catch"))
 }
@@ -261,10 +263,12 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
+    /// Returns the current token kind without consuming it.
     fn peek(&self) -> Option<&TokenKind> {
         self.tokens.get(self.pos).map(|token| &token.kind)
     }
 
+    /// Returns the current word as text.
     fn word(&self) -> Option<String> {
         match self.peek() {
             Some(TokenKind::Word(word)) => Some(word.to_ascii_lowercase()),
@@ -272,18 +276,21 @@ impl Reader<'_> {
         }
     }
 
+    /// Skips the line breaks and the semicolons.
     fn skip_breaks(&mut self) {
         while matches!(self.peek(), Some(TokenKind::Newline | TokenKind::Semicolon)) {
             self.pos += 1;
         }
     }
 
+    /// Skips the newlines.
     fn skip_newlines(&mut self) {
         while matches!(self.peek(), Some(TokenKind::Newline)) {
             self.pos += 1;
         }
     }
 
+    /// Builds the error at the token with the message.
     fn fail(&self, token: Option<&Token>, message: &str) -> Error {
         let (start, end) = token.map_or((self.input.len(), self.input.len()), |token| {
             (token.start, token.end)
@@ -404,6 +411,7 @@ impl Reader<'_> {
         })
     }
 
+    /// Parses a statement.
     fn statement(&mut self) -> Result<Node, Error> {
         let Some(word) = self.word() else {
             return self.simple();
@@ -473,6 +481,7 @@ impl Reader<'_> {
         }
     }
 
+    /// Parses a simple statement.
     fn simple(&mut self) -> Result<Node, Error> {
         match self.rest() {
             Some(part) => Ok(Node::Simple {
@@ -483,6 +492,7 @@ impl Reader<'_> {
         }
     }
 
+    /// Parses an if statement.
     fn if_statement(&mut self) -> Result<Node, Error> {
         self.pos += 1;
         let mut arms = Vec::new();
@@ -512,6 +522,7 @@ impl Reader<'_> {
         Ok(Node::If { arms, other })
     }
 
+    /// Parses a foreach or for statement.
     fn foreach_statement(&mut self) -> Result<Node, Error> {
         let keyword = self.tokens.get(self.pos).cloned();
         self.pos += 1;
@@ -533,6 +544,7 @@ impl Reader<'_> {
         Ok(Node::Foreach { var, source, body })
     }
 
+    /// Parses a do statement.
     fn do_statement(&mut self) -> Result<Node, Error> {
         self.pos += 1;
         let body = self.block()?;
@@ -549,6 +561,7 @@ impl Reader<'_> {
         Ok(Node::Do { body, cond, until })
     }
 
+    /// Parses a switch statement.
     fn switch_statement(&mut self) -> Result<Node, Error> {
         self.pos += 1;
         let subject = self.parenthesized()?;
@@ -603,6 +616,7 @@ impl Reader<'_> {
         })
     }
 
+    /// Parses a try statement.
     fn try_statement(&mut self) -> Result<Node, Error> {
         self.pos += 1;
         let body = self.block()?;
@@ -648,6 +662,7 @@ impl Reader<'_> {
         })
     }
 
+    /// Parses a function statement.
     fn function_statement(&mut self) -> Result<Node, Error> {
         self.pos += 1;
         let name = self.tokens.get(self.pos).map(|token| Part {
@@ -687,6 +702,7 @@ fn split_keyword<'t>(text: &'t str, keyword: &str) -> Option<(&'t str, &'t str)>
     Some((&text[..at], &text[at + needle.len()..]))
 }
 
+/// Builds the error for the range of the input.
 fn fail_at(input: &str, positions: &Positions, start: usize, end: usize, message: &str) -> Error {
     let (line, column) = positions.at(input, start);
     let found = input.get(start..end).unwrap_or_default();
@@ -716,14 +732,17 @@ struct Writer<'a> {
 }
 
 impl Writer<'_> {
+    /// Returns the text of the part.
     fn text(&self, part: &Part) -> &str {
         self.input.get(part.start..part.end).unwrap_or_default()
     }
 
+    /// Builds the error at the part with the message.
     fn fail(&self, part: &Part, message: &str) -> Error {
         fail_at(self.input, &self.positions, part.start, part.end, message)
     }
 
+    /// Records an assumption of the translation.
     fn assume(&mut self, text: &str) {
         self.assumptions.push(Assumption {
             rule: CONTROL_RULE.to_owned(),
@@ -731,6 +750,7 @@ impl Writer<'_> {
         });
     }
 
+    /// Translates the nodes to lines.
     fn nodes(&mut self, nodes: &[Node]) -> Result<Vec<String>, Error> {
         let mut lines = Vec::new();
         for node in nodes {
@@ -750,10 +770,12 @@ impl Writer<'_> {
         Ok(indent(lines))
     }
 
+    /// Translates the part as a condition.
     fn condition(&self, part: &Part) -> Result<String, Error> {
         expression(self.text(part)).map_err(|reason| self.fail(part, &reason))
     }
 
+    /// Translates a node to lines.
     fn node(&mut self, node: &Node) -> Result<Vec<String>, Error> {
         match node {
             Node::Simple { start, end } => self.simple(*start, *end),
@@ -813,6 +835,7 @@ impl Writer<'_> {
         }
     }
 
+    /// Translates a simple command of the range.
     fn simple(&mut self, start: usize, end: usize) -> Result<Vec<String>, Error> {
         let text = self.text(&Part { start, end }).to_owned();
         self.translate_text(text, start, end)
@@ -871,11 +894,13 @@ impl Writer<'_> {
         Ok(translation.text().lines().map(str::to_owned).collect())
     }
 
+    /// Records the binding of a variable.
     fn bind(&mut self, binding: LetBinding) {
         self.known.retain(|known| known.name != binding.name);
         self.known.push(binding);
     }
 
+    /// Translates an if node.
     fn if_node(
         &mut self,
         arms: &[(Part, Vec<Node>)],
@@ -899,6 +924,7 @@ impl Writer<'_> {
         Ok(lines)
     }
 
+    /// Translates a foreach node.
     fn foreach_node(
         &mut self,
         var: &str,
@@ -944,6 +970,7 @@ impl Writer<'_> {
         Ok((format!("({joined})"), record))
     }
 
+    /// Translates a for node.
     fn for_node(&mut self, clauses: &Part, body: &[Node]) -> Result<Vec<String>, Error> {
         let text = self.text(clauses).to_owned();
         let pieces: Vec<&str> = text.split(';').map(str::trim).collect();
@@ -988,6 +1015,7 @@ impl Writer<'_> {
         Ok(lines)
     }
 
+    /// Translates a switch node.
     fn switch_node(
         &mut self,
         subject: &Part,
@@ -1017,6 +1045,7 @@ impl Writer<'_> {
         Ok(lines)
     }
 
+    /// Translates a try node.
     fn try_node(
         &mut self,
         body: &[Node],
@@ -1044,6 +1073,7 @@ impl Writer<'_> {
         Ok(lines)
     }
 
+    /// Translates a function node.
     fn function_node(
         &mut self,
         name: &Part,
@@ -1112,6 +1142,7 @@ impl Writer<'_> {
         Ok((name, text))
     }
 
+    /// Translates a node that sources a script.
     fn source_node(&mut self, path: &Part) -> Result<Vec<String>, Error> {
         let written = self.text(path).trim().trim_matches(['\'', '"']).to_owned();
         let mut file = written.replace('\\', "/");
@@ -1211,6 +1242,7 @@ fn split_parameters(text: &str) -> Vec<String> {
     items
 }
 
+/// Indents the lines.
 fn indent(lines: Vec<String>) -> Vec<String> {
     lines
         .into_iter()
@@ -1253,6 +1285,7 @@ fn plain_literal(raw: &str) -> Option<String> {
     Some(text)
 }
 
+/// Returns the text as a double quoted literal.
 fn text_literal(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
@@ -1334,6 +1367,7 @@ fn skip_chars(chars: &[char], mut at: usize, keep: impl Fn(char) -> bool) -> usi
     at
 }
 
+/// Reads a word at the start and returns it with its end.
 fn word_at(chars: &[char], start: usize) -> (String, usize) {
     let end = skip_chars(chars, start, |c| {
         c.is_alphanumeric() || matches!(c, '_' | '-')
@@ -1367,6 +1401,7 @@ fn operator(name: &str) -> Result<(&'static str, bool), String> {
     })
 }
 
+/// Reads a variable at the start and returns its name with its end.
 fn variable(chars: &[char], start: usize) -> Result<(String, usize), String> {
     let mut end = start + 1;
     let name: String = if chars.get(end) == Some(&'{') {
@@ -1504,6 +1539,7 @@ fn regex_of(chars: &[char], start: usize) -> Result<String, String> {
     Err("a string without its closing quotation mark".to_owned())
 }
 
+/// Reads a number at the start and returns it with its end.
 fn number(chars: &[char], start: usize) -> (String, usize) {
     let mut end = start;
     while let Some(&current) = chars.get(end).filter(|c| c.is_ascii_digit() || **c == '.') {

@@ -12,6 +12,7 @@
 use super::*;
 
 impl<'a> Session<'a> {
+    /// Creates the translation of the input.
     pub(crate) fn new(
         table: &'a PowerShellTable,
         context: &'a TranslateContext<'a>,
@@ -37,20 +38,24 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Returns the span of the range.
     pub(crate) fn span(&self, start: usize, end: usize) -> Span {
         self.positions.span(self.input, start, end)
     }
 
+    /// Returns the source text of the range.
     pub(crate) fn source(&self, start: usize, end: usize) -> &'a str {
         self.input.get(start..end).unwrap_or_default()
     }
 
+    /// Returns the location of the range.
     pub(super) fn at(&self, start: usize, end: usize) -> At {
         let (line, column) = self.positions.at(self.input, start);
         let length = self.source(start, end).chars().count();
         At::new(line, column, u32::try_from(length).unwrap_or(u32::MAX))
     }
 
+    /// Returns the position of the range.
     pub(super) fn position(&self, start: usize, end: usize) -> TextPosition {
         let (line, column) = self.positions.at(self.input, start);
         let length = self.source(start, end).chars().count();
@@ -90,6 +95,7 @@ impl<'a> Session<'a> {
             .with_help(help)
     }
 
+    /// Records a correction of the rule.
     pub(super) fn record_correction(
         &mut self,
         rule: RuleId,
@@ -127,11 +133,13 @@ impl<'a> Session<'a> {
         self.corrections.insert(index, correction);
     }
 
+    /// Returns the byte before the position at the offset.
     pub(super) fn byte_before(&self, at: TextPosition, offset: usize) -> bool {
         let (line, column) = self.positions.at(self.input, offset);
         (at.line, at.column) < (line, column)
     }
 
+    /// Records an assumption of the rule.
     pub(crate) fn assume(&mut self, rule: RuleId, text: &str) {
         let assumption = Assumption {
             rule: rule.to_string(),
@@ -142,6 +150,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Adds a note of the rule.
     pub(super) fn note(&mut self, rule: RuleId, text: &str) {
         if !text.is_empty() {
             self.notes.push(Assumption {
@@ -151,6 +160,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Returns the record of the variable with the name.
     pub(super) fn let_record(&self, name: &str) -> Option<Option<String>> {
         self.lets
             .iter()
@@ -187,6 +197,7 @@ impl<'a> Session<'a> {
             .collect()
     }
 
+    /// Returns the value of the variable that the written text names.
     pub(crate) fn known_let(&self, written: &str) -> Option<String> {
         let_name(written).filter(|name| self.let_record(name).is_some())
     }
@@ -505,6 +516,7 @@ impl<'a> Session<'a> {
         is_setter.then(|| self.set_environment_variable(statement, args))
     }
 
+    /// Translates the setting of an environment variable.
     pub(super) fn set_environment_variable(
         &mut self,
         statement: &Statement,
@@ -651,6 +663,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Returns the effect of the pipeline.
     pub(crate) fn pipeline_effect(&self, pipeline: &NurtPipeline) -> bool {
         let head = match &pipeline.head {
             Head::Stage(stage) => Some(stage),
@@ -780,6 +793,7 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
+    /// Builds the error of a command that needs a current directory.
     pub(super) fn no_current_directory(&self, start: usize, end: usize) -> Error {
         let mut error = self.uncorrectable(
             "no_current_directory",
@@ -794,6 +808,7 @@ impl<'a> Session<'a> {
         error
     }
 
+    /// Translates the head of an expression.
     pub(super) fn expression_head(
         &mut self,
         value: &Value,
@@ -890,6 +905,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Builds the error of an expression that cannot be translated.
     pub(crate) fn expression_error(&self, value: &Value) -> Error {
         self.uncorrectable(
             "expression",
@@ -900,6 +916,7 @@ impl<'a> Session<'a> {
         )
     }
 
+    /// Builds the error of an unknown variable.
     pub(crate) fn unknown_variable(&self, name: &str, start: usize, end: usize) -> Error {
         self.uncorrectable(
             "unknown_variable",
@@ -1018,6 +1035,7 @@ impl<'a> Session<'a> {
         Ok(true)
     }
 
+    /// Translates a redirection.
     pub(super) fn redirection(&mut self, redirection: &Redirection, chain: &mut Chain) -> Result<(), Error> {
         if self.program_redirection(redirection, chain)? {
             return Ok(());
@@ -1067,6 +1085,7 @@ impl<'a> Session<'a> {
         self.cmdlet_command(&command, cmdlet, false, chain)
     }
 
+    /// Translates a command.
     pub(super) fn command(
         &mut self,
         command: &Command,
@@ -1338,6 +1357,7 @@ impl<'a> Session<'a> {
         Ok(Bound { items })
     }
 
+    /// Resolves the written parameter of the cmdlet.
     pub(super) fn resolve_param(
         &self,
         cmdlet: &'a Cmdlet,
@@ -1486,6 +1506,7 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
+    /// Builds the internal error of the range.
     pub(super) fn internal(&self, range: (usize, usize)) -> Error {
         self.error(
             ErrorCode::InternalCorrection,
@@ -1540,6 +1561,7 @@ impl<'a> Session<'a> {
         Ok(true)
     }
 
+    /// Remembers the location of the bound parameter.
     pub(super) fn remember_location(&mut self, item: &BoundParam<'_>) {
         let path = item
             .value
@@ -1551,6 +1573,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Builds the error of a variant of the parameter.
     pub(super) fn variant_error(&self, variant: &Variant, bound: &Bound<'_>, range: (usize, usize)) -> Error {
         let code = match variant.error.as_deref() {
             Some("E_ONE_EFFECT") => ErrorCode::OneEffect,
@@ -1627,6 +1650,7 @@ impl<'a> Session<'a> {
         clippy::too_many_arguments,
         reason = "a variant is built from the command, its entry, the bound arguments and the place in the pipeline"
     )]
+    /// Builds the stage of the command from the bound parameters.
     pub(super) fn build(
         &mut self,
         command: &Command,

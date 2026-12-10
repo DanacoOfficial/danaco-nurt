@@ -54,6 +54,7 @@ pub(crate) fn is_habit(table: &PowerShellTable, script: &Script) -> bool {
         })
 }
 
+/// Reports whether the pipeline is a habit of PowerShell that needs translation.
 fn pipeline_is_habit(table: &PowerShellTable, pipeline: &Pipeline) -> bool {
     match pipeline.elements.first() {
         None => false,
@@ -180,6 +181,7 @@ fn is_parameter(table: &PowerShellTable, cmdlet: &Cmdlet, written: &str) -> bool
         == 1
 }
 
+/// Reports whether the value is a feature of PowerShell.
 fn powershell_value(table: &PowerShellTable, value: &Value, previous_end: usize) -> bool {
     match &value.kind {
         ValueKind::Variable(var) => var.scope.is_some() || var.is_pipeline_item(),
@@ -210,6 +212,7 @@ mod tests {
     use super::super::syntax::parse;
     use super::*;
 
+    /// Reports whether the input is a PowerShell habit for the tests.
     fn detected(input: &str) -> bool {
         let table = PowerShellTable::embedded().expect("embedded table");
         let tokens = lex(input).expect("tokens");
@@ -217,6 +220,7 @@ mod tests {
         is_habit(table, &script)
     }
 
+    /// Covers the case: cmdlets and own aliases are powershell.
     #[test]
     fn cmdlets_and_own_aliases_are_powershell() {
         assert!(detected("Get-ChildItem C:\\proj"));
@@ -226,6 +230,7 @@ mod tests {
         assert!(detected("? { $_.Length -gt 1 }"));
     }
 
+    /// Covers the case: shared aliases need powershell features.
     #[test]
     fn shared_aliases_need_powershell_features() {
         assert!(!detected("ls"));
@@ -243,6 +248,7 @@ mod tests {
         assert!(detected("ls /srv | ? { $_.Length -gt 1 }"));
     }
 
+    /// Covers the case: shared aliases written in nurt notation are not powershell.
     #[test]
     fn shared_aliases_written_in_nurt_notation_are_not_powershell() {
         assert!(!detected(
@@ -257,6 +263,7 @@ mod tests {
         assert!(!detected(r##"write r#"C:\a\m.txt"# "x""##));
     }
 
+    /// Covers the case: shared aliases with quoted forward slash paths are nurt.
     #[test]
     fn shared_aliases_with_quoted_forward_slash_paths_are_nurt() {
         assert!(!detected(r#"move "C:/a.txt" "C:/b""#));
@@ -268,6 +275,7 @@ mod tests {
         assert!(!detected(r#"write "C:/x.txt" "tekst" mode: append"#));
     }
 
+    /// Covers the case: shared aliases with raw backslash paths are nurt.
     #[test]
     fn shared_aliases_with_raw_backslash_paths_are_nurt() {
         assert!(!detected(r#"move r"C:\a\b.txt" r"C:\b""#));
@@ -279,6 +287,7 @@ mod tests {
         assert!(!detected(r#"write r"\\server\share\x.txt" "tekst""#));
     }
 
+    /// Covers the case: shared aliases with powershell paths stay powershell.
     #[test]
     fn shared_aliases_with_powershell_paths_stay_powershell() {
         assert!(detected(r"move C:\a\b.go C:\a\c.go"));
@@ -288,12 +297,14 @@ mod tests {
         assert!(detected(r"ls env: -Recurse"));
     }
 
+    /// Covers the case: prefixes must be unique.
     #[test]
     fn prefixes_must_be_unique() {
         assert!(detected("ls -Rec /srv"));
         assert!(!detected("ls -xyz /srv"));
     }
 
+    /// Covers the case: assignments calls variables and strings are powershell.
     #[test]
     fn assignments_calls_variables_and_strings_are_powershell() {
         assert!(detected("$files = gci C:\\a"));
@@ -303,6 +314,7 @@ mod tests {
         assert!(detected("(Get-Content C:\\a.txt) -replace 'a','b'"));
     }
 
+    /// Covers the case: nurt programs and other commands are not powershell.
     #[test]
     fn nurt_programs_and_other_commands_are_not_powershell() {
         assert!(!detected("find \"/srv/app\" glob: \"*.go\""));

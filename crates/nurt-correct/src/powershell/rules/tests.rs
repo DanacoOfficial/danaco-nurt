@@ -11,6 +11,7 @@
 
 use super::*;
 
+/// Covers the case: let names are lower case identifiers.
 #[test]
 fn let_names_are_lower_case_identifiers() {
     assert_eq!(let_name("Files"), Some("files".to_owned()));
@@ -19,6 +20,7 @@ fn let_names_are_lower_case_identifiers() {
     assert_eq!(let_name("a-b"), None);
 }
 
+/// Covers the case: words of the language are not let names.
 #[test]
 fn words_of_the_language_are_not_let_names() {
     for word in ["null", "true", "False", "in", "and", "or", "not", "let"] {
@@ -28,6 +30,7 @@ fn words_of_the_language_are_not_let_names() {
     assert_eq!(let_name("input"), Some("input".to_owned()));
 }
 
+/// Covers the case: preference variables are recognized in any letter case.
 #[test]
 fn preference_variables_are_recognized_in_any_letter_case() {
     assert!(is_preference_variable("ErrorActionPreference"));
@@ -37,6 +40,7 @@ fn preference_variables_are_recognized_in_any_letter_case() {
     assert!(!is_preference_variable("Preference"));
 }
 
+/// Covers the case: windows program switches are recognized.
 #[test]
 fn windows_program_switches_are_recognized() {
     assert!(is_cmd_switch("/s"));
