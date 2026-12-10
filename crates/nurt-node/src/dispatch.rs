@@ -19,8 +19,8 @@ use nurt_contracts::ast::AstDocument;
 use nurt_contracts::envelope::{Language, Request, RequestOptions};
 use nurt_contracts::error::{AbiStatus, Error};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::log::HistoryQuery;
 use nurt_contracts::kinds::SyntaxVariant;
+use nurt_contracts::log::HistoryQuery;
 use nurt_contracts::value::Instant;
 use nurt_core::{DeliveredEvent, Engine, EngineConfig, EngineError, EventListener, ExecHandle};
 use serde::Deserialize;
@@ -76,6 +76,7 @@ impl Status {
 }
 
 impl From<AbiStatus> for Status {
+    /// Converts the status of the ABI to the status of the add-on.
     fn from(status: AbiStatus) -> Self {
         match status {
             AbiStatus::Timeout => Self::Timeout,
@@ -89,6 +90,7 @@ impl From<AbiStatus> for Status {
 }
 
 impl Failure {
+    /// Creates the failure with the status and the message.
     fn new(status: Status, message: impl Into<String>) -> Self {
         Self {
             status,
@@ -96,10 +98,12 @@ impl Failure {
         }
     }
 
+    /// Creates the failure of an invalid argument.
     fn arg(message: impl Into<String>) -> Self {
         Self::new(Status::Arg, message)
     }
 
+    /// Creates the internal failure.
     fn internal(message: impl Into<String>) -> Self {
         Self::new(Status::Internal, message)
     }
@@ -118,6 +122,7 @@ impl Failure {
 }
 
 impl From<&EngineError> for Failure {
+    /// Converts the error of the engine to a failure.
     fn from(error: &EngineError) -> Self {
         Self::new(error.status().into(), error.message())
     }
@@ -192,6 +197,7 @@ pub struct Native {
 }
 
 impl fmt::Debug for Native {
+    /// Writes the name of the native engine.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Native").finish_non_exhaustive()
     }
@@ -217,6 +223,7 @@ pub type Sink = Arc<dyn Fn(Message) + Send + Sync>;
 struct Relay(Sink);
 
 impl EventListener for Relay {
+    /// Delivers the event as a message in the encoded form.
     fn deliver(&self, event: DeliveredEvent) {
         (self.0)(Message::Event(encode_or_mark_lost(&event, encode_event)));
     }
@@ -365,6 +372,7 @@ impl Native {
         guarded(|| self.dispatch(operation, input))
     }
 
+    /// Runs the operation with the parameters on the engine and returns the encoded result.
     fn dispatch(&self, operation: &str, input: &str) -> Result<String, Failure> {
         let input: Value = parse(input, "the parameters")?;
         let engine = &self.engine;
@@ -498,6 +506,7 @@ fn guarded<T>(work: impl FnOnce() -> Result<T, Failure>) -> Result<T, Failure> {
     })
 }
 
+/// Wraps the result of the engine as an answer, serializing the value.
 fn answer<T: Serialize>(result: Result<T, Error>) -> Result<Answer, Failure> {
     match result {
         Ok(value) => Ok(Ok(to_value(&value)?)),
@@ -505,6 +514,7 @@ fn answer<T: Serialize>(result: Result<T, Error>) -> Result<Answer, Failure> {
     }
 }
 
+/// Builds the history query from the input, reading it from text when it is given as text.
 fn history_query(input: &Value) -> Result<HistoryQuery, Failure> {
     if let Some(text) = input.get("query").and_then(Value::as_str) {
         let mut query: Value = parse(text, "the history query")?;
@@ -528,11 +538,13 @@ fn default_flags(query: &mut Value) {
     }
 }
 
+/// Parses the JSON text, naming what it is in the error.
 fn parse<T: DeserializeOwned>(text: &str, what: &str) -> Result<T, Failure> {
     serde_json::from_str(text)
         .map_err(|error| Failure::arg(format!("{what} is not valid: {error}")))
 }
 
+/// Deserializes the JSON value, naming what it is in the error.
 fn from_value<T: DeserializeOwned>(value: &Value, what: &str) -> Result<T, Failure> {
     serde_json::from_value(value.clone())
         .map_err(|error| Failure::arg(format!("{what} is not valid: {error}")))
@@ -547,11 +559,13 @@ fn from_optional<T: DeserializeOwned>(value: &Value, what: &str) -> Result<T, Fa
     }
 }
 
+/// Serializes the value to a JSON value.
 fn to_value<T: Serialize>(value: &T) -> Result<Value, Failure> {
     serde_json::to_value(value)
         .map_err(|error| Failure::internal(format!("cannot serialize the result: {error}")))
 }
 
+/// Serializes the value to JSON text.
 fn to_text<T: Serialize>(value: &T) -> Result<String, Failure> {
     serde_json::to_string(value)
         .map_err(|error| Failure::internal(format!("cannot serialize the result: {error}")))
@@ -572,6 +586,7 @@ mod tests {
     };
     use crate::system::{SystemClock, SystemHost};
 
+    /// Covers the case: a panic becomes an internal failure with its message.
     #[test]
     fn a_panic_becomes_an_internal_failure_with_its_message() {
         let literal: Result<(), Failure> = guarded(|| panic!("boom żółć"));
@@ -584,6 +599,7 @@ mod tests {
         assert!(opaque.unwrap_err().message().contains("unknown cause"));
     }
 
+    /// Covers the case: a guarded call returns its result and its failure unchanged.
     #[test]
     fn a_guarded_call_returns_its_result_and_its_failure_unchanged() {
         assert_eq!(guarded(|| Ok::<_, Failure>(5)), Ok(5));
@@ -591,6 +607,7 @@ mod tests {
         assert_eq!(guarded(|| Err::<(), _>(failure.clone())), Err(failure));
     }
 
+    /// Covers the case: encoded events keep their time in utc and rename the request.
     #[test]
     fn encoded_events_keep_their_time_in_utc_and_rename_the_request() {
         let native = native();
@@ -607,6 +624,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: an event that cannot be encoded is reported as lost with its number.
     #[test]
     fn an_event_that_cannot_be_encoded_is_reported_as_lost_with_its_number() {
         let event = DeliveredEvent {
@@ -625,6 +643,7 @@ mod tests {
         assert!(intact.contains("exec.started"));
     }
 
+    /// Covers the case: history and space reject non object parameters.
     #[test]
     fn history_and_space_reject_non_object_parameters() {
         let native = native();
@@ -638,6 +657,7 @@ mod tests {
 
     const WAIT: Duration = Duration::from_secs(30);
 
+    /// Builds the native engine for the tests without configuration sources and state directory.
     fn native() -> Native {
         let config = EngineConfig::new(Arc::new(SystemClock::new()), Arc::new(SystemHost::new()))
             .with_sources(ConfigSources::isolated())
@@ -645,6 +665,7 @@ mod tests {
         Native::open_with(config).unwrap()
     }
 
+    /// Calls the operation of the native engine and parses the answer as JSON.
     fn call(native: &Native, operation: &str, input: &Value) -> Value {
         let text = native.call(operation, &input.to_string()).unwrap();
         serde_json::from_str(&text).unwrap()
@@ -654,6 +675,7 @@ mod tests {
     struct Collector(Mutex<Vec<DeliveredEvent>>);
 
     impl EventListener for Collector {
+        /// Records the delivered event.
         fn deliver(&self, event: DeliveredEvent) {
             self.0
                 .lock()
@@ -662,6 +684,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: status names follow nurt h.
     #[test]
     fn status_names_follow_nurt_h() {
         let names: Vec<&str> = [
@@ -688,6 +711,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: failure text starts with the status name.
     #[test]
     fn failure_text_starts_with_the_status_name() {
         let failure = Failure::arg("bad input");
@@ -696,6 +720,7 @@ mod tests {
         assert_eq!(failure.message(), "bad input");
     }
 
+    /// Covers the case: rejects options that are not valid.
     #[test]
     fn rejects_options_that_are_not_valid() {
         assert_eq!(
@@ -710,6 +735,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: info describes the engine.
     #[test]
     fn info_describes_the_engine() {
         let info: Value = serde_json::from_str(&native().info().unwrap()).unwrap();
@@ -718,6 +744,7 @@ mod tests {
         assert_eq!(result["result"]["version"], info["version"]);
     }
 
+    /// Covers the case: rejects an unknown operation.
     #[test]
     fn rejects_an_unknown_operation() {
         let failure = native().call("explode", "{}").unwrap_err();
@@ -725,6 +752,7 @@ mod tests {
         assert!(failure.message().contains("explode"));
     }
 
+    /// Covers the case: rejects parameters that are not valid.
     #[test]
     fn rejects_parameters_that_are_not_valid() {
         let native = native();
@@ -742,6 +770,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: language errors are returned as results.
     #[test]
     fn language_errors_are_returned_as_results() {
         let native = native();
@@ -753,6 +782,7 @@ mod tests {
         assert!(space.get("error").is_some(), "{space}");
     }
 
+    /// Covers the case: schema returns the document.
     #[test]
     fn schema_returns_the_document() {
         let native = native();
@@ -762,6 +792,7 @@ mod tests {
         assert!(unknown["error"].is_object(), "{unknown}");
     }
 
+    /// Covers the case: history accepts a query given as text.
     #[test]
     fn history_accepts_a_query_given_as_text() {
         let native = native();
@@ -777,6 +808,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: page of an unknown cursor reports an error.
     #[test]
     fn page_of_an_unknown_cursor_reports_an_error() {
         let page = call(
@@ -787,6 +819,7 @@ mod tests {
         assert!(page["result"]["report"]["error"].is_object(), "{page}");
     }
 
+    /// Covers the case: started request delivers events and a response.
     #[test]
     fn started_request_delivers_events_and_a_response() {
         let native = native();
@@ -813,6 +846,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: response follows every event of the request.
     #[test]
     fn response_follows_every_event_of_the_request() {
         const REQUESTS: usize = 25;
@@ -859,6 +893,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects a request that is not valid.
     #[test]
     fn rejects_a_request_that_is_not_valid() {
         let failure = native()
@@ -867,6 +902,7 @@ mod tests {
         assert_eq!(failure.status(), Status::Arg);
     }
 
+    /// Covers the case: cancelling a finished request changes nothing.
     #[test]
     fn cancelling_a_finished_request_changes_nothing() {
         let native = native();

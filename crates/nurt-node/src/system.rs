@@ -55,20 +55,24 @@ impl SystemClock {
 }
 
 impl Default for SystemClock {
+    /// Creates the clock with `new`.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl Clock for SystemClock {
+    /// Returns the wall time.
     fn now(&self) -> WallTime {
         WallTime::from_unix_nanos(wall_nanos())
     }
 
+    /// Returns the time elapsed since the clock was created.
     fn monotonic(&self) -> Duration {
         self.origin.elapsed()
     }
 
+    /// Returns the stamp with the wall time and the time since boot.
     fn stamp(&self) -> ClockStamp {
         let since_boot = uptime().unwrap_or_else(|| self.monotonic());
         ClockStamp {
@@ -79,6 +83,7 @@ impl Clock for SystemClock {
         }
     }
 
+    /// Waits for the duration or until the token is cancelled and returns the reason of the cancellation.
     fn sleep(&self, duration: Duration, cancel: &CancelToken) -> Result<(), CancelReason> {
         match cancel.wait_timeout(duration) {
             Some(reason) => Err(reason),
@@ -87,6 +92,7 @@ impl Clock for SystemClock {
     }
 }
 
+/// Returns the wall time in nanoseconds since the Unix epoch, negative before it.
 fn wall_nanos() -> i128 {
     match SystemTime::now().duration_since(UNIX_EPOCH) {
         Ok(elapsed) => i128::try_from(elapsed.as_nanos()).unwrap_or(i128::MAX),
@@ -144,20 +150,24 @@ impl SystemHost {
 }
 
 impl Default for SystemHost {
+    /// Creates the host with `new`.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl Host for SystemHost {
+    /// Returns the information on the host.
     fn info(&self) -> &HostInfo {
         &self.info
     }
 
+    /// Returns the environment variable of the process.
     fn env_var(&self, name: &str) -> Option<OsString> {
         std::env::var_os(name)
     }
 
+    /// Returns all environment variables of the process.
     fn env_vars(&self) -> Vec<(OsString, OsString)> {
         std::env::vars_os().collect()
     }
@@ -171,17 +181,20 @@ fn uptime() -> Option<Duration> {
     parse_uptime(&read_trimmed("/proc/uptime")?)
 }
 
+/// Reads the uptime in seconds from the first word of the text.
 fn parse_uptime(text: &str) -> Option<Duration> {
     let seconds: f64 = text.split_whitespace().next()?.parse().ok()?;
     (seconds.is_finite() && seconds >= 0.0).then(|| Duration::from_secs_f64(seconds))
 }
 
+/// Reads the file and returns its trimmed text unless it is empty.
 fn read_trimmed(path: &str) -> Option<String> {
     let text = fs::read_to_string(path).ok()?;
     let text = text.trim();
     (!text.is_empty()).then(|| text.to_owned())
 }
 
+/// Returns the value of the first variable of the names that has a value.
 fn first_variable(names: &[&str]) -> Option<String> {
     names.iter().find_map(|name| {
         std::env::var(name)
@@ -199,6 +212,7 @@ mod tests {
 
     use super::{SystemClock, SystemHost, first_variable, read_trimmed, wall_nanos};
 
+    /// Covers the case: unset variables and missing files give nothing.
     #[test]
     fn unset_variables_and_missing_files_give_nothing() {
         assert_eq!(first_variable(&[]), None);
@@ -210,6 +224,7 @@ mod tests {
         assert_eq!(read_trimmed("/"), None);
     }
 
+    /// Covers the case: wall time is after the epoch and does not go back between readings.
     #[test]
     fn wall_time_is_after_the_epoch_and_does_not_go_back_between_readings() {
         let first = wall_nanos();
@@ -218,6 +233,7 @@ mod tests {
         assert!(second >= first || first - second < 1_000_000_000);
     }
 
+    /// Covers the case: a stamp reports one elapsed time for both monotonic readings.
     #[test]
     fn a_stamp_reports_one_elapsed_time_for_both_monotonic_readings() {
         let clock = SystemClock::default();
@@ -227,6 +243,7 @@ mod tests {
         assert!(clock.stamp().since_boot_active >= stamp.since_boot_active);
     }
 
+    /// Covers the case: the host default equals a new host and has an absolute temp directory.
     #[test]
     fn the_host_default_equals_a_new_host_and_has_an_absolute_temp_directory() {
         let host = SystemHost::default();
@@ -239,6 +256,7 @@ mod tests {
         assert!(!host.info().os_version.is_empty());
     }
 
+    /// Covers the case: monotonic readings do not decrease.
     #[test]
     fn monotonic_readings_do_not_decrease() {
         let clock = SystemClock::new();
@@ -247,6 +265,7 @@ mod tests {
         assert!(second >= first);
     }
 
+    /// Covers the case: stamp carries a boot identifier.
     #[test]
     fn stamp_carries_a_boot_identifier() {
         let stamp = SystemClock::new().stamp();
@@ -254,6 +273,7 @@ mod tests {
         assert!(stamp.wall.unix_nanos() > 0);
     }
 
+    /// Covers the case: sleep returns after the duration.
     #[test]
     fn sleep_returns_after_the_duration() {
         let clock = SystemClock::new();
@@ -261,6 +281,7 @@ mod tests {
         assert!(result.is_ok());
     }
 
+    /// Covers the case: sleep stops on a cancelled token.
     #[test]
     fn sleep_stops_on_a_cancelled_token() {
         let clock = SystemClock::new();
@@ -270,6 +291,7 @@ mod tests {
         assert_eq!(result, Err(CancelReason::Requested));
     }
 
+    /// Covers the case: host reports the platform of the build.
     #[test]
     fn host_reports_the_platform_of_the_build() {
         let host = SystemHost::new();
@@ -278,6 +300,7 @@ mod tests {
         assert!(!host.info().timezone.is_empty());
     }
 
+    /// Covers the case: host reads the process environment.
     #[test]
     fn host_reads_the_process_environment() {
         let host = SystemHost::new();

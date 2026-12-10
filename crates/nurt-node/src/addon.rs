@@ -37,10 +37,12 @@ pub struct Delivery {
 /// response, so the response cannot overtake an event.
 type DeliveryCallback = ThreadsafeFunction<Delivery, (), Delivery, Status, false>;
 
+/// Converts the failure to a Node-API error.
 fn thrown(failure: &Failure) -> Error {
     Error::new(Status::GenericFailure, failure.to_string())
 }
 
+/// Converts the message to the delivery given to JavaScript.
 fn delivery(message: Message) -> Delivery {
     match message {
         Message::Event(text) => Delivery {
@@ -148,12 +150,14 @@ impl Task for CallTask {
     type Output = String;
     type JsValue = String;
 
+    /// Runs the operation on the native engine in the background task.
     fn compute(&mut self) -> napi::Result<String> {
         self.native
             .call(&self.operation, &self.input)
             .map_err(|failure| thrown(&failure))
     }
 
+    /// Returns the output as the result of the task.
     fn resolve(&mut self, _env: Env, output: String) -> napi::Result<String> {
         Ok(output)
     }

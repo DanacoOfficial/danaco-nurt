@@ -11,6 +11,7 @@
 
 //! Build script: linker settings of a Node.js addon.
 
+/// Sets up the build of the Node-API add-on.
 fn main() {
     napi_build::setup();
 }
