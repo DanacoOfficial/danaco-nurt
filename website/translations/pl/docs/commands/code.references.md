@@ -1,7 +1,7 @@
 ---
 command: code.references
 group: code
-summary: Znajduje odwołania do symbolu w danym położeniu, o danej nazwie lub z wejścia.
+summary: Znajduje odwołania do symbolu w danym położeniu albo o nazwie podanej w symbol, w pliku lub katalogu projektu, albo do każdego symbolu z wejścia.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -26,8 +26,9 @@ symbol |> code.references [name: value]...
 
 ## Opis {#description}
 
-Znajduje odwołania do identyfikatora w danym położeniu pliku `path` albo do
-definicji wskazanej przez `symbol`. W postaci etapu każdy wejściowy rekord
+Znajduje odwołania do identyfikatora w danym położeniu pliku `path` (`line`
+i `column`) albo do definicji wskazanej przez `symbol` w pliku `path` lub pod
+katalogiem `path`. W postaci etapu każdy wejściowy rekord
 `symbol` jest celem, w położeniu jego nazwy.
 
 Najpierw odpowiada serwer języka. Przy `source: auto` bez użytecznego serwera
@@ -51,7 +52,7 @@ i kolumny; liczba rekordów każdej roli jest liczbą tej roli.
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `path` | `path` | wymagany | Plik źródłowy w postaci źródła albo katalog projektu: przy katalogu `symbol` i `language` są wymagane, celem jest plik poniżej katalogu, który definiuje symbol, a katalog jest korzeniem projektu, chyba że podano `root`. |
+| `path` | `path` | wymagany | Plik źródłowy w postaci źródła albo katalog projektu, gdy podano `symbol` i `language`: przy katalogu `symbol` i `language` są wymagane, celem jest plik poniżej katalogu, który definiuje symbol, a katalog jest korzeniem projektu, chyba że podano `root`. |
 | `line` | `int` | brak | Wiersz symbolu, liczony od 1. |
 | `column` | `int` | brak | Kolumna symbolu, liczona od 1. |
 | `symbol` | `text` | brak | Nazwa symbolu, opcjonalnie kwalifikowana jako Container.name, zamiast położenia. |

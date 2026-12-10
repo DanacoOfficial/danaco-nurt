@@ -307,8 +307,10 @@ calls `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Comman
 …]` and `run ["cmd", "/C", …]`: the run works as before, and the report carries
 the note `deprecated_shell` (severity `warning`) whose `detail` is `deprecated:
 shell; use: <program>` with the program of Nurt that the correction gives for
-the line, or `deprecated: shell` alone when the line has no translation; when
-the program of Nurt does not fit in one line of 120 characters, `detail` points
+the line, or ``deprecated: shell; use: run ["program", "argument"] or a command
+of Nurt; see `help skill: "bash-migration"` `` when the line has no translation
+(the general replacement: a program started without a shell, or a command of
+Nurt); when the program of Nurt does not fit in one line of 120 characters, `detail` points
 to `help skill: "bash-migration"`. The note is given once for a session, in the
 first report with a run of a shell, in one line, even when the program has
 several such runs. A pipe
@@ -755,7 +757,7 @@ run ["bc", "-l"] coproc: "calc" close: true
 | `batch` | `int` | none | Run the program once per batch of this many input arguments. |
 | `parallel` | `int` | `1` | Number of batches run at the same time; results keep the batch order. |
 | `bail` | `bool` | `false` | Stop starting batches after the first failed batch. |
-| `shell` | `enum(none\|sh\|bash\|powershell\|cmd)` | `none` | Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. |
+| `shell` | `enum(none\|sh\|bash\|powershell\|cmd)` | `none` | Deprecated. Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. Replacement: `run ["program", "argument"]` without a shell, or a command of Nurt; the report carries the note `deprecated_shell`. |
 | `stdin_file` | `path` | none | File whose content is the standard input of the program. |
 | `fds` | `map<text>` | none | Files given to the program as descriptors above 2: the key is the number, 3 to 255, the value is `>file`, `>>file`, `<file` or `<>file`, as `3>file`, `3>>file`, `3<file` and `3<>file` are in a shell. On Windows only programs built with the C runtime of Microsoft see the descriptors. |
 | `input` | `enum(args\|stdin)` | `args` | Use of the input records: args passes their paths as arguments; stdin writes one line of text per record to standard input of the program. |
