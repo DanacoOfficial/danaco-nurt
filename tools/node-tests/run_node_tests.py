@@ -112,6 +112,7 @@ def quote(text):
 
 
 def main():
+    """Runs the selected tests of nodejs/node with nurt node and writes the status file."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--node-src", required=True, type=pathlib.Path)
     parser.add_argument("--nurt", required=True)

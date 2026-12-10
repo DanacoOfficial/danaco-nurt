@@ -79,6 +79,7 @@ def first_difference(left, right):
 
 
 def main():
+    """Compares the completion scripts loaded by the reference shell and by the interpreter and prints the summary."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--shell", required=True)
     parser.add_argument("--limit", type=int, default=0)
