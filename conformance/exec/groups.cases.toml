@@ -296,6 +296,28 @@ fs_before = { entries = [{ path = "a.csv", type = "file", content_utf8 = "1,ann\
 program = 'lines "a.csv" |> split "," names: ["id", "name"] |> filter name == "bob"'
 expect = { report = { status = "ok", records = { matched = 1 } } }
 
+[[case]]
+id = "exec/text/join/same-path"
+kind = "exec"
+summary = "join attaches to each record the records of another stream with the same key; inner drops a record without a match."
+fs_before = { entries = [
+  { path = "a.txt", type = "file", content_utf8 = "TODO one\n" },
+  { path = "b.txt", type = "file", content_utf8 = "done\n" },
+] }
+program = 'find "." glob: "*.txt" |> join (search "TODO" "." mode: literal) on: path into: "todos"'
+expect = { report = { status = "ok", records = { matched = 1 } } }
+
+[[case]]
+id = "exec/text/join/left"
+kind = "exec"
+summary = "join kind: left keeps a record without a match with an empty list."
+fs_before = { entries = [
+  { path = "a.txt", type = "file", content_utf8 = "TODO one\n" },
+  { path = "b.txt", type = "file", content_utf8 = "done\n" },
+] }
+program = 'find "." glob: "*.txt" |> join (search "TODO" "." mode: literal) on: path into: "todos" kind: left |> filter len(todos) == 0'
+expect = { report = { status = "ok", records = { matched = 1 } } }
+
 # code
 
 [[case]]

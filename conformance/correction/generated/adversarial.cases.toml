@@ -1708,6 +1708,63 @@ absent = ['/ran', '/report', '/corrections/*']
 
 
 [[case]]
+id = 'correction/generated/adversarial/threshold/context-cnoetxt'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name cnoetxt is two edits from context, beyond the threshold of a name of 7 characters.'
+method = "correct"
+program = 'cnoetxt'
+
+[case.expect.report.error]
+code = 'E_UNKNOWN_COMMAND'
+
+[[case]]
+id = 'correction/generated/adversarial/first-character/context'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name qontext differs from context in the first character, which is never corrected.'
+method = "correct"
+program = 'qontext'
+
+[case.expect.report.error]
+code = 'E_UNKNOWN_COMMAND'
+
+[[case]]
+id = 'correction/generated/adversarial/literal/path-cnotext'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name cnotext inside a literal is content and stays as written.'
+method = "correct"
+program = 'read "/home/user/notes/cnotext.txt"'
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
+id = 'correction/generated/adversarial/literal/text-cnotext'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name cnotext inside a literal is content and stays as written.'
+method = "correct"
+program = 'search "cnotext" "/home/user/app"'
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
+id = 'correction/generated/adversarial/literal/write-cnotext'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name cnotext inside a literal is content and stays as written.'
+method = "correct"
+program = "write \"/home/user/notes/cnotext.txt\" \"cnotext\\n\" mode: create"
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
 id = 'correction/generated/adversarial/threshold/convert-cnoevrt'
 kind = "correction"
 class = "mandatory"
@@ -6356,6 +6413,51 @@ language = "1.0"
 summary = 'The name jbos inside a literal is content and stays as written.'
 method = "correct"
 program = "write \"/home/user/notes/jbos.txt\" \"jbos\\n\" mode: create"
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
+id = 'correction/generated/adversarial/first-character/join'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name qoin differs from join in the first character, which is never corrected.'
+method = "correct"
+program = 'find "/home/user/app" |> qoin (search "TODO" "/home/user/app") on: path'
+
+[case.expect.report.error]
+code = 'E_UNKNOWN_COMMAND'
+
+[[case]]
+id = 'correction/generated/adversarial/literal/path-jion'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name jion inside a literal is content and stays as written.'
+method = "correct"
+program = 'read "/home/user/notes/jion.txt"'
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
+id = 'correction/generated/adversarial/literal/text-jion'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name jion inside a literal is content and stays as written.'
+method = "correct"
+program = 'search "jion" "/home/user/app"'
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
+id = 'correction/generated/adversarial/literal/write-jion'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name jion inside a literal is content and stays as written.'
+method = "correct"
+program = "write \"/home/user/notes/jion.txt\" \"jion\\n\" mode: create"
 absent = ['/ran', '/report', '/corrections/*']
 
 

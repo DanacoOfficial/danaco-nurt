@@ -1131,10 +1131,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The parameter name on_ocnflict is within the distance threshold of on_conflict only.'
 method = "correct"
-program = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_ocnflict: overwrite'
+program = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_ocnflict: error'
 
 [case.expect]
-ran = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: overwrite'
+ran = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: error'
 corrections = [{ rule = 'L02', class = 'F', from = 'on_ocnflict', to = 'on_conflict' }]
 
 [[case]]
@@ -1144,10 +1144,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The prefix on_c names only the parameter on_conflict.'
 method = "correct"
-program = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_c: overwrite'
+program = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_c: error'
 
 [case.expect]
-ran = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: overwrite'
+ran = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: error'
 corrections = [{ rule = 'L05', class = 'F', from = 'on_c', to = 'on_conflict' }]
 
 [[case]]
@@ -1365,13 +1365,52 @@ id = 'correction/generated/parameter-typos/diff/ignore-whitespace-prefix'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The prefix ign names only the parameter ignore_whitespace.'
+summary = 'The prefix ignore_w names only the parameter ignore_whitespace.'
 method = "correct"
-program = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" ign: false'
+program = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" ignore_w: false'
 
 [case.expect]
 ran = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" ignore_whitespace: false'
-corrections = [{ rule = 'L05', class = 'F', from = 'ign', to = 'ignore_whitespace' }]
+corrections = [{ rule = 'L05', class = 'F', from = 'ignore_w', to = 'ignore_whitespace' }]
+
+[[case]]
+id = 'correction/generated/parameter-typos/diff/stat-satt'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter name satt is within the distance threshold of stat only.'
+method = "correct"
+program = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" satt: false'
+
+[case.expect]
+ran = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" stat: false'
+corrections = [{ rule = 'L02', class = 'F', from = 'satt', to = 'stat' }]
+
+[[case]]
+id = 'correction/generated/parameter-typos/diff/ignore-moved-ingore-moved'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter name ingore_moved is within the distance threshold of ignore_moved only.'
+method = "correct"
+program = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" ingore_moved: false'
+
+[case.expect]
+ran = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" ignore_moved: false'
+corrections = [{ rule = 'L02', class = 'F', from = 'ingore_moved', to = 'ignore_moved' }]
+
+[[case]]
+id = 'correction/generated/parameter-typos/diff/ignore-moved-prefix'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The prefix ignore_m names only the parameter ignore_moved.'
+method = "correct"
+program = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" ignore_m: false'
+
+[case.expect]
+ran = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" ignore_moved: false'
+corrections = [{ rule = 'L05', class = 'F', from = 'ignore_m', to = 'ignore_moved' }]
 
 [[case]]
 id = 'correction/generated/parameter-typos/directory-account/kind-knid'
@@ -4417,6 +4456,32 @@ ran = 'jobs view: status'
 corrections = [{ rule = 'L02', class = 'F', from = 'veiw', to = 'view' }]
 
 [[case]]
+id = 'correction/generated/parameter-typos/join/into-itno'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter name itno is within the distance threshold of into only.'
+method = "correct"
+program = 'find "/home/user/app" |> join (search "TODO" "/home/user/app") on: path itno: "right"'
+
+[case.expect]
+ran = "find \"/home/user/app\"\n|> join (search \"TODO\" \"/home/user/app\") on: path into: \"right\""
+corrections = [{ rule = 'L02', class = 'F', from = 'itno', to = 'into' }]
+
+[[case]]
+id = 'correction/generated/parameter-typos/join/kind-knid'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter name knid is within the distance threshold of kind only.'
+method = "correct"
+program = 'find "/home/user/app" |> join (search "TODO" "/home/user/app") on: path knid: inner'
+
+[case.expect]
+ran = "find \"/home/user/app\"\n|> join (search \"TODO\" \"/home/user/app\") on: path kind: inner"
+corrections = [{ rule = 'L02', class = 'F', from = 'knid', to = 'kind' }]
+
+[[case]]
 id = 'correction/generated/parameter-typos/list/depth-dpeth'
 kind = "correction"
 class = "mandatory"
@@ -4540,10 +4605,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The parameter name on_ocnflict is within the distance threshold of on_conflict only.'
 method = "correct"
-program = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_ocnflict: overwrite'
+program = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_ocnflict: error'
 
 [case.expect]
-ran = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: overwrite'
+ran = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: error'
 corrections = [{ rule = 'L02', class = 'F', from = 'on_ocnflict', to = 'on_conflict' }]
 
 [[case]]
@@ -4553,10 +4618,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The prefix on_c names only the parameter on_conflict.'
 method = "correct"
-program = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_c: overwrite'
+program = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_c: error'
 
 [case.expect]
-ran = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: overwrite'
+ran = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: error'
 corrections = [{ rule = 'L05', class = 'F', from = 'on_c', to = 'on_conflict' }]
 
 [[case]]
@@ -6512,30 +6577,17 @@ ran = 'test.run "/home/user/app" coverage: false'
 corrections = [{ rule = 'L02', class = 'F', from = 'cvoerage', to = 'coverage' }]
 
 [[case]]
-id = 'correction/generated/parameter-typos/test-run/timeout-tmieout'
+id = 'correction/generated/parameter-typos/test-run/affected-afefcted'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The parameter name tmieout is within the distance threshold of timeout only.'
+summary = 'The parameter name afefcted is within the distance threshold of affected only.'
 method = "correct"
-program = 'test.run "/home/user/app" tmieout: 30m'
+program = 'test.run "/home/user/app" afefcted: false'
 
 [case.expect]
-ran = 'test.run "/home/user/app" timeout: 30m'
-corrections = [{ rule = 'L02', class = 'F', from = 'tmieout', to = 'timeout' }]
-
-[[case]]
-id = 'correction/generated/parameter-typos/test-run/timeout-prefix'
-kind = "correction"
-class = "mandatory"
-language = "1.0"
-summary = 'The prefix tim names only the parameter timeout.'
-method = "correct"
-program = 'test.run "/home/user/app" tim: 30m'
-
-[case.expect]
-ran = 'test.run "/home/user/app" timeout: 30m'
-corrections = [{ rule = 'L05', class = 'F', from = 'tim', to = 'timeout' }]
+ran = 'test.run "/home/user/app" affected: false'
+corrections = [{ rule = 'L02', class = 'F', from = 'afefcted', to = 'affected' }]
 
 [[case]]
 id = 'correction/generated/parameter-typos/test-show/failures-fialures'
