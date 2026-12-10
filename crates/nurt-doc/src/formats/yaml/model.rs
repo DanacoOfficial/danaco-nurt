@@ -100,6 +100,7 @@ enum Work<'m> {
 }
 
 impl Work<'_> {
+    /// Returns the identifier of the node.
     fn id(&self) -> NodeId {
         match self {
             Self::List { id, .. } | Self::Map { id, .. } => *id,
@@ -212,6 +213,7 @@ impl NodeId {
         self.0 as usize
     }
 
+    /// Returns the identifier for the index, if it fits.
     pub(crate) fn from_index(index: usize) -> Option<Self> {
         u32::try_from(index).ok().map(Self)
     }
@@ -578,6 +580,7 @@ impl ValueOverrides {
 pub(crate) struct AnchorCache(OnceLock<Anchors>);
 
 impl PartialEq for AnchorCache {
+    /// Treats the values as equal.
     fn eq(&self, _other: &Self) -> bool {
         true
     }
@@ -601,12 +604,14 @@ pub(crate) struct PositionCache {
 }
 
 impl Clone for PositionCache {
+    /// Returns a new default value instead of a copy.
     fn clone(&self) -> Self {
         Self::default()
     }
 }
 
 impl PartialEq for PositionCache {
+    /// Treats the values as equal.
     fn eq(&self, _other: &Self) -> bool {
         true
     }
@@ -1133,12 +1138,14 @@ impl YamlModel {
         }
     }
 
+    /// Adds the node and returns its identifier.
     pub(crate) fn push_node(&mut self, node: YamlNode) -> NodeId {
         let id = NodeId::from_index(self.nodes.len()).unwrap_or(NodeId(u32::MAX));
         self.nodes.push(node);
         id
     }
 
+    /// Returns the node with the identifier for modification.
     pub(crate) fn node_mut(&mut self, id: NodeId) -> Option<&mut YamlNode> {
         self.nodes.get_mut(id.index())
     }

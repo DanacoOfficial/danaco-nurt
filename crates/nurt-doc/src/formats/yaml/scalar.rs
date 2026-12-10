@@ -64,6 +64,7 @@ const DATE_LENGTH: usize = 10;
 /// assert_eq!(scalar_value(&plain, None, YamlVersion::V1_1), Value::Bool(true));
 /// assert_eq!(scalar_value(&plain, None, YamlVersion::V1_2), Value::Text("yes".to_owned()));
 /// ```
+/// The example shows the use of `scalar_value`.
 #[must_use]
 pub fn scalar_value(scalar: &ScalarNode, tag: Option<&TagProperty>, version: YamlVersion) -> Value {
     if let Some(tag) = tag {
@@ -98,6 +99,7 @@ pub fn scalar_value(scalar: &ScalarNode, tag: Option<&TagProperty>, version: Yam
 /// assert_eq!(plain_value("0755", YamlVersion::V1_2), Value::Int(755));
 /// assert_eq!(plain_value("~", YamlVersion::V1_2), Value::Null);
 /// ```
+/// The example shows the use of `plain_value`.
 #[must_use]
 pub fn plain_value(text: &str, version: YamlVersion) -> Value {
     let syntax = syntax_of(version);
@@ -124,6 +126,7 @@ pub const fn syntax_of(version: YamlVersion) -> Syntax {
     }
 }
 
+/// Reports whether the text is a true boolean.
 fn is_true(text: &str) -> bool {
     matches!(
         text,
@@ -131,6 +134,7 @@ fn is_true(text: &str) -> bool {
     )
 }
 
+/// Returns the kind of the date in the text.
 fn date_kind(text: &str) -> DateKind {
     let time = text.get(DATE_LENGTH..).unwrap_or_default();
     if time.is_empty() {
@@ -156,6 +160,7 @@ fn date_kind(text: &str) -> DateKind {
 /// assert!(!is_plain_safe("1.0", false));
 /// assert!(!is_plain_safe("a, b", true));
 /// ```
+/// The example shows the use of `is_plain_safe`.
 #[must_use]
 pub fn is_plain_safe(text: &str, flow: bool) -> bool {
     !text.is_empty()
@@ -174,6 +179,7 @@ pub fn is_plain_safe(text: &str, flow: bool) -> bool {
 ///
 /// assert_eq!(quote_double("a \"b\"\n"), r#""a \"b\"\n""#);
 /// ```
+/// The example shows the use of `quote_double`.
 #[must_use]
 pub fn quote_double(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
@@ -212,6 +218,7 @@ pub fn quote_double(text: &str) -> String {
 /// assert_eq!(quote_single("it's").as_deref(), Some("'it''s'"));
 /// assert_eq!(quote_single("a\nb"), None);
 /// ```
+/// The example shows the use of `quote_single`.
 #[must_use]
 pub fn quote_single(text: &str) -> Option<String> {
     if text
@@ -242,11 +249,13 @@ pub fn quote_single(text: &str) -> Option<String> {
 /// assert_eq!(literal_block("a\nb", 4, "\n").as_deref(), Some("|-\n    a\n    b"));
 /// assert_eq!(literal_block(" a\n", 2, "\n"), None);
 /// ```
+/// The example shows the use of `literal_block`.
 #[must_use]
 pub fn literal_block(text: &str, indent: usize, eol: &str) -> Option<String> {
     block(text, '|', indent, eol)
 }
 
+/// Returns the text of a block scalar, if it can be written that way.
 fn block(text: &str, indicator: char, indent: usize, eol: &str) -> Option<String> {
     let body = text.trim_end_matches('\n');
     let unsupported = body.is_empty()
@@ -291,6 +300,7 @@ fn block(text: &str, indicator: char, indent: usize, eol: &str) -> Option<String
 /// assert_eq!(format_float(1e300), "1.0e+300");
 /// assert_eq!(format_float(f64::NEG_INFINITY), "-.inf");
 /// ```
+/// The example shows the use of `format_float`.
 #[must_use]
 pub fn format_float(number: f64) -> String {
     if number.is_nan() {
@@ -323,6 +333,7 @@ pub fn format_float(number: f64) -> String {
 /// assert_eq!(key_text("a.b", false), "a.b");
 /// assert_eq!(key_text("no", false), "\"no\"");
 /// ```
+/// The example shows the use of `key_text`.
 #[must_use]
 pub fn key_text(name: &str, flow: bool) -> String {
     if is_plain_safe(name, flow) {
@@ -361,6 +372,7 @@ pub fn new_text(value: &Value, flow: bool, indent: usize, eol: &str) -> Result<S
     }
 }
 
+/// Returns the decimal text of the lexeme.
 fn decimal_text(lexeme: &str) -> Result<String> {
     let valid = parse_number(lexeme, Syntax::Yaml12).is_some()
         || parse_number(lexeme, Syntax::Yaml11).is_some();
@@ -450,6 +462,7 @@ fn move_comment(model: &YamlModel, text: &str, comment: &Range<usize>, eol: &str
     format!("{header} {}{eol}{body}", model.text(comment))
 }
 
+/// Returns the text of the value written in the style.
 fn styled_text(text: &str, style_of: ScalarStyle, flow: bool, indent: usize, eol: &str) -> String {
     let multiline = text.contains('\n');
     let kept = match style_of {
@@ -483,6 +496,7 @@ pub fn chomping_for(text: &str) -> Chomping {
 mod tests {
     use super::*;
 
+    /// Builds a scalar node for the tests.
     fn scalar(style: ScalarStyle, value: &str) -> ScalarNode {
         ScalarNode {
             style,
@@ -491,6 +505,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: types plain scalars by version.
     #[test]
     fn types_plain_scalars_by_version() {
         let cases = [
@@ -512,6 +527,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: types yaml 1 1 timestamps as dates.
     #[test]
     fn types_yaml_1_1_timestamps_as_dates() {
         let Value::Date(date) = plain_value("2026-11-22", YamlVersion::V1_1) else {
@@ -528,6 +544,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: quoted and block scalars are text.
     #[test]
     fn quoted_and_block_scalars_are_text() {
         let quoted = scalar(ScalarStyle::DoubleQuoted, "true");
@@ -542,6 +559,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: core tags decide the type.
     #[test]
     fn core_tags_decide_the_type() {
         let tagged = |resolved: &str| TagProperty {
@@ -568,6 +586,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: quotes text that any version would type.
     #[test]
     fn quotes_text_that_any_version_would_type() {
         for text in [
@@ -595,12 +614,14 @@ mod tests {
         assert!(!is_plain_safe("\u{FEFF}a", false));
     }
 
+    /// Covers the case: escapes double quoted text.
     #[test]
     fn escapes_double_quoted_text() {
         assert_eq!(quote_double("\t\u{7}\u{FEFF}\\"), "\"\\t\\x07\\uFEFF\\\\\"");
         assert_eq!(quote_single("a\u{1}"), None);
     }
 
+    /// Covers the case: chooses chomping from final line breaks.
     #[test]
     fn chooses_chomping_from_final_line_breaks() {
         assert_eq!(
@@ -617,6 +638,7 @@ mod tests {
         assert_eq!(chomping_for("a\n\n"), Chomping::Keep);
     }
 
+    /// Covers the case: writes new scalars.
     #[test]
     fn writes_new_scalars() {
         let text = |value: Value| new_text(&value, false, 2, "\n").unwrap();
@@ -642,6 +664,7 @@ mod tests {
         assert_eq!(key_text("", false), "\"\"");
     }
 
+    /// Covers the case: keeps the style when it represents the text.
     #[test]
     fn keeps_the_style_when_it_represents_the_text() {
         let styled = |text: &str, style: ScalarStyle| styled_text(text, style, false, 2, "\n");

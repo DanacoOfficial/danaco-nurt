@@ -175,10 +175,12 @@ pub(crate) fn separated(model: &YamlModel, offset: usize, text: String) -> Strin
 mod tests {
     use super::*;
 
+    /// Returns the root node of the first document.
     fn root(model: &YamlModel) -> NodeId {
         model.documents()[0].root
     }
 
+    /// Covers the case: detects the indentation step and list placement.
     #[test]
     fn detects_the_indentation_step_and_list_placement() {
         let model = YamlModel::parse("a:\n    b: 1\nl:\n- x\n").unwrap();
@@ -193,6 +195,7 @@ mod tests {
         assert_eq!(layout.list_column(0), 2);
     }
 
+    /// Covers the case: uses the line break of the text.
     #[test]
     fn uses_the_line_break_of_the_text() {
         let model = YamlModel::parse("a: 1\r\nb: 2\r\n").unwrap();
@@ -200,6 +203,7 @@ mod tests {
         assert_eq!(Layout::of(&model).unit, DEFAULT_INDENT);
     }
 
+    /// Covers the case: finds content columns of values and items.
     #[test]
     fn finds_content_columns_of_values_and_items() {
         let model = YamlModel::parse("a:\n  b: x\nl:\n  - y\n").unwrap();
@@ -213,6 +217,7 @@ mod tests {
         assert_eq!(content_column(&model, root(&model), &layout), 2);
     }
 
+    /// Covers the case: finds inline comments and properties.
     #[test]
     fn finds_inline_comments_and_properties() {
         let model = YamlModel::parse("k: &a !t v # note\n").unwrap();
@@ -223,6 +228,7 @@ mod tests {
         assert!(inline_comment(&model, 1).is_none());
     }
 
+    /// Covers the case: separates text written after an indicator.
     #[test]
     fn separates_text_written_after_an_indicator() {
         let model = YamlModel::parse("k:\n").unwrap();

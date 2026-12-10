@@ -69,6 +69,7 @@ impl YamlModel {
     /// assert_eq!(model.comments().len(), 1);
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `parse`.
     pub fn parse(text: &str) -> Result<Self> {
         Self::parse_with(text, YamlVersion::V1_2)
     }
@@ -125,6 +126,7 @@ fn build_model(text: &str, version: YamlVersion, raw: Vec<Vec<RawEvent>>) -> Res
     })
 }
 
+/// Reports whether the text contains template markers.
 fn has_template(text: &str) -> bool {
     text.contains("{{") || text.contains("{%")
 }
@@ -139,6 +141,7 @@ fn template_in_flow(model: &YamlModel) -> Option<usize> {
     })
 }
 
+/// Returns the line and the column of the offset.
 fn position(text: &str, offset: usize) -> (usize, usize) {
     let offset = offset.min(text.len());
     let before = text.get(..offset).unwrap_or(text);
@@ -151,6 +154,7 @@ fn position(text: &str, offset: usize) -> (usize, usize) {
     (line, column)
 }
 
+/// Adds the location of the offset to the error.
 fn located(error: Error, text: &str, offset: usize) -> Error {
     let (line, column) = position(text, offset);
     error
@@ -160,6 +164,7 @@ fn located(error: Error, text: &str, offset: usize) -> Error {
         .with_detail("byte", offset.into())
 }
 
+/// Builds a parse error at the offset.
 fn parse_error(text: &str, offset: usize, message: &str) -> Error {
     let (line, column) = position(text, offset);
     let error = Error::new(
@@ -169,6 +174,7 @@ fn parse_error(text: &str, offset: usize, message: &str) -> Error {
     located(error, text, offset)
 }
 
+/// Builds the error of a template that cannot be parsed.
 fn template_error(text: &str, offset: usize) -> Error {
     let (line, column) = position(text, offset);
     let error = Error::new(
@@ -203,6 +209,7 @@ struct Props {
 }
 
 impl Props {
+    /// Reports whether the properties are empty.
     const fn is_empty(&self) -> bool {
         self.anchor.is_none() && self.tag.is_none()
     }
@@ -239,6 +246,7 @@ struct Builder<'a> {
 }
 
 impl<'a> Builder<'a> {
+    /// Creates the builder of the model for the text.
     fn new(text: &'a str, default_version: YamlVersion) -> Self {
         let bytes = text.as_bytes();
         let mut line_starts = vec![0];
@@ -274,6 +282,7 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Builds the model from the raw events of the documents.
     fn build(mut self, raw: Vec<Vec<RawEvent>>) -> YamlModel {
         let mut scalars: Vec<Range<usize>> = raw
             .iter()
@@ -294,6 +303,7 @@ impl<'a> Builder<'a> {
         self.model
     }
 
+    /// Builds one document from its events.
     fn build_document(&mut self, events: Vec<RawEvent>, draft: DocDraft) {
         let version = draft
             .directives
@@ -413,6 +423,7 @@ impl<'a> Builder<'a> {
         drafts
     }
 
+    /// Returns the marker of the document at the offset, if there is one.
     fn marker_at(&self, start: usize) -> Option<Marker> {
         let rest = self.bytes.get(start..)?;
         let separated = |length: usize| {
@@ -431,6 +442,7 @@ impl<'a> Builder<'a> {
         None
     }
 
+    /// Returns the directive at the offset.
     fn directive_at(&self, start: usize) -> Directive {
         let line_end = self.model.line_end(start);
         let mut end = line_end;
@@ -466,6 +478,7 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Takes the next event with its index.
     fn take_event(&mut self) -> Option<(usize, RawEvent)> {
         let index = self.next;
         let event = self.events.get(index)?.clone();
@@ -473,12 +486,14 @@ impl<'a> Builder<'a> {
         Some((index, event))
     }
 
+    /// Reports whether the next event ends a collection.
     fn peek_is_end(&self) -> bool {
         self.events
             .get(self.next)
             .is_none_or(|event| matches!(event.kind, RawKind::MappingEnd | RawKind::SequenceEnd))
     }
 
+    /// Builds the node from the next events.
     fn node(&mut self, parent: Option<NodeId>, slot: Slot, in_flow: bool) -> NodeId {
         let Some((index, event)) = self.take_event() else {
             return self.empty_node(self.cursor, parent, in_flow);
@@ -495,6 +510,7 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Builds the common part of a node.
     fn base(&self, span: Range<usize>, parent: Option<NodeId>, in_flow: bool) -> YamlNode {
         YamlNode {
             kind: NodeKind::Scalar(ScalarNode {
@@ -511,17 +527,20 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Builds an empty node at the offset.
     fn empty_node(&mut self, at: usize, parent: Option<NodeId>, in_flow: bool) -> NodeId {
         let node = self.base(at..at, parent, in_flow);
         self.model.push_node(node)
     }
 
+    /// Registers the anchor of the current node.
     fn register_anchor(&mut self, id: NodeId) {
         if let Some(anchor) = &self.model.node(id).anchor {
             self.anchors.insert(anchor.name.clone(), id);
         }
     }
 
+    /// Builds an alias node.
     fn alias(&mut self, span: &Range<usize>, parent: Option<NodeId>, in_flow: bool) -> NodeId {
         let end = token_end(self.bytes, span.start + 1, span.end);
         let span = &(span.start..end);
@@ -539,6 +558,7 @@ impl<'a> Builder<'a> {
         id
     }
 
+    /// Builds a scalar node.
     fn scalar(
         &mut self,
         span: &Range<usize>,
@@ -614,6 +634,7 @@ impl<'a> Builder<'a> {
         id
     }
 
+    /// Parses the header of a block scalar.
     fn block_header(&self, start: usize, limit: usize, value: &str) -> BlockHeader {
         let mut end = start + 1;
         let mut chomping = Chomping::Clip;
@@ -689,6 +710,7 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Resolves the tag property.
     fn tag(&self, text: String, span: Range<usize>) -> TagProperty {
         let resolved = resolve_tag(&text, &self.handles);
         TagProperty {
@@ -743,6 +765,7 @@ impl<'a> Builder<'a> {
         props
     }
 
+    /// Builds a mapping node.
     fn mapping(
         &mut self,
         index: usize,
@@ -820,6 +843,7 @@ impl<'a> Builder<'a> {
         id
     }
 
+    /// Builds one entry of the mapping.
     fn entry(&mut self, map: NodeId, style: CollectionStyle, in_flow: bool) -> MapEntry {
         let start = skip_space_and_comments(self.bytes, self.cursor, self.bytes.len());
         let question = (self.bytes.get(start) == Some(&b'?')
@@ -885,6 +909,7 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Builds a sequence node.
     fn sequence(
         &mut self,
         index: usize,
@@ -947,6 +972,7 @@ impl<'a> Builder<'a> {
         id
     }
 
+    /// Builds one item of the sequence.
     fn item(&mut self, sequence: NodeId, flow: bool, in_flow: bool) -> SeqItem {
         let mut dash = None;
         if !flow {
@@ -980,6 +1006,7 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Consumes a comma and returns its range, if there is one.
     fn comma(&mut self) -> Option<Range<usize>> {
         let position = skip_space_and_comments(self.bytes, self.cursor, self.bytes.len());
         (self.bytes.get(position) == Some(&b',')).then(|| {
@@ -988,6 +1015,7 @@ impl<'a> Builder<'a> {
         })
     }
 
+    /// Builds a placeholder for a missing node.
     fn placeholder(
         &mut self,
         start: usize,
@@ -1001,6 +1029,7 @@ impl<'a> Builder<'a> {
         self.model.push_node(node)
     }
 
+    /// Returns the position of the closing bracket of a flow collection.
     fn close_bracket(&mut self, end_position: usize, bracket: u8) -> usize {
         let position = if self.bytes.get(end_position) == Some(&bracket) {
             end_position
@@ -1017,6 +1046,7 @@ impl<'a> Builder<'a> {
         position
     }
 
+    /// Returns the end position of the event at the index.
     fn end_position(&self, start_index: usize) -> usize {
         self.ends
             .get(start_index)
@@ -1063,6 +1093,7 @@ fn byte_at(bytes: &[u8], index: usize) -> u8 {
     bytes.get(index).copied().unwrap_or(0)
 }
 
+/// Reports whether the byte is a blank.
 const fn is_blank(byte: u8) -> bool {
     matches!(byte, b' ' | b'\t' | b'\r' | b'\n')
 }
@@ -1102,6 +1133,7 @@ fn scalar_end(bytes: &[u8], start: usize, end: usize) -> usize {
     }
 }
 
+/// Returns the end of a quoted scalar.
 fn quoted_end(bytes: &[u8], start: usize, end: usize, quote: u8) -> usize {
     let mut position = start + 1;
     while position < end {
@@ -1115,6 +1147,7 @@ fn quoted_end(bytes: &[u8], start: usize, end: usize, quote: u8) -> usize {
     end
 }
 
+/// Returns the end of a plain scalar.
 fn plain_end(bytes: &[u8], start: usize, end: usize) -> usize {
     let mut last = start;
     for position in start..end.min(bytes.len()) {
@@ -1145,12 +1178,14 @@ fn raw_scalar_end(bytes: &[u8], span: &Range<usize>) -> usize {
     scalar_end(bytes, start, span.end)
 }
 
+/// Reports whether a separator is at the position.
 fn separated_at(bytes: &[u8], position: usize) -> bool {
     bytes
         .get(position)
         .is_none_or(|&byte| matches!(byte, b' ' | b'\t' | b'\r' | b'\n'))
 }
 
+/// Returns the end of the token.
 fn token_end(bytes: &[u8], start: usize, limit: usize) -> usize {
     let mut end = start;
     while end < limit
@@ -1195,6 +1230,7 @@ fn inside(ranges: &[Range<usize>], offset: usize) -> bool {
         .is_some_and(|last| ranges.get(last).is_some_and(|range| range.end > offset))
 }
 
+/// Returns the ranges of the comments outside the scalars.
 fn scan_comments(bytes: &[u8], scalars: &[Range<usize>]) -> Vec<Range<usize>> {
     let mut comments = Vec::new();
     let mut position = 0;
@@ -1260,6 +1296,7 @@ pub(crate) fn resolve_tag(text: &str, handles: &[(String, String)]) -> String {
     format!("{prefix}{}", percent_decode(suffix))
 }
 
+/// Decodes the percent escapes of the text.
 fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
@@ -1285,10 +1322,12 @@ fn percent_decode(text: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Parses the text as a model for the tests.
     fn parse(text: &str) -> YamlModel {
         YamlModel::parse(text).unwrap()
     }
 
+    /// Covers the case: records ranges of keys values and indicators.
     #[test]
     fn records_ranges_of_keys_values_and_indicators() {
         let model = parse("a: 1\nb:   'x' # note\n");
@@ -1303,6 +1342,7 @@ mod tests {
         assert_eq!(model.comments()[0], 14..20);
     }
 
+    /// Covers the case: separates properties from content.
     #[test]
     fn separates_properties_from_content() {
         let model = parse("k: &anc !!str v\nr: *anc\n");
@@ -1316,6 +1356,7 @@ mod tests {
         assert_eq!(model.anchor_target(alias), Some(value));
     }
 
+    /// Covers the case: places empty values after the colon.
     #[test]
     fn places_empty_values_after_the_colon() {
         let model = parse("e:\nf: ~\n");
@@ -1325,6 +1366,7 @@ mod tests {
         assert!(model.node(empty).is_empty_node());
     }
 
+    /// Covers the case: ends block scalars at their last content line.
     #[test]
     fn ends_block_scalars_at_their_last_content_line() {
         let model = parse("lit: |+\n  one\n\nfold: >-\n  a\n  b\n\n# c\nz: 1\n");
@@ -1339,6 +1381,7 @@ mod tests {
         assert_eq!(header.content_indent, 2);
     }
 
+    /// Covers the case: describes flow and block collections.
     #[test]
     fn describes_flow_and_block_collections() {
         let model = parse("m:\n  x: [1, 2]\nn: !t { p: q }\nl:\n- a\n");
@@ -1356,6 +1399,7 @@ mod tests {
         assert_eq!(m.as_mapping().unwrap().indent, 2);
     }
 
+    /// Covers the case: splits documents with directives and markers.
     #[test]
     fn splits_documents_with_directives_and_markers() {
         let model = parse("%YAML 1.1\n---\na: yes\n...\n--- b\n");
@@ -1367,6 +1411,7 @@ mod tests {
         assert_eq!(model.documents()[1].version, YamlVersion::V1_2);
     }
 
+    /// Covers the case: rejects templates with a text fix.
     #[test]
     fn rejects_templates_with_a_text_fix() {
         let error = YamlModel::parse("a: {{ .Values.x }}\n").unwrap_err();
@@ -1376,11 +1421,13 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::DocParse);
     }
 
+    /// Covers the case: accepts expressions inside scalars.
     #[test]
     fn accepts_expressions_inside_scalars() {
         assert!(YamlModel::parse("run: echo ${{ secrets.TOKEN }}\n").is_ok());
     }
 
+    /// Covers the case: reports position of syntax errors.
     #[test]
     fn reports_position_of_syntax_errors() {
         let error = YamlModel::parse("a: [1\nb: 2\n").unwrap_err();
@@ -1388,6 +1435,7 @@ mod tests {
         assert!(error.details.contains_key("line"));
     }
 
+    /// Covers the case: resolves tag handles.
     #[test]
     fn resolves_tag_handles() {
         let handles = vec![("!e!".to_owned(), "tag:example.com,2000:".to_owned())];
@@ -1400,6 +1448,7 @@ mod tests {
         assert_eq!(resolve_tag("!", &handles), "!");
     }
 
+    /// Covers the case: percent decoding accepts only hexadecimal digits.
     #[test]
     fn percent_decoding_accepts_only_hexadecimal_digits() {
         assert_eq!(percent_decode("a%41%2"), "aA%2");
@@ -1408,6 +1457,7 @@ mod tests {
         assert_eq!(percent_decode("%C3%A9"), "é");
     }
 
+    /// Covers the case: marks documents of a stream with an empty document.
     #[test]
     fn marks_documents_of_a_stream_with_an_empty_document() {
         let model = parse("a: 1\n---\n---\nb: 2\n");
@@ -1415,6 +1465,7 @@ mod tests {
         assert!(model.node(model.documents()[1].root).is_empty_node());
     }
 
+    /// Covers the case: deep collections neither overflow a small stack nor abort the parser.
     #[test]
     fn deep_collections_neither_overflow_a_small_stack_nor_abort_the_parser() {
         // The default stack of a test thread is 2 MiB. The backend refuses a
@@ -1438,6 +1489,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects collections nested beyond the limit.
     #[test]
     fn rejects_collections_nested_beyond_the_limit() {
         let depth = backend_saphyr::MAX_DEPTH + 1;
@@ -1448,6 +1500,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: keeps byte order mark and crlf.
     #[test]
     fn keeps_byte_order_mark_and_crlf() {
         let model = parse("\u{FEFF}a: 1\r\nb: 2\r\n");
