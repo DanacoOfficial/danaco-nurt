@@ -188,6 +188,7 @@ fn is_summary(message: &str) -> bool {
 mod tests {
     use super::super::tests::collect;
 
+    /// Covers the case: reads errors with locations and counts warnings.
     #[test]
     fn reads_errors_with_locations_and_counts_warnings() {
         let found = collect(
@@ -218,6 +219,7 @@ mod tests {
         assert_eq!(found.first[0].line, Some(9));
     }
 
+    /// Covers the case: an error without a location is counted and listed.
     #[test]
     fn an_error_without_a_location_is_counted_and_listed() {
         let found = collect("error: linker `cc` not found\nerror: could not compile `fx`\n");
@@ -225,6 +227,7 @@ mod tests {
         assert_eq!(found.first[0].file, None);
     }
 
+    /// Covers the case: a run without findings is still recognised.
     #[test]
     fn a_run_without_findings_is_still_recognised() {
         let found = collect(

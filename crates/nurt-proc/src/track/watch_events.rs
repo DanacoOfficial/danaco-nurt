@@ -79,6 +79,7 @@ struct EventLog {
 }
 
 impl EventLog {
+    /// Records the event of the watcher.
     fn record(&mut self, event: notify::Result<notify::Event>) {
         self.received += 1;
         match event {
@@ -233,6 +234,7 @@ impl BarrierDir {
 }
 
 impl Drop for BarrierDir {
+    /// Removes the private directory when the value is dropped.
     fn drop(&mut self) {
         fs::remove_dir_all(&self.path).ok();
         // The private directory goes with the last barrier directory: a run
@@ -252,6 +254,7 @@ pub(super) struct EventWatch {
 }
 
 impl std::fmt::Debug for EventWatch {
+    /// Writes the debug form of the value to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EventWatch").finish_non_exhaustive()
     }
@@ -309,6 +312,7 @@ impl EventWatch {
         self.lock().lost = true;
     }
 
+    /// Locks the event log.
     fn lock(&self) -> std::sync::MutexGuard<'_, EventLog> {
         self.log.lock().unwrap_or_else(PoisonError::into_inner)
     }

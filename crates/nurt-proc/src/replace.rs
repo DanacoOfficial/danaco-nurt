@@ -198,6 +198,7 @@ pub fn take_replacement() -> Option<Replacement> {
 mod tests {
     use super::*;
 
+    /// Builds a sample replacement for the tests.
     fn sample() -> Replacement {
         Replacement::new(
             PathBuf::from("/bin/true"),
@@ -217,6 +218,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: a replacement is kept once and taken once.
     #[test]
     fn a_replacement_is_kept_once_and_taken_once() {
         _ = take_replacement();
@@ -228,6 +230,7 @@ mod tests {
         assert!(take_replacement().is_none());
     }
 
+    /// Covers the case: a process is replaceable only after it allowed it.
     #[test]
     fn a_process_is_replaceable_only_after_it_allowed_it() {
         allow_replacement();

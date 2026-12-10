@@ -101,6 +101,7 @@ impl Launch {
         clippy::too_many_arguments,
         reason = "a start request is built from its parts at one place"
     )]
+    /// Builds the spawn request from the working directory, the environment and the launch settings.
     pub(crate) fn request(
         &self,
         cwd: &Path,

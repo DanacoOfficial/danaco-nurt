@@ -59,6 +59,7 @@ pub(crate) struct ProcessControl {
 }
 
 impl ProcessControl {
+    /// Creates the process stage of the kind.
     pub(crate) fn new(kind: Kind) -> Self {
         Self { kind }
     }
@@ -94,6 +95,7 @@ impl ProcessControl {
 }
 
 impl StageImpl for ProcessControl {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.kind.name().to_owned(),
@@ -102,6 +104,7 @@ impl StageImpl for ProcessControl {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         if self.kind == Kind::Stop {
             Control::signal(args)?;
@@ -110,12 +113,14 @@ impl StageImpl for ProcessControl {
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for ProcessControl {
+    /// Plans the effect of the stage for the input.
     fn plan<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -138,6 +143,7 @@ impl EffectStage for ProcessControl {
         Ok(plan.with_state(targets))
     }
 
+    /// Applies the planned effect to the processes.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -229,6 +235,7 @@ impl Target {
         Ok(handle)
     }
 
+    /// Builds the error for the process that no longer exists.
     fn gone(&self) -> Error {
         Error::new(
             ErrorCode::NotFound,
@@ -299,6 +306,7 @@ fn ended_within(ctx: &ExecCtx, handle: &Handle, limit: Duration) -> Result<bool>
     }
 }
 
+/// Builds the marker of the irreversible change for the target process.
 fn marker(kind: Kind, target: &Target) -> IrreversibleEntry {
     IrreversibleEntry {
         detail: Some(format!("process {}", target.pid)),

@@ -125,6 +125,7 @@ impl State {
         }
     }
 
+    /// Returns the scope of the scan for the bound.
     fn scope<'a>(&'a self, bound: &'a Bound) -> Scope<'a> {
         Scope {
             roots: &self.roots,
@@ -245,6 +246,7 @@ impl State {
         }
     }
 
+    /// Builds the notes about the tracking.
     fn notes(
         &self,
         tracking: Tracking,

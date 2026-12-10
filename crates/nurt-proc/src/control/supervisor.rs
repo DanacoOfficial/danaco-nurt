@@ -44,15 +44,18 @@ use crate::signals::SignalSpec;
 use crate::terminal::{self, Attachment, Device, Prompter, PumpParts, TreeControl};
 
 impl TreeControl for Tree {
+    /// Resumes the supervised process tree.
     fn resume(&self) -> Result<()> {
         Tree::resume(self)
     }
 
+    /// Suspends the supervised process tree.
     #[cfg(windows)]
     fn suspend(&self) -> Result<()> {
         Tree::suspend(self)
     }
 
+    /// Sends the signal to the supervised process tree.
     fn signal(&self, signal: Signal) -> Result<()> {
         Tree::signal(self, signal)
     }
@@ -84,14 +87,17 @@ struct Shared {
 }
 
 impl Shared {
+    /// Locks the shared state and recovers from poisoning.
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Records the first error of the supervision.
     fn record_error(&self, error: Error) {
         self.lock().error.get_or_insert(error);
     }
 
+    /// Records that one of the output streams was closed.
     fn stream_closed(&self) {
         let mut state = self.lock();
         state.open_streams = state.open_streams.saturating_sub(1);
@@ -289,6 +295,7 @@ impl Supervised {
         })
     }
 
+    /// Starts the thread that waits for the end of the process.
     fn start_waiter(&self) -> Result<()> {
         let tree = Arc::clone(&self.tree);
         let shared = Arc::clone(&self.shared);
@@ -312,6 +319,7 @@ impl Supervised {
         })
     }
 
+    /// Starts the thread that reads the output stream.
     fn start_reader(&self, reader: Box<dyn Read + Send>, stream: OutputStream) -> Result<()> {
         let sink = Arc::clone(&self.sink);
         let shared = Arc::clone(&self.shared);
@@ -330,6 +338,7 @@ impl Supervised {
             .saturating_sub(current)
     }
 
+    /// Returns whether the process has exited and all streams are closed.
     fn ended(&self) -> bool {
         let state = self.shared.lock();
         state.exited && state.open_streams == 0
@@ -400,6 +409,7 @@ impl Supervised {
         }))
     }
 
+    /// Updates the peak resource usage with the sample.
     fn record_peak(&mut self, usage: ResourceUsage) {
         self.peak.cpu_time = self.peak.cpu_time.max(usage.cpu_time);
         self.peak.max_rss = self.peak.max_rss.max(usage.max_rss);
@@ -431,6 +441,7 @@ impl Supervised {
         self.complete(Some(reason))
     }
 
+    /// Sends the signal and terminates the tree after the grace period.
     fn shut_down(&mut self, signal: Signal, grace: Duration) -> Result<()> {
         self.tree.signal(signal)?;
         if self.suspended_since.is_some() {
@@ -457,6 +468,7 @@ impl Supervised {
         Ok(())
     }
 
+    /// Ends the current suspension and adds its duration to the total.
     fn end_suspension(&mut self, now: Instant) {
         if let Some(since) = self.suspended_since.take() {
             self.suspended_total = self
@@ -485,6 +497,7 @@ impl Supervised {
         }
     }
 
+    /// Builds the description of the end of the process.
     fn process_end(&self, finished: &Finished, reason: Option<Reason>) -> ProcessEnd {
         let (exit_code, signal, signal_number) = match finished.exit {
             Exit::Code(code) => (Some(code), None, None),
@@ -513,6 +526,7 @@ impl Supervised {
         }
     }
 
+    /// Returns an error when the process has already ended.
     fn ensure_running(&self) -> Result<()> {
         if self.end.is_some() {
             return Err(Error::new(
@@ -525,10 +539,12 @@ impl Supervised {
 }
 
 impl RunningProcess for Supervised {
+    /// Returns the identifier of the process.
     fn pid(&self) -> u32 {
         self.tree.pid()
     }
 
+    /// Returns the start time of the process.
     fn started(&self) -> WallTime {
         self.started
     }
@@ -564,6 +580,7 @@ impl RunningProcess for Supervised {
         }
     }
 
+    /// Stops the process with the signal after the grace period.
     fn stop(&mut self, signal: Signal, grace: Duration) -> Result<ProcessEnd> {
         if let Some(end) = &self.end {
             return Ok(end.clone());
@@ -575,11 +592,13 @@ impl RunningProcess for Supervised {
         }))
     }
 
+    /// Sends the signal to the process.
     fn send_signal(&mut self, signal: SignalSpec) -> Result<()> {
         self.ensure_running()?;
         self.tree.send_spec(signal)
     }
 
+    /// Sets the CPU and input and output priority of the process.
     fn set_priority(
         &mut self,
         priority: Option<Priority>,
@@ -589,6 +608,7 @@ impl RunningProcess for Supervised {
         self.tree.set_priority(priority, io_priority)
     }
 
+    /// Suspends the process and records the start of the suspension.
     fn suspend(&mut self) -> Result<()> {
         self.ensure_running()?;
         if self.suspended_since.is_some() {
@@ -602,6 +622,7 @@ impl RunningProcess for Supervised {
         Ok(())
     }
 
+    /// Resumes the process and ends the suspension.
     fn resume(&mut self) -> Result<()> {
         self.ensure_running()?;
         if self.suspended_since.is_none() {
@@ -619,6 +640,7 @@ impl RunningProcess for Supervised {
         Ok(())
     }
 
+    /// Returns whether the attached terminal stopped the process, or none when it is not attached.
     fn terminal_stop(&mut self) -> Option<bool> {
         let stopped = self.attachment.as_ref()?.is_stopped();
         if stopped == self.terminal_stopped {
@@ -681,6 +703,7 @@ impl Drop for Supervised {
     }
 }
 
+/// Starts a named thread that runs the body.
 fn start_thread(name: &str, body: impl FnOnce() + Send + 'static) -> Result<()> {
     thread::Builder::new()
         .name(name.to_owned())
@@ -689,6 +712,7 @@ fn start_thread(name: &str, body: impl FnOnce() + Send + 'static) -> Result<()> 
         .map_err(|error| Error::new(ErrorCode::Io, format!("cannot start a thread: {error}")))
 }
 
+/// Copies the output of the reader to the sink until the stream ends.
 fn copy_output(
     mut reader: Box<dyn Read + Send>,
     stream: OutputStream,
@@ -760,6 +784,7 @@ fn write_feed(mut writer: Box<dyn Write + Send>, chunks: &Receiver<Vec<u8>>, sha
     }
 }
 
+/// Returns the current wall clock time.
 fn wall_now() -> WallTime {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)

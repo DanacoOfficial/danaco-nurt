@@ -134,6 +134,7 @@ fn output_tail(output: &RenderedOutput) -> String {
     text
 }
 
+/// Reads the end of the file as text.
 fn read_tail(path: &Path) -> Option<String> {
     let mut file = File::open(path).ok()?;
     let length = file.metadata().ok()?.len();
@@ -152,6 +153,7 @@ mod tests {
     use super::*;
     use crate::iface::ProcessEnd;
 
+    /// Builds the retry policy with two retries for the tests.
     fn policy(on: On, codes: &[i64]) -> Policy {
         Policy {
             retries: 2,
@@ -161,6 +163,7 @@ mod tests {
         }
     }
 
+    /// Builds the end of the process from the exit code and the kill source.
     fn end(exit_code: Option<i32>, killed_by: Option<KilledBy>) -> ProcessEnd {
         ProcessEnd {
             exit_code,
@@ -176,6 +179,7 @@ mod tests {
         }
     }
 
+    /// Builds the result of the run with the exit code and the standard error.
     fn result(exit_code: i32, stderr: &str) -> RunResult {
         RunResult {
             pid: 1,
@@ -194,10 +198,12 @@ mod tests {
         }
     }
 
+    /// Converts the words to the command.
     fn command(words: &[&str]) -> Vec<String> {
         words.iter().map(|word| (*word).to_owned()).collect()
     }
 
+    /// Covers the case: the pause doubles up to the limit.
     #[test]
     fn the_pause_doubles_up_to_the_limit() {
         let policy = Policy {
@@ -211,6 +217,7 @@ mod tests {
         assert_eq!(policy.pause(200), DELAY_LIMIT);
     }
 
+    /// Covers the case: a transient cause in the output is repeated and named.
     #[test]
     fn a_transient_cause_in_the_output_is_repeated_and_named() {
         let failed = result(1, "npm ERR! code ETIMEDOUT\n");
@@ -224,6 +231,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: output without a transient cause is not repeated.
     #[test]
     fn output_without_a_transient_cause_is_not_repeated() {
         let failed = result(1, "error: no such file\n");
@@ -233,6 +241,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a success a signal and a console kill are never repeated.
     #[test]
     fn a_success_a_signal_and_a_console_kill_are_never_repeated() {
         let command = command(&["make"]);
@@ -246,6 +255,7 @@ mod tests {
         assert_eq!(cause(&policy, &command, &killed), None);
     }
 
+    /// Covers the case: compiler errors and failed tests are never repeated.
     #[test]
     fn compiler_errors_and_failed_tests_are_never_repeated() {
         let transient = "Connection reset by peer\n";
@@ -296,6 +306,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: exit codes are repeated only with retry on codes.
     #[test]
     fn exit_codes_are_repeated_only_with_retry_on_codes() {
         let failed = result(75, "temporary failure\n");
@@ -318,6 +329,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: an attempt that changed files is repeated only when idempotent.
     #[test]
     fn an_attempt_that_changed_files_is_repeated_only_when_idempotent() {
         let mut failed = result(1, "Connection reset by peer\n");
@@ -330,6 +342,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: undetected changes count as changes.
     #[test]
     fn undetected_changes_count_as_changes() {
         let mut failed = result(1, "Connection reset by peer\n");
@@ -342,6 +355,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the cause is read from the end of the output files.
     #[test]
     fn the_cause_is_read_from_the_end_of_the_output_files() {
         let dir = tempfile::tempdir().unwrap();

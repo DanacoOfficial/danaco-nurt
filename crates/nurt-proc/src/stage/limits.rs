@@ -55,6 +55,7 @@ struct Row {
 pub(crate) struct Limits;
 
 impl StageImpl for Limits {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: LIMITS.to_owned(),
@@ -63,16 +64,19 @@ impl StageImpl for Limits {
         }
     }
 
+    /// Checks the arguments of the stage, which has none.
     fn check(&self, _args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Limits {
+    /// Executes the stage and returns the limits of the process.
     fn execute<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -141,6 +145,7 @@ fn system_rows() -> Vec<Row> {
     clippy::useless_conversion,
     reason = "`rlim_t` is 32 bits wide on 32-bit systems"
 )]
+/// Returns the limit as a number or none when it is unlimited.
 fn finite(value: libc::rlim_t) -> Option<u64> {
     (value != libc::RLIM_INFINITY).then(|| u64::from(value))
 }
@@ -152,6 +157,7 @@ fn finite(value: libc::rlim_t) -> Option<u64> {
     clippy::useless_conversion,
     reason = "`mode_t` is 16 bits wide on macOS and 32 bits wide on Linux"
 )]
+/// Returns the file creation mask of the process.
 fn current_umask() -> Option<u32> {
     // SAFETY: `umask` takes a mode and returns the previous one; the second
     // call restores it.
@@ -247,6 +253,7 @@ fn current_umask() -> Option<u32> {
 mod tests {
     use super::*;
 
+    /// Covers the case: a missing limit is null and a set limit is a number.
     #[test]
     fn a_missing_limit_is_null_and_a_set_limit_is_a_number() {
         let row = Row {
@@ -264,6 +271,7 @@ mod tests {
         assert_eq!(record.get("hard"), Some(&Value::Null));
     }
 
+    /// Covers the case: the limits of the running process are listed with the names of the parameters.
     #[cfg(unix)]
     #[test]
     fn the_limits_of_the_running_process_are_listed_with_the_names_of_the_parameters() {
@@ -273,6 +281,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the mask is restored after it was read.
     #[cfg(unix)]
     #[test]
     fn the_mask_is_restored_after_it_was_read() {

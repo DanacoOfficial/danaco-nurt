@@ -79,6 +79,7 @@ impl Launch {
     }
 }
 
+/// Returns the default command name of the kind of run.
 fn default_command(kind: RunKind) -> &'static str {
     match kind {
         RunKind::Run => "run",
@@ -102,15 +103,18 @@ pub(crate) struct Waiter {
 }
 
 impl Waiter {
+    /// Locks the wait state and recovers from poisoning.
     fn lock(&self) -> MutexGuard<'_, WaitState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Records that the job has started and wakes the waiters.
     fn started(&self, job: Job) {
         self.lock().started = Some(job);
         self.changed.notify_all();
     }
 
+    /// Stores the outcome of the run and wakes the waiters.
     fn settle(&self, outcome: Result<RunWait>) {
         let mut state = self.lock();
         if state.outcome.is_none() {
@@ -163,6 +167,7 @@ impl Waiter {
     }
 }
 
+/// Builds the error for a job thread that ended too early.
 fn thread_ended() -> Error {
     Error::new(
         ErrorCode::StageFailed,
@@ -175,6 +180,7 @@ fn thread_ended() -> Error {
 struct SettleOnExit(Arc<Waiter>);
 
 impl Drop for SettleOnExit {
+    /// Settles the wait with an error when the thread ends without an outcome.
     fn drop(&mut self) {
         self.0.settle(Err(thread_ended()));
     }
@@ -226,6 +232,7 @@ struct Supervised {
 }
 
 impl JobRun {
+    /// Executes the job on the thread and settles the wait.
     fn execute(self) {
         let _settle = SettleOnExit(Arc::clone(&self.waiter));
         if let Err(error) = self.run() {
@@ -233,6 +240,7 @@ impl JobRun {
         }
     }
 
+    /// Runs the process of the job and records the result.
     fn run(&self) -> Result<()> {
         let ctx = &self.ctx;
         let request = &self.launch.request;
@@ -314,6 +322,7 @@ impl JobRun {
         Ok(())
     }
 
+    /// Builds the record of the job file for the started process.
     fn started_file(&self, process: &dyn RunningProcess) -> JobFile {
         let mut request = self.launch.request.clone();
         request.spawn.env = Arc::from([]);
@@ -331,6 +340,7 @@ impl JobRun {
         }
     }
 
+    /// Records the start of the process in the job file.
     fn record_start(&self, file: &JobFile) -> Result<()> {
         let spawn = &self.launch.request.spawn;
         self.table.write_input(
@@ -343,6 +353,7 @@ impl JobRun {
         self.table.write(file)
     }
 
+    /// Supervises the process until it ends.
     fn supervise(
         &self,
         job: &mut Supervised,
@@ -424,6 +435,7 @@ impl JobRun {
         }
     }
 
+    /// Checks whether the wait of the caller is satisfied.
     fn check_wait(&self, job: &mut Supervised, store: &dyn OutputStore, output: &OutputEvents) {
         if job.file.detached
             || !self
@@ -493,6 +505,7 @@ impl JobRun {
             .settle(Ok(RunWait::Background(Box::new(record))));
     }
 
+    /// Handles the control actions that were posted to the job.
     fn control(
         &self,
         job: &mut Supervised,
@@ -566,12 +579,14 @@ impl JobRun {
         Ok(with_elapsed(&job.file.record, self.ctx.clock().now()))
     }
 
+    /// Changes the state of the job and records it.
     fn set_state(&self, job: &mut Supervised, state: JobState) -> Result<Job> {
         job.file.record.state = state;
         self.table.write(&job.file)?;
         Ok(with_elapsed(&job.file.record, self.ctx.clock().now()))
     }
 
+    /// Builds the end of the process with an unknown result.
     fn unknown_end(&self) -> ProcessEnd {
         ProcessEnd {
             exit_code: None,
@@ -672,6 +687,7 @@ impl JobRun {
         self.waiter.settle(Ok(RunWait::Finished(Box::new(result))));
     }
 
+    /// Builds the final record of the run result.
     fn final_record(&self, result: &RunResult) -> Option<nurt_contracts::value::Record> {
         let request = &self.launch.request;
         let kind = match request.kind {
@@ -693,6 +709,7 @@ impl JobRun {
         }
     }
 
+    /// Emits the warning to the log of the session.
     fn log(&self, message: &str) {
         self.ctx.emit(Event::Log(LogEvent {
             level: LogLevel::Warn,
@@ -743,6 +760,7 @@ pub(crate) fn settle_late_requests(table: &JobTable, id: &str, record: &Job) {
     }
 }
 
+/// Rolls the transaction back and returns the error.
 fn rolled_back(tx: Box<dyn MutationTx + '_>, error: Error) -> Error {
     // The log records why the entry was undone: a run that did not start
     // because its call was cancelled is `cancelled`, not a failed target.

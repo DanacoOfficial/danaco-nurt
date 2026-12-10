@@ -394,6 +394,7 @@ impl SignalSpec {
     }
 }
 
+/// Builds the error for the unknown signal name.
 fn unknown(text: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -407,6 +408,7 @@ fn unknown(text: &str) -> Error {
 mod tests {
     use super::*;
 
+    /// Covers the case: names are read with and without the prefix and in any case.
     #[test]
     fn names_are_read_with_and_without_the_prefix_and_in_any_case() {
         let usr1 = SignalSpec::parse("USR1").unwrap();
@@ -416,6 +418,7 @@ mod tests {
         assert_eq!(usr1.name(), "USR1");
     }
 
+    /// Covers the case: the names of stop are accepted as signals.
     #[test]
     fn the_names_of_stop_are_accepted_as_signals() {
         let pairs = [
@@ -435,6 +438,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: numbers are read against the running system.
     #[test]
     fn numbers_are_read_against_the_running_system() {
         assert_eq!(
@@ -449,6 +453,7 @@ mod tests {
         assert_eq!(SignalSpec::parse("1").unwrap().name(), "HUP");
     }
 
+    /// Covers the case: linux numbers match the kernel and real time signals are accepted.
     #[cfg(target_os = "linux")]
     #[test]
     fn linux_numbers_match_the_kernel_and_real_time_signals_are_accepted() {
@@ -462,6 +467,7 @@ mod tests {
         assert!(SignalSpec::parse("65").is_err());
     }
 
+    /// Covers the case: unknown names and numbers fail with a fix.
     #[test]
     fn unknown_names_and_numbers_fail_with_a_fix() {
         for text in ["", "NOPE", "SIG", "-9", "9999999999", "1.5"] {
@@ -471,6 +477,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the table has no repeated name or number.
     #[test]
     fn the_table_has_no_repeated_name_or_number() {
         for (index, entry) in TABLE.iter().enumerate() {
@@ -485,6 +492,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: windows equivalents are defined for the console events and process states.
     #[test]
     fn windows_equivalents_are_defined_for_the_console_events_and_process_states() {
         assert_eq!(delivery("INT"), Some(Delivery::CtrlC));
@@ -501,6 +509,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a signal without an equivalent names the signals that have one.
     #[test]
     fn a_signal_without_an_equivalent_names_the_signals_that_have_one() {
         let error = SignalSpec::parse("USR1").unwrap().no_equivalent();
@@ -512,6 +521,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: default actions and deliveries have stable names.
     #[test]
     fn default_actions_and_deliveries_have_stable_names() {
         assert_eq!(DefaultAction::CoreDump.as_str(), "core_dump");

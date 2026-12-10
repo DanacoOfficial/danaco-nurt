@@ -134,6 +134,7 @@ pub(crate) fn input_jobs(input: StageInput<'_>) -> Result<Vec<Job>> {
         .collect()
 }
 
+/// Builds the error for the argument of the wrong type.
 fn type_error(args: &BoundArgs, name: &str, expected: &str, found: &Value) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -149,6 +150,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the bound arguments of the jobs command from the items.
     fn bound(items: Vec<(&str, Value)>) -> BoundArgs {
         let mut args = BoundArgs::new("jobs");
         for (name, value) in items {
@@ -157,10 +159,12 @@ mod tests {
         args
     }
 
+    /// Builds a duration value from milliseconds.
     fn millis(value: i64) -> Value {
         Value::Duration(value::Duration::from_millis(value))
     }
 
+    /// Covers the case: a duration is read and a negative or foreign value is refused.
     #[test]
     fn a_duration_is_read_and_a_negative_or_foreign_value_is_refused() {
         assert_eq!(duration(&bound(Vec::new()), "wait").unwrap(), None);
@@ -182,6 +186,7 @@ mod tests {
         assert_eq!(text.code(), ErrorCode::Type);
     }
 
+    /// Covers the case: the waiting time is default a limit or forever.
     #[test]
     fn the_waiting_time_is_default_a_limit_or_forever() {
         assert_eq!(wait(&bound(Vec::new())).unwrap(), Wait::Default);
@@ -202,6 +207,7 @@ mod tests {
         assert_eq!(other.code(), ErrorCode::Type);
     }
 
+    /// Covers the case: a word is an enumeration or a text.
     #[test]
     fn a_word_is_an_enumeration_or_a_text() {
         let args = bound(vec![
@@ -217,6 +223,7 @@ mod tests {
         assert_eq!(word(&args, "since").unwrap_err().code(), ErrorCode::Type);
     }
 
+    /// Covers the case: a count is a number from zero that fits 32 bits.
     #[test]
     fn a_count_is_a_number_from_zero_that_fits_32_bits() {
         let count_of = |value: Value| count(&bound(vec![("head", value)]), "head");
@@ -237,6 +244,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a pattern keeps its flags as an inline group.
     #[test]
     fn a_pattern_keeps_its_flags_as_an_inline_group() {
         let pattern_of = |value: Value| pattern(&bound(vec![("filter", value)]), "filter");
@@ -256,6 +264,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a flag is false when absent.
     #[test]
     fn a_flag_is_false_when_absent() {
         assert!(!flag(&bound(Vec::new()), "dedupe").unwrap());
@@ -268,6 +277,7 @@ mod tests {
         assert_eq!(error.unwrap_err().code(), ErrorCode::Type);
     }
 
+    /// Covers the case: job records are read from the input and other records are refused.
     #[test]
     fn job_records_are_read_from_the_input_and_other_records_are_refused() {
         let job = |id: &str| {

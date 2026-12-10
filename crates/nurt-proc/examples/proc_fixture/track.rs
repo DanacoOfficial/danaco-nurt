@@ -29,10 +29,12 @@ pub(crate) fn run(mode: &str, args: &[String]) -> Option<ExitCode> {
     })
 }
 
+/// Builds the error for malformed input.
 fn malformed() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, "malformed operation list")
 }
 
+/// Applies the mutation described by the arguments to the tracked file.
 fn mutate(args: &[String]) -> io::Result<()> {
     let mut words = args.iter();
     while let Some(operation) = words.next() {

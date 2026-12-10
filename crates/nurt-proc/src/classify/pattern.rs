@@ -122,6 +122,7 @@ impl OptionToken {
             .find(|hit| self.value_matches(hit))
     }
 
+    /// Returns whether the value of the hit matches the pattern.
     fn value_matches(&self, hit: &OptionHit) -> bool {
         match &self.value {
             None => true,
@@ -132,6 +133,7 @@ impl OptionToken {
         }
     }
 
+    /// Returns the option hit at the index of the arguments.
     fn hit(&self, args: &[String], index: usize, exact: bool) -> Option<OptionHit> {
         let arg = args.get(index)?;
         let next = || args.get(index + 1).cloned();
@@ -162,6 +164,7 @@ impl OptionToken {
     }
 }
 
+/// Parses the option name from the text.
 fn option_name(name: &str) -> Result<OptionName, String> {
     let mut chars = name.chars();
     match (chars.next(), chars.next(), chars.next()) {

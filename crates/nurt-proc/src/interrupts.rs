@@ -60,6 +60,7 @@ pub struct Listener {
 }
 
 impl std::fmt::Debug for Listener {
+    /// Writes the debug form of the registration to the formatter.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.debug_struct("Listener").finish_non_exhaustive()
     }
@@ -122,6 +123,7 @@ mod imp {
         previous: libc::sigset_t,
     }
 
+    /// Builds the set of the signals that are handled.
     fn mask() -> libc::sigset_t {
         let mut set = std::mem::MaybeUninit::<libc::sigset_t>::uninit();
         // SAFETY: `sigemptyset` initializes the set; `sigaddset` adds valid
@@ -135,6 +137,7 @@ mod imp {
         }
     }
 
+    /// Registers the cancellation token for the interrupt signals.
     pub(super) fn register(cancel: CancelToken) -> io::Result<Registration> {
         let set = mask();
         // SAFETY: an all-zero `sigset_t` is a valid value to be overwritten.
@@ -196,6 +199,7 @@ mod imp {
     }
 
     impl Drop for Registration {
+        /// Stops the signal thread when the registration is dropped.
         fn drop(&mut self) {
             self.stop.store(true, Ordering::Release);
             if let Some(thread) = self.thread.take() {
@@ -286,6 +290,7 @@ mod imp {
         1
     }
 
+    /// Registers the cancellation token for the console control events.
     pub(super) fn register(cancel: CancelToken) -> io::Result<Registration> {
         *TOKEN.lock().unwrap_or_else(PoisonError::into_inner) = Some(cancel);
         FINISHED.store(false, Ordering::Release);
@@ -299,12 +304,14 @@ mod imp {
     }
 
     impl Registration {
+        /// Marks the registration as finished.
         pub(super) fn finished(&self) {
             FINISHED.store(true, Ordering::Release);
         }
     }
 
     impl Drop for Registration {
+        /// Removes the console handler when the registration is dropped.
         fn drop(&mut self) {
             FINISHED.store(true, Ordering::Release);
             // SAFETY: removes the handler `register` added.
@@ -318,6 +325,7 @@ mod imp {
 mod tests {
     use super::*;
 
+    /// Covers the case: the signals map to the reasons the handlers match.
     #[test]
     fn the_signals_map_to_the_reasons_the_handlers_match() {
         assert_eq!(reason_of_signal(2), Some(CancelReason::Requested));
@@ -326,6 +334,7 @@ mod tests {
         assert_eq!(reason_of_signal(10), None);
     }
 
+    /// Covers the case: the reasons have the names of the handlers.
     #[test]
     fn the_reasons_have_the_names_of_the_handlers() {
         assert_eq!(signal_name(CancelReason::Requested), Some("interrupt"));
@@ -334,9 +343,11 @@ mod tests {
         assert_eq!(signal_name(CancelReason::Timeout), None);
     }
 
+    /// Covers the case: listening blocks the signals and dropping restores the mask.
     #[cfg(unix)]
     #[test]
     fn listening_blocks_the_signals_and_dropping_restores_the_mask() {
+        /// Returns whether the signal is currently blocked for the thread.
         fn blocked(signal: libc::c_int) -> bool {
             let mut current = std::mem::MaybeUninit::<libc::sigset_t>::uninit();
             // SAFETY: with a null new set the call only stores the current

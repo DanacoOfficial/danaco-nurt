@@ -69,6 +69,7 @@ pub(super) struct Recorder<'a> {
 }
 
 impl Recorder<'_> {
+    /// Returns the index of the target of the path when it was declared.
     fn index(&self, path: &Path) -> Option<TargetIndex> {
         self.declared
             .then(|| self.preimage.kept(path).map(|kept| TargetIndex(kept.index)))
@@ -167,6 +168,7 @@ impl Recorder<'_> {
             .collect())
     }
 
+    /// Builds the record of the change.
     fn change_record(&self, change: &Detected, hashes: &HashMap<PathBuf, String>) -> Change {
         let (action, from) = match &change.action {
             Action::Create => (ChangeAction::Create, None),
@@ -202,6 +204,7 @@ impl Recorder<'_> {
         record
     }
 
+    /// Stores the content of the changed file in the record.
     fn store(&self, record: &mut Change, change: &Detected, source: &Path, kept: Option<&Kept>) {
         if matches!(change.action, Action::Create) {
             record.store = Some(STORE_CREATED.to_owned());
@@ -222,6 +225,7 @@ impl Recorder<'_> {
     }
 }
 
+/// Converts the path to a value path.
 fn value_path(path: &Path) -> ValuePath {
     match AbsPath::new(path) {
         Ok(abs) => ValuePath::from(abs.to_language_string()),
@@ -229,6 +233,7 @@ fn value_path(path: &Path) -> ValuePath {
     }
 }
 
+/// Returns the size of the file state.
 fn file_size(state: Option<&EntryState>) -> Option<Size> {
     state
         .filter(|state| state.kind == Kind::File)

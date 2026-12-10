@@ -49,6 +49,7 @@ struct ToolWatch {
 }
 
 impl ToolWatch {
+    /// Creates the progress tracker over the reader.
     fn new(reader: Box<dyn ToolProgress>) -> Self {
         let now = Instant::now();
         Self {
@@ -68,6 +69,7 @@ impl ToolWatch {
         clippy::cast_precision_loss,
         reason = "counts and times far below 2^52 give a percentage"
     )]
+    /// Returns the fraction of the progress that is shown.
     fn share(progress: &Progress, shown: value::Duration) -> Option<f64> {
         let ratio = match (progress.done, progress.total, progress.estimate) {
             (Some(done), Some(total), _) if total > 0 => done as f64 / total as f64,
@@ -135,6 +137,7 @@ impl ToolWatch {
     }
 }
 
+/// Converts the milliseconds to whole seconds.
 fn millis_to_seconds(millis: i64) -> u64 {
     u64::try_from(millis.max(0) / 1000).unwrap_or(0)
 }
@@ -294,6 +297,7 @@ impl OutputEvents {
         }
     }
 
+    /// Emits the new output of the job to the output store.
     fn emit_new(&mut self, ctx: &ExecCtx, store: &dyn OutputStore) -> Result<()> {
         let output = store.read_since(self.cursor.as_deref(), &self.view)?;
         let Some(cursor) = output.output_cursor.clone() else {

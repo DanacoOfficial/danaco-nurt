@@ -63,10 +63,12 @@ pub(crate) fn process_host(components: Components) -> Arc<dyn ProcessHost> {
     Arc::new(SystemProcessHost { components })
 }
 
+/// Locks the mutex and recovers from poisoning.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Returns the current wall clock time.
 fn wall_now() -> WallTime {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -92,6 +94,7 @@ fn console_env(changes: &[EnvVar], inherit: bool) -> Result<ChildEnv> {
     )
 }
 
+/// Builds the command line from the program and the arguments.
 fn command_of(program: &str, args: &[String]) -> Vec<String> {
     std::iter::once(program.to_owned())
         .chain(args.iter().cloned())
@@ -99,6 +102,7 @@ fn command_of(program: &str, args: &[String]) -> Vec<String> {
 }
 
 impl ProcessHost for SystemProcessHost {
+    /// Resolves the program to an executable path in the directory.
     fn resolve_program(&self, program: &str, cwd: &Path) -> Result<PathBuf> {
         let env = console_env(&[], true)?;
         spawn::resolve(&[program.to_owned()], cwd, &env)
@@ -113,6 +117,7 @@ impl ProcessHost for SystemProcessHost {
             })
     }
 
+    /// Runs the program and returns its outcome.
     fn run_program(&self, spec: &ProgramSpec, cancel: &CancelToken) -> Result<ProgramOutcome> {
         spawn::check_cwd(&spec.cwd)?;
         let env = console_env(&spec.env, spec.inherit_env)?;
@@ -183,6 +188,7 @@ impl ProcessHost for SystemProcessHost {
         })
     }
 
+    /// Starts the service process and returns its handle.
     fn spawn_service(&self, spec: &ServiceSpawnSpec) -> Result<Box<dyn ServiceChild>> {
         spawn::check_cwd(&spec.cwd)?;
         let mut changes = spec.env.clone();
@@ -229,6 +235,7 @@ impl ProcessHost for SystemProcessHost {
     }
 }
 
+/// Adds the arguments to the command with the Windows quoting.
 #[cfg(windows)]
 fn add_arguments(command: &mut Command, launch: &Launch) {
     use std::os::windows::process::CommandExt;
@@ -243,17 +250,20 @@ fn add_arguments(command: &mut Command, launch: &Launch) {
     }
 }
 
+/// Adds the arguments to the command.
 #[cfg(not(windows))]
 fn add_arguments(command: &mut Command, launch: &Launch) {
     command.args(&launch.args);
 }
 
+/// Places the child process in a separate process group.
 #[cfg(unix)]
 fn separate_group(command: &mut Command) {
     use std::os::unix::process::CommandExt;
     command.process_group(0);
 }
 
+/// Places the child process in a separate process group.
 #[cfg(windows)]
 fn separate_group(command: &mut Command) {
     use std::os::windows::process::CommandExt;
@@ -297,6 +307,7 @@ struct Capture {
 const STREAMS: u8 = 2;
 
 impl Capture {
+    /// Creates the output buffer with the byte limit.
     fn new(limit: u64) -> Self {
         Self {
             limit: usize::try_from(limit).unwrap_or(usize::MAX),
@@ -323,6 +334,7 @@ impl Capture {
             .ok();
     }
 
+    /// Takes the collected streams out of the buffer.
     fn take(&self) -> Streams {
         let mut state = lock(&self.state);
         Streams {
@@ -335,6 +347,7 @@ impl Capture {
 }
 
 impl OutputSink for Capture {
+    /// Appends the bytes of the stream to the buffer within the limit.
     fn write(&self, stream: OutputStream, bytes: &[u8]) -> Result<()> {
         let mut state = lock(&self.state);
         state.last = Some(self.origin.elapsed());
@@ -351,6 +364,7 @@ impl OutputSink for Capture {
         Ok(())
     }
 
+    /// Marks the end of the stream.
     fn finish(&self, _stream: OutputStream) -> Result<()> {
         let mut state = lock(&self.state);
         state.open = state.open.saturating_sub(1);
@@ -358,6 +372,7 @@ impl OutputSink for Capture {
         Ok(())
     }
 
+    /// Returns the time since the last output activity.
     fn last_activity(&self) -> Option<Duration> {
         lock(&self.state).last
     }
@@ -381,6 +396,7 @@ fn scan(root: &Path) -> Scan {
     scan_limited(root, MAX_SCANNED_FILES)
 }
 
+/// Scans the root directory up to the entry limit.
 fn scan_limited(root: &Path, limit: usize) -> Scan {
     let ignored = RunConfig::default().track_ignore;
     let mut files = BTreeMap::new();
@@ -415,6 +431,7 @@ fn scan_limited(root: &Path, limit: usize) -> Scan {
     }
 }
 
+/// Returns the entries of the directory in sorted order.
 fn sorted_entries(dir: &Path) -> std::vec::IntoIter<std::fs::DirEntry> {
     let mut entries: Vec<_> = std::fs::read_dir(dir)
         .map(|entries| entries.flatten().collect())
@@ -458,10 +475,12 @@ struct ServiceProcess {
     ended: bool,
 }
 
+/// Converts the input and output error to an error of the subsystem.
 fn io_error(source: &std::io::Error) -> Error {
     Error::new(ErrorCode::Io, source.to_string())
 }
 
+/// Converts the exit status to the description of the exit of the child.
 fn child_exit(status: ExitStatus) -> ChildExit {
     ChildExit {
         exit_code: status.code(),
@@ -469,24 +488,28 @@ fn child_exit(status: ExitStatus) -> ChildExit {
     }
 }
 
+/// Returns the signal that ended the process.
 #[cfg(unix)]
 fn exit_signal(status: ExitStatus) -> Option<i32> {
     use std::os::unix::process::ExitStatusExt;
     status.signal()
 }
 
+/// Returns none because signals are not available on this platform.
 #[cfg(not(unix))]
 fn exit_signal(_status: ExitStatus) -> Option<i32> {
     None
 }
 
 impl ServiceProcess {
+    /// Sends the kill signal to the process group of the child.
     #[cfg(unix)]
     fn stop_group(&self) {
         let pid = rustix::process::Pid::from_child(&self.child);
         rustix::process::kill_process_group(pid, rustix::process::Signal::KILL).ok();
     }
 
+    /// Terminates all processes of the job object.
     #[cfg(windows)]
     fn stop_group(&self) {
         let _ = self.job.kill();
@@ -497,14 +520,17 @@ impl ServiceProcess {
 }
 
 impl ServiceChild for ServiceProcess {
+    /// Returns the identifier of the child process.
     fn pid(&self) -> u32 {
         self.child.id()
     }
 
+    /// Returns the start time of the child process.
     fn started(&self) -> WallTime {
         self.started
     }
 
+    /// Takes the standard input of the child.
     fn take_stdin(&mut self) -> Option<Box<dyn Write + Send>> {
         self.child
             .stdin
@@ -512,6 +538,7 @@ impl ServiceChild for ServiceProcess {
             .map(|stdin| Box::new(stdin) as Box<dyn Write + Send>)
     }
 
+    /// Takes the standard output of the child.
     fn take_stdout(&mut self) -> Option<Box<dyn Read + Send>> {
         self.child
             .stdout
@@ -519,6 +546,7 @@ impl ServiceChild for ServiceProcess {
             .map(|stdout| Box::new(stdout) as Box<dyn Read + Send>)
     }
 
+    /// Takes the standard error of the child.
     fn take_stderr(&mut self) -> Option<Box<dyn Read + Send>> {
         self.child
             .stderr
@@ -526,6 +554,7 @@ impl ServiceChild for ServiceProcess {
             .map(|stderr| Box::new(stderr) as Box<dyn Read + Send>)
     }
 
+    /// Returns the exit of the child when it has ended, without waiting.
     fn try_wait(&mut self) -> Result<Option<ChildExit>> {
         let status = self.child.try_wait().map_err(|source| io_error(&source))?;
         if status.is_some() {
@@ -534,6 +563,7 @@ impl ServiceChild for ServiceProcess {
         Ok(status.map(child_exit))
     }
 
+    /// Waits for the exit of the child until the timeout elapses.
     fn wait_timeout(&mut self, timeout: Duration) -> Result<Option<ChildExit>> {
         let deadline = Instant::now().checked_add(timeout);
         loop {
@@ -548,6 +578,7 @@ impl ServiceChild for ServiceProcess {
         }
     }
 
+    /// Terminates the child and its descendants.
     fn kill_tree(&mut self) -> Result<()> {
         if !self.ended {
             self.stop_group();
@@ -564,6 +595,7 @@ impl ServiceChild for ServiceProcess {
 }
 
 impl Drop for ServiceProcess {
+    /// Terminates the process tree when the child is dropped before it ended.
     fn drop(&mut self) {
         if !self.ended {
             self.kill_tree().ok();
@@ -586,6 +618,7 @@ mod tests {
     use crate::iface::{Components, OutputSink};
     use crate::spawn::testing::{StdControl, fixture_path};
 
+    /// Builds the process host for the tests.
     fn host() -> SystemProcessHost {
         SystemProcessHost {
             components: Components {
@@ -596,10 +629,12 @@ mod tests {
         }
     }
 
+    /// Returns the path of the fixture program as text.
     fn fixture() -> String {
         fixture_path().to_string_lossy().into_owned()
     }
 
+    /// Builds the program specification for the fixture with the arguments.
     fn spec(args: &[&str], cwd: &Path) -> ProgramSpec {
         ProgramSpec::new(
             fixture(),
@@ -608,6 +643,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: runs a program to completion and captures its output.
     #[test]
     fn runs_a_program_to_completion_and_captures_its_output() {
         let dir = tempfile::tempdir().unwrap();
@@ -624,6 +660,7 @@ mod tests {
         assert!(outcome.launcher.is_none());
     }
 
+    /// Covers the case: keeps output up to the limit.
     #[test]
     fn keeps_output_up_to_the_limit() {
         let dir = tempfile::tempdir().unwrap();
@@ -635,6 +672,7 @@ mod tests {
         assert!(!outcome.stderr_truncated);
     }
 
+    /// Covers the case: passes input bytes and reports the exit code.
     #[test]
     fn passes_input_bytes_and_reports_the_exit_code() {
         let dir = tempfile::tempdir().unwrap();
@@ -651,6 +689,7 @@ mod tests {
         assert_eq!(exit.exit_code, Some(7));
     }
 
+    /// Covers the case: reports files changed under the working directory.
     #[test]
     fn reports_files_changed_under_the_working_directory() {
         let dir = tempfile::tempdir().unwrap();
@@ -668,6 +707,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a missing program is reported as an external program to install.
     #[test]
     fn a_missing_program_is_reported_as_an_external_program_to_install() {
         let dir = tempfile::tempdir().unwrap();
@@ -683,6 +723,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a missing working directory is a spawn error.
     #[test]
     fn a_missing_working_directory_is_a_spawn_error() {
         let dir = tempfile::tempdir().unwrap();
@@ -693,6 +734,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Spawn);
     }
 
+    /// Covers the case: a helper process talks through its streams.
     #[test]
     fn a_helper_process_talks_through_its_streams() {
         let dir = tempfile::tempdir().unwrap();
@@ -721,6 +763,7 @@ mod tests {
         assert!(child.take_stdin().is_none());
     }
 
+    /// Covers the case: kill tree stops a running helper process.
     #[test]
     fn kill_tree_stops_a_running_helper_process() {
         let dir = tempfile::tempdir().unwrap();
@@ -739,6 +782,7 @@ mod tests {
         assert!(child.try_wait().unwrap().is_some());
     }
 
+    /// Starts the helper service with the arguments in the directory.
     fn helper(args: &[&str], dir: &Path) -> Box<dyn nurt_contracts::services::ServiceChild> {
         host()
             .spawn_service(&ServiceSpawnSpec {
@@ -752,6 +796,7 @@ mod tests {
             .unwrap()
     }
 
+    /// Covers the case: waiting for a helper without a practical limit does not overflow.
     #[test]
     fn waiting_for_a_helper_without_a_practical_limit_does_not_overflow() {
         let dir = tempfile::tempdir().unwrap();
@@ -760,6 +805,7 @@ mod tests {
         assert_eq!(exit.and_then(|exit| exit.exit_code), Some(0));
     }
 
+    /// Covers the case: a zero wait polls a running helper once.
     #[test]
     fn a_zero_wait_polls_a_running_helper_once() {
         let dir = tempfile::tempdir().unwrap();
@@ -773,6 +819,7 @@ mod tests {
         assert_eq!(exit.and_then(|exit| exit.exit_code), expected);
     }
 
+    /// Covers the case: capture keeps bytes up to the limit of each stream.
     #[test]
     fn capture_keeps_bytes_up_to_the_limit_of_each_stream() {
         let capture = Capture::new(5);
@@ -787,6 +834,7 @@ mod tests {
         assert!(capture.take().stdout.is_empty());
     }
 
+    /// Covers the case: capture without room reports truncation only for real bytes.
     #[test]
     fn capture_without_room_reports_truncation_only_for_real_bytes() {
         let capture = Capture::new(0);
@@ -800,6 +848,7 @@ mod tests {
         assert_eq!(unlimited.take().stderr, b"all");
     }
 
+    /// Covers the case: capture counts the ended streams and does not wait for closed ones.
     #[test]
     fn capture_counts_the_ended_streams_and_does_not_wait_for_closed_ones() {
         let capture = Capture::new(8);
@@ -811,6 +860,7 @@ mod tests {
         capture.wait_closed(Duration::from_secs(60));
     }
 
+    /// Covers the case: capture reports the last activity after the first output.
     #[test]
     fn capture_reports_the_last_activity_after_the_first_output() {
         let capture = Capture::new(8);
@@ -819,6 +869,7 @@ mod tests {
         assert!(capture.last_activity().is_some());
     }
 
+    /// Covers the case: changes are reported for new removed and resized files in path order.
     #[test]
     fn changes_are_reported_for_new_removed_and_resized_files_in_path_order() {
         let dir = tempfile::tempdir().unwrap();
@@ -843,6 +894,7 @@ mod tests {
         assert!(scan(&dir.path().join("missing")).files.is_empty());
     }
 
+    /// Covers the case: scans cut short by the file limit are compared only where both are complete.
     #[test]
     fn scans_cut_short_by_the_file_limit_are_compared_only_where_both_are_complete() {
         let dir = tempfile::tempdir().unwrap();
@@ -858,6 +910,7 @@ mod tests {
         assert!(changed(&scan(dir.path()), &scan(dir.path())).is_empty());
     }
 
+    /// Covers the case: scan does not follow links to directories.
     #[cfg(unix)]
     #[test]
     fn scan_does_not_follow_links_to_directories() {

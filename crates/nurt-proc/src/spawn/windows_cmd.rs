@@ -145,6 +145,7 @@ pub(crate) fn append_argument(
     Ok(())
 }
 
+/// Returns whether the character requires quotes in a command line.
 fn needs_quotes(character: char) -> bool {
     (character.is_ascii() && !(character.is_ascii_alphanumeric() || UNQUOTED.contains(character)))
         || character.is_control()
@@ -182,15 +183,18 @@ mod tests {
         problem: Option<String>,
     }
 
+    /// Returns the cases of the test corpus.
     fn corpus() -> Vec<Case> {
         serde_json::from_str(CORPUS).unwrap_or_default()
     }
 
+    /// Covers the case: corpus has at least sixty cases.
     #[test]
     fn corpus_has_at_least_sixty_cases() {
         assert!(corpus().len() >= 60);
     }
 
+    /// Covers the case: quotes every corpus argument as expected.
     #[test]
     fn quotes_every_corpus_argument_as_expected() {
         for case in corpus() {
@@ -215,6 +219,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: builds the whole command line.
     #[test]
     fn builds_the_whole_command_line() {
         let line = command_line(
@@ -230,6 +235,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a percent sign in the script path is not expanded.
     #[test]
     fn a_percent_sign_in_the_script_path_is_not_expanded() {
         assert_eq!(
@@ -238,6 +244,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects script paths that cannot be quoted.
     #[test]
     fn rejects_script_paths_that_cannot_be_quoted() {
         for script in [r#"C:\a"b.bat"#, r"C:\dir\"] {

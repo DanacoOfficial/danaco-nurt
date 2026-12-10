@@ -39,6 +39,7 @@ pub struct SessionGuard {
 }
 
 impl Drop for SessionGuard {
+    /// Restores the previous mode when the guard is dropped.
     fn drop(&mut self) {
         MODE.store(self.previous, Ordering::SeqCst);
     }
@@ -63,6 +64,7 @@ impl Drop for SessionGuard {
 /// drop(guard);
 /// assert!(!nurt_proc::terminal::session_is_interactive());
 /// ```
+/// The example shows the use of `enter_interactive_session`.
 pub fn enter_interactive_session(job_control: bool) -> SessionGuard {
     let mode = if job_control {
         SESSION_WITH_JOB_CONTROL
@@ -96,6 +98,7 @@ pub(crate) fn user_terminal_available() -> bool {
 mod tests {
     use super::*;
 
+    /// Covers the case: the guard restores the previous mode.
     #[test]
     fn the_guard_restores_the_previous_mode() {
         let _lock = crate::terminal::TEST_LOCK

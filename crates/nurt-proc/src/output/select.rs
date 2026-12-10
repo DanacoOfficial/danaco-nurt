@@ -107,6 +107,7 @@ enum Matcher<'a> {
 }
 
 impl Matcher<'_> {
+    /// Returns whether the text matches.
     fn matches(self, text: &str) -> bool {
         match self {
             Self::Pattern(pattern) => pattern.is_match(text),
@@ -128,6 +129,7 @@ struct ContextSelect<'a> {
 }
 
 impl<'a> ContextSelect<'a> {
+    /// Creates the context collector with the matcher and the context size.
     fn new(matcher: Matcher<'a>, context: usize, out: HeadTail) -> Self {
         Self {
             matcher,
@@ -139,6 +141,7 @@ impl<'a> ContextSelect<'a> {
         }
     }
 
+    /// Adds the line to the collector.
     fn push(&mut self, line: ShownLine) {
         if self.matcher.matches(&line.text) {
             self.hits += 1;
@@ -173,6 +176,7 @@ struct Pipeline<'a> {
 }
 
 impl<'a> Pipeline<'a> {
+    /// Creates the line selector for the view.
     fn new(
         lines: Lines,
         limits: (usize, usize),
@@ -219,6 +223,7 @@ impl<'a> Pipeline<'a> {
         }
     }
 
+    /// Adds the text of a line to the selector.
     fn push(&mut self, text: String) {
         self.scanned += 1;
         if let Some((line, raw)) = self.dedupe.push(text) {
@@ -226,6 +231,7 @@ impl<'a> Pipeline<'a> {
         }
     }
 
+    /// Emits the line with the count of repeated lines.
     fn emit(&mut self, text: String, raw: u64) {
         let line = ShownLine {
             index: self.emitted,
@@ -326,6 +332,7 @@ struct Compiled {
 }
 
 impl Compiled {
+    /// Compiles the filters of the view.
     fn new(view: &OutputView) -> Result<Self> {
         let compile = |parameter, source: &String| Pattern::compile(parameter, source);
         let summary = view
@@ -350,6 +357,7 @@ impl Compiled {
         })
     }
 
+    /// Returns the matchers of the filters.
     fn matchers(&self) -> Matchers<'_> {
         Matchers {
             filter: self.filter.as_ref(),
@@ -619,6 +627,7 @@ struct Cut {
     cut_at: Vec<u64>,
 }
 
+/// Returns the cuts of the shown texts.
 fn cuts_of(shown: &[(OutputStream, PathBuf, OutputShownText)]) -> Vec<Cut> {
     shown
         .iter()
@@ -680,6 +689,7 @@ fn continuation_of(cuts: &[Cut]) -> Option<LinesContinuation> {
     Some(first)
 }
 
+/// Builds the rendered output from the snapshot.
 fn base_output(snapshot: &Snapshot) -> RenderedOutput {
     let [stdout, stderr] = snapshot.counters;
     let path = |stream| {
@@ -706,6 +716,7 @@ fn base_output(snapshot: &Snapshot) -> RenderedOutput {
     output
 }
 
+/// Sets the number of lines of the stream.
 fn set_lines(output: &mut RenderedOutput, stream: OutputStream, lines: u64) {
     match stream {
         OutputStream::Stdout => output.stdout_lines = lines,
@@ -713,6 +724,7 @@ fn set_lines(output: &mut RenderedOutput, stream: OutputStream, lines: u64) {
     }
 }
 
+/// Places the shown text of the stream in the output.
 fn place(output: &mut RenderedOutput, stream: OutputStream, shown: OutputShownText) {
     let (text, description) = match shown {
         OutputShownText::Lines {
@@ -820,6 +832,7 @@ fn limits(snapshot: &Snapshot, view: &OutputView, mode: Mode) -> (usize, usize) 
     }
 }
 
+/// Detects the encoding of the file from a sample.
 fn detect_file(source: &Source) -> Result<TextEncoding> {
     let mut sample = Vec::new();
     File::open(&source.path)
@@ -915,6 +928,7 @@ fn decoded_as(
         .name()
 }
 
+/// Builds the notes about the detected encodings and the shortened lines.
 fn notes(
     snapshot: &Snapshot,
     detected: &[(&Source, TextEncoding, u64)],

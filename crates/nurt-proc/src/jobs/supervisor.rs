@@ -103,6 +103,7 @@ fn lock_host(table: &JobTable) -> Result<Option<File>> {
     Ok(None)
 }
 
+/// Accepts the launch posted to the supervisor and starts the job.
 fn accept(
     ctx: &ExecCtx,
     components: &Components,
@@ -171,6 +172,7 @@ impl NoticeWatch {
     }
 }
 
+/// Starts watching the notice file until the token is cancelled.
 fn watch_notice(path: PathBuf, token: CancelToken) -> NoticeWatch {
     let done = Arc::new(AtomicBool::new(false));
     let flag = Arc::clone(&done);

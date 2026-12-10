@@ -166,6 +166,7 @@ fn search_path(env: &ChildEnv, cwd: &Path) -> Vec<PathBuf> {
     entries.into_iter().map(|entry| cwd.join(entry)).collect()
 }
 
+/// Splits the search path into directories.
 #[cfg(unix)]
 fn split_unix(value: &OsStr) -> Vec<PathBuf> {
     use std::os::unix::ffi::OsStrExt;
@@ -177,6 +178,7 @@ fn split_unix(value: &OsStr) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Splits the search path into directories.
 #[cfg(not(unix))]
 fn split_unix(value: &OsStr) -> Vec<PathBuf> {
     value
@@ -221,6 +223,7 @@ fn variants(base: &Path, platform: Platform, extensions: &[String]) -> Vec<PathB
     list
 }
 
+/// Returns the state of the file at the path for the platform.
 fn file_state(path: &Path, platform: Platform) -> FileState {
     match fs::metadata(path) {
         Err(_) => FileState::Missing,
@@ -232,6 +235,7 @@ fn file_state(path: &Path, platform: Platform) -> FileState {
     }
 }
 
+/// Returns whether the file has an execute permission.
 #[cfg(unix)]
 fn is_executable(metadata: &fs::Metadata) -> bool {
     use std::os::unix::fs::PermissionsExt;
@@ -240,11 +244,13 @@ fn is_executable(metadata: &fs::Metadata) -> bool {
     metadata.permissions().mode() & EXECUTE_BITS != 0
 }
 
+/// Returns true because executability is decided by the extension on this platform.
 #[cfg(not(unix))]
 fn is_executable(_metadata: &fs::Metadata) -> bool {
     true
 }
 
+/// Returns the launcher that is required to run the file.
 fn launcher_of(path: &Path, platform: Platform) -> Launcher {
     let batch = path.extension().is_some_and(|extension| {
         extension.eq_ignore_ascii_case("bat") || extension.eq_ignore_ascii_case("cmd")
@@ -274,6 +280,7 @@ fn comparable_name(file_name: &str, platform: Platform, extensions: &[String]) -
     }
 }
 
+/// Builds the error for the command that was not found.
 fn not_found(command: &[String], cwd: &Path, env: &ChildEnv, extensions: &[String]) -> Error {
     let name = command.first().map_or("", String::as_str);
     let platform = env.platform();
@@ -417,6 +424,7 @@ fn edit_distance(left: &str, right: &str) -> usize {
 mod tests {
     use super::edit_distance;
 
+    /// Covers the case: counts insertions deletions and substitutions.
     #[test]
     fn counts_insertions_deletions_and_substitutions() {
         assert_eq!(edit_distance("cargo", "cargo"), 0);

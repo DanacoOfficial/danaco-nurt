@@ -144,6 +144,7 @@ impl Keeper<'_> {
         Ok(())
     }
 
+    /// Returns whether the elapsed time exceeds the budget.
     fn over_budget(&self, started: Duration, limits: Limits) -> bool {
         self.ctx.clock().monotonic().saturating_sub(started) >= limits.budget
     }

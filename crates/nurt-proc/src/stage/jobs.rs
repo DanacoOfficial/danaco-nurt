@@ -28,6 +28,7 @@ mod renice;
 mod retry;
 mod signal;
 
+/// Returns the stages of the jobs command.
 pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
     with_components(&crate::api::components())
 }

@@ -65,12 +65,14 @@ enum Token {
     In,
 }
 
+/// Builds the error for the invalid command line.
 fn invalid(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidValue, message)
         .with_problem("line")
         .with_fix("write the command as a list: run [\"program\", \"argument\"]")
 }
 
+/// Builds the error for the character that the command line does not expand.
 fn unexpanded(character: char) -> Error {
     invalid(format!(
         "`line` does not expand `{character}`: a shell would, this form runs no shell; quote it with '…' to mean the character"
@@ -145,6 +147,7 @@ fn file_after(iter: &mut impl Iterator<Item = Token>) -> Result<String> {
     }
 }
 
+/// Splits the text into tokens.
 fn tokens(text: &str) -> Result<Vec<Token>> {
     let chars: Vec<char> = text.chars().collect();
     let mut tokens = Vec::new();
@@ -341,6 +344,7 @@ pub(super) fn expand(args: &BoundArgs) -> Result<Option<BoundArgs>> {
     Ok(Some(expanded))
 }
 
+/// Builds a list value from the words of the program.
 fn words(program: &[String]) -> Value {
     Value::List(program.iter().cloned().map(Value::Text).collect())
 }

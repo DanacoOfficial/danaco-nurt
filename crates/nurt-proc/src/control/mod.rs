@@ -47,6 +47,7 @@ mod tests;
 struct SystemControl;
 
 impl ProcessControl for SystemControl {
+    /// Starts the process described by the request and sends its output to the sink.
     fn spawn(
         &self,
         request: SpawnRequest,

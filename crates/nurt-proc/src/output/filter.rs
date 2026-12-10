@@ -46,6 +46,7 @@ pub(super) fn clean_line(line: &str) -> String {
     text.trim_end().to_owned()
 }
 
+/// Removes the ANSI escape sequences from the line.
 fn strip_ansi(line: &str) -> Cow<'_, str> {
     if !line.as_bytes().contains(&ESC) {
         return Cow::Borrowed(line);
@@ -87,6 +88,7 @@ fn escape_length(bytes: &[u8]) -> usize {
     }
 }
 
+/// Returns the length of the control sequence at the start of the bytes.
 fn csi_length(bytes: &[u8]) -> usize {
     let parameters = bytes
         .get(2..)
@@ -107,6 +109,7 @@ fn csi_length(bytes: &[u8]) -> usize {
     }
 }
 
+/// Returns the length of the operating system command at the start of the bytes.
 fn osc_length(bytes: &[u8]) -> usize {
     let body = bytes
         .get(2..)
@@ -189,6 +192,7 @@ impl Pattern {
     }
 }
 
+/// Parses the number from the text and ignores the percent sign.
 fn parse_number(text: &str) -> Option<f64> {
     text.trim()
         .trim_end_matches('%')
@@ -224,6 +228,7 @@ impl ErrorLines {
             })
     }
 
+    /// Parses the filter from the source text.
     fn parse(source: &str) -> std::result::Result<Self, String> {
         let mut error = Vec::new();
         let mut not_error = Vec::new();
@@ -259,6 +264,7 @@ impl ErrorLines {
     }
 }
 
+/// Compiles the patterns into one alternation expression.
 fn alternation(patterns: &[&str]) -> std::result::Result<regex::Regex, String> {
     let joined = patterns
         .iter()
@@ -384,6 +390,7 @@ impl Dedupe {
         self.pending.take().map(Pending::collapse)
     }
 
+    /// Returns the pattern of the line when numbers are folded.
     fn pattern(&self, text: &str) -> Option<String> {
         if !self.numbers || self.errors.is_some_and(|errors| errors.is_error(text)) {
             return None;
@@ -393,6 +400,7 @@ impl Dedupe {
 }
 
 impl Pending {
+    /// Collapses the repeated lines into one.
     fn collapse(self) -> Collapsed {
         let count = self.count;
         if count < 2 || self.identical {
@@ -437,6 +445,7 @@ fn similarity_pattern(text: &str) -> Option<String> {
     pattern.chars().any(char::is_alphabetic).then_some(pattern)
 }
 
+/// Returns the line with the repetition count when it repeats.
 fn collapsed(line: String, count: u64) -> String {
     if count > 1 {
         format!("{line} (\u{d7}{count})")
@@ -449,6 +458,7 @@ fn collapsed(line: String, count: u64) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: removes colour sequences and keeps text.
     #[test]
     fn removes_colour_sequences_and_keeps_text() {
         assert_eq!(clean_line("\u{1b}[31merror\u{1b}[0m: x"), "error: x");
@@ -458,6 +468,7 @@ mod tests {
         assert_eq!(clean_line("\u{1b}=keypad"), "keypad");
     }
 
+    /// Covers the case: keeps escape that starts no sequence.
     #[test]
     fn keeps_escape_that_starts_no_sequence() {
         assert_eq!(clean_line("a\u{1b}[\u{1b}"), "a\u{1b}[\u{1b}");
@@ -465,6 +476,7 @@ mod tests {
         assert_eq!(clean_line("\u{1b}[1;2"), "\u{1b}[1;2");
     }
 
+    /// Covers the case: keeps last part of carriage return redraw.
     #[test]
     fn keeps_last_part_of_carriage_return_redraw() {
         assert_eq!(clean_line("10%\r50%\r100%"), "100%");
@@ -473,6 +485,7 @@ mod tests {
         assert_eq!(clean_line("\u{feff}first  "), "first");
     }
 
+    /// Covers the case: compiles look ahead on backtracking engine.
     #[test]
     fn compiles_look_ahead_on_backtracking_engine() {
         let pattern = Pattern::compile("filter", r"foo(?=bar)").unwrap();
@@ -481,12 +494,14 @@ mod tests {
         assert!(!pattern.is_match("foobaz"));
     }
 
+    /// Covers the case: rejects invalid pattern with regex code.
     #[test]
     fn rejects_invalid_pattern_with_regex_code() {
         let error = Pattern::compile("filter", "a(").unwrap_err();
         assert_eq!(error.code(), ErrorCode::Regex);
     }
 
+    /// Covers the case: reads first numeric group.
     #[test]
     fn reads_first_numeric_group() {
         let pattern = Pattern::compile("progress", r"(\w+) (\d+)%").unwrap();
@@ -498,6 +513,7 @@ mod tests {
         assert_eq!(fancy.number("at 12.5"), Some(Some(12.5)));
     }
 
+    /// Covers the case: recognises error lines and zero counters.
     #[test]
     fn recognises_error_lines_and_zero_counters() {
         let lines = ErrorLines::builtin().unwrap();
@@ -522,6 +538,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects pattern file without markers.
     #[test]
     fn rejects_pattern_file_without_markers() {
         assert!(ErrorLines::parse("error").is_err());
@@ -529,6 +546,7 @@ mod tests {
         assert!(ErrorLines::parse("+ (").is_err());
     }
 
+    /// Collapses all lines with the deduplication state.
     fn collapse_all(mut dedupe: Dedupe, lines: &[&str]) -> Vec<Collapsed> {
         let mut out = Vec::new();
         for line in lines {
@@ -538,10 +556,12 @@ mod tests {
         out
     }
 
+    /// Returns the texts of the collapsed lines.
     fn texts(collapsed: &[Collapsed]) -> Vec<&str> {
         collapsed.iter().map(|(text, _)| text.as_str()).collect()
     }
 
+    /// Covers the case: collapses repeated lines with counter.
     #[test]
     fn collapses_repeated_lines_with_counter() {
         let out = collapse_all(Dedupe::new(true), &["a", "a", "a", "", "", "b"]);
@@ -552,6 +572,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: passes lines when collapsing is off.
     #[test]
     fn passes_lines_when_collapsing_is_off() {
         let mut dedupe = Dedupe::new(false);
@@ -560,6 +581,7 @@ mod tests {
         assert_eq!(dedupe.finish(), None);
     }
 
+    /// Covers the case: collapses lines that differ only in numbers and versions.
     #[test]
     fn collapses_lines_that_differ_only_in_numbers_and_versions() {
         let lines = [
@@ -581,6 +603,7 @@ mod tests {
         assert_eq!(texts(&identical), lines);
     }
 
+    /// Covers the case: collapses step lines with different names.
     #[test]
     fn collapses_step_lines_with_different_names() {
         let out = collapse_all(
@@ -601,6 +624,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: does not collapse bare counters or distinct lines without numbers.
     #[test]
     fn does_not_collapse_bare_counters_or_distinct_lines_without_numbers() {
         let out = collapse_all(
@@ -610,6 +634,7 @@ mod tests {
         assert_eq!(texts(&out), ["1", "2", "3", "alpha", "beta"]);
     }
 
+    /// Covers the case: collapses error lines only when identical.
     #[test]
     fn collapses_error_lines_only_when_identical() {
         let errors = ErrorLines::builtin().unwrap();

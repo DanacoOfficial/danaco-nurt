@@ -31,6 +31,7 @@ pub(crate) struct Jobs {
 }
 
 impl Jobs {
+    /// Creates the list stage.
     pub(crate) fn new(components: Components) -> Self {
         Self { components }
     }
@@ -45,6 +46,7 @@ enum View {
 }
 
 impl StageImpl for Jobs {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "jobs".to_owned(),
@@ -53,6 +55,7 @@ impl StageImpl for Jobs {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         view(args)?;
         let selection = selection(args)?;
@@ -68,12 +71,14 @@ impl StageImpl for Jobs {
         })
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Jobs {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -418,6 +423,7 @@ fn other_session(id: &str) -> Error {
     .with_found(id)
 }
 
+/// Returns the requested view of the jobs.
 fn view(args: &BoundArgs) -> Result<View> {
     match word(args, "view")?.unwrap_or("status") {
         "status" => Ok(View::Status),
@@ -431,6 +437,7 @@ fn view(args: &BoundArgs) -> Result<View> {
     }
 }
 
+/// Returns the state filter from the arguments.
 fn state_filter(args: &BoundArgs) -> Result<Option<JobState>> {
     match word(args, "state")?.unwrap_or("any") {
         "any" => Ok(None),
@@ -444,6 +451,7 @@ fn state_filter(args: &BoundArgs) -> Result<Option<JobState>> {
     }
 }
 
+/// Returns the output view from the arguments.
 fn output_view(args: &BoundArgs) -> Result<OutputView> {
     let show = match word(args, "stream")?.unwrap_or("both") {
         "stdout" => ShowMode::Stdout,
@@ -493,6 +501,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the bound arguments of the jobs command from the items.
     fn bound(items: Vec<(&str, Value)>) -> BoundArgs {
         let mut args = BoundArgs::new("jobs");
         for (name, value) in items {
@@ -501,10 +510,12 @@ mod tests {
         args
     }
 
+    /// Builds an enumeration value from the word.
     fn word(value: &str) -> Value {
         Value::Enum(value.to_owned())
     }
 
+    /// Covers the case: the view defaults to the status and rejects unknown names.
     #[test]
     fn the_view_defaults_to_the_status_and_rejects_unknown_names() {
         assert_eq!(view(&bound(Vec::new())).unwrap(), View::Status);
@@ -519,6 +530,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: the state filter accepts any or a job state.
     #[test]
     fn the_state_filter_accepts_any_or_a_job_state() {
         assert_eq!(state_filter(&bound(Vec::new())).unwrap(), None);
@@ -538,6 +550,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: the output view follows stream head tail filter and dedupe.
     #[test]
     fn the_output_view_follows_stream_head_tail_filter_and_dedupe() {
         let default = output_view(&bound(Vec::new())).unwrap();
@@ -569,6 +582,7 @@ mod tests {
         assert_eq!(stdout.show, ShowMode::Stdout);
     }
 
+    /// Covers the case: the descriptor makes jobs a source without input.
     #[test]
     fn the_descriptor_makes_jobs_a_source_without_input() {
         let descriptor = StageImpl::descriptor(&Jobs::new(crate::api::components()));
@@ -577,6 +591,7 @@ mod tests {
         assert_eq!(descriptor.input, InputKinds::None);
     }
 
+    /// Builds a list value from the texts.
     fn texts(items: &[&str]) -> Value {
         Value::List(
             items
@@ -586,6 +601,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: the selection is all one job or a list of jobs.
     #[test]
     fn the_selection_is_all_one_job_or_a_list_of_jobs() {
         assert_eq!(selection(&bound(Vec::new())).unwrap(), Selection::All);
@@ -599,6 +615,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a bad selection is refused.
     #[test]
     fn a_bad_selection_is_refused() {
         let empty = selection(&bound(vec![("id", texts(&[]))])).unwrap_err();
@@ -610,6 +627,7 @@ mod tests {
         assert_eq!(element.code(), ErrorCode::Type);
     }
 
+    /// Covers the case: a list of jobs has no output or result view.
     #[test]
     fn a_list_of_jobs_has_no_output_or_result_view() {
         let many = Selection::Many(vec!["j1".to_owned()]);
@@ -620,6 +638,7 @@ mod tests {
         assert!(reject_list_with_view(&output, &Selection::One("j1".to_owned())).is_ok());
     }
 
+    /// Covers the case: the until condition accepts any failed.
     #[test]
     fn the_until_condition_accepts_any_failed() {
         let args = bound(vec![("until", word("any_failed"))]);

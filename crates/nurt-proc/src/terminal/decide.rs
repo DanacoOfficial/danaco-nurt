@@ -184,10 +184,12 @@ fn non_interactive_form(program: &str) -> &'static str {
 mod tests {
     use super::*;
 
+    /// Converts the parts to owned strings.
     fn words(parts: &[&str]) -> Vec<String> {
         parts.iter().map(|part| (*part).to_owned()).collect()
     }
 
+    /// Builds the offer of the terminal for the standard input.
     fn offer(stdin: &StdinSource) -> Offer<'_> {
         Offer {
             requested: None,
@@ -198,6 +200,7 @@ mod tests {
         }
     }
 
+    /// Returns the terminal use that is decided for the command in a session.
     fn in_session(command: &[&str], stdin: &StdinSource) -> TerminalUse {
         decide(
             &words(command),
@@ -209,12 +212,14 @@ mod tests {
         .expect("a session never refuses")
     }
 
+    /// Covers the case: an ordinary program gets no terminal.
     #[test]
     fn an_ordinary_program_gets_no_terminal() {
         let decided = decide(&words(&["ls", "-l"]), offer(&StdinSource::Null));
         assert_eq!(decided.unwrap(), TerminalUse::None);
     }
 
+    /// Covers the case: a session attaches the terminal to an interactive program.
     #[test]
     fn a_session_attaches_the_terminal_to_an_interactive_program() {
         for command in [
@@ -236,6 +241,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: programs with their input or command need no terminal.
     #[test]
     fn programs_with_their_input_or_command_need_no_terminal() {
         let null = StdinSource::Null;
@@ -262,6 +268,7 @@ mod tests {
         assert_eq!(in_session(&["ls"], &null), TerminalUse::None);
     }
 
+    /// Covers the case: an agent gets the non interactive form instead of a hanging program.
     #[test]
     fn an_agent_gets_the_non_interactive_form_instead_of_a_hanging_program() {
         let stdin = StdinSource::Null;
@@ -286,6 +293,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: pagers containers and sudo run without a terminal in agent mode.
     #[test]
     fn pagers_containers_and_sudo_run_without_a_terminal_in_agent_mode() {
         let stdin = StdinSource::Null;
@@ -303,6 +311,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: an editor in the environment lets git run without a terminal.
     #[test]
     fn an_editor_in_the_environment_lets_git_run_without_a_terminal() {
         let stdin = StdinSource::Null;
@@ -316,6 +325,7 @@ mod tests {
         assert_eq!(decided.unwrap(), TerminalUse::None);
     }
 
+    /// Covers the case: the parameter decides when it is given.
     #[test]
     fn the_parameter_decides_when_it_is_given() {
         let stdin = StdinSource::Null;

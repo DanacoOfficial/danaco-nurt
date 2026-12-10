@@ -103,6 +103,7 @@ pub(crate) fn with_personality(
 mod tests {
     use super::*;
 
+    /// Covers the case: the eight names stand for interpreters.
     #[test]
     fn the_eight_names_stand_for_interpreters() {
         let cases = [
@@ -122,6 +123,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: other names do not.
     #[test]
     fn other_names_do_not() {
         for name in [
@@ -139,6 +141,7 @@ mod tests {
         assert_eq!(interpreter_of("dir\\sh", Platform::Windows), None);
     }
 
+    /// Covers the case: case and extension count only on windows.
     #[test]
     fn case_and_extension_count_only_on_windows() {
         assert_eq!(interpreter_of("CMD.EXE", Platform::Windows), Some("cmd"));
@@ -151,6 +154,7 @@ mod tests {
         assert_eq!(interpreter_of("sh.exe", Platform::Unix), None);
     }
 
+    /// Covers the case: executable names of nurt are recognised.
     #[test]
     fn executable_names_of_nurt_are_recognised() {
         for name in [
@@ -173,6 +177,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: personality replaces an earlier value.
     #[test]
     fn personality_replaces_an_earlier_value() {
         let vars: Arc<[(OsString, OsString)]> = Arc::from(vec![

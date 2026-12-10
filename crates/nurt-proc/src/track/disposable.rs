@@ -113,6 +113,7 @@ impl<'a> Disposable<'a> {
         false
     }
 
+    /// Runs the function with the ignore rules of the directory.
     fn with_rules<T>(
         &self,
         directory: &Path,
@@ -153,10 +154,12 @@ mod tests {
 
     use super::*;
 
+    /// Returns the names of the disposable directories.
     fn names() -> Vec<String> {
         vec!["node_modules".to_owned()]
     }
 
+    /// Covers the case: names and caches below the root are disposable.
     #[test]
     fn names_and_caches_below_the_root_are_disposable() {
         let names = names();
@@ -168,6 +171,7 @@ mod tests {
         assert!(!rules.covers(Some(root), Path::new("/srv/app/src/main.rs")));
     }
 
+    /// Covers the case: a name above the root does not count.
     #[test]
     fn a_name_above_the_root_does_not_count() {
         let names = vec!["build".to_owned()];
@@ -178,6 +182,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: gitignore files decide for paths of the repository.
     #[test]
     fn gitignore_files_decide_for_paths_of_the_repository() {
         let dir = tempfile::tempdir().unwrap();
@@ -195,6 +200,7 @@ mod tests {
         assert!(!rules.covers(Some(repo), &repo.join("src/main.rs")));
     }
 
+    /// Covers the case: a gitignore file outside the root of a non repository is not read.
     #[test]
     fn a_gitignore_file_outside_the_root_of_a_non_repository_is_not_read() {
         let dir = tempfile::tempdir().unwrap();

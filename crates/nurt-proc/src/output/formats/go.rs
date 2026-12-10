@@ -140,6 +140,7 @@ pub(super) fn finish(state: &mut State, tally: &mut Tally) {
 mod tests {
     use super::super::tests::collect;
 
+    /// Covers the case: reads compiler errors with locations.
     #[test]
     fn reads_compiler_errors_with_locations() {
         let found = collect(
@@ -155,6 +156,7 @@ mod tests {
         assert_eq!(first.message, "undefined: helper");
     }
 
+    /// Covers the case: counts failed tests once and not the lines of their output.
     #[test]
     fn counts_failed_tests_once_and_not_the_lines_of_their_output() {
         let found = collect(
@@ -192,6 +194,7 @@ mod tests {
         assert_eq!(found.failed, Some(1));
     }
 
+    /// Covers the case: a passing package is recognised without findings.
     #[test]
     fn a_passing_package_is_recognised_without_findings() {
         let found = collect("ok  \texample.com/app\t0.004s\n");

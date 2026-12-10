@@ -207,6 +207,7 @@ pub fn store(state_dir: &Path, session: &str, state: &SessionState) -> Result<()
     fs::rename(&temporary, &target).map_err(|error| io_error(&target, &error))
 }
 
+/// Writes the bytes to the file readable only by the owner.
 fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut options = fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);
@@ -220,6 +221,7 @@ fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     file.sync_all()
 }
 
+/// Builds the input and output error for the path.
 fn io_error(path: &Path, error: &std::io::Error) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -234,6 +236,7 @@ fn io_error(path: &Path, error: &std::io::Error) -> Error {
 mod tests {
     use super::*;
 
+    /// Builds a sample state of the session for the tests.
     fn state() -> SessionState {
         SessionState {
             base: Some("/work".to_owned()),
@@ -246,6 +249,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a stored state is read back and a session without state is empty.
     #[test]
     fn a_stored_state_is_read_back_and_a_session_without_state_is_empty() {
         let dir = tempfile::tempdir().unwrap();
@@ -255,6 +259,7 @@ mod tests {
         assert!(load(dir.path(), "s-2").is_empty());
     }
 
+    /// Covers the case: the state of one session does not reach another.
     #[test]
     fn the_state_of_one_session_does_not_reach_another() {
         let dir = tempfile::tempdir().unwrap();
@@ -273,6 +278,7 @@ mod tests {
         assert_ne!(path(dir.path(), "s-1"), path(dir.path(), "s-2"));
     }
 
+    /// Covers the case: the empty state removes the file.
     #[test]
     fn the_empty_state_removes_the_file() {
         let dir = tempfile::tempdir().unwrap();
@@ -283,6 +289,7 @@ mod tests {
         store(dir.path(), "s-1", &SessionState::default()).unwrap();
     }
 
+    /// Covers the case: the file names no session identifier and is private.
     #[test]
     fn the_file_names_no_session_identifier_and_is_private() {
         let dir = tempfile::tempdir().unwrap();
@@ -297,6 +304,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a virtual environment sets virtual env and puts its bin first.
     #[test]
     fn a_virtual_environment_sets_virtual_env_and_puts_its_bin_first() {
         let state = SessionState {
@@ -328,6 +336,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the variables of the state come first and an empty value removes a variable.
     #[test]
     fn the_variables_of_the_state_come_first_and_an_empty_value_removes_a_variable() {
         let changes = state().env_changes(Platform::Unix, Some(OsStr::new("/bin")));
@@ -338,6 +347,7 @@ mod tests {
         assert_eq!(changes[3].value.as_deref(), Some("/work/.venv/bin:/bin"));
     }
 
+    /// Covers the case: a path of the state is the base of the virtual environment path.
     #[test]
     fn a_path_of_the_state_is_the_base_of_the_virtual_environment_path() {
         let mut with_path = state();
@@ -356,6 +366,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a state without a virtual environment leaves path alone.
     #[test]
     fn a_state_without_a_virtual_environment_leaves_path_alone() {
         let state = SessionState {
@@ -367,6 +378,7 @@ mod tests {
         assert_eq!(changes[0].name, "A");
     }
 
+    /// Covers the case: an unreadable file is an empty state.
     #[test]
     fn an_unreadable_file_is_an_empty_state() {
         let dir = tempfile::tempdir().unwrap();

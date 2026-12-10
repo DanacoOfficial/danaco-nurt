@@ -191,10 +191,12 @@ pub(crate) fn ceil_seconds(duration: Duration) -> u64 {
 mod tests {
     use super::*;
 
+    /// Builds the wall clock time from the seconds and nanoseconds.
     fn at(seconds: i128, nanos: i128) -> WallTime {
         WallTime::from_unix_nanos(seconds * 1_000_000_000 + nanos)
     }
 
+    /// Covers the case: start times within the tolerance name the same process.
     #[test]
     fn start_times_within_the_tolerance_name_the_same_process() {
         let recorded = at(1_700_000_000, 0);
@@ -204,6 +206,7 @@ mod tests {
         assert!(same_start(recorded, at(1_700_000_002, 0)));
     }
 
+    /// Covers the case: start times beyond the tolerance name another process.
     #[test]
     fn start_times_beyond_the_tolerance_name_another_process() {
         let recorded = at(1_700_000_000, 0);
@@ -212,6 +215,7 @@ mod tests {
         assert!(!same_start(recorded, at(1_700_003_600, 0)));
     }
 
+    /// Covers the case: the comparison does not depend on the order of the times.
     #[test]
     fn the_comparison_does_not_depend_on_the_order_of_the_times() {
         let early = at(10, 0);
@@ -220,6 +224,7 @@ mod tests {
         assert!(!same_start(early, late));
     }
 
+    /// Covers the case: errors of a missing replaced or protected process have their own codes.
     #[test]
     fn errors_of_a_missing_replaced_or_protected_process_have_their_own_codes() {
         assert_eq!(process_gone(7).code(), ErrorCode::NotFound);
@@ -228,23 +233,27 @@ mod tests {
         assert!(process_gone(4242).data().message.contains("4242"));
     }
 
+    /// Covers the case: a natural exit is not a forced termination without the record.
     #[test]
     fn a_natural_exit_is_not_a_forced_termination_without_the_record() {
         assert!(!ended_by_supervisor(1, 1, false));
         assert!(!ended_by_supervisor(0, 1, false));
     }
 
+    /// Covers the case: the record and the termination code together mean a forced termination.
     #[test]
     fn the_record_and_the_termination_code_together_mean_a_forced_termination() {
         assert!(ended_by_supervisor(1, 1, true));
     }
 
+    /// Covers the case: a recorded termination does not change another exit code.
     #[test]
     fn a_recorded_termination_does_not_change_another_exit_code() {
         assert!(!ended_by_supervisor(0, 1, true));
         assert!(!ended_by_supervisor(3, 1, true));
     }
 
+    /// Covers the case: durations round up to whole seconds.
     #[cfg(unix)]
     #[test]
     fn durations_round_up_to_whole_seconds() {

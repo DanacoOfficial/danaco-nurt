@@ -114,6 +114,7 @@ pub(super) fn combine(observers: Vec<Observer<'_>>) -> Findings {
 mod tests {
     use super::*;
 
+    /// Builds the watch used by the tests.
     fn watch() -> Watch {
         Watch::new(
             vec![
@@ -124,6 +125,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: keeps last match of each pattern.
     #[test]
     fn keeps_last_match_of_each_pattern() {
         let watch = watch();
@@ -138,6 +140,7 @@ mod tests {
         assert_eq!(progress.line, "y 2/4 50%");
     }
 
+    /// Covers the case: prefers standard output over standard error.
     #[test]
     fn prefers_standard_output_over_standard_error() {
         let watch = watch();

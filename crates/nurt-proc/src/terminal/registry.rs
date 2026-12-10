@@ -95,10 +95,12 @@ static REGISTRY: Mutex<Registry> = Mutex::new(Registry {
     notices: Vec::new(),
 });
 
+/// Locks the registry.
 fn lock() -> MutexGuard<'static, Registry> {
     REGISTRY.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Returns the lowest number that is not used.
 fn lowest_free(registry: &Registry) -> u32 {
     (1..)
         .find(|number| !registry.used.contains(number) && !registry.foreign.contains(number))
@@ -189,6 +191,7 @@ pub fn take_notices() -> Vec<JobNotice> {
     notices
 }
 
+/// Returns the attachment with the number or the only attachment.
 fn find(number: Option<u32>) -> Result<Arc<Attachment>> {
     let registry = lock();
     let found = match number {
@@ -257,20 +260,24 @@ mod tests {
     struct Idle;
 
     impl TreeControl for Idle {
+        /// Resumes the process, which has no effect.
         fn resume(&self) -> Result<()> {
             Ok(())
         }
 
+        /// Suspends the process, which has no effect.
         #[cfg(windows)]
         fn suspend(&self) -> Result<()> {
             Ok(())
         }
 
+        /// Sends the signal, which has no effect.
         fn signal(&self, _signal: Signal) -> Result<()> {
             Ok(())
         }
     }
 
+    /// Covers the case: numbers avoid the jobs of the session.
     #[test]
     fn numbers_avoid_the_jobs_of_the_session() {
         let _lock = crate::terminal::TEST_LOCK
@@ -285,6 +292,7 @@ mod tests {
         after.mark_ended();
     }
 
+    /// Covers the case: a registered job is listed and removed when it ends in the foreground.
     #[test]
     fn a_registered_job_is_listed_and_removed_when_it_ends_in_the_foreground() {
         let _lock = crate::terminal::TEST_LOCK
@@ -306,6 +314,7 @@ mod tests {
         assert!(jobs().iter().all(|job| job.pid != 4242));
     }
 
+    /// Covers the case: a job that ends in the background is announced.
     #[test]
     fn a_job_that_ends_in_the_background_is_announced() {
         let _lock = crate::terminal::TEST_LOCK
@@ -326,6 +335,7 @@ mod tests {
         assert!(jobs().iter().all(|job| job.pid != 4243));
     }
 
+    /// Covers the case: unknown jobs are reported.
     #[test]
     fn unknown_jobs_are_reported() {
         let error = foreground(Some(u32::MAX - 1)).expect_err("no such job");

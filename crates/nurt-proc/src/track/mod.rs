@@ -106,6 +106,7 @@ struct Tracker {
 }
 
 impl Default for Tracker {
+    /// Returns the default scan limits.
     fn default() -> Self {
         Self {
             automatic: ScanLimits {
@@ -170,6 +171,7 @@ fn listing_finished(ctx: &ExecCtx, listing: &Bound) -> Result<()> {
 }
 
 impl ChangeTracker for Tracker {
+    /// Prepares the tracking of the specification.
     fn prepare(
         &self,
         ctx: &ExecCtx,
@@ -345,6 +347,7 @@ fn timed_out(phase: &str) -> Error {
     .with_fix("raise `timeout`, name fewer directories in `watch` or use `track_changes: none`")
 }
 
+/// Converts the paths to absolute paths.
 fn absolute(paths: &[PathBuf]) -> Result<Vec<AbsPath>> {
     paths
         .iter()

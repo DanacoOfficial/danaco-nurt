@@ -140,6 +140,7 @@ impl TransientRules {
     }
 }
 
+/// Compiles the entries into output rules.
 fn compile(entries: Vec<OutputRuleEntry>) -> Result<Vec<OutputRule>, String> {
     entries
         .into_iter()
@@ -182,10 +183,12 @@ mod tests {
         expect: String,
     }
 
+    /// Returns the built-in rules of transient failures.
     fn rules() -> &'static TransientRules {
         TransientRules::builtin().unwrap()
     }
 
+    /// Returns the readable description of the judgement.
     fn describe(judgement: &Judgement) -> String {
         match judgement {
             Judgement::Transient(name) => name.clone(),
@@ -194,6 +197,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the built in table is well formed.
     #[test]
     fn the_built_in_table_is_well_formed() {
         let rules = rules();
@@ -202,6 +206,7 @@ mod tests {
         assert!(!rules.idempotent.is_empty());
     }
 
+    /// Covers the case: the corpus gets the expected decision.
     #[test]
     fn the_corpus_gets_the_expected_decision() {
         let corpus: Corpus = toml::from_str(CORPUS).unwrap();
@@ -219,6 +224,7 @@ mod tests {
         assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
+    /// Covers the case: every transient rule is covered by a positive case.
     #[test]
     fn every_transient_rule_is_covered_by_a_positive_case() {
         let corpus: Corpus = toml::from_str(CORPUS).unwrap();
@@ -238,6 +244,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: only the last lines are matched.
     #[test]
     fn only_the_last_lines_are_matched() {
         let mut text = String::from("Connection reset by peer\n");
@@ -252,6 +259,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the last lines of a text are cut on a line boundary.
     #[test]
     fn the_last_lines_of_a_text_are_cut_on_a_line_boundary() {
         assert_eq!(last_lines("a\nb\nc\n", 2), "b\nc");
@@ -260,6 +268,7 @@ mod tests {
         assert_eq!(last_lines("", 5), "");
     }
 
+    /// Covers the case: commands that are safe to repeat are idempotent also behind wrappers.
     #[test]
     fn commands_that_are_safe_to_repeat_are_idempotent_also_behind_wrappers() {
         let rules = rules();
@@ -278,6 +287,7 @@ mod tests {
         assert!(!idempotent(&[]));
     }
 
+    /// Covers the case: a malformed table is refused.
     #[test]
     fn a_malformed_table_is_refused() {
         assert!(TransientRules::load("format = \"other/1\"").is_err());

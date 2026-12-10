@@ -69,6 +69,7 @@ pub(super) struct Files {
 }
 
 impl Drop for Files {
+    /// Removes the temporary files when the value is dropped.
     fn drop(&mut self) {
         for path in &self.paths {
             std::fs::remove_file(path).ok();
@@ -403,6 +404,7 @@ pub(super) fn run_sinks(
     Ok(())
 }
 
+/// Returns the path of the temporary file with the name.
 fn temporary_path(ctx: &ExecCtx, name: &str) -> PathBuf {
     ctx.host().info().temp.join(format!(
         "nurt-subst-{}-{}-{name}",

@@ -35,6 +35,7 @@ use crate::stage::jobs::signal::{SIGNAL, marker, spec_of};
 pub(crate) struct ProcessSignal;
 
 impl StageImpl for ProcessSignal {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: SIGNAL.to_owned(),
@@ -43,18 +44,21 @@ impl StageImpl for ProcessSignal {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         spec_of(args)?;
         flag(args, "group")?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for ProcessSignal {
+    /// Plans the sending of the signal for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -77,6 +81,7 @@ impl EffectStage for ProcessSignal {
         Ok(plan.with_state(targets))
     }
 
+    /// Applies the planned sending of the signal.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -110,6 +115,7 @@ impl EffectStage for ProcessSignal {
     }
 }
 
+/// Builds the marker of the irreversible change for the signal and the target.
 fn entry(spec: SignalSpec, target: &Target) -> IrreversibleEntry {
     marker(spec, &format!("process {}", target.pid))
 }
@@ -138,6 +144,7 @@ fn effect(
 mod tests {
     use super::*;
 
+    /// Builds the target process for the tests.
     fn target() -> Target {
         Target {
             pid: 4132,
@@ -146,6 +153,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the effect names the process the signal and the state before.
     #[test]
     fn the_effect_names_the_process_the_signal_and_the_state_before() {
         let spec = SignalSpec::parse("HUP").unwrap();
@@ -156,6 +164,7 @@ mod tests {
         assert_eq!(record.irreversible.map(|entries| entries.len()), Some(1));
     }
 
+    /// Covers the case: the probe leaves no irreversible marker.
     #[test]
     fn the_probe_leaves_no_irreversible_marker() {
         let record = effect(SignalSpec::PROBE, &target(), "running", None);
@@ -163,6 +172,7 @@ mod tests {
         assert_eq!(record.action.as_deref(), Some("signal 0"));
     }
 
+    /// Covers the case: the descriptor accepts only process records.
     #[test]
     fn the_descriptor_accepts_only_process_records() {
         let descriptor = ProcessSignal.descriptor();

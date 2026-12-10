@@ -150,6 +150,7 @@ impl ChildEnv {
         self.vars
     }
 
+    /// Returns the position of the variable with the name.
     fn position(&self, name: &OsStr) -> Option<usize> {
         self.vars
             .iter()
@@ -159,6 +160,7 @@ impl ChildEnv {
             })
     }
 
+    /// Sets the variable and replaces an existing one.
     fn set(&mut self, name: OsString, value: OsString) {
         match self.position(&name) {
             Some(index) => {
@@ -170,6 +172,7 @@ impl ChildEnv {
         }
     }
 
+    /// Removes the variable with the name.
     fn remove(&mut self, name: &OsStr) {
         if let Some(index) = self.position(name) {
             self.vars.remove(index);
@@ -177,6 +180,7 @@ impl ChildEnv {
     }
 }
 
+/// Checks that the name of the variable is valid.
 fn check_name(name: &str) -> Result<()> {
     let problem = if name.is_empty() {
         Some(("empty_environment_name", "is empty"))

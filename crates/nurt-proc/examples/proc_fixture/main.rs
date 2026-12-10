@@ -38,6 +38,7 @@ const AREAS: [AreaHandler; 6] = [
     pipe::run,
 ];
 
+/// Runs the fixture command selected by the arguments.
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let Some(mode) = args.next() else {

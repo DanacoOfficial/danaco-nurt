@@ -38,12 +38,14 @@ pub(crate) struct Remove {
 }
 
 impl Remove {
+    /// Creates the remove stage.
     pub(crate) fn new(components: Components) -> Self {
         Self { components }
     }
 }
 
 impl StageImpl for Remove {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: REMOVE.to_owned(),
@@ -52,12 +54,14 @@ impl StageImpl for Remove {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Remove {
+    /// Plans the removal of the jobs for the input.
     fn plan<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -77,6 +81,7 @@ impl EffectStage for Remove {
         Ok(plan.with_state(ids))
     }
 
+    /// Applies the planned removal of the jobs.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -113,6 +118,7 @@ fn removed(job: Job) -> Effect {
 mod tests {
     use super::*;
 
+    /// Covers the case: the descriptor accepts only job records and the stage changes state.
     #[test]
     fn the_descriptor_accepts_only_job_records_and_the_stage_changes_state() {
         let stage = Remove::new(crate::api::components());
@@ -123,6 +129,7 @@ mod tests {
         assert!(stage.as_effect().is_some());
     }
 
+    /// Covers the case: the effect record holds the last record of the job.
     #[test]
     fn the_effect_record_holds_the_last_record_of_the_job() {
         let job = Job {
