@@ -96,6 +96,7 @@ pub struct ConvertOptions {
 }
 
 impl Default for ConvertOptions {
+    /// Returns the default options of the conversion.
     fn default() -> Self {
         Self {
             main_only: true,
@@ -148,6 +149,7 @@ pub struct Block {
 }
 
 impl Block {
+    /// Creates the block of the kind with the markdown, the text and the links.
     pub(crate) fn new(kind: BlockKind, markdown: String, text: String, links: Vec<Link>) -> Self {
         Self {
             kind,

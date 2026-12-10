@@ -132,6 +132,7 @@ impl Method {
         !matches!(self, Self::Post | Self::Patch)
     }
 
+    /// Converts the method to the HTTP method of the library.
     fn to_http(self) -> http::Method {
         match self {
             Self::Get => http::Method::GET,
@@ -177,6 +178,7 @@ pub struct ClientSettings {
 }
 
 impl Default for ClientSettings {
+    /// Returns the default settings of the client.
     fn default() -> Self {
         Self {
             user_agent: DEFAULT_USER_AGENT.to_owned(),
@@ -357,6 +359,7 @@ pub struct HttpClient {
 }
 
 impl std::fmt::Debug for HttpClient {
+    /// Writes the debug form of the client to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("HttpClient")
             .field("settings", &self.settings)
@@ -463,6 +466,7 @@ impl HttpClient {
         }
     }
 
+    /// Sends the request and follows the redirects.
     fn follow(
         &self,
         spec: &RequestSpec,
@@ -532,6 +536,7 @@ impl HttpClient {
         }
     }
 
+    /// Performs one exchange with the target.
     fn exchange(
         &self,
         ctx: &ExecCtx,
@@ -577,6 +582,7 @@ impl HttpClient {
         Exchange { head, body }
     }
 
+    /// Connects to the hop and sends the request.
     fn connect(
         &self,
         spec: &RequestSpec,
@@ -634,6 +640,7 @@ impl HttpClient {
         }))
     }
 
+    /// Returns the addresses of the target.
     fn addresses(
         &self,
         spec: &RequestSpec,
@@ -666,6 +673,7 @@ impl HttpClient {
         resolve::lookup(&self.resolver, &host, port, wait, ctx.cancel())
     }
 
+    /// Returns the root certificates of the client.
     fn roots(&self) -> Result<RootCerts> {
         let mut roots = self.roots.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(roots) = roots.as_ref() {
@@ -676,6 +684,7 @@ impl HttpClient {
         Ok(loaded)
     }
 
+    /// Builds the agent that connects to the remote address.
     fn agent(
         &self,
         spec: &RequestSpec,
@@ -743,6 +752,7 @@ fn lowers_scheme(from: &Target, to: &Target) -> bool {
 struct FixedAddress(SocketAddr);
 
 impl Resolver for FixedAddress {
+    /// Resolves the host to the pinned address.
     fn resolve(
         &self,
         _uri: &http::Uri,
@@ -755,6 +765,7 @@ impl Resolver for FixedAddress {
     }
 }
 
+/// Runs the request of the hop with the agent.
 fn run(
     agent: &ureq::Agent,
     hop: &Hop<'_>,
@@ -793,6 +804,7 @@ fn run(
     }
 }
 
+/// Returns the location of the redirect when it should be followed.
 fn redirect_location(response: &http::Response<ureq::Body>, follow: bool) -> Option<String> {
     let status = response.status().as_u16();
     if !follow || !matches!(status, 301 | 302 | 303 | 307 | 308) {
@@ -804,12 +816,14 @@ fn redirect_location(response: &http::Response<ureq::Body>, follow: bool) -> Opt
         .map(|value| String::from_utf8_lossy(value.as_bytes()).into_owned())
 }
 
+/// Returns whether the header carries credentials.
 fn is_credential_header(name: &str) -> bool {
     ["authorization", "cookie", "proxy-authorization"]
         .iter()
         .any(|header| name.eq_ignore_ascii_case(header))
 }
 
+/// Validates the headers of the request.
 fn validate_headers(headers: &[(String, String)]) -> Result<()> {
     for (name, value) in headers {
         let valid_name = !name.is_empty()
@@ -840,6 +854,7 @@ fn validate_headers(headers: &[(String, String)]) -> Result<()> {
     Ok(())
 }
 
+/// Checks the addresses against the gate of the context.
 fn check_gate(
     ctx: &ExecCtx,
     hop: &Hop<'_>,
@@ -869,6 +884,7 @@ fn check_gate(
     })
 }
 
+/// Emits the event of the retry.
 fn emit_retry(ctx: &ExecCtx, spec: &RequestSpec, attempt: u32, retries: u32, reason: &str) {
     ctx.emit(Event::Progress(Progress {
         command: ctx.frame().command.clone(),
@@ -883,6 +899,7 @@ fn emit_retry(ctx: &ExecCtx, spec: &RequestSpec, attempt: u32, retries: u32, rea
     }));
 }
 
+/// Waits for the pause unless the deadline passes.
 fn wait(ctx: &ExecCtx, pause: Duration, deadline: Instant, target: &Target) -> Result<()> {
     let remaining = deadline.saturating_duration_since(Instant::now());
     if pause >= remaining {
@@ -891,6 +908,7 @@ fn wait(ctx: &ExecCtx, pause: Duration, deadline: Instant, target: &Target) -> R
     ctx.sleep(pause)
 }
 
+/// Builds the error for the timeout.
 fn timeout_error(target: &Target) -> Error {
     Error::new(
         ErrorCode::Timeout,
@@ -901,6 +919,7 @@ fn timeout_error(target: &Target) -> Error {
     )
 }
 
+/// Maps the error of the library to an error of the subsystem.
 fn map_error(error: ureq::Error, ctx: &ExecCtx, target: &Target, limit: Duration) -> Error {
     if let Some(reason) = ctx.cancel().reason() {
         return reason.to_error();
@@ -941,6 +960,7 @@ fn map_error(error: ureq::Error, ctx: &ExecCtx, target: &Target, limit: Duration
     }
 }
 
+/// Maps the input and output error to an error of the subsystem.
 fn map_io(io: &std::io::Error, url: &str) -> Error {
     use std::io::ErrorKind;
     if io
@@ -970,6 +990,7 @@ fn map_io(io: &std::io::Error, url: &str) -> Error {
     .with_problem(problem)
 }
 
+/// Builds the error for the failed TLS handshake.
 fn tls_error(url: &str, reason: &str) -> Error {
     Error::new(
         ErrorCode::Network,
@@ -983,6 +1004,7 @@ fn tls_error(url: &str, reason: &str) -> Error {
 mod tests {
     use super::*;
 
+    /// Covers the case: a see other redirect keeps a head request a head request.
     #[test]
     fn a_see_other_redirect_keeps_a_head_request_a_head_request() {
         assert!(changes_to_get(303, Method::Post));
@@ -995,6 +1017,7 @@ mod tests {
         assert!(!changes_to_get(308, Method::Post));
     }
 
+    /// Covers the case: only a redirect from https to http lowers the scheme.
     #[test]
     fn only_a_redirect_from_https_to_http_lowers_the_scheme() {
         let secure = Target::parse("https://example.test/a").unwrap();
@@ -1005,6 +1028,7 @@ mod tests {
         assert!(!lowers_scheme(&plain, &plain));
     }
 
+    /// Covers the case: methods round trip and classify.
     #[test]
     fn methods_round_trip_and_classify() {
         for name in ["get", "head", "post", "put", "patch", "delete", "options"] {
@@ -1016,6 +1040,7 @@ mod tests {
         assert!(Method::Put.is_retryable());
     }
 
+    /// Covers the case: validates header names and values.
     #[test]
     fn validates_header_names_and_values() {
         let ok = vec![("Accept-Language".to_owned(), "pl".to_owned())];
@@ -1031,6 +1056,7 @@ mod tests {
         assert_eq!(validate_headers(&long).unwrap_err().code(), ErrorCode::Arg);
     }
 
+    /// Covers the case: reads media type and charset.
     #[test]
     fn reads_media_type_and_charset() {
         let head = ResponseHead {
@@ -1051,6 +1077,7 @@ mod tests {
         assert_eq!(head.header("Content-Type").map(str::len), Some(33));
     }
 
+    /// Covers the case: maps library errors to problems.
     #[test]
     fn maps_library_errors_to_problems() {
         let ctx = nurt_testing_ctx();
@@ -1072,6 +1099,7 @@ mod tests {
         assert_eq!(other.data().problem.as_deref(), Some("protocol"));
     }
 
+    /// Builds the execution context for the tests.
     fn nurt_testing_ctx() -> ExecCtx {
         use nurt_contracts::env::{
             BootId, Clock, ClockStamp, Host, HostInfo, Os, PathStyle, WallTime,
@@ -1079,12 +1107,15 @@ mod tests {
         use nurt_contracts::stage::{CancelReason, CancelToken};
         struct Fixed;
         impl Clock for Fixed {
+            /// Returns a fixed time.
             fn now(&self) -> WallTime {
                 WallTime::from_unix_nanos(0)
             }
+            /// Returns a zero duration.
             fn monotonic(&self) -> Duration {
                 Duration::ZERO
             }
+            /// Returns the stamp of the fixed time.
             fn stamp(&self) -> ClockStamp {
                 ClockStamp {
                     wall: self.now(),
@@ -1093,6 +1124,7 @@ mod tests {
                     since_boot_active: Duration::ZERO,
                 }
             }
+            /// Skips the sleep.
             fn sleep(
                 &self,
                 _duration: Duration,
@@ -1103,12 +1135,15 @@ mod tests {
         }
         struct NoEnv(HostInfo);
         impl Host for NoEnv {
+            /// Returns the information about the host.
             fn info(&self) -> &HostInfo {
                 &self.0
             }
+            /// Returns none because the test host has no environment.
             fn env_var(&self, _name: &str) -> Option<std::ffi::OsString> {
                 None
             }
+            /// Returns no variables because the test host has no environment.
             fn env_vars(&self) -> Vec<(std::ffi::OsString, std::ffi::OsString)> {
                 Vec::new()
             }

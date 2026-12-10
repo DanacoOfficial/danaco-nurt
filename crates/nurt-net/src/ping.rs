@@ -82,16 +82,19 @@ trait Echo {
     ) -> Result<Option<Duration>>;
 }
 
+/// Opens the echo channel to the address.
 #[cfg(unix)]
 fn open(address: IpAddr, root: &SysRoot) -> Result<Box<dyn Echo>> {
     Ok(Box::new(unix::DatagramEcho::open(address, root)?))
 }
 
+/// Opens the echo channel to the address.
 #[cfg(windows)]
 fn open(address: IpAddr, _root: &SysRoot) -> Result<Box<dyn Echo>> {
     Ok(Box::new(windows::IcmpEcho::open(address)?))
 }
 
+/// Reports that the echo channel is not supported on this platform.
 #[cfg(not(any(unix, windows)))]
 fn open(_address: IpAddr, _root: &SysRoot) -> Result<Box<dyn Echo>> {
     Err(Error::new(
@@ -189,6 +192,7 @@ fn millis(duration: Duration) -> f64 {
 /// # Ok(())
 /// # }
 /// ```
+/// The example shows the use of `ping`.
 pub fn ping(
     host: &str,
     address: IpAddr,
@@ -234,6 +238,7 @@ fn series(
     Ok(statistics(host, address, sent, &rtts))
 }
 
+/// Returns the number of the echo requests.
 fn count(args: &BoundArgs) -> Result<u64> {
     match args.int(PARAM_COUNT)? {
         None => Ok(DEFAULT_COUNT),
@@ -250,6 +255,7 @@ fn count(args: &BoundArgs) -> Result<u64> {
     }
 }
 
+/// Returns the timeout of the echo request.
 fn timeout(args: &BoundArgs) -> Result<Duration> {
     match args.value(PARAM_TIMEOUT) {
         None | Some(Value::Null) => Ok(DEFAULT_TIMEOUT),
@@ -273,6 +279,7 @@ fn timeout(args: &BoundArgs) -> Result<Duration> {
     }
 }
 
+/// Returns the host to ping.
 fn host(args: &BoundArgs) -> Result<&str> {
     args.require(PARAM_HOST)?;
     args.text(PARAM_HOST)?
@@ -313,6 +320,7 @@ impl Ping {
 }
 
 impl StageImpl for Ping {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -321,6 +329,7 @@ impl StageImpl for Ping {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         count(args)?;
         timeout(args)?;
@@ -336,12 +345,14 @@ impl StageImpl for Ping {
         Ok(info)
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Ping {
+    /// Executes the stage and returns the records of the replies.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

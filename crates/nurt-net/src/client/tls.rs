@@ -36,6 +36,7 @@ pub(crate) fn load_roots(ca_file: Option<&Path>) -> Result<RootCerts> {
     Ok(RootCerts::new_with_certs(&certs))
 }
 
+/// Reads the certificates of the file of the certification authority.
 fn read_ca_file(path: &Path) -> Result<Vec<Certificate<'static>>> {
     let invalid = |reason: String| {
         Error::new(
@@ -71,6 +72,7 @@ pub(crate) fn tls_config(roots: &RootCerts, verify: bool) -> TlsConfig {
 mod tests {
     use super::*;
 
+    /// Covers the case: rejects missing and empty certificate files.
     #[test]
     fn rejects_missing_and_empty_certificate_files() {
         let dir = tempfile::tempdir().unwrap();

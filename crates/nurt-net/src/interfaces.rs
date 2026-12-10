@@ -88,6 +88,7 @@ impl SysRoot {
 }
 
 impl Default for SysRoot {
+    /// Returns the default source of the interfaces.
     fn default() -> Self {
         Self::host()
     }
@@ -117,6 +118,7 @@ impl InterfaceAddress {
     /// };
     /// assert_eq!(address.to_text(), "192.0.2.10/24");
     /// ```
+    /// The example shows the use of `to_text`.
     #[must_use]
     pub fn to_text(&self) -> String {
         format!("{}/{}", self.address, self.prefix)
@@ -169,22 +171,26 @@ pub fn list(root: &SysRoot) -> Result<Vec<NetworkInterface>> {
     platform_list(root)
 }
 
+/// Lists the interfaces of the platform.
 #[cfg(target_os = "linux")]
 fn platform_list(root: &SysRoot) -> Result<Vec<NetworkInterface>> {
     let addresses = linux::addresses().map_err(|error| system_error(&error))?;
     from_sysfs(root, &addresses)
 }
 
+/// Lists the interfaces of the platform.
 #[cfg(target_os = "macos")]
 fn platform_list(_root: &SysRoot) -> Result<Vec<NetworkInterface>> {
     macos::list().map_err(|error| system_error(&error))
 }
 
+/// Lists the interfaces of the platform.
 #[cfg(windows)]
 fn platform_list(_root: &SysRoot) -> Result<Vec<NetworkInterface>> {
     windows::list().map_err(|error| system_error(&error))
 }
 
+/// Reports that listing the interfaces is not supported on this platform.
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 fn platform_list(_root: &SysRoot) -> Result<Vec<NetworkInterface>> {
     Err(Error::new(
@@ -221,6 +227,7 @@ impl Interfaces {
 }
 
 impl StageImpl for Interfaces {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -229,12 +236,14 @@ impl StageImpl for Interfaces {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Interfaces {
+    /// Executes the stage and returns the records of the interfaces.
     fn execute<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -251,6 +260,7 @@ impl ReadStage for Interfaces {
 mod tests {
     use super::*;
 
+    /// Covers the case: prefix length counts leading ones.
     #[test]
     fn prefix_length_counts_leading_ones() {
         assert_eq!(prefix_length(&[255, 255, 255, 0]), 24);
@@ -259,6 +269,7 @@ mod tests {
         assert_eq!(prefix_length(&[255; 16]), 128);
     }
 
+    /// Covers the case: format mac skips zero address.
     #[test]
     fn format_mac_skips_zero_address() {
         assert_eq!(format_mac(&[0; 6]), None);
@@ -268,6 +279,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sys root joins absolute paths.
     #[test]
     fn sys_root_joins_absolute_paths() {
         let root = SysRoot::new("/srv/root");

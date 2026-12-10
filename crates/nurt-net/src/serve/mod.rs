@@ -65,6 +65,7 @@ const DRAIN: Duration = Duration::from_secs(5);
 /// Source named in the log events of the command.
 const LOG_SOURCE: &str = "http.serve";
 
+/// Builds the network error for the failed action.
 fn network_error(action: &str, error: &std::io::Error) -> Error {
     let code = match error.kind() {
         std::io::ErrorKind::AddrInUse => ErrorCode::InUse,
@@ -105,6 +106,7 @@ struct Engine<'a> {
     shared: &'a Shared,
 }
 
+/// Runs the pipeline for the record and collects the output records.
 fn collect(pipeline: &BoundPipeline, record: Record, ctx: &ExecCtx) -> Result<Vec<Record>> {
     let runner = ctx.pipelines()?;
     let output = runner.run(
@@ -119,12 +121,14 @@ fn collect(pipeline: &BoundPipeline, record: Record, ctx: &ExecCtx) -> Result<Ve
     }
 }
 
+/// Describes the record as text for the log.
 fn describe(record: &Record) -> String {
     let field = |name: &str| record.get(name).and_then(Value::as_str).unwrap_or("-");
     format!("{} {}", field("method"), field("path"))
 }
 
 impl Engine<'_> {
+    /// Emits the log event of the level with the message.
     fn log(&self, level: LogLevel, message: String) {
         self.ctx.emit(Event::Log(LogEvent {
             level,
@@ -158,6 +162,7 @@ impl Engine<'_> {
         result
     }
 
+    /// Handles the request record and returns the response.
     fn http(&self, record: Record) -> Response {
         let target = describe(&record);
         match self.run_pipeline(PARAM_HANDLER, record) {
@@ -186,6 +191,7 @@ impl Engine<'_> {
         }
     }
 
+    /// Handles the message record and returns the outputs of the connection.
     fn ws(&self, record: Record) -> Vec<WsOut> {
         match self.run_pipeline(PARAM_WEBSOCKET, record) {
             Ok(records) => ws_outputs(&records, self.shared.spec.max_message),
@@ -201,6 +207,7 @@ impl Engine<'_> {
         }
     }
 
+    /// Handles the job and sends the reply to the waiting connection.
     fn handle(&self, job: Job) {
         let reply = match job.work {
             Work::Http(record) => Reply::Http(self.http(record)),
@@ -271,6 +278,7 @@ impl Engine<'_> {
     }
 }
 
+/// Converts the counter to an integer value.
 fn counter(value: &std::sync::atomic::AtomicU64) -> Value {
     Value::Int(i64::try_from(Counters::get(value)).unwrap_or(i64::MAX))
 }
@@ -379,6 +387,7 @@ fn serve(spec: Spec, args: &BoundArgs, ctx: &ExecCtx) -> Result<Record> {
 pub struct HttpServe;
 
 impl StageImpl for HttpServe {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -387,6 +396,7 @@ impl StageImpl for HttpServe {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let spec = Spec::from_args(args)?;
         let mut info = StaticInfo {
@@ -398,12 +408,14 @@ impl StageImpl for HttpServe {
         Ok(info)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for HttpServe {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -416,6 +428,7 @@ impl EffectStage for HttpServe {
         Ok(plan)
     }
 
+    /// Applies the effect of the stage and runs the server.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -450,6 +463,7 @@ mod tests {
     use super::websocket::{Incoming, WsConnection, new_client_key};
     use super::*;
 
+    /// Builds the pipeline for the tests.
     fn pipeline() -> BoundPipeline {
         BoundPipeline {
             head: BoundHead::Stage(BoundStage {
@@ -481,6 +495,7 @@ mod tests {
     }
 
     impl Router {
+        /// Waits for the address of the listening socket.
         fn wait_address(&self) -> SocketAddr {
             let mut address = self.address.lock().unwrap();
             while address.is_none() {
@@ -489,6 +504,7 @@ mod tests {
             address.unwrap()
         }
 
+        /// Answers the record with the output records for the tests.
         fn answer(&self, record: &Record) -> Result<Vec<Record>> {
             let text = |name: &str| {
                 record
@@ -543,6 +559,7 @@ mod tests {
     }
 
     impl PipelineRunner for Router {
+        /// Runs the pipeline for the tests.
         fn run<'a>(
             &'a self,
             _pipeline: &'a BoundPipeline,
@@ -556,6 +573,7 @@ mod tests {
         }
     }
 
+    /// Sends the request to the address and returns the response text.
     fn fetch(address: SocketAddr, request: &str) -> String {
         let mut stream = TcpStream::connect(address).unwrap();
         stream
@@ -567,6 +585,7 @@ mod tests {
         text
     }
 
+    /// Builds the arguments of the call for the tests.
     fn call(root: &Path, extra: &[(&str, Value)]) -> BoundArgs {
         let mut args = BoundArgs::new(COMMAND)
             .with("port", ArgValue::Value(Value::Int(0)), false)
@@ -589,6 +608,7 @@ mod tests {
         clippy::cognitive_complexity,
         reason = "the function handles the cases of the syntax or of the command one after another"
     )]
+    /// Covers the case: the pipelines answer requests, files and websocket messages.
     fn the_pipelines_answer_requests_files_and_websocket_messages() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("page.txt"), "static").unwrap();
@@ -670,6 +690,7 @@ mod tests {
             .any(|event| matches!(event, Event::Log(log) if log.message.starts_with("listening on http://127.0.0.1:"))));
     }
 
+    /// Covers the case: the server stops after its duration and reports it.
     #[test]
     fn the_server_stops_after_its_duration_and_reports_it() {
         let dir = tempfile::tempdir().unwrap();
@@ -759,6 +780,7 @@ mod tests {
         assert_eq!(client.join().unwrap(), ["hi", "echo ping"]);
     }
 
+    /// Covers the case: a cancelled execution ends the server with the error of the cancellation.
     #[test]
     fn a_cancelled_execution_ends_the_server_with_the_error_of_the_cancellation() {
         let dir = tempfile::tempdir().unwrap();
@@ -777,6 +799,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Cancelled);
     }
 
+    /// Covers the case: an address that is taken and a missing root are reported.
     #[test]
     fn an_address_that_is_taken_and_a_missing_root_are_reported() {
         let dir = tempfile::tempdir().unwrap();
@@ -801,6 +824,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the report names what the server did.
     #[test]
     fn the_report_names_what_the_server_did() {
         let shared = Shared::new(
@@ -830,6 +854,7 @@ mod tests {
         assert_eq!(counter(&unused), Value::Int(0));
     }
 
+    /// Covers the case: the command is an effect that reports the endpoint.
     #[test]
     fn the_command_is_an_effect_that_reports_the_endpoint() {
         let stage = HttpServe;

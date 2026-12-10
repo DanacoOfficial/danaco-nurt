@@ -104,6 +104,7 @@ impl ReadFailure {
     }
 }
 
+/// Converts the input and output error to a read failure.
 fn io_failure(error: &std::io::Error) -> ReadFailure {
     match error.kind() {
         ErrorKind::WouldBlock | ErrorKind::TimedOut => ReadFailure::Timeout,
@@ -123,6 +124,7 @@ struct Buffered<'a, R> {
 }
 
 impl<R: Read> Buffered<'_, R> {
+    /// Reads the next chunk into the buffer.
     fn fill(&mut self) -> Result<bool, ReadFailure> {
         let mut chunk = [0_u8; 4096];
         loop {
@@ -182,6 +184,7 @@ impl<R: Read> Buffered<'_, R> {
     }
 }
 
+/// Finds the needle in the haystack.
 fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack
         .windows(needle.len())
@@ -204,6 +207,7 @@ pub(crate) fn is_header_value(value: &str) -> bool {
         .any(|byte| byte == 0 || (byte < 0x20 && byte != b'\t') || byte == 0x7f)
 }
 
+/// Decodes the percent encoded text.
 fn decode(text: &str) -> Result<String, ReadFailure> {
     percent_decode_str(text)
         .decode_utf8()
@@ -237,6 +241,7 @@ pub(crate) fn split_target(target: &str) -> Result<(String, Vec<(String, String)
     Ok((path, query))
 }
 
+/// Parses the head of the request.
 fn parse_head(head: &str) -> Result<Request, ReadFailure> {
     let malformed = |text: &str| ReadFailure::Malformed(text.to_owned());
     let mut lines = head.split("\r\n");
@@ -283,6 +288,7 @@ fn parse_head(head: &str) -> Result<Request, ReadFailure> {
     })
 }
 
+/// Returns the content length of the request.
 fn content_length(request: &Request) -> Result<Option<usize>, ReadFailure> {
     let mut found: Option<usize> = None;
     for (_, value) in request
@@ -306,6 +312,7 @@ fn content_length(request: &Request) -> Result<Option<usize>, ReadFailure> {
     Ok(found)
 }
 
+/// Reads the chunked body within the size limit.
 fn read_chunked<R: Read>(
     reader: &mut Buffered<'_, R>,
     max_body: usize,
@@ -464,6 +471,7 @@ impl Response {
         dead_code,
         reason = "kept for the platform backends and the next stages of this module"
     )]
+    /// Builds the JSON response with the status.
     pub(crate) fn json(status: u16, value: &serde_json::Value) -> Self {
         let mut response = Self::empty(status);
         response.body = Body::Bytes(serde_json::to_vec(value).unwrap_or_else(|_| b"null".to_vec()));
@@ -678,17 +686,20 @@ impl RateLimiter {
 mod tests {
     use super::*;
 
+    /// Reads the request from the bytes for the tests.
     fn read(text: &[u8], max_body: usize) -> Result<Request, ReadFailure> {
         let mut input = text;
         read_request(&mut input, max_body)
     }
 
+    /// Writes the response and returns the text and the body length.
     fn written(mut response: Response, head_only: bool) -> (String, u64) {
         let mut out = Vec::new();
         let count = write_response(&mut out, &mut response, head_only).unwrap();
         (String::from_utf8(out).unwrap(), count)
     }
 
+    /// Covers the case: a request is read with its query and headers.
     #[test]
     fn a_request_is_read_with_its_query_and_headers() {
         let request = read(
@@ -710,6 +721,7 @@ mod tests {
         assert!(request.body.is_empty());
     }
 
+    /// Covers the case: a body is read by length and limited.
     #[test]
     fn a_body_is_read_by_length_and_limited() {
         let request = read(b"POST /p HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello", 10).unwrap();
@@ -724,6 +736,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: a chunked body is decoded and limited.
     #[test]
     fn a_chunked_body_is_decoded_and_limited() {
         let text = b"POST /p HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n6;ext=1\r\n world\r\n0\r\nTrailer: x\r\n\r\n";
@@ -738,6 +751,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: requests that could be smuggled are refused.
     #[test]
     fn requests_that_could_be_smuggled_are_refused() {
         for text in [
@@ -754,6 +768,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a bad head is refused.
     #[test]
     fn a_bad_head_is_refused() {
         for text in [
@@ -774,6 +789,7 @@ mod tests {
         assert_eq!(read(b"", 10), Err(ReadFailure::Closed));
     }
 
+    /// Covers the case: a head that is too large is refused.
     #[test]
     fn a_head_that_is_too_large_is_refused() {
         let mut text = b"GET / HTTP/1.1\r\n".to_vec();
@@ -787,6 +803,7 @@ mod tests {
         assert_eq!(read(&many, 10), Err(ReadFailure::HeadTooLarge));
     }
 
+    /// Covers the case: failures have the status that answers them.
     #[test]
     fn failures_have_the_status_that_answers_them() {
         assert_eq!(ReadFailure::Closed.status(), None);
@@ -796,6 +813,7 @@ mod tests {
         assert_eq!(ReadFailure::Malformed(String::new()).status(), Some(400));
     }
 
+    /// Covers the case: a response is written with the framing headers of the writer.
     #[test]
     fn a_response_is_written_with_the_framing_headers_of_the_writer() {
         let mut response = Response::text(200, "hi");
@@ -813,6 +831,7 @@ mod tests {
         assert!(text.ends_with("Connection: close\r\n\r\nhi"));
     }
 
+    /// Covers the case: a head response keeps the length and leaves the body out.
     #[test]
     fn a_head_response_keeps_the_length_and_leaves_the_body_out() {
         let (text, _) = written(Response::text(200, "hello"), true);
@@ -824,6 +843,7 @@ mod tests {
         assert!(!not_modified.contains("Content-Length"));
     }
 
+    /// Covers the case: a file body is copied with its length.
     #[test]
     fn a_file_body_is_copied_with_its_length() {
         let dir = tempfile::tempdir().unwrap();
@@ -846,6 +866,7 @@ mod tests {
         assert!(write_response(&mut out, &mut longer, false).is_err());
     }
 
+    /// Covers the case: a default header does not replace a header of the response.
     #[test]
     fn a_default_header_does_not_replace_a_header_of_the_response() {
         let mut response = Response::empty(200);
@@ -865,6 +886,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the connection header is matched by token.
     #[test]
     fn the_connection_header_is_matched_by_token() {
         let request = read(
@@ -876,6 +898,7 @@ mod tests {
         assert!(!request.header_has_token("connection", "close"));
     }
 
+    /// Covers the case: content types follow the extension.
     #[test]
     fn content_types_follow_the_extension() {
         let kind = |name: &str| content_type(std::path::Path::new(name));
@@ -885,6 +908,7 @@ mod tests {
         assert_eq!(kind("noextension"), "application/octet-stream");
     }
 
+    /// Covers the case: the rate limiter counts per address and per window.
     #[test]
     fn the_rate_limiter_counts_per_address_and_per_window() {
         let mut limiter = RateLimiter::new(2, Duration::from_secs(10));

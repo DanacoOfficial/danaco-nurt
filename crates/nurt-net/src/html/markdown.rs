@@ -21,6 +21,7 @@ use super::{Block, BlockKind, Link, LinkStyle, Page, TextForm};
 /// Longest heading marker of Markdown.
 const MAX_HEADING_LEVEL: usize = 6;
 
+/// Returns the pattern of the markdown link.
 fn link_pattern() -> Option<&'static Regex> {
     static PATTERN: OnceLock<Option<Regex>> = OnceLock::new();
     PATTERN
@@ -40,6 +41,7 @@ fn link_pattern() -> Option<&'static Regex> {
 /// assert_eq!(page.blocks[2].text, "Text a.");
 /// assert_eq!(page.links[0].url, "https://a.test/");
 /// ```
+/// The example shows the use of `convert_markdown`.
 #[must_use]
 pub fn convert_markdown(source: &str) -> Page {
     let mut parser = MarkdownParser::default();
@@ -85,6 +87,7 @@ struct MarkdownParser {
 }
 
 impl MarkdownParser {
+    /// Processes the line of the markdown.
     fn line(&mut self, line: &str) {
         let trimmed = line.trim_start();
         if let Some(fence) = &self.fence {
@@ -145,6 +148,7 @@ impl MarkdownParser {
         self.paragraph.push(line.trim_end().to_owned());
     }
 
+    /// Flushes the collected paragraph.
     fn flush(&mut self) {
         if self.paragraph.is_empty() {
             self.paragraph_kind = None;
@@ -162,6 +166,7 @@ impl MarkdownParser {
         self.push(kind, &joined);
     }
 
+    /// Adds the block of the kind with the markdown.
     fn push(&mut self, kind: BlockKind, markdown: &str) {
         let mut links = Vec::new();
         let text = match link_pattern() {
@@ -186,6 +191,7 @@ impl MarkdownParser {
             .push(Block::new(kind, markdown.to_owned(), text, links));
     }
 
+    /// Registers the link and returns it.
     fn register(&mut self, text: &str, url: &str) -> Link {
         if let Some(existing) = self.link_index.get(url).and_then(|at| self.links.get(*at)) {
             return existing.clone();
@@ -200,6 +206,7 @@ impl MarkdownParser {
         link
     }
 
+    /// Finishes the conversion and returns the page.
     fn finish(mut self) -> Page {
         if self.fence.is_some() {
             let code = self.code.join("\n");
@@ -215,6 +222,7 @@ impl MarkdownParser {
     }
 }
 
+/// Returns the level of the heading line.
 fn heading_level(line: &str) -> Option<usize> {
     let level = line.chars().take_while(|c| *c == '#').count();
     let valid = (1..=MAX_HEADING_LEVEL).contains(&level)
@@ -222,10 +230,12 @@ fn heading_level(line: &str) -> Option<usize> {
     valid.then_some(level)
 }
 
+/// Converts the level to a byte.
 fn level_u8(level: usize) -> u8 {
     u8::try_from(level).unwrap_or(u8::MAX)
 }
 
+/// Returns the indentation and the text of the list item.
 fn list_item(line: &str) -> Option<(u8, &str)> {
     let indent = line.len() - line.trim_start().len();
     let trimmed = line.trim_start();
@@ -248,6 +258,7 @@ fn list_item(line: &str) -> Option<(u8, &str)> {
     Some((depth, rest.trim()))
 }
 
+/// Removes the emphasis marks from the text.
 fn strip_emphasis(text: &str) -> String {
     text.replace("**", "").replace('`', "")
 }
@@ -263,6 +274,7 @@ fn strip_emphasis(text: &str) -> String {
 /// assert_eq!(render(&page.blocks, TextForm::Markdown, LinkStyle::Inline), "## Usage\n\n- first\n- second");
 /// assert_eq!(render(&page.blocks, TextForm::Text, LinkStyle::Inline), "Usage\n\n- first\n- second");
 /// ```
+/// The example shows the use of `render`.
 #[must_use]
 pub fn render(blocks: &[Block], form: TextForm, links: LinkStyle) -> String {
     let mut out = String::new();
@@ -320,6 +332,7 @@ pub(crate) fn render_block(block: &Block, form: TextForm) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: parses lists quotes tables and unclosed fences.
     #[test]
     fn parses_lists_quotes_tables_and_unclosed_fences() {
         let page = convert_markdown(
@@ -342,6 +355,7 @@ mod tests {
         assert!(page.blocks[4].markdown.contains("| 1 | 2 |"));
     }
 
+    /// Covers the case: rejects hash without space as heading.
     #[test]
     fn rejects_hash_without_space_as_heading() {
         let page = convert_markdown("#hashtag\n\n####### seven");
@@ -352,6 +366,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: renders link lists once.
     #[test]
     fn renders_link_lists_once() {
         let page = convert_markdown("See [a](https://a.test/) and [again](https://a.test/).");
@@ -359,6 +374,7 @@ mod tests {
         assert_eq!(out, "See a and again.\n\n[1]: https://a.test/");
     }
 
+    /// Covers the case: splits plain text into paragraphs.
     #[test]
     fn splits_plain_text_into_paragraphs() {
         let page = convert_text("one\n\n\n two \n\n");

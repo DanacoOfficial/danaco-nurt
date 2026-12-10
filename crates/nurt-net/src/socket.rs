@@ -71,6 +71,7 @@ enum Transport {
 }
 
 impl Transport {
+    /// Returns the name of the protocol.
     fn name(self) -> &'static str {
         match self {
             Self::Tcp => "tcp",
@@ -78,6 +79,7 @@ impl Transport {
         }
     }
 
+    /// Returns the name of the command of the protocol.
     fn command(self) -> &'static str {
         match self {
             Self::Tcp => TCP_COMMAND,
@@ -112,6 +114,7 @@ struct Spec {
 }
 
 impl Spec {
+    /// Builds the specification from the bound arguments.
     fn from_args(transport: Transport, args: &BoundArgs) -> Result<Self> {
         let command = transport.command();
         let host = args.text(PARAM_HOST)?.map(str::to_owned);
@@ -224,6 +227,7 @@ impl Spec {
             })
     }
 
+    /// Returns the network target of the specification.
     fn target(&self) -> NetworkTarget {
         NetworkTarget {
             scheme: self.transport.name().to_owned(),
@@ -233,6 +237,7 @@ impl Spec {
         }
     }
 
+    /// Returns the irreversible entry of the specification.
     fn irreversible(&self) -> IrreversibleEntry {
         let target = self.target();
         let mut entry = IrreversibleEntry::new(Irreversible::Network);
@@ -280,10 +285,12 @@ struct Exchange {
     timed_out: bool,
 }
 
+/// Builds the network error for the failed action.
 fn network_error(action: &str, error: &std::io::Error) -> Error {
     Error::new(ErrorCode::Network, format!("cannot {action}: {error}"))
 }
 
+/// Builds the timeout error for the action.
 fn timeout_error(action: &str, timeout: Duration) -> Error {
     Error::new(
         ErrorCode::Timeout,
@@ -291,6 +298,7 @@ fn timeout_error(action: &str, timeout: Duration) -> Error {
     )
 }
 
+/// Returns whether the error means that the operation would block.
 fn is_wait(error: &std::io::Error) -> bool {
     matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut)
 }
@@ -314,6 +322,7 @@ fn run(ctx: &ExecCtx, spec: &Spec) -> Result<Exchange> {
     }
 }
 
+/// Runs the TCP client exchange.
 fn tcp_client(ctx: &ExecCtx, spec: &Spec) -> Result<Exchange> {
     let address = spec.address()?;
     ctx.checkpoint()?;
@@ -335,6 +344,7 @@ fn tcp_client(ctx: &ExecCtx, spec: &Spec) -> Result<Exchange> {
     Ok(exchange)
 }
 
+/// Runs the TCP server exchange.
 fn tcp_server(ctx: &ExecCtx, spec: &Spec) -> Result<Exchange> {
     let address = spec.address()?;
     let listener = TcpListener::bind(address)
@@ -457,6 +467,7 @@ fn read_stream(
     }
 }
 
+/// Opens the UDP socket for the address.
 fn udp_socket(address: &SocketAddr) -> Result<UdpSocket> {
     let local: SocketAddr = if address.is_ipv4() {
         ([0, 0, 0, 0], 0).into()
@@ -466,6 +477,7 @@ fn udp_socket(address: &SocketAddr) -> Result<UdpSocket> {
     UdpSocket::bind(local).map_err(|error| network_error("open a UDP socket", &error))
 }
 
+/// Runs the UDP client exchange.
 fn udp_client(ctx: &ExecCtx, spec: &Spec) -> Result<Exchange> {
     let address = spec.address()?;
     ctx.checkpoint()?;
@@ -488,6 +500,7 @@ fn udp_client(ctx: &ExecCtx, spec: &Spec) -> Result<Exchange> {
     Ok(exchange)
 }
 
+/// Runs the UDP server exchange.
 fn udp_server(ctx: &ExecCtx, spec: &Spec) -> Result<Exchange> {
     let address = spec.address()?;
     let socket = UdpSocket::bind(address)
@@ -584,10 +597,12 @@ fn record(spec: &Spec, exchange: &Exchange, elapsed: Duration) -> Record {
         )
 }
 
+/// Converts the count to an unsigned number.
 fn len(count: usize) -> u64 {
     u64::try_from(count).unwrap_or(u64::MAX)
 }
 
+/// Returns the descriptor of the stage for the protocol.
 fn describe(transport: Transport) -> StageDescriptor {
     StageDescriptor {
         command: transport.command().to_owned(),
@@ -596,6 +611,7 @@ fn describe(transport: Transport) -> StageDescriptor {
     }
 }
 
+/// Checks the arguments of the stage statically.
 fn check(transport: Transport, args: &BoundArgs) -> Result<StaticInfo> {
     let spec = Spec::from_args(transport, args)?;
     let mut info = StaticInfo {
@@ -606,6 +622,7 @@ fn check(transport: Transport, args: &BoundArgs) -> Result<StaticInfo> {
     Ok(info)
 }
 
+/// Plans the effect of the stage.
 fn plan(transport: Transport, args: &BoundArgs) -> Result<EffectPlan> {
     let spec = Spec::from_args(transport, args)?;
     let mut plan = EffectPlan::new();
@@ -613,6 +630,7 @@ fn plan(transport: Transport, args: &BoundArgs) -> Result<EffectPlan> {
     Ok(plan)
 }
 
+/// Applies the effect of the stage.
 fn apply<'a>(
     transport: Transport,
     args: &'a BoundArgs,
@@ -635,20 +653,24 @@ fn apply<'a>(
 pub struct NetTcp;
 
 impl StageImpl for NetTcp {
+    /// Returns the descriptor of the TCP stage.
     fn descriptor(&self) -> StageDescriptor {
         describe(Transport::Tcp)
     }
 
+    /// Checks the arguments of the TCP stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         check(Transport::Tcp, args)
     }
 
+    /// Returns the TCP stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for NetTcp {
+    /// Plans the effect of the TCP stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -658,6 +680,7 @@ impl EffectStage for NetTcp {
         plan(Transport::Tcp, args)
     }
 
+    /// Applies the effect of the TCP stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -674,20 +697,24 @@ impl EffectStage for NetTcp {
 pub struct NetUdp;
 
 impl StageImpl for NetUdp {
+    /// Returns the descriptor of the UDP stage.
     fn descriptor(&self) -> StageDescriptor {
         describe(Transport::Udp)
     }
 
+    /// Checks the arguments of the UDP stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         check(Transport::Udp, args)
     }
 
+    /// Returns the UDP stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for NetUdp {
+    /// Plans the effect of the UDP stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -697,6 +724,7 @@ impl EffectStage for NetUdp {
         plan(Transport::Udp, args)
     }
 
+    /// Applies the effect of the UDP stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -717,6 +745,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the specification of the loopback for the tests.
     fn spec(transport: Transport, port: u16) -> Spec {
         Spec {
             transport,
@@ -730,6 +759,7 @@ mod tests {
         }
     }
 
+    /// Returns a free TCP port for the tests.
     fn free_tcp_port() -> u16 {
         TcpListener::bind((LOOPBACK, 0))
             .unwrap()
@@ -738,6 +768,7 @@ mod tests {
             .port()
     }
 
+    /// Returns a free UDP port for the tests.
     fn free_udp_port() -> u16 {
         UdpSocket::bind((LOOPBACK, 0))
             .unwrap()
@@ -746,6 +777,7 @@ mod tests {
             .port()
     }
 
+    /// Covers the case: tcp client sends and reads one line.
     #[test]
     fn tcp_client_sends_and_reads_one_line() {
         let listener = TcpListener::bind((LOOPBACK, 0)).unwrap();
@@ -767,6 +799,7 @@ mod tests {
         assert!(!exchange.timed_out && !exchange.truncated);
     }
 
+    /// Covers the case: tcp client reads until the peer closes.
     #[test]
     fn tcp_client_reads_until_the_peer_closes() {
         let listener = TcpListener::bind((LOOPBACK, 0)).unwrap();
@@ -785,6 +818,7 @@ mod tests {
         assert_eq!(exchange.data, b"banner");
     }
 
+    /// Covers the case: the answer is cut at the limit.
     #[test]
     fn the_answer_is_cut_at_the_limit() {
         let listener = TcpListener::bind((LOOPBACK, 0)).unwrap();
@@ -805,6 +839,7 @@ mod tests {
         assert!(exchange.truncated);
     }
 
+    /// Covers the case: a silent peer ends the read at the time limit.
     #[test]
     fn a_silent_peer_ends_the_read_at_the_time_limit() {
         let listener = TcpListener::bind((LOOPBACK, 0)).unwrap();
@@ -826,6 +861,7 @@ mod tests {
         assert!(exchange.data.is_empty());
     }
 
+    /// Covers the case: a refused connection is a network error.
     #[test]
     fn a_refused_connection_is_a_network_error() {
         let context = nurt_testkit::ctx::TestContext::new();
@@ -834,6 +870,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Network);
     }
 
+    /// Covers the case: tcp server reads the request and answers.
     #[test]
     fn tcp_server_reads_the_request_and_answers() {
         let port = free_tcp_port();
@@ -864,6 +901,7 @@ mod tests {
         assert_eq!(exchange.sent, 8);
     }
 
+    /// Covers the case: udp client gets the reply datagram.
     #[test]
     fn udp_client_gets_the_reply_datagram() {
         let server = UdpSocket::bind((LOOPBACK, 0)).unwrap();
@@ -883,6 +921,7 @@ mod tests {
         assert_eq!(exchange.sent, 5);
     }
 
+    /// Covers the case: udp server answers the sender.
     #[test]
     fn udp_server_answers_the_sender() {
         let port = free_udp_port();
@@ -914,6 +953,7 @@ mod tests {
         assert_eq!(exchange.data, b"who");
     }
 
+    /// Covers the case: a call needs a port and a host or listen.
     #[test]
     fn a_call_needs_a_port_and_a_host_or_listen() {
         let host_only = BoundArgs::new(TCP_COMMAND).with(
