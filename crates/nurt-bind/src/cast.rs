@@ -288,6 +288,9 @@ impl Binder<'_> {
         failure.map_or(Err(Cast::Mismatch), |error| Err(Cast::Failed(error)))
     }
 
+    /// Casts an expression to a scalar type of a parameter; the result is a
+    /// typed value, or the mismatch or the failure of the cast, which the
+    /// caller turns into the error of the place.
     fn scalar(&mut self, expr: &Expr, scalar: ScalarType, place: Place<'_>) -> CastResult {
         let cast = match scalar {
             ScalarType::Any => Ok(self.literal(expr)?),
