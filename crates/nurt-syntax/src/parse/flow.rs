@@ -34,6 +34,7 @@ use nurt_contracts::ast::{
     Repeat, Return, Span, Statement, Steps, Try, When, While, With,
 };
 
+use super::error::unclosed_before_as;
 use super::expr::ExprParser;
 use super::{Parser, StageSyntax, join};
 use crate::error::SyntaxError;
@@ -251,9 +252,15 @@ fn at_otherwise(p: &mut Parser<'_>) -> Result<bool, SyntaxError> {
     Ok(false)
 }
 
+/// Parses `each SOURCE as NAME OPTIONS { BODY }`; fails with a fix that closes
+/// the `(` of the source when it is still open before `as`.
 fn parse_each(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
     let keyword = p.bump(LexContext::Value)?;
-    let source = ExprParser::new(syntax).parse_expression(p)?.value;
+    let open = p.current().clone();
+    let source = match ExprParser::new(syntax).parse_expression(p) {
+        Ok(source) => source.value,
+        Err(error) => return Err(unclosed_before_as(p, &open).unwrap_or(error)),
+    };
     if !at_word(p, "as") {
         return Err(p.unexpected(&["`as`"]));
     }

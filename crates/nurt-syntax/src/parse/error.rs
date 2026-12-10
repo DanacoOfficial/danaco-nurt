@@ -679,6 +679,28 @@ pub(crate) fn unclosed_before_pipe(p: &Parser<'_>, span: Span, range: &Range<usi
     error.with_fix(edit(p.text(), &(range.end..range.end), ")"))
 }
 
+/// Error for the source of `each` whose `(` is not closed before `as`; the
+/// fix closes it before `as`. `None` when the source does not start with `(`
+/// or no ` as ` follows with exactly that parenthesis open.
+pub(crate) fn unclosed_before_as(p: &Parser<'_>, open: &Token) -> Option<SyntaxError> {
+    let text = p.text();
+    let rest = text.get(open.range.start..)?;
+    if !rest.starts_with('(') {
+        return None;
+    }
+    let (at, _) = rest.match_indices(" as ").find(|(at, _)| {
+        let before = &rest[..*at];
+        before.matches('(').count() == before.matches(')').count() + 1
+    })?;
+    let end = open.range.start + rest[..at].trim_end().len();
+    let message = "`(` of the source of `each` is not closed before `as`: close it with `)`";
+    Some(
+        at_token(p, open, "unexpected_token", message.to_owned())
+            .with_expected(["`)`"])
+            .with_fix(edit(text, &(end..end), ")")),
+    )
+}
+
 /// Error for `name :` with whitespace before the colon; `range` covers the
 /// name.
 pub(crate) fn space_before_colon(p: &Parser<'_>, range: &Range<usize>) -> SyntaxError {
