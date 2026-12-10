@@ -237,6 +237,22 @@ fn insert_without_ids_before_nbformat_4_5() {
 }
 
 #[test]
+fn insert_gives_the_existing_cells_without_an_id_one() {
+    let original = notebook(5, vec![code(None, &["a"], json!([]))]);
+    let mut notebook = open(&original);
+    let inserted = notebook
+        .insert(&Position::End, CellType::Markdown, "b")
+        .unwrap();
+    assert_eq!(inserted.id.as_deref(), Some("00000002"));
+    let mut expected = original;
+    let cells = cells_of(&mut expected);
+    cells.clear();
+    cells.push(code(Some("00000001"), &["a"], json!([])));
+    cells.push(markdown(Some("00000002"), &["b"]));
+    assert_renders(&notebook, &expected);
+}
+
+#[test]
 fn insert_rejects_positions_outside_the_notebook() {
     let mut notebook = open(&sample());
     let error = notebook

@@ -240,18 +240,14 @@ impl<'a> Parser<'a> {
                 let (span, label) = self.parse_jump_label();
                 StatementAst::Continue(ContinueStatementAst { span, label })
             }
-            TokenKind::Workflow
-            | TokenKind::Configuration
-            | TokenKind::Parallel
-            | TokenKind::Sequence
-            | TokenKind::InlineScript => {
+            TokenKind::Workflow => self.parse_function(),
+            TokenKind::Parallel | TokenKind::Sequence | TokenKind::InlineScript => {
+                self.parse_block_statement()
+            }
+            TokenKind::Configuration => {
                 let keyword = self.bump(Mode::Statement);
-                let id = match keyword.kind {
-                    TokenKind::Configuration => "ConfigurationNotSupportedInPowerShellCore",
-                    _ => "WorkflowNotSupportedInPowerShellCore",
-                };
                 self.report_token(
-                    id,
+                    "ConfigurationNotSupportedInPowerShellCore",
                     &format!(
                         "The '{}' keyword is not supported in PowerShell Core.",
                         keyword.text
@@ -874,7 +870,7 @@ impl<'a> Parser<'a> {
             span: self.span_from(keyword.span.start),
             name,
             is_filter,
-            is_workflow: false,
+            is_workflow: keyword.kind == TokenKind::Workflow,
             parameters,
             body: Arc::new(body),
         })

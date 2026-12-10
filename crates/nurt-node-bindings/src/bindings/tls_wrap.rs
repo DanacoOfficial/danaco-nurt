@@ -70,6 +70,7 @@ class TLSWrap {
       throw error;
     }
     this._engine = new Engine(context, isServer);
+    this._isServer = !!isServer;
     this._source = source;
     this._queue = [];
     this._eofCode = UV_EOF;
@@ -360,8 +361,14 @@ class TLSWrap {
     return 0;
   }
 
+  // The TLS library of the host never renegotiates, as OpenSSL does not for
+  // TLS 1.3 or when the peer does not allow it.
   renegotiate() {
-    throw notImplemented('TLSWrap.renegotiate');
+    throw makeError({
+      message: 'error:0A000153:SSL routines::no renegotiation',
+      code: 'ERR_SSL_NO_RENEGOTIATION',
+      reason: 'no renegotiation',
+    });
   }
 
   exportKeyingMaterial(length, label, context) {
@@ -386,8 +393,10 @@ class TLSWrap {
     return this._engine === null ? null : this._engine.cipher();
   }
 
+  // Node.js describes the ephemeral key on a client socket only.
   getEphemeralKeyInfo() {
-    return {};
+    if (this._engine === null || this._isServer) return null;
+    return this._engine.ephemeralKeyInfo();
   }
 
   getSharedSigalgs() {

@@ -261,6 +261,8 @@ fn pickaxe(bound: &BoundArgs) -> Result<Option<Pickaxe>, Error> {
     Ok(text.or(lines))
 }
 
+/// Runs the query on the repository and returns the records of the commits it
+/// selects, or the error of a revision, a path or a symbol that it cannot read.
 fn run(repo: &OpenRepo, query: &Query, ctx: &ExecCtx) -> Result<Vec<Record>, Error> {
     let tips = spec::resolve(repo, &query.revision)?;
     if tips.is_empty() {
@@ -312,9 +314,20 @@ fn run(repo: &OpenRepo, query: &Query, ctx: &ExecCtx) -> Result<Vec<Record>, Err
         Some(group) => group_records(&records, &commits, group),
         None => Ok(commits
             .into_iter()
-            .map(|(_, commit)| Record::from(commit))
+            .map(|(_, commit)| commit_record(commit))
             .collect()),
     }
+}
+
+/// Returns the record of a commit; a message that is only the subject is not
+/// repeated in the field `message`, which is left out.
+fn commit_record(commit: Commit) -> Record {
+    let repeated = commit.message == commit.subject;
+    let mut record = Record::from(commit);
+    if repeated {
+        record.remove("message");
+    }
+    record
 }
 
 fn select(
@@ -960,6 +973,14 @@ mod tests {
             )],
         );
         fixture
+    }
+
+    /// A commit whose message is its subject has no field `message`.
+    #[test]
+    fn message_that_is_only_the_subject_is_not_repeated() {
+        let records = log(&linear(), &[]);
+        assert!(records.iter().all(|record| record.get("message").is_none()));
+        assert_eq!(subjects(&records).len(), 5);
     }
 
     #[test]

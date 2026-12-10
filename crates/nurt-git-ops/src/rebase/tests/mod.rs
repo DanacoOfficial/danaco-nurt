@@ -727,6 +727,7 @@ fn abort_returns_to_the_original_branch() {
     repo.run(&repo.start("main")).expect("stop");
     let before = repo.state();
     let result = repo.run(&repo.request(RebaseAction::Abort)).expect("abort");
+    assert_eq!(result.summary.state, GitEffectState::Aborted);
     assert_eq!(result.summary.head_after, Some(orig));
     assert_eq!(repo.read_git("HEAD"), "ref: refs/heads/topic\n");
     assert_eq!(repo.read("f.txt"), "1\ntopic\n3\n");

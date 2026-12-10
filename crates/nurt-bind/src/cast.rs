@@ -82,59 +82,80 @@ impl Binder<'_> {
     /// text in a place of type `bytes` with the program that writes it as a
     /// bytes literal.
     fn mismatch(&self, expr: &Expr, ty: &ParamType, place: Place<'_>) -> BindError {
+        if let Some(flagged) = self.flag_mismatch(expr, ty, place) {
+            return flagged;
+        }
         let error = type_error(expr, ty, place);
+        match self.mismatch_fix(expr, ty) {
+            Some(program) => error.fix(program),
+            None => error,
+        }
+    }
+
+    /// The program that writes a value of the wrong type in the form its
+    /// place takes: a bare word, an integer or a boolean as a text, a text
+    /// that names a value of an enumeration as the bare word, a text as a
+    /// bytes literal, an integer as a size or a duration; `None` otherwise.
+    fn mismatch_fix(&self, expr: &Expr, ty: &ParamType) -> Option<String> {
         match expr {
             Expr::Ident { span, .. } | Expr::Int { span, .. } | Expr::Bool { span, .. }
                 if takes_text(ty) =>
             {
-                match self.program_quoting(*span) {
-                    Some(program) => error.fix(program),
-                    None => error,
-                }
+                self.program_quoting(*span)
             }
             Expr::Text { v, span } => match ty {
-                ParamType::Enum(values) if values.contains(v) => {
-                    match self.program_unquoting(*span, v) {
-                        Some(program) => error.fix(program),
-                        None => error,
-                    }
-                }
-                ParamType::Scalar(ScalarType::Bytes) => match self.program_bytes_of(*span, v) {
-                    Some(program) => error.fix(program),
-                    None => error,
-                },
-                _ => error,
+                ParamType::Enum(values) if values.contains(v) => self.program_unquoting(*span, v),
+                ParamType::Scalar(ScalarType::Bytes) => self.program_bytes_of(*span, v),
+                _ => None,
             },
+            Expr::Int { v, span } => {
+                let replacement = self.unit_literal(*v, ty)?;
+                self.program_replacing(*span, &replacement)
+            }
+            _ => None,
+        }
+    }
+
+    /// The refusal of a flag of another shell written for a place that takes
+    /// no number: `-flag` after a value, read as a subtraction, or alone, as
+    /// in `remove "/a" -rf`, read as a negated word; `None` for another value.
+    fn flag_mismatch(&self, expr: &Expr, ty: &ParamType, place: Place<'_>) -> Option<BindError> {
+        if takes_number(ty) {
+            return None;
+        }
+        match expr {
             Expr::Bin {
                 op: BinOp::Sub,
                 l,
                 r,
                 span,
-            } if matches!(r.as_ref(), Expr::Ident { .. }) && !takes_number(ty) => {
+            } => {
                 let Expr::Ident { v: flag, .. } = r.as_ref() else {
-                    return error;
+                    return None;
                 };
-                foreign_flag(flag, *span, place, self.program_keeping_left(*span, l))
+                Some(foreign_flag(
+                    flag,
+                    *span,
+                    place,
+                    self.program_keeping_left(*span, l),
+                ))
             }
-            // `remove "/a" -rf`: a short flag read as a negated word.
             Expr::Un {
                 op: UnOp::Neg,
                 x,
                 span,
-            } if matches!(x.as_ref(), Expr::Ident { .. }) && !takes_number(ty) => {
+            } => {
                 let Expr::Ident { v: flag, .. } = x.as_ref() else {
-                    return error;
+                    return None;
                 };
-                foreign_flag(flag, *span, place, self.program_without_argument(*span))
+                Some(foreign_flag(
+                    flag,
+                    *span,
+                    place,
+                    self.program_without_argument(*span),
+                ))
             }
-            Expr::Int { v, span } => match self.unit_literal(*v, ty) {
-                Some(replacement) => match self.program_replacing(*span, &replacement) {
-                    Some(program) => error.fix(program),
-                    None => error,
-                },
-                None => error,
-            },
-            _ => error,
+            _ => None,
         }
     }
 
@@ -276,27 +297,9 @@ impl Binder<'_> {
     /// typed value, or the mismatch or the failure of the cast, which the
     /// caller turns into the error of the place.
     fn scalar(&mut self, expr: &Expr, scalar: ScalarType, place: Place<'_>) -> CastResult {
-        let cast = match scalar {
-            ScalarType::Any => Ok(self.literal(expr)?),
-            ScalarType::Expression => Ok(self.expression(expr)?),
-            ScalarType::Pipeline => self.pipeline_value(expr),
-            ScalarType::Field => self.field(expr, place),
-            ScalarType::NamedExpression => self.named_expression(expr),
-            ScalarType::Text => text(expr),
-            ScalarType::Bytes => bytes(expr),
-            ScalarType::Int => integer(expr),
-            ScalarType::Number => number(expr),
-            ScalarType::Bool => boolean(expr),
-            ScalarType::Path => self.path(expr, place),
-            ScalarType::Glob => glob(expr, place),
-            ScalarType::Regex => regex(expr),
-            ScalarType::Size => size(expr),
-            ScalarType::Duration => duration(expr),
-            ScalarType::Percent => percent(expr),
-            ScalarType::Instant => self.instant(expr),
-            ScalarType::Key => key(expr, place),
-            ScalarType::Range => range(expr),
-            _ => Err(Cast::Mismatch),
+        let cast = match plain_scalar(expr, scalar, place) {
+            Some(cast) => cast,
+            None => self.binder_scalar(expr, scalar, place),
         };
         match cast {
             Err(Cast::Mismatch) => match self.typed_literal(expr, scalar, place) {
@@ -307,6 +310,22 @@ impl Binder<'_> {
                 None => Err(Cast::Mismatch),
             },
             other => other,
+        }
+    }
+
+    /// Casts an expression to a scalar type whose cast needs the state of the
+    /// binder: a value of any type, an expression, a pipeline, a field, a
+    /// named expression, a path or an instant; a mismatch for another type.
+    fn binder_scalar(&mut self, expr: &Expr, scalar: ScalarType, place: Place<'_>) -> CastResult {
+        match scalar {
+            ScalarType::Any => Ok(self.literal(expr)?),
+            ScalarType::Expression => Ok(self.expression(expr)?),
+            ScalarType::Pipeline => self.pipeline_value(expr),
+            ScalarType::Field => self.field(expr, place),
+            ScalarType::NamedExpression => self.named_expression(expr),
+            ScalarType::Path => self.path(expr, place),
+            ScalarType::Instant => self.instant(expr),
+            _ => Err(Cast::Mismatch),
         }
     }
 
@@ -1355,10 +1374,30 @@ pub(crate) fn expr_span(expr: &Expr) -> Option<Span> {
     }
 }
 
-/// Returns the name of the kind of an expression, with its article, for the messages of type errors.
-fn expr_kind(expr: &Expr) -> &'static str {
-    match expr {
-        Expr::Ref(_) => "a reference",
+/// Casts an expression to a scalar type whose cast depends on the expression
+/// and the place alone; `None` for a type whose cast needs the binder.
+fn plain_scalar(expr: &Expr, scalar: ScalarType, place: Place<'_>) -> Option<CastResult> {
+    Some(match scalar {
+        ScalarType::Text => text(expr),
+        ScalarType::Bytes => bytes(expr),
+        ScalarType::Int => integer(expr),
+        ScalarType::Number => number(expr),
+        ScalarType::Bool => boolean(expr),
+        ScalarType::Glob => glob(expr, place),
+        ScalarType::Regex => regex(expr),
+        ScalarType::Size => size(expr),
+        ScalarType::Duration => duration(expr),
+        ScalarType::Percent => percent(expr),
+        ScalarType::Key => key(expr, place),
+        ScalarType::Range => range(expr),
+        _ => return None,
+    })
+}
+
+/// Returns the name of the kind of a literal, with its article; `None` for
+/// an expression that is not a literal.
+fn literal_kind(expr: &Expr) -> Option<&'static str> {
+    Some(match expr {
         Expr::Text { .. } => "a text",
         Expr::Bytes { .. } => "a bytes literal",
         Expr::Ident { .. } => "a bare word",
@@ -1370,6 +1409,17 @@ fn expr_kind(expr: &Expr) -> &'static str {
         Expr::Bool { .. } => "a boolean",
         Expr::Null { .. } => "null",
         Expr::Key { .. } => "a key",
+        _ => return None,
+    })
+}
+
+/// Returns the name of the kind of an expression, with its article, for the messages of type errors.
+fn expr_kind(expr: &Expr) -> &'static str {
+    if let Some(kind) = literal_kind(expr) {
+        return kind;
+    }
+    match expr {
+        Expr::Ref(_) => "a reference",
         Expr::List { .. } => "a list",
         Expr::Map { .. } => "a map",
         Expr::Spread { .. } => "a spread",
