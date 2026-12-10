@@ -327,7 +327,14 @@ tests, `skipped` only when it is more than 0. Each of the first errors has the
 file, line, column, code and message, and a failed test has the place of its
 panic or of its assertion. The `digest` of a run that exited with 0 holds the
 same counters (`cargo: 0 errors, 116 passed, 0 warnings`). The whole output
-stays in the files `stdout_file` and `stderr_file`.
+stays in the files `stdout_file` and `stderr_file`. The formats that `run`
+reads are those of `cargo` (build, `test`, `clippy`, `nextest`), `pytest`,
+`go`, `npm` (also `jest`, `vitest`, `mocha`, `node --test`), `tsc`, `eslint`,
+`ruff`, `mypy`, `make`, `gcc` and `clang`, and `git`; the new fields of the
+record are `passed` and `skipped` of `diagnostics`. For the output of a
+program that is none of these, `show: summary` of a run that failed returns the
+first 10 error lines with 2 lines of context and then the last 5 lines; a run
+that exited with 0 returns the last 5 lines, as before.
 
 The header of a result of a test run, an analysis or a repository operation
 (the counters in the first line) is not written again below it at `quiet` and
