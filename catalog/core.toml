@@ -2474,7 +2474,7 @@ effect = "local"
 implementation = "builtin"
 input = ["none"]
 output = ["effect"]
-summary = "Undo operations from the log."
+summary = "Undo operations from the log while the trash keeps their previous content (30 minutes by default, nurt-trash.max_age)."
 reversibility_note = "An undo can be reversed with redo."
 
 [[command.param]]
@@ -2525,7 +2525,7 @@ name = "on_conflict"
 type = "enum(report|force|restore|include_later|partial|abort)"
 default = "report"
 values = ["report", "force", "restore", "include_later", "partial", "abort"]
-summary = "Behaviour when later changes touch the same files."
+summary = "Behaviour when later changes touch the same files: report fails with E_LOG_CONFLICT, or E_LOG_PARTIAL for items released for space, and lists every difference; abort fails the same way and reports only the number of differences; force undoes anyway, keeping later text changes unless they touch the lines of the operation; restore returns the whole file to its state before the operation and removes later changes; include_later also undoes the later operations of the same items, latest first; partial restores the remaining items of an operation with released items and does not decide differences."
 
 [[command]]
 name = "redo"

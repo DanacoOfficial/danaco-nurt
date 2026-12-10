@@ -1,7 +1,7 @@
 ---
 command: undo
 group: core
-summary: Cofa operacje z kosza.
+summary: Cofa operacje z kosza, dopóki kosz przechowuje poprzednią treść (domyślnie 30 minut, nurt-trash.max_age).
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -117,7 +117,7 @@ jest cofane.
 | `since` | `int \| instant \| text` | brak | Operacja, znacznik lub czas, po którym operacje są cofane: z file zmiany tego pliku, w przeciwnym razie operacje bieżącej sesji; czas obowiązuje tylko z file. |
 | `paths` | `list<path>` | brak | Cofa tylko zmiany tych ścieżek w obrębie operacji. |
 | `all_sessions` | `bool` | `false` | Obejmuje operacje innych sesji; tylko z to. |
-| `on_conflict` | `enum(report\|force\|restore\|include_later\|partial\|abort)` | `report` | Zachowanie, gdy późniejsze zmiany dotykają tych samych plików. |
+| `on_conflict` | `enum(report\|force\|restore\|include_later\|partial\|abort)` | `report` | Zachowanie, gdy późniejsze zmiany dotykają tych samych plików: report kończy się błędem E_LOG_CONFLICT albo E_LOG_PARTIAL (elementy zwolnione dla miejsca) i wymienia każdą różnicę; abort kończy się tak samo i zgłasza tylko liczbę różnic; force cofa mimo to, zachowując późniejsze zmiany tekstu, o ile nie dotykają wierszy operacji; restore przywraca cały plik do stanu sprzed operacji i usuwa późniejsze zmiany; include_later cofa także późniejsze operacje na tych samych elementach, od najnowszej; partial przywraca pozostałe elementy operacji ze zwolnionymi elementami i nie rozstrzyga różnic. |
 
 ## Wejście i wyjście {#input-and-output}
 

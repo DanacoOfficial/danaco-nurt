@@ -1,7 +1,7 @@
 ---
 command: undo
 group: core
-summary: Undo operations from the log.
+summary: Undo operations from the log while the trash keeps their previous content (30 minutes by default, nurt-trash.max_age).
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -119,7 +119,7 @@ cancels it, and neither is undone; a `redo` of such an undo is undone.
 | `since` | `int \| instant \| text` | none | Operation, mark or time after which operations are undone: with file the changes of that file, otherwise the operations of the current session; a time applies only with file. |
 | `paths` | `list<path>` | none | Undo only the changes of these paths within the operation. |
 | `all_sessions` | `bool` | `false` | Include operations of other sessions; only with to. |
-| `on_conflict` | `enum(report\|force\|restore\|include_later\|partial\|abort)` | `report` | Behaviour when later changes touch the same files. |
+| `on_conflict` | `enum(report\|force\|restore\|include_later\|partial\|abort)` | `report` | Behaviour when later changes touch the same files: report fails with E_LOG_CONFLICT, or E_LOG_PARTIAL for items released for space, and lists every difference; abort fails the same way and reports only the number of differences; force undoes anyway, keeping later text changes unless they touch the lines of the operation; restore returns the whole file to its state before the operation and removes later changes; include_later also undoes the later operations of the same items, latest first; partial restores the remaining items of an operation with released items and does not decide differences. |
 
 ## Input and output
 
