@@ -275,6 +275,7 @@ pub unsafe trait ExternalBytes: 'static {
 // SAFETY: a `Vec<u8>` keeps its heap block at a fixed address until it is
 // dropped or grown, and the engine does not grow it.
 unsafe impl ExternalBytes for Vec<u8> {
+    /// Returns the bytes of the vector for mutation.
     fn bytes(&mut self) -> &mut [u8] {
         self.as_mut_slice()
     }
@@ -287,6 +288,7 @@ unsafe impl ExternalBytes for Vec<u8> {
 // SAFETY: a boxed slice keeps its heap block at a fixed address until it is
 // dropped.
 unsafe impl ExternalBytes for Box<[u8]> {
+    /// Returns the bytes of the slice for mutation.
     fn bytes(&mut self) -> &mut [u8] {
         self
     }

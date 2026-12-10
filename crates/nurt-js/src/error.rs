@@ -187,6 +187,7 @@ impl Thrown {
 }
 
 impl From<ErrorSpec> for Thrown {
+    /// Converts the error specification into a thrown error.
     fn from(spec: ErrorSpec) -> Thrown {
         Thrown::Error(spec)
     }

@@ -507,36 +507,42 @@ pub enum PlainValue {
 }
 
 impl From<&str> for PlainValue {
+    /// Converts the text slice.
     fn from(value: &str) -> PlainValue {
         PlainValue::Str(value.to_owned())
     }
 }
 
 impl From<String> for PlainValue {
+    /// Converts the string.
     fn from(value: String) -> PlainValue {
         PlainValue::Str(value)
     }
 }
 
 impl From<i64> for PlainValue {
+    /// Converts the 64-bit integer.
     fn from(value: i64) -> PlainValue {
         PlainValue::Int(value)
     }
 }
 
 impl From<i32> for PlainValue {
+    /// Converts the 32-bit integer.
     fn from(value: i32) -> PlainValue {
         PlainValue::Int(i64::from(value))
     }
 }
 
 impl From<bool> for PlainValue {
+    /// Converts the boolean.
     fn from(value: bool) -> PlainValue {
         PlainValue::Bool(value)
     }
 }
 
 impl From<f64> for PlainValue {
+    /// Converts the floating-point number.
     fn from(value: f64) -> PlainValue {
         PlainValue::Number(value)
     }

@@ -57,6 +57,7 @@ impl QjsScope {
         Ok(result)
     }
 
+    /// Creates the atom of the property key.
     fn atom(&self, key: PropertyKey<'_>) -> JsResult<AtomGuard> {
         // SAFETY: creates an atom reference that the guard releases.
         let atom = unsafe {
@@ -79,14 +80,17 @@ impl QjsScope {
         Ok(self.guard(atom))
     }
 
+    /// Wraps the atom in a guard.
     fn guard(&self, atom: JSAtom) -> AtomGuard {
         AtomGuard::new(self.ctx, atom)
     }
 
+    /// Creates a number value.
     fn number_value(&self, number: f64) -> JSValue {
         JS_NewFloat64(number)
     }
 
+    /// Returns the sign and the words of a bigint value.
     fn bigint_words_of(&self, val: JSValue) -> Option<(bool, Vec<u64>)> {
         // SAFETY: pure tag inspection.
         let is_bigint = unsafe { JS_IsBigInt(val) };
@@ -115,6 +119,7 @@ impl QjsScope {
         Some((negative && !words.is_empty(), words))
     }
 
+    /// Evaluates the source with the options and flags and returns the raw result.
     fn eval_raw(&self, source: &str, options: &ScriptOptions, flags: c_int) -> JSValue {
         let filename = cstring(&options.filename).unwrap_or_default();
         let mut text = Vec::with_capacity(source.len() + 1);
@@ -137,6 +142,7 @@ impl QjsScope {
         }
     }
 
+    /// Returns the flag of strict mode for the options.
     fn strict_flag(options: &ScriptOptions) -> c_int {
         if options.strict {
             num_traits::AsPrimitive::<c_int>::as_(JS_EVAL_FLAG_STRICT)
@@ -145,11 +151,13 @@ impl QjsScope {
         }
     }
 
+    /// Returns the module definition of the value.
     fn module_pointer(value: JSValue) -> *mut JSModuleDef {
         // SAFETY: the caller checked that the value is a module.
         unsafe { JS_VALUE_GET_PTR(value) as *mut JSModuleDef }
     }
 
+    /// Reports whether the value is a module.
     fn is_module_value(value: JSValue) -> bool {
         // SAFETY: pure tag inspection.
         unsafe { JS_VALUE_GET_TAG(value) == JS_TAG_MODULE }
@@ -203,6 +211,7 @@ impl QjsScope {
 mod buffers_and_host_objects;
 mod modules_and_weak_references;
 
+/// Runs a microtask job of the engine.
 unsafe extern "C" fn microtask_job(
     ctx: *mut JSContext,
     _argc: c_int,
@@ -212,6 +221,7 @@ unsafe extern "C" fn microtask_job(
     unsafe { JS_Call(ctx, *argv, JS_UNDEFINED, 0, std::ptr::null_mut()) }
 }
 
+/// Initialises the exports of a synthetic module.
 unsafe extern "C" fn synthetic_init(ctx: *mut JSContext, module: *mut JSModuleDef) -> c_int {
     // SAFETY: the engine passes a live context and the module being evaluated.
     unsafe {
@@ -244,38 +254,46 @@ unsafe extern "C" fn synthetic_init(ctx: *mut JSContext, module: *mut JSModuleDe
 }
 
 impl Scope for QjsScope {
+    /// Creates the undefined value.
     fn undefined(&mut self) -> Value {
         self.push(JS_UNDEFINED)
     }
 
+    /// Creates the null value.
     fn null(&mut self) -> Value {
         self.push(JS_NULL)
     }
 
+    /// Creates a boolean value.
     fn boolean(&mut self, value: bool) -> Value {
         self.push(if value { JS_TRUE } else { JS_FALSE })
     }
 
+    /// Creates a number value.
     fn number(&mut self, value: f64) -> Value {
         self.push(JS_NewFloat64(value))
     }
 
+    /// Creates a string value.
     fn string(&mut self, text: &str) -> JsResult<Value> {
         let value = self.new_string_value(text);
         self.adopt(value)
     }
 
+    /// Creates a string value from UTF-16 code units.
     fn string_from_utf16(&mut self, units: &[u16]) -> JsResult<Value> {
         // SAFETY: the pointer and the length describe the slice.
         let value = unsafe { JS_NewStringUTF16(self.ctx, units.as_ptr(), units.len() as size_t) };
         self.adopt(value)
     }
 
+    /// Creates a string value from Latin-1 bytes.
     fn string_from_latin1(&mut self, bytes: &[u8]) -> JsResult<Value> {
         let units: Vec<u16> = bytes.iter().map(|byte| u16::from(*byte)).collect();
         self.string_from_utf16(&units)
     }
 
+    /// Creates a symbol with the optional description.
     fn symbol(&mut self, description: Option<&str>) -> JsResult<Value> {
         match description {
             Some(text) => {
@@ -301,6 +319,7 @@ impl Scope for QjsScope {
         }
     }
 
+    /// Returns the symbol registered under the key.
     fn symbol_for(&mut self, key: &str) -> JsResult<Value> {
         let ckey = cstring(key)?;
         // SAFETY: creates or finds a registered symbol.
@@ -308,6 +327,7 @@ impl Scope for QjsScope {
         self.adopt(value)
     }
 
+    /// Returns the well-known symbol.
     fn well_known_symbol(&mut self, symbol: WellKnownSymbol) -> JsResult<Value> {
         let constructor = self.global_prop(c"Symbol")?;
         let name = cstring(symbol.property_name())?;
@@ -316,18 +336,21 @@ impl Scope for QjsScope {
         self.adopt(value)
     }
 
+    /// Creates a bigint from a signed integer.
     fn bigint_from_i64(&mut self, value: i64) -> JsResult<Value> {
         // SAFETY: creates a bigint.
         let value = unsafe { JS_NewBigInt64(self.ctx, value) };
         self.adopt(value)
     }
 
+    /// Creates a bigint from an unsigned integer.
     fn bigint_from_u64(&mut self, value: u64) -> JsResult<Value> {
         // SAFETY: creates a bigint.
         let value = unsafe { JS_NewBigUint64(self.ctx, value) };
         self.adopt(value)
     }
 
+    /// Creates a bigint from the sign and the words.
     fn bigint_from_words(&mut self, negative: bool, words: &[u64]) -> JsResult<Value> {
         let trimmed = words
             .iter()
@@ -372,12 +395,14 @@ impl Scope for QjsScope {
         self.adopt(result)
     }
 
+    /// Returns the global object.
     fn global(&mut self) -> Value {
         // SAFETY: returns a new reference to the global object.
         let global = unsafe { JS_GetGlobalObject(self.ctx) };
         self.push(global)
     }
 
+    /// Returns the kind of the value.
     fn kind(&mut self, value: Value) -> ValueKind {
         let val = self.raw_or_undefined(value);
         // SAFETY: pure checks on a value of this context.
@@ -413,47 +438,55 @@ impl Scope for QjsScope {
         }
     }
 
+    /// Returns the class of the object.
     fn object_class(&mut self, value: Value) -> Option<ObjectClass> {
         let val = self.sh.lookup(value)?;
         self.object_class_of(val)
     }
 
+    /// Reports whether the value is callable.
     fn is_callable(&mut self, value: Value) -> bool {
         let val = self.raw_or_undefined(value);
         // SAFETY: pure check on a value of this context.
         unsafe { JS_IsFunction(self.ctx, val) }
     }
 
+    /// Reports whether the value is a constructor.
     fn is_constructor(&mut self, value: Value) -> bool {
         let val = self.raw_or_undefined(value);
         // SAFETY: pure check on a value of this context.
         unsafe { JS_IsConstructor(self.ctx, val) }
     }
 
+    /// Reports whether the value is an array.
     fn is_array(&mut self, value: Value) -> bool {
         let val = self.raw_or_undefined(value);
         // SAFETY: pure check on a value.
         unsafe { JS_IsArray(val) }
     }
 
+    /// Reports whether the value is an error.
     fn is_error(&mut self, value: Value) -> bool {
         let val = self.raw_or_undefined(value);
         // SAFETY: pure check on a value.
         unsafe { JS_IsError(val) }
     }
 
+    /// Compares the values with strict equality.
     fn strict_equals(&mut self, a: Value, b: Value) -> bool {
         let (left, right) = (self.raw_or_undefined(a), self.raw_or_undefined(b));
         // SAFETY: pure comparison of values of this context.
         unsafe { JS_IsStrictEqual(self.ctx, left, right) }
     }
 
+    /// Compares the values with the same-value algorithm.
     fn same_value(&mut self, a: Value, b: Value) -> bool {
         let (left, right) = (self.raw_or_undefined(a), self.raw_or_undefined(b));
         // SAFETY: pure comparison of values of this context.
         unsafe { JS_IsSameValue(self.ctx, left, right) }
     }
 
+    /// Returns the boolean held by the value.
     fn as_bool(&mut self, value: Value) -> Option<bool> {
         let val = self.sh.lookup(value)?;
         // SAFETY: pure tag inspection.
@@ -466,16 +499,19 @@ impl Scope for QjsScope {
         }
     }
 
+    /// Returns the number held by the value.
     fn as_number(&mut self, value: Value) -> Option<f64> {
         let val = self.sh.lookup(value)?;
         self.number_of(val)
     }
 
+    /// Returns the text held by the value.
     fn as_string(&mut self, value: Value) -> Option<String> {
         let val = self.sh.lookup(value)?;
         self.string_of(val)
     }
 
+    /// Returns the UTF-16 code units held by the value.
     fn as_utf16(&mut self, value: Value) -> Option<Vec<u16>> {
         let val = self.sh.lookup(value)?;
         // SAFETY: the value is checked to be a string; the buffer is released
@@ -497,15 +533,18 @@ impl Scope for QjsScope {
         }
     }
 
+    /// Returns the Latin-1 bytes held by the value.
     fn as_latin1(&mut self, value: Value) -> Option<Vec<u8>> {
         let units = self.as_utf16(value)?;
         units.iter().map(|unit| u8::try_from(*unit).ok()).collect()
     }
 
+    /// Returns the length of the string value.
     fn string_length(&mut self, value: Value) -> Option<usize> {
         self.as_utf16(value).map(|units| units.len())
     }
 
+    /// Returns the integer held by the bigint and whether it is exact.
     fn as_bigint_i64(&mut self, value: Value) -> Option<(i64, bool)> {
         let val = self.sh.lookup(value)?;
         let (negative, words) = self.bigint_words_of(val)?;
@@ -524,11 +563,13 @@ impl Scope for QjsScope {
         Some((bits, lossless))
     }
 
+    /// Returns the sign and the words of the bigint value.
     fn bigint_words(&mut self, value: Value) -> Option<(bool, Vec<u64>)> {
         let val = self.sh.lookup(value)?;
         self.bigint_words_of(val)
     }
 
+    /// Returns the description of the symbol value.
     fn symbol_description(&mut self, value: Value) -> Option<Option<String>> {
         let val = self.sh.lookup(value)?;
         // SAFETY: pure tag inspection.
@@ -545,6 +586,7 @@ impl Scope for QjsScope {
         Some(self.string_of(description.raw()))
     }
 
+    /// Converts the value to a boolean.
     fn to_boolean(&mut self, value: Value) -> bool {
         let val = self.raw_or_undefined(value);
         // SAFETY: converts a value of this context.
@@ -556,6 +598,7 @@ impl Scope for QjsScope {
         rc > 0
     }
 
+    /// Converts the value to a number.
     fn to_number(&mut self, value: Value) -> JsResult<f64> {
         let val = self.raw(value)?;
         let mut number = 0f64;
@@ -565,6 +608,7 @@ impl Scope for QjsScope {
         Ok(number)
     }
 
+    /// Converts the value to a string value.
     fn to_string(&mut self, value: Value) -> JsResult<Value> {
         let val = self.raw(value)?;
         // SAFETY: converts a value of this context.
@@ -572,12 +616,14 @@ impl Scope for QjsScope {
         self.adopt(text)
     }
 
+    /// Converts the value to a Rust string.
     fn to_rust_string(&mut self, value: Value) -> JsResult<String> {
         let text = self.to_string(value)?;
         let val = self.raw(text)?;
         Ok(self.string_of(val).unwrap_or_default())
     }
 
+    /// Converts the value to an object.
     fn to_object(&mut self, value: Value) -> JsResult<Value> {
         let val = self.raw(value)?;
         // SAFETY: converts a value of this context.
@@ -585,12 +631,14 @@ impl Scope for QjsScope {
         self.adopt(object)
     }
 
+    /// Creates an object.
     fn new_object(&mut self) -> JsResult<Value> {
         // SAFETY: creates an object.
         let object = unsafe { JS_NewObject(self.ctx) };
         self.adopt(object)
     }
 
+    /// Creates an object with the prototype.
     fn new_object_with_prototype(&mut self, prototype: Option<Value>) -> JsResult<Value> {
         let proto = match prototype {
             Some(handle) => self.raw(handle)?,
@@ -601,12 +649,14 @@ impl Scope for QjsScope {
         self.adopt(object)
     }
 
+    /// Creates an array.
     fn new_array(&mut self) -> JsResult<Value> {
         // SAFETY: creates an array.
         let array = unsafe { JS_NewArray(self.ctx) };
         self.adopt(array)
     }
 
+    /// Creates an array from the items.
     fn new_array_from(&mut self, items: &[Value]) -> JsResult<Value> {
         let array = self.new_array()?;
         let target = self.raw(array)?;
@@ -626,6 +676,7 @@ impl Scope for QjsScope {
         Ok(array)
     }
 
+    /// Returns the length of the array.
     fn array_length(&mut self, array: Value) -> JsResult<u32> {
         let val = self.raw(array)?;
         let mut length: i64 = 0;
@@ -635,6 +686,7 @@ impl Scope for QjsScope {
         Ok(u32::try_from(length.max(0)).unwrap_or(u32::MAX))
     }
 
+    /// Returns the property of the object.
     fn get(&mut self, object: Value, key: PropertyKey<'_>) -> JsResult<Value> {
         let target = self.raw(object)?;
         let atom = self.atom(key)?;
@@ -643,6 +695,7 @@ impl Scope for QjsScope {
         self.adopt(value)
     }
 
+    /// Sets the property of the object.
     fn set(&mut self, object: Value, key: PropertyKey<'_>, value: Value) -> JsResult<()> {
         let target = self.raw(object)?;
         let val = self.raw(value)?;
@@ -652,6 +705,7 @@ impl Scope for QjsScope {
         self.check(rc).map(|_| ())
     }
 
+    /// Reports whether the object has the property.
     fn has(&mut self, object: Value, key: PropertyKey<'_>) -> JsResult<bool> {
         let target = self.raw(object)?;
         let atom = self.atom(key)?;
@@ -660,6 +714,7 @@ impl Scope for QjsScope {
         Ok(self.check(rc)? > 0)
     }
 
+    /// Reports whether the object has the own property.
     fn has_own(&mut self, object: Value, key: PropertyKey<'_>) -> JsResult<bool> {
         let target = self.raw(object)?;
         let atom = self.atom(key)?;
@@ -677,6 +732,7 @@ impl Scope for QjsScope {
         }
     }
 
+    /// Deletes the property of the object.
     fn delete(&mut self, object: Value, key: PropertyKey<'_>) -> JsResult<bool> {
         let target = self.raw(object)?;
         let atom = self.atom(key)?;
@@ -685,6 +741,7 @@ impl Scope for QjsScope {
         Ok(self.check(rc)? > 0)
     }
 
+    /// Defines the property of the object with the descriptor.
     fn define_property(
         &mut self,
         object: Value,
@@ -738,6 +795,7 @@ impl Scope for QjsScope {
         Ok(self.check(rc)? > 0)
     }
 
+    /// Returns the descriptor of the own property.
     fn get_own_property_descriptor(
         &mut self,
         object: Value,
@@ -782,6 +840,7 @@ impl Scope for QjsScope {
         }
     }
 
+    /// Returns the own keys of the object that pass the filter.
     fn own_keys(&mut self, object: Value, filter: KeyFilter) -> JsResult<Vec<Value>> {
         let mut current = self.dup(self.raw(object)?);
         let mut flags = 0u32;
@@ -855,6 +914,7 @@ impl Scope for QjsScope {
         Ok(keys)
     }
 
+    /// Returns the prototype of the object.
     fn get_prototype(&mut self, object: Value) -> JsResult<Value> {
         let val = self.raw(object)?;
         // SAFETY: reads the prototype of a value of this context.
@@ -862,6 +922,7 @@ impl Scope for QjsScope {
         self.adopt(proto)
     }
 
+    /// Sets the prototype of the object.
     fn set_prototype(&mut self, object: Value, prototype: Value) -> JsResult<()> {
         let (target, proto) = (self.raw(object)?, self.raw(prototype)?);
         // SAFETY: changes the prototype of a value of this context.
@@ -872,6 +933,7 @@ impl Scope for QjsScope {
         Ok(())
     }
 
+    /// Freezes the object.
     fn freeze(&mut self, object: Value) -> JsResult<()> {
         let val = self.raw(object)?;
         // SAFETY: freezes a value of this context.
@@ -879,6 +941,7 @@ impl Scope for QjsScope {
         self.check(rc).map(|_| ())
     }
 
+    /// Seals the object.
     fn seal(&mut self, object: Value) -> JsResult<()> {
         let val = self.raw(object)?;
         // SAFETY: seals a value of this context.
@@ -886,6 +949,7 @@ impl Scope for QjsScope {
         self.check(rc).map(|_| ())
     }
 
+    /// Reports whether the value is an instance of the constructor.
     fn instance_of(&mut self, value: Value, constructor: Value) -> JsResult<bool> {
         let (val, ctor) = (self.raw(value)?, self.raw(constructor)?);
         // SAFETY: evaluates `instanceof` on values of this context.
@@ -893,6 +957,7 @@ impl Scope for QjsScope {
         Ok(self.check(rc)? > 0)
     }
 
+    /// Creates a function from the specification.
     fn new_function(&mut self, spec: FunctionSpec) -> JsResult<Value> {
         let function =
             self.make_native(&spec.name, spec.length, spec.constructor, spec.callback)?;
@@ -910,6 +975,7 @@ impl Scope for QjsScope {
         Ok(self.push(function))
     }
 
+    /// Creates a class from the specification.
     fn new_class(&mut self, spec: ClassSpec) -> JsResult<Value> {
         let parent = match spec.parent {
             Some(handle) => Some(self.raw(handle)?),
@@ -1017,6 +1083,7 @@ impl Scope for QjsScope {
         Ok(self.push(constructor.into_raw()))
     }
 
+    /// Calls the function with the receiver and the arguments.
     fn call(&mut self, function: Value, this: Value, args: &[Value]) -> JsResult<Value> {
         let (func, receiver) = (self.raw(function)?, self.raw(this)?);
         let mut argv = args
@@ -1036,6 +1103,7 @@ impl Scope for QjsScope {
         self.adopt(result)
     }
 
+    /// Constructs an object with the function and the arguments.
     fn construct(&mut self, function: Value, args: &[Value]) -> JsResult<Value> {
         let func = self.raw(function)?;
         let mut argv = args
@@ -1054,16 +1122,19 @@ impl Scope for QjsScope {
         self.adopt(result)
     }
 
+    /// Creates an error object from the specification.
     fn new_error(&mut self, spec: &ErrorSpec) -> JsResult<Value> {
         let error = self.build_error(spec);
         self.adopt(error)
     }
 
+    /// Describes the exception value.
     fn describe_exception(&mut self, value: Value) -> JsException {
         let val = self.raw_or_undefined(value);
         self.describe_value(val)
     }
 
+    /// Describes the thrown error as an engine error.
     fn describe_thrown(&mut self, thrown: &Thrown) -> EngineError {
         match thrown {
             Thrown::Value(handle) => {
@@ -1088,12 +1159,14 @@ impl Scope for QjsScope {
         }
     }
 
+    /// Creates a date from the milliseconds.
     fn new_date(&mut self, milliseconds: f64) -> JsResult<Value> {
         // SAFETY: creates a date.
         let date = unsafe { JS_NewDate(self.ctx, milliseconds) };
         self.adopt(date)
     }
 
+    /// Returns the milliseconds of the date value.
     fn date_value(&mut self, value: Value) -> Option<f64> {
         let val = self.sh.lookup(value)?;
         // SAFETY: checks the value and converts it to its time value.
@@ -1110,6 +1183,7 @@ impl Scope for QjsScope {
         }
     }
 
+    /// Parses the text as JSON.
     fn json_parse(&mut self, text: &str) -> JsResult<Value> {
         let mut buffer = Vec::with_capacity(text.len() + 1);
         buffer.extend_from_slice(text.as_bytes());
@@ -1126,6 +1200,7 @@ impl Scope for QjsScope {
         self.adopt(value)
     }
 
+    /// Converts the value to JSON text.
     fn json_stringify(&mut self, value: Value) -> JsResult<Option<String>> {
         let val = self.raw(value)?;
         // SAFETY: serializes a value of this context.
@@ -1137,16 +1212,20 @@ impl Scope for QjsScope {
         Ok(self.string_of(text.raw()))
     }
 
+    /// Creates an array buffer of the length.
     fn new_array_buffer(&mut self, len: usize) -> JsResult<Value> {
         self.new_array_buffer_from_vec(vec![0u8; len])
     }
 
+    /// Creates an array buffer that holds the bytes of the vector.
     fn new_array_buffer_from_vec(&mut self, bytes: Vec<u8>) -> JsResult<Value> {
         let buffer = self.make_vec_buffer(bytes)?;
         Ok(self.push(buffer))
     }
 
+    /// Creates an array buffer over bytes that the owner holds.
     fn new_external_array_buffer(&mut self, owner: Box<dyn ExternalBytes>) -> JsResult<Value> {
+        /// Releases the owner of the external bytes.
         unsafe extern "C" fn release_owner(
             _rt: *mut JSRuntime,
             opaque: *mut c_void,
@@ -1185,6 +1264,7 @@ impl Scope for QjsScope {
         Ok(self.push(value))
     }
 
+    /// Creates a shared array buffer over the block.
     fn new_shared_array_buffer(&mut self, block: &SharedBlock) -> JsResult<Value> {
         let ptr = sab::register(block);
         // SAFETY: the buffer references memory that the registry keeps alive.
@@ -1206,6 +1286,7 @@ impl Scope for QjsScope {
         Ok(self.push(value))
     }
 
+    /// Returns the shared block of the buffer.
     fn shared_block(&mut self, value: Value) -> Option<SharedBlock> {
         let val = self.sh.lookup(value)?;
         if self.class_tag(val).as_deref() != Some("SharedArrayBuffer") {
@@ -1215,6 +1296,7 @@ impl Scope for QjsScope {
         sab::lookup(bytes.ptr)
     }
 
+    /// Detaches the array buffer.
     fn detach_array_buffer(&mut self, buffer: Value) -> JsResult<()> {
         let val = self.raw(buffer)?;
         // SAFETY: detaches a value of this context.
@@ -1222,6 +1304,7 @@ impl Scope for QjsScope {
         Ok(())
     }
 
+    /// Reports whether the buffer is detached.
     fn is_detached(&mut self, buffer: Value) -> bool {
         let Some(val) = self.sh.lookup(buffer) else {
             return false;
@@ -1236,6 +1319,7 @@ impl Scope for QjsScope {
         unsafe { JS_IsBool(flag.raw()) && JS_VALUE_GET_BOOL(flag.raw()) }
     }
 
+    /// Creates a typed array over the buffer.
     fn new_typed_array(
         &mut self,
         kind: TypedArrayKind,
@@ -1255,6 +1339,7 @@ impl Scope for QjsScope {
         self.adopt(view)
     }
 
+    /// Creates a data view over the buffer.
     fn new_data_view(
         &mut self,
         buffer: Value,
@@ -1273,11 +1358,13 @@ impl Scope for QjsScope {
         self.adopt(view)
     }
 
+    /// Returns the information about the view.
     fn view_info(&mut self, value: Value) -> Option<ViewInfo> {
         let val = self.sh.lookup(value)?;
         self.view_of(val)
     }
 
+    /// Returns the length of the buffer.
     fn buffer_length(&mut self, value: Value) -> Option<usize> {
         let val = self.sh.lookup(value)?;
         match self.class_tag(val).as_deref() {
@@ -1288,11 +1375,13 @@ impl Scope for QjsScope {
         }
     }
 
+    /// Returns the raw bytes of the value.
     fn raw_bytes(&mut self, value: Value) -> Option<RawBytes> {
         let val = self.sh.lookup(value)?;
         self.raw_bytes_of(val)
     }
 
+    /// Runs the access over the bytes of the value and reports whether they were available.
     fn with_bytes(&mut self, value: Value, access: &mut dyn FnMut(&mut [u8])) -> bool {
         match self.raw_bytes(value) {
             Some(bytes) => {
@@ -1306,6 +1395,7 @@ impl Scope for QjsScope {
         }
     }
 
+    /// Creates a promise with its resolving functions.
     fn new_promise(&mut self) -> JsResult<PromiseCapability> {
         let mut functions = [JS_UNDEFINED; 2];
         // SAFETY: creates a promise and its resolving functions.
@@ -1320,6 +1410,7 @@ impl Scope for QjsScope {
         })
     }
 
+    /// Creates a promise resolved with the value.
     fn promise_resolve(&mut self, value: Value) -> JsResult<Value> {
         let val = self.raw(value)?;
         let promise = self.global_prop(c"Promise")?;
@@ -1327,6 +1418,7 @@ impl Scope for QjsScope {
         Ok(self.push(result.into_raw()))
     }
 
+    /// Creates a promise rejected with the reason.
     fn promise_reject(&mut self, reason: Value) -> JsResult<Value> {
         let val = self.raw(reason)?;
         let promise = self.global_prop(c"Promise")?;
@@ -1334,6 +1426,7 @@ impl Scope for QjsScope {
         Ok(self.push(result.into_raw()))
     }
 
+    /// Returns the state of the promise.
     fn promise_state(&mut self, promise: Value) -> Option<PromiseState> {
         let val = self.sh.lookup(promise)?;
         // SAFETY: reads the state of a value of this context.
@@ -1345,6 +1438,7 @@ impl Scope for QjsScope {
         }
     }
 
+    /// Returns the result of the promise.
     fn promise_result(&mut self, promise: Value) -> Option<Value> {
         let val = self.sh.lookup(promise)?;
         match self.promise_state(promise)? {
@@ -1357,6 +1451,7 @@ impl Scope for QjsScope {
         }
     }
 
+    /// Attaches the handlers to the promise.
     fn promise_then(
         &mut self,
         promise: Value,
@@ -1376,6 +1471,7 @@ impl Scope for QjsScope {
         Ok(self.push(derived.into_raw()))
     }
 
+    /// Marks the rejection of the promise as handled.
     fn promise_mark_handled(&mut self, promise: Value) -> JsResult<()> {
         let val = self.raw(promise)?;
         // SAFETY: marks a promise of this context.
@@ -1383,6 +1479,7 @@ impl Scope for QjsScope {
         Ok(())
     }
 
+    /// Queues the callback as a microtask.
     fn enqueue_microtask(&mut self, callback: NativeFn) -> JsResult<()> {
         let function = self.owned(self.make_native("", 0, false, callback)?);
         let mut argv = [function.raw()];
@@ -1391,6 +1488,7 @@ impl Scope for QjsScope {
         self.check(rc).map(|_| ())
     }
 
+    /// Evaluates the script.
     fn eval_script(&mut self, source: &str, options: &ScriptOptions) -> JsResult<Value> {
         let flags =
             num_traits::AsPrimitive::<c_int>::as_(JS_EVAL_TYPE_GLOBAL) | Self::strict_flag(options);
@@ -1398,6 +1496,7 @@ impl Scope for QjsScope {
         self.adopt(value)
     }
 
+    /// Compiles a function from the parameters and the body.
     fn compile_function(
         &mut self,
         parameters: &[&str],
@@ -1411,6 +1510,7 @@ impl Scope for QjsScope {
         self.adopt(value)
     }
 
+    /// Checks the syntax of the source.
     fn check_syntax(
         &mut self,
         source: &str,
@@ -1435,6 +1535,7 @@ impl Scope for QjsScope {
         Ok(())
     }
 
+    /// Compiles the source to bytecode.
     fn compile_bytecode(
         &mut self,
         source: &str,
@@ -1475,6 +1576,7 @@ impl Scope for QjsScope {
         }
     }
 
+    /// Evaluates the bytecode.
     fn eval_bytecode(&mut self, bytecode: &[u8]) -> JsResult<Value> {
         // SAFETY: the buffer is valid for the call.
         let value = unsafe {
@@ -1500,6 +1602,7 @@ impl Scope for QjsScope {
         self.adopt(result)
     }
 
+    /// Creates a new realm.
     fn new_realm(&mut self) -> JsResult<Value> {
         // SAFETY: creates a context of this runtime and compiles one function
         // in it. The function holds its own reference to the context, so the
@@ -1530,6 +1633,7 @@ impl Scope for QjsScope {
         Ok(anchor)
     }
 
+    /// Returns the global object of the realm.
     fn realm_global(&mut self, anchor: Value) -> JsResult<Value> {
         let ctx = self.realm_context(anchor)?;
         // SAFETY: returns a new reference to the global object of a live realm.
@@ -1537,6 +1641,7 @@ impl Scope for QjsScope {
         Ok(self.push(global))
     }
 
+    /// Evaluates the script in the realm.
     fn eval_script_in_realm(
         &mut self,
         anchor: Value,
@@ -1546,6 +1651,7 @@ impl Scope for QjsScope {
         self.in_realm(anchor, |scope| Scope::eval_script(scope, source, options))?
     }
 
+    /// Compiles a function in the realm.
     fn compile_function_in_realm(
         &mut self,
         anchor: Value,
@@ -1558,10 +1664,12 @@ impl Scope for QjsScope {
         })?
     }
 
+    /// Returns the flag that interrupts execution when set.
     fn interrupt_flag(&mut self) -> std::sync::Arc<std::sync::atomic::AtomicBool> {
         self.sh.interrupt_flag.clone()
     }
 
+    /// Returns the memory usage of the runtime.
     fn memory_usage(&mut self) -> crate::MemoryUsage {
         // SAFETY: fills a plain counter structure; zero is a valid initial state.
         let usage = unsafe {
@@ -1580,6 +1688,7 @@ impl Scope for QjsScope {
         }
     }
 
+    /// Evaluates the module source.
     fn eval_module(&mut self, source: &str, url: &str) -> JsResult<Value> {
         let module = self.declare_module_source(source, url)?;
         if let Err(thrown) = self.init_meta(Self::module_pointer(module), url) {
@@ -1592,6 +1701,7 @@ impl Scope for QjsScope {
         self.adopt(promise)
     }
 
+    /// Evaluates the module bytecode.
     fn eval_module_bytecode(&mut self, bytecode: &[u8], url: &str) -> JsResult<Value> {
         let module = self.declare_module_bytecode(bytecode, url)?;
         if let Err(thrown) = self.init_meta(Self::module_pointer(module), url) {
@@ -1604,6 +1714,7 @@ impl Scope for QjsScope {
         self.adopt(promise)
     }
 
+    /// Imports the module of the specifier relative to the referrer.
     fn import_module(
         &mut self,
         specifier: &str,
@@ -1638,6 +1749,7 @@ impl Scope for QjsScope {
         self.adopt(promise)
     }
 
+    /// Returns the namespace of the module at the URL, if loaded.
     fn module_namespace(&mut self, url: &str) -> JsResult<Option<Value>> {
         let pointer = self.sh.modules.borrow().get(url).copied();
         let Some(pointer) = pointer else {
@@ -1652,6 +1764,7 @@ impl Scope for QjsScope {
         Ok(Some(self.push(namespace)))
     }
 
+    /// Synchronises the exports of the synthetic module.
     fn sync_synthetic_exports(&mut self, url: &str) -> JsResult<()> {
         let pointer = self.sh.modules.borrow().get(url).copied();
         let Some(pointer) = pointer else {
@@ -1660,11 +1773,13 @@ impl Scope for QjsScope {
         self.fill_synthetic(url, pointer as *mut JSModuleDef)
     }
 
+    /// Creates an object that holds the data.
     fn new_external(&mut self, data: Rc<dyn Any>) -> JsResult<Value> {
         let object = self.new_host_object(HostPayload::External(data))?;
         Ok(self.push(object))
     }
 
+    /// Returns the data of the external object.
     fn external_data(&mut self, value: Value) -> Option<Rc<dyn Any>> {
         let val = self.sh.lookup(value)?;
         let payload = self.host_payload(val)?;
@@ -1675,6 +1790,7 @@ impl Scope for QjsScope {
         }
     }
 
+    /// Attaches the data to the object.
     fn wrap(&mut self, object: Value, data: Rc<dyn Any>) -> JsResult<()> {
         let target = self.raw(object)?;
         // SAFETY: pure tag inspection.
@@ -1688,6 +1804,7 @@ impl Scope for QjsScope {
         self.attach_host_object(target, atoms.wrap, HostPayload::Wrap(Some(data)))
     }
 
+    /// Returns the data attached to the object.
     fn wrapped(&mut self, object: Value) -> JsResult<Option<Rc<dyn Any>>> {
         let target = self.raw(object)?;
         let atoms = self.hidden_atoms()?;
@@ -1700,6 +1817,7 @@ impl Scope for QjsScope {
         }))
     }
 
+    /// Removes and returns the data attached to the object.
     fn remove_wrap(&mut self, object: Value) -> JsResult<Option<Rc<dyn Any>>> {
         let target = self.raw(object)?;
         let atoms = self.hidden_atoms()?;
@@ -1716,6 +1834,7 @@ impl Scope for QjsScope {
         Ok(data)
     }
 
+    /// Tags the object with the type tag.
     fn type_tag(&mut self, object: Value, tag: [u64; 2]) -> JsResult<bool> {
         let target = self.raw(object)?;
         let atoms = self.hidden_atoms()?;
@@ -1726,6 +1845,7 @@ impl Scope for QjsScope {
         Ok(true)
     }
 
+    /// Checks that the object carries the type tag.
     fn check_type_tag(&mut self, object: Value, tag: [u64; 2]) -> JsResult<bool> {
         let target = self.raw(object)?;
         let atoms = self.hidden_atoms()?;
@@ -1739,6 +1859,7 @@ impl Scope for QjsScope {
         })
     }
 
+    /// Adds the finalizer to the object.
     fn add_finalizer(&mut self, object: Value, finalizer: Finalizer) -> JsResult<()> {
         let target = self.raw(object)?;
         let atoms = self.hidden_atoms()?;
@@ -1752,6 +1873,7 @@ impl Scope for QjsScope {
         self.attach_host_object(target, atoms.fin, HostPayload::Finalizers(vec![finalizer]))
     }
 
+    /// Creates a persistent handle for the value.
     fn persist(&mut self, value: Value, initial_count: u32) -> JsResult<Persistent> {
         let val = self.raw(value)?;
         // SAFETY: pure tag inspection.
@@ -1775,6 +1897,7 @@ impl Scope for QjsScope {
         Ok(Persistent::from_raw(id))
     }
 
+    /// Returns the value of the persistent handle.
     fn persistent_get(&mut self, handle: Persistent) -> Option<Value> {
         let (count, is_object, strong, weak) = {
             let table = self.sh.persist.borrow();
@@ -1792,6 +1915,7 @@ impl Scope for QjsScope {
         Some(self.push(target.into_raw()))
     }
 
+    /// Increases the reference count of the persistent handle.
     fn persistent_ref(&mut self, handle: Persistent) -> Option<u32> {
         let (count, is_object, weak) = {
             let table = self.sh.persist.borrow();
@@ -1820,6 +1944,7 @@ impl Scope for QjsScope {
         Some(entry.count)
     }
 
+    /// Decreases the reference count of the persistent handle.
     fn persistent_unref(&mut self, handle: Persistent) -> Option<u32> {
         let (count, is_object, strong) = {
             let table = self.sh.persist.borrow();
@@ -1847,6 +1972,7 @@ impl Scope for QjsScope {
         Some(entry.count)
     }
 
+    /// Deletes the persistent handle.
     fn persistent_delete(&mut self, handle: Persistent) {
         let removed = self.sh.persist.borrow_mut().remove(&handle.id());
         if let Some(entry) = removed {
@@ -1858,11 +1984,13 @@ impl Scope for QjsScope {
         }
     }
 
+    /// Opens a handle scope.
     fn handle_scope_open(&mut self) -> HandleScope {
         let reserved = self.push(JS_UNINITIALIZED);
         HandleScope::from_raw(reserved.slot())
     }
 
+    /// Closes the handle scope.
     fn handle_scope_close(&mut self, scope: HandleScope) {
         let mark = scope.mark() as usize;
         let escaped = {
@@ -1875,6 +2003,7 @@ impl Scope for QjsScope {
         self.sh.truncate(if escaped { mark + 1 } else { mark });
     }
 
+    /// Moves the value out of the handle scope.
     fn handle_scope_escape(&mut self, scope: HandleScope, value: Value) -> JsResult<Value> {
         let index = scope.mark() as usize;
         let val = self.raw(value)?;
@@ -1910,14 +2039,17 @@ impl Scope for QjsScope {
         }
     }
 
+    /// Returns the host data stored under the key.
     fn host_data(&mut self, key: &'static str) -> Option<Rc<dyn Any>> {
         self.sh.host_data.borrow().get(key).cloned()
     }
 
+    /// Stores the host data under the key and returns the previous data.
     fn set_host_data(&mut self, key: &'static str, data: Rc<dyn Any>) -> Option<Rc<dyn Any>> {
         self.sh.host_data.borrow_mut().insert(key, data)
     }
 
+    /// Runs the garbage collector.
     fn collect_garbage(&mut self) {
         // SAFETY: runs the collector of the runtime of this scope.
         unsafe { JS_RunGC(self.sh.rt) };

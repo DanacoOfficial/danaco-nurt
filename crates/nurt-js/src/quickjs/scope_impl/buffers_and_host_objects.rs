@@ -47,6 +47,7 @@ impl QjsScope {
         })
     }
 
+    /// Returns the raw bytes of the value.
     pub(super) fn raw_bytes_of(&self, val: JSValue) -> Option<RawBytes> {
         // SAFETY: the engine functions validate the object kind; the returned
         // address is only reported to the caller.
@@ -83,6 +84,7 @@ impl QjsScope {
         }
     }
 
+    /// Reports whether the attributes of the property pass the check.
     pub(super) fn attributes_pass(&self, object: JSValue, atom: JSAtom, filter: &KeyFilter) -> bool {
         // SAFETY: reads and releases the descriptor of an own property.
         unsafe {
@@ -109,6 +111,7 @@ impl QjsScope {
         }
     }
 
+    /// Converts the property attributes into engine flags.
     pub(super) fn attribute_flags(attributes: crate::PropertyAttributes, include_writable: bool) -> c_int {
         let mut flags = 0u32;
         if include_writable && attributes.writable {
@@ -123,6 +126,7 @@ impl QjsScope {
         num_traits::AsPrimitive::<c_int>::as_(flags)
     }
 
+    /// Returns the atom of the member name.
     pub(super) fn member_atom(&self, name: &MemberName) -> JsResult<AtomGuard> {
         match name {
             MemberName::Name(text) => self.atom(PropertyKey::Name(text)),
@@ -130,6 +134,7 @@ impl QjsScope {
         }
     }
 
+    /// Attaches the host object to the property of the object.
     pub(super) fn attach_host_object(
         &self,
         object: JSValue,
@@ -156,6 +161,7 @@ impl QjsScope {
         Ok(())
     }
 
+    /// Returns the host object stored at the property of the object.
     pub(super) fn host_object_of(&self, object: JSValue, atom: JSAtom) -> Option<*mut HostPayload> {
         // SAFETY: reads the descriptor of an own property and releases the
         // references that it carries; the host object stays alive through the
@@ -178,6 +184,7 @@ impl QjsScope {
         }
     }
 
+    /// Returns the information about the view.
     pub(super) fn view_of(&self, val: JSValue) -> Option<crate::ViewInfo> {
         // SAFETY: the engine functions validate the object kind.
         unsafe {
@@ -228,10 +235,12 @@ impl QjsScope {
         None
     }
 
+    /// Creates an array buffer that holds the bytes of the vector.
     pub(super) fn make_vec_buffer(&self, bytes: Vec<u8>) -> JsResult<JSValue> {
         struct Owner {
             capacity: usize,
         }
+        /// Reallocates or frees the buffer of the vector for the engine.
         unsafe extern "C" fn realloc_vec(
             _rt: *mut JSRuntime,
             opaque: *mut c_void,

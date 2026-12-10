@@ -69,6 +69,7 @@ impl RuntimeOptions {
 }
 
 impl Default for RuntimeOptions {
+    /// Returns the default options of the runtime.
     fn default() -> RuntimeOptions {
         RuntimeOptions::node_defaults()
     }
