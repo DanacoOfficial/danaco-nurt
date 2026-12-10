@@ -766,6 +766,18 @@ pub(crate) fn conflict_error(conflicts: &[Conflict], fixes: &[String]) -> Error 
     error
 }
 
+/// `E_LOG_CONFLICT` for `on_conflict: partial` when items differ from the log:
+/// the same differences and programs as [`conflict_error`], with a message that
+/// states that `partial` decides only items released for space, not differences.
+pub(crate) fn partial_conflict_error(conflicts: &[Conflict], fixes: &[String]) -> Error {
+    let mut error = conflict_error(conflicts, fixes);
+    error.message = format!(
+        "{} changed after the operation; nothing changed, on_conflict: partial applies only to items released for space, choose on_conflict: force, restore or include_later",
+        count_phrase(conflicts.len(), "item")
+    );
+    error
+}
+
 /// `E_LOG_CONFLICT` for `on_conflict: abort`: only the fact of the abort
 /// and the number of differences are reported.
 pub(crate) fn aborted_error(count: usize) -> Error {
@@ -1002,7 +1014,8 @@ mod tests {
 
     use super::{
         BlobHashes, ItemKey, TargetProbe, addresses, check_address, check_blob, conflict_error,
-        corrupt_error, display_path, expected_after, expired_error, preserved_hashes, primary,
+        corrupt_error, display_path, expected_after, expired_error, partial_conflict_error,
+        preserved_hashes, primary,
     };
     use crate::manifest::TargetRole;
 
@@ -1384,6 +1397,24 @@ mod tests {
         let two = conflict_error(&[conflict(1), conflict(2)], &["undo".to_owned()]);
         assert!(two.message.starts_with("2 items changed"));
         assert_eq!(two.details["conflicts"].as_array().map(Vec::len), Some(2));
+    }
+
+    /// Checks that the conflict error of `on_conflict: partial` says what `partial` decides.
+    #[test]
+    fn the_partial_conflict_error_names_what_partial_decides() {
+        let conflict = Conflict {
+            op: OpId(1),
+            path: TargetPath::Fs(abs("/home/user/a")),
+            kind: ConflictKind::Modified,
+            expected: None,
+            actual: None,
+        };
+        let error = partial_conflict_error(&[conflict], &["undo 1 on_conflict: force".to_owned()]);
+        assert_eq!(error.code, ErrorCode::LogConflict);
+        assert!(error.message.starts_with("1 item changed"));
+        assert!(error.message.contains("on_conflict: partial applies only to items released for space"));
+        assert!(error.message.contains("force, restore or include_later"));
+        assert_eq!(error.details["conflicts"].as_array().map(Vec::len), Some(1));
     }
 
     #[test]

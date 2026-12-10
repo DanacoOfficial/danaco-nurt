@@ -70,6 +70,14 @@ their own version numbers, described in the specification.
   `journal` of a failed preservation is `trash`, and the operation of
   `nurt trash salvage` is recorded as `trash.salvage`.
 
+### Fixed
+
+- `undo` with `on_conflict: partial` that finds items differing from the log
+  fails with `E_LOG_CONFLICT` as before, but the message and the `warnings` of
+  the preview now say that `partial` applies only to items released for space
+  and name `force`, `restore` and `include_later` as the choices for
+  differences.
+
 ## [0.1.9] - 2026-12-09
 
 The version 0.1.8 was not published on GitHub; its changes are released with

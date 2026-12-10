@@ -1053,6 +1053,9 @@ where
                     return Err(conflict::conflict_error(&conflicts, &plan.fixes));
                 }
             }
+            OnConflict::Partial => {
+                return Err(conflict::partial_conflict_error(&conflicts, &plan.fixes));
+            }
             _ => return Err(conflict::conflict_error(&conflicts, &plan.fixes)),
         }
     }
@@ -4121,6 +4124,24 @@ mod tests {
                 nurt_testkit::paths::abs("/home/user/a")
             )]
         );
+    }
+
+    /// Checks that `on_conflict: partial` fails on a difference with a message that
+    /// states that partial decides only released items, and changes nothing.
+    #[test]
+    fn on_conflict_partial_names_its_scope_when_a_file_differs_from_the_log() {
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"x").commit();
+        log.put("/home/user/a", b"y");
+        let error = undo_op(&log, 1, OnConflict::Partial).unwrap_err();
+        assert_eq!(error.code, ErrorCode::LogConflict);
+        assert!(
+            error.message.contains("applies only to items released for space"),
+            "{}",
+            error.message
+        );
+        assert!(error.fix.contains(&"undo 1 on_conflict: force".to_owned()));
+        assert_eq!(log.get("/home/user/a"), file(b"y"));
     }
 
     /// Checks that on conflict force keeps current content in the undo entry.
