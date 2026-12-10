@@ -143,13 +143,15 @@ impl<'s> Accepted<'s> {
         self.names.contains(&name)
     }
 
+    /// Every accepted parameter, the nearest to `written` first, so that the
+    /// list of `expected` is the same set as the parameters of `usage`.
     fn nearest(&self, written: &str) -> Vec<String> {
         let index = NameIndex::new(
             self.names
                 .iter()
                 .map(|name| NameEntry::name(*name, NameKind::Param)),
         );
-        expected(written, &index, NameKind::Param, EXPECTED_LIMIT)
+        expected(written, &index, NameKind::Param, self.names.len())
     }
 }
 

@@ -22,6 +22,8 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The `effect` record has the field `path`, the path of the target of an effect
+  that changed exactly one file: `write "/a/b.txt" "x" |> select path` works.
 - Node.js: `monitorEventLoopDelay({ samplePerIteration: true })` records one
   sample per loop iteration instead of throwing `ERR_METHOD_NOT_IMPLEMENTED`,
   and `tlsSocket.exportKeyingMaterial(length, label, context)` returns the
@@ -54,9 +56,28 @@ their own version numbers, described in the specification.
   `cargo build -p nurt-ffi --no-default-features --features language,git`
   builds a library without the other command groups. The executable and the
   default library are unchanged.
+- `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
+  `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
+  `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the
+  field `diagnostics` of the record has the new fields `passed` and `skipped`
+  next to `errors`, `failed` and `warnings`, and each failed test has the file,
+  line and message of its failure. `show: summary` of a failed run of a
+  program that no tool explains returns its first error lines and then its
+  last 5 lines.
 
 ### Changed
 
+- `if_match` accepts the first digits of the content hash, at least 8, with or
+  without `sha256:`, as the reports show the hash (`4fdbc441`), and no longer
+  refuses them with `E_INVALID_VALUE`.
+- `expected` of `E_UNKNOWN_PARAM` and `E_UNKNOWN_FIELD` lists every parameter
+  of the form or every field of the records, the nearest first, and no longer
+  only the eight nearest names; the list is the one of `usage` and of the
+  message.
+- The library `nurt-archive` has no error `Unsupported` ("archives are not
+  supported by this build"): every format of `archive.list`, `archive.extract`
+  and `archive.create` is built into every build, so no build could raise it.
+  An archive of another format is still refused with `E_FORMAT`.
 - An approval (`approve: true`, `E_APPROVAL_REQUIRED`) is needed only for five
   critical commands (`git.push` with `force`, `force_with_lease`, `delete` or a
   refspec `+src`/`:dst`, `disks.format`, `disks.partition`, `directory.remove`,
@@ -204,6 +225,16 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `TLSWrap.exportKeyingMaterial(length, label, context)` of the Node.js
+  host checks `length` as Node.js does: a value that is not a number throws
+  `ERR_INVALID_ARG_TYPE`, and a number that is not an integer or lies outside
+  1 to 65535 throws `ERR_OUT_OF_RANGE` before any memory is reserved. Before
+  the change, a huge or negative length was converted without a check.
+- A script (`script: true`) whose last pipeline starts a program in the
+  background no longer fails with `E_INTERNAL` (`a report with status running
+  must carry a job`): the report of the program has the status `running` and
+  names the job, as the report of a single pipeline does. A read of a job with
+  `jobs "<id>"` in a script, in `steps` and in `each` returns its state at once.
 - `undo` with `on_conflict: partial` that finds items differing from the log
   fails with `E_LOG_CONFLICT` as before, but the message and the `warnings` of
   the preview now say that `partial` applies only to items released for space

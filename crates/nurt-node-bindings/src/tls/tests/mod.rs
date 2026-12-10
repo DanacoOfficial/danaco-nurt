@@ -218,6 +218,42 @@ fn cipher_list_restricts_the_suites() {
     );
 }
 
+/// The length of exported keying material is an integer from 1 to 65535; a
+/// fraction, `NaN`, an infinity, zero, a negative number and a larger number
+/// are refused before any memory is reserved.
+#[test]
+fn keying_material_length_is_bounded() {
+    use crate::tls::engine::{LengthError, MAX_KEYING_MATERIAL, check_keying_length};
+
+    assert_eq!(check_keying_length(1.0), Ok(1));
+    assert_eq!(check_keying_length(32.0), Ok(32));
+    assert_eq!(check_keying_length(MAX_KEYING_MATERIAL), Ok(65_535));
+    for refused in [0.0, -1.0, 65_536.0, 4_294_967_296.0] {
+        assert_eq!(check_keying_length(refused), Err(LengthError::OutOfRange));
+    }
+    for refused in [1.5, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert_eq!(check_keying_length(refused), Err(LengthError::NotInteger));
+    }
+}
+
+/// Both sides of an established session derive the same keying material, and
+/// a session without a finished handshake derives none.
+#[test]
+fn keying_material_is_equal_on_both_sides_after_the_handshake() {
+    let identity = identity(&["localhost"]);
+    let mut server = Session::new(server_context(&identity), true);
+    let mut client = Session::new(client_context(Some(&identity)), false);
+    client.set_servername("localhost");
+    assert_eq!(client.export_keying_material(32, b"label", None), None);
+    pump(&mut client, &mut server);
+    let from_client = client.export_keying_material(32, b"EXPERIMENTAL label", Some(b"context"));
+    let from_server = server.export_keying_material(32, b"EXPERIMENTAL label", Some(b"context"));
+    assert_eq!(from_client.as_ref().map(Vec::len), Some(32));
+    assert_eq!(from_client, from_server);
+    let other = client.export_keying_material(32, b"EXPERIMENTAL label", None);
+    assert_ne!(from_client, other);
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

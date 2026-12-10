@@ -93,6 +93,8 @@ fn diagnostics(tool: &str, errors: u64, warnings: u64) -> ExecDiagnostics {
         tool: tool.to_owned(),
         errors,
         failed: None,
+        passed: None,
+        skipped: None,
         warnings,
         distinct_errors: None,
         first: vec![ExecDiagnostic {

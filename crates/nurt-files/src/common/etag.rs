@@ -244,8 +244,9 @@ pub fn check_expectation_hashed(
     expected: Option<&EtagExpectation>,
 ) -> Result<()> {
     let hashed;
-    let observed = match (observed, expected.and_then(EtagExpectation::hash)) {
-        (Observed::Present(meta, None), Some(_)) if meta.kind == FileKind::File => {
+    let needs_hash = expected.is_some_and(EtagExpectation::needs_hash);
+    let observed = match (observed, needs_hash) {
+        (Observed::Present(meta, None), true) if meta.kind == FileKind::File => {
             hashed = Observed::Present(meta.clone(), Some(fs.content_hash(path)?));
             &hashed
         }
