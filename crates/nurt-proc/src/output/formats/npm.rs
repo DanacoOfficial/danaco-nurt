@@ -228,7 +228,7 @@ fn flush_test(
         line,
         col,
         code: None,
-        message: format!("{}: {message}", failed.name),
+        message: format!("`{}`: {message}", failed.name),
         severity: DiagnosticSeverity::Error,
         count: None,
     });
@@ -270,7 +270,7 @@ mod tests {
         assert_eq!((first.line, first.col), (Some(5), Some(19)));
         assert_eq!(
             first.message,
-            "sum \u{203a} adds: expect(received).toBe(expected)"
+            "`sum \u{203a} adds`: expect(received).toBe(expected)"
         );
         assert_eq!(found.first[1].code.as_deref(), Some("ELIFECYCLE"));
         assert_eq!(found.first[1].message, "app@1.0.0 test: `jest`");

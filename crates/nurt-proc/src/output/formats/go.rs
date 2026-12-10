@@ -117,8 +117,8 @@ fn release(state: &mut State, tally: &mut Tally) {
         return;
     };
     let (file, line, text) = match place {
-        Some((file, line, text)) => (Some(file), line, format!("{name}: {text}")),
-        None => (None, None, format!("test {name} failed")),
+        Some((file, line, text)) => (Some(file), line, format!("`{name}`: {text}")),
+        None => (None, None, format!("test `{name}` failed")),
     };
     tally.failure(ExecDiagnostic {
         file,
@@ -164,7 +164,7 @@ mod tests {
             (found.tool.as_str(), found.errors, found.failed),
             ("go", 1, Some(1))
         );
-        assert_eq!(found.first[0].message, "TestSum: got 3, want 4");
+        assert_eq!(found.first[0].message, "`TestSum`: got 3, want 4");
         assert_eq!(found.first[0].file.as_deref(), Some("sum_test.go"));
         assert_eq!(found.first[0].line, Some(12));
     }
@@ -179,7 +179,7 @@ mod tests {
             (found.errors, found.failed, found.passed, found.skipped),
             (1, Some(1), Some(1), Some(1))
         );
-        assert_eq!(found.first[0].message, "TestC: boom");
+        assert_eq!(found.first[0].message, "`TestC`: boom");
         assert_eq!(found.first[0].line, Some(7));
     }
 

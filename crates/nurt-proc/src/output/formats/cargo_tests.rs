@@ -203,7 +203,7 @@ pub(super) fn finish(state: &mut State, tally: &mut Tally) {
             line: found.line,
             col: found.col,
             code: None,
-            message: format!("{name}: {message}"),
+            message: format!("`{name}`: {message}"),
             severity: DiagnosticSeverity::Error,
             count: None,
         });
@@ -234,7 +234,7 @@ mod tests {
         assert_eq!((first.line, first.col), (Some(12), Some(9)));
         assert_eq!(
             first.message,
-            "tests::splits: assertion `left == right` failed"
+            "`tests::splits`: assertion `left == right` failed"
         );
         let two = collect(
             "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\ntest result: ok. 6 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out\n",
@@ -255,7 +255,7 @@ mod tests {
             ),
             (1, Some(1), Some(2), Some(1))
         );
-        assert_eq!(nextest.first[0].message, "tests::it_fails: boom");
+        assert_eq!(nextest.first[0].message, "`tests::it_fails`: boom");
         assert_eq!(nextest.first[0].line, Some(5));
     }
 }
