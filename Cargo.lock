@@ -5963,6 +5963,7 @@ name = "nurt-migrate"
 version = "0.1.9"
 dependencies = [
  "nurt-bind",
+ "nurt-cmd",
  "nurt-contracts",
  "nurt-correct",
  "nurt-syntax",

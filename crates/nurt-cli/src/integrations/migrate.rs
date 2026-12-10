@@ -13,7 +13,7 @@
 //!
 //! The command line takes one script file and the options
 //! `--format text|json`, `--output <file>`, `--script <path>` and
-//! `--language bash|powershell`. The translated program is written to the
+//! `--language bash|powershell|cmd`. The translated program is written to the
 //! standard output, or to the file of `--output`. The migration report is
 //! written to the standard error output, or to the standard output when the
 //! program goes to a file. The exit code is 0 when every statement is
@@ -101,9 +101,10 @@ pub fn parse(args: &[String]) -> Result<Arguments, CliError> {
                 let chosen = match name {
                     "bash" => ScriptLanguage::Bash,
                     "powershell" => ScriptLanguage::PowerShell,
+                    "cmd" => ScriptLanguage::Cmd,
                     other => {
                         return Err(CliError::Usage(format!(
-                            "unknown language `{other}`; use `bash` or `powershell`"
+                            "unknown language `{other}`; use `bash`, `powershell` or `cmd`"
                         )));
                     }
                 };
