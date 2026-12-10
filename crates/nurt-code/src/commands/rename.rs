@@ -121,6 +121,7 @@ impl CodeRename {
 }
 
 impl StageImpl for CodeRename {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -129,6 +130,7 @@ impl StageImpl for CodeRename {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         if let Some(to) = args.text("to")? {
             check_new_name(to)?;
@@ -136,12 +138,14 @@ impl StageImpl for CodeRename {
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for CodeRename {
+    /// Plans the rename for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -167,6 +171,7 @@ impl EffectStage for CodeRename {
         Ok(plan.with_state(state))
     }
 
+    /// Applies the planned rename.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -219,6 +224,7 @@ struct Options {
 }
 
 impl Options {
+    /// Reads the rename request from the arguments.
     fn from_args(args: &BoundArgs) -> Result<Self> {
         let to = args.text("to")?.ok_or_else(|| {
             Error::new(
@@ -264,6 +270,7 @@ fn word(value: Option<&Value>) -> Option<&str> {
     }
 }
 
+/// Returns the list of the paths of the value.
 fn path_list(value: Option<&Value>) -> Result<Vec<PathBuf>> {
     let items: Vec<&Value> = match value {
         None | Some(Value::Null) => Vec::new(),
@@ -298,6 +305,7 @@ fn check_new_name(name: &str) -> Result<()> {
     }
 }
 
+/// Returns whether the character can be a part of an identifier.
 fn is_ident_char(character: char) -> bool {
     character.is_alphanumeric() || character == '_' || character == '$'
 }
@@ -311,6 +319,7 @@ struct Request {
     symbol: Option<String>,
 }
 
+/// Builds the requests from the arguments and the input.
 fn requests(args: &BoundArgs, input: StageInput<'_>) -> Result<Vec<Request>> {
     if input.is_none() {
         return Ok(vec![source_request(args)?]);
@@ -332,6 +341,7 @@ fn requests(args: &BoundArgs, input: StageInput<'_>) -> Result<Vec<Request>> {
     Ok(requests)
 }
 
+/// Builds the request of the source from the arguments.
 fn source_request(args: &BoundArgs) -> Result<Request> {
     let path = word(args.value("path")).ok_or_else(|| {
         Error::new(
@@ -354,6 +364,7 @@ fn source_request(args: &BoundArgs) -> Result<Request> {
     Ok(request)
 }
 
+/// Returns the position given by the argument.
 fn position_arg(args: &BoundArgs, name: &str) -> Result<Option<u32>> {
     match args.int(name)? {
         None => Ok(None),
@@ -471,6 +482,7 @@ struct Planner<'a> {
 }
 
 impl Planner<'_> {
+    /// Plans the rename of the requests.
     fn plan(&mut self, requests: &[Request]) -> Result<RenameState> {
         let mut located = Vec::new();
         for request in requests {
@@ -558,6 +570,7 @@ impl Planner<'_> {
         Ok(state)
     }
 
+    /// Locates the symbol of the request.
     fn locate(&self, request: &Request) -> Result<Located> {
         let loaded = read_text(self.ctx, &request.path)?;
         let code = self.ctx.code();
@@ -587,6 +600,7 @@ impl Planner<'_> {
         })
     }
 
+    /// Returns the offset of the symbol in the request.
     fn symbol_offset(
         &self,
         request: &Request,
@@ -659,6 +673,7 @@ impl Planner<'_> {
         }
     }
 
+    /// Returns the roots that the rename covers.
     fn roots(&self, root: &FsPath, file: &FsPath) -> Vec<PathBuf> {
         match self.options.scope {
             Scope::File => vec![file.to_path_buf()],
@@ -715,6 +730,7 @@ impl Planner<'_> {
         }
     }
 
+    /// Falls back to the syntax rename after the failure of the server.
     fn fallback(
         &mut self,
         error: SemanticError,
@@ -737,6 +753,7 @@ impl Planner<'_> {
         Ok(None)
     }
 
+    /// Returns the name of the symbol that the server reports.
     fn server_name(&self, semantic: &dyn SemanticProvider, target: &Located) -> String {
         semantic
             .server_status(self.ctx, target.language.as_ref())
@@ -782,6 +799,7 @@ impl Planner<'_> {
         }
     }
 
+    /// Renames the symbol by the syntax analysis.
     fn syntax_rename(
         &mut self,
         target: &Located,
@@ -820,6 +838,7 @@ impl Planner<'_> {
         Ok(())
     }
 
+    /// Returns the classes of the spans that are renamed.
     fn classes(&self, code: bool) -> Vec<SpanClass> {
         let mut classes = Vec::new();
         if code {
@@ -875,6 +894,7 @@ impl Planner<'_> {
         Ok(())
     }
 
+    /// Records the notes about the dropped changes.
     fn note_dropped(&mut self, dropped: &Dropped) {
         if !dropped.outside.is_empty() {
             let mut note = NotableEntry::new(Notable::OutsideProject);
@@ -900,6 +920,7 @@ impl Planner<'_> {
         }
     }
 
+    /// Builds the targets of the pending changes.
     fn targets(
         &self,
         pending: BTreeMap<PathBuf, Pending>,
@@ -918,6 +939,7 @@ impl Planner<'_> {
         Ok(builder.targets)
     }
 
+    /// Checks the targets for the collisions of the new name.
     fn check_collisions(&self, targets: &[Target]) -> Result<()> {
         let to = &self.options.to;
         for target in targets.iter().filter(|target| !target.edits.is_empty()) {
@@ -1031,6 +1053,7 @@ fn syntax_service<'c>(
     }
 }
 
+/// Builds the error for the ambiguous symbol.
 fn ambiguous(
     symbol: &str,
     path: &FsPath,
@@ -1064,6 +1087,7 @@ fn ambiguous(
     error
 }
 
+/// Builds the error for the file that is too large.
 fn limit_error() -> Error {
     Error::new(
         ErrorCode::Limit,
@@ -1071,10 +1095,12 @@ fn limit_error() -> Error {
     )
 }
 
+/// Converts the count to a 64-bit number.
 fn count(value: usize) -> u64 {
     u64::try_from(value).unwrap_or(u64::MAX)
 }
 
+/// Returns the text with the sample of the paths.
 fn sample_paths(paths: &[PathBuf]) -> String {
     let mut text: Vec<String> = paths
         .iter()
@@ -1102,6 +1128,7 @@ fn covered_by_pending(target: &Located, pending: &BTreeMap<PathBuf, Pending>) ->
     })
 }
 
+/// Splits the changes into the edits of the files and the resource changes.
 fn split_changes(
     changes: Vec<DocumentChange>,
     pending: &mut BTreeMap<PathBuf, Pending>,
@@ -1167,6 +1194,7 @@ struct ScopeFilter {
 }
 
 impl ScopeFilter {
+    /// Creates the scope of the rename.
     fn new(options: &Options, root: &FsPath, file: &FsPath) -> Self {
         Self {
             file_only: (options.scope == Scope::File).then(|| file.to_path_buf()),
@@ -1179,14 +1207,17 @@ impl ScopeFilter {
         }
     }
 
+    /// Returns whether the path is inside the project.
     fn in_project(&self, path: &FsPath) -> bool {
         path.starts_with(&self.root) || self.roots.iter().any(|root| path.starts_with(root))
     }
 
+    /// Returns whether the path is inside the selected paths.
     fn in_paths(&self, path: &FsPath) -> bool {
         self.roots.iter().any(|root| path.starts_with(root))
     }
 
+    /// Returns whether the scope allows the path.
     fn allows(&self, path: &FsPath) -> bool {
         match &self.file_only {
             Some(file) => path == file,
@@ -1194,6 +1225,7 @@ impl ScopeFilter {
         }
     }
 
+    /// Restricts the changes to the scope.
     fn restrict(
         &self,
         pending: &mut BTreeMap<PathBuf, Pending>,
@@ -1233,6 +1265,7 @@ impl ScopeFilter {
     }
 }
 
+/// Returns the paths of the resource change.
 fn resource_paths(resource: &ResourceChange) -> Vec<&FsPath> {
     match resource {
         ResourceChange::Create { path, .. } | ResourceChange::Delete { path, .. } => {
@@ -1309,6 +1342,7 @@ impl TargetBuilder<'_> {
         Ok(())
     }
 
+    /// Adds the content change of the path.
     fn content(&mut self, path: PathBuf, pending: Pending) -> Result<()> {
         let moved = pending.base != Base::Disk(path.clone());
         if !moved && pending.changes.is_empty() {
@@ -1332,6 +1366,7 @@ impl TargetBuilder<'_> {
         Ok(())
     }
 
+    /// Adds the target with the action.
     fn push(
         &mut self,
         path: PathBuf,

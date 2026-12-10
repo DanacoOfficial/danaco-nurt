@@ -232,6 +232,7 @@ fn select(entries: Vec<Entry>, sections: &[Section], limit: Option<usize>) -> Ve
 mod tests {
     use super::*;
 
+    /// Covers the case: selection follows section order and limit.
     #[test]
     fn selection_follows_section_order_and_limit() {
         let entries = vec![

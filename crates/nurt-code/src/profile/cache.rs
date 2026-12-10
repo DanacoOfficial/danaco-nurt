@@ -149,6 +149,7 @@ pub(crate) fn store(path: &Path, cached: &Cached) -> bool {
 mod tests {
     use super::*;
 
+    /// Covers the case: cache expires and follows revision period and manifests.
     #[test]
     fn cache_expires_and_follows_revision_period_and_manifests() {
         let mut cached = Cached::new(Path::new("/r"), Some("abc".to_owned()), 90, 0);
@@ -162,6 +163,7 @@ mod tests {
         assert!(!cached.is_valid(Some("abc"), 90, 1, |_| None));
     }
 
+    /// Covers the case: temporary files differ for every store and every cache file.
     #[test]
     fn temporary_files_differ_for_every_store_and_every_cache_file() {
         let dir = Path::new("/state/code/profile");
@@ -173,6 +175,7 @@ mod tests {
         assert_eq!(first.parent(), Some(dir));
     }
 
+    /// Covers the case: stored profile is loaded and leaves no temporary file.
     #[test]
     fn stored_profile_is_loaded_and_leaves_no_temporary_file() {
         let state = tempfile::tempdir().unwrap();
@@ -187,6 +190,7 @@ mod tests {
         assert_eq!(files, 1);
     }
 
+    /// Covers the case: a failed store leaves no temporary file.
     #[test]
     fn a_failed_store_leaves_no_temporary_file() {
         let state = tempfile::tempdir().unwrap();
@@ -199,6 +203,7 @@ mod tests {
         assert_eq!(files, 1);
     }
 
+    /// Covers the case: cache files are named by root.
     #[test]
     fn cache_files_are_named_by_root() {
         let a = cache_path(Path::new("/state"), Path::new("/a"));

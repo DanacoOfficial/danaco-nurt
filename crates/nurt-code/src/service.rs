@@ -86,20 +86,24 @@ impl CodeAnalysis {
 }
 
 impl Default for CodeAnalysis {
+    /// Returns the service with the built-in registry.
     fn default() -> Self {
         Self::builtin()
     }
 }
 
 impl CodeService for CodeAnalysis {
+    /// Returns the languages of the registry.
     fn languages(&self) -> Vec<LanguageInfo> {
         self.registry().languages()
     }
 
+    /// Returns the language of the path or of the content.
     fn language_of(&self, path: Option<&Path>, bytes: &[u8]) -> Option<LanguageId> {
         self.registry().detect(path, bytes)
     }
 
+    /// Returns the outline of the source.
     fn outline(
         &self,
         bytes: &[u8],
@@ -113,6 +117,7 @@ impl CodeService for CodeAnalysis {
         })
     }
 
+    /// Finds the symbol in the source.
     fn find_symbol(
         &self,
         bytes: &[u8],
@@ -129,6 +134,7 @@ impl CodeService for CodeAnalysis {
             .collect())
     }
 
+    /// Returns the symbol that encloses the position.
     fn enclosing(
         &self,
         bytes: &[u8],
@@ -142,15 +148,18 @@ impl CodeService for CodeAnalysis {
         Ok(crate::enclosing::enclosing(&parsed.tree, bytes, offset))
     }
 
+    /// Classifies the spans of the source.
     fn classify_spans(&self, bytes: &[u8], language: &LanguageId) -> Result<Vec<ClassifiedSpan>> {
         let parsed = self.registry().parse(language, bytes)?;
         Ok(spans::classify_spans(&parsed.tree))
     }
 
+    /// Returns the syntax issues of the source.
     fn check_syntax(&self, bytes: &[u8], language: &LanguageId) -> Result<Vec<SyntaxIssue>> {
         syntax_check::check_syntax(self.registry(), bytes, language)
     }
 
+    /// Compiles the structural pattern.
     fn compile_pattern(
         &self,
         pattern: &str,
@@ -161,6 +170,7 @@ impl CodeService for CodeAnalysis {
         Ok(Box::new(compiled))
     }
 
+    /// Searches the source with the structural pattern.
     fn syntax_search(&self, bytes: &[u8], pattern: &dyn SyntaxPattern) -> Result<Vec<SyntaxMatch>> {
         let compiled = pattern
             .as_any()
@@ -174,10 +184,12 @@ impl CodeService for CodeAnalysis {
         compiled.search(bytes)
     }
 
+    /// Renders the template for the match.
     fn render_template(&self, found: &SyntaxMatch, template: &str) -> Result<String> {
         Ok(crate::structural::render_template(found, template))
     }
 
+    /// Returns the references in the source.
     fn references(
         &self,
         bytes: &[u8],
@@ -190,6 +202,7 @@ impl CodeService for CodeAnalysis {
         local::references(self.registry(), bytes, language, name)
     }
 
+    /// Returns the metrics of the functions of the source.
     fn function_metrics(
         &self,
         bytes: &[u8],
@@ -199,6 +212,7 @@ impl CodeService for CodeAnalysis {
         Ok(crate::enclosing::function_metrics(&parsed.tree, bytes))
     }
 
+    /// Returns the tokens of the source.
     fn tokens(&self, bytes: &[u8], language: &LanguageId) -> Result<Vec<SyntaxToken>> {
         let parsed = self.registry().parse(language, bytes)?;
         Ok(spans::tokens(&parsed.tree))
@@ -233,6 +247,7 @@ fn in_container(symbol: &SymbolInfo, wanted: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// Covers the case: qualified names split at the last period.
     #[test]
     fn qualified_names_split_at_the_last_period() {
         assert_eq!(split_qualified("Stack.push"), (Some("Stack"), "push"));
@@ -241,6 +256,7 @@ mod tests {
         assert_eq!(split_qualified(".push"), (None, ".push"));
     }
 
+    /// Covers the case: qualified containers match by suffix.
     #[test]
     fn qualified_containers_match_by_suffix() {
         let service = CodeAnalysis::builtin();
@@ -262,6 +278,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: double colon separates qualified names like a period.
     #[test]
     fn double_colon_separates_qualified_names_like_a_period() {
         let service = CodeAnalysis::builtin();
@@ -276,6 +293,7 @@ mod tests {
         assert_eq!(count("net::send"), 0);
     }
 
+    /// Covers the case: services over shared and builtin registries agree.
     #[test]
     fn services_over_shared_and_builtin_registries_agree() {
         let shared = CodeAnalysis::new(Arc::new(Registry::empty()));

@@ -52,6 +52,7 @@ impl CodeTypeDefinition {
         Self { semantic }
     }
 
+    /// Builds the records of the type definitions for the arguments.
     fn records(&self, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Record>> {
         let files = Files::new(ctx);
         let source = Source::from_args(args)?;
@@ -70,6 +71,7 @@ impl CodeTypeDefinition {
 }
 
 impl StageImpl for CodeTypeDefinition {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -78,12 +80,14 @@ impl StageImpl for CodeTypeDefinition {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for CodeTypeDefinition {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

@@ -57,6 +57,7 @@ use crate::semantic::SemanticProvider;
 /// assert!(stages.iter().all(|s| s.descriptor().command.starts_with("code.")));
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     register_with(registrar, None)
 }
@@ -83,6 +84,7 @@ pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
 /// assert_eq!(stages[0].descriptor().command, "session.summary");
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register_session_summary`.
 pub fn register_session_summary(registrar: &mut dyn StageRegistrar) -> Result<()> {
     registrar.register(Arc::new(session_summary::SessionSummary::new()))
 }

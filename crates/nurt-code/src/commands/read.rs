@@ -96,6 +96,7 @@ struct Options {
 }
 
 impl Options {
+    /// Parses the options of the read from the arguments.
     fn parse(args: &BoundArgs, ctx: &ExecCtx, registry: &Registry) -> Result<Self> {
         let path = shared::path_arg(args, "path")?.ok_or_else(|| {
             Error::new(
@@ -144,6 +145,7 @@ impl Options {
     }
 }
 
+/// Returns the kind of the symbol from the arguments.
 fn kind_arg(args: &BoundArgs) -> Result<Option<SymbolKind>> {
     match shared::word_arg(args, "kind")?.as_deref() {
         None | Some("any") => Ok(None),
@@ -156,6 +158,7 @@ fn kind_arg(args: &BoundArgs) -> Result<Option<SymbolKind>> {
     }
 }
 
+/// Returns the language from the arguments.
 fn language_arg(args: &BoundArgs, registry: &Registry) -> Result<Option<LanguageId>> {
     match shared::word_arg(args, "language")?.as_deref() {
         None | Some("auto") => Ok(None),
@@ -168,6 +171,7 @@ fn language_arg(args: &BoundArgs, registry: &Registry) -> Result<Option<Language
     }
 }
 
+/// Returns the glob matcher from the arguments.
 fn glob_arg(args: &BoundArgs) -> Result<Option<GlobMatcher>> {
     let text = match args.value("glob") {
         None | Some(Value::Null) => return Ok(None),
@@ -192,6 +196,7 @@ fn glob_arg(args: &BoundArgs) -> Result<Option<GlobMatcher>> {
         })
 }
 
+/// Returns the texts of the argument.
 fn texts(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
     let items = match args.value(name) {
         None | Some(Value::Null) => return Ok(Vec::new()),
@@ -245,6 +250,7 @@ struct Search {
 }
 
 impl CodeRead {
+    /// Returns the files to read and whether the list was truncated.
     fn files(&self, ctx: &ExecCtx, options: &Options) -> Result<(Vec<PathBuf>, bool, bool)> {
         let fs = ctx.require_fs()?;
         let meta = fs.metadata(&AbsPath::new(options.path.clone())?, Follow::Follow)?;
@@ -265,6 +271,7 @@ impl CodeRead {
         Ok((listing.files, listing.truncated, true))
     }
 
+    /// Searches the files according to the options.
     fn search(&self, ctx: &ExecCtx, options: &Options) -> Result<Search> {
         let (files, truncated, directory) = self.files(ctx, options)?;
         let mut search = Search {
@@ -284,6 +291,7 @@ impl CodeRead {
         Ok(search)
     }
 
+    /// Loads the file and its syntax tree.
     fn load(&self, ctx: &ExecCtx, path: &Path) -> Result<Arc<Loaded>> {
         let source = read_source(ctx, path)?;
         let etag = source.entity_tag();
@@ -416,6 +424,7 @@ impl CodeRead {
         }
     }
 
+    /// Returns the syntax of the file for the options.
     fn syntax_file(
         &self,
         options: &Options,
@@ -473,6 +482,7 @@ fn read_head(ctx: &ExecCtx, path: &Path) -> Option<Vec<u8>> {
     Some(head)
 }
 
+/// Returns whether the haystack contains the needle.
 fn contains(haystack: &[u8], needle: &[u8]) -> bool {
     needle.is_empty()
         || haystack
@@ -498,6 +508,7 @@ fn lines_of(text: &str, first: u64, last: u64) -> String {
     text.split_inclusive('\n').skip(skip).take(take).collect()
 }
 
+/// Returns the line ending of the text.
 fn line_ending_of(text: &str) -> LineEnding {
     let crlf = text.matches("\r\n").count();
     let lf = text.matches('\n').count();
@@ -566,6 +577,7 @@ impl Hit {
 }
 
 impl CodeRead {
+    /// Builds the records of the search.
     fn records(&self, ctx: &ExecCtx, options: &Options) -> Result<Vec<Record>> {
         let mut search = self.search(ctx, options)?;
         if search.truncated {
@@ -643,6 +655,7 @@ fn not_found(options: &Options, search: &Search) -> Error {
 }
 
 impl StageImpl for CodeRead {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -651,12 +664,14 @@ impl StageImpl for CodeRead {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for CodeRead {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -673,6 +688,7 @@ impl ReadStage for CodeRead {
 mod tests {
     use super::*;
 
+    /// Covers the case: lines are cut with their endings.
     #[test]
     fn lines_are_cut_with_their_endings() {
         let text = "a\nb\r\nc\nd";
@@ -681,6 +697,7 @@ mod tests {
         assert_eq!(lines_of(text, 1, 1), "a\n");
     }
 
+    /// Covers the case: line endings are classified.
     #[test]
     fn line_endings_are_classified() {
         assert_eq!(line_ending_of("a\nb\n"), LineEnding::Lf);
@@ -689,6 +706,7 @@ mod tests {
         assert_eq!(line_ending_of("ab"), LineEnding::None);
     }
 
+    /// Covers the case: a needle is found in bytes.
     #[test]
     fn a_needle_is_found_in_bytes() {
         assert!(contains(b"fn push()", b"push"));

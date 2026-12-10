@@ -162,6 +162,7 @@ fn measure(body: Node<'_>) -> Counts {
     counts
 }
 
+/// Returns whether the kind of the node is a function.
 fn is_function(kind: &str) -> bool {
     matches!(
         declaration_kind(kind),
@@ -169,6 +170,7 @@ fn is_function(kind: &str) -> bool {
     )
 }
 
+/// Returns whether the node is a boolean operation.
 fn is_boolean_operation(node: Node<'_>) -> bool {
     let kind = node.kind();
     if !(kind.contains("binary") || kind.contains("boolean") || kind.contains("logical")) {
@@ -223,6 +225,7 @@ fn parameter_list(node: Node<'_>) -> Option<Node<'_>> {
 mod tests {
     use super::*;
 
+    /// Returns the metrics of the functions of the source.
     fn metrics_of(language: tree_sitter::Language, source: &str) -> Vec<FunctionMetrics> {
         let mut parser = tree_sitter::Parser::new();
         parser.set_language(&language).unwrap();
@@ -230,6 +233,7 @@ mod tests {
         function_metrics(&tree, source.as_bytes())
     }
 
+    /// Covers the case: decisions nesting and parameters are counted.
     #[test]
     fn decisions_nesting_and_parameters_are_counted() {
         let source = "int f(int a, int b) {\n    if (a && b) {\n        while (a) { a--; }\n    } else if (b) {\n        return 1;\n    }\n    return a ? 1 : 2;\n}\n";
@@ -242,6 +246,7 @@ mod tests {
         assert_eq!(found[0].max_nesting, 2);
     }
 
+    /// Covers the case: nested functions do not count towards the outer function.
     #[test]
     fn nested_functions_do_not_count_towards_the_outer_function() {
         let source = "fn outer() {\n    fn inner(x: bool) {\n        if x {}\n    }\n}\n";
@@ -253,6 +258,7 @@ mod tests {
         assert_eq!(found[1].cyclomatic, 2);
     }
 
+    /// Covers the case: deeply nested blocks are measured without recursion.
     #[test]
     fn deeply_nested_blocks_are_measured_without_recursion() {
         let depth = 100_000;
@@ -267,6 +273,7 @@ mod tests {
         assert_eq!(found[0].max_nesting, 0);
     }
 
+    /// Covers the case: decision and nesting kinds do not contain declarations.
     #[test]
     fn decision_and_nesting_kinds_do_not_contain_declarations() {
         for kind in DECISION_KINDS.iter().chain(NESTING_KINDS.iter()) {

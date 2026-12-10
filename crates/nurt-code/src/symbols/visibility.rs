@@ -34,6 +34,7 @@ use crate::registry::ParsedSource;
 /// Levels of ancestors searched for an `export` statement.
 const EXPORT_DEPTH: usize = 4;
 
+/// Returns whether the symbol is exported.
 pub(super) fn exported(
     parsed: &ParsedSource<'_>,
     node: Node<'_>,
@@ -90,6 +91,7 @@ pub(super) fn exported(
     }
 }
 
+/// Returns whether the node has a child of the kind.
 fn has_child(node: Node<'_>, kind: &str) -> bool {
     let mut cursor = node.walk();
     node.children(&mut cursor).any(|child| child.kind() == kind)
@@ -112,6 +114,7 @@ fn modifier_words(parsed: &ParsedSource<'_>, node: Node<'_>) -> Vec<String> {
         .collect()
 }
 
+/// Returns whether the node is inside an export.
 fn inside_export(node: Node<'_>) -> bool {
     let mut current = node.parent();
     for _ in 0..EXPORT_DEPTH {
@@ -125,6 +128,7 @@ fn inside_export(node: Node<'_>) -> bool {
     false
 }
 
+/// Returns whether the node has static storage.
 fn has_static_storage(parsed: &ParsedSource<'_>, node: Node<'_>) -> bool {
     let mut cursor = node.walk();
     node.children(&mut cursor)

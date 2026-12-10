@@ -153,6 +153,7 @@ pub struct LocalAnalysis<'a> {
 /// assert_eq!(analysis.bound_to(parameter).len(), 3);
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `analyze`.
 pub fn analyze<'a>(
     registry: &Registry,
     source: &'a [u8],
@@ -184,6 +185,7 @@ pub fn analyze<'a>(
 /// assert_eq!(found[2].container.as_deref(), Some("main"));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `references`.
 pub fn references(
     registry: &Registry,
     source: &[u8],
@@ -205,6 +207,7 @@ pub fn references(
 /// assert_eq!(offset_of(source, TextPosition { line: 2, column: 2 }), Some(8));
 /// assert_eq!(offset_of(source, TextPosition { line: 9, column: 1 }), None);
 /// ```
+/// The example shows the use of `offset_of`.
 #[must_use]
 pub fn offset_of(source: &[u8], position: TextPosition) -> Option<usize> {
     let line_index = usize::try_from(position.line.checked_sub(1)?).ok()?;
@@ -407,6 +410,7 @@ impl<'a> LocalAnalysis<'a> {
         found
     }
 
+    /// Builds the reference of the span with the role.
     fn reference(&self, span: TextSpan, role: ReferenceRole) -> SymbolReference {
         let start = span.bytes.start;
         SymbolReference {
@@ -485,6 +489,7 @@ impl<'a> LocalAnalysis<'a> {
         }
     }
 
+    /// Builds the text span of the byte range.
     fn text_span(&self, bytes: ByteRange) -> TextSpan {
         TextSpan {
             bytes,
@@ -516,6 +521,7 @@ impl<'a> LocalAnalysis<'a> {
         0
     }
 
+    /// Collects the occurrences of the names in the source.
     fn collect_occurrences(&mut self, parsed: &ParsedSource<'_>) {
         let definitions = self.definition_kinds(parsed);
         let symbol_by_name: HashMap<u64, usize> = self
@@ -566,6 +572,7 @@ impl<'a> LocalAnalysis<'a> {
         self.visible_from = visible_from;
     }
 
+    /// Builds the occurrence of the node.
     fn occurrence(
         &self,
         parsed: &ParsedSource<'_>,
@@ -622,6 +629,7 @@ impl<'a> LocalAnalysis<'a> {
         kinds
     }
 
+    /// Binds the occurrences to their definitions.
     fn bind(&mut self) {
         let keys: Vec<String> = self
             .occurrences
@@ -648,6 +656,7 @@ impl<'a> LocalAnalysis<'a> {
         }
     }
 
+    /// Returns the key of the occurrence.
     fn key_of(&self, occurrence: &Occurrence) -> String {
         let variable = self.language.as_str() == "php"
             && self
@@ -679,6 +688,7 @@ impl<'a> LocalAnalysis<'a> {
         members
     }
 
+    /// Returns the binding of the occurrence.
     fn binding_of(
         &self,
         index: usize,
@@ -717,6 +727,7 @@ impl<'a> LocalAnalysis<'a> {
     }
 }
 
+/// Returns whether the kind of the symbol is a member.
 fn is_member_kind(kind: SymbolKind) -> bool {
     matches!(
         kind,
@@ -773,6 +784,7 @@ fn next_node<'t>(cursor: &mut tree_sitter::TreeCursor<'t>, ancestors: &mut Vec<N
     }
 }
 
+/// Returns the starts of the lines of the source.
 fn line_starts(source: &[u8]) -> Vec<usize> {
     std::iter::once(0)
         .chain(
@@ -840,6 +852,7 @@ fn collect_scopes(parsed: &ParsedSource<'_>) -> Vec<Scope> {
 mod tests {
     use super::*;
 
+    /// Analyzes the source of the language for the tests.
     fn analysis<'a>(language: &str, source: &'a str) -> LocalAnalysis<'a> {
         analyze(
             Registry::builtin(),
@@ -849,6 +862,7 @@ mod tests {
         .unwrap()
     }
 
+    /// Returns the lines of the occurrences.
     fn lines_of(occurrences: &[&Occurrence]) -> Vec<u32> {
         occurrences
             .iter()
@@ -856,6 +870,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: shadowing parameter is bound to its own scope.
     #[test]
     fn shadowing_parameter_is_bound_to_its_own_scope() {
         let source = "x = 1\ndef f(x):\n    return x\nprint(x)\n";
@@ -874,6 +889,7 @@ mod tests {
         assert_eq!(lines_of(&analysis.bound_to(outer)), [1, 4]);
     }
 
+    /// Covers the case: function used before its definition is bound.
     #[test]
     fn function_used_before_its_definition_is_bound() {
         let source = "function main() { return helper(); }\nfunction helper() { return 1; }\n";
@@ -885,6 +901,7 @@ mod tests {
         assert_eq!(definition.span.start.line, 2);
     }
 
+    /// Covers the case: member names do not bind to variables.
     #[test]
     fn member_names_do_not_bind_to_variables() {
         let source = "package p\n\ntype T struct{ size int }\n\nfunc f(t T, size int) int { return t.size + size }\n";
@@ -908,6 +925,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: imports have the import role.
     #[test]
     fn imports_have_the_import_role() {
         let source = "import os\nfrom pathlib import Path\nPath(os.sep)\n";
@@ -918,6 +936,7 @@ mod tests {
         assert_eq!(found[1].line_text, "Path(os.sep)");
     }
 
+    /// Covers the case: php variables are apart from functions.
     #[test]
     fn php_variables_are_apart_from_functions() {
         let source = "<?php\nfunction total() { return 1; }\n$total = total();\necho $total;\n";
@@ -932,6 +951,7 @@ mod tests {
         assert_eq!(definition.kind, OccurrenceKind::Local);
     }
 
+    /// Covers the case: words in strings are whole words only.
     #[test]
     fn words_in_strings_are_whole_words_only() {
         let source = "let item = \"item items\";\n";
@@ -941,6 +961,7 @@ mod tests {
         assert_eq!(found[1].class, SpanClass::String);
     }
 
+    /// Covers the case: positions and lines follow the source.
     #[test]
     fn positions_and_lines_follow_the_source() {
         let source = "a\néb c\n";
@@ -954,6 +975,7 @@ mod tests {
         assert_eq!(analysis.line_text(0), "a");
     }
 
+    /// Covers the case: offsets follow lines and scalar value columns.
     #[test]
     fn offsets_follow_lines_and_scalar_value_columns() {
         let source = "é = 1\r\nλx\n\nlast".as_bytes();
@@ -972,6 +994,7 @@ mod tests {
         assert_eq!(offset_of(b"", TextPosition { line: 2, column: 1 }), None);
     }
 
+    /// Covers the case: offsets and positions round trip on multibyte crlf text.
     #[test]
     fn offsets_and_positions_round_trip_on_multibyte_crlf_text() {
         let source = "a = \"é\"\r\nb = \"λλ\"; c = 1\r\n";
@@ -991,6 +1014,7 @@ mod tests {
         );
     }
 
+    /// Finds the scope of the range by the exhaustive search for the tests.
     fn brute_force_scope(
         analysis: &LocalAnalysis<'_>,
         start: u64,
@@ -1010,6 +1034,7 @@ mod tests {
             .map_or(0, |(index, _)| index)
     }
 
+    /// Covers the case: innermost scope agrees with a scan of every scope.
     #[test]
     fn innermost_scope_agrees_with_a_scan_of_every_scope() {
         let sources = [
@@ -1053,6 +1078,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: php variables inside strings are references in code.
     #[test]
     fn php_variables_inside_strings_are_references_in_code() {
         let source = "<?php\n$name = 1;\necho \"hi $name and {$name}\";\n";
@@ -1069,6 +1095,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: container search agrees with a scan of every symbol.
     #[test]
     fn container_search_agrees_with_a_scan_of_every_symbol() {
         let sources = [
@@ -1108,6 +1135,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: long member chains are analysed in linear time.
     #[test]
     fn long_member_chains_are_analysed_in_linear_time() {
         let depth = 20_000;
@@ -1121,6 +1149,7 @@ mod tests {
         assert_eq!(members, depth);
     }
 
+    /// Covers the case: scopes nest inside the file.
     #[test]
     fn scopes_nest_inside_the_file() {
         let analysis = analysis("rust", "fn f() { let a = 1; { let b = a; } }\n");

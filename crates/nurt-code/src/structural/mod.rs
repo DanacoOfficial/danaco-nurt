@@ -132,10 +132,12 @@ struct SourceIndents<'s> {
 }
 
 impl Indents for SourceIndents<'_> {
+    /// Returns the indentation of the match.
     fn of_match(&self) -> String {
         self.lines.indentation(to_usize(self.match_start))
     }
 
+    /// Returns the indentation of the later line of the match.
     fn of_later_line(&self, offset: u64) -> Option<String> {
         let offset = to_usize(offset);
         (self.lines.position(offset).line != self.match_line)
@@ -154,6 +156,7 @@ struct MatchIndents<'m> {
 }
 
 impl Indents for MatchIndents<'_> {
+    /// Returns the indentation of the match.
     fn of_match(&self) -> String {
         let limit = usize::try_from(self.found.span.start.column.saturating_sub(1)).unwrap_or(0);
         let later = self
@@ -170,6 +173,7 @@ impl Indents for MatchIndents<'_> {
         }
     }
 
+    /// Returns the indentation of the later line of the match.
     fn of_later_line(&self, offset: u64) -> Option<String> {
         let relative = to_usize(offset.checked_sub(self.found.span.bytes.start)?);
         let before = self.found.text.get(..relative)?;
@@ -178,6 +182,7 @@ impl Indents for MatchIndents<'_> {
     }
 }
 
+/// Returns the leading whitespace of the line.
 fn leading_whitespace(line: &str) -> &str {
     let end = line
         .find(|c: char| c != ' ' && c != '\t')
@@ -185,6 +190,7 @@ fn leading_whitespace(line: &str) -> &str {
     &line[..end]
 }
 
+/// Converts the offset to an index.
 fn to_usize(offset: u64) -> usize {
     usize::try_from(offset).unwrap_or(usize::MAX)
 }
@@ -213,6 +219,7 @@ fn to_usize(offset: u64) -> usize {
 /// };
 /// assert_eq!(render_template(&found, "g($A)"), "g(1)");
 /// ```
+/// The example shows the use of `render_template`.
 #[must_use]
 pub fn render_template(found: &SyntaxMatch, template: &str) -> String {
     render(found, template, &MatchIndents { found })
@@ -280,6 +287,7 @@ fn to_crlf(text: &str) -> String {
     text.replace("\r\n", "\n").replace('\n', "\r\n")
 }
 
+/// Renders the template with the captures of the match.
 fn render(found: &SyntaxMatch, template: &str, indents: &dyn Indents) -> String {
     let mut match_indent: Option<String> = None;
     let mut out = String::new();
@@ -321,6 +329,7 @@ struct Target<'a> {
     match_indent: &'a mut Option<String>,
 }
 
+/// Inserts the capture into the output.
 fn insert_capture(
     out: &mut String,
     capture: &SyntaxCapture,

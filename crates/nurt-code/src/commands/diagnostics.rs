@@ -87,6 +87,7 @@ impl CodeDiagnostics {
         Self { semantic, git }
     }
 
+    /// Builds the records of the diagnostics for the arguments.
     fn records(&self, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Record>> {
         let files = Files::new(ctx);
         let root = match shared::path_arg(args, "root")? {
@@ -165,6 +166,7 @@ impl CodeDiagnostics {
             .collect())
     }
 
+    /// Returns the files that changed.
     fn changed_files(
         &self,
         ctx: &ExecCtx,
@@ -207,6 +209,7 @@ impl CodeDiagnostics {
         Ok(paths)
     }
 
+    /// Returns the diagnostics of the file.
     fn file_diagnostics(
         &self,
         ctx: &ExecCtx,
@@ -301,6 +304,7 @@ fn note_fallback(ctx: &ExecCtx, unanswered: bool, reason: &str) {
     ctx.note(entry);
 }
 
+/// Returns the minimum severity of the diagnostics.
 fn minimum_severity(args: &BoundArgs) -> Result<DiagnosticSeverity> {
     match shared::word_arg(args, "severity")?.as_deref() {
         None | Some("hint") => Ok(DiagnosticSeverity::Hint),
@@ -314,6 +318,7 @@ fn minimum_severity(args: &BoundArgs) -> Result<DiagnosticSeverity> {
     }
 }
 
+/// Returns the rank of the severity.
 fn rank(severity: DiagnosticSeverity) -> u8 {
     match severity {
         DiagnosticSeverity::Error => 0,
@@ -333,6 +338,7 @@ fn checkable(ctx: &ExecCtx, path: &Path) -> bool {
         .is_some_and(|doc| doc.detect_format(Some(path), &[]).is_some())
 }
 
+/// Expands the given paths to the files.
 fn expand(ctx: &ExecCtx, files: &Files<'_>, given: &[PathBuf]) -> Result<Vec<PathBuf>> {
     let mut paths = Vec::new();
     for path in given {
@@ -347,6 +353,7 @@ fn expand(ctx: &ExecCtx, files: &Files<'_>, given: &[PathBuf]) -> Result<Vec<Pat
     Ok(paths)
 }
 
+/// Returns the syntax issues of the file.
 fn syntax_issues(
     ctx: &ExecCtx,
     path: &Path,
@@ -366,6 +373,7 @@ fn syntax_issues(
         .unwrap_or_default()
 }
 
+/// Builds the record of the diagnostic of the server.
 fn served_record(path: &Path, item: SemanticDiagnostic, language: Option<String>) -> Diagnostic {
     let related: Vec<RelatedLocation> = item
         .related
@@ -392,6 +400,7 @@ fn served_record(path: &Path, item: SemanticDiagnostic, language: Option<String>
     }
 }
 
+/// Builds the record of the syntax issue.
 fn syntax_record(path: &Path, issue: &SyntaxIssue, language: Option<String>) -> Diagnostic {
     Diagnostic {
         path: shared::record_path(path),
@@ -413,6 +422,7 @@ fn syntax_record(path: &Path, issue: &SyntaxIssue, language: Option<String>) -> 
 }
 
 impl StageImpl for CodeDiagnostics {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -421,12 +431,14 @@ impl StageImpl for CodeDiagnostics {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for CodeDiagnostics {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

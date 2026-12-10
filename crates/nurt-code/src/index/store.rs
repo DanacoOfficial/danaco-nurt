@@ -164,6 +164,7 @@ fn rename_over(from: &Path, to: &Path) -> std::io::Result<()> {
 mod tests {
     use super::*;
 
+    /// Covers the case: index file depends on the root only.
     #[test]
     fn index_file_depends_on_the_root_only() {
         let state = Path::new("/state");
@@ -175,6 +176,7 @@ mod tests {
         assert_eq!(stem.len(), KEY_DIGITS);
     }
 
+    /// Covers the case: stored index round trips and rejects other stamps.
     #[test]
     fn stored_index_round_trips_and_rejects_other_stamps() {
         let directory = tempfile::tempdir().unwrap();
@@ -188,6 +190,7 @@ mod tests {
         assert_eq!(leftovers, 1);
     }
 
+    /// Covers the case: index of the previous format is ignored.
     #[test]
     fn index_of_the_previous_format_is_ignored() {
         let directory = tempfile::tempdir().unwrap();
@@ -204,6 +207,7 @@ mod tests {
         assert_eq!(FORMAT, 2);
     }
 
+    /// Covers the case: stamp names the program version.
     #[test]
     fn stamp_names_the_program_version() {
         assert!(stamp(Registry::builtin()).starts_with(env!("CARGO_PKG_VERSION")));

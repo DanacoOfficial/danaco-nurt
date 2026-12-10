@@ -48,6 +48,7 @@ const TEST_PROJECT_SUFFIXES: &[&str] = &[".Tests", ".Test", ".UnitTests", ".Inte
 /// assert!(is_test_path(Path::new("/app/tests/test_api.py"), None));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `is_test_path`.
 #[must_use]
 pub fn is_test_path(path: &Path, language: Option<&LanguageId>) -> bool {
     if in_test_directory(path) {
@@ -76,6 +77,7 @@ const ALL_LANGUAGES: &[&str] = &[
     "c",
 ];
 
+/// Returns whether the path is inside a test directory.
 fn in_test_directory(path: &Path) -> bool {
     let parent = path.parent().unwrap_or(path);
     parent.components().any(|component| match component {
@@ -89,6 +91,7 @@ fn in_test_directory(path: &Path) -> bool {
     })
 }
 
+/// Returns whether the file name follows the test rule of the language.
 fn language_rule(id: &str, file_name: &str, stem: &str) -> bool {
     match id {
         "go" => file_name.ends_with("_test.go"),
@@ -109,6 +112,7 @@ fn language_rule(id: &str, file_name: &str, stem: &str) -> bool {
     }
 }
 
+/// Returns whether the stem ends with any of the suffixes.
 fn ends_with_any(stem: &str, suffixes: &[&str]) -> bool {
     suffixes
         .iter()
@@ -119,10 +123,12 @@ fn ends_with_any(stem: &str, suffixes: &[&str]) -> bool {
 mod tests {
     use super::*;
 
+    /// Returns whether the path of the language is a test file.
     fn test_file(path: &str, language: &str) -> bool {
         is_test_path(Path::new(path), Some(&LanguageId::new(language).unwrap()))
     }
 
+    /// Covers the case: language conventions are recognized.
     #[test]
     fn language_conventions_are_recognized() {
         assert!(test_file("/p/test_models.py", "python"));
@@ -139,6 +145,7 @@ mod tests {
         assert!(test_file("/p/src/tests.rs", "rust"));
     }
 
+    /// Covers the case: test directories apply to every language.
     #[test]
     fn test_directories_apply_to_every_language() {
         assert!(test_file("/p/tests/common.rs", "rust"));
@@ -146,6 +153,7 @@ mod tests {
         assert!(!test_file("/p/src/testing_tools.rs", "rust"));
     }
 
+    /// Covers the case: without language every rule applies.
     #[test]
     fn without_language_every_rule_applies() {
         assert!(is_test_path(Path::new("/p/handler_test.go"), None));

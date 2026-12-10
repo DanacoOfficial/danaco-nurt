@@ -106,6 +106,7 @@ fn declaration_name<'t>(node: Node<'t>, source: &[u8]) -> Option<(String, Node<'
     (!text.is_empty()).then_some((text, name))
 }
 
+/// Returns whether the kind of the node is a name.
 fn is_name_kind(kind: &str) -> bool {
     kind.ends_with("identifier") || kind == "constant" || kind == "name" || kind == "word"
 }
@@ -143,6 +144,7 @@ struct Declaration<'t> {
     name_node: Node<'t>,
 }
 
+/// Returns the declaration that the node represents.
 fn declaration<'t>(node: Node<'t>, source: &[u8]) -> Option<Declaration<'t>> {
     let kind = declaration_kind(node.kind())?;
     let (name, name_node) = declaration_name(node, source)?;

@@ -170,6 +170,7 @@ fn is_php_interpolation(parent: Node<'_>, child: Node<'_>) -> bool {
         && !PHP_TEXT.contains(&child.kind())
 }
 
+/// Collects the interpolations of the node.
 fn collect_interpolations<'t>(node: Node<'t>, out: &mut Vec<Node<'t>>) {
     let mut cursor = node.walk();
     for child in node.children(&mut cursor) {
@@ -181,6 +182,7 @@ fn collect_interpolations<'t>(node: Node<'t>, out: &mut Vec<Node<'t>>) {
     }
 }
 
+/// Adds the classified span to the output.
 fn push(out: &mut Vec<ClassifiedSpan>, start: usize, end: usize, class: SpanClass) {
     if end > start {
         out.push(ClassifiedSpan {

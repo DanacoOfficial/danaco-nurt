@@ -47,6 +47,7 @@ const COMMAND: &str = "code.profile";
 pub struct CodeProfile;
 
 impl StageImpl for CodeProfile {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -55,6 +56,7 @@ impl StageImpl for CodeProfile {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         options(args)?;
         let mut info = StaticInfo::default();
@@ -64,12 +66,14 @@ impl StageImpl for CodeProfile {
         Ok(info)
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for CodeProfile {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -110,6 +114,7 @@ struct Options {
     refresh: bool,
 }
 
+/// Reads the options of the profile from the arguments.
 fn options(args: &BoundArgs) -> Result<Options> {
     let sections = match args.value("sections") {
         None | Some(Value::Null) => Section::ALL.to_vec(),
@@ -144,6 +149,7 @@ fn options(args: &BoundArgs) -> Result<Options> {
     })
 }
 
+/// Parses the sections of the profile.
 fn sections(value: &Value) -> Result<Vec<Section>> {
     let names: Vec<&Value> = match value {
         Value::List(items) => items.iter().collect(),
@@ -173,6 +179,7 @@ fn sections(value: &Value) -> Result<Vec<Section>> {
     Ok(sections)
 }
 
+/// Builds the request of the profile from the arguments.
 fn request(args: &BoundArgs) -> Result<Request> {
     let options = options(args)?;
     let root = match args.require("root")? {
@@ -193,6 +200,7 @@ fn request(args: &BoundArgs) -> Result<Request> {
     })
 }
 
+/// Builds the error for the invalid argument.
 fn invalid(param: &str, message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidValue, message).with_detail("param", serde_json::json!(param))
 }
@@ -244,6 +252,7 @@ fn record(root: &Path, entry: &Entry) -> Record {
     record
 }
 
+/// Builds the header record of the profile.
 fn header(root: &Path, profile: &Profile) -> Record {
     let mut header = Record::new(RecordKind::Map);
     header.set("root", Value::Path(canonical(root, "")));
@@ -271,6 +280,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the bound arguments from the pairs for the tests.
     fn args(pairs: &[(&str, Value)]) -> BoundArgs {
         pairs
             .iter()
@@ -279,6 +289,7 @@ mod tests {
             })
     }
 
+    /// Covers the case: options default to every section and ninety days.
     #[test]
     fn options_default_to_every_section_and_ninety_days() {
         let options = options(&args(&[])).unwrap();
@@ -288,6 +299,7 @@ mod tests {
         assert!(!options.refresh);
     }
 
+    /// Covers the case: options reject out of range values.
     #[test]
     fn options_reject_out_of_range_values() {
         for (name, value) in [
@@ -305,6 +317,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: sections are deduplicated in output order.
     #[test]
     fn sections_are_deduplicated_in_output_order() {
         let value = Value::List(vec![
@@ -318,6 +331,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: canonical paths join root and relative path.
     #[test]
     fn canonical_paths_join_root_and_relative_path() {
         assert_eq!(canonical(Path::new("/r/"), "a/b"), "/r/a/b");

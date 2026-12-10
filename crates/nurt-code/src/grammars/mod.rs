@@ -41,72 +41,95 @@ struct Builtin {
     locals: Option<&'static str>,
 }
 
+/// Returns the grammar of Go.
 fn go() -> Language {
     tree_sitter_go::LANGUAGE.into()
 }
+/// Returns the grammar of Rust.
 fn rust() -> Language {
     tree_sitter_rust::LANGUAGE.into()
 }
+/// Returns the grammar of Python.
 fn python() -> Language {
     tree_sitter_python::LANGUAGE.into()
 }
+/// Returns the grammar of JavaScript.
 fn javascript() -> Language {
     tree_sitter_javascript::LANGUAGE.into()
 }
+/// Returns the grammar of TypeScript.
 fn typescript() -> Language {
     tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()
 }
+/// Returns the grammar of TSX.
 fn tsx() -> Language {
     tree_sitter_typescript::LANGUAGE_TSX.into()
 }
+/// Returns the grammar of C.
 fn c() -> Language {
     tree_sitter_c::LANGUAGE.into()
 }
+/// Returns the grammar of C++.
 fn cpp() -> Language {
     tree_sitter_cpp::LANGUAGE.into()
 }
+/// Returns the grammar of Java.
 fn java() -> Language {
     tree_sitter_java::LANGUAGE.into()
 }
+/// Returns the grammar of Ruby.
 fn ruby() -> Language {
     tree_sitter_ruby::LANGUAGE.into()
 }
+/// Returns the grammar of C#.
 fn csharp() -> Language {
     tree_sitter_c_sharp::LANGUAGE.into()
 }
+/// Returns the grammar of PHP.
 fn php() -> Language {
     tree_sitter_php::LANGUAGE_PHP.into()
 }
+/// Returns the grammar of Bash.
 fn bash() -> Language {
     tree_sitter_bash::LANGUAGE.into()
 }
+/// Returns the grammar of PowerShell.
 fn powershell() -> Language {
     tree_sitter_powershell::LANGUAGE.into()
 }
+/// Returns the grammar of JSON.
 fn json() -> Language {
     tree_sitter_json::LANGUAGE.into()
 }
+/// Returns the grammar of YAML.
 fn yaml() -> Language {
     tree_sitter_yaml::LANGUAGE.into()
 }
+/// Returns the grammar of TOML.
 fn toml() -> Language {
     tree_sitter_toml_ng::LANGUAGE.into()
 }
+/// Returns the grammar of Markdown.
 fn markdown() -> Language {
     tree_sitter_md::LANGUAGE.into()
 }
+/// Returns the grammar of HTML.
 fn html() -> Language {
     tree_sitter_html::LANGUAGE.into()
 }
+/// Returns the grammar of CSS.
 fn css() -> Language {
     tree_sitter_css::LANGUAGE.into()
 }
+/// Returns the grammar of Kotlin.
 fn kotlin() -> Language {
     tree_sitter_kotlin_ng::LANGUAGE.into()
 }
+/// Returns the grammar of Swift.
 fn swift() -> Language {
     tree_sitter_swift::LANGUAGE.into()
 }
+/// Returns the grammar of XML.
 fn xml() -> Language {
     tree_sitter_xml::LANGUAGE_XML.into()
 }
@@ -420,11 +443,13 @@ const BUILTIN: &[Builtin] = &[
     },
 ];
 
+/// Converts the items to owned strings.
 fn owned(items: &[&str]) -> Vec<String> {
     items.iter().map(|item| (*item).to_owned()).collect()
 }
 
 impl GrammarProvider for BuiltinGrammars {
+    /// Returns the specifications of the built-in languages.
     fn languages(&self) -> Vec<LanguageSpec> {
         BUILTIN
             .iter()
@@ -443,6 +468,7 @@ impl GrammarProvider for BuiltinGrammars {
             .collect()
     }
 
+    /// Returns the grammar of the language.
     fn grammar(&self, id: &LanguageId) -> Option<Grammar> {
         BUILTIN
             .iter()
@@ -460,11 +486,13 @@ mod tests {
     use super::*;
     use crate::registry::Registry;
 
+    /// Covers the case: every builtin language is listed with a valid identifier.
     #[test]
     fn every_builtin_language_is_listed_with_a_valid_identifier() {
         assert_eq!(BuiltinGrammars.languages().len(), BUILTIN.len());
     }
 
+    /// Covers the case: every builtin grammar loads with its queries.
     #[test]
     fn every_builtin_grammar_loads_with_its_queries() {
         let registry = Registry::builtin();
@@ -482,6 +510,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: local analysis covers the twelve parity languages.
     #[test]
     fn local_analysis_covers_the_twelve_parity_languages() {
         let with_locals: Vec<&str> = BUILTIN
