@@ -95,8 +95,8 @@ ERROR test.run · 2 failed · 116 passed · 12.4s · run-7
 `warn:` wymienia kody notatek o ważności `warning` i `alert`, `irreversible:`
 przyczyny bloku `irreversible`, `undo <op>` numer operacji; wynik, którego nie można
 cofnąć (zatrzymane zadanie, zmieniony zasób zdalny), go nie ma. Program odczytu
-zapisuje `matched` i `shown` oraz wywołanie, które czyta dalej (`next: cursor <c>`,
-`more: next`). Zakończone zadanie zaczyna się od `job <id>`; lista ustaleń zapisuje
+zapisuje `matched` i `shown` oraz wywołanie, które czyta dalej (`more: next`, tylko gdy kontynuacja istnieje;
+kursor strony jest polem raportu JSON). Zakończone zadanie zaczyna się od `job <id>`; lista ustaleń zapisuje
 swoje liczby błędów i ostrzeżeń; analiza, która nie przeszła bez błędu, nazywa
 kontrole, które nie zakończyły się stanem `ok`.
 
@@ -203,7 +203,7 @@ grupowane spacją co trzy cyfry. Rozmiary używają jednostek binarnych (`b`, `k
 `mib`, `gib`, `tib`).
 
 ```
-OK replace · 7 repl · 3 files · lines +7 −7 · 41.2kib → 41.3kib · undo 18 · next: cursor c_5d2e
+OK replace · 7 repl · 3 files · lines +7 −7 · 41.2kib → 41.3kib · undo 18
   /srv/app/src/a.go    3 repl  1.1kib → 1.1kib    1a2b3c4d → 9f8e7d6c
 diff (3 hunks)
   /srv/app/src/a.go:12
@@ -234,7 +234,7 @@ takie parametry jako `report_default`. Wiersz jest zapisywany przy szczegółowo
 Raport JSON wymienia je w `defaulted` jako obiekty z `command`, `param` i `value`.
 
 Program odczytu zapisuje pierwszy wiersz `OK <kind> · matched N · shown N ·
-next: cursor C` oraz tabelę wierszy. Tabela rekordów `operation` (`history`), `match`
+more: next`, gdy kontynuacja istnieje, oraz tabelę wierszy. Tabela rekordów `operation` (`history`), `match`
 (`search`) i `response` (`http.request`) zawiera wyłącznie kolumny podstawowe;
 szczegółowość `detailed` lub opcja `fields` pokazuje pozostałe, a postać JSON
 zawsze zawiera wszystkie pola. Tabela `content` (`read` kilku plików) ma kolumny

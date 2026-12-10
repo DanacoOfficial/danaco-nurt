@@ -80,7 +80,7 @@ use serde_json::{Value as Json, json};
 use crate::candidates::CandidateStore;
 use crate::config::{ConfigLoader, ConfigSources, LoadedConfig};
 use crate::continuation::{
-    ContinuationStore, NotKept, Registration, SessionKey, split_text, whole_limit,
+    AskedLimit, ContinuationStore, NotKept, Registration, SessionKey, split_text, whole_limit,
 };
 use crate::cursor::{CursorStore, ProgramRef};
 use crate::elevated::Early;
@@ -1613,6 +1613,9 @@ impl Engine {
             .with_extension::<dyn ResumeRunner>(Arc::new(EngineRunner(self.clone())))
             .with_extension::<dyn EvalRunner>(Arc::new(EngineRunner(self.clone())))
             .with_extension(Arc::new(SessionKey(self.continuation_session(prepared))))
+            .with_extension(Arc::new(AskedLimit(
+                prepared.asked_limit.then(|| prepared.options.limit()),
+            )))
             .with_extension(Arc::new(self.recipe_locations(prepared)))
             .with_extension::<dyn Frontend>(Arc::clone(&self.inner.frontend));
         let env = match resume {
