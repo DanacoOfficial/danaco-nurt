@@ -151,3 +151,7 @@ pub(crate) fn canonical_kind(kind: &str) -> Option<&'static str> {
         .find(|(name, _)| name.eq_ignore_ascii_case(kind))
         .map(|(name, _)| *name)
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl
