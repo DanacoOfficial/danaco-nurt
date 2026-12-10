@@ -86,6 +86,7 @@ pub(super) fn target_session(ctx: &ExecCtx, agent: Option<&str>) -> Result<Sessi
     }
 }
 
+/// Converts the kind of the session change into the change action.
 fn action(kind: SessionChangeKind) -> ChangeAction {
     match kind {
         SessionChangeKind::Create => ChangeAction::Create,
@@ -200,21 +201,25 @@ fn header(view: &SessionView) -> Record {
 pub(super) struct Changes;
 
 impl StageImpl for Changes {
+    /// Returns the descriptor of the changes stage.
     fn descriptor(&self) -> StageDescriptor {
         super::source(NAME)
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let parsed = parse(args)?;
         Ok(super::static_info(parsed.path.into_iter().collect()))
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Changes {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

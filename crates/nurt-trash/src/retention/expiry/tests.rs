@@ -23,6 +23,7 @@ fn store() -> MemStore {
     store
 }
 
+/// Builds the entry facts of the operation with the size on the volume.
 fn sized(op: u64, volume: &str, bytes: u64) -> EntryFacts {
     let mut facts = entry(op, volume);
     facts.bytes_held = bytes;
@@ -30,6 +31,7 @@ fn sized(op: u64, volume: &str, bytes: u64) -> EntryFacts {
     facts
 }
 
+/// Returns the operation numbers and the reasons of the expired entries.
 fn expired(report: &SweepReport) -> Vec<(u64, ExpiryReason)> {
     report
         .expired
@@ -71,6 +73,7 @@ fn of_session(op: u64, session: Option<&str>, secs: u64) -> EntryFacts {
 
 const HOUR: u64 = 3600;
 
+/// Covers the case: entries of a session that has not ended ignore the step and age limits.
 #[test]
 fn entries_of_a_session_that_has_not_ended_ignore_the_step_and_age_limits() {
     let store = store();
@@ -87,6 +90,7 @@ fn entries_of_a_session_that_has_not_ended_ignore_the_step_and_age_limits() {
     assert_eq!(report.expired.len(), 40, "the session ended after 4 hours");
 }
 
+/// Covers the case: only the session that has not ended is exempt.
 #[test]
 fn only_the_session_that_has_not_ended_is_exempt() {
     let store = store();
@@ -153,6 +157,7 @@ fn the_size_budget_still_applies_to_a_session_that_has_not_ended() {
     assert_eq!(expired(&report), [(1, ExpiryReason::Size)]);
 }
 
+/// Covers the case: expires the oldest entry at the thirty first operation.
 #[test]
 fn expires_the_oldest_entry_at_the_thirty_first_operation() {
     let store = store();
@@ -177,6 +182,7 @@ fn expires_the_oldest_entry_at_the_thirty_first_operation() {
     assert!(sweep_store(&store).unwrap().expired.is_empty());
 }
 
+/// Covers the case: the sweep leaves an entry whose lock another process holds.
 #[test]
 fn the_sweep_leaves_an_entry_whose_lock_another_process_holds() {
     let store = store();
@@ -211,6 +217,7 @@ fn a_purge_of_an_entry_whose_lock_is_held_ends_with_in_use() {
     assert!(store.live("/home").contains(&2));
 }
 
+/// Covers the case: bulk and external operations count one step each.
 #[test]
 fn bulk_and_external_operations_count_one_step_each() {
     let store = store();
@@ -255,6 +262,7 @@ fn undo_counts_as_a_step_unless_disabled() {
     assert!(sweep_store(&uncounted).unwrap().expired.is_empty());
 }
 
+/// Covers the case: entries that count no step do not age others.
 #[test]
 fn entries_that_count_no_step_do_not_age_others() {
     let store = store();
@@ -269,6 +277,7 @@ fn entries_that_count_no_step_do_not_age_others() {
     );
 }
 
+/// Covers the case: expires entries that reach the age limit.
 #[test]
 fn expires_entries_that_reach_the_age_limit() {
     let store = store();
@@ -393,6 +402,7 @@ fn overdue_entries_expire_before_the_size_budget_in_a_stable_order() {
     );
 }
 
+/// Builds the entry facts owned by the account.
 fn owned(op: u64, account: &str) -> EntryFacts {
     let mut facts = entry(op, "/home");
     facts.account = Some(account.to_owned());
@@ -749,6 +759,7 @@ fn interrupted_reclaim_is_completed_once() {
     assert_eq!(error.code(), ErrorCode::LogNoop);
 }
 
+/// Covers the case: reclaim without a recorded reason is reported as space.
 #[test]
 fn reclaim_without_a_recorded_reason_is_reported_as_space() {
     let store = store();
@@ -761,6 +772,7 @@ fn reclaim_without_a_recorded_reason_is_reported_as_space() {
     );
 }
 
+/// Covers the case: budget admission lists the oldest entries to expire.
 #[test]
 fn budget_admission_lists_the_oldest_entries_to_expire() {
     let limits = effective(json!({ "max_size": "4gib" }));
@@ -786,6 +798,7 @@ fn budget_admission_lists_the_oldest_entries_to_expire() {
     );
 }
 
+/// Covers the case: budget admission skips an operation larger than the budget.
 #[test]
 fn budget_admission_skips_an_operation_larger_than_the_budget() {
     let entries = [sized(1, "/home", GIB)];
@@ -836,6 +849,7 @@ fn oversize_note_reports_the_smaller_exceeded_limit() {
     assert_eq!(oversize_note(GIB, &effective(json!({}))), None);
 }
 
+/// Covers the case: step distance counts only newer counted entries.
 #[test]
 fn step_distance_counts_only_newer_counted_entries() {
     let marks = [
@@ -882,6 +896,7 @@ fn sweep_of_an_empty_log_expires_nothing() {
     assert!(sweep_store(&empty).unwrap().expired.is_empty());
 }
 
+/// Covers the case: entry expires exactly when its age reaches the limit.
 #[test]
 fn entry_expires_exactly_when_its_age_reaches_the_limit() {
     let store = store();
@@ -946,6 +961,7 @@ fn unlimited_steps_and_age_never_expire_entries() {
     assert_eq!(store.live("/home").len(), 100);
 }
 
+/// Covers the case: entries in transient or corrupt states are never expired by limits.
 #[test]
 fn entries_in_transient_or_corrupt_states_are_never_expired_by_limits() {
     let store = store();
@@ -965,6 +981,7 @@ fn entries_in_transient_or_corrupt_states_are_never_expired_by_limits() {
     assert_eq!(store.live("/home"), live);
 }
 
+/// Covers the case: undone entries expire like available ones.
 #[test]
 fn undone_entries_expire_like_available_ones() {
     let store = store();
@@ -978,6 +995,7 @@ fn undone_entries_expire_like_available_ones() {
     );
 }
 
+/// Covers the case: entries rolled back before commit leave no tombstone and no report.
 #[test]
 fn entries_rolled_back_before_commit_leave_no_tombstone_and_no_report() {
     let store = store();
@@ -1015,6 +1033,7 @@ fn purge_of_nothing_selected_releases_nothing_but_is_audited() {
     assert_eq!(store.audit_records().len(), 2);
 }
 
+/// Covers the case: select volumes takes the longest mount that contains the path.
 #[test]
 fn select_volumes_takes_the_longest_mount_that_contains_the_path() {
     let facts = |path: &str| VolumeFacts {
@@ -1041,6 +1060,7 @@ fn select_volumes_takes_the_longest_mount_that_contains_the_path() {
     assert!(select_volumes(&[], None).unwrap().is_empty());
 }
 
+/// Covers the case: admission at the budget expires nothing and one byte more expires the oldest.
 #[test]
 fn admission_at_the_budget_expires_nothing_and_one_byte_more_expires_the_oldest() {
     let limits = effective(json!({ "max_size": "4gib" }));
@@ -1092,6 +1112,7 @@ fn single_operation_limit_is_exceeded_only_by_a_byte_above_it() {
     );
 }
 
+/// Covers the case: admission never expires the entries of another account.
 #[test]
 fn admission_never_expires_the_entries_of_another_account() {
     let limits = effective(json!({ "max_size": "4gib" }));
@@ -1129,6 +1150,7 @@ fn admission_never_expires_the_sources_of_an_undo() {
     );
 }
 
+/// Covers the case: rolled back entries do not count against the admission budget.
 #[test]
 fn rolled_back_entries_do_not_count_against_the_admission_budget() {
     let limits = effective(json!({ "max_size": "4gib" }));

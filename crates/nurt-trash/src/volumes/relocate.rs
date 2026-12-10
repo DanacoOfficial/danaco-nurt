@@ -170,6 +170,7 @@ fn names(fs: &dyn FsWrite, dir: &AbsPath) -> FsResult<Vec<String>> {
     Ok(names)
 }
 
+/// Returns whether the path exists.
 fn exists(fs: &dyn FsWrite, path: &AbsPath) -> FsResult<bool> {
     match fs.metadata(path, Follow::NoFollow) {
         Ok(_) => Ok(true),
@@ -212,6 +213,7 @@ mod tests {
         (fs, old, system)
     }
 
+    /// Covers the case: entries tombstones and pins move and the old directory goes.
     #[test]
     fn entries_tombstones_and_pins_move_and_the_old_directory_goes() {
         let (fs, old, system) = trashes();
@@ -230,6 +232,7 @@ mod tests {
         assert!(fs.exists("/data/.nurt"));
     }
 
+    /// Covers the case: an open transaction keeps the old directory in use.
     #[test]
     fn an_open_transaction_keeps_the_old_directory_in_use() {
         let (fs, old, system) = trashes();

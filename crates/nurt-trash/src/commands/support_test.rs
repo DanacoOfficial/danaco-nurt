@@ -61,6 +61,7 @@ const LOCK_TIMEOUT: Duration = Duration::from_millis(20);
 const DATA: &str = "/mnt/data";
 const GIB: u64 = 1 << 30;
 
+/// Builds the absolute path for the test from the text.
 pub(super) fn path(text: &str) -> AbsPath {
     AbsPath::for_test(text)
 }
@@ -99,6 +100,7 @@ impl VolumeTrashes for HomeTrash {
 struct FixedSpace;
 
 impl FixedSpace {
+    /// Builds the volume space with the mount point and the optional inactive reason.
     fn volume(mount: &str, inactive: Option<InactiveReason>) -> VolumeSpace {
         VolumeSpace {
             mount: path(mount),
@@ -117,6 +119,7 @@ impl FixedSpace {
 }
 
 impl SpaceReporter for FixedSpace {
+    /// Returns the space of the volume, or of all volumes.
     fn space(&self, volume: Option<&AbsPath>) -> Result<Vec<VolumeSpace>> {
         let all = vec![
             Self::volume(HOME, None),
@@ -145,6 +148,7 @@ pub(super) struct TestHost {
 }
 
 impl TestHost {
+    /// Creates the test host.
     pub(super) fn new() -> Self {
         Self {
             info: HostInfo {
@@ -165,19 +169,23 @@ impl TestHost {
 }
 
 impl Host for TestHost {
+    /// Returns the information about the host.
     fn info(&self) -> &HostInfo {
         &self.info
     }
 
+    /// Returns no value because the test host has no environment.
     fn env_var(&self, _name: &str) -> Option<OsString> {
         None
     }
 
+    /// Returns no variables because the test host has no environment.
     fn env_vars(&self) -> Vec<(OsString, OsString)> {
         Vec::new()
     }
 }
 
+/// Builds the bound document of the test program.
 fn program() -> BoundDocument {
     BoundDocument::new(
         "catalog",
@@ -188,6 +196,7 @@ fn program() -> BoundDocument {
     )
 }
 
+/// Builds the begin request for the command and the optional session.
 fn begin(command: &str, session: Option<&str>) -> BeginRequest {
     BeginRequest {
         kind: OpKind::command(command),
@@ -275,6 +284,7 @@ impl Env {
         target
     }
 
+    /// Returns the content of the target.
     pub(super) fn read(&self, target: &AbsPath) -> Vec<u8> {
         crate::manifest::read_bytes(self.fs.as_ref(), target).unwrap()
     }
@@ -433,6 +443,7 @@ impl Env {
     }
 }
 
+/// Collects the records of the stage output.
 fn collect(output: StageOutput<'_>) -> Result<Vec<Record>> {
     match output.data {
         StageData::Records(stream) => stream.collect(),
@@ -489,6 +500,7 @@ pub(super) fn apply(
     Ok(done)
 }
 
+/// Converts the table into a JSON value.
 fn table_json(table: &toml_edit::Table) -> serde_json::Value {
     serde_json::Value::Object(
         table
@@ -498,6 +510,7 @@ fn table_json(table: &toml_edit::Table) -> serde_json::Value {
     )
 }
 
+/// Converts the item into a JSON value.
 fn item_json(item: &toml_edit::Item) -> serde_json::Value {
     match item {
         toml_edit::Item::Value(value) => value_json(value),
@@ -509,6 +522,7 @@ fn item_json(item: &toml_edit::Item) -> serde_json::Value {
     }
 }
 
+/// Converts the value into a JSON value.
 fn value_json(value: &toml_edit::Value) -> serde_json::Value {
     match value {
         toml_edit::Value::String(text) => serde_json::Value::from(text.value().as_str()),
@@ -609,6 +623,7 @@ pub(super) fn absent(spec: &StageSpec) -> BoundArgs {
     args
 }
 
+/// Returns a sample value of the scalar type.
 fn scalar_sample(scalar: ScalarType) -> Value {
     match scalar {
         ScalarType::Int => Value::Int(1),

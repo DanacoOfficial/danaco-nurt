@@ -37,6 +37,7 @@ pub(super) fn parse(args: &BoundArgs) -> Result<RedoArgs> {
     })
 }
 
+/// Builds the redo request from the parsed arguments.
 fn request(parsed: &RedoArgs, ctx: &ExecCtx) -> Result<RedoRequest> {
     Ok(RedoRequest {
         undo_entry: parsed.undo,
@@ -49,15 +50,18 @@ fn request(parsed: &RedoArgs, ctx: &ExecCtx) -> Result<RedoRequest> {
 pub(super) struct Redo;
 
 impl StageImpl for Redo {
+    /// Returns the descriptor of the redo stage.
     fn descriptor(&self) -> StageDescriptor {
         super::source(NAME)
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         parse(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -84,6 +88,7 @@ impl EffectStage for Redo {
         Ok(plan)
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -108,6 +113,7 @@ mod tests {
     use super::super::undo::Undo;
     use super::*;
 
+    /// Covers the case: applies the latest undo again.
     #[test]
     fn applies_the_latest_undo_again() {
         let env = Env::new();
@@ -128,6 +134,7 @@ mod tests {
         assert_eq!(sources, Some(&Value::List(vec![Value::Int(2)])));
     }
 
+    /// Covers the case: reads an optional undo entry number.
     #[test]
     fn reads_an_optional_undo_entry_number() {
         assert_eq!(parse(&call(NAME, &[])).unwrap().undo, None);

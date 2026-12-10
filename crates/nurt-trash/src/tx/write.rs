@@ -518,6 +518,7 @@ impl Tx<'_> {
         }
     }
 
+    /// Passes the fail point for the target.
     pub(super) fn step(&mut self, point: FailPoint, index: TargetIndex) -> Result<()> {
         match self.ctx.hit(point, Some(index.0)) {
             Ok(()) => Ok(()),
@@ -752,6 +753,7 @@ impl Tx<'_> {
         }
     }
 
+    /// Appends the bytes to the target at the position.
     pub(super) fn append(&mut self, position: usize, bytes: &[u8]) -> Result<Applied> {
         let fs = self.ctx.fs.as_ref();
         let scope = self.scope();

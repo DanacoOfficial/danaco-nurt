@@ -437,6 +437,7 @@ impl Tx<'_> {
         }
     }
 
+    /// Returns whether the budget for the external preservation is spent.
     pub(super) fn external_budget_spent(&mut self) -> bool {
         let Some(budget) = self.request.preserve_budget else {
             return false;
@@ -446,6 +447,7 @@ impl Tx<'_> {
         now.saturating_sub(since) > budget
     }
 
+    /// Admits the targets at the positions into the volume within the size limits.
     pub(super) fn admit(&mut self, positions: &[usize], volume: &VolumeInfo, extra: u64, op_size: u64) {
         let limits = self.ctx.limits.effective(volume);
         let op_size_limit = match limits.max_op_size.value {
@@ -566,6 +568,7 @@ impl Tx<'_> {
         }
     }
 
+    /// Plans the rename of the target at the position.
     pub(super) fn plan_rename(
         &mut self,
         position: usize,

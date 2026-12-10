@@ -38,6 +38,7 @@ use crate::undo::{redo, undo};
 /// Name of the extended attribute of the tests.
 const ATTRIBUTE: &str = "user.nurt-account-test";
 
+/// Builds the bound document of the test program.
 fn program() -> BoundDocument {
     BoundDocument::new(
         "cat-1",
@@ -48,6 +49,7 @@ fn program() -> BoundDocument {
     )
 }
 
+/// Builds the begin request for the command.
 fn request(command: &str) -> BeginRequest {
     BeginRequest {
         kind: OpKind::command(command),
@@ -85,6 +87,7 @@ fn account_ctx(fixture: &Fixture) -> LogCtx {
     ctx
 }
 
+/// Returns the permission mode of the file at the path.
 fn mode_of(path: &AbsPath) -> u32 {
     std::fs::metadata(path.as_path())
         .unwrap()
@@ -93,6 +96,7 @@ fn mode_of(path: &AbsPath) -> u32 {
         & 0o777
 }
 
+/// Returns the extended attribute of the path when it is set.
 fn attribute_of(path: &AbsPath) -> Option<Vec<u8>> {
     nurt_fs::system_fs()
         .extended_metadata(path, Follow::NoFollow)
@@ -232,11 +236,13 @@ fn cycle(relative: &str, attributes: bool) -> bool {
     assert_eq!(fixture.read(&path), b"new content");
     true
 }
+/// Covers the case: an elevated write of a target below the state directory undoes and redoes.
 #[test]
 fn an_elevated_write_of_a_target_below_the_state_directory_undoes_and_redoes() {
     assert!(cycle("vol-a/state/data/file.txt", true));
 }
 
+/// Covers the case: an elevated write of a target outside the account undoes and redoes.
 #[test]
 fn an_elevated_write_of_a_target_outside_the_account_undoes_and_redoes() {
     assert!(cycle("vol-a/outside/file.txt", false));

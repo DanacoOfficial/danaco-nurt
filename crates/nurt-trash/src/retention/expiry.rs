@@ -74,6 +74,7 @@ struct Distances {
 }
 
 impl Distances {
+    /// Creates the distances from the step marks.
     fn new(steps: &[StepMark], count_undo_as_op: bool) -> Self {
         let mut counted: Vec<OpId> = steps
             .iter()
@@ -124,6 +125,7 @@ pub(crate) struct ExpiryInput<'a> {
 /// Parts of every entry, by number.
 type Groups<'a> = BTreeMap<OpId, Vec<&'a EntryFacts>>;
 
+/// Groups the parts by the operation.
 pub(crate) fn grouped<'a>(parts: impl Iterator<Item = &'a EntryFacts>) -> Groups<'a> {
     let mut groups: Groups<'a> = BTreeMap::new();
     for part in parts {
@@ -272,6 +274,7 @@ fn in_active_session(parts: &[&EntryFacts], active: &BTreeSet<&str>) -> bool {
     })
 }
 
+/// Returns the reason why the part is overdue, when it is.
 fn overdue(
     part: &EntryFacts,
     distances: &Distances,
@@ -291,6 +294,7 @@ fn overdue(
     None
 }
 
+/// Returns the bytes that the groups hold on each volume, without the taken operations.
 fn held_bytes(groups: &Groups<'_>, taken: &BTreeSet<OpId>) -> BTreeMap<AbsPath, u64> {
     let mut held: BTreeMap<AbsPath, u64> = BTreeMap::new();
     for (op, parts) in groups {
@@ -377,6 +381,7 @@ impl Snapshot {
         Self::read(store, true)
     }
 
+    /// Reads the input of the expiry from the store.
     fn read(store: &dyn RetentionStore, review: bool) -> Result<Self> {
         let resolved = resolve_config(store)?;
         let now = store.clock();
@@ -677,6 +682,7 @@ fn discard_rolled_back(
     Ok(())
 }
 
+/// Finishes the expiry of the part for the reason.
 fn finish(store: &dyn RetentionStore, part: &EntryFacts, reason: ExpiryReason) -> Result<()> {
     if !part.rolled_back {
         tomb::write(store, &part.volume, &Tombstone::of(part, reason))?;

@@ -53,10 +53,12 @@ const STATE_DIR: &str = "/home/user/.local/state/nurt";
 /// Short lock wait, so that a held entry lock fails the call at once.
 const LOCK_TIMEOUT: Duration = Duration::from_millis(20);
 
+/// Builds the absolute path of the mount point.
 fn mount(path: &str) -> AbsPath {
     AbsPath::for_test(path)
 }
 
+/// Returns the state directory of the tests.
 fn state_dir() -> AbsPath {
     mount(STATE_DIR)
 }
@@ -66,6 +68,7 @@ fn trash_of(volume: &str) -> TrashLayout {
     TrashLayout::new(mount(volume).join_name("nurt.trash").unwrap())
 }
 
+/// Builds the expired entry with the operation and the reason.
 fn expired(op: u64, reason: ExpiryReason) -> ExpiredEntry {
     ExpiredEntry {
         op: OpId(op),
@@ -73,10 +76,12 @@ fn expired(op: u64, reason: ExpiryReason) -> ExpiredEntry {
     }
 }
 
+/// Returns the numbers of the operations.
 fn ops(list: &[OpId]) -> Vec<u64> {
     list.iter().map(|op| op.0).collect()
 }
 
+/// Builds the limits request that sets the step limit.
 fn steps(count: u32, scope: LimitsScope, preview: bool) -> LimitsRequest {
     LimitsRequest {
         steps: Some(StepLimit::Limited(count)),
@@ -88,6 +93,7 @@ fn steps(count: u32, scope: LimitsScope, preview: bool) -> LimitsRequest {
     }
 }
 
+/// Returns the limits scope of the test session.
 fn session() -> LimitsScope {
     LimitsScope::Session(SessionId("s1".to_owned()))
 }
@@ -106,6 +112,7 @@ impl VolumeTrashes for Logs {
             })
     }
 
+    /// Returns the active volumes.
     fn active(&self) -> Vec<AbsPath> {
         self.0.clone()
     }
@@ -266,12 +273,14 @@ impl Env {
         self.replace(state.root(), &state.index().unwrap(), &index);
     }
 
+    /// Commits the operations of the range on the volume.
     fn commit_all(&self, volume: &str, ops: std::ops::RangeInclusive<u64>) {
         for op in ops {
             self.commit(op, &[(volume, MIB)]);
         }
     }
 
+    /// Replaces the file at the path in the directory with the content.
     fn replace(&self, dir: &AbsPath, path: &AbsPath, content: &[u8]) {
         let scope = scope(MAINTENANCE_OP, ScopePurpose::Maintenance);
         manifest::write_atomic(self.fs.as_ref(), &scope, dir, path, content).unwrap();
@@ -306,14 +315,17 @@ impl Env {
         live
     }
 
+    /// Returns whether the path exists.
     fn exists(&self, path: &AbsPath) -> bool {
         exists(self.fs.as_ref(), path).unwrap()
     }
 
+    /// Returns the names of the entries of the directory.
     fn names(&self, dir: &AbsPath) -> Vec<String> {
         list_names(self.fs.as_ref(), dir).unwrap()
     }
 
+    /// Returns the information about the volume of the path.
     fn volume(&self, path: &str) -> VolumeInfo {
         self.fs.volume(&mount(path)).unwrap()
     }
@@ -328,10 +340,12 @@ fn account_of(dir: &str) -> String {
     mount(dir).as_path().to_string_lossy().into_owned()
 }
 
+/// Returns the numbers and the states of the entries.
 fn states(facts: &[EntryFacts]) -> Vec<(u64, EntryState)> {
     facts.iter().map(|part| (part.op.0, part.state)).collect()
 }
 
+/// Covers the case: a review does not read the state of an entry of another account.
 #[test]
 fn a_review_does_not_read_the_state_of_an_entry_of_another_account() {
     let env = Env::new(json!({}));
@@ -366,6 +380,7 @@ fn a_review_does_not_read_the_state_of_an_entry_of_another_account() {
     assert_eq!(review[0].account, Some(account_of(OTHER_ACCOUNT)));
 }
 
+/// Covers the case: a review expires only own entries and counts the bytes of the others.
 #[test]
 fn a_review_expires_only_own_entries_and_counts_the_bytes_of_the_others() {
     let env = Env::new(json!({ "max_size": "4mib" }));
@@ -403,6 +418,7 @@ fn sweep_expires_the_entry_over_the_step_limit() {
     assert!(sweep(&ctx).unwrap().expired.is_empty());
 }
 
+/// Covers the case: sweep measures age by the wall clock including suspend.
 #[test]
 fn sweep_measures_age_by_the_wall_clock_including_suspend() {
     let env = Env::new(json!({}));
@@ -424,6 +440,7 @@ fn sweep_measures_age_by_the_wall_clock_including_suspend() {
     );
 }
 
+/// Covers the case: sweep measures age by running time with the active clock.
 #[test]
 fn sweep_measures_age_by_running_time_with_the_active_clock() {
     let env = Env::new(json!({ "age_clock": "active" }));
@@ -438,6 +455,7 @@ fn sweep_measures_age_by_running_time_with_the_active_clock() {
     );
 }
 
+/// Covers the case: sweep keeps a pinned entry over the step limit.
 #[test]
 fn sweep_keeps_a_pinned_entry_over_the_step_limit() {
     let env = Env::new(json!({}));
@@ -499,6 +517,7 @@ fn seed_lock(env: &Env, op: u64) -> AbsPath {
     path
 }
 
+/// Creates the locks for the operations of the range and returns their paths.
 fn seed_locks(env: &Env, ops: std::ops::RangeInclusive<u64>) -> Vec<AbsPath> {
     ops.map(|op| seed_lock(env, op)).collect()
 }
@@ -522,6 +541,7 @@ fn sweep_removes_the_lock_files_that_belong_to_no_entry() {
     }
 }
 
+/// Covers the case: sweep keeps a young lock file and a lock file that is held.
 #[test]
 fn sweep_keeps_a_young_lock_file_and_a_lock_file_that_is_held() {
     let env = Env::new(json!({}));
@@ -570,6 +590,7 @@ fn sweep_keeps_the_lock_file_of_every_kind_of_entry() {
     }
 }
 
+/// Covers the case: a pass examines a limited number of lock files.
 #[test]
 fn a_pass_examines_a_limited_number_of_lock_files() {
     let env = Env::new(json!({}));
@@ -604,6 +625,7 @@ fn purge_removes_every_orphaned_lock_file_of_the_selected_volume() {
     assert!(env.exists(&other), "the other volume is not selected");
 }
 
+/// Covers the case: corrupt entries are counted but never expired.
 #[test]
 fn corrupt_entries_are_counted_but_never_expired() {
     let env = Env::new(json!({}));
@@ -644,6 +666,7 @@ fn session_limits_expire_entries_and_reach_the_store_limits() {
     assert!(env.exists(&trash_of(HOME).tomb(OpId(15)).unwrap()));
 }
 
+/// Covers the case: limits preview changes nothing.
 #[test]
 fn limits_preview_changes_nothing() {
     let env = Env::new(json!({}));
@@ -660,6 +683,7 @@ fn limits_preview_changes_nothing() {
     );
 }
 
+/// Covers the case: user scope is unsupported without the user configuration file.
 #[test]
 fn user_scope_is_unsupported_without_the_user_configuration_file() {
     let env = Env::new(json!({}));
@@ -679,6 +703,7 @@ fn user_scope_is_unsupported_without_the_user_configuration_file() {
     assert!(!limits(&ctx, &report).unwrap().applied);
 }
 
+/// Covers the case: status reports every volume and the volume of a path.
 #[test]
 fn status_reports_every_volume_and_the_volume_of_a_path() {
     let env = Env::new(json!({}));
@@ -769,6 +794,7 @@ fn admission_expires_the_oldest_entries_that_make_room_for_the_operation() {
     assert!(env.exists(&trash_of(HOME).tomb(OpId(1)).unwrap()));
 }
 
+/// Covers the case: admission of an operation over the budget expires nothing.
 #[test]
 fn admission_of_an_operation_over_the_budget_expires_nothing() {
     let env = Env::new(json!({ "max_size": "4mib" }));
@@ -786,6 +812,7 @@ fn admission_of_an_operation_over_the_budget_expires_nothing() {
     assert_eq!(env.live(HOME), [1, 2]);
 }
 
+/// Covers the case: admission without a budget leaves the entries alone.
 #[test]
 fn admission_without_a_budget_leaves_the_entries_alone() {
     let env = Env::new(json!({}));
@@ -941,6 +968,7 @@ fn complete_reap_uses_the_tombstone_when_the_manifest_is_gone() {
     assert!(!env.exists(reaped.dir()));
 }
 
+/// Covers the case: pin default duration follows the configured pin max age.
 #[test]
 fn pin_default_duration_follows_the_configured_pin_max_age() {
     use crate::pin::{DEFAULT_PIN_MAX_AGE, PinBackend};
@@ -952,6 +980,7 @@ fn pin_default_duration_follows_the_configured_pin_max_age() {
     assert_eq!(short.pin_max_age(), Duration::from_secs(90));
 }
 
+/// Covers the case: undone entry without an index row was rolled back before its commit.
 #[test]
 fn undone_entry_without_an_index_row_was_rolled_back_before_its_commit() {
     let env = Env::new(json!({}));
@@ -966,6 +995,7 @@ fn undone_entry_without_an_index_row_was_rolled_back_before_its_commit() {
     assert!(!commits.rolled_back(OpId(1), &StateRecord::new(EntryState::Committed)));
 }
 
+/// Covers the case: no entry is hidden when the operation index cannot be read.
 #[test]
 fn no_entry_is_hidden_when_the_operation_index_cannot_be_read() {
     let env = Env::new(json!({}));
@@ -976,6 +1006,7 @@ fn no_entry_is_hidden_when_the_operation_index_cannot_be_read() {
     assert!(!commits.rolled_back(OpId(1), &StateRecord::undone(UndoneCause::RolledBack)));
 }
 
+/// Covers the case: index rows are classified as steps by kind and flag.
 #[test]
 fn index_rows_are_classified_as_steps_by_kind_and_flag() {
     let env = Env::new(json!({}));
@@ -1018,6 +1049,7 @@ fn index_rows_are_classified_as_steps_by_kind_and_flag() {
     assert_eq!(ops, [1, 2, 3, 4, 5]);
 }
 
+/// Covers the case: catalog lists entries with pins and overdue limits.
 #[test]
 fn catalog_lists_entries_with_pins_and_overdue_limits() {
     let env = Env::new(json!({}));
@@ -1130,6 +1162,7 @@ fn catalog_reclaims_an_entry_in_two_steps_and_keeps_its_tombstone() {
     assert!(env.live(HOME).is_empty());
 }
 
+/// Covers the case: catalog entry locks exclude a second taker.
 #[test]
 fn catalog_entry_locks_exclude_a_second_taker() {
     let env = Env::new(json!({}));
@@ -1142,6 +1175,7 @@ fn catalog_entry_locks_exclude_a_second_taker() {
     assert!(crate::catalog::lock_entry(&ctx, &id, OpId(1)).is_ok());
 }
 
+/// Covers the case: the facts of an entry list every irreversible reason once.
 #[test]
 fn the_facts_of_an_entry_list_every_irreversible_reason_once() {
     use nurt_contracts::report::Irreversible;
@@ -1176,6 +1210,7 @@ fn the_facts_of_an_entry_list_every_irreversible_reason_once() {
     );
 }
 
+/// Covers the case: expiry reasons round trip through the reason file.
 #[test]
 fn expiry_reasons_round_trip_through_the_reason_file() {
     for reason in [

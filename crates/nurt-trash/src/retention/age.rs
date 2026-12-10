@@ -146,6 +146,7 @@ impl AgeState {
         })
     }
 
+    /// Returns whether the clock stamp belongs to the same boot as the stored state.
     fn same_boot(&self, now: &ClockStamp) -> bool {
         self.last_boot.as_ref() == Some(&now.boot)
     }
@@ -213,6 +214,7 @@ impl EffectiveClock {
         }
     }
 
+    /// Reads the age state from the state file when it exists.
     fn state(&self) -> Option<AgeState> {
         let file = self.state_file.as_ref()?;
         let content = manifest::read_bytes(self.fs.as_ref(), file).ok()?;
@@ -221,14 +223,17 @@ impl EffectiveClock {
 }
 
 impl Clock for EffectiveClock {
+    /// Returns the current time of the inner clock.
     fn now(&self) -> WallTime {
         self.inner.now()
     }
 
+    /// Returns the monotonic time of the inner clock.
     fn monotonic(&self) -> Duration {
         self.inner.monotonic()
     }
 
+    /// Returns the stamp of the inner clock adjusted by the stored age state.
     fn stamp(&self) -> ClockStamp {
         let mut stamp = self.inner.stamp();
         if let Some(state) = self.state() {
@@ -237,6 +242,7 @@ impl Clock for EffectiveClock {
         stamp
     }
 
+    /// Waits for the duration, honouring the cancellation token.
     fn sleep(
         &self,
         duration: Duration,

@@ -115,6 +115,7 @@ pub(crate) fn changed_lines(after: &[u8], current: &[u8]) -> Option<usize> {
     )
 }
 
+/// Returns the content as text when it is small and contains no null byte.
 fn text(bytes: &[u8]) -> Option<&str> {
     if bytes.len() > MAX_BYTES || bytes.contains(&0) {
         return None;
@@ -122,10 +123,12 @@ fn text(bytes: &[u8]) -> Option<&str> {
     std::str::from_utf8(bytes).ok()
 }
 
+/// Splits the text into lines that keep their line endings.
 fn lines(text: &str) -> Vec<&str> {
     text.split_inclusive('\n').collect()
 }
 
+/// Returns the hunks that turn the old lines into the new lines.
 fn hunks(old: &[&str], new: &[&str]) -> Vec<Hunk> {
     capture_diff_slices(Algorithm::Myers, old, new)
         .iter()
@@ -154,6 +157,7 @@ mod tests {
 
     const BASE: &str = "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\n";
 
+    /// Merges the changes between the two versions into the current text.
     fn merged(before: &str, after: &str, current: &str) -> String {
         match undo_changes(before.as_bytes(), after.as_bytes(), current.as_bytes()) {
             Merge::Merged(bytes) => String::from_utf8(bytes).unwrap(),
@@ -161,6 +165,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: later changes of other lines are kept.
     #[test]
     fn later_changes_of_other_lines_are_kept() {
         let after = "l1\nl2\nl3\nOP4\nl5\nl6\nl7\nl8\n";
@@ -171,12 +176,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: an unchanged file returns to the content before.
     #[test]
     fn an_unchanged_file_returns_to_the_content_before() {
         let after = "l1\nOP2\nl3\nl4\nl5\nl6\nl7\nl8\n";
         assert_eq!(merged(BASE, after, after), BASE);
     }
 
+    /// Covers the case: insertions and deletions of the operation are reversed in place.
     #[test]
     fn insertions_and_deletions_of_the_operation_are_reversed_in_place() {
         let after = "l1\nl3\nl4\nNEW\nl5\nl6\nl7\nl8\n";
@@ -184,6 +191,7 @@ mod tests {
         assert_eq!(merged(BASE, after, current), format!("{BASE}TAIL\n"));
     }
 
+    /// Covers the case: a later change of a changed line is reported with its current lines.
     #[test]
     fn a_later_change_of_a_changed_line_is_reported_with_its_current_lines() {
         let after = "l1\nl2\nl3\nOP4\nl5\nl6\nl7\nl8\n";
@@ -194,6 +202,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: changes that only touch are independent.
     #[test]
     fn changes_that_only_touch_are_independent() {
         let after = "l1\nOP2\nl3\n";
@@ -207,6 +216,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: insertions at the same place overlap.
     #[test]
     fn insertions_at_the_same_place_overlap() {
         let before = "l1\nX\nl2\n";
@@ -218,6 +228,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a change that already reverted the line is not an overlap.
     #[test]
     fn a_change_that_already_reverted_the_line_is_not_an_overlap() {
         let after = "l1\nOP\nl3\n";
@@ -225,6 +236,7 @@ mod tests {
         assert_eq!(merged("l1\nl2\nl3\n", after, current), "l1\nl2\nl3\n");
     }
 
+    /// Covers the case: binary and invalid text are not merged.
     #[test]
     fn binary_and_invalid_text_are_not_merged() {
         assert_eq!(undo_changes(b"a\0b", b"a\0c", b"a\0c"), Merge::NotText);

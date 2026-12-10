@@ -91,6 +91,7 @@ mod view;
 /// assert_eq!(stages[0].descriptor().command, "history");
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     let stages: [Arc<dyn StageImpl>; 10] = [
         Arc::new(history::History),
@@ -147,14 +148,17 @@ struct Params<'a> {
 }
 
 impl<'a> Params<'a> {
+    /// Creates the parameters accessor for the arguments.
     fn new(args: &'a BoundArgs) -> Self {
         Self { args }
     }
 
+    /// Returns the name of the command.
     fn command(&self) -> &'a str {
         self.args.command()
     }
 
+    /// Returns the value of the parameter with the name when it is set.
     fn value(&self, name: &str) -> Result<Option<&'a Value>> {
         match self.args.get(name) {
             None => Err(Error::new(
@@ -170,6 +174,7 @@ impl<'a> Params<'a> {
         }
     }
 
+    /// Returns the integer value of the parameter with the name when it is set.
     fn int(&self, name: &str) -> Result<Option<i64>> {
         match self.value(name)? {
             None => Ok(None),
@@ -178,12 +183,14 @@ impl<'a> Params<'a> {
         }
     }
 
+    /// Returns the operation identifier given in the parameter when it is set.
     fn op(&self, name: &str) -> Result<Option<OpId>> {
         self.int(name)?
             .map(|number| self.op_number(number))
             .transpose()
     }
 
+    /// Converts the number into an operation identifier.
     fn op_number(&self, number: i64) -> Result<OpId> {
         u64::try_from(number)
             .ok()
@@ -217,6 +224,7 @@ impl<'a> Params<'a> {
         }
     }
 
+    /// Returns the operation identifiers given in the parameter when it is set.
     fn ops(&self, name: &str) -> Result<Option<Vec<OpId>>> {
         let items = match self.value(name)? {
             None => return Ok(None),
@@ -241,6 +249,7 @@ impl<'a> Params<'a> {
         self.args.get(name).is_some()
     }
 
+    /// Returns the flag value of the parameter, which is false when it is not set.
     fn flag(&self, name: &str) -> Result<bool> {
         match self.value(name)? {
             None => Ok(false),
@@ -249,6 +258,7 @@ impl<'a> Params<'a> {
         }
     }
 
+    /// Returns the path given in the parameter when it is set.
     fn path(&self, name: &str) -> Result<Option<String>> {
         match self.value(name)? {
             None => Ok(None),
@@ -257,6 +267,7 @@ impl<'a> Params<'a> {
         }
     }
 
+    /// Returns the text given in the parameter when it is set.
     fn text(&self, name: &str) -> Result<Option<String>> {
         match self.value(name)? {
             None => Ok(None),
@@ -274,6 +285,7 @@ impl<'a> Params<'a> {
         }
     }
 
+    /// Returns the paths given in the parameter when it is set.
     fn paths(&self, name: &str) -> Result<Option<Vec<String>>> {
         let items = match self.value(name)? {
             None => return Ok(None),
@@ -291,6 +303,7 @@ impl<'a> Params<'a> {
             .map(Some)
     }
 
+    /// Returns the duration given in the parameter when it is set.
     fn duration(&self, name: &str) -> Result<Option<value::Duration>> {
         match self.value(name)? {
             None => Ok(None),
@@ -299,6 +312,7 @@ impl<'a> Params<'a> {
         }
     }
 
+    /// Returns the choice that the word of the parameter selects when it is set.
     fn choice<T: Copy>(&self, name: &str, choices: &[(&str, T)]) -> Result<Option<T>> {
         let word = match self.value(name)? {
             None => return Ok(None),
@@ -318,6 +332,7 @@ impl<'a> Params<'a> {
             })
     }
 
+    /// Builds the error that reports a parameter of the wrong type.
     fn type_error(&self, name: &str, expected: &str) -> Error {
         Error::new(
             ErrorCode::Type,
@@ -325,6 +340,7 @@ impl<'a> Params<'a> {
         )
     }
 
+    /// Builds the error that reports an invalid parameter value.
     fn invalid(&self, message: impl fmt::Display) -> Error {
         Error::new(
             ErrorCode::InvalidValue,
@@ -409,6 +425,7 @@ fn program(ctx: &ExecCtx) -> Result<BoundDocument> {
         .ok_or_else(|| missing(ctx, "bound program"))
 }
 
+/// Builds the error that reports that the required object is missing.
 fn missing(ctx: &ExecCtx, what: &str) -> Error {
     Error::new(
         ErrorCode::StageFailed,
@@ -502,6 +519,7 @@ mod tests {
         }
     }
 
+    /// Returns the value of the companion parameter given with the name.
     fn given<'a>(
         companions: &[(&'a str, Value)],
         name: &'a str,
@@ -512,6 +530,7 @@ mod tests {
         given
     }
 
+    /// Checks that the parameters of the stage match its specification.
     fn check_parameters(stage: &dyn StageImpl, spec: &StageSpec) {
         let host = TestHost::new();
         let config = nurt_contracts::config::Config::default();
@@ -554,6 +573,7 @@ mod tests {
         assert_eq!(names, COMMANDS);
     }
 
+    /// Covers the case: every stage matches its catalog signature.
     #[test]
     fn every_stage_matches_its_catalog_signature() {
         let mut stages: Vec<Arc<dyn StageImpl>> = Vec::new();
@@ -586,6 +606,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a stage without an argument entry fails.
     #[test]
     fn a_stage_without_an_argument_entry_fails() {
         let args = BoundArgs::new("log.status");
@@ -593,6 +614,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::StageFailed);
     }
 
+    /// Covers the case: rejects operation numbers below one.
     #[test]
     fn rejects_operation_numbers_below_one() {
         let args = testing::call("redo", &[("id", Value::Int(0))]);
@@ -602,6 +624,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: resolves relative paths against the base option.
     #[test]
     fn resolves_relative_paths_against_the_base_option() {
         let env = testing::Env::new();
@@ -617,6 +640,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: absolute paths ignore the base option and multibyte names are kept.
     #[test]
     fn absolute_paths_ignore_the_base_option_and_multibyte_names_are_kept() {
         let env = testing::Env::new();
@@ -643,6 +667,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: the session of the request is taken from its options.
     #[test]
     fn the_session_of_the_request_is_taken_from_its_options() {
         let env = testing::Env::new();

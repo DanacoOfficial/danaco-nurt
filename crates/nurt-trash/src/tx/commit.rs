@@ -284,6 +284,7 @@ impl Tx<'_> {
         }
     }
 
+    /// Releases the parts of the entry.
     pub(super) fn release_parts(&mut self) {
         for part in 0..self.parts.len() {
             if self.parts.get(part).is_some_and(|entry| entry.prepared) {

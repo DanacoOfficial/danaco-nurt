@@ -160,6 +160,7 @@ mod tests {
     use super::{entry_number, lock_number};
     use nurt_contracts::log::OpId;
 
+    /// Covers the case: lock names carry the number of the entry.
     #[test]
     fn lock_names_carry_the_number_of_the_entry() {
         assert_eq!(lock_number("000000000018.lock"), Some(OpId(18)));
@@ -169,6 +170,7 @@ mod tests {
         assert_eq!(lock_number("0000000000018.lock"), None);
     }
 
+    /// Covers the case: entry names include the temporary directory.
     #[test]
     fn entry_names_include_the_temporary_directory() {
         assert_eq!(entry_number("000000000018"), Some(OpId(18)));

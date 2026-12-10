@@ -15,6 +15,7 @@ use super::*;
 /// transactions of the store, and source updates write the state and item
 /// state files of every part of the source entry.
 impl UndoBackend for LogCtx {
+    /// Begins the restore transaction for the plan.
     fn begin_restore<'a>(&'a self, plan: &'a RestorePlan) -> Box<dyn RestoreTx + 'a> {
         Box::new(CtxRestore {
             ctx: self,
@@ -27,6 +28,7 @@ impl UndoBackend for LogCtx {
         })
     }
 
+    /// Marks the items of the operation as undone by the other operation.
     fn mark_items_undone(&self, op: OpId, items: &[TargetIndex], by: OpId) -> Result<()> {
         let fs = self.fs.as_ref();
         let scope = store::scope(op, ScopePurpose::Maintenance);
@@ -80,6 +82,7 @@ impl UndoBackend for LogCtx {
         Ok(())
     }
 
+    /// Sets the state of the entry and the optional cause of the undo.
     fn set_state(&self, op: OpId, state: EntryState, cause: Option<UndoneCause>) -> Result<()> {
         let fs = self.fs.as_ref();
         let scope = store::scope(op, ScopePurpose::Maintenance);
@@ -94,10 +97,12 @@ impl UndoBackend for LogCtx {
         Ok(())
     }
 
+    /// Returns the fail points of the context.
     fn failpoints(&self) -> &dyn Failpoints {
         self.failpoints.as_ref()
     }
 
+    /// Returns whether the undo counts as an operation.
     fn count_undo_as_op(&self) -> bool {
         COUNT_UNDO_AS_OP
     }
@@ -130,6 +135,7 @@ pub(super) struct Step {
     meta: RecordedMeta,
 }
 
+/// Builds the error that reports an undeclared target.
 pub(super) fn undeclared() -> Error {
     Error::new(
         ErrorCode::Internal,
@@ -138,6 +144,7 @@ pub(super) fn undeclared() -> Error {
 }
 
 impl<'a> RestoreTx for CtxRestore<'a> {
+    /// Preserves the sources that the restore needs.
     fn preserve(&mut self) -> Result<()> {
         let mut sources: HashMap<OpId, Vec<StoredPart>> = HashMap::new();
         for item in &self.plan.items {
@@ -213,6 +220,7 @@ impl<'a> RestoreTx for CtxRestore<'a> {
         }
     }
 
+    /// Restores the target with the number.
     fn restore(&mut self, n: usize) -> Result<TargetOutcome> {
         let span = self.spans.get(n).cloned().ok_or_else(undeclared)?;
         let mut outcome = None;
@@ -222,6 +230,7 @@ impl<'a> RestoreTx for CtxRestore<'a> {
         outcome.ok_or_else(undeclared)
     }
 
+    /// Commits the restore transaction and returns the executed plan.
     fn commit(self: Box<Self>) -> Result<Executed> {
         let tx = self.tx.ok_or_else(undeclared)?;
         let handle = tx.commit()?;
@@ -233,6 +242,7 @@ impl<'a> RestoreTx for CtxRestore<'a> {
         })
     }
 
+    /// Rolls back the restore transaction.
     fn rollback(self: Box<Self>) -> Result<RollbackReport> {
         let CtxRestore { tx, failed, .. } = *self;
         match tx {
@@ -335,6 +345,7 @@ pub(super) fn source_program(
         .map_err(|_| conflict::corrupt_error(op).with_problem("damaged_program"))
 }
 
+/// Builds the error that reports that the target cannot be restored.
 pub(super) fn unsupported(target: &TargetOutcome, what: &str) -> Error {
     Error::new(
         ErrorCode::Unsupported,

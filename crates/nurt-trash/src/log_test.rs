@@ -31,6 +31,7 @@ use crate::store::test_support::Fixture;
 /// `last_index_row` reads.
 const ROWS_BEYOND_THE_TAIL: u64 = 400;
 
+/// Builds the index row of the operation.
 fn row(op: u64) -> IndexRow {
     IndexRow {
         op: OpId(op),
@@ -51,6 +52,7 @@ fn row(op: u64) -> IndexRow {
     }
 }
 
+/// Returns the scope of a maintenance operation.
 fn maintenance() -> TxScope {
     scope(OpId(0), ScopePurpose::Maintenance)
 }
@@ -60,10 +62,12 @@ fn index_path(fixture: &Fixture) -> AbsPath {
     fixture.fs.path("vol-a/state/ops.jsonl")
 }
 
+/// Appends the row to the index of the fixture.
 fn append(fixture: &Fixture, row: &IndexRow) {
     append_index_row(&fixture.fs, &maintenance(), &index_path(fixture), row).unwrap();
 }
 
+/// Covers the case: a missing file is not found and a present file is read whole.
 #[test]
 fn a_missing_file_is_not_found_and_a_present_file_is_read_whole() {
     let fixture = Fixture::new();
@@ -77,6 +81,7 @@ fn a_missing_file_is_not_found_and_a_present_file_is_read_whole() {
     );
 }
 
+/// Covers the case: a missing index has no rows and no last row.
 #[test]
 fn a_missing_index_has_no_rows_and_no_last_row() {
     let fixture = Fixture::new();
@@ -85,6 +90,7 @@ fn a_missing_index_has_no_rows_and_no_last_row() {
     assert_eq!(last_index_row(&fixture.fs, &path).unwrap(), None);
 }
 
+/// Covers the case: an empty index has no rows and no last row.
 #[test]
 fn an_empty_index_has_no_rows_and_no_last_row() {
     let fixture = Fixture::new();
@@ -94,6 +100,7 @@ fn an_empty_index_has_no_rows_and_no_last_row() {
     assert_eq!(last_index_row(&fixture.fs, &path).unwrap(), None);
 }
 
+/// Covers the case: appended rows are read back in order.
 #[test]
 fn appended_rows_are_read_back_in_order() {
     let fixture = Fixture::new();
@@ -108,6 +115,7 @@ fn appended_rows_are_read_back_in_order() {
     assert_eq!(last_index_row(&fixture.fs, &path).unwrap(), Some(row(3)));
 }
 
+/// Covers the case: the first append creates the index with one line.
 #[test]
 fn the_first_append_creates_the_index_with_one_line() {
     let fixture = Fixture::new();
@@ -117,6 +125,7 @@ fn the_first_append_creates_the_index_with_one_line() {
     assert_eq!(fixture.read(&path), row(1).encode().unwrap());
 }
 
+/// Covers the case: an append drops the torn last line of an earlier crash.
 #[test]
 fn an_append_drops_the_torn_last_line_of_an_earlier_crash() {
     let fixture = Fixture::new();
@@ -134,6 +143,7 @@ fn an_append_drops_the_torn_last_line_of_an_earlier_crash() {
     );
 }
 
+/// Covers the case: an append to an index that is only a torn line leaves the new row alone.
 #[test]
 fn an_append_to_an_index_that_is_only_a_torn_line_leaves_the_new_row_alone() {
     let fixture = Fixture::new();
@@ -146,6 +156,7 @@ fn an_append_to_an_index_that_is_only_a_torn_line_leaves_the_new_row_alone() {
     assert_eq!(fixture.read(&path), row(2).encode().unwrap());
 }
 
+/// Covers the case: the last row ignores a torn line after it.
 #[test]
 fn the_last_row_ignores_a_torn_line_after_it() {
     let fixture = Fixture::new();
@@ -159,6 +170,7 @@ fn the_last_row_ignores_a_torn_line_after_it() {
     assert_eq!(last_index_row(&fixture.fs, &path).unwrap(), Some(row(2)));
 }
 
+/// Covers the case: an index that is only a torn line has no last row.
 #[test]
 fn an_index_that_is_only_a_torn_line_has_no_last_row() {
     let fixture = Fixture::new();
@@ -169,6 +181,7 @@ fn an_index_that_is_only_a_torn_line_has_no_last_row() {
     assert_eq!(last_index_row(&fixture.fs, &path).unwrap(), None);
 }
 
+/// Covers the case: the last row is found in an index longer than the tail that is read.
 #[test]
 fn the_last_row_is_found_in_an_index_longer_than_the_tail_that_is_read() {
     let fixture = Fixture::new();
@@ -190,6 +203,7 @@ fn the_last_row_is_found_in_an_index_longer_than_the_tail_that_is_read() {
     );
 }
 
+/// Covers the case: a malformed complete line is a decoding error when reading and for the last row.
 #[test]
 fn a_malformed_complete_line_is_a_decoding_error_when_reading_and_for_the_last_row() {
     let fixture = Fixture::new();
@@ -210,6 +224,7 @@ fn a_malformed_complete_line_is_a_decoding_error_when_reading_and_for_the_last_r
     );
 }
 
+/// Covers the case: a malformed line before the last row does not stop the last row.
 #[test]
 fn a_malformed_line_before_the_last_row_does_not_stop_the_last_row() {
     let fixture = Fixture::new();

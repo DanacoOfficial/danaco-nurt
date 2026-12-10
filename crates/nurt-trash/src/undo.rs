@@ -436,6 +436,7 @@ where
     Ok(outcome(executed, plan, forced))
 }
 
+/// Returns the cause of the undo for the rollback reason.
 fn cause_of(reason: RollbackReason) -> UndoneCause {
     match reason {
         RollbackReason::VerifyFailed => UndoneCause::VerifyFailed,
@@ -488,6 +489,7 @@ fn is_redo_candidate(entry: &LogEntry, session: Option<&SessionId>) -> bool {
     entry.is_available() && entry.is_undo() && entry.in_session(session)
 }
 
+/// Returns the stop condition for the selector and the session.
 fn stop_for<'a>(selector: &UndoSelector, session: Option<&'a SessionId>) -> Stop<'a> {
     match selector {
         UndoSelector::Last => Stop::UndoCandidate(session),
@@ -503,6 +505,7 @@ fn stop_for<'a>(selector: &UndoSelector, session: Option<&'a SessionId>) -> Stop
 }
 
 impl View {
+    /// Loads the entries up to the stop condition.
     fn load<S>(store: &S, stop: &Stop<'_>) -> Result<Self>
     where
         S: EntrySource + ?Sized,
@@ -585,6 +588,7 @@ enum Bound {
 }
 
 impl Bound {
+    /// Returns the selection that the since value describes.
     fn of(since: Option<&Since>) -> Self {
         match since {
             None => Self::All,
@@ -668,6 +672,7 @@ struct Merged {
 }
 
 impl Plan {
+    /// Creates the plan for the scope.
     fn new(scope: UndoScope) -> Self {
         Self {
             scope,
@@ -734,6 +739,7 @@ impl Plan {
         sources
     }
 
+    /// Returns whether the plan holds no items.
     fn is_empty(&self) -> bool {
         self.items.is_empty() && self.released.is_empty()
     }
@@ -764,6 +770,7 @@ fn entry_gate(view: &View, op: OpId) -> Result<&LogEntry> {
     }
 }
 
+/// Selects the plan of the undo that the request describes.
 fn select<S>(store: &S, view: &View, request: &UndoRequest) -> Result<Plan>
 where
     S: TargetProbe + ?Sized,
@@ -783,6 +790,7 @@ where
     Ok(plan)
 }
 
+/// Selects the plan that undoes the newest entry.
 fn select_last(view: &View, session: Option<&SessionId>) -> Result<Plan> {
     let entry = view
         .newest_first()
@@ -793,6 +801,7 @@ fn select_last(view: &View, session: Option<&SessionId>) -> Result<Plan> {
     select_op(view, entry.op)
 }
 
+/// Selects the plan that undoes the operation.
 fn select_op(view: &View, op: OpId) -> Result<Plan> {
     let entry = entry_gate(view, op)?;
     let mut plan = Plan::new(UndoScope::Op);
@@ -806,6 +815,7 @@ fn select_op(view: &View, op: OpId) -> Result<Plan> {
     Ok(plan)
 }
 
+/// Selects the plan that undoes all operations after the given operation.
 fn select_to(
     view: &View,
     after: OpId,
@@ -822,6 +832,7 @@ fn select_to(
     Ok(plan)
 }
 
+/// Builds the error that reports that nothing remains to undo after the operation.
 fn nothing_after(after: OpId) -> Error {
     conflict::nothing_error(&format!(
         "nothing to undo after operation {}; list operations with history",
@@ -862,6 +873,7 @@ fn collect_to(
     Ok((plan, expired))
 }
 
+/// Selects the plan that restores the file to its state before the change.
 fn select_file<S>(store: &S, view: &View, path: &AbsPath, since: Option<&Since>) -> Result<Plan>
 where
     S: TargetProbe + ?Sized,
@@ -916,6 +928,7 @@ where
     Ok(touching)
 }
 
+/// Selects the plan that undoes the changes of the paths in the operation.
 fn select_paths<S>(store: &S, view: &View, op: OpId, paths: &[TargetPath]) -> Result<Plan>
 where
     S: TargetProbe + ?Sized,
@@ -965,6 +978,7 @@ where
     Ok(plan)
 }
 
+/// Selects the plan of the redo of the undo entry.
 fn select_redo(
     view: &View,
     undo_entry: Option<OpId>,
@@ -1518,6 +1532,7 @@ enum Halt {
     Crash(Error),
 }
 
+/// Passes the fail point for the number.
 fn hit(
     failpoints: &dyn Failpoints,
     point: FailPoint,
@@ -1563,6 +1578,7 @@ where
     tx.commit()
 }
 
+/// Stops the restore transaction and returns the error for the halt.
 fn stop(tx: Box<dyn RestoreTx + '_>, halt: Halt) -> Error {
     match halt {
         Halt::Fault(error) => abandon(tx, error),
@@ -1651,6 +1667,7 @@ where
     Ok(())
 }
 
+/// Builds the outcome of the undo from the executed plan and the forced conflicts.
 fn outcome(executed: Executed, plan: Plan, forced: Vec<Conflict>) -> UndoOutcome {
     let sources = plan.sources();
     let mut unavailable = plan.released;
@@ -1713,6 +1730,7 @@ fn fixes(selector: &UndoSelector, plan: &Plan) -> Vec<String> {
     }
 }
 
+/// Returns the file system paths as one quoted text when there are any.
 fn fs_path_list(paths: &[TargetPath]) -> Option<String> {
     let mut quoted_paths = Vec::with_capacity(paths.len());
     for path in paths {
@@ -1749,6 +1767,7 @@ mod copy_children_tests {
     use super::copy_children;
     use crate::store::test_support::{Fixture, unflushed};
 
+    /// Covers the case: restored directory content is durable.
     #[test]
     fn restored_directory_content_is_durable() {
         let fixture = Fixture::new();
@@ -1776,10 +1795,12 @@ mod planned_again_tests {
 
     use super::planned_again;
 
+    /// Builds the error that reports that the path changed after it was read.
     fn stale() -> Error {
         Error::new(ErrorCode::Stale, "changed after it was read")
     }
 
+    /// Covers the case: a stale plan is made once more and the second answer is returned.
     #[test]
     fn a_stale_plan_is_made_once_more_and_the_second_answer_is_returned() {
         let calls = Cell::new(0);
@@ -1794,6 +1815,7 @@ mod planned_again_tests {
         assert_eq!(result.unwrap(), 2);
     }
 
+    /// Covers the case: a plan that is stale twice fails after two runs.
     #[test]
     fn a_plan_that_is_stale_twice_fails_after_two_runs() {
         let calls = Cell::new(0);

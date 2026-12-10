@@ -40,6 +40,7 @@ const BULK: usize = 10_000;
 /// Number of targets of the full-scale bulk run.
 const FULL_SCALE: usize = 1_000_000;
 
+/// Builds the undo request for the selector, the conflict policy and the session.
 fn request(
     selector: UndoSelector,
     on_conflict: OnConflict,
@@ -77,10 +78,12 @@ fn redo_entry(
     )
 }
 
+/// Returns the error code of the failed result.
 fn code<T: std::fmt::Debug>(result: Result<T>) -> ErrorCode {
     result.unwrap_err().code
 }
 
+/// Returns the kinds of the conflicts that the error reports.
 fn conflict_kinds(error: &Error) -> Vec<String> {
     error.details["conflicts"]
         .as_array()
@@ -94,6 +97,7 @@ fn conflict_kinds(error: &Error) -> Vec<String> {
     clippy::unnecessary_wraps,
     reason = "compared with the optional node found at an address"
 )]
+/// Builds the file node with the content.
 fn file(content: &[u8]) -> Option<Node> {
     Some(Node::file(content))
 }
@@ -1124,6 +1128,7 @@ fn bulk(count: usize, kind: &str) -> (Duration, Duration) {
     (operation, restore)
 }
 
+/// Covers the case: undo mass operations restore every target.
 #[test]
 fn undo_mass_operations_restore_every_target() {
     for kind in ["remove", "move", "replace", "extract"] {
@@ -1135,6 +1140,7 @@ fn undo_mass_operations_restore_every_target() {
     }
 }
 
+/// Covers the case: undo mass full scale within six times the operation.
 #[test]
 #[ignore = "full-scale run"]
 fn undo_mass_full_scale_within_six_times_the_operation() {
@@ -1287,6 +1293,7 @@ fn concurrent_undo_of_one_entry_restores_once() {
     assert_eq!(log.entry(OpId(1)).state, EntryState::Undone);
 }
 
+/// Builds the manifest of the operation with the targets.
 fn manifest(op: u64, targets: Vec<TargetRecord>) -> Manifest {
     let time = WallTime::from_unix_nanos(5);
     Manifest {
@@ -1332,6 +1339,7 @@ fn manifest(op: u64, targets: Vec<TargetRecord>) -> Manifest {
     }
 }
 
+/// Builds the target record with the index and the path.
 fn record(index: u32, path: &str) -> TargetRecord {
     TargetRecord {
         index: TargetIndex(index),
@@ -1512,6 +1520,7 @@ fn net_applied_counts_the_sources_inside_the_range() {
     assert!(!super::net_applied(&view, item(3), after_first));
 }
 
+/// Covers the case: quoted escapes backslashes and quotes and keeps multi byte text.
 #[test]
 fn quoted_escapes_backslashes_and_quotes_and_keeps_multi_byte_text() {
     assert_eq!(super::quoted("a\"b\\c"), "\"a\\\"b\\\\c\"");
@@ -1519,6 +1528,7 @@ fn quoted_escapes_backslashes_and_quotes_and_keeps_multi_byte_text() {
     assert_eq!(super::quoted("zażółć/ü"), "\"zażółć/ü\"");
 }
 
+/// Covers the case: path list of a selection names file paths only.
 #[test]
 fn path_list_of_a_selection_names_file_paths_only() {
     assert_eq!(

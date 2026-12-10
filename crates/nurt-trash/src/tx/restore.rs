@@ -222,6 +222,7 @@ impl Tx<'_> {
         }
     }
 
+    /// Restores the target at the position to its state before the operation.
     pub(super) fn restore(&mut self, position: usize) -> FsResult<()> {
         let fs = self.ctx.fs.as_ref();
         let scope = self.scope();

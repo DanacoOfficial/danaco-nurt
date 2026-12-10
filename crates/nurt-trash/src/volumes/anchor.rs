@@ -102,6 +102,7 @@ struct VolumeDescription<'a> {
 }
 
 impl<'a> VolumeDescription<'a> {
+    /// Creates the anchor search for the volume and the anchor path.
     fn new(volume: &'a VolumeInfo, anchor: &'a AbsPath) -> Self {
         Self {
             dev: volume.id.dev,
@@ -268,6 +269,7 @@ fn rejects_anchor(kind: FsErrorKind) -> bool {
     )
 }
 
+/// Returns whether the directory is a candidate for the anchor of the volume.
 fn is_candidate(fs: &dyn Fs, dir: &AbsPath, volume: &VolumeInfo) -> FsResult<bool> {
     let meta = match fs.metadata(dir, Follow::NoFollow) {
         Ok(meta) => meta,
@@ -284,6 +286,7 @@ fn is_candidate(fs: &dyn Fs, dir: &AbsPath, volume: &VolumeInfo) -> FsResult<boo
     fs.can_write_dir(dir)
 }
 
+/// Returns whether the error kind means that the path is absent.
 fn is_absent(kind: FsErrorKind) -> bool {
     matches!(
         kind,
@@ -496,16 +499,19 @@ mod tests {
         (fs, volume)
     }
 
+    /// Returns the anchor selected for the volume within the path.
     fn select_for(fs: &TestFs, volume: &VolumeInfo, within: &str) -> Option<AbsPath> {
         select(fs, volume, &[abs(within)], "nurt.trash", Os::Linux).unwrap()
     }
 
+    /// Returns the sorted names of the children of the directory.
     fn sorted_children(fs: &TestFs, dir: &str) -> Vec<String> {
         let mut children = fs.children(dir);
         children.sort();
         children
     }
 
+    /// Covers the case: uses mount point when writable.
     #[test]
     fn uses_mount_point_when_writable() {
         let fs = TestFs::new();
@@ -518,6 +524,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: uses highest writable ancestor on the same volume.
     #[test]
     fn uses_highest_writable_ancestor_on_the_same_volume() {
         let (fs, volume) = home();
@@ -527,6 +534,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: tries every given path in order.
     #[test]
     fn tries_every_given_path_in_order() {
         let (fs, volume) = home();
@@ -542,6 +550,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: skips ancestors of another subvolume or mount.
     #[test]
     fn skips_ancestors_of_another_subvolume_or_mount() {
         let fs = TestFs::new();
@@ -557,6 +566,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reports no anchor when nothing is writable.
     #[test]
     fn reports_no_anchor_when_nothing_is_writable() {
         let (fs, volume) = home();
@@ -566,6 +576,7 @@ mod tests {
         assert!(fs.calls().is_empty());
     }
 
+    /// Covers the case: ignores missing ancestors and links.
     #[test]
     fn ignores_missing_ancestors_and_links() {
         let (fs, volume) = home();
@@ -587,6 +598,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: passes on errors other than unusable anchor.
     #[test]
     fn passes_on_errors_other_than_unusable_anchor() {
         let (fs, volume) = home();

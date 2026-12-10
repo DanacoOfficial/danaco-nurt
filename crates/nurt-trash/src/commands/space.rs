@@ -40,6 +40,7 @@ pub(super) fn parse(args: &BoundArgs) -> Result<SpaceArgs> {
     })
 }
 
+/// Converts the volume space into a volume record.
 fn volume_record(space: &VolumeSpace) -> Volume {
     Volume {
         mount: Path::from(space.mount.to_language_string()),
@@ -61,22 +62,26 @@ fn volume_record(space: &VolumeSpace) -> Volume {
 pub(super) struct Space;
 
 impl StageImpl for Space {
+    /// Returns the descriptor of the space stage.
     fn descriptor(&self) -> StageDescriptor {
         super::source(NAME)
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         Ok(super::static_info(
             parse(args)?.volume.into_iter().collect(),
         ))
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Space {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -103,6 +108,7 @@ mod tests {
     use super::super::testing::{Env, call, read};
     use super::*;
 
+    /// Covers the case: reports the volumes of the space service.
     #[test]
     fn reports_the_volumes_of_the_space_service() {
         let env = Env::with_space();
@@ -141,6 +147,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::NotFound);
     }
 
+    /// Covers the case: fails while the space service is not running.
     #[test]
     fn fails_while_the_space_service_is_not_running() {
         let env = Env::new();

@@ -82,6 +82,7 @@ fn marks_file(session: &SessionId) -> String {
     format!("{MARKS_DIR}/{}{MARKS_SUFFIX}", hex::encode(digest))
 }
 
+/// Reads the marks file of the session when it exists.
 fn read_marks(store: &dyn RetentionStore, session: &SessionId) -> Result<Option<MarksFile>> {
     let Some(content) = store.read_file(Area::State, &marks_file(session))? else {
         return Ok(None);
@@ -91,6 +92,7 @@ fn read_marks(store: &dyn RetentionStore, session: &SessionId) -> Result<Option<
         .filter(|file| file.v == MARKS_VERSION && &file.session == session))
 }
 
+/// Writes the marks file, removing it when it holds no marks.
 fn write_marks(store: &dyn RetentionStore, file: &MarksFile) -> Result<()> {
     if file.marks.is_empty() {
         return store.remove_file(Area::State, &marks_file(&file.session));
@@ -119,6 +121,7 @@ pub(crate) fn session_marks(ctx: &LogCtx, session: &SessionId) -> Result<Vec<Ses
     Ok(marks)
 }
 
+/// Builds the error that reports an invalid name.
 fn invalid_name(reason: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -264,6 +267,7 @@ enum Content {
 }
 
 impl Content {
+    /// Returns the bytes held by the content when it has bytes.
     fn bytes(self) -> Option<Vec<u8>> {
         match self {
             Self::Bytes(bytes) => Some(bytes),
@@ -288,10 +292,12 @@ struct Net {
     external: bool,
 }
 
+/// Returns the state after the change for an absent file.
 fn absent_after() -> AfterState {
     AfterState::default()
 }
 
+/// Records the event of the path in the tracks.
 fn record_event(
     tracks: &mut BTreeMap<AbsPath, Track>,
     path: &AbsPath,
@@ -385,6 +391,7 @@ fn track_entries(entries: &[LogEntry]) -> (BTreeMap<AbsPath, Track>, BTreeMap<Ab
     (tracks, moves)
 }
 
+/// Returns whether the kind is a regular file.
 fn is_file(kind: Option<FileKind>) -> bool {
     kind == Some(FileKind::File)
 }
@@ -478,6 +485,7 @@ fn first_content(ctx: &LogCtx, track: &Track, current: &Content) -> Result<Conte
     }
 }
 
+/// Returns the content hash of the bytes.
 fn hash_of(bytes: &[u8]) -> ContentHash {
     ContentHash(Sha256::digest(bytes).into())
 }
@@ -603,6 +611,7 @@ fn net_of(
     Ok(Some((net, current_bytes)))
 }
 
+/// Returns the bytes of the content when the content is requested.
 fn limit_content(content: Content, with_content: bool) -> Option<Vec<u8>> {
     if with_content { content.bytes() } else { None }
 }
@@ -822,6 +831,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the JSON value of the stage with the name and the arguments.
     fn stage(name: &str, args: &[(&str, &str, bool)]) -> serde_json::Value {
         let args: Vec<serde_json::Value> = args
             .iter()
@@ -836,6 +846,7 @@ mod tests {
         json!({"t": "stage", "name": name, "args": args})
     }
 
+    /// Covers the case: reads the label the description and the commit message of a program.
     #[test]
     fn reads_the_label_the_description_and_the_commit_message_of_a_program() {
         let program = json!({
@@ -870,6 +881,7 @@ mod tests {
         assert!(found.iter().all(|reason| reason.op == OpId(7)));
     }
 
+    /// Covers the case: a default an empty text and other commands state no reason.
     #[test]
     fn a_default_an_empty_text_and_other_commands_state_no_reason() {
         let program = json!([
@@ -882,6 +894,7 @@ mod tests {
         assert!(found.is_empty(), "{found:?}");
     }
 
+    /// Covers the case: a reason stated twice in one program is listed once.
     #[test]
     fn a_reason_stated_twice_in_one_program_is_listed_once() {
         let program = json!([

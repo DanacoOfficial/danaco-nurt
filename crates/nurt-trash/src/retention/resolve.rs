@@ -137,6 +137,7 @@ impl RuntimeLimits {
         self.all.is_empty() && self.volumes.values().all(LimitValues::is_empty)
     }
 
+    /// Returns the limit values of the volume with the mount point.
     fn volume(&self, mount: &str) -> LimitValues {
         self.volumes.get(mount).copied().unwrap_or_default()
     }
@@ -289,6 +290,7 @@ impl<'a> RetentionResolver<'a> {
         notes
     }
 
+    /// Returns the general setting with the key, the value and its source.
     fn general<T: Copy>(&self, key: &str, value: T) -> Sourced<T> {
         Sourced {
             value,
@@ -377,6 +379,7 @@ fn raise<T: Copy>(
     }
 }
 
+/// Returns whether the step limit is below the minimum.
 fn steps_below(value: StepLimit, minimum: StepLimit) -> bool {
     match (value, minimum) {
         (StepLimit::Unlimited, _) => false,
@@ -385,6 +388,7 @@ fn steps_below(value: StepLimit, minimum: StepLimit) -> bool {
     }
 }
 
+/// Returns whether the age limit is below the minimum.
 fn age_below(value: AgeLimit, minimum: AgeLimit) -> bool {
     match (value, minimum) {
         (AgeLimit::Unlimited, _) => false,
@@ -457,6 +461,7 @@ pub(crate) fn budget_bytes(
     }
 }
 
+/// Returns the share of the base size in bytes.
 fn share_of(base: u64, share: Percent) -> u64 {
     let bytes = u128::from(base) * u128::from(share.hundredths()) / HUNDREDTHS_IN_WHOLE;
     u64::try_from(bytes).unwrap_or(u64::MAX)
@@ -545,6 +550,7 @@ impl ConfiguredLimits {
         })
     }
 
+    /// Returns the limits of the session read from the file system when they exist.
     fn session_limits(&self) -> Option<RuntimeLimits> {
         let entries = self.fs.read_dir(&self.sessions).ok()?;
         let mut contents = Vec::new();
@@ -583,10 +589,12 @@ impl RetentionLimits for ConfiguredLimits {
         })
     }
 
+    /// Returns the configuration layers.
     fn layers(&self) -> Vec<ConfigLayer> {
         self.layers.clone()
     }
 
+    /// Returns whether the project configuration is trusted.
     fn project_trusted(&self) -> bool {
         self.project_trusted
     }
@@ -616,11 +624,13 @@ mod tests {
         ConfigLevel::Runtime,
     ];
 
+    /// Builds the configuration layer of the level from the values.
     fn layer(level: ConfigLevel, values: Value) -> ConfigLayer {
         let values = values.as_object().cloned().unwrap_or_default();
         ConfigLayer::new(level, format!("{level}.toml"), values)
     }
 
+    /// Returns the settings resolved from the merged layers.
     fn merged(layers: &[ConfigLayer], project_trusted: bool) -> Resolved {
         resolve(layers, project_trusted).unwrap()
     }
@@ -634,14 +644,17 @@ mod tests {
         }
     }
 
+    /// Returns the effective retention for the resolved settings and the runtime limits.
     fn effective(resolved: &Resolved, runtime: Option<&RuntimeLimits>) -> EffectiveRetention {
         RetentionResolver::new(resolved, runtime).resolve(&volume())
     }
 
+    /// Returns the age limit of the given number of minutes.
     fn minutes(count: u64) -> AgeLimit {
         AgeLimit::Limited(DurationSetting::from_secs(count * 60))
     }
 
+    /// Covers the case: builtin defaults apply without layers.
     #[test]
     fn builtin_defaults_apply_without_layers() {
         let resolved = merged(&[], false);
@@ -868,6 +881,7 @@ mod tests {
         assert_eq!(limits.max_ops.source, ConfigLevel::ConfigFile);
     }
 
+    /// Covers the case: session volume limit wins over session limit for all volumes.
     #[test]
     fn session_volume_limit_wins_over_session_limit_for_all_volumes() {
         let resolved = merged(&[], false);
@@ -1152,6 +1166,7 @@ mod tests {
         assert_eq!(effective(&resolved, None).max_size_bytes, Some(4 * GIB));
     }
 
+    /// Covers the case: validation accepts values within ranges.
     #[test]
     fn validation_accepts_values_within_ranges() {
         let values = LimitValues {
@@ -1173,6 +1188,7 @@ mod tests {
         assert!(validate(&shares, GIB).is_ok());
     }
 
+    /// Covers the case: validation rejects values out of range.
     #[test]
     fn validation_rejects_values_out_of_range() {
         let rejected = [
@@ -1217,6 +1233,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: shares of the largest volume do not overflow.
     #[test]
     fn shares_of_the_largest_volume_do_not_overflow() {
         assert_eq!(share_of(u64::MAX, Percent::from_percent(100)), u64::MAX);
@@ -1237,6 +1254,7 @@ mod tests {
         assert_eq!(effective(&resolved, None).max_size_bytes, Some(4 << 20));
     }
 
+    /// Covers the case: newer limit values replace only the limits they set.
     #[test]
     fn newer_limit_values_replace_only_the_limits_they_set() {
         let mut base = LimitValues {
@@ -1258,6 +1276,7 @@ mod tests {
         assert!(LimitValues::default().is_empty());
     }
 
+    /// Covers the case: a limit for one volume is dropped when none is left after a general one.
     #[test]
     fn a_limit_for_one_volume_is_dropped_when_none_is_left_after_a_general_one() {
         let mut runtime = RuntimeLimits::default();
@@ -1341,6 +1360,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Config);
     }
 
+    /// Covers the case: runtime limits round trip through json.
     #[test]
     fn runtime_limits_round_trip_through_json() {
         let mut runtime = RuntimeLimits::default();

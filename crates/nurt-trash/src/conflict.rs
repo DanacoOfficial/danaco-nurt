@@ -290,11 +290,13 @@ impl Expected {
         changed.then_some(ConflictKind::Modified)
     }
 
+    /// Returns whether the expectation requires a hash.
     fn wants_hash(&self) -> bool {
         self.hash().is_some()
     }
 }
 
+/// Returns whether the observed value differs from the expected value.
 fn differs<T: PartialEq>(expected: Option<T>, observed: Option<T>) -> bool {
     matches!((expected, observed), (Some(expected), Some(observed)) if expected != observed)
 }
@@ -540,6 +542,7 @@ pub(crate) fn check_blob(
 /// Provider values are compared by existence only: the log records no
 /// hash of a provider value after the change.
 impl TargetProbe for LogCtx {
+    /// Observes the state of the path, optionally with its content hash.
     fn observe(&self, path: &TargetPath, with_hash: bool) -> Result<Observed> {
         match path {
             TargetPath::Fs(path) => observe_fs(self.fs.as_ref(), path, with_hash),
@@ -561,10 +564,12 @@ impl TargetProbe for LogCtx {
         }
     }
 
+    /// Returns the key that identifies the item at the path.
     fn item_key(&self, path: &TargetPath) -> Result<ItemKey> {
         fs_item_key(self.fs.as_ref(), path)
     }
 
+    /// Returns the children of the directory at the path.
     fn children(&self, path: &TargetPath) -> Result<Vec<TargetPath>> {
         let TargetPath::Fs(dir) = path else {
             return Ok(Vec::new());
@@ -591,6 +596,7 @@ impl TargetProbe for LogCtx {
         Ok(found)
     }
 
+    /// Returns the content hashes of the blobs of the operation for the given targets.
     fn blob_hashes(
         &self,
         op: OpId,
@@ -616,6 +622,7 @@ impl TargetProbe for LogCtx {
         Ok(hashes)
     }
 
+    /// Returns the source of the merge for the target of the operation.
     fn merge_source(&self, op: OpId, target: &TargetOutcome) -> Result<MergeSource> {
         let TargetPath::Fs(path) = &target.path else {
             return Ok(MergeSource::NotApplicable);
@@ -867,6 +874,7 @@ pub(crate) fn rollback_failed_error(failed: &[TargetPath]) -> Error {
     .with_detail("failed", serde_json::to_value(failed).unwrap_or_default())
 }
 
+/// Converts the state of the entry into a value.
 fn state_value(state: EntryState) -> Value {
     match OpState::from_entry(state) {
         Some(listed) => Value::from(listed.as_str()),
@@ -874,6 +882,7 @@ fn state_value(state: EntryState) -> Value {
     }
 }
 
+/// Returns the count followed by the noun in the singular or the plural.
 pub(crate) fn count_phrase(count: usize, noun: &str) -> String {
     if count == 1 {
         format!("1 {noun}")
@@ -896,6 +905,7 @@ mod tests {
     };
     use crate::undo::testkit::{TestLog, abs, hash_of};
 
+    /// Builds the observation of an existing file with the hash.
     fn file(hash: ContentHash) -> Observed {
         Observed {
             exists: true,
@@ -906,6 +916,7 @@ mod tests {
         }
     }
 
+    /// Builds the expectation of a present file with the hash.
     fn present(hash: ContentHash) -> Expected {
         Expected::Present {
             kind: Some(FileKind::File),
@@ -915,6 +926,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: classify reports each kind of difference.
     #[test]
     fn classify_reports_each_kind_of_difference() {
         let a = hash_of(b"a");
@@ -946,6 +958,7 @@ mod tests {
         assert_eq!(Expected::Absent.classify(&Observed::default()), None);
     }
 
+    /// Covers the case: unknown fields are not compared.
     #[test]
     fn unknown_fields_are_not_compared() {
         let a = hash_of(b"a");
@@ -961,6 +974,7 @@ mod tests {
         assert_eq!(Expected::Absent.to_expect(), Expect::Absent);
     }
 
+    /// Covers the case: expected states follow recorded existence.
     #[test]
     fn expected_states_follow_recorded_existence() {
         let gone = AfterState {
@@ -1053,6 +1067,7 @@ mod tests {
     }
 
     impl Probe {
+        /// Creates the test observer that returns the observation.
         fn new(observed: Observed) -> Self {
             Self {
                 hashed: observed.clone(),
@@ -1074,6 +1089,7 @@ mod tests {
     }
 
     impl TargetProbe for Probe {
+        /// Returns the observation of the test observer.
         fn observe(
             &self,
             _path: &TargetPath,
@@ -1087,10 +1103,12 @@ mod tests {
             })
         }
 
+        /// Returns an error because the test observer has no item keys.
         fn item_key(&self, _path: &TargetPath) -> nurt_contracts::error::Result<ItemKey> {
             Err(Error::new(ErrorCode::Io, "no keys"))
         }
 
+        /// Returns the blob hashes of the test observer.
         fn blob_hashes(
             &self,
             op: OpId,
@@ -1104,6 +1122,7 @@ mod tests {
         }
     }
 
+    /// Builds the target outcome for the test.
     fn outcome(index: u32, path: &str, action: TargetAction, mode: PreserveMode) -> TargetOutcome {
         TargetOutcome {
             index: TargetIndex(index),
@@ -1131,6 +1150,7 @@ mod tests {
         }
     }
 
+    /// Builds the rename outcome from the old path to the new path.
     fn rename(from: &str, to: &str) -> TargetOutcome {
         outcome(
             0,
@@ -1143,6 +1163,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: a rename within one volume changes both addresses.
     #[test]
     fn a_rename_within_one_volume_changes_both_addresses() {
         let target = rename("/home/user/a", "/home/user/b");
@@ -1163,6 +1184,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the parts of a rename across volumes each describe their own address.
     #[test]
     fn the_parts_of_a_rename_across_volumes_each_describe_their_own_address() {
         let target = rename("/mnt/a/file", "/mnt/b/file");
@@ -1176,6 +1198,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: nothing is expected of a target without a state after the change.
     #[test]
     fn nothing_is_expected_of_a_target_without_a_state_after_the_change() {
         let mut target = outcome(0, "/home/user/a", TargetAction::Modify, PreserveMode::Copy);
@@ -1187,6 +1210,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: addresses are shown to the language as paths and provider keys.
     #[test]
     fn addresses_are_shown_to_the_language_as_paths_and_provider_keys() {
         assert_eq!(
@@ -1211,6 +1235,7 @@ mod tests {
         assert_eq!(display_path(&key(&[], None)), "registry:");
     }
 
+    /// Covers the case: every known field of an expected state is compared.
     #[test]
     fn every_known_field_of_an_expected_state_is_compared() {
         let a = hash_of(b"a");
@@ -1241,6 +1266,7 @@ mod tests {
         assert_eq!(expected.classify(&unknown_kind), None);
     }
 
+    /// Covers the case: recorded states before and after decide the expected state.
     #[test]
     fn recorded_states_before_and_after_decide_the_expected_state() {
         let hash = hash_of(b"x");
@@ -1263,6 +1289,7 @@ mod tests {
         assert_eq!(Expected::Absent.hash(), None);
     }
 
+    /// Covers the case: address check requests the hash only when one is expected.
     #[test]
     fn address_check_requests_the_hash_only_when_one_is_expected() {
         let a = hash_of(b"a");
@@ -1356,6 +1383,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: preserved hashes are read once per entry for checked targets only.
     #[test]
     fn preserved_hashes_are_read_once_per_entry_for_checked_targets_only() {
         let first = outcome(0, "/home/user/a", TargetAction::Delete, PreserveMode::Moved);
@@ -1474,6 +1502,7 @@ mod tests {
         assert_eq!(error.details["conflicts"].as_array().map(Vec::len), Some(1));
     }
 
+    /// Covers the case: the noop error names the state of the entry.
     #[test]
     fn the_noop_error_names_the_state_of_the_entry() {
         let unknown = noop_error(OpId(5), None);

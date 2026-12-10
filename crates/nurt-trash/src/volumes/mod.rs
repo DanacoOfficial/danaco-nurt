@@ -236,6 +236,7 @@ fn is_system_trash(fs: &dyn FsWrite, volume: &VolumeInfo, dir: &AbsPath) -> FsRe
     Ok(root.join_name(&owner.to_string())? == *dir)
 }
 
+/// Returns whether the error kind means that the path is absent.
 fn absent(kind: FsErrorKind) -> bool {
     matches!(
         kind,
@@ -282,6 +283,7 @@ pub trait VolumeAvailability: Send + Sync {
 }
 
 impl<F: Fn(&AbsPath) -> bool + Send + Sync> VolumeAvailability for F {
+    /// Returns whether the path is unavailable.
     fn unavailable(&self, path: &AbsPath) -> bool {
         self(path)
     }
@@ -316,6 +318,7 @@ impl TrashDirectories {
         self
     }
 
+    /// Returns whether the mount point is skipped.
     fn skipped(&self, mount: &AbsPath) -> bool {
         self.availability
             .as_ref()
@@ -422,6 +425,7 @@ impl VolumeTrashes for TrashDirectories {
         dirs
     }
 
+    /// Returns the current directory for the recorded directory.
     fn current_dir(&self, recorded: &AbsPath) -> AbsPath {
         self.registry.current_dir(self.fs.as_ref(), recorded)
     }
