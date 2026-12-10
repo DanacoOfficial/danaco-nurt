@@ -70,9 +70,30 @@ impl ReadStage for Context {
             .base
             .clone()
             .or_else(|| ctx.config().scope.base.clone());
-        let record = summary(session, base.as_deref(), &facts, running_jobs(ctx));
+        let mut record = summary(session, base.as_deref(), &facts, running_jobs(ctx));
+        if let Some(kind) = base.as_deref().and_then(project_kind) {
+            record.set("project", Value::Text(kind.to_owned()));
+        }
         Ok(StageOutput::records(RecordStream::once(record)))
     }
+}
+
+/// Manifests that name the kind of a project, in the order they are looked for.
+const MANIFESTS: [(&str, &str); 5] = [
+    ("Cargo.toml", "rust"),
+    ("package.json", "node"),
+    ("go.mod", "go"),
+    ("pyproject.toml", "python"),
+    ("pom.xml", "java"),
+];
+
+/// The kind of the project in `base`, named by the first manifest it holds;
+/// `code.profile` gives the full profile of the repository.
+fn project_kind(base: &str) -> Option<&'static str> {
+    MANIFESTS
+        .iter()
+        .find(|(manifest, _)| std::path::Path::new(base).join(manifest).is_file())
+        .map(|(_, kind)| *kind)
 }
 
 /// Number of background jobs that run; zero when the engine cannot list them,
@@ -139,6 +160,16 @@ mod tests {
             ["calls", "last_records", "changed", "failed", "jobs"]
         );
         assert_eq!(record.get("calls"), Some(&Value::Int(0)));
+    }
+
+    /// A directory with a manifest is a project of that kind.
+    #[test]
+    fn a_manifest_names_the_kind_of_the_project() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = temp.path().to_string_lossy().into_owned();
+        assert_eq!(project_kind(&base), None);
+        std::fs::write(temp.path().join("go.mod"), "module x\n").unwrap();
+        assert_eq!(project_kind(&base), Some("go"));
     }
 
     /// The summary names the latest failure and counts the files and the jobs.

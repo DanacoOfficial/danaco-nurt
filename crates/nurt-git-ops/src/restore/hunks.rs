@@ -223,11 +223,6 @@ fn ensure_selected(paths: &[BString], path: &BStr) -> Result<()> {
 /// `E_NOT_FOUND` for a file without unstaged changes; the next step lists the
 /// hunks of the file by its absolute path, in the repository named by its root.
 fn no_changes(repo: &gix::Repository, path: &BStr) -> Error {
-    let root = repo.workdir().unwrap_or_else(|| repo.git_dir());
-    let quote = |path: &std::path::Path| {
-        serde_json::Value::String(path.to_string_lossy().replace('\\', "/")).to_string()
-    };
-    let file = root.join(path.to_str_lossy().as_ref());
     hunk_error(
         HunkProblem::NotFound,
         format!("{path} has no unstaged changes; list the hunks again"),
@@ -235,8 +230,8 @@ fn no_changes(repo: &gix::Repository, path: &BStr) -> Error {
     .with_found(path.to_str_lossy().into_owned())
     .with_next_step(format!(
         "git.stage {} action: list paths: [{}]",
-        quote(root),
-        quote(&file)
+        nurt_git::branch::quoted_repo(repo),
+        nurt_git::branch::quoted_path(repo, path)
     ))
 }
 

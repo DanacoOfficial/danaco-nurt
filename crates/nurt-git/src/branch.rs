@@ -766,7 +766,7 @@ fn short_name(full: &BStr, prefix: &str) -> String {
 
 /// Repository argument of ready programs: the working tree, or the
 /// repository directory of a bare repository, as a quoted string.
-pub(crate) fn quoted_repo(repo: &gix::Repository) -> String {
+pub fn quoted_repo(repo: &gix::Repository) -> String {
     let path = repo.workdir().unwrap_or_else(|| repo.git_dir());
     let text = AbsPath::new(path).map_or_else(
         |_| path.to_string_lossy().into_owned(),
@@ -779,7 +779,7 @@ pub(crate) fn quoted_repo(repo: &gix::Repository) -> String {
 /// tree, as a quoted program literal: the form that a command of the
 /// language accepts, since the language takes no relative path without
 /// `base`. Used in the hints (`next_step`, `fix`) that name a file.
-pub(crate) fn quoted_path(repo: &gix::Repository, path: &BStr) -> String {
+pub fn quoted_path(repo: &gix::Repository, path: &BStr) -> String {
     let root = repo.workdir().unwrap_or_else(|| repo.git_dir());
     let full = root.join(path.to_str_lossy().as_ref());
     let text = AbsPath::new(&full).map_or_else(
