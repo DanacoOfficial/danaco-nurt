@@ -406,19 +406,7 @@ pub(super) fn respond(
             cursor.set_position(source.stream, scan.end);
         }
         shortened += scan.shortened;
-        let covered = scan.end.offset.saturating_sub(from.offset);
-        match source.stream {
-            OutputStream::Stdout => output.stdout_read = covered,
-            OutputStream::Stderr => output.stderr_read = covered,
-        }
-        if encoding.unit() != LineUnit::Byte
-            && from == Position::default()
-            && source.ended
-            && !snapshot.merged
-            && scan.end.offset >= scan.length
-        {
-            set_lines(&mut output, source.stream, scan.end.line);
-        }
+        record_read(&mut output, snapshot, source, encoding, from, &scan);
         if let Some(pipeline) = pipeline {
             held.push(Held {
                 stream: source.stream,
@@ -448,6 +436,32 @@ pub(super) fn respond(
         .then(|| continuation_of(&cuts))
         .flatten();
     Ok(output)
+}
+
+/// Records in `output` how much of the stream of `source` was read from
+/// `from`, and its number of lines when the whole ended stream was read as
+/// text.
+fn record_read(
+    output: &mut RenderedOutput,
+    snapshot: &Snapshot,
+    source: &Source,
+    encoding: TextEncoding,
+    from: Position,
+    scan: &Scan,
+) {
+    let covered = scan.end.offset.saturating_sub(from.offset);
+    match source.stream {
+        OutputStream::Stdout => output.stdout_read = covered,
+        OutputStream::Stderr => output.stderr_read = covered,
+    }
+    if encoding.unit() != LineUnit::Byte
+        && from == Position::default()
+        && source.ended
+        && !snapshot.merged
+        && scan.end.offset >= scan.length
+    {
+        set_lines(output, source.stream, scan.end.line);
+    }
 }
 
 /// Text shown of each stream with its output file.
