@@ -6,7 +6,7 @@
 // Responsibility:   Mutation transaction implementation.
 // Dependencies:     nurt_contracts, nurt_fs, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mutation transaction implementation.
@@ -1098,6 +1098,21 @@ impl<'a> Tx<'a> {
         })
     }
 
+    /// The volumes and the directories of the parts of the operation, ordered by volume.
+    fn part_refs(&self) -> Vec<PartRef> {
+        let mut parts: Vec<PartRef> = self
+            .parts
+            .iter()
+            .map(|p| PartRef {
+                vol: p.volume.id.clone(),
+                dir: p.layout.root().clone(),
+            })
+            .collect();
+        parts.sort_by(|a, b| a.vol.cmp(&b.vol));
+        parts
+    }
+
+    /// The manifest of a part of the operation: the records of its targets and of the destinations that cross to it, the parts, the expiry and the links to the operations that it undoes or redoes; `final_form` is set when the manifest is the last one written.
     fn manifest(&self, part: usize, final_form: bool, chain: Option<ContentHash>) -> Manifest {
         let records = self
             .targets
@@ -1113,15 +1128,7 @@ impl<'a> Tx<'a> {
             })
             .cloned()
             .collect::<Vec<_>>();
-        let mut parts: Vec<PartRef> = self
-            .parts
-            .iter()
-            .map(|p| PartRef {
-                vol: p.volume.id.clone(),
-                dir: p.layout.root().clone(),
-            })
-            .collect();
-        parts.sort_by(|a, b| a.vol.cmp(&b.vol));
+        let parts = self.part_refs();
         let expires = self
             .parts
             .get(part)

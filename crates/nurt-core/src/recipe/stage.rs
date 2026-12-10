@@ -6,7 +6,7 @@
 // Responsibility:   The command `recipe`: save, list, show and remove saved programs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The command `recipe`: save, list, show and remove saved programs.
@@ -417,6 +417,28 @@ fn missing_dirs(path: &Path) -> Vec<PathBuf> {
     missing
 }
 
+/// The error of a save of a recipe that exists in the file of the scope, with the call that overwrites it.
+fn recipe_exists_error(name: &str, scope: &str, path: &Path) -> Error {
+    Error::new(
+        ErrorCode::Exists,
+        format!(
+            "there is already a recipe `{name}` in the {scope} file `{}`; give `mode: overwrite` to \
+             replace it",
+            path.display()
+        ),
+    )
+    .with_found(name.to_owned())
+    .with_problem("recipe_exists")
+    .with_fix(format!(
+        "recipe save \"{name}\" program: <program> scope: {scope} mode: overwrite"
+    ))
+}
+
+/// Plans the save of a recipe: validates the name and the program, finds the file of the scope and adds or replaces the recipe in it.
+///
+/// # Errors
+///
+/// Returns an error when an argument is wrong, the program does not parse, the file cannot be read or the recipe exists and `mode: overwrite` is not given.
 fn plan_save(args: &BoundArgs, ctx: &ExecCtx) -> Result<FileChange> {
     let name = name_of(args, Action::Save)?;
     let program = text_of(args, "program")?.ok_or_else(|| missing(Action::Save, "program"))?;
@@ -430,21 +452,7 @@ fn plan_save(args: &BoundArgs, ctx: &ExecCtx) -> Result<FileChange> {
     let mut file = store::load(&path)?.unwrap_or_default();
     let before = file.recipes.get(&name).map(|recipe| recipe.program.clone());
     if before.is_some() && !overwrite {
-        return Err(Error::new(
-            ErrorCode::Exists,
-            format!(
-                "there is already a recipe `{name}` in the {} file `{}`; give `mode: overwrite` to \
-                 replace it",
-                scope.as_str(),
-                path.display()
-            ),
-        )
-        .with_found(name.clone())
-        .with_problem("recipe_exists")
-        .with_fix(format!(
-            "recipe save \"{name}\" program: <program> scope: {} mode: overwrite",
-            scope.as_str()
-        )));
+        return Err(recipe_exists_error(&name, scope.as_str(), &path));
     }
     file.recipes.insert(
         name.clone(),

@@ -175,16 +175,7 @@ impl Tx<'_> {
         if self.op.is_none() {
             return false;
         }
-        let part = match self
-            .targets
-            .get(position)
-            .and_then(|target| target.part)
-            .filter(|part| self.parts.get(*part).is_some_and(|entry| !entry.broken))
-        {
-            Some(part) => Some(part),
-            None => self.state_part(),
-        };
-        let Some(part) = part else {
+        let Some(part) = self.adoption_part(position) else {
             return false;
         };
         let Some(target) = self.targets.get_mut(position) else {
@@ -216,27 +207,45 @@ impl Tx<'_> {
         // The content lies outside the trash directory and outside its
         // budget; the notable effect of the target records its size.
         target.record.bytes_held = 0;
+        self.write_adopted(position, part)
+    }
+
+    /// The part of the log that names the adopted content of a target: its own part while it works, otherwise the part on the volume of the state directory.
+    fn adoption_part(&mut self, position: usize) -> Option<usize> {
+        let own = self
+            .targets
+            .get(position)
+            .and_then(|target| target.part)
+            .filter(|part| self.parts.get(*part).is_some_and(|entry| !entry.broken));
+        match own {
+            Some(part) => Some(part),
+            None => self.state_part(),
+        }
+    }
+
+    /// Writes the part again when the adoption comes after the part was prepared or while the changes are applied; a halt is kept for the end of the operation, and a failed write breaks the part and degrades the target. Returns whether the adopted content is named in the entry.
+    fn write_adopted(&mut self, position: usize, part: usize) -> bool {
         let late = self.phase == Phase::Applying
             || self.parts.get(part).is_some_and(|entry| entry.prepared);
-        if late {
-            match self.write_prepared(part) {
-                Ok(()) => {}
-                Err(Fault::Halt) => {
-                    self.halt_pending = true;
-                    return false;
+        if !late {
+            return true;
+        }
+        match self.write_prepared(part) {
+            Ok(()) => true,
+            Err(Fault::Halt) => {
+                self.halt_pending = true;
+                false
+            }
+            Err(Fault::Fs(_)) => {
+                if let Some(entry) = self.parts.get_mut(part) {
+                    entry.broken = true;
                 }
-                Err(Fault::Fs(_)) => {
-                    if let Some(entry) = self.parts.get_mut(part) {
-                        entry.broken = true;
-                    }
-                    if let Some(target) = self.targets.get_mut(position) {
-                        target.degrade(Irreversible::TrashError);
-                    }
-                    return false;
+                if let Some(target) = self.targets.get_mut(position) {
+                    target.degrade(Irreversible::TrashError);
                 }
+                false
             }
         }
-        true
     }
 
     /// Part of the log on the volume of the state directory of the

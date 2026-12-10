@@ -873,6 +873,78 @@ pub(super) fn with_engine_edits<'c>(builder: ReportBuilder<'c>, records: &[Recor
     builder.engine_edits(lsp, syntax)
 }
 
+/// Adds the effect of an operation to the report: its notes, the irreversible entries, the changes (unless the effect was not applied and the program failed), the number of the log operation and, for the last operation, the records of the effect.
+fn add_effect<'c>(
+    mut builder: ReportBuilder<'c>,
+    effect: nurt_exec::EffectReport,
+    result: &ResultData,
+    status: ReportStatus,
+    is_last: bool,
+) -> ReportBuilder<'c> {
+    let undone = status == ReportStatus::Failed && !effect.applied;
+    builder = builder
+        .notes(effect.notable)
+        .irreversible_entries(effect.irreversible);
+    if !undone {
+        builder = add_changes(builder, effect.changes);
+    }
+    if let Some(op) = effect.handle.as_ref().and_then(|handle| handle.op) {
+        builder = builder.op(op.0);
+    } else if let Some(op) = recorded_op(&result.records) {
+        builder = builder.op(op);
+    } else if let Some(op) = run_op(&result.records) {
+        builder = builder.op(op);
+    }
+    if is_last {
+        builder = add_effect_records(builder, &result.records);
+    }
+    builder
+}
+
+/// Adds the changes of an effect to the report, with the directory that a deletion of files names as its scope.
+fn add_changes<'c>(
+    mut builder: ReportBuilder<'c>,
+    changes: Vec<nurt_exec::ChangeFacts>,
+) -> ReportBuilder<'c> {
+    if let Some(scope) = deletion_scope(
+        changes
+            .iter()
+            .filter(|facts| {
+                facts.change.action == ChangeAction::Delete
+                    && facts.entry == Some(nurt_contracts::fs::FileKind::File)
+            })
+            .map(|facts| facts.change.path.as_str()),
+    ) {
+        builder = builder.scope_directory(scope);
+    }
+    builder.changes(changes.into_iter().map(|facts| {
+        let target = TargetChange::observed(facts.change, facts.entry, facts.replaced_existing);
+        match facts.inside {
+            Some((files, directories)) => target.with_content(files, directories),
+            None => target,
+        }
+    }))
+}
+
+/// Adds the records of the last operation that the first line of the report states: the program that ran, the job, and the effect of a repository operation (the move of the head, the conflicts left).
+fn add_effect_records<'c>(mut builder: ReportBuilder<'c>, records: &[Record]) -> ReportBuilder<'c> {
+    for record in records {
+        builder = match record.kind {
+            RecordKind::Exec => builder.exec(record.clone()),
+            RecordKind::Job => builder.job(record.clone()),
+            RecordKind::Effect => match record.get("git") {
+                Some(Value::Record(git)) => builder.git(git.clone()),
+                _ => match preview_conflicts(record) {
+                    Some(entry) => builder.notes(vec![entry]),
+                    None => builder,
+                },
+            },
+            _ => builder,
+        };
+    }
+    builder
+}
+
 /// Adds an operation to the report. The changes of an effect that was not
 /// applied are a plan: a preview lists them, and a failed program does not,
 /// because the rollback left none of them behind.
@@ -900,61 +972,13 @@ pub(super) fn add_operation<'c>(
         builder = with_engine_edits(builder, &result.records);
     }
     let is_last = last == Some(index);
-    let mut skip: &[RecordKind] = &[];
+    let skip: &[RecordKind] = if effect.is_some() {
+        &[RecordKind::Effect, RecordKind::Exec, RecordKind::Job]
+    } else {
+        &[]
+    };
     if let Some(effect) = effect {
-        let undone = status == ReportStatus::Failed && !effect.applied;
-        builder = builder
-            .notes(effect.notable)
-            .irreversible_entries(effect.irreversible);
-        if !undone {
-            if let Some(scope) = deletion_scope(
-                effect
-                    .changes
-                    .iter()
-                    .filter(|facts| {
-                        facts.change.action == ChangeAction::Delete
-                            && facts.entry == Some(nurt_contracts::fs::FileKind::File)
-                    })
-                    .map(|facts| facts.change.path.as_str()),
-            ) {
-                builder = builder.scope_directory(scope);
-            }
-            builder = builder.changes(effect.changes.into_iter().map(|facts| {
-                let target =
-                    TargetChange::observed(facts.change, facts.entry, facts.replaced_existing);
-                match facts.inside {
-                    Some((files, directories)) => target.with_content(files, directories),
-                    None => target,
-                }
-            }));
-        }
-        if let Some(op) = effect.handle.as_ref().and_then(|handle| handle.op) {
-            builder = builder.op(op.0);
-        } else if let Some(op) = recorded_op(&result.records) {
-            builder = builder.op(op);
-        } else if let Some(op) = run_op(&result.records) {
-            builder = builder.op(op);
-        }
-        skip = &[RecordKind::Effect, RecordKind::Exec, RecordKind::Job];
-        if is_last {
-            for record in &result.records {
-                builder = match record.kind {
-                    RecordKind::Exec => builder.exec(record.clone()),
-                    RecordKind::Job => builder.job(record.clone()),
-                    // The effect of a repository operation (the move of the
-                    // head, the conflicts left) is the record of the report
-                    // that the first line states.
-                    RecordKind::Effect => match record.get("git") {
-                        Some(Value::Record(git)) => builder.git(git.clone()),
-                        _ => match preview_conflicts(record) {
-                            Some(entry) => builder.notes(vec![entry]),
-                            None => builder,
-                        },
-                    },
-                    _ => builder,
-                };
-            }
-        }
+        builder = add_effect(builder, effect, &result, status, is_last);
     }
     if is_last && let Some(page) = records_page(&result, skip, empty_kind) {
         builder = builder.records(page);

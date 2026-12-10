@@ -6,7 +6,7 @@
 // Responsibility:   Assembly of the log of the running process.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_trash, nurt_space, nurt_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of the log of the running process.
@@ -399,27 +399,24 @@ fn with_providers(
     }
 }
 
-/// Builds the log of the engine from the configuration layers, together
-/// with the volume probe of the space module.
-///
-/// # Errors
-///
-/// Returns an error when the state directory is not an absolute path or
-/// belongs to another owner, and when the configured limits are invalid.
-fn build(
-    layers: &[ConfigLayer],
-    loaded: &LoadedConfig,
-    project_trusted: bool,
-    clock: Arc<dyn Clock>,
-    state_root: &Path,
-    registry: Option<Arc<RegistryProvider>>,
-    account: Option<&crate::elevation::AccountLog>,
-) -> Result<(Arc<Log>, Option<Error>, Arc<VolumeProbe>)> {
-    let state_dir = AbsPath::new(state_root.to_path_buf()).map_err(Error::from)?;
-    let fs: Arc<dyn FsWrite> = log_fs(account, state_root);
-    check_state_owner(fs.as_ref(), &state_dir)?;
+/// The parts of the admission of the space that the log is built with: the late catalog and worker, the volume probe and the admission handle.
+struct SpaceParts {
+    catalog: Arc<LateCatalog>,
+    worker: Arc<LateWorker>,
+    volumes: Arc<VolumeProbe>,
+    admission_handle: Arc<SpaceAdmission>,
+    module: Arc<ProcessModule>,
+    starting: Arc<AtomicBool>,
+}
+
+/// Builds the space module, its link to the registry and the admission of the space for the log.
+fn space_admission(
+    fs: &Arc<dyn FsWrite>,
+    clock: &Arc<dyn Clock>,
+    settings: &nurt_contracts::config::Config,
+    state_dir: &AbsPath,
+) -> SpaceParts {
     let reader: Arc<dyn Fs> = fs.clone();
-    let settings = loaded.config();
     let catalog = Arc::new(LateCatalog::default());
     let worker = Arc::new(LateWorker::default());
     let module: Arc<ProcessModule> = Arc::new(Mutex::new(SpaceModule::new(
@@ -456,6 +453,46 @@ fn build(
         catalog.clone(),
         settings.space.clone(),
     ));
+    SpaceParts {
+        catalog,
+        worker,
+        volumes,
+        admission_handle,
+        module,
+        starting,
+    }
+}
+
+/// Builds the log of the engine from the configuration layers, together
+/// with the volume probe of the space module.
+///
+/// # Errors
+///
+/// Returns an error when the state directory is not an absolute path or
+/// belongs to another owner, and when the configured limits are invalid.
+fn build(
+    layers: &[ConfigLayer],
+    loaded: &LoadedConfig,
+    project_trusted: bool,
+    clock: Arc<dyn Clock>,
+    state_root: &Path,
+    registry: Option<Arc<RegistryProvider>>,
+    account: Option<&crate::elevation::AccountLog>,
+) -> Result<(Arc<Log>, Option<Error>, Arc<VolumeProbe>)> {
+    let state_dir = AbsPath::new(state_root.to_path_buf()).map_err(Error::from)?;
+    let fs: Arc<dyn FsWrite> = log_fs(account, state_root);
+    check_state_owner(fs.as_ref(), &state_dir)?;
+    let reader: Arc<dyn Fs> = fs.clone();
+    let settings = loaded.config();
+    let admission = space_admission(&fs, &clock, settings, &state_dir);
+    let SpaceParts {
+        catalog,
+        worker,
+        volumes,
+        admission_handle,
+        module,
+        starting,
+    } = admission;
     let limits = ConfiguredLimits::new(layers, project_trusted, reader, &state_dir)?;
     let logs = TrashDirectories::new(
         fs.clone(),
@@ -467,13 +504,7 @@ fn build(
     let user_limits = state_dir.join_name(USER_LIMITS_FILE).map_err(Error::from)?;
     // The command log (`nurt.log`) lies in the system directory of the account
     // or next to the trash; a failure to select it keeps the state directory.
-    let command_log_dir = log_dir(
-        fs.as_ref(),
-        &settings.nurt_trash,
-        &Registry::new(state_dir.clone()),
-        &state_dir,
-    )
-    .unwrap_or_else(|_| state_dir.clone());
+    let command_log_dir = select_command_log_dir(&fs, settings, &state_dir);
     let builder = LogBuilder::new(
         fs,
         admission_handle.clone(),
@@ -489,20 +520,45 @@ fn build(
     let log = Arc::new(with_providers(builder, registry).build()?);
     catalog.bind(&log);
     worker.admission.set(Arc::downgrade(&admission_handle)).ok();
-    // A failed start leaves the module stopped, as the log documents for a
-    // failed recovery: admission then finds the service down and every change
-    // runs without preservation, reported as irreversible, while the entries
-    // that could not be recovered are retried at the next start. The failure
-    // must not end the process, so a program that only reads still runs. The
-    // error is handed to the caller, which tells the person at the terminal.
-    //
-    // The start is bounded: an unreachable volume must not hold the process.
+    let problem = start_module(settings, &module, &starting);
+    Ok((log, problem, volumes))
+}
+
+/// The directory of the command log (`nurt.log`): the system directory of the account or the place next to the trash; a failure to select it keeps the state directory.
+fn select_command_log_dir(
+    fs: &Arc<dyn FsWrite>,
+    settings: &nurt_contracts::config::Config,
+    state_dir: &AbsPath,
+) -> AbsPath {
+    log_dir(
+        fs.as_ref(),
+        &settings.nurt_trash,
+        &Registry::new(state_dir.clone()),
+        state_dir,
+    )
+    .unwrap_or_else(|_| state_dir.clone())
+}
+
+/// Starts the space module on a helper thread, bounded by a multiple of the probe time of the volumes; returns the error of a failed or too slow start.
+///
+/// A failed start leaves the module stopped, as the log documents for a
+/// failed recovery: admission then finds the service down and every change
+/// runs without preservation, reported as irreversible, while the entries
+/// that could not be recovered are retried at the next start. The failure
+/// must not end the process, so a program that only reads still runs. The
+/// error is handed to the caller, which tells the person at the terminal.
+///
+/// The start is bounded: an unreachable volume must not hold the process.
+fn start_module(
+    settings: &nurt_contracts::config::Config,
+    module: &Arc<ProcessModule>,
+    starting: &Arc<AtomicBool>,
+) -> Option<Error> {
     let wait = Duration::from_millis(u64::from(settings.space.volume_probe_ms))
         .saturating_mul(START_WAIT_FACTOR)
         .max(MIN_START_WAIT);
     let started = module.clone();
-    let problem = start_within(&starting, wait, move || locked(&started).start().err());
-    Ok((log, problem, volumes))
+    start_within(starting, wait, move || locked(&started).start().err())
 }
 
 /// Runs `start` on a helper thread and waits for it no longer than `wait`.

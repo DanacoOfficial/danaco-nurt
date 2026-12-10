@@ -6,7 +6,7 @@
 // Responsibility:   Routing of requests that ask for elevated rights.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Routing of requests that ask for elevated rights.
@@ -216,6 +216,86 @@ impl Engine {
         }
     }
 
+    /// The backends that may run the request, in the order to try them, and the account that it runs as.
+    ///
+    /// # Errors
+    ///
+    /// Returns `E_UNSUPPORTED` for `as_user` on Windows, or the error of the configuration of the backends.
+    fn elevation_backends(
+        &self,
+        prepared: &Prepared,
+        route: Route,
+    ) -> Result<(Vec<Backend>, Option<String>), Error> {
+        let system = system_of(self.inner.host.info().os);
+        let as_user = prepared.options.as_user.clone();
+        if as_user.is_some() && system == System::Windows {
+            return Err(as_user_unsupported());
+        }
+        let backends = choose_backends(
+            backends_of(&prepared.config.config().privilege, system)?,
+            route.only,
+        )?;
+        Ok((backends, as_user))
+    }
+
+    /// Sends the request to the process that a backend starts and reads its response; the inner error is the refusal of the backend.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the executable of the program cannot be found.
+    fn ask_backend(
+        &self,
+        backend: Backend,
+        elevated: &Request,
+        as_user: Option<&str>,
+        limit: Duration,
+    ) -> Result<Result<Response, Refusal>, Error> {
+        let setup = &self.inner.elevation;
+        let bytes = self.envelope_bytes(elevated, backend, as_user.is_none());
+        let executable = setup.executable()?;
+        Ok(run_backend(
+            backend,
+            &executable,
+            &bytes,
+            as_user,
+            setup.search_path.as_deref(),
+            limit,
+        )
+        .and_then(|output| parse_response(&output)))
+    }
+
+    /// Why the own process cannot run an elevated request: the account cannot be switched in the own process, or the process is not the administrator; `None` when it can.
+    fn self_refusal(&self, as_user: Option<&str>) -> Option<Refusal> {
+        if as_user.is_some() {
+            Some(Refusal::CannotSwitchUser)
+        } else if self.inner.elevation.is_administrator() {
+            None
+        } else {
+            Some(Refusal::NotAdministrator)
+        }
+    }
+
+    /// Answers a request whose program cannot be sent to an elevated process: the program of an accepted candidate is an error, any other request runs in this process.
+    ///
+    /// # Errors
+    ///
+    /// Returns an internal error for the program of an accepted candidate.
+    fn unsent_payload(
+        &self,
+        request: &Request,
+        cancel: &CancelToken,
+        events: Option<Arc<dyn EventSink>>,
+        early: Option<Early>,
+    ) -> Result<Response, Error> {
+        if matches!(request.input(), Ok(RequestInput::Accept(_))) {
+            return Err(Error::new(
+                ErrorCode::Internal,
+                "the program of the accepted candidate cannot be sent to the elevated process",
+            ));
+        }
+        Ok(self.execute_local(request, cancel, events, None, early))
+    }
+
     /// Runs the request through the backends in order.
     ///
     /// # Errors
@@ -231,80 +311,49 @@ impl Engine {
         events: Option<Arc<dyn EventSink>>,
         early: Option<Early>,
     ) -> Result<Response, Error> {
-        let system = system_of(self.inner.host.info().os);
-        let as_user = prepared.options.as_user.clone();
-        if as_user.is_some() && system == System::Windows {
-            return Err(as_user_unsupported());
-        }
-        let backends = choose_backends(
-            backends_of(&prepared.config.config().privilege, system)?,
-            route.only,
-        )?;
+        let (backends, as_user) = self.elevation_backends(prepared, route)?;
         let reason = route.reason;
-        let setup = &self.inner.elevation;
         let mut attempts: Vec<(Backend, Refusal)> = Vec::new();
         let mut payload: Option<(Request, Vec<Correction>, Option<String>)> = None;
         for backend in backends {
             if backend == Backend::SelfProcess {
-                if as_user.is_some() {
-                    attempts.push((backend, Refusal::CannotSwitchUser));
-                } else if setup.is_administrator() {
-                    let mark = Mark {
-                        backend,
-                        as_user: None,
-                        reason,
-                    };
-                    return Ok(self.execute_local(request, cancel, events, Some(mark), early));
-                } else {
-                    attempts.push((backend, Refusal::NotAdministrator));
+                match self.self_refusal(as_user.as_deref()) {
+                    Some(refusal) => attempts.push((backend, refusal)),
+                    None => {
+                        let mark = Mark {
+                            backend,
+                            as_user: None,
+                            reason,
+                        };
+                        return Ok(self.execute_local(request, cancel, events, Some(mark), early));
+                    }
                 }
                 continue;
             }
             if payload.is_none() {
                 match self.elevated_payload(request, prepared, early.as_ref()) {
                     Some(built) => payload = Some(built),
-                    None if matches!(request.input(), Ok(RequestInput::Accept(_))) => {
-                        return Err(Error::new(
-                            ErrorCode::Internal,
-                            "the program of the accepted candidate cannot be sent to the elevated process",
-                        ));
-                    }
-                    None => return Ok(self.execute_local(request, cancel, events, None, early)),
+                    None => return self.unsent_payload(request, cancel, events, early),
                 }
             }
             let Some((elevated, corrections, ran)) = &payload else {
                 continue;
             };
-            let bytes = self.envelope_bytes(elevated, backend, as_user.is_none());
-            let executable = setup.executable()?;
             let limit = prepared.timeout.saturating_add(BACKEND_GRACE);
-            match run_backend(
-                backend,
-                &executable,
-                &bytes,
-                as_user.as_deref(),
-                setup.search_path.as_deref(),
-                limit,
-            ) {
-                Ok(output) => match serde_json::from_slice::<Response>(&output) {
-                    Ok(response) => {
-                        let mark = Mark {
-                            backend,
-                            as_user: as_user.clone(),
-                            reason,
-                        };
-                        return Ok(self.finish_elevated(
-                            response,
-                            &mark,
-                            (corrections, ran),
-                            &prepared.options,
-                        ));
-                    }
-                    Err(error) => attempts.push((
+            match self.ask_backend(backend, elevated, as_user.as_deref(), limit)? {
+                Ok(response) => {
+                    let mark = Mark {
                         backend,
-                        Refusal::Failed(format!("the response is not valid: {error}")),
-                    )),
-                },
+                        as_user: as_user.clone(),
+                        reason,
+                    };
+                    return Ok(self.finish_elevated(
+                        response,
+                        &mark,
+                        (corrections, ran),
+                        &prepared.options,
+                    ));
+                }
                 Err(refusal) => attempts.push((backend, refusal)),
             }
         }
@@ -817,6 +866,12 @@ mod tests {
         response.report.op = Some(2);
         assert!(!denied(&response));
     }
+}
+
+/// Reads the response that a backend printed; text that is not a response is a refusal of the backend.
+fn parse_response(output: &[u8]) -> Result<Response, Refusal> {
+    serde_json::from_slice::<Response>(output)
+        .map_err(|error| Refusal::Failed(format!("the response is not valid: {error}")))
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
