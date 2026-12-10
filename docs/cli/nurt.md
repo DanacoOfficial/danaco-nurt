@@ -518,8 +518,29 @@ Translates a shell script to a Nurt script.
 Syntax:
 
 ```
-nurt migrate <file.sh | file.ps1>
+nurt migrate <file.sh | file.ps1 | file.bat | file.cmd> [--language bash|powershell|cmd]
 ```
+
+The language of the script comes from the extension (`.sh` and `.bash` are bash, `.ps1` is PowerShell, `.bat` and `.cmd` are `cmd`) or from the `#!` line, or from `--language`.
+
+A batch file is divided into statements with the reader and the parser of `nurt-cmd`, the batch-file parser of Nurt; `nurt migrate` has no second parser of batch files. `rem` and `::` lines become comments of the program; labels, `goto`, `exit`, `if`, `for` and blocks in parentheses have no equivalent and are reported as statements without a translation. The rules of the statements have the identifiers `C01` and up:
+
+| Rule | Statement | Program |
+|---|---|---|
+| `C01` | `echo text` | `evaluate "text"` |
+| `C02` | `echo on`, `echo off`, `setlocal`, `endlocal` | no program |
+| `C03` | `cls`, `title`, `color`, `prompt`, `chcp` | no program, with an assumption |
+| `C04` | `mkdir`, `md` | `create <paths> type: directory` |
+| `C05` | `rmdir`, `rd` | `remove <paths> on_missing: error`; without `/s` with the assumption that the directory is empty |
+| `C06` | `copy` | `copy "a" to: "b" preserve: false`, or `into:` for a destination that ends with `\` |
+| `C07` | `move` | `move "a" to: "b"`, or `into:` |
+| `C08` | `del`, `erase` | `remove <paths>` |
+| `C09` | `ren`, `rename` | `move "a" to: "<directory of a>/<new name>"` |
+| `C10` | `type` | `read <paths>` |
+| `C11` | `echo text > file`, `echo text >> file` | `write "file" "text\n" mode: overwrite` or `mode: append` |
+| `C12` | `dir` | `list "path"`, or a `find` with `glob:` for a wildcard |
+
+A path is written with `/` in the program. A wildcard in the last part of a source path becomes a `find` with `glob:` that is piped into `copy`, `move` or `remove`. `&&` joins two statements; `&` joins them with the assumption that the script stops on the first error; `||` and `|` have no translation. A redirection that only discards output (`>nul`, `2>&1`) is left out with an assumption. A relative path is reported as `E_PATH_RELATIVE`, and `cd`, `chdir` and `pushd` with a literal directory make the report propose that directory as the invocation parameter `base`. A variable or a parameter of the batch file (`%x%`, `%1`, `!x!`) and every command without a rule are reported as `E_UNCORRECTABLE` with the reason.
 
 A statement without a translation stays in the program as a comment with its error code, its problem and its fix. The header of the program and the field `untranslated` of the report name the places of these statements (`line 7`, `lines 7, 12`). `nurt migrate` never proposes a shell (`bash`, `pwsh`) as the way to run what it could not translate.
 

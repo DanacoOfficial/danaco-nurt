@@ -19,7 +19,7 @@
 //! | Member | Type | Content |
 //! |---|---|---|
 //! | `format` | text | `nurt-migrate-report/1` |
-//! | `language` | text | `bash` or `powershell` |
+//! | `language` | text | `bash`, `powershell` or `cmd` |
 //! | `script` | text | script path, as written in the header of the program file |
 //! | `summary` | object | `statements`, `translated`, `assumption`, `impossible`, `error`: counts of items |
 //! | `items` | array | one object per statement, in source order |

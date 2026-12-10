@@ -317,7 +317,7 @@ Cmdlety plików, procesów i usług działają przez silnik Nurt. Każda zmiana 
 | typ lub składowa .NET spoza emulacji, na przykład `[System.Windows.Forms.Form]::new()` | błąd kończący `E_DOTNET_UNAVAILABLE` z nazwą typu |
 | moduł binarny (`.dll`) | `E_BINARY_MODULE` z nazwą pliku |
 | `Add-Type -TypeDefinition` z kodem C#, `Add-Type -AssemblyName` biblioteki graficznej | `E_ADD_TYPE_UNSUPPORTED` |
-| protokół zdalny przez WSMan, `pwsh -ServerMode`, `-SSHServerMode` | `E_PSRP_UNSUPPORTED` |
+| protokół zdalny przez WSMan po zwykłym HTTP (port 5985) lub z CredSSP, `pwsh -ServerMode`, `-SSHServerMode` | `E_PSRP_UNSUPPORTED` |
 | klasa COM inna niż trzy wymienione wyżej | `E_COM_UNSUPPORTED` z identyfikatorem ProgID |
 | cmdlet lub składowa dostępne tylko w systemie Windows, użyte w systemie Linux lub macOS | `E_PLATFORM` |
 | cmdlet administracyjny, którego natywnego polecenia brakuje w danej kompilacji | `E_NOT_IMPLEMENTED` z nazwą polecenia Nurt |

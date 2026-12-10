@@ -44,6 +44,7 @@
 
 use crate::registry::BindingDef;
 
+pub(crate) mod ipc_handle;
 pub(crate) mod permission_guard;
 
 /// Declares the binding modules and builds the table of definitions.

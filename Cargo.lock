@@ -5996,6 +5996,7 @@ name = "nurt-migrate"
 version = "0.1.9"
 dependencies = [
  "nurt-bind",
+ "nurt-cmd",
  "nurt-contracts",
  "nurt-correct",
  "nurt-syntax",
@@ -6333,6 +6334,7 @@ dependencies = [
  "nurt-core",
  "nurt-ps-cmdlets",
  "nurt-ps-runtime",
+ "nurt-remote",
  "parking_lot 0.12.5",
  "regex",
  "rust_decimal",

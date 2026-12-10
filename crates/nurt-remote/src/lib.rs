@@ -30,6 +30,7 @@
 //! | [`winrm`] | the messages of WS-Management and the run of a command |
 //! | [`ntlm`] | NTLM version 2 for the authentication of WinRM |
 //! | [`tls`] | the HTTP connection over TLS that NTLM needs |
+//! | [`curl`] | the HTTP connection through `curl` that Kerberos needs |
 //! | [`stages`] | the stages of the two commands |
 //!
 //! What the remote host does is recorded by the remote engine, not here: a
@@ -37,6 +38,7 @@
 //! engine only preview the program.
 
 pub mod args;
+pub mod curl;
 pub mod ntlm;
 pub mod protocol;
 pub mod psrp;

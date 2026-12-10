@@ -28,6 +28,23 @@ their own version numbers, described in the specification.
   the alert `no_application_protocol`, and a protocol that is not offered throws
   `ERR_TLS_ALPN_CALLBACK_INVALID_RESULT` in the socket. The callback is not
   called for a client that offers no protocol.
+- Node.js: `child.send(message, handle)` and `process.send(message, handle)` pass
+  a TCP socket, a TCP server or a pipe socket over the IPC channel on Unix: the
+  descriptor travels with the message (`SCM_RIGHTS`) and the receiving process
+  gets a new handle in `pendingHandle` before `onread`, so `net.Socket` and
+  `net.Server` objects arrive in the child as in Node.js. A handle that has no
+  descriptor (UDP sockets) still throws `ERR_METHOD_NOT_IMPLEMENTED`, and on
+  Windows a write with a handle fails.
+- PowerShell: desired state configuration. A `configuration` is defined as a
+  function with the extra parameters `-OutputPath` and `-ConfigurationData`;
+  calling it runs the keywords `Node`, `Import-DscResource` and the resources
+  `File`, `Script`, `Log` and `Environment`, and writes one MOF document per
+  node (`<node>.mof`) into `-OutputPath`; `$AllNodes` and `$Node` come from
+  `-ConfigurationData`. `Start-DscConfiguration -Path` applies the documents
+  of this computer in the order of `DependsOn` (a resource whose test fails is
+  set), `Test-DscConfiguration` and `Get-DscConfiguration` read the applied
+  configuration or a path, `Get-DscResource` lists the resources and
+  `Invoke-DscResource` calls `Get`, `Set` or `Test` of one resource.
 - Node.js: histograms keep the exponentially weighted statistics of a
   `halfLife` (in milliseconds) and a `threshold`: `ewmaMean`, `ewmaStddev`,
   `ewmaErrorRate` and `burnRate` work instead of throwing
@@ -162,6 +179,18 @@ their own version numbers, described in the specification.
 - The command line has the option `--answer` (no value) for `exec`, `script`,
   `run` and the shortcut `nurt <program>`; it sets the call parameter `answer`
   to `true`, in the usage, the table of subcommands and the manual.
+- `nurt migrate` translates batch files: the extensions `.bat` and `.cmd` and
+  `--language cmd` select the language `cmd`. The file is divided with the
+  reader and the parser of `nurt-cmd`, the existing batch-file parser; no second
+  parser and no tree-sitter grammar are added. The rules `C01` to `C12` translate
+  `echo` (also to a file), the state and console commands, `mkdir`, `rmdir`,
+  `copy`, `move`, `del`, `ren`, `type` and `dir`, with `&&` and `&`; a wildcard
+  becomes a `find` with `glob:`. A change of directory proposes the invocation
+  parameter `base`. Labels, `goto`, `if`, `for`, blocks, `||`, `|`, variables and
+  every command without a rule are reported with the reason. The measure of the
+  replacement of shell commands (`nurt-bench`) translates the commands of `cmd`
+  instead of rejecting them. New names: the language `cmd` and the rule
+  identifiers `C01` and up.
 - `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
   `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
   `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the
@@ -401,6 +430,7 @@ their own version numbers, described in the specification.
   with `E_MISSING_PARAM` instead of `E_PARAM_CONFLICT`; the problem
   `missing_selection` is unchanged, and a conflict of the three keeps
   `E_PARAM_CONFLICT`.
+- `Invoke-Command`, `New-PSSession` and `Enter-PSSession` with `-ComputerName` use the PowerShell remoting protocol over WS-Management: HTTPS (port 5986 unless `-Port` says another); with `-Credential` the account is proved with NTLM, or with a user name and password for `-Authentication Basic`, and without `-Credential` (or with `-Authentication Kerberos`) the Kerberos ticket of the user is used, through the program `curl` of the system, which reads the ticket (`kinit` on Linux and macOS, the logon on Windows). `-HostName` and `-SSHTransport` keep SSH. A session keeps its transport, and the output of a script comes back as the text of its objects. Plain HTTP (port 5985) and CredSSP stay `E_PSRP_UNSUPPORTED`.
 - On Linux, `run` learns the process that wrote each file of the watched directories (fanotify; it needs `CAP_SYS_ADMIN`) and leaves out a change that only processes outside the process tree of Nurt wrote, such as a build started elsewhere. Without the capability, and on the other systems, nothing changes: the changes are found by the comparison, and the note `detection_scope` says that the changes of other processes are not told apart.
 - On Windows (administrator rights) and on macOS (root), `run` learns the process that wrote each file of the watched directories the same way (an event trace of the file and process providers; `fs_usage`) and leaves out a change that only processes outside the process tree of the program wrote. A write by a process that cannot be recognised stays attributed to the program.
 - The first line of a result no longer says `next: cursor c_…`, which `next`

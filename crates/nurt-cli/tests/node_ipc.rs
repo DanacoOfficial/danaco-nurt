@@ -157,28 +157,82 @@ if (process.argv[2] === 'child') {
     assert_eq!((code, stdout.trim()), (0, "OK"), "stderr: {stderr}");
 }
 
+/// A server that the parent sends keeps accepting connections in the child,
+/// which answers them over the new handle.
 #[test]
-fn sending_a_handle_fails_with_a_clear_error() {
+fn a_server_sent_to_the_child_accepts_in_the_child() {
     let script = r#"
 'use strict';
 const assert = require('assert');
 const { fork } = require('child_process');
 const net = require('net');
 if (process.argv[2] === 'child') {
-  process.on('message', () => {});
-  process.on('disconnect', () => {});
+  process.on('message', (message, server) => {
+    if (message !== 'server') return;
+    assert.ok(server instanceof net.Server);
+    server.on('connection', (socket) => socket.end('hello from the child'));
+    process.send('listening');
+  });
 } else {
   const child = fork(__filename, ['child']);
   const server = net.createServer();
   server.listen(0, () => {
-    assert.throws(() => child.send('server', server), { code: 'ERR_METHOD_NOT_IMPLEMENTED' });
-    server.close();
-    child.disconnect();
-    child.on('exit', () => console.log('OK'));
+    const port = server.address().port;
+    child.send('server', server);
+    child.on('message', (message) => {
+      if (message !== 'listening') return;
+      server.close();
+      setTimeout(() => {
+        const client = net.connect(port);
+        let received = '';
+        client.on('data', (chunk) => { received += chunk; });
+        client.on('end', () => {
+          assert.strictEqual(received, 'hello from the child');
+          child.disconnect();
+          child.on('exit', () => console.log('OK'));
+        });
+      }, 300);
+    });
   });
 }
 "#;
-    let (code, stdout, stderr) = run_script("send-handle", script, &[]);
+    let (code, stdout, stderr) = run_script("send-server", script, &[]);
+    assert_eq!((code, stdout.trim()), (0, "OK"), "stderr: {stderr}");
+}
+
+/// A connection that the parent sends stays open in the child after the
+/// parent closes its own handle.
+#[test]
+fn a_socket_sent_to_the_child_is_answered_by_the_child() {
+    let script = r#"
+'use strict';
+const assert = require('assert');
+const { fork } = require('child_process');
+const net = require('net');
+if (process.argv[2] === 'child') {
+  process.on('message', (message, socket) => {
+    if (message !== 'socket') return;
+    assert.ok(socket instanceof net.Socket);
+    socket.end('hello from the child');
+  });
+} else {
+  const child = fork(__filename, ['child']);
+  const server = net.createServer({ pauseOnConnect: true }, (socket) => {
+    child.send('socket', socket, () => server.close());
+  });
+  server.listen(0, () => {
+    const client = net.connect(server.address().port);
+    let received = '';
+    client.on('data', (chunk) => { received += chunk; });
+    client.on('end', () => {
+      assert.strictEqual(received, 'hello from the child');
+      child.disconnect();
+      child.on('exit', () => console.log('OK'));
+    });
+  });
+}
+"#;
+    let (code, stdout, stderr) = run_script("send-socket", script, &[]);
     assert_eq!((code, stdout.trim()), (0, "OK"), "stderr: {stderr}");
 }
 

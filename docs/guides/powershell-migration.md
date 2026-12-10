@@ -317,7 +317,7 @@ File, process and service cmdlets run through the Nurt engine. Every change of a
 | a .NET type or member outside the emulation, such as `[System.Windows.Forms.Form]::new()` | terminating error `E_DOTNET_UNAVAILABLE` that names the type |
 | a binary module (`.dll`) | `E_BINARY_MODULE` with the file name |
 | `Add-Type -TypeDefinition` with C# code, `Add-Type -AssemblyName` of a graphical library | `E_ADD_TYPE_UNSUPPORTED` |
-| the remoting protocol over WSMan, `pwsh -ServerMode`, `-SSHServerMode` | `E_PSRP_UNSUPPORTED` |
+| the remoting protocol over WSMan on plain HTTP (port 5985) or with CredSSP, `pwsh -ServerMode`, `-SSHServerMode` | `E_PSRP_UNSUPPORTED` |
 | a COM class other than the three above | `E_COM_UNSUPPORTED` with the ProgID |
 | a Windows-only cmdlet or member on Linux or macOS | `E_PLATFORM` |
 | an administration cmdlet whose native command is missing in the build | `E_NOT_IMPLEMENTED` with the name of the Nurt command |

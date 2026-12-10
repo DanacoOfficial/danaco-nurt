@@ -1,0 +1,18 @@
+# Source: c04-directories.bat (cmd)
+# Statements run in order; the first error stops the script.
+# Statements: 5; translated: 4; with assumptions: 1; impossible: 0; errors: 0.
+
+# translated: C02
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+# C04 and C05: mkdir and rmdir.
+# translated: C04
+create "D:/srv/app/logs" type: directory
+# translated: C04
+create "D:/srv/app/out/reports" "D:/srv/app/out/tmp" type: directory
+# translated: C05
+remove "D:/srv/app/build" on_missing: error
+# translated: C05
+# assumption: `rmdir` without /s removes an empty directory only; the program removes the directory with its content
+remove "D:/srv/app/empty" on_missing: error

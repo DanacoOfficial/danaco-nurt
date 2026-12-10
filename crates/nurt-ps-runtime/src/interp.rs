@@ -368,6 +368,10 @@ pub(crate) struct Interp {
     pub(crate) error_log: Vec<Value>,
     pub(crate) export_requests: Vec<crate::modules::ExportRequest>,
     pub(crate) display_pending: Vec<Value>,
+    /// The resources a running configuration has collected so far.
+    pub(crate) dsc: Option<crate::dsc::Collector>,
+    /// The resources of the configuration applied by `Start-DscConfiguration`.
+    pub(crate) dsc_applied: Vec<crate::dsc::Resource>,
 }
 
 impl Interp {

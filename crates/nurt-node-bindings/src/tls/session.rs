@@ -434,6 +434,11 @@ impl Session {
         }
     }
 
+    /// Builds the server connection for the ClientHello `accepted` with the
+    /// context that `SNICallback` selected, or the context of the session,
+    /// and feeds it the bytes received after the ClientHello; returns the
+    /// flags of `feed`, or `FAILED` when the configuration or the connection
+    /// cannot be built.
     fn proceed(&mut self, accepted: Accepted) -> u32 {
         let context = self
             .sni_context

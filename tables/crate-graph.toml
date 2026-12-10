@@ -330,7 +330,7 @@ deps = ["nurt-ps-runtime"]
 layer = "host"
 area = "process"
 summary = "Cmdlets of the PowerShell interpreter on the engine of Nurt."
-deps = ["nurt-contracts", "nurt-core", "nurt-ps-runtime"]
+deps = ["nurt-contracts", "nurt-core", "nurt-ps-runtime", "nurt-remote"]
 
 [crate.nurt-ps]
 layer = "host"
@@ -373,7 +373,7 @@ deps = ["nurt-contracts", "nurt-types", "nurt-syntax", "nurt-catalog", "nurt-cor
 layer = "component"
 area = "language"
 summary = "Translation of shell scripts to programs."
-deps = ["nurt-contracts", "nurt-types", "nurt-syntax", "nurt-catalog", "nurt-correct", "nurt-bind"]
+deps = ["nurt-contracts", "nurt-types", "nurt-syntax", "nurt-catalog", "nurt-correct", "nurt-bind", "nurt-cmd"]
 
 [crate.nurt-exec]
 layer = "component"

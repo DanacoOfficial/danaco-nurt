@@ -58,6 +58,9 @@ struct ServerState {
     /// A listening socket given to `open`, taken by the next `listen`.
     #[cfg(unix)]
     opened: Cell<Option<i32>>,
+    /// The descriptor of the listener while the handle listens.
+    #[cfg(unix)]
+    listening: Cell<Option<i32>>,
 }
 
 /// Registers the binding.
@@ -91,6 +94,21 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_named(exports, "TCP", class)?;
     let connect_wrap = scope.new_class(ClassSpec::new("TCPConnectWrap", 0, native_fn(|_scope, call| Ok(call.this))))?;
     scope.set_named(exports, "TCPConnectWrap", connect_wrap)
+}
+
+/// The descriptor of the listening socket of the `TCP` handle `handle`, for
+/// the handle to be sent over an IPC channel.
+pub(crate) fn listener_fd(scope: &mut dyn Scope, handle: Value) -> Option<i32> {
+    #[cfg(unix)]
+    {
+        let server = server_of(scope, handle).ok()?;
+        server.server.listening.get()
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (scope, handle);
+        None
+    }
 }
 
 /// The server state kept next to the stream state of a `TCP` handle.
@@ -220,12 +238,16 @@ fn listener_of(handle: &TcpHandle) -> std::io::Result<TcpListener> {
     TcpListener::bind(address)
 }
 
+/// `listen(backlog)`: starts the thread that accepts connections on the
+/// listener; returns 0 or the error number of the failure.
 fn listen(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let handle = server_of(scope, call.this)?;
     let listener = match listener_of(&handle) {
         Ok(listener) => listener,
         Err(error) => return Ok(scope.number(f64::from(uv::from_io_error(&error)))),
     };
+    #[cfg(unix)]
+    handle.server.listening.set(Some(std::os::fd::AsRawFd::as_raw_fd(&listener)));
     if let Err(error) = listener.set_nonblocking(true) {
         return Ok(scope.number(f64::from(uv::from_io_error(&error))));
     }
@@ -403,6 +425,8 @@ fn stop_server(scope: &mut dyn Scope, this: Value) -> JsResult<()> {
     if let Some(stop) = handle.server.stop.borrow_mut().take() {
         stop.store(true, Ordering::Relaxed);
     }
+    #[cfg(unix)]
+    handle.server.listening.set(None);
     if let Some(id) = handle.server.loop_handle.take() {
         let environment = Environment::from_scope(scope)?;
         environment.loop_core().handle_close(id, None);
@@ -418,10 +442,14 @@ fn reset(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(0.0))
 }
 
-/// Shuts a connected socket down in both directions. The reading thread holds
+/// Shuts a connected socket down in both directions, unless a duplicate of it
+/// was sent to another process, which keeps the connection. The reading thread holds
 /// a duplicate of the descriptor and blocks in `read`, so dropping the
 /// endpoint alone would leave the connection open for the peer.
 fn hang_up_tcp(state: &StreamState) {
+    if state.shared.get() {
+        return;
+    }
     if let Some(Endpoint::Tcp(stream)) = state.endpoint.borrow().as_ref() {
         stream.shutdown(std::net::Shutdown::Both).ok();
     }
