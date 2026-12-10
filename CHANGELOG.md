@@ -22,6 +22,12 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Node.js: `SecureContext.loadPKCS12(bundle, passphrase)` reads a PKCS#12
+  bundle (PBES1 and PBES2 bags, MAC check) and sets the key, the chain and the
+  trusted certificates of the context; a wrong passphrase throws
+  `ERR_OSSL_PKCS12_MAC_VERIFY_FAILURE` and unreadable data
+  `ERR_OSSL_UNSUPPORTED`. The crate `p12-keystore` 0.4.2 (MIT or Apache-2.0) is
+  the new dependency.
 - Node.js: the permission model of `--permission` with `--allow-fs-read`,
   `--allow-fs-write`, `--allow-child-process`, `--allow-worker`, `--allow-addons`
   and `--allow-wasi`; a call of the files, the child processes, the workers, the

@@ -227,11 +227,11 @@ pub(crate) struct ContextData {
     cipher_list: Option<String>,
     cipher_suites: Option<String>,
     options: u32,
-    ca: Vec<CertificateDer<'static>>,
+    pub(super) ca: Vec<CertificateDer<'static>>,
     use_default_roots: bool,
-    chain: Vec<CertificateDer<'static>>,
-    key: Option<PrivateKeyDer<'static>>,
-    certified: Option<Arc<CertifiedKey>>,
+    pub(super) chain: Vec<CertificateDer<'static>>,
+    pub(super) key: Option<PrivateKeyDer<'static>>,
+    pub(super) certified: Option<Arc<CertifiedKey>>,
     trust: Mutex<Option<Trust>>,
 }
 
@@ -313,14 +313,18 @@ impl ContextData {
         self.rebuild_certified()
     }
 
-    fn invalidate(&mut self) {
+    /// Drops the trust store that was built from the trusted certificates, so
+    /// that the next connection builds it again.
+    pub(super) fn invalidate(&mut self) {
         *self
             .trust
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
     }
 
-    fn rebuild_certified(&mut self) -> Result<(), OsslError> {
+    /// Builds the signing key of the chain again after the key or the chain
+    /// changed, and fails when the key does not belong to the certificate.
+    pub(super) fn rebuild_certified(&mut self) -> Result<(), OsslError> {
         let (Some(key), false) = (&self.key, self.chain.is_empty()) else {
             return Ok(());
         };
