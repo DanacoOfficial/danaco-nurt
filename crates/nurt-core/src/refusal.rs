@@ -1098,42 +1098,68 @@ fn rename_keys(expr: &mut Expr, keys: &serde_json::Map<String, serde_json::Value
     }
 }
 
-/// Lifts the entries named by the keys `outer.inner` of `keys` out of the map
-/// under `outer` into `entries`, under the new key; the entry `outer` goes
-/// away when its map is left empty. Returns whether an entry was lifted.
-fn lift_nested(entries: &mut Vec<MapEntry>, keys: &serde_json::Map<String, serde_json::Value>) -> bool {
-    let mut lifted = Vec::new();
-    let mut emptied = Vec::new();
-    for entry in entries.iter_mut() {
-        let Expr::Map { entries: inner, .. } = &mut entry.v else {
+/// Lifts the maps under `outer` that have a key `outer.inner` of `keys` into
+/// `entries`, in the place of `outer`: every entry of such a map moves up,
+/// under the new key when `keys` names one and under its own key otherwise.
+/// Returns whether a map was lifted.
+fn lift_nested(
+    entries: &mut Vec<MapEntry>,
+    keys: &serde_json::Map<String, serde_json::Value>,
+) -> bool {
+    let mut lifted = false;
+    let mut index = 0;
+    while index < entries.len() {
+        let Some(moved) = nested_entries(entries, index, keys) else {
+            index += 1;
             continue;
         };
-        let outer = entry.k.clone();
-        let before = lifted.len();
-        inner.retain(|item| {
-            let path = format!("{outer}.{}", item.k);
-            match keys.get(&path).and_then(serde_json::Value::as_str) {
-                Some(target) => {
-                    lifted.push(MapEntry {
-                        k: target.to_owned(),
-                        v: item.v.clone(),
-                        span: None,
-                    });
-                    false
-                }
-                None => true,
-            }
-        });
-        if lifted.len() > before && inner.is_empty() {
-            emptied.push(outer);
-        }
+        let count = moved.len();
+        entries.splice(index..=index, moved);
+        index += count;
+        lifted = true;
     }
-    if lifted.is_empty() {
-        return false;
+    lifted
+}
+
+/// The entries of the map under `entries[index]` with their keys after
+/// `keys`; `None` when the entry is no map, when `keys` names none of its
+/// keys, or when a key would be taken twice in the enclosing map.
+fn nested_entries(
+    entries: &[MapEntry],
+    index: usize,
+    keys: &serde_json::Map<String, serde_json::Value>,
+) -> Option<Vec<MapEntry>> {
+    let outer = &entries[index];
+    let Expr::Map { entries: inner, .. } = &outer.v else {
+        return None;
+    };
+    let target = |item: &MapEntry| {
+        keys.get(&format!("{}.{}", outer.k, item.k))
+            .and_then(serde_json::Value::as_str)
+    };
+    if !inner.iter().any(|item| target(item).is_some()) {
+        return None;
     }
-    entries.retain(|entry| !emptied.contains(&entry.k));
-    entries.extend(lifted);
-    true
+    let moved: Vec<MapEntry> = inner
+        .iter()
+        .map(|item| MapEntry {
+            k: target(item).unwrap_or(&item.k).to_owned(),
+            v: item.v.clone(),
+            span: None,
+        })
+        .collect();
+    let taken = |at: usize, key: &str| {
+        entries
+            .iter()
+            .enumerate()
+            .any(|(place, entry)| place != index && entry.k == key)
+            || moved[..at].iter().any(|earlier| earlier.k == key)
+    };
+    let clash = moved
+        .iter()
+        .enumerate()
+        .any(|(at, entry)| taken(at, &entry.k));
+    (!clash).then_some(moved)
 }
 
 /// The program and the facts of the fix of an `E_UNKNOWN_FIELD`.
@@ -1387,6 +1413,57 @@ mod tests {
         assert_eq!(edit_distance("config", "cnofig"), 2);
         assert_eq!(edit_distance("", "ab"), 2);
         assert_eq!(edit_distance("kitten", "sitting"), 3);
+    }
+
+    /// A map entry with the key `k` and the value `v`.
+    fn entry(k: &str, v: Expr) -> MapEntry {
+        MapEntry {
+            k: k.to_owned(),
+            v,
+            span: None,
+        }
+    }
+
+    /// A text expression.
+    fn text(v: &str) -> Expr {
+        Expr::Text {
+            v: v.to_owned(),
+            span: None,
+        }
+    }
+
+    #[test]
+    fn a_nested_map_with_other_keys_is_lifted_whole() {
+        let inner = vec![
+            entry("old", text("a")),
+            entry("new", text("b")),
+            entry(
+                "whole_word",
+                Expr::Bool {
+                    v: true,
+                    span: None,
+                },
+            ),
+        ];
+        let mut change = Expr::Map {
+            entries: vec![entry(
+                "replace",
+                Expr::Map {
+                    entries: inner,
+                    span: None,
+                },
+            )],
+            span: None,
+        };
+        let keys = json!({"replace.old": "replace", "replace.new": "with"});
+        let keys = keys.as_object().unwrap();
+        assert!(rename_keys(&mut change, keys));
+        let Expr::Map { entries, .. } = &change else {
+            unreachable!()
+        };
+        let names: Vec<&str> = entries.iter().map(|entry| entry.k.as_str()).collect();
+        assert_eq!(names, ["replace", "with", "whole_word"]);
+        assert!(matches!(&entries[0].v, Expr::Text { v, .. } if v == "a"));
     }
 }
 
