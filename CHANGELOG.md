@@ -22,6 +22,13 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Node.js: histograms keep the exponentially weighted statistics of a
+  `halfLife` (in milliseconds) and a `threshold`: `ewmaMean`, `ewmaStddev`,
+  `ewmaErrorRate` and `burnRate` work instead of throwing
+  `ERR_METHOD_NOT_IMPLEMENTED`. `histogram.export()` returns the state as a
+  CBOR map in a `Uint8Array`, and `perf_hooks.importHistogram(data)` rebuilds a
+  histogram from it, or throws `ERR_INVALID_ARG_VALUE` for data that is not such
+  a map.
 - Node.js: `SecureContext.loadPKCS12(bundle, passphrase)` reads a PKCS#12
   bundle (PBES1 and PBES2 bags, MAC check) and sets the key, the chain and the
   trusted certificates of the context; a wrong passphrase throws
