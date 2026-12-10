@@ -36,7 +36,7 @@ pub(crate) fn fixtures() -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d7/u02")
+    .join("../../tests/system/u02")
 }
 
 /// Clock fixed at one wall time.

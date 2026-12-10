@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-bind/tests/corpus_bind.rs
-// Responsibility:   Corpus of the type and value rules applied during binding (`tests/d1/bind/corpus`), run through the full correction pipeline.
+// Responsibility:   Corpus of the type and value rules applied during binding (`tests/language/bind/corpus`), run through the full correction pipeline.
 // Dependencies:     corpus_support
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
@@ -13,14 +13,14 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 //! Corpus of the type and value rules applied during binding
-//! (`tests/d1/bind/corpus`), run through the full correction pipeline.
+//! (`tests/language/bind/corpus`), run through the full correction pipeline.
 
 mod corpus_support;
 
 use corpus_support::{read_cases, run, workspace};
 
 /// Directory of the corpus, relative to the workspace.
-const CORPUS: &str = "tests/d1/bind/corpus";
+const CORPUS: &str = "tests/language/bind/corpus";
 
 /// Largest share of `E_AMBIGUOUS` among unambiguous programs that change
 /// the world.

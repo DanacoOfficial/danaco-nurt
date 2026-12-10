@@ -13,9 +13,9 @@
 //! hash.
 //!
 //! Golden trees are the `*.json` files under `spec/golden/{ast,bound}` and
-//! `tests/d1/golden/{ast,bound}`; the recorded hash of `<name>.json` is the
+//! `tests/language/golden/{ast,bound}`; the recorded hash of `<name>.json` is the
 //! file `<name>.hash`. Setting `NURT_BLESS=1` makes the tests write the
-//! recorded hashes and the hash index of `tests/d1/golden` instead of
+//! recorded hashes and the hash index of `tests/language/golden` instead of
 //! comparing them; the files under `spec/` are never written.
 
 // Every test crate includes this module and uses a subset of the helpers.
@@ -43,7 +43,7 @@ pub(crate) const BLESS_VARIABLE: &str = "NURT_BLESS";
 /// File name of the generated schema kept next to the golden trees.
 pub(crate) const GENERATED_SCHEMA: &str = "schema.generated.json";
 
-/// File name of the hash index of `tests/d1/golden`.
+/// File name of the hash index of `tests/language/golden`.
 pub(crate) const HASH_INDEX: &str = "hashes.tsv";
 
 /// Header line of the hash index.
@@ -71,7 +71,7 @@ pub(crate) fn spec_golden() -> PathBuf {
 
 /// Golden files of the language crates.
 pub(crate) fn d1_golden() -> PathBuf {
-    workspace().join("tests/d1/golden")
+    workspace().join("tests/language/golden")
 }
 
 /// Published schemas.
@@ -274,7 +274,7 @@ pub(crate) fn spec_trees() -> Vec<GoldenFile> {
     trees
 }
 
-/// Golden trees of `tests/d1/golden`: surface trees under `ast/<variant>/`
+/// Golden trees of `tests/language/golden`: surface trees under `ast/<variant>/`
 /// and bound trees under `bound/<variant>/`.
 pub(crate) fn d1_trees() -> Vec<GoldenFile> {
     let mut trees = Vec::new();
@@ -286,7 +286,7 @@ pub(crate) fn d1_trees() -> Vec<GoldenFile> {
     trees
 }
 
-/// Bound golden trees of `tests/d1/golden/bound/<variant>/`.
+/// Bound golden trees of `tests/language/golden/bound/<variant>/`.
 pub(crate) fn d1_bound_trees() -> Vec<GoldenFile> {
     d1_trees()
         .into_iter()
@@ -301,7 +301,7 @@ pub(crate) fn all_trees() -> Vec<GoldenFile> {
     trees
 }
 
-/// Path relative to `tests/d1/golden`, with `/` separators.
+/// Path relative to `tests/language/golden`, with `/` separators.
 pub(crate) fn d1_relative(path: &Path) -> String {
     path.strip_prefix(d1_golden())
         .unwrap_or(path)

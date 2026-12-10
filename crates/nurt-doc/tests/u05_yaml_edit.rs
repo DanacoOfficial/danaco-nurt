@@ -264,7 +264,7 @@ fn profiles() -> Vec<PathBuf> {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5/corpus/yaml/profiles");
+    .join("../../tests/documents/corpus/yaml/profiles");
     let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
         .unwrap()
         .map(|entry| entry.unwrap().path())

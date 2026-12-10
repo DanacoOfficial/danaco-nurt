@@ -11,7 +11,7 @@
 
 //! Differential test of `query` filters against results recorded with `jq`.
 //!
-//! `tests/d5/query/differential.json` holds named inputs and, for every
+//! `tests/documents/query/differential.json` holds named inputs and, for every
 //! filter, the outputs of `jq -c` on one of them and whether `jq` reported a
 //! compile error or a runtime error. Numbers are compared by value, objects
 //! without regard to the order of their keys. Filters whose results differ
@@ -56,7 +56,7 @@ fn data_file() -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5/query/differential.json")
+    .join("../../tests/documents/query/differential.json")
 }
 
 fn load() -> Json {

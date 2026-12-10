@@ -98,12 +98,12 @@ pub(crate) fn repository_root() -> PathBuf {
 
 /// Directory of the test corpus of a format.
 pub(crate) fn corpus_dir(format: &str) -> PathBuf {
-    repository_root().join("tests/d5/corpus").join(format)
+    repository_root().join("tests/documents/corpus").join(format)
 }
 
 /// Data directory of the XML entity and encoding tests.
 pub(crate) fn data_dir() -> PathBuf {
-    repository_root().join("tests/d5/data/u08")
+    repository_root().join("tests/documents/data/u08")
 }
 
 /// Regular files below `dir` in sorted order.
@@ -129,7 +129,7 @@ pub(crate) fn files_below(dir: &Path) -> Vec<PathBuf> {
 
 /// Path of `path` relative to the corpus root, with `/` separators.
 pub(crate) fn corpus_relative(path: &Path) -> String {
-    let root = repository_root().join("tests/d5/corpus");
+    let root = repository_root().join("tests/documents/corpus");
     path.strip_prefix(&root)
         .unwrap_or(path)
         .components()

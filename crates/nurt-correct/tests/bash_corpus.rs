@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-correct/tests/bash_corpus.rs
-// Responsibility:   Corpus of bash habits: every case of `tests/d1/correction/bash` is translated in a live call and compared with its expected reaction.
+// Responsibility:   Corpus of bash habits: every case of `tests/language/correction/bash` is translated in a live call and compared with its expected reaction.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Corpus of bash habits: every case of `tests/d1/correction/bash` is
+//! Corpus of bash habits: every case of `tests/language/correction/bash` is
 //! translated in a live call and compared with its expected reaction.
 
 #![allow(
@@ -57,7 +57,7 @@ fn corpus_files() -> Result<Vec<CorpusFile>, String> {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d1/correction/bash");
+    .join("../../tests/language/correction/bash");
     let mut paths = Vec::new();
     for entry in fs::read_dir(&dir).map_err(|error| format!("{}: {error}", dir.display()))? {
         let path = entry.map_err(|error| error.to_string())?.path();

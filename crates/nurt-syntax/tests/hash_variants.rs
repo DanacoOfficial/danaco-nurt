@@ -14,7 +14,7 @@
 //! Variant B writes the same surface tree as variant A, so a variant B text
 //! of a program has the hash recorded in `spec/golden/ast/<name>.hash`. The
 //! variant B texts are `spec/golden/ast/<name>.b.nurt` and
-//! `tests/d1/golden/ast/b/<name>.nurt`. Variant C names every argument, so
+//! `tests/language/golden/ast/b/<name>.nurt`. Variant C names every argument, so
 //! its surface tree differs; it is compared on the bound tree (`hash_bound`).
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

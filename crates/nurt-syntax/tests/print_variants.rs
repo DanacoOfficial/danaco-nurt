@@ -614,7 +614,7 @@ impl PositionalNames for CatalogForms {
 }
 
 fn variant_c_golden_dir() -> PathBuf {
-    workspace().join("tests/d1/golden/ast/c")
+    workspace().join("tests/language/golden/ast/c")
 }
 
 /// Reference tasks and examples with a variant C golden tree, sorted. The

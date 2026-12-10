@@ -117,7 +117,7 @@ fn workspace_root() -> PathBuf {
 }
 
 fn variant_c_dir() -> PathBuf {
-    workspace_root().join("tests/d1/golden/ast/c")
+    workspace_root().join("tests/language/golden/ast/c")
 }
 
 fn word_notation_dir() -> PathBuf {
@@ -125,7 +125,7 @@ fn word_notation_dir() -> PathBuf {
 }
 
 fn bound_dir(variant: &str) -> PathBuf {
-    workspace_root().join("tests/d1/golden/bound").join(variant)
+    workspace_root().join("tests/language/golden/bound").join(variant)
 }
 
 fn blessing() -> bool {

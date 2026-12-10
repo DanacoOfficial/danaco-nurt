@@ -12,7 +12,7 @@
 //! Golden trees and negative cases against the published schemas and the
 //! decoders of the crate.
 //!
-//! `tests/d1/golden/invalid/expected.tsv` lists every negative case with the
+//! `tests/language/golden/invalid/expected.tsv` lists every negative case with the
 //! expected error code and the layer that rejects it: `schema` (the
 //! published schema), `validate` (an invariant beyond the schema) or
 //! `accepted` (a document that the published contract admits).
@@ -36,7 +36,7 @@ use nurt_contracts::error::{Error, ErrorCode};
 use nurt_syntax::schema::{AST_SCHEMA, AST_SCHEMA_NAME, BOUND_SCHEMA, BOUND_SCHEMA_NAME, by_name};
 use serde_json::{Value, json};
 
-/// Number of negative cases of `tests/d1/golden/invalid/`.
+/// Number of negative cases of `tests/language/golden/invalid/`.
 const INVALID_CASES: usize = 16;
 
 fn validator(schema: &str) -> jsonschema::Validator {

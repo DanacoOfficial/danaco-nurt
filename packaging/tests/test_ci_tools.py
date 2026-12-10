@@ -205,13 +205,6 @@ class WorkflowCopiesTest(unittest.TestCase):
             self.assertIn(f"# Module:           packaging/ci/{name}\n", source.read_text(encoding="utf-8"))
             self.assertIn(f"# Module:           .github/workflows/{name}\n", installed.read_text(encoding="utf-8"))
 
-    def test_release_jobs_that_commit_to_a_repository_can_be_run_again(self):
-        lines = (support.PACKAGING / "ci" / "release.yml").read_text(encoding="utf-8").splitlines()
-        commits = [number for number, line in enumerate(lines) if line.strip().startswith("git commit")]
-        self.assertEqual(len(commits), 2)
-        for number in commits:
-            self.assertIn("git diff --cached --quiet", lines[number - 1])
-
     def test_binding_workflows_name_the_library_the_ffi_crate_builds(self):
         # The crate nurt-ffi has no [lib] name, so cargo builds libnurt_ffi.
         manifest = (support.PACKAGING.parent / "crates" / "nurt-ffi" / "Cargo.toml").read_text(encoding="utf-8")
@@ -236,15 +229,15 @@ class WorkflowCopiesTest(unittest.TestCase):
         self.assertIn('--define "use_source_date_epoch_as_buildtime 1"', text)
         self.assertIn('--define "clamp_mtime_to_source_date_epoch 1"', text)
 
-    def test_only_the_job_that_uploads_to_the_release_can_write_to_the_repository(self):
+    def test_the_release_workflow_builds_the_macos_archives_and_holds_no_secret_and_no_write_permission(self):
         text = (support.PACKAGING / "ci" / "release.yml").read_text(encoding="utf-8")
-        self.assertEqual(text.count("contents: write"), 1)
-        self.assertLess(text.index("contents: read"), text.index("jobs:"))
-        self.assertGreater(text.index("contents: write"), text.index("  prepare:"))
-
-    def test_apt_upload_keeps_the_packages_of_older_releases(self):
-        text = (support.PACKAGING / "ci" / "release.yml").read_text(encoding="utf-8")
-        self.assertIn('--delete-after --filter="P /pool/"', text)
+        self.assertNotIn("secrets.", text)
+        self.assertNotIn("contents: write", text)
+        self.assertIn("contents: read", text)
+        self.assertIn("  macos:\n", text)
+        self.assertIn("name: macos-archive-${{ matrix.target }}", text)
+        for removed in ("  musl:", "  prepare:", "  apt:", "  homebrew:", "  scoop:", "  winget:", "  chocolatey:"):
+            self.assertNotIn(removed, text)
 
     def test_release_checks_use_the_first_line_of_nurt_version(self):
         workflows = support.PACKAGING.parent / ".github" / "workflows"

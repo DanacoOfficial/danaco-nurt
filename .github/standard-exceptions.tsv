@@ -25,7 +25,7 @@ headers.required	crates/*/scenarios/*	Input of a test, a golden file or an exter
 headers.required	conformance/*	Input of a test, a golden file or an external suite: a header comment would change what the test reads and its result
 headers.required	spec/golden/*	Input of a test, a golden file or an external suite: a header comment would change what the test reads and its result
 headers.required	website/training/*	Input of a test, a golden file or an external suite: a header comment would change what the test reads and its result
-naming.case	tests/d5/*	Names fixed by external test suites and corpora that are used by their original names
+naming.case	tests/documents/*	Names fixed by external test suites and corpora that are used by their original names
 naming.case	conformance/cases/*	Case names are the identifiers of the conformance suite and are referenced by those names
 naming.case	website/src/components/*	Astro components are named in PascalCase by the convention of the framework
 naming.case	website/src/pages/*	Astro routes and layouts follow the naming of the framework

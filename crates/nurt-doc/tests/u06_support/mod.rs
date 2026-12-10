@@ -189,7 +189,7 @@ pub(crate) fn corpus_dir() -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5/corpus/yaml/advanced")
+    .join("../../tests/documents/corpus/yaml/advanced")
 }
 
 /// Every `.yaml` and `.yml` file below `dir`, sorted.
@@ -215,14 +215,14 @@ pub(crate) fn yaml_files(dir: &Path) -> Vec<PathBuf> {
 
 /// Identifiers of the valid YAML Test Suite cases that use the constructs
 /// of this unit (sequences, anchors, aliases, documents, comments, tags,
-/// explicit keys), from `tests/d5/data/u06/yaml-test-suite-cases.tsv`.
+/// explicit keys), from `tests/documents/data/u06/yaml-test-suite-cases.tsv`.
 pub(crate) fn suite_case_ids() -> Vec<String> {
     let list = Path::new(
         std::env::var("CARGO_MANIFEST_DIR")
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5/data/u06/yaml-test-suite-cases.tsv");
+    .join("../../tests/documents/data/u06/yaml-test-suite-cases.tsv");
     let text = fs::read_to_string(list).expect("case list");
     text.lines()
         .filter(|line| !line.starts_with('#') && !line.starts_with("case\t"))

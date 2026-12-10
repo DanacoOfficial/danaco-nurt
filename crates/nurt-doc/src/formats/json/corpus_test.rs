@@ -3,15 +3,15 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-doc::formats::json::corpus_tests
-// Responsibility:   Conformance and edit runs over the JSON and JSONC corpus in `tests/d5/corpus` and the JSON Test Suite in `tests/d5/third_party/json/jsontestsuite`.
+// Responsibility:   Conformance and edit runs over the JSON and JSONC corpus in `tests/documents/corpus` and the JSON Test Suite in `tests/documents/third_party/json/jsontestsuite`.
 // Dependencies:     indexmap, nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conformance and edit runs over the JSON and JSONC corpus in
-//! `tests/d5/corpus` and the JSON Test Suite in
-//! `tests/d5/third_party/json/jsontestsuite`.
+//! `tests/documents/corpus` and the JSON Test Suite in
+//! `tests/documents/third_party/json/jsontestsuite`.
 //!
 //! Every accepted document is edited at up to [`MAX_NODES`] values chosen
 //! with a fixed stride. Each edit must stay inside the span of its target,
@@ -28,6 +28,11 @@ use nurt_contracts::value::Value;
 use super::editor::apply;
 use super::syntax::{NodeId, Span};
 use super::{Dialect, JsonDocument, Outcome, Target, reference};
+
+#[path = "corpus_model_test.rs"]
+mod model;
+
+use model::{add_below, collect_paths, remove_at, replacement_of_other_kind, set_at};
 
 /// Path that adds a value (a new member name or `[+]`) and path that reads
 /// it back (the member name or the new index).
@@ -49,7 +54,7 @@ fn data_root() -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5")
+    .join("../../tests/documents")
 }
 
 fn json_test_suite() -> PathBuf {
@@ -322,114 +327,6 @@ impl Run<'_> {
         }
         Ok(())
     }
-}
-
-/// Paths of all values in pre-order with their current values.
-fn collect_paths(
-    value: &Value,
-    prefix: &mut Vec<KeySegment>,
-    out: &mut Vec<(Vec<KeySegment>, Value)>,
-) {
-    out.push((prefix.clone(), value.clone()));
-    match value {
-        Value::Map(fields) => {
-            for (name, item) in fields {
-                prefix.push(KeySegment::Key(name.clone()));
-                collect_paths(item, prefix, out);
-                prefix.pop();
-            }
-        }
-        Value::List(items) => {
-            for (index, item) in items.iter().enumerate() {
-                prefix.push(KeySegment::Index(i64::try_from(index).unwrap()));
-                collect_paths(item, prefix, out);
-                prefix.pop();
-            }
-        }
-        _ => {}
-    }
-}
-
-fn replacement_of_other_kind(current: &Value) -> Value {
-    match current {
-        Value::Map(_) | Value::List(_) => Value::Int(-12),
-        _ => Value::Map(IndexMap::from([
-            ("kind".to_owned(), Value::Text("changed".to_owned())),
-            (
-                "values".to_owned(),
-                Value::List(vec![Value::Bool(true), Value::Null]),
-            ),
-        ])),
-    }
-}
-
-fn child_mut<'v>(value: &'v mut Value, segment: &KeySegment) -> &'v mut Value {
-    match (value, segment) {
-        (Value::Map(fields), KeySegment::Key(name)) => fields.get_mut(name).unwrap(),
-        (Value::List(items), KeySegment::Index(index)) => {
-            &mut items[usize::try_from(*index).unwrap()]
-        }
-        _ => unreachable!("collected paths follow the value"),
-    }
-}
-
-fn set_at(model: &Value, segments: &[KeySegment], value: Value) -> Value {
-    let mut result = model.clone();
-    let mut slot = &mut result;
-    for segment in segments {
-        slot = child_mut(slot, segment);
-    }
-    *slot = value;
-    result
-}
-
-fn remove_at(model: &Value, segments: &[KeySegment]) -> Value {
-    let mut result = model.clone();
-    let (last, parents) = segments.split_last().unwrap();
-    let mut slot = &mut result;
-    for segment in parents {
-        slot = child_mut(slot, segment);
-    }
-    match (slot, last) {
-        (Value::Map(fields), KeySegment::Key(name)) => {
-            fields.shift_remove(name);
-        }
-        (Value::List(items), KeySegment::Index(index)) => {
-            items.remove(usize::try_from(*index).unwrap());
-        }
-        _ => unreachable!("collected paths follow the value"),
-    }
-    result
-}
-
-/// Path of a new member or element inside the container at `segments`,
-/// and the model after adding `value` there; `None` for scalars.
-fn add_below(model: &Value, segments: &[KeySegment], value: &Value) -> (Option<AddedPaths>, Value) {
-    let mut result = model.clone();
-    let mut slot = &mut result;
-    for segment in segments {
-        slot = child_mut(slot, segment);
-    }
-    let mut added = segments.to_vec();
-    let mut reread = segments.to_vec();
-    match slot {
-        Value::Map(fields) => {
-            let name = (0..)
-                .map(|n| format!("nurt_added_{n}"))
-                .find(|name| !fields.contains_key(name))
-                .unwrap();
-            fields.insert(name.clone(), value.clone());
-            added.push(KeySegment::Key(name.clone()));
-            reread.push(KeySegment::Key(name));
-        }
-        Value::List(items) => {
-            reread.push(KeySegment::Index(i64::try_from(items.len()).unwrap()));
-            items.push(value.clone());
-            added.push(KeySegment::Append);
-        }
-        _ => return (None, result),
-    }
-    (Some((added, reread)), result)
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

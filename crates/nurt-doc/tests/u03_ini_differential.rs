@@ -14,7 +14,7 @@
 //! `rust-ini`, and property files against `java.util.Properties`.
 //!
 //! The expected results of Git and of the Java library are recorded under
-//! `tests/d5/data/u03`; the recorded results are compared in every run, and
+//! `tests/documents/data/u03`; the recorded results are compared in every run, and
 //! the installed `git` is run again when it is in the search path.
 // Helpers outside `#[test]` functions fail the test on unexpected errors.
 #![allow(clippy::unwrap_used, clippy::panic)]
@@ -39,7 +39,7 @@ fn root() -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5")
+    .join("../../tests/documents")
 }
 
 fn read(path: &Path) -> Vec<u8> {

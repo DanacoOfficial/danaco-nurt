@@ -1,5 +1,5 @@
 ==========================================================
-tests/d1/golden/ast/b/extra-01-test-results-after-run.nurt
+tests/language/golden/ast/b/extra-01-test-results-after-run.nurt
 ==========================================================
 
 test.run("/srv/app") |> filter(status == "failed")
@@ -22,7 +22,7 @@ test.run("/srv/app") |> filter(status == "failed")
         (string)))))
 
 ====================================================
-tests/d1/golden/ast/b/extra-02-expression-forms.nurt
+tests/language/golden/ast/b/extra-02-expression-forms.nurt
 ====================================================
 
 let logs = find("/srv/app/logs", glob: "*.log")

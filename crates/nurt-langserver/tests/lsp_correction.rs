@@ -31,7 +31,7 @@ const URI: &str = "file:///work/program.nurt";
 const SPEC_GOLDEN: &str = "spec/golden/ast";
 
 /// Golden program files of the language in variant A.
-const LANGUAGE_GOLDEN: &str = "tests/d1/golden/ast/a";
+const LANGUAGE_GOLDEN: &str = "tests/language/golden/ast/a";
 
 /// Number of values of one encoded semantic token.
 const TOKEN_FIELDS: usize = 5;

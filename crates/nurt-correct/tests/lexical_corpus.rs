@@ -182,7 +182,7 @@ fn corpus_files(directory: &Path, out: &mut Vec<PathBuf>) {
 }
 
 fn load_cases() -> Vec<Case> {
-    let root = repository_root().join("tests/d1/correction/lexical");
+    let root = repository_root().join("tests/language/correction/lexical");
     let mut files = Vec::new();
     corpus_files(&root, &mut files);
     files.sort();

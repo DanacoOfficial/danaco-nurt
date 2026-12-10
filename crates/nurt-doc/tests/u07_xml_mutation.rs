@@ -55,7 +55,7 @@ fn corpus_files() -> Vec<PathBuf> {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5/corpus/xml/core");
+    .join("../../tests/documents/corpus/xml/core");
     let mut files: Vec<PathBuf> = fs::read_dir(dir)
         .unwrap()
         .map(|entry| entry.unwrap().path())

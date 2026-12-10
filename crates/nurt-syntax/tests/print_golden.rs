@@ -12,7 +12,7 @@
 //! Canonical text of the golden trees.
 //!
 //! The trees of the specification (`spec/golden/ast`) print to the recorded
-//! canonical texts of `tests/d1/golden/ast/a`, and every golden tree prints
+//! canonical texts of `tests/language/golden/ast/a`, and every golden tree prints
 //! to text that reads back as the same tree.
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -84,7 +84,7 @@ fn stem(path: &Path) -> &str {
 fn prints_the_recorded_canonical_text_of_every_task() {
     let tasks = spec_trees(&["task-"]);
     assert_eq!(tasks.len(), TASKS);
-    let canonical = workspace().join("tests/d1/golden/ast/a");
+    let canonical = workspace().join("tests/language/golden/ast/a");
     let mut mismatches = Vec::new();
     for task in &tasks {
         let expected_path = canonical.join(format!("{}.canonical.nurt", stem(task)));

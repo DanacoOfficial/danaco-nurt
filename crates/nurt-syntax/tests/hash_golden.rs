@@ -13,7 +13,7 @@
 //!
 //! Every golden tree is decoded with the JSON decoder of the crate and its
 //! `ast_hash` is compared with the recorded `.hash` file. With `NURT_BLESS=1`
-//! the hashes of `tests/d1/golden` and the index `tests/d1/golden/hashes.tsv`
+//! the hashes of `tests/language/golden` and the index `tests/language/golden/hashes.tsv`
 //! are written instead; the specification files are always compared.
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

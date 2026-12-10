@@ -11,15 +11,15 @@
 
 //! Differential tests of the value model against `yq`.
 //!
-//! `tests/d5/differential/yq/<format>.jsonl` records the output of
+//! `tests/documents/differential/yq/<format>.jsonl` records the output of
 //! `yq -p <format> -o json -I0` for every corpus file of the format, one JSON
-//! object per line: `path` relative to `tests/d5`, then `value`, or
+//! object per line: `path` relative to `tests/documents`, then `value`, or
 //! `documents` with the value of each document of a YAML stream of more than
 //! one document, or `error` with the first line of the error message. Nurt
 //! reads such a stream as the list of its document values, and a stream
 //! without documents as `null`. Each format test reads the
 //! corpus with Nurt, compares the value with the record and accepts only the
-//! differences classified in `tests/d5/differential/known-differences.toml`.
+//! differences classified in `tests/documents/differential/known-differences.toml`.
 //!
 //! The tests named `..._when_the_recorded_yq_version_is_installed` run `yq`
 //! from `PATH` and check that the records are still its output. They pass
@@ -62,7 +62,7 @@ const CLASSES: [&str; 3] = ["convention", "yq", "nurt"];
 struct Format {
     /// Value of `yq -p` and stem of the record file.
     name: &'static str,
-    /// Corpus directory relative to `tests/d5`.
+    /// Corpus directory relative to `tests/documents`.
     root: &'static str,
     /// File extensions of the corpus files.
     extensions: &'static [&'static str],
@@ -145,7 +145,7 @@ fn read_yaml(bytes: &[u8]) -> Result<Json, Error> {
 }
 
 fn data_root() -> PathBuf {
-    u08_support::repository_root().join("tests/d5")
+    u08_support::repository_root().join("tests/documents")
 }
 
 fn relative(root: &Path, path: &Path) -> String {
