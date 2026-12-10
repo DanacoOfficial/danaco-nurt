@@ -19,6 +19,11 @@ use grep_regex::{RegexMatcher, RegexMatcherBuilder};
 use memchr::memmem;
 use nurt_contracts::value::RegexFlags;
 
+/// Compiles the literal `text` of the pattern `index`: a fast substring finder, or a linear expression when the match ignores case or must be a whole word.
+///
+/// # Errors
+///
+/// Returns a [`SearchError`] when the expression exceeds the size limit.
 pub(super) fn compile_literal(
     index: usize,
     text: &str,
@@ -43,6 +48,11 @@ pub(super) fn compile_literal(
     })
 }
 
+/// Compiles the regular expression of the pattern `index` with its flags; a construct that only the backtracking engine supports selects that engine.
+///
+/// # Errors
+///
+/// Returns a [`SearchError`] when the expression is invalid or too large.
 pub(super) fn compile_regex(
     index: usize,
     source: &str,
@@ -163,10 +173,20 @@ fn inline_source(body: &str, flags: InlineFlags, whole_word: bool) -> String {
     source
 }
 
+/// Builds a linear-time expression from the source.
+///
+/// # Errors
+///
+/// Returns the error of the engine when the source is invalid or too large.
 fn build_linear(source: &str) -> Result<regex::bytes::Regex, regex::Error> {
     regex::bytes::RegexBuilder::new(source).build()
 }
 
+/// Builds a backtracking expression from the source with the step limit `limit`.
+///
+/// # Errors
+///
+/// Returns the error of the engine when the source is invalid.
 fn build_backtracking(
     source: &str,
     limit: usize,
@@ -177,6 +197,7 @@ fn build_backtracking(
         .build()
 }
 
+/// Returns an automaton that finds all literal patterns at once, or `None` when there are fewer than two patterns or one of them is not a non-empty literal.
 pub(super) fn literal_automaton(patterns: &[CompiledPattern]) -> Option<AhoCorasick> {
     if patterns.len() < 2 {
         return None;
@@ -213,6 +234,7 @@ fn needs_backtracking(linear_message: &str) -> bool {
     linear_message.contains("look-around") || linear_message.contains("backreferences")
 }
 
+/// Converts an error of the linear engine into the search error of the pattern `index`.
 fn linear_error(index: usize, source: Option<&str>, error: &regex::Error) -> SearchError {
     match (error, source) {
         (regex::Error::CompiledTooBig(limit), _) => SearchError::TooLarge {
@@ -257,6 +279,7 @@ fn syntax_error(index: usize, source: &str, text: &str) -> SearchError {
     }
 }
 
+/// Converts an error of the backtracking engine into the search error of the pattern `index`, with the position when the source is known.
 fn backtracking_error(
     index: usize,
     source: Option<&str>,
@@ -290,6 +313,49 @@ fn lower_first(text: &str) -> String {
     chars.next().map_or_else(String::new, |first| {
         first.to_lowercase().chain(chars).collect()
     })
+}
+
+/// Whether the regular expression `source` names a line break outside a
+/// negated character class: a line feed or a carriage return written as `\n`
+/// or `\r`, or as the character itself. Such an expression can only match
+/// when a match may cross lines, so the commands that search text treat it
+/// as `multiline` instead of finding nothing.
+///
+/// # Examples
+///
+/// ```
+/// use nurt_text::search::regex_crosses_lines;
+///
+/// assert!(regex_crosses_lines(r"fn a\(\)\n\{"));
+/// assert!(regex_crosses_lines(r"[\r\n]+"));
+/// assert!(!regex_crosses_lines(r"[^\n]*"));
+/// assert!(!regex_crosses_lines(r"a\\n"));
+/// ```
+///
+/// The examples show a line break written in an expression, a class of line breaks, a negated class and an escaped backslash.
+#[must_use]
+pub fn regex_crosses_lines(source: &str) -> bool {
+    let mut chars = source.chars().peekable();
+    let mut negated_class: Option<bool> = None;
+    while let Some(c) = chars.next() {
+        let excluded = negated_class == Some(true);
+        match c {
+            '\\' => {
+                if matches!(chars.next(), Some('n' | 'r')) && !excluded {
+                    return true;
+                }
+            }
+            '\n' | '\r' if !excluded => return true,
+            '[' if negated_class.is_none() => {
+                let negated = chars.next_if_eq(&'^').is_some();
+                negated_class = Some(negated);
+                chars.next_if_eq(&']');
+            }
+            ']' if negated_class.is_some() => negated_class = None,
+            _ => {}
+        }
+    }
+    false
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

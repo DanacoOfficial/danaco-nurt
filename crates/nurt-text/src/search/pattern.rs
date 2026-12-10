@@ -21,6 +21,7 @@ use super::error::SearchError;
 
 /// Compilation of the patterns and the errors of the search.
 mod compile;
+pub use compile::regex_crosses_lines;
 use compile::{compile_literal, compile_regex, line_matcher, literal_automaton};
 
 /// Default limit of steps of the backtracking engine for one search.
@@ -93,47 +94,6 @@ impl Pattern {
     }
 }
 
-/// Whether the regular expression `source` names a line break outside a
-/// negated character class: a line feed or a carriage return written as `\n`
-/// or `\r`, or as the character itself. Such an expression can only match
-/// when a match may cross lines, so the commands that search text treat it
-/// as `multiline` instead of finding nothing.
-///
-/// # Examples
-///
-/// ```
-/// use nurt_text::search::regex_crosses_lines;
-///
-/// assert!(regex_crosses_lines(r"fn a\(\)\n\{"));
-/// assert!(regex_crosses_lines(r"[\r\n]+"));
-/// assert!(!regex_crosses_lines(r"[^\n]*"));
-/// assert!(!regex_crosses_lines(r"a\\n"));
-/// ```
-#[must_use]
-pub fn regex_crosses_lines(source: &str) -> bool {
-    let mut chars = source.chars().peekable();
-    let mut negated_class: Option<bool> = None;
-    while let Some(c) = chars.next() {
-        let excluded = negated_class == Some(true);
-        match c {
-            '\\' => {
-                if matches!(chars.next(), Some('n' | 'r')) && !excluded {
-                    return true;
-                }
-            }
-            '\n' | '\r' if !excluded => return true,
-            '[' if negated_class.is_none() => {
-                let negated = chars.next_if_eq(&'^').is_some();
-                negated_class = Some(negated);
-                chars.next_if_eq(&']');
-            }
-            ']' if negated_class.is_some() => negated_class = None,
-            _ => {}
-        }
-    }
-    false
-}
-
 /// Settings shared by every pattern of a searcher.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct CompileSettings {
@@ -201,14 +161,17 @@ impl CompiledPattern {
         }
     }
 
+    /// Whether the pattern is searched line by line.
     pub(crate) const fn searches_by_line(&self) -> bool {
         self.by_line
     }
 
+    /// Returns the names of the capture groups, with `None` for an unnamed group; group 0 is the whole match.
     pub(crate) fn names(&self) -> &[Option<String>] {
         &self.names
     }
 
+    /// Returns the bytes of the literal when the pattern is a plain substring pattern, otherwise nothing.
     fn literal_needle(&self) -> Option<&[u8]> {
         match &self.engine {
             Engine::Literal(finder) => Some(finder.needle()),
@@ -298,6 +261,11 @@ pub(crate) enum MatchSource {
 }
 
 impl PatternSet {
+    /// Compiles the patterns into a set and chooses the sources that are searched independently: one automaton for all literals, or one source per pattern.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`SearchError`] of the first pattern that does not compile.
     pub(crate) fn new(
         patterns: &[Pattern],
         settings: CompileSettings,
@@ -322,14 +290,17 @@ impl PatternSet {
         })
     }
 
+    /// Returns the number of patterns.
     pub(crate) fn len(&self) -> usize {
         self.patterns.len()
     }
 
+    /// Returns the pattern at the index, if there is one.
     pub(crate) fn get(&self, index: usize) -> Option<&CompiledPattern> {
         self.patterns.get(index)
     }
 
+    /// Returns the line filter of the set, if its patterns allow one.
     pub(crate) fn line_matcher(&self) -> Option<&RegexMatcher> {
         self.line_matcher.as_ref()
     }
@@ -339,6 +310,7 @@ impl PatternSet {
         &self.sources
     }
 
+    /// Whether the source is searched line by line; the automaton of literals is not.
     pub(crate) fn searches_by_line(&self, source: MatchSource) -> bool {
         match source {
             MatchSource::Pattern(index) => self
@@ -369,6 +341,7 @@ impl PatternSet {
         }
     }
 
+    /// Finds the leftmost match of the automaton of literals between `from` and `bound` as `(pattern, start, end)`, or nothing when there is no automaton.
     fn find_literals(
         &self,
         haystack: &[u8],
