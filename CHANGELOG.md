@@ -22,6 +22,13 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Node.js: `child.send(message, handle)` and `process.send(message, handle)` pass
+  a TCP socket, a TCP server or a pipe socket over the IPC channel on Unix: the
+  descriptor travels with the message (`SCM_RIGHTS`) and the receiving process
+  gets a new handle in `pendingHandle` before `onread`, so `net.Socket` and
+  `net.Server` objects arrive in the child as in Node.js. A handle that has no
+  descriptor (UDP sockets) still throws `ERR_METHOD_NOT_IMPLEMENTED`, and on
+  Windows a write with a handle fails.
 - PowerShell: desired state configuration. A `configuration` is defined as a
   function with the extra parameters `-OutputPath` and `-ConfigurationData`;
   calling it runs the keywords `Node`, `Import-DscResource` and the resources
