@@ -587,6 +587,41 @@ impl JobRun {
         }
     }
 
+    /// Commits the transaction of the detected changes and returns the number
+    /// of the operation that holds them, or `None` when nothing was recorded.
+    fn commit_changes(&self, tx: Box<dyn MutationTx + '_>) -> Option<u64> {
+        match tx.commit() {
+            Ok(handle) => handle.op.map(|op| op.0),
+            Err(error) => {
+                self.log(&format!(
+                    "changes of job `{}` were not recorded in the trash: {}",
+                    self.id, error.message
+                ));
+                None
+            }
+        }
+    }
+
+    /// Renders the captured output of the finished job for its record; an
+    /// output that cannot be read is logged and yields an empty rendering.
+    fn render_output(
+        &self,
+        store: &dyn OutputStore,
+        exit_code: Option<i32>,
+    ) -> crate::iface::RenderedOutput {
+        store
+            .render(&self.launch.request.view, exit_code)
+            .unwrap_or_else(|error| {
+                self.log(&format!(
+                    "output of job `{}` cannot be read: {}",
+                    self.id, error.message
+                ));
+                crate::iface::RenderedOutput::default()
+            })
+    }
+
+    /// Completes the job after its program ended: records the changes and the
+    /// output, stores the result, announces the end and settles the waiters.
     fn finish(
         &self,
         job: Supervised,
@@ -605,25 +640,8 @@ impl JobRun {
             ));
             TrackOutcome::default()
         });
-        let op = match tx.commit() {
-            Ok(handle) => handle.op.map(|op| op.0),
-            Err(error) => {
-                self.log(&format!(
-                    "changes of job `{}` were not recorded in the trash: {}",
-                    self.id, error.message
-                ));
-                None
-            }
-        };
-        let output = store
-            .render(&request.view, end.exit_code)
-            .unwrap_or_else(|error| {
-                self.log(&format!(
-                    "output of job `{}` cannot be read: {}",
-                    self.id, error.message
-                ));
-                crate::iface::RenderedOutput::default()
-            });
+        let op = self.commit_changes(tx);
+        let output = self.render_output(store, end.exit_code);
         let Supervised {
             mut file,
             stop_requests,
@@ -646,7 +664,7 @@ impl JobRun {
         if let Err(error) = self.table.write(&file) {
             self.log(&error.message);
         }
-        ctx.emit(events::finished(&file.record));
+        ctx.emit(events::finished(&file.record, Some(store)));
         for name in stop_requests {
             control::reply(&self.table, &self.id, &name, Ok(file.record.clone()));
         }

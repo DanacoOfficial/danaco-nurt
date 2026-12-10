@@ -247,7 +247,7 @@ const ERROR_TEXTS: &[(ErrorCode, &str)] = &[
     ),
     (
         ErrorCode::ApprovalRequired,
-        "zmiana osiąga próg scope.approve_targets lub scope.approve_bytes w całym programie, a wywołanie jej nie zatwierdza; plan został zwrócony, nic się nie zmieniło",
+        "polecenie krytyczne albo uruchomienie z podniesionymi uprawnieniami nie jest zatwierdzone przez wywołanie; plan został zwrócony, nic się nie zmieniło",
     ),
     (ErrorCode::StageFailed, "etap zakończył się błędem"),
     (

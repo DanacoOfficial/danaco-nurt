@@ -125,7 +125,7 @@ nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format
 |---|---|---|---|
 | `--variant` | `a`, `b`, `c` | skonfigurowany wariant | Notacja tekstu programu. |
 | `--preview` | flaga | wyłączone | Oblicz skutek bez jego zastosowania. |
-| `--approve` | flaga | wyłączone | Zatwierdź zmianę, która w całym programie osiąga `scope.approve_targets` lub `scope.approve_bytes`; bez tego zwracany jest plan i błąd `E_APPROVAL_REQUIRED`. Ustawia opcję wywołania `approve: true`; polecenie `erase` jej nie podlega i potwierdza się samo błędem `E_CONFIRM`. |
+| `--approve` | flaga | wyłączone | Zatwierdź polecenie krytyczne albo uruchomienie z podniesionymi uprawnieniami; bez tego zwracany jest plan i błąd `E_APPROVAL_REQUIRED`. Ustawia opcję wywołania `approve: true`; polecenie `erase` jej nie podlega. |
 | `--trace` | flaga | wyłączone | Zapisz w wyniku ślad wykonania: wiersz dla każdej instrukcji, gałęzi i iteracji, z numerem wiersza programu (`spec/report.md`, sekcja 2.3). Ustawia opcję wywołania `trace: true`; odpowiednik `set -x` i `Set-PSDebug -Trace 1`. |
 | `--json` | flaga | wyłączone | To samo co `--format json`. |
 | `--format` | `text`, `json`, `markdown`, `compact` | `text` | Format wyniku. |

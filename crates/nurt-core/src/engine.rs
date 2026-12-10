@@ -1710,7 +1710,7 @@ impl Engine {
         if let Some(supervision) = &self.inner.supervision {
             env = env.with_extension(Arc::clone(supervision));
         }
-        env = with_job_finishers(env).with_extension(Arc::new(project_roots(prepared)));
+        env = with_job_finishers(env);
         if let Some(mark) = &prepared.elevation {
             env = env.with_extension(Arc::new(nurt_contracts::stage::ElevatedRun {
                 backend: mark.backend.as_str().to_owned(),

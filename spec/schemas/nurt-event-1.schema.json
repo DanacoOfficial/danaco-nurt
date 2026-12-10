@@ -92,10 +92,13 @@
         "elapsed": {"description": "Duration in the form of nurt-value/1.", "x-nurt-volatile": true},
         "output_file": {"type": ["string", "null"], "x-nurt-volatile": true},
         "changes": {"type": "integer", "minimum": 0},
-        "summary": {"type": ["string", "null"], "x-nurt-volatile": true}
-      }
-    },
-    "log": {
+        "summary": {"type": ["string", "null"], "x-nurt-volatile": true},
+        "stdout_tail": {"type": "array", "items": {"type": "string"}, "x-nurt-volatile": true},
+        "stderr_tail": {"type": "array", "items": {"type": "string"}, "x-nurt-volatile": true},
+        "op": {"type": ["integer", "null"], "minimum": 0, "x-nurt-volatile": true}
+        }
+        },
+        "log": {
       "required": ["level", "message"],
       "properties": {
         "t": {"const": "log"},

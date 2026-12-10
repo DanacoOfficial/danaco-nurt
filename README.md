@@ -44,7 +44,7 @@ the `nurt` executable and produces the animation.
 The current version is 0.1.9; the first release was 0.1.0. The language front
 end, the engine, the command catalog, the undo log, the command line
 program, the Model Context Protocol server, the language server, the C
-interface and the interpreters that run batch files, PowerShell scripts,
+interface (with the language front end from 0.1.10) and the interpreters that run batch files, PowerShell scripts,
 Node.js programs and npm packages under the names `cmd`, `pwsh`, `node`, `npm`
 and `npx` are implemented and work together. Release 0.1.9 provides archives
 for Linux (glibc and musl, x86_64 and aarch64) and Windows (MSVC, x86_64 and
@@ -76,8 +76,15 @@ changes of each release are listed in the [changelog](CHANGELOG.md).
 - Each run returns a report of its effects in text, JSON or Markdown form; the
   report schema is published in the `spec` directory.
 - File changes are recorded in a trash and can be reviewed and undone.
-- The engine is a Rust library with a C interface (`libnurt`, `nurt.h`), used
-  by the command line program and by the Model Context Protocol server.
+- The engine is the Rust crate `nurt-core`, which the command line program and
+  the Model Context Protocol server link directly. The C interface (`libnurt`,
+  `nurt.h`) exposes the same engine to the bindings of other languages and is
+  not used by the command line program or by the server. Up to 0.1.9 the
+  engine of `libnurt` had no language front end in a production build, so every
+  request that needs a program failed there with `E_UNSUPPORTED`; from 0.1.10
+  `libnurt` carries the language front end of the executable. The process
+  backend of the bindings (`nurt serve --stdio`) remains the one that keeps a
+  fault of the engine out of the host.
 
 ## Example
 

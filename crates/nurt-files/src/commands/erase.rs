@@ -10,24 +10,23 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `erase`: permanent removal of files and directory trees without the
-//! log, after a preview and a confirmation token.
+//! trash, in one call.
 //!
 //! `remove` keeps what it removes in the log, which is slow for large
 //! sets and frees no disk space. `erase` keeps nothing: the log records
 //! the operation (command, targets, counters, session) and marks it
 //! irreversible, and `undo` of that entry refuses.
 //!
-//! The call has two steps, and the engine keeps no state between them:
-//!
-//! 1. Without `confirm` the targets are scanned and checked and nothing is
-//!    removed. The call fails with `E_CONFIRM`, which carries the counters,
-//!    the largest entries, a token and the program to repeat.
-//! 2. With `confirm` the targets are scanned again and the token is computed
-//!    again from the canonical list of the targets, the numbers of files,
-//!    directories and links, the total size and the newest modification time.
-//!    A token that matches removes the targets; any other refuses with a new
-//!    token. The scan is repeated once more in the apply step, directly
-//!    before the first removal.
+//! The targets are scanned and checked, and the call removes them at once;
+//! the result gives what was removed permanently (the numbers, the size and
+//! the paths) and that `undo` cannot bring it back. A preview (`preview:
+//! true`) shows the same without removing anything. The token is computed
+//! from the canonical list of the targets, the numbers of files, directories
+//! and links, the total size and the newest modification time. A call with
+//! `confirm` removes the targets only while its token matches; any other
+//! token refuses with `E_CONFIRM` and the current token. The scan is repeated
+//! in the apply step, directly before the first removal, and a set that
+//! changed since the plan refuses the same way.
 //!
 //! Targets that are refused outright, never skipped silently: the root of a
 //! file system, a mount point, the home directory of the account (and its
@@ -264,8 +263,11 @@ impl EffectStage for Erase {
             on_missing,
             one_filesystem,
         };
-        if !state.scan.items.is_empty() && confirm.as_deref() != Some(state.token.as_str()) {
-            return Err(confirm_error(&state, confirm.as_deref()));
+        if let Some(given) = confirm.as_deref()
+            && !state.scan.items.is_empty()
+            && given != state.token
+        {
+            return Err(confirm_error(&state, given));
         }
         Ok(state.into_plan())
     }
@@ -291,7 +293,7 @@ impl EffectStage for Erase {
                 token,
                 ..state
             };
-            return Err(confirm_error(&current, Some(&state_token)));
+            return Err(confirm_error(&current, &state_token));
         }
         let mut notable = plan.notable;
         let result = remove_items(&state.scan, tx, ctx)?;
@@ -492,14 +494,12 @@ fn failure_detail(failed: &[(String, String)], unreadable: &[String], total: u64
     format!("not erased: {}", parts.join(", "))
 }
 
-/// Value of `confirm`; `None` without a value or with an empty one.
+/// Value of `confirm` without the surrounding white space; `None` without a
+/// value, so that an empty value matches no token.
 fn confirm_arg(args: &BoundArgs) -> Result<Option<String>> {
     match args.value(CONFIRM) {
         None | Some(Value::Null) => Ok(None),
-        Some(Value::Text(text)) => {
-            let trimmed = text.trim();
-            Ok((!trimmed.is_empty()).then(|| trimmed.to_owned()))
-        }
+        Some(Value::Text(text)) => Ok(Some(text.trim().to_owned())),
         Some(_) => Err(type_error(COMMAND, CONFIRM, "a text")),
     }
 }
@@ -551,34 +551,22 @@ fn require_absolute(args: &BoundArgs) -> Result<()> {
     Ok(())
 }
 
-/// `E_CONFIRM`: the call carries no confirmation, or the confirmation does
-/// not match the targets as they are now.
-fn confirm_error(state: &EraseState, given: Option<&str>) -> Error {
+/// `E_CONFIRM`: the confirmation `given` does not match the targets as they
+/// are now.
+fn confirm_error(state: &EraseState, given: &str) -> Error {
     let scan = &state.scan;
-    let stale = given.is_some();
     let summary = scan.totals.text();
-    let message = if stale {
-        format!(
-            "the confirmation does not match the targets as they are now ({summary}): the set of entries changed or the token belongs to other targets; nothing was removed; repeat the call with `confirm: \"{}\"` to remove them",
-            state.token
-        )
-    } else {
-        format!(
-            "`erase` would permanently remove {summary} without keeping them in the trash, so `undo` cannot bring them back; nothing was removed; repeat the call with `confirm: \"{}\"` to remove them",
-            state.token
-        )
-    };
+    let message = format!(
+        "the confirmation does not match the targets as they are now ({summary}): the set of entries changed or the token belongs to other targets; `erase` removes them permanently without keeping them in the trash, so `undo` cannot bring them back; nothing was removed; repeat the call with `confirm: \"{}\"` to remove them",
+        state.token
+    );
     let largest: Vec<Json> = scan
         .largest()
         .into_iter()
         .map(|item| json!({ "path": item.path.to_language_string(), "bytes": item.totals.bytes }))
         .collect();
     let mut error = Error::new(ErrorCode::Confirm, message)
-        .with_problem(if stale {
-            "confirmation_stale"
-        } else {
-            "confirmation_required"
-        })
+        .with_problem("confirmation_stale")
         .with_detail("token", Json::from(state.token.clone()))
         .with_detail("irreversible", Json::from(true))
         .with_detail("files", Json::from(scan.totals.files))
@@ -593,9 +581,7 @@ fn confirm_error(state: &EraseState, given: Option<&str>) -> Error {
     if scan.unreadable > 0 {
         error = error.with_detail("unreadable", Json::from(scan.unreadable));
     }
-    if let Some(given) = given {
-        error = error.with_found(given);
-    }
+    error = error.with_found(given);
     for item in scan.items.iter().take(SAMPLE) {
         error = error.with_sample(item.path.to_language_string());
     }
@@ -1081,9 +1067,10 @@ mod tests {
             .to_owned()
     }
 
-    /// The preview of `paths`: the error of the call without `confirm`.
+    /// The refusal of `paths` with a token that matches no targets; it carries
+    /// the numbers and the current token.
     fn preview(test: &TestContext, paths: &[&AbsPath]) -> Error {
-        let error = run(&Erase, test, &args(paths), None).unwrap_err();
+        let error = run(&Erase, test, &confirmed(paths, "0"), None).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Confirm);
         error
     }
@@ -1157,8 +1144,19 @@ mod tests {
         assert!(!descriptor.input.accepts(RecordKind::Line));
     }
 
+    /// A call without `confirm` removes the targets at once.
     #[test]
-    fn a_call_without_confirm_removes_nothing_and_gives_the_numbers_the_token_and_the_fix() {
+    fn a_call_without_confirm_erases_at_once() {
+        let test = TestContext::new();
+        let cache = tree(&test);
+        run(&Erase, &test, &args(&[&cache]), None).unwrap();
+        assert!(!test.fs().exists(&cache));
+    }
+
+    /// A token that matches no targets removes nothing and gives the numbers,
+    /// the current token and the program to repeat.
+    #[test]
+    fn a_wrong_token_removes_nothing_and_gives_the_numbers_the_token_and_the_fix() {
         let test = TestContext::new();
         let cache = tree(&test);
         let error = preview(&test, &[&cache]);
@@ -1170,7 +1168,7 @@ mod tests {
         assert_eq!(number(&error, "links"), 0);
         assert_eq!(number(&error, "bytes"), 7);
         assert_eq!(number(&error, "targets"), 1);
-        assert_eq!(error.problem.as_deref(), Some("confirmation_required"));
+        assert_eq!(error.problem.as_deref(), Some("confirmation_stale"));
         assert_eq!(error.sample, vec![cache.to_language_string()]);
         assert_eq!(
             error.fix,
@@ -1356,7 +1354,7 @@ mod tests {
             .unwrap();
         let link = abs("/data/link");
         let token = token(&test, &[&link]);
-        let error = run(&Erase, &test, &args(&[&link]), None).unwrap_err();
+        let error = run(&Erase, &test, &confirmed(&[&link], "0"), None).unwrap_err();
         assert_eq!(number(&error, "links"), 1);
         assert_eq!(number(&error, "files"), 0);
         let ctx = test.ctx();
@@ -1373,7 +1371,8 @@ mod tests {
         let second = file(&test, "/data/tmp/b.tmp", b"bb");
         let keep = file(&test, "/data/tmp/keep.txt", b"k");
         let records = || vec![entry(&first), entry(&second)];
-        let error = run(&Erase, &test, &BoundArgs::new(COMMAND), Some(records())).unwrap_err();
+        let wrong = BoundArgs::new(COMMAND).with(CONFIRM, text_arg("0"), false);
+        let error = run(&Erase, &test, &wrong, Some(records())).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Confirm);
         assert_eq!(
             error.fix,
@@ -1684,6 +1683,7 @@ mod tests {
             nurt_contracts::stage::ArgValue::Value(Value::Bool(false)),
             false,
         );
+        let call = call.with(CONFIRM, text_arg("0"), false);
         let error = run(&Erase, &test, &call, None).unwrap_err();
         assert_eq!(number(&error, "files"), 2);
         assert_eq!(number(&error, "targets"), 1);

@@ -288,6 +288,8 @@ impl DetachedHost {
         Ok(())
     }
 
+    /// Follows the job `id` of the supervisor until it ends or moves to the
+    /// background, emitting its events, and returns how the wait ended.
     fn follow(
         &self,
         ctx: &ExecCtx,
@@ -314,7 +316,7 @@ impl DetachedHost {
                 return Ok(RunWait::Background(Box::new(record)));
             }
             if let Some(result) = file.result {
-                ctx.emit(events::finished(&file.record));
+                ctx.emit(events::finished(&file.record, store.as_deref()));
                 return Ok(RunWait::Finished(Box::new(result.0)));
             }
             if !cancel_sent && ctx.cancel().is_cancelled() {

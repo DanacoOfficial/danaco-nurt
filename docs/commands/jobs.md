@@ -72,7 +72,9 @@ With `id` the command returns one job record, filled according to `view`:
   holds the final record of the tool, a `test_run` or an `analysis`.
 
 `wait` blocks the call until the job ends or the duration elapses, whichever
-is first; the job record is then returned as it is.
+is first; the job record is then returned as it is. Without `wait` the call
+returns the state of the job at once, also inside a script, `steps`, `each` and
+`repeat`: only `wait` waits for the job.
 
 The record of a job that ended carries the same `diagnostics` and `digest` as
 the `exec` record of a run that was waited for, so the number of errors of a

@@ -49,6 +49,8 @@ A program that exits with a non-zero code is not an error of `run`: the code is 
 
 Files that a program changes are detected only in the paths named by `watch`; the default is the working directory of the program. `track_changes` selects `scan`, `events`, `auto` or `none`. A change made by a program is recorded in the trash, and when its previous state could not be kept it is marked irreversible.
 
+`watch` observes directories, not the process: the change tracker compares the watched directories before and after the program and does not attribute a change to a process. A file that another process changes in a watched directory while the program runs, for example a build started elsewhere, is reported as a change of the run. Only a change that the trash records with an operation of another session, committed while the program ran, is left out and counted in `other_sessions`. When the watched directory is shared (the temporary directory of the system or a directory in which other sessions changed files), the report carries `changes_scope: shared` and the note `detection_scope`; narrow `watch` to the directory that the program changes.
+
 ```nurt
 run ["./build.sh"] cwd: "/srv/app" watch: ["/srv/app/dist"] track_changes: scan
 ```
