@@ -61,6 +61,7 @@ pub struct Remote {
     command: &'static str,
 }
 
+/// Returns the function that reads the environment variables of the host.
 fn env_of(ctx: &ExecCtx) -> impl Fn(&str) -> Option<String> + '_ {
     move |name| {
         ctx.host()
@@ -76,6 +77,7 @@ struct Request {
     dry: bool,
 }
 
+/// Builds the request of the command from the arguments and the environment.
 fn request(
     command: &str,
     args: &BoundArgs,
@@ -90,6 +92,7 @@ fn request(
     })
 }
 
+/// Returns the static information on the programs that the target needs.
 fn static_info(target: &Target) -> StaticInfo {
     let mut info = StaticInfo::default();
     match target.via {
@@ -108,6 +111,7 @@ fn static_info(target: &Target) -> StaticInfo {
 }
 
 impl StageImpl for Remote {
+    /// Describes the stage as a source without input.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.command.to_owned(),
@@ -116,6 +120,7 @@ impl StageImpl for Remote {
         }
     }
 
+    /// Checks the arguments of the command and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let present = |name: &str| {
             (name == args::ENV_USER || name == args::ENV_PASSWORD).then(|| "check".to_owned())
@@ -124,11 +129,13 @@ impl StageImpl for Remote {
         Ok(static_info(&found.target))
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
+/// Builds the marker of an irreversible external effect on the target.
 fn marker(target: &Target, command: &str) -> IrreversibleEntry {
     let mut entry = IrreversibleEntry::new(Irreversible::ExternalEffect);
     entry.path = Some(target.label());
@@ -140,6 +147,7 @@ fn marker(target: &Target, command: &str) -> IrreversibleEntry {
 }
 
 impl EffectStage for Remote {
+    /// Plans the effect of the command.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -162,6 +170,7 @@ impl EffectStage for Remote {
         Ok(plan.with_state(asked))
     }
 
+    /// Applies the planned effect.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -189,6 +198,7 @@ impl EffectStage for Remote {
     }
 }
 
+/// Returns the words that start `nurt serve` with NDJSON framing on the remote side.
 fn remote_words(target: &Target) -> Vec<String> {
     vec![
         target.nurt.clone(),
@@ -198,6 +208,7 @@ fn remote_words(target: &Target) -> Vec<String> {
     ]
 }
 
+/// Runs the program on the remote side and returns its records.
 fn run_program(ctx: &ExecCtx, asked: &Request) -> Result<Vec<Record>> {
     let session = protocol::session(&asked.text, asked.dry, Some(ctx.limits().max_records));
     let outcome = transport(
@@ -236,6 +247,7 @@ fn run_program(ctx: &ExecCtx, asked: &Request) -> Result<Vec<Record>> {
     Ok(answer.records)
 }
 
+/// Runs the command on the target through the transport of the target.
 fn run_command(ctx: &ExecCtx, asked: &Request) -> Result<Outcome> {
     match asked.target.via {
         Via::Ssh => ssh::run(ctx, &asked.target, std::slice::from_ref(&asked.text), None),
@@ -249,6 +261,7 @@ fn run_command(ctx: &ExecCtx, asked: &Request) -> Result<Outcome> {
     }
 }
 
+/// Builds the record of the outcome of the command.
 fn exec_record(target: &Target, outcome: &Outcome) -> Record {
     let mut record = Record::new(RecordKind::Map)
         .with("host", Value::Text(target.host.clone()))
@@ -266,6 +279,7 @@ fn exec_record(target: &Target, outcome: &Outcome) -> Record {
     record
 }
 
+/// Runs the words on the target over the transport and returns the outcome.
 fn transport(
     ctx: &ExecCtx,
     target: &Target,
@@ -283,10 +297,12 @@ fn transport(
     }
 }
 
+/// Returns a random number.
 fn random_number() -> u64 {
     RandomState::new().build_hasher().finish()
 }
 
+/// Runs the command on the target through WinRM.
 fn winrm_run(
     ctx: &ExecCtx,
     target: &Target,

@@ -104,6 +104,7 @@ pub fn last_reply(output: &[u8]) -> Option<Reply> {
 }
 
 impl Http for CurlHttp {
+    /// Posts the body to the URL with the headers through `curl` and returns the reply.
     fn post(&self, url: &str, headers: &[(String, String)], body: &str) -> Result<Reply> {
         let mut child = Command::new(CURL)
             .args(arguments(url, headers, self.timeout, self.verify))

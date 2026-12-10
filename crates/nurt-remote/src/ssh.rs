@@ -69,6 +69,7 @@ pub fn arguments(target: &Target, remote: &[String]) -> Vec<String> {
     args
 }
 
+/// Returns the last part of the standard error as trimmed text.
 fn tail(bytes: &[u8]) -> String {
     let text = String::from_utf8_lossy(bytes);
     let text = text.trim();
@@ -125,6 +126,7 @@ pub fn run(
     })
 }
 
+/// Builds the error for a failure to start `ssh`, naming a missing program.
 fn classify_start(error: &Error) -> Error {
     if error.code() == ErrorCode::ExternalMissing {
         Error::new(
@@ -165,6 +167,7 @@ mod tests {
     use super::*;
     use crate::args::{Via, WinAuth};
 
+    /// Builds the test target `web01` reached through SSH.
     fn target() -> Target {
         Target {
             host: "web01".to_owned(),
@@ -182,6 +185,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the arguments never ask a question and end options before the host.
     #[test]
     fn the_arguments_never_ask_a_question_and_end_options_before_the_host() {
         let args = arguments(&target(), &["uname".to_owned(), "-a".to_owned()]);
@@ -201,6 +205,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the options of the target are passed in front of the host.
     #[test]
     fn the_options_of_the_target_are_passed_in_front_of_the_host() {
         let mut given = target();
@@ -217,6 +222,7 @@ mod tests {
         assert_eq!(&args[host_at + 1..], ["nurt", "serve"]);
     }
 
+    /// Covers the case: a refused login and an unknown key get their advice.
     #[test]
     fn a_refused_login_and_an_unknown_key_get_their_advice() {
         let denied = connection_error(&target(), "deploy@web01: Permission denied (publickey).");
@@ -232,6 +238,7 @@ mod tests {
         assert_eq!(refused.code(), ErrorCode::Network);
     }
 
+    /// Covers the case: the tail of the error text is bounded on a character.
     #[test]
     fn the_tail_of_the_error_text_is_bounded_on_a_character() {
         let long = "\u{105}".repeat(1_000);

@@ -48,6 +48,7 @@ pub struct Reply {
 }
 
 impl Reply {
+    /// Returns the values of the headers with the name.
     fn headers_named<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a str> {
         self.headers
             .iter()
@@ -131,6 +132,7 @@ pub(crate) struct Found {
     pub(crate) text: String,
 }
 
+/// Replaces the XML entities with the characters.
 fn decode_text(text: &str) -> String {
     text.replace("&lt;", "<")
         .replace("&gt;", ">")
@@ -201,6 +203,7 @@ pub(crate) fn attribute(attrs: &str, name: &str) -> Option<String> {
     Some(decode_text(&attrs[start..start + end]))
 }
 
+/// Escapes the characters that XML reserves.
 fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -269,6 +272,7 @@ pub(crate) fn envelope(
     )
 }
 
+/// Builds the network error with the message.
 fn network(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::Network, message)
 }
@@ -313,10 +317,12 @@ impl<'a> Winrm<'a> {
         (self.env.now_nanos)()
     }
 
+    /// Returns a new message identifier from random numbers.
     fn message_id(&self) -> String {
         uuid_of((self.env.random)(), (self.env.random)())
     }
 
+    /// Builds the HTTP headers of a SOAP request.
     fn headers(extra: Option<String>) -> Vec<(String, String)> {
         let mut headers = vec![
             (
@@ -460,6 +466,7 @@ impl<'a> Winrm<'a> {
         }
     }
 
+    /// Runs the command with the arguments and the input in the shell.
     fn in_shell(
         &self,
         shell: &str,
@@ -592,6 +599,7 @@ mod tests {
     }
 
     impl Scripted {
+        /// Creates the transport that answers with the replies in order.
         fn new(replies: Vec<Reply>) -> Self {
             Self {
                 replies: RefCell::new(replies.into()),
@@ -601,6 +609,7 @@ mod tests {
     }
 
     impl Http for Scripted {
+        /// Records the post and returns the next reply.
         fn post(&self, _url: &str, headers: &[(String, String)], body: &str) -> Result<Reply> {
             self.posts
                 .borrow_mut()
@@ -612,6 +621,7 @@ mod tests {
         }
     }
 
+    /// Builds the reply with status 200 and the body.
     fn ok(body: &str) -> Reply {
         Reply {
             status: 200,
@@ -620,6 +630,7 @@ mod tests {
         }
     }
 
+    /// Builds the environment from the clock, the random source and the tick.
     fn environment<'a>(
         clock: &'a dyn Fn() -> i128,
         random: &'a dyn Fn() -> u64,
@@ -633,6 +644,7 @@ mod tests {
         }
     }
 
+    /// Builds the XML of an output stream with the text in base64.
     fn stream(name: &str, text: &str) -> String {
         format!(
             "<rsp:Stream Name=\"{name}\" CommandId=\"C1\">{}</rsp:Stream>",
@@ -640,12 +652,14 @@ mod tests {
         )
     }
 
+    /// Builds the XML of the done state of the command with the exit code.
     fn done(code: i32) -> String {
         format!(
             "<rsp:CommandState CommandId=\"C1\" State=\"{SHELL_ACTION}/CommandState/Done\"><rsp:ExitCode>{code}</rsp:ExitCode></rsp:CommandState>"
         )
     }
 
+    /// Returns the basic authentication of the tests.
     fn basic() -> Auth {
         Auth::Basic {
             user: "admin".to_owned(),
@@ -653,6 +667,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: finds elements whatever their prefix.
     #[test]
     fn finds_elements_whatever_their_prefix() {
         let xml = "<a:Env><rsp:ShellId>S&amp;1</rsp:ShellId><x:Stream Name=\"stdout\">AAA=</x:Stream><x:Stream Name=\"stderr\"/></a:Env>";
@@ -667,6 +682,7 @@ mod tests {
         assert!(element_text(xml, "Missing").is_none());
     }
 
+    /// Covers the case: the message id is a version 4 uuid in shape.
     #[test]
     fn the_message_id_is_a_version_4_uuid_in_shape() {
         let id = uuid_of(0x0123_4567_89ab_cdef, 0xfedc_ba98_7654_3210);
@@ -675,6 +691,7 @@ mod tests {
         assert_eq!(&id[14..15], "4");
     }
 
+    /// Covers the case: the envelope names the action the shell and the options.
     #[test]
     fn the_envelope_names_the_action_the_shell_and_the_options() {
         let text = envelope(
@@ -692,6 +709,7 @@ mod tests {
         assert!(text.contains("<s:Body><rsp:Body/></s:Body>"));
     }
 
+    /// Covers the case: runs a command with basic authentication.
     #[test]
     fn runs_a_command_with_basic_authentication() {
         let http = Scripted::new(vec![
@@ -742,6 +760,7 @@ mod tests {
         assert!(posts[4].1.contains("transfer/Delete") || posts[4].1.contains("Delete"));
     }
 
+    /// Covers the case: sends the standard input after the command.
     #[test]
     fn sends_the_standard_input_after_the_command() {
         let http = Scripted::new(vec![
@@ -774,6 +793,7 @@ mod tests {
         assert!(posts[2].1.contains(&STANDARD.encode("input")));
     }
 
+    /// Covers the case: ntlm authenticates in two posts before the message.
     #[test]
     fn ntlm_authenticates_in_two_posts_before_the_message() {
         let challenge = {
@@ -827,6 +847,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: ntlm without an offer is a permission error.
     #[test]
     fn ntlm_without_an_offer_is_a_permission_error() {
         let http = Scripted::new(vec![Reply {
@@ -849,6 +870,7 @@ mod tests {
         assert_eq!(winrm.post("x").unwrap_err().code(), ErrorCode::Permission);
     }
 
+    /// Covers the case: a refused login and a fault are told apart.
     #[test]
     fn a_refused_login_and_a_fault_are_told_apart() {
         let refused = Scripted::new(vec![Reply {
@@ -890,6 +912,7 @@ mod tests {
         assert!(error.to_string().contains("fault 5"));
     }
 
+    /// Covers the case: a timeout fault of receive is repeated.
     #[test]
     fn a_timeout_fault_of_receive_is_repeated() {
         let timeout_fault = Reply {
@@ -918,6 +941,7 @@ mod tests {
         assert_eq!(outcome.code, Some(0));
     }
 
+    /// Covers the case: the address of version 6 is written in brackets.
     #[test]
     fn the_address_of_version_6_is_written_in_brackets() {
         let http = Scripted::new(Vec::new());
