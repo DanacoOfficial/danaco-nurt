@@ -46,7 +46,7 @@ use crate::store::{self, LogCtx, TrashLocation, Settings};
 
 /// Mount point of the single test volume.
 const MOUNT: &str = "/a";
-/// Log directory of the test volume.
+/// Trash directory of the test volume.
 const LOG: &str = "/a/nurt.trash";
 
 fn abs(text: &str) -> AbsPath {
@@ -1137,7 +1137,7 @@ fn history_on_the_log_store_lists_tombstones_as_expired() {
     assert_eq!(records[0].state, OpState::Expired);
     assert_eq!(records[0].files, 3);
     let error = undo(&world.ctx, &select(UndoSelector::Op(OpId(op.0 + 1)))).unwrap_err();
-    assert_eq!(error.code, ErrorCode::LogExpired);
+    assert_eq!(error.code, ErrorCode::TrashExpired);
 }
 
 #[test]
@@ -1197,7 +1197,7 @@ fn undo_of_a_provider_value_with_a_damaged_snapshot_reports_corruption() {
         .unwrap();
     world.overwrite(&snapshot.to_string(), b"not json");
     let error = undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap_err();
-    assert_eq!(error.code, ErrorCode::LogCorrupt);
+    assert_eq!(error.code, ErrorCode::TrashCorrupt);
     assert_eq!(error.problem.as_deref(), Some("damaged_preserved_value"));
     assert_eq!(world.state(op).state, EntryState::Committed);
     assert_eq!(

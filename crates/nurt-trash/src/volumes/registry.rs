@@ -44,7 +44,7 @@ const LOCK_TIMEOUT: Duration = Duration::from_secs(2);
 /// Permission bits of state directories created for the registry.
 const STATE_DIR_MODE: u32 = 0o700;
 
-/// Log directory recorded for one mounted volume.
+/// Trash directory recorded for one mounted volume.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VolumeRecord {
     /// Volume identity at the time of recording.
@@ -89,7 +89,7 @@ pub enum RegistryChange {
     /// The recorded trash directory no longer exists; it was created again
     /// and the entries it held are lost.
     LogMissing {
-        /// Log directory that disappeared.
+        /// Trash directory that disappeared.
         previous: AbsPath,
     },
     /// The volume is mounted at another place than recorded.
@@ -100,7 +100,7 @@ pub enum RegistryChange {
     /// The entries of the recorded trash directory were moved into the
     /// system trash of the account.
     Moved {
-        /// Log directory recorded earlier.
+        /// Trash directory recorded earlier.
         previous: AbsPath,
     },
 }
@@ -113,7 +113,7 @@ pub(crate) enum Lookup {
     /// The volume was recorded at another mount point and its log
     /// directory exists at the corresponding place under the new mount.
     Relocated {
-        /// Log directory under the current mount point.
+        /// Trash directory under the current mount point.
         dir: AbsPath,
         /// Mount point recorded earlier.
         previous: AbsPath,

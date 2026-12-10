@@ -540,7 +540,7 @@ pub(crate) fn log_purge_up_to_is_marked_irreversible(_case: &Case) {
     assert_eq!(state(&fixture, ops[2]), OpState::Available);
     assert_error(
         fixture.log.undo(&request::undo_op(ops[0])),
-        ErrorCode::LogExpired,
+        ErrorCode::TrashExpired,
     );
 }
 

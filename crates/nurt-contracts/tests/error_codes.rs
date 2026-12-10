@@ -280,7 +280,7 @@ fn abi_mapping_follows_the_c_interface() {
     assert_eq!(ErrorCode::Syntax.abi(), AbiStatus::Arg);
     assert_eq!(ErrorCode::AstVersion.abi(), AbiStatus::Arg);
     assert_eq!(ErrorCode::Io.abi(), AbiStatus::Io);
-    assert_eq!(ErrorCode::LogCorrupt.abi(), AbiStatus::Io);
+    assert_eq!(ErrorCode::TrashCorrupt.abi(), AbiStatus::Io);
     assert_eq!(ErrorCode::Internal.abi(), AbiStatus::Internal);
     assert_eq!(ErrorCode::Stale.abi(), AbiStatus::Ok);
     assert_eq!(ErrorCode::LogPartial.abi(), AbiStatus::Ok);
