@@ -217,6 +217,10 @@ their own version numbers, described in the specification.
 - The next step of `git.stage` and `git.restore` for a file without hunks names
   the root of the repository and the absolute path of the file, so it runs as
   written.
+- The report of an effect that was not applied, such as a write rolled back by
+  `validate: reject`, no longer carries the notes `overwrote_existing`,
+  `file_emptied` and `size_shrunk` of the plan: nothing was replaced, emptied
+  or shrunk.
 
 ## [0.1.9] - 2026-12-09
 
