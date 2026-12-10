@@ -143,6 +143,7 @@ impl Map {
         self.entry_at(found, name, make)
     }
 
+    /// Returns the entry at the position, or the entry of the name.
     fn entry_at(
         &mut self,
         found: Option<usize>,
@@ -214,6 +215,7 @@ pub(crate) fn resolve<'a>(
     Ok(frontier)
 }
 
+/// Steps from the hit along the segment.
 fn step<'a>(
     hit: &Hit<'a>,
     segment: &KeySegment,
@@ -254,6 +256,7 @@ fn step<'a>(
     }
 }
 
+/// Steps from the hit along the key name.
 fn step_key<'a>(
     hit: &Hit<'a>,
     name: &str,
@@ -283,6 +286,7 @@ fn step_key<'a>(
     }
 }
 
+/// Steps from the hit along the index.
 fn step_index<'a>(
     hit: &Hit<'a>,
     index: i64,
@@ -321,10 +325,12 @@ pub(crate) fn normalize_index(index: i64, len: usize) -> Option<usize> {
     }
 }
 
+/// Converts the value to a signed number, saturating at the maximum.
 fn to_i64(value: usize) -> i64 {
     i64::try_from(value).unwrap_or(i64::MAX)
 }
 
+/// Returns a conflict, or skips the hit when the access is not concrete.
 fn conflict_or_skip(concrete: bool, hit: &Hit<'_>, found: &str) -> Result<(), Error> {
     if concrete {
         Err(key_conflict(
@@ -340,6 +346,7 @@ fn conflict_or_skip(concrete: bool, hit: &Hit<'_>, found: &str) -> Result<(), Er
     }
 }
 
+/// Builds the error of a repeated key.
 fn repeated_conflict(hit: &Hit<'_>) -> Error {
     let count = match hit.node {
         Node::Repeated(elements) => elements.len(),
@@ -358,12 +365,14 @@ fn repeated_conflict(hit: &Hit<'_>) -> Error {
     )
 }
 
+/// Returns the path extended with the segment.
 fn extend(path: &[KeySegment], segment: KeySegment) -> Vec<KeySegment> {
     let mut path = path.to_vec();
     path.push(segment);
     path
 }
 
+/// Builds the hit of the child node.
 fn child<'a>(hit: &Hit<'a>, segment: KeySegment, node: &'a Node) -> Hit<'a> {
     Hit {
         path: extend(&hit.path, segment),
@@ -371,6 +380,7 @@ fn child<'a>(hit: &Hit<'a>, segment: KeySegment, node: &'a Node) -> Hit<'a> {
     }
 }
 
+/// Collects the children of the hit.
 fn children<'a>(hit: &Hit<'a>, out: &mut Vec<Hit<'a>>) {
     match hit.node {
         Node::Map(map) => {
@@ -394,6 +404,7 @@ fn children<'a>(hit: &Hit<'a>, out: &mut Vec<Hit<'a>>) {
     }
 }
 
+/// Collects the descendants of the hit.
 fn descendants<'a>(hit: &Hit<'a>, out: &mut Vec<Hit<'a>>) {
     if !matches!(hit.node, Node::Repeated(_)) {
         out.push(hit.clone());
@@ -405,6 +416,7 @@ fn descendants<'a>(hit: &Hit<'a>, out: &mut Vec<Hit<'a>>) {
     }
 }
 
+/// Returns the names closest to the name.
 fn closest(map: &Map, name: &str, path: &[KeySegment]) -> Vec<String> {
     let mut ranked: Vec<(usize, &str)> = map
         .members
@@ -464,6 +476,7 @@ fn holds(expr: &FilterExpr, value: &Value) -> bool {
     }
 }
 
+/// Returns the value of the operand of the filter.
 fn operand(expr: &FilterExpr, value: &Value) -> Option<Value> {
     match expr {
         FilterExpr::Field { path } => path
@@ -481,6 +494,7 @@ fn operand(expr: &FilterExpr, value: &Value) -> Option<Value> {
     }
 }
 
+/// Compares two values with the operator.
 fn compare(op: CompareOp, left: &Value, right: &Value) -> bool {
     let ordering = match (left, right) {
         (Value::Text(l), Value::Text(r)) => l.partial_cmp(r),
@@ -508,6 +522,7 @@ fn compare(op: CompareOp, left: &Value, right: &Value) -> bool {
 mod tests {
     use super::*;
 
+    /// Creates the sample tree for the tests.
     fn sample() -> Node {
         let mut section = Map::new(false);
         section.push("a".into(), Node::Leaf(0));
@@ -524,6 +539,7 @@ mod tests {
         Node::Map(root)
     }
 
+    /// Covers the case: looks names up exactly first and then without case.
     #[test]
     fn looks_names_up_exactly_first_and_then_without_case() {
         let mut map = Map::new(true).with_exact_maps();
@@ -541,6 +557,7 @@ mod tests {
         assert_eq!(exact.position("a"), None);
     }
 
+    /// Covers the case: finds members of a large map by name.
     #[test]
     fn finds_members_of_a_large_map_by_name() {
         let mut map = Map::new(false);
@@ -554,6 +571,7 @@ mod tests {
         assert_eq!(map.members.len(), 50_000);
     }
 
+    /// Returns the value of the node.
     fn value_of(node: &Node) -> Value {
         match node {
             Node::Leaf(i) => Value::Text(format!("v{i}")),
@@ -561,6 +579,7 @@ mod tests {
         }
     }
 
+    /// Returns the keys found in the text for the tests.
     fn keys(text: &str) -> Result<Vec<String>, Error> {
         let root = sample();
         let key = KeyPath::parse(text).unwrap();
@@ -570,6 +589,7 @@ mod tests {
             .collect())
     }
 
+    /// Covers the case: resolves members with folded case at the root.
     #[test]
     fn resolves_members_with_folded_case_at_the_root() {
         assert_eq!(keys("sec.a").unwrap(), ["Sec.a"]);
@@ -577,6 +597,7 @@ mod tests {
         assert_eq!(keys("sec.list.0").unwrap(), ["Sec.list[0]"]);
     }
 
+    /// Covers the case: repeated keys require an index.
     #[test]
     fn repeated_keys_require_an_index() {
         let error = keys("Sec.dup").unwrap_err();
@@ -585,6 +606,7 @@ mod tests {
         assert_eq!(keys("Sec.dup[*]").unwrap().len(), 2);
     }
 
+    /// Covers the case: wildcards and recursion expand every member.
     #[test]
     fn wildcards_and_recursion_expand_every_member() {
         assert_eq!(keys("Sec.*").unwrap().len(), 4);
@@ -592,6 +614,7 @@ mod tests {
         assert!(keys("Sec.a.*").unwrap().is_empty());
     }
 
+    /// Covers the case: filters select by value.
     #[test]
     fn filters_select_by_value() {
         assert_eq!(keys("Sec.list[?@ == \"v4\"]").unwrap(), ["Sec.list[1]"]);
@@ -602,6 +625,7 @@ mod tests {
         assert_eq!(keys("Sec.list[?@ > \"v3\" or @ == null]").unwrap().len(), 1);
     }
 
+    /// Covers the case: missing and mismatched keys fail with candidates.
     #[test]
     fn missing_and_mismatched_keys_fail_with_candidates() {
         let missing = keys("Sec.aa").unwrap_err();
@@ -620,6 +644,7 @@ mod tests {
         assert!(keys("Sec.list[+]").is_err());
     }
 
+    /// Covers the case: computes edit distance.
     #[test]
     fn computes_edit_distance() {
         assert_eq!(distance("kitten", "sitting"), 3);

@@ -118,6 +118,7 @@ mod tests {
     use super::*;
     use crate::formats::ini::support::text::lines;
 
+    /// Covers the case: joins names into one flat key.
     #[test]
     fn joins_names_into_one_flat_key() {
         let key = flat_key(&KeyPath::parse("server.port").unwrap()).unwrap();
@@ -130,6 +131,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the last duplicate wins.
     #[test]
     fn the_last_duplicate_wins() {
         let Node::Map(map) = flat_tree(["a", "b", "a"].into_iter()) else {
@@ -139,6 +141,7 @@ mod tests {
         assert_eq!(map.get("a"), Some(&Node::Leaf(2)));
     }
 
+    /// Covers the case: removes blocks with their comments.
     #[test]
     fn removes_blocks_with_their_comments() {
         let text = "# c\na=1\nb=2";
@@ -151,6 +154,7 @@ mod tests {
         assert_eq!(merged[0].range, 0..8);
     }
 
+    /// Covers the case: writes scalars as text.
     #[test]
     fn writes_scalars_as_text() {
         assert_eq!(scalar_text(&Value::Int(5)).as_deref(), Some("5"));

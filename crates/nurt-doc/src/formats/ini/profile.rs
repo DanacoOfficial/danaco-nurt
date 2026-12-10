@@ -166,6 +166,7 @@ impl IniProfile {
         }
     }
 
+    /// Returns the rules of the profile.
     pub(crate) const fn rules(self) -> Rules {
         match self {
             Self::Generic => Rules {
@@ -239,6 +240,7 @@ impl IniProfile {
 }
 
 impl fmt::Display for IniProfile {
+    /// Writes the name of the profile.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.name())
     }
@@ -249,6 +251,7 @@ impl fmt::Display for IniProfile {
 pub struct UnknownIniProfile(pub String);
 
 impl fmt::Display for UnknownIniProfile {
+    /// Writes the description of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
@@ -263,6 +266,7 @@ impl std::error::Error for UnknownIniProfile {}
 impl FromStr for IniProfile {
     type Err = UnknownIniProfile;
 
+    /// Parses the profile from its name.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         Self::ALL
             .into_iter()
@@ -275,6 +279,7 @@ impl FromStr for IniProfile {
 mod tests {
     use super::*;
 
+    /// Covers the case: detects profiles from file names.
     #[test]
     fn detects_profiles_from_file_names() {
         let cases = [
@@ -299,6 +304,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: parses and prints profile names.
     #[test]
     fn parses_and_prints_profile_names() {
         for profile in IniProfile::ALL {

@@ -44,6 +44,7 @@ fn join_continuations(raw: &str, spaced: bool) -> String {
     }
 }
 
+/// Splits the raw value into continuation lines.
 fn split_continuations(raw: &str) -> Vec<&str> {
     let mut parts = Vec::new();
     let mut rest = raw;
@@ -186,6 +187,7 @@ fn encode_plain(profile: IniProfile, value: &str) -> Option<String> {
     }
 }
 
+/// Encodes the value for the Git profile.
 fn encode_git(value: &str, old_raw: Option<&str>) -> String {
     let mut escaped = String::new();
     for c in value.chars() {
@@ -215,6 +217,7 @@ const PHP_SPECIAL: [char; 15] = [
     ';', '"', '\'', '=', '{', '}', '|', '&', '~', '!', '[', ']', '(', ')', '^',
 ];
 
+/// Encodes the value for the PHP profile.
 fn encode_php(value: &str, old_raw: Option<&str>) -> Option<String> {
     if value.contains(['\n', '\r']) {
         return None;
@@ -231,6 +234,7 @@ fn encode_php(value: &str, old_raw: Option<&str>) -> Option<String> {
     }
 }
 
+/// Encodes the value for the desktop profile.
 fn encode_desktop(value: &str) -> String {
     let mut escaped = String::new();
     for (i, c) in value.chars().enumerate() {
@@ -254,6 +258,7 @@ fn encode_desktop(value: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: decodes git quoting escapes and comments.
     #[test]
     fn decodes_git_quoting_escapes_and_comments() {
         let cases = [
@@ -277,6 +282,7 @@ mod tests {
         assert!(decode(IniProfile::Gitconfig, "bad \\q").is_err());
     }
 
+    /// Covers the case: joins continuation lines by profile.
     #[test]
     fn joins_continuation_lines_by_profile() {
         assert_eq!(
@@ -289,6 +295,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: decodes php and desktop values.
     #[test]
     fn decodes_php_and_desktop_values() {
         assert_eq!(decode_php("\"a;b\" ; note"), "a;b");
@@ -300,6 +307,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: encodes values that read back unchanged.
     #[test]
     fn encodes_values_that_read_back_unchanged() {
         let samples = [
@@ -330,6 +338,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: keeps the quoting style of the old value.
     #[test]
     fn keeps_the_quoting_style_of_the_old_value() {
         assert_eq!(
@@ -350,6 +359,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects values plain profiles cannot hold.
     #[test]
     fn rejects_values_plain_profiles_cannot_hold() {
         for value in ["a\nb", " a", "a ", "ends\\"] {

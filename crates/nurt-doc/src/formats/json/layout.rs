@@ -61,6 +61,7 @@ pub(crate) struct Layout<'d> {
 }
 
 impl<'d> Layout<'d> {
+    /// Creates the layout of the text and the tree.
     pub(crate) const fn new(text: &'d str, tree: &'d Tree) -> Self {
         Self { text, tree }
     }
@@ -221,6 +222,7 @@ impl<'d> Layout<'d> {
         })
     }
 
+    /// Returns the line ending that the document uses.
     fn eol(&self) -> &'static str {
         if self.tree.crlf_majority {
             "\r\n"
