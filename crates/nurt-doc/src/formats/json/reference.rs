@@ -6,7 +6,7 @@
 // Responsibility:   Reference reading with `serde_json`, independent of the parser used for editing; edited documents are read again with it and compared with the expected value.
 // Dependencies:     indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reference reading with `serde_json`, independent of the parser used for

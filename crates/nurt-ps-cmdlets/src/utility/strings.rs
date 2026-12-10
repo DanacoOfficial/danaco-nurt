@@ -6,7 +6,7 @@
 // Responsibility:   ConvertFrom-StringData, Join-String, ConvertTo-Html, ConvertFrom-Markdown and Show-Markdown.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `ConvertFrom-StringData`, `Join-String`, `ConvertTo-Html`,

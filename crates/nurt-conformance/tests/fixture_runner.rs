@@ -6,7 +6,7 @@
 // Responsibility:   The runner against the fake server on a small suite that uses the test clock, events, placeholders and the local HTTP server.
 // Dependencies:     Status
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The runner against the fake server on a small suite that uses the test

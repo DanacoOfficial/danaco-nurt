@@ -6,7 +6,7 @@
 # Responsibility:   Tests of tools/release/bump_version.py: the rule of every kind of file that carries the version.
 # Dependencies:     git
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-10
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of tools/release/bump_version.py on a repository of its own."""

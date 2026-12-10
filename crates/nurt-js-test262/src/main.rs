@@ -6,7 +6,7 @@
 // Responsibility:   The command line of the test262 runner: options, parallel run, summary and baseline check.
 // Dependencies:     nurt-js-test262, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `nurt-js-test262 --root <test262> [options]`

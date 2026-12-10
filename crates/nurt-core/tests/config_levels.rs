@@ -6,7 +6,7 @@
 // Responsibility:   Precedence of the seven configuration levels, trust of project files, protection floors and validation, through the configuration loader of the engine.
 // Dependencies:     nurt_contracts, nurt_testkit, tempfile
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Precedence of the seven configuration levels, trust of project files,

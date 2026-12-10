@@ -6,7 +6,7 @@
 // Responsibility:   The keys of the crypto binding: secret and asymmetric key material, its formats (PEM, DER, JWK, raw) and the methods of KeyObjectHandle.
 // Dependencies:     nurt_js, rsa, p256, p384, p521, ed25519-dalek, curve25519-dalek, crate::bindings::crypto
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Keys of the `crypto` binding.

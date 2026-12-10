@@ -6,7 +6,7 @@
 // Responsibility:   The recorded file changes of the cmd interpreter, made by programs of the Nurt engine.
 // Dependencies:     nurt-cmd, nurt-core, nurt-contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The file changes of the `cmd` interpreter through the engine of Nurt.

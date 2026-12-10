@@ -6,7 +6,7 @@
 // Responsibility:   Runs in the head of an English page that has a Polish version: on the first visit of a browser set to Polish it opens the Polish page once and remembers that the choice was made, so the language switch stays in control afterwards.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 (() => {

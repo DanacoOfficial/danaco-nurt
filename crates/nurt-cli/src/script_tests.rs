@@ -6,7 +6,7 @@
 // Responsibility:   The subcommand `test`: tests of programs written in Nurt, with assertions, a report and an exit code.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The subcommand `test`: tests of programs written in Nurt.

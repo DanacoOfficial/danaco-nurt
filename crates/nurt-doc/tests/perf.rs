@@ -6,7 +6,7 @@
 // Responsibility:   Wall-clock limits of reading: a rejected entity expansion attack must fail within [`ATTACK_DEADLINE`].
 // Dependencies:     nurt_contracts, xml_support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Wall-clock limits of reading: a rejected entity expansion attack must fail

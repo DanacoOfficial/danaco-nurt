@@ -6,7 +6,7 @@
 # Responsibility:   Script log_cases.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-05
+# Version:          0.1.10, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Log cases: undo of every row of the coverage table, and the semantics of undo and redo.

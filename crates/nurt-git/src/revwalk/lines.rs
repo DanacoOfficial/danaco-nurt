@@ -6,7 +6,7 @@
 // Responsibility:   Differences of two file contents by lines.
 // Dependencies:     bstr, gix_imara_diff
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Differences of two file contents by lines: changed blocks, line counts,

@@ -6,7 +6,7 @@
 // Responsibility:   Pushes over smart HTTP to the in-process `receive-pack` service behind a loopback server, and the stage interface of the command.
 // Dependencies:     nurt_contracts, nurt_git, nurt_git_transport
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pushes over smart HTTP to the in-process `receive-pack` service behind a

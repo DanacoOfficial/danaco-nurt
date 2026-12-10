@@ -6,7 +6,7 @@
 // Responsibility:   Systemd units and lingering over D-Bus, without `systemctl` or `loginctl`.
 // Dependencies:     nurt_contracts, serde_json, zbus
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! systemd units and lingering over D-Bus, without `systemctl` or

@@ -11,7 +11,7 @@ commands: [find, search, summarize, project.check, context, accept]
 <!-- Responsibility:   Guide: sentences in Polish and in English that Nurt turns into programs with rules and a dictionary of intents, with no language model. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-10 -->
+<!-- Version:          0.1.10, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # natural-language

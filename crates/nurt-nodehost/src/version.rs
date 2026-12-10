@@ -6,7 +6,7 @@
 // Responsibility:   Version of Node.js that the node personality reports and the content of process.versions.
 // Dependencies:     std
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Version of Node.js that the node personality reports.

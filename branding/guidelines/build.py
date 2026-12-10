@@ -7,7 +7,7 @@
 # Responsibility:   Constructs the mark of Danaco Nurt from two identical chevrons on a grid of 96 x 96 units and writes its SVG files.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Construct the Danaco Nurt mark and write its SVG files.
 

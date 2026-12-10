@@ -6,7 +6,7 @@
 // Responsibility:   Rendering of reports in the four formats, the levels of detail and the response envelope.
 // Dependencies:     common, nurt_contracts, serde_json, unicode_width
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rendering of reports in the four formats, the levels of detail and the

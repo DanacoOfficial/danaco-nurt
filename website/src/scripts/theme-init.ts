@@ -6,7 +6,7 @@
 // Responsibility:   Applies the stored colour theme before the first paint so that the page does not flash. The file is inlined into the head by the base layout.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 (function applyStoredTheme() {

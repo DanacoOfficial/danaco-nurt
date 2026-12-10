@@ -6,7 +6,7 @@
 // Responsibility:   Drawing of the tree view of records of kind `entry` that carry a depth.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Drawing of the tree view of records of kind `entry` that carry a depth.

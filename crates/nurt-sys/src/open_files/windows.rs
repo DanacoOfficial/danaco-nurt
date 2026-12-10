@@ -6,7 +6,7 @@
 // Responsibility:   Holders of files on Windows, from the Restart Manager.
 // Dependencies:     nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Holders of files on Windows, from the Restart Manager.

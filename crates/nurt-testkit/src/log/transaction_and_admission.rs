@@ -6,7 +6,7 @@
 // Responsibility:   Test implementations of the mutation transaction and of the admission of operations of the log.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;

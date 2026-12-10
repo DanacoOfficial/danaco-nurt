@@ -6,7 +6,7 @@
 // Responsibility:   Fields of the header of a test run that depend on the comparison with earlier runs and on the output limits.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fields of the header of a test run that are set when they have a value:

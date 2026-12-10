@@ -6,7 +6,7 @@
 // Responsibility:   The Polish content of the landing pages of the sections. Every statement summarises a page of the section; figures that the build counts come from website.src.data.facts.
 // Dependencies:     website.src.data.section-pages.types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { SectionPagesContent } from './types';

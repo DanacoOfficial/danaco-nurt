@@ -7,7 +7,7 @@
 # Responsibility:   Loads the completion scripts of bash-completion with bash and with the interpreter and compares what they define.
 # Dependencies:     python3 (standard library only), /usr/bin/bash, bash-completion
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Compares the definitions that the completion scripts make.

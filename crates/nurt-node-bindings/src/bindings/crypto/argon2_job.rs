@@ -6,7 +6,7 @@
 // Responsibility:   The Argon2Job of the crypto binding: Argon2d, Argon2i and Argon2id for crypto.argon2 and crypto.subtle.
 // Dependencies:     nurt_js, argon2, crate::bindings::crypto
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Argon2Job`.

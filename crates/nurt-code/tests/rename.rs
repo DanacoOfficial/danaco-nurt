@@ -6,7 +6,7 @@
 // Responsibility:   Tests of `code.rename`: plan, one transaction, undo, stale plans, alarms and the syntax fallback.
 // Dependencies:     nurt_contracts, rename_support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `code.rename`: plan, one transaction, undo, stale plans,

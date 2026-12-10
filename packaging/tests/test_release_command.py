@@ -6,7 +6,7 @@
 # Responsibility:   Tests of tools/release/release.sh: the arguments, the refusals before any change and the functions of the notes and of the checksums.
 # Dependencies:     bash, git
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-10
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of tools/release/release.sh.

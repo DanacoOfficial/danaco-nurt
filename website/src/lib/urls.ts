@@ -6,7 +6,7 @@
 // Responsibility:   Addresses of the site: the logical path of a page, its address under the deployment base, its address in each language and its absolute address.
 // Dependencies:     website.config.site, website.config.i18n
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { site } from '../../config/site';

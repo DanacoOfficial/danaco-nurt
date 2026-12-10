@@ -6,7 +6,7 @@
 // Responsibility:   Selection of processes by name, account and identifier.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of processes by name, account and identifier.

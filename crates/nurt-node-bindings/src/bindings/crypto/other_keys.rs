@@ -6,7 +6,7 @@
 // Responsibility:   The key types Ed448, X448, DSA, DH, ML-DSA and ML-KEM of the crypto binding: their formats, signatures, key agreement, key encapsulation and generation.
 // Dependencies:     nurt_js, num-bigint, ed448-goldilocks, dsa, aws-lc-rs, ml-kem, crate::bindings::crypto
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Further asymmetric key types.

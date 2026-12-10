@@ -6,7 +6,7 @@
 // Responsibility:   Notable effects derived from the changes of an operation, and their merge with the codes emitted by commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Notable effects derived from the changes of an operation, and their merge

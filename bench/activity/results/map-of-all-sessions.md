@@ -6,7 +6,7 @@
 <!-- Responsibility:   Map of the actions of the agents in all transcripts of the host and the list of the gaps of Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-10 -->
+<!-- Version:          0.1.10, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Map of the actions of the agents

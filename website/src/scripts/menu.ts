@@ -6,7 +6,7 @@
 // Responsibility:   Opens and closes the navigation panel on narrow screens: the toggle state, the Escape key and the click outside the panel. Fits the header to the width of its navigation, and records a choice made with the language switch, so the first visit of a Polish browser to an English page does not undo it.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 const button = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');

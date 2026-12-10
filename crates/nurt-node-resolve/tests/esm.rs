@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the ES module resolution: specifiers, formats, errors, symbolic links, Windows paths.
 // Dependencies:     nurt_node_resolve
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `ESM_RESOLVE` on an in-memory file system. The cases follow

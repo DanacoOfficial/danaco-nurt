@@ -6,7 +6,7 @@
 // Responsibility:   Signals to single processes of the system, as the `stop`, `suspend` and `resume` commands send them to `process` records.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Signals to single processes of the system, as the `stop`, `suspend` and

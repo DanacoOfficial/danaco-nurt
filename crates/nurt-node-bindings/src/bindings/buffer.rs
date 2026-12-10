@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('buffer') binding: encodings, comparison, search, fill and copy of Buffer bytes.
 // Dependencies:     nurt_js, crate::environment, crate::errors, crate::bindings::fs::codec
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `buffer` binding.

@@ -6,7 +6,7 @@
 // Responsibility:   Word differences in the porcelain form of `git diff --word-diff=porcelain`.
 // Dependencies:     bstr, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Word differences in the porcelain form of `git diff --word-diff=porcelain`.

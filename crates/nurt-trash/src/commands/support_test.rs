@@ -6,7 +6,7 @@
 // Responsibility:   Log on in-memory volumes, execution contexts and catalog signatures for the tests of the log stages.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log on in-memory volumes, execution contexts and catalog signatures

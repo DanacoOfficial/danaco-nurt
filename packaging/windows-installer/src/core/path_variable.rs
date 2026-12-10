@@ -6,7 +6,7 @@
 // Responsibility:   The variable `Path` of a scope in the registry: read, write, add and remove a directory; the text form of string values.
 // Dependencies:     winreg
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The variable `Path` of a scope in the registry.

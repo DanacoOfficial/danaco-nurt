@@ -6,7 +6,7 @@
 // Responsibility:   Network targets reported before execution.
 // Dependencies:     indexmap, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Network targets reported before execution.

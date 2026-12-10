@@ -6,7 +6,7 @@
 // Responsibility:   Sequences, anchors and aliases, merge keys, documents, comments, tags and explicit keys of YAML documents.
 // Dependencies:     indexmap, nurt_contracts, yaml_advanced_support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sequences, anchors and aliases, merge keys, documents, comments, tags and

@@ -6,7 +6,7 @@
 // Responsibility:   Layout of a parsed document: line structure, indentation, separators and comment placement, used to give new content the style of its neighbours.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Layout of a parsed document: line structure, indentation, separators

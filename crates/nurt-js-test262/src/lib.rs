@@ -6,7 +6,7 @@
 // Responsibility:   Runner of test262 on nurt-js: selection of the tests, the baseline and the summary.
 // Dependencies:     nurt-js, serde, serde_json, toml
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The runner of test262.

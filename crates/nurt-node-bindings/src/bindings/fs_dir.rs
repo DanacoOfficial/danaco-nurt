@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('fs_dir') binding: opendir and the DirHandle class.
 // Dependencies:     nurt_js, crate::bindings::fs
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `fs_dir` binding behind `fs.opendir` and `fs.Dir`.

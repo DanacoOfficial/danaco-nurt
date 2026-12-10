@@ -6,7 +6,7 @@
 // Responsibility:   Placing a resolved tree on the disk: tarballs, links, executables, scripts.
 // Dependencies:     flate2, tar, serde_json, crate::registry, crate::scripts, crate::tree
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Placing the tree on the disk.

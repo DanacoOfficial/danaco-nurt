@@ -6,7 +6,7 @@
 // Responsibility:   Compact text of the records of `session.changes` and `session.mark`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Compact text of the records of `session.changes` and `session.mark`.

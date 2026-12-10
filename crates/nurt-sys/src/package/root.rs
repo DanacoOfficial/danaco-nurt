@@ -6,7 +6,7 @@
 // Responsibility:   System paths of the package readers.
 // Dependencies:     nurt_contracts, nurt_programs
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! System paths of the package readers.

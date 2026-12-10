@@ -6,7 +6,7 @@
 # Responsibility:   Tests of bench/activity/agent_runs.py: the selection of the tasks, the files of a run and the collection of the measures.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-10
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of bench/activity/agent_runs.py on tasks and transcripts that the tests write."""
@@ -86,10 +86,10 @@ class CollectTest(unittest.TestCase):
     def test_the_measures_come_from_the_transcript_of_the_session_of_the_run(self):
         with tempfile.TemporaryDirectory() as tasks, tempfile.TemporaryDirectory() as out, tempfile.TemporaryDirectory() as transcripts:
             write_tasks(tasks, 2)
-            runs.prepare(out, ["bash", "nurt-0.1.9"], 1, tasks)
+            runs.prepare(out, ["bash", "nurt-0.1.10"], 1, tasks)
             write_transcript(Path(transcripts) / "abc123-x.jsonl", [("a", "mcp__Danaco__Bash", {"command": "ls | wc -l"}, "12", False), ("b", "mcp__Danaco__Bash", {"command": "false"}, "no", True)])
             write_transcript(Path(transcripts) / "def456-x.jsonl", [("a", "mcp__Danaco__Nurt", {"program": "list \".\""}, "xyz", False)])
-            bash_run, nurt_run = Path(out) / "bash" / "search-000", Path(out) / "nurt-0.1.9" / "search-000"
+            bash_run, nurt_run = Path(out) / "bash" / "search-000", Path(out) / "nurt-0.1.10" / "search-000"
             (bash_run / "session.txt").write_text("abc123\n", encoding="utf-8")
             (bash_run / "verdict.txt").write_text("pass\n", encoding="utf-8")
             (nurt_run / "session.txt").write_text("def456\n", encoding="utf-8")
@@ -97,7 +97,7 @@ class CollectTest(unittest.TestCase):
             self.assertEqual(len(results), 2)
             bash = next(run for run in results if run["profile"] == "bash")
             self.assertEqual((bash["calls"], bash["chars"], bash["errors"], bash["shell_calls"], bash["completed"]), (2, 4, 1, 2, True))
-            nurt = next(run for run in results if run["profile"] == "nurt-0.1.9")
+            nurt = next(run for run in results if run["profile"] == "nurt-0.1.10")
             self.assertEqual((nurt["calls"], nurt["errors"], nurt["completed"], nurt["verdict"]), (1, 0, False, "unknown"))
             self.assertEqual(runs.profile_rows(results)[0][:3], ("bash", 1, 1))
 

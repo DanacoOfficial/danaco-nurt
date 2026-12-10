@@ -6,7 +6,7 @@
 // Responsibility:   The apply step: one log transaction per operation.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The apply step: one log transaction per operation.

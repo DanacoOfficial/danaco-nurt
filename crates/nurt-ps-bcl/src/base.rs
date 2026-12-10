@@ -6,7 +6,7 @@
 // Responsibility:   Type entries, the member dispatch trait and the emulated object wrapper.
 // Dependencies:     nurt-ps-runtime, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Core of the emulated base class library.

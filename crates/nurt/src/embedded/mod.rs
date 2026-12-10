@@ -6,7 +6,7 @@
 // Responsibility:   Engine of Danaco Nurt running inside the calling process.
 // Dependencies:     nurt_contracts, nurt_core, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Engine of Danaco Nurt running inside the calling process.

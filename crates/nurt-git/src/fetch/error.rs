@@ -6,7 +6,7 @@
 // Responsibility:   Errors of a transfer: network failures, authentication, interruption and protocol failures, with every address stripped of its credentials.
 // Dependencies:     nurt_contracts, nurt_git_transport
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors of a transfer: network failures, authentication, interruption and

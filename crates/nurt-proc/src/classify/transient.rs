@@ -6,7 +6,7 @@
 // Responsibility:   Rule table `nurt-transient-rules/1`: transient failures of programs and command lines that are safe to repeat.
 // Dependencies:     regex, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rule table `nurt-transient-rules/1`: transient failures of programs and

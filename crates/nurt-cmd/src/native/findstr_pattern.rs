@@ -6,7 +6,7 @@
 // Responsibility:   Pattern matching engine of the findstr program without a regular expression crate.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pattern matching engine of `findstr`.

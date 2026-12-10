@@ -6,7 +6,7 @@
 // Responsibility:   Reading of the blocks of a reftable and of the records in them.
 // Dependencies:     flate2, crate::reftable::codec, crate::reftable::model
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of the blocks of a reftable.

@@ -7,7 +7,7 @@
 # Responsibility:   Prepares the runs of the tasks of the benchmark by agents of the host in two tool profiles (bash or Nurt of a version) and collects their measures from the transcripts.
 # Dependencies:     bench/activity/activity_map.py
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-10
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Prepare and collect the runs of the benchmark tasks by agents of the host.
@@ -30,7 +30,7 @@ Usage:
   prepare  write DIR/manifest.json and DIR/<profile>/<task>/{spec.json,root/}
   collect  read the transcripts below --root (default: those of the host) and write
            DIR/results.json and print a Markdown table of the profiles
-  --profiles  comma-separated: bash and nurt-<version>, for example bash,nurt-0.1.5,nurt-0.1.9
+  --profiles  comma-separated: bash and nurt-<version>, for example bash,nurt-0.1.5,nurt-0.1.10
   --per-domain  tasks taken from every domain, in the order of their identifiers (default 3);
               only the public tasks of the platform linux are taken
   --tasks   the directory of the tasks (default: bench/tasks of this repository)

@@ -6,7 +6,7 @@
 // Responsibility:   Language front end of the engine.
 // Dependencies:     nurt_contracts, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Language front end of the engine.

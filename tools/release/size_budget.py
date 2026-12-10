@@ -7,7 +7,7 @@
 # Responsibility:   Checks the size of the release archives and the number of the dependencies against the budget in size-budget.json.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-10
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Keep the size of the release and its dependencies inside the budget of tools/release/size-budget.json.

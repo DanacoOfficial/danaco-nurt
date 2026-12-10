@@ -6,7 +6,7 @@
 // Responsibility:   The YAML front matter of a test262 test: flags, includes, features and the negative expectation.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The metadata of a test.

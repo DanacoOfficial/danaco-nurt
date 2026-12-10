@@ -6,7 +6,7 @@
 // Responsibility:   Runs of the setup in the background: a thread of this process or the elevated worker, and the events they report.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runs of the setup in the background.

@@ -6,7 +6,7 @@
 // Responsibility:   Deterministic test repositories built without an external program.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Deterministic test repositories built without an external program.

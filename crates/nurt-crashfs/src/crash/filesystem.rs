@@ -6,7 +6,7 @@
 // Responsibility:   Implementation of the file system interface of the crash simulator, with its writer, reader and lock handles.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;

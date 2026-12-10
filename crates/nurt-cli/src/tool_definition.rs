@@ -6,7 +6,7 @@
 // Responsibility:   `nurt schema tool` with options: the definition of the `nurt` tool in the format of an AI platform.
 // Dependencies:     nurt_contracts, nurt_core, nurt_tooldef, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `nurt schema tool` with options: the definition of the `nurt` tool in the

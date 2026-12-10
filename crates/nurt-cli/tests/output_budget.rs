@@ -6,7 +6,7 @@
 // Responsibility:   End-to-end tests of the budget of the text of a response.
 // Dependencies:     tempfile
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! End-to-end tests of the budget of the text of a response.

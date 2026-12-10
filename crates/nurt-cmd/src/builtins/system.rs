@@ -6,7 +6,7 @@
 // Responsibility:   The commands ver, vol, chcp, verify and break and the state they share.
 // Dependencies:     interp, os, encoding
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `ver`, `vol`, `chcp`, `verify` and `break`.

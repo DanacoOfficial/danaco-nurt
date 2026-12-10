@@ -6,7 +6,7 @@
 // Responsibility:   Wall time of the virtual clock in the tests: 2026-01-01T00:00:00Z.
 // Dependencies:     ProcessState, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::sync::atomic::{AtomicUsize, Ordering};

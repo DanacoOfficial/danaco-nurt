@@ -7,7 +7,7 @@
 # Responsibility:   The command of the release: preflight, version, check, build, signing, tag, GitHub Release and merge into main, in one run.
 # Dependencies:     tools/release/cycle-lib.sh, tools/release/bump_version.py, tools/release/full-check.sh, tools/release/build-release.sh, git, gh, gpg
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-10
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 set -euo pipefail

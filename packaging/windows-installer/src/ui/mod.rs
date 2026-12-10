@@ -6,7 +6,7 @@
 // Responsibility:   Interface of the wizard: a window drawn by egui in the design of the production identity, with the flows of the setup.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-29
+// Version:          0.1.10, 2026-11-29
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface of the wizard.

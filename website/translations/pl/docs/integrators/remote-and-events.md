@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Remote instances and events. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Zdalne instancje i zdarzenia {#remote-instances-and-events}

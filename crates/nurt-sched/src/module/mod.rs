@@ -6,7 +6,7 @@
 // Responsibility:   Interface between the background service and its modules.
 // Dependencies:     nurt_contracts, schedule, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface between the background service and its modules.

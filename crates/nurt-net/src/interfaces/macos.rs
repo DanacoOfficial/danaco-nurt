@@ -6,7 +6,7 @@
 // Responsibility:   Interfaces on macOS: `getifaddrs` for addresses, link-layer addresses, MTU and interface type; the routing table read with `sysctl` for the default gateway.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interfaces on macOS: `getifaddrs` for addresses, link-layer addresses,

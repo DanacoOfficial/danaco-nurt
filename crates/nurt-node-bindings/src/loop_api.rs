@@ -6,7 +6,7 @@
 // Responsibility:   Interface of the event loop: handles, requests, phases, callbacks and the remote handle.
 // Dependencies:     std, mio, nurt_js
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface of the event loop.

@@ -6,7 +6,7 @@
 # Responsibility:   Tests of the tools of the development cycle: the scope of a change and the build directory.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-09
+# Version:          0.1.10, 2026-12-09
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of tools/release/cycle_scope.py, cycle_disk.py, cycle_result.py and cycle-lib.sh."""

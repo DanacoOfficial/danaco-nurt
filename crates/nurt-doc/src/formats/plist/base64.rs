@@ -6,7 +6,7 @@
 // Responsibility:   Base64 of `data` elements in XML property lists (RFC 4648, standard alphabet with padding).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Base64 of `data` elements in XML property lists (RFC 4648, standard

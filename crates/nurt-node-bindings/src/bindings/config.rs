@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('config') binding: the build configuration flags that lib/ tests.
 // Dependencies:     nurt_js, crate::environment
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `config` binding.

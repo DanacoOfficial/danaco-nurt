@@ -6,7 +6,7 @@
 // Responsibility:   Cascade of preservation paths and the alert of content that could not be kept.
 // Dependencies:     nurt_contracts, nurt_fs, hex, uuid
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Cascade of preservation paths and the alert of content that could not be

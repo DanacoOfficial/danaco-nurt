@@ -6,7 +6,7 @@
 // Responsibility:   Output of `npm` and of the test runners that it starts: the lines `npm error code E404`, `npm warn`, the counts of jest, vitest, mocha and node:test and the failed tests of jest.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Output of `npm` and of the test runners that `npm test` starts.

@@ -6,7 +6,7 @@
 // Responsibility:   Services shared between command crates of different domains.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Services shared between command crates of different domains.

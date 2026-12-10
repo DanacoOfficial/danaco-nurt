@@ -6,7 +6,7 @@
 // Responsibility:   Mutations, expectations, restoring and failure paths of the pass-through and keeping logs, and the fixed-answer admission.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mutations, expectations, restoring and failure paths of the pass-through

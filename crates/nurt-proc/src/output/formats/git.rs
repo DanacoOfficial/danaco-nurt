@@ -6,7 +6,7 @@
 // Responsibility:   Failures in the output of `git`: the lines `fatal: message`, `error: failed to push some refs`, `CONFLICT (content): Merge conflict in file` and `! [rejected] main -> main`.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Failures in the output of `git`.

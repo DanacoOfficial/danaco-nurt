@@ -6,7 +6,7 @@
 // Responsibility:   Registry back end over the Win32 registry functions.
 // Dependencies:     nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registry back end over the Win32 registry functions.

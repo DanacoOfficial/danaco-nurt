@@ -6,7 +6,7 @@
 // Responsibility:   Creating and checking out a branch with `git.branch create: … switch: true`.
 // Dependencies:     bstr, gix_hash, gix_ref, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Creating and checking out a branch with `git.branch create: … switch: true`.

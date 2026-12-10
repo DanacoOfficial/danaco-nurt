@@ -6,7 +6,7 @@
 // Responsibility:   Operations of the command group `notebook` on generated notebooks.
 // Dependencies:     nurt_contracts, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operations of the command group `notebook` on generated notebooks.

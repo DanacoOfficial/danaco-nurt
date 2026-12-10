@@ -6,7 +6,7 @@
 // Responsibility:   Interface tests in Node: a Node-API module is compiled with `clang` against the installed Node headers and loaded by a test script.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface tests in Node: `tests/abi/node/addon.c` is compiled with `clang`

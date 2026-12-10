@@ -6,7 +6,7 @@
 // Responsibility:   Binding of Danaco Nurt syntax trees to the command catalog.
 // Dependencies:     catalog, context, error, facade, nurt_contracts, params, programs
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of Danaco Nurt syntax trees to the command catalog.

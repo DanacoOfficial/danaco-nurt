@@ -6,7 +6,7 @@
 // Responsibility:   The byte budget of a response, the cutting of long lines, the short result of a success and the errors of known tools.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The byte budget of a response, the cutting of long lines, the short

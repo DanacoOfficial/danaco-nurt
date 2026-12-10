@@ -6,7 +6,7 @@
 // Responsibility:   Checks every internal link and resource of the built site: each href and src that points into the site must name a file of dist, and each fragment must name an id of the target page, and a link of a Polish page must lead to the Polish version of a page that has one. External addresses are not fetched. The exit code is 1 when a link is broken.
 // Dependencies:     node:fs, node:path, website.config.site (through the environment SITE_BASE)
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';

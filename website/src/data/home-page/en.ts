@@ -6,7 +6,7 @@
 // Responsibility:   Content of the home page in English, the source language.
 // Dependencies:     website.src.data.home-page.types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { HomeContent } from './types';

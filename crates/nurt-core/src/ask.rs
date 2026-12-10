@@ -6,7 +6,7 @@
 // Responsibility:   The command `ask`: a question to the user at a terminal, with a free answer or a choice.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The command `ask`: a question to the user at a terminal.

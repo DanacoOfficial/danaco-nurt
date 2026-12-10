@@ -6,7 +6,7 @@
 // Responsibility:   In-process receive-pack service for pushes to local repositories.
 // Dependencies:     bstr, gix, gix_transport, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! In-process receive-pack service for pushes to local repositories.

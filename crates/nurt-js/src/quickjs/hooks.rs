@@ -6,7 +6,7 @@
 // Responsibility:   C callbacks of the engine: interruption, promise tracking and module loading.
 // Dependencies:     std, rquickjs (qjs), crate, crate::quickjs::scope, crate::quickjs::state
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! C callbacks that connect the engine to the hooks of the facade.

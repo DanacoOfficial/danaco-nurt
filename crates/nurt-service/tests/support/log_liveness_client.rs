@@ -6,7 +6,7 @@
 // Responsibility:   Reference client of the log liveness rule, written against the file and wire formats only.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reference client of the log liveness rule, written against the file

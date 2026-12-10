@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the benchmark of long working sessions: the scenarios, the measures and the way to run and compare them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-10 -->
+<!-- Version:          0.1.10, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Benchmark of long working sessions

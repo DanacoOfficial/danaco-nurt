@@ -6,7 +6,7 @@
 // Responsibility:   Reading of the events of the file system and of the processes from the text of a trace of Windows.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of the events of the file system and of the processes from the text

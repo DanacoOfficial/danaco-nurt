@@ -7,7 +7,7 @@
 # Responsibility:   Compares the measures of the shell replacement and of the long sessions of a release with those of the previous release and fails when one of them is worse.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-10
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Fail the release when a measure of the agent work is worse than in the previous release.

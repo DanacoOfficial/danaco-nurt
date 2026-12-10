@@ -6,7 +6,7 @@
 // Responsibility:   Search page script: loads the Pagefind module of the built index, runs the query and renders the results as a list of links with excerpts.
 // Dependencies:     the Pagefind output of the build, loaded at run time.
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 interface PagefindResultData {

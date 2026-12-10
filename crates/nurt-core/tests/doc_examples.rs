@@ -6,7 +6,7 @@
 // Responsibility:   Binds and runs the examples of the documentation and binds the example programs with the real engine.
 // Dependencies:     nurt-core, nurt-contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The examples of the command pages, the guides, the groups and the cookbook

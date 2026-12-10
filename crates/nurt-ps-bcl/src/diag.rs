@@ -6,7 +6,7 @@
 // Responsibility:   System.Diagnostics.Process, ProcessStartInfo, Stopwatch and the System.Threading types scripts use.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Processes, timing and the small part of `System.Threading` that scripts

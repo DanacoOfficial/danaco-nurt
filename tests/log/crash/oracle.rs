@@ -6,7 +6,7 @@
 // Responsibility:   Oracle checks on hand-made trees.
 // Dependencies:     nurt_contracts, nurt_crashfs
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Oracle checks on hand-made trees.

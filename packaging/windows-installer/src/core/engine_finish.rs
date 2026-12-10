@@ -6,7 +6,7 @@
 // Responsibility:   End of an installation: the setup log is closed and put in place, or every change is rolled back after a failure.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Close, commit and rollback of an installation.

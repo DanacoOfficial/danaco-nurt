@@ -6,7 +6,7 @@
 // Responsibility:   Restoration of selected paths of the index or the working tree from the index or a tree, as `git restore` does in its default no-overlay mode.
 // Dependencies:     bstr, gix, gix_index, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Restoration of selected paths of the index or the working tree from the

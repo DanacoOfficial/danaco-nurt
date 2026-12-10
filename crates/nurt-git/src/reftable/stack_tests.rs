@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the stack of reftables: merging of the changes, deletions, locking and compaction.
 // Dependencies:     crate::reftable, tempfile
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the stack of reftables, in a temporary directory.

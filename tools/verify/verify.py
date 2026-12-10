@@ -7,7 +7,7 @@
 # Responsibility:   Entry point of the project verification in a repository: passes the call to the danaco_git_test package (command danaco-git-test).
 # Dependencies:     python3 (standard library), danaco_git_test package (this repository or the command danaco-git-test on PATH)
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-09
+# Version:          0.1.10, 2026-12-09
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Verification of a Danaco project in a repository: the script passes the call to the package danaco_git_test (command danaco-git-test) and holds no checks of its own.
 

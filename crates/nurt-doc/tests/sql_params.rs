@@ -6,7 +6,7 @@
 // Responsibility:   Named parameters, the authorizer and the row count of changes of `sql`.
 // Dependencies:     nurt_contracts, sql_support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Named parameters, the authorizer and the row count of changes of `sql`.

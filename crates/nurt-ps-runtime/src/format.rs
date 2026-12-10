@@ -6,7 +6,7 @@
 // Responsibility:   The formatting engine: tables, lists, wide lists and default views.
 // Dependencies:     unicode width tables of the standard library only
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The formatting engine.

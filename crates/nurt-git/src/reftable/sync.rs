@@ -6,7 +6,7 @@
 // Responsibility:   Writing back of the changes made in a shadow directory to the tables of the repository.
 // Dependencies:     crate::reftable
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Writing back of the changes made in a shadow directory.

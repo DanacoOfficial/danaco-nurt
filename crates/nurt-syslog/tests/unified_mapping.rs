@@ -6,7 +6,7 @@
 // Responsibility:   Levels, predicates and the mapping of unified log entries and log archive records to log events.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 #![allow(

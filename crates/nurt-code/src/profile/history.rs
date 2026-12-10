@@ -6,7 +6,7 @@
 // Responsibility:   Change hotspots: files changed most often in the history of the repository, uncommitted changes, and the current revision used to invalidate the cache.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Change hotspots: files changed most often in the history of the

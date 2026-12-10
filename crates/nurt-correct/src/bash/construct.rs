@@ -6,7 +6,7 @@
 // Responsibility:   Translation of shell conditions, loops, functions and lists with changes into the constructs of the language.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of shell conditions, loops, functions and lists with

@@ -6,7 +6,7 @@
 // Responsibility:   Harness of the corpus of batch files and of the table of batch file arguments (T4).
 // Dependencies:     serde, serde_json, tempfile, toml
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runs the cases of `tests/cmd/corpus` as `tests/cmd/README.md` section 2.3

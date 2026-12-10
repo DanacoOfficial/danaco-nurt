@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Configuration `nurt-config/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Configuration `nurt-config/1`
@@ -215,7 +215,7 @@ Without the approval the answer is the same as for a threshold: the status `plan
 
 ### 7.4 `[nurt-trash]` and `[nurt-log]`
 
-`[nurt-trash]` holds the keeping of previous content in the trash (`nurt.trash`): retention by age and size, the age floor and the volumes. `[nurt-log]` holds the steps of the operation log (`nurt.log`) that `undo` can reverse: the step limit, its floor and the sessions. Release 0.1.9 and earlier used one section `[journal]` for both; a key of that section is a configuration error whose message names the new key (for example `journal.max_ops` → `nurt-log.max_ops`, `journal.max_age` → `nurt-trash.max_age`). The variables `NURT_JOURNAL_*` became `NURT_TRASH_*` and `NURT_LOG_MAX_OPS`.
+`[nurt-trash]` holds the keeping of previous content in the trash (`nurt.trash`): retention by age and size, the age floor and the volumes. `[nurt-log]` holds the steps of the operation log (`nurt.log`) that `undo` can reverse: the step limit, its floor and the sessions. Release 0.1.10 and earlier used one section `[journal]` for both; a key of that section is a configuration error whose message names the new key (for example `journal.max_ops` → `nurt-log.max_ops`, `journal.max_age` → `nurt-trash.max_age`). The variables `NURT_JOURNAL_*` became `NURT_TRASH_*` and `NURT_LOG_MAX_OPS`.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|

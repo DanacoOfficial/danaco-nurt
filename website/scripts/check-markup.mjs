@@ -6,7 +6,7 @@
 // Responsibility:   Checks the markup of the built site for four defects a browser hides: an element whose name is not an element of HTML or SVG (text in angle brackets read as a tag, which removes the text from the page), content written after the end of the document, a backtick left in the text of a page (Markdown that was not read), and a description outside 40 to 220 characters on a page outside the documentation. A full check of the markup is the task of an HTML checker; this check needs no program outside the package. An argument names another directory than dist. Elements of HTML that the site does not use and the documentation writes as types (map, object, data) are not in the list.
 // Dependencies:     node:fs, node:path
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';

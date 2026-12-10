@@ -6,7 +6,7 @@
 // Responsibility:   Reads a PKCS#12 bundle into the key, the chain and the trusted certificates of a TLS context.
 // Dependencies:     p12-keystore, rustls, crate::tls::pem
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The PKCS#12 bundles of `SecureContext.loadPKCS12`.

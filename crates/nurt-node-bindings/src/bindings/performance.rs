@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('performance') binding: the clock, the milestones, the observer counters and the histograms.
 // Dependencies:     nurt_js, crate::bindings::process_methods, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `performance` binding.

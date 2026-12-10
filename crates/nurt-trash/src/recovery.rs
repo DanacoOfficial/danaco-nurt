@@ -6,7 +6,7 @@
 // Responsibility:   Recovery of the log entries that a crash interrupted, so that each ends fully applied or fully reverted.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Crash recovery.

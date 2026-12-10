@@ -6,7 +6,7 @@
 // Responsibility:   Get-Random, New-Guid, New-Object, Read-Host, Get-Host, Get-Culture, Get-UICulture, Get-Uptime, Get-Error, Get-TypeData, Update-TypeData and Get-FormatData.
 // Dependencies:     nurt_ps_runtime, uuid
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Small utility cmdlets: `Get-Random`, `New-Guid`, `New-Object`,

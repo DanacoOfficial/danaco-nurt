@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the JSStream handle and of StreamPipe: the callbacks, the stream state, back pressure and unpiping.
 // Dependencies:     nurt_js, nurt_node_bindings
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `internalBinding('js_stream')` and `internalBinding('stream_pipe')`.

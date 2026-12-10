@@ -6,7 +6,7 @@
 // Responsibility:   Time-limited probing of the volumes recorded in the registry.
 // Dependencies:     nurt_contracts, nurt_trash
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Time-limited probing of the volumes recorded in the registry.

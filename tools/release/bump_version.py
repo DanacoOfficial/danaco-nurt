@@ -7,7 +7,7 @@
 # Responsibility:   Raises the version of Nurt in the workspace, the lock files, the bindings, the installer, the file headers, the documentation and the changelog.
 # Dependencies:     git
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-10
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Raise the version of Nurt in every place that carries it.
@@ -15,7 +15,7 @@
 The script takes the files that git tracks and changes the old version to the new
 one by the rule of the kind of the file:
 
-  - the Version field of a file header (`Version:          0.1.9, 2026-12-09`) in
+  - the Version field of a file header (`Version:          0.1.10, 2026-12-09`) in
     every file except the changelog; the date of the header stays;
   - Cargo.toml: the package version and the version of a dependency that names a
     path of the repository, never the version of another dependency;
@@ -71,7 +71,7 @@ SKIPPED_PARTS = ("third_party/", "node_modules/")
 TEST_DATA_DIRECTORIES = ("tests/", "/corpus/", "/golden/", "/fixtures/", "/data/")
 OTHER_LOCK_FILES = ("go.sum", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "uv.lock", "packages.lock.json")
 MAXIMUM_BYTES = 2 * 1024 * 1024
-# Files that state what a release was or did (sizes, cases, behaviour of 0.1.9): the version in the
+# Files that state what a release was or did (sizes, cases, behaviour of 0.1.10): the version in the
 # header follows the release, the version in the text stays as written.
 HISTORICAL_FILES = (
     "docs/integrators/README.md",

@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the types for GUIDs, versions, URIs, regular expressions, collections, paths and directory operations.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;

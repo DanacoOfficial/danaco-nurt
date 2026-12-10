@@ -6,7 +6,7 @@
 // Responsibility:   Creates, reads, moves and removes log entries of an account through checked directory descriptors and hands new entries to the account before use.
 // Dependencies:     libc, rustix, xattr, std
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //! Access to log entries of an account without a file system identity
 //! (Unix systems other than Linux, and the portable path on Linux).

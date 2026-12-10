@@ -6,7 +6,7 @@
 // Responsibility:   Log file of the setup: lines with a UTC time, kept in the temporary directory or in the file given with --log.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log file of the setup.

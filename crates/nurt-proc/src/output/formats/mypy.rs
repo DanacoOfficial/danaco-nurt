@@ -6,7 +6,7 @@
 // Responsibility:   Output of `mypy`: the lines `file.py:12: error: message  [code]` and the closing lines `Found 2 errors in 1 file` and `Success: no issues found`.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Output of `mypy`.

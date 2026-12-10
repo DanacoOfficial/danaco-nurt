@@ -6,7 +6,7 @@
 // Responsibility:   Test of the guards that the permission model puts on the file binding.
 // Dependencies:     nurt_js, nurt_node_bindings
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test of `--permission`: a read outside the allowed paths throws

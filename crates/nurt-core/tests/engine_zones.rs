@@ -6,7 +6,7 @@
 // Responsibility:   Approval through the engine: the critical commands, the changes that need none and the call option.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Approval through the engine.

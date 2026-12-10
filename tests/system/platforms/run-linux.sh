@@ -7,7 +7,7 @@
 # Responsibility:   Runs the cross-system tests of the system, log, network, schedule, service and program crates on Linux.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 set -euo pipefail

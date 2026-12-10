@@ -6,7 +6,7 @@
 // Responsibility:   Corpus of the type and value rules applied during binding (`tests/language/bind/corpus`), run through the full correction pipeline.
 // Dependencies:     corpus_support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

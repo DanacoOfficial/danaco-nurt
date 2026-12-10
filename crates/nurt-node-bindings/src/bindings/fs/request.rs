@@ -6,7 +6,7 @@
 // Responsibility:   The three modes of an fs call (sync, callback, promise) and the conversion of replies to values.
 // Dependencies:     nurt_js, crate::loop_api, crate::bindings::fs::{ops, codec, stat, errmap}
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The modes of a call of the `fs` binding.

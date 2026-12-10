@@ -6,7 +6,7 @@
 // Responsibility:   Engine facade of Danaco Nurt.
 // Dependencies:     elevation, engine, error, events, frontend, language, nurt_catalog, nurt_plan
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Engine facade of Danaco Nurt.

@@ -7,7 +7,7 @@
 # Responsibility:   Runs the Oils spec tests against bash, dash and the Nurt interpreters and writes the conformance report.
 # Dependencies:     python3 (standard library only)
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-04
+# Version:          0.1.10, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Runs the Oils spec tests against bash, dash and the Nurt interpreters.

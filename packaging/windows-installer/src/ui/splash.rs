@@ -6,7 +6,7 @@
 // Responsibility:   Splash of the wizard: the timeline of section 7.2 of the design, drawn in the window of the wizard.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Splash of the wizard.

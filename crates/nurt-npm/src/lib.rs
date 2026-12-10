@@ -6,7 +6,7 @@
 // Responsibility:   The npm and npx personalities of Nurt: entry point and dispatch of the commands.
 // Dependencies:     nurt-interp-host, crate::cli, crate::commands
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The npm and npx of Nurt.

@@ -6,7 +6,7 @@
 # Responsibility:   Script gen_types.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-04
+# Version:          0.1.10, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Write ``src/nurt/types.py`` from the JSON schemas in ``spec/schemas``.

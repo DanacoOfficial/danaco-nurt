@@ -6,7 +6,7 @@
 // Responsibility:   `accounts.create`, `accounts.modify`, `accounts.remove` and `accounts.password`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `accounts.create`, `accounts.modify`, `accounts.remove` and

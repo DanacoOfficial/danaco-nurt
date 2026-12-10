@@ -6,7 +6,7 @@
 // Responsibility:   Acceptance of unquoted paths in the places of type `path`.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Acceptance of unquoted paths in the places of type `path`.

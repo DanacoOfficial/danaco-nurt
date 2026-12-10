@@ -6,7 +6,7 @@
 // Responsibility:   Windows Package Manager packages and links.
 // Dependencies:     nurt_contracts, rusqlite
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-29
+// Version:          0.1.10, 2026-11-29
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Windows Package Manager packages and links.

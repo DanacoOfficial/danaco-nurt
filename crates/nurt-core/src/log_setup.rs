@@ -6,7 +6,7 @@
 // Responsibility:   Assembly of the log of the running process.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_trash, nurt_space, nurt_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of the log of the running process.

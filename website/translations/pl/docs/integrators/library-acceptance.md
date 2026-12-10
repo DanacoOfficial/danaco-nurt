@@ -6,7 +6,7 @@
 <!-- Responsibility:   States the conditions under which a release offers the library backend of the bindings and the cases that the steps of the bindings run. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-10 -->
+<!-- Version:          0.1.10, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Odbiór backendu bibliotecznego {#library-acceptance}

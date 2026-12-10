@@ -6,7 +6,7 @@
 // Responsibility:   The view of a reftable repository as a repository with files storage, and the writing back of its changes to the tables.
 // Dependencies:     hex, crate::reftable
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The view of a reftable repository as a repository with files storage.

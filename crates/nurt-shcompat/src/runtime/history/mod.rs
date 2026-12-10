@@ -6,7 +6,7 @@
 // Responsibility:   The history list of the shell: entries, the history file and the rules that decide what is kept.
 // Dependencies:     expand
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The history list of the shell: the entries, the history file and the rules

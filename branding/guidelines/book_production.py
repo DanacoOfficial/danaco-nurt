@@ -7,7 +7,7 @@
 # Responsibility:   Writes the identity guidelines of Danaco Nurt, edition 0.1.1, as a PDF of 1600 x 900 pages from the boards of the design pack.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Write the identity guidelines of Danaco Nurt, edition 0.1.1, as a PDF of 1600 x 900 pages.
 

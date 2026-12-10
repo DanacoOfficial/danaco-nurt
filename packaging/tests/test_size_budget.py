@@ -6,7 +6,7 @@
 # Responsibility:   Tests of tools/release/size_budget.py: the size of the archives and of their files, the dependency trees and the register of the dependencies.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-10
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of tools/release/size_budget.py."""

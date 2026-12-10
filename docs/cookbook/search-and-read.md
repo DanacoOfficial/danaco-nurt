@@ -10,7 +10,7 @@ title: Searching and reading
 <!-- Responsibility:   Documents Searching and reading. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-11-27 -->
+<!-- Version:          0.1.10, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Searching and reading
 

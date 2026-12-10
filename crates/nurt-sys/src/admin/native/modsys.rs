@@ -6,7 +6,7 @@
 // Responsibility:   Loads and unloads kernel modules through finit_module(2), init_module(2) and delete_module(2).
 // Dependencies:     flate2, libc, liblzma, nurt_contracts, zstd
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Loads and unloads kernel modules through `finit_module(2)`,

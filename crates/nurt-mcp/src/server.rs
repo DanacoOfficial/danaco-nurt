@@ -6,7 +6,7 @@
 // Responsibility:   Protocol handler of one connection.
 // Dependencies:     nurt_contracts, rmcp, serde_json, tokio
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Protocol handler of one connection.

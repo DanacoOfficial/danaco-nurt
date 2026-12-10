@@ -6,7 +6,7 @@
 <!-- Responsibility:   Evaluates whether libnurt should load the groups git, language and JavaScript as modules on demand, after the cargo features and the library profile. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-10 -->
+<!-- Version:          0.1.10, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Moduły `libnurt` ładowane na żądanie: ocena {#library-modules}

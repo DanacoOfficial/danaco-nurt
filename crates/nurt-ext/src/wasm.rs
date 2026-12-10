@@ -6,7 +6,7 @@
 // Responsibility:   WebAssembly host of extensions (feature `wasm`).
 // Dependencies:     nurt_contracts, wasmtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! WebAssembly host of extensions (feature `wasm`).

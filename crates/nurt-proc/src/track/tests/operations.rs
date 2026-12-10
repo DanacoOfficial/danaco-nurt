@@ -6,7 +6,7 @@
 // Responsibility:   Log operation of the kept previous content and of the detected changes.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log operation of the kept previous content and of the detected

@@ -6,7 +6,7 @@
 // Responsibility:   Setup log: a JSON Lines file with one entry for every change of an installation, read in reverse by Repair and Undo.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Setup log.

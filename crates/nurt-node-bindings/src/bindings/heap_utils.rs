@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('heap_utils') binding: heap snapshots, unavailable on this platform.
 // Dependencies:     nurt_js, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `heap_utils` binding.

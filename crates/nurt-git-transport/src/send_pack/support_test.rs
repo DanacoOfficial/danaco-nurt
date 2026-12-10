@@ -6,7 +6,7 @@
 // Responsibility:   Test support: repositories built without the `git` program, a recording log transaction and a process host for hooks.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test support: repositories built without the `git` program, a recording

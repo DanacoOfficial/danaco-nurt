@@ -6,7 +6,7 @@
 // Responsibility:   The command watch: events of the file system as records.
 // Dependencies:     nurt_contracts, notify, globset
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The command `watch`: events of the file system as records.

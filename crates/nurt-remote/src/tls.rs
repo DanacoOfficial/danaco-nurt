@@ -6,7 +6,7 @@
 // Responsibility:   An HTTP/1.1 connection over TLS that stays open between the requests of an authentication.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! An HTTP/1.1 connection over TLS that stays open between the requests of an

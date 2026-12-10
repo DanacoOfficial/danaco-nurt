@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('cares_wrap') binding: dns.lookup, dns.lookupService and the resolver class with its record queries.
 // Dependencies:     nurt_js, crate::dns_client, crate::environment, crate::loop_api, crate::uv, crate::bindings::fs::codec
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `cares_wrap` binding.

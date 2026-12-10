@@ -6,7 +6,7 @@
 // Responsibility:   Cache of file content seen by earlier reads.
 // Dependencies:     nurt_contracts, nurt_testkit, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Cache of file content seen by earlier reads.

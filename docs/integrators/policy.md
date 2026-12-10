@@ -6,7 +6,7 @@
 <!-- Responsibility:   Explains how a host enforces its own policy before `run`, on the data that the console computes without any effect. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Policy

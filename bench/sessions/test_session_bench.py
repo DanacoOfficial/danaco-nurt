@@ -6,7 +6,7 @@
 # Responsibility:   Tests of the benchmark of long sessions: the project of the fixture, the form of the scenarios and the measures of a run on a scenario of the test.
 # Dependencies:     git
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-10
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of bench/sessions: the fixture, the scenarios and the measures. No shipped scenario runs here."""

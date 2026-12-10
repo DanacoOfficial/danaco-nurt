@@ -6,7 +6,7 @@
 // Responsibility:   Conflicts left by a merge, derived from the stages of the result index.
 // Dependencies:     bstr, gix_hash, gix_index, gix_merge, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conflicts left by a merge, derived from the stages of the result index.

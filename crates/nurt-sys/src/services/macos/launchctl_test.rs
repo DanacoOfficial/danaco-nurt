@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the parsers of the output of `launchctl print` and `launchctl print-disabled` on recorded outputs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-09
+// Version:          0.1.10, 2026-12-09
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the parsers of the output of `launchctl print` and

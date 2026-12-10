@@ -6,7 +6,7 @@
 // Responsibility:   Connection of the server: reading, dispatch, execution and writing.
 // Dependencies:     nurt_contracts, nurt_core, nurt_ffi, nurt_testkit, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connection of the server: reading, dispatch, execution and writing.

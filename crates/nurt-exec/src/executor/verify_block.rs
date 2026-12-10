@@ -6,7 +6,7 @@
 // Responsibility:   The `verify` that ends a `steps` block or a script: the check of all the steps and the default project check.
 // Dependencies:     nurt_contracts, nurt_plan, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `verify` that ends a `steps` block or a script.

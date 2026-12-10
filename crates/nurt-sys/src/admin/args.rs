@@ -6,7 +6,7 @@
 // Responsibility:   Reading of the arguments of the administration commands, the checks of names and the text form of the programs that undo a change.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of the arguments of the administration commands, the checks of
