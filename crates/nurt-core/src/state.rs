@@ -14,9 +14,10 @@
 //! The state directory holds what the engine keeps between calls and between
 //! processes: complete output of programs (`spool`), background jobs
 //! (`jobs`), result files and stored pages of results (`results`), the read
-//! cache (`readcache`) and test and analysis runs (`verify`). Its location is
-//! `state.dir` (variable `NURT_STATE_DIR`) or the state directory of the
-//! operating system ([`crate::paths`]).
+//! cache (`readcache`), test and analysis runs (`verify`) and the facts of
+//! sessions (`context`). Its location is `state.dir` (variable
+//! `NURT_STATE_DIR`) or the state directory of the operating system
+//! ([`crate::paths`]).
 
 use std::fs;
 use std::io;
@@ -48,16 +49,20 @@ pub enum StateArea {
     ReadCache,
     /// Test and analysis runs kept for comparison.
     Verify,
+    /// Facts of sessions: the last result, the changed files and the failed
+    /// calls.
+    Context,
 }
 
 impl StateArea {
     /// Every area, in the order of creation.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Spool,
         Self::Jobs,
         Self::Results,
         Self::ReadCache,
         Self::Verify,
+        Self::Context,
     ];
 
     /// Name of the subdirectory of the area.
@@ -69,6 +74,7 @@ impl StateArea {
             Self::Results => "results",
             Self::ReadCache => "readcache",
             Self::Verify => "verify",
+            Self::Context => "context",
         }
     }
 }

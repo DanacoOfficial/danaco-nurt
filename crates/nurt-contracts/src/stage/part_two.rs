@@ -386,6 +386,17 @@ pub struct JobFinished {
     /// its numbers of errors and warnings.
     #[serde(default)]
     pub summary: Option<String>,
+    /// Last lines of standard output, so that a client learns the result
+    /// without reading the job; empty when the program wrote none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stdout_tail: Vec<String>,
+    /// Last lines of standard error; empty when the program wrote none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stderr_tail: Vec<String>,
+    /// Number of the operation of the log that holds the detected changes;
+    /// `undo` takes it. `None` when the run recorded no change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub op: Option<u64>,
 }
 
 /// Diagnostic message.

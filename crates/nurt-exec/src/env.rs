@@ -96,6 +96,10 @@ pub struct ExecEnv {
     /// Values of the parameters of the script, in declaration order, bound
     /// before the run.
     pub params: Vec<(String, nurt_contracts::bound::BoundExpr)>,
+    /// Named results given to the program before it runs, such as the facts
+    /// of the session; a parameter of the script of the same name replaces
+    /// the value.
+    pub values: Vec<(String, nurt_contracts::value::Value)>,
     /// Seed of `random()` and `uuid()`; entropy of the process when absent.
     pub seed: Option<u64>,
     extensions: Vec<ExtensionInstaller>,
@@ -154,6 +158,7 @@ impl ExecEnv {
             pool: None,
             ast_hash: None,
             params: Vec::new(),
+            values: Vec::new(),
             seed: None,
             extensions: Vec::new(),
         }
@@ -250,6 +255,13 @@ impl ExecEnv {
     #[must_use]
     pub fn with_params(mut self, params: Vec<(String, nurt_contracts::bound::BoundExpr)>) -> Self {
         self.params = params;
+        self
+    }
+
+    /// Sets the named results given to the program before it runs.
+    #[must_use]
+    pub fn with_values(mut self, values: Vec<(String, nurt_contracts::value::Value)>) -> Self {
+        self.values = values;
         self
     }
 

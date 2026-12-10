@@ -11,29 +11,6 @@
 
 use super::*;
 
-/// Directories that the engine trusts as the project of a request: the
-/// directory of the project file that applies, and the `scope.base` and the
-/// `scope.project_roots` that no project file set. A project file comes from a
-/// repository, so what it sets does not widen the free zone of the rule of
-/// the zones of risk.
-pub(super) fn project_roots(prepared: &Prepared) -> nurt_exec::ProjectRoots {
-    use nurt_contracts::config::ConfigLevel;
-
-    let loaded = &prepared.config;
-    let scope = &loaded.config().scope;
-    let mut roots: Vec<String> = Vec::new();
-    if let Some(project) = loaded.project() {
-        roots.push(project.dir.to_string_lossy().into_owned());
-    }
-    if loaded.source("scope.base") != ConfigLevel::Project {
-        roots.extend(scope.base.iter().cloned());
-    }
-    if loaded.source("scope.project_roots") != ConfigLevel::Project {
-        roots.extend(scope.project_roots.iter().cloned());
-    }
-    nurt_exec::ProjectRoots::new(roots)
-}
-
 /// Configuration that binds the program of a request.
 ///
 /// The call parameter `base` of the request replaces `scope.base` of the

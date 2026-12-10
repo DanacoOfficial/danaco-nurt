@@ -784,6 +784,11 @@ mod jobs_events {
         };
         assert_eq!(finished.exit_code, Some(2));
         assert_eq!(finished.changes, 1);
+        assert_eq!(
+            finished.stdout_tail.last().map(String::as_str),
+            Some("line 3")
+        );
+        assert_eq!(finished.op, result.op);
         let mut lines = Vec::new();
         let mut cursors = Vec::new();
         for event in &events {

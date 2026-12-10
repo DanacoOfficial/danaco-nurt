@@ -459,9 +459,17 @@ impl Binder<'_> {
         self.issues.push(CheckIssue::new(code, message));
     }
 
+    /// Whether a program may read `@name`: the name is a result defined
+    /// earlier in the example or one of the facts of the session.
+    fn is_defined(&self, name: &str) -> bool {
+        self.defined.contains(name) || nurt_contracts::bound::SESSION_REFS.contains(&name)
+    }
+
+    /// Checks one statement of an example: a compound assignment needs a
+    /// result that exists, and any other statement is checked as a pipeline.
     fn statement(&mut self, tokens: &[Token]) {
         if let Some(name) = compound_target(tokens) {
-            if !self.defined.contains(name) {
+            if !self.is_defined(name) {
                 self.issue("E_UNKNOWN_NAME", format!("unknown name @{name}"));
             }
             return;
@@ -496,6 +504,9 @@ impl Binder<'_> {
         }
     }
 
+    /// Checks one stage of a pipeline against the catalog and returns the
+    /// kinds of records it outputs; a reference at the head of the pipeline
+    /// must name a known result or one of the facts of the session.
     fn stage(
         &mut self,
         stage: &Stage,
@@ -510,7 +521,7 @@ impl Binder<'_> {
         match &head.kind {
             Kind::Reference(name) if first => {
                 let base = name.split('.').next().unwrap_or(name);
-                if !self.defined.contains(base) {
+                if !self.is_defined(base) {
                     self.issue("E_UNKNOWN_NAME", format!("unknown name @{base}"));
                 }
                 vec!["any".to_string()]

@@ -177,7 +177,7 @@ expired ends with `E_CONTINUATION_EXPIRED`.
 | Status | Meaning | Rules |
 |---|---|---|
 | `ok` | the program finished; a changing program applied its effect | may carry `error` for a check that failed after the effect was applied; the effect remains |
-| `planned` | preview (`preview: true`): targets and effect computed, nothing changed; also a change that reaches `scope.approve_targets` or `scope.approve_bytes` without an approval, which carries `error` `E_APPROVAL_REQUIRED` with the problem `approval_required` | no `op`; the verdict is `DECISION` |
+| `planned` | preview (`preview: true`): targets and effect computed, nothing changed; also a critical command or a run with elevated rights without an approval, which carries `error` `E_APPROVAL_REQUIRED` with the problem `approval_required` | no `op`; the verdict is `DECISION` |
 | `running` | a program started in the background is still running | `job` required |
 | `partial` | the effect was applied to part of the targets, for example the undo of a bulk entry whose preserved content was partly released to free disk space | `op` required; `irreversible` or `error` lists the rest |
 | `rolled_back` | the effect was applied and reverted because a later check failed | `error` required (`E_ROLLED_BACK` with `cause`) |
@@ -271,7 +271,7 @@ OK replace · 2 repl · 1 file · undo 19775
 OK remove · nothing matched
 OK git.push · irreversible: remote_ref_updated
 DECISION erase · E_CONFIRM · 30 000 files · confirm: "<token>"
-DECISION git.push · E_APPROVAL_REQUIRED · external effect; irreversible effect · next: approve: true
+DECISION git.push · E_APPROVAL_REQUIRED · critical command `git.push` · next: approve: true
 ERROR git.review · 2 errors · 1 warning
 OK git.commit · 4a2da36 "feat: add files" · master · 2 files · lines +6 −0 · undo 5
 ERROR write · E_EXISTS · `/home/user/a.txt` already exists: add `mode: overwrite` or `mode: append` · fix: write "/home/user/a.txt" "x" mode: overwrite

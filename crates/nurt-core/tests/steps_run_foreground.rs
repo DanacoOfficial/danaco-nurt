@@ -152,6 +152,30 @@ fn the_time_limit_stops_the_processes_of_the_run_before_the_rollback() {
     assert!(!late.exists(), "a process of the run outlived the rollback");
 }
 
+/// A read of a running job inside `steps` returns its state at once: only the
+/// parameter `wait` makes `jobs` wait for the end of the job.
+#[test]
+fn a_read_of_a_running_job_in_steps_returns_at_once() {
+    let temp = tempfile::tempdir().unwrap();
+    let work = temp.path().join("work");
+    std::fs::create_dir(&work).unwrap();
+    let engine = engine(temp.path());
+    let started = std::time::Instant::now();
+    let report = run(
+        &engine,
+        &format!(
+            "steps {{\n  run [\"sh\", \"-c\", \"sleep 3\"] cwd: {dir} background: true\n  jobs \"j1\" |> assert count: 1\n}}",
+            dir = quoted(&work)
+        ),
+    );
+    assert_eq!(report.status, ReportStatus::Ok, "{report:?}");
+    assert!(
+        started.elapsed() < Duration::from_millis(2_500),
+        "the read waited for the job: {:?}",
+        started.elapsed()
+    );
+}
+
 #[test]
 fn a_run_with_a_failed_assertion_in_steps_rolls_back_the_earlier_steps() {
     let temp = tempfile::tempdir().unwrap();

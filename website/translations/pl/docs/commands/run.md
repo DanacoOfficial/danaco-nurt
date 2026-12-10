@@ -289,7 +289,7 @@ Zmiany plików objętych `watch` są zapisywane w koszu i są odwracalne, gdy ic
 
 Wiersz poleceń pasujący do wbudowanej tabeli programów ze skutkami poza komputerem (na przykład `git push` lub `kubectl apply`, także za opakowaniami takimi jak `sudo` lub `env`) albo do wzorca z `run.irreversible_patterns` wyświetla dopasowane reguły w `exec.external_effect`, a raport oznacza wywołanie jako `irreversible: external_effect`.
 
-Zatwierdzenie. Przy włączonej regule stref ryzyka (`scope.zones`, domyślnie `true`) `run` wymaga zatwierdzenia przed uruchomieniem programu, gdy wiersz poleceń ma taki skutek zewnętrzny oraz gdy program działa z podniesionymi uprawnieniami (`privilege: elevated`, `as_user` albo podniesione uruchomienie przy `privilege: auto`). Bez zatwierdzenia program się nie uruchamia: operacja kończy się stanem `planned` i błędem `E_APPROVAL_REQUIRED`, którego `fix` powtarza ten sam program, a `details.approve` wskazuje zatwierdzenie. Zatwierdzeniem jest opcja wywołania `approve: true` albo zmienna `NURT_APPROVE` ustawiona na `1`, `true` lub `yes` w środowisku konsoli. Pliki zmieniane przez program nie są znane przed jego uruchomieniem, więc progi `scope.approve_targets` i `scope.approve_bytes` oraz strefy ścieżek nie wstrzymują `run`. Przy `scope.zones = false` `run` nigdy nie czeka na zatwierdzenie.
+Zatwierdzenie. Wiersz poleceń ze skutkiem zewnętrznym lub nieodwracalnym startuje bez zatwierdzenia; raport oznacza go jako nieodwracalny. Przy włączonej regule stref ryzyka (`scope.zones`, domyślnie `true`) `run` wymaga zatwierdzenia przed uruchomieniem programu tylko wtedy, gdy program działa z podniesionymi uprawnieniami (`privilege: elevated`, `as_user` albo podniesione uruchomienie przy `privilege: auto`). Bez zatwierdzenia program się nie uruchamia: operacja kończy się stanem `planned` i błędem `E_APPROVAL_REQUIRED`, którego `fix` powtarza ten sam program, a `details.approve` wskazuje zatwierdzenie. Zatwierdzeniem jest opcja wywołania `approve: true` albo zmienna `NURT_APPROVE` ustawiona na `1`, `true` lub `yes` w środowisku konsoli. Pliki zmieniane przez program nie są znane przed jego uruchomieniem, więc progi `scope.approve_targets` i `scope.approve_bytes` nie wstrzymują `run`. Przy `scope.zones = false` `run` nigdy nie czeka na zatwierdzenie.
 
 ## Przykłady {#examples}
 
@@ -419,7 +419,7 @@ ERROR run · exit_code 1 · 41.2s · more: next
 | `E_INVALID_VALUE` | `terminal: true` użyto z rekordami wejściowymi albo `prompt` w `answers` nie jest wyrażeniem regularnym. | Usuń `terminal` albo zapisz poprawne wyrażenie. |
 | `E_TIMEOUT` | Program osiągnął `timeout` lub `idle_timeout`; szczegóły podają `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` i rozmiary wyjścia, bez zagnieżdżonego rekordu. | Podnieś limit lub uruchom program z `background: true`. |
 | `E_LIMIT` | Program przekroczył `max_cpu` lub `max_memory`. | Podnieś limit. |
-| `E_APPROVAL_REQUIRED` | Wiersz poleceń ma skutek zewnętrzny albo program działa z podniesionymi uprawnieniami, a wywołanie nie jest zatwierdzone; program nie został uruchomiony. | Powtórz wywołanie z `approve: true`. |
+| `E_APPROVAL_REQUIRED` | Program działa z podniesionymi uprawnieniami, a wywołanie nie jest zatwierdzone; program nie został uruchomiony. | Powtórz wywołanie z `approve: true`. |
 | `E_CANCELLED` | Wywołanie zostało anulowane w trakcie działania programu. | Uruchom wywołanie ponownie. |
 
 ## Powiązane {#related}

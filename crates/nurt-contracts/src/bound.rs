@@ -435,6 +435,19 @@ pub struct BoundRef {
     pub fields: Vec<String>,
 }
 
+/// Name of the reference to the records of the last result of the session.
+pub const SESSION_LAST: &str = "last";
+
+/// Name of the reference to the files changed in the session.
+pub const SESSION_CHANGED: &str = "changed";
+
+/// Name of the reference to the calls of the session that failed.
+pub const SESSION_FAILED: &str = "failed";
+
+/// Names that a program reads as `@name` without defining them: the facts of
+/// the session, which the engine gives to the program as lists of records.
+pub const SESSION_REFS: [&str; 3] = [SESSION_LAST, SESSION_CHANGED, SESSION_FAILED];
+
 /// A typed value or expression of a bound tree.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "t", rename_all = "snake_case", deny_unknown_fields)]

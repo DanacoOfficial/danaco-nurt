@@ -174,27 +174,23 @@ pub struct ScopeConfig {
     /// system or user file, the `NURT_CONFIG` file or the variable; never in a
     /// project file or at run time. Default empty.
     pub trusted_projects: Vec<String>,
-    /// Key `scope.approve_targets`: number of targets from which a change
-    /// is not applied without an explicit approval; the program then returns
-    /// its plan and nothing changes. `0` turns the check off. Not a key of a
-    /// project file. Default `5000`.
+    /// Key `scope.approve_targets`: number of targets, summed over the
+    /// program, from which the report of a change gets the entry
+    /// `target_count_high`; the change is applied. `0` turns the check off.
+    /// Not a key of a project file. Default `5000`.
     pub approve_targets: u32,
     /// Key `scope.approve_bytes`: size of a change (the larger of the sizes
-    /// before and after, summed over the targets) from which it is not
-    /// applied without an explicit approval. `0` turns the check off. Not a
-    /// key of a project file. Default `10gib`.
+    /// before and after, summed over the targets) from which the report gets
+    /// the entry `target_count_high`; the change is applied. `0` turns the
+    /// check off. Not a key of a project file. Default `10gib`.
     pub approve_bytes: SizeSetting,
     /// Key `scope.zones`: the rule of the zones of risk. With `true` a
-    /// program needs an approval, whatever its size, when it writes, removes
-    /// or moves a path outside the free zone (the project directory, the
-    /// entries of `scope.free_dirs` and the temporary directory), has an
-    /// external or irreversible effect according to the catalog, or runs with
-    /// elevated rights; `false` leaves only the thresholds. Not a key of a
+    /// program needs an approval, whatever its size, when it runs a critical
+    /// command (`git.push` with force or delete, `disks.format`,
+    /// `disks.partition`, `directory.remove`, `power.shutdown`) or runs with
+    /// elevated rights; `false` turns the approval off. Not a key of a
     /// project file. Default `true`.
     pub zones: bool,
-    /// Key `scope.free_dirs`: directories added to the free zone, absolute
-    /// paths. Not a key of a project file. Default empty.
-    pub free_dirs: Vec<String>,
 }
 
 impl Default for ScopeConfig {
@@ -206,7 +202,6 @@ impl Default for ScopeConfig {
             approve_targets: 5000,
             approve_bytes: SizeSetting::from_gib(10),
             zones: true,
-            free_dirs: Vec::new(),
         }
     }
 }
@@ -381,7 +376,7 @@ impl LogFloor {
 #[non_exhaustive]
 pub struct VolumeClasses {
     /// Key `nurt-trash.volumes.network`, variable `NURT_TRASH_NETWORK`: keep a
-    /// log on network volumes. Default `false`.
+    /// trash on network volumes. Default `false`.
     pub network: bool,
     /// Key `nurt-trash.volumes.removable`, variable `NURT_TRASH_REMOVABLE`:
     /// keep a log on removable volumes. Default `false`.
@@ -424,7 +419,7 @@ pub struct SpaceConfig {
     /// `50gib`.
     pub reserve_max: SizeSetting,
     /// Key `space.soft`, variable `NURT_SPACE_SOFT`: soft threshold at which
-    /// the service starts releasing log data. Default none: reserve plus
+    /// the service starts releasing trash data. Default none: reserve plus
     /// the larger of 5 % and 2 GiB, no more than reserve plus 20 GiB.
     pub soft: Option<SizeOrPercent>,
     /// Key `space.margin`: margin above the reserve. Default none: the
@@ -1298,7 +1293,7 @@ impl Default for SessionConfig {
 }
 
 /// Section `[mcp]`.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 #[non_exhaustive]
 pub struct McpConfig {
@@ -1306,8 +1301,15 @@ pub struct McpConfig {
     /// `job.started` and `job.finished` of the jobs of a session to that
     /// session as `notifications/message` (logger `nurt.job`, level
     /// `notice`), also after the call that started the job has ended.
-    /// Default `false`.
+    /// Default `true`.
     pub notify_jobs: bool,
+}
+
+impl Default for McpConfig {
+    /// Builds the section with the delivery of the job events turned on.
+    fn default() -> Self {
+        Self { notify_jobs: true }
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
