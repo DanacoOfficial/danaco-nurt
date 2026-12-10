@@ -64,6 +64,7 @@ pub(crate) fn lexical(ctx: &ExecCtx, path: &AbsPath) -> Result<()> {
     refused
 }
 
+/// Checks the path against the protected list.
 fn by_list(ctx: &ExecCtx, path: &AbsPath) -> Result<()> {
     listed(ctx, path)?;
     if let Some(fs) = ctx.fs()
@@ -89,6 +90,7 @@ pub(crate) fn is_empty_rescue_dir(fs: &dyn Fs, path: &AbsPath) -> bool {
         && holds_only_directories(fs, path, 0)
 }
 
+/// Reports whether the directory holds only directories.
 fn holds_only_directories(fs: &dyn Fs, path: &AbsPath, depth: usize) -> bool {
     if depth > RESCUE_DEPTH {
         return false;

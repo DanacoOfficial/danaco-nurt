@@ -93,6 +93,7 @@ pub fn link_type(kind: FileKind) -> Option<LinkType> {
 /// assert_eq!(mode_text(0o100644), "0644");
 /// assert_eq!(mode_text(0o4755), "4755");
 /// ```
+/// The example shows the use of `mode_text`.
 #[must_use]
 pub fn mode_text(mode: u32) -> String {
     format!("{:04o}", mode & PERMISSION_BITS)
@@ -162,6 +163,7 @@ struct Names {
 }
 
 impl Names {
+    /// Creates the entry of the path, telling files from directories.
     fn of(path: &AbsPath, directory: bool) -> Self {
         let Some(stored) = path.file_name() else {
             return Self {

@@ -193,6 +193,7 @@ pub fn read_text_head(ctx: &ExecCtx, path: &AbsPath, lines: u64) -> Result<TextF
     })
 }
 
+/// Reads the file up to the size limit.
 fn read_limited(fs: &dyn Fs, path: &AbsPath, limit: u64) -> Result<Vec<u8>> {
     let mut handle = fs.open_read(path)?;
     let size = handle.meta()?.size;
@@ -218,10 +219,12 @@ fn read_limited(fs: &dyn Fs, path: &AbsPath, limit: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// Converts the length to an unsigned number, saturating at the maximum.
 fn byte_count(length: usize) -> u64 {
     u64::try_from(length).unwrap_or(u64::MAX)
 }
 
+/// Builds the error of a file larger than the limit.
 fn limit_error(path: &AbsPath, size: u64, limit: u64) -> Error {
     Error::new(
         ErrorCode::Limit,
@@ -233,6 +236,7 @@ fn limit_error(path: &AbsPath, size: u64, limit: u64) -> Error {
     .with_actual(serde_json::json!(size))
 }
 
+/// Builds the error of a binary file.
 fn binary_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::Binary,

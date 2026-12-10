@@ -32,6 +32,7 @@ use crate::registry::testing::MemRegistry;
 
 const KEY: &str = "registry:/HKCU/Software/Nurt";
 
+/// Builds the arguments of the command for the tests.
 fn call(command: &str, given: &[(&str, Value)]) -> BoundArgs {
     given
         .iter()
@@ -40,14 +41,17 @@ fn call(command: &str, given: &[(&str, Value)]) -> BoundArgs {
         })
 }
 
+/// Creates a path value for the tests.
 fn path(text: &str) -> Value {
     Value::Path(text.to_owned())
 }
 
+/// Creates a list of path values for the tests.
 fn paths(texts: &[&str]) -> Value {
     Value::List(texts.iter().map(|text| path(text)).collect())
 }
 
+/// Creates the context of a Windows host for the tests.
 fn windows() -> TestContext {
     TestContext::with_host(TestHost::windows())
 }
@@ -71,11 +75,13 @@ fn with_registry(test: &TestContext) -> ExecCtx {
     test.builder().extensions(registry.extensions()).build()
 }
 
+/// Runs the stage and returns its records for the tests.
 fn records(stage: &dyn ReadStage, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Record>> {
     let output = stage.execute(args, StageInput::none(), ctx)?;
     StageInput::from(output).into_records()?.collect()
 }
 
+/// Returns the paths of the records for the tests.
 fn paths_of(records: &[Record]) -> Vec<String> {
     records
         .iter()
@@ -94,6 +100,7 @@ fn paths_of(records: &[Record]) -> Vec<String> {
         .collect()
 }
 
+/// Covers the case: a host without a registry rejects registry paths.
 #[test]
 fn a_host_without_a_registry_rejects_registry_paths() {
     // A Linux host has no registry; the native host of a test on Windows has.
@@ -121,6 +128,7 @@ fn a_host_without_a_registry_rejects_registry_paths() {
     assert_eq!(error.code(), ErrorCode::OsOnly);
 }
 
+/// Covers the case: a command without registry support names the commands that have it.
 #[test]
 fn a_command_without_registry_support_names_the_commands_that_have_it() {
     let test = windows();
@@ -130,6 +138,7 @@ fn a_command_without_registry_support_names_the_commands_that_have_it() {
     assert!(error.message.contains("`list`"), "{}", error.message);
 }
 
+/// Covers the case: read returns the record of a value and refuses a key.
 #[test]
 fn read_returns_the_record_of_a_value_and_refuses_a_key() {
     let test = windows();
@@ -153,6 +162,7 @@ fn read_returns_the_record_of_a_value_and_refuses_a_key() {
     assert_eq!(error.code(), ErrorCode::Io);
 }
 
+/// Covers the case: registry and file paths are not mixed.
 #[test]
 fn registry_and_file_paths_are_not_mixed() {
     let test = windows();
@@ -162,6 +172,7 @@ fn registry_and_file_paths_are_not_mixed() {
     assert_eq!(error.code(), ErrorCode::InvalidValue);
 }
 
+/// Covers the case: info describes keys and marks missing paths.
 #[test]
 fn info_describes_keys_and_marks_missing_paths() {
     let test = windows();
@@ -174,6 +185,7 @@ fn info_describes_keys_and_marks_missing_paths() {
     assert_eq!(found[1].get("exists"), Some(&Value::Bool(false)));
 }
 
+/// Covers the case: list shows keys before values to the requested depth.
 #[test]
 fn list_shows_keys_before_values_to_the_requested_depth() {
     let test = windows();
@@ -186,6 +198,7 @@ fn list_shows_keys_before_values_to_the_requested_depth() {
     assert_eq!(records(&List, &deep, &ctx).unwrap().len(), 3);
 }
 
+/// Covers the case: find selects values by name and includes the root for any type.
 #[test]
 fn find_selects_values_by_name_and_includes_the_root_for_any_type() {
     let test = windows();
@@ -207,6 +220,7 @@ fn find_selects_values_by_name_and_includes_the_root_for_any_type() {
     assert_eq!(all.len(), 4, "the root, the subkey and two values");
 }
 
+/// Covers the case: remove declares one delete target for the outermost paths.
 #[test]
 fn remove_declares_one_delete_target_for_the_outermost_paths() {
     let test = windows();
@@ -239,6 +253,7 @@ fn remove_declares_one_delete_target_for_the_outermost_paths() {
     assert_eq!(two.changes.len(), 2);
 }
 
+/// Covers the case: remove takes value records from the pipeline.
 #[test]
 fn remove_takes_value_records_from_the_pipeline() {
     let test = windows();
@@ -261,6 +276,7 @@ fn remove_takes_value_records_from_the_pipeline() {
     );
 }
 
+/// Covers the case: a value record names its path with an escaped name or the default.
 #[test]
 fn a_value_record_names_its_path_with_an_escaped_name_or_the_default() {
     let record = |name: &str| {
@@ -273,6 +289,7 @@ fn a_value_record_names_its_path_with_an_escaped_name_or_the_default() {
     assert_eq!(text("a/b%"), format!("{KEY}/a%2Fb%25"));
 }
 
+/// Covers the case: remove skips missing paths and refuses root keys.
 #[test]
 fn remove_skips_missing_paths_and_refuses_root_keys() {
     let test = windows();
@@ -310,6 +327,7 @@ fn remove_skips_missing_paths_and_refuses_root_keys() {
     );
 }
 
+/// Covers the case: copy declares a created destination that names its source.
 #[test]
 fn copy_declares_a_created_destination_that_names_its_source() {
     let test = windows();
@@ -334,6 +352,7 @@ fn copy_declares_a_created_destination_that_names_its_source() {
     );
 }
 
+/// Covers the case: copy into a key keeps the name of the source.
 #[test]
 fn copy_into_a_key_keeps_the_name_of_the_source() {
     let test = windows();
@@ -369,6 +388,7 @@ fn entry_of(text: &str) -> StageInput<'static> {
     StageInput::records(RecordStream::from_records(vec![record]))
 }
 
+/// Covers the case: copy and move take registry sources from the input records.
 #[test]
 fn copy_and_move_take_registry_sources_from_the_input_records() {
     let test = windows();
@@ -395,6 +415,7 @@ fn copy_and_move_take_registry_sources_from_the_input_records() {
     }
 }
 
+/// Covers the case: a file record cannot be copied into the registry.
 #[test]
 fn a_file_record_cannot_be_copied_into_the_registry() {
     let test = windows();
@@ -410,6 +431,7 @@ fn a_file_record_cannot_be_copied_into_the_registry() {
     assert_eq!(error.code(), ErrorCode::InvalidValue);
 }
 
+/// Covers the case: several sources need into and files do not mix with the registry.
 #[test]
 fn several_sources_need_into_and_files_do_not_mix_with_the_registry() {
     let test = windows();
@@ -437,6 +459,7 @@ fn several_sources_need_into_and_files_do_not_mix_with_the_registry() {
     );
 }
 
+/// Covers the case: move copies then removes the source in one plan.
 #[test]
 fn move_copies_then_removes_the_source_in_one_plan() {
     let test = windows();

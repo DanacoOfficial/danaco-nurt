@@ -38,6 +38,7 @@ pub const SIGNATURE_LEN: usize = 256;
 /// assert_eq!(image_mime(b"\x89PNG\r\n\x1a\n"), Some("image/png"));
 /// assert_eq!(image_mime(b"%PDF-1.7"), None);
 /// ```
+/// The example shows the use of `image_mime`.
 pub fn image_mime(prefix: &[u8]) -> Option<&'static str> {
     infer::get(prefix)
         .filter(|kind| kind.matcher_type() == infer::MatcherType::Image)
@@ -119,6 +120,7 @@ impl ImageError {
     ///
     /// assert_eq!(ImageError::NotImage.code(), ErrorCode::Format);
     /// ```
+    /// The example shows the use of `code`.
     pub fn code(&self) -> ErrorCode {
         match self {
             Self::NotImage | Self::Malformed { .. } => ErrorCode::Format,
@@ -128,6 +130,7 @@ impl ImageError {
 }
 
 impl fmt::Display for ImageError {
+    /// Writes the description of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotImage => f.write_str(
@@ -143,6 +146,7 @@ impl fmt::Display for ImageError {
 }
 
 impl std::error::Error for ImageError {
+    /// Returns the cause of the error.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Io(error) => Some(error),
@@ -152,6 +156,7 @@ impl std::error::Error for ImageError {
 }
 
 impl From<io::Error> for ImageError {
+    /// Converts the input and output error into an image error.
     fn from(error: io::Error) -> Self {
         Self::Io(error)
     }
@@ -182,6 +187,7 @@ impl From<io::Error> for ImageError {
 /// assert_eq!((info.mime(), info.width(), info.height()), ("image/png", Some(3), Some(2)));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `inspect`.
 pub fn inspect<R: BufRead + Seek>(mut reader: R) -> Result<ImageInfo, ImageError> {
     let start = reader.stream_position()?;
     let mut prefix = Vec::with_capacity(SIGNATURE_LEN);
@@ -221,6 +227,7 @@ mod tests {
 
     use super::*;
 
+    /// Encodes an image of the format and the size for the tests.
     fn encoded(format: ImageFormat, width: u32, height: u32) -> Vec<u8> {
         let mut bytes = Vec::new();
         DynamicImage::new_rgb8(width, height)
@@ -229,6 +236,7 @@ mod tests {
         bytes
     }
 
+    /// Covers the case: reads type and dimensions of common formats.
     #[test]
     fn reads_type_and_dimensions_of_common_formats() {
         let cases = [
@@ -246,6 +254,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reads from current position.
     #[test]
     fn reads_from_current_position() {
         let mut bytes = b"prefix".to_vec();
@@ -255,6 +264,7 @@ mod tests {
         assert_eq!(inspect(cursor).unwrap().height(), Some(9));
     }
 
+    /// Covers the case: recognised type without decoder has no dimensions.
     #[test]
     fn recognised_type_without_decoder_has_no_dimensions() {
         let mut photoshop = b"8BPS\x00\x01".to_vec();
@@ -264,6 +274,7 @@ mod tests {
         assert_eq!(info.width(), None);
     }
 
+    /// Covers the case: truncated header is malformed.
     #[test]
     fn truncated_header_is_malformed() {
         let png = encoded(ImageFormat::Png, 3, 3);
@@ -282,6 +293,7 @@ mod tests {
         assert!(error.to_string().starts_with("malformed image/png image: "));
     }
 
+    /// Covers the case: text is not an image.
     #[test]
     fn text_is_not_an_image() {
         let error = inspect(Cursor::new(b"plain text".to_vec())).unwrap_err();
@@ -290,21 +302,25 @@ mod tests {
         assert!(std::error::Error::source(&error).is_none());
     }
 
+    /// Covers the case: read failure is io error.
     #[test]
     fn read_failure_is_io_error() {
         struct Failing;
         impl Read for Failing {
+            /// Fails with a device error for the tests.
             fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
                 Err(io::Error::other("device error"))
             }
         }
         impl BufRead for Failing {
+            /// Fails with a device error for the tests.
             fn fill_buf(&mut self) -> io::Result<&[u8]> {
                 Err(io::Error::other("device error"))
             }
             fn consume(&mut self, _: usize) {}
         }
         impl Seek for Failing {
+            /// Ignores seeking for the tests.
             fn seek(&mut self, _: SeekFrom) -> io::Result<u64> {
                 Ok(0)
             }
@@ -315,6 +331,7 @@ mod tests {
         assert_eq!(error.to_string(), "cannot read the image: device error");
     }
 
+    /// Covers the case: letters that start a text are not an image signature.
     #[test]
     fn letters_that_start_a_text_are_not_an_image_signature() {
         let polish = "BM zażółć gęślą jaźń\n".as_bytes();
@@ -334,6 +351,7 @@ mod tests {
         assert_eq!(image_mime(&bmp[..10]), None);
     }
 
+    /// Covers the case: mime requires image signature.
     #[test]
     fn mime_requires_image_signature() {
         assert_eq!(image_mime(b"GIF89a"), Some("image/gif"));

@@ -141,6 +141,7 @@ pub struct WalkOptions {
 }
 
 impl Default for WalkOptions {
+    /// Creates the default options of the walk.
     fn default() -> Self {
         let threads = std::thread::available_parallelism()
             .map_or(1, std::num::NonZero::get)
@@ -223,6 +224,7 @@ impl Entry {
     /// assert_eq!(entry.relative_string(), "src/lib.rs");
     /// # Ok::<(), nurt_contracts::fs::FsError>(())
     /// ```
+    /// The example shows the use of `relative_string`.
     #[must_use]
     pub fn relative_string(&self) -> String {
         let mut text = String::new();
@@ -310,6 +312,7 @@ impl Walker {
     /// let error = Walker::new(options).unwrap_err();
     /// assert_eq!(error.code(), ErrorCode::InvalidValue);
     /// ```
+    /// The example shows the use of `new`.
     pub fn new(options: WalkOptions) -> Result<Self> {
         let globs = filter::compile_globs(&options.globs, options.case_sensitive)?;
         let exclude = filter::compile_exclude(&options.exclude, options.case_sensitive)?;
@@ -372,6 +375,7 @@ impl Walker {
     ///     Ok(found)
     /// }
     /// ```
+    /// The example shows the use of `run`.
     pub fn run<F>(
         &self,
         fs: &dyn Fs,
