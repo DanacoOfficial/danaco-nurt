@@ -6,7 +6,7 @@
 // Responsibility:   Commands that change the cells of a notebook.
 // Dependencies:     nurt_contracts, nurt_notebook, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commands that change the cells of a notebook: `notebook.insert`,
@@ -393,10 +393,7 @@ impl EditParams {
                 let inserted = notebook
                     .insert(position, *cell_type, source)
                     .map_err(failed)?;
-                Ok(EditReport {
-                    after: Some(new_cell_value(inserted.index, inserted.id.as_deref())),
-                    ..EditReport::counted(CELLS_INSERTED, 1)
-                })
+                Ok(cell_report(CELLS_INSERTED, inserted.index, inserted.id.as_deref()))
             }
             Self::Replace {
                 target,
@@ -406,26 +403,15 @@ impl EditParams {
                 with,
                 reset_outputs,
             } => {
-                let replaced = notebook
-                    .replace(&Replace {
-                        target: target.clone(),
-                        source: source.clone(),
-                        cell_type: *cell_type,
-                        find: find.as_ref().map(FindPattern::as_pattern),
-                        with: with.clone(),
-                        reset_outputs: *reset_outputs,
-                    })
-                    .map_err(failed)?;
-                if let Some(error) = find.as_ref().and_then(FindPattern::template_error) {
-                    return Err(error);
-                }
-                let mut report = EditReport::counted(CELLS_CHANGED, replaced.cells.len());
-                if find.is_some() {
-                    let replacements = count(replaced.replacements);
-                    report.counters.push((REPLACEMENTS, replacements));
-                    report.replacements = Some(replacements);
-                }
-                Ok(report)
+                let request = Replace {
+                    target: target.clone(),
+                    source: source.clone(),
+                    cell_type: *cell_type,
+                    find: find.as_ref().map(FindPattern::as_pattern),
+                    with: with.clone(),
+                    reset_outputs: *reset_outputs,
+                };
+                replace_cells(notebook, path, &request, find.as_ref())
             }
             Self::Move { from, to } => {
                 notebook
@@ -437,10 +423,7 @@ impl EditParams {
                 let inserted = notebook
                     .copy_cell(&CellRef::Index(*from), Some(*to))
                     .map_err(failed)?;
-                Ok(EditReport {
-                    after: Some(new_cell_value(inserted.index, inserted.id.as_deref())),
-                    ..EditReport::counted(CELLS_COPIED, 1)
-                })
+                Ok(cell_report(CELLS_COPIED, inserted.index, inserted.id.as_deref()))
             }
             Self::Remove(selection) => {
                 let removed = notebook.remove(selection).map_err(failed)?;
@@ -454,17 +437,65 @@ impl EditParams {
                 let normalized = notebook.normalize();
                 Ok(EditReport::counted(CELLS_CHANGED, normalized.cells.len()))
             }
-            Self::Ops { changes, finds } => {
-                let outcomes = notebook.apply(changes).map_err(failed)?;
-                for (position, find) in finds {
-                    if let Some(error) = find.template_error() {
-                        return Err(error.with_detail(CHANGE_DETAIL, json!(position)));
-                    }
-                }
-                Ok(ops_report(&outcomes))
-            }
+            Self::Ops { changes, finds } => apply_ops(notebook, path, changes, finds),
         }
     }
+}
+
+/// The report of one cell that an edit inserted or copied: the counter and the place of the new cell.
+fn cell_report(counter: &'static str, index: usize, id: Option<&str>) -> EditReport {
+    EditReport {
+        after: Some(new_cell_value(index, id)),
+        ..EditReport::counted(counter, 1)
+    }
+}
+
+/// Replaces the text of the cells that `request` selects and reports the cells that changed and, with a pattern to find, the number of the replacements.
+///
+/// # Errors
+///
+/// Returns an error when the notebook refuses the replacement or the template of the replacement is wrong.
+fn replace_cells(
+    notebook: &mut Notebook,
+    path: &AbsPath,
+    request: &Replace<'_>,
+    find: Option<&FindPattern>,
+) -> Result<EditReport> {
+    let replaced = notebook
+        .replace(request)
+        .map_err(|error| notebook_error(&error, path))?;
+    if let Some(error) = find.and_then(FindPattern::template_error) {
+        return Err(error);
+    }
+    let mut report = EditReport::counted(CELLS_CHANGED, replaced.cells.len());
+    if find.is_some() {
+        let replacements = count(replaced.replacements);
+        report.counters.push((REPLACEMENTS, replacements));
+        report.replacements = Some(replacements);
+    }
+    Ok(report)
+}
+
+/// Applies the changes of `notebook.ops` in order and reports their outcomes; a wrong template of a replacement names the change that holds it.
+///
+/// # Errors
+///
+/// Returns an error when the notebook refuses a change or a template is wrong.
+fn apply_ops(
+    notebook: &mut Notebook,
+    path: &AbsPath,
+    changes: &[NotebookChange],
+    finds: &[(usize, FindPattern)],
+) -> Result<EditReport> {
+    let outcomes = notebook
+        .apply(changes)
+        .map_err(|error| notebook_error(&error, path))?;
+    for (position, find) in finds {
+        if let Some(error) = find.template_error() {
+            return Err(error.with_detail(CHANGE_DETAIL, json!(position)));
+        }
+    }
+    Ok(ops_report(&outcomes))
 }
 
 fn required_int(args: &BoundArgs, name: &str) -> Result<i64> {

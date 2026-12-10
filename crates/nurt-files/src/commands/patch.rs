@@ -6,7 +6,7 @@
 // Responsibility:   `patch`: application of a unified or git diff to the files under a root directory, in one transaction.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `patch`: application of a unified or git diff to the files under a root
@@ -637,6 +637,72 @@ struct Built {
     notable: Vec<NotableEntry>,
 }
 
+/// Keeps the text of a created or changed file for the check that `validate` asks for; nothing when the check is off.
+fn push_check(
+    checks: &mut Vec<TextCheck>,
+    settings: &Settings,
+    path: &AbsPath,
+    before: &str,
+    after: &str,
+) {
+    if settings.validate != Validate::Off {
+        checks.push(TextCheck {
+            path: path.clone(),
+            before: before.to_owned(),
+            after: after.to_owned(),
+        });
+    }
+}
+
+/// Plans the renames that change no content, pushes their steps and returns the paths that they handled, so that the files are not planned a second time.
+///
+/// # Errors
+///
+/// Returns an error when a rename cannot be planned.
+fn pure_renames<'a>(
+    fs: &dyn Fs,
+    settings: &Settings,
+    originals: &BTreeMap<String, Original>,
+    outcomes: &'a Outcomes,
+    dirs: &mut BTreeSet<AbsPath>,
+    steps: &mut Vec<Step>,
+) -> Result<BTreeSet<&'a str>> {
+    let mut handled = BTreeSet::new();
+    for (from, to) in &outcomes.renames {
+        if let Some(step) = pure_rename(fs, settings, originals, outcomes, from, to, dirs)? {
+            handled.insert(from.as_str());
+            handled.insert(to.as_str());
+            steps.push(step);
+        }
+    }
+    Ok(handled)
+}
+
+/// Puts the creation of the missing directories before the other steps of the plan.
+fn assemble(
+    dirs: BTreeSet<AbsPath>,
+    steps: Vec<Step>,
+    checks: Vec<TextCheck>,
+    notable: Vec<NotableEntry>,
+) -> Built {
+    let mut all: Vec<Step> = dirs
+        .into_iter()
+        .map(|dir| {
+            let op = FileOp::create_dir(dir, NEW_DIR_MODE);
+            Step {
+                change: planned_change(&op.target),
+                op,
+            }
+        })
+        .collect();
+    all.extend(steps);
+    Built {
+        steps: all,
+        checks,
+        notable,
+    }
+}
+
 /// Turns the final states into file operations: created directories first,
 /// then renames, then the other files in path order.
 fn build(
@@ -650,22 +716,9 @@ fn build(
     let mut notable = Vec::new();
     let mut checks = Vec::new();
     let mut check = |path: &AbsPath, before: &str, after: &str| {
-        if settings.validate != Validate::Off {
-            checks.push(TextCheck {
-                path: path.clone(),
-                before: before.to_owned(),
-                after: after.to_owned(),
-            });
-        }
+        push_check(&mut checks, settings, path, before, after);
     };
-    let mut handled = BTreeSet::new();
-    for (from, to) in &outcomes.renames {
-        if let Some(step) = pure_rename(fs, settings, originals, outcomes, from, to, &mut dirs)? {
-            handled.insert(from.as_str());
-            handled.insert(to.as_str());
-            steps.push(step);
-        }
-    }
+    let handled = pure_renames(fs, settings, originals, outcomes, &mut dirs, &mut steps)?;
     for (relative, outcome) in &outcomes.files {
         if handled.contains(relative.as_str()) {
             continue;
@@ -712,22 +765,7 @@ fn build(
             }
         }
     }
-    let mut all: Vec<Step> = dirs
-        .into_iter()
-        .map(|dir| {
-            let op = FileOp::create_dir(dir, NEW_DIR_MODE);
-            Step {
-                change: planned_change(&op.target),
-                op,
-            }
-        })
-        .collect();
-    all.extend(steps);
-    Ok(Built {
-        steps: all,
-        checks,
-        notable,
-    })
+    Ok(assemble(dirs, steps, checks, notable))
 }
 
 /// Text of the existing file that the patch renames to `relative`.

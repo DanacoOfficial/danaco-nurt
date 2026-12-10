@@ -6,7 +6,7 @@
 // Responsibility:   `archive.extract`: extracts an archive into a directory.
 // Dependencies:     nurt_archive, nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `archive.extract`: extracts an archive into a directory.
@@ -197,6 +197,69 @@ enum Step {
     Symlink { target: PathBuf, kind: LinkKind },
 }
 
+/// Creates the directories of the plan in order and returns the slot and the mode of each file step by the ordinal of its member.
+///
+/// # Errors
+///
+/// Returns an error when the run is cancelled or a directory cannot be created.
+fn create_directories(
+    ctx: &ExecCtx,
+    tx: &mut dyn MutationTx,
+    steps: &[Step],
+    preserved: &[nurt_contracts::log::Preserved],
+    applied: &mut [Option<Applied>],
+) -> Result<HashMap<u64, (usize, Option<u32>)>> {
+    let mut by_ordinal = HashMap::new();
+    for (slot, (step, kept)) in steps.iter().zip(preserved).enumerate() {
+        match step {
+            Step::Directory { mode } => {
+                ctx.checkpoint()?;
+                let done = tx.apply(kept.index, Mutation::CreateDir { mode: *mode })?;
+                if let Some(entry) = applied.get_mut(slot) {
+                    *entry = Some(done);
+                }
+            }
+            Step::File { ordinal, mode } => {
+                by_ordinal.insert(*ordinal, (slot, *mode));
+            }
+            Step::HardLink { .. } | Step::Symlink { .. } => {}
+        }
+    }
+    Ok(by_ordinal)
+}
+
+/// Creates the hard links and the symbolic links of the plan, after the files that they point to.
+///
+/// # Errors
+///
+/// Returns an error when the run is cancelled or a link cannot be created.
+fn create_links(
+    ctx: &ExecCtx,
+    tx: &mut dyn MutationTx,
+    steps: &[Step],
+    preserved: &[nurt_contracts::log::Preserved],
+    applied: &mut [Option<Applied>],
+) -> Result<()> {
+    for (slot, (step, kept)) in steps.iter().zip(preserved).enumerate() {
+        let mutation = match step {
+            Step::HardLink { existing } => Mutation::CreateHardLink {
+                existing: existing.clone(),
+            },
+            Step::Symlink { target, kind } => Mutation::CreateLink {
+                target: target.clone(),
+                kind: *kind,
+            },
+            Step::Directory { .. } | Step::File { .. } => continue,
+        };
+        ctx.checkpoint()?;
+        let done = tx.apply(kept.index, mutation)?;
+        if let Some(entry) = applied.get_mut(slot) {
+            *entry = Some(done);
+        }
+    }
+    Ok(())
+}
+
 /// Counters of the `effect` record.
 #[derive(Debug, Clone, Copy, Default)]
 struct Summary {
@@ -313,22 +376,7 @@ impl EffectStage for ArchiveExtract {
 
         let preserved = tx.preserve(&state.targets)?;
         let mut applied: Vec<Option<Applied>> = vec![None; state.steps.len()];
-        let mut by_ordinal = HashMap::new();
-        for (slot, (step, kept)) in state.steps.iter().zip(&preserved).enumerate() {
-            match step {
-                Step::Directory { mode } => {
-                    ctx.checkpoint()?;
-                    let done = tx.apply(kept.index, Mutation::CreateDir { mode: *mode })?;
-                    if let Some(entry) = applied.get_mut(slot) {
-                        *entry = Some(done);
-                    }
-                }
-                Step::File { ordinal, mode } => {
-                    by_ordinal.insert(*ordinal, (slot, *mode));
-                }
-                Step::HardLink { .. } | Step::Symlink { .. } => {}
-            }
-        }
+        let by_ordinal = create_directories(ctx, &mut *tx, &state.steps, &preserved, &mut applied)?;
 
         let mut carried = Carried::default();
         let mut buffer = vec![0_u8; COPY_BUFFER];
@@ -358,23 +406,7 @@ impl EffectStage for ArchiveExtract {
         });
         streamed.map_err(|error| carried.resolve(&error, &state.archive))?;
 
-        for (slot, (step, kept)) in state.steps.iter().zip(&preserved).enumerate() {
-            let mutation = match step {
-                Step::HardLink { existing } => Mutation::CreateHardLink {
-                    existing: existing.clone(),
-                },
-                Step::Symlink { target, kind } => Mutation::CreateLink {
-                    target: target.clone(),
-                    kind: *kind,
-                },
-                Step::Directory { .. } | Step::File { .. } => continue,
-            };
-            ctx.checkpoint()?;
-            let done = tx.apply(kept.index, mutation)?;
-            if let Some(entry) = applied.get_mut(slot) {
-                *entry = Some(done);
-            }
-        }
+        create_links(ctx, &mut *tx, &state.steps, &preserved, &mut applied)?;
 
         let changes = applied_changes(&state.targets, &preserved, applied, &state.archive)?;
         let output = effect_output(

@@ -466,6 +466,23 @@ impl Describer<'_> {
         if !in_details {
             return Ok(());
         }
+        self.add_detail_groups(path, file, &sniffed, &mut whole, details)
+    }
+
+    /// Adds the groups of details that the request asks for: the binary mark of a text, the fields of an image (EXIF and media), of a PDF, and the symbols of a source file.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the content of the file cannot be read.
+    fn add_detail_groups(
+        &mut self,
+        path: &AbsPath,
+        file: &FileMeta,
+        sniffed: &Sniffed,
+        whole: &mut Whole,
+        details: &mut Fields,
+    ) -> Result<()> {
+        let groups = self.request.groups;
         if groups.text && sniffed.binary {
             let mut fields = Fields::new();
             fields.insert("binary".to_owned(), Value::Bool(true));
