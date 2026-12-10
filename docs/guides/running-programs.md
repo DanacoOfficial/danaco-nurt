@@ -1,7 +1,7 @@
 ---
 name: running-programs
 description: Running external programs, waiting for them, reading their output and recording their changes.
-commands: [run, jobs, stop, retry, assert, sleep]
+commands: [run, jobs, stop, retry, assert, sleep, project.check]
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
@@ -44,6 +44,25 @@ run ["npm", "run", "build"] cwd: "/srv/app" show: errors tail: 40
 ## Exit codes
 
 A program that exits with a non-zero code is not an error of `run`: the code is a field of the result. `assert exit_code: 0` turns an unexpected code into `E_ASSERT`, and `E_TIMEOUT` reports a program stopped by its limit.
+
+## A chain of dependent tasks
+
+A goal made of dependent steps (build, then test, then the first cause of a failure) is one command that runs in the background and returns one result; the steps after a failed step do not run.
+
+`project.check` is the chain of a project. It formats, builds, lints and tests in this order and stops at the first failed step (`stop_on: first_failure`, the default). The result is one `check_run` verdict: the outcome of every step, the first diagnostics of the failed step with file, line and message, the program that repeats that step (`rerun`) and, in `not_run`, the steps that did not run with the reason (`tool_missing`, `no_framework`, `after_failure`). `commands` replaces a step with a command of the call. When the steps do not end within `wait` (120 s by default), the rest of the check continues as one background job: the MCP server announces its end with the notification of the job (`mcp.notify_jobs`), and `jobs "<id>" view: result` returns the same verdict.
+
+```nurt
+project.check path: "/srv/app" steps: [build, test]
+```
+
+`steps` is the chain of any programs. It runs the steps in order and stops at the first step that fails; the earlier changes of the files are undone and the error names the failed step and carries the command, the exit code, the first errors that a known tool wrote (`diagnostics`) and the last lines of the output. A script (`script: true`) also stops at the first pipeline that fails and names the pipelines that did not run.
+
+```nurt
+steps {
+  run ["cargo", "build"] cwd: "/srv/app" |> assert exit_code: 0
+  run ["cargo", "test"] cwd: "/srv/app" |> assert exit_code: 0
+}
+```
 
 ## Detecting changes
 
