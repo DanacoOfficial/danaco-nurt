@@ -49,6 +49,8 @@ impl Terminator {
     ///
     /// assert_eq!(Terminator::CrLf.as_str(), "\r\n");
     /// ```
+    ///
+    /// The example gives the characters of the CRLF terminator.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -60,6 +62,7 @@ impl Terminator {
 }
 
 impl From<Terminator> for LineEnding {
+    /// Returns the line ending that corresponds to the terminator.
     fn from(terminator: Terminator) -> Self {
         match terminator {
             Terminator::Lf => Self::Lf,
@@ -103,6 +106,7 @@ pub struct Lines<'a> {
 impl<'a> Iterator for Lines<'a> {
     type Item = Line<'a>;
 
+    /// Returns the next line with its terminator, or `None` when no text is left; the last line may have no terminator.
     fn next(&mut self) -> Option<Line<'a>> {
         if self.rest.is_empty() {
             return None;
@@ -139,6 +143,8 @@ impl<'a> Iterator for Lines<'a> {
 /// let terminators: Vec<_> = lines("a\r\nb\nc").map(|line| line.terminator).collect();
 /// assert_eq!(terminators, [Some(Terminator::CrLf), Some(Terminator::Lf), None]);
 /// ```
+///
+/// The example lists the terminators of a text with CRLF, LF and a last line without one.
 #[must_use]
 pub fn lines(text: &str) -> Lines<'_> {
     Lines { rest: text }
@@ -163,6 +169,7 @@ enum Scan {
     Mixed,
 }
 
+/// Scans the bytes for terminators and reports whether there is none, only one kind or a mix.
 fn scan(bytes: &[u8]) -> Scan {
     let mut found = None;
     let mut at = 0;
@@ -194,6 +201,8 @@ fn scan(bytes: &[u8]) -> Scan {
 /// assert_eq!(detect(b"a\r\nb\n"), LineEnding::Mixed);
 /// assert_eq!(detect(b"a"), LineEnding::None);
 /// ```
+///
+/// The example detects CRLF, mixed terminators and a text without a terminator.
 #[must_use]
 pub fn detect(bytes: &[u8]) -> LineEnding {
     match scan(bytes) {
@@ -215,6 +224,8 @@ pub fn detect(bytes: &[u8]) -> LineEnding {
 ///
 /// assert_eq!(convert("a\nb\r\nc", Terminator::CrLf), "a\r\nb\r\nc");
 /// ```
+///
+/// The example converts a text with mixed terminators to CRLF.
 #[must_use]
 pub fn convert(text: &str, target: Terminator) -> Cow<'_, str> {
     if lines(text).all(|line| line.terminator.is_none_or(|found| found == target)) {
@@ -253,6 +264,8 @@ pub fn convert(text: &str, target: Terminator) -> Cow<'_, str> {
 /// let edited = "one\nTWO\nnew\nthree\n";
 /// assert_eq!(preserve(original, edited), "one\r\nTWO\nnew\nthree\r\n");
 /// ```
+///
+/// The example keeps the terminators of the unchanged lines, gives the replaced line the terminator of the line it replaces and gives the inserted line the terminator of the preceding line.
 #[must_use]
 pub fn preserve<'e>(original: &str, edited: &'e str) -> Cow<'e, str> {
     match scan(original.as_bytes()) {
@@ -262,6 +275,7 @@ pub fn preserve<'e>(original: &str, edited: &'e str) -> Cow<'e, str> {
     }
 }
 
+/// Returns the edited text with the terminators of the original, matched by the content of the lines, for an original with mixed terminators.
 fn preserve_mixed(original: &str, edited: &str) -> String {
     let old: Vec<Line<'_>> = lines(original).collect();
     let new: Vec<Line<'_>> = lines(edited).collect();
@@ -334,6 +348,7 @@ fn preserve_mixed(original: &str, edited: &str) -> String {
     out
 }
 
+/// Stores the value at the index; an index outside the slots is ignored.
 fn assign(slots: &mut [Option<Terminator>], index: usize, value: Option<Terminator>) {
     if let Some(slot) = slots.get_mut(index) {
         *slot = value;
@@ -471,10 +486,12 @@ impl<'a> LineIndex<'a> {
 mod tests {
     use super::*;
 
+    /// Returns the terminator of each line of the text.
     fn terminators(text: &str) -> Vec<Option<Terminator>> {
         lines(text).map(|line| line.terminator).collect()
     }
 
+    /// Covers the case: splits lines with every terminator.
     #[test]
     fn splits_lines_with_every_terminator() {
         let parts: Vec<&str> = lines("a\nb\r\nc\rd").map(|line| line.content).collect();
@@ -490,6 +507,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: final terminator does not start a line.
     #[test]
     fn final_terminator_does_not_start_a_line() {
         assert_eq!(lines("").count(), 0);
@@ -498,6 +516,7 @@ mod tests {
         assert_eq!(lines("a\n\n").count(), 2);
     }
 
+    /// Covers the case: carriage return at end is a terminator.
     #[test]
     fn carriage_return_at_end_is_a_terminator() {
         assert_eq!(terminators("a\r"), [Some(Terminator::Cr)]);
@@ -507,12 +526,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: unicode separators are not terminators.
     #[test]
     fn unicode_separators_are_not_terminators() {
         assert_eq!(lines("a\u{2028}b\u{85}c").count(), 1);
         assert_eq!(detect("a\u{2029}b".as_bytes()), LineEnding::None);
     }
 
+    /// Covers the case: detects each convention.
     #[test]
     fn detects_each_convention() {
         assert_eq!(detect(b""), LineEnding::None);
@@ -525,12 +546,14 @@ mod tests {
         assert_eq!(detect(b"a\r\nb\r"), LineEnding::Mixed);
     }
 
+    /// Covers the case: detects terminators in single byte encodings.
     #[test]
     fn detects_terminators_in_single_byte_encodings() {
         let windows_1250 = b"Za\xbf\xf3\xb3\xe6\r\ng\xea\x9cl\xb9\r\n";
         assert_eq!(detect(windows_1250), LineEnding::CrLf);
     }
 
+    /// Covers the case: terminator maps to contract line ending.
     #[test]
     fn terminator_maps_to_contract_line_ending() {
         assert_eq!(LineEnding::from(Terminator::Lf), LineEnding::Lf);
@@ -538,6 +561,7 @@ mod tests {
         assert_eq!(LineEnding::from(Terminator::Cr), LineEnding::Cr);
     }
 
+    /// Covers the case: converts every terminator.
     #[test]
     fn converts_every_terminator() {
         assert_eq!(convert("a\nb\r\nc\rd", Terminator::Lf), "a\nb\nc\nd");
@@ -548,12 +572,14 @@ mod tests {
         assert_eq!(convert("a\nb\r\nc\n", Terminator::Cr), "a\rb\rc\r");
     }
 
+    /// Covers the case: conversion keeps missing final terminator.
     #[test]
     fn conversion_keeps_missing_final_terminator() {
         assert_eq!(convert("a\nb", Terminator::CrLf), "a\r\nb");
         assert_eq!(convert("", Terminator::CrLf), "");
     }
 
+    /// Covers the case: conversion borrows text already in target.
     #[test]
     fn conversion_borrows_text_already_in_target() {
         assert!(matches!(
@@ -567,6 +593,7 @@ mod tests {
         assert!(matches!(convert("a\nb", Terminator::CrLf), Cow::Owned(_)));
     }
 
+    /// Covers the case: preserve applies uniform terminator to inserted lines.
     #[test]
     fn preserve_applies_uniform_terminator_to_inserted_lines() {
         let original = "one\r\ntwo\r\n";
@@ -574,12 +601,14 @@ mod tests {
         assert_eq!(preserve(original, edited), "one\r\nnew\r\ntwo\r\n");
     }
 
+    /// Covers the case: preserve keeps missing final terminator.
     #[test]
     fn preserve_keeps_missing_final_terminator() {
         assert_eq!(preserve("a\r\nb", "a\nb\nc"), "a\r\nb\r\nc");
         assert_eq!(preserve("a\r\nb\r\n", "a\nb"), "a\r\nb");
     }
 
+    /// Covers the case: preserve returns edited when original has no terminator.
     #[test]
     fn preserve_returns_edited_when_original_has_no_terminator() {
         assert!(matches!(
@@ -588,6 +617,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: preserve keeps terminator of each unchanged line in mixed text.
     #[test]
     fn preserve_keeps_terminator_of_each_unchanged_line_in_mixed_text() {
         let original = "a\r\nb\nc\rd\r\n";
@@ -595,6 +625,7 @@ mod tests {
         assert_eq!(preserve(original, edited), original);
     }
 
+    /// Covers the case: preserve uses replaced line terminator.
     #[test]
     fn preserve_uses_replaced_line_terminator() {
         let original = "a\r\nb\nc\r\n";
@@ -602,6 +633,7 @@ mod tests {
         assert_eq!(preserve(original, edited), "a\r\nB\nc\r\n");
     }
 
+    /// Covers the case: preserve uses preceding line for inserted lines.
     #[test]
     fn preserve_uses_preceding_line_for_inserted_lines() {
         let original = "a\r\nb\nc\r\n";
@@ -609,6 +641,7 @@ mod tests {
         assert_eq!(preserve(original, edited), "a\r\nb\nx\ny\nc\r\n");
     }
 
+    /// Covers the case: preserve uses following line for lines inserted at start.
     #[test]
     fn preserve_uses_following_line_for_lines_inserted_at_start() {
         let original = "a\nb\r\nc\r\n";
@@ -616,6 +649,7 @@ mod tests {
         assert_eq!(preserve(original, edited), "x\na\nb\r\nc\r\n");
     }
 
+    /// Covers the case: preserve falls back to prevailing terminator.
     #[test]
     fn preserve_falls_back_to_prevailing_terminator() {
         let original = "a\nb\r\nc\r\nd";
@@ -623,6 +657,7 @@ mod tests {
         assert_eq!(preserve(original, edited), "a\nb\r\nc\r\nd\r\ne\r\n");
     }
 
+    /// Covers the case: preserve handles deleted lines.
     #[test]
     fn preserve_handles_deleted_lines() {
         let original = "a\r\nb\nc\r\n";
@@ -630,6 +665,7 @@ mod tests {
         assert_eq!(preserve(original, edited), "a\r\nc\r\n");
     }
 
+    /// Covers the case: prevailing terminator breaks ties by first occurrence.
     #[test]
     fn prevailing_terminator_breaks_ties_by_first_occurrence() {
         let tie: Vec<Line<'_>> = lines("a\nb\r\n").collect();
@@ -639,6 +675,7 @@ mod tests {
         assert_eq!(prevailing(&[]), None);
     }
 
+    /// Covers the case: end position counts lines and characters.
     #[test]
     fn end_position_counts_lines_and_characters() {
         assert_eq!(end_position(""), Position::START);
@@ -647,6 +684,7 @@ mod tests {
         assert_eq!(end_position("a\rb\n"), Position { line: 3, column: 1 });
     }
 
+    /// Covers the case: line index maps offsets to positions.
     #[test]
     fn line_index_maps_offsets_to_positions() {
         let text = "ab\r\nžč\rx";
@@ -662,6 +700,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: line index rejects invalid offsets.
     #[test]
     fn line_index_rejects_invalid_offsets() {
         let index = LineIndex::new("ža");
@@ -669,6 +708,7 @@ mod tests {
         assert_eq!(index.position(4), None);
     }
 
+    /// Covers the case: line index maps positions to offsets.
     #[test]
     fn line_index_maps_positions_to_offsets() {
         let text = "ab\r\nžč\rx";
@@ -684,6 +724,7 @@ mod tests {
         assert_eq!(index.offset(Position { line: 1, column: 0 }), None);
     }
 
+    /// Covers the case: line index counts lines like lines iterator.
     #[test]
     fn line_index_counts_lines_like_lines_iterator() {
         for text in [
@@ -704,6 +745,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: line index positions after final terminator.
     #[test]
     fn line_index_positions_after_final_terminator() {
         let index = LineIndex::new("a\n");

@@ -177,6 +177,8 @@ impl Hunk {
     ///     ["-a", "+b", "\\ No newline at end of file"]
     /// );
     /// ```
+    ///
+    /// The example lists a removed line, an added line without a final line feed and the marker line.
     #[must_use]
     pub fn prefixed_lines(&self) -> Vec<String> {
         let mut out = Vec::with_capacity(self.lines.len());
@@ -260,6 +262,7 @@ impl<'a> Unified<'a> {
 }
 
 impl fmt::Display for Unified<'_> {
+    /// Writes the file header and the hunks in unified format, or nothing when there are no hunks.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.hunks.is_empty() {
             return Ok(());
@@ -313,6 +316,8 @@ pub(crate) fn split_lines(text: &str) -> Vec<Line<'_>> {
 /// assert_eq!((hunks[0].old_start, hunks[0].old_len), (1, 2));
 /// assert_eq!(hunks[0].prefixed_lines(), [" one", "-two", "+2"]);
 /// ```
+///
+/// The example compares two texts that differ in one line and lists the lines of the hunk.
 #[must_use]
 pub fn unified_diff(old: &str, new: &str, context: usize, ignore_whitespace: bool) -> Vec<Hunk> {
     let old_lines = split_lines(old);
@@ -646,6 +651,7 @@ struct Split {
 }
 
 impl Split {
+    /// Returns the split at the point `(x, y)` with both halves minimal.
     fn exact(x: isize, y: isize) -> Self {
         Self {
             x: to_usize(x),
@@ -680,6 +686,7 @@ const FORWARD_NONE: isize = -1;
 const BACKWARD_NONE: isize = isize::MAX;
 
 impl<'s> Search<'s> {
+    /// Creates the search state for two sequences of line classes, with the cost limit derived from their lengths.
     fn new(old: &'s [usize], new: &'s [usize]) -> Self {
         // Diagonals range from -len(new) to len(old); one guard on each side.
         let span = old.len() + new.len() + 3;
@@ -701,6 +708,7 @@ impl<'s> Search<'s> {
         }
     }
 
+    /// Marks the changed lines of both sequences: it trims the equal start and end of each range, marks a range that is empty on one side, and divides the other ranges at a split.
     fn run(&mut self) {
         let mut pending = vec![(0, self.old.len(), 0, self.new.len(), false)];
         while let Some((mut x_lo, mut x_hi, mut y_lo, mut y_hi, minimal)) = pending.pop() {
@@ -734,6 +742,7 @@ impl<'s> Search<'s> {
         }
     }
 
+    /// Returns the index of the diagonal in the arrays of the furthest points.
     fn slot(&self, diagonal: isize) -> usize {
         to_usize(diagonal + self.origin)
     }
@@ -760,6 +769,7 @@ impl<'s> Search<'s> {
             .unwrap_or(BACKWARD_NONE)
     }
 
+    /// Stores the furthest `x` reached on the diagonal by the forward search.
     fn set_forward(&mut self, diagonal: isize, x: isize) {
         let slot = self.slot(diagonal);
         if let Some(cell) = self.forward.get_mut(slot) {
@@ -767,6 +777,7 @@ impl<'s> Search<'s> {
         }
     }
 
+    /// Stores the furthest `x` reached on the diagonal by the backward search.
     fn set_backward(&mut self, diagonal: isize, x: isize) {
         let slot = self.slot(diagonal);
         if let Some(cell) = self.backward.get_mut(slot) {
@@ -774,6 +785,7 @@ impl<'s> Search<'s> {
         }
     }
 
+    /// Whether line `x` of the old text and line `y` of the new text are in one class; positions outside the texts are never equal.
     fn equal(&self, x: isize, y: isize) -> bool {
         match (usize::try_from(x), usize::try_from(y)) {
             (Ok(x), Ok(y)) => self
@@ -843,6 +855,7 @@ impl<'s> Search<'s> {
         (low, high)
     }
 
+    /// Stores `x` for the diagonal in the forward or in the backward array.
     fn set_value(&mut self, forward: bool, diagonal: isize, x: isize) {
         if forward {
             self.set_forward(diagonal, x);
@@ -851,6 +864,7 @@ impl<'s> Search<'s> {
         }
     }
 
+    /// Extends the forward search by one step over the diagonals from the largest to the smallest and returns the split when it meets the backward search.
     fn forward_step(
         &mut self,
         (f_min, f_max): (isize, isize),
@@ -877,6 +891,7 @@ impl<'s> Search<'s> {
         None
     }
 
+    /// Extends the backward search by one step over the diagonals and returns the split when it meets the forward search.
     fn backward_step(
         &mut self,
         (b_min, b_max): (isize, isize),
@@ -960,10 +975,12 @@ impl<'s> Search<'s> {
     }
 }
 
+/// Returns the value as `isize`, saturating at the largest value.
 fn to_isize(value: usize) -> isize {
     isize::try_from(value).unwrap_or(isize::MAX)
 }
 
+/// Returns the value as `usize`, or 0 for a negative value.
 fn to_usize(value: isize) -> usize {
     usize::try_from(value).unwrap_or(0)
 }
@@ -1021,6 +1038,7 @@ impl Runs<'_> {
         self.changed.get(index).copied().unwrap_or(false)
     }
 
+    /// Marks the line at `index` as changed or unchanged; an index outside the text is ignored.
     fn set_changed(&mut self, index: usize, value: bool) {
         if let Some(flag) = self.changed.get_mut(index) {
             *flag = value;
@@ -1108,11 +1126,13 @@ struct Partner<'a> {
 }
 
 impl Partner<'_> {
+    /// Whether the line at `position` is changed; a position outside the text is unchanged.
     fn at(&self, position: isize) -> bool {
         usize::try_from(position)
             .is_ok_and(|index| self.changed.get(index).copied().unwrap_or(false))
     }
 
+    /// Moves the position past the run of changed lines.
     fn skip_changed(&mut self) {
         while self.at(self.position) {
             self.position += 1;
@@ -1158,6 +1178,7 @@ struct Change {
     added: usize,
 }
 
+/// Returns the runs of changed lines of both texts, each with its start and the numbers of removed and added lines.
 fn collect_changes(old_changed: &[bool], new_changed: &[bool]) -> Vec<Change> {
     let (old_end, new_end) = (old_changed.len(), new_changed.len());
     let (mut i, mut j) = (0, 0);
@@ -1194,6 +1215,7 @@ fn group_hunks(changes: &[Change], context: usize) -> impl Iterator<Item = &[Cha
     changes.chunk_by(move |previous, next| next.old - (previous.old + previous.removed) <= limit)
 }
 
+/// Builds the hunk of a group of changes with `context` unchanged lines around them.
 fn build_hunk(group: &[Change], old: &[Line<'_>], new: &[Line<'_>], context: usize) -> Hunk {
     // Groups produced by `chunk_by` are never empty.
     let (Some(&first), Some(&last)) = (group.first(), group.last()) else {
@@ -1274,20 +1296,24 @@ const fn range_start(index: usize, len: usize) -> usize {
 mod tests {
     use super::*;
 
+    /// Returns the unified diff of two texts with the given number of context lines.
     fn render(old: &str, new: &str, context: usize) -> String {
         Unified::new("a", "b", &unified_diff(old, new, context, false)).to_string()
     }
 
+    /// Returns a text of `count` lines holding the numbers from 1 to `count`.
     fn numbered(count: usize) -> String {
         (1..=count).map(|n| format!("{n}\n")).collect()
     }
 
+    /// Covers the case: equal texts have no hunks.
     #[test]
     fn equal_texts_have_no_hunks() {
         assert!(unified_diff("a\nb\n", "a\nb\n", 3, false).is_empty());
         assert_eq!(render("", "", 3), "");
     }
 
+    /// Covers the case: splits lines at line feeds.
     #[test]
     fn splits_lines_at_line_feeds() {
         assert_eq!(split_lines(""), []);
@@ -1306,6 +1332,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: adds lines to empty text.
     #[test]
     fn adds_lines_to_empty_text() {
         assert_eq!(
@@ -1314,11 +1341,13 @@ mod tests {
         );
     }
 
+    /// Covers the case: removes all lines.
     #[test]
     fn removes_all_lines() {
         assert_eq!(render("x\n", "", 3), "--- a\n+++ b\n@@ -1 +0,0 @@\n-x\n");
     }
 
+    /// Covers the case: marks missing line feed as change.
     #[test]
     fn marks_missing_line_feed_as_change() {
         assert_eq!(
@@ -1327,12 +1356,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: ignores whitespace on request.
     #[test]
     fn ignores_whitespace_on_request() {
         assert!(unified_diff("a b\n", "a  b\r\n", 3, true).is_empty());
         assert_eq!(unified_diff("a b\n", "a  b\n", 3, false).len(), 1);
     }
 
+    /// Covers the case: keeps distant changes in separate hunks.
     #[test]
     fn keeps_distant_changes_in_separate_hunks() {
         let old = numbered(20);
@@ -1344,6 +1375,7 @@ mod tests {
         assert_eq!((hunks[1].old_start, hunks[1].old_len), (15, 6));
     }
 
+    /// Covers the case: merges changes within twice the context.
     #[test]
     fn merges_changes_within_twice_the_context() {
         let old = numbered(12);
@@ -1352,6 +1384,7 @@ mod tests {
         assert_eq!(unified_diff(&old, &new, 2, false).len(), 2);
     }
 
+    /// Covers the case: slides insertion of repeated line down.
     #[test]
     fn slides_insertion_of_repeated_line_down() {
         assert_eq!(
@@ -1360,6 +1393,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: keeps slides inside compared part.
     #[test]
     fn keeps_slides_inside_compared_part() {
         assert_eq!(
@@ -1368,6 +1402,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: limits compared part by horizon.
     #[test]
     fn limits_compared_part_by_horizon() {
         let old: Vec<Line<'_>> = split_lines("a\nb\nc\nd\ne\n");
@@ -1377,6 +1412,7 @@ mod tests {
         assert_eq!(compared_part(&old, &old, 0), (5, 5, 5));
     }
 
+    /// Covers the case: keeps provisional lines at run edges.
     #[test]
     fn keeps_provisional_lines_at_run_edges() {
         use Mark::{Discard, Keep, Provisional};
@@ -1385,6 +1421,7 @@ mod tests {
         assert_eq!(marks, [Keep, Discard, Keep, Discard, Keep]);
     }
 
+    /// Covers the case: discards provisional lines deep inside long runs.
     #[test]
     fn discards_provisional_lines_deep_inside_long_runs() {
         use Mark::{Discard, Provisional};
@@ -1394,6 +1431,7 @@ mod tests {
         assert_eq!(marks[12], Provisional);
     }
 
+    /// Covers the case: reversed hunk swaps ranges and kinds.
     #[test]
     fn reversed_hunk_swaps_ranges_and_kinds() {
         let hunk = &unified_diff("a\nb\n", "a\nc\nd\n", 3, false)[0];
@@ -1406,6 +1444,7 @@ mod tests {
         assert_eq!(reversed.reversed(), *hunk);
     }
 
+    /// Covers the case: renders section header.
     #[test]
     fn renders_section_header() {
         let mut hunk = unified_diff("a\n", "b\n", 3, false).remove(0);
@@ -1413,6 +1452,7 @@ mod tests {
         assert_eq!(hunk.to_string(), "@@ -1 +1 @@ fn main()\n-a\n+b\n");
     }
 
+    /// Covers the case: finds minimal difference of shuffled lines.
     #[test]
     fn finds_minimal_difference_of_shuffled_lines() {
         let old = "a\nb\nc\nd\ne\nf\n";
@@ -1424,6 +1464,7 @@ mod tests {
         assert_eq!((added, removed), (3, 3));
     }
 
+    /// Covers the case: stops expensive search with valid difference.
     #[test]
     fn stops_expensive_search_with_valid_difference() {
         let old: String = (0..6000).map(|n| format!("{}\n", n % 7)).collect();
