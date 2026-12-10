@@ -33,7 +33,19 @@ crate-type = ["rlib", "cdylib", "staticlib"]
 # `--no-default-features` and the features of the groups it keeps; a command
 # of a group that is left out reports that it has no registered implementation.
 default = ["full"]
-full = ["nurt-core/full"]
+full = [
+    "language",
+    "code",
+    "directory",
+    "documents",
+    "extensions",
+    "git",
+    "log",
+    "network",
+    "remote",
+    "schedule",
+    "verify",
+]
 language = ["nurt-core/language"]
 code = ["nurt-core/code"]
 directory = ["nurt-core/directory"]
