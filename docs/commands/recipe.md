@@ -74,6 +74,13 @@ longer binds, for example because a parameter was renamed, fails with the
 ordinary binding error, which names the recipe and its file and gives the
 position in the program that `show` prints.
 
+A relative path in the program of a recipe resolves against the call parameter
+`base` of the call that uses it: `save` compiles the program with the `base` of
+its own call and refuses a relative path when the call has none (`E_PATH_RELATIVE`),
+and `run` resolves the path against the `base` of the call of `run`. `base` is
+an option of the call and not a parameter of `recipe`: written in the program
+as `base: "/srv/app"` it is `E_UNKNOWN_PARAM`; give it to the call.
+
 `run` is the whole program of its call. It does not stand after or before
 other stages and not inside `when`, `each` or `steps`; use the stages of the
 recipe in the recipe itself. The program of a recipe may be a `run` of

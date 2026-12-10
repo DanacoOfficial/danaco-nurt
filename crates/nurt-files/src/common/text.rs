@@ -127,6 +127,72 @@ pub fn read_text(ctx: &ExecCtx, path: &AbsPath, encoding: EncodingParam) -> Resu
     })
 }
 
+/// Bytes read at a time from the start of a file by [`read_text_head`].
+const HEAD_CHUNK: usize = 64 * 1024;
+
+/// Label of UTF-8 in [`TextEncoding::label`].
+const UTF8_LABEL: &str = "utf-8";
+
+/// Reads the start of a file as text: whole lines, at least `lines` of them
+/// when the file has so many, without reading the rest of a large file.
+///
+/// The result is the start of the file, cut after a line ending, so that the
+/// text, the hash and the line endings describe what was read; a file that
+/// ends within the bytes read is read whole, as by [`read_text`]. A file that
+/// is not UTF-8 is read whole, because the line ending of other encodings is
+/// not a byte of its own.
+///
+/// # Errors
+///
+/// Fails as [`read_text`].
+pub fn read_text_head(ctx: &ExecCtx, path: &AbsPath, lines: u64) -> Result<TextFile> {
+    let fs = ctx.require_fs()?;
+    let meta = fs.metadata(path, Follow::NoFollow)?;
+    let limit = ctx.limits().max_file_bytes_text;
+    let mut handle = fs.open_read(path)?;
+    let size = handle.meta()?.size;
+    if size > limit {
+        return Err(limit_error(path, size, limit));
+    }
+    let failed = |error: std::io::Error| {
+        Error::new(ErrorCode::Io, format!("reading `{path}` failed: {error}"))
+    };
+    let mut bytes = Vec::new();
+    let mut chunk = vec![0_u8; HEAD_CHUNK];
+    let mut line_endings = 0_u64;
+    while line_endings < lines {
+        let read = handle.read(&mut chunk).map_err(failed)?;
+        if read == 0 {
+            break;
+        }
+        let piece = chunk.get(..read).unwrap_or_default();
+        line_endings += byte_count(piece.iter().filter(|byte| **byte == b'\n').count());
+        bytes.extend_from_slice(piece);
+    }
+    if byte_count(bytes.len()) < size {
+        let cut = bytes.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at + 1);
+        bytes.truncate(cut);
+    }
+    let encoding = text_codec(ctx)
+        .detect(&bytes)
+        .encoding
+        .ok_or_else(|| binary_error(path))?;
+    if encoding.label != UTF8_LABEL && byte_count(bytes.len()) < size {
+        return read_text(ctx, path, EncodingParam::Auto);
+    }
+    let text = decode(&bytes, &encoding)
+        .map_err(|error| error.into_error(Some(&path.to_language_string())))?;
+    Ok(TextFile {
+        path: path.clone(),
+        meta,
+        size,
+        hash: content_hash(&bytes),
+        line_ending: line_ending(&bytes, &encoding),
+        text,
+        encoding,
+    })
+}
+
 fn read_limited(fs: &dyn Fs, path: &AbsPath, limit: u64) -> Result<Vec<u8>> {
     let mut handle = fs.open_read(path)?;
     let size = handle.meta()?.size;
