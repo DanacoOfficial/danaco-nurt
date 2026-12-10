@@ -314,6 +314,13 @@ class RunTest(unittest.TestCase):
         self.assertIn("stub failure", (self.out / "fmt.log").read_text())
         self.assertEqual((self.out / "exit-code.txt").read_text().strip(), "1")
 
+    def test_a_step_fails_when_its_first_command_fails_and_the_next_ones_pass(self):
+        """The step patterns runs five commands; a failure of the first one fails the step."""
+        done = self.run_script("--only", "patterns", "--no-cache", STUB_CARGO_FAIL_WORD="nurt-contracts")
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertEqual(self.summary()["patterns"][0], "FAIL")
+        self.assertIn("stub failure", (self.out / "patterns.log").read_text())
+
     def test_the_logs_are_printed_in_the_summary_and_removed_without_keep_logs(self):
         env = {"PATH": str(self.bin), "STUB_LOG": str(self.log), "HOME": str(self.dir), "STUB_CARGO_FAIL_WORD": "fmt"}
         done = subprocess.run(

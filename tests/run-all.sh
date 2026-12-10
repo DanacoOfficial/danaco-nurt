@@ -691,11 +691,17 @@ for name in "${STEPS[@]}"; do
   started="$(date +%s)"
   printf '[run-all] %s\n' "$name"
   code=0
-(
-    cd "$root" || exit 1
+    # The step runs with the exit on error off in this shell: a subshell that is the left
+    # side of `||` or the condition of `if` would ignore its own `set -e`, and a step with
+    # several commands would then end with the code of the last one.
+    set +e
+    (
+      cd "$root" || exit 1
+      set -e
+      "$function_name"
+    ) >"$log" 2>&1
+    code=$?
     set -e
-    "$function_name"
-  ) >"$log" 2>&1 || code=$?
   seconds=$(($(date +%s) - started))
   case "$code" in
     0)
