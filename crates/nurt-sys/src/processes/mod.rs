@@ -107,6 +107,7 @@ impl Processes {
         }
     }
 
+    /// Creates the stage that reads the processes from the source.
     #[cfg(test)]
     pub(crate) fn with_source(source: Arc<dyn ProcessSource>) -> Self {
         Self { source }
@@ -114,32 +115,38 @@ impl Processes {
 }
 
 impl Default for Processes {
+    /// Creates the stage that reads the processes of the system.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl std::fmt::Debug for Processes {
+    /// Writes the debug form of the stage.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Processes").finish_non_exhaustive()
     }
 }
 
+/// Returns the source of the processes on Linux.
 #[cfg(target_os = "linux")]
 fn system_source() -> Arc<dyn ProcessSource> {
     Arc::new(procfs::ProcFs::live())
 }
 
+/// Returns the source of the processes on macOS.
 #[cfg(target_os = "macos")]
 fn system_source() -> Arc<dyn ProcessSource> {
     Arc::new(macos::LibprocSource)
 }
 
+/// Returns the source of the processes on Windows.
 #[cfg(windows)]
 fn system_source() -> Arc<dyn ProcessSource> {
     Arc::new(windows::Win32Source)
 }
 
+/// Returns the source for a system that is not supported.
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 fn system_source() -> Arc<dyn ProcessSource> {
     Arc::new(Unsupported)
@@ -169,6 +176,7 @@ struct Unsupported;
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 impl ProcessSource for Unsupported {
+    /// Reports that the processes cannot be read on this system.
     fn open(&self, _request: ReadRequest) -> Result<Box<dyn ProcessReader>> {
         Err(Error::new(
             ErrorCode::OsOnly,
@@ -186,6 +194,7 @@ struct Options {
 }
 
 impl Options {
+    /// Builds the request from the arguments.
     fn from_args(args: &BoundArgs) -> Result<Self> {
         Ok(Self {
             filter: Filter::from_args(args)?,
@@ -196,6 +205,7 @@ impl Options {
 }
 
 impl StageImpl for Processes {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -204,17 +214,20 @@ impl StageImpl for Processes {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         Options::from_args(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Processes {
+    /// Runs the command and returns the records of the processes.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -314,12 +327,14 @@ struct Restricted {
 }
 
 impl Restricted {
+    /// Counts the process when it is restricted.
     fn count(&mut self, process: &ProcessInfo) {
         if process.restricted {
             self.count += 1;
         }
     }
 
+    /// Emits the report of the restricted processes once.
     fn report(&mut self, ctx: &ExecCtx) {
         if self.reported || self.count == 0 {
             return;
@@ -349,6 +364,7 @@ struct ProcessStream<'a> {
 impl Iterator for ProcessStream<'_> {
     type Item = Result<Record>;
 
+    /// Returns the next record of a process.
     fn next(&mut self) -> Option<Self::Item> {
         for pid in self.pids.by_ref() {
             let Some(process) = self.reader.read(pid) else {
@@ -368,6 +384,7 @@ impl Iterator for ProcessStream<'_> {
 }
 
 impl Drop for ProcessStream<'_> {
+    /// Reports the restricted processes when the iterator is dropped.
     fn drop(&mut self) {
         self.restricted.report(self.ctx);
     }

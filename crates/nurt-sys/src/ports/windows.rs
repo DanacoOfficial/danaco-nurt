@@ -53,6 +53,7 @@ fn family(kind: TableKind) -> u32 {
 pub(crate) struct Win32Sockets;
 
 impl SocketSource for Win32Sockets {
+    /// Returns the table of sockets of the protocols.
     fn sockets(&self, protocols: ProtocolFilter) -> Result<SocketTable> {
         let mut table = SocketTable::default();
         for kind in TABLES {
@@ -80,6 +81,7 @@ impl SocketSource for Win32Sockets {
     }
 }
 
+/// Queries the table of the kind into the buffer.
 fn query(kind: TableKind, buffer: *mut c_void, size: &mut u32) -> u32 {
     let family = family(kind);
     match kind {

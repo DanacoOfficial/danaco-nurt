@@ -55,6 +55,7 @@ pub struct IndexWarning {
 }
 
 impl IndexWarning {
+    /// Creates a warning of the report with the code and the detail.
     pub(crate) fn new(code: &'static str, detail: impl Into<String>) -> Self {
         Self {
             code,
@@ -75,6 +76,7 @@ pub struct IndexReport {
 }
 
 impl IndexReport {
+    /// Adds a warning to the report.
     pub(crate) fn warn(&mut self, code: &'static str, detail: impl Into<String>) {
         self.warnings.push(IndexWarning::new(code, detail));
     }

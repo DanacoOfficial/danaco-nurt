@@ -33,6 +33,7 @@ pub(crate) enum NameFilter {
 }
 
 impl NameFilter {
+    /// Reports whether the name matches the filter.
     fn matches(&self, name: &str) -> bool {
         match self {
             Self::Text(text) => {

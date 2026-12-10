@@ -57,6 +57,7 @@ const NANOS_PER_SECOND: u64 = 1_000_000_000;
 pub(crate) struct LibprocSource;
 
 impl ProcessSource for LibprocSource {
+    /// Opens the reader of the processes.
     fn open(&self, request: ReadRequest) -> Result<Box<dyn ProcessReader>> {
         Ok(Box::new(LibprocReader {
             request,
@@ -91,6 +92,7 @@ pub(crate) fn list_pids() -> Result<Vec<u64>> {
     Ok(pids)
 }
 
+/// Builds the error of a failed listing of the processes.
 fn list_error() -> Error {
     Error::new(
         ErrorCode::Io,
@@ -133,6 +135,7 @@ pub(crate) fn c_text(chars: &[c_char]) -> String {
     deprecated,
     reason = "the timebase is available only through the Mach interface"
 )]
+/// Returns the numerator and the denominator of the time base.
 fn timebase() -> (u64, u64) {
     let mut info = libc::mach_timebase_info { numer: 0, denom: 0 };
     // SAFETY: `info` is a writable structure of this frame.
@@ -143,6 +146,7 @@ fn timebase() -> (u64, u64) {
     (u64::from(info.numer), u64::from(info.denom))
 }
 
+/// Converts the status of the system to a process state.
 fn map_status(status: u32) -> (ProcessState, Option<String>) {
     match status {
         status::RUN => (ProcessState::Running, None),
@@ -154,6 +158,7 @@ fn map_status(status: u32) -> (ProcessState, Option<String>) {
     }
 }
 
+/// Returns the start time of the process.
 fn started(info: &libc::proc_bsdinfo) -> Option<Instant> {
     let nanos = info
         .pbi_start_tvsec
@@ -169,12 +174,14 @@ struct LibprocReader {
 }
 
 impl LibprocReader {
+    /// Converts the ticks to a duration.
     fn mach_to_duration(&self, ticks: u64) -> Duration {
         let (numer, denom) = self.timebase;
         let nanos = u128::from(ticks) * u128::from(numer) / u128::from(denom);
         Duration::from_nanos(u64::try_from(nanos).unwrap_or(u64::MAX))
     }
 
+    /// Returns the name of the account, caching the result.
     fn account_name(&mut self, uid: u32) -> Option<String> {
         self.accounts
             .entry(uid)
@@ -187,6 +194,7 @@ impl LibprocReader {
             .clone()
     }
 
+    /// Builds the information of the process.
     fn base(&mut self, pid: u64, bsd: &libc::proc_bsdinfo) -> ProcessInfo {
         let (state, state_raw) = map_status(bsd.pbi_status);
         let short = c_text(&bsd.pbi_name);
@@ -209,10 +217,12 @@ impl LibprocReader {
 }
 
 impl ProcessReader for LibprocReader {
+    /// Returns the identifiers of the processes.
     fn pids(&mut self) -> Result<Vec<u64>> {
         list_pids()
     }
 
+    /// Reads the information of the process.
     fn read(&mut self, pid: u64) -> Option<ProcessInfo> {
         let id = c_int::try_from(pid).ok()?;
         let mut info = match pid_info::<libc::proc_taskallinfo>(id, libc::PROC_PIDTASKALLINFO) {
@@ -248,6 +258,7 @@ impl ProcessReader for LibprocReader {
         Some(info)
     }
 
+    /// Returns the CPU time of the process.
     fn cpu_time(&mut self, pid: u64) -> Option<Duration> {
         let id = c_int::try_from(pid).ok()?;
         let all = pid_info::<libc::proc_taskallinfo>(id, libc::PROC_PIDTASKALLINFO)?;
@@ -261,6 +272,7 @@ impl ProcessReader for LibprocReader {
     }
 }
 
+/// Returns the path of the executable of the process.
 fn executable(pid: c_int) -> Option<String> {
     let mut buffer = vec![0_u8; PATH_MAX_SIZE];
     let size = u32::try_from(buffer.len()).ok()?;
@@ -270,6 +282,7 @@ fn executable(pid: c_int) -> Option<String> {
     Some(String::from_utf8_lossy(buffer.get(..length)?).into_owned())
 }
 
+/// Reads an integer of the kernel parameters.
 fn sysctl_int(name: [c_int; 2]) -> Option<usize> {
     let mut mib = name;
     let mut value: c_int = 0;
@@ -288,6 +301,7 @@ fn sysctl_int(name: [c_int; 2]) -> Option<usize> {
     (status == 0).then(|| usize::try_from(value).ok()).flatten()
 }
 
+/// Returns the arguments of the process.
 fn arguments(pid: c_int) -> Option<Vec<String>> {
     let capacity = sysctl_int([libc::CTL_KERN, libc::KERN_ARGMAX])?;
     let mut buffer = vec![0_u8; capacity];
@@ -310,6 +324,7 @@ fn arguments(pid: c_int) -> Option<Vec<String>> {
     procargs::decode(buffer.get(..size)?)
 }
 
+/// Returns the working directory of the process.
 fn working_directory(pid: c_int) -> Option<String> {
     let info = pid_info::<libc::proc_vnodepathinfo>(pid, libc::PROC_PIDVNODEPATHINFO)?;
     let chars: Vec<c_char> = info.pvi_cdir.vip_path.iter().flatten().copied().collect();

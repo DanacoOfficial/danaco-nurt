@@ -31,6 +31,7 @@ const QUERY: &str = "SELECT ids.id, names.name, versions.version FROM manifest \
     JOIN names ON manifest.name = names.rowid \
     JOIN versions ON manifest.version = versions.rowid";
 
+/// Reads the index of the WinGet packages.
 pub(super) fn read(env: &HostEnv, sink: EntrySink<'_>, report: &mut IndexReport) {
     let Some(base) = env.var_text("LOCALAPPDATA") else {
         return;
@@ -46,6 +47,7 @@ pub(super) fn read(env: &HostEnv, sink: EntrySink<'_>, report: &mut IndexReport)
     }
 }
 
+/// Finds the index file in the directory.
 fn find_index(directory: &Path, depth: usize) -> Option<PathBuf> {
     let candidate = directory.join(INDEX_FILE);
     if candidate.is_file() {
@@ -66,6 +68,7 @@ fn find_index(directory: &Path, depth: usize) -> Option<PathBuf> {
         .find_map(|child| find_index(&child, depth - 1))
 }
 
+/// Reads the database of the index.
 fn read_database(path: &Path, sink: EntrySink<'_>) -> rusqlite::Result<()> {
     let connection = Connection::open_with_flags(
         path,

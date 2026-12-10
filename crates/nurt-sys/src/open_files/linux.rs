@@ -102,6 +102,7 @@ fn inspect(dir: &Path, pid: u32, target: &Target) -> (Holder, bool) {
     (holder, denied)
 }
 
+/// Reports whether the error is a refusal of permission.
 fn is_denied(error: &io::Error) -> bool {
     error.kind() == io::ErrorKind::PermissionDenied
 }

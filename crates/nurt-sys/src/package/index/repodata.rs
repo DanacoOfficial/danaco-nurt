@@ -29,6 +29,7 @@ const PRIMARY_TYPE: &str = "primary";
 const SOURCE_ARCHITECTURE: &str = "src";
 const MIN_HASH_LENGTH: usize = 8;
 
+/// Reads the index of the DNF packages.
 pub(super) fn read_dnf(env: &HostEnv, sink: EntrySink<'_>, report: &mut IndexReport) {
     let repositories = DNF_CACHES
         .iter()
@@ -37,11 +38,13 @@ pub(super) fn read_dnf(env: &HostEnv, sink: EntrySink<'_>, report: &mut IndexRep
     read_repositories(repositories, strip_hash, sink, report);
 }
 
+/// Reads the index of the Zypper packages.
 pub(super) fn read_zypper(env: &HostEnv, sink: EntrySink<'_>, report: &mut IndexReport) {
     let repositories = env.list_dir(ZYPPER_CACHE);
     read_repositories(repositories, str::to_owned, sink, report);
 }
 
+/// Reads the packages of the repositories.
 fn read_repositories(
     repositories: Vec<PathBuf>,
     source_name: fn(&str) -> String,
@@ -78,6 +81,7 @@ fn strip_hash(directory: &str) -> String {
     }
 }
 
+/// Reads the packages of the repository.
 fn read_repository(
     repository: &Path,
     repomd: &Path,
@@ -96,6 +100,7 @@ fn read_repository(
     read_primary(BufReader::new(reader), source, sink)
 }
 
+/// Returns the value of the attribute of the element.
 fn attribute(element: &BytesStart<'_>, name: &str) -> Option<String> {
     element
         .attributes()
@@ -104,6 +109,7 @@ fn attribute(element: &BytesStart<'_>, name: &str) -> Option<String> {
         .map(|attribute| attribute.value.to_string())
 }
 
+/// Returns the location of the primary data of the repository.
 fn primary_location(repomd: &Path) -> Result<String, String> {
     let reader = open_decoded(repomd).map_err(|error| error.to_string())?;
     let mut xml = Reader::from_reader(BufReader::new(reader));
@@ -148,6 +154,7 @@ struct Package {
     size: Option<u64>,
 }
 
+/// Reads the primary data of the repository.
 fn read_primary<R: std::io::BufRead>(
     source_reader: R,
     source: &str,
@@ -237,6 +244,7 @@ fn open_element(element: &BytesStart<'_>, package: &mut Option<Package>) -> Opti
     None
 }
 
+/// Returns the field of the package that the target selects.
 fn field(package: &mut Package, target: Text) -> &mut String {
     match target {
         Text::Name => &mut package.name,
@@ -245,6 +253,7 @@ fn field(package: &mut Package, target: Text) -> &mut String {
     }
 }
 
+/// Returns the character of a predefined entity.
 fn predefined_entity(name: &str) -> Option<char> {
     match name {
         "amp" => Some('&'),
@@ -256,6 +265,7 @@ fn predefined_entity(name: &str) -> Option<char> {
     }
 }
 
+/// Returns the version text of the element.
 fn evr(element: &BytesStart<'_>) -> String {
     let epoch = attribute(element, "epoch").unwrap_or_default();
     let version = attribute(element, "ver").unwrap_or_default();
@@ -273,6 +283,7 @@ fn evr(element: &BytesStart<'_>) -> String {
     text
 }
 
+/// Returns the size of the package of the element.
 fn size(element: &BytesStart<'_>) -> Option<u64> {
     let number = |name| attribute(element, name).and_then(|value| value.parse::<u64>().ok());
     number("installed")
@@ -280,6 +291,7 @@ fn size(element: &BytesStart<'_>) -> Option<u64> {
         .or_else(|| number("package"))
 }
 
+/// Emits the entry of the package.
 fn emit(package: Package, source: &str, sink: EntrySink<'_>) {
     if package.name.is_empty() || package.architecture == SOURCE_ARCHITECTURE {
         return;
@@ -299,6 +311,7 @@ fn emit(package: Package, source: &str, sink: EntrySink<'_>) {
 mod tests {
     use super::*;
 
+    /// Covers the case: summary keeps character references and cdata.
     #[test]
     fn summary_keeps_character_references_and_cdata() {
         let primary = "<metadata><package type=\"rpm\"><name>tool</name><arch>x86_64</arch>\
@@ -311,6 +324,7 @@ mod tests {
         assert_eq!(found[0].description.as_deref(), Some("Tom's & & <raw>"));
     }
 
+    /// Covers the case: strip hash removes only hexadecimal suffix.
     #[test]
     fn strip_hash_removes_only_hexadecimal_suffix() {
         assert_eq!(strip_hash("fedora-0123456789abcdef"), "fedora");

@@ -42,6 +42,7 @@ pub struct InstalledSet {
 }
 
 impl From<SourceData> for InstalledSet {
+    /// Converts the data of the source to the installed packages.
     fn from(data: SourceData) -> Self {
         Self {
             packages: data.packages,
@@ -50,6 +51,7 @@ impl From<SourceData> for InstalledSet {
     }
 }
 
+/// Returns the text of the warning.
 fn warning_text(warning: &SourceWarning) -> String {
     let mut text = format!("{}: {}", warning.code.as_str(), warning.reason);
     if let Some(path) = &warning.path {
@@ -77,6 +79,7 @@ pub trait InstalledSource: Send + Sync {
 pub struct ManagerDatabases;
 
 impl InstalledSource for ManagerDatabases {
+    /// Returns the installed packages of the package manager.
     fn installed(&self, manager: PackageManager, env: &HostEnv) -> Result<InstalledSet> {
         let deadline = Deadline::none();
         let data = match manager {
@@ -101,6 +104,7 @@ impl InstalledSource for ManagerDatabases {
     }
 }
 
+/// Builds the error of a failed read of the database.
 fn database_error(manager: PackageManager, error: &SourceError) -> Error {
     let code = match error.kind {
         SourceErrorKind::Unavailable => ErrorCode::NotFound,
@@ -128,6 +132,7 @@ mod tests {
     use std::fs;
     use std::path::Path;
 
+    /// Writes the content to the path under the root for the tests.
     fn put(root: &Path, path: &str, content: &str) {
         let target = root.join(path);
         fs::create_dir_all(target.parent().expect("parent")).expect("directories");
@@ -139,6 +144,7 @@ mod tests {
     const DPKG_STATUS: &str = "Package: curl\nStatus: install ok installed\nVersion: 8.5.0-2\nArchitecture: amd64\nInstalled-Size: 500\nDescription: command line tool\n\n\
          Package: old\nStatus: deinstall ok config-files\nVersion: 1\nArchitecture: amd64\n\n";
 
+    /// Covers the case: dpkg database lists only installed packages.
     #[test]
     fn dpkg_database_lists_only_installed_packages() {
         let dir = tempfile::tempdir().expect("temporary directory");
@@ -153,6 +159,7 @@ mod tests {
         assert_eq!(set.packages[0].installed_size, Some(512_000));
     }
 
+    /// Covers the case: pacman database lists local packages.
     #[test]
     fn pacman_database_lists_local_packages() {
         let dir = tempfile::tempdir().expect("temporary directory");
@@ -170,6 +177,7 @@ mod tests {
         assert_eq!(set.packages[0].version.as_deref(), Some("5.2.026-2"));
     }
 
+    /// Covers the case: missing database is an error and other managers warn.
     #[test]
     fn missing_database_is_an_error_and_other_managers_warn() {
         let dir = tempfile::tempdir().expect("temporary directory");
@@ -186,6 +194,7 @@ mod tests {
         assert_eq!(set.warnings.len(), 1);
     }
 
+    /// Covers the case: source errors map to contract codes.
     #[test]
     fn source_errors_map_to_contract_codes() {
         let id = nurt_programs::source::SourceId::new("dpkg");
