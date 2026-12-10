@@ -81,6 +81,7 @@ pub fn check(path: &Path, owner: Option<u32>) -> Result<(), String> {
     Ok(())
 }
 
+/// Verifies the owner and the mode of the file.
 #[cfg(unix)]
 fn verify(
     path: &Path,
@@ -116,10 +117,12 @@ mod tests {
 
     use super::*;
 
+    /// Returns the owner of the path.
     fn own_uid(path: &Path) -> u32 {
         std::fs::metadata(path).unwrap().uid()
     }
 
+    /// Creates a temporary directory and a file with the modes.
     fn file_in(mode_dir: u32, mode_file: u32) -> (tempfile::TempDir, std::path::PathBuf) {
         let root = tempfile::tempdir().unwrap();
         let dir = root.path().join("nurt");
@@ -131,12 +134,14 @@ mod tests {
         (root, file)
     }
 
+    /// Covers the case: a private file of the account is trusted.
     #[test]
     fn a_private_file_of_the_account_is_trusted() {
         let (_root, file) = file_in(0o700, 0o600);
         assert_eq!(check(&file, Some(own_uid(&file))), Ok(()));
     }
 
+    /// Covers the case: a file that others can write is not trusted.
     #[test]
     fn a_file_that_others_can_write_is_not_trusted() {
         let (_root, file) = file_in(0o700, 0o666);
@@ -149,6 +154,7 @@ mod tests {
         assert!(check(&file, Some(own_uid(&file))).is_err());
     }
 
+    /// Covers the case: a file of another account is not trusted.
     #[test]
     fn a_file_of_another_account_is_not_trusted() {
         let (_root, file) = file_in(0o700, 0o600);
@@ -159,6 +165,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a missing file is reported.
     #[test]
     fn a_missing_file_is_reported() {
         assert!(check(Path::new("/nonexistent/nurt/init.nurt"), None).is_err());

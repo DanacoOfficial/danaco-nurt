@@ -112,6 +112,7 @@ pub(crate) fn write_frame(
     output.flush()
 }
 
+/// Reads a frame that ends with a line end.
 fn read_line_frame(input: &mut impl BufRead, max_bytes: usize) -> io::Result<Frame> {
     // The line may carry a carriage return and a line feed after the message.
     let limit = u64::try_from(max_bytes)
@@ -145,6 +146,7 @@ enum Headers {
     Read(Result<usize, String>),
 }
 
+/// Reads a frame with the content length header.
 fn read_content_frame(input: &mut impl BufRead, max_bytes: usize) -> io::Result<Frame> {
     let length = match read_headers(input)? {
         Headers::End => return Ok(Frame::End),
@@ -174,6 +176,7 @@ fn read_content_frame(input: &mut impl BufRead, max_bytes: usize) -> io::Result<
     }
 }
 
+/// Reads the headers of the frame.
 fn read_headers(input: &mut impl BufRead) -> io::Result<Headers> {
     let mut length = None;
     let mut problem = None;
@@ -237,6 +240,7 @@ fn header_length(line: &[u8]) -> Result<Option<usize>, String> {
     })
 }
 
+/// Removes the line end from the line.
 fn trim_line_end(line: &mut Vec<u8>) {
     if line.last() == Some(&b'\n') {
         line.pop();

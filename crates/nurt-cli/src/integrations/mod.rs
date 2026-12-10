@@ -193,6 +193,7 @@ pub fn run(name: &str, args: &[String]) -> Result<u8, CliError> {
 mod tests {
     use super::*;
 
+    /// Covers the case: connected subcommands are reported as connected.
     #[test]
     fn connected_subcommands_are_reported_as_connected() {
         assert!(NOT_CONNECTED.is_empty());
@@ -200,6 +201,7 @@ mod tests {
         assert!(is_connected("check"));
     }
 
+    /// Covers the case: every unconnected subcommand has a component.
     #[test]
     fn every_unconnected_subcommand_has_a_component() {
         for name in NOT_CONNECTED {
@@ -208,6 +210,7 @@ mod tests {
         assert!(component("check").is_none());
     }
 
+    /// Covers the case: build links the optional crates of its features.
     #[test]
     fn build_links_the_optional_crates_of_its_features() {
         let linked: Vec<&str> = COMPONENTS
@@ -235,6 +238,7 @@ mod tests {
         assert_eq!(linked, expected);
     }
 
+    /// Covers the case: components are listed in the order of the documentation.
     #[test]
     fn components_are_listed_in_the_order_of_the_documentation() {
         let names: Vec<&str> = COMPONENTS
@@ -255,6 +259,7 @@ mod tests {
         assert!(component("doctor").is_none());
     }
 
+    /// Covers the case: components without an optional crate are always connected.
     #[test]
     fn components_without_an_optional_crate_are_always_connected() {
         for name in ["serve", "ext", "exec", "doctor"] {
@@ -270,6 +275,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: components with a wrong form report a usage error.
     #[test]
     fn components_with_a_wrong_form_report_a_usage_error() {
         assert!(matches!(run("serve", &[]), Err(CliError::Usage(_))));
@@ -280,6 +286,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: unavailable names what is not available.
     #[test]
     fn unavailable_names_what_is_not_available() {
         assert_eq!(
@@ -288,6 +295,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: names without a component are unavailable.
     #[test]
     fn names_without_a_component_are_unavailable() {
         let error = run("unknown", &[]).unwrap_err();

@@ -86,6 +86,7 @@ pub(crate) fn run(io: &mut Io<'_>, source: &dyn EngineSource) -> u8 {
     }
 }
 
+/// Writes the refusal message and returns the exit code.
 fn refuse(io: &mut Io<'_>, code: u8, message: &str) -> u8 {
     writeln!(io.err, "nurt: {message}").ok();
     code

@@ -57,6 +57,7 @@ const COMPILERS: [&str; 2] = ["llvm-rc", "rc"];
 /// `nurt.exe`: 8 MiB, the size of the stack of the main thread on Linux.
 const MAIN_STACK_BYTES: u32 = 8 * 1024 * 1024;
 
+/// Writes the build directives for the manifest and the version resource.
 fn main() -> Result<(), String> {
     let mut out = std::io::stdout();
     for directive in [
@@ -162,6 +163,7 @@ struct Version {
 }
 
 impl Version {
+    /// Builds the version information from the package.
     fn of_package() -> Self {
         let part = |name: &str| {
             env::var(name)
@@ -181,6 +183,7 @@ impl Version {
         }
     }
 
+    /// Fills the placeholders of the template with the version information.
     fn fill(&self, template: &str) -> String {
         template
             .replace("@VERSION_QUAD@", &self.quad)

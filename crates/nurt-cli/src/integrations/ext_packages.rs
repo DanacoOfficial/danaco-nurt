@@ -75,6 +75,7 @@ pub trait Fetch {
 pub struct Offline;
 
 impl Fetch for Offline {
+    /// Reports that fetching is not available in this build.
     fn get(&self, url: &str, _max_bytes: u64) -> Result<Vec<u8>, CliError> {
         Err(CliError::Failure(format!(
             "cannot read {url}: this entry point downloads nothing"
@@ -102,6 +103,7 @@ impl<'a> EngineFetch<'a> {
     }
 }
 
+/// Quotes the text for the program, which rejects control characters.
 fn quote(text: &str) -> Result<String, CliError> {
     if text.chars().any(char::is_control) || text.contains("{@") {
         return Err(CliError::Failure(format!(
@@ -114,10 +116,12 @@ fn quote(text: &str) -> Result<String, CliError> {
     ))
 }
 
+/// Returns the path in the form that the language uses.
 fn language_path(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
 }
 
+/// Creates a temporary directory of the kind.
 fn temporary_directory(kind: &str) -> Result<PathBuf, CliError> {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -129,6 +133,7 @@ fn temporary_directory(kind: &str) -> Result<PathBuf, CliError> {
 }
 
 impl Fetch for EngineFetch<'_> {
+    /// Downloads the URL with the size limit.
     fn get(&self, url: &str, max_bytes: u64) -> Result<Vec<u8>, CliError> {
         let mut slot = self.context.borrow_mut();
         if slot.is_none() {
@@ -159,6 +164,7 @@ impl Fetch for EngineFetch<'_> {
     }
 }
 
+/// Reads the file within the size limit.
 fn read_limited(file: &Path, max_bytes: u64, url: &str) -> Result<Vec<u8>, CliError> {
     let length = std::fs::metadata(file)
         .map_err(|error| CliError::Failure(format!("cannot read {url}: {error}")))?
@@ -171,12 +177,14 @@ fn read_limited(file: &Path, max_bytes: u64, url: &str) -> Result<Vec<u8>, CliEr
     std::fs::read(file).map_err(|error| CliError::Failure(format!("cannot read {url}: {error}")))
 }
 
+/// Returns the path of the lock file.
 fn lock_path() -> Result<PathBuf, CliError> {
     std::env::current_dir()
         .map(|directory| directory.join(LOCK_FILE))
         .map_err(|error| CliError::Failure(format!("no current directory: {error}")))
 }
 
+/// Returns the base URL of the registry.
 fn registry_base(args_registry: Option<&str>) -> Result<String, CliError> {
     args_registry
         .map(str::to_owned)
@@ -189,6 +197,7 @@ fn registry_base(args_registry: Option<&str>) -> Result<String, CliError> {
         })
 }
 
+/// Reads the signature file.
 fn read_signature(path: &Path) -> Result<String, CliError> {
     std::fs::read_to_string(path).map_err(|error| {
         CliError::Failure(format!(
@@ -198,10 +207,12 @@ fn read_signature(path: &Path) -> Result<String, CliError> {
     })
 }
 
+/// Builds the error for the failed Git command.
 fn git_failure(detail: &str) -> CliError {
     CliError::Failure(format!("git: {detail}"))
 }
 
+/// Runs Git in the directory with the arguments.
 fn run_git(directory: &Path, arguments: &[&str]) -> Result<String, CliError> {
     let output = Command::new("git")
         .arg("-C")
@@ -254,6 +265,7 @@ fn git_checkout(url: &str, rev: &str) -> Result<(PathBuf, String), CliError> {
     }
 }
 
+/// Converts the error to an error of the command line.
 fn to_cli(error: nurt_contracts::error::Error) -> CliError {
     CliError::from(error)
 }
@@ -263,6 +275,7 @@ fn verdict(signer: Option<&str>) -> String {
     signer.map_or_else(|| "unsigned".to_owned(), |key| format!("signed by {key}"))
 }
 
+/// Writes the result of the installation.
 fn finish(
     out: &mut dyn Write,
     installed: &InstalledExt,
@@ -292,6 +305,7 @@ struct Installation {
     package: bool,
 }
 
+/// Builds the lock entry of the installed extension.
 fn entry_of(installed: &InstalledExt, source: String) -> LockedPackage {
     LockedPackage {
         name: installed.name().to_owned(),
@@ -305,6 +319,7 @@ fn entry_of(installed: &InstalledExt, source: String) -> LockedPackage {
     }
 }
 
+/// Verifies the archive against the checksum.
 fn verify_archive(
     store: &ExtStore,
     bytes: &[u8],
@@ -329,6 +344,7 @@ fn verify_archive(
         .map_err(to_cli)
 }
 
+/// Installs the extension from the path.
 fn install_from_path(
     store: &ExtStore,
     path: &Path,
@@ -368,6 +384,7 @@ fn install_from_path(
     })
 }
 
+/// Installs the extension from the URL.
 fn install_from_url(
     store: &ExtStore,
     fetch: &dyn Fetch,
@@ -394,6 +411,7 @@ fn install_from_url(
     })
 }
 
+/// Installs the extension from the Git repository.
 fn install_from_git(
     store: &ExtStore,
     url: &str,
@@ -416,6 +434,7 @@ fn install_from_git(
     })
 }
 
+/// Installs the extension from the registry.
 fn install_from_registry(
     store: &ExtStore,
     fetch: &dyn Fetch,
@@ -473,6 +492,7 @@ fn install_from_registry(
     })
 }
 
+/// Records the entry in the lock.
 fn record(lock: &mut Lock, entry: LockedPackage, keep: bool) -> Result<(), CliError> {
     if !keep {
         return Ok(());
@@ -519,6 +539,7 @@ pub fn install_source(
     record(&mut lock, installation.entry, args.lock)
 }
 
+/// Returns the installed version of the extension.
 fn installed_version(store: &ExtStore, name: &str) -> Option<String> {
     store
         .get(name)
@@ -526,6 +547,7 @@ fn installed_version(store: &ExtStore, name: &str) -> Option<String> {
         .map(|installed| installed.manifest.ext.version)
 }
 
+/// Installs the package that is recorded in the lock.
 fn install_locked_package(
     store: &ExtStore,
     fetch: &dyn Fetch,
@@ -681,6 +703,7 @@ pub fn forget(name: &str) -> Result<(), CliError> {
 mod tests {
     use super::*;
 
+    /// Covers the case: a text for the language is quoted and refuses what it cannot hold.
     #[test]
     fn a_text_for_the_language_is_quoted_and_refuses_what_it_cannot_hold() {
         assert_eq!(
@@ -692,6 +715,7 @@ mod tests {
         assert!(quote("{@x}").is_err());
     }
 
+    /// Covers the case: the registry comes from the option or the variable.
     #[test]
     fn the_registry_comes_from_the_option_or_the_variable() {
         assert_eq!(
@@ -701,6 +725,7 @@ mod tests {
         assert!(matches!(registry_base(Some(" ")), Err(CliError::Usage(_))));
     }
 
+    /// Covers the case: the offline fetcher reads nothing.
     #[test]
     fn the_offline_fetcher_reads_nothing() {
         assert!(matches!(
@@ -709,6 +734,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: a git source with another protocol or an option is refused.
     #[test]
     fn a_git_source_with_another_protocol_or_an_option_is_refused() {
         for (url, rev) in [
@@ -724,6 +750,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the verdict names the signer or says unsigned.
     #[test]
     fn the_verdict_names_the_signer_or_says_unsigned() {
         assert_eq!(verdict(None), "unsigned");

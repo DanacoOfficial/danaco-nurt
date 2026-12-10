@@ -22,6 +22,7 @@
 
 use std::process::ExitCode;
 
+/// Runs the program and returns the exit code.
 fn main() -> ExitCode {
     match nurt_cli::interpreters::select_for_process() {
         Some(invocation) => {

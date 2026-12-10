@@ -39,6 +39,7 @@ pub struct EngineChanges {
 }
 
 impl EngineChanges {
+    /// Returns the locked engine.
     fn engine(&self) -> MutexGuard<'_, Engine> {
         match self.engine.lock() {
             Ok(guard) => guard,
@@ -91,10 +92,12 @@ fn text_literal(text: &str) -> String {
 }
 
 impl FileChanges for EngineChanges {
+    /// Creates the directory at the path.
     fn create_directory(&self, path: &Path) -> io::Result<()> {
         self.run(&format!("create {} type: directory", literal(path)))
     }
 
+    /// Removes the directory at the path.
     fn remove_directory(&self, path: &Path, recursive: bool) -> io::Result<()> {
         if !recursive {
             let empty = std::fs::read_dir(path)?.next().is_none();
@@ -105,10 +108,12 @@ impl FileChanges for EngineChanges {
         self.run(&format!("remove {} on_missing: error", literal(path)))
     }
 
+    /// Removes the file at the path.
     fn remove_file(&self, path: &Path) -> io::Result<()> {
         self.run(&format!("remove {} on_missing: error", literal(path)))
     }
 
+    /// Writes the content to the file.
     fn write_file(&self, target: &Path, content: &[u8]) -> io::Result<()> {
         match std::str::from_utf8(content) {
             Ok(text) => self.run(&format!(
@@ -120,6 +125,7 @@ impl FileChanges for EngineChanges {
         }
     }
 
+    /// Copies the source file to the target.
     fn copy_file(&self, source: &Path, target: &Path) -> io::Result<()> {
         self.run(&format!(
             "copy {} to: {} on_conflict: overwrite",
@@ -128,6 +134,7 @@ impl FileChanges for EngineChanges {
         ))
     }
 
+    /// Moves the source to the target.
     fn rename(&self, source: &Path, target: &Path) -> io::Result<()> {
         self.run(&format!(
             "move {} to: {} on_conflict: error",
@@ -136,6 +143,7 @@ impl FileChanges for EngineChanges {
         ))
     }
 
+    /// Creates the link to the target.
     fn create_link(&self, link: &Path, target: &Path, kind: LinkKind) -> io::Result<()> {
         let options = match kind {
             LinkKind::Hard => "type: link hard: true",
@@ -173,6 +181,7 @@ pub fn logged_changes() -> Option<Arc<dyn FileChanges>> {
 mod tests {
     use super::*;
 
+    /// Covers the case: paths become text literals with forward slashes.
     #[test]
     fn paths_become_text_literals_with_forward_slashes() {
         assert_eq!(literal(Path::new("C:\\a b\\c\"d")), "\"C:/a b/c\\\"d\"");

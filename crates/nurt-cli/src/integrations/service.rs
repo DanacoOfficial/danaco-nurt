@@ -72,6 +72,7 @@ pub fn parse(args: &[String]) -> Result<Form, CliError> {
     }
 }
 
+/// Checks that the form received no options.
 fn no_options(form: &str, rest: &[String]) -> Result<(), CliError> {
     match rest.first() {
         None => Ok(()),
@@ -81,6 +82,7 @@ fn no_options(form: &str, rest: &[String]) -> Result<(), CliError> {
     }
 }
 
+/// Returns the service mode of the options.
 fn mode_option(form: &str, rest: &[String]) -> Result<Option<ServiceMode>, CliError> {
     let mut mode = None;
     let mut words = rest.iter();
@@ -111,6 +113,7 @@ fn mode_option(form: &str, rest: &[String]) -> Result<Option<ServiceMode>, CliEr
     Ok(mode)
 }
 
+/// Loads the configuration of the system.
 fn load_config() -> Result<Config, Error> {
     let host = SystemHost::detect();
     let loader =
@@ -122,11 +125,13 @@ fn load_config() -> Result<Config, Error> {
 struct ReloadSource;
 
 impl ConfigSource for ReloadSource {
+    /// Loads the configuration.
     fn load(&self) -> Result<Config, Error> {
         load_config()
     }
 }
 
+/// Returns the paths of the service for the configuration.
 fn paths(config: &Config) -> Result<ServicePaths, CliError> {
     ServicePaths::from_config(config).map_err(|error| {
         CliError::Failure(format!(
@@ -135,6 +140,7 @@ fn paths(config: &Config) -> Result<ServicePaths, CliError> {
     })
 }
 
+/// Renders the report as text.
 fn render(report: &impl Serialize) -> Result<String, CliError> {
     let value = serde_json::to_value(report)
         .map_err(|error| CliError::Failure(format!("cannot render the result: {error}")))?;
@@ -149,6 +155,7 @@ fn render(report: &impl Serialize) -> Result<String, CliError> {
     Ok(pairs.join("  "))
 }
 
+/// Returns whether the value is empty.
 fn is_empty(value: &Value) -> bool {
     match value {
         Value::Null => true,
@@ -158,6 +165,7 @@ fn is_empty(value: &Value) -> bool {
     }
 }
 
+/// Returns the text of the value.
 fn text(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
@@ -176,6 +184,7 @@ fn text(value: &Value) -> String {
     }
 }
 
+/// Prints the report and returns the exit code.
 fn print(report: &impl Serialize) -> Result<u8, CliError> {
     let line = render(report)?;
     writeln!(std::io::stdout().lock(), "{line}")?;
@@ -225,10 +234,12 @@ mod tests {
 
     use super::*;
 
+    /// Splits the text into words.
     fn words(text: &str) -> Vec<String> {
         text.split_whitespace().map(str::to_owned).collect()
     }
 
+    /// Covers the case: forms without options take no arguments.
     #[test]
     fn forms_without_options_take_no_arguments() {
         assert_eq!(parse(&words("run")), Ok(Form::Run));
@@ -241,6 +252,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: install and uninstall take an optional mode.
     #[test]
     fn install_and_uninstall_take_an_optional_mode() {
         assert_eq!(parse(&words("install")), Ok(Form::Install(None)));
@@ -255,6 +267,7 @@ mod tests {
         assert_eq!(parse(&words("uninstall")), Ok(Form::Uninstall(None)));
     }
 
+    /// Covers the case: invalid modes and forms are usage errors.
     #[test]
     fn invalid_modes_and_forms_are_usage_errors() {
         for bad in [
@@ -274,6 +287,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a result is printed as key value pairs.
     #[test]
     fn a_result_is_printed_as_key_value_pairs() {
         assert_eq!(render(&json!({"mode": "user"})).unwrap(), "mode: user");
@@ -281,6 +295,7 @@ mod tests {
         assert_eq!(render(&json!({"pid": 42})).unwrap(), "pid: 42");
     }
 
+    /// Covers the case: empty members are left out of the result.
     #[test]
     fn empty_members_are_left_out_of_the_result() {
         let report = json!({"linger": false, "notes": [], "reason": null, "modules": {}});
@@ -288,6 +303,7 @@ mod tests {
         assert_eq!(render(&json!({})).unwrap(), "");
     }
 
+    /// Covers the case: lists and maps are written in brackets and braces.
     #[test]
     fn lists_and_maps_are_written_in_brackets_and_braces() {
         assert_eq!(
@@ -304,6 +320,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: several members are separated by two spaces.
     #[test]
     fn several_members_are_separated_by_two_spaces() {
         let text = render(&json!({"mode": "user", "started": true})).unwrap();
@@ -313,6 +330,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: text values with multi byte characters are not quoted.
     #[test]
     fn text_values_with_multi_byte_characters_are_not_quoted() {
         assert_eq!(
@@ -321,6 +339,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a result that is not an object is a failure.
     #[test]
     fn a_result_that_is_not_an_object_is_a_failure() {
         for value in [json!(3), json!([1]), json!("x"), json!(null)] {
@@ -331,6 +350,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: emptiness covers null and empty containers only.
     #[test]
     fn emptiness_covers_null_and_empty_containers_only() {
         for empty in [json!(null), json!([]), json!({})] {

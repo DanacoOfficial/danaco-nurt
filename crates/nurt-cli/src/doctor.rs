@@ -35,6 +35,7 @@ enum Verdict {
 }
 
 impl Verdict {
+    /// Returns the label of the verdict.
     fn label(self) -> &'static str {
         match self {
             Self::Ok => "ok",
@@ -50,6 +51,7 @@ struct Check {
     detail: String,
 }
 
+/// Builds the check with the name, the verdict and the detail.
 fn check(name: &str, verdict: Verdict, detail: impl Into<String>) -> Check {
     Check {
         name: name.to_owned(),
@@ -58,6 +60,7 @@ fn check(name: &str, verdict: Verdict, detail: impl Into<String>) -> Check {
     }
 }
 
+/// Checks the state directory of the engine.
 fn state_directory(engine: &Engine) -> Check {
     let Some(state) = engine.state_dir() else {
         return check("state directory", Verdict::Unavailable, "not configured");
@@ -75,6 +78,7 @@ fn state_directory(engine: &Engine) -> Check {
     }
 }
 
+/// Checks the configuration files of the engine source.
 fn configuration_files(source: &dyn EngineSource) -> Vec<Check> {
     let paths = PlatformPaths::for_host(source.host().as_ref());
     [("system", paths.system_file), ("user", paths.user_file)]
@@ -92,6 +96,7 @@ fn configuration_files(source: &dyn EngineSource) -> Vec<Check> {
         .collect()
 }
 
+/// Builds the check of the component from its outcome.
 fn component(name: &str, outcome: Result<(), nurt_contracts::error::Error>) -> Check {
     match outcome {
         Ok(()) => check(name, Verdict::Ok, "available"),
@@ -257,6 +262,7 @@ pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
 mod tests {
     use super::*;
 
+    /// Covers the case: verdicts have their labels.
     #[test]
     fn verdicts_have_their_labels() {
         assert_eq!(Verdict::Ok.label(), "ok");
@@ -264,6 +270,7 @@ mod tests {
         assert_eq!(Verdict::Failed.label(), "failed");
     }
 
+    /// Covers the case: features of a build without any are none only when nothing is linked.
     #[test]
     fn features_of_a_build_without_any_are_none_only_when_nothing_is_linked() {
         let linked = integrations::COMPONENTS
@@ -273,6 +280,7 @@ mod tests {
         assert_eq!(features(&[]) == "none", expected);
     }
 
+    /// Covers the case: features name every linked component.
     #[test]
     fn features_name_every_linked_component() {
         let text = features(&[]);
@@ -285,6 +293,7 @@ mod tests {
         assert_eq!(listed.contains(&"mcp-http"), cfg!(feature = "mcp-http"));
     }
 
+    /// Covers the case: a feature shared by subcommands is named once.
     #[test]
     fn a_feature_shared_by_subcommands_is_named_once() {
         let text = features(&[]);
@@ -294,6 +303,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: features of the engine come first.
     #[test]
     fn features_of_the_engine_come_first() {
         let text = features(&["fixtures".to_owned()]);
@@ -301,6 +311,7 @@ mod tests {
         assert!(!text.contains("none"), "{text}");
     }
 
+    /// Covers the case: unconnected subcommand names the feature that links it.
     #[test]
     fn unconnected_subcommand_names_the_feature_that_links_it() {
         let check = unconnected("mcp");
@@ -313,6 +324,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: unconnected subcommand without a feature has no hint.
     #[test]
     fn unconnected_subcommand_without_a_feature_has_no_hint() {
         for name in ["serve", "ext", "unknown"] {
@@ -320,6 +332,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: component check reports the error code of a missing part.
     #[test]
     fn component_check_reports_the_error_code_of_a_missing_part() {
         let missing = component(

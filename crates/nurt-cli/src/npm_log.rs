@@ -133,6 +133,7 @@ pub fn run_logged(invocation: &Invocation, project: &Path) -> Option<i32> {
 mod tests {
     use super::*;
 
+    /// Covers the case: the program runs npm with the project watched.
     #[test]
     fn the_program_runs_npm_with_the_project_watched() {
         let text = program(
@@ -147,6 +148,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: quotes and backslashes are escaped.
     #[test]
     fn quotes_and_backslashes_are_escaped() {
         assert_eq!(text_literal("a\"b\\c"), "\"a\\\"b\\\\c\"");

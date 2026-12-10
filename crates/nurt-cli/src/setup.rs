@@ -79,6 +79,7 @@ mod platform {
     /// Mode of the directory of an account.
     const ACCOUNT_MODE: u32 = 0o700;
 
+    /// Runs the setup command.
     pub(super) fn run(args: &[String], io: &mut Io<'_>) -> Result<u8, CliError> {
         if let Some(flag) = args.iter().find(|arg| arg.starts_with('-')) {
             return Err(CliError::Usage(format!("`setup` has no option `{flag}`")));
@@ -198,6 +199,7 @@ mod platform {
         Ok("created")
     }
 
+    /// Builds the error for the failed access to the directory.
     fn failure(dir: &Path, error: &io::Error) -> CliError {
         CliError::Usage(format!("{}: {error}", dir.display()))
     }
@@ -207,6 +209,7 @@ mod platform {
 mod platform {
     use super::{CliError, Io};
 
+    /// Reports that the setup is not available on this platform.
     pub(super) fn run(_args: &[String], _io: &mut Io<'_>) -> Result<u8, CliError> {
         Err(CliError::Usage(
             "`setup` prepares the system directories on Linux; on this system Nurt \

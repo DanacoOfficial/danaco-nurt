@@ -79,6 +79,7 @@ fn run_support_subcommand(
     }
 }
 
+/// Checks that the command received no arguments.
 fn no_arguments(command: &str, args: &[String]) -> Result<(), CliError> {
     if args.is_empty() {
         Ok(())
@@ -87,6 +88,7 @@ fn no_arguments(command: &str, args: &[String]) -> Result<(), CliError> {
     }
 }
 
+/// Prints the version of the program.
 fn version(args: &[String], io: &mut Io<'_>) -> Result<u8, CliError> {
     no_arguments("version", args)?;
     writeln!(io.out, "{}", text::full_version())?;
@@ -110,12 +112,14 @@ fn options_of(flags: &Flags) -> RequestOptions {
     }
 }
 
+/// Builds the request of the program text.
 fn program_request(text: String, flags: &Flags) -> Request {
     let mut request = Request::program(text);
     request.variant = flags.variant;
     request.with_options(options_of(flags))
 }
 
+/// Builds the request of the command words.
 fn exec_request(flags: &Flags, words: &[String]) -> Result<Request, CliError> {
     match (&flags.cursor, words.is_empty()) {
         (Some(cursor), true) => Ok(Request::cursor(cursor.clone()).with_options(options_of(flags))),
@@ -139,6 +143,7 @@ pub fn exec(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resu
     run_request(&request, flags.format, io, source)
 }
 
+/// Runs the request and writes the result in the format.
 fn run_request(
     request: &Request,
     format: Option<OutputFormat>,
@@ -233,6 +238,7 @@ pub(crate) fn replace_process(replacement: nurt_core::Replacement) -> Result<u8,
     Ok(u8::try_from(code.rem_euclid(256)).unwrap_or(exit::FAILURE))
 }
 
+/// Returns the single word of the command.
 fn single(command: &str, what: &str, words: &[String]) -> Result<String, CliError> {
     match words {
         [one] => Ok(one.clone()),
@@ -240,6 +246,7 @@ fn single(command: &str, what: &str, words: &[String]) -> Result<String, CliErro
     }
 }
 
+/// Reads the text from the path or from the standard input.
 pub(crate) fn read_text(path: &str, io: &mut Io<'_>) -> Result<String, CliError> {
     if path == "-" {
         let mut text = String::new();
@@ -263,6 +270,7 @@ pub(crate) fn without_shebang(text: &str) -> &str {
     }
 }
 
+/// Runs the script command.
 fn script(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u8, CliError> {
     let (flags, words) = args::parse_flags(args, SCRIPT_FLAGS, true)?;
     let path = single("script", "one script file", &words)?;
@@ -311,6 +319,7 @@ fn run_file(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resu
     run_request(&request, flags.format, io, source)
 }
 
+/// Returns the source text of the program.
 fn source_text(flags: &Flags, words: &[String], io: &mut Io<'_>) -> Result<String, CliError> {
     match (&flags.program, words) {
         (Some(program), []) => Ok(program.clone()),
@@ -352,6 +361,7 @@ fn json_errors(
     Ok(exit::for_error_code(error.code))
 }
 
+/// Runs the check command.
 fn check(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u8, CliError> {
     let (flags, words) = args::parse_flags(args, CHECK_FLAGS, true)?;
     let text = source_text(&flags, &words, io)?;
@@ -359,6 +369,7 @@ fn check(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Result<
     json_errors(outcome, flags.format, true, io)
 }
 
+/// Checks the program text.
 fn check_program(
     flags: &Flags,
     text: String,
@@ -390,6 +401,7 @@ fn check_program(
     Ok(exit::SUCCESS)
 }
 
+/// Runs the format command.
 fn fmt(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u8, CliError> {
     let (flags, words) = args::parse_flags(args, FMT_FLAGS, true)?;
     let path = single("fmt", "one file", &words)?;
@@ -398,6 +410,7 @@ fn fmt(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u8
     json_errors(outcome, flags.format, false, io)
 }
 
+/// Formats the program text and writes the result.
 fn format_program(
     flags: &Flags,
     text: &str,
@@ -426,6 +439,7 @@ enum Notation {
     Cbor,
 }
 
+/// Returns the notation named by the option or the default notation.
 fn notation(value: Option<&str>, default: Notation, input: bool) -> Result<Notation, CliError> {
     match value {
         None => Ok(default),
@@ -442,6 +456,7 @@ fn notation(value: Option<&str>, default: Notation, input: bool) -> Result<Notat
     }
 }
 
+/// Reads the syntax tree of the text in the notation.
 fn read_tree(text: &str, from: Notation, context: &Context) -> Result<AstDocument, CliError> {
     match from {
         Notation::Variant(variant) => Ok(context.engine.parse(text, Some(variant))?),
@@ -450,6 +465,7 @@ fn read_tree(text: &str, from: Notation, context: &Context) -> Result<AstDocumen
     }
 }
 
+/// Runs the ast command.
 fn ast(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u8, CliError> {
     let (flags, words) = args::parse_flags(args, AST_FLAGS, true)?;
     let from = notation(flags.from.as_deref(), Notation::Json, true)?;
@@ -464,6 +480,7 @@ fn ast(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u8
     json_errors(outcome, flags.format, false, io)
 }
 
+/// Converts the tree text between the notations.
 fn convert_tree(
     text: &str,
     from: Notation,
@@ -498,6 +515,7 @@ fn convert_tree(
     Ok(exit::SUCCESS)
 }
 
+/// Runs the schema command.
 fn schema(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u8, CliError> {
     if let [name, options @ ..] = args
         && name == "tool"
@@ -542,6 +560,7 @@ fn selects_error_format_only(options: &[String]) -> bool {
     true
 }
 
+/// Prints the schema with the name.
 fn print_schema(name: &str, io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u8, CliError> {
     let context = Context::open(io.terminal, source)?;
     let schema = context.engine.schema(name)?;
@@ -563,6 +582,7 @@ fn catalog_entry(catalog: &Json, name: &str) -> Option<Json> {
         .cloned()
 }
 
+/// Runs the catalog command.
 fn catalog(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u8, CliError> {
     if args.first().map(String::as_str) == Some("check-distance") {
         return Err(integrations::unavailable("catalog check-distance"));
@@ -585,6 +605,7 @@ fn catalog(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
     Ok(exit::SUCCESS)
 }
 
+/// Runs the help command.
 fn help(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u8, CliError> {
     if args.is_empty() {
         writeln!(io.out, "{}", text::help_intro())?;
@@ -618,6 +639,7 @@ fn log_shortcut(
 mod tests {
     use super::*;
 
+    /// Covers the case: shebang line is replaced by an empty line.
     #[test]
     fn shebang_line_is_replaced_by_an_empty_line() {
         assert_eq!(
@@ -628,6 +650,7 @@ mod tests {
         assert_eq!(without_shebang("find \"/srv\""), "find \"/srv\"");
     }
 
+    /// Covers the case: catalog entries are found by command or group.
     #[test]
     fn catalog_entries_are_found_by_command_or_group() {
         let document = serde_json::json!({"commands": [
@@ -643,6 +666,7 @@ mod tests {
         assert!(catalog_entry(&Json::Null, "find").is_none());
     }
 
+    /// Covers the case: notations accept cbor only as output.
     #[test]
     fn notations_accept_cbor_only_as_output() {
         let default = Notation::Json;
@@ -671,6 +695,7 @@ mod tests {
         body(&mut io)
     }
 
+    /// Covers the case: request options are taken from the flags.
     #[test]
     fn request_options_are_taken_from_the_flags() {
         let none = options_of(&Flags::default());
@@ -696,6 +721,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: program request carries the text the variant and the options.
     #[test]
     fn program_request_carries_the_text_the_variant_and_the_options() {
         let flags = Flags {
@@ -710,6 +736,7 @@ mod tests {
         assert_eq!(request.cursor, None);
     }
 
+    /// Covers the case: program words are joined with single spaces.
     #[test]
     fn program_words_are_joined_with_single_spaces() {
         let words = ["find".to_owned(), "\"/srv\"".to_owned(), "glob:".to_owned()];
@@ -717,6 +744,7 @@ mod tests {
         assert_eq!(request.program.as_deref(), Some("find \"/srv\" glob:"));
     }
 
+    /// Covers the case: cursor request carries the options and no program.
     #[test]
     fn cursor_request_carries_the_options_and_no_program() {
         let flags = Flags {
@@ -730,6 +758,7 @@ mod tests {
         assert_eq!(request.options.limit, Some(2));
     }
 
+    /// Covers the case: exactly one word is accepted where a single operand is needed.
     #[test]
     fn exactly_one_word_is_accepted_where_a_single_operand_is_needed() {
         assert_eq!(
@@ -744,6 +773,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: program text and a file exclude each other.
     #[test]
     fn program_text_and_a_file_exclude_each_other() {
         let given = Flags {
@@ -760,6 +790,7 @@ mod tests {
         assert!(matches!(neither, Err(CliError::Usage(_))));
     }
 
+    /// Covers the case: standard input is read as text.
     #[test]
     fn standard_input_is_read_as_text() {
         let text = "find \"/\u{142}\"\r\n";
@@ -774,6 +805,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: a missing file is a failure naming the path.
     #[test]
     fn a_missing_file_is_a_failure_naming_the_path() {
         let missing = with_io(b"", |io| read_text("/nonexistent/nurt/program.nurt", io));
@@ -784,6 +816,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: shebang is removed up to the line feed only at the start.
     #[test]
     fn shebang_is_removed_up_to_the_line_feed_only_at_the_start() {
         assert_eq!(without_shebang("#!/usr/bin/env nurt\r\ncount"), "\ncount");
@@ -795,6 +828,7 @@ mod tests {
         assert_eq!(without_shebang(""), "");
     }
 
+    /// Covers the case: notations name what is accepted.
     #[test]
     fn notations_name_what_is_accepted() {
         let default = Notation::Json;
@@ -816,6 +850,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: catalog entries match the first command or group.
     #[test]
     fn catalog_entries_match_the_first_command_or_group() {
         let document = serde_json::json!({"commands": [
@@ -828,6 +863,7 @@ mod tests {
         assert!(catalog_entry(&serde_json::json!({}), "find").is_none());
     }
 
+    /// Covers the case: cursor cannot be combined with a program.
     #[test]
     fn cursor_cannot_be_combined_with_a_program() {
         let flags = Flags {
@@ -844,10 +880,12 @@ mod tests {
 mod help_option_tests {
     use super::asks_for_help;
 
+    /// Converts the items to owned strings.
     fn words(items: &[&str]) -> Vec<String> {
         items.iter().map(|item| (*item).to_owned()).collect()
     }
 
+    /// Covers the case: help is an option not a value.
     #[test]
     fn help_is_an_option_not_a_value() {
         assert!(asks_for_help(&words(&["--help"])));

@@ -172,6 +172,7 @@ impl Bindings {
             .join("\n")
     }
 
+    /// Applies the bindings to the key table.
     fn apply(&self, table: &mut Keybindings, normal: bool) {
         for binding in self.list.iter().filter(|binding| binding.normal == normal) {
             table.add_binding(binding.modifiers, binding.code, binding.event.clone());
@@ -179,6 +180,7 @@ impl Bindings {
     }
 }
 
+/// Returns the event of the tab completion.
 fn tab_completion() -> ReedlineEvent {
     ReedlineEvent::UntilFound(vec![
         ReedlineEvent::Menu(MENU_NAME.to_owned()),
@@ -291,6 +293,7 @@ const NAMED_KEYS: &[(&str, KeyCode)] = &[
     ("pgdn", KeyCode::PageDown),
 ];
 
+/// Returns the key code of the key name.
 fn key_code(key: &str) -> Option<KeyCode> {
     let mut chars = key.chars();
     if let (Some(only), None) = (chars.next(), chars.next()) {
@@ -303,6 +306,7 @@ fn key_code(key: &str) -> Option<KeyCode> {
         .or_else(|| function_key(key))
 }
 
+/// Returns the key code of the function key.
 fn function_key(key: &str) -> Option<KeyCode> {
     let number: u8 = key.strip_prefix('f')?.parse().ok()?;
     (1..=12).contains(&number).then_some(KeyCode::F(number))
@@ -343,6 +347,7 @@ pub fn parse_action(words: &[String]) -> Result<(ReedlineEvent, String), String>
         })
 }
 
+/// Builds the event of the edit command.
 fn edit(command: EditCommand) -> ReedlineEvent {
     ReedlineEvent::Edit(vec![command])
 }
@@ -355,6 +360,7 @@ fn action_event(name: &str) -> Option<ReedlineEvent> {
         .or_else(|| session_event(name))
 }
 
+/// Returns the movement event of the name.
 fn movement_event(name: &str) -> Option<ReedlineEvent> {
     Some(match name {
         "history-search" => ReedlineEvent::SearchHistory,
@@ -370,6 +376,7 @@ fn movement_event(name: &str) -> Option<ReedlineEvent> {
     })
 }
 
+/// Returns the editing event of the name.
 fn editing_event(name: &str) -> Option<ReedlineEvent> {
     Some(match name {
         "newline" => edit(EditCommand::InsertNewline),
@@ -387,6 +394,7 @@ fn editing_event(name: &str) -> Option<ReedlineEvent> {
     })
 }
 
+/// Returns the session event of the name.
 fn session_event(name: &str) -> Option<ReedlineEvent> {
     Some(match name {
         "accept" => ReedlineEvent::Enter,
@@ -405,10 +413,12 @@ fn session_event(name: &str) -> Option<ReedlineEvent> {
 mod tests {
     use super::*;
 
+    /// Splits the text into words.
     fn words(text: &str) -> Vec<String> {
         text.split_whitespace().map(str::to_owned).collect()
     }
 
+    /// Covers the case: keys are read with modifiers.
     #[test]
     fn keys_are_read_with_modifiers() {
         assert_eq!(
@@ -434,6 +444,7 @@ mod tests {
         assert_eq!(parse_key("shift-tab").unwrap().1, KeyCode::BackTab);
     }
 
+    /// Covers the case: unknown keys are refused.
     #[test]
     fn unknown_keys_are_refused() {
         assert!(parse_key("").unwrap_err().contains("not a key"));
@@ -445,6 +456,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: actions are read by name and as text.
     #[test]
     fn actions_are_read_by_name_and_as_text() {
         assert_eq!(
@@ -467,6 +479,7 @@ mod tests {
         assert!(parse_action(&words("insert")).is_err());
     }
 
+    /// Covers the case: every listed action has an event.
     #[test]
     fn every_listed_action_has_an_event() {
         for (name, _) in ACTIONS {
@@ -474,6 +487,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a later binding replaces the earlier one.
     #[test]
     fn a_later_binding_replaces_the_earlier_one() {
         let mut bindings = Bindings::new();
@@ -489,6 +503,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: bindings reach the tables.
     #[test]
     fn bindings_reach_the_tables() {
         let mut bindings = Bindings::new();
@@ -511,6 +526,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: edit modes are read by name.
     #[test]
     fn edit_modes_are_read_by_name() {
         assert_eq!(EditMode::parse("VI").unwrap(), EditMode::Vi);

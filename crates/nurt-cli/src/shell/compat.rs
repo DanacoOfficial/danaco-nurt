@@ -86,6 +86,7 @@ pub fn run_script(path: &str) -> Result<u8, CliError> {
 mod tests {
     use super::*;
 
+    /// Covers the case: the dialect follows the name of the program.
     #[test]
     fn the_dialect_follows_the_name_of_the_program() {
         assert_eq!(Dialect::of_program("/bin/sh"), Dialect::Posix);
@@ -97,6 +98,7 @@ mod tests {
         assert_eq!(Dialect::of_program("shell"), Dialect::Nurt);
     }
 
+    /// Covers the case: a line without a translation names the pending interpreter.
     #[test]
     fn a_line_without_a_translation_names_the_pending_interpreter() {
         let Err(CliError::Failure(message)) = run_unhandled("a | b") else {

@@ -114,6 +114,7 @@ pub fn save(state: &Path, id: &str, saved: &Saved) -> Result<(), String> {
     })
 }
 
+/// Creates the directory readable only by the owner.
 #[cfg(unix)]
 fn create_private_directory(directory: &Path) -> Result<(), String> {
     use std::os::unix::fs::DirBuilderExt;
@@ -125,12 +126,14 @@ fn create_private_directory(directory: &Path) -> Result<(), String> {
         .map_err(|error| format!("cannot create {}: {error}", directory.display()))
 }
 
+/// Creates the directory.
 #[cfg(not(unix))]
 fn create_private_directory(directory: &Path) -> Result<(), String> {
     std::fs::create_dir_all(directory)
         .map_err(|error| format!("cannot create {}: {error}", directory.display()))
 }
 
+/// Writes the file readable only by the owner.
 #[cfg(unix)]
 fn write_private_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
     use std::io::Write;
@@ -146,6 +149,7 @@ fn write_private_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
         .map_err(|error| format!("cannot write {}: {error}", path.display()))
 }
 
+/// Writes the file.
 #[cfg(not(unix))]
 fn write_private_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
     std::fs::write(path, bytes).map_err(|error| format!("cannot write {}: {error}", path.display()))
@@ -155,6 +159,7 @@ fn write_private_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// Builds a sample saved state for the tests.
     fn sample() -> Saved {
         Saved {
             base: Some("/srv/app".to_owned()),
@@ -164,6 +169,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: identifiers cannot leave the directory.
     #[test]
     fn identifiers_cannot_leave_the_directory() {
         assert_eq!(file_name("agent-7"), "agent-7.json");
@@ -173,6 +179,7 @@ mod tests {
         assert!(file_name(&"x".repeat(500)).len() <= NAME_LIMIT + ".json".len());
     }
 
+    /// Covers the case: a saved state is read back.
     #[test]
     fn a_saved_state_is_read_back() {
         let state = tempfile::tempdir().unwrap();
@@ -195,6 +202,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a state that was not used for the ttl is dropped.
     #[test]
     fn a_state_that_was_not_used_for_the_ttl_is_dropped() {
         let state = tempfile::tempdir().unwrap();
@@ -207,6 +215,7 @@ mod tests {
         assert!(!path(state.path(), "s1").exists());
     }
 
+    /// Covers the case: a damaged file gives the empty state.
     #[test]
     fn a_damaged_file_gives_the_empty_state() {
         let state = tempfile::tempdir().unwrap();
@@ -223,6 +232,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the file is private and leaves no temporary file.
     #[cfg(unix)]
     #[test]
     fn the_file_is_private_and_leaves_no_temporary_file() {

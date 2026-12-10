@@ -262,6 +262,7 @@ pub fn is_variable_name(name: &str) -> bool {
         && chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
 }
 
+/// Parses the export command.
 fn export(rest: &[String]) -> Result<Command, String> {
     if rest.is_empty() {
         return Ok(Command::ExportList);
@@ -277,6 +278,7 @@ fn export(rest: &[String]) -> Result<Command, String> {
     Ok(Command::Export(pairs))
 }
 
+/// Parses the unset command.
 fn unset(rest: &[String]) -> Result<Command, String> {
     if rest.is_empty() {
         return Err("`unset` needs the name of a variable".to_owned());
@@ -305,6 +307,7 @@ fn key_values(words: &[String], allowed: &[&str]) -> Result<Vec<(String, String)
     Ok(pairs)
 }
 
+/// Returns the source with the name.
 fn source_named(name: &str) -> Result<Source, String> {
     Source::parse(name).ok_or_else(|| format!("`{name}` is not a source; use {SOURCE_NAMES}"))
 }
@@ -314,6 +317,7 @@ const COMPLETE_USAGE: &str = "usage: complete | complete PROGRAM | complete PROG
 complete learn PROGRAM | complete learn on|off | complete remove PROGRAM | \
 complete list [words: \"a b\"] [args: SOURCE] [prefix: TEXT]";
 
+/// Parses the complete command.
 fn complete(rest: &[String]) -> Result<CompleteCommand, String> {
     let Some((first, tail)) = rest.split_first() else {
         return Ok(CompleteCommand::Summary);
@@ -332,6 +336,7 @@ fn complete(rest: &[String]) -> Result<CompleteCommand, String> {
     }
 }
 
+/// Parses the list form of the complete command.
 fn complete_list(pairs: &[String]) -> Result<CompleteCommand, String> {
     let mut words = None;
     let mut sources = Vec::new();
@@ -353,6 +358,7 @@ fn complete_list(pairs: &[String]) -> Result<CompleteCommand, String> {
     })
 }
 
+/// Parses the declaration form of the complete command.
 fn complete_declare(program: &str, pairs: &[String]) -> Result<CompleteCommand, String> {
     let mut declaration = Declaration {
         program: program.to_owned(),
@@ -376,6 +382,7 @@ fn complete_declare(program: &str, pairs: &[String]) -> Result<CompleteCommand, 
     Ok(CompleteCommand::Declare(declaration))
 }
 
+/// Returns the single argument of the command.
 fn one_argument(word: &str, what: &str, rest: &[String]) -> Result<String, String> {
     match rest {
         [one] => Ok(one.clone()),
@@ -395,6 +402,7 @@ fn inline_value(value: &str) -> String {
     }
 }
 
+/// Parses the alias command.
 fn alias(rest: &[String]) -> Result<Command, String> {
     let Some(name_word) = rest.first() else {
         return Ok(Command::AliasList);
@@ -430,6 +438,7 @@ fn strip_single_quotes(text: &str) -> &str {
         .unwrap_or(text)
 }
 
+/// Parses the unalias command.
 fn unalias(rest: &[String]) -> Result<Command, String> {
     match rest {
         [] => Err("`unalias` needs a name or `-a`".to_owned()),
@@ -438,6 +447,7 @@ fn unalias(rest: &[String]) -> Result<Command, String> {
     }
 }
 
+/// Parses the prompt command.
 fn prompt(rest: &[String]) -> Result<PromptCommand, String> {
     match rest {
         [] => Ok(PromptCommand::Show),
@@ -452,6 +462,7 @@ fn prompt(rest: &[String]) -> Result<PromptCommand, String> {
     }
 }
 
+/// Parses the edit mode command.
 fn edit_mode(rest: &[String]) -> Result<Command, String> {
     match rest {
         [] => Ok(Command::EditMode(None)),
@@ -460,6 +471,7 @@ fn edit_mode(rest: &[String]) -> Result<Command, String> {
     }
 }
 
+/// Parses the bind command.
 fn bind(rest: &[String]) -> Result<BindCommand, String> {
     let (normal, rest) = match rest.split_first() {
         Some((word, tail)) if word == "normal" => (true, tail),
@@ -477,6 +489,7 @@ fn bind(rest: &[String]) -> Result<BindCommand, String> {
     }
 }
 
+/// Parses the history command.
 fn history(rest: &[String]) -> Result<Command, String> {
     match rest {
         [] => Ok(Command::History(None)),
@@ -488,6 +501,7 @@ fn history(rest: &[String]) -> Result<Command, String> {
     }
 }
 
+/// Parses the arguments of the fc command.
 fn fc(rest: &[String]) -> Result<FcArgs, String> {
     let mut args = FcArgs::default();
     let mut words = rest.iter().peekable();
@@ -526,10 +540,12 @@ fn fc(rest: &[String]) -> Result<FcArgs, String> {
 mod tests {
     use super::*;
 
+    /// Parses the line as a command for the tests.
     fn read(line: &str) -> Command {
         parse(line).expect("a word of the shell").expect("valid")
     }
 
+    /// Covers the case: programs are not words of the shell.
     #[test]
     fn programs_are_not_words_of_the_shell() {
         assert!(parse("list \"/a\"").is_none());
@@ -538,6 +554,7 @@ mod tests {
         assert!(parse("aliases").is_none());
     }
 
+    /// Covers the case: alias forms are read.
     #[test]
     fn alias_forms_are_read() {
         assert_eq!(read("alias"), Command::AliasList);
@@ -554,6 +571,7 @@ mod tests {
         assert!(parse("alias ll =").unwrap().is_err());
     }
 
+    /// Covers the case: unalias takes names or all.
     #[test]
     fn unalias_takes_names_or_all() {
         assert_eq!(
@@ -564,6 +582,7 @@ mod tests {
         assert!(parse("unalias").unwrap().is_err());
     }
 
+    /// Covers the case: prompt forms are read.
     #[test]
     fn prompt_forms_are_read() {
         assert_eq!(read("prompt"), Command::Prompt(PromptCommand::Show));
@@ -590,6 +609,7 @@ mod tests {
         assert!(parse("prompt a b c").unwrap().is_err());
     }
 
+    /// Covers the case: bind and edit mode are read.
     #[test]
     fn bind_and_edit_mode_are_read() {
         assert_eq!(read("bind"), Command::Bind(BindCommand::List));
@@ -617,6 +637,7 @@ mod tests {
         assert_eq!(read("edit_mode"), Command::EditMode(None));
     }
 
+    /// Covers the case: source and history are read.
     #[test]
     fn source_and_history_are_read() {
         assert_eq!(
@@ -629,6 +650,7 @@ mod tests {
         assert!(parse("shell_history x").unwrap().is_err());
     }
 
+    /// Covers the case: complete forms are read.
     #[test]
     fn complete_forms_are_read() {
         assert_eq!(
@@ -659,6 +681,7 @@ mod tests {
         assert!(parse("complete learn a b").unwrap().is_err());
     }
 
+    /// Covers the case: complete declarations become rules.
     #[test]
     fn complete_declarations_become_rules() {
         let Command::Complete(CompleteCommand::Declare(declaration)) = read(
@@ -688,6 +711,7 @@ mod tests {
         assert!(rules[0].first_only);
     }
 
+    /// Covers the case: complete list and bad declarations.
     #[test]
     fn complete_list_and_bad_declarations() {
         assert_eq!(
@@ -705,6 +729,7 @@ mod tests {
         assert!(parse("complete git for: x").unwrap().is_err());
     }
 
+    /// Covers the case: export and unset are read.
     #[test]
     fn export_and_unset_are_read() {
         assert_eq!(
@@ -725,6 +750,7 @@ mod tests {
         assert!(parse("unset a-b").unwrap().is_err());
     }
 
+    /// Covers the case: fc forms are read.
     #[test]
     fn fc_forms_are_read() {
         assert_eq!(read("fc"), Command::Fc(FcArgs::default()));

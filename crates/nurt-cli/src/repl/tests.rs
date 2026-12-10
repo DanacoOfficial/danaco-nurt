@@ -13,6 +13,7 @@ use serde_json::json;
 
 use super::*;
 
+/// Builds the vocabulary used by the tests.
 fn vocabulary() -> Vocabulary {
     Vocabulary::from_documents(&[json!({
         "format": "nurt-catalog-result/1",
@@ -20,6 +21,7 @@ fn vocabulary() -> Vocabulary {
     })])
 }
 
+/// Covers the case: interrupt is taken once.
 #[test]
 fn interrupt_is_taken_once() {
     let interrupt = Interrupt::new();
@@ -31,6 +33,7 @@ fn interrupt_is_taken_once() {
     assert!(!interrupt.take());
 }
 
+/// Covers the case: interrupt clones share the event.
 #[test]
 fn interrupt_clones_share_the_event() {
     let interrupt = Interrupt::new();
@@ -49,12 +52,14 @@ fn causes_of_a_log_problem_are_listed_once_and_bounded() {
     assert!(recovery_causes(&plain).is_empty());
 }
 
+/// Covers the case: the prompt names the base directory of the session.
 #[test]
 fn the_prompt_names_the_base_directory_of_the_session() {
     assert_eq!(prompt_text(None), "nurt");
     assert_eq!(prompt_text(Some("/srv/app")), "nurt /srv/app");
 }
 
+/// Covers the case: a base directory is resolved without dot segments.
 #[test]
 fn a_base_directory_is_resolved_without_dot_segments() {
     let temp = tempfile::tempdir().unwrap();
@@ -78,6 +83,7 @@ fn a_base_directory_is_resolved_without_dot_segments() {
     );
 }
 
+/// Covers the case: a file is translated by its extension.
 #[test]
 fn a_file_is_translated_by_its_extension() {
     assert_eq!(source_dialect(Path::new("/a/init.nurt")), None);
@@ -93,6 +99,7 @@ fn a_file_is_translated_by_its_extension() {
     );
 }
 
+/// Covers the case: a habit is a session statement that changes the line.
 #[test]
 fn a_habit_is_a_session_statement_that_changes_the_line() {
     assert_eq!(
@@ -105,6 +112,7 @@ fn a_habit_is_a_session_statement_that_changes_the_line() {
     assert_eq!(habit("list \"/srv\""), None);
 }
 
+/// Covers the case: the prompt function gets the facts it declares.
 #[test]
 fn the_prompt_function_gets_the_facts_it_declares() {
     let facts = prompt::PromptFacts {
@@ -122,6 +130,7 @@ fn the_prompt_function_gets_the_facts_it_declares() {
     assert_eq!(prompt_argument("other", &facts), None);
 }
 
+/// Covers the case: fc designators are numbers offsets and prefixes.
 #[test]
 fn fc_designators_are_numbers_offsets_and_prefixes() {
     let entries: Vec<String> = ["list \"/a\"", "git.status", "remove \"/b\""]
@@ -144,6 +153,7 @@ fn fc_designators_are_numbers_offsets_and_prefixes() {
     assert_eq!(listing, "    1\tlist \"/a\"\n    2\tgit.status");
 }
 
+/// Covers the case: a line is split at its first white space.
 #[test]
 fn a_line_is_split_at_its_first_white_space() {
     assert_eq!(split_word("find \"/srv\""), ("find", "\"/srv\""));
@@ -154,6 +164,7 @@ fn a_line_is_split_at_its_first_white_space() {
     assert_eq!(split_word(""), ("", ""));
 }
 
+/// Covers the case: plain lines keep blank lines and strip only line endings.
 #[test]
 fn plain_lines_keep_blank_lines_and_strip_only_line_endings() {
     let mut input: &[u8] = b"  a \r\n\n\xc5\x82\r";
@@ -165,6 +176,7 @@ fn plain_lines_keep_blank_lines_and_strip_only_line_endings() {
     assert_eq!(lines.failure(), None);
 }
 
+/// Covers the case: plain lines report input that cannot be read.
 #[test]
 fn plain_lines_report_input_that_cannot_be_read() {
     let mut input: &[u8] = b"ok\n\xff\xfe\n";
@@ -175,6 +187,7 @@ fn plain_lines_report_input_that_cannot_be_read() {
     assert_eq!(lines.failure_label(), "the input cannot be read");
 }
 
+/// Covers the case: interrupt is not raised when created and cannot be taken twice.
 #[test]
 fn interrupt_is_not_raised_when_created_and_cannot_be_taken_twice() {
     let interrupt = Interrupt::default();
@@ -185,6 +198,7 @@ fn interrupt_is_not_raised_when_created_and_cannot_be_taken_twice() {
     assert!(!interrupt.take());
 }
 
+/// Covers the case: handler is installed once per process.
 #[test]
 fn handler_is_installed_once_per_process() {
     let interrupt = Interrupt::new();
@@ -192,6 +206,7 @@ fn handler_is_installed_once_per_process() {
     assert!(interrupt.install_handler().is_err());
 }
 
+/// Covers the case: completer replaces the word before the cursor.
 #[test]
 fn completer_replaces_the_word_before_the_cursor() {
     let mut completer = Suggestions::new(vocabulary());
@@ -204,6 +219,7 @@ fn completer_replaces_the_word_before_the_cursor() {
     assert_eq!(values, vec!["find".to_owned()]);
 }
 
+/// Covers the case: highlighter styles every part of the line.
 #[test]
 fn highlighter_styles_every_part_of_the_line() {
     let highlighter = Coloured(vocabulary(), Theme::new(true));
@@ -212,6 +228,7 @@ fn highlighter_styles_every_part_of_the_line() {
     assert!(styled.buffer.len() > 4);
 }
 
+/// Covers the case: editor is created with and without a history file.
 #[test]
 fn editor_is_created_with_and_without_a_history_file() {
     let temp = tempfile::tempdir().unwrap();
