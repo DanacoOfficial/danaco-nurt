@@ -65,6 +65,7 @@ const VERSION: &CStr =
         Err(_) => c"",
     };
 
+/// Converts the variant code of the ABI to the syntax variant.
 fn variant(value: c_int) -> Result<SyntaxVariant, CallError> {
     match value {
         NURT_VARIANT_A => Ok(SyntaxVariant::A),
@@ -76,6 +77,7 @@ fn variant(value: c_int) -> Result<SyntaxVariant, CallError> {
     }
 }
 
+/// Parses the request from JSON text.
 fn request(text: &str) -> Result<Request, CallError> {
     serde_json::from_str(text).map_err(|error| {
         CallError::arg(format!(
@@ -84,6 +86,7 @@ fn request(text: &str) -> Result<Request, CallError> {
     })
 }
 
+/// Converts the request to a JSON value.
 fn request_value(request: &Request) -> Result<Value, CallError> {
     serde_json::to_value(request).map_err(|error| {
         CallError::internal(format!("cannot serialise the request envelope: {error}"))

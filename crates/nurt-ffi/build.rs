@@ -28,6 +28,7 @@ use std::io::Write;
 /// Major version of the C interface; part of the SONAME on Linux.
 const ABI_MAJOR: u32 = 1;
 
+/// Prints the build instructions of the library.
 fn main() -> Result<(), String> {
     let mut out = std::io::stdout();
     writeln!(out, "cargo:rerun-if-changed=build.rs").map_err(|error| error.to_string())?;

@@ -92,6 +92,7 @@ pub(crate) fn to_json() -> Vec<u8> {
 mod tests {
     use super::to_json;
 
+    /// Covers the case: info names versions schemas and target.
     #[test]
     fn info_names_versions_schemas_and_target() {
         let info: serde_json::Value = serde_json::from_slice(&to_json()).unwrap();
@@ -112,6 +113,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: features name every enabled cargo feature.
     #[test]
     fn features_name_every_enabled_cargo_feature() {
         let names = super::features();
@@ -119,6 +121,7 @@ mod tests {
         assert_eq!(names.contains(&"e2e"), cfg!(feature = "e2e"));
     }
 
+    /// Covers the case: catalog revision is the digest of the built in catalog.
     #[test]
     fn catalog_revision_is_the_digest_of_the_built_in_catalog() {
         let info: serde_json::Value = serde_json::from_slice(&to_json()).unwrap();

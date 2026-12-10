@@ -118,6 +118,7 @@ pub fn set_thread_panic(function: Option<&str>) {
     clippy::panic,
     reason = "the stub raises the panic that the boundary tests expect"
 )]
+/// Panics when a panic is injected for the function on this thread.
 pub(crate) fn check_injected_panic(function: &str) {
     let on_thread = INJECTED_PANIC.with(|current| current.borrow().as_deref() == Some(function));
     let in_environment = std::env::var(PANIC_VAR)
@@ -141,6 +142,8 @@ pub(crate) fn check_injected_panic(function: &str) {
 /// assert_eq!(key, case_key(Function::Help, &serde_json::Value::Null));
 /// assert_ne!(key, case_key(Function::Describe, &serde_json::Value::Null));
 /// ```
+///
+/// The key has 64 hexadecimal digits and differs for another function.
 #[must_use]
 pub fn case_key(function: Function, input: &Value) -> String {
     let call = json!({ "function": function, "input": input });
@@ -174,6 +177,7 @@ pub fn normalize_input(function: Function, input: Value) -> Result<Value, String
     }
 }
 
+/// Returns the success status.
 fn ok_status() -> AbiStatus {
     AbiStatus::Ok
 }
@@ -214,6 +218,7 @@ pub struct Case {
 }
 
 impl Case {
+    /// Reads the case from the file.
     fn read(path: &Path) -> Result<Self, CatalogError> {
         let text = fs::read_to_string(path)
             .map_err(|error| CatalogError::new(path, format!("cannot read the case: {error}")))?;
@@ -230,6 +235,7 @@ impl Case {
         Ok(case)
     }
 
+    /// Checks that the case is consistent.
     fn check(&self) -> Result<(), String> {
         if self.function != Function::Run && (!self.events.is_empty() || self.delay_ms > 0) {
             return Err("only cases of `run` have `events` and `delay_ms`".to_owned());
@@ -265,6 +271,7 @@ impl Case {
         Ok(())
     }
 
+    /// Returns the outputs of the case.
     fn outputs(&self) -> Vec<Vec<u8>> {
         self.function
             .outputs()
@@ -281,6 +288,7 @@ impl Case {
         clippy::panic,
         reason = "a case may request a panic to test the boundary"
     )]
+    /// Answers the call of the case, panicking when the case says so.
     fn answer(&self) -> Result<(), CallError> {
         if let Some(message) = &self.panic {
             panic!("{message}");
@@ -296,6 +304,7 @@ impl Case {
             .with_detail("case", self.name.as_str()))
     }
 
+    /// Returns the response of the case.
     fn response(&self) -> Result<Response, CallError> {
         let value = self.output.first().cloned().unwrap_or(Value::Null);
         serde_json::from_value(value).map_err(|error| {
@@ -306,6 +315,7 @@ impl Case {
         })
     }
 
+    /// Builds the response of a cancelled run.
     fn cancelled_response(&self) -> Response {
         let kind = self
             .output
@@ -328,6 +338,7 @@ pub struct CatalogError {
 }
 
 impl CatalogError {
+    /// Creates the error of the case file with the path and the message.
     fn new(path: &Path, message: impl Into<String>) -> Self {
         Self {
             path: path.to_owned(),
@@ -337,6 +348,7 @@ impl CatalogError {
 }
 
 impl fmt::Display for CatalogError {
+    /// Writes the path and the message.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.path.display(), self.message)
     }
@@ -497,6 +509,7 @@ struct StubRun {
 }
 
 impl StubRun {
+    /// Stores the result and wakes the waiting threads.
     fn complete(&self, result: Result<Response, CallError>) {
         *lock(&self.result) = Some(result);
         self.ready.notify_all();
@@ -504,14 +517,17 @@ impl StubRun {
 }
 
 impl Run for StubRun {
+    /// Returns the identifier of the request.
     fn request_id(&self) -> &str {
         &self.request_id
     }
 
+    /// Cancels the run.
     fn cancel(&self) {
         self.cancel.cancel(CancelReason::Requested);
     }
 
+    /// Waits for the result up to the timeout.
     fn result(&self, timeout: Option<Duration>) -> Option<Result<Response, CallError>> {
         let pending = |result: &mut Option<Result<Response, CallError>>| result.is_none();
         let guard = lock(&self.result);
@@ -540,6 +556,7 @@ struct Sequence {
 }
 
 impl Sequence {
+    /// Delivers the event with the next sequence number.
     fn deliver(&self, body: EventBody) {
         let seq = self.seq.get() + 1;
         self.seq.set(seq);
@@ -553,14 +570,17 @@ impl Sequence {
 }
 
 impl Backend for StubBackend {
+    /// Answers the call of the function from the catalog of cases.
     fn call(&self, function: Function, input: &Value) -> Result<Vec<Vec<u8>>, CallError> {
         find(&self.catalog, function, input).map(Case::outputs)
     }
 
+    /// Answers the run from the catalog of cases.
     fn run(&self, request: &Request) -> Result<Response, CallError> {
         answer(&self.catalog, request, &|_| {}, &CancelToken::new())
     }
 
+    /// Starts the run from the catalog of cases.
     fn start(
         &self,
         request: &Request,
@@ -622,6 +642,7 @@ mod tests {
     use super::{Catalog, Function, StubBackend, case_key, cases_dir, normalize_input};
     use crate::backend::Backend;
 
+    /// Covers the case: built in cases load and are valid.
     #[test]
     fn built_in_cases_load_and_are_valid() {
         let catalog = Catalog::load(&cases_dir()).unwrap();
@@ -635,6 +656,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: equivalent envelopes have the same key.
     #[test]
     fn equivalent_envelopes_have_the_same_key() {
         let compact = normalize_input(
@@ -654,6 +676,7 @@ mod tests {
         assert!(normalize_input(Function::Check, json!({"program": 1})).is_err());
     }
 
+    /// Covers the case: rejects cases with wrong results and duplicates.
     #[test]
     fn rejects_cases_with_wrong_results_and_duplicates() {
         let dir = tempfile::tempdir().unwrap();
@@ -692,6 +715,7 @@ mod tests {
         assert!(Catalog::load(&dir.path().join("missing")).is_err());
     }
 
+    /// Covers the case: rejects run results that are not responses.
     #[test]
     fn rejects_run_results_that_are_not_responses() {
         let dir = tempfile::tempdir().unwrap();
@@ -714,6 +738,7 @@ mod tests {
         fn deliver(&self, _event: DeliveredEvent) {}
     }
 
+    /// Covers the case: cancelled run reports e cancelled with the kind of the case.
     #[test]
     fn cancelled_run_reports_e_cancelled_with_the_kind_of_the_case() {
         let backend = StubBackend::open(&serde_json::Value::Null).unwrap();
@@ -730,6 +755,7 @@ mod tests {
         assert!(run.result(Some(Duration::ZERO)).is_some());
     }
 
+    /// Covers the case: requests breaking an envelope rule get e arg.
     #[test]
     fn requests_breaking_an_envelope_rule_get_e_arg() {
         let backend = StubBackend::open(&serde_json::Value::Null).unwrap();
