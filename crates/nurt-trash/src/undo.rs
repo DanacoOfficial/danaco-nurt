@@ -2164,15 +2164,10 @@ fn rename_over_steps(
     ])
 }
 
-/// Step that brings back the address of one item other than a rename.
-fn restore_step(
-    ctx: &LogCtx,
-    (entry, record): (&EntryLayout, &TargetRecord),
-    item: &RestoreItem,
-) -> Result<Step> {
-    let target = &item.target;
-    let op = item.source.op;
-    let step = |path: TargetPath, action: TargetAction, mutation: Mutation| Step {
+/// The step of `item` with the given `path`, `action` and `mutation`, checked by the expectation
+/// of the item and without a tree or recorded metadata.
+fn plain_step(item: &RestoreItem, path: TargetPath, action: TargetAction, mutation: Mutation) -> Step {
+    Step {
         spec: TargetSpec {
             path,
             action,
@@ -2182,127 +2177,185 @@ fn restore_step(
         mutation,
         tree: None,
         meta: RecordedMeta::default(),
-    };
-    let removal = if matches!(target.path, TargetPath::Provider(_)) {
+    }
+}
+
+/// The mutation that removes the target of `item`: a provider removes its own value.
+fn removal_of(item: &RestoreItem) -> Mutation {
+    if matches!(item.target.path, TargetPath::Provider(_)) {
         Mutation::ProviderRemove
     } else {
         Mutation::Remove
-    };
+    }
+}
+
+/// Step that brings back the address of one item other than a rename.
+fn restore_step(
+    ctx: &LogCtx,
+    (entry, record): (&EntryLayout, &TargetRecord),
+    item: &RestoreItem,
+) -> Result<Step> {
+    let target = &item.target;
     let provider_state =
         matches!(target.path, TargetPath::Provider(_)) && target.mode == PreserveMode::Value;
     if !provider_state && (!record.before.exists || target.mode == PreserveMode::Created) {
-        return Ok(step(target.path.clone(), TargetAction::Delete, removal));
+        return Ok(plain_step(
+            item,
+            target.path.clone(),
+            TargetAction::Delete,
+            removal_of(item),
+        ));
     }
     if let (Some(bytes), TargetPath::Fs(_)) = (&item.merged, &target.path) {
-        return Ok(step(
+        return Ok(plain_step(
+            item,
             target.path.clone(),
             TargetAction::Modify,
             Mutation::WriteBytes(bytes.clone()),
         ));
     }
     match target.mode {
-        PreserveMode::Append => {
-            let mut restored = step(
-                target.path.clone(),
-                TargetAction::Truncate,
-                Mutation::SetLength(record.before.size.unwrap_or(0)),
-            );
-            restored.meta.modified_ns = record.before.modified_ns;
-            Ok(restored)
-        }
-        PreserveMode::Meta => {
-            let kept = record
-                .before
-                .meta
-                .as_deref()
-                .and_then(|name| entry.resolve(name).ok())
-                .and_then(|blob| manifest::read_meta(ctx.fs.as_ref(), &blob).ok());
-            let change = meta_change(ctx, target, &record.before, kept.as_ref())?;
-            Ok(step(
-                target.path.clone(),
-                TargetAction::Attributes,
-                Mutation::SetMeta(change),
-            ))
-        }
-        PreserveMode::Value | PreserveMode::Ref => {
-            let bytes = manifest::read_bytes(ctx.fs.as_ref(), &preserved_path(entry, record, op)?)?;
-            let snapshot: ProviderSnapshot = serde_json::from_slice(&bytes)
-                .map_err(|_| conflict::corrupt_error(op).with_problem("damaged_preserved_value"))?;
-            if target.mode == PreserveMode::Value {
-                // A snapshot of a subtree or of a typed value is restored by
-                // its provider; a value alone cannot bring back keys, types
-                // and the absence of the keys the operation created.
-                return Ok(step(
-                    target.path.clone(),
-                    TargetAction::Modify,
-                    Mutation::ProviderRestore(snapshot),
-                ));
-            }
-            Ok(match snapshot.value {
-                Some(value) => step(
-                    target.path.clone(),
-                    TargetAction::Modify,
-                    Mutation::ProviderSet(value),
-                ),
-                None => step(target.path.clone(), TargetAction::Delete, removal),
-            })
-        }
+        PreserveMode::Append => Ok(append_step(item, record)),
+        PreserveMode::Meta => meta_restore_step(ctx, (entry, record), item),
+        PreserveMode::Value | PreserveMode::Ref => provider_restore_step(ctx, (entry, record), item),
         PreserveMode::Moved
         | PreserveMode::Exchange
         | PreserveMode::ReplaceBackup
         | PreserveMode::Hardlink
         | PreserveMode::Clone
-        | PreserveMode::Copy => {
-            let shared = target.mode == PreserveMode::Moved
-                && record.before.kind == Some(FileKind::File)
-                && record.before.links.unwrap_or(1) > 1;
-            if let (Some(bytes), TargetPath::Fs(_)) = (&record.before.inline, &target.path) {
-                // Content kept in the manifest is written back from memory.
-                let mut restored = step(
-                    target.path.clone(),
-                    TargetAction::Modify,
-                    Mutation::WriteBytes(bytes.clone()),
-                );
-                restored.meta = RecordedMeta {
-                    blob: None,
-                    inline: record.before.plain_meta().map(Box::new),
-                    modified_ns: record.before.modified_ns,
-                };
-                return Ok(restored);
-            }
-            let data = preserved_path(entry, record, op)?;
-            // A pipe, a socket or a device node cannot be copied; the node
-            // that was moved into the log is moved back.
-            let node =
-                target.mode == PreserveMode::Moved && record.before.kind == Some(FileKind::Special);
-            if let (true, Expect::Absent, TargetPath::Fs(path)) =
-                (shared || node, &item.expect, &target.path)
-            {
-                return Ok(rename_step(&data, path, false, Expect::Unchecked));
-            }
-            let mut restored = content_step(
-                ctx,
-                Content {
-                    path: target.path.clone(),
-                    expect: item.expect.clone(),
-                    data,
-                    shared,
-                },
-                &record.before,
-            )?;
-            restored.meta = RecordedMeta {
-                blob: record
-                    .before
-                    .meta
-                    .as_deref()
-                    .and_then(|name| entry.resolve(name).ok()),
-                inline: None,
-                modified_ns: record.before.modified_ns,
-            };
-            Ok(restored)
-        }
+        | PreserveMode::Copy => preserved_content_step(ctx, (entry, record), item),
         _ => Err(unsupported(target, "nothing was preserved")),
     }
+}
+
+/// Step that cuts a file that was appended to back to its recorded length and time.
+fn append_step(item: &RestoreItem, record: &TargetRecord) -> Step {
+    let mut restored = plain_step(
+        item,
+        item.target.path.clone(),
+        TargetAction::Truncate,
+        Mutation::SetLength(record.before.size.unwrap_or(0)),
+    );
+    restored.meta.modified_ns = record.before.modified_ns;
+    restored
+}
+
+/// Step that brings back the attributes of a target from the metadata kept in the entry.
+fn meta_restore_step(
+    ctx: &LogCtx,
+    (entry, record): (&EntryLayout, &TargetRecord),
+    item: &RestoreItem,
+) -> Result<Step> {
+    let target = &item.target;
+    let kept = record
+        .before
+        .meta
+        .as_deref()
+        .and_then(|name| entry.resolve(name).ok())
+        .and_then(|blob| manifest::read_meta(ctx.fs.as_ref(), &blob).ok());
+    let change = meta_change(ctx, target, &record.before, kept.as_ref())?;
+    Ok(plain_step(
+        item,
+        target.path.clone(),
+        TargetAction::Attributes,
+        Mutation::SetMeta(change),
+    ))
+}
+
+/// Step that brings back the value of a provider target from the snapshot kept in the entry.
+fn provider_restore_step(
+    ctx: &LogCtx,
+    (entry, record): (&EntryLayout, &TargetRecord),
+    item: &RestoreItem,
+) -> Result<Step> {
+    let target = &item.target;
+    let op = item.source.op;
+    let bytes = manifest::read_bytes(ctx.fs.as_ref(), &preserved_path(entry, record, op)?)?;
+    let snapshot: ProviderSnapshot = serde_json::from_slice(&bytes)
+        .map_err(|_| conflict::corrupt_error(op).with_problem("damaged_preserved_value"))?;
+    if target.mode == PreserveMode::Value {
+        // A snapshot of a subtree or of a typed value is restored by
+        // its provider; a value alone cannot bring back keys, types
+        // and the absence of the keys the operation created.
+        return Ok(plain_step(
+            item,
+            target.path.clone(),
+            TargetAction::Modify,
+            Mutation::ProviderRestore(snapshot),
+        ));
+    }
+    Ok(match snapshot.value {
+        Some(value) => plain_step(
+            item,
+            target.path.clone(),
+            TargetAction::Modify,
+            Mutation::ProviderSet(value),
+        ),
+        None => plain_step(
+            item,
+            target.path.clone(),
+            TargetAction::Delete,
+            removal_of(item),
+        ),
+    })
+}
+
+/// Step that brings back content that the log kept as a file, a clone, a link or a moved entry,
+/// or in the manifest.
+fn preserved_content_step(
+    ctx: &LogCtx,
+    (entry, record): (&EntryLayout, &TargetRecord),
+    item: &RestoreItem,
+) -> Result<Step> {
+    let target = &item.target;
+    let op = item.source.op;
+    let shared = target.mode == PreserveMode::Moved
+        && record.before.kind == Some(FileKind::File)
+        && record.before.links.unwrap_or(1) > 1;
+    if let (Some(bytes), TargetPath::Fs(_)) = (&record.before.inline, &target.path) {
+        // Content kept in the manifest is written back from memory.
+        let mut restored = plain_step(
+            item,
+            target.path.clone(),
+            TargetAction::Modify,
+            Mutation::WriteBytes(bytes.clone()),
+        );
+        restored.meta = RecordedMeta {
+            blob: None,
+            inline: record.before.plain_meta().map(Box::new),
+            modified_ns: record.before.modified_ns,
+        };
+        return Ok(restored);
+    }
+    let data = preserved_path(entry, record, op)?;
+    // A pipe, a socket or a device node cannot be copied; the node
+    // that was moved into the log is moved back.
+    let node = target.mode == PreserveMode::Moved && record.before.kind == Some(FileKind::Special);
+    if let (true, Expect::Absent, TargetPath::Fs(path)) =
+        (shared || node, &item.expect, &target.path)
+    {
+        return Ok(rename_step(&data, path, false, Expect::Unchecked));
+    }
+    let mut restored = content_step(
+        ctx,
+        Content {
+            path: target.path.clone(),
+            expect: item.expect.clone(),
+            data,
+            shared,
+        },
+        &record.before,
+    )?;
+    restored.meta = RecordedMeta {
+        blob: record
+            .before
+            .meta
+            .as_deref()
+            .and_then(|name| entry.resolve(name).ok()),
+        inline: None,
+        modified_ns: record.before.modified_ns,
+    };
+    Ok(restored)
 }
 
 /// Where preserved or live content is put back and how it is checked.
@@ -3391,6 +3444,97 @@ pub(crate) mod testkit {
         finished: bool,
     }
 
+    /// Brings the world of the test log back for `item`: a rename moves the node back, and any
+    /// other change puts the preserved node back, cuts the appended bytes or restores the mode,
+    /// as the mode of the target says. Returns the address where the item lands.
+    fn put_back(
+        state: &mut State,
+        item: &RestoreItem,
+        origin: &TargetPath,
+        taken: &mut Vec<((OpId, u32), Node)>,
+    ) -> Result<TargetPath> {
+        let target = &item.target;
+        if let TargetAction::Rename { .. } = &target.action {
+            if let Some(node) = state.world.remove(origin) {
+                state.world.insert(target.path.clone(), node);
+            }
+            return Ok(target.path.clone());
+        }
+        let source = (item.source.op, item.source.index.0);
+        match target.mode {
+            PreserveMode::Created => {
+                state.world.remove(origin);
+            }
+            PreserveMode::Meta => {
+                let mode = target.before.mode.unwrap();
+                state.world.get_mut(origin).unwrap().set_mode(mode);
+            }
+            PreserveMode::Append => {
+                let size = usize::try_from(target.before.size.unwrap()).unwrap();
+                if let Some(Node::File { content, .. }) = state.world.get_mut(origin) {
+                    content.truncate(size);
+                }
+            }
+            _ => match state.blobs.remove(&source) {
+                Some(node) => {
+                    taken.push((source, node.clone()));
+                    state.world.insert(origin.clone(), node);
+                }
+                None if !target.before.exists => {
+                    state.world.remove(origin);
+                }
+                None => {
+                    return Err(Error::new(ErrorCode::LogCorrupt, "blob missing"));
+                }
+            },
+        }
+        Ok(origin.clone())
+    }
+
+    /// The outcome of the restore of the target at `origin` that landed at `landing`; `rename`
+    /// tells whether the target was a rename. `current` and `after` are the nodes before and after.
+    fn restore_outcome(
+        index: TargetIndex,
+        (origin, landing): (&TargetPath, &TargetPath),
+        (current, after): (Option<&Node>, Option<&Node>),
+        rename: bool,
+    ) -> TargetOutcome {
+        if rename {
+            return TargetOutcome {
+                index,
+                path: origin.clone(),
+                action: TargetAction::Rename {
+                    to: match landing {
+                        TargetPath::Fs(path) => path.clone(),
+                        TargetPath::Provider(_) => unreachable!(),
+                    },
+                    replace: false,
+                },
+                mode: PreserveMode::Rename,
+                bytes_held: 0,
+                before: before_of(origin, current),
+                after: Some(after_of(landing, after)),
+                irreversible: None,
+                notable: Vec::new(),
+            };
+        }
+        TargetOutcome {
+            index,
+            path: origin.clone(),
+            action: TargetAction::Modify,
+            mode: match (current, after) {
+                (None, Some(_)) => PreserveMode::Created,
+                (Some(_), None) => PreserveMode::Moved,
+                _ => PreserveMode::Exchange,
+            },
+            bytes_held: 0,
+            before: before_of(origin, current),
+            after: Some(after_of(landing, after)),
+            irreversible: None,
+            notable: Vec::new(),
+        }
+    }
+
     fn stale(path: &TargetPath) -> Error {
         Error::new(ErrorCode::Stale, "the target changed during the undo")
             .with_detail("path", serde_json::to_value(path).unwrap())
@@ -3471,78 +3615,16 @@ pub(crate) mod testkit {
             if !expect_holds(&item.expect, current.as_ref()) {
                 return Err(stale(&origin));
             }
-            let landing = if let TargetAction::Rename { .. } = &target.action {
-                if let Some(node) = state.world.remove(&origin) {
-                    state.world.insert(target.path.clone(), node);
-                }
-                target.path.clone()
-            } else {
-                let source = (item.source.op, item.source.index.0);
-                match target.mode {
-                    PreserveMode::Created => {
-                        state.world.remove(&origin);
-                    }
-                    PreserveMode::Meta => {
-                        let mode = target.before.mode.unwrap();
-                        state.world.get_mut(&origin).unwrap().set_mode(mode);
-                    }
-                    PreserveMode::Append => {
-                        let size = usize::try_from(target.before.size.unwrap()).unwrap();
-                        if let Some(Node::File { content, .. }) = state.world.get_mut(&origin) {
-                            content.truncate(size);
-                        }
-                    }
-                    _ => match state.blobs.remove(&source) {
-                        Some(node) => {
-                            self.taken.push((source, node.clone()));
-                            state.world.insert(origin.clone(), node);
-                        }
-                        None if !target.before.exists => {
-                            state.world.remove(&origin);
-                        }
-                        None => {
-                            return Err(Error::new(ErrorCode::LogCorrupt, "blob missing"));
-                        }
-                    },
-                }
-                origin.clone()
-            };
+            let landing = put_back(&mut state, item, &origin, &mut self.taken)?;
             let after = state.world.get(&landing).cloned();
             let index = TargetIndex(u32::try_from(n).unwrap());
-            let outcome = match &target.action {
-                TargetAction::Rename { .. } => TargetOutcome {
-                    index,
-                    path: origin.clone(),
-                    action: TargetAction::Rename {
-                        to: match &landing {
-                            TargetPath::Fs(path) => path.clone(),
-                            TargetPath::Provider(_) => unreachable!(),
-                        },
-                        replace: false,
-                    },
-                    mode: PreserveMode::Rename,
-                    bytes_held: 0,
-                    before: before_of(&origin, current.as_ref()),
-                    after: Some(after_of(&landing, after.as_ref())),
-                    irreversible: None,
-                    notable: Vec::new(),
-                },
-                _ => TargetOutcome {
-                    index,
-                    path: origin.clone(),
-                    action: TargetAction::Modify,
-                    mode: match (&current, &after) {
-                        (None, Some(_)) => PreserveMode::Created,
-                        (Some(_), None) => PreserveMode::Moved,
-                        _ => PreserveMode::Exchange,
-                    },
-                    bytes_held: 0,
-                    before: before_of(&origin, current.as_ref()),
-                    after: Some(after_of(&landing, after.as_ref())),
-                    irreversible: None,
-                    notable: Vec::new(),
-                },
-            };
+            let rename = matches!(target.action, TargetAction::Rename { .. });
+            let outcome = restore_outcome(
+                index,
+                (&origin, &landing),
+                (current.as_ref(), after.as_ref()),
+                rename,
+            );
             self.done.push((origin, landing, current, outcome.clone()));
             Ok(outcome)
         }
