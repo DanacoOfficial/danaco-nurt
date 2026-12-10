@@ -1703,9 +1703,11 @@ Errors and warnings found in the output of a known tool.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `tool` | text | yes | Tool whose format was recognised: `cargo`, `pytest`, `tsc`, `gcc` (gcc or clang) or `go`. |
+| `tool` | text | yes | Tool whose format was recognised: `cargo` (also `cargo test`, `clippy` and `nextest`), `pytest`, `tsc`, `gcc` (gcc or clang) or `go`. |
 | `errors` | int | yes | Number of errors in the output. |
-| `failed` | int | no | Of the errors, the number of tests that failed; only for `pytest`. The rest are errors outside a test, such as an error of collection. |
+| `failed` | int | no | Of the errors, the number of tests that failed; for the tools that run tests. The rest are errors outside a test, such as an error of collection or of compilation. |
+| `passed` | int | no | Number of tests that passed, when the output reports tests. |
+| `skipped` | int | no | Number of tests that were skipped or ignored, when the output reports tests. |
 | `warnings` | int | yes | Number of warnings in the output. |
 | `distinct_errors` | int | no | Number of distinct causes of the errors, after the numbers, paths and addresses of the messages are ignored; only when it is more than the number of errors listed in `first`. A lower bound when the output has more than 100000 causes. |
 | `first` | list<object [`ExecDiagnostic`](#execdiagnostic)> | yes | The first distinct errors, at most 10. |

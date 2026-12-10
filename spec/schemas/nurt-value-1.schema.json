@@ -5581,7 +5581,7 @@
       "properties": {
         "tool": {
           "type": "string",
-          "description": "Tool whose format was recognised: `cargo`, `pytest`, `tsc`, `gcc`\n(gcc or clang) or `go`."
+          "description": "Tool whose format was recognised: `cargo` (also `cargo test`,\n`clippy` and `nextest`), `pytest`, `tsc`, `gcc` (gcc or clang) or\n`go`."
         },
         "errors": {
           "type": "integer",
@@ -5596,7 +5596,25 @@
           ],
           "format": "uint64",
           "minimum": 0,
-          "description": "Of the errors, the number of tests that failed; only for `pytest`.\nThe rest are errors outside a test, such as an error of collection."
+          "description": "Of the errors, the number of tests that failed; for the tools that\nrun tests. The rest are errors outside a test, such as an error of\ncollection or of compilation."
+        },
+        "passed": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of tests that passed, when the output reports tests."
+        },
+        "skipped": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of tests that were skipped or ignored, when the output\nreports tests."
         },
         "warnings": {
           "type": "integer",

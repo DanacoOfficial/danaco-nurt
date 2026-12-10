@@ -22,7 +22,8 @@
 //!
 //! | Module | Tool | Line |
 //! |---|---|---|
-//! | `cargo` | `cargo`, `rustc` | `error[E0308]: message` then `--> file:line:col` |
+//! | `cargo` | `cargo`, `rustc`, `clippy` | `error[E0308]: message` then `--> file:line:col` |
+//! | `cargo_tests` | `cargo test`, `cargo nextest` | `test name ... FAILED`, `test result: ...`, `Summary [..] 3 tests run: ...` |
 //! | `pytest` | `pytest` | `FAILED file::test - message` and the traceback |
 //! | `tsc` | `tsc` | `file(line,col): error TS2322: message` |
 //! | `gcc` | `gcc`, `clang` | `file:line:col: error: message` |
@@ -35,13 +36,16 @@ use std::hash::{Hash, Hasher};
 use nurt_contracts::record::{ExecDiagnostic, ExecDiagnostics};
 
 mod cargo;
+mod cargo_tests;
 mod cause;
+mod collector;
 mod gcc;
 mod go;
 mod pytest;
 mod tsc;
 
 pub use cause::cause_key;
+pub(super) use collector::Collector;
 
 /// Distinct errors kept in the result.
 pub(super) const MAX_ERRORS_LISTED: usize = 10;
@@ -56,34 +60,6 @@ const MAX_FIELD_CHARS: usize = 200;
 /// Bytes of the response one listed error takes besides its fields.
 const RECORD_OVERHEAD_BYTES: usize = 24;
 
-/// Tools whose output format is recognised.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Tool {
-    Cargo,
-    Pytest,
-    Tsc,
-    Gcc,
-    Go,
-}
-
-impl Tool {
-    const ALL: [Self; 5] = [Self::Cargo, Self::Pytest, Self::Tsc, Self::Gcc, Self::Go];
-
-    fn name(self) -> &'static str {
-        match self {
-            Self::Cargo => "cargo",
-            Self::Pytest => "pytest",
-            Self::Tsc => "tsc",
-            Self::Gcc => "gcc",
-            Self::Go => "go",
-        }
-    }
-
-    fn index(self) -> usize {
-        Self::ALL.iter().position(|tool| *tool == self).unwrap_or(0)
-    }
-}
-
 /// Counts and the first errors of one tool.
 #[derive(Debug, Default)]
 pub(super) struct Tally {
@@ -92,6 +68,9 @@ pub(super) struct Tally {
     /// Of the errors, the tests that failed; only `pytest` tells them from
     /// the errors outside a test.
     failed: u64,
+    /// Tests that passed and tests that were skipped, when the output
+    /// reports tests.
+    tests: Option<(u64, u64)>,
     warnings: u64,
     listed: Vec<ExecDiagnostic>,
     /// Position in `listed` of each listed cause, by its key.
@@ -105,6 +84,14 @@ impl Tally {
     /// error or warning.
     pub(super) fn recognised(&mut self) {
         self.seen = true;
+    }
+
+    /// Adds the tests that passed and the tests that were skipped, which a
+    /// closing line of the tool reports.
+    pub(super) fn tests(&mut self, passed: u64, skipped: u64) {
+        self.seen = true;
+        let (before, left) = self.tests.unwrap_or((0, 0));
+        self.tests = Some((before + passed, left + skipped));
     }
 
     /// Counts a warning.
@@ -174,58 +161,19 @@ impl Tally {
     }
 }
 
-/// Collects errors and warnings from the lines of the output.
-#[derive(Debug, Default)]
-pub(super) struct Collector {
-    tallies: [Tally; 5],
-    cargo: cargo::State,
-    pytest: pytest::State,
-}
-
-impl Collector {
-    /// Looks at one cleaned line.
-    pub(super) fn observe(&mut self, line: &str) {
-        if line.is_empty() {
-            return;
+impl Tally {
+    /// The result of the tool `tool` from this tally.
+    fn into_diagnostics(self, tool: &str) -> ExecDiagnostics {
+        ExecDiagnostics {
+            tool: tool.to_owned(),
+            errors: self.errors,
+            failed: (self.failed > 0).then_some(self.failed),
+            passed: self.tests.map(|(passed, _)| passed),
+            skipped: self.tests.map(|(_, skipped)| skipped),
+            warnings: self.warnings,
+            distinct_errors: self.distinct_beyond_listed(),
+            first: self.listed,
         }
-        // The tallies are in the order of `Tool::ALL`.
-        let [cargo_tally, pytest_tally, tsc_tally, gcc_tally, go_tally] = &mut self.tallies;
-        let _ = cargo::observe(&mut self.cargo, cargo_tally, line)
-            || pytest::observe(&mut self.pytest, pytest_tally, line)
-            || tsc::observe(tsc_tally, line)
-            || gcc::observe(gcc_tally, line)
-            || go::observe(go_tally, line);
-    }
-
-    /// The numbers and the first errors of the tool with the most findings,
-    /// or `None` when no known format was seen.
-    pub(super) fn finish(mut self) -> Option<ExecDiagnostics> {
-        let [cargo_tally, pytest_tally, ..] = &mut self.tallies;
-        cargo::finish(&mut self.cargo, cargo_tally);
-        pytest::finish(&mut self.pytest, pytest_tally);
-        let best = Tool::ALL
-            .into_iter()
-            .filter(|tool| {
-                self.tallies
-                    .get(tool.index())
-                    .is_some_and(|tally| tally.seen)
-            })
-            .max_by_key(|tool| {
-                let findings = self
-                    .tallies
-                    .get(tool.index())
-                    .map_or(0, |tally| tally.errors + tally.warnings);
-                (findings, std::cmp::Reverse(tool.index()))
-            })?;
-        let tally = std::mem::take(self.tallies.get_mut(best.index())?);
-        Some(ExecDiagnostics {
-            tool: best.name().to_owned(),
-            errors: tally.errors,
-            failed: (tally.failed > 0).then_some(tally.failed),
-            warnings: tally.warnings,
-            distinct_errors: tally.distinct_beyond_listed(),
-            first: tally.listed,
-        })
     }
 }
 
@@ -266,7 +214,10 @@ mod tests {
     fn lists_at_most_ten_distinct_errors() {
         let mut tally = Tally::default();
         for number in 0..30_u8 {
-            let name = [char::from(b'a' + number / 26), char::from(b'a' + number % 26)];
+            let name = [
+                char::from(b'a' + number / 26),
+                char::from(b'a' + number % 26),
+            ];
             tally.error(ExecDiagnostic {
                 message: format!("problem {}", name.iter().collect::<String>()),
                 ..ExecDiagnostic::default()

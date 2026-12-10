@@ -317,6 +317,18 @@ Testy przebiegu testów, które przeszły lub zostały pominięte, są liczone w
 pierwszym wierszu i wymieniane tylko przy szczegółowości `detailed` albo gdy
 strona zawiera część testów przebiegu (filtr lub wybór pól).
 
+Liczniki przebiegu znanego programu (`run` z `show: summary` albo `show: auto`)
+są polem `diagnostics` rekordu: `tool`, `errors`, `warnings`, a dla programu,
+który uruchamia testy, także `failed`, `passed` i `skipped` (testy
+zakończone niepowodzeniem, powodzeniem oraz pominięte lub zignorowane). Wiersz
+werdyktu zapisuje je w tej kolejności: `cargo: 2 failed, 116 passed, 3
+skipped, 0 warnings`; `passed` jest zapisywane zawsze, gdy program podał testy,
+`skipped` tylko gdy jest większe niż 0. Każdy z pierwszych błędów ma plik,
+wiersz, kolumnę, kod i komunikat, a test, który nie przeszedł, ma miejsce
+paniki albo asercji. `digest` przebiegu zakończonego kodem 0 zawiera te same
+liczniki (`cargo: 0 errors, 116 passed, 0 warnings`). Całe wyjście pozostaje w
+plikach `stdout_file` i `stderr_file`.
+
 Nagłówek wyniku przebiegu testów, analizy lub operacji repozytorium (liczniki w
 pierwszym wierszu) nie jest zapisywany ponownie pod nim przy `quiet` i `normal`;
 odpowiedź, którą wytworzyła receptura, ma wiersz `recipe <name> (<scope>)`
