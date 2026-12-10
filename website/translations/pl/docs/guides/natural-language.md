@@ -44,6 +44,7 @@ zbuduj i przetestuj
 | pliki większe niż rozmiar albo zmienione w ostatnich dniach lub godzinach | `filter size > 1mb`, `filter modified > ago(7d)` |
 | wiersze kodu, w sumie lub w każdym katalogu | `search /^/ "P" glob: "**/*.rs" \|> summarize by: directory` |
 | co się zmieniło, co się nie udało, sesja | `@changed \|> sort path`, `@failed \|> first 20`, `context` |
+| ile plików zmieniono, ile wywołań się nie udało | `@changed \|> count`, `@failed \|> count` |
 | zbuduj, lint lub przetestuj | `project.check steps: [build, test]` |
 
 `P` to tekst po słowie miejsca (`w`, `in`) albo pierwsza ścieżka zdania, a bez
