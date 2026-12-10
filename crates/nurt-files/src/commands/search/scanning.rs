@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-files::commands::search::part_two
-// Responsibility:   Second part of search: the items that follow the first part
+// Module:           nurt-files::commands::search::scanning
+// Responsibility:   Scanning of files and streams for the pattern, collection of hits and emission of the result records.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10

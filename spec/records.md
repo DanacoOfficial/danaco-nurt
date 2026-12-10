@@ -1102,6 +1102,7 @@ The complete effect is described by the effect report; this record carries the p
 | `kind` | text | yes | Command, for example `replace`. |
 | `op` | int | no | Number of the log operation. |
 | `targets` | int | no | Number of targets. |
+| `path` | path | no | Path of the target; present when the effect changed exactly one file, so that a later stage can select it (`select path`). |
 | `summary` | map<int> | no | Counters of the summary, for example `files_modified`. |
 | `changes` | list<record [`change`](#change)> | no | Changed files. |
 | `notable` | list<text> | no | Codes of unusual effects, for example `mass_delete`. |

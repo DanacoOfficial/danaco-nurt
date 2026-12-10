@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-correct::bash::session::methods_two
-// Responsibility:   Methods of the impl of session that follow the first part
+// Module:           nurt-correct::bash::session::program_execution
+// Responsibility:   Methods of the session that translate the run options of programs, directories, variables and the end of a translation.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10

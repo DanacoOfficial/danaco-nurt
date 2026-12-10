@@ -1259,7 +1259,7 @@ fn reports_metadata_kinds_and_error_classes() {
     assert_eq!(error.kind, FsErrorKind::NameTooLong);
 }
 
-mod part_two;
+mod entries_and_special_nodes;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-git-ops/clippy.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:           0.1.9, 2026-12-08
+# Version:          0.1.9, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 cognitive-complexity-threshold = 15
@@ -22,7 +22,7 @@ allow-indexing-slicing-in-tests = true
 # library entry point that starts one, or that writes repository files
 # outside the log, is rejected.
 disallowed-methods = [
-  { path = "nurt_contracts::fs::TxScope::new_for_log", reason = "Only the log implementation creates transaction scopes." },
+  { path = "nurt_contracts::fs::interfaces::TxScope::new_for_log", reason = "Only the log implementation creates transaction scopes." },
   { path = "std::process::Command::new", reason = "Programs run only through the program service of the execution context." },
   { path = "gix::command::prepare", reason = "Programs run only through the program service of the execution context.", allow-invalid = true },
   { path = "gix::Commit::signed", reason = "Signatures are verified by the signing module; the library starts gpg or ssh-keygen.", allow-invalid = true },

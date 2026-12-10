@@ -200,8 +200,8 @@ impl QjsScope {
     }
 
 }
-mod methods_three;
-mod methods_two;
+mod buffers_and_host_objects;
+mod modules_and_weak_references;
 
 unsafe extern "C" fn microtask_job(
     ctx: *mut JSContext,
