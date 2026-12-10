@@ -19,7 +19,6 @@
 
 #![deny(missing_docs)]
 #![deny(unsafe_code)]
-#![deny(clippy::undocumented_unsafe_blocks)]
 
 pub mod cursor;
 pub mod event;

@@ -19,7 +19,6 @@
 
 #![deny(missing_docs)]
 #![deny(unsafe_code)]
-#![deny(clippy::undocumented_unsafe_blocks)]
 
 pub mod cache;
 pub mod check;

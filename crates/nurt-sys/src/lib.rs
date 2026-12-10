@@ -18,7 +18,6 @@
 
 #![deny(missing_docs)]
 #![allow(unsafe_code, reason = "calls of the operating system")]
-#![deny(clippy::undocumented_unsafe_blocks)]
 
 pub mod accounts;
 pub mod admin;

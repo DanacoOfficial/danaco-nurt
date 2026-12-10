@@ -36,6 +36,10 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The lint `clippy::undocumented_unsafe_blocks` is `deny` for the whole workspace
+  (`[workspace.lints.clippy]`): every `unsafe` block needs a `SAFETY` comment
+  above it or above its statement. Eight crates denied it in their own source
+  file before; those attributes are removed.
 - `Cargo.lock` holds two packages less (997): `jaq-json` uses `foldhash` 0.2 like
   `serde_json`, and `sysinfo` is built with the features `disk` and `system`,
   the only ones that the code uses. `tools/release/duplicate-packages.md` lists

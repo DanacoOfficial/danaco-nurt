@@ -52,7 +52,6 @@
     reason = "the C ABI boundary dereferences pointers passed by the caller; this overrides the workspace `deny`"
 )]
 #![deny(unsafe_op_in_unsafe_fn)]
-#![deny(clippy::undocumented_unsafe_blocks)]
 
 mod abi;
 mod backend;
