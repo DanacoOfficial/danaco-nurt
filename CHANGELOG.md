@@ -98,6 +98,18 @@ their own version numbers, described in the specification.
 - The command line has the option `--answer` (no value) for `exec`, `script`,
   `run` and the shortcut `nurt <program>`; it sets the call parameter `answer`
   to `true`, in the usage, the table of subcommands and the manual.
+- `nurt migrate` translates batch files: the extensions `.bat` and `.cmd` and
+  `--language cmd` select the language `cmd`. The file is divided with the
+  reader and the parser of `nurt-cmd`, the existing batch-file parser; no second
+  parser and no tree-sitter grammar are added. The rules `C01` to `C12` translate
+  `echo` (also to a file), the state and console commands, `mkdir`, `rmdir`,
+  `copy`, `move`, `del`, `ren`, `type` and `dir`, with `&&` and `&`; a wildcard
+  becomes a `find` with `glob:`. A change of directory proposes the invocation
+  parameter `base`. Labels, `goto`, `if`, `for`, blocks, `||`, `|`, variables and
+  every command without a rule are reported with the reason. The measure of the
+  replacement of shell commands (`nurt-bench`) translates the commands of `cmd`
+  instead of rejecting them. New names: the language `cmd` and the rule
+  identifiers `C01` and up.
 - `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
   `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
   `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the

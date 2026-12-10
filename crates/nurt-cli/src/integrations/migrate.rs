@@ -119,7 +119,7 @@ pub fn parse(args: &[String]) -> Result<Arguments, CliError> {
         }
     }
     let file = file.ok_or_else(|| {
-        CliError::Usage("`migrate` needs a script file: `migrate <file.sh | file.ps1>`".to_owned())
+        CliError::Usage("`migrate` needs a script file: `migrate <file.sh | file.ps1 | file.bat | file.cmd>`".to_owned())
     })?;
     Ok(Arguments {
         file,

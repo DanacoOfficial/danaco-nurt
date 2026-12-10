@@ -33,7 +33,7 @@ nurt history|undo|redo [arguments]
 nurt serve --stdio
 nurt mcp [--stdio | --http <address>]
 nurt lsp
-nurt migrate <file.sh | file.ps1>
+nurt migrate <file.sh | file.ps1 | file.bat | file.cmd>
 nurt service install|uninstall|status|run
 nurt trash salvage <volume>
 nurt ext install|update|remove|list|trust
