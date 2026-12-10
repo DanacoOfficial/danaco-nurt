@@ -536,6 +536,7 @@ impl Hunk {
     /// };
     /// assert_eq!(hunk.first_invalid_line(), Some(1));
     /// ```
+    /// The example shows the use of `first_invalid_line`.
     #[must_use]
     pub fn first_invalid_line(&self) -> Option<usize> {
         self.lines.iter().position(|line| {
@@ -637,6 +638,7 @@ impl Change {
     ///     serde_json::json!({"path": "/srv/app/a.go", "action": "modify"})
     /// );
     /// ```
+    /// The example shows the use of `new`.
     #[must_use]
     pub fn new(path: impl Into<Path>, action: ChangeAction) -> Self {
         Self {

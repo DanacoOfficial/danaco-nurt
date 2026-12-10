@@ -362,6 +362,7 @@ impl InactiveReason {
     /// assert_eq!(InactiveReason::BelowReserve.irreversible(), Irreversible::NoSpaceForCopy);
     /// assert_eq!(InactiveReason::Disabled.irreversible(), Irreversible::TrashInactive);
     /// ```
+    /// The example shows the use of `irreversible`.
     #[must_use]
     pub const fn irreversible(self) -> Irreversible {
         match self {

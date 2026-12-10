@@ -97,6 +97,7 @@ pub struct SyntaxConfig {
 }
 
 impl Default for SyntaxConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             variant: SyntaxVariant::A,
@@ -133,6 +134,7 @@ pub struct CorrectionConfig {
 }
 
 impl Default for CorrectionConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             enabled: true,
@@ -194,6 +196,7 @@ pub struct ScopeConfig {
 }
 
 impl Default for ScopeConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             base: None,
@@ -458,6 +461,7 @@ pub struct SpaceConfig {
 }
 
 impl Default for SpaceConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             reserve: SizeOrPercent::Percent(Percent::from_percent(15)),
@@ -547,6 +551,7 @@ pub struct RunConfig {
 }
 
 impl Default for RunConfig {
+    /// Creates the default value.
     fn default() -> Self {
         let env_defaults = [
             ("PYTHONUTF8", "1"),
@@ -635,6 +640,7 @@ pub struct OutputConfig {
 }
 
 impl Default for OutputConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             language: Language::En,
@@ -676,6 +682,7 @@ pub struct ContinuationConfig {
 }
 
 impl Default for ContinuationConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             max_age: DurationSetting::from_secs(3600),
@@ -704,6 +711,7 @@ pub struct ReportConfig {
 }
 
 impl Default for ReportConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             mass_threshold: 200,
@@ -741,6 +749,7 @@ pub struct NotableThresholds {
 }
 
 impl Default for NotableThresholds {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             mass_files: 100,
@@ -768,6 +777,7 @@ pub struct TextConfig {
 }
 
 impl Default for TextConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             legacy_encodings: strings(&["windows-1250", "ibm852", "iso-8859-2", "windows-1252"]),
@@ -794,6 +804,7 @@ pub struct LimitsConfig {
 }
 
 impl Default for LimitsConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             max_records: 5_000_000,
@@ -818,6 +829,7 @@ pub struct LoopConfig {
 }
 
 impl Default for LoopConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             max_iterations: 10_000,
@@ -855,6 +867,7 @@ pub(super) fn function_depth<'de, D: serde::Deserializer<'de>>(deserializer: D) 
 }
 
 impl Default for FunctionConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self { max_depth: 64 }
     }
@@ -871,6 +884,7 @@ pub struct FsConfig {
 }
 
 impl Default for FsConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             sharing_retry_ms: 2000,
@@ -916,6 +930,7 @@ pub struct CodeConfig {
 }
 
 impl Default for CodeConfig {
+    /// Creates the default value.
     fn default() -> Self {
         let servers = [
             ("python", &["pyright-langserver", "--stdio"][..]),
@@ -983,6 +998,7 @@ pub struct DocumentsConfig {
 }
 
 impl Default for DocumentsConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             max_bytes: SizeSetting::from_mib(256),
@@ -1003,6 +1019,7 @@ pub struct SqlConfig {
 }
 
 impl Default for SqlConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             busy_timeout: DurationSetting::from_secs(5),
@@ -1032,6 +1049,7 @@ pub struct ProgramsConfig {
 }
 
 impl Default for ProgramsConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             catalogs: Vec::new(),
@@ -1086,6 +1104,7 @@ pub struct GitHooksConfig {
 }
 
 impl Default for GitHooksConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             timeout: DurationSetting::from_secs(10 * 60),
@@ -1131,6 +1150,7 @@ pub struct GitCheckpointConfig {
 }
 
 impl Default for GitCheckpointConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self { keep: 50 }
     }
@@ -1147,6 +1167,7 @@ pub struct GitStatusConfig {
 }
 
 impl Default for GitStatusConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self { limit: 200 }
     }
@@ -1163,6 +1184,7 @@ pub struct GitNetworkConfig {
 }
 
 impl Default for GitNetworkConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             timeout: DurationSetting::from_secs(5 * 60),
@@ -1180,6 +1202,7 @@ pub struct VerifyConfig {
 }
 
 impl Default for VerifyConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self { history_max: 50 }
     }
@@ -1254,6 +1277,7 @@ pub struct PrivilegeConfig {
 }
 
 impl Default for PrivilegeConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             default: Privilege::Account,
@@ -1283,6 +1307,7 @@ pub struct SessionConfig {
 }
 
 impl Default for SessionConfig {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             id: None,

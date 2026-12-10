@@ -84,6 +84,7 @@ impl crate::record::OperationState {
     /// assert_eq!(OpState::from_entry(EntryState::Corrupt), Some(OpState::Expired));
     /// assert_eq!(OpState::from_entry(EntryState::Prepared), None);
     /// ```
+    /// The example shows the use of `from_entry`.
     #[must_use]
     pub fn from_entry(state: EntryState) -> Option<Self> {
         match state {
@@ -480,6 +481,7 @@ impl ConflictPolicy {
 /// assert_eq!(error.code(), ErrorCode::Stale);
 /// assert!(error.to_string().contains("NURT_CONFLICT=force"));
 /// ```
+/// The example shows the use of `conflict_error`.
 #[must_use]
 pub fn conflict_error(paths: &[String]) -> Error {
     Error::new(
@@ -698,6 +700,7 @@ impl RescueSite {
     /// assert!(value.get("location").is_none());
     /// assert_eq!(serde_json::from_value::<LogNotable>(value).unwrap(), note);
     /// ```
+    /// The example shows the use of `as_str`.
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
@@ -1135,6 +1138,7 @@ pub struct FileOp {
 }
 
 impl FileOp {
+    /// Creates the mutation record of the target.
     fn new(path: AbsPath, action: TargetAction, mutation: Mutation) -> Self {
         Self {
             target: TargetSpec {

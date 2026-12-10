@@ -18,6 +18,7 @@ struct TestClock {
 }
 
 impl TestClock {
+    /// Creates the clock of the tests.
     fn new() -> Arc<Self> {
         Arc::new(Self {
             monotonic: Mutex::new(Duration::ZERO),
@@ -26,14 +27,17 @@ impl TestClock {
 }
 
 impl Clock for TestClock {
+    /// Returns the current time.
     fn now(&self) -> WallTime {
         WallTime::UNIX_EPOCH
     }
 
+    /// Returns the monotonic time.
     fn monotonic(&self) -> Duration {
         *lock(&self.monotonic)
     }
 
+    /// Returns the stamp of the clock.
     fn stamp(&self) -> ClockStamp {
         ClockStamp {
             wall: self.now(),
@@ -43,6 +47,7 @@ impl Clock for TestClock {
         }
     }
 
+    /// Sleeps for the duration unless the token is cancelled.
     fn sleep(
         &self,
         duration: Duration,
@@ -62,19 +67,23 @@ struct TestHost {
 }
 
 impl Host for TestHost {
+    /// Returns the description of the host.
     fn info(&self) -> &HostInfo {
         &self.info
     }
 
+    /// Returns the value of the environment variable.
     fn env_var(&self, _name: &str) -> Option<OsString> {
         None
     }
 
+    /// Returns all environment variables.
     fn env_vars(&self) -> Vec<(OsString, OsString)> {
         Vec::new()
     }
 }
 
+/// Creates the host used by the tests.
 fn host() -> Arc<TestHost> {
     Arc::new(TestHost {
         info: HostInfo {
@@ -93,10 +102,12 @@ fn host() -> Arc<TestHost> {
     })
 }
 
+/// Creates a line record with the text for the tests.
 fn line(text: &str) -> Record {
     Record::new(RecordKind::Line).with("text", Value::from(text))
 }
 
+/// Covers the case: collect bounded accepts exactly the limit and rejects one more.
 #[test]
 fn collect_bounded_accepts_exactly_the_limit_and_rejects_one_more() {
     let records = vec![line("a"), line("b")];
@@ -114,6 +125,7 @@ fn collect_bounded_accepts_exactly_the_limit_and_rejects_one_more() {
     assert_eq!(error.code(), ErrorCode::Limit);
 }
 
+/// Covers the case: collect bounded returns the first error of the stream.
 #[test]
 fn collect_bounded_returns_the_first_error_of_the_stream() {
     let items = vec![
@@ -126,6 +138,7 @@ fn collect_bounded_returns_the_first_error_of_the_stream() {
     assert_eq!(error.code(), ErrorCode::Cancelled);
 }
 
+/// Covers the case: checked stream ends after the first error and after cancellation.
 #[test]
 fn checked_stream_ends_after_the_first_error_and_after_cancellation() {
     let ctx = ExecCtx::builder(TestClock::new(), host()).build();
@@ -147,6 +160,7 @@ fn checked_stream_ends_after_the_first_error_and_after_cancellation() {
     assert!(stream.next().is_none());
 }
 
+/// Covers the case: first cancellation reason wins and children follow their parent.
 #[test]
 fn first_cancellation_reason_wins_and_children_follow_their_parent() {
     let root = CancelToken::new();
@@ -163,6 +177,7 @@ fn first_cancellation_reason_wins_and_children_follow_their_parent() {
     assert_eq!(CancelReason::Limit.error_code(), ErrorCode::Limit);
 }
 
+/// Covers the case: wait timeout returns at once for a cancelled token and none for zero time.
 #[test]
 fn wait_timeout_returns_at_once_for_a_cancelled_token_and_none_for_zero_time() {
     let token = CancelToken::new();
@@ -174,6 +189,7 @@ fn wait_timeout_returns_at_once_for_a_cancelled_token_and_none_for_zero_time() {
     );
 }
 
+/// Covers the case: deadline cancels the token with the time limit reason.
 #[test]
 fn deadline_cancels_the_token_with_the_time_limit_reason() {
     let clock = TestClock::new();
@@ -188,6 +204,7 @@ fn deadline_cancels_the_token_with_the_time_limit_reason() {
     assert_eq!(ctx.remaining(), Some(Duration::ZERO));
 }
 
+/// Covers the case: sleep is cut at the deadline and fails with a timeout.
 #[test]
 fn sleep_is_cut_at_the_deadline_and_fails_with_a_timeout() {
     let clock = TestClock::new();
@@ -201,6 +218,7 @@ fn sleep_is_cut_at_the_deadline_and_fails_with_a_timeout() {
     assert_eq!(clock.monotonic(), Duration::from_secs(10));
 }
 
+/// Covers the case: timeout beyond the clock range does not overflow.
 #[test]
 fn timeout_beyond_the_clock_range_does_not_overflow() {
     let ctx = ExecCtx::builder(TestClock::new(), host())
@@ -210,6 +228,7 @@ fn timeout_beyond_the_clock_range_does_not_overflow() {
     assert_eq!(ctx.deadline(), Some(Duration::MAX));
 }
 
+/// Covers the case: context without facilities reports stage failed.
 #[test]
 fn context_without_facilities_reports_stage_failed() {
     let ctx = ExecCtx::builder(TestClock::new(), host()).build();
@@ -221,6 +240,7 @@ fn context_without_facilities_reports_stage_failed() {
     assert!(ctx.pipelines().is_err());
 }
 
+/// Covers the case: arguments distinguish given defaulted and absent parameters.
 #[test]
 fn arguments_distinguish_given_defaulted_and_absent_parameters() {
     let args = BoundArgs::new("list")
@@ -246,6 +266,7 @@ fn arguments_distinguish_given_defaulted_and_absent_parameters() {
     assert_eq!(args.names().collect::<Vec<_>>(), ["path", "depth", "kind"]);
 }
 
+/// Covers the case: input kinds and field demand answer membership.
 #[test]
 fn input_kinds_and_field_demand_answer_membership() {
     assert!(!InputKinds::None.accepts(RecordKind::Entry));
@@ -259,6 +280,7 @@ fn input_kinds_and_field_demand_answer_membership() {
     assert!(!demand.wants("hash"));
 }
 
+/// Covers the case: extensions replace objects of the same type.
 #[test]
 fn extensions_replace_objects_of_the_same_type() {
     let mut extensions = Extensions::new();
@@ -274,6 +296,7 @@ fn extensions_replace_objects_of_the_same_type() {
     );
 }
 
+/// Covers the case: plan state is returned only for its own type.
 #[test]
 fn plan_state_is_returned_only_for_its_own_type() {
     let mut plan = EffectPlan::new().with_state(7_u32);
@@ -284,6 +307,7 @@ fn plan_state_is_returned_only_for_its_own_type() {
     assert_eq!(plan.take_state::<u32>(), None);
 }
 
+/// Covers the case: map records keeps header order and hint and rejects other input.
 #[test]
 fn map_records_keeps_header_order_and_hint_and_rejects_other_input() {
     let mut input = StageInput::records(RecordStream::from_records(vec![line("a")]));

@@ -63,10 +63,12 @@ use crate::services::{CodeService, DocService, FileListService, ProcessHost, Ser
 use crate::spec::StageSpec;
 use crate::value::{self, Record, RecordKind, Value};
 
+/// Builds the error of a broken contract.
 fn contract_error(code: ErrorCode, message: impl Into<String>) -> Error {
     Error::new(code, message)
 }
 
+/// Locks the mutex and recovers from poisoning.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -137,6 +139,7 @@ struct CancelState {
 }
 
 impl CancelState {
+    /// Creates the token that is not cancelled.
     fn new() -> Self {
         Self {
             cancelled: AtomicBool::new(false),
@@ -146,6 +149,7 @@ impl CancelState {
         }
     }
 
+    /// Cancels the token with the reason.
     fn cancel(&self, reason: CancelReason) {
         {
             let mut current = lock(&self.reason);
@@ -278,12 +282,14 @@ impl CancelToken {
 }
 
 impl Default for CancelToken {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl fmt::Debug for CancelToken {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CancelToken")
             .field("reason", &self.reason())
@@ -382,16 +388,19 @@ impl<'a> RecordStream<'a> {
 impl Iterator for RecordStream<'_> {
     type Item = Result<Record>;
 
+    /// Returns the next item.
     fn next(&mut self) -> Option<Self::Item> {
         self.inner.next()
     }
 
+    /// Returns the bounds of the number of remaining items.
     fn size_hint(&self) -> (usize, Option<usize>) {
         self.inner.size_hint()
     }
 }
 
 impl fmt::Debug for RecordStream<'_> {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("RecordStream")
             .field("size_hint", &self.inner.size_hint())
@@ -408,6 +417,7 @@ struct Checked<'a> {
 impl Iterator for Checked<'_> {
     type Item = Result<Record>;
 
+    /// Returns the next record of the stream.
     fn next(&mut self) -> Option<Self::Item> {
         if self.done {
             return None;
@@ -567,6 +577,7 @@ impl<'a> StageInput<'a> {
 }
 
 impl<'a> From<StageOutput<'a>> for StageInput<'a> {
+    /// Converts the output of a stage into the result.
     fn from(output: StageOutput<'a>) -> Self {
         Self {
             data: output.data,
@@ -849,6 +860,7 @@ impl BoundArgs {
         }
     }
 
+    /// Builds the error of an argument of a wrong type.
     fn type_error(&self, name: &str, expected: &str) -> Error {
         contract_error(
             ErrorCode::Type,
@@ -970,6 +982,7 @@ impl<'a> CheckCtx<'a> {
 }
 
 impl fmt::Debug for CheckCtx<'_> {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CheckCtx").finish_non_exhaustive()
     }
@@ -1067,6 +1080,7 @@ pub trait StageRegistrar {
 }
 
 impl StageRegistrar for Vec<Arc<dyn StageImpl>> {
+    /// Registers the stage.
     fn register(&mut self, stage: Arc<dyn StageImpl>) -> Result<()> {
         self.push(stage);
         Ok(())
@@ -1224,12 +1238,14 @@ impl EffectPlan {
 }
 
 impl Default for EffectPlan {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl fmt::Debug for EffectPlan {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("EffectPlan")
             .field("changes", &self.changes)

@@ -128,6 +128,7 @@ impl Irreversible {
 }
 
 impl fmt::Display for Irreversible {
+    /// Writes the name of the code.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -136,6 +137,7 @@ impl fmt::Display for Irreversible {
 impl FromStr for Irreversible {
     type Err = UnknownCode;
 
+    /// Parses the code from its name.
     fn from_str(code: &str) -> Result<Self, Self::Err> {
         parse_code(Self::ALL, Self::as_str, "Irreversible", code)
     }
@@ -186,6 +188,7 @@ impl CorrectionClass {
 }
 
 impl fmt::Display for CorrectionClass {
+    /// Writes the name of the code.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -194,6 +197,7 @@ impl fmt::Display for CorrectionClass {
 impl FromStr for CorrectionClass {
     type Err = UnknownCode;
 
+    /// Parses the code from its name.
     fn from_str(code: &str) -> Result<Self, Self::Err> {
         parse_code(Self::ALL, Self::as_str, "CorrectionClass", code)
     }
@@ -258,6 +262,7 @@ impl Correction {
     /// assert!(Correction::is_rule_id("L01"));
     /// assert!(!Correction::is_rule_id("X1"));
     /// ```
+    /// The example shows the use of `is_rule_id`.
     #[must_use]
     pub fn is_rule_id(rule: &str) -> bool {
         matches!(
@@ -707,6 +712,7 @@ impl ReportPart {
     }
 }
 
+/// Reports whether the value is false.
 pub(super) fn is_false(value: &bool) -> bool {
     !*value
 }
@@ -783,6 +789,7 @@ impl Report {
     /// report.op = Some(3);
     /// assert_eq!(report.validate(), Err(ReportViolation::OpInPreview));
     /// ```
+    /// The example shows the use of `validate`.
     pub fn validate(&self) -> Result<(), ReportViolation> {
         self.validate_header()?;
         self.validate_status()?;
@@ -791,6 +798,7 @@ impl Report {
         self.validate_notable()
     }
 
+    /// Checks the header of the report.
     pub(super) fn validate_header(&self) -> Result<(), ReportViolation> {
         if !is_supported_version(&self.nurt) {
             return Err(ReportViolation::UnsupportedVersion {
@@ -817,6 +825,7 @@ impl Report {
         Ok(())
     }
 
+    /// Checks the status of the report.
     pub(super) fn validate_status(&self) -> Result<(), ReportViolation> {
         let status = self.status;
         if status.requires_error() && self.error.is_none() {
@@ -842,6 +851,7 @@ impl Report {
         }
     }
 
+    /// Checks the corrections of the report.
     pub(super) fn validate_corrections(&self) -> Result<(), ReportViolation> {
         if self.ran.is_some() && self.corrections.is_empty() {
             return Err(ReportViolation::RanWithoutCorrections);
@@ -858,6 +868,7 @@ impl Report {
         }
     }
 
+    /// Checks the changes of the report.
     pub(super) fn validate_changes(&self) -> Result<(), ReportViolation> {
         if let Some(listed) = self.targets.and_then(|targets| targets.listed)
             && usize::try_from(listed).ok() != Some(self.changes.len())
@@ -887,6 +898,7 @@ impl Report {
         Ok(())
     }
 
+    /// Checks the notable entries of the report.
     pub(super) fn validate_notable(&self) -> Result<(), ReportViolation> {
         match self
             .notable
@@ -976,6 +988,7 @@ pub enum ReportViolation {
 }
 
 impl fmt::Display for ReportViolation {
+    /// Writes the description of the violation.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnsupportedVersion { found } => {
@@ -1048,6 +1061,7 @@ impl std::error::Error for ReportViolation {}
 /// assert!(!is_supported_version("2.0"));
 /// assert!(!is_supported_version("1."));
 /// ```
+/// The example shows the use of `is_supported_version`.
 #[must_use]
 pub fn is_supported_version(version: &str) -> bool {
     version
@@ -1067,6 +1081,7 @@ pub fn is_supported_version(version: &str) -> bool {
 /// assert!(is_ast_hash(&format!("sha256:{}", "0".repeat(64))));
 /// assert!(!is_ast_hash("sha256:ABC"));
 /// ```
+/// The example shows the use of `is_ast_hash`.
 #[must_use]
 pub fn is_ast_hash(hash: &str) -> bool {
     hash.strip_prefix(AST_HASH_PREFIX).is_some_and(|digits| {

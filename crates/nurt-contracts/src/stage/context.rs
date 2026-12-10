@@ -148,6 +148,7 @@ impl Extensions {
 }
 
 impl fmt::Debug for Extensions {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Extensions")
             .field("len", &self.entries.len())
@@ -195,6 +196,7 @@ pub struct Demand {
 }
 
 impl Default for Demand {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             fields: FieldDemand::All,
@@ -225,6 +227,7 @@ pub(super) const DEFAULT_MAX_FILE_BYTES_TEXT: u64 = 1 << 30;
 pub(super) const DEFAULT_THREADS: u32 = 1;
 
 impl Default for Limits {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             max_records: DEFAULT_MAX_RECORDS,
@@ -248,6 +251,7 @@ pub struct StageFrame {
 }
 
 impl Default for StageFrame {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             index: 0,
@@ -881,6 +885,7 @@ impl ExecCtx {
         std::mem::take(&mut *lock(&self.notes))
     }
 
+    /// Builds the error of a missing part of the context.
     pub(super) fn missing(&self, what: &str) -> Error {
         contract_error(
             ErrorCode::StageFailed,
@@ -1064,6 +1069,7 @@ impl ExecCtxBuilder {
 }
 
 impl fmt::Debug for ExecCtxBuilder {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ExecCtxBuilder")
             .field("frame", &self.frame)

@@ -105,6 +105,7 @@ impl UnknownCode {
 }
 
 impl fmt::Display for UnknownCode {
+    /// Writes the description of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "unknown {} code `{}`", self.enumeration, self.code)
     }
@@ -197,6 +198,7 @@ impl ReportStatus {
 }
 
 impl fmt::Display for ReportStatus {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -205,6 +207,7 @@ impl fmt::Display for ReportStatus {
 impl FromStr for ReportStatus {
     type Err = UnknownCode;
 
+    /// Parses the value from text.
     fn from_str(code: &str) -> Result<Self, Self::Err> {
         parse_code(Self::ALL, Self::as_str, "ReportStatus", code)
     }
@@ -258,6 +261,7 @@ impl Verdict {
 }
 
 impl fmt::Display for Verdict {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -266,6 +270,7 @@ impl fmt::Display for Verdict {
 impl FromStr for Verdict {
     type Err = UnknownCode;
 
+    /// Parses the value from text.
     fn from_str(code: &str) -> Result<Self, Self::Err> {
         parse_code(Self::ALL, Self::as_str, "Verdict", code)
     }
@@ -313,6 +318,7 @@ impl Severity {
 }
 
 impl fmt::Display for Severity {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -321,6 +327,7 @@ impl fmt::Display for Severity {
 impl FromStr for Severity {
     type Err = UnknownCode;
 
+    /// Parses the value from text.
     fn from_str(code: &str) -> Result<Self, Self::Err> {
         parse_code(Self::ALL, Self::as_str, "Severity", code)
     }
@@ -691,6 +698,7 @@ impl Notable {
         clippy::too_many_lines,
         reason = "a table of the stable codes of the notable notes, one arm for each code"
     )]
+    /// Returns the name of the code.
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::OutsideProject => "outside_project",
@@ -807,6 +815,7 @@ impl Notable {
         clippy::too_many_lines,
         reason = "a table of the default severity of the notable notes, one arm for each code"
     )]
+    /// Returns the default severity of the code.
     pub const fn default_severity(self) -> Severity {
         match self {
             Self::OutsideProject | Self::SystemPath | Self::ForcePush | Self::AmendPublished => {
@@ -937,6 +946,7 @@ impl Notable {
 }
 
 impl fmt::Display for Notable {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -945,6 +955,7 @@ impl fmt::Display for Notable {
 impl FromStr for Notable {
     type Err = UnknownCode;
 
+    /// Parses the value from text.
     fn from_str(code: &str) -> Result<Self, Self::Err> {
         parse_code(Self::ALL, Self::as_str, "Notable", code)
     }

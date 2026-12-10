@@ -187,6 +187,7 @@ impl BannerDrawing {
 /// ```
 /// assert_eq!(nurt_contracts::product::version_line("0.1.0"), "nurt 0.1.0");
 /// ```
+/// The example shows the use of `version_line`.
 #[must_use]
 pub fn version_line(version: &str) -> String {
     format!("{PROGRAM_NAME} {version}")
@@ -205,6 +206,7 @@ pub fn version_line(version: &str) -> String {
 /// let text = nurt_contracts::product::long_version("0.1.0", Some(("1a2b3c4", "2026-11-22")));
 /// assert!(text.starts_with("nurt 0.1.0 (1a2b3c4 2026-11-22)\n"));
 /// ```
+/// The example shows the use of `long_version`.
 #[must_use]
 pub fn long_version(version: &str, build: Option<(&str, &str)>) -> String {
     let first = match build {
@@ -230,6 +232,7 @@ pub fn help_summary() -> String {
 /// let line = nurt_contracts::product::session_help_heading("0.1.0");
 /// assert!(line.starts_with("Danaco Nurt 0.1.0 - command shell"));
 /// ```
+/// The example shows the use of `session_help_heading`.
 #[must_use]
 pub fn session_help_heading(version: &str) -> String {
     format!("{PRODUCT_NAME} {version} - {}", lowercase_first(TAGLINE))

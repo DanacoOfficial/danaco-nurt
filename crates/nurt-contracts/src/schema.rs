@@ -106,6 +106,7 @@ pub const ALL: &[(&str, &str)] = &[
 /// assert!(nurt_contracts::schema::by_name("fs-snapshot").is_some());
 /// assert!(nurt_contracts::schema::by_name("unknown").is_none());
 /// ```
+/// The example shows the use of `by_name`.
 #[must_use]
 pub fn by_name(name: &str) -> Option<&'static str> {
     ALL.iter()

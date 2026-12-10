@@ -84,6 +84,7 @@ const BASE_CALL_PARAMETER: &str = "base";
 /// to.
 const ENTRY_RECORD: &str = "entry";
 
+/// Reports whether the value is false.
 fn is_false(value: &bool) -> bool {
     !*value
 }
@@ -105,6 +106,7 @@ fn is_false(value: &bool) -> bool {
 /// assert!(!is_identifier("2nd"));
 /// assert!(!is_identifier(""));
 /// ```
+/// The example shows the use of `is_identifier`.
 #[must_use]
 pub fn is_identifier(text: &str) -> bool {
     let mut chars = text.chars();
@@ -129,6 +131,7 @@ pub fn is_identifier(text: &str) -> bool {
 /// assert!(!is_command_name("git.stash.list"));
 /// assert!(!is_command_name(".status"));
 /// ```
+/// The example shows the use of `is_command_name`.
 #[must_use]
 pub fn is_command_name(text: &str) -> bool {
     match text.split_once('.') {
@@ -242,6 +245,7 @@ impl ScalarType {
     /// assert_eq!(ScalarType::from_keyword("glob"), Some(ScalarType::Glob));
     /// assert_eq!(ScalarType::from_keyword("string"), None);
     /// ```
+    /// The example shows the use of `from_keyword`.
     #[must_use]
     pub fn from_keyword(keyword: &str) -> Option<Self> {
         Self::ALL
@@ -252,6 +256,7 @@ impl ScalarType {
 }
 
 impl fmt::Display for ScalarType {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -371,6 +376,7 @@ impl ParamType {
         values
     }
 
+    /// Collects the values of the enumeration into the list.
     fn collect_enum_values<'a>(&'a self, values: &mut Vec<&'a str>) {
         match self {
             ParamType::Enum(own) => {
@@ -392,6 +398,7 @@ impl ParamType {
 }
 
 impl fmt::Display for ParamType {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ParamType::Scalar(scalar) => f.write_str(scalar.as_str()),
@@ -415,12 +422,14 @@ impl fmt::Display for ParamType {
 impl FromStr for ParamType {
     type Err = TypeParseError;
 
+    /// Parses the value from text.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         Self::parse(text)
     }
 }
 
 impl Serialize for ParamType {
+    /// Serializes the value.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(self)
     }
@@ -434,10 +443,12 @@ impl<'de> Deserialize<'de> for ParamType {
 }
 
 impl JsonSchema for ParamType {
+    /// Returns the name of the schema of the type.
     fn schema_name() -> Cow<'static, str> {
         Cow::Borrowed("ParamType")
     }
 
+    /// Returns the JSON schema of the type.
     fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
         schemars::json_schema!({
             "description": "Type expression: scalars (text, int, number, bool, path, glob, regex, size, duration, percent, instant, key, bytes, range, expression, pipeline, field, named_expression, any), enum(a|b), list<T>, map<T>, stream<R> and alternatives A | B.",
@@ -508,6 +519,7 @@ impl TypeParseError {
 }
 
 impl fmt::Display for TypeParseError {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.kind {
             TypeParseErrorKind::Empty => f.write_str("empty type expression")?,
@@ -549,18 +561,22 @@ struct TypeParser<'a> {
 }
 
 impl<'a> TypeParser<'a> {
+    /// Creates the parser of the text.
     fn new(text: &'a str) -> Self {
         Self { text, pos: 0 }
     }
 
+    /// Reports whether the parser reached the end.
     fn at_end(&self) -> bool {
         self.pos >= self.text.len()
     }
 
+    /// Returns the next character without consuming it.
     fn peek_char(&self) -> Option<char> {
         self.text[self.pos..].chars().next()
     }
 
+    /// Skips the spaces.
     fn skip_space(&mut self) {
         while let Some(c) = self.peek_char() {
             if c == ' ' || c == '\t' {
@@ -571,6 +587,7 @@ impl<'a> TypeParser<'a> {
         }
     }
 
+    /// Reads a word.
     fn word(&mut self) -> &'a str {
         let start = self.pos;
         while let Some(c) = self.peek_char() {
@@ -583,6 +600,7 @@ impl<'a> TypeParser<'a> {
         &self.text[start..self.pos]
     }
 
+    /// Builds the error of an unexpected input.
     fn unexpected(&self, expected: &'static str) -> TypeParseError {
         let kind = match self.peek_char() {
             None => TypeParseErrorKind::UnexpectedEnd {
@@ -596,6 +614,7 @@ impl<'a> TypeParser<'a> {
         TypeParseError::new(kind, self.pos)
     }
 
+    /// Consumes the character or reports what was expected.
     fn expect_char(&mut self, wanted: char, expected: &'static str) -> Result<(), TypeParseError> {
         self.skip_space();
         if self.peek_char() == Some(wanted) {
@@ -606,6 +625,7 @@ impl<'a> TypeParser<'a> {
         }
     }
 
+    /// Parses a union of types.
     fn parse_union(&mut self, depth: usize) -> Result<ParamType, TypeParseError> {
         if depth > MAX_TYPE_DEPTH {
             return Err(TypeParseError::new(TypeParseErrorKind::TooDeep, self.pos));
@@ -637,6 +657,7 @@ impl<'a> TypeParser<'a> {
         }
     }
 
+    /// Parses a single type term.
     fn parse_term(&mut self, depth: usize) -> Result<ParamType, TypeParseError> {
         let start = self.pos;
         let word = self.word();
@@ -673,6 +694,7 @@ impl<'a> TypeParser<'a> {
         }
     }
 
+    /// Parses a stream type.
     fn parse_stream(&mut self) -> Result<ParamType, TypeParseError> {
         self.expect_char('<', "'<'")?;
         self.skip_space();
@@ -686,6 +708,7 @@ impl<'a> TypeParser<'a> {
         Ok(ParamType::Stream(record.to_owned()))
     }
 
+    /// Parses an enumeration type.
     fn parse_enum(&mut self) -> Result<ParamType, TypeParseError> {
         self.expect_char('(', "'('")?;
         let mut values: Vec<String> = Vec::new();
@@ -768,6 +791,7 @@ impl IoSpec {
 }
 
 impl fmt::Display for IoSpec {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             IoSpec::None => f.write_str("none"),
@@ -782,6 +806,7 @@ impl fmt::Display for IoSpec {
 impl FromStr for IoSpec {
     type Err = TypeParseError;
 
+    /// Parses the value from text.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         match text {
             "none" => Ok(IoSpec::None),
@@ -803,6 +828,7 @@ impl FromStr for IoSpec {
 }
 
 impl Serialize for IoSpec {
+    /// Serializes the value.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(self)
     }
@@ -816,10 +842,12 @@ impl<'de> Deserialize<'de> for IoSpec {
 }
 
 impl JsonSchema for IoSpec {
+    /// Returns the name of the schema of the type.
     fn schema_name() -> Cow<'static, str> {
         Cow::Borrowed("IoSpec")
     }
 
+    /// Returns the JSON schema of the type.
     fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
         schemars::json_schema!({
             "description": "Kind of stage input or output: none, any, same (output only), a scalar type keyword, or a record kind.",
@@ -903,6 +931,7 @@ impl DefaultValue {
     /// assert_eq!(DefaultValue::new("asc").kind(), DefaultKind::Word);
     /// assert_eq!(DefaultValue::new("1..5").kind(), DefaultKind::Range);
     /// ```
+    /// The example shows the use of `kind`.
     #[must_use]
     pub fn kind(&self) -> DefaultKind {
         classify_literal(self.0.trim())
@@ -910,11 +939,13 @@ impl DefaultValue {
 }
 
 impl fmt::Display for DefaultValue {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
 
+/// Classifies the literal of a default value.
 fn classify_literal(text: &str) -> DefaultKind {
     match text {
         "" => return DefaultKind::Other,
@@ -950,14 +981,17 @@ fn classify_literal(text: &str) -> DefaultKind {
     }
 }
 
+/// Reports whether the text is made of digits.
 fn is_digits(text: &str) -> bool {
     text.chars().any(|c| c.is_ascii_digit()) && text.chars().all(|c| c.is_ascii_digit() || c == '_')
 }
 
+/// Reports whether the text is an integer.
 fn is_int(text: &str) -> bool {
     is_digits(text.strip_prefix('-').unwrap_or(text))
 }
 
+/// Reports whether the text is a decimal number.
 fn is_decimal(text: &str) -> bool {
     let unsigned = text.strip_prefix('-').unwrap_or(text);
     match unsigned.split_once('.') {
@@ -966,6 +1000,7 @@ fn is_decimal(text: &str) -> bool {
     }
 }
 
+/// Returns the kind of a default value written with units.
 fn unit_kind(text: &str) -> Option<DefaultKind> {
     let mut rest = text;
     let mut units: Vec<&str> = Vec::new();
@@ -1285,14 +1320,17 @@ impl StageSpec {
         issues
     }
 
+    /// Builds the issue of the stage.
     fn issue(&self, message: impl Into<String>) -> CatalogIssue {
         CatalogIssue::new(Some(self.name.clone()), None, message)
     }
 
+    /// Builds the issue of the parameter.
     fn param_issue(&self, param: &str, message: impl Into<String>) -> CatalogIssue {
         CatalogIssue::new(Some(self.name.clone()), Some(param.to_owned()), message)
     }
 
+    /// Checks the header of the specification.
     fn check_header(&self, issues: &mut Vec<CatalogIssue>) {
         if !is_command_name(&self.name) {
             issues.push(self.issue("command name is not an identifier or a dotted pair"));
@@ -1330,6 +1368,7 @@ impl StageSpec {
         }
     }
 
+    /// Checks the parameters of the specification.
     fn check_params(&self, issues: &mut Vec<CatalogIssue>) {
         let mut names = HashSet::new();
         for param in &self.params {
@@ -1340,6 +1379,7 @@ impl StageSpec {
         }
     }
 
+    /// Checks a parameter of the specification.
     fn check_param(&self, param: &ParamSpec, issues: &mut Vec<CatalogIssue>) {
         let mut problems: Vec<String> = Vec::new();
         if !is_identifier(&param.name) {
@@ -1411,6 +1451,7 @@ impl StageSpec {
         }
     }
 
+    /// Checks the positions of the parameters.
     fn check_positions(&self, issues: &mut Vec<CatalogIssue>) {
         let mut positions: Vec<u32> = self
             .params
@@ -1431,6 +1472,7 @@ impl StageSpec {
         }
     }
 
+    /// Checks the exclusive groups.
     fn check_groups(&self, issues: &mut Vec<CatalogIssue>) {
         let groups = self.exclusive_groups();
         for (group, members) in &groups {
@@ -1449,6 +1491,7 @@ impl StageSpec {
         }
     }
 
+    /// Checks the effects.
     fn check_effects(&self, issues: &mut Vec<CatalogIssue>) {
         let mut actions = HashSet::new();
         for effect in &self.effects {
@@ -1471,6 +1514,7 @@ impl StageSpec {
         }
     }
 
+    /// Checks the forms.
     fn check_forms(&self, issues: &mut Vec<CatalogIssue>) {
         let Some(primary) = self.forms.first() else {
             return;
@@ -1497,6 +1541,7 @@ impl StageSpec {
         self.check_primary_form(primary, issues);
     }
 
+    /// Checks a form.
     fn check_form(&self, form: &FormSpec, issues: &mut Vec<CatalogIssue>) {
         let groups = self.exclusive_groups();
         let context = format!("form {}", form.name);
@@ -1540,6 +1585,7 @@ impl StageSpec {
         }
     }
 
+    /// Checks the expansion of a form.
     fn check_expansion(&self, form: &FormSpec, name: &str, issues: &mut Vec<CatalogIssue>) {
         let context = format!("form {}", form.name);
         if !form.input.iter().all(IoSpec::is_none) {
@@ -1565,6 +1611,7 @@ impl StageSpec {
         }
     }
 
+    /// Checks the primary form.
     fn check_primary_form(&self, primary: &FormSpec, issues: &mut Vec<CatalogIssue>) {
         let positional: Vec<&str> = self
             .positional()
@@ -1597,6 +1644,7 @@ impl StageSpec {
     }
 }
 
+/// Checks the values of a parameter.
 fn check_values(param: &ParamSpec, problems: &mut Vec<String>) {
     let enum_values = param.ty.enum_values();
     let listed: Vec<&str> = param.values.iter().map(String::as_str).collect();
@@ -1617,6 +1665,7 @@ fn check_values(param: &ParamSpec, problems: &mut Vec<String>) {
     }
 }
 
+/// Reports whether the text is a sentence.
 fn is_sentence(text: &str) -> bool {
     let trimmed = text.trim();
     !trimmed.is_empty() && trimmed.ends_with('.') && !trimmed.contains('\n')
@@ -1667,6 +1716,7 @@ impl CatalogFile {
     /// assert!(file.check().is_empty());
     /// # Ok::<(), serde_json::Error>(())
     /// ```
+    /// The example shows the use of `resolve_groups`.
     pub fn resolve_groups(&mut self) {
         for command in &mut self.commands {
             if command.group.is_empty() {
@@ -1901,6 +1951,7 @@ impl CatalogIssue {
 }
 
 impl fmt::Display for CatalogIssue {
+    /// Writes the description of the issue.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (&self.command, &self.param) {
             (Some(command), Some(param)) => write!(f, "{command}.{param}: {}", self.message),

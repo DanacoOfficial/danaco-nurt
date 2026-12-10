@@ -11,6 +11,7 @@
 
 use super::*;
 
+/// Covers the case: counts survive a round trip through the notes.
 #[test]
 fn counts_survive_a_round_trip_through_the_notes() {
     let mut flags = vec!["recursive".to_owned()];
@@ -19,6 +20,7 @@ fn counts_survive_a_round_trip_through_the_notes() {
     assert!(flags.iter().any(|flag| flag == FLAG_DIRECTORY));
 }
 
+/// Covers the case: notes without counts or with damaged counts give none.
 #[test]
 fn notes_without_counts_or_with_damaged_counts_give_none() {
     assert_eq!(tree_counts(&[]), None);
@@ -31,6 +33,7 @@ fn notes_without_counts_or_with_damaged_counts_give_none() {
     assert_eq!(tree_counts(&["files_inside=3".to_owned()]), None);
 }
 
+/// Covers the case: zero counts are kept.
 #[test]
 fn zero_counts_are_kept() {
     assert_eq!(tree_counts(&tree_flags(0, 0)), Some((0, 0)));

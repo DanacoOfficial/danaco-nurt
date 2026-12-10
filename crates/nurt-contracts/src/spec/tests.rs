@@ -12,10 +12,12 @@
 use super::*;
 use serde_json::json;
 
+/// Returns the kind of the default value for the tests.
 fn kind(text: &str) -> DefaultKind {
     DefaultValue::new(text).kind()
 }
 
+/// Creates the specification with the parameters for the tests.
 fn spec_with(params: serde_json::Value) -> StageSpec {
     serde_json::from_value(json!({
         "name": "cmd",
@@ -31,6 +33,7 @@ fn spec_with(params: serde_json::Value) -> StageSpec {
     .unwrap()
 }
 
+/// Returns the messages of the issues of the specification for the tests.
 fn messages(spec: &StageSpec) -> Vec<String> {
     spec.check()
         .into_iter()
@@ -38,6 +41,7 @@ fn messages(spec: &StageSpec) -> Vec<String> {
         .collect()
 }
 
+/// Covers the case: default durations accept every unit including weeks.
 #[test]
 fn default_durations_accept_every_unit_including_weeks() {
     for text in ["250ms", "30s", "5m", "2h", "7d", "1w", "2w3d", "1h30m"] {
@@ -45,6 +49,7 @@ fn default_durations_accept_every_unit_including_weeks() {
     }
 }
 
+/// Covers the case: default sizes accept decimal and binary units.
 #[test]
 fn default_sizes_accept_decimal_and_binary_units() {
     let sizes = [
@@ -58,6 +63,7 @@ fn default_sizes_accept_decimal_and_binary_units() {
     }
 }
 
+/// Covers the case: default literals are classified by their first characters.
 #[test]
 fn default_literals_are_classified_by_their_first_characters() {
     let cases = [
@@ -81,6 +87,7 @@ fn default_literals_are_classified_by_their_first_characters() {
     }
 }
 
+/// Covers the case: type expressions print in canonical form and read back.
 #[test]
 fn type_expressions_print_in_canonical_form_and_read_back() {
     let texts = [
@@ -104,6 +111,7 @@ fn type_expressions_print_in_canonical_form_and_read_back() {
     );
 }
 
+/// Covers the case: type expression errors carry kind and byte offset.
 #[test]
 fn type_expression_errors_carry_kind_and_byte_offset() {
     let cases = [
@@ -163,6 +171,7 @@ fn type_expression_errors_carry_kind_and_byte_offset() {
     ));
 }
 
+/// Covers the case: type expression nesting is limited.
 #[test]
 fn type_expression_nesting_is_limited() {
     let nested = |depth: usize| format!("{}text{}", "list<".repeat(depth), ">".repeat(depth));
@@ -171,6 +180,7 @@ fn type_expression_nesting_is_limited() {
     assert_eq!(error.kind, TypeParseErrorKind::TooDeep);
 }
 
+/// Covers the case: io specs read keywords scalars and record kinds.
 #[test]
 fn io_specs_read_keywords_scalars_and_record_kinds() {
     assert_eq!("none".parse::<IoSpec>().unwrap(), IoSpec::None);
@@ -188,6 +198,7 @@ fn io_specs_read_keywords_scalars_and_record_kinds() {
     }
 }
 
+/// Covers the case: check reports gaps in positions and duplicate parameters.
 #[test]
 fn check_reports_gaps_in_positions_and_duplicate_parameters() {
     let spec = spec_with(json!([
@@ -206,6 +217,7 @@ fn check_reports_gaps_in_positions_and_duplicate_parameters() {
     );
 }
 
+/// Covers the case: check validates enumeration values and word defaults.
 #[test]
 fn check_validates_enumeration_values_and_word_defaults() {
     let consistent = spec_with(json!([
@@ -233,6 +245,7 @@ fn check_validates_enumeration_values_and_word_defaults() {
     );
 }
 
+/// Covers the case: check validates exclusive groups and repeated parameters.
 #[test]
 fn check_validates_exclusive_groups_and_repeated_parameters() {
     let spec = spec_with(json!([
@@ -254,6 +267,7 @@ fn check_validates_exclusive_groups_and_repeated_parameters() {
     );
 }
 
+/// Covers the case: index check compares the listed total with the declared total.
 #[test]
 fn index_check_compares_the_listed_total_with_the_declared_total() {
     let index = CatalogIndex {
