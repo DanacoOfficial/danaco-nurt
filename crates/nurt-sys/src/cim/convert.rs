@@ -122,10 +122,12 @@ pub(crate) fn convert(value: RawValue, cim_type: i32, depth: usize) -> Option<Va
     }
 }
 
+/// Converts an unsigned number to a value.
 fn unsigned(number: u64) -> Value {
     i64::try_from(number).map_or_else(|_| Value::BigInt(number.to_string()), Value::Int)
 }
 
+/// Converts the text to a value of the base type.
 fn text_value(text: String, base_type: i32) -> Value {
     match base_type {
         CIM_SINT64 => text.parse().map_or(Value::Text(text), Value::Int),
@@ -152,6 +154,7 @@ mod tests {
     /// `CIM_OBJECT` of `CIMTYPE_ENUMERATION`.
     const CIM_OBJECT: i32 = 13;
 
+    /// Builds a property for the tests.
     fn property(name: &str, cim_type: i32, value: RawValue) -> RawProperty {
         RawProperty {
             name: name.to_owned(),
@@ -160,6 +163,7 @@ mod tests {
         }
     }
 
+    /// Builds a nested value of the depth for the tests.
     fn nested(depth: usize) -> RawValue {
         let mut value = RawValue::Text("leaf".to_owned());
         for level in 0..depth {
@@ -171,6 +175,7 @@ mod tests {
         value
     }
 
+    /// Covers the case: cim variant conversion table.
     #[test]
     fn cim_variant_conversion_table() {
         let text = |value: &str| RawValue::Text(value.to_owned());
@@ -234,6 +239,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: cim embedded objects become maps up to depth four.
     #[test]
     fn cim_embedded_objects_become_maps_up_to_depth_four() {
         let converted = convert(nested(5), CIM_OBJECT, 0).unwrap();
@@ -254,6 +260,7 @@ mod tests {
         panic!("the object nested below level four was not left out");
     }
 
+    /// Covers the case: cim fields skip null properties and keep order.
     #[test]
     fn cim_fields_skip_null_properties_and_keep_order() {
         let converted = fields(

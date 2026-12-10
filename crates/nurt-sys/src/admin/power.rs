@@ -58,6 +58,7 @@ impl PowerState {
     }
 }
 
+/// Plans the power action.
 pub(crate) fn plan(sys: &dyn Sys, args: &BoundArgs) -> Result<Plan> {
     match args.command() {
         "power.cancel" => cancel(sys),
@@ -107,6 +108,7 @@ fn delay_seconds(sys: &dyn Sys, args: &BoundArgs) -> Result<Option<u64>> {
     }
 }
 
+/// Plans the change of the power state.
 fn change(sys: &dyn Sys, args: &BoundArgs, action: &str) -> Result<Plan> {
     let message = args::text(args, "message")?;
     if let Some(message) = &message
@@ -186,6 +188,7 @@ fn change(sys: &dyn Sys, args: &BoundArgs, action: &str) -> Result<Plan> {
     })
 }
 
+/// Plans the cancellation of a scheduled power action.
 fn cancel(sys: &dyn Sys) -> Result<Plan> {
     let os = sys.os();
     let before = if os == Os::Linux {

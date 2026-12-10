@@ -55,10 +55,12 @@ pub(crate) fn unescape(field: &str) -> String {
     String::from_utf8_lossy(&decoded).into_owned()
 }
 
+/// Returns the mount options of the field.
 fn options(field: &str) -> Vec<String> {
     field.split(',').map(unescape).collect()
 }
 
+/// Parses a line of the mount table.
 fn parse_line(line: &str) -> Option<Mount> {
     let fields: Vec<&str> = line.split(' ').collect();
     let separator = fields.iter().position(|field| *field == "-")?;

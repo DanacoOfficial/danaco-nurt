@@ -77,6 +77,7 @@ const PROFILE_FILES: [&str; 3] = ["~/.profile", "~/.bashrc", "~/.zshenv"];
 /// assert_eq!(key.segments, ["HKCU", "Environment"]);
 /// assert!(persistent_location(EnvironmentScope::Process).is_none());
 /// ```
+/// The example shows the use of `persistent_location`.
 #[must_use]
 pub fn persistent_location(scope: EnvironmentScope) -> Option<ProviderKey> {
     let (hive, keys) = match scope {
@@ -114,6 +115,7 @@ impl EnvironmentStage {
 }
 
 impl StageImpl for EnvironmentStage {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -122,18 +124,21 @@ impl StageImpl for EnvironmentStage {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         require_os(scope(args)?, ctx.host().info().os)?;
         NameFilter::from_args(args, ctx.host().info().os)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for EnvironmentStage {
+    /// Runs the command and returns the variables.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -157,6 +162,7 @@ impl ReadStage for EnvironmentStage {
     }
 }
 
+/// Returns the scope of the arguments.
 fn scope(args: &BoundArgs) -> Result<EnvironmentScope> {
     match args.value(SCOPE) {
         None | Some(Value::Null) => Ok(EnvironmentScope::Process),
@@ -172,6 +178,7 @@ fn scope(args: &BoundArgs) -> Result<EnvironmentScope> {
     }
 }
 
+/// Checks that the scope is available on the system.
 fn require_os(scope: EnvironmentScope, os: Os) -> Result<()> {
     if scope == EnvironmentScope::Process || os == Os::Windows {
         return Ok(());
@@ -188,6 +195,7 @@ fn require_os(scope: EnvironmentScope, os: Os) -> Result<()> {
     .with_detail("profiles", serde_json::json!(PROFILE_FILES)))
 }
 
+/// Returns the variables of the process that match the filter.
 fn process_variables(ctx: &ExecCtx, filter: &NameFilter) -> Vec<(String, String)> {
     ctx.host()
         .env_vars()
@@ -210,16 +218,19 @@ fn process_variables(ctx: &ExecCtx, filter: &NameFilter) -> Vec<(String, String)
         .collect()
 }
 
+/// Converts the text to UTF-8, replacing invalid sequences.
 fn lossy(text: OsString) -> String {
     text.into_string()
         .unwrap_or_else(|raw| raw.to_string_lossy().into_owned())
 }
 
+/// Returns the persistent variables of the scope.
 #[cfg(windows)]
 fn persistent_variables(scope: EnvironmentScope) -> Result<Vec<(String, String)>> {
     persistent::read_persistent(&crate::registry::RegistryProvider::system(), scope)
 }
 
+/// Reports that persistent variables are not supported on this system.
 #[cfg(not(windows))]
 fn persistent_variables(scope: EnvironmentScope) -> Result<Vec<(String, String)>> {
     require_os(scope, Os::Linux).map(|()| Vec::new())

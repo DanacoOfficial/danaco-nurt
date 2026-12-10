@@ -43,6 +43,7 @@ pub(crate) fn read_facts(user: &str) -> HostFacts {
     }
 }
 
+/// Returns the total and the available memory.
 fn memory() -> (Option<u64>, Option<u64>) {
     let Ok(mut system) = System::new() else {
         return (None, None);

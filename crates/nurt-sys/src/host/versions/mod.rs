@@ -39,6 +39,7 @@ pub(crate) fn read_version(path: &Path) -> Option<String> {
         .or_else(|| elf::package_version(&bytes))
 }
 
+/// Reads the file up to the size limit.
 fn read_limited(path: &Path) -> Option<Vec<u8>> {
     let file = std::fs::File::open(path).ok()?;
     if file.metadata().ok()?.len() > MAX_FILE_BYTES {

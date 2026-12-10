@@ -78,6 +78,7 @@ pub(crate) fn package_version(data: &[u8]) -> Option<String> {
     note_version(note, big)
 }
 
+/// Returns the layout of the section headers.
 fn layout(bytes: Bytes<'_>, wide: bool) -> Option<Layout> {
     let (shoff, sizes) = if wide {
         (usize::try_from(bytes.u64(0x28)?).ok()?, 0x3A)
@@ -100,6 +101,7 @@ fn header_offset(layout: &Layout, index: usize) -> Option<usize> {
         .checked_add(index.checked_mul(layout.shentsize)?)
 }
 
+/// Returns the bytes of the section with the index.
 fn section<'a>(bytes: Bytes<'a>, layout: &Layout, index: usize, wide: bool) -> Option<&'a [u8]> {
     let header = header_offset(layout, index)?;
     if wide {
@@ -115,6 +117,7 @@ fn section<'a>(bytes: Bytes<'a>, layout: &Layout, index: usize, wide: bool) -> O
     }
 }
 
+/// Returns the version that the notes of the section contain.
 fn note_version(section: &[u8], big: bool) -> Option<String> {
     let notes = if big {
         Bytes::big(section)
@@ -139,6 +142,7 @@ fn note_version(section: &[u8], big: bool) -> Option<String> {
     None
 }
 
+/// Rounds the size up to a multiple of four.
 const fn align4(size: usize) -> usize {
     size.saturating_add(3) & !3
 }
@@ -147,6 +151,7 @@ const fn align4(size: usize) -> usize {
 mod tests {
     use super::*;
 
+    /// Builds the bytes of a note for the tests.
     fn note(name: &[u8], kind: u32, desc: &[u8]) -> Vec<u8> {
         let mut note = Vec::new();
         note.extend_from_slice(&u32::try_from(name.len()).unwrap().to_le_bytes());
@@ -195,6 +200,7 @@ mod tests {
         file
     }
 
+    /// Covers the case: host versions elf note package.
     #[test]
     fn host_versions_elf_note_package() {
         let metadata = br#"{"type":"deb","name":"curl","version":"8.14.1-2"}"#;
@@ -208,6 +214,7 @@ mod tests {
         assert_eq!(package_version(b"\x7fELF"), None);
     }
 
+    /// Covers the case: host versions elf section table at the end of the address space.
     #[test]
     fn host_versions_elf_section_table_at_the_end_of_the_address_space() {
         let mut file = elf_with_notes(&note(b"GNU\0", 3, &[0; 20]));
@@ -215,6 +222,7 @@ mod tests {
         assert_eq!(package_version(&file), None);
     }
 
+    /// Covers the case: host versions elf note sizes at the end of the address space.
     #[test]
     fn host_versions_elf_note_sizes_at_the_end_of_the_address_space() {
         let mut oversized = Vec::new();

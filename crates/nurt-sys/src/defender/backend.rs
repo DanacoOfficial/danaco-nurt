@@ -33,11 +33,13 @@ impl<'a> WindowsDefender<'a> {
 }
 
 impl Provider for WindowsDefender<'_> {
+    /// Reads the properties of the class.
     fn read(&mut self, class: &str, properties: &[&str]) -> Result<Vec<CimObject>> {
         let properties: Vec<String> = properties.iter().map(|name| (*name).to_owned()).collect();
         read_instances(NAMESPACE, class, None, &properties, None, self.ctx)
     }
 
+    /// Calls the static method of the class.
     fn call_static(
         &mut self,
         class: &str,

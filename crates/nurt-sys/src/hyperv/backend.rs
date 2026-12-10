@@ -41,6 +41,7 @@ impl<'a> WindowsWmi<'a> {
 }
 
 impl Wmi for WindowsWmi<'_> {
+    /// Reads the objects of the class that match the condition.
     fn read(
         &mut self,
         class: &str,
@@ -51,6 +52,7 @@ impl Wmi for WindowsWmi<'_> {
         read_instances(NAMESPACE, class, condition, &properties, None, self.ctx)
     }
 
+    /// Reads the objects associated with the source.
     fn associated(
         &mut self,
         source: &str,
@@ -60,6 +62,7 @@ impl Wmi for WindowsWmi<'_> {
         read_associated(NAMESPACE, source, association, result_class, self.ctx)
     }
 
+    /// Calls the method of the class instance.
     fn call(
         &mut self,
         class: &str,
@@ -95,6 +98,7 @@ impl Wmi for WindowsWmi<'_> {
         }
     }
 
+    /// Waits for the duration.
     fn pause(&mut self, duration: Duration) -> Result<()> {
         self.ctx.sleep(duration)
     }

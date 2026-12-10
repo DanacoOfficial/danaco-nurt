@@ -27,6 +27,7 @@ pub fn return_device_errors() {
     set_mode();
 }
 
+/// Sets the error mode of the process.
 #[cfg(windows)]
 fn set_mode() {
     use windows_sys::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SetErrorMode};
@@ -48,6 +49,7 @@ fn set_mode() {}
 mod tests {
     use super::*;
 
+    /// Covers the case: the setting can be applied more than once.
     #[test]
     fn the_setting_can_be_applied_more_than_once() {
         return_device_errors();

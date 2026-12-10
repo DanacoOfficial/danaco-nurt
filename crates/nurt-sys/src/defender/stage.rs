@@ -53,6 +53,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
     all
 }
 
+/// Builds the error of an invalid argument.
 fn invalid(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidValue, message)
 }
@@ -66,6 +67,7 @@ fn text_arg(args: &BoundArgs, name: &str) -> Result<Option<String>> {
     }
 }
 
+/// Builds the status request from the arguments.
 fn status_request(args: &BoundArgs) -> Result<(StatusKind, Option<Vec<String>>)> {
     let kind = match text_arg(args, "kind")? {
         Some(word) => StatusKind::parse(&word).ok_or_else(|| {
@@ -103,6 +105,7 @@ fn status_request(args: &BoundArgs) -> Result<(StatusKind, Option<Vec<String>>)>
     Ok((kind, properties))
 }
 
+/// Builds the scan request from the arguments.
 fn scan_request(args: &BoundArgs) -> Result<(ScanKind, Option<String>)> {
     let kind = match text_arg(args, "kind")? {
         Some(word) => ScanKind::parse(&word).ok_or_else(|| {
@@ -114,6 +117,7 @@ fn scan_request(args: &BoundArgs) -> Result<(ScanKind, Option<String>)> {
     Ok((kind, path))
 }
 
+/// Returns the update source of the arguments.
 fn update_source(args: &BoundArgs) -> Result<Option<i64>> {
     Ok(match text_arg(args, "source")?.as_deref() {
         None => None,
@@ -129,6 +133,7 @@ fn update_source(args: &BoundArgs) -> Result<Option<i64>> {
     })
 }
 
+/// Builds the exclusion request from the arguments.
 fn exclusion_request(args: &BoundArgs) -> Result<ExclusionRequest> {
     args.require("value")?;
     let value = text_arg(args, "value")?.ok_or_else(|| {
@@ -222,6 +227,7 @@ fn open(_ctx: &ExecCtx) -> Result<Box<dyn Provider + '_>> {
 pub(crate) struct DefenderStatus;
 
 impl StageImpl for DefenderStatus {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: STATUS.to_owned(),
@@ -230,17 +236,20 @@ impl StageImpl for DefenderStatus {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         status_request(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for DefenderStatus {
+    /// Runs the command and returns the status.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -269,12 +278,14 @@ pub(crate) struct DefenderChange {
     command: &'static str,
 }
 
+/// Builds the entry of the reason of an irreversible effect.
 fn reason_entry(reason: &str) -> IrreversibleEntry {
     let mut entry = IrreversibleEntry::new(Irreversible::ExternalEffect);
     entry.detail = Some(reason.to_owned());
     entry
 }
 
+/// Builds the effect plan of the planned command.
 fn effect_plan(command: &str, planned: Plan) -> EffectPlan {
     let mut effect = EffectPlan::new();
     if let Some(reason) = &planned.unchanged {
@@ -301,6 +312,7 @@ fn effect_plan(command: &str, planned: Plan) -> EffectPlan {
 }
 
 impl StageImpl for DefenderChange {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.command.to_owned(),
@@ -309,17 +321,20 @@ impl StageImpl for DefenderChange {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         check_command(self.command, args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for DefenderChange {
+    /// Plans the effect of the command.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -331,6 +346,7 @@ impl EffectStage for DefenderChange {
         Ok(effect_plan(self.command, planned))
     }
 
+    /// Applies the planned effect of the command.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,

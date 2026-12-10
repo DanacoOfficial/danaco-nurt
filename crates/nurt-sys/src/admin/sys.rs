@@ -98,6 +98,7 @@ impl Call {
         dead_code,
         reason = "kept for the platform backends and the next stages of this module"
     )]
+    /// Returns the value with the environment variable added.
     pub(crate) fn with_env(mut self, name: &str, value: &str) -> Self {
         self.env.push((name.to_owned(), value.to_owned()));
         self
@@ -311,10 +312,12 @@ impl<'a> CtxSys<'a> {
 }
 
 impl Sys for CtxSys<'_> {
+    /// Returns the operating system of the host.
     fn os(&self) -> Os {
         self.ctx.host().info().os
     }
 
+    /// Runs the call as a process and returns its output.
     fn run(&self, call: &Call) -> Result<Output> {
         let process = self.ctx.process().ok_or_else(|| {
             Error::new(
@@ -365,31 +368,38 @@ impl Sys for CtxSys<'_> {
         Ok(output_of(&outcome))
     }
 
+    /// Reads the text of the file, if it exists.
     fn read_file(&self, path: &str) -> Result<Option<String>> {
         read_text(path)
     }
 
+    /// Returns the kind of the path, if it exists.
     fn path_kind(&self, path: &str) -> Option<PathKind> {
         probe_path(path)
     }
 
+    /// Returns the current time in nanoseconds.
     fn now_nanos(&self) -> i128 {
         self.ctx.clock().now().unix_nanos()
     }
 
+    /// Checks whether the operation was cancelled.
     fn checkpoint(&self) -> Result<()> {
         self.ctx.checkpoint()
     }
 
+    /// Returns the native interface of the system.
     fn native(&self) -> &dyn NativeAdmin {
         self.native.as_ref()
     }
 
+    /// Adds the notable entry to the result.
     fn note(&self, entry: NotableEntry) {
         self.ctx.note(entry);
     }
 }
 
+/// Converts the outcome of a program to an output.
 fn output_of(outcome: &ProgramOutcome) -> Output {
     Output {
         code: outcome.exit_code,
@@ -421,6 +431,7 @@ pub(crate) struct ProcessSys;
 
 #[cfg(all(test, target_os = "linux"))]
 impl Sys for ProcessSys {
+    /// Returns the operating system of the build.
     fn os(&self) -> Os {
         if cfg!(windows) {
             Os::Windows
@@ -431,6 +442,7 @@ impl Sys for ProcessSys {
         }
     }
 
+    /// Runs the call as a process and returns its output.
     fn run(&self, call: &Call) -> Result<Output> {
         use std::io::Write;
         use std::process::{Command, Stdio};
@@ -460,14 +472,17 @@ impl Sys for ProcessSys {
         })
     }
 
+    /// Reads the text of the file, if it exists.
     fn read_file(&self, path: &str) -> Result<Option<String>> {
         read_text(path)
     }
 
+    /// Returns the kind of the path, if it exists.
     fn path_kind(&self, path: &str) -> Option<PathKind> {
         probe_path(path)
     }
 
+    /// Returns the current time in nanoseconds.
     fn now_nanos(&self) -> i128 {
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

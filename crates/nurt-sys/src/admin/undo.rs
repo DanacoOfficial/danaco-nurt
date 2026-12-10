@@ -85,6 +85,7 @@ pub fn opposite_method(class: &str, method: &str) -> Option<&'static str> {
     }
 }
 
+/// Reports whether the text needs no escaping.
 fn plain(text: &str) -> bool {
     !text.contains(['"', '\\', '\n', '\r'])
 }
@@ -116,6 +117,7 @@ pub fn derive(kind: &str, changes: &[Change], markers: &[IrreversibleEntry]) -> 
     Some(Undo::Programs(programs))
 }
 
+/// Derives the program text that undoes one change.
 fn one(kind: &str, change: &Change, detail: &str) -> Result<Option<String>, String> {
     let path = change.path.as_str();
     let before = change.before.as_deref();
@@ -195,6 +197,7 @@ fn one(kind: &str, change: &Change, detail: &str) -> Result<Option<String>, Stri
     Ok(None)
 }
 
+/// Derives the program text that restores the state of a CIM call.
 fn cim(call: &str, state: Option<&str>) -> Result<Option<String>, String> {
     let (class, method) = call
         .split_once('.')

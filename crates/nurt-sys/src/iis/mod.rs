@@ -47,6 +47,7 @@ use nurt_contracts::stage::StageImpl;
 /// let stages = nurt_sys::iis::stages();
 /// assert_eq!(stages.len(), 6);
 /// ```
+/// The example shows the use of `stages`.
 #[must_use]
 pub fn stages() -> Vec<Arc<dyn StageImpl>> {
     stage::stages()

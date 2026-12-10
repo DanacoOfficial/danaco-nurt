@@ -43,12 +43,15 @@ use nurt_contracts::value::{Record, Value};
 struct TestClock;
 
 impl Clock for TestClock {
+    /// Returns the fixed wall time for the tests.
     fn now(&self) -> WallTime {
         WallTime(0)
     }
+    /// Returns the zero monotonic time for the tests.
     fn monotonic(&self) -> Duration {
         Duration::ZERO
     }
+    /// Returns the fixed clock stamp for the tests.
     fn stamp(&self) -> ClockStamp {
         ClockStamp {
             wall: WallTime(0),
@@ -57,6 +60,7 @@ impl Clock for TestClock {
             since_boot_active: Duration::ZERO,
         }
     }
+    /// Returns immediately without sleeping.
     fn sleep(
         &self,
         _duration: Duration,
@@ -69,12 +73,15 @@ impl Clock for TestClock {
 struct TestHost(HostInfo);
 
 impl Host for TestHost {
+    /// Returns the information about the host.
     fn info(&self) -> &HostInfo {
         &self.0
     }
+    /// Returns no environment variable.
     fn env_var(&self, _name: &str) -> Option<OsString> {
         None
     }
+    /// Returns no environment variables.
     fn env_vars(&self) -> Vec<(OsString, OsString)> {
         Vec::new()
     }
@@ -114,6 +121,7 @@ impl FakeProcess {
         self.reply_with(prefix, code, "", stderr)
     }
 
+    /// Adds the reply for the commands with the prefix.
     fn reply_with(&self, prefix: &str, code: i32, stdout: &str, stderr: &str) -> &Self {
         self.replies.lock().expect("replies").push(Reply {
             prefix: prefix.to_owned(),
@@ -145,6 +153,7 @@ impl FakeProcess {
 }
 
 impl ProcessHost for FakeProcess {
+    /// Runs the program as the fake process and returns the prepared reply.
     fn run_program(&self, spec: &ProgramSpec, _cancel: &CancelToken) -> Result<ProgramOutcome> {
         let line = std::iter::once(spec.program.as_str())
             .chain(spec.args.iter().map(String::as_str))
@@ -184,6 +193,7 @@ impl ProcessHost for FakeProcess {
         })
     }
 
+    /// Resolves the program to a path for the tests.
     fn resolve_program(&self, program: &str, _cwd: &Path) -> Result<PathBuf> {
         if self
             .missing
@@ -197,6 +207,7 @@ impl ProcessHost for FakeProcess {
         Ok(PathBuf::from(program))
     }
 
+    /// Refuses to spawn a service.
     fn spawn_service(&self, _spec: &ServiceSpawnSpec) -> Result<Box<dyn ServiceChild>> {
         Err(Error::new(ErrorCode::Spawn, "not available in tests"))
     }
@@ -223,10 +234,12 @@ pub(crate) fn preview_ctx(system: System, process: &Arc<FakeProcess>) -> ExecCtx
     context_with(system, process, Arc::new(NoNative), options)
 }
 
+/// Builds the context of the system for the tests.
 fn context(system: System, process: &Arc<FakeProcess>, native: Arc<dyn NativeAdmin>) -> ExecCtx {
     context_with(system, process, native, RequestOptions::default())
 }
 
+/// Builds the context of the system with the options for the tests.
 fn context_with(
     system: System,
     process: &Arc<FakeProcess>,
@@ -318,6 +331,7 @@ pub(crate) struct RecordingTx {
     pub(crate) markers: Vec<IrreversibleEntry>,
 }
 
+/// Returns the error of an unavailable operation.
 fn unavailable<T>() -> Result<T> {
     Err(Error::new(
         ErrorCode::StageFailed,
@@ -326,28 +340,36 @@ fn unavailable<T>() -> Result<T> {
 }
 
 impl MutationTx for RecordingTx {
+    /// Returns no operation identifier.
     fn op(&self) -> Option<OpId> {
         None
     }
+    /// Preserves nothing and returns no records.
     fn preserve(&mut self, _targets: &[TargetSpec]) -> Result<Vec<Preserved>> {
         unavailable()
     }
+    /// Refuses to stage a write.
     fn stage(&mut self, _target: TargetIndex) -> Result<Box<dyn WriteHandle>> {
         unavailable()
     }
+    /// Refuses to apply a mutation.
     fn apply(&mut self, _target: TargetIndex, _mutation: Mutation) -> Result<Applied> {
         unavailable()
     }
+    /// Observes no external changes.
     fn observe_external(&mut self, _changes: &[ExternalChange]) -> Result<Vec<Applied>> {
         unavailable()
     }
+    /// Records the marker of an irreversible effect.
     fn mark_irreversible(&mut self, marker: IrreversibleEntry) {
         self.markers.push(marker);
     }
     fn record_exempt(&mut self, _write: ExemptWrite) {}
+    /// Reports that the commit is unavailable.
     fn commit(self: Box<Self>) -> Result<OpHandle> {
         unavailable()
     }
+    /// Reports that the rollback is unavailable.
     fn rollback(self: Box<Self>, _reason: RollbackReason) -> Result<RollbackReport> {
         unavailable()
     }
@@ -417,10 +439,12 @@ impl FakeNative {
         self.performed.lock().expect("performed").clone()
     }
 
+    /// Returns the mode of the fake native interface.
     fn mode(&self) -> NativeMode {
         *self.mode.lock().expect("mode")
     }
 
+    /// Fails when the mode does not allow reading.
     fn read_gate(&self) -> NativeResult<()> {
         if self.mode() == NativeMode::Unavailable {
             return Err(NativeError::unavailable("the fake interface is off"));
@@ -428,6 +452,7 @@ impl FakeNative {
         Ok(())
     }
 
+    /// Applies the operation to the state of the fake.
     fn apply(&self, op: &NativeOp) {
         match op {
             NativeOp::SysctlWrite { key, value } => {
@@ -479,45 +504,54 @@ impl FakeNative {
 }
 
 impl NativeAdmin for FakeNative {
+    /// Reads the kernel parameter from the fake.
     fn sysctl_read(&self, key: &str) -> NativeResult<Option<String>> {
         self.read_gate()?;
         Ok(self.sysctl.lock().expect("sysctl").get(key).cloned())
     }
 
+    /// Returns the state of the mount from the fake.
     fn mount_state(&self, target: &str) -> NativeResult<Option<MountState>> {
         self.read_gate()?;
         Ok(self.mounts.lock().expect("mounts").get(target).cloned())
     }
 
+    /// Reports whether the module is loaded in the fake.
     fn module_loaded(&self, name: &str) -> NativeResult<bool> {
         self.read_gate()?;
         Ok(self.modules.lock().expect("modules").contains(name))
     }
 
+    /// Returns the routes of the fake.
     fn routes(&self, _v6: bool) -> NativeResult<Vec<Route>> {
         self.read_gate()?;
         Ok(self.routes.lock().expect("routes").clone())
     }
 
+    /// Reports whether the fake resolver is available.
     fn resolver_available(&self) -> bool {
         self.resolver && self.mode() != NativeMode::Unavailable
     }
 
+    /// Returns the state of the name resolution of the fake.
     fn dns_state(&self, _interface: &str) -> NativeResult<DnsState> {
         self.read_gate()?;
         Ok(self.dns.lock().expect("dns").clone())
     }
 
+    /// Returns the time zone of the fake.
     fn timezone(&self) -> NativeResult<String> {
         self.read_gate()?;
         Ok(self.timezone.lock().expect("timezone").clone())
     }
 
+    /// Returns the time synchronization flag of the fake.
     fn ntp(&self) -> NativeResult<bool> {
         self.read_gate()?;
         Ok(*self.ntp.lock().expect("ntp"))
     }
 
+    /// Performs the operation on the fake according to its mode.
     fn perform(&self, op: &NativeOp) -> NativeResult<()> {
         match self.mode() {
             NativeMode::Unavailable => Err(NativeError::unavailable("the fake interface is off")),

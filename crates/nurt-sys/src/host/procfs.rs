@@ -52,6 +52,7 @@ pub(crate) fn parse_os_release(text: &str) -> OsRelease {
     release
 }
 
+/// Removes the quotes of the raw text.
 fn unquote(raw: &str) -> String {
     let quote = raw
         .chars()
@@ -155,6 +156,7 @@ pub(crate) fn detect_virtualization(root: &SysRoot) -> Option<String> {
     detect_container(root).or_else(|| detect_machine(root))
 }
 
+/// Detects the container that the system runs in.
 fn detect_container(root: &SysRoot) -> Option<String> {
     if root.path("/.dockerenv").exists() {
         return Some("docker".to_owned());
@@ -183,6 +185,7 @@ fn detect_container(root: &SysRoot) -> Option<String> {
     release.contains("microsoft").then(|| "wsl".to_owned())
 }
 
+/// Detects the machine that the system runs on.
 fn detect_machine(root: &SysRoot) -> Option<String> {
     let read = |name: &str| {
         root.read_to_string(format!("/sys/class/dmi/id/{name}"))

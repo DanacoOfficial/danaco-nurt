@@ -104,6 +104,7 @@ impl VmState {
     /// 2 running, 3 off, 32768 paused, 32769 saved,
     /// 32770..=32777 busy (starting, snapshotting, saving, stopping, pausing, resuming)
     /// ```
+    /// The example shows the use of `from_code`.
     #[must_use]
     pub(crate) const fn from_code(code: i64) -> Self {
         match code {
@@ -135,6 +136,7 @@ impl VmState {
         dead_code,
         reason = "kept for the platform backends and the next stages of this module"
     )]
+    /// Parses the word as a state of a machine.
     pub(crate) fn parse(word: &str) -> Option<Self> {
         [Self::Running, Self::Off, Self::Paused, Self::Saved]
             .into_iter()
@@ -142,6 +144,7 @@ impl VmState {
     }
 }
 
+/// Builds the error of an invalid argument.
 fn invalid(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidValue, message)
 }
@@ -155,6 +158,7 @@ fn invalid(message: impl Into<String>) -> Error {
 /// ```text
 /// it's -> 'it\'s'
 /// ```
+/// The example shows the use of `literal`.
 pub(crate) fn literal(value: &str) -> Result<String> {
     if value.chars().any(char::is_control) {
         return Err(invalid("a name must not have a control character").with_found(value));
@@ -243,6 +247,7 @@ pub(crate) fn instance_id_of_path(path: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// Covers the case: states come from the enabled state.
     #[test]
     fn states_come_from_the_enabled_state() {
         assert_eq!(VmState::from_code(2), VmState::Running);
@@ -262,6 +267,7 @@ mod tests {
         assert_eq!(VmState::parse("busy"), None);
     }
 
+    /// Covers the case: literals cannot leave their quotes.
     #[test]
     fn literals_cannot_leave_their_quotes() {
         assert_eq!(literal("it's").unwrap(), "'it\\'s'");
@@ -273,6 +279,7 @@ mod tests {
         assert!(literal("a\nb").is_err());
     }
 
+    /// Covers the case: patterns turn stars into wildcards only.
     #[test]
     fn patterns_turn_stars_into_wildcards_only() {
         assert_eq!(like_pattern("web-*").unwrap(), "'web-%'");
@@ -280,6 +287,7 @@ mod tests {
         assert!(like_pattern("a\tb").is_err());
     }
 
+    /// Covers the case: names are checked.
     #[test]
     fn names_are_checked() {
         assert!(check_name("web01").is_ok());
@@ -288,6 +296,7 @@ mod tests {
         assert!(check_name("a\0b").is_err());
     }
 
+    /// Covers the case: the keys of a path are found as whole names.
     #[test]
     fn the_keys_of_a_path_are_found_as_whole_names() {
         let path = "\\\\HOST\\root\\virtualization\\v2:Msvm_ComputerSystem.CreationClassName=\"Msvm_ComputerSystem\",Name=\"ABC-1\"";
