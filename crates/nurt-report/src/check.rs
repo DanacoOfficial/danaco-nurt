@@ -65,6 +65,7 @@ pub(crate) fn render(out: &mut Lines, report: &Report) -> bool {
     true
 }
 
+/// Returns the member of the map or record item by name.
 fn member<'a>(item: &'a Value, name: &str) -> Option<&'a Value> {
     match item {
         Value::Map(fields) => fields.get(name),
@@ -73,6 +74,7 @@ fn member<'a>(item: &'a Value, name: &str) -> Option<&'a Value> {
     }
 }
 
+/// Returns the text of the member of the item by name.
 fn member_str<'a>(item: &'a Value, name: &str) -> Option<&'a str> {
     match member(item, name)? {
         Value::Text(text) | Value::Path(text) | Value::Enum(text) | Value::Key(text) => Some(text),
@@ -80,6 +82,7 @@ fn member_str<'a>(item: &'a Value, name: &str) -> Option<&'a str> {
     }
 }
 
+/// Returns the non-negative integer member of the item by name.
 fn member_count(item: &Value, name: &str) -> Option<u64> {
     match member(item, name)? {
         Value::Int(number) => u64::try_from(*number).ok(),
@@ -87,6 +90,7 @@ fn member_count(item: &Value, name: &str) -> Option<u64> {
     }
 }
 
+/// Returns the duration of the member of the item in milliseconds.
 fn member_millis(item: &Value, name: &str) -> Option<i64> {
     match member(item, name)? {
         Value::Duration(duration) => Some(duration.as_millis()),
@@ -94,6 +98,7 @@ fn member_millis(item: &Value, name: &str) -> Option<i64> {
     }
 }
 
+/// Returns the steps of the run.
 fn steps_of(run: &Record) -> Vec<&Value> {
     match run.get("steps") {
         Some(Value::List(items)) => items.iter().collect(),
@@ -156,6 +161,7 @@ fn incomplete_lines(
     lines
 }
 
+/// Joins the non-empty parts with separators.
 fn join_parts<'a>(parts: impl IntoIterator<Item = &'a str>) -> String {
     parts
         .into_iter()
@@ -205,6 +211,7 @@ fn warnings_note(item: &Value) -> Option<String> {
     Some(format!("({})", parts.join(", ")))
 }
 
+/// Returns the lines that describe the failure of the run.
 fn failure_lines(run: &Record, project: &str, time: Option<&str>) -> Vec<(String, Option<Style>)> {
     let failed = field_str(run, "failed_step").unwrap_or_default();
     let baseline = field_str(run, "baseline");
@@ -249,6 +256,7 @@ fn failure_lines(run: &Record, project: &str, time: Option<&str>) -> Vec<(String
     lines
 }
 
+/// Reports whether the step failed or ended with an error.
 fn is_failed(item: &&Value) -> bool {
     matches!(member_str(item, "status"), Some("failed" | "error"))
 }
@@ -288,6 +296,7 @@ fn failed_step(item: &Value, baseline: Option<&str>) -> String {
     text
 }
 
+/// Returns the descriptions of the skipped steps.
 fn skipped_steps(steps: &[&Value]) -> Vec<String> {
     steps
         .iter()

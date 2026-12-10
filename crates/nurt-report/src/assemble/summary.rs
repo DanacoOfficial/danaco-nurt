@@ -100,6 +100,7 @@ struct Totals {
 }
 
 impl Totals {
+    /// Adds the change of the target to the totals.
     fn add(&mut self, target: &TargetChange) {
         let change = &target.change;
         self.count_action(change.action, target.entry);
@@ -152,6 +153,7 @@ impl Totals {
         }
     }
 
+    /// Counts the change by its action and the kind of entry.
     fn count_action(&mut self, action: ChangeAction, entry: EntryKind) {
         let directory = entry == EntryKind::Directory;
         let file = entry.is_file();
@@ -167,6 +169,7 @@ impl Totals {
         *counter += 1;
     }
 
+    /// Converts the totals into the summary, leaving out the zero counts.
     fn into_summary(self) -> Summary {
         Summary {
             files_created: non_zero(self.files_created),
@@ -208,12 +211,14 @@ fn per_path(changes: &[TargetChange]) -> Vec<(&TargetChange, &TargetChange)> {
     order
 }
 
+/// Adds the size to the optional total.
 fn add_size(total: &mut Option<u64>, size: Option<Size>) {
     if let Some(size) = size {
         *total = Some(total.unwrap_or(0).saturating_add(size.bytes()));
     }
 }
 
+/// Returns the value when it is greater than zero.
 fn non_zero(value: u64) -> Option<u64> {
     (value > 0).then_some(value)
 }

@@ -76,6 +76,7 @@ fn table_width(rows: &[Record], names: &[&str]) -> usize {
     line * (rows.len() + 1)
 }
 
+/// Returns the display width of the cell, limited to the cell limit.
 fn cell_width(row: &Record, name: &str) -> usize {
     row.get(name)
         .map_or(0, |value| value_text(value).chars().count().min(CELL_LIMIT))
@@ -87,6 +88,7 @@ mod tests {
 
     use super::*;
 
+    /// Creates a record with the columns used by the tests.
     fn row(prefix: &str) -> Record {
         let mut record = Record::new(RecordKind::Map);
         for index in 0..12 {
@@ -98,10 +100,12 @@ mod tests {
         record
     }
 
+    /// Returns the column names used by the tests.
     fn names() -> Vec<String> {
         (0..12).map(|index| format!("column_{index}")).collect()
     }
 
+    /// Covers the case: a table that fits keeps every column.
     #[test]
     fn a_table_that_fits_keeps_every_column() {
         let rows = vec![row("a"), row("b")];
@@ -112,6 +116,7 @@ mod tests {
         assert!(omitted.is_empty());
     }
 
+    /// Covers the case: without a budget nothing is left out.
     #[test]
     fn without_a_budget_nothing_is_left_out() {
         let rows = vec![row("a")];
@@ -120,6 +125,7 @@ mod tests {
         assert_eq!(fit(&rows, columns.clone(), 0).0, columns);
     }
 
+    /// Covers the case: columns are left out from the end until the first rows fit.
     #[test]
     fn columns_are_left_out_from_the_end_until_the_first_rows_fit() {
         let rows = vec![row("a"), row("b"), row("c"), row("d")];
@@ -132,6 +138,7 @@ mod tests {
         assert!(table_width(&rows[..3], &kept) <= 500);
     }
 
+    /// Covers the case: the first column is kept when no room is left.
     #[test]
     fn the_first_column_is_kept_when_no_room_is_left() {
         let rows = vec![row("a")];

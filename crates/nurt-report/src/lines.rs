@@ -37,6 +37,7 @@ pub(crate) enum Style {
 }
 
 impl Style {
+    /// Returns the escape sequence of the colour.
     fn code(self) -> &'static str {
         match self {
             Self::Green => "\u{1b}[32m",
@@ -160,6 +161,7 @@ pub(crate) fn visible_controls(text: &str) -> String {
     line
 }
 
+/// Appends the character to the text, escaping control characters.
 fn escape_control(character: char, out: &mut String) {
     match character {
         '\n' => out.push_str("\\n"),
@@ -193,6 +195,7 @@ fn fit(text: &str, width: usize) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: aligns columns and leaves the last unpadded.
     #[test]
     fn aligns_columns_and_leaves_the_last_unpadded() {
         let mut lines = Lines::new();
@@ -209,6 +212,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: counts display width of wide characters.
     #[test]
     fn counts_display_width_of_wide_characters() {
         let mut lines = Lines::new();
@@ -222,6 +226,7 @@ mod tests {
         assert_eq!(lines.finish(None, false), "\u{4e2d}\u{6587}  x\nab    y");
     }
 
+    /// Covers the case: writes line breaks of a cell as escape sequences.
     #[test]
     fn writes_line_breaks_of_a_cell_as_escape_sequences() {
         let mut lines = Lines::new();
@@ -239,6 +244,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: leaves text without control characters unchanged.
     #[test]
     fn leaves_text_without_control_characters_unchanged() {
         assert_eq!(single_line(""), "");
@@ -248,6 +254,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: shortens long lines to the width.
     #[test]
     fn shortens_long_lines_to_the_width() {
         let mut lines = Lines::new();
@@ -256,6 +263,7 @@ mod tests {
         assert_eq!(lines.finish(Some(6), false), "01234\u{2026}\nshort");
     }
 
+    /// Covers the case: colors styled lines only when asked.
     #[test]
     fn colors_styled_lines_only_when_asked() {
         let mut lines = Lines::new();

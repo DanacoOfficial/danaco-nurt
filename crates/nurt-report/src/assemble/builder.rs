@@ -94,6 +94,7 @@ impl<'c> ReportBuilder<'c> {
         Self::with_mode(ctx, Mode::Read, kind.into(), status)
     }
 
+    /// Creates the builder for the mode, kind and status of the report.
     fn with_mode(ctx: &'c ReportContext, mode: Mode, kind: String, status: ReportStatus) -> Self {
         Self {
             ctx,
@@ -385,6 +386,7 @@ impl<'c> ReportBuilder<'c> {
         report.validate().map(|()| report)
     }
 
+    /// Assembles the report of a change operation.
     fn assemble_change(self) -> Report {
         let Self {
             ctx,
@@ -456,6 +458,7 @@ impl<'c> ReportBuilder<'c> {
         list(report, Some(targets), changes, list_limit)
     }
 
+    /// Assembles the report of a read operation.
     fn assemble_read(self) -> Report {
         let Self {
             mut report,

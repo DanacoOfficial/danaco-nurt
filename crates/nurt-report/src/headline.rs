@@ -178,6 +178,7 @@ pub(crate) fn failed_rows(page: &RecordsPage) -> Option<Vec<&Record>> {
     (produced == total).then(|| page.rows.iter().filter(|row| is_failure(row)).collect())
 }
 
+/// Reports whether the test record failed.
 fn test_failed(record: &Record) -> bool {
     matches!(
         field_str(record, "status"),
@@ -185,10 +186,12 @@ fn test_failed(record: &Record) -> bool {
     )
 }
 
+/// Reports whether the analysis record did not pass.
 fn analysis_failed(record: &Record) -> bool {
     matches!(record.get("passed"), Some(Value::Bool(false)))
 }
 
+/// Returns the member of the map or record item by name.
 fn member<'a>(item: &'a Value, name: &str) -> Option<&'a Value> {
     match item {
         Value::Map(fields) => fields.get(name),
@@ -492,6 +495,7 @@ fn exec_parts(exec: &Record, quiet: bool) -> Vec<String> {
     parts
 }
 
+/// Returns the length of the list field of the record.
 fn list_len(record: &Record, name: &str) -> u64 {
     match record.get(name) {
         Some(Value::List(items)) => items.len() as u64,
@@ -562,6 +566,7 @@ fn unfinished_checks(analysis: &Record) -> Vec<String> {
         .collect()
 }
 
+/// Returns the abbreviated identifier of the commit.
 fn short_commit(commit: &str) -> &str {
     commit.get(..COMMIT_DIGITS).unwrap_or(commit)
 }
@@ -763,6 +768,7 @@ pub(crate) fn error_summary(error: &Error) -> (Vec<String>, Vec<&'static str>) {
     (parts, used)
 }
 
+/// Returns the count stored under the name in the details of the error.
 fn detail_count(error: &Error, name: &str) -> Option<u64> {
     error
         .data()

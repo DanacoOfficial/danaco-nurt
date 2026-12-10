@@ -122,6 +122,7 @@ fn same_effect(left: &IrreversibleEntry, right: &IrreversibleEntry) -> bool {
         && (left.detail.is_none() || right.detail.is_none() || left.detail == right.detail)
 }
 
+/// Returns the entries of an irreversible reason from the collected hits.
 fn entries_for(reason: Irreversible, hits: Hits) -> Vec<IrreversibleEntry> {
     match hits.collect() {
         Collected::Each(list) => list
@@ -140,6 +141,7 @@ fn entries_for(reason: Irreversible, hits: Hits) -> Vec<IrreversibleEntry> {
     }
 }
 
+/// Returns the key that orders and merges the entries.
 fn merge_key(entry: &IrreversibleEntry) -> (usize, Option<&str>, Option<&str>) {
     (
         reason_rank(entry.reason),
@@ -148,6 +150,7 @@ fn merge_key(entry: &IrreversibleEntry) -> (usize, Option<&str>, Option<&str>) {
     )
 }
 
+/// Returns the position of the reason in the order of reasons.
 fn reason_rank(reason: Irreversible) -> usize {
     Irreversible::ALL
         .iter()

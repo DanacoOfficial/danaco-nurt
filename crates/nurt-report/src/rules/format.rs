@@ -39,6 +39,7 @@ pub(crate) fn percent(ratio: f64) -> u64 {
 mod tests {
     use super::*;
 
+    /// Covers the case: sizes use the shortest binary unit.
     #[test]
     fn sizes_use_the_shortest_binary_unit() {
         assert_eq!(format_size(0), "0b");
@@ -51,6 +52,7 @@ mod tests {
         assert_eq!(format_size(u64::MAX), "16.0eib");
     }
 
+    /// Covers the case: nouns agree with the count.
     #[test]
     fn nouns_agree_with_the_count() {
         assert_eq!(count_noun(1, "file", "files"), "1 file");
@@ -58,6 +60,7 @@ mod tests {
         assert_eq!(count_noun(18_402, "file", "files"), "18402 files");
     }
 
+    /// Covers the case: percentages are rounded down and bounded.
     #[test]
     fn percentages_are_rounded_down_and_bounded() {
         assert_eq!(percent(1.0), 100);
