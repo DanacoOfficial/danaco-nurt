@@ -221,13 +221,7 @@ impl Engine {
                 .map(Fixed::program)
                 .unwrap_or_default(),
             ErrorCode::InvalidValue => self.invalid_value_fixes(document, command, error),
-            ErrorCode::MissingParam if error.problem.as_deref() == Some(RECIPE_BASE) => self
-                .edit_program(document, command, |stage| {
-                    set_param(stage, "scope", ident("account"));
-                    true
-                })
-                .map(Fixed::program)
-                .unwrap_or_default(),
+            ErrorCode::MissingParam => self.missing_param_fixes(document, command, error),
             // No program is offered for `Assert`: `expect` raised to the number
             // found would accept every match, the unintended ones too. `actual`
             // and `sample` of the refusal carry the discrepancy and the matches.
@@ -251,6 +245,20 @@ impl Engine {
         } else {
             found
         }
+    }
+
+    /// The program of a recipe without a base saved for the account, which
+    /// needs no base; nothing for another missing parameter.
+    fn missing_param_fixes(&self, document: &AstDocument, command: &str, error: &Error) -> Fixed {
+        if error.problem.as_deref() != Some(RECIPE_BASE) {
+            return Fixed::default();
+        }
+        self.edit_program(document, command, |stage| {
+            set_param(stage, "scope", ident("account"));
+            true
+        })
+        .map(Fixed::program)
+        .unwrap_or_default()
     }
 
     /// The program `history` when the refusal of an operation of the log says
