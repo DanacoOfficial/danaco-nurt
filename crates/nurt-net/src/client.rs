@@ -26,7 +26,6 @@
 mod address;
 mod body;
 mod gate;
-mod local;
 mod proxy;
 mod resolve;
 mod retry;
@@ -592,7 +591,6 @@ impl HttpClient {
             hop.target,
         )?;
         let addresses = self.addresses(spec, hop.target, proxy.as_ref(), ctx, deadline)?;
-        check_local(ctx, hop, &addresses, proxy.as_ref())?;
         check_gate(ctx, hop, &addresses, proxy.as_ref())?;
         let port = proxy
             .as_ref()
@@ -840,23 +838,6 @@ fn validate_headers(headers: &[(String, String)]) -> Result<()> {
         }
     }
     Ok(())
-}
-
-/// Refuses a connection to a local address that is not approved. Without a proxy the addresses to connect to are judged;
-/// with a proxy the proxy resolves the name, so only an IP address given as
-/// the target is.
-fn check_local(
-    ctx: &ExecCtx,
-    hop: &Hop<'_>,
-    addresses: &[IpAddr],
-    proxy: Option<&Url>,
-) -> Result<()> {
-    let host = hop.target.host();
-    if proxy.is_none() {
-        return local::check(ctx, &host, addresses);
-    }
-    let literal: Vec<IpAddr> = hop.target.ip().into_iter().collect();
-    local::check(ctx, &host, &literal)
 }
 
 fn check_gate(

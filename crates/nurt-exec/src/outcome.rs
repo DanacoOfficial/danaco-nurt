@@ -17,7 +17,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::FileKind;
 use nurt_contracts::log::{OpHandle, UndoOutcome};
 use nurt_contracts::record::Change;
-use nurt_contracts::report::{IrreversibleEntry, NotableEntry, ReportStatus};
+use nurt_contracts::report::{IrreversibleEntry, Notable, NotableEntry, ReportStatus};
 use nurt_contracts::stage::{
     EffectPlan, ExecStep, RecordStream, RenderHint, StageData, StageInput, StageOutput, StreamOrder,
 };
@@ -156,7 +156,12 @@ impl OperationOutcome {
         }
     }
 
+    /// Fails the operation. The effect that was not applied loses the notes of
+    /// the plan that state a finished effect.
     pub(crate) fn fail(&mut self, error: Error) {
+        if let Some(effect) = self.effect.as_mut().filter(|effect| !effect.applied) {
+            effect.drop_finished_effect_notes();
+        }
         self.status = ReportStatus::Failed;
         self.error = Some(error);
     }
@@ -381,6 +386,18 @@ impl EffectReport {
             handle: None,
             rollback: None,
         }
+    }
+
+    /// Leaves out the notes of the plan that state a finished effect
+    /// (`overwrote_existing`, `file_emptied`, `size_shrunk`) from the report of
+    /// an effect that was not applied: nothing was replaced, emptied or shrunk.
+    pub(crate) fn drop_finished_effect_notes(&mut self) {
+        self.notable.retain(|entry| {
+            !matches!(
+                entry.code,
+                Notable::OverwroteExisting | Notable::FileEmptied | Notable::SizeShrunk
+            )
+        });
     }
 
     pub(crate) fn add_irreversible(&mut self, entries: &[IrreversibleEntry]) {

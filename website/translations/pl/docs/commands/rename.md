@@ -40,7 +40,7 @@ Rekord wpisu z `etag` musi nadal mieć ten znacznik jednostki; zmieniony wpis ko
 
 Wywołanie, które nie pasuje do żadnego celu, kończy się błędem `E_NO_MATCH` z komunikatem `matched 0 targets` i niczego nie zmienia. Celu nie ma, gdy wejście jest puste albo gdy `path` jest katalogiem, który nie zawiera żadnego pliku wybranego przez `glob` i `file_type`; celów nie ma też wtedy, gdy wzorzec nie występuje w żadnej nazwie. Nazwa, która nie zawiera wzorca, jest tylko liczona jako `unchanged`, dopóki inna nazwa go zawiera. Z `on_missing: skip` takie wywołanie kończy się powodzeniem, niczego nie zmienia i zgłasza `nothing_matched`. `to`, które nadaje wpisowi jego własną nazwę, jest `unchanged` i zgłasza `nothing_matched`; nie jest to błąd.
 
-W postaci źródłowej nazwa wyprowadzona (`pattern` z `with`) zastosowana do katalogu w `path` zmienia nazwy plików, które katalog zawiera, znajdowanych tak, jak `replace` znajduje pliki swojego `in`: wybierają je `glob`, `file_type`, `hidden` i `gitignore`, domyślnie wszystkie pliki wszystkich poziomów. Każdy plik zachowuje swój katalog; sam katalog zachowuje nazwę. Aby zmienić nazwę katalogu, nadaj mu nową nazwę za pomocą `to` albo przekaż jego rekord `entry` do postaci etapu.
+W postaci źródłowej nazwa wyprowadzona (`pattern` z `with`) zastosowana do katalogu w `path` zmienia nazwy plików, które katalog zawiera, znajdowanych tak, jak `replace` znajduje pliki swojego `in`: wybierają je `glob`, `file_type`, `hidden` i `gitignore`, domyślnie wszystkie pliki wszystkich poziomów z wyjątkiem wpisów ukrytych i katalogów systemów kontroli wersji, takich jak `.git`: przechodzi przez nie tylko `hidden: true`. Każdy plik zachowuje swój katalog; sam katalog zachowuje nazwę. Aby zmienić nazwę katalogu, nadaj mu nową nazwę za pomocą `to` albo przekaż jego rekord `entry` do postaci etapu.
 
 | Godny uwagi kod | Znaczenie |
 |---|---|
@@ -61,7 +61,7 @@ W postaci źródłowej nazwa wyprowadzona (`pattern` z `with`) zastosowana do ka
 | `on_missing` | `enum(skip\|error)` | `error` | Zachowanie, gdy żaden cel nie pasuje: błąd E_NO_MATCH albo zgłoszenie nothing_matched. |
 | `glob` | `glob \| list<glob>` | `"**"` | Wzorce nazw plików w katalogu path. |
 | `file_type` | `list<text>` | `[]` | Typy plików według rozszerzenia plików w katalogu path, takie jak go lub ts. |
-| `hidden` | `bool` | `true` | Uwzględnia pliki ukryte katalogu path. |
+| `hidden` | `bool` | `false` | Uwzględnia pliki ukryte i katalogi systemów kontroli wersji katalogu path. |
 | `gitignore` | `bool` | `false` | Stosuje reguły plików .gitignore w katalogu path. |
 
 ## Wejście i wyjście {#input-and-output}

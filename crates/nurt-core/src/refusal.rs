@@ -1080,8 +1080,9 @@ fn rename_keys(expr: &mut Expr, keys: &serde_json::Map<String, serde_json::Value
         Expr::Map { entries, .. } => {
             let mut renamed = lift_nested(entries, keys);
             for index in 0..entries.len() {
-                let Some(target) = keys
-                    .get(&entries[index].k)
+                let Some(target) = entries
+                    .get(index)
+                    .and_then(|entry| keys.get(&entry.k))
                     .and_then(serde_json::Value::as_str)
                 else {
                     continue;
@@ -1089,8 +1090,10 @@ fn rename_keys(expr: &mut Expr, keys: &serde_json::Map<String, serde_json::Value
                 if entries.iter().any(|entry| entry.k == target) {
                     continue;
                 }
-                target.clone_into(&mut entries[index].k);
-                renamed = true;
+                if let Some(entry) = entries.get_mut(index) {
+                    target.clone_into(&mut entry.k);
+                    renamed = true;
+                }
             }
             renamed
         }
@@ -1129,7 +1132,7 @@ fn nested_entries(
     index: usize,
     keys: &serde_json::Map<String, serde_json::Value>,
 ) -> Option<Vec<MapEntry>> {
-    let outer = &entries[index];
+    let outer = entries.get(index)?;
     let Expr::Map { entries: inner, .. } = &outer.v else {
         return None;
     };
@@ -1153,7 +1156,7 @@ fn nested_entries(
             .iter()
             .enumerate()
             .any(|(place, entry)| place != index && entry.k == key)
-            || moved[..at].iter().any(|earlier| earlier.k == key)
+            || moved.iter().take(at).any(|earlier| earlier.k == key)
     };
     let clash = moved
         .iter()

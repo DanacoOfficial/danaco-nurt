@@ -1880,6 +1880,31 @@ fn notes_without_a_detail_show_the_message_of_their_code() {
 }
 
 #[test]
+fn the_notes_that_only_tell_the_context_belong_to_the_detailed_text() {
+    use nurt_contracts::report::Severity;
+
+    let mut scope = NotableEntry::new(Notable::DetectionScope);
+    scope.detail = Some("changes are detected only in /srv/app".to_owned());
+    let mut action = NotableEntry::new(Notable::DetectionScope);
+    action.severity = Severity::Notice;
+    action.detail = Some("automatic change detection skipped".to_owned());
+    let mut report = Report::new(ReportStatus::Ok, "run");
+    report.changes.push(Change::new("/srv/app/a.txt", ChangeAction::Create));
+    report.notable = vec![
+        scope,
+        action,
+        NotableEntry::new(Notable::PostStagesDeferred),
+    ];
+    let normal = render(&report, &with_verbosity(Verbosity::Normal));
+    assert!(!normal.contains("detected only in"), "{normal}");
+    assert!(!normal.contains("post_stages_deferred"), "{normal}");
+    assert!(normal.contains("automatic change detection skipped"), "{normal}");
+    let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
+    assert!(detailed.contains("detected only in"), "{detailed}");
+    assert!(detailed.contains("post_stages_deferred"), "{detailed}");
+}
+
+#[test]
 fn a_note_with_a_detail_keeps_its_own_text() {
     use nurt_contracts::report::{Notable, NotableEntry};
 

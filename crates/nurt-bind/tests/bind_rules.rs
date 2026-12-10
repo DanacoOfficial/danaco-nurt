@@ -557,6 +557,24 @@ fn reference_needs_a_named_result() {
     assert_eq!(stages_of(&bound(&defined), 1)[0].phase, Phase::Transform);
 }
 
+/// The facts of the session are known as `@last`, `@changed` and `@failed`
+/// without a `let` and without a name in the context; any other name is not.
+#[test]
+fn the_facts_of_the_session_are_known_without_a_let() {
+    for name in ["last", "changed", "failed"] {
+        let document = program(vec![Statement::Pipeline(ref_pipeline(
+            name,
+            vec![stage("count", vec![])],
+        ))]);
+        assert!(bind_with(&document, &linux()).is_ok(), "{name}");
+    }
+    let other = program(vec![Statement::Pipeline(ref_pipeline(
+        "latest",
+        vec![stage("count", vec![])],
+    ))]);
+    assert_eq!(failed(&other).code(), ErrorCode::UnknownName);
+}
+
 #[test]
 fn command_of_another_system_is_rejected() {
     let error = failed(&single(
