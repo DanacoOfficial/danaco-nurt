@@ -6,7 +6,7 @@
 // Responsibility:   Verdict of a result and its first line.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Verdict of a result and its first line.
@@ -771,6 +771,33 @@ fn detail_count(error: &Error, name: &str) -> Option<u64> {
         .and_then(serde_json::Value::as_u64)
 }
 
+/// What the line says about an ambiguous request: the number of the candidates and the reference that accepts the first one that has it.
+fn ambiguous_parts(error: &Error) -> Vec<String> {
+    let data = error.data();
+    let mut parts = vec![plural(
+        data.candidates.len() as u64,
+        "candidate",
+        "candidates",
+    )];
+    let reference = data
+        .candidates
+        .iter()
+        .find_map(|candidate| candidate.reference.as_deref());
+    parts.extend(reference.map(|reference| format!("accept: {reference}")));
+    parts
+}
+
+/// What the line says about a conflict after its code: the number of the conflicts of the sample and the next step.
+fn conflict_parts(error: &Error) -> Vec<String> {
+    let data = error.data();
+    let mut parts = Vec::new();
+    let conflicts = data.sample.len() as u64;
+    parts.extend((conflicts > 0).then(|| plural(conflicts, "conflict", "conflicts")));
+    let step = data.fix.first().or_else(|| data.next_steps.first());
+    parts.extend(step.map(|step| format!("next: {step}")));
+    parts
+}
+
 /// What the line says about a request for a decision: the amount at stake
 /// and the call option or the program that gives the decision.
 fn decision_parts(error: &Error) -> Vec<String> {
@@ -778,24 +805,11 @@ fn decision_parts(error: &Error) -> Vec<String> {
     let code = error.code().to_string();
     let mut parts = Vec::new();
     if code == "E_AMBIGUOUS" {
-        parts.push(plural(
-            data.candidates.len() as u64,
-            "candidate",
-            "candidates",
-        ));
-        let reference = data
-            .candidates
-            .iter()
-            .find_map(|candidate| candidate.reference.as_deref());
-        parts.extend(reference.map(|reference| format!("accept: {reference}")));
-        return parts;
+        return ambiguous_parts(error);
     }
     parts.push(code.clone());
     if code == CONFLICT_CODE {
-        let conflicts = data.sample.len() as u64;
-        parts.extend((conflicts > 0).then(|| plural(conflicts, "conflict", "conflicts")));
-        let step = data.fix.first().or_else(|| data.next_steps.first());
-        parts.extend(step.map(|step| format!("next: {step}")));
+        parts.extend(conflict_parts(error));
         return parts;
     }
     if code == "E_CONFIRM" {
