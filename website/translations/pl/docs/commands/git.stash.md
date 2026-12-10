@@ -40,7 +40,8 @@ plikami lub katalogami; `exclude` pomija ścieżki pasujące do wzorca (wzorzec 
 drzewa roboczego tego wpisu; `pop` robi to samo i usuwa wpis, gdy scalenie jest
 czyste. Zmiany są stosowane bez dodawania do indeksu, z wyjątkiem plików nowych
 we wpisie, które pozostają dodane. Nieśledzone pliki wpisu są zapisywane z
-powrotem. Gdy scalenie pozostawia konflikty, pliki zawierają znaczniki
+powrotem. Wynik podaje plik, który operacja tworzy, jako `create`, a każdy inny
+zapisany plik jako `modify`. Gdy scalenie pozostawia konflikty, pliki zawierają znaczniki
 konfliktu oznaczone `Updated upstream` i `Stashed changes`, indeks zawiera
 etapy konfliktu, `pop` zachowuje wpis, a polecenie kończy się błędem
 `E_GIT_CONFLICT` po zastosowaniu zmiany.

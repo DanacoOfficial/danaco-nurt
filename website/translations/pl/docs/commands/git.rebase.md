@@ -73,7 +73,7 @@ mieć niedodanych zmian. Gdy indeks jest równy `HEAD`, rewizja nie powstaje.
 roboczego oraz odtwarza pozostałe rewizje.
 
 `action: abort` przywraca drzewo robocze, indeks i `HEAD` do stanu sprzed
-przebazowania i usuwa pliki stanu.
+przebazowania i usuwa pliki stanu; wynik ma stan `aborted`.
 
 Odtwarzane rewizje, także rewizja z `action: continue`, są podpisywane tak jak
 w `git.commit`: z `sign: true` albo z `sign: auto` (domyślnie), gdy ustawiono
