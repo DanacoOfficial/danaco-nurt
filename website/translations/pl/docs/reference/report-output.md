@@ -124,9 +124,11 @@ która wymienia tylko część testów, pokazuje je wszystkie.
 
 Blok `notable` nie powtarza wpisu, który pierwszy wiersz mówi w całości: wpisu bez
 ścieżki, liczby i szczegółu, którego kod wiersz nazywa po `warn:`, oraz
-`nothing_matched`, gdy wiersz mówi `nothing matched`. Przy `normal` uwaga
-`detection_scope` jest zapisywana tylko wtedy, gdy uruchomienie zmieniło pliki, które
-zaobserwowano.
+`nothing_matched`, gdy wiersz mówi `nothing matched`. Uwagi o ważności `info`,
+które tylko podają kontekst uruchomienia, `detection_scope` i `post_stages_deferred`,
+są zapisywane tylko przy `detailed`; uwaga `detection_scope`, która wymaga działania
+(wykrywanie pominięto, ważność `notice`, albo skan przerwano, ważność `warning`),
+jest zapisywana przy każdej szczegółowości.
 
 ## Ścieżki względne wobec `base` {#paths-relative-to-base}
 

@@ -261,7 +261,7 @@ fn undo_of_an_expired_entry_says_why_it_expired() {
     log.expire_because(OpId(1), ExpiryReason::Time);
     log.expire_because(OpId(2), ExpiryReason::Space);
     let error = undo_op(&log, 1, OnConflict::Report).unwrap_err();
-    assert_eq!(error.code, ErrorCode::LogExpired);
+    assert_eq!(error.code, ErrorCode::TrashExpired);
     assert_eq!(error.details["reasons"], serde_json::json!({"1": "time"}));
     assert!(
         error.message.contains("nurt-trash.max_age"),
@@ -288,7 +288,7 @@ fn undo_states_report_expired_undone_corrupt_unknown_and_transient_entries() {
     log.set_state(OpId(3), EntryState::Corrupt);
     log.set_state(OpId(4), EntryState::Prepared);
     let expired = undo_op(&log, 1, OnConflict::Report).unwrap_err();
-    assert_eq!(expired.code, ErrorCode::LogExpired);
+    assert_eq!(expired.code, ErrorCode::TrashExpired);
     assert_eq!(expired.details["expired"], serde_json::json!([1]));
     assert_eq!(
         code(undo_op(&log, 2, OnConflict::Report)),
@@ -296,7 +296,7 @@ fn undo_states_report_expired_undone_corrupt_unknown_and_transient_entries() {
     );
     assert_eq!(
         code(undo_op(&log, 3, OnConflict::Report)),
-        ErrorCode::LogCorrupt
+        ErrorCode::TrashCorrupt
     );
     assert_eq!(
         code(undo_op(&log, 4, OnConflict::Report)),
@@ -524,7 +524,7 @@ fn on_conflict_include_later_with_expiring_later_entry_changes_nothing() {
     log.set_state(OpId(2), EntryState::Expiring);
     let snapshot = log.snapshot();
     let error = undo_op(&log, 1, OnConflict::IncludeLater).unwrap_err();
-    assert_eq!(error.code, ErrorCode::LogExpired);
+    assert_eq!(error.code, ErrorCode::TrashExpired);
     assert_eq!(error.details["expired"], serde_json::json!([2]));
     assert_eq!(log.snapshot(), snapshot);
 }
@@ -713,7 +713,7 @@ fn undo_to_with_expired_entry_in_the_range_reports_expired() {
         ),
     )
     .unwrap_err();
-    assert_eq!(error.code, ErrorCode::LogExpired);
+    assert_eq!(error.code, ErrorCode::TrashExpired);
     assert_eq!(error.details["expired"], serde_json::json!([2]));
     assert_eq!(log.snapshot(), snapshot);
 }
@@ -827,7 +827,7 @@ fn undo_file_since_operation_or_instant() {
         OnConflict::Report,
         None,
     );
-    assert_eq!(code(undo(&log, &expired)), ErrorCode::LogExpired);
+    assert_eq!(code(undo(&log, &expired)), ErrorCode::TrashExpired);
     let untouched = request(
         UndoSelector::File {
             path: abs("/home/user/none"),
@@ -1610,7 +1610,7 @@ fn undo_to_reports_a_corrupt_entry_of_the_range() {
         OnConflict::Report,
         None,
     );
-    assert_eq!(code(undo(&log, &to)), ErrorCode::LogCorrupt);
+    assert_eq!(code(undo(&log, &to)), ErrorCode::TrashCorrupt);
     assert_eq!(log.snapshot(), snapshot);
 }
 
@@ -1657,7 +1657,7 @@ fn undo_file_reports_a_corrupt_entry_only_when_it_touched_the_file() {
     touching.set_state(OpId(1), EntryState::Corrupt);
     assert_eq!(
         code(undo(&touching, &select_a())),
-        ErrorCode::LogCorrupt
+        ErrorCode::TrashCorrupt
     );
     assert_eq!(touching.get("/home/user/a"), file(b"a"));
 }
@@ -1720,7 +1720,7 @@ fn redo_of_an_expired_or_unknown_undo_entry_is_refused() {
     log.expire(OpId(2));
     assert_eq!(
         code(redo_entry(&log, Some(2), None)),
-        ErrorCode::LogExpired
+        ErrorCode::TrashExpired
     );
     assert_eq!(
         code(redo_entry(&log, Some(9), None)),

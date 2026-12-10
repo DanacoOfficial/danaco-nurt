@@ -280,6 +280,8 @@ mod tests {
             tool: "cargo".to_owned(),
             errors: 2,
             failed: None,
+            passed: None,
+            skipped: None,
             warnings: 0,
             distinct_errors: None,
             first: Vec::new(),

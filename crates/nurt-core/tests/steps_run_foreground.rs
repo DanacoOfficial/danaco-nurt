@@ -152,28 +152,53 @@ fn the_time_limit_stops_the_processes_of_the_run_before_the_rollback() {
     assert!(!late.exists(), "a process of the run outlived the rollback");
 }
 
-/// A read of a running job inside `steps` returns its state at once: only the
-/// parameter `wait` makes `jobs` wait for the end of the job.
+/// A read of a running job inside a script, `steps` or `each` returns its
+/// state at once: only the parameter `wait` makes `jobs` wait for the end of
+/// the job.
 #[test]
-fn a_read_of_a_running_job_in_steps_returns_at_once() {
+fn a_read_of_a_running_job_in_a_script_returns_at_once() {
+    let start = "run [\"sh\", \"-c\", \"sleep 3\"] cwd: DIR background: true";
+    let read = "jobs \"j1\" |> assert count: 1";
+    let programs = [
+        format!("{start}\n{read}"),
+        format!("steps {{\n  {start}\n  {read}\n}}"),
+        format!("{start}\neach (list DIR) as entry {{\n  {read}\n}}"),
+    ];
+    for program in programs {
+        let temp = tempfile::tempdir().unwrap();
+        let work = temp.path().join("work");
+        std::fs::create_dir(&work).unwrap();
+        std::fs::write(work.join("f"), "x\n").unwrap();
+        let engine = engine(temp.path());
+        let began = std::time::Instant::now();
+        let report = run(&engine, &program.replace("DIR", &quoted(&work)));
+        assert_eq!(report.status, ReportStatus::Ok, "{program}: {report:?}");
+        assert!(
+            began.elapsed() < Duration::from_millis(2_500),
+            "the read waited for the job: {program}: {:?}",
+            began.elapsed()
+        );
+    }
+}
+
+/// A script of several pipelines whose last pipeline starts a program in the
+/// background has the status `running` and names the job in its report.
+#[test]
+fn a_script_that_ends_in_a_background_run_reports_its_job() {
     let temp = tempfile::tempdir().unwrap();
     let work = temp.path().join("work");
     std::fs::create_dir(&work).unwrap();
+    std::fs::write(work.join("f"), "x\n").unwrap();
     let engine = engine(temp.path());
-    let started = std::time::Instant::now();
-    let report = run(
-        &engine,
-        &format!(
-            "steps {{\n  run [\"sh\", \"-c\", \"sleep 3\"] cwd: {dir} background: true\n  jobs \"j1\" |> assert count: 1\n}}",
-            dir = quoted(&work)
-        ),
-    );
-    assert_eq!(report.status, ReportStatus::Ok, "{report:?}");
-    assert!(
-        started.elapsed() < Duration::from_millis(2_500),
-        "the read waited for the job: {:?}",
-        started.elapsed()
-    );
+    let mut request = Request::program(&format!(
+        "list {dir} |> assert count: 1\nrun [\"sh\", \"-c\", \"sleep 3\"] cwd: {dir} background: true",
+        dir = quoted(&work)
+    ));
+    request.options.script = Some(true);
+    let report = engine.run(&request).report;
+    assert!(report.error.is_none(), "{report:?}");
+    assert_eq!(report.status, ReportStatus::Running, "{report:?}");
+    assert!(report.job.is_some(), "{report:?}");
 }
 
 #[test]

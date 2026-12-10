@@ -1697,9 +1697,11 @@ Błędy i ostrzeżenia znalezione w wyjściu znanego narzędzia.
 
 | Pole | Typ | Wymagane | Znaczenie |
 |---|---|---|---|
-| `tool` | text | tak | Narzędzie, którego format rozpoznano: `cargo`, `pytest`, `tsc`, `gcc` (gcc lub clang) albo `go`. |
+| `tool` | text | tak | Narzędzie, którego format rozpoznano: `cargo` (budowa, test, `clippy`, `nextest`), `pytest`, `go`, `npm` (i uruchamiane przez niego narzędzia testów), `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc` (gcc lub clang) albo `git`. |
 | `errors` | int | tak | Liczba błędów w wyjściu. |
-| `failed` | int | nie | Z błędów: liczba testów zakończonych niepowodzeniem; tylko dla `pytest`. Pozostałe to błędy poza testem, na przykład błąd zbierania testów. |
+| `failed` | int | nie | Z błędów: liczba testów zakończonych niepowodzeniem; dla narzędzi, które uruchamiają testy. Pozostałe to błędy poza testem, na przykład błąd zbierania testów albo kompilacji. |
+| `passed` | int | nie | Liczba testów zakończonych powodzeniem, gdy wyjście podaje testy. |
+| `skipped` | int | nie | Liczba testów pominiętych albo zignorowanych, gdy wyjście podaje testy. |
 | `warnings` | int | tak | Liczba ostrzeżeń w wyjściu. |
 | `distinct_errors` | int | nie | Liczba odrębnych przyczyn błędów, po pominięciu liczb, ścieżek i adresów w komunikatach; tylko gdy jest większa niż liczba błędów wymienionych w `first`. Dolne oszacowanie, gdy wyjście ma ponad 100000 przyczyn. |
 | `first` | list<object [`ExecDiagnostic`](#execdiagnostic)> | tak | Pierwsze różne błędy, co najwyżej 10. |

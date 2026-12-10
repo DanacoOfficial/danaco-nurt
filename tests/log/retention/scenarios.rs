@@ -54,7 +54,7 @@ fn fill(fixture: &Fixture, count: usize) -> Vec<OpId> {
 fn assert_undo_expired(fixture: &Fixture, op: OpId) {
     match fixture.log.undo(&request::undo_op(op)) {
         Ok(outcome) => panic!("an expired entry was undone: {outcome:?}"),
-        Err(error) => assert_eq!(error.code(), ErrorCode::LogExpired, "{error}"),
+        Err(error) => assert_eq!(error.code(), ErrorCode::TrashExpired, "{error}"),
     }
 }
 
