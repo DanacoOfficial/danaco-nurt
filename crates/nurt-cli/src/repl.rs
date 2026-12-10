@@ -6,7 +6,7 @@
 // Responsibility:   The interactive session (`nurt repl`).
 // Dependencies:     crossterm, nurt_contracts, nurt_core, reedline, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The interactive session (`nurt repl`).
@@ -1865,6 +1865,91 @@ pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
     run_shell(false, io, source)
 }
 
+/// Prints the banner of an interactive session.
+fn print_banner(context: &Context, out: &mut dyn Write) -> Result<(), CliError> {
+    writeln!(
+        out,
+        "{}",
+        banner::session_banner(
+            text::VERSION,
+            &|name| std::env::var(name).ok(),
+            context.out_style.is_enabled(),
+            Theme::detect(),
+        )
+    )?;
+    Ok(())
+}
+
+/// Tells the person at once that the trash did not start, so that nothing a change replaces is kept until it starts again, with the causes and the command that lists the entries to repair.
+fn warn_trash_problem(context: &Context, err: &mut dyn Write) {
+    if let Some(problem) = context.engine.log_problem() {
+        writeln!(
+            err,
+            "nurt: the trash did not start, so changes cannot be undone: {problem}"
+        )
+        .ok();
+        for cause in recovery_causes(problem) {
+            writeln!(err, "nurt: cause: {cause}").ok();
+        }
+        writeln!(
+            err,
+            "nurt: `nurt trash salvage <volume>` lists the entries that need repair"
+        )
+        .ok();
+    }
+}
+
+/// The line editor of an interactive session with the history file of the state directory; without it, or when the file cannot be opened, the history is lost on exit.
+fn history_editor(context: &Context, vocabulary: &Vocabulary, err: &mut dyn Write) -> EditorLines {
+    match context.engine.state_dir() {
+        Some(state) => EditorLines::new(vocabulary, state.root().join(HISTORY_FILE))
+            .unwrap_or_else(|problem| {
+                writeln!(err, "nurt: the history is not saved: {problem}").ok();
+                EditorLines::without_history(vocabulary)
+            }),
+        None => EditorLines::without_history(vocabulary),
+    }
+}
+
+/// Loads the saved history of the state directory into the shell of `session`.
+fn load_history(context: &Context, session: &mut Session<'_>) {
+    if let Some(state) = context.engine.state_dir()
+        && let Ok(saved) = std::fs::read_to_string(state.root().join(HISTORY_FILE))
+    {
+        session.shell_mut().history = History::from_file_text(&saved);
+    }
+}
+
+/// Runs the startup files of the account in `session`: the profile files of a login shell, then the files of the interactive shell.
+///
+/// # Errors
+///
+/// Returns the reason a startup file cannot be run or the output cannot be written.
+fn run_startup_files(
+    session: &mut Session<'_>,
+    context: &Context,
+    source: &dyn EngineSource,
+    login: bool,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<(), CliError> {
+    let state_root = context
+        .engine
+        .state_dir()
+        .map(|state| state.root().to_path_buf());
+    let home = source.host().info().home.clone();
+    let owner = trust::account_uid(&[state_root.as_deref(), Some(home.as_path())]);
+    let environment = |name: &str| std::env::var(name).ok();
+    let mut files = if login {
+        startup::profile_files(&environment)
+    } else {
+        Vec::new()
+    };
+    files.extend(startup::init_files(&environment));
+    session.run_startup(&files, owner, out, err)?;
+    Ok(())
+}
+
 /// Runs the interactive session as the shell of an account.
 ///
 /// With `login` set, a session on a terminal reads the profile files before
@@ -1896,50 +1981,16 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
         writeln!(err, "nurt: {note}").ok();
     }
     if banner_for(*terminal).is_some() {
-        writeln!(
-            out,
-            "{}",
-            banner::session_banner(
-                text::VERSION,
-                &|name| std::env::var(name).ok(),
-                context.out_style.is_enabled(),
-                Theme::detect(),
-            )
-        )?;
+        print_banner(&context, &mut **out)?;
         if let Err(problem) = interrupt.install_handler() {
             writeln!(err, "nurt: Ctrl-C does not cancel programs: {problem}").ok();
         }
         // Programs that need a terminal get the terminal of the user, and a
         // program that stops becomes a job of the session.
         let _terminal = tty::enter_interactive_session(true);
-        if let Some(problem) = context.engine.log_problem() {
-            // The session runs, but nothing a change replaces is kept until
-            // the log starts again, so the person is told at once.
-            writeln!(
-                err,
-                "nurt: the trash did not start, so changes cannot be undone: {problem}"
-            )
-            .ok();
-            for cause in recovery_causes(problem) {
-                writeln!(err, "nurt: cause: {cause}").ok();
-            }
-            writeln!(
-                err,
-                "nurt: `nurt trash salvage <volume>` lists the entries that need repair"
-            )
-            .ok();
-        }
+        warn_trash_problem(&context, &mut **err);
         let vocabulary = Vocabulary::from_engine(&context.engine);
-        let editor = match context.engine.state_dir() {
-            Some(state) => EditorLines::new(&vocabulary, state.root().join(HISTORY_FILE))
-                .unwrap_or_else(|problem| {
-                    // The session continues; the history is lost on exit.
-                    writeln!(err, "nurt: the history is not saved: {problem}").ok();
-                    EditorLines::without_history(&vocabulary)
-                }),
-            None => EditorLines::without_history(&vocabulary),
-        };
-        let mut editor = editor
+        let mut editor = history_editor(&context, &vocabulary, &mut **err)
             .with_colour(context.out_style.is_enabled())
             .with_completion(session.shell().completion.clone());
         session = session
@@ -1948,25 +1999,8 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
         session
             .shell_mut()
             .set_configured_prompt(context.engine.config().session.prompt.as_deref());
-        if let Some(state) = context.engine.state_dir()
-            && let Ok(saved) = std::fs::read_to_string(state.root().join(HISTORY_FILE))
-        {
-            session.shell_mut().history = History::from_file_text(&saved);
-        }
-        let state_root = context
-            .engine
-            .state_dir()
-            .map(|state| state.root().to_path_buf());
-        let home = source.host().info().home.clone();
-        let owner = trust::account_uid(&[state_root.as_deref(), Some(home.as_path())]);
-        let environment = |name: &str| std::env::var(name).ok();
-        let mut files = if login {
-            startup::profile_files(&environment)
-        } else {
-            Vec::new()
-        };
-        files.extend(startup::init_files(&environment));
-        session.run_startup(&files, owner, *out, *err)?;
+        load_history(&context, &mut session);
+        run_startup_files(&mut session, &context, source, login, &mut **out, &mut **err)?;
         if session.shell_mut().take_editor_change() {
             editor.configure(&session.shell().editor_settings());
         }
