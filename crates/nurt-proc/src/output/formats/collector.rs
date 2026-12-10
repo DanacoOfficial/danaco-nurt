@@ -13,13 +13,14 @@
 
 use nurt_contracts::record::ExecDiagnostics;
 
-use super::{Tally, cargo, cargo_tests, eslint, gcc, go, pytest, ruff, tsc};
+use super::{Tally, cargo, cargo_tests, eslint, gcc, go, mypy, pytest, ruff, tsc};
 
 /// Counts of the known tools, one tally for each.
 #[derive(Debug, Default)]
 struct Tallies {
     cargo: Tally,
     pytest: Tally,
+    mypy: Tally,
     ruff: Tally,
     tsc: Tally,
     eslint: Tally,
@@ -30,10 +31,11 @@ struct Tallies {
 impl Tallies {
     /// The tallies with the names of their tools, in the order in which a tie
     /// of findings is decided.
-    fn named(self) -> [(&'static str, Tally); 7] {
+    fn named(self) -> [(&'static str, Tally); 8] {
         [
             ("cargo", self.cargo),
             ("pytest", self.pytest),
+            ("mypy", self.mypy),
             ("ruff", self.ruff),
             ("tsc", self.tsc),
             ("eslint", self.eslint),
@@ -63,6 +65,7 @@ impl Collector {
         let tallies = &mut self.tallies;
         let _ = cargo::observe(&mut self.cargo, &mut tallies.cargo, line)
             || cargo_tests::observe(&mut self.cargo_tests, &mut tallies.cargo, line)
+            || mypy::observe(&mut tallies.mypy, line)
             || ruff::observe(&mut tallies.ruff, line)
             || pytest::observe(&mut self.pytest, &mut tallies.pytest, line)
             || tsc::observe(&mut tallies.tsc, line)

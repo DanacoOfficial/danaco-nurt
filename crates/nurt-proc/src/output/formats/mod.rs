@@ -25,6 +25,7 @@
 //! | `cargo` | `cargo`, `rustc`, `clippy` | `error[E0308]: message` then `--> file:line:col` |
 //! | `cargo_tests` | `cargo test`, `cargo nextest` | `test name ... FAILED`, `test result: ...`, `Summary [..] 3 tests run: ...` |
 //! | `pytest` | `pytest` | `FAILED file::test - message` and the traceback |
+//! | `mypy` | `mypy` | `file.py:12: error: message  [code]` and `Found 2 errors in 1 file` |
 //! | `ruff` | `ruff check` | `file:line:col: F401 message` and `Found 3 errors.` |
 //! | `tsc` | `tsc` | `file(line,col): error TS2322: message` |
 //! | `eslint` | `eslint` | the file, then `12:5  error  message  rule` |
@@ -44,6 +45,7 @@ mod collector;
 mod eslint;
 mod gcc;
 mod go;
+mod mypy;
 mod pytest;
 mod ruff;
 mod tsc;
