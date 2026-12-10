@@ -1160,8 +1160,8 @@ fn command_object(summary: &crate::cmdlet::CommandSummary) -> Value {
     Value::Object(Arc::new(object))
 }
 
-mod part_two;
-pub use self::part_two::*;
+mod location_and_help_cmdlets;
+pub use self::location_and_help_cmdlets::*;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
