@@ -37,6 +37,7 @@ pub fn abs_path(path: &str) -> PathBuf {
 mod tests {
     use super::*;
 
+    /// Covers the case: absolute paths are absolute on the current system.
     #[test]
     fn absolute_paths_are_absolute_on_the_current_system() {
         assert!(abs_path("/data/a.txt").is_absolute());

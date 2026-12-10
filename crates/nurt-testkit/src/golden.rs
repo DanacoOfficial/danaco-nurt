@@ -116,6 +116,7 @@ pub struct GoldenFailure {
 }
 
 impl fmt::Display for GoldenError {
+    /// Writes the description of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io { path, message } => write!(f, "cannot access {}: {message}", path.display()),
@@ -147,6 +148,7 @@ impl fmt::Display for GoldenError {
 }
 
 impl fmt::Debug for GoldenError {
+    /// Writes the debug description of the error as its display text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(self, f)
     }
@@ -325,6 +327,7 @@ impl GoldenRunner {
     }
 }
 
+/// Builds the input and output error of the path.
 fn io_error(path: &Path, error: &std::io::Error) -> GoldenError {
     GoldenError::Io {
         path: path.to_path_buf(),
@@ -332,6 +335,7 @@ fn io_error(path: &Path, error: &std::io::Error) -> GoldenError {
     }
 }
 
+/// Parses the text of the file as JSON.
 fn parse(path: &Path, text: &str) -> Result<Value, GoldenError> {
     serde_json::from_str(text).map_err(|error| GoldenError::Json {
         path: path.to_path_buf(),
@@ -339,6 +343,7 @@ fn parse(path: &Path, text: &str) -> Result<Value, GoldenError> {
     })
 }
 
+/// Writes the expected value to the file.
 fn write_expected(path: &Path, value: &Value) -> Result<(), GoldenError> {
     let mut text = serde_json::to_string_pretty(value).map_err(|error| GoldenError::Json {
         path: path.to_path_buf(),
@@ -364,6 +369,7 @@ fn write_expected(path: &Path, value: &Value) -> Result<(), GoldenError> {
 ///     "/c: unexpected member, actual null",
 /// ]);
 /// ```
+/// The example shows the use of `diff`.
 #[must_use]
 pub fn diff(expected: &Value, actual: &Value) -> Vec<String> {
     let mut lines = Vec::new();
@@ -376,6 +382,7 @@ pub fn diff(expected: &Value, actual: &Value) -> Vec<String> {
     lines
 }
 
+/// Returns the pointer for display, naming the root.
 fn shown(pointer: &str) -> &str {
     if pointer.is_empty() {
         "(root)"
@@ -384,10 +391,12 @@ fn shown(pointer: &str) -> &str {
     }
 }
 
+/// Escapes the key for use in a JSON pointer.
 fn escape(key: &str) -> String {
     key.replace('~', "~0").replace('/', "~1")
 }
 
+/// Collects the differences between the expected and the actual value.
 fn collect(pointer: String, expected: &Value, actual: &Value, lines: &mut Vec<String>) {
     match (expected, actual) {
         (Value::Object(left), Value::Object(right)) => {
@@ -436,6 +445,7 @@ mod tests {
 
     use super::{MAX_LISTED_DIFFERENCES, diff};
 
+    /// Covers the case: equal values have no differences.
     #[test]
     fn equal_values_have_no_differences() {
         assert!(
@@ -447,6 +457,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: differences name the pointer.
     #[test]
     fn differences_name_the_pointer() {
         assert_eq!(
@@ -463,6 +474,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: long lists are cut.
     #[test]
     fn long_lists_are_cut() {
         let expected = json!((0..100).collect::<Vec<i32>>());

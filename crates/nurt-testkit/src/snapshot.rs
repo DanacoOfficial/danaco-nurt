@@ -76,6 +76,7 @@ pub enum EntryType {
 }
 
 impl fmt::Display for EntryType {
+    /// Writes the name of the kind.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::File => "file",
@@ -224,6 +225,7 @@ impl SnapshotEntry {
             .transpose()
     }
 
+    /// Builds the error of an invalid entry.
     fn invalid(&self, message: &str) -> SnapshotError {
         SnapshotError::InvalidEntry {
             path: self.path.clone(),
@@ -231,6 +233,7 @@ impl SnapshotEntry {
         }
     }
 
+    /// Checks that the entry is valid.
     fn check(&self) -> Result<(), SnapshotError> {
         let segments_valid = !self.path.is_empty()
             && !self.path.starts_with('/')
@@ -291,6 +294,7 @@ pub enum SnapshotError {
 }
 
 impl fmt::Display for SnapshotError {
+    /// Writes the description of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Json { message } => write!(f, "invalid snapshot JSON: {message}"),
@@ -318,6 +322,7 @@ impl fmt::Display for SnapshotError {
 impl std::error::Error for SnapshotError {}
 
 impl From<FsError> for SnapshotError {
+    /// Converts the file system error into a snapshot error.
     fn from(error: FsError) -> Self {
         Self::Fs {
             path: error.path.unwrap_or_default(),
@@ -426,6 +431,7 @@ pub enum SnapshotDifference {
 }
 
 impl fmt::Display for SnapshotDifference {
+    /// Writes the description of the difference.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Missing { path } => write!(f, "{path}: missing"),
@@ -483,11 +489,13 @@ pub struct FsSnapshot {
 }
 
 impl Default for FsSnapshot {
+    /// Creates an empty snapshot.
     fn default() -> Self {
         Self::from_entries(Vec::new())
     }
 }
 
+/// Joins the relative path to the base.
 fn join(base: &AbsPath, relative: &str) -> Result<AbsPath, SnapshotError> {
     let mut path = base.as_path().to_path_buf();
     for segment in relative.split('/') {
@@ -705,6 +713,7 @@ fn implied_dir(entry: &SnapshotEntry, other: &BTreeMap<String, &SnapshotEntry>, 
             .any(|candidate| candidate.starts_with(&format!("{key}/")))
 }
 
+/// Returns the path of the difference.
 fn difference_path(difference: &SnapshotDifference) -> &str {
     match difference {
         SnapshotDifference::Missing { path }
@@ -715,6 +724,7 @@ fn difference_path(difference: &SnapshotDifference) -> &str {
     }
 }
 
+/// Compares a member of two entries.
 fn compare_member(
     path: &str,
     member: &'static str,
@@ -734,6 +744,7 @@ fn compare_member(
     }
 }
 
+/// Compares two entries.
 fn compare_entry(
     expected: &SnapshotEntry,
     actual: &SnapshotEntry,
@@ -805,6 +816,7 @@ mod tests {
     };
     use crate::vfs::{VirtualFs, test_path};
 
+    /// Covers the case: json round trip keeps every member.
     #[test]
     fn json_round_trip_keeps_every_member() {
         let snapshot = FsSnapshot::from_entries(vec![
@@ -820,6 +832,7 @@ mod tests {
         assert_eq!(FsSnapshot::from_json(&text).unwrap(), snapshot);
     }
 
+    /// Covers the case: malformed snapshots are rejected.
     #[test]
     fn malformed_snapshots_are_rejected() {
         let other = "{\"format\": \"other/1\", \"entries\": []}";
@@ -855,6 +868,7 @@ mod tests {
         assert!(FsSnapshot::from_json(&twice).is_err());
     }
 
+    /// Covers the case: apply and capture restore the same tree.
     #[test]
     fn apply_and_capture_restore_the_same_tree() {
         let fs = VirtualFs::default();
@@ -885,6 +899,7 @@ mod tests {
         assert!(snapshot.compare(&captured, options).is_empty());
     }
 
+    /// Covers the case: compare reports each kind of difference.
     #[test]
     fn compare_reports_each_kind_of_difference() {
         let expected = FsSnapshot::from_entries(vec![
@@ -922,6 +937,7 @@ mod tests {
         )));
     }
 
+    /// Covers the case: compare implies unlisted parents and folds case when asked.
     #[test]
     fn compare_implies_unlisted_parents_and_folds_case_when_asked() {
         let expected = FsSnapshot::from_entries(vec![SnapshotEntry::file("Dir/File.txt", "a")]);
@@ -940,6 +956,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: compare treats spellings of one mode and one instant as equal.
     #[test]
     fn compare_treats_spellings_of_one_mode_and_one_instant_as_equal() {
         let spelled = |mode: &str, mtime: &str| {
@@ -967,6 +984,7 @@ mod tests {
         assert_eq!(members, ["mode", "mtime"]);
     }
 
+    /// Covers the case: capture rejects entries without a type.
     #[test]
     fn capture_rejects_entries_without_a_type() {
         let fs = VirtualFs::default();

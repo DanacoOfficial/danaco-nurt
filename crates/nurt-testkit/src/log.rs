@@ -89,6 +89,7 @@ const OWNER_RWX: u32 = 0o700;
 /// let error = fs_error_to_error(&FsError::new(FsErrorKind::NotEmpty, "remove_dir", None));
 /// assert_eq!(error.code(), ErrorCode::Io);
 /// ```
+/// The example shows the use of `fs_error_to_error`.
 #[must_use]
 pub fn fs_error_to_error(error: &FsError) -> Error {
     let code = error.code_id().parse().unwrap_or(ErrorCode::Io);
@@ -103,6 +104,7 @@ pub fn fs_error_to_error(error: &FsError) -> Error {
     out
 }
 
+/// Converts the input and output error into an error of the path.
 fn io_error_to_error(error: &io::Error, path: &AbsPath) -> Error {
     let kind = if error.kind() == io::ErrorKind::StorageFull {
         FsErrorKind::NoSpace
@@ -112,6 +114,7 @@ fn io_error_to_error(error: &io::Error, path: &AbsPath) -> Error {
     fs_error_to_error(&FsError::new(kind, "write", Some(path.as_path())))
 }
 
+/// Converts the file system error into an error.
 fn convert(error: FsError) -> Error {
     fs_error_to_error(&error)
 }
@@ -233,6 +236,7 @@ pub struct TxRecord {
 }
 
 impl TxRecord {
+    /// Opens the record of an operation of the kind.
     fn open(kind: OpKind) -> Self {
         Self {
             kind,
@@ -266,11 +270,13 @@ enum PreImage {
     Special,
 }
 
+/// Returns the path of the child with the name.
 fn child_path(path: &AbsPath, name: &OsString) -> FsResult<AbsPath> {
     AbsPath::new(path.as_path().join(name))
 }
 
 impl PreImage {
+    /// Captures the state of the path for a later restore.
     fn capture(fs: &dyn FsWrite, path: &AbsPath) -> FsResult<Self> {
         let meta = match fs.extended_metadata(path, Follow::NoFollow) {
             Ok(meta) => meta,
@@ -319,6 +325,7 @@ impl PreImage {
         }
     }
 
+    /// Reports whether the captured state can be restored.
     fn restorable(&self) -> bool {
         match self {
             Self::Special => false,
@@ -329,6 +336,7 @@ impl PreImage {
         }
     }
 
+    /// Returns the number of bytes held by the captured state.
     fn bytes(&self) -> u64 {
         match self {
             Self::File { content, .. } => u64::try_from(content.len()).unwrap_or(u64::MAX),
@@ -340,6 +348,7 @@ impl PreImage {
         }
     }
 
+    /// Restores the captured state at the path.
     fn restore(&self, fs: &dyn FsWrite, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         match fs.metadata(path, Follow::NoFollow) {
             Err(error) if error.kind == FsErrorKind::NotFound => {}
@@ -352,6 +361,7 @@ impl PreImage {
         self.create(fs, scope, path)
     }
 
+    /// Creates the captured state at the path.
     fn create(&self, fs: &dyn FsWrite, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         match self {
             Self::Absent => Ok(()),
@@ -455,6 +465,7 @@ impl NoopLog {
         }
     }
 
+    /// Creates the log that wraps the file system and keeps the calls when asked.
     fn recording(fs: Arc<dyn FsWrite>, keep: bool) -> Self {
         Self {
             calls: Some(Mutex::new(Vec::new())),
@@ -470,14 +481,17 @@ impl NoopLog {
         }
     }
 
+    /// Allocates the identifier of the next operation.
     fn allocate(&self) -> OpId {
         OpId(self.next_op.fetch_add(1, Ordering::Relaxed))
     }
 
+    /// Locks the register of the transactions.
     fn register(&self) -> MutexGuard<'_, Register> {
         lock(&self.register)
     }
 
+    /// Changes the record of the transaction.
     fn update(&self, tx: usize, change: impl FnOnce(&mut TxRecord)) {
         if let Some(record) = self.register().transactions.get_mut(tx) {
             change(record);
@@ -513,6 +527,7 @@ impl NoopLog {
 }
 
 impl std::fmt::Debug for NoopLog {
+    /// Writes the debug description of the no-op log.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("NoopLog")
             .field("next_op", &self.next_op.load(Ordering::Relaxed))
@@ -522,6 +537,7 @@ impl std::fmt::Debug for NoopLog {
     }
 }
 
+/// Locks the mutex and recovers from poisoning.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -534,6 +550,7 @@ fn log_noop(what: &str) -> Error {
     )
 }
 
+/// Builds the error of a failed rollback.
 fn rollback_failed(cause: Option<ErrorCode>, failed: &[TargetPath]) -> Error {
     let mut error = Error::new(
         ErrorCode::RollbackFailed,
@@ -799,6 +816,7 @@ impl RecordingLog {
     /// assert!(report.failed.is_empty());
     /// assert_eq!(fs.read_file(&path).unwrap(), b"old");
     /// ```
+    /// The example shows the use of `keeping`.
     #[must_use]
     pub fn keeping(fs: Arc<dyn FsWrite>) -> Self {
         Self {
@@ -856,42 +874,52 @@ impl RecordingLog {
 }
 
 impl LogStore for RecordingLog {
+    /// Recovers the operations of the inner log.
     fn recover(&self) -> Result<RecoveryReport> {
         self.inner.recover()
     }
 
+    /// Begins a transaction in the inner log.
     fn begin(&self, request: BeginRequest) -> Box<dyn MutationTx + '_> {
         self.inner.begin(request)
     }
 
+    /// Rolls the committed operation back through the inner log.
     fn rollback_committed(&self, op: OpId, reason: RollbackReason) -> Result<UndoOutcome> {
         self.inner.rollback_committed(op, reason)
     }
 
+    /// Returns the history from the inner log.
     fn history(&self, query: &HistoryQuery) -> Result<Vec<OperationRecord>> {
         self.inner.history(query)
     }
 
+    /// Returns the details of the operation from the inner log.
     fn details(&self, op: OpId) -> Result<OperationDetails> {
         self.inner.details(op)
     }
 
+    /// Undoes the operation through the inner log.
     fn undo(&self, request: &UndoRequest) -> Result<UndoOutcome> {
         self.inner.undo(request)
     }
 
+    /// Redoes the operation through the inner log.
     fn redo(&self, request: &RedoRequest) -> Result<UndoOutcome> {
         self.inner.redo(request)
     }
 
+    /// Pins the operation through the inner log.
     fn pin(&self, request: &PinRequest) -> Result<PinOutcome> {
         self.inner.pin(request)
     }
 
+    /// Purges the operations through the inner log.
     fn purge(&self, request: &PurgeRequest) -> Result<PurgeOutcome> {
         self.inner.purge(request)
     }
 
+    /// Plans the purge through the inner log.
     fn purge_plan(&self, request: &PurgeRequest) -> Result<PurgePlan> {
         self.inner.purge_plan(request)
     }
@@ -901,14 +929,17 @@ impl LogStore for RecordingLog {
         self.inner.status_for(request)
     }
 
+    /// Applies the limits through the inner log.
     fn limits(&self, request: &LimitsRequest) -> Result<LimitsOutcome> {
         self.inner.limits(request)
     }
 
+    /// Returns the space of the volume from the inner log.
     fn space(&self, volume: Option<&AbsPath>) -> Result<Vec<VolumeSpace>> {
         self.inner.space(volume)
     }
 
+    /// Sweeps the inner log.
     fn sweep(&self) -> Result<SweepReport> {
         self.inner.sweep()
     }
@@ -928,6 +959,7 @@ struct Target {
 }
 
 impl Target {
+    /// Returns the number of bytes held by the images.
     fn bytes_held(&self) -> u64 {
         if self.mode.is_preserved() {
             self.images
@@ -956,6 +988,7 @@ struct NoopTx<'a> {
     savepoints: Vec<usize>,
 }
 
+/// Returns the name of the mutation.
 fn mutation_name(mutation: &Mutation) -> &'static str {
     match mutation {
         Mutation::CommitStaged => "commit_staged",
@@ -1024,6 +1057,7 @@ fn allowed(action: &TargetAction, mutation: &Mutation) -> bool {
     }
 }
 
+/// Reports whether the action stages content.
 fn stages_content(action: &TargetAction) -> bool {
     matches!(
         action,
@@ -1045,6 +1079,7 @@ fn kept_mode(action: &TargetAction, images: &[(AbsPath, PreImage)]) -> PreserveM
     }
 }
 
+/// Builds the error of a path that changed since it was read.
 fn stale(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::Stale,
@@ -1053,6 +1088,7 @@ fn stale(path: &AbsPath) -> Error {
     .with_detail("path", serde_json::Value::from(path.to_language_string()))
 }
 
+/// Builds the error of a target that has no provider.
 fn no_provider(key: &TargetPath) -> Error {
     let scheme = match key {
         TargetPath::Provider(key) => key.scheme.0.clone(),

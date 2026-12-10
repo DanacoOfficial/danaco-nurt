@@ -119,6 +119,7 @@ fn native_root() -> PathBuf {
 /// assert_eq!(path.file_name().and_then(|name| name.to_str()), Some("report.txt"));
 /// assert!(test_path("relative/path").is_err());
 /// ```
+/// The example shows the use of `test_path`.
 pub fn test_path(text: &str) -> FsResult<AbsPath> {
     if !text.starts_with('/') {
         return Err(FsError::new(
@@ -180,6 +181,7 @@ impl VolumeConfig {
 }
 
 impl Default for VolumeConfig {
+    /// Creates the default configuration of a volume.
     fn default() -> Self {
         Self {
             fs_type: "vfs".to_owned(),
@@ -300,6 +302,7 @@ impl Fault {
         self
     }
 
+    /// Reports whether the fault matches the operation and the path.
     fn matches(&self, op: &str, path: &Path) -> bool {
         self.path.as_path() == path && self.op.as_deref().is_none_or(|known| known == op)
     }
@@ -340,6 +343,7 @@ struct Inode {
 }
 
 impl Inode {
+    /// Creates an inode of the kind.
     fn new(kind: FileKind, mode: u32, account: Account, now: i64) -> Self {
         Self {
             kind,
@@ -362,14 +366,17 @@ impl Inode {
         }
     }
 
+    /// Reports whether the inode is a directory.
     fn is_dir(&self) -> bool {
         self.kind == FileKind::Directory
     }
 
+    /// Reports whether the inode is a link.
     fn is_link(&self) -> bool {
         matches!(self.kind, FileKind::Symlink | FileKind::Junction)
     }
 
+    /// Returns the size of the inode.
     fn size(&self) -> u64 {
         match self.kind {
             FileKind::File => to_u64(self.content.len()),
@@ -381,6 +388,7 @@ impl Inode {
         }
     }
 
+    /// Returns the number of bytes stored in all streams.
     fn stored_bytes(&self) -> u64 {
         let streams: u64 = self.streams.values().map(|data| to_u64(data.len())).sum();
         to_u64(self.content.len()).saturating_add(streams)
@@ -416,6 +424,7 @@ struct Volume {
 }
 
 impl Volume {
+    /// Returns the folded form of the name for comparison.
     fn fold(&self, name: &OsStr) -> OsString {
         let features = self.info.features;
         if features.case_sensitive && !features.decomposes_names {
@@ -436,6 +445,7 @@ impl Volume {
         }
     }
 
+    /// Returns the form of the name that is stored.
     fn stored(&self, name: &OsStr) -> OsString {
         match name.to_str() {
             Some(text) if self.info.features.decomposes_names => {
@@ -445,27 +455,32 @@ impl Volume {
         }
     }
 
+    /// Allocates the next inode number.
     fn alloc_id(&mut self) -> u64 {
         let id = self.next_id;
         self.next_id = self.next_id.saturating_add(1);
         id
     }
 
+    /// Looks up the name and the inode of the key.
     fn lookup(&self, key: &[OsString]) -> Option<(&Name, &Inode)> {
         let name = self.names.get(key)?;
         let inode = self.inodes.get(&name.inode)?;
         Some((name, inode))
     }
 
+    /// Returns the inode at the key.
     fn inode_at(&self, key: &[OsString]) -> Option<&Inode> {
         self.lookup(key).map(|(_, inode)| inode)
     }
 
+    /// Returns the inode at the key for modification.
     fn inode_mut_at(&mut self, key: &[OsString]) -> Option<&mut Inode> {
         let id = self.names.get(key)?.inode;
         self.inodes.get_mut(&id)
     }
 
+    /// Returns the keys of the subtree.
     fn subtree(&self, key: &[OsString]) -> Vec<Key> {
         self.names
             .range(key.to_vec()..)
@@ -474,6 +489,7 @@ impl Volume {
             .collect()
     }
 
+    /// Returns the children of the key.
     fn children(&self, key: &[OsString]) -> Vec<(OsString, FileKind)> {
         let depth = key.len() + 1;
         let mut out: Vec<(OsString, FileKind)> = self
@@ -491,10 +507,12 @@ impl Volume {
         out
     }
 
+    /// Returns the number of bytes used by the volume.
     fn used(&self) -> u64 {
         self.inodes.values().map(Inode::stored_bytes).sum()
     }
 
+    /// Checks that the volume has room for the growth.
     fn ensure_room(&self, grow: u64, op: &str, path: &Path) -> FsResult<()> {
         match self.capacity {
             Some(capacity) if self.used().saturating_add(grow) > capacity => {
@@ -515,6 +533,7 @@ impl Volume {
         }
     }
 
+    /// Removes the name and, when it was the last, its inode.
     fn unlink(&mut self, key: &[OsString], now: i64) {
         if let Some(name) = self.names.remove(key) {
             let drop_inode = match self.inodes.get_mut(&name.inode) {
@@ -532,6 +551,7 @@ impl Volume {
         }
     }
 
+    /// Moves the subtree to the new key.
     fn move_subtree(&mut self, from: &[OsString], to: &[OsString], stored: OsString, now: i64) {
         let stored = self.stored(&stored);
         let keys = self.subtree(from);
@@ -556,6 +576,7 @@ impl Volume {
         self.touch_parent(to, now);
     }
 
+    /// Returns the identifier of the file of the inode.
     fn file_id(&self, inode: u64) -> FileId {
         FileId {
             volume: self.info.id.dev,
@@ -564,6 +585,7 @@ impl Volume {
         }
     }
 
+    /// Builds the metadata of the inode.
     fn meta(&self, id: u64, inode: &Inode) -> FileMeta {
         FileMeta {
             kind: inode.kind,
@@ -581,6 +603,7 @@ impl Volume {
         }
     }
 
+    /// Builds the extended metadata of the inode.
     fn extended(&self, id: u64, inode: &Inode) -> ExtendedMeta {
         ExtendedMeta {
             basic: self.meta(id, inode),
@@ -642,6 +665,7 @@ enum Part {
     Name(OsString),
 }
 
+/// Splits the path into its parts.
 fn parts(path: &Path) -> Vec<Part> {
     let mut root = PathBuf::new();
     let mut rest = Vec::new();
@@ -661,15 +685,18 @@ fn parts(path: &Path) -> Vec<Part> {
     out
 }
 
+/// Converts the length to a 64-bit number, saturating at the maximum.
 fn to_u64(len: usize) -> u64 {
     u64::try_from(len).unwrap_or(u64::MAX)
 }
 
+/// Builds the file system error.
 fn fs_error(kind: FsErrorKind, op: &str, path: &Path) -> FsError {
     FsError::new(kind, op, Some(path))
 }
 
 impl State {
+    /// Returns the index of the volume that holds the path.
     fn volume_of(&self, path: &Path) -> Option<usize> {
         self.volumes
             .iter()
@@ -679,6 +706,7 @@ impl State {
             .map(|(index, _)| index)
     }
 
+    /// Splits the path into the volume and the key.
     fn split(&self, path: &Path) -> Option<(usize, Key)> {
         let vol = self.volume_of(path)?;
         let volume = self.volumes.get(vol)?;
@@ -693,6 +721,7 @@ impl State {
         Some((vol, key))
     }
 
+    /// Applies the faults that match the operation.
     fn check_fault(&mut self, op: &str, path: &Path) -> FsResult<()> {
         let Some(index) = self.faults.iter().position(|fault| {
             fault.matches(op, path) && matches!(fault.effect, FaultEffect::Error { .. })
@@ -722,6 +751,7 @@ impl State {
         }
     }
 
+    /// Takes the number of bytes of a scripted short read.
     fn take_short_reads(&mut self, op: &str, path: &Path) -> Option<usize> {
         let index = self.faults.iter().position(|fault| {
             fault.matches(op, path) && matches!(fault.effect, FaultEffect::ShortReads { .. })
@@ -733,6 +763,7 @@ impl State {
         }
     }
 
+    /// Resolves the path, following links.
     fn resolve(&self, path: &Path, follow_last: bool, op: &str) -> FsResult<Resolved> {
         let not_found = || fs_error(FsErrorKind::NotFound, op, path);
         let mut queue: VecDeque<Part> = parts(path).into();
@@ -827,6 +858,7 @@ impl State {
         })
     }
 
+    /// Resolves the path and requires that it exists.
     fn existing(&self, path: &Path, follow: bool, op: &str) -> FsResult<Resolved> {
         let resolved = self.resolve(path, follow, op)?;
         if resolved.exists {
@@ -851,6 +883,7 @@ impl State {
             .ok_or_else(|| fs_error(FsErrorKind::NotFound, op, path))
     }
 
+    /// Returns the inode of the resolved path.
     fn inode(&self, at: &Resolved) -> Option<(u64, &Inode)> {
         let volume = self.volumes.get(at.vol)?;
         let name = volume.names.get(&at.key)?;
@@ -860,6 +893,7 @@ impl State {
             .map(|inode| (name.inode, inode))
     }
 
+    /// Reports whether the inode can be written.
     fn can_write(&self, vol: usize, inode: &Inode) -> bool {
         if self
             .volumes
@@ -882,6 +916,7 @@ impl State {
         inode.mode & bit != 0
     }
 
+    /// Checks that the volume is writable.
     fn writable_volume(&self, vol: usize, op: &str, path: &Path) -> FsResult<()> {
         match self.volumes.get(vol) {
             Some(volume) if volume.info.read_only => Err(fs_error(FsErrorKind::ReadOnly, op, path)),
@@ -890,6 +925,7 @@ impl State {
         }
     }
 
+    /// Returns the slot of the path.
     fn slot(&self, path: &AbsPath, op: &str) -> FsResult<Slot> {
         let native = path.as_path();
         let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
@@ -919,6 +955,7 @@ impl State {
         })
     }
 
+    /// Returns the inode of the slot.
     fn slot_inode(&self, slot: &Slot) -> Option<(u64, &Inode)> {
         let volume = self.volumes.get(slot.vol)?;
         let name = volume.names.get(&slot.key)?;
@@ -928,6 +965,7 @@ impl State {
             .map(|inode| (name.inode, inode))
     }
 
+    /// Inserts the inode into the slot.
     fn insert(&mut self, slot: &Slot, inode: Inode, op: &str, path: &Path) -> FsResult<u64> {
         let volume = self
             .volumes
@@ -944,6 +982,7 @@ impl State {
         Ok(id)
     }
 
+    /// Records the mutation in the log.
     fn record(&mut self, scope: &TxScope, op: &str, paths: &[&AbsPath]) {
         self.log.push(MutationRecord {
             op: op.to_owned(),
@@ -960,10 +999,12 @@ struct Shared {
 }
 
 impl Shared {
+    /// Locks the state of the file system.
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Returns the current time in nanoseconds.
     fn now(&self) -> i64 {
         let raw = self.clock.now().unix_nanos();
         i64::try_from(raw).unwrap_or(if raw < 0 { i64::MIN } else { i64::MAX })
@@ -1044,6 +1085,7 @@ impl VirtualFs {
         fs
     }
 
+    /// Locks the shared state.
     fn lock(&self) -> MutexGuard<'_, State> {
         self.shared.lock()
     }
@@ -1404,6 +1446,7 @@ impl VirtualFs {
         Ok(())
     }
 
+    /// Returns the inode that the path resolves to.
     fn setup_inode(
         &self,
         path: &AbsPath,
@@ -1420,6 +1463,7 @@ impl VirtualFs {
         Ok(())
     }
 
+    /// Opens a reader of the file.
     fn open_reader(
         &self,
         path: &AbsPath,
@@ -1457,6 +1501,7 @@ impl VirtualFs {
         }))
     }
 
+    /// Opens a writer of the file.
     fn open_writer(
         &self,
         scope: &TxScope,
@@ -1505,6 +1550,7 @@ impl VirtualFs {
         }))
     }
 
+    /// Creates the file.
     fn create_file(
         &self,
         scope: &TxScope,
@@ -1532,6 +1578,7 @@ impl VirtualFs {
         }))
     }
 
+    /// Changes the inode at the path.
     fn change_inode(
         &self,
         scope: &TxScope,
@@ -1560,6 +1607,7 @@ impl VirtualFs {
     }
 }
 
+/// Creates a volume from the configuration.
 fn new_volume(
     mount: PathBuf,
     dev: u64,
@@ -1611,6 +1659,7 @@ impl Default for VirtualFs {
 }
 
 impl fmt::Debug for VirtualFs {
+    /// Writes the debug description of the file system.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let state = self.lock();
         f.debug_struct("VirtualFs")

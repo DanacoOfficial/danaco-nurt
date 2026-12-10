@@ -12,6 +12,7 @@
 use super::*;
 
 impl Fs for VirtualFs {
+    /// Returns the metadata of the path.
     fn metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<FileMeta> {
         let native = path.as_path();
         let mut state = self.lock();
@@ -25,6 +26,7 @@ impl Fs for VirtualFs {
             .meta(id, inode))
     }
 
+    /// Returns the special node of the path, if it is one.
     fn special_node(&self, path: &AbsPath) -> FsResult<Option<SpecialNode>> {
         let native = path.as_path();
         let mut state = self.lock();
@@ -36,6 +38,7 @@ impl Fs for VirtualFs {
         Ok(inode.node)
     }
 
+    /// Returns the extended metadata of the path.
     fn extended_metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<ExtendedMeta> {
         let native = path.as_path();
         let mut state = self.lock();
@@ -49,14 +52,17 @@ impl Fs for VirtualFs {
             .extended(id, inode))
     }
 
+    /// Opens the file for reading.
     fn open_read(&self, path: &AbsPath) -> FsResult<Box<dyn ReadHandle>> {
         self.open_reader(path, None, "open_read")
     }
 
+    /// Opens the stream of the file for reading.
     fn open_stream_read(&self, path: &AbsPath, stream: &str) -> FsResult<Box<dyn ReadHandle>> {
         self.open_reader(path, Some(stream), "open_stream_read")
     }
 
+    /// Returns the iterator over the entries of the directory.
     fn read_dir<'a>(
         &'a self,
         path: &AbsPath,
@@ -85,6 +91,7 @@ impl Fs for VirtualFs {
         Ok(Box::new(entries.into_iter()))
     }
 
+    /// Returns the target of the link.
     fn read_link(&self, path: &AbsPath) -> FsResult<PathBuf> {
         let native = path.as_path();
         let mut state = self.lock();
@@ -99,6 +106,7 @@ impl Fs for VirtualFs {
         }
     }
 
+    /// Returns the real path with links resolved.
     fn real_path(&self, path: &AbsPath) -> FsResult<AbsPath> {
         let native = path.as_path();
         let mut state = self.lock();
@@ -107,6 +115,7 @@ impl Fs for VirtualFs {
         AbsPath::new(resolved.real)
     }
 
+    /// Returns the content hash of the file.
     fn content_hash(&self, path: &AbsPath) -> FsResult<ContentHash> {
         let native = path.as_path();
         let mut state = self.lock();
@@ -124,6 +133,7 @@ impl Fs for VirtualFs {
         }
     }
 
+    /// Returns the information about the volume of the path.
     fn volume(&self, path: &AbsPath) -> FsResult<VolumeInfo> {
         let native = path.as_path();
         let mut state = self.lock();
@@ -144,6 +154,7 @@ impl Fs for VirtualFs {
         })
     }
 
+    /// Returns the space of the volume.
     fn space(&self, volume: &VolumeId) -> FsResult<SpaceInfo> {
         let state = self.lock();
         let found = state
@@ -161,6 +172,7 @@ impl Fs for VirtualFs {
         })
     }
 
+    /// Returns the key that identifies the path.
     fn path_key(&self, path: &AbsPath) -> FsResult<PathKey> {
         let native = path.as_path();
         let mut state = self.lock();
@@ -182,6 +194,7 @@ impl Fs for VirtualFs {
         Ok(PathKey(bytes))
     }
 
+    /// Returns the holders of the path.
     fn holders(&self, path: &AbsPath) -> FsResult<Vec<Holder>> {
         let native = path.as_path();
         let mut state = self.lock();
@@ -195,6 +208,7 @@ impl Fs for VirtualFs {
             .unwrap_or_default())
     }
 
+    /// Reports whether the directory can be written.
     fn can_write_dir(&self, dir: &AbsPath) -> FsResult<bool> {
         let native = dir.as_path();
         let mut state = self.lock();
@@ -276,6 +290,7 @@ impl State {
 }
 
 impl FsWrite for VirtualFs {
+    /// Creates a temporary file in the directory.
     fn create_temp_in(
         &self,
         scope: &TxScope,
@@ -300,14 +315,17 @@ impl FsWrite for VirtualFs {
         self.create_file(scope, "create_temp_in", &path, TEMP_FILE_MODE)
     }
 
+    /// Creates a new file.
     fn create_new(&self, scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         self.create_file(scope, "create_new", path, DEFAULT_FILE_MODE)
     }
 
+    /// Opens the file for writing in place.
     fn open_in_place(&self, scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         self.open_writer(scope, "open_in_place", path, None)
     }
 
+    /// Opens the stream of the file for writing.
     fn open_stream_write(
         &self,
         scope: &TxScope,
@@ -370,6 +388,7 @@ impl FsWrite for VirtualFs {
         Ok(())
     }
 
+    /// Exchanges the two paths.
     fn exchange(&self, scope: &TxScope, a: &AbsPath, b: &AbsPath) -> FsResult<()> {
         let op = "exchange";
         let now = self.shared.now();
@@ -409,6 +428,7 @@ impl FsWrite for VirtualFs {
         Ok(())
     }
 
+    /// Replaces the target with the new file and keeps a backup.
     fn replace_with_backup(
         &self,
         scope: &TxScope,
@@ -463,6 +483,7 @@ impl FsWrite for VirtualFs {
         Ok(())
     }
 
+    /// Creates a hard link.
     fn hard_link(&self, scope: &TxScope, existing: &AbsPath, new: &AbsPath) -> FsResult<()> {
         let op = "hard_link";
         let now = self.shared.now();
@@ -512,6 +533,7 @@ impl FsWrite for VirtualFs {
         Ok(())
     }
 
+    /// Clones the file.
     fn clone_file(&self, scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<()> {
         let op = "clone_file";
         let now = self.shared.now();
@@ -542,6 +564,7 @@ impl FsWrite for VirtualFs {
         Ok(())
     }
 
+    /// Copies the file.
     fn copy_file(&self, scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<u64> {
         let op = "copy_file";
         let now = self.shared.now();
@@ -577,6 +600,7 @@ impl FsWrite for VirtualFs {
         Ok(copied)
     }
 
+    /// Removes the file.
     fn remove_file(&self, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         let op = "remove_file";
         let now = self.shared.now();
@@ -597,6 +621,7 @@ impl FsWrite for VirtualFs {
         Ok(())
     }
 
+    /// Removes the empty directory.
     fn remove_dir(&self, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         let op = "remove_dir";
         let now = self.shared.now();
@@ -619,6 +644,7 @@ impl FsWrite for VirtualFs {
         Ok(())
     }
 
+    /// Removes the directory with its content.
     fn remove_tree(
         &self,
         scope: &TxScope,
@@ -651,6 +677,7 @@ impl FsWrite for VirtualFs {
         Ok(stats)
     }
 
+    /// Creates the directory with the mode.
     fn create_dir(&self, scope: &TxScope, path: &AbsPath, mode: u32) -> FsResult<()> {
         let op = "create_dir";
         let now = self.shared.now();
@@ -666,6 +693,7 @@ impl FsWrite for VirtualFs {
         Ok(())
     }
 
+    /// Creates a special node.
     fn create_node(
         &self,
         scope: &TxScope,
@@ -688,6 +716,7 @@ impl FsWrite for VirtualFs {
         Ok(())
     }
 
+    /// Creates a link to the target.
     fn create_link(
         &self,
         scope: &TxScope,
@@ -714,6 +743,7 @@ impl FsWrite for VirtualFs {
         Ok(())
     }
 
+    /// Changes the metadata of the path.
     fn set_meta(&self, scope: &TxScope, path: &AbsPath, change: &MetaChange) -> FsResult<()> {
         let op = "set_meta";
         let native = path.as_path().to_path_buf();
@@ -736,6 +766,7 @@ impl FsWrite for VirtualFs {
         })
     }
 
+    /// Restores the metadata of the path.
     fn restore_meta(
         &self,
         scope: &TxScope,
@@ -758,6 +789,7 @@ impl FsWrite for VirtualFs {
         Ok(report)
     }
 
+    /// Truncates the file to the length.
     fn truncate(&self, scope: &TxScope, path: &AbsPath, length: u64) -> FsResult<()> {
         let op = "truncate";
         let native = path.as_path().to_path_buf();
@@ -781,6 +813,7 @@ impl FsWrite for VirtualFs {
         })
     }
 
+    /// Does nothing, because the directory is in memory.
     fn sync_dir(&self, _scope: &TxScope, dir: &AbsPath) -> FsResult<()> {
         let native = dir.as_path();
         let mut state = self.lock();
@@ -792,6 +825,7 @@ impl FsWrite for VirtualFs {
         }
     }
 
+    /// Locks the file exclusively.
     fn lock_exclusive(&self, path: &AbsPath, _timeout: Duration) -> FsResult<Box<dyn FileLock>> {
         let op = "lock_exclusive";
         let now = self.shared.now();
@@ -818,6 +852,7 @@ impl FsWrite for VirtualFs {
         }))
     }
 
+    /// Marks the path as hidden.
     fn mark_hidden(&self, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         let op = "mark_hidden";
         let native = path.as_path().to_path_buf();
@@ -839,6 +874,7 @@ pub(super) struct CopySource {
     pub(super) streams: BTreeMap<String, Vec<u8>>,
 }
 
+/// Returns the content of the source for a copy.
 pub(super) fn copy_source(state: &State, source: &Resolved, op: &str, path: &AbsPath) -> FsResult<CopySource> {
     match state.inode(source) {
         None => Err(fs_error(FsErrorKind::NotFound, op, path.as_path())),
@@ -853,6 +889,7 @@ pub(super) fn copy_source(state: &State, source: &Resolved, op: &str, path: &Abs
     }
 }
 
+/// Applies the change of the metadata to the inode.
 pub(super) fn apply_change(inode: &mut Inode, change: &MetaChange) {
     if let Some(mode) = change.mode {
         inode.mode = mode;
@@ -953,6 +990,7 @@ pub(super) struct VfsReader {
 }
 
 impl Read for VfsReader {
+    /// Reads bytes from the file.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let start = usize::try_from(self.position)
             .unwrap_or(usize::MAX)
@@ -969,6 +1007,7 @@ impl Read for VfsReader {
 }
 
 impl Seek for VfsReader {
+    /// Moves the position of the reader.
     fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
         self.position = seek_target(self.position, to_u64(self.data.len()), position)?;
         Ok(self.position)
@@ -976,10 +1015,12 @@ impl Seek for VfsReader {
 }
 
 impl ReadHandle for VfsReader {
+    /// Returns the metadata of the file.
     fn meta(&self) -> FsResult<FileMeta> {
         Ok(self.meta.clone())
     }
 
+    /// Returns the bytes of the file when they are available at once.
     fn as_bytes(&self) -> Option<&[u8]> {
         match self.max_chunk {
             Some(_) => None,
@@ -988,6 +1029,7 @@ impl ReadHandle for VfsReader {
     }
 }
 
+/// Computes the new position for the seek.
 pub(super) fn seek_target(current: u64, end: u64, position: SeekFrom) -> io::Result<u64> {
     let invalid = || {
         io::Error::new(
@@ -1012,6 +1054,7 @@ pub(super) struct VfsWriter {
 }
 
 impl VfsWriter {
+    /// Applies the change to the data of the file.
     pub(super) fn with_data<T>(
         &self,
         change: impl FnOnce(&mut Vec<u8>, &Volume) -> io::Result<T>,
@@ -1042,6 +1085,7 @@ impl VfsWriter {
     }
 }
 
+/// Builds the error of a full volume.
 pub(super) fn no_space() -> io::Error {
     io::Error::new(
         io::ErrorKind::StorageFull,
@@ -1050,6 +1094,7 @@ pub(super) fn no_space() -> io::Error {
 }
 
 impl Write for VfsWriter {
+    /// Writes bytes to the file.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         let start = usize::try_from(self.position).map_err(|_| no_space())?;
         let written = self.with_data(|data, volume| {
@@ -1076,12 +1121,14 @@ impl Write for VfsWriter {
         Ok(written)
     }
 
+    /// Does nothing, because the data are in memory.
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
 }
 
 impl Seek for VfsWriter {
+    /// Moves the position of the writer.
     fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
         let end = self.with_data(|data, _| Ok(to_u64(data.len())))?;
         self.position = seek_target(self.position, end, position)?;
@@ -1090,15 +1137,18 @@ impl Seek for VfsWriter {
 }
 
 impl WriteHandle for VfsWriter {
+    /// Returns the path of the writer.
     fn path(&self) -> &AbsPath {
         &self.path
     }
 
+    /// Does nothing, because the data are in memory.
     fn sync(&mut self, _durability: nurt_contracts::fs::Durability) -> FsResult<()> {
         self.with_data(|_, _| Ok(()))
             .map_err(|_| fs_error(FsErrorKind::Io, "sync", self.path.as_path()))
     }
 
+    /// Sets the length of the file.
     fn set_length(&mut self, length: u64) -> FsResult<()> {
         let path = self.path.as_path().to_path_buf();
         let new_size = usize::try_from(length)
@@ -1127,6 +1177,7 @@ impl WriteHandle for VfsWriter {
         })
     }
 
+    /// Applies the metadata to the file.
     fn apply_meta(&mut self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
         let mut state = self.shared.lock();
         let account = state.account;
@@ -1152,12 +1203,14 @@ pub(super) struct VfsLock {
 }
 
 impl FileLock for VfsLock {
+    /// Returns the path of the lock.
     fn path(&self) -> &AbsPath {
         &self.path
     }
 }
 
 impl Drop for VfsLock {
+    /// Releases the lock when it is dropped.
     fn drop(&mut self) {
         self.shared.lock().locks.retain(|held| held != &self.path);
     }

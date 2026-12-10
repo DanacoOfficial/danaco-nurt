@@ -46,6 +46,7 @@ pub fn empty_program() -> BoundDocument {
 /// assert_eq!(request.kind.command, "remove");
 /// assert!(request.counts_as_step);
 /// ```
+/// The example shows the use of `begin_request`.
 #[must_use]
 pub fn begin_request(command: &str) -> BeginRequest {
     BeginRequest {
@@ -69,6 +70,7 @@ pub fn begin_request(command: &str) -> BeginRequest {
 /// let spec = fs_target(&test_path("/data/a.txt").unwrap(), TargetAction::Delete);
 /// assert_eq!(spec.expect, Expect::Unchecked);
 /// ```
+/// The example shows the use of `fs_target`.
 #[must_use]
 pub fn fs_target(path: &AbsPath, action: TargetAction) -> TargetSpec {
     TargetSpec {
