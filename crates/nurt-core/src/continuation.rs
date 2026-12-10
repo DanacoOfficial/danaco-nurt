@@ -83,6 +83,11 @@ pub struct Registration {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionKey(pub Option<String>);
 
+/// The `limit` that the call gave, as the size of the part that `next` reads;
+/// `None` when the call gave none and the default applies.
+#[derive(Debug, Clone, Copy)]
+pub struct AskedLimit(pub Option<u32>);
+
 /// What `next` was asked for.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NextQuery {
@@ -90,6 +95,10 @@ pub struct NextQuery {
     pub id: Option<String>,
     /// Units of the part; the size of the first response when `None`.
     pub count: Option<u64>,
+    /// The `limit` that the call gave: the units of a part of records or of
+    /// lines when `count` is not given. A part of text is counted in
+    /// characters, which a `limit` of records does not name.
+    pub limit: Option<u64>,
     /// Everything that is left.
     pub all: bool,
     /// The lines of the last shown part that were cut, whole.
@@ -452,7 +461,7 @@ impl ContinuationStore {
         query: &NextQuery,
         mut fetched: Option<Fetched>,
     ) -> Result<NextPart, Error> {
-        let part = query.count.unwrap_or(body.part).max(1);
+        let part = part_of(&body, query);
         let take = if query.all { u64::MAX } else { part };
         let mut records = Vec::new();
         let mut full = query.full;
@@ -1010,13 +1019,25 @@ pub(crate) fn split_text(rest: &mut String, take: u64) -> (String, u64) {
     (part, consumed)
 }
 
+/// Units of the part that `next` gives: the count of the call, else its
+/// `limit` for records and lines, else the size of the first response.
+fn part_of(body: &Body, query: &NextQuery) -> u64 {
+    let limit = matches!(
+        body.source,
+        ContinuationSource::Records { .. } | ContinuationSource::Lines { .. }
+    )
+    .then_some(query.limit)
+    .flatten();
+    query.count.or(limit).unwrap_or(body.part).max(1)
+}
+
 /// The cursor to run the query again from and the units still needed, when
 /// reading this part needs the query.
 fn plan_fetch(body: &Body, query: &NextQuery) -> Option<(String, u64)> {
     if query.full {
         return None;
     }
-    let part = query.count.unwrap_or(body.part).max(1);
+    let part = part_of(body, query);
     let take = if query.all { u64::MAX } else { part };
     match &body.source {
         ContinuationSource::Records {

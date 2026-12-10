@@ -312,6 +312,31 @@ fn next_all_gives_the_whole_rest_of_a_text_at_once() {
     assert!(after.report.error.is_some(), "nothing is left to read");
 }
 
+/// A `limit` of the call of `next` is the size of the part, as a count is.
+#[test]
+fn next_gives_the_number_of_records_that_limit_names() {
+    let events = Arc::new(Mutex::new((1..=120).rev().collect::<Vec<i64>>()));
+    let engine = engine_of(&events, "[output]\nfirst_chars = 40\n");
+    let first = engine.run(&Request::program("find /data"));
+    assert_eq!(first.report.error, None);
+    let mut sizes = Vec::new();
+    for _ in 0..100 {
+        let mut asked = Request::program("next");
+        asked.options.limit = Some(7);
+        let part = engine.run(&asked);
+        assert_eq!(part.report.error, None, "{:?}", part.rendered);
+        let read = ids(&part);
+        if !read.is_empty() {
+            sizes.push(read.len());
+        }
+        if sizes.len() >= 3 {
+            break;
+        }
+    }
+    assert_eq!(sizes.len(), 3, "{sizes:?}");
+    assert!(sizes.iter().all(|size| *size <= 7), "{sizes:?}");
+}
+
 #[test]
 fn a_text_within_the_first_part_is_given_whole_without_a_summary() {
     let events = Arc::new(Mutex::new((1..=3).rev().collect::<Vec<i64>>()));
