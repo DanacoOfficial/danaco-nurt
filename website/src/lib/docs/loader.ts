@@ -29,6 +29,7 @@ interface Discovered {
   readonly text: string;
 }
 
+// Returns the identifier of the entry of the source.
 function entryId(source: DocsSource, stem: string): string {
   if (source.sectionIndex === stem) {
     return `${source.section}/index`;
@@ -39,6 +40,7 @@ function entryId(source: DocsSource, stem: string): string {
   return `${source.section}/${stem}`;
 }
 
+// Discovers the files of the documentation in the root.
 async function discover(root: string): Promise<Discovered[]> {
   const found: Discovered[] = [];
   for (const source of docsSources) {
@@ -67,9 +69,11 @@ async function discover(root: string): Promise<Discovered[]> {
   return found;
 }
 
+// Returns the loader of the documentation collection.
 export function docsLoader(): Loader {
   return {
     name: 'nurt-docs-loader',
+    // Loads the documentation entries into the store.
     async load({ config, store, parseData, renderMarkdown, generateDigest, logger }) {
       const root = fileURLToPath(config.root);
       const files = await discover(root);
@@ -145,6 +149,7 @@ function explicitHeadings(markdown: string): string {
 export function docsTranslationsLoader(): Loader {
   return {
     name: 'nurt-docs-translations-loader',
+    // Loads the specification entries into the store.
     async load({ config, store, parseData, renderMarkdown, generateDigest, logger }) {
       const root = fileURLToPath(config.root);
       const files = await discover(root);

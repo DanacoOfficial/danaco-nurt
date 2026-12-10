@@ -22,6 +22,7 @@ interface PagefindModule {
 
 const root = document.getElementById('search');
 
+// Creates the element with the class and the text.
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (className) {
@@ -33,6 +34,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className?: stri
   return node;
 }
 
+// Starts the search in the host element.
 async function start(host: HTMLElement): Promise<void> {
   const base = host.dataset.index ?? '';
   const limit = Number(host.dataset.results ?? 8);
@@ -61,6 +63,7 @@ async function start(host: HTMLElement): Promise<void> {
 
   let timer: number | undefined;
 
+  // Runs the search for the query and renders the results.
   async function run(): Promise<void> {
     const query = input.value.trim();
     list.replaceChildren();

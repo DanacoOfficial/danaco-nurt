@@ -11,6 +11,7 @@
 
 const interval = 7000;
 
+// Starts the tour of the features.
 function startTour(root: HTMLElement): void {
   const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-tour-tab]'));
   const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-tour-panel]'));
@@ -25,6 +26,7 @@ function startTour(root: HTMLElement): void {
   let visible = false;
   let engaged = false;
 
+  // Selects the tab of the tour.
   const select = (index: number, focus = false): void => {
     current = (index + tabs.length) % tabs.length;
     tabs.forEach((tab, position) => {
@@ -40,6 +42,7 @@ function startTour(root: HTMLElement): void {
     schedule();
   };
 
+  // Schedules the change to the next tab.
   const schedule = (): void => {
     window.clearTimeout(timer);
     tabs.forEach((tab) => tab.classList.remove('is-running'));

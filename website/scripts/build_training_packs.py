@@ -55,6 +55,7 @@ INITIAL_TREE = re.compile(r'^```[^\n]*fs-before[^\n]*\n.*?^```\n', re.S | re.M)
 
 
 def write_lines(path: pathlib.Path, records: list[dict]) -> None:
+    """Writes the records as lines of JSON."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open('w', encoding='utf-8') as handle:
         for record in records:
@@ -62,6 +63,7 @@ def write_lines(path: pathlib.Path, records: list[dict]) -> None:
 
 
 def write_json(path: pathlib.Path, value: object) -> None:
+    """Writes the value as JSON."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
@@ -113,11 +115,13 @@ class Checker:
     """Checks programs with the engine through the serve protocol of nurt."""
 
     def __init__(self, nurt: str) -> None:
+        """Starts the server of the checker."""
         self.process = subprocess.Popen([nurt, 'serve', '--stdio'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding='utf-8')
         self.sequence = 0
         self.engine = self.call('initialize', {'protocol': 'nurt-rpc/1'})['result']
 
     def call(self, method: str, params: dict | None = None) -> dict:
+        """Calls the method of the server and returns the result."""
         self.sequence += 1
         message = {'jsonrpc': '2.0', 'id': self.sequence, 'method': method}
         if params is not None:
@@ -140,11 +144,13 @@ class Checker:
         return False, f'{error.get("code", "E_UNKNOWN")}: {error.get("message", "")}'.strip(), ''
 
     def close(self) -> None:
+        """Shuts the server down and waits for its end."""
         self.call('shutdown')
         self.process.wait(timeout=10)
 
 
 def build_pairs(records: list[dict], checker: Checker) -> tuple[list[dict], list[dict], str]:
+    """Checks the records and returns the accepted and the rejected pairs."""
     accepted, rejected, catalog = [], [], ''
     for record in records:
         binds, reason, revision = checker.check(record['program'])
@@ -162,6 +168,7 @@ def in_validation_split(identifier: str) -> bool:
 
 
 def chat_records(pairs: list[dict], system_message: str) -> tuple[list[dict], list[dict]]:
+    """Builds the chat records of the training and validation sets."""
     train, validation = [], []
     for pair in pairs:
         record = {
@@ -176,6 +183,7 @@ def chat_records(pairs: list[dict], system_message: str) -> tuple[list[dict], li
 
 
 def tool_call_records(pairs: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Builds the tool call records of the training and validation sets."""
     train, validation = [], []
     for pair in pairs:
         record = {
@@ -198,6 +206,7 @@ def tool_call_records(pairs: list[dict]) -> tuple[list[dict], list[dict]]:
 
 
 def build_tools(nurt: str, directory: pathlib.Path) -> None:
+    """Builds the tool packs in the directory."""
     for language in TOOL_LANGUAGES:
         for name in TOOL_FORMATS:
             text = subprocess.run([nurt, 'schema', 'tool', '--format', name, '--language', language], check=True, capture_output=True, text=True, cwd=tempfile.gettempdir()).stdout
@@ -207,6 +216,7 @@ def build_tools(nurt: str, directory: pathlib.Path) -> None:
 
 
 def corpus_records() -> list[dict]:
+    """Returns the records of the corpus."""
     records = []
     for directory, section in CORPUS_SOURCES:
         for file in sorted((REPOSITORY / directory).glob('*.md')):
@@ -226,6 +236,7 @@ def corpus_records() -> list[dict]:
 
 
 def describe(directory: pathlib.Path) -> list[dict]:
+    """Describes the files of the directory."""
     files = []
     for file in sorted(directory.rglob('*')):
         if not file.is_file():
@@ -239,6 +250,7 @@ def describe(directory: pathlib.Path) -> list[dict]:
 
 
 def main() -> int:
+    """Builds the training packs from the arguments of the command line."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--nurt', required=True, help='the executable nurt of the release')
     parser.add_argument('--nurt-bench', required=True, help='the executable nurt-bench of the release')

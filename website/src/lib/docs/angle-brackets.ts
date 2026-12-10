@@ -17,6 +17,7 @@ export function literalAngleBrackets(markdown: string): string {
   const blocks: string[] = [];
   let prose: string[] = [];
   let fence: string | null = null;
+  // Flushes the collected prose into the blocks.
   const flush = (): void => {
     if (prose.length > 0) {
       blocks.push(prose.join('\n').replace(CODE_SPAN_OR_TAG, (match) => (match === '<' ? '&lt;' : match)));

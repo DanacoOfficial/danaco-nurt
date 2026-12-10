@@ -17,6 +17,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repository = path.resolve(root, '..');
 const installers = ['install.sh', 'install.ps1'];
 
+// Requires that the file exists.
 function requireFile(location) {
   if (!existsSync(location)) {
     throw new Error(`sync-repository-files: file not found: ${path.relative(repository, location)}`);

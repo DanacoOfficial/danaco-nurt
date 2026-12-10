@@ -14,6 +14,7 @@ const targets = links
   .map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))))
   .filter((element): element is HTMLElement => element !== null);
 
+// Marks the link of the section with the identifier.
 function mark(id: string | null): void {
   for (const link of links) {
     if (id !== null && decodeURIComponent(link.hash.slice(1)) === id) {

@@ -35,6 +35,7 @@ export function flow(diagram, items, { x = 12, w = 376, y = 10, gap = 30, arrowX
 }
 
 export class Diagram {
+  // Creates the diagram with the name and the width.
   constructor(name, width = 400) {
     this.name = name;
     this.width = width;
@@ -86,6 +87,7 @@ export class Diagram {
     this.parts.push(`<polyline class="dg-line${dash ? ' dg-line--dash' : ''}" points="${points.map((p) => p.join(',')).join(' ')}" marker-end="url(#${this.id}-head)"/>`);
   }
 
+  // Renders the diagram as SVG text.
   render({ title, description, height, locale }) {
     const header = [
       'Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.',

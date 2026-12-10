@@ -47,6 +47,7 @@ const terms: readonly Term[] = [
 const base = site.base === '/' ? '' : site.base.replace(/\/$/, '');
 const PROSE = new Set(['p', 'li', 'dd']);
 
+// Escapes the text for use in the regular expression.
 function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -57,6 +58,7 @@ const patterns: Record<Locale, RegExp> = {
   pl: new RegExp(`(?<![\\p{L}\\p{N}-])(${terms.flatMap((term) => term.forms.pl).sort((a, b) => b.length - a.length).map(escape).join('|')})(?![\\p{L}\\p{N}-])`, 'giu'),
 };
 
+// Returns the term of the form for the locale.
 function termOf(form: string, locale: Locale): Term | undefined {
   const wanted = form.toLowerCase();
   return terms.find((term) => term.forms[locale].some((candidate) => candidate.toLowerCase() === wanted));
@@ -67,6 +69,7 @@ interface Origin {
   readonly path: string;
 }
 
+// Reads the origin of the document from its marker.
 function origin(source: string, fileURL: URL | undefined): Origin {
   const marker = /<!--nurt-document:(en|pl):([^>]*?)-->/.exec(source);
   if (marker) {
@@ -79,6 +82,7 @@ function origin(source: string, fileURL: URL | undefined): Origin {
 
 export const termLinks = defineHastPlugin({
   name: 'nurt-term-links',
+  // Links the terms in the text of the node.
   text(node, ctx) {
     const parent = ctx.parent(node);
     if (!parent || parent.type !== 'element' || !PROSE.has(parent.tagName) || insideLink(node, (current) => ctx.parent(current))) {

@@ -15,6 +15,7 @@ import { pl } from './ui/pl';
 
 const dictionaries: Record<Locale, UiStrings> = { en, pl };
 
+// Returns the strings of the interface for the locale.
 export function useUi(locale: Locale): UiStrings {
   return dictionaries[locale];
 }
@@ -29,6 +30,7 @@ export function pageCountLabel(count: number, locale: Locale): string {
   return few ? forms.few : forms.many;
 }
 
+// Formats the date for the locale.
 export function formatDate(value: Date, locale: Locale): string {
   return new Intl.DateTimeFormat(locale === 'pl' ? 'pl-PL' : 'en-GB', {
     year: 'numeric',
@@ -38,6 +40,7 @@ export function formatDate(value: Date, locale: Locale): string {
   }).format(value);
 }
 
+// Formats the number for the locale.
 export function formatNumber(value: number, locale: Locale): string {
   return new Intl.NumberFormat(locale === 'pl' ? 'pl-PL' : 'en-GB').format(value);
 }

@@ -13,14 +13,17 @@ import { getCollection, type CollectionEntry } from 'astro:content';
 
 export type DocsTranslation = CollectionEntry<'docsTranslations'>;
 
+// Returns the key of the translation.
 export function translationKey(entry: DocsTranslation): string {
   return entry.id;
 }
 
+// Returns all documentation translations.
 export async function getDocsTranslations(): Promise<DocsTranslation[]> {
   return getCollection('docsTranslations');
 }
 
+// Returns the identifiers of the translated documentation entries.
 export async function translatedDocsIds(): Promise<Set<string>> {
   const translations = await getDocsTranslations();
   return new Set(translations.map(translationKey));

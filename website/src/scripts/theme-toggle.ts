@@ -11,6 +11,7 @@
 
 const STORAGE_KEY = 'nurt-theme';
 
+// Returns the current mode of the theme.
 function currentMode(): 'dark' | 'light' {
   const explicit = document.documentElement.getAttribute('data-theme');
   if (explicit === 'dark' || explicit === 'light') {
@@ -19,6 +20,7 @@ function currentMode(): 'dark' | 'light' {
   return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
 }
 
+// Reflects the current mode in the toggle buttons.
 function reflect(): void {
   const mode = currentMode();
   document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]').forEach((button) => {
@@ -31,6 +33,7 @@ function reflect(): void {
   });
 }
 
+// Toggles the mode of the theme.
 function toggle(): void {
   const next = currentMode() === 'dark' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', next);

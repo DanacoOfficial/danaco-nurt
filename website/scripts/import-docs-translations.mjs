@@ -33,6 +33,7 @@ function walk(directory, prefix = '') {
 }
 
 let copied = 0;
+// Places the translated file in the documentation tree.
 const place = (full, relative) => {
   if (!relative.startsWith('docs/') && !relative.startsWith('spec/')) return;
   const destination = path.join(target, relative);

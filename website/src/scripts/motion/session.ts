@@ -19,6 +19,7 @@ interface TypedSegment {
   text: string;
 }
 
+// Returns the promise that resolves after the milliseconds or rejects on abort.
 function wait(milliseconds: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = window.setTimeout(resolve, milliseconds);
@@ -36,6 +37,7 @@ class SessionPlayer {
   private controller: AbortController | null = null;
   private played = false;
 
+  // Creates the session player for the element.
   constructor(private readonly root: HTMLElement) {
     this.lines = Array.from(root.querySelectorAll<HTMLElement>('.session__line'));
     this.texts = new Map();
@@ -58,6 +60,7 @@ class SessionPlayer {
     });
   }
 
+  // Resets the lines of the session.
   private reset(): void {
     this.root.classList.add('is-playing');
     for (const line of this.lines) {
@@ -72,6 +75,7 @@ class SessionPlayer {
     }
   }
 
+  // Shows the full text of the session.
   private finish(): void {
     for (const [segment, text] of this.texts) {
       segment.textContent = text;
@@ -86,6 +90,7 @@ class SessionPlayer {
     }
   }
 
+  // Plays the lines of the session until the signal aborts.
   private async run(signal: AbortSignal): Promise<void> {
     this.reset();
     for (const line of this.lines) {
@@ -116,6 +121,7 @@ class SessionPlayer {
     this.finish();
   }
 
+  // Plays the session from the start.
   play(): void {
     this.controller?.abort();
     const controller = new AbortController();
@@ -127,6 +133,7 @@ class SessionPlayer {
     this.run(controller.signal).catch(() => undefined);
   }
 
+  // Stops the session and shows its full text.
   stop(): void {
     if (this.controller) {
       this.controller.abort();
@@ -135,11 +142,13 @@ class SessionPlayer {
     }
   }
 
+  // Returns whether the session has played.
   get hasPlayed(): boolean {
     return this.played;
   }
 }
 
+// Starts the sessions of the page.
 export function startSessions(): void {
   const roots = Array.from(document.querySelectorAll<HTMLElement>('[data-session]'));
   if (roots.length === 0 || !('IntersectionObserver' in window)) {

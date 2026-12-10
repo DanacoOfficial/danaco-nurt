@@ -11,6 +11,7 @@
 
 import { docsPathPrefix } from '../../../config/docs';
 
+// Returns the address of the documentation page of the identifier.
 export function docsUrl(id: string): string {
   return id.endsWith('/index') ? `${docsPathPrefix}/${id.slice(0, -'/index'.length)}/` : `${docsPathPrefix}/${id}/`;
 }

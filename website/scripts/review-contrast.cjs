@@ -26,6 +26,7 @@ function measure() {
     const [red, green, blue, alpha] = probe.getImageData(0, 0, 1, 1).data;
     return { rgb: [red, green, blue], alpha: alpha / 255 };
   };
+  // Returns the relative luminance of the color.
   const luminance = (rgb) => {
     const [red, green, blue] = rgb.map((part) => {
       const share = part / 255;
@@ -34,6 +35,7 @@ function measure() {
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
   };
   const over = (top, alpha, bottom) => top.map((part, index) => part * alpha + bottom[index] * (1 - alpha));
+  // Returns the color of the ground behind the element.
   const ground = (element) => {
     const layers = [];
     for (let node = element; node; node = node.parentElement) {

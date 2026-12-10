@@ -19,6 +19,7 @@ const pagesRoot = path.join(root, 'src/content/pages');
 const locales = ['en', 'pl'];
 const wordLimit = 1000;
 
+// Reads the sections of the configuration.
 function readSections() {
   const source = readFileSync(path.join(root, 'config/sections.ts'), 'utf8');
   const sections = {};
@@ -28,6 +29,7 @@ function readSections() {
   return sections;
 }
 
+// Returns the files of the directory.
 function files(directory) {
   if (!existsSync(directory)) {
     return [];
@@ -38,6 +40,7 @@ function files(directory) {
   });
 }
 
+// Returns the words of the prose of the body.
 function proseWords(body) {
   const prose = body
     .replace(/```[\s\S]*?```/g, ' ')
@@ -77,6 +80,7 @@ const editorialPatterns = {
   ],
 };
 
+// Returns the editorial findings of the body for the locale.
 function editorialFindings(body, locale) {
   const text = body.replace(/```[\s\S]*?```/g, ' ');
   const findings = [];

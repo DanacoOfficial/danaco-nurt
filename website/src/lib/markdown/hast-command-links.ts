@@ -52,6 +52,7 @@ interface Origin {
   readonly command: string | undefined;
 }
 
+// Reads the origin of the document from its marker.
 function origin(source: string, fileURL: URL | undefined): Origin {
   const marker = /<!--nurt-document:(en|pl):([^>]*?)-->/.exec(source);
   if (marker) {
@@ -65,6 +66,7 @@ export const commandLinks = defineHastPlugin({
   name: 'nurt-command-links',
   element: {
     filter: ['code'],
+    // Links the command name in the code of the node.
     visit(node, ctx) {
       const name = ctx.textContent(node).trim();
       if (!commands.has(name)) {

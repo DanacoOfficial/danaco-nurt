@@ -16,6 +16,7 @@ const sourceDirectories = ['docs', 'spec', 'website/src/content', 'website/trans
 
 let dates: Map<string, string> | undefined;
 
+// Reads the modification dates of the pages.
 function readDates(): Map<string, string> {
   const result = new Map<string, string>();
   try {
