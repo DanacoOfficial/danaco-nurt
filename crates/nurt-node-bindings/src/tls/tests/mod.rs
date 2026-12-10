@@ -173,6 +173,83 @@ fn server_context_follows_the_client_hello_callback() {
     );
 }
 
+/// Runs a handshake of a server that waits for the choice of the protocol
+/// after the ClientHello: `choose` gets the wire form of the offered protocols.
+/// Returns the client, the server and their flags.
+fn alpn_callback_handshake(
+    offered: &[&[u8]],
+    choose: impl FnOnce(&[u8]) -> Option<usize>,
+) -> (Session, Session, u32, u32) {
+    let identity = identity(&["localhost"]);
+    let mut server = Session::new(server_context(&identity), true);
+    server.set_alpn_callback(true);
+    let mut client = Session::new(client_context(Some(&identity)), false);
+    client.set_servername("localhost");
+    client.set_alpn(offered.iter().map(|name| name.to_vec()).collect());
+    let mut client_flags = client.start();
+    let mut server_flags = server.feed(&client.take_output());
+    assert_ne!(
+        server_flags & CLIENT_HELLO,
+        0,
+        "the server waits for a choice"
+    );
+    let wire = server
+        .client_alpn_wire()
+        .expect("the client offers protocols");
+    server.select_alpn(choose(&wire));
+    server_flags |= server.client_hello_done();
+    for _ in 0..8 {
+        let to_client = server.take_output();
+        if !to_client.is_empty() {
+            client_flags |= client.feed(&to_client);
+        }
+        let to_server = client.take_output();
+        if !to_server.is_empty() {
+            server_flags |= server.feed(&to_server);
+        }
+    }
+    (client, server, client_flags, server_flags)
+}
+
+#[test]
+fn alpn_callback_chooses_among_the_offered_protocols() {
+    let (client, server, client_flags, server_flags) =
+        alpn_callback_handshake(&[b"h2", b"http/1.1"], |wire| {
+            assert_eq!(wire, b"\x02h2\x08http/1.1");
+            Some(3)
+        });
+    assert_ne!(client_flags & HANDSHAKE_DONE, 0);
+    assert_ne!(server_flags & HANDSHAKE_DONE, 0);
+    assert_eq!(client.alpn_protocol().as_deref(), Some(&b"http/1.1"[..]));
+    assert_eq!(server.alpn_protocol().as_deref(), Some(&b"http/1.1"[..]));
+}
+
+#[test]
+fn alpn_callback_that_returns_nothing_rejects_the_protocols() {
+    let (client, server, client_flags, server_flags) =
+        alpn_callback_handshake(&[b"h2", b"http/1.1"], |_| None);
+    assert_ne!(server_flags & FAILED, 0, "the server fails the handshake");
+    assert_eq!(client_flags & HANDSHAKE_DONE, 0);
+    assert_eq!(
+        server.failure().map(|failure| failure.code.as_str()),
+        Some("ERR_SSL_TLSV1_ALERT_NO_APPLICATION_PROTOCOL")
+    );
+    assert!(client.alpn_protocol().is_none());
+}
+
+#[test]
+fn alpn_callback_is_not_asked_when_the_client_offers_no_protocol() {
+    let identity = identity(&["localhost"]);
+    let mut server = Session::new(server_context(&identity), true);
+    server.set_alpn_callback(true);
+    let mut client = Session::new(client_context(Some(&identity)), false);
+    client.set_servername("localhost");
+    let (client_flags, server_flags) = pump(&mut client, &mut server);
+    assert_eq!(server_flags & CLIENT_HELLO, 0);
+    assert_ne!(client_flags & HANDSHAKE_DONE, 0);
+    assert!(server.client_alpn_wire().is_none());
+}
+
 #[test]
 fn close_notify_reaches_the_peer() {
     let identity = identity(&["localhost"]);

@@ -44,6 +44,12 @@ their own version numbers, described in the specification.
   Without the right nothing changes: the changes are found by the comparison, and
   the note `detection_scope` says that the changes of other processes are not told
   apart.
+- Node.js: the `ALPNCallback` option of `tls.createServer` works: the server
+  calls it with the `servername` and the protocols that the client offered and
+  accepts the protocol that it returns; `undefined` rejects the handshake with
+  the alert `no_application_protocol`, and a protocol that is not offered throws
+  `ERR_TLS_ALPN_CALLBACK_INVALID_RESULT` in the socket. The callback is not
+  called for a client that offers no protocol.
 - Node.js: `child.send(message, handle)` and `process.send(message, handle)` pass
   a TCP socket, a TCP server or a pipe socket over the IPC channel on Unix: the
   descriptor travels with the message (`SCM_RIGHTS`) and the receiving process
@@ -195,8 +201,8 @@ their own version numbers, described in the specification.
 - The command line has the option `--answer` (no value) for `exec`, `script`,
   `run` and the shortcut `nurt <program>`; it sets the call parameter `answer`
   to `true`, in the usage, the table of subcommands and the manual.
-- `nurt migrate` translates batch files: the extensions `.bat` and `.cmd` and
-  `--language cmd` select the language `cmd`. The file is divided with the
+- `nurt migrate` translates batch files (item 17.1): the extensions `.bat` and
+  `.cmd` and `--language cmd` select the language `cmd`. The file is divided with the
   reader and the parser of `nurt-cmd`, the existing batch-file parser; no second
   parser and no tree-sitter grammar are added. The rules `C01` to `C12` translate
   `echo` (also to a file), the state and console commands, `mkdir`, `rmdir`,
