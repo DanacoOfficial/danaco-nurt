@@ -12,6 +12,7 @@
 use super::*;
 
 impl<'a> Run<'a> {
+    /// Creates the run of the search.
     pub(super) fn new(params: Params, matcher: Matcher, ctx: &'a ExecCtx) -> Self {
         Self {
             params,
@@ -21,10 +22,12 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// Returns the number of patterns.
     pub(super) fn pattern_count(&self) -> usize {
         self.params.patterns.len()
     }
 
+    /// Adds the count to the counter.
     pub(super) fn add(counter: &AtomicU64, count: u64) {
         counter.fetch_add(count, Ordering::Relaxed);
     }
@@ -98,6 +101,7 @@ impl<'a> Run<'a> {
             .collect()
     }
 
+    /// Scans the file of the job.
     pub(super) fn scan_file(&self, job: &FileJob) -> Result<FileOutcome> {
         self.ctx.checkpoint()?;
         let fs = self.ctx.require_fs()?;
@@ -224,6 +228,7 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// Scans the haystack of the path.
     pub(super) fn scan(&self, path: &AbsPath, haystack: &[u8], place: &mut Placement<'_>) -> Result<Scan> {
         match &self.matcher {
             Matcher::Text { searcher, engines } => {
@@ -233,6 +238,7 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// Returns the code view of the bytes of the path.
     pub(super) fn code_view<'c>(&'c self, path: &AbsPath, bytes: &'c [u8]) -> Option<CodeView<'c>> {
         if self.params.scope == Scope::Any && !self.params.enclosing {
             return None;
@@ -259,6 +265,7 @@ impl<'a> Run<'a> {
         })
     }
 
+    /// Scans the text with the searcher and the engines.
     pub(super) fn scan_text(
         &self,
         searcher: &Searcher,
@@ -276,6 +283,7 @@ impl<'a> Run<'a> {
         scan
     }
 
+    /// Collects the hit of the searcher.
     pub(super) fn collect_hit(
         &self,
         searcher: &Searcher,
@@ -335,6 +343,7 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// Builds the match found by the searcher.
     pub(super) fn found_match(
         &self,
         searcher: &Searcher,
@@ -369,6 +378,7 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// Scans the file with the syntax search.
     pub(super) fn scan_syntax(
         &self,
         syntax: &SyntaxSearch,
@@ -426,6 +436,7 @@ impl<'a> Run<'a> {
         Ok(scan)
     }
 
+    /// Builds the hit of the syntax match.
     pub(super) fn syntax_hit(
         &self,
         pattern: usize,
@@ -536,6 +547,7 @@ impl<'a> Run<'a> {
         })
     }
 
+    /// Records the totals of the scan of the path.
     pub(super) fn record_totals(&self, path: &AbsPath, scan: &Scan) {
         if !scan.cut.is_empty() {
             let name = path.to_language_string();
@@ -577,6 +589,7 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// Trims the text when the settings ask for it.
     pub(super) fn tidy(&self, text: &str) -> String {
         if self.params.trim {
             text.trim().to_owned()
@@ -585,6 +598,7 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// Trims the lines and returns the wanted number of them.
     pub(super) fn tidy_all(&self, lines: &[String], wanted: usize) -> Option<Vec<String>> {
         (wanted > 0).then(|| lines.iter().map(|line| self.tidy(line)).collect())
     }
@@ -601,6 +615,7 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// Builds the match records of the file.
     pub(super) fn match_records(&self, file: &FileResult) -> Vec<Record> {
         let limit = self.params.max_per_file.unwrap_or(u64::MAX);
         let mut seen = HashSet::new();
@@ -627,6 +642,7 @@ impl<'a> Run<'a> {
         records
     }
 
+    /// Builds the match record of the found entry.
     pub(super) fn match_record(
         &self,
         file: &FileResult,
@@ -657,6 +673,7 @@ impl<'a> Run<'a> {
         record
     }
 
+    /// Fills the match record from the found match.
     pub(super) fn fill_match(&self, record: &mut Match, found_match: &FoundMatch) {
         let spans_lines = self.params.multiline || found_match.end_line != found_match.line;
         record.no = found_match.line;
@@ -676,6 +693,7 @@ impl<'a> Run<'a> {
         record.end_column = spans_lines.then_some(found_match.end_column);
     }
 
+    /// Builds the count records of the file.
     pub(super) fn count_records(&self, file: &FileResult, summarized: bool) -> Vec<Record> {
         let counted: Vec<(Option<usize>, u64)> = if self.params.listed && !self.params.invert {
             file.scan
@@ -713,6 +731,7 @@ impl<'a> Run<'a> {
             .collect()
     }
 
+    /// Builds the entry record of the file with the count.
     pub(super) fn entry(&self, file: &FileResult, count: u64) -> Record {
         let meta = self
             .ctx
@@ -790,6 +809,7 @@ impl<'a> Run<'a> {
     }
 }
 
+/// Creates the entry that holds only the path.
 pub(super) fn bare_entry(path: &AbsPath) -> Entry {
     Entry {
         path: path_field(path),
@@ -808,6 +828,7 @@ pub(super) type Groups = Option<Vec<Option<String>>>;
 /// Named capture groups in the order of the pattern.
 pub(super) type Named = Option<Vec<(String, Option<String>)>>;
 
+/// Returns the capture groups of the hit.
 pub(super) fn captures(searcher: &Searcher, hit: &Hit<'_>, found: &text_search::Match) -> (Groups, Named) {
     let Some(captures) = searcher.captures(hit, found) else {
         return (None, None);
@@ -830,6 +851,7 @@ pub(super) fn captures(searcher: &Searcher, hit: &Hit<'_>, found: &text_search::
     (Some(groups), (!named.is_empty()).then_some(named))
 }
 
+/// Converts a file system error into a skipped file or an error.
 pub(super) fn skipped(error: FsError) -> Result<FileOutcome> {
     match error.kind {
         FsErrorKind::NotFound => Ok(FileOutcome::Vanished),
@@ -838,10 +860,12 @@ pub(super) fn skipped(error: FsError) -> Result<FileOutcome> {
     }
 }
 
+/// Builds the error of a file that cannot be read.
 pub(super) fn read_error(path: &AbsPath, error: &io::Error) -> Error {
     Error::new(ErrorCode::Io, format!("reading `{path}` failed: {error}"))
 }
 
+/// Builds the error of a file that is too large.
 pub(super) fn too_large(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::Limit,
@@ -862,6 +886,7 @@ pub(super) struct FileScanner<'a> {
 }
 
 impl<'a> FileScanner<'a> {
+    /// Creates the iterator over the results of the jobs.
     pub(super) fn new(run: Arc<Run<'a>>, jobs: Vec<FileJob>) -> Self {
         Self {
             run,
@@ -875,6 +900,7 @@ impl<'a> FileScanner<'a> {
 impl Iterator for FileScanner<'_> {
     type Item = Result<FileResult>;
 
+    /// Returns the next result of the jobs.
     fn next(&mut self) -> Option<Self::Item> {
         while self.ready.is_empty() && self.next < self.jobs.len() {
             let threads = usize::try_from(self.run.ctx.limits().threads)
@@ -909,6 +935,7 @@ pub(super) struct InputScanner<'a> {
 }
 
 impl<'a> InputScanner<'a> {
+    /// Creates the iterator over the results of the input stream.
     pub(super) fn new(run: Arc<Run<'a>>, input: RecordStream<'a>) -> Self {
         Self {
             run,
@@ -955,6 +982,7 @@ impl<'a> InputScanner<'a> {
         Ok(())
     }
 
+    /// Merges the line result into the pending result.
     pub(super) fn merge_line(&mut self, result: FileResult) {
         match &mut self.pending_line {
             Some(pending) if pending.path == result.path => pending.scan.merge(result.scan),
@@ -966,6 +994,7 @@ impl<'a> InputScanner<'a> {
 impl Iterator for InputScanner<'_> {
     type Item = Result<FileResult>;
 
+    /// Returns the next result of the stream.
     fn next(&mut self) -> Option<Self::Item> {
         loop {
             if let Some(result) = self.ready.pop_front() {
@@ -1003,6 +1032,7 @@ pub(super) struct Emitter<'a> {
 }
 
 impl<'a> Emitter<'a> {
+    /// Creates the iterator that turns the results into records.
     pub(super) fn new(run: Arc<Run<'a>>, results: ResultIter<'a>) -> Self {
         Self {
             run,
@@ -1022,6 +1052,7 @@ impl<'a> Emitter<'a> {
                 && self.run.ctx.demand().limit.is_some())
     }
 
+    /// Prepares all remaining results.
     pub(super) fn prepare_all(&mut self) -> Result<()> {
         self.prepared = true;
         let max = self.run.ctx.limits().max_records;
@@ -1056,6 +1087,7 @@ impl<'a> Emitter<'a> {
 impl Iterator for Emitter<'_> {
     type Item = Result<Record>;
 
+    /// Returns the next record.
     fn next(&mut self) -> Option<Self::Item> {
         if !self.prepared
             && self.collects_all()

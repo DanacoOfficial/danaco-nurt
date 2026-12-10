@@ -146,6 +146,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for Write {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -154,12 +155,14 @@ impl StageImpl for Write {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Write {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -187,6 +190,7 @@ impl EffectStage for Write {
         Ok(planner.finish())
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -307,6 +311,7 @@ pub(crate) fn apply_planned(
         .collect()
 }
 
+/// Applies a planned operation through the transaction.
 fn apply_one(
     tx: &mut dyn MutationTx,
     op: PlannedOp,
@@ -343,6 +348,7 @@ fn merge_change(applied: Change, planned: Change) -> Change {
     }
 }
 
+/// Writes the staged content of the target through the transaction.
 fn apply_staged(
     tx: &mut dyn MutationTx,
     kept: &Preserved,
@@ -355,6 +361,7 @@ fn apply_staged(
     tx.apply(kept.index, Mutation::CommitStaged)
 }
 
+/// Fills the staged file with the content.
 fn fill_staged(handle: &mut dyn WriteHandle, staged: &Staged, ctx: &ExecCtx) -> Result<()> {
     let path = handle.path().clone();
     let failed = |error: std::io::Error| {
@@ -417,6 +424,7 @@ pub(crate) fn plan_parents(
         .collect())
 }
 
+/// Returns the parent directories that do not exist yet.
 fn missing_parents(
     fs: &dyn Fs,
     path: &AbsPath,
@@ -518,6 +526,7 @@ enum Mode {
 }
 
 impl Mode {
+    /// Parses the write mode from the text.
     fn parse(text: &str) -> Result<Self> {
         match text {
             "auto" => Ok(Self::Auto),
@@ -536,6 +545,7 @@ impl Mode {
         }
     }
 
+    /// Returns the name of the mode.
     fn as_str(self) -> &'static str {
         match self {
             Self::Auto => "auto",
@@ -546,11 +556,13 @@ impl Mode {
         }
     }
 
+    /// Reports whether the mode adds to the existing content.
     fn adds(self) -> bool {
         matches!(self, Self::Append | Self::Prepend)
     }
 }
 
+/// Returns the write mode given in the arguments.
 fn mode_param(args: &BoundArgs) -> Result<Option<Mode>> {
     choice(args, MODE, &MODE_VALUES)?
         .map(Mode::parse)
@@ -577,6 +589,7 @@ enum Format {
 }
 
 impl Format {
+    /// Parses the format of the content from the arguments.
     fn parse(args: &BoundArgs) -> Result<Self> {
         Ok(match choice(args, FORMAT, &FORMAT_VALUES)? {
             Some("json") => Self::Json,
@@ -625,6 +638,7 @@ struct Settings {
 }
 
 impl Settings {
+    /// Reads the text settings from the arguments.
     fn read(args: &BoundArgs, ctx: &ExecCtx) -> Result<Self> {
         let new_line = match ctx.config().text.new_file_line_ending {
             config::LineEnding::Lf => Terminator::Lf,
@@ -643,6 +657,7 @@ impl Settings {
         })
     }
 
+    /// Returns the line terminator the settings select.
     fn terminator(&self) -> Option<Terminator> {
         match self.line_ending {
             LineEndingParam::Convert(terminator) => Some(terminator),
@@ -691,6 +706,7 @@ impl Settings {
     }
 }
 
+/// Parses the file mode from the text.
 fn parse_file_mode(text: &str) -> Result<u32> {
     let trimmed = text.trim();
     let digits = trimmed.strip_prefix(OCTAL_PREFIX).unwrap_or(trimmed);
@@ -730,6 +746,7 @@ enum Lines<'t> {
 }
 
 impl Form<'_> {
+    /// Returns the terminator of the lines.
     fn terminator(&self) -> Terminator {
         match self.lines {
             Lines::Convert(terminator) => terminator,
@@ -760,6 +777,7 @@ impl Form<'_> {
     }
 }
 
+/// Returns the terminator of the line ending.
 fn terminator_of(ending: LineEnding) -> Option<Terminator> {
     match ending {
         LineEnding::Lf => Some(Terminator::Lf),
@@ -769,6 +787,7 @@ fn terminator_of(ending: LineEnding) -> Option<Terminator> {
     }
 }
 
+/// Returns the line ending of the existing and the added content combined.
 fn combined(before: LineEnding, added: LineEnding) -> LineEnding {
     match (before, added) {
         (LineEnding::None, added) => added,
@@ -778,10 +797,12 @@ fn combined(before: LineEnding, added: LineEnding) -> LineEnding {
     }
 }
 
+/// Encodes the text in the encoding.
 fn encode_text(text: &str, encoding: &TextEncoding, path: &AbsPath) -> Result<Vec<u8>> {
     encode(text, encoding).map_err(|error| error.into_error(Some(&path.to_language_string())))
 }
 
+/// Returns the length of the bytes as an unsigned number.
 fn byte_len(bytes: &[u8]) -> u64 {
     u64::try_from(bytes.len()).unwrap_or(u64::MAX)
 }
@@ -803,6 +824,7 @@ struct Item {
     content: Content,
 }
 
+/// Returns the items to write from the arguments and the input.
 fn items(args: &BoundArgs, input: StageInput<'_>, ctx: &ExecCtx) -> Result<Vec<Item>> {
     let path = path_arg_for_change(args, PATH, ctx)?;
     let files = args
@@ -827,6 +849,7 @@ fn items(args: &BoundArgs, input: StageInput<'_>, ctx: &ExecCtx) -> Result<Vec<I
     }
 }
 
+/// Builds the error of an argument that conflicts with the input.
 fn input_conflict(name: &str) -> Error {
     Error::new(
         ErrorCode::ParamConflict,
@@ -834,6 +857,7 @@ fn input_conflict(name: &str) -> Error {
     )
 }
 
+/// Builds the content to write for the path.
 fn content(
     args: &BoundArgs,
     input: StageInput<'_>,
@@ -868,6 +892,7 @@ fn content(
     }
 }
 
+/// Returns the text value of the arguments.
 fn text_value(args: &BoundArgs, ctx: &ExecCtx) -> Result<String> {
     match args.eval(TEXT, None, ctx)? {
         Some(Value::Text(text)) => Ok(text),
@@ -876,6 +901,7 @@ fn text_value(args: &BoundArgs, ctx: &ExecCtx) -> Result<String> {
     }
 }
 
+/// Builds the content from the content argument.
 fn from_content(args: &BoundArgs, format: Format, ctx: &ExecCtx) -> Result<Content> {
     match args.get(FROM) {
         Some(ArgValue::Pipeline(pipeline)) => {
@@ -894,6 +920,7 @@ fn from_content(args: &BoundArgs, format: Format, ctx: &ExecCtx) -> Result<Conte
     }
 }
 
+/// Builds the content of the requested size.
 fn size_content(args: &BoundArgs) -> Result<Content> {
     match args.value(SIZE) {
         Some(Value::Size(size)) => Ok(Content::Size(size.bytes())),
@@ -904,6 +931,7 @@ fn size_content(args: &BoundArgs) -> Result<Content> {
     }
 }
 
+/// Builds the content from the data argument.
 fn data_content(args: &BoundArgs) -> Result<Content> {
     let bytes = match args.value(DATA) {
         Some(Value::Bytes(bytes)) => bytes.as_slice().to_vec(),
@@ -917,6 +945,7 @@ fn data_content(args: &BoundArgs) -> Result<Content> {
     }
 }
 
+/// Builds the error of a negative value.
 fn negative(name: &str, value: i64) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -925,6 +954,7 @@ fn negative(name: &str, value: i64) -> Error {
     .with_found(value.to_string())
 }
 
+/// Builds the content from the input data.
 fn data_of(data: StageData<'_>, format: Format, ctx: &ExecCtx) -> Result<Content> {
     match data {
         StageData::None => Ok(Content::Text(String::new())),
@@ -944,6 +974,7 @@ fn data_of(data: StageData<'_>, format: Format, ctx: &ExecCtx) -> Result<Content
     }
 }
 
+/// Builds the content from the value.
 fn value_content(value: Value, format: Format, ctx: &ExecCtx) -> Result<Content> {
     match value {
         Value::Text(text) => Ok(Content::Text(text)),
@@ -953,6 +984,7 @@ fn value_content(value: Value, format: Format, ctx: &ExecCtx) -> Result<Content>
     }
 }
 
+/// Builds the content from the file.
 fn file_content(path: &AbsPath, ctx: &ExecCtx) -> Result<Content> {
     let bytes = read_bytes(ctx, path)?;
     match text_codec(ctx).detect(&bytes).encoding {
@@ -995,6 +1027,7 @@ enum Payload {
 }
 
 impl Payload {
+    /// Returns the values of the payload.
     fn items(&self) -> &[Value] {
         match self {
             Self::One(value) => std::slice::from_ref(value),
@@ -1002,6 +1035,7 @@ impl Payload {
         }
     }
 
+    /// Converts the payload into a list of values.
     fn into_items(self) -> Vec<Value> {
         match self {
             Self::One(value) => vec![value],
@@ -1010,6 +1044,7 @@ impl Payload {
     }
 }
 
+/// Serializes the payload in the format.
 fn serialize(payload: Payload, format: Format, ctx: &ExecCtx) -> Result<Content> {
     match format {
         Format::Json => json_text(&payload).map(Content::Text),
@@ -1021,6 +1056,7 @@ fn serialize(payload: Payload, format: Format, ctx: &ExecCtx) -> Result<Content>
     }
 }
 
+/// Returns the payload as JSON text.
 fn json_text(payload: &Payload) -> Result<String> {
     let json = match payload {
         Payload::One(value) => value.to_plain_json(),
@@ -1036,6 +1072,7 @@ fn json_text(payload: &Payload) -> Result<String> {
     Ok(text)
 }
 
+/// Returns the fields of the value, if it has any.
 fn fields_of(value: &Value) -> Option<&Fields> {
     match value {
         Value::Record(record) => Some(&record.fields),
@@ -1044,6 +1081,7 @@ fn fields_of(value: &Value) -> Option<&Fields> {
     }
 }
 
+/// Returns the value as plain text.
 fn plain_text(value: &Value) -> String {
     match value.to_plain_json() {
         Json::String(text) => text,
@@ -1052,6 +1090,7 @@ fn plain_text(value: &Value) -> String {
     }
 }
 
+/// Returns the fields as a JSON object text.
 fn fields_json(fields: &Fields) -> String {
     Json::Object(
         fields
@@ -1074,6 +1113,7 @@ fn line_of(value: &Value) -> String {
     }
 }
 
+/// Returns the items as lines of text.
 fn lines_text(items: &[Value]) -> String {
     items
         .iter()
@@ -1113,6 +1153,7 @@ fn table(items: &[Value], delimiter: char) -> String {
     out
 }
 
+/// Joins the cells into a row.
 fn row<'c>(cells: impl Iterator<Item = &'c str>, delimiter: char) -> String {
     let mut line = cells
         .map(|cell| cell_text(cell, delimiter))
@@ -1139,6 +1180,7 @@ fn cell_text(cell: &str, delimiter: char) -> String {
     }
 }
 
+/// Serializes the items as a document of the format.
 fn documents(items: Vec<Value>, format: &DocFormatId, ctx: &ExecCtx) -> Result<Content> {
     let records = items
         .into_iter()
@@ -1163,6 +1205,7 @@ fn documents(items: Vec<Value>, format: &DocFormatId, ctx: &ExecCtx) -> Result<C
     })
 }
 
+/// Builds the items of a batch write.
 fn batch(
     args: &BoundArgs,
     files: &Value,
@@ -1193,6 +1236,7 @@ fn batch(
         .collect()
 }
 
+/// Builds the error of a bad batch item.
 fn item_error(number: usize, problem: &str) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -1200,6 +1244,7 @@ fn item_error(number: usize, problem: &str) -> Error {
     )
 }
 
+/// Builds one item of a batch write.
 fn batch_item(number: usize, entry: &Value, default: Mode, ctx: &ExecCtx) -> Result<Item> {
     let fields = fields_of(entry).ok_or_else(|| item_error(number, "is not a map"))?;
     if let Some(name) = fields
@@ -1251,6 +1296,7 @@ enum Existing {
     Text(TextFile),
 }
 
+/// Builds the error of a path that already exists.
 fn exists_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::Exists,
@@ -1259,6 +1305,7 @@ fn exists_error(path: &AbsPath) -> Error {
     .with_detail("path", Json::from(path.to_language_string()))
 }
 
+/// Builds the error of a path that is a directory.
 fn directory_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -1266,6 +1313,7 @@ fn directory_error(path: &AbsPath) -> Error {
     )
 }
 
+/// Builds the error of a special file.
 fn special_error(path: &AbsPath, name: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -1275,6 +1323,7 @@ fn special_error(path: &AbsPath, name: &str) -> Error {
     )
 }
 
+/// Builds the error of a mode that conflicts with the arguments.
 fn mode_conflict(name: &str, mode: Mode) -> Error {
     Error::new(
         ErrorCode::ParamConflict,
@@ -1285,6 +1334,7 @@ fn mode_conflict(name: &str, mode: Mode) -> Error {
     )
 }
 
+/// Builds the specification of an existing target.
 fn existing_spec(path: &AbsPath, action: TargetAction, meta: &FileMeta, etag: Etag) -> TargetSpec {
     TargetSpec {
         size_hint: Some(meta.size),
@@ -1292,6 +1342,7 @@ fn existing_spec(path: &AbsPath, action: TargetAction, meta: &FileMeta, etag: Et
     }
 }
 
+/// Builds the work that writes the bytes.
 fn new_work(bytes: Vec<u8>, file_mode: Option<u32>) -> Work {
     match file_mode {
         None => Work::Apply(Mutation::WriteBytes(bytes)),
@@ -1354,6 +1405,7 @@ struct Planner<'c> {
 }
 
 impl<'c> Planner<'c> {
+    /// Creates the planner with the settings.
     fn new(ctx: &'c ExecCtx, settings: Settings) -> Self {
         Self {
             ctx,
@@ -1367,6 +1419,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Finishes the planning and returns the effect plan.
     fn finish(self) -> EffectPlan {
         let mut plan = EffectPlan::new();
         plan.changes = self.ops.iter().map(|op| op.change.clone()).collect();
@@ -1404,6 +1457,7 @@ impl<'c> Planner<'c> {
         ensure_parents_writable(fs, paths)
     }
 
+    /// Adds the operation to the plan.
     fn push(&mut self, target: TargetSpec, work: Work, change: Change) {
         self.ops.push(PlannedOp {
             target,
@@ -1412,6 +1466,7 @@ impl<'c> Planner<'c> {
         });
     }
 
+    /// Records a note about the path.
     fn note(&mut self, code: Notable, path: &AbsPath, detail: Option<String>) {
         self.notable.push(NotableEntry {
             detail,
@@ -1430,6 +1485,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Claims the path for this write, or fails when it was claimed.
     fn claim(&mut self, path: &AbsPath) -> Result<()> {
         if self.files.insert(path.clone()) {
             Ok(())
@@ -1441,6 +1497,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Plans the write of the item.
     fn item(&mut self, item: Item, if_match: Option<&IfMatch>) -> Result<()> {
         let ctx = self.ctx;
         let fs = ctx.require_fs()?;
@@ -1461,6 +1518,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Resolves the target of the item.
     fn target(&mut self, fs: &dyn Fs, item: &Item, observed: Observed) -> Result<Target> {
         match observed.meta().map(|meta| meta.kind) {
             None => Ok(Target {
@@ -1510,6 +1568,7 @@ impl<'c> Planner<'c> {
         })
     }
 
+    /// Returns how the existing target is handled in the mode.
     fn existing(&self, target: &Target, mode: Mode) -> Result<Existing> {
         let Some(meta) = target.observed.meta() else {
             return Ok(Existing::None);
@@ -1536,12 +1595,14 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Returns the bytes of the text for the new file.
     fn new_bytes_of(&self, text: &str, path: &AbsPath) -> Result<Vec<u8>> {
         let form = self.settings.new_form();
         let rendered = form.render(text, text, self.settings.ensure_newline);
         encode_text(&rendered, &form.encoding, path)
     }
 
+    /// Plans the write of the text to the target.
     fn text(&mut self, target: &Target, mode: Mode, text: &str) -> Result<()> {
         match self.existing(target, mode)? {
             Existing::None => self.new_text(&target.path, text),
@@ -1565,6 +1626,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Plans the creation of a text file.
     fn new_text(&mut self, path: &AbsPath, text: &str) -> Result<()> {
         let form = self.settings.new_form();
         let rendered = form.render(text, text, self.settings.ensure_newline);
@@ -1608,6 +1670,7 @@ impl<'c> Planner<'c> {
         Ok(())
     }
 
+    /// Plans the appending of the text to the file.
     fn append_text(&mut self, file: &TextFile, text: &str) -> Result<()> {
         let form = self.settings.kept_form(file, true);
         let rendered = form.render(text, text, self.settings.ensure_newline);
@@ -1686,6 +1749,7 @@ impl<'c> Planner<'c> {
         self.size_notes(path, before, after);
     }
 
+    /// Records the notes about the change of the size.
     fn size_notes(&mut self, path: &AbsPath, before: u64, after: u64) {
         if after == 0 && before > 0 {
             self.note(Notable::FileEmptied, path, None);
@@ -1701,6 +1765,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Reports whether the file already holds the bytes.
     fn same_content(&self, path: &AbsPath, size: u64, bytes: &[u8]) -> Result<bool> {
         if byte_len(bytes) != size || size > self.ctx.limits().max_file_bytes_text {
             return Ok(false);
@@ -1708,6 +1773,7 @@ impl<'c> Planner<'c> {
         Ok(read_bytes(self.ctx, path)? == bytes)
     }
 
+    /// Plans the write of the bytes to the target.
     fn bytes(&mut self, target: &Target, mode: Mode, bytes: Vec<u8>) -> Result<()> {
         match target.observed.meta() {
             None => {
@@ -1719,6 +1785,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Plans the creation of the file with the bytes.
     fn new_file(&mut self, path: &AbsPath, bytes: Vec<u8>) {
         let target = fs_target(path, TargetAction::Create, Expect::Absent);
         let mut change = planned_change(&target);
@@ -1726,6 +1793,7 @@ impl<'c> Planner<'c> {
         self.push(target, new_work(bytes, self.settings.file_mode), change);
     }
 
+    /// Plans the write of the bytes into an existing file.
     fn existing_bytes(
         &mut self,
         path: &AbsPath,
@@ -1749,6 +1817,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Plans the appending of the bytes to the file.
     fn append_bytes(&mut self, path: &AbsPath, meta: &FileMeta, bytes: Vec<u8>) {
         if bytes.is_empty() {
             self.note(Notable::Unchanged, path, None);
@@ -1760,6 +1829,7 @@ impl<'c> Planner<'c> {
         self.push(target, Work::Apply(Mutation::AppendBytes(bytes)), change);
     }
 
+    /// Plans the replacement of the bytes of the file.
     fn replace_bytes(
         &mut self,
         path: &AbsPath,
@@ -1798,6 +1868,7 @@ impl<'c> Planner<'c> {
         Ok(())
     }
 
+    /// Plans the write of the data at the offset.
     fn data(&mut self, target: &Target, mode: Mode, bytes: Vec<u8>, offset: u64) -> Result<()> {
         if mode.adds() {
             return Err(mode_conflict(OFFSET, mode));
@@ -1834,6 +1905,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Plans the change of the length of the target.
     fn size(&mut self, target: &Target, mode: Mode, length: u64) -> Result<()> {
         if mode.adds() {
             return Err(mode_conflict(SIZE, mode));
@@ -1869,6 +1941,7 @@ impl<'c> Planner<'c> {
     }
 }
 
+/// Returns the registry path of the arguments, if there is one.
 fn registry_path(args: &BoundArgs) -> Option<&str> {
     match args.value(PATH) {
         Some(Value::Path(text) | Value::Text(text))
@@ -1880,6 +1953,7 @@ fn registry_path(args: &BoundArgs) -> Option<&str> {
     }
 }
 
+/// Plans the write of the registry value.
 fn plan_registry(args: &BoundArgs, raw: &str, mut planner: Planner<'_>) -> Result<EffectPlan> {
     let registry = registry::access(planner.ctx, raw)?;
     if let Some(name) = [FROM, SIZE, OFFSET, FILES]
@@ -1916,6 +1990,7 @@ fn plan_registry(args: &BoundArgs, raw: &str, mut planner: Planner<'_>) -> Resul
     Ok(planner.finish())
 }
 
+/// Builds the registry value from the arguments.
 fn registry_value(args: &BoundArgs, ctx: &ExecCtx) -> Result<ProviderValue> {
     let kind = choice(args, VALUE_TYPE, &VALUE_TYPES)?.unwrap_or("string");
     if kind == "binary" {
@@ -1952,6 +2027,7 @@ fn registry_value(args: &BoundArgs, ctx: &ExecCtx) -> Result<ProviderValue> {
     }
 }
 
+/// Parses the number of a registry value.
 fn registry_number(text: &str) -> Result<u64> {
     let trimmed = text.trim();
     let parsed = match HEX_PREFIXES
@@ -1964,6 +2040,7 @@ fn registry_number(text: &str) -> Result<u64> {
     parsed.map_err(|_| number_error(text))
 }
 
+/// Builds the error of a number that cannot be parsed.
 fn number_error(text: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,

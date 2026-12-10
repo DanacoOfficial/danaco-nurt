@@ -13,6 +13,7 @@ use nurt_contracts::services::ByteRange;
 
 use super::*;
 
+/// Creates the result of the file with the number of matches for the tests.
 fn file(path: &str, matches: u64, hits: usize) -> FileResult {
     let found = Found {
         matches: vec![FoundMatch::default()],
@@ -31,6 +32,7 @@ fn file(path: &str, matches: u64, hits: usize) -> FileResult {
     }
 }
 
+/// Creates the run with the output for the tests.
 fn run_with(output: Output, adaptive: bool, ctx: &ExecCtx) -> Run<'_> {
     let args = BoundArgs::new(COMMAND).with(
         PATTERN,
@@ -44,6 +46,7 @@ fn run_with(output: Output, adaptive: bool, ctx: &ExecCtx) -> Run<'_> {
     Run::new(params, matcher, ctx)
 }
 
+/// Covers the case: a prefix ends at a whole character.
 #[test]
 fn a_prefix_ends_at_a_whole_character() {
     let euro = "a\u{20ac}".as_bytes();
@@ -54,6 +57,7 @@ fn a_prefix_ends_at_a_whole_character() {
     assert_eq!(whole_characters(b""), b"");
 }
 
+/// Covers the case: a utf16 prefix ends at a whole character.
 #[test]
 fn a_utf16_prefix_ends_at_a_whole_character() {
     let le: Vec<u8> = [0xFEFF_u16, 0x61, 0xD83D, 0xDE00]
@@ -70,6 +74,7 @@ fn a_utf16_prefix_ends_at_a_whole_character() {
     assert_eq!(whole_characters(&be[..be.len() - 2]), &be[..4]);
 }
 
+/// Covers the case: tolerant literals become regular expressions.
 #[test]
 fn tolerant_literals_become_regular_expressions() {
     assert_eq!(tolerant_regex("a b", Whitespace::Exact), "a b");
@@ -91,6 +96,7 @@ fn tolerant_literals_become_regular_expressions() {
     );
 }
 
+/// Covers the case: escaping covers every special character.
 #[test]
 fn escaping_covers_every_special_character() {
     assert_eq!(escape("a.b*c"), "a\\.b\\*c");
@@ -101,6 +107,7 @@ fn escaping_covers_every_special_character() {
     assert_eq!(escape("\u{17c}\u{f3}\u{142}w"), "\u{17c}\u{f3}\u{142}w");
 }
 
+/// Covers the case: line table returns lines without endings.
 #[test]
 fn line_table_returns_lines_without_endings() {
     let table = LineTable::new(b"one\r\ntwo\nthree\n");
@@ -113,6 +120,7 @@ fn line_table_returns_lines_without_endings() {
     assert_eq!(LineTable::new(b"last").line(1), b"last");
 }
 
+/// Covers the case: long lines are shortened with a marker.
 #[test]
 fn long_lines_are_shortened_with_a_marker() {
     assert_eq!(shorten(b"abcdef", 0), ("abcdef".to_owned(), false));
@@ -123,6 +131,7 @@ fn long_lines_are_shortened_with_a_marker() {
     );
 }
 
+/// Covers the case: spans classify offsets.
 #[test]
 fn spans_classify_offsets() {
     let spans = [
@@ -142,6 +151,7 @@ fn spans_classify_offsets() {
     assert_eq!(class_at(&spans, 10), SpanClass::Code);
 }
 
+/// Covers the case: adaptive selection shows the largest files that fit.
 #[test]
 fn adaptive_selection_shows_the_largest_files_that_fit() {
     let test = nurt_testkit::ctx::TestContext::new();
@@ -154,6 +164,7 @@ fn adaptive_selection_shows_the_largest_files_that_fit() {
     assert_eq!(run.adaptive_selection(&files, 2), [false, false, false]);
 }
 
+/// Covers the case: sorting by count and rank is stable.
 #[test]
 fn sorting_by_count_and_rank_is_stable() {
     let test = nurt_testkit::ctx::TestContext::new();
@@ -173,6 +184,7 @@ fn sorting_by_count_and_rank_is_stable() {
     assert_eq!(names(&ranked), [abs("/top"), abs("/x/y/deep")]);
 }
 
+/// Covers the case: unmatched output stops at the first match.
 #[test]
 fn unmatched_output_stops_at_the_first_match() {
     let test = nurt_testkit::ctx::TestContext::new();
@@ -192,6 +204,7 @@ fn unmatched_output_stops_at_the_first_match() {
     assert_eq!(params.options, SearchOptions::new().max_per_file(Some(1)));
 }
 
+/// Covers the case: unmatched output with a scope does not stop the searcher at the first hit.
 #[test]
 fn unmatched_output_with_a_scope_does_not_stop_the_searcher_at_the_first_hit() {
     let test = nurt_testkit::ctx::TestContext::new();
@@ -212,6 +225,7 @@ fn unmatched_output_with_a_scope_does_not_stop_the_searcher_at_the_first_hit() {
     assert_eq!(params.search_options(true, false), SearchOptions::new());
 }
 
+/// Covers the case: content records with an extreme range start do not overflow.
 #[test]
 fn content_records_with_an_extreme_range_start_do_not_overflow() {
     let test = nurt_testkit::ctx::TestContext::new();
@@ -237,6 +251,7 @@ fn content_records_with_an_extreme_range_start_do_not_overflow() {
     assert_eq!(result.scan.hits[0].line, 1);
 }
 
+/// Covers the case: legacy encoded files report the byte offsets of every hit.
 #[test]
 fn legacy_encoded_files_report_the_byte_offsets_of_every_hit() {
     let test = nurt_testkit::ctx::TestContext::new();
@@ -273,6 +288,7 @@ fn legacy_encoded_files_report_the_byte_offsets_of_every_hit() {
     assert_eq!(places, [(2, 1, 32, 38), (3, 1, 40, 46)]);
 }
 
+/// Covers the case: long lines with multibyte characters are shortened by characters.
 #[test]
 fn long_lines_with_multibyte_characters_are_shortened_by_characters() {
     assert_eq!(
@@ -285,6 +301,7 @@ fn long_lines_with_multibyte_characters_are_shortened_by_characters() {
     );
 }
 
+/// Covers the case: negative amounts and invalid pattern lists are rejected.
 #[test]
 fn negative_amounts_and_invalid_pattern_lists_are_rejected() {
     let negative = BoundArgs::new(COMMAND).with(

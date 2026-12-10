@@ -34,10 +34,12 @@ use crate::common::etag::etag_text;
 /// Windows-1250 text with Polish letters and CRLF line endings.
 const CP1250_CRLF: &[u8] = b"Zielona \xb3\xb9ka i \xbf\xf3\xb3ty \x9cwierszcz\r\nkoniec\r\n";
 
+/// Parses the absolute path for the tests.
 fn abs(text: &str) -> AbsPath {
     nurt_testkit::vfs::test_path(text).unwrap()
 }
 
+/// Creates the context with a file for the tests.
 fn with_file(path: &str, content: &[u8]) -> (TestContext, AbsPath) {
     let test = TestContext::new();
     let path = abs(path);
@@ -54,23 +56,28 @@ struct Run {
     bulk: bool,
 }
 
+/// Creates a path value for the tests.
 fn path_value(path: &str) -> Value {
     Value::Path(abs(path).to_language_string())
 }
 
+/// Sets the argument for the tests.
 fn set(args: BoundArgs, name: &str, value: Value) -> BoundArgs {
     args.with(name, ArgValue::Value(value), false)
 }
 
+/// Builds the arguments of the write command for the tests.
 fn args(path: &str, mode: &str) -> BoundArgs {
     let args = set(BoundArgs::new(COMMAND), PATH, path_value(path));
     set(args, MODE, Value::Enum(mode.to_owned()))
 }
 
+/// Builds the arguments that write the text for the tests.
 fn with_text(path: &str, mode: &str, text: &str) -> BoundArgs {
     set(args(path, mode), TEXT, Value::Text(text.to_owned()))
 }
 
+/// Runs the write command for the tests.
 fn run(test: &TestContext, args: &BoundArgs) -> Result<Run> {
     run_with(test, &test.ctx(), args, StageInput::none())
 }
@@ -99,6 +106,7 @@ fn run_with(
     })
 }
 
+/// Reads the bytes of the file for the tests.
 fn read(test: &TestContext, path: &str) -> Vec<u8> {
     test.fs().read_file(&abs(path)).unwrap()
 }
@@ -133,6 +141,7 @@ fn mutations(test: &TestContext) -> Vec<&'static str> {
         .collect()
 }
 
+/// Creates the records of the kind from the rows for the tests.
 fn records(kind: RecordKind, rows: &[&[(&str, Value)]]) -> Vec<Record> {
     rows.iter()
         .map(|fields| {
@@ -145,6 +154,7 @@ fn records(kind: RecordKind, rows: &[&[(&str, Value)]]) -> Vec<Record> {
         .collect()
 }
 
+/// Creates the line records of the texts for the tests.
 fn text_records(lines: &[&str]) -> Vec<Record> {
     lines
         .iter()
@@ -154,12 +164,14 @@ fn text_records(lines: &[&str]) -> Vec<Record> {
         .collect()
 }
 
+/// Creates the context with a data directory for the tests.
 fn data_dir() -> TestContext {
     let test = TestContext::new();
     test.fs().create_dir_all(&abs("/data")).unwrap();
     test
 }
 
+/// Covers the case: create writes a new utf8 file with line feeds.
 #[test]
 fn create_writes_a_new_utf8_file_with_line_feeds() {
     let test = data_dir();
@@ -186,6 +198,7 @@ fn create_fails_on_an_existing_file_without_changes() {
     assert!(test.log().calls().is_empty());
 }
 
+/// Covers the case: missing mode creates a new file.
 #[test]
 fn missing_mode_creates_a_new_file() {
     let test = data_dir();
@@ -198,6 +211,7 @@ fn missing_mode_creates_a_new_file() {
     assert_eq!(read(&test, "/data/a.txt"), b"x");
 }
 
+/// Covers the case: missing mode replaces an existing file and notes the replaced size.
 #[test]
 fn missing_mode_replaces_an_existing_file_and_notes_the_replaced_size() {
     let (test, path) = with_file("/data/a.txt", b"old");
@@ -220,6 +234,7 @@ fn missing_mode_replaces_an_existing_file_and_notes_the_replaced_size() {
     assert_every_change_declared(&test);
 }
 
+/// Covers the case: mode auto acts as the default and create still keeps an existing file.
 #[test]
 fn mode_auto_acts_as_the_default_and_create_still_keeps_an_existing_file() {
     let (test, path) = with_file("/data/a.txt", b"old");
@@ -230,6 +245,7 @@ fn mode_auto_acts_as_the_default_and_create_still_keeps_an_existing_file() {
     assert_eq!(test.fs().read_file(&path).unwrap(), b"new");
 }
 
+/// Covers the case: overwrite keeps crlf and the byte order mark.
 #[test]
 fn overwrite_keeps_crlf_and_the_byte_order_mark() {
     let (test, _) = with_file("/data/a.txt", b"\xef\xbb\xbfold\r\nlines\r\n");
@@ -261,6 +277,7 @@ fn overwrite_rejects_text_the_legacy_encoding_cannot_represent() {
     assert!(test.log().calls().is_empty());
 }
 
+/// Covers the case: overwrite keeps a legacy encoding.
 #[test]
 fn overwrite_keeps_a_legacy_encoding() {
     let (test, _) = with_file("/data/legacy.txt", CP1250_CRLF);
@@ -274,6 +291,7 @@ fn overwrite_keeps_a_legacy_encoding() {
     );
 }
 
+/// Covers the case: overwrite reports shrunk and emptied files.
 #[test]
 fn overwrite_reports_shrunk_and_emptied_files() {
     let (test, _) = with_file("/data/big.txt", &[b'x'; 2048]);
@@ -285,6 +303,7 @@ fn overwrite_reports_shrunk_and_emptied_files() {
     assert!(read(&test, "/data/big.txt").is_empty());
 }
 
+/// Covers the case: size shrunk follows the share by which the file shrinks.
 #[test]
 fn size_shrunk_follows_the_share_by_which_the_file_shrinks() {
     let (test, _) = with_file("/data/big.txt", &[b'x'; 2048]);
@@ -310,6 +329,7 @@ fn size_shrunk_follows_the_share_by_which_the_file_shrinks() {
     assert!(tenth.notable.contains(&Notable::SizeShrunk));
 }
 
+/// Covers the case: growing a file is not reported as shrunk.
 #[test]
 fn growing_a_file_is_not_reported_as_shrunk() {
     let (test, _) = with_file("/data/big.txt", &[b'x'; 2048]);
@@ -335,6 +355,7 @@ fn identical_content_is_unchanged_and_declares_no_target() {
     );
 }
 
+/// Covers the case: append adds text in the form of the file.
 #[test]
 fn append_adds_text_in_the_form_of_the_file() {
     let (test, _) = with_file("/data/a.txt", b"\xef\xbb\xbfa\r\n");
@@ -349,6 +370,7 @@ fn append_adds_text_in_the_form_of_the_file() {
     assert!(!run.notable.contains(&Notable::OverwroteExisting));
 }
 
+/// Covers the case: append to a last line without line ending reports that line as changed.
 #[test]
 fn append_to_a_last_line_without_line_ending_reports_that_line_as_changed() {
     let (test, _) = with_file("/data/a.txt", b"a\nb");
@@ -366,6 +388,7 @@ fn append_to_a_last_line_without_line_ending_reports_that_line_as_changed() {
     assert_eq!(change.removed, None);
 }
 
+/// Covers the case: append and prepend create missing files.
 #[test]
 fn append_and_prepend_create_missing_files() {
     let test = data_dir();
@@ -376,6 +399,7 @@ fn append_and_prepend_create_missing_files() {
     assert_every_change_declared(&test);
 }
 
+/// Covers the case: prepend puts text before the content.
 #[test]
 fn prepend_puts_text_before_the_content() {
     let (test, _) = with_file("/data/a.txt", b"body\r\n");
@@ -385,6 +409,7 @@ fn prepend_puts_text_before_the_content() {
     assert_eq!(mutations(&test), ["write_bytes"]);
 }
 
+/// Covers the case: missing parents are created before the file.
 #[test]
 fn missing_parents_are_created_before_the_file() {
     let test = TestContext::new();
@@ -409,6 +434,7 @@ fn missing_parents_are_created_before_the_file() {
     assert!(!test.fs().exists(&abs("/other")));
 }
 
+/// Covers the case: directories are not written.
 #[test]
 fn directories_are_not_written() {
     let test = data_dir();
@@ -416,6 +442,7 @@ fn directories_are_not_written() {
     assert_eq!(error.code(), ErrorCode::InvalidValue);
 }
 
+/// Covers the case: links are followed to the file they name.
 #[test]
 fn links_are_followed_to_the_file_they_name() {
     let (test, real) = with_file("/data/real.txt", b"old\n");
@@ -432,6 +459,7 @@ fn links_are_followed_to_the_file_they_name() {
     assert_eq!(run.changes[0].path.as_str(), real.to_language_string());
 }
 
+/// Covers the case: explicit encoding and byte order mark are applied.
 #[test]
 fn explicit_encoding_and_byte_order_mark_are_applied() {
     let test = data_dir();
@@ -464,6 +492,7 @@ fn explicit_encoding_and_byte_order_mark_are_applied() {
     assert!(run.notable.contains(&Notable::EncodingChanged));
 }
 
+/// Covers the case: explicit line endings convert the text.
 #[test]
 fn explicit_line_endings_convert_the_text() {
     let test = data_dir();
@@ -488,6 +517,7 @@ fn explicit_line_endings_convert_the_text() {
     assert!(run.notable.contains(&Notable::LineEndingChanged));
 }
 
+/// Covers the case: carriage returns in the text are written exactly as given.
 #[test]
 fn carriage_returns_in_the_text_are_written_exactly_as_given() {
     let test = data_dir();
@@ -520,6 +550,7 @@ fn carriage_returns_in_the_text_are_written_exactly_as_given() {
     assert_eq!(read(&test, "/data/lf.txt"), b"o\r\np\r\nq\r\nr\r\n");
 }
 
+/// Covers the case: a system directory is never overwritten as a file.
 #[test]
 fn a_system_directory_is_never_overwritten_as_a_file() {
     let test = data_dir();
@@ -551,6 +582,7 @@ fn a_plan_for_a_directory_that_cannot_be_written_fails_with_permission() {
     Write.plan(&open, StageInput::none(), &ctx).unwrap();
 }
 
+/// Covers the case: text without carriage returns still takes the line endings of the file.
 #[test]
 fn text_without_carriage_returns_still_takes_the_line_endings_of_the_file() {
     let (test, _) = with_file("/data/a.txt", b"old\r\nlines\r\n");
@@ -558,6 +590,7 @@ fn text_without_carriage_returns_still_takes_the_line_endings_of_the_file() {
     assert_eq!(read(&test, "/data/a.txt"), b"first\r\nold\r\nlines\r\n");
 }
 
+/// Covers the case: explicit line ending overrides carriage returns in the text.
 #[test]
 fn explicit_line_ending_overrides_carriage_returns_in_the_text() {
     let test = data_dir();
@@ -570,6 +603,7 @@ fn explicit_line_ending_overrides_carriage_returns_in_the_text() {
     assert_eq!(read(&test, "/data/new.txt"), b"a\nb\n");
 }
 
+/// Covers the case: ensure newline ends the file with its line ending.
 #[test]
 fn ensure_newline_ends_the_file_with_its_line_ending() {
     let (test, _) = with_file("/data/a.txt", b"x\r\n");
@@ -598,6 +632,7 @@ fn ensure_newline_ends_the_file_with_its_line_ending() {
     assert!(read(&test, "/data/c.txt").is_empty());
 }
 
+/// Covers the case: file mode sets the permissions of a new file.
 #[test]
 fn file_mode_sets_the_permissions_of_a_new_file() {
     let test = data_dir();
@@ -630,6 +665,7 @@ fn file_mode_sets_the_permissions_of_a_new_file() {
     }
 }
 
+/// Covers the case: overwrite keeps the permissions of the file.
 #[test]
 fn overwrite_keeps_the_permissions_of_the_file() {
     let (test, path) = with_file("/data/run.sh", b"echo old\n");
@@ -639,6 +675,7 @@ fn overwrite_keeps_the_permissions_of_the_file() {
     assert_eq!(meta.mode & PERMISSION_BITS, 0o755);
 }
 
+/// Covers the case: size truncates extends and creates files.
 #[test]
 fn size_truncates_extends_and_creates_files() {
     let (test, _) = with_file("/data/a.bin", b"0123456789");
@@ -661,6 +698,7 @@ fn size_truncates_extends_and_creates_files() {
     assert_every_change_declared(&test);
 }
 
+/// Covers the case: data is written in place at an offset.
 #[test]
 fn data_is_written_in_place_at_an_offset() {
     let (test, _) = with_file("/data/a.bin", b"abcdef");
@@ -698,6 +736,7 @@ fn data_is_written_in_place_at_an_offset() {
     assert_every_change_declared(&test);
 }
 
+/// Covers the case: input records are written in the format of the extension.
 #[test]
 fn input_records_are_written_in_the_format_of_the_extension() {
     let test = data_dir();
@@ -738,6 +777,7 @@ fn input_records_are_written_in_the_format_of_the_extension() {
     assert_eq!(read(&test, "/data/lines.txt"), b"b\na\n");
 }
 
+/// Covers the case: records and text together are rejected.
 #[test]
 fn records_and_text_together_are_rejected() {
     let test = data_dir();
@@ -752,6 +792,7 @@ fn records_and_text_together_are_rejected() {
     assert_eq!(error.code(), ErrorCode::ParamConflict);
 }
 
+/// Covers the case: yaml needs the documents group.
 #[test]
 fn yaml_needs_the_documents_group() {
     let test = data_dir();
@@ -762,6 +803,7 @@ fn yaml_needs_the_documents_group() {
     assert!(!test.fs().exists(&abs("/data/a.yaml")));
 }
 
+/// Covers the case: from writes a file or a named result.
 #[test]
 fn from_writes_a_file_or_a_named_result() {
     let (test, _) = with_file("/data/source.txt", b"copied\r\n");
@@ -790,6 +832,7 @@ fn from_writes_a_file_or_a_named_result() {
     );
 }
 
+/// Creates a batch entry for the tests.
 fn batch_entry(path: &str, text: &str, mode: Option<&str>) -> Value {
     let mut fields = Fields::new();
     fields.insert(PATH.to_owned(), path_value(path));
@@ -800,6 +843,7 @@ fn batch_entry(path: &str, text: &str, mode: Option<&str>) -> Value {
     Value::Map(fields)
 }
 
+/// Builds the arguments of a batch write for the tests.
 fn batch_args(entries: Vec<Value>, mode: &str) -> BoundArgs {
     set(
         set(BoundArgs::new(COMMAND), FILES, Value::List(entries)),
@@ -986,15 +1030,18 @@ fn preview_plans_changes_without_writing() {
 struct BraceChecker;
 
 impl DocService for BraceChecker {
+    /// Returns no formats.
     fn formats(&self) -> Vec<DocFormatInfo> {
         Vec::new()
     }
 
+    /// Detects the format of the path for the tests.
     fn detect_format(&self, path: Option<&Path>, _bytes: &[u8]) -> Option<DocFormatId> {
         path.filter(|path| path.extension().is_some_and(|ext| ext == "json"))
             .map(|_| DocFormatId::JSON)
     }
 
+    /// Returns no keys for the tests.
     fn read_keys(
         &self,
         _bytes: &[u8],
@@ -1005,6 +1052,7 @@ impl DocService for BraceChecker {
         Ok(Vec::new())
     }
 
+    /// Checks the syntax of the bytes for the tests.
     fn check_syntax(&self, bytes: &[u8], _format: &DocFormatId) -> Result<Vec<SyntaxIssue>> {
         let open = bytes.iter().filter(|byte| **byte == b'{').count();
         let close = bytes.iter().filter(|byte| **byte == b'}').count();
@@ -1024,6 +1072,7 @@ impl DocService for BraceChecker {
         }])
     }
 
+    /// Serializes the records for the tests.
     fn serialize_records(
         &self,
         _records: &[Record],
@@ -1034,6 +1083,7 @@ impl DocService for BraceChecker {
     }
 }
 
+/// Creates the context with the validating services for the tests.
 fn checked() -> TestContext {
     let test =
         TestContext::new().with_services(Services::new().with_doc(Arc::new(BraceChecker)));
@@ -1041,6 +1091,7 @@ fn checked() -> TestContext {
     test
 }
 
+/// Builds the arguments of a write with validation for the tests.
 fn validated(path: &str, mode: &str, text: &str, validate: &str) -> BoundArgs {
     set(
         with_text(path, mode, text),
@@ -1103,6 +1154,7 @@ fn a_rejected_overwrite_leaves_the_previous_content_untouched() {
     assert_eq!(read(&test, "/data/a.json"), b"{}\n");
 }
 
+/// Covers the case: warn keeps the write and reports the new error.
 #[test]
 fn warn_keeps_the_write_and_reports_the_new_error() {
     let test = checked();
@@ -1122,6 +1174,7 @@ fn warn_keeps_the_write_and_reports_the_new_error() {
     assert!(warning.message.contains("1 syntax error"));
 }
 
+/// Covers the case: bytes and unknown formats are not validated.
 #[test]
 fn bytes_and_unknown_formats_are_not_validated() {
     let test = checked();
@@ -1136,6 +1189,7 @@ fn bytes_and_unknown_formats_are_not_validated() {
     assert_eq!(read(&test, "/data/a.txt"), b"{");
 }
 
+/// Builds the arguments of a registry write for the tests.
 fn registry_args(value_type: &str, text: &str) -> BoundArgs {
     let given = set(
         BoundArgs::new(COMMAND),
@@ -1147,6 +1201,7 @@ fn registry_args(value_type: &str, text: &str) -> BoundArgs {
     set(given, TEXT, Value::Text(text.to_owned()))
 }
 
+/// Covers the case: registry paths exist only on windows.
 #[test]
 fn registry_paths_exist_only_on_windows() {
     let linux = TestContext::with_host(TestHost::linux());
@@ -1195,6 +1250,7 @@ fn registry_paths_exist_only_on_windows() {
     assert_eq!(too_large.code(), ErrorCode::InvalidValue);
 }
 
+/// Covers the case: value type applies only to registry paths.
 #[test]
 fn value_type_applies_only_to_registry_paths() {
     let test = data_dir();
@@ -1209,6 +1265,7 @@ fn value_type_applies_only_to_registry_paths() {
     );
 }
 
+/// Covers the case: special files are appended and marked irreversible.
 #[test]
 fn special_files_are_appended_and_marked_irreversible() {
     let test = TestContext::new();
@@ -1232,6 +1289,7 @@ fn special_files_are_appended_and_marked_irreversible() {
     );
 }
 
+/// Covers the case: applied changes keep planned text fields.
 #[test]
 fn applied_changes_keep_planned_text_fields() {
     let (test, _) = with_file("/data/a.txt", b"a\r\n");
@@ -1249,6 +1307,7 @@ fn applied_changes_keep_planned_text_fields() {
     assert!(run.irreversible.is_empty());
 }
 
+/// Covers the case: tables quote and escape cells.
 #[test]
 fn tables_quote_and_escape_cells() {
     assert_eq!(cell_text("a\"b", CSV_DELIMITER), "\"a\"\"b\"");
@@ -1259,6 +1318,7 @@ fn tables_quote_and_escape_cells() {
     assert_eq!(scalars, "value\n1\nx\n");
 }
 
+/// Covers the case: lines use the text field or compact json.
 #[test]
 fn lines_use_the_text_field_or_compact_json() {
     let record = Record::new(RecordKind::Row).with("n", Value::Int(1));
@@ -1267,6 +1327,7 @@ fn lines_use_the_text_field_or_compact_json() {
     assert_eq!(line_of(&Value::Null), "");
 }
 
+/// Covers the case: auto format follows the extension.
 #[test]
 fn auto_format_follows_the_extension() {
     let cases = [
@@ -1284,6 +1345,7 @@ fn auto_format_follows_the_extension() {
     assert_eq!(Format::Csv.for_path(&abs("/data/a.json")), Format::Csv);
 }
 
+/// Covers the case: stage is registered as an effect.
 #[test]
 fn stage_is_registered_as_an_effect() {
     let stages = stages();
@@ -1296,6 +1358,7 @@ fn stage_is_registered_as_an_effect() {
     assert!(stages[0].as_read().is_none());
 }
 
+/// Covers the case: append keeps the legacy encoding and line endings of the file.
 #[test]
 fn append_keeps_the_legacy_encoding_and_line_endings_of_the_file() {
     let (test, _) = with_file("/data/legacy.txt", CP1250_CRLF);
@@ -1306,6 +1369,7 @@ fn append_keeps_the_legacy_encoding_and_line_endings_of_the_file() {
     assert_eq!(read(&test, "/data/legacy.txt"), expected);
 }
 
+/// Covers the case: prepend keeps the byte order mark in front.
 #[test]
 fn prepend_keeps_the_byte_order_mark_in_front() {
     let (test, _) = with_file("/data/a.txt", b"\xef\xbb\xbfbody\n");
@@ -1313,6 +1377,7 @@ fn prepend_keeps_the_byte_order_mark_in_front() {
     assert_eq!(read(&test, "/data/a.txt"), b"\xef\xbb\xbfhead\nbody\n");
 }
 
+/// Covers the case: append with ensure newline ends the added text with the line ending.
 #[test]
 fn append_with_ensure_newline_ends_the_added_text_with_the_line_ending() {
     let (test, _) = with_file("/data/a.txt", b"a\r\n");
@@ -1343,6 +1408,7 @@ fn unknown_modes_and_negative_sizes_are_rejected_before_any_change() {
     assert!(test.log().calls().is_empty());
 }
 
+/// Covers the case: file mode accepts only octal digits.
 #[test]
 fn file_mode_accepts_only_octal_digits() {
     assert_eq!(parse_file_mode("0644").unwrap(), 0o644);
