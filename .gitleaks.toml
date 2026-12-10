@@ -17,7 +17,9 @@ useDefault = true
 # Every path below holds data that is public by design or generated for tests:
 # throw-away SSH and PEM keys of the signing scenarios and of the crypto tests,
 # recorded agent transcripts, parity fixtures and the public IndexNow key of the
-# website (the same value is served as a file in website/public/).
+# website (the same value is served as a file in website/public/). The directory of
+# the document tests has its former name d5 as well, because the scan of a new branch
+# reads the whole history, where the files lie under that name.
 [allowlist]
 description = "Test fixtures with throw-away keys and the public IndexNow key"
 paths = [
@@ -27,7 +29,7 @@ paths = [
   '''^crates/nurt-net/src/serve/websocket\.rs$''',
   '''^crates/nurt-files/tests/parity/fixtures\.toml$''',
   '''^tests/corpus/agent-commands/.*\.jsonl$''',
-  '''^tests/documents/data/.*\.json$''',
+  '''^tests/(documents|d5)/data/.*\.json$''',
   '''^website/config/seo\.ts$''',
 ]
 
