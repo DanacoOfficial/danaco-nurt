@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-code::commands::rename::part_two
-// Responsibility:   Second part of rename: the items that follow the first part
+// Module:           nurt-code::commands::rename::edit_application
+// Responsibility:   Computation and application of the edits of a rename: candidates, text positions, leftovers and the applier with its verification.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10

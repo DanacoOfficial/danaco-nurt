@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-contracts::report::part_two
-// Responsibility:   Second part of report: the items that follow the first part
+// Module:           nurt-contracts::report::tree_flags
+// Responsibility:   Notes of a change whose target is a directory: the kind of the target and the counts below it.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10

@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-fs::mem::part_two
-// Responsibility:   Second part of mem: the items that follow the first part
+// Module:           nurt-fs::mem::tree_operations
+// Responsibility:   Operations on the in-memory file tree: lookup, entries, copies, renames, metadata, and the reader, writer and lock handles.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10

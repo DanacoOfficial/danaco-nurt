@@ -988,8 +988,8 @@ fn languages_roots_and_program_names_are_detected() {
     assert!(config::install_hint("unknown-ls").is_none());
 }
 
-#[path = "client/part_two.rs"]
-mod part_two;
+#[path = "client/server_lifecycle_and_requests.rs"]
+mod server_lifecycle_and_requests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

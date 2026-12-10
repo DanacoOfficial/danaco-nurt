@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-correct::bash::session::part_two
-// Responsibility:   Second part of session: the items that follow the first part
+// Module:           nurt-correct::bash::session::conversion
+// Responsibility:   Implementation of Convert for the session and the helpers of the conversion: durations, paths, descriptors and pipeline pieces.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10

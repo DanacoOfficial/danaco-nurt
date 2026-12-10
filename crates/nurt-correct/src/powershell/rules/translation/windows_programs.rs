@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-correct::powershell::rules::part_two::part_two
-// Responsibility:   Second part of part_two: the items that follow the first part
+// Module:           nurt-correct::powershell::rules::translation::windows_programs
+// Responsibility:   Helpers of the translation of Windows programs, schtasks, command lines, variable names and the choice of a variant.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10

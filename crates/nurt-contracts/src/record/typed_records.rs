@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-contracts::record::more_records
-// Responsibility:   Records of the commands that run programs, schedules, packages and the system
+// Module:           nurt-contracts::record::typed_records
+// Responsibility:   Records of code navigation, network, schedules, analysis, project checks and git, and the enumeration of all typed records.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10

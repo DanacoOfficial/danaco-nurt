@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-correct::powershell::rules::part_two
-// Responsibility:   Second part of rules: the items that follow the first part
+// Module:           nurt-correct::powershell::rules::translation
+// Responsibility:   Methods of the session that translate PowerShell statements: corrections, variables, environment, pipelines, redirections and commands.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10
@@ -1737,10 +1737,10 @@ impl<'a> Session<'a> {
     }
 
 }
-mod methods_two;
+mod parameters;
 
-mod part_two;
-pub(crate) use self::part_two::*;
+mod windows_programs;
+pub(crate) use self::windows_programs::*;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
