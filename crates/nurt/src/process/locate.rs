@@ -34,6 +34,7 @@ pub(crate) fn locate(explicit: Option<&Path>) -> Result<PathBuf, Error> {
     )
 }
 
+/// Locates the executable of nurt from the explicit path, the variable or the search path.
 pub(crate) fn locate_with(
     explicit: Option<&Path>,
     variable: Option<OsString>,
@@ -69,6 +70,7 @@ pub(crate) fn locate_with(
     ))
 }
 
+/// Returns the path when it is a file, otherwise an error naming the source.
 fn existing(path: PathBuf, source: &str) -> Result<PathBuf, Error> {
     if path.is_file() {
         Ok(path)
@@ -83,6 +85,7 @@ fn existing(path: PathBuf, source: &str) -> Result<PathBuf, Error> {
     }
 }
 
+/// Joins the paths into one text.
 fn join_paths(paths: &[PathBuf]) -> String {
     paths
         .iter()
@@ -97,12 +100,14 @@ mod tests {
 
     use super::*;
 
+    /// Returns the path of the executable in the directory.
     fn executable_in(directory: &Path) -> PathBuf {
         let path = directory.join(format!("nurt{}", std::env::consts::EXE_SUFFIX));
         fs::write(&path, b"").unwrap();
         path
     }
 
+    /// Covers the case: explicit path comes first.
     #[test]
     fn explicit_path_comes_first() {
         let first = tempfile::tempdir().unwrap();
@@ -118,6 +123,7 @@ mod tests {
         assert_eq!(found, explicit);
     }
 
+    /// Covers the case: variable comes before search path.
     #[test]
     fn variable_comes_before_search_path() {
         let first = tempfile::tempdir().unwrap();
@@ -133,6 +139,7 @@ mod tests {
         assert_eq!(found, from_variable);
     }
 
+    /// Covers the case: search path is scanned in order.
     #[test]
     fn search_path_is_scanned_in_order() {
         let empty = tempfile::tempdir().unwrap();
@@ -145,6 +152,7 @@ mod tests {
         assert_eq!(found, expected);
     }
 
+    /// Covers the case: empty variable is ignored.
     #[test]
     fn empty_variable_is_ignored() {
         let directory = tempfile::tempdir().unwrap();
@@ -158,6 +166,7 @@ mod tests {
         assert_eq!(found, expected);
     }
 
+    /// Covers the case: missing explicit path is an error without fallback.
     #[test]
     fn missing_explicit_path_is_an_error_without_fallback() {
         let directory = tempfile::tempdir().unwrap();
@@ -173,6 +182,7 @@ mod tests {
         assert!(error.message().contains("the configured executable"));
     }
 
+    /// Covers the case: missing variable path names the variable.
     #[test]
     fn missing_variable_path_names_the_variable() {
         let directory = tempfile::tempdir().unwrap();
@@ -182,6 +192,7 @@ mod tests {
         assert!(error.message().contains(EXECUTABLE_VARIABLE));
     }
 
+    /// Covers the case: directory is not an executable.
     #[test]
     fn directory_is_not_an_executable() {
         let directory = tempfile::tempdir().unwrap();
@@ -189,6 +200,7 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::NotFound);
     }
 
+    /// Covers the case: not found lists every checked location.
     #[test]
     fn not_found_lists_every_checked_location() {
         let first = tempfile::tempdir().unwrap();
@@ -201,6 +213,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: missing search path is reported.
     #[test]
     fn missing_search_path_is_reported() {
         let error = locate_with(None, None, None).unwrap_err();
