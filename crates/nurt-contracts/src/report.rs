@@ -54,8 +54,8 @@ use crate::value::{Bytes, Record, RecordKind};
 
 pub use crate::record::{Change, ChangeAction, Hunk};
 
-mod part_two;
-pub use self::part_two::*;
+mod tree_flags;
+pub use self::tree_flags::*;
 #[cfg(test)]
 mod tree_note_tests;
 
@@ -935,8 +935,8 @@ impl FromStr for Notable {
     }
 }
 
-mod part_three;
-pub use self::part_three::*;
+mod effect_report;
+pub use self::effect_report::*;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

@@ -1305,8 +1305,8 @@ mod command_records;
 pub use self::command_records::*;
 mod change_records;
 pub use self::change_records::*;
-mod more_records;
-pub use self::more_records::*;
+mod typed_records;
+pub use self::typed_records::*;
 #[cfg(test)]
 mod tests {
     use super::*;

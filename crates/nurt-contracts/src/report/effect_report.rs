@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-contracts::report::part_three
-// Responsibility:   Second part of report: the items that follow the first part
+// Module:           nurt-contracts::report::effect_report
+// Responsibility:   The effect report nurt-report/1: the report structure, its summaries, corrections and irreversibility classes.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10

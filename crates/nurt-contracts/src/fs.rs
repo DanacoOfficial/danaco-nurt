@@ -964,8 +964,8 @@ pub struct SpaceInfo {
     pub purgeable_system: Option<u64>,
 }
 
-mod part_two;
-pub use self::part_two::*;
+mod interfaces;
+pub use self::interfaces::*;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
