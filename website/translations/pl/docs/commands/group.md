@@ -35,6 +35,10 @@ wejścia; wyjście deklaruje ten porządek. `group` odczytuje całe wejście; li
 grup, a przy `keep_items` liczba przechowywanych rekordów, jest ograniczona
 limitem rekordów żądania. Puste wejście nie daje żadnych grup.
 
+`by: directory` grupuje rekordy, które mają `path`, według katalogu tej ścieżki, także
+rekordy bez własnego pola `directory`, takie jak trafienia `search`. Pole pochodne czyta
+każdy etap, który czyta pole (`filter`, `sort`, `select`).
+
 Pierwszy wiersz wyniku, który zawiera wszystkie jego grupy, kończy się wnioskiem w jednym
 zdaniu: `3 groups hold 12 records; the largest is src (7)`. Wynik ucięty przez `limit` go
 nie ma.
