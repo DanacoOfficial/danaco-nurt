@@ -39,6 +39,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 
 def load_build():
+    """Loads the module that builds the mark."""
     spec = importlib.util.spec_from_file_location("nurt_build", Path(__file__).resolve().parent / "build.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -46,6 +47,7 @@ def load_build():
 
 
 def load_letters():
+    """Loads the module that draws the letters."""
     spec = importlib.util.spec_from_file_location("nurt_letters", Path(__file__).resolve().parent / "letters.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -67,6 +69,7 @@ STYLES = {
 
 
 def instance(path, weight):
+    """Returns the instance of the variable font at the weight."""
     font = TTFont(str(path))
     if "fvar" not in font:
         return font
@@ -118,6 +121,7 @@ def words(font_path, left_color, right_color, style="mixed"):
 
 
 def files(font_path, style="mixed", suffix=""):
+    """Returns the files of the wordmark and the lockups."""
     build = BUILD
     out = {}
     themes = {
@@ -163,6 +167,7 @@ def files(font_path, style="mixed", suffix=""):
 
 
 def main(argv):
+    """Writes the wordmark and the lockups for the arguments of the command line."""
     parser = argparse.ArgumentParser(description="Write the wordmark and the lockups of Danaco Nurt.")
     parser.add_argument("--font", required=True, help="font file, or two files joined with |")
     parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent / "svg")

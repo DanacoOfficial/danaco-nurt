@@ -42,6 +42,7 @@ PAD = 24  # grid units around the 96 x 96 grid; the mark fills 47 percent of the
 
 
 def load_build():
+    """Loads the module that builds the mark."""
     spec = importlib.util.spec_from_file_location("nurt_build", HERE.parent / "guidelines" / "build.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -49,6 +50,7 @@ def load_build():
 
 
 def render_mask(rsvg, path_data, destination):
+    """Renders the mask of the path to the destination."""
     extent = 96 + 2 * PAD
     document = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-PAD} {-PAD} {extent} {extent}">'
@@ -63,6 +65,7 @@ def render_mask(rsvg, path_data, destination):
 
 
 def screen(icon_path, semibold, regular, destination):
+    """Draws the screen of the phone with the icon."""
     width, height = 1170, 2532
     image = Image.new("RGB", (width, height), (11, 12, 14))
     pixels = image.load()
@@ -100,6 +103,7 @@ def screen(icon_path, semibold, regular, destination):
 
 
 def main(argv):
+    """Prepares the images for the arguments of the command line."""
     parser = argparse.ArgumentParser(description="Prepare the images of the mockup scenes.")
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--semibold", required=True, type=Path)

@@ -60,6 +60,7 @@ TILE_SCALE_SMALL = 0.86
 
 
 def number(value):
+    """Formats the number with at most two decimals."""
     text = f"{value:.2f}".rstrip("0").rstrip(".")
     return "0" if text in ("-0", "") else text
 
@@ -116,6 +117,7 @@ def left_chevron(spec, turn=False):
     ya = (GRID - ((GRID - 2 * xa) * sin - (width + gap)) / cos) / 2
 
     def edge_end(normal, direction):
+        """Returns the end of the edge for the normal and the direction."""
         px, py = xa + half * normal[0], ya + half * normal[1]
         t = (xe - px) / direction[0]
         return xe, py + t * direction[1]
@@ -147,6 +149,7 @@ def mark(spec, left_fill, right_fill, defs=""):
 
 
 def svg(body, title, size=96, extra=""):
+    """Wraps the body in the SVG document."""
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" '
         f'viewBox="0 0 {number(size)} {number(size)}" role="img" aria-label="{title}"{extra}>'
@@ -155,6 +158,7 @@ def svg(body, title, size=96, extra=""):
 
 
 def header():
+    """Returns the header of the SVG file."""
     return (
         "<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->\n"
         "<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->\n"
@@ -169,6 +173,7 @@ def scaled(body, scale):
 
 
 def metal_defs():
+    """Returns the definitions of the metal gradients."""
     return (
         "<defs>"
         '<linearGradient id="silver" x1="0" y1="0" x2="1" y2="1">'
@@ -180,6 +185,7 @@ def metal_defs():
 
 
 def blue_defs():
+    """Returns the definitions of the blue gradients."""
     return (
         "<defs>"
         '<linearGradient id="stream" x1="0" y1="0" x2="1" y2="1">'
@@ -288,6 +294,7 @@ def board():
 
 
 def main(argv):
+    """Writes the SVG files of the mark for the arguments of the command line."""
     parser = argparse.ArgumentParser(description="Write the SVG files of the Danaco Nurt mark.")
     parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent / "svg")
     parser.add_argument("--board", type=Path, help="write a review board to this SVG file")

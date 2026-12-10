@@ -78,7 +78,9 @@ _images = {}
 
 
 def page(chapter, title=None, sub=None):
+    """Registers the page of the chapter with the decorated function."""
     def deco(fn):
+        """Adds the function to the pages and returns it."""
         PAGES.append((chapter, title, sub, fn))
         return fn
 
@@ -98,6 +100,7 @@ def para(b, x, y, s, width, size=16, fill=SOFT, weight=400, leading=1.5):
 
 
 def bullets(b, x, y, width, items, size=16, fill=SOFT, gap=10, leading=1.45):
+    """Draws the bulleted list."""
     for item in items:
         b.rect(x, y - size * 0.55, 5, 5, fill=GOLD)
         used = b.paragraph(x + 20, y, item, size=size, width=width - 20, fill=fill, leading=leading)
@@ -133,6 +136,7 @@ def table(b, x, y, widths, rows, size=13, head=True, pad=10, mono=(), first_bold
 
 
 def picture(path, w, h, cover, scale=1.3, crop=None):
+    """Returns the image prepared for the box, cached by its parameters."""
     key = (path, int(w), int(h), cover, crop)
     if key in _images:
         return _images[key]
@@ -185,6 +189,7 @@ def logo_in(b, layout, variant, x, y, w, h, pad=0.14):
 
 
 def frame(b, index, total, chapter, title, sub):
+    """Draws the frame of the page."""
     if chapter:
         number, name = chapter
         b.text(MX, 92, number, 14, GOLD, 500, tracking=60)
@@ -202,6 +207,7 @@ def frame(b, index, total, chapter, title, sub):
 
 @page(None)
 def cover(b):
+    """Draws the cover page."""
     pic(b, "backgrounds/background-stream-dark.png", 0, 0, W, H, cover=True, radius=0, frame=False)
     b.rect(0, 0, W, H, fill="#0B0C0E", opacity=0.35)
     b.logo("horizontal", "metal", MX, 300, width=720)
@@ -212,6 +218,7 @@ def cover(b):
 
 @page(None)
 def contents(b):
+    """Draws the contents page."""
     b.text(MX, 150, "Contents", 38, WHITE, 600, tracking=-12)
     seen, first = [], {}
     for index, (chapter, _t, _s, _f) in enumerate(PAGES, start=1):
@@ -230,6 +237,7 @@ def contents(b):
 
 @page(("01", "Idea"), "What changed", "The production identity replaces the identity before production")
 def changed(b):
+    """Draws the page of the changes."""
     rows = [
         ["Area", "Before", "Production 1.0.0", "Reason"],
         ["Arms of the mark", "36.5 degrees", "36.87 degrees, slope 3 : 4", "A ratio of whole numbers: every point is set with a ruler and a compass."],
@@ -247,6 +255,7 @@ def changed(b):
 
 @page(("01", "Idea"), "The idea", "A step and its undo are one figure")
 def idea(b):
+    """Draws the page of the idea of the mark."""
     b.mark_drawing(S.MAIN, 96, 240, 470)
     bx = 640
     para(b, bx, 262, "Two identical chevrons. The left one is silver and points back: the step back, undo. The right one is gold and points forward: the step forward, the change. The gold chevron is the silver one turned by 180 degrees about the centre of the grid, so the two are one figure.", 760, 19, WHITE)
@@ -263,6 +272,7 @@ def idea(b):
 
 @page(("02", "Mark"), "Construction", "Grid of 96 units, slope 3 : 4, stroke 11, stream 5.5")
 def construction(b):
+    """Draws the page of the construction of the mark."""
     gx, gy, gs = MX, 215, 570
     k = gs / 96.0
     b.rect(gx, gy, gs, gs, fill="#0E1013", stroke=LINE, rx=4)
@@ -295,6 +305,7 @@ def construction(b):
 
 @page(("02", "Mark"), "Decisions of the mark", "What the production drawing corrects")
 def decisions(b):
+    """Draws the page of the decisions."""
     pic(b, "board-before-after.png", MX, 215, 1000, 317, crop=(0.0, 0.095, 1.0, 0.30), radius=8)
     label(b, MX, 560, "Left: the identity before production. Right: production 1.0.0; dashed, the former construction on the same grid.", 13)
     bullets(b, 1150, 250, 354, [
@@ -307,6 +318,7 @@ def decisions(b):
 
 @page(("02", "Mark"), "Drawings for small sizes", "Three drawings aligned to the pixel grid; the main drawing from 48 px")
 def small_sizes(b):
+    """Draws the page of the small sizes."""
     items = [("S16", "16 to 23 px", S.S16), ("S24", "24 to 31 px", S.S24), ("S32", "32 to 47 px", S.S32), ("Main", "from 48 px", S.MAIN)]
     for i, (name, used, spec) in enumerate(items):
         x = MX + i * 358
@@ -338,6 +350,7 @@ def small_sizes(b):
 
 @page(("02", "Mark"), "Clear space and minimum size", "A quarter of the box height around the mark; the cap height around a lockup")
 def clear_space(b):
+    """Draws the page of the clear space."""
     card(b, MX, 215, 560, 340)
     x0, y0, x1, y1 = M.bbox(S.MAIN)
     mh = 150
@@ -369,6 +382,7 @@ def clear_space(b):
 
 @page(("03", "Wordmark"), "The name", "Geist: Danaco in regular, Nurt in bold")
 def wordmark(b):
+    """Draws the page of the wordmark."""
     card(b, MX, 215, 1408, 260, fill=BG)
     b.logo("wordmark", "color-dark", MX + 240, 290, width=930)
     para(b, MX, 520, "Eight typefaces, all under the SIL Open Font License 1.1, were set at one cap height in 400 and 700 with the font kerning only: JetBrains Mono, Inter, Instrument Sans, Manrope, Outfit, Sora, Plus Jakarta Sans and Geist. Criteria: Polish diacritics, weight range, flat cut terminals that take the cuts of the mark, and a companion for the terminal.", 680, 15)
@@ -378,6 +392,7 @@ def wordmark(b):
 
 @page(("03", "Wordmark"), "Setting of the wordmark", "Tracking, pair corrections and bevels")
 def setting(b):
+    """Draws the page of the lettering parameters."""
     rows = [
         ["Parameter", "Value"],
         ["Weights", "Danaco 400, Nurt 700"],
@@ -397,6 +412,7 @@ def setting(b):
 
 @page(("04", "Layouts"), "Layouts", "Horizontal, vertical, compact, mark and wordmark")
 def layouts(b):
+    """Draws the page of the layouts."""
     specs = [
         ("horizontal", "Horizontal", "Mark 2.2 cap heights tall, gap 0.75 cap; the centre of the turn 3 cap units below the middle of the cap height.", "96 px"),
         ("vertical", "Vertical", "Mark 3.8 cap heights tall, gap 0.95; the wordmark centred under the mark.", "64 px"),
@@ -415,6 +431,7 @@ def layouts(b):
 
 @page(("04", "Layouts"), "Colour variants", "Nine variants of every layout, ten with the screen metal")
 def variants(b):
+    """Draws the page of the variants."""
     names = [
         ("color-dark", "graphite, deep black, graphite with the trace"), ("color-light", "paper, warm paper, paper with the trace"),
         ("black", "paper, warm paper, gold ground; one-colour print"), ("white", "graphite, deep black; engraving, one-colour print"),
@@ -433,6 +450,7 @@ def variants(b):
 
 @page(("05", "Colour"), "Colour tokens", "Names describe the function")
 def colour(b):
+    """Draws the page of the colours."""
     tokens = [
         ("graphite", "#0B0C0E", "11 12 14", "ground, main"), ("graphite_soft", "#15171A", "21 23 26", "ground, soft"), ("black_deep", "#050506", "5 5 6", "ground, deep black"),
         ("silver", "#DDE1E6", "221 225 230", "step back"), ("gold", "#C9A15A", "201 161 90", "step forward"),
@@ -453,6 +471,7 @@ def colour(b):
 
 @page(("05", "Colour"), "Colour for print", "CMYK from ICC profiles; Pantone numbers are candidates")
 def print_colour(b):
+    """Draws the page of the colours in print."""
     rows = [
         ["Token", "HEX", "CMYK coated FOGRA39", "CMYK uncoated FOGRA47", "Pantone"],
         ["graphite", "#0B0C0E", "60 / 50 / 50 / 100", "50 / 40 / 40 / 100", "Black 6 C (candidate)"],
@@ -473,6 +492,7 @@ def print_colour(b):
 
 @page(("05", "Colour"), "Metals and contrast", "Screen gradients from 128 px; measured contrast of the tones")
 def metals(b):
+    """Draws the page of the metals."""
     silver = [(0.0, "#F7F9FB"), (0.16, "#C3C9D1"), (0.36, "#EEF1F4"), (0.58, "#9AA1AA"), (0.8, "#D8DCE2"), (1.0, "#8A919A")]
     gold = [(0.0, "#F6E3B4"), (0.22, "#D6AE66"), (0.46, "#B9893F"), (0.7, "#F0D6A0"), (1.0, "#A9792F")]
     foil = [(0.0, "#EBD29B"), (0.22, "#CFA45C"), (0.45, "#F2DBA6"), (0.7, "#B7863F"), (1.0, "#D9B672")]
@@ -499,6 +519,7 @@ def metals(b):
 
 @page(("06", "Grounds"), "Grounds", "Seven grounds, 1920 x 1080 and 2560 x 1440")
 def grounds(b):
+    """Draws the page of the grounds."""
     items = [
         ("background-graphite", "Graphite", "#0B0C0E", "main ground of the product: terminal, documentation, screens"),
         ("background-black-deep", "Deep black", "#050506", "foil and metal in print, presentations"),
@@ -521,6 +542,7 @@ def grounds(b):
 
 @page(("06", "Grounds"), "Pairings", "Which variant on which ground, measured")
 def pairings(b):
+    """Draws the page of the pairings of the variants and the grounds."""
     head = ["Variant", "graphite", "deep black", "light", "warm light", "gold", "graphite + trace", "light + trace"]
     data = [
         ("color-dark", "yes (8.1)", "yes (8.5)", "no (1.0)", "no (1.1)", "no (1.2)", "yes (8.1)", "no (1.0)"),
@@ -560,6 +582,7 @@ def pairings(b):
 
 @page(("07", "Finishing"), "Finishing for screens", "Flat premium metal and 3D renders")
 def finishing(b):
+    """Draws the page of the finishing."""
     logo_in(b, "horizontal", "metal", MX, 215, 640, 300, pad=0.14)
     pic(b, "render/render-hero-front.png", 760, 215, 744, 418, cover=True)
     para(b, MX, 548, "Flat premium metal: silver brushed (6 stops, fine horizontal grain), gold polished (5 stops), a lit edge line of 0.55 units. For large formats and hero surfaces from 128 px; the lettering stays flat; below 64 px and in the product the flat tones are used.", 640, 14.5)
@@ -568,6 +591,7 @@ def finishing(b):
 
 @page(("07", "Finishing"), "Renders", "Five renders; the parameters are stored with them")
 def renders(b):
+    """Draws the page of the renders."""
     items = [
         ("render/render-hero-front.png", "render-hero-front", "2560 x 1440, 192 samples, lens 120 mm, f/11"),
         ("render/render-hero-angle.png", "render-hero-angle", "2560 x 1440, 128 samples, lens 100 mm, f/2.8"),
@@ -586,6 +610,7 @@ def renders(b):
 
 @page(("08", "Print"), "Print specification", "Foil, blind emboss and the preparation of files")
 def print_spec(b):
+    """Draws the page of the print specification."""
     cols = [
         ("Separations", "Vector PDF 1.4, one page, trimmed to the logo with a margin of 3 mm; spot colours written as Separation: FOIL_GOLD, FOIL_SILVER, EMBOSS_DIE, K 100 %, and a CMYK version for a dark ground. For the layouts horizontal, vertical and mark."),
         ("Hot foil", "Heated die, high-gloss metallised foil on a polyester carrier. Gold: warm yellow gold with a slight red component (screen reference #C9A15A); silver: bright neutral to slightly cool mirror silver. Line 0.25 mm and clear gap 0.4 mm at least. The printer supplies swatches (at least three golds and two silvers) stamped on the real stock before the order is released."),
@@ -603,6 +628,7 @@ def print_spec(b):
 
 @page(("09", "Applications"), "Application icons", "Tile with the mark; the main drawing from 48 px")
 def icons(b):
+    """Draws the page of the icons."""
     items = [("icons/app-icon-graphite.png", "graphite"), ("icons/app-icon-light.png", "light"), ("icons/app-icon-gold.png", "gold"), ("icons/web/icon-512.png", "web 512"), ("icons/web/icon-maskable-512.png", "maskable 512")]
     for i, (rel, name) in enumerate(items):
         x = MX + i * 284
@@ -620,6 +646,7 @@ def icons(b):
 
 @page(("09", "Applications"), "Icon scale test", "Silver and gold stay apart from 16 px to 128 px; the Linux icons at real size")
 def icon_scale(b):
+    """Draws the page of the scale of the icons."""
     sizes = (16, 22, 24, 32, 48, 64, 96, 128)
     for row, ground in enumerate((TOKENS_GRAPHITE, TOKENS_PAPER)):
         y0 = 215 + row * 230
@@ -634,6 +661,7 @@ def icon_scale(b):
 
 @page(("09", "Applications"), "Social card and documentation", "Metal lockup on the trace of the stream; the mark in the navigation")
 def web_pages(b):
+    """Draws the page of the web pages."""
     pic(b, "mockups/mockup-social-card.png", MX, 215, 640, 336, cover=True)
     pic(b, "mockups/mockup-docs-header-dark.png", 760, 215, 744, 186, cover=True)
     pic(b, "mockups/mockup-docs-header-light.png", 760, 421, 744, 186, cover=True)
@@ -643,6 +671,7 @@ def web_pages(b):
 
 @page(("09", "Applications"), "Stationery", "Gold foil on black card; blind emboss on paper")
 def stationery(b):
+    """Draws the page of the stationery."""
     pic(b, "mockups/mockup-business-card.png", MX, 215, 460, 300, cover=True)
     pic(b, "mockups/mockup-letterhead.png", 580, 215, 460, 300, cover=True)
     pic(b, "mockups/mockup-stationery-set.png", 1064, 215, 440, 300, cover=True)
@@ -756,6 +785,7 @@ def draw_banner(b, x, y, cw, ch, rows, roles, blocks):
 
 
 def terminal_chrome(b, x, y, w, h):
+    """Draws the frame of the terminal window."""
     card(b, x, y, w, h, fill="#08090B")
     for k in range(3):
         b.circle(x + 26 + 22 * k, y + 26, 6, fill="#30343B")
@@ -763,6 +793,7 @@ def terminal_chrome(b, x, y, w, h):
 
 @page(("10", "Terminal"), "The start banner", "The mark in half blocks beside the text of the product")
 def banner(b):
+    """Draws the page of the banner."""
     cw, ch = 11, 22
     terminal_chrome(b, MX, 215, 1408, 480)
     ox, oy = MX + 40, 270
@@ -777,6 +808,7 @@ def banner(b):
 
 @page(("10", "Terminal"), "Fallback and colours", "7-bit ASCII drawing, palette indices and the typed line")
 def banner_fallback(b):
+    """Draws the page of the fallback banner."""
     terminal_chrome(b, MX, 215, 560, 480)
     draw_banner(b, MX + 40, 270, 13, 26, BANNER_ASCII, BANNER_ASCII_ROLES, False)
     label(b, MX + 40, 270 + 14 * 26 + 30, "ASCII: 24 columns x 14 rows, the characters # + : and space.", 13)
@@ -800,6 +832,7 @@ def banner_fallback(b):
 
 @page(("10", "Terminal"), "Selection of the drawing", "By terminal and by width")
 def banner_rules(b):
+    """Draws the page of the rules of the banner."""
     rows = [
         ["Condition", "Drawing", "Colour"],
         ["UTF-8 terminal (LANG, LC_ALL or LC_CTYPE contains UTF-8 or utf8; on Windows: Windows Terminal or console output code page 65001)", "half blocks", "24-bit when the terminal reports true colour, otherwise palette 254 / 179"],
@@ -819,6 +852,7 @@ def banner_rules(b):
 
 @page(("11", "Rules"), "Rules of use", "Seven rules and the forbidden uses")
 def rules(b):
+    """Draws the page of the rules."""
     b.text(MX, 250, "Rules", 20, WHITE, 600)
     bullets(b, MX, 292, 700, [
         "Use the supplied files; do not redraw or retype the mark or the name.",
@@ -846,6 +880,7 @@ def rules(b):
 
 @page(("11", "Rules"), "Name and wording", "The sentences that belong to the product")
 def wording(b):
+    """Draws the page of the wording."""
     rows = [
         ["Item", "Text"],
         ["Product name", "Danaco Nurt"],
@@ -863,6 +898,7 @@ def wording(b):
 
 @page(("12", "Files"), "Files of the identity", "Where each asset lives")
 def files(b):
+    """Draws the page of the files."""
     rows = [
         ["Path", "Content"],
         ["production/mark/", "mark in 10 variants (SVG, PNG, PDF), drawings 16, 24 and 32 px, construction and small-size sheets"],
@@ -884,6 +920,7 @@ def files(b):
 
 @page(None)
 def closing(b):
+    """Draws the closing page."""
     b.mark_drawing(S.MAIN, 700, 230, 300)
     b.text(W / 2, 640, "Danaco Nurt", 40, WHITE, 600, anchor="middle", tracking=-10)
     b.text(W / 2, 684, TAGLINE, 17, SOFT, 400, anchor="middle")
@@ -894,6 +931,7 @@ def closing(b):
 
 
 def main():
+    """Builds the book of the production identity."""
     out = ARGUMENTS.out
     png_dir = ARGUMENTS.png_dir
     out.parent.mkdir(parents=True, exist_ok=True)
