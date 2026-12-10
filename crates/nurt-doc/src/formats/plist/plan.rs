@@ -366,6 +366,7 @@ pub(crate) fn previous_sibling(tree: &DocTree, node: NodeId) -> Option<NodeId> {
         .and_then(|index| siblings.get(index).copied())
 }
 
+/// Builds the error of a key that was not found.
 fn not_found(key: &KeyPath, problem: &str) -> Error {
     Error::new(
         ErrorCode::KeyNotFound,
@@ -374,6 +375,7 @@ fn not_found(key: &KeyPath, problem: &str) -> Error {
     .with_found(key.to_string())
 }
 
+/// Builds the error of a conflict at the key.
 fn conflict(key: &KeyPath, problem: &str) -> Error {
     Error::new(
         ErrorCode::KeyConflict,

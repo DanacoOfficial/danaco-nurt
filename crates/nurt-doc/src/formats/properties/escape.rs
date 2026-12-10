@@ -135,10 +135,12 @@ pub(crate) fn escape(text: &str, part: Part, latin1: bool) -> String {
 mod tests {
     use super::*;
 
+    /// Returns the characters of the text.
     fn chars(text: &str) -> Vec<char> {
         text.chars().collect()
     }
 
+    /// Covers the case: decodes the escapes of java properties.
     #[test]
     fn decodes_the_escapes_of_java_properties() {
         let cases = [
@@ -155,6 +157,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects malformed unicode escapes.
     #[test]
     fn rejects_malformed_unicode_escapes() {
         for raw in [
@@ -164,6 +167,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: escapes values that read back unchanged.
     #[test]
     fn escapes_values_that_read_back_unchanged() {
         let samples = [

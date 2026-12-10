@@ -76,6 +76,7 @@ pub(crate) fn decode(text: &str) -> Option<Vec<u8>> {
 mod tests {
     use super::*;
 
+    /// Covers the case: encodes rfc 4648 vectors.
     #[test]
     fn encodes_rfc_4648_vectors() {
         let vectors = [
@@ -91,6 +92,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: decodes wrapped text and rejects invalid text.
     #[test]
     fn decodes_wrapped_text_and_rejects_invalid_text() {
         assert_eq!(decode("Zm9v\n\tYmFy\n").unwrap(), b"foobar");

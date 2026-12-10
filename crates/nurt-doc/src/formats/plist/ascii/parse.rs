@@ -179,14 +179,17 @@ struct Parser<'a> {
 }
 
 impl Parser<'_> {
+    /// Reports whether the parser reached the end.
     fn at_end(&self) -> bool {
         self.position >= self.text.len()
     }
 
+    /// Returns the next byte without consuming it.
     fn peek(&self) -> Option<u8> {
         self.text.get(self.position).copied()
     }
 
+    /// Builds the parse error at the current position.
     fn error(&self, message: &str) -> Error {
         doc_parse(
             &DocFormatId::PLIST,
@@ -196,6 +199,7 @@ impl Parser<'_> {
         )
     }
 
+    /// Skips the spaces and the comments.
     fn skip_space(&mut self) -> Result<(), Error> {
         loop {
             match self.peek() {
@@ -216,6 +220,7 @@ impl Parser<'_> {
         }
     }
 
+    /// Consumes the byte or reports the message.
     fn expect_byte(&mut self, byte: u8, message: &str) -> Result<usize, Error> {
         self.skip_space()?;
         if self.peek() == Some(byte) {
@@ -226,6 +231,7 @@ impl Parser<'_> {
         }
     }
 
+    /// Parses a value.
     fn value(&mut self) -> Result<Item, Error> {
         self.skip_space()?;
         let start = self.position;
@@ -250,6 +256,7 @@ impl Parser<'_> {
         })
     }
 
+    /// Parses a nested body with the parser.
     fn nested(&mut self, parse: fn(&mut Self) -> Result<Body, Error>) -> Result<Body, Error> {
         self.depth += 1;
         if self.depth > MAX_DEPTH {
@@ -260,6 +267,7 @@ impl Parser<'_> {
         body
     }
 
+    /// Parses a dictionary.
     fn dict(&mut self) -> Result<Body, Error> {
         self.position += 1;
         let entries = self.entries(Some(b'}'))?;
@@ -293,6 +301,7 @@ impl Parser<'_> {
         }
     }
 
+    /// Parses an array.
     fn array(&mut self) -> Result<Body, Error> {
         self.position += 1;
         let mut elements: Vec<Element> = Vec::new();
@@ -318,6 +327,7 @@ impl Parser<'_> {
         }
     }
 
+    /// Parses a value in angle brackets.
     fn angle(&mut self) -> Result<Body, Error> {
         let body = self.position + 1;
         let close = self
@@ -337,6 +347,7 @@ impl Parser<'_> {
         Ok(parsed)
     }
 
+    /// Parses an unquoted string.
     fn unquoted(&mut self) -> Body {
         let start = self.position;
         while self.peek().is_some_and(is_unquoted) {
@@ -348,6 +359,7 @@ impl Parser<'_> {
         )
     }
 
+    /// Parses a quoted string.
     fn quoted(&mut self, quote: u8) -> Result<Body, Error> {
         self.position += 1;
         let mut text: Vec<u8> = Vec::new();
@@ -372,6 +384,7 @@ impl Parser<'_> {
         Ok(Body::String(String::from_utf8_lossy(&text).into_owned()))
     }
 
+    /// Parses an escape sequence.
     fn escape(&mut self) -> Result<char, Error> {
         let Some(byte) = self.peek() else {
             return Err(self.error("unterminated escape sequence"));
@@ -392,6 +405,7 @@ impl Parser<'_> {
         Ok(character)
     }
 
+    /// Parses a Unicode escape.
     fn unicode_escape(&mut self) -> Result<char, Error> {
         let unit = self
             .text
@@ -404,6 +418,7 @@ impl Parser<'_> {
         Ok(char::from_u32(unit).unwrap_or(char::REPLACEMENT_CHARACTER))
     }
 
+    /// Parses an octal escape.
     fn octal_escape(&mut self, first: u8) -> char {
         let mut code = u32::from(first - b'0');
         for _ in 1..OCTAL_ESCAPE_DIGITS {
@@ -426,6 +441,7 @@ fn nextstep_char(code: u32) -> char {
         .unwrap_or_else(|| char::from_u32(code).unwrap_or(char::REPLACEMENT_CHARACTER))
 }
 
+/// Parses a typed value.
 fn typed_value(inner: &[u8]) -> Result<Body, &'static str> {
     let (&letter, rest) = inner.split_first().ok_or("typed value <*…> is empty")?;
     let rest = std::str::from_utf8(rest).map_err(|_| "typed value <*…> is not text")?;
@@ -454,6 +470,7 @@ fn typed_value(inner: &[u8]) -> Result<Body, &'static str> {
     Ok(Body::Typed(value))
 }
 
+/// Parses a data literal in hexadecimal digits.
 fn hex_data(inner: &[u8]) -> Result<Body, &'static str> {
     let digits: Vec<u8> = inner
         .iter()
@@ -472,6 +489,7 @@ fn hex_data(inner: &[u8]) -> Result<Body, &'static str> {
         .map(Body::Data)
 }
 
+/// Returns the value of the hexadecimal digit.
 fn hex_digit(byte: u8) -> Result<u8, &'static str> {
     char::from(byte)
         .to_digit(16)
@@ -489,6 +507,7 @@ pub(crate) const fn is_unquoted(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$' | b'+' | b'/' | b':' | b'.' | b'-')
 }
 
+/// Returns the position of the needle in the haystack.
 fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack
         .windows(needle.len())
@@ -499,14 +518,17 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 mod tests {
     use super::*;
 
+    /// Parses the text into a value for the tests.
     fn value(text: &str) -> Value {
         parse(text.as_bytes()).unwrap().to_value()
     }
 
+    /// Creates a text value for the tests.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
 
+    /// Returns the fields of the map value for the tests.
     fn map(value: Value) -> Fields {
         match value {
             Value::Map(fields) => fields,
@@ -514,6 +536,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reads dictionaries arrays and strings.
     #[test]
     fn reads_dictionaries_arrays_and_strings() {
         let fields = map(value(
@@ -527,6 +550,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reads data typed values and escapes.
     #[test]
     fn reads_data_typed_values_and_escapes() {
         let fields = map(value(
@@ -546,6 +570,7 @@ mod tests {
         assert_eq!(fields["s"], text("a\n\u{e9}A\u{c6}\""));
     }
 
+    /// Covers the case: comments are white space and urls stay unquoted.
     #[test]
     fn comments_are_white_space_and_urls_stay_unquoted() {
         let fields = map(value(
@@ -554,6 +579,7 @@ mod tests {
         assert_eq!(fields["url"], text("http://example.org/x"));
     }
 
+    /// Covers the case: strings file is a braceless dictionary.
     #[test]
     fn strings_file_is_a_braceless_dictionary() {
         let item = parse(b"\"a\" = \"1\";\nb = 2;\n").unwrap();
@@ -565,6 +591,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: records ranges of entries and commas.
     #[test]
     fn records_ranges_of_entries_and_commas() {
         let source = "{ a = (x, y); }";
@@ -582,6 +609,7 @@ mod tests {
         assert_eq!(elements[1].comma, None);
     }
 
+    /// Covers the case: reports errors with position.
     #[test]
     fn reports_errors_with_position() {
         let cases = [
@@ -610,6 +638,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects excessive nesting.
     #[test]
     fn rejects_excessive_nesting() {
         let source = "(".repeat(MAX_DEPTH + 1);
@@ -619,6 +648,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: nextstep codes map to unicode.
     #[test]
     fn nextstep_codes_map_to_unicode() {
         assert_eq!(nextstep_char(0x41), 'A');
