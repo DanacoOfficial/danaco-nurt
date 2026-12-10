@@ -267,13 +267,62 @@ fn alpn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Largest `length` of `exportKeyingMaterial`: the length of the output of
+/// the key derivation of TLS 1.3 is a field of two bytes (RFC 8446, section
+/// 7.1), so a longer request cannot be answered and is refused before any
+/// memory is reserved for it.
+pub(crate) const MAX_KEYING_MATERIAL: f64 = 65_535.0;
+
+/// Why a `length` of `exportKeyingMaterial` is refused.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum LengthError {
+    /// The number is not an integer (a fraction, `NaN` or an infinity).
+    NotInteger,
+    /// The integer is below 1 or above [`MAX_KEYING_MATERIAL`].
+    OutOfRange,
+}
+
+/// Checks the `length` of `exportKeyingMaterial` and returns it as a count of
+/// bytes: an integer from 1 to [`MAX_KEYING_MATERIAL`].
+pub(crate) fn check_keying_length(number: f64) -> Result<usize, LengthError> {
+    if !number.is_finite() || number.fract() != 0.0 {
+        return Err(LengthError::NotInteger);
+    }
+    if !(1.0..=MAX_KEYING_MATERIAL).contains(&number) {
+        return Err(LengthError::OutOfRange);
+    }
+    Ok(num_traits::AsPrimitive::<usize>::as_(number))
+}
+
+/// The `length` argument of `exportKeyingMaterial`. A value that is not a
+/// number throws `ERR_INVALID_ARG_TYPE`; a number that is not an integer or
+/// lies outside the range of [`check_keying_length`] throws
+/// `ERR_OUT_OF_RANGE`, as Node.js does.
+fn keying_length(scope: &mut dyn Scope, value: Value) -> JsResult<usize> {
+    let Some(number) = scope.as_number(value) else {
+        return Err(errors::invalid_arg_type(
+            scope,
+            "length",
+            &["number"],
+            value,
+        ));
+    };
+    check_keying_length(number).map_err(|refusal| {
+        let range = match refusal {
+            LengthError::NotInteger => "an integer",
+            LengthError::OutOfRange => ">= 1 && <= 65535",
+        };
+        errors::out_of_range("length", range, &number.to_string())
+    })
+}
+
 /// `exportKeyingMaterial(length, label, context)`: a `Buffer` of `length`
 /// bytes derived from the session, or `null` when the session cannot derive it.
+/// A `length` that is not an integer from 1 to 65535 throws.
 fn export_keying_material(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let length = call.arg(scope, 0);
-    let length = scope.as_number(length).unwrap_or(0.0);
-    let length = num_traits::AsPrimitive::<usize>::as_(length);
+    let length = keying_length(scope, length)?;
     let label = call.arg(scope, 1);
     let label = scope.to_rust_string(label)?;
     let context = call.arg(scope, 2);
