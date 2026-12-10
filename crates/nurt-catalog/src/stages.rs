@@ -57,11 +57,14 @@ pub struct AcceptedKinds {
 /// };
 /// assert!(descriptors_overlap(&source, &source.clone()));
 /// ```
+///
+/// Two sources of the same command always overlap.
 #[must_use]
 pub fn descriptors_overlap(left: &StageDescriptor, right: &StageDescriptor) -> bool {
     left.command == right.command && overlaps(left, right)
 }
 
+/// Reports whether two descriptors accept the same input of the same command.
 fn overlaps(left: &StageDescriptor, right: &StageDescriptor) -> bool {
     if left.source && right.source {
         return true;
@@ -119,6 +122,8 @@ impl Registry {
     /// assert!(registry.resolve("count", RecordKind::Entry).is_ok());
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    ///
+    /// A registered implementation can then be selected with `resolve`.
     pub fn register_impl(&mut self, implementation: Arc<dyn StageImpl>) -> Result<()> {
         let descriptor = implementation.descriptor();
         let clash = self.impls.iter().any(|known| {
@@ -199,6 +204,8 @@ impl Registry {
     /// assert_eq!(error.code(), ErrorCode::UnknownCommand);
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    ///
+    /// An unknown command is reported as `E_UNKNOWN_COMMAND`.
     pub fn resolve(&self, command: &str, kind: RecordKind) -> Result<Arc<dyn StageImpl>> {
         self.require_command(command)?;
         let found = self.impls.iter().find(|known| {
@@ -229,6 +236,7 @@ impl Registry {
         }
     }
 
+    /// Builds the error for a command with no implementation that accepts the given input.
     fn mismatch(&self, command: &str, found: Option<&str>) -> nurt_contracts::error::Error {
         if self.implementations(command).next().is_none() {
             return not_implemented(command);
@@ -307,6 +315,7 @@ impl Registry {
 /// Registers the implementation as [`Registry::register_impl`] does, so a
 /// command crate can add its stages through `register(&mut registry)`.
 impl StageRegistrar for Registry {
+    /// Registers the implementation by calling [`Registry::register_impl`].
     fn register(&mut self, stage: Arc<dyn StageImpl>) -> Result<()> {
         self.register_impl(stage)
     }
