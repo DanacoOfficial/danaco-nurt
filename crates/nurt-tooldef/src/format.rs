@@ -68,6 +68,8 @@ impl ToolFormat {
     /// assert_eq!(ToolFormat::OpenAiChatStrict.name(), "openai-strict");
     /// assert_eq!("gemini".parse::<ToolFormat>(), Ok(ToolFormat::Gemini));
     /// ```
+    ///
+    /// The name of a format parses back to the same format.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -84,6 +86,7 @@ impl ToolFormat {
 }
 
 impl fmt::Display for ToolFormat {
+    /// Writes the name of the format.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.name())
     }
@@ -92,6 +95,7 @@ impl fmt::Display for ToolFormat {
 impl FromStr for ToolFormat {
     type Err = ToolDefError;
 
+    /// Finds the format by its name or reports the known names.
     fn from_str(name: &str) -> Result<Self, Self::Err> {
         Self::ALL
             .iter()
@@ -112,6 +116,7 @@ impl FromStr for ToolFormat {
 mod tests {
     use super::*;
 
+    /// Covers the case: names round trip.
     #[test]
     fn names_round_trip() {
         for format in ToolFormat::ALL {
@@ -120,6 +125,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects unknown name with the list of known names.
     #[test]
     fn rejects_unknown_name_with_the_list_of_known_names() {
         let error = "claude".parse::<ToolFormat>().unwrap_err();

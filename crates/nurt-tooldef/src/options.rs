@@ -69,6 +69,8 @@ impl FromStr for GroupSelection {
     ///     Ok(GroupSelection::Only(vec!["git".into(), "archive".into()]))
     /// );
     /// ```
+    ///
+    /// The keywords of the core group and of all groups select those sets, and other text is a list of group names.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         match text {
             CORE_GROUP => Ok(Self::Core),
@@ -95,6 +97,7 @@ impl FromStr for GroupSelection {
     }
 }
 
+/// Checks that the group name has only lower case letters, digits and hyphens.
 fn check_group_name(name: &str) -> Result<(), ToolDefError> {
     let valid = !name.is_empty()
         && name
@@ -266,6 +269,7 @@ impl RenderOptions {
         Ok(description)
     }
 
+    /// Returns the names of the groups selected for the description, without the core group.
     fn selected_groups(&self) -> Result<Vec<&str>, ToolDefError> {
         match &self.groups {
             GroupSelection::Core => Ok(Vec::new()),
