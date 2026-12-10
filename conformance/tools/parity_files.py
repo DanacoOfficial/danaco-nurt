@@ -42,25 +42,25 @@ SOURCES = {
 
 def glob_regex(pattern: str) -> re.Pattern:
     """Returns the regular expression of a glob relative to the searched directory."""
-    out = ""
+    out: list[str] = []
     i = 0
     while i < len(pattern):
         if pattern.startswith("**/", i):
-            out += "(?:.*/)?"
+            out.append("(?:.*/)?")
             i += 3
         elif pattern.startswith("**", i):
-            out += ".*"
+            out.append(".*")
             i += 2
         elif pattern[i] == "*":
-            out += "[^/]*"
+            out.append("[^/]*")
             i += 1
         elif pattern[i] == "?":
-            out += "[^/]"
+            out.append("[^/]")
             i += 1
         else:
-            out += re.escape(pattern[i])
+            out.append(re.escape(pattern[i]))
             i += 1
-    return re.compile(out + r"\Z")
+    return re.compile("".join(out) + r"\Z")
 
 
 def hidden(path: str) -> bool:
