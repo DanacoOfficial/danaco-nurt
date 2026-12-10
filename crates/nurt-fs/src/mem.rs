@@ -1550,8 +1550,8 @@ impl Edit<'_> {
     }
 }
 
-mod part_two;
-use self::part_two::*;
+mod tree_operations;
+use self::tree_operations::*;
 #[cfg(test)]
 mod tests;
 

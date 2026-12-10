@@ -29,6 +29,7 @@ testing = []
 
 [dependencies]
 nurt-contracts = { workspace = true }
+nurt-text = { workspace = true }
 csv = { workspace = true }
 encoding_rs = { workspace = true }
 indexmap = { workspace = true }

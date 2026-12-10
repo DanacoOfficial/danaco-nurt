@@ -11,7 +11,7 @@
 
 //! Registry changes of an installation.
 
-use super::engine_earlier::entries_of;
+use super::engine_previous_installation::entries_of;
 use super::engine_plan::{ValuesKind, describe_kind, values_kind};
 use super::engine_undo_entry::undo_entry;
 use super::{Install, Mode};

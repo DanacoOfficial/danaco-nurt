@@ -575,6 +575,20 @@ fn the_facts_of_the_session_are_known_without_a_let() {
     assert_eq!(failed(&other).code(), ErrorCode::UnknownName);
 }
 
+/// `by: directory` of `summarize` and `group` is known for records that have a
+/// `path`, and only there: `sort directory` has no such field.
+#[test]
+fn the_directory_of_a_path_is_a_field_to_group_by() {
+    for program in [
+        "search /^/ \"/srv\" glob: \"**/*.rs\" |> summarize by: directory",
+        "find \"/srv\" |> group by: directory",
+    ] {
+        assert!(bind_with(&parsed(program), &linux()).is_ok(), "{program}");
+    }
+    let error = failed(&parsed("find \"/srv\" |> sort directory"));
+    assert_eq!(error.code(), ErrorCode::UnknownField);
+}
+
 #[test]
 fn command_of_another_system_is_rejected() {
     let error = failed(&single(

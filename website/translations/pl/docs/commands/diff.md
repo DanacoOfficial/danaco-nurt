@@ -68,6 +68,11 @@ wszystkie zmienione wiersze należą do przeniesień, jest pomijany; fragment, k
 zawiera też inną zmianę, zostaje w całości. Bloki są wyszukiwane w obrębie
 jednego pliku, a nie między plikami katalogu.
 
+Pierwszy wiersz wyniku, który zawiera wszystkie fragmenty, kończy się wnioskiem w
+jednym zdaniu: `3 hunks in 2 files: +12 −3 lines`. Wynik z `stat: true` ma wniosek
+ze swoich rekordów `change`: `3 files changed: 1 new, 2 modified, +35 −3 lines`.
+Wynik ucięty przez `limit` go nie ma.
+
 Równe wejścia nie dają żadnych rekordów.
 
 ## Parametry {#parameters}

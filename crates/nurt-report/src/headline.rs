@@ -729,15 +729,11 @@ pub(crate) fn error_summary(error: &Error) -> (Vec<String>, Vec<&'static str>) {
     let mut used = Vec::new();
     let mut parts = vec![error.code().to_string()];
     if let Some(at) = data.at {
-        let mut place = Vec::new();
-        if let Some(stage) = at.stage {
-            place.push(format!("stage {stage}"));
-        }
+        // The step of the execution (`at.stage`) is a fact of the JSON report;
+        // its number does not point at a place of the program of the caller,
+        // so the line gives the position of the program only.
         if let (Some(line), Some(column)) = (at.line, at.column) {
-            place.push(format!("at {line}:{column}"));
-        }
-        if !place.is_empty() {
-            parts.push(place.join(" "));
+            parts.push(format!("at {line}:{column}"));
         }
     }
     parts.push(data.message.clone());

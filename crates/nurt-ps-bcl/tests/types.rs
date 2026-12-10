@@ -1966,10 +1966,10 @@ fn fifteen_or(c: &mut TestContext) -> Value {
     must(c.static_call("System.TimeSpan", "FromSeconds", &[d(15.0)]))
 }
 
-#[path = "types/part_two.rs"]
-mod part_two;
-#[path = "types/part_three.rs"]
-mod part_three;
+#[path = "types/guids_collections_and_paths.rs"]
+mod guids_collections_and_paths;
+#[path = "types/streams_strings_and_arrays.rs"]
+mod streams_strings_and_arrays;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

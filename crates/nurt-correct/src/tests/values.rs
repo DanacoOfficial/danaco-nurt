@@ -61,6 +61,14 @@ fn corrects_enumeration_values() {
         ("asc".into(), "V01".into(), Class::Certain)
     );
     assert_eq!(
+        corrected(value("up", &["asc", "desc"], &tables, &options)),
+        ("asc".into(), "V01".into(), Class::Certain)
+    );
+    assert_eq!(
+        corrected(value("down", &["asc", "desc"], &tables, &options)),
+        ("desc".into(), "V01".into(), Class::Certain)
+    );
+    assert_eq!(
         corrected(value("add", &MODES, &tables, &options)),
         ("append".into(), "T09".into(), Class::Certain)
     );
@@ -251,6 +259,23 @@ fn resolves_commands_with_synonyms_and_habits() {
         ("read".into(), "L03".into(), Class::Certain)
     );
     assert_eq!(resolve_command("rnu"), Match::Unknown);
+}
+
+/// `name` becomes `symbol` and `type` becomes `cell_type` where the command
+/// takes these parameters (items 1.3 and 1.9).
+#[test]
+fn corrects_parameter_synonyms_to_the_names_of_the_command() {
+    let tables = load_embedded().unwrap();
+    let options = Options::default();
+    let params = ["path", "symbol", "cell_type"];
+    assert_eq!(
+        corrected(resolve_in("name", NameKind::Param, &params, &tables, &options)),
+        ("symbol".into(), "L06".into(), Class::Certain)
+    );
+    assert_eq!(
+        corrected(resolve_in("type", NameKind::Param, &params, &tables, &options)),
+        ("cell_type".into(), "L06".into(), Class::Certain)
+    );
 }
 
 #[test]

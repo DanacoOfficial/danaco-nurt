@@ -67,6 +67,11 @@ without white space, is a move, and a hunk whose changed lines all belong to
 moves is left out; a hunk that also holds another change stays whole. Blocks
 are searched within one file, not between the files of a directory.
 
+The first line of a result that holds all the hunks ends with a conclusion in one
+sentence: `3 hunks in 2 files: +12 −3 lines`. The result of `stat: true` has the
+conclusion of its `change` records: `3 files changed: 1 new, 2 modified, +35 −3
+lines`. A result cut by `limit` has none.
+
 Equal inputs give no records.
 
 ## Parameters

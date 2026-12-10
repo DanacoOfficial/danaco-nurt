@@ -1083,8 +1083,8 @@ fn http_notable(note: &HttpNote) -> NotableEntry {
     }
 }
 
-mod part_two;
-pub use self::part_two::*;
+mod planning_and_transfer;
+pub use self::planning_and_transfer::*;
 #[cfg(test)]
 #[path = "push/http_test.rs"]
 mod http_tests;

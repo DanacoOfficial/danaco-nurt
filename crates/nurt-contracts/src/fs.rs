@@ -540,32 +540,63 @@ impl Etag {
 }
 
 /// State a caller expects of a file, as `if_match` states it: a full tag in
-/// the text form of [`Etag::to_text`], or the content hash alone
-/// (`sha256:<hex>`).
+/// the text form of [`Etag::to_text`], the content hash alone
+/// (`sha256:<hex>`), or the first digits of the content hash, as the reports
+/// show it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum EtagExpectation {
     /// Tag of size, modification time and identity, optionally with a hash.
     Tag(Etag),
     /// Content hash only.
     Hash(ContentHash),
+    /// The first digits of the content hash, in lower case, at least
+    /// [`EtagExpectation::MIN_HASH_DIGITS`] of them.
+    HashPrefix(String),
 }
 
 impl EtagExpectation {
-    /// Parses either form; `None` when `text` is neither.
+    /// Fewest digits of a content hash that name a state, as in the digits
+    /// that the reports show.
+    pub const MIN_HASH_DIGITS: usize = 8;
+
+    /// Parses one of the forms; `None` when `text` is none of them.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match ContentHash::parse(text) {
             Ok(hash) => Some(Self::Hash(hash)),
-            Err(_) => Etag::parse_text(text).map(Self::Tag),
+            Err(_) => Etag::parse_text(text)
+                .map(Self::Tag)
+                .or_else(|| Self::parse_prefix(text)),
         }
     }
 
-    /// Content hash the expectation holds, when it holds one.
+    /// Reads the first digits of a content hash, with or without `sha256:`.
+    fn parse_prefix(text: &str) -> Option<Self> {
+        let written = text.trim();
+        let digits = written.strip_prefix(ContentHash::PREFIX).unwrap_or(written);
+        let digits_count = digits.len();
+        let fits = (Self::MIN_HASH_DIGITS..2 * 32).contains(&digits_count);
+        (fits && digits.bytes().all(|byte| byte.is_ascii_hexdigit()))
+            .then(|| Self::HashPrefix(digits.to_ascii_lowercase()))
+    }
+
+    /// Whether the expectation needs the content hash of the target to be
+    /// decided.
+    #[must_use]
+    pub fn needs_hash(&self) -> bool {
+        match self {
+            Self::Tag(tag) => tag.hash.is_some(),
+            Self::Hash(_) | Self::HashPrefix(_) => true,
+        }
+    }
+
+    /// Content hash the expectation holds, when it holds the whole of one.
     #[must_use]
     pub fn hash(&self) -> Option<ContentHash> {
         match self {
             Self::Tag(tag) => tag.hash,
             Self::Hash(hash) => Some(*hash),
+            Self::HashPrefix(_) => None,
         }
     }
 
@@ -576,6 +607,11 @@ impl EtagExpectation {
         match self {
             Self::Tag(tag) => tag.matches(actual),
             Self::Hash(hash) => actual.hash.as_ref() == Some(hash),
+            Self::HashPrefix(prefix) => actual.hash.as_ref().is_some_and(|hash| {
+                let text = hash.to_string();
+                text.strip_prefix(ContentHash::PREFIX)
+                    .is_some_and(|digits| digits.starts_with(prefix.as_str()))
+            }),
         }
     }
 
@@ -585,6 +621,7 @@ impl EtagExpectation {
         match self {
             Self::Tag(tag) => tag.to_text(),
             Self::Hash(hash) => hash.to_string(),
+            Self::HashPrefix(prefix) => format!("{}{prefix}", ContentHash::PREFIX),
         }
     }
 
@@ -595,7 +632,7 @@ impl EtagExpectation {
     #[must_use]
     pub fn render_actual(&self, actual: &Etag) -> String {
         match (self, &actual.hash) {
-            (Self::Hash(_), Some(hash)) => hash.to_string(),
+            (Self::Hash(_) | Self::HashPrefix(_), Some(hash)) => hash.to_string(),
             (Self::Tag(tag), _) if tag.hash.is_none() => Etag {
                 hash: None,
                 ..actual.clone()
@@ -964,8 +1001,8 @@ pub struct SpaceInfo {
     pub purgeable_system: Option<u64>,
 }
 
-mod part_two;
-pub use self::part_two::*;
+mod interfaces;
+pub use self::interfaces::*;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

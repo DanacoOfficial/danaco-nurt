@@ -1260,12 +1260,13 @@ where
         for (path, expected) in conflict::expected_after(&planned.item.target, planned.item.role) {
             let key = store.item_key(&path)?;
             if let Some(&op) = later.get(&key).filter(|&&op| op > planned.op) {
+                let actual = conflict::current_hash(store, &path)?;
                 conflicts.push(Conflict {
                     op: planned.op,
                     path,
                     kind: ConflictKind::LaterEntry { op },
                     expected: expected.hash(),
-                    actual: None,
+                    actual,
                 });
                 seen.insert(key);
                 continue;
@@ -1314,12 +1315,13 @@ where
         }
         for child in store.children(&target.path)? {
             if !covered.contains(&store.item_key(&child)?) {
+                let actual = conflict::current_hash(store, &child)?;
                 found.push(Conflict {
                     op: planned.op,
                     path: child,
                     kind: ConflictKind::Created,
                     expected: None,
-                    actual: None,
+                    actual,
                 });
             }
         }

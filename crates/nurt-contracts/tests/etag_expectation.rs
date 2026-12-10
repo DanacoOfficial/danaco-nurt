@@ -65,6 +65,21 @@ fn an_expectation_is_a_full_tag_or_a_content_hash() {
 }
 
 #[test]
+fn the_first_digits_of_a_hash_are_an_expectation_as_the_reports_show_them() {
+    let hash = ContentHash([0x4f; 32]);
+    let shown = &hash.to_string()[ContentHash::PREFIX.len()..][..8];
+    for text in [shown.to_owned(), format!("sha256:{}", shown.to_uppercase())] {
+        let expected = EtagExpectation::parse(&text).unwrap();
+        assert!(expected.needs_hash(), "{text}");
+        assert!(expected.matches(&tag(Some(hash))), "{text}");
+        assert!(!expected.matches(&tag(Some(ContentHash([1; 32])))), "{text}");
+        assert!(!expected.matches(&tag(None)), "{text}");
+    }
+    assert_eq!(EtagExpectation::parse(&shown[..7]), None);
+    assert_eq!(EtagExpectation::parse("4f4f4f4g"), None);
+}
+
+#[test]
 fn a_weak_tag_matches_the_state_it_was_issued_for() {
     let hash = ContentHash([9; 32]);
     let expected = EtagExpectation::Tag(tag(None));
