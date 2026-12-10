@@ -14,7 +14,7 @@
 //! One executable that carries the program archive. Without arguments it opens the wizard,
 //! a window drawn by egui (`ui/`); with `/S` it installs without a window. Copied to
 //! `uninstall.exe` it undoes the setup. `packaging/windows-installer/README.md` describes the
-//! steps, the switches, the journal and the build.
+//! steps, the switches, the setup log and the build.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -30,9 +30,6 @@ mod engine;
 #[cfg(windows)]
 #[path = "core/error.rs"]
 mod error;
-#[cfg(windows)]
-#[path = "core/journal.rs"]
-mod journal;
 #[cfg(windows)]
 #[path = "core/jobseal.rs"]
 mod jobseal;
@@ -57,6 +54,9 @@ mod registry;
 #[cfg(windows)]
 #[path = "core/requirements.rs"]
 mod requirements;
+#[cfg(windows)]
+#[path = "core/setup_log.rs"]
+mod setup_log;
 #[cfg(windows)]
 mod shortcuts;
 #[cfg(windows)]

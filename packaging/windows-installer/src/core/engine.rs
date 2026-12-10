@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           packaging/windows-installer/src/core/engine.rs
-// Responsibility:   Installation engine: runs an installation or an undo as stages, writes the journal of every change and rolls back when a stage fails.
+// Responsibility:   Installation engine: runs an installation or an undo as stages, writes the setup log of every change and rolls back when a stage fails.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-04
@@ -12,10 +12,10 @@
 //! Installation engine.
 //!
 //! An installation is six stages: `verify`, `extract`, `copy`, `path`, `shortcuts` and
-//! `journal`. Every change is written to the journal of the setup before the next change
+//! `setup_log`. Every change is written to the setup log before the next change
 //! is made; when a stage fails or the user cancels, the entries written so far are undone
 //! in the reverse order. The undo of a finished installation uses the same function with
-//! the entries read from the journal file.
+//! the entries read from the setup log file.
 //!
 //! Problems of the optional parts (shortcuts, Windows Terminal, completion, configuration)
 //! become warnings and do not stop the installation.
@@ -27,7 +27,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::error::{SetupError, SetupResult};
-use crate::journal::{self, Entry, FileRecord, Journal, Record};
+use crate::setup_log::{self, Entry, FileRecord, Record, SetupLog};
 use crate::model::{
     FinishEvent, INTERPRETER_NAMES, Layout, LogLine, Options, ProgressEvent, Scope, StageState,
     Summary, Tone, Undone, UserPaths,
@@ -42,7 +42,7 @@ pub(crate) const INSTALL_STAGES: [(&str, f32); 6] = [
     ("copy", 0.22),
     ("path", 0.10),
     ("shortcuts", 0.16),
-    ("journal", 0.10),
+    ("setup-log", 0.10),
 ];
 
 /// Stages of an undo with their share of the progress.
@@ -120,7 +120,7 @@ impl Failure {
     }
 }
 
-/// Planned entries of an installation, in the order of the journal; the interface shows them
+/// Planned entries of an installation, in the order of the setup log; the interface shows them
 /// on the review screen and the engine writes exactly these entries.
 pub(crate) fn plan(options: &Options, user: &UserPaths) -> Vec<String> {
     let layout = Layout::of(&location::resolve(options, user), options.docs);
@@ -188,14 +188,14 @@ pub(crate) fn plan(options: &Options, user: &UserPaths) -> Vec<String> {
             paths::user_config(user).display()
         ));
     }
-    items.push("close the setup journal".to_string());
+    items.push("close the setup log".to_string());
     items
 }
 
-/// Text of an entry of the journal, as the review screen and the log of the undo show it.
+/// Text of an entry of the setup log, as the review screen and the log of the undo show it.
 pub(crate) fn describe(entry: &Entry) -> String {
     match entry {
-        Entry::Begin { .. } => "open the setup journal".to_string(),
+        Entry::Begin { .. } => "open the setup log".to_string(),
         Entry::CreateDirs { paths } => {
             let main = paths
                 .iter()
@@ -253,7 +253,7 @@ pub(crate) fn describe(entry: &Entry) -> String {
             "add the tab completion to the PowerShell profiles".to_string()
         }
         Entry::ConfigFile { path, .. } => format!("write the first configuration {path}"),
-        Entry::End { .. } => "close the setup journal".to_string(),
+        Entry::End { .. } => "close the setup log".to_string(),
     }
 }
 
@@ -364,7 +364,7 @@ struct Install<'a> {
     env: &'a Env<'a>,
     layout: Layout,
     scope: Scope,
-    journal: Journal,
+    setup_log: SetupLog,
     summary: Summary,
     stage: &'static str,
     base: f32,
@@ -383,7 +383,7 @@ struct Install<'a> {
     log: Vec<LogLine>,
 }
 
-/// Runs the installation: writes every change to the journal and undoes them when the run fails.
+/// Runs the installation: writes every change to the setup log and undoes them when the run fails.
 pub(crate) fn install(env: &Env<'_>) -> Result<Summary, Failure> {
     let bin = location::resolve(env.options, env.user);
     let layout = Layout::of(&bin, env.options.docs);
@@ -393,7 +393,7 @@ pub(crate) fn install(env: &Env<'_>) -> Result<Summary, Failure> {
     let mut run = Install {
         env,
         scope: env.options.scope,
-        journal: Journal::new(),
+        setup_log: SetupLog::new(),
         summary: Summary {
             bin: layout.bin.display().to_string(),
             root: layout.root.display().to_string(),
@@ -448,18 +448,18 @@ pub(crate) fn install(env: &Env<'_>) -> Result<Summary, Failure> {
 
 impl Install<'_> {
     fn execute(&mut self) -> SetupResult<()> {
-        self.inherited = inheritable(&self.layout.journal());
-        self.earlier_folders = earlier_folders(&self.layout.journal());
-        self.journal.push(Entry::Begin {
-            format: journal::FORMAT.to_string(),
+        self.inherited = inheritable(&self.layout.setup_log());
+        self.earlier_folders = earlier_folders(&self.layout.setup_log());
+        self.setup_log.push(Entry::Begin {
+            format: setup_log::FORMAT.to_string(),
             version: self.env.version.to_string(),
             target: crate::app::TARGET.to_string(),
             bin: self.layout.bin.display().to_string(),
             root: self.layout.root.display().to_string(),
             options: self.env.options.clone(),
         });
-        for entry in inherited_dirs(&self.layout.journal()) {
-            self.journal.push(entry);
+        for entry in inherited_dirs(&self.layout.setup_log()) {
+            self.setup_log.push(entry);
             self.inherited_dirs += 1;
         }
         self.stage("verify", Self::verify)?;
@@ -467,7 +467,7 @@ impl Install<'_> {
         self.stage("copy", Self::copy)?;
         self.stage("path", Self::registry)?;
         self.stage("shortcuts", Self::integrate)?;
-        self.stage("journal", Self::close)
+        self.stage("setup-log", Self::close)
     }
 
     fn stage(
@@ -530,7 +530,7 @@ impl Install<'_> {
     }
 
     fn number(&self) -> u64 {
-        self.journal.records().len() as u64
+        self.setup_log.records().len() as u64
     }
 
     // -------------------------------------------------------------------------- verify
@@ -601,15 +601,15 @@ impl Install<'_> {
             }
             created.push(directory.display().to_string());
         }
-        let writing = journal::writing_path(&self.layout.root);
-        if let Err(error) = self.journal.attach(&writing) {
+        let writing = setup_log::writing_path(&self.layout.root);
+        if let Err(error) = self.setup_log.attach(&writing) {
             for path in created.iter().rev() {
                 let _ = fs::remove_dir(path);
             }
             return Err(SetupError::io(&writing, &error));
         }
         if !created.is_empty() {
-            self.journal.push(Entry::CreateDirs { paths: created });
+            self.setup_log.push(Entry::CreateDirs { paths: created });
         }
         fs::create_dir_all(&self.staging).map_err(|error| SetupError::io(&self.staging, &error))?;
         let staging = self.staging.clone();
@@ -672,7 +672,7 @@ impl Install<'_> {
     }
 
     fn copy(&mut self) -> SetupResult<()> {
-        let old = journal::read(&self.layout.journal())
+        let old = setup_log::read(&self.layout.setup_log())
             .ok()
             .map(|records| written_paths(&records))
             .unwrap_or_default();
@@ -729,16 +729,16 @@ impl Install<'_> {
             "copy",
             &self.layout.exe().display().to_string(),
         ));
-        self.journal.push(Entry::WriteFiles {
+        self.setup_log.push(Entry::WriteFiles {
             dir: self.layout.bin.display().to_string(),
             files: vec![exe],
         });
         self.log.push(LogLine::answer(
-            format!("journal entry {}", self.number() - 1),
+            format!("setup log entry {}", self.number() - 1),
             Tone::Plain,
         ));
         for (dir, files) in groups {
-            self.journal.push(Entry::WriteFiles {
+            self.setup_log.push(Entry::WriteFiles {
                 dir: dir.display().to_string(),
                 files,
             });
@@ -766,7 +766,7 @@ impl Install<'_> {
         self.size += copied + payload::ICON.len() as u64;
         let uninstaller_sum = payload::sha256_of_file(&uninstaller)
             .map_err(|error| SetupError::io(&uninstaller, &error))?;
-        self.journal.push(Entry::WriteFiles {
+        self.setup_log.push(Entry::WriteFiles {
             dir: self.layout.root.display().to_string(),
             files: vec![
                 FileRecord {
@@ -825,7 +825,7 @@ impl Install<'_> {
                 replaced,
             });
         }
-        self.journal.push(Entry::InterpreterNames {
+        self.setup_log.push(Entry::InterpreterNames {
             dir: self.layout.bin.display().to_string(),
             files,
         });
@@ -855,7 +855,7 @@ impl Install<'_> {
         let app_paths_before = registry::capture(scope, registry::APP_PATHS_KEY)
             .map_err(|error| registry_error("App Paths", error))?;
         // The entry is written before the keys, so that a failure in the middle is still undone.
-        self.journal.push(Entry::Registry {
+        self.setup_log.push(Entry::Registry {
             scope,
             keys: vec![
                 KeyRecord {
@@ -891,7 +891,7 @@ impl Install<'_> {
             match inserted.map_err(|error| registry_error("PATH", error))? {
                 Some(previous) => {
                     self.summary.path_changed = true;
-                    self.journal.push(Entry::SetPath {
+                    self.setup_log.push(Entry::SetPath {
                         scope,
                         entry: bin.clone(),
                         previous,
@@ -968,7 +968,7 @@ impl Install<'_> {
                 })
                 .collect();
             // The entry is written before the values, so that a failure in the middle is still undone.
-            self.journal.push(Entry::RegistryValues {
+            self.setup_log.push(Entry::RegistryValues {
                 scope,
                 values: records,
             });
@@ -1003,11 +1003,11 @@ impl Install<'_> {
         Ok(())
     }
 
-    /// The entries of the journal of an earlier installation that registered values of this scope,
+    /// The entries of the setup log of an earlier installation that registered values of this scope,
     /// with their kind.
     fn earlier_values(&self) -> Vec<(Entry, ValuesKind)> {
         let scope = self.scope;
-        entries_of(&self.layout.journal(), |entry| {
+        entries_of(&self.layout.setup_log(), |entry| {
             matches!(entry, Entry::RegistryValues { .. })
         })
         .into_iter()
@@ -1097,7 +1097,7 @@ impl Install<'_> {
             .collect();
         match shortcuts::create(&links) {
             Ok(()) => {
-                self.journal.push(Entry::Shortcuts {
+                self.setup_log.push(Entry::Shortcuts {
                     paths: entry_paths,
                     dir_created: folder_created.map(|dir| dir.display().to_string()),
                 });
@@ -1168,7 +1168,7 @@ impl Install<'_> {
         self.log.push(LogLine::command("terminal", "Danaco Nurt"));
         match terminal::write_fragment(&directory, &self.layout.exe(), &self.layout.icon()) {
             Ok(()) => {
-                self.journal.push(Entry::TerminalFragment {
+                self.setup_log.push(Entry::TerminalFragment {
                     path: directory
                         .join(terminal::FRAGMENT_FILE)
                         .display()
@@ -1203,7 +1203,7 @@ impl Install<'_> {
                     Tone::Plain,
                 )),
                 Ok(files) => {
-                    self.journal.push(Entry::TerminalDefault { files });
+                    self.setup_log.push(Entry::TerminalDefault { files });
                     self.log.push(LogLine::answer(
                         "the default profile of Windows Terminal",
                         Tone::Plain,
@@ -1241,7 +1241,7 @@ impl Install<'_> {
         match terminal::add_completion_to(&runs, &script) {
             Ok(files) => {
                 if !files.is_empty() {
-                    self.journal.push(Entry::PowershellProfile { files });
+                    self.setup_log.push(Entry::PowershellProfile { files });
                 }
                 self.log.push(LogLine::answer(
                     "tab completion in the PowerShell profiles",
@@ -1273,7 +1273,7 @@ impl Install<'_> {
         });
         match written {
             Ok(()) => {
-                self.journal.push(Entry::ConfigFile {
+                self.setup_log.push(Entry::ConfigFile {
                     path: path.display().to_string(),
                     dir_created: dir_created.then(|| parent.display().to_string()),
                 });
@@ -1291,8 +1291,8 @@ impl Install<'_> {
     fn close(&mut self) -> SetupResult<()> {
         self.carry_over();
         let entries = self.number();
-        self.log.push(LogLine::command("journal", "close"));
-        self.journal.push(Entry::End {
+        self.log.push(LogLine::command("setup-log", "close"));
+        self.setup_log.push(Entry::End {
             entries,
             result: "complete".to_string(),
         });
@@ -1304,7 +1304,7 @@ impl Install<'_> {
         Ok(())
     }
 
-    /// Takes over the entries of the journal of an earlier installation for changes that this run
+    /// Takes over the entries of the setup log of an earlier installation for changes that this run
     /// found in place and therefore did not repeat; Undo still has to reverse them.
     fn carry_over(&mut self) {
         let inherited = std::mem::take(&mut self.inherited);
@@ -1328,16 +1328,16 @@ impl Install<'_> {
                     _ => false,
                 })
             };
-            if !present(self.journal.records(), &old) {
-                self.journal.push(old);
+            if !present(self.setup_log.records(), &old) {
+                self.setup_log.push(old);
             }
         }
     }
 
     fn commit(&mut self) {
-        let _ = self.journal.detach();
-        if let Err(error) = journal::commit(&self.layout.root) {
-            logfile::line(&format!("the journal could not be put in place: {error}"));
+        let _ = self.setup_log.detach();
+        if let Err(error) = setup_log::commit(&self.layout.root) {
+            logfile::line(&format!("the setup log could not be put in place: {error}"));
         }
         let _ = remove_tree(&self.staging);
         for backup in &self.backups {
@@ -1345,11 +1345,11 @@ impl Install<'_> {
         }
     }
 
-    /// Removes what the run left outside the journal: the journal being written, the staging
+    /// Removes what the run left outside the setup log: the setup log being written, the staging
     /// folder and the files that were placed before their entry was written.
     fn clear_traces(&mut self) -> bool {
         let mut clean = true;
-        let _ = fs::remove_file(journal::writing_path(&self.layout.root));
+        let _ = fs::remove_file(setup_log::writing_path(&self.layout.root));
         if remove_tree(&self.staging).is_err() {
             clean = false;
         }
@@ -1367,9 +1367,9 @@ impl Install<'_> {
     }
 
     fn rollback(&mut self) -> (bool, u64) {
-        let _ = self.journal.detach();
+        let _ = self.setup_log.detach();
         let mut clean = self.clear_traces();
-        let mut records: Vec<Record> = self.journal.records().to_vec();
+        let mut records: Vec<Record> = self.setup_log.records().to_vec();
         let total = records.len().max(1);
         let start = (self.base + self.weight * 0.5).clamp(0.0, 1.0);
         let mut done = 0usize;
@@ -1464,7 +1464,7 @@ pub(crate) fn remove_tree(path: &Path) -> Result<(), String> {
     }
 }
 
-/// Paths of the files that a journal records.
+/// Paths of the files that a setup log records.
 pub(crate) fn written_paths(records: &[Record]) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for record in records {
@@ -1482,7 +1482,7 @@ pub(crate) fn written_paths(records: &[Record]) -> Vec<PathBuf> {
 // ------------------------------------------------------------------------------------------
 // Undo of one entry, used by the rollback of a run and by Undo of a finished installation
 
-/// Undoes one entry of the journal.
+/// Undoes one entry of the setup log.
 pub(crate) fn undo_entry(entry: &Entry, mode: Mode) -> Result<(), String> {
     match entry {
         Entry::Begin { .. } | Entry::End { .. } => Ok(()),
@@ -1678,9 +1678,9 @@ fn undo_stage(entry: &Entry) -> &'static str {
     }
 }
 
-/// Undoes a finished installation from its journal; the entries are read in the reverse order.
+/// Undoes a finished installation from its setup log; the entries are read in the reverse order.
 pub(crate) fn undo(env: &UndoEnv<'_>) -> Result<Summary, SetupError> {
-    let file = env.root.join(journal::FILE_NAME);
+    let file = env.root.join(setup_log::FILE_NAME);
     logfile::line(&format!("undo root={}", env.root.display()));
     let started = Instant::now();
     let emit = |stage: &str,
@@ -1702,10 +1702,10 @@ pub(crate) fn undo(env: &UndoEnv<'_>) -> Result<Summary, SetupError> {
         0.0,
         0.1,
         0.0,
-        vec![LogLine::command("journal", "read")],
+        vec![LogLine::command("setup-log", "read")],
     );
     let records =
-        journal::read(&file).map_err(|detail| SetupError::new("journal-unreadable", detail))?;
+        setup_log::read(&file).map_err(|detail| SetupError::new("setup-log-unreadable", detail))?;
     let count = records.len().saturating_sub(1) as u64;
     emit(
         "read",
@@ -1837,7 +1837,7 @@ pub(crate) fn undo(env: &UndoEnv<'_>) -> Result<Summary, SetupError> {
 
 type UndoEmit<'a> = dyn Fn(&str, StageState, f32, f32, f32, Vec<LogLine>) + 'a;
 
-/// Last stage of an undo: the configuration on request, then the journal files and the folder.
+/// Last stage of an undo: the configuration on request, then the setup log files and the folder.
 fn close_undo(env: &UndoEnv<'_>, emit: &UndoEmit<'_>) {
     let closing = Instant::now();
     emit(
@@ -1846,7 +1846,7 @@ fn close_undo(env: &UndoEnv<'_>, emit: &UndoEmit<'_>) {
         0.9,
         0.1,
         0.0,
-        vec![LogLine::command("journal", "close")],
+        vec![LogLine::command("setup-log", "close")],
     );
     if env.remove_config {
         let config = paths::user_config(env.user);
@@ -1855,7 +1855,7 @@ fn close_undo(env: &UndoEnv<'_>, emit: &UndoEmit<'_>) {
             let _ = fs::remove_dir(parent);
         }
     }
-    delete_journal_files(env.root);
+    delete_setup_log_files(env.root);
     sleep_to(closing, env.pace);
     emit(
         "close",
@@ -1867,29 +1867,29 @@ fn close_undo(env: &UndoEnv<'_>, emit: &UndoEmit<'_>) {
     );
 }
 
-fn delete_journal_files(root: &Path) {
-    let _ = fs::remove_file(root.join(journal::FILE_NAME));
-    let _ = fs::remove_file(journal::writing_path(root));
+fn delete_setup_log_files(root: &Path) {
+    let _ = fs::remove_file(root.join(setup_log::FILE_NAME));
+    let _ = fs::remove_file(setup_log::writing_path(root));
     // The uninstaller that runs from the root cannot delete itself; the caller removes it after the exit.
     let uninstaller = root.join("uninstall.exe");
     let _ = fs::remove_file(uninstaller);
     let _ = fs::remove_dir(root);
 }
 
-/// Summary of the installation that a journal describes, for the maintenance screen.
+/// Summary of the installation that a setup log describes, for the maintenance screen.
 pub(crate) fn inspect(root: &Path) -> (usize, bool) {
-    match journal::read(&root.join(journal::FILE_NAME)) {
+    match setup_log::read(&root.join(setup_log::FILE_NAME)) {
         Ok(records) => (
             records.len().saturating_sub(1),
-            journal::is_complete(&records),
+            setup_log::is_complete(&records),
         ),
         Err(_) => (0, false),
     }
 }
 
-/// Options that a journal recorded for the run that wrote it, for Repair.
+/// Options that a setup log recorded for the run that wrote it, for Repair.
 pub(crate) fn recorded_options(root: &Path) -> Option<Options> {
-    match journal::read(&root.join(journal::FILE_NAME))
+    match setup_log::read(&root.join(setup_log::FILE_NAME))
         .ok()?
         .into_iter()
         .next()?
@@ -1900,9 +1900,9 @@ pub(crate) fn recorded_options(root: &Path) -> Option<Options> {
     }
 }
 
-/// Files of an installation whose content differs from the sum in the journal.
+/// Files of an installation whose content differs from the sum in the setup log.
 pub(crate) fn damaged_files(root: &Path) -> Vec<String> {
-    let Ok(records) = journal::read(&root.join(journal::FILE_NAME)) else {
+    let Ok(records) = setup_log::read(&root.join(setup_log::FILE_NAME)) else {
         return Vec::new();
     };
     let mut damaged = Vec::new();
@@ -1920,7 +1920,7 @@ pub(crate) fn damaged_files(root: &Path) -> Vec<String> {
     damaged
 }
 
-/// Entries of the journal of an earlier installation that a later run has to keep: the changes
+/// Entries of the setup log of an earlier installation that a later run has to keep: the changes
 /// of `PATH`, of the default profile and of the PowerShell profiles stay in place when the run
 /// finds them done, and Undo still has to reverse them.
 fn inheritable(file: &Path) -> Vec<Entry> {
@@ -1962,7 +1962,7 @@ fn inherited_dirs(file: &Path) -> Vec<Entry> {
 }
 
 fn entries_of(file: &Path, keep: fn(&Entry) -> bool) -> Vec<Entry> {
-    let Ok(records) = journal::read(file) else {
+    let Ok(records) = setup_log::read(file) else {
         return Vec::new();
     };
     records

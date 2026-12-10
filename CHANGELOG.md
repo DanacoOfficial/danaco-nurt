@@ -52,6 +52,11 @@ their own version numbers, described in the specification.
 - In the replacement template of a regular expression without groups, a `$`
   that starts no reference (`${HOME}`, `$PATH`) is a literal `$`; a group
   number above zero stays an error.
+- The setup wizard for Windows calls the file of its changes the setup log in
+  its windows, messages and documentation; the stage that writes it is
+  `setup-log`, and an unreadable file ends Undo with the error
+  `setup-log-unreadable` (formerly `journal-unreadable`). The file
+  `setup-log.jsonl` and its format `nurt-setup-log/1` do not change.
 
 - `libnurt` carries the language front end of the executable, so the calls that
   need a program (`parse`, `check`, running a program) work in the library;

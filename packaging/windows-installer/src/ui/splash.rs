@@ -67,7 +67,7 @@ fn rows(version: &str) -> Vec<Typed> {
         Typed {
             start: 3.05,
             per_second: 70.0,
-            segments: vec![("soft", "  every change of this setup is journaled".into())],
+            segments: vec![("soft", "  every change of this setup is logged".into())],
         },
         Typed {
             start: 3.9,

@@ -2,16 +2,16 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           packaging/windows-installer/src/core/journal.rs
-// Responsibility:   Journal of the setup: a JSON Lines file with one entry for every change of an installation, read in reverse by Repair and Undo.
+// Module:           packaging/windows-installer/src/core/setup_log.rs
+// Responsibility:   Setup log: a JSON Lines file with one entry for every change of an installation, read in reverse by Repair and Undo.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Journal of the setup.
+//! Setup log.
 //!
-//! The journal is a file of the setup and not the journal of `nurt`. It is written
+//! The setup log is a file of the setup and not the setup log of `nurt`. It is written
 //! next to the program, in `setup-log.jsonl` of the root of the installation.
 //! Every line is one JSON object: the number of the entry `n`, the UTC time `t`,
 //! the kind of the change `op` and the fields of that kind. The format is
@@ -19,8 +19,8 @@
 //! kind.
 //!
 //! A run writes `setup-log.jsonl.new`; the run that ends well replaces the
-//! journal of an earlier installation with it, so that a failed run leaves the
-//! earlier journal untouched.
+//! setup log of an earlier installation with it, so that a failed run leaves the
+//! earlier setup log untouched.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
@@ -32,13 +32,13 @@ use crate::logfile;
 use crate::model::{Options, Scope};
 use crate::registry::{KeyRecord, ValueRecord};
 
-/// Name of the journal in the root of the installation.
+/// Name of the setup log in the root of the installation.
 pub(crate) const FILE_NAME: &str = "setup-log.jsonl";
 
-/// Suffix of the journal that a run is writing.
+/// Suffix of the setup log that a run is writing.
 pub(crate) const WRITING_SUFFIX: &str = ".new";
 
-/// Identifier of the format of the journal.
+/// Identifier of the format of the setup log.
 pub(crate) const FORMAT: &str = "nurt-setup-log/1";
 
 /// A file that the setup wrote.
@@ -186,16 +186,16 @@ pub(crate) struct Record {
     pub(crate) entry: Entry,
 }
 
-/// A journal that a run writes.
+/// A setup log that a run writes.
 #[derive(Debug, Default)]
-pub(crate) struct Journal {
+pub(crate) struct SetupLog {
     records: Vec<Record>,
     file: Option<File>,
     path: Option<PathBuf>,
 }
 
-impl Journal {
-    /// An empty journal that keeps its entries in memory.
+impl SetupLog {
+    /// An empty setup log that keeps its entries in memory.
     pub(crate) fn new() -> Self {
         Self::default()
     }
@@ -252,7 +252,7 @@ impl Journal {
     }
 }
 
-/// Reads a journal; a line that cannot be read makes the journal unreadable.
+/// Reads a setup log; a line that cannot be read makes the setup log unreadable.
 pub(crate) fn read(path: &Path) -> Result<Vec<Record>, String> {
     let file = File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
     let mut records = Vec::new();
@@ -274,11 +274,11 @@ pub(crate) fn read(path: &Path) -> Result<Vec<Record>, String> {
             "{}: the first entry is not a beginning of the format {FORMAT}",
             path.display()
         )),
-        None => Err(format!("{}: the journal is empty", path.display())),
+        None => Err(format!("{}: the setup log is empty", path.display())),
     }
 }
 
-/// The journal ended with the entry `end`.
+/// The setup log ended with the entry `end`.
 pub(crate) fn is_complete(records: &[Record]) -> bool {
     matches!(
         records.last(),
@@ -289,19 +289,19 @@ pub(crate) fn is_complete(records: &[Record]) -> bool {
     )
 }
 
-/// Replaces the journal of an installation with the one that a run wrote.
+/// Replaces the setup log of an installation with the one that a run wrote.
 pub(crate) fn commit(root: &Path) -> std::io::Result<()> {
     let writing = root.join(format!("{FILE_NAME}{WRITING_SUFFIX}"));
     fs::rename(writing, root.join(FILE_NAME))
 }
 
-/// Path of the journal that a run writes.
+/// Path of the setup log that a run writes.
 pub(crate) fn writing_path(root: &Path) -> PathBuf {
     root.join(format!("{FILE_NAME}{WRITING_SUFFIX}"))
 }
 
 #[cfg(test)]
-#[path = "tests/journal.rs"]
+#[path = "tests/setup_log.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

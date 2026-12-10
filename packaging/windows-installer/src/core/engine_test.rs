@@ -312,7 +312,7 @@ fn install_writes_every_part_and_undo_removes_it() {
     ] {
         assert!(root.join(file).is_file(), "missing {file}");
     }
-    assert!(!journal::writing_path(&root).exists());
+    assert!(!setup_log::writing_path(&root).exists());
     assert!(registry_state().existed && app_paths_state().existed);
     assert!(
         user_path()
@@ -356,7 +356,7 @@ fn install_writes_every_part_and_undo_removes_it() {
     );
     assert!(fixture.user.appdata.join("Nurt\\nurt.toml").is_file());
 
-    let records = journal::read(&root.join(journal::FILE_NAME)).unwrap();
+    let records = setup_log::read(&root.join(setup_log::FILE_NAME)).unwrap();
     let kinds: Vec<&str> = records
         .iter()
         .map(|record| match record.entry {
@@ -390,7 +390,7 @@ fn install_writes_every_part_and_undo_removes_it() {
     ] {
         assert!(kinds.contains(&wanted), "no {wanted} entry in {kinds:?}");
     }
-    assert!(journal::is_complete(&records));
+    assert!(setup_log::is_complete(&records));
     assert_eq!(inspect(&root), (records.len() - 1, true));
 
     let undone = undo_run(&root, &fixture.user, false).unwrap();
@@ -492,7 +492,7 @@ fn a_profile_that_powershell_does_not_run_gets_no_completion() {
 }
 
 #[test]
-fn undo_runs_in_the_reverse_order_of_the_journal() {
+fn undo_runs_in_the_reverse_order_of_the_setup_log() {
     let _guard = serial();
     let fixture = Fixture::new();
     success(install_plain(&fixture.basic(), &fixture.user));
@@ -515,13 +515,13 @@ fn repair_keeps_the_ownership_of_path_and_the_default_profile() {
     let path_before = user_path();
     let options = fixture.full();
     success(install_plain(&options, &fixture.user));
-    let first = journal::read(&fixture.root().join(journal::FILE_NAME)).unwrap();
+    let first = setup_log::read(&fixture.root().join(setup_log::FILE_NAME)).unwrap();
 
     let recorded = recorded_options(&fixture.root()).unwrap();
     assert_eq!(recorded, options);
     let repaired = success(install_plain(&recorded, &fixture.user));
     assert!(!repaired.path_changed, "PATH already held the folder");
-    let second = journal::read(&fixture.root().join(journal::FILE_NAME)).unwrap();
+    let second = setup_log::read(&fixture.root().join(setup_log::FILE_NAME)).unwrap();
     for wanted in ["set_path", "terminal_default", "powershell_profile"] {
         let count = |records: &[Record]| {
             records
@@ -534,8 +534,8 @@ fn repair_keeps_the_ownership_of_path_and_the_default_profile() {
                 })
                 .count()
         };
-        assert_eq!(count(&first), 1, "{wanted} in the first journal");
-        assert_eq!(count(&second), 1, "{wanted} in the repaired journal");
+        assert_eq!(count(&first), 1, "{wanted} in the first setup log");
+        assert_eq!(count(&second), 1, "{wanted} in the repaired setup log");
     }
     assert!(damaged_files(&fixture.root()).is_empty());
 
@@ -620,19 +620,19 @@ fn undo_after_a_repair_removes_the_shortcut_and_fragment_folders_of_the_first_ru
 }
 
 #[test]
-fn a_run_writes_the_new_journal_beside_the_old_one() {
+fn a_run_writes_the_new_setup_log_beside_the_old_one() {
     let _guard = serial();
     let fixture = Fixture::new();
     success(install_plain(&fixture.basic(), &fixture.user));
-    let old = fs::read(fixture.root().join(journal::FILE_NAME)).unwrap();
+    let old = fs::read(fixture.root().join(setup_log::FILE_NAME)).unwrap();
     let seen = Cell::new(false);
     let root = fixture.root();
     let outcome = install_with(&fixture.basic(), &fixture.user, &|event| {
-        if event.stage == "copy" && journal::writing_path(&root).is_file() {
+        if event.stage == "copy" && setup_log::writing_path(&root).is_file() {
             assert_eq!(
-                fs::read(root.join(journal::FILE_NAME)).unwrap(),
+                fs::read(root.join(setup_log::FILE_NAME)).unwrap(),
                 old,
-                "the old journal stays during the run"
+                "the old setup log stays during the run"
             );
             seen.set(true);
         }
@@ -641,7 +641,7 @@ fn a_run_writes_the_new_journal_beside_the_old_one() {
     success(outcome);
     assert!(seen.get());
     assert_ne!(
-        fs::read(fixture.root().join(journal::FILE_NAME)).unwrap(),
+        fs::read(fixture.root().join(setup_log::FILE_NAME)).unwrap(),
         old
     );
     undo_run(&fixture.root(), &fixture.user, false).unwrap();
@@ -722,7 +722,7 @@ fn a_locked_file_leaves_the_earlier_installation_intact() {
     let _guard = serial();
     let fixture = Fixture::new();
     success(install_plain(&fixture.full(), &fixture.user));
-    let journal_before = fs::read(fixture.root().join(journal::FILE_NAME)).unwrap();
+    let setup_log_before = fs::read(fixture.root().join(setup_log::FILE_NAME)).unwrap();
     let tree_before = tree(&fixture.root());
     let (registry_before, path_before) = (registry_state(), user_path());
     let exe_sum = payload::sha256_of_file(&fixture.bin().join("nurt.exe")).unwrap();
@@ -747,13 +747,13 @@ fn a_locked_file_leaves_the_earlier_installation_intact() {
     assert_eq!(failure.error.code, "in-use");
     assert!(failure.rolled_back);
     assert_eq!(
-        fs::read(fixture.root().join(journal::FILE_NAME)).unwrap(),
-        journal_before
+        fs::read(fixture.root().join(setup_log::FILE_NAME)).unwrap(),
+        setup_log_before
     );
     assert_eq!(
         tree(&fixture.root()),
         tree_before,
-        "no backup, staging or new journal is left"
+        "no backup, staging or new setup log is left"
     );
     assert_eq!(
         payload::sha256_of_file(&fixture.bin().join("nurt.exe")).unwrap(),
@@ -857,17 +857,17 @@ fn undo_goes_on_when_one_file_is_locked() {
 }
 
 #[test]
-fn undo_of_an_unreadable_journal_reports_the_cause() {
+fn undo_of_an_unreadable_setup_log_reports_the_cause() {
     let _guard = serial();
     let fixture = Fixture::new();
     fs::create_dir_all(fixture.root()).unwrap();
     fs::write(
-        fixture.root().join(journal::FILE_NAME),
+        fixture.root().join(setup_log::FILE_NAME),
         "{\"n\":0,\"t\":\"x\",\"op\":\"end\",\"entries\":0,\"result\":\"complete\"}\n",
     )
     .unwrap();
     let error = undo_run(&fixture.root(), &fixture.user, false).unwrap_err();
-    assert_eq!(error.code, "journal-unreadable");
+    assert_eq!(error.code, "setup-log-unreadable");
     assert_eq!(inspect(&fixture.root()), (0, false));
 }
 
@@ -891,7 +891,7 @@ fn the_plan_lists_the_entries_of_the_options() {
     );
     assert_eq!(
         full.last().map(String::as_str),
-        Some("close the setup journal")
+        Some("close the setup log")
     );
 
     let bare = plan(
@@ -919,14 +919,14 @@ fn the_plan_lists_the_entries_of_the_options() {
 #[test]
 fn describe_names_every_kind_of_entry() {
     let begin = Entry::Begin {
-        format: journal::FORMAT.into(),
+        format: setup_log::FORMAT.into(),
         version: VERSION.into(),
         target: "t".into(),
         bin: "C:\\N\\bin".into(),
         root: "C:\\N".into(),
         options: Options::default(),
     };
-    assert_eq!(describe(&begin), "open the setup journal");
+    assert_eq!(describe(&begin), "open the setup log");
     assert_eq!(
         describe(&Entry::CreateDirs {
             paths: vec!["C:\\N".into(), "C:\\N\\bin".into()]
@@ -973,7 +973,7 @@ fn describe_names_every_kind_of_entry() {
             entries: 3,
             result: "complete".into()
         }),
-        "close the setup journal"
+        "close the setup log"
     );
 }
 
@@ -1070,7 +1070,7 @@ fn the_interpreter_names_and_values_are_installed_and_undone() {
     assert!(script.contains(" pwsh -File "), "{script}");
     assert_eq!(registry::read_text(Scope::User, IFEO_KEY, "Debugger"), None);
 
-    let records = journal::read(&fixture.root().join(journal::FILE_NAME)).unwrap();
+    let records = setup_log::read(&fixture.root().join(setup_log::FILE_NAME)).unwrap();
     assert!(
         records
             .iter()

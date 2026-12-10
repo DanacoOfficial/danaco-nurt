@@ -83,7 +83,7 @@ pub(crate) fn startup(cli: Cli) -> Startup {
     }
 }
 
-/// The installation that the setup made, found through "Installed apps" and its journal.
+/// The installation that the setup made, found through "Installed apps" and its setup log.
 pub(crate) fn find_existing() -> Option<Existing> {
     let (scope, root, version) = registry::find_installation()?;
     let (entries, complete) = engine::inspect(&root);
@@ -92,7 +92,7 @@ pub(crate) fn find_existing() -> Option<Existing> {
         root,
         scope,
         entries,
-        journal_ok: entries > 0 && complete,
+        setup_log_ok: entries > 0 && complete,
     })
 }
 

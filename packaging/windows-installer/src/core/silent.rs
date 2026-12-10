@@ -93,7 +93,7 @@ fn install(startup: &Startup, arguments: &[String], output: &mut Output) -> i32 
         && let Some(existing) = &startup.existing
     {
         for path in engine::damaged_files(&existing.root) {
-            output.say(&format!("repair: {path} differs from the journal"));
+            output.say(&format!("repair: {path} differs from the setup log"));
         }
         if let Some(recorded) = engine::recorded_options(&existing.root) {
             base = recorded;
@@ -204,7 +204,7 @@ fn undo(startup: &Startup, arguments: &[String], output: &mut Output) -> i32 {
             i32::from(!summary.warnings.is_empty())
         }
         Err(error) => {
-            output.say(&format!("the journal cannot be read: {error}"));
+            output.say(&format!("the setup log cannot be read: {error}"));
             1
         }
     }

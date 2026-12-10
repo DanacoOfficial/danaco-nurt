@@ -42,11 +42,11 @@ pub(crate) fn stage_label(mode: RunMode, stage: &str, state: StageState) -> Stri
         (RunMode::Install, "copy") => "Copying files",
         (RunMode::Install, "path") => "Updating PATH",
         (RunMode::Install, "shortcuts") => "Creating shortcuts and profiles",
-        (RunMode::Install, "journal") => "Writing the journal",
-        (RunMode::Undo, "read") => "Reading the journal",
+        (RunMode::Install, "setup-log") => "Writing the setup log",
+        (RunMode::Undo, "read") => "Reading the setup log",
         (RunMode::Undo, "remove") => "Removing files",
         (RunMode::Undo, "restore") => "Restoring PATH",
-        (RunMode::Undo, "close") => "Closing the journal",
+        (RunMode::Undo, "close") => "Closing the setup log",
         _ => "Starting",
     }
     .to_string()
@@ -212,7 +212,7 @@ impl App {
             ),
             (
                 vec![
-                    Run::sans("Every change is journaled.", 15.0, 600.0, pal.text_strong),
+                    Run::sans("Every change is logged.", 15.0, 600.0, pal.text_strong),
                     Run::sans(
                         " You can undo this setup at any time.",
                         15.0,
@@ -922,7 +922,7 @@ impl App {
     fn screen_review(&mut self, c: &mut Canvas<'_>) -> f32 {
         let pal = c.pal;
         let lead = [Run::sans(
-            "These changes will be made and written to the journal.",
+            "These changes will be made and written to the setup log.",
             15.0,
             400.0,
             pal.text_soft,
@@ -992,7 +992,7 @@ impl App {
             X,
             y,
             W,
-            &[Run::sans("Journal", 13.0, 400.0, pal.text_muted)],
+            &[Run::sans("Setup log", 13.0, 400.0, pal.text_muted)],
             19.0,
         );
         y += 19.0 + 8.0;
@@ -1031,7 +1031,7 @@ impl App {
         let lead_text = if self.run.rollback {
             "The changes made so far are being undone."
         } else if undo {
-            "Please wait. The journal of this setup is being reversed."
+            "Please wait. The setup log is being reversed."
         } else {
             "Please wait. You can cancel; the changes made so far will be undone."
         };
@@ -1105,7 +1105,7 @@ impl App {
             LogLine::command("install", &format!("{}\\nurt.exe", summary.bin)),
             LogLine::answer(
                 format!(
-                    "installed nurt {}  -  {} journal entries",
+                    "installed nurt {}  -  {} setup log entries",
                     summary.version, summary.entries
                 ),
                 Tone::Ok,
@@ -1186,7 +1186,7 @@ impl App {
         let Some(failure) = failure else { return TOP };
         let (title, safe) = error_texts(&failure.code);
         let nothing = failure.undone == 0;
-        // A failed read of the journal (stage `read`) stops the undo before it changes anything.
+        // A failed read of the setup log (stage `read`) stops the undo before it changes anything.
         let incomplete = !failure.rolled_back && failure.stage != "read";
         let lead = [
             Run::sans(safe, 15.0, 400.0, pal.text_soft),
@@ -1217,9 +1217,9 @@ impl App {
             if incomplete {
                 "the rollback was incomplete; see the log file of the setup".to_string()
             } else if !failure.rolled_back {
-                "the journal could not be read; nothing was removed".to_string()
+                "the setup log could not be read; nothing was removed".to_string()
             } else if nothing {
-                "the setup journal is empty".to_string()
+                "the setup log is empty".to_string()
             } else {
                 format!("entries 1 to {} were undone", failure.undone)
             },
@@ -1291,7 +1291,7 @@ impl App {
             "Install the same version again and check every file against checksums.txt.".to_string()
         };
         let undo_text = format!(
-            "Reverse the journal entries 1 to {} and remove nurt from {}.",
+            "Reverse the setup log entries 1 to {} and remove nurt from {}.",
             existing.entries.saturating_sub(1),
             if existing.scope == Scope::Machine {
                 "this PC"
@@ -1344,7 +1344,7 @@ impl App {
             ),
             Run::mono("%APPDATA%\\nurt", 12.0, 400.0, pal.text_body),
             Run::sans(
-                " and the journal of nurt are never touched by this setup.",
+                " and the operation log of nurt are never touched by this setup.",
                 13.0,
                 400.0,
                 pal.text_muted,
@@ -1361,7 +1361,7 @@ impl App {
         let summary = self.summary.clone().unwrap_or_default();
         let count = summary.entries.saturating_sub(1);
         let lead = [Run::sans(
-            format!("The journal entries 1 to {count} were undone."),
+            format!("The setup log entries 1 to {count} were undone."),
             15.0,
             400.0,
             pal.text_soft,
@@ -1369,7 +1369,7 @@ impl App {
         let mut y = self.seal_heading(c, "Done", "Danaco Nurt was removed", &lead);
         let mut lines = vec![LogLine::command("undo", "setup")];
         for undone in &summary.undone {
-            if undone.text == "close the setup journal" {
+            if undone.text == "close the setup log" {
                 continue;
             }
             lines.push(LogLine::answer(
@@ -1506,9 +1506,9 @@ fn error_texts(code: &str) -> (&'static str, &'static str) {
             "Windows did not accept a registry change",
             "Setup could not write to the registry.",
         ),
-        "journal-unreadable" => (
-            "The journal of the setup cannot be read",
-            "Without the journal the setup does not know what to undo.",
+        "setup-log-unreadable" => (
+            "The setup log cannot be read",
+            "Without the setup log the setup does not know what to undo.",
         ),
         _ => (
             "The setup could not finish",

@@ -454,7 +454,6 @@ former-term docs/commands/sql.md
 former-term website/translations/pl/docs/commands/sql.md
 former-term docs/groups/system.md
 former-term website/translations/pl/docs/groups/system.md
-former-term packaging/windows-installer/*
 former-term crates/nurt-correct/tables/*
 former-term crates/nurt-programs/data/synonyms.toml
 former-term tests/corpus/*

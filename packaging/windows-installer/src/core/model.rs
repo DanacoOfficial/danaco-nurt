@@ -11,7 +11,7 @@
 
 //! Data model of the setup program.
 //!
-//! The types that cross to the elevated worker or into the journal are serialised
+//! The types that cross to the elevated worker or into the setup log are serialised
 //! with serde; the others are plain data.
 
 use std::path::{Path, PathBuf};
@@ -30,7 +30,7 @@ pub(crate) enum Scope {
 }
 
 impl Scope {
-    /// Name used in messages and in the journal.
+    /// Name used in messages and in the setup log.
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::User => "user",
@@ -207,9 +207,9 @@ impl Layout {
         self.root.join("uninstall.exe")
     }
 
-    /// File of the journal of the setup.
-    pub(crate) fn journal(&self) -> PathBuf {
-        self.root.join(crate::journal::FILE_NAME)
+    /// File of the setup log.
+    pub(crate) fn setup_log(&self) -> PathBuf {
+        self.root.join(crate::setup_log::FILE_NAME)
     }
 
     /// Script of the PowerShell completion.
@@ -231,10 +231,10 @@ pub(crate) struct Existing {
     pub(crate) root: PathBuf,
     /// Scope of the installation.
     pub(crate) scope: Scope,
-    /// Number of the entries of its journal; 0 when the journal is missing.
+    /// Number of the entries of its setup log; 0 when the setup log is missing.
     pub(crate) entries: usize,
-    /// The journal exists and can be read.
-    pub(crate) journal_ok: bool,
+    /// The setup log exists and can be read.
+    pub(crate) setup_log_ok: bool,
 }
 
 /// Result of one check of the requirements.
@@ -357,7 +357,7 @@ pub(crate) struct ProgressEvent {
     pub(crate) log: Vec<LogLine>,
 }
 
-/// One entry of the journal that was undone.
+/// One entry of the setup log that was undone.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Undone {
     /// Number of the entry.
@@ -377,7 +377,7 @@ pub(crate) struct Summary {
     pub(crate) version: String,
     /// Scope: `user` or `machine`.
     pub(crate) scope: String,
-    /// Number of the entries of the journal.
+    /// Number of the entries of the setup log.
     pub(crate) entries: u64,
     /// `PATH` was changed.
     pub(crate) path_changed: bool,

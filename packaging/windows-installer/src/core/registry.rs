@@ -12,7 +12,7 @@
 //! Registry access of the installation.
 //!
 //! The functions that change the registry return what they replaced, so that the
-//! rollback of a failed run can put it back and the journal can record it.
+//! rollback of a failed run can put it back and the setup log can record it.
 
 use std::borrow::Cow;
 use std::io;

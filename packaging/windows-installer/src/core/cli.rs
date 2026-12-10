@@ -98,7 +98,7 @@ Usage: setup [/S] [options]\n\
   --version <X.Y.Z>         version to install; the setup carries exactly one\n\
   --no-animation            open the wizard without the splash\n\
   --repair                  install the same version again over an installation\n\
-  --undo                    reverse the journal of the setup\n\
+  --undo                    reverse the setup log\n\
   --remove-config           remove nurt.toml too when undoing\n\
   --log <file>              log file\n\
   -h, --help                this text\n\

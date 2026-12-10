@@ -30,7 +30,7 @@ use super::{Action, App, Dialog, DialogKind};
 const STEP_H: f32 = 40.0;
 
 impl App {
-    /// The rail: the lockup, the steps, the sentence about the journal and the version line.
+    /// The rail: the lockup, the steps, the sentence about the setup log and the version line.
     pub(crate) fn draw_rail(&mut self, c: &mut Canvas<'_>) {
         let pal = c.pal;
         c.painter.rect_filled(
@@ -123,7 +123,7 @@ impl App {
             }
         }
         let note = [Run::sans(
-            "Every change this setup makes is written to a journal, so it can be undone.",
+            "Every change this setup makes is written to a setup log, so it can be undone.",
             13.0,
             400.0,
             pal.text_soft,

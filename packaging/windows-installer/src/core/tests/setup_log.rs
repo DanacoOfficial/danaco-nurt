@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           packaging/windows-installer/src/core/tests/journal.rs
-// Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (journal).
+// Module:           packaging/windows-installer/src/core/tests/setup_log.rs
+// Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (setup log).
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
@@ -24,12 +24,12 @@ fn begin() -> Entry {
 
 #[test]
 fn records_round_trip_through_lines() {
-    let mut journal = Journal::new();
-    journal.push(begin());
-    journal.push(Entry::CreateDirs {
+    let mut setup_log = SetupLog::new();
+    setup_log.push(begin());
+    setup_log.push(Entry::CreateDirs {
         paths: vec!["C:\\N".into(), "C:\\N\\bin".into()],
     });
-    journal.push(Entry::WriteFiles {
+    setup_log.push(Entry::WriteFiles {
         dir: "C:\\N\\bin".into(),
         files: vec![FileRecord {
             path: "nurt.exe".into(),
@@ -38,11 +38,11 @@ fn records_round_trip_through_lines() {
             replaced: false,
         }],
     });
-    journal.push(Entry::End {
+    setup_log.push(Entry::End {
         entries: 3,
         result: "complete".into(),
     });
-    let text: Vec<String> = journal
+    let text: Vec<String> = setup_log
         .records()
         .iter()
         .filter_map(|record| serde_json::to_string(record).ok())
@@ -52,15 +52,15 @@ fn records_round_trip_through_lines() {
         .iter()
         .filter_map(|line| serde_json::from_str(line).ok())
         .collect();
-    assert_eq!(back, journal.records());
+    assert_eq!(back, setup_log.records());
     assert!(is_complete(&back));
 }
 
 #[test]
 fn interpreter_entries_round_trip_through_lines() {
-    let mut journal = Journal::new();
-    journal.push(begin());
-    journal.push(Entry::InterpreterNames {
+    let mut setup_log = SetupLog::new();
+    setup_log.push(begin());
+    setup_log.push(Entry::InterpreterNames {
         dir: "C:\\N\\bin".into(),
         files: vec![FileRecord {
             path: "cmd.exe".into(),
@@ -69,7 +69,7 @@ fn interpreter_entries_round_trip_through_lines() {
             replaced: true,
         }],
     });
-    journal.push(Entry::RegistryValues {
+    setup_log.push(Entry::RegistryValues {
         scope: Scope::Machine,
         values: vec![ValueRecord {
             key: "SYSTEM\\Environment".into(),
@@ -79,7 +79,7 @@ fn interpreter_entries_round_trip_through_lines() {
             created: Some("Software\\Classes\\x".into()),
         }],
     });
-    let text: Vec<String> = journal
+    let text: Vec<String> = setup_log
         .records()
         .iter()
         .filter_map(|record| serde_json::to_string(record).ok())
@@ -90,11 +90,11 @@ fn interpreter_entries_round_trip_through_lines() {
         .iter()
         .filter_map(|line| serde_json::from_str(line).ok())
         .collect();
-    assert_eq!(back, journal.records());
+    assert_eq!(back, setup_log.records());
 }
 
 #[test]
-fn options_of_an_earlier_journal_get_the_defaults_of_the_new_choices() {
+fn options_of_an_earlier_setup_log_get_the_defaults_of_the_new_choices() {
     let line = "{\"n\":0,\"t\":\"2026-11-30T00:00:00Z\",\"op\":\"begin\",\"format\":\"nurt-setup-log/1\",\"version\":\"0.1.5\",\"target\":\"x86_64-pc-windows-msvc\",\"bin\":\"C:\\\\N\\\\bin\",\"root\":\"C:\\\\N\",\"options\":{\"scope\":\"user\",\"path\":true}}";
     let options = match serde_json::from_str::<Record>(line)
         .ok()
@@ -112,14 +112,14 @@ fn options_of_an_earlier_journal_get_the_defaults_of_the_new_choices() {
 
 #[test]
 fn numbers_start_at_zero() {
-    let mut journal = Journal::new();
-    assert_eq!(journal.push(begin()), 0);
-    assert_eq!(journal.push(Entry::CreateDirs { paths: vec![] }), 1);
+    let mut setup_log = SetupLog::new();
+    assert_eq!(setup_log.push(begin()), 0);
+    assert_eq!(setup_log.push(Entry::CreateDirs { paths: vec![] }), 1);
 }
 
 fn scratch(name: &str) -> PathBuf {
     let path = std::env::temp_dir().join(format!(
-        "nurt-installer-journal-{}-{name}",
+        "nurt-installer-setup-log-{}-{name}",
         std::process::id()
     ));
     let _ = fs::remove_dir_all(&path);
@@ -196,12 +196,12 @@ fn every_kind() -> Vec<Entry> {
 fn every_kind_has_its_name_and_survives_the_file() {
     let directory = scratch("kinds");
     let file = directory.join(FILE_NAME);
-    let mut journal = Journal::new();
-    assert!(journal.attach(&file).is_ok());
+    let mut setup_log = SetupLog::new();
+    assert!(setup_log.attach(&file).is_ok());
     for entry in every_kind() {
-        journal.push(entry);
+        setup_log.push(entry);
     }
-    journal.detach();
+    setup_log.detach();
     let text = fs::read_to_string(&file).unwrap_or_default();
     for name in [
         "begin",
@@ -220,7 +220,7 @@ fn every_kind_has_its_name_and_survives_the_file() {
     }
     assert_eq!(text.lines().count(), every_kind().len());
     let back = read(&file).unwrap_or_default();
-    assert_eq!(back, journal.records());
+    assert_eq!(back, setup_log.records());
     assert!(
         back.iter()
             .enumerate()
@@ -239,9 +239,9 @@ fn every_kind_has_its_name_and_survives_the_file() {
 fn entries_reach_the_file_as_they_are_pushed() {
     let directory = scratch("incremental");
     let file = writing_path(&directory);
-    let mut journal = Journal::new();
-    journal.push(begin());
-    assert!(journal.attach(&file).is_ok());
+    let mut setup_log = SetupLog::new();
+    setup_log.push(begin());
+    assert!(setup_log.attach(&file).is_ok());
     assert_eq!(
         fs::read_to_string(&file)
             .unwrap_or_default()
@@ -249,7 +249,7 @@ fn entries_reach_the_file_as_they_are_pushed() {
             .count(),
         1
     );
-    journal.push(Entry::CreateDirs { paths: vec![] });
+    setup_log.push(Entry::CreateDirs { paths: vec![] });
     assert_eq!(
         fs::read_to_string(&file)
             .unwrap_or_default()
@@ -267,14 +267,14 @@ fn entries_reach_the_file_as_they_are_pushed() {
 }
 
 #[test]
-fn a_finished_run_replaces_the_old_journal_and_a_failed_one_does_not() {
+fn a_finished_run_replaces_the_old_setup_log_and_a_failed_one_does_not() {
     let directory = scratch("commit");
     let old = directory.join(FILE_NAME);
     fs::write(&old, "old\n").unwrap_or_default();
-    let mut journal = Journal::new();
-    assert!(journal.attach(&writing_path(&directory)).is_ok());
-    journal.push(begin());
-    journal.detach();
+    let mut setup_log = SetupLog::new();
+    assert!(setup_log.attach(&writing_path(&directory)).is_ok());
+    setup_log.push(begin());
+    setup_log.detach();
     assert_eq!(fs::read_to_string(&old).unwrap_or_default(), "old\n");
     assert!(commit(&directory).is_ok());
     assert!(!writing_path(&directory).exists());
@@ -284,7 +284,7 @@ fn a_finished_run_replaces_the_old_journal_and_a_failed_one_does_not() {
 }
 
 #[test]
-fn a_journal_that_cannot_be_read_is_refused() {
+fn a_setup_log_that_cannot_be_read_is_refused() {
     let directory = scratch("refused");
     let file = directory.join(FILE_NAME);
     assert!(read(&file).is_err(), "missing");
@@ -292,7 +292,7 @@ fn a_journal_that_cannot_be_read_is_refused() {
     assert!(read(&file).is_err(), "empty");
     fs::write(&file, "not json\n").unwrap_or_default();
     assert!(read(&file).is_err(), "garbage");
-    let mut other = Journal::new();
+    let mut other = SetupLog::new();
     other.push(Entry::Begin {
         format: "other/1".into(),
         version: "0.1.2".into(),
@@ -304,7 +304,7 @@ fn a_journal_that_cannot_be_read_is_refused() {
     let line = serde_json::to_string(&other.records()[0]).unwrap_or_default();
     fs::write(&file, format!("{line}\n")).unwrap_or_default();
     assert!(read(&file).is_err(), "other format");
-    let mut good = Journal::new();
+    let mut good = SetupLog::new();
     good.push(begin());
     good.push(Entry::CreateDirs { paths: vec![] });
     let lines: Vec<String> = good

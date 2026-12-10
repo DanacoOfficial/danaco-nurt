@@ -71,7 +71,7 @@ pub(crate) enum Screen {
     Location,
     /// Options.
     Options,
-    /// Review of the journal to be written.
+    /// Review of the setup log to be written.
     Review,
     /// Installing or removing.
     Install,
@@ -276,7 +276,7 @@ impl App {
         let existing = startup
             .existing
             .clone()
-            .filter(|existing| existing.journal_ok);
+            .filter(|existing| existing.setup_log_ok);
         // The documentation of the archive is offline HTML of some 200 files: the wizard offers it
         // as an option that the user switches on; the silent mode installs it unless `--no-docs`.
         let mut options = crate::cli::options_of(
@@ -452,7 +452,7 @@ impl App {
                         root: Default::default(),
                         scope: Scope::User,
                         entries: 0,
-                        journal_ok: false,
+                        setup_log_ok: false,
                     },
                     false,
                     user,
@@ -529,7 +529,7 @@ impl App {
                         .summary
                         .as_ref()
                         .map_or(0, |summary| summary.entries as usize),
-                    journal_ok: true,
+                    setup_log_ok: true,
                 });
                 self.index = Self::order(Flow::Install).len() - 1;
                 self.enter(Screen::Finish);
@@ -544,7 +544,7 @@ impl App {
                 self.flow = Flow::Install;
                 self.enter(Screen::Review);
             } else {
-                self.existing = app::find_existing().filter(|existing| existing.journal_ok);
+                self.existing = app::find_existing().filter(|existing| existing.setup_log_ok);
                 self.index = 0;
                 self.enter(if self.existing.is_some() {
                     Screen::Maintenance
