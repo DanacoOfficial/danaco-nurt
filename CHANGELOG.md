@@ -22,6 +22,13 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- PowerShell: a `workflow` is parsed and runs. `parallel { }` runs each of
+  its statements on a thread of its own, `sequence { }` runs them in order,
+  `InlineScript { }` runs its statements in a scope of their own and
+  `foreach -Parallel` (with `-ThrottleLimit`, 5 threads by default) runs the
+  body once per item. The output of the branches comes in the order of the
+  branches, and a variable that a branch assigns at the top level of its
+  block is visible after the statement.
 - Node.js: the permission model of `--permission` with `--allow-fs-read`,
   `--allow-fs-write`, `--allow-child-process`, `--allow-worker`, `--allow-addons`
   and `--allow-wasi`; a call of the files, the child processes, the workers, the
