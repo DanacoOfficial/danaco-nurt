@@ -66,6 +66,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for Remove {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -79,6 +80,7 @@ impl StageImpl for Remove {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -123,6 +125,7 @@ struct RemoveState {
 }
 
 impl EffectStage for Remove {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -155,6 +158,7 @@ impl EffectStage for Remove {
         Ok(planner.finish(notable))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -244,6 +248,7 @@ struct Planner<'a> {
 }
 
 impl Planner<'_> {
+    /// Plans the removal of the entries.
     fn plan_entries(&mut self, entries: Vec<Source>) -> Result<()> {
         let mut present: Vec<(AbsPath, FileMeta)> = Vec::new();
         for (index, source) in entries.into_iter().enumerate() {
@@ -269,6 +274,7 @@ impl Planner<'_> {
         Ok(())
     }
 
+    /// Plans the removal of a single entry.
     fn remove_entry(&mut self, path: &AbsPath, meta: &FileMeta) -> Result<()> {
         let mut bytes = meta.size;
         let mut recursive = false;
@@ -324,6 +330,7 @@ impl Planner<'_> {
         Ok(())
     }
 
+    /// Plans the removal of the registry entries.
     fn plan_registry(&mut self, texts: &[String]) -> Result<()> {
         let removals =
             registry::plan_removals(self.ctx, texts, self.on_missing == OnMissing::Skip)?;
@@ -335,6 +342,7 @@ impl Planner<'_> {
         Ok(())
     }
 
+    /// Plans the removal of the matched text in the files.
     fn plan_edits(&mut self, edits: BTreeMap<AbsPath, TextEdit>) -> Result<()> {
         for (_, mut edit) in edits {
             self.ctx.checkpoint()?;
@@ -368,6 +376,7 @@ impl Planner<'_> {
         Ok(())
     }
 
+    /// Finishes the planning and returns the effect plan.
     fn finish(self, mut notable: Vec<NotableEntry>) -> EffectPlan {
         let targets = self.steps.len() + self.edit_changes.len();
         if targets == 0 {
@@ -392,6 +401,7 @@ impl Planner<'_> {
     }
 }
 
+/// Builds the error of a path that does not exist.
 fn missing_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::NotFound,
@@ -425,6 +435,7 @@ struct Counts {
 }
 
 impl TextEdit {
+    /// Creates the edit of the file.
     fn new(path: AbsPath) -> Self {
         Self {
             path,
@@ -434,6 +445,7 @@ impl TextEdit {
         }
     }
 
+    /// Adds the record of a match to the edit.
     fn add(&mut self, record: &Record) -> Result<()> {
         if let Some(Value::Text(text)) = record.get(ETAG_FIELD) {
             let tag = parse_etag(text)?;
@@ -550,6 +562,7 @@ impl TextEdit {
         Ok((result, counts))
     }
 
+    /// Builds the error of a line that does not exist.
     fn line_error(&self, line: u64, lines: usize) -> Error {
         Error::new(
             ErrorCode::Stale,
@@ -561,6 +574,7 @@ impl TextEdit {
         .with_detail(PATH_FIELD, Json::from(self.path.to_language_string()))
     }
 
+    /// Builds the error of a match that moved.
     fn moved_match_error(&self, span: &MatchSpan) -> Error {
         Error::new(
             ErrorCode::Stale,
@@ -611,6 +625,7 @@ fn number(record: &Record, field: &str) -> Result<u64> {
     }
 }
 
+/// Builds the error of a field of a wrong type.
 fn field_error(record: &Record, field: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -637,16 +652,19 @@ mod tests {
     use crate::common::etag::etag_text;
     use crate::common::params::ON_MISSING;
 
+    /// Builds the arguments of the remove command for the tests.
     fn args(paths: &[&AbsPath]) -> BoundArgs {
         BoundArgs::new(COMMAND).with(PATH, paths_arg(paths), false)
     }
 
+    /// Returns the entity tag of the file for the tests.
     fn etag_of(test: &TestContext, path: &AbsPath) -> Value {
         Value::Text(etag_text(
             &test.fs().metadata(path, Follow::NoFollow).unwrap().etag(),
         ))
     }
 
+    /// Creates the record of a line for the tests.
     fn line(test: &TestContext, path: &AbsPath, no: i64) -> Record {
         Record::new(RecordKind::Line)
             .with("path", Value::Path(path.to_language_string()))
@@ -654,6 +672,7 @@ mod tests {
             .with("etag", etag_of(test, path))
     }
 
+    /// Creates the record of a match for the tests.
     fn found(test: &TestContext, path: &AbsPath, no: i64, column: i64, text: &str) -> Record {
         Record::new(RecordKind::Match)
             .with("path", Value::Path(path.to_language_string()))
@@ -663,6 +682,7 @@ mod tests {
             .with("etag", etag_of(test, path))
     }
 
+    /// Covers the case: a plan for a directory that cannot be written fails with permission.
     #[test]
     fn a_plan_for_a_directory_that_cannot_be_written_fails_with_permission() {
         let test = TestContext::new();
@@ -681,6 +701,7 @@ mod tests {
             .unwrap();
     }
 
+    /// Covers the case: descriptor accepts entries lines and matches.
     #[test]
     fn descriptor_accepts_entries_lines_and_matches() {
         let descriptor = Remove.descriptor();
@@ -756,6 +777,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Covers the case: a link to a protected path is refused like the path itself.
     #[test]
     fn a_link_to_a_protected_path_is_refused_like_the_path_itself() {
         let test = TestContext::new();
@@ -779,6 +801,7 @@ mod tests {
         assert!(!test.fs().exists(&abs(&hosts)));
     }
 
+    /// Covers the case: one protected path stops the whole call.
     #[test]
     fn one_protected_path_stops_the_whole_call() {
         let test = TestContext::new();
@@ -836,6 +859,7 @@ mod tests {
         assert_logged(&test);
     }
 
+    /// Covers the case: dl 15 a path inside another is removed once.
     #[test]
     fn dl_15_a_path_inside_another_is_removed_once() {
         let test = TestContext::new();
@@ -846,6 +870,7 @@ mod tests {
         assert_eq!(run.changes[0].path.as_str(), tree.to_language_string());
     }
 
+    /// Covers the case: dl 16 a link is removed and its target stays.
     #[test]
     fn dl_16_a_link_is_removed_and_its_target_stays() {
         let test = TestContext::new();
@@ -857,6 +882,7 @@ mod tests {
         assert_eq!(run.summary("links"), Some(1));
     }
 
+    /// Covers the case: dl 03 and dl 23 missing paths follow on missing.
     #[test]
     fn dl_03_and_dl_23_missing_paths_follow_on_missing() {
         let test = TestContext::new();
@@ -879,6 +905,7 @@ mod tests {
         assert_eq!(from_info.summary("missing"), Some(1));
     }
 
+    /// Covers the case: d 4 relative or missing paths fail before any change.
     #[test]
     fn d_4_relative_or_missing_paths_fail_before_any_change() {
         let test = TestContext::new();
@@ -906,6 +933,7 @@ mod tests {
         assert_logged(&test);
     }
 
+    /// Covers the case: removing the last open line drops the line ending before it.
     #[test]
     fn removing_the_last_open_line_drops_the_line_ending_before_it() {
         let edit = TextEdit {
@@ -921,6 +949,7 @@ mod tests {
         assert!(line_starts("").is_empty());
     }
 
+    /// Covers the case: removing the last open line keeps the blank lines before it.
     #[test]
     fn removing_the_last_open_line_keeps_the_blank_lines_before_it() {
         let edit = TextEdit {
@@ -933,6 +962,7 @@ mod tests {
         assert_eq!(edit.apply("a\r\n\r\nc").unwrap().0, "a\r\n");
     }
 
+    /// Covers the case: line numbers below one are rejected.
     #[test]
     fn line_numbers_below_one_are_rejected() {
         let test = TestContext::new();
@@ -945,6 +975,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Covers the case: a removed directory reports the bytes of its content as planned.
     #[test]
     fn a_removed_directory_reports_the_bytes_of_its_content_as_planned() {
         let test = TestContext::new();
@@ -955,6 +986,7 @@ mod tests {
         assert_eq!(run.changes[0].size_before, run.planned[0].size_before);
     }
 
+    /// Covers the case: an empty directory is removed with zero bytes.
     #[test]
     fn an_empty_directory_is_removed_with_zero_bytes() {
         let test = TestContext::new();
@@ -974,6 +1006,7 @@ mod tests {
         assert_eq!(run.changes[0].size_before, Some(Size::from_bytes(0)));
     }
 
+    /// Covers the case: match records need a text.
     #[test]
     fn match_records_need_a_text() {
         let test = TestContext::new();
@@ -988,6 +1021,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Covers the case: a match that is no longer at its column is stale.
     #[test]
     fn a_match_that_is_no_longer_at_its_column_is_stale() {
         let test = TestContext::new();
@@ -999,6 +1033,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Covers the case: a column past the end of its line does not reach the next line.
     #[test]
     fn a_column_past_the_end_of_its_line_does_not_reach_the_next_line() {
         let test = TestContext::new();
@@ -1010,6 +1045,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Covers the case: a match that starts at a line ending is removed.
     #[test]
     fn a_match_that_starts_at_a_line_ending_is_removed() {
         let test = TestContext::new();
@@ -1019,6 +1055,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"ab\n");
     }
 
+    /// Covers the case: removes matches by line and column.
     #[test]
     fn removes_matches_by_line_and_column() {
         let test = TestContext::new();
@@ -1036,6 +1073,7 @@ mod tests {
         assert_eq!(run.summary("matches"), Some(2));
     }
 
+    /// Covers the case: line records of a changed file are stale.
     #[test]
     fn line_records_of_a_changed_file_are_stale() {
         let test = TestContext::new();
@@ -1048,6 +1086,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Covers the case: a file cannot be removed and edited at once.
     #[test]
     fn a_file_cannot_be_removed_and_edited_at_once() {
         let test = TestContext::new();
@@ -1077,6 +1116,7 @@ mod tests {
         assert_logged(&test);
     }
 
+    /// Covers the case: the display form of a path that is not valid unicode names no entry.
     #[cfg(unix)]
     #[test]
     fn the_display_form_of_a_path_that_is_not_valid_unicode_names_no_entry() {
@@ -1091,6 +1131,7 @@ mod tests {
         assert!(test.fs().exists(&path));
     }
 
+    /// Covers the case: a path written by a stage wins over the raw path of the record.
     #[cfg(unix)]
     #[test]
     fn a_path_written_by_a_stage_wins_over_the_raw_path_of_the_record() {
@@ -1108,6 +1149,7 @@ mod tests {
         assert!(test.fs().exists(&bad));
     }
 
+    /// Covers the case: check references reports names left in other files.
     #[test]
     fn check_references_reports_names_left_in_other_files() {
         let test = TestContext::new();
@@ -1120,6 +1162,7 @@ mod tests {
         assert_eq!(run.notable[0].count, Some(1));
     }
 
+    /// Covers the case: check references finds the importers above the directory of a module.
     #[test]
     fn check_references_finds_the_importers_above_the_directory_of_a_module() {
         let test = TestContext::new();
@@ -1137,6 +1180,7 @@ mod tests {
         assert_eq!(run.notable[0].count, Some(2));
     }
 
+    /// Covers the case: a file held open fails with the holders.
     #[test]
     fn a_file_held_open_fails_with_the_holders() {
         let test = TestContext::new();

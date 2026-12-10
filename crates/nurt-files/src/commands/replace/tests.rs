@@ -26,10 +26,12 @@ use nurt_testkit::fixtures::begin_request;
 use super::*;
 use crate::commands::edit::fixture::{abs, with_file};
 
+/// Creates a text value for the tests.
 fn text(value: &str) -> Value {
     Value::Text(value.to_owned())
 }
 
+/// Builds the arguments of the replace command for the tests.
 fn args(pattern: Value, with: &str, extra: &[(&str, Value)]) -> BoundArgs {
     let mut args = BoundArgs::new(COMMAND)
         .with(PATTERN, ArgValue::Value(pattern), false)
@@ -40,6 +42,7 @@ fn args(pattern: Value, with: &str, extra: &[(&str, Value)]) -> BoundArgs {
     args
 }
 
+/// Builds the argument that lists the paths for the tests.
 fn in_paths(paths: &[&AbsPath]) -> (&'static str, Value) {
     (
         IN,
@@ -52,10 +55,12 @@ fn in_paths(paths: &[&AbsPath]) -> (&'static str, Value) {
     )
 }
 
+/// Creates a regular expression value for the tests.
 fn regex(pattern: &str) -> Value {
     Value::Regex(value::Regex::new(pattern, "").unwrap())
 }
 
+/// Plans the replacement for the tests.
 fn plan(test: &TestContext, args: &BoundArgs, input: StageInput<'_>) -> Result<EffectPlan> {
     let ctx = test.ctx();
     Replace.plan(args, input, &ctx)
@@ -88,23 +93,28 @@ struct WordPattern {
 }
 
 impl SyntaxPattern for WordPattern {
+    /// Returns the language of the pattern.
     fn language(&self) -> &LanguageId {
         &self.language
     }
 
+    /// Returns the source of the pattern.
     fn source(&self) -> &str {
         &self.source
     }
 
+    /// Returns no metavariables.
     fn metavariables(&self) -> Vec<String> {
         Vec::new()
     }
 
+    /// Returns the pattern as a dynamic value.
     fn as_any(&self) -> &dyn Any {
         self
     }
 }
 
+/// Creates the span from the offsets for the tests.
 fn span(start: usize, end: usize) -> TextSpan {
     let position = TextPosition { line: 1, column: 1 };
     TextSpan {
@@ -114,6 +124,7 @@ fn span(start: usize, end: usize) -> TextSpan {
     }
 }
 
+/// Returns the offsets of the words of the name in the text for the tests.
 fn words(text: &str, name: &str) -> Vec<usize> {
     fuzzy_match::find(
         text,
@@ -130,6 +141,7 @@ fn words(text: &str, name: &str) -> Vec<usize> {
     .collect()
 }
 
+/// Returns the error of an operation that the fake does not support.
 fn unsupported<T>() -> Result<T> {
     Err(Error::new(
         ErrorCode::UnsupportedLanguage,
@@ -138,27 +150,33 @@ fn unsupported<T>() -> Result<T> {
 }
 
 impl CodeService for WordCode {
+    /// Returns no languages.
     fn languages(&self) -> Vec<LanguageInfo> {
         Vec::new()
     }
 
+    /// Detects the language of the path for the tests.
     fn language_of(&self, path: Option<&Path>, _bytes: &[u8]) -> Option<LanguageId> {
         path.filter(|path| path.extension().is_some_and(|ext| ext == "rs"))
             .and_then(|_| LanguageId::new("rust").ok())
     }
 
+    /// Reports that the fake does not return an outline.
     fn outline(&self, _: &[u8], _: &LanguageId, _: Option<u32>) -> Result<Vec<SymbolInfo>> {
         unsupported()
     }
 
+    /// Reports that the fake does not find symbols.
     fn find_symbol(&self, _: &[u8], _: &LanguageId, _: &str) -> Result<Vec<SymbolInfo>> {
         unsupported()
     }
 
+    /// Reports that the fake does not find the enclosing symbol.
     fn enclosing(&self, _: &[u8], _: &LanguageId, _: u64) -> Result<Option<SymbolInfo>> {
         unsupported()
     }
 
+    /// Classifies the spans of the bytes for the tests.
     fn classify_spans(&self, bytes: &[u8], _: &LanguageId) -> Result<Vec<ClassifiedSpan>> {
         let text = std::str::from_utf8(bytes).unwrap_or_default();
         let mut spans = Vec::new();
@@ -188,10 +206,12 @@ impl CodeService for WordCode {
         Ok(spans)
     }
 
+    /// Reports that the fake does not check syntax.
     fn check_syntax(&self, _: &[u8], _: &LanguageId) -> Result<Vec<SyntaxIssue>> {
         Ok(Vec::new())
     }
 
+    /// Compiles the pattern for the tests.
     fn compile_pattern(
         &self,
         pattern: &str,
@@ -203,6 +223,7 @@ impl CodeService for WordCode {
         }))
     }
 
+    /// Searches the bytes with the pattern for the tests.
     fn syntax_search(
         &self,
         bytes: &[u8],
@@ -220,10 +241,12 @@ impl CodeService for WordCode {
             .collect())
     }
 
+    /// Renders the template for the match for the tests.
     fn render_template(&self, found: &SyntaxMatch, template: &str) -> Result<String> {
         Ok(template.replace("$X", &found.text))
     }
 
+    /// Returns the references found in the bytes for the tests.
     fn references(
         &self,
         bytes: &[u8],
@@ -243,19 +266,23 @@ impl CodeService for WordCode {
             .collect())
     }
 
+    /// Reports that the fake does not compute function metrics.
     fn function_metrics(&self, _: &[u8], _: &LanguageId) -> Result<Vec<FunctionMetrics>> {
         unsupported()
     }
 
+    /// Reports that the fake does not return tokens.
     fn tokens(&self, _: &[u8], _: &LanguageId) -> Result<Vec<SyntaxToken>> {
         unsupported()
     }
 }
 
+/// Creates the context with the grammar services for the tests.
 fn with_grammar() -> TestContext {
     TestContext::new().with_services(Services::new().with_code(Arc::new(WordCode)))
 }
 
+/// Covers the case: several replacements without expect are stated and noted.
 #[test]
 fn several_replacements_without_expect_are_stated_and_noted() {
     let (test, path) = with_file("/data/a.txt", b"foo bar foo\n");
@@ -303,6 +330,7 @@ fn several_replacements_without_expect_are_stated_and_noted() {
     assert_eq!(test.fs().read_file(&path).unwrap(), b"foo bar foo\n");
 }
 
+/// Covers the case: literal replacement keeps the style of the file.
 #[test]
 fn literal_replacement_keeps_the_style_of_the_file() {
     let (test, path) = with_file("/data/a.txt", b"fn main() {\r\n\tlet a = 1;\r\n}\r\n");
@@ -319,6 +347,7 @@ fn literal_replacement_keeps_the_style_of_the_file() {
     assert_eq!(outcome.changes[0].replacements, Some(1));
 }
 
+/// Covers the case: regular expressions expand groups and respect lines.
 #[test]
 fn regular_expressions_expand_groups_and_respect_lines() {
     let (test, path) = with_file("/data/a.txt", b"a=1\nb=22\nc=x\n");
@@ -344,6 +373,7 @@ fn regular_expressions_expand_groups_and_respect_lines() {
     assert_eq!(test.fs().read_file(&path).unwrap(), b"z\n");
 }
 
+/// Covers the case: literal mode and template false insert text as written.
 #[test]
 fn literal_mode_and_template_false_insert_text_as_written() {
     let (test, path) = with_file("/data/a.txt", b"a.b a+b\n");
@@ -370,6 +400,7 @@ fn literal_mode_and_template_false_insert_text_as_written() {
     assert_eq!(test.fs().read_file(&path).unwrap(), b"$1 $0\n");
 }
 
+/// Covers the case: invalid templates and patterns fail before reading.
 #[test]
 fn invalid_templates_and_patterns_fail_before_reading() {
     let broken_template = args(regex(r"(\w)"), "$2", &[]);
@@ -407,6 +438,7 @@ fn invalid_templates_and_patterns_fail_before_reading() {
     );
 }
 
+/// Covers the case: occurrence selects one match in every file.
 #[test]
 fn occurrence_selects_one_match_in_every_file() {
     let (test, first) = with_file("/data/a.txt", b"x x x\n");
@@ -423,6 +455,7 @@ fn occurrence_selects_one_match_in_every_file() {
     assert_eq!(outcome.changes.len(), 1);
 }
 
+/// Covers the case: expect counts matches of all files.
 #[test]
 fn expect_counts_matches_of_all_files() {
     let (test, first) = with_file("/data/a.txt", b"x\n");
@@ -449,6 +482,7 @@ fn expect_counts_matches_of_all_files() {
     assert_eq!(test.fs().read_file(&second).unwrap(), b"y y\n");
 }
 
+/// Covers the case: on missing error reports the nearest fragments.
 #[test]
 fn on_missing_error_reports_the_nearest_fragments() {
     let (test, path) = with_file("/data/a.txt", b"let total = price * count;\n");
@@ -480,6 +514,7 @@ fn on_missing_error_reports_the_nearest_fragments() {
     assert_eq!(error.actual, Some(Json::from(1)));
 }
 
+/// Covers the case: directories are walked with glob and file type.
 #[test]
 fn directories_are_walked_with_glob_and_file_type() {
     let test = TestContext::new();
@@ -528,6 +563,7 @@ fn directories_are_walked_with_glob_and_file_type() {
     assert!(plan.changes[0].path.as_str().ends_with("b.txt"));
 }
 
+/// Covers the case: binary files are skipped or treated as text.
 #[test]
 fn binary_files_are_skipped_or_treated_as_text() {
     let (test, path) = with_file("/data/blob.bin", b"\x7fELF\x00old\x00");
@@ -548,6 +584,7 @@ fn binary_files_are_skipped_or_treated_as_text() {
     assert_eq!(test.fs().read_file(&path).unwrap(), b"\x7fELF\x00new\x00");
 }
 
+/// Covers the case: scope limits matches to comments strings or code.
 #[test]
 fn scope_limits_matches_to_comments_strings_or_code() {
     let test = with_grammar();
@@ -582,6 +619,7 @@ fn scope_limits_matches_to_comments_strings_or_code() {
     assert_eq!(error.code(), ErrorCode::UnsupportedLanguage);
 }
 
+/// Covers the case: check references reports occurrences left.
 #[test]
 fn check_references_reports_occurrences_left() {
     let test = with_grammar();
@@ -627,6 +665,7 @@ fn check_references_reports_occurrences_left() {
     );
 }
 
+/// Covers the case: syntax mode replaces structural matches.
 #[test]
 fn syntax_mode_replaces_structural_matches() {
     let test = with_grammar();
@@ -657,6 +696,7 @@ fn syntax_mode_replaces_structural_matches() {
     assert_eq!(error.code(), ErrorCode::UnsupportedLanguage);
 }
 
+/// Creates the record of a line for the tests.
 fn line_record(path: &AbsPath, no: u64, line: &str) -> Record {
     Record::from(record::Line {
         path: value::Path::new(path.to_language_string()),
@@ -686,6 +726,7 @@ fn line_records_limit_the_replacement_to_their_lines() {
     assert_eq!(test.fs().read_file(&path).unwrap(), b"a\nb\nb\n");
 }
 
+/// Covers the case: content records with a range limit the replacement.
 #[test]
 fn content_records_with_a_range_limit_the_replacement() {
     let (test, path) = with_file("/data/a.txt", b"a\na\na\na\n");
@@ -765,6 +806,7 @@ fn match_records_are_replaced_with_their_groups() {
     assert_eq!(error.code(), ErrorCode::Stale);
 }
 
+/// Covers the case: records of other kinds are rejected.
 #[test]
 fn records_of_other_kinds_are_rejected() {
     let (test, path) = with_file("/data/a.txt", b"a\n");
@@ -797,6 +839,7 @@ fn records_of_other_kinds_are_rejected() {
     assert_eq!(error.code(), ErrorCode::Type);
 }
 
+/// Covers the case: line positions map to offsets.
 #[test]
 fn line_positions_map_to_offsets() {
     let text = "ab\nc\u{105}d\n";
@@ -813,6 +856,7 @@ fn line_positions_map_to_offsets() {
     assert_eq!((hit.line, hit.end_line, hit.column), (1, 2, 1));
 }
 
+/// Covers the case: helpers follow the text style.
 #[test]
 fn helpers_follow_the_text_style() {
     assert_eq!(line_ending_of("a\r\nb\r\nc\n"), "\r\n");
@@ -852,6 +896,7 @@ fn helpers_follow_the_text_style() {
     assert_eq!(spans[0], 1..2);
 }
 
+/// Covers the case: static check reports paths and rejects bad patterns.
 #[test]
 fn static_check_reports_paths_and_rejects_bad_patterns() {
     let given = args(text("a"), "b", &[(IN, Value::Path("/data".to_owned()))]);
@@ -866,6 +911,7 @@ fn static_check_reports_paths_and_rejects_bad_patterns() {
     assert_eq!(static_info(&broken).unwrap_err().code(), ErrorCode::Regex);
 }
 
+/// Covers the case: nearest fragments are collected only when a missing pattern is an error.
 #[test]
 fn nearest_fragments_are_collected_only_when_a_missing_pattern_is_an_error() {
     let (test, path) = with_file("/data/a.txt", b"let total = price * count;\n");
@@ -900,6 +946,7 @@ fn nearest_fragments_are_collected_only_when_a_missing_pattern_is_an_error() {
     assert_eq!(run.nearest.len(), 1);
 }
 
+/// Covers the case: line anchors match before carriage returns and replacements keep crlf.
 #[test]
 fn line_anchors_match_before_carriage_returns_and_replacements_keep_crlf() {
     let (test, path) = with_file("/data/a.txt", b"foo\r\nbar foo\r\n");
@@ -911,6 +958,7 @@ fn line_anchors_match_before_carriage_returns_and_replacements_keep_crlf() {
     );
 }
 
+/// Covers the case: empty regular expression matches are replaced at every position.
 #[test]
 fn empty_regular_expression_matches_are_replaced_at_every_position() {
     let (test, path) = with_file("/data/a.txt", b"ab");
@@ -920,6 +968,7 @@ fn empty_regular_expression_matches_are_replaced_at_every_position() {
     assert_eq!(outcome.changes[0].replacements, Some(3));
 }
 
+/// Covers the case: an empty match never splits a crlf line ending.
 #[test]
 fn an_empty_match_never_splits_a_crlf_line_ending() {
     let (test, path) = with_file("/data/a.txt", b"a\r\nb\r\n");
@@ -928,6 +977,7 @@ fn an_empty_match_never_splits_a_crlf_line_ending() {
     assert_eq!(test.fs().read_file(&path).unwrap(), b"-a-\r\n-b-\r\n-");
 }
 
+/// Covers the case: a search without a match in one file names the file.
 #[test]
 fn a_search_without_a_match_in_one_file_names_the_file() {
     let (test, path) = with_file("/data/a.txt", b"alpha\n");
@@ -941,6 +991,7 @@ fn a_search_without_a_match_in_one_file_names_the_file() {
     assert_eq!(plan.notable[0].count, None);
 }
 
+/// Covers the case: literal replacements insert dollar signs and backslashes as written.
 #[test]
 fn literal_replacements_insert_dollar_signs_and_backslashes_as_written() {
     let (test, path) = with_file("/data/a.txt", b"a\n");
@@ -949,6 +1000,7 @@ fn literal_replacements_insert_dollar_signs_and_backslashes_as_written() {
     assert_eq!(test.fs().read_file(&path).unwrap(), b"$1\\d$$\n");
 }
 
+/// Covers the case: look ahead patterns use the backtracking engine.
 #[test]
 fn look_ahead_patterns_use_the_backtracking_engine() {
     let (test, path) = with_file("/data/a.txt", b"foobar foobaz\n");
@@ -957,6 +1009,7 @@ fn look_ahead_patterns_use_the_backtracking_engine() {
     assert_eq!(test.fs().read_file(&path).unwrap(), b"Xbar foobaz\n");
 }
 
+/// Covers the case: whole word and case insensitive options apply to regular expressions.
 #[test]
 fn whole_word_and_case_insensitive_options_apply_to_regular_expressions() {
     let (test, path) = with_file("/data/a.txt", b"Cat concat cat\n");
@@ -973,6 +1026,7 @@ fn whole_word_and_case_insensitive_options_apply_to_regular_expressions() {
     assert_eq!(test.fs().read_file(&path).unwrap(), b"dog concat dog\n");
 }
 
+/// Covers the case: if match with another tag fails with stale before any change.
 #[test]
 fn if_match_with_another_tag_fails_with_stale_before_any_change() {
     let (test, path) = with_file("/data/a.txt", b"old\n");
@@ -996,6 +1050,7 @@ fn if_match_with_another_tag_fails_with_stale_before_any_change() {
     assert_eq!(test.fs().read_file(&path).unwrap(), b"old\n");
 }
 
+/// Covers the case: replacement keeps the byte order mark and a missing final line break.
 #[test]
 fn replacement_keeps_the_byte_order_mark_and_a_missing_final_line_break() {
     let (test, path) = with_file("/data/a.txt", b"\xef\xbb\xbfold line");
