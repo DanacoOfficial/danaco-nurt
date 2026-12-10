@@ -961,8 +961,8 @@ fn pbes2_encrypt(info: &[u8], cipher: &str, passphrase: &[u8]) -> JsResult<Vec<u
     Ok(der::sequence(&[&algorithm, &der::octet_string(&data)]))
 }
 
-mod part_two;
-pub(crate) use self::part_two::*;
+mod key_import_export;
+pub(crate) use self::key_import_export::*;
 #[cfg(test)]
 mod tests;
 

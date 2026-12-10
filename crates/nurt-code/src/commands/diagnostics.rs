@@ -31,6 +31,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::record::{Diagnostic, DiagnosticSeverity, RelatedLocation};
+use nurt_contracts::report::{Notable, NotableEntry, Severity};
 use nurt_contracts::services::{GitQueryService, IssueSeverity, LanguageId, SyntaxIssue};
 use nurt_contracts::stage::{
     BoundArgs, ExecCtx, InputKinds, ReadStage, RecordStream, StageDescriptor, StageImpl,
@@ -112,8 +113,8 @@ impl CodeDiagnostics {
                 );
             }
         }
-        for reason in reasons {
-            shared::note_fallback(ctx, &reason);
+        for (unanswered, reason) in reasons {
+            note_fallback(ctx, unanswered, &reason);
         }
         items.retain(|item| rank(item.severity) <= rank(request.minimum));
         items.sort_by(|left, right| {
@@ -212,7 +213,7 @@ impl CodeDiagnostics {
         files: &Files<'_>,
         request: &Request,
         path: &Path,
-        reasons: &mut BTreeSet<String>,
+        reasons: &mut BTreeSet<(bool, String)>,
     ) -> Result<Vec<Diagnostic>> {
         let file = files.read(path)?;
         let language = request.requested.clone().or_else(|| {
@@ -251,14 +252,16 @@ impl CodeDiagnostics {
         )
     }
 
-    /// Diagnostics of the server, or the cause of a fallback.
+    /// Diagnostics of the server, or the cause of a fallback; the flag of the
+    /// cause is `true` when a server was asked and gave no answer (it failed
+    /// or did not answer within the time limit).
     fn served(
         &self,
         ctx: &ExecCtx,
         scope: &SemanticScope,
         path: &Path,
         source: Source,
-    ) -> Result<std::result::Result<Vec<SemanticDiagnostic>, String>> {
+    ) -> Result<std::result::Result<Vec<SemanticDiagnostic>, (bool, String)>> {
         let Some(provider) = self.semantic.as_deref() else {
             if source == Source::Lsp {
                 return Err(Error::new(
@@ -266,16 +269,36 @@ impl CodeDiagnostics {
                     "language servers are not available in this engine; use source: syntax",
                 ));
             }
-            return Ok(Err("language servers are not available".to_owned()));
+            return Ok(Err((false, "language servers are not available".to_owned())));
         };
         match provider.diagnostics(ctx, scope, path, None) {
             Ok(items) => Ok(Ok(items)),
             Err(error) if source == Source::Auto && error.kind != SemanticErrorKind::Cancelled => {
-                Ok(Err(error.to_string()))
+                let unanswered = matches!(
+                    error.kind,
+                    SemanticErrorKind::Failed | SemanticErrorKind::TimedOut
+                );
+                Ok(Err((unanswered, error.to_string())))
             }
             Err(error) => Err(error.to_error()),
         }
     }
+}
+
+/// Records the cause of a fallback to syntax analysis. A server that was asked
+/// and gave no answer leaves its files without semantic diagnostics, so the
+/// note is a warning that says so; the other causes are notices.
+fn note_fallback(ctx: &ExecCtx, unanswered: bool, reason: &str) {
+    if !unanswered {
+        shared::note_fallback(ctx, reason);
+        return;
+    }
+    let mut entry = NotableEntry::new(Notable::SemanticFallback);
+    entry.severity = Severity::Warning;
+    entry.detail = Some(format!(
+        "the language server gave no answer, so the result holds syntax diagnostics only and 0 results do not mean that the code is correct: {reason}"
+    ));
+    ctx.note(entry);
 }
 
 fn minimum_severity(args: &BoundArgs) -> Result<DiagnosticSeverity> {

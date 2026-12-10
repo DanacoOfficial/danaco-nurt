@@ -391,9 +391,9 @@ fn expr_text(expr: &Expr) -> String {
     print_expr(expr, SyntaxVariant::A)
 }
 
-mod part_two;
+mod translation;
 #[cfg(test)]
-use self::part_two::*;
+use self::translation::*;
 #[cfg(test)]
 mod tests;
 

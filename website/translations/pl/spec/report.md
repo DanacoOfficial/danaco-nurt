@@ -223,7 +223,7 @@ same słowo w polu `verdict`.
 
 Reszta wiersza to, w tej kolejności, to, co wynik zawiera:
 
-- dla błędu: kod, miejsce w programie (`stage 3 at 1:50`), komunikat, następnie
+- dla błędu: kod, położenie w programie (`at 1:50`, wiersz i kolumna; krok wykonania jest tylko polem raportu JSON), komunikat, następnie
   pierwszy `fix` błędu, w przeciwnym razie jego pierwszy następny krok, w przeciwnym
   razie jego problem, liczniki znanego narzędzia w dowodach uruchomienia oraz
   `effect applied`. Wiersze pod pierwszym wierszem zawierają tylko pozostałe fakty

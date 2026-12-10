@@ -702,6 +702,19 @@ impl<'a> Binder<'a> {
         .help(place.command.to_owned()))
     }
 
+    /// Whether `written` is the field `directory` that `group` and `summarize`
+    /// take as `by` for records that have a `path`: the directory of the path,
+    /// which the stage computes and the records do not hold.
+    pub(crate) fn groups_by_directory(&self, written: &str, place: Place<'_>) -> bool {
+        written == "directory"
+            && place.param == "by"
+            && matches!(place.command, "group" | "summarize")
+            && self
+                .fields
+                .as_ref()
+                .is_some_and(|fields| fields.contains(&"path"))
+    }
+
     /// Checks a field of the input records, correcting its name.
     pub(crate) fn field_name(
         &mut self,
