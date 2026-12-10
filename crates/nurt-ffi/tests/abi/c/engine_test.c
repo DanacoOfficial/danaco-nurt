@@ -11,9 +11,9 @@
 
 /*
  * Interface test of libnurt in C, run against the engine of nurt-core in a
- * build without the cargo feature `stub`. The engine of this crate has no
- * language front end, so programs end with language errors in the JSON
- * results. Every status returned by the engine is checked against the
+ * build without the cargo feature `stub`. The engine has the language front
+ * end of the executable and no file system, so a program that reads files ends
+ * with the language error E_UNSUPPORTED in the JSON results. Every status returned by the engine is checked against the
  * status table of nurt.h. The state directory of the engine is placed under
  * $HOME. The program prints one line per failure and exits with status 1
  * when a check fails.
@@ -33,7 +33,7 @@
 static const char *const READ = "{\"nurt\":\"1.0\",\"program\":\"find \\\"/srv/app\\\"\"}";
 static const char *const TWO_INPUTS = "{\"nurt\":\"1.0\",\"program\":\"find \\\"/srv/app\\\"\",\"cursor\":\"c_91fe\"}";
 static const char *const PROGRAM = "find \"/srv/app\"";
-static const char *const AST = "{\"nurt\":\"1.0\",\"program\":{\"statements\":[]}}";
+static const char *const AST = "{\"nurt\":\"1.2\",\"program\":{\"statements\":[{\"t\":\"pipeline\",\"head\":{\"t\":\"stage\",\"name\":\"find\",\"args\":[{\"value\":{\"t\":\"text\",\"v\":\"/srv/app\",\"span\":[1,6,1,16]},\"span\":[1,6,1,16]}],\"span\":[1,1,1,16]},\"stages\":[],\"span\":[1,1,1,16]}]}}";
 
 static int failures = 0;
 
@@ -189,13 +189,18 @@ static void test_run_json(void) {
     CHECK(nurt_run_json(e, "not json", &out) == NURT_E_ARG, "invalid JSON");
     CHECK(out.ptr == NULL && out.len == 0, "failing call leaves the buffer empty");
     CHECK(last_error_contains("\"NURT_E_ARG\""), "last error record");
-    CHECK(nurt_print(e, AST, NURT_VARIANT_A, &out) == NURT_E_ARG, "print without a front end");
-    CHECK(last_error_contains("\"E_UNSUPPORTED\""), "language error in the last error");
+    CHECK(nurt_print(e, "[1]", NURT_VARIANT_A, &out) == NURT_E_ARG, "print of a document that is no syntax tree");
     {
         nurt_buf diag = {0};
         CHECK(nurt_parse(e, PROGRAM, NURT_VARIANT_A, &out, &diag) == NURT_OK, "parse keeps NURT_OK");
-        CHECK(out.len == 4 && strcmp((const char *)out.ptr, "null") == 0, "no syntax tree");
-        CHECK(contains(&diag, "\"E_UNSUPPORTED\""), "language error in the diagnostics");
+        CHECK(contains(&out, "\"statements\""), "syntax tree");
+        CHECK(contains(&diag, "\"diagnostics\":[]"), "no diagnostics");
+        {
+            nurt_buf printed = {0};
+            CHECK(nurt_print(e, (const char *)out.ptr, NURT_VARIANT_A, &printed) == NURT_OK, "print of the syntax tree");
+            CHECK(printed.ptr != NULL && strcmp((const char *)printed.ptr, "find \"/srv/app\"\n") == 0, "printed program");
+            nurt_buf_free(&printed);
+        }
         nurt_buf_free(&diag);
     }
     nurt_buf_free(&out);
