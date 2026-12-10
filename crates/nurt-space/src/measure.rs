@@ -138,6 +138,7 @@ pub(crate) mod testing {
     }
 
     impl TestClock {
+        /// Advances the test clock.
         pub(crate) fn advance(&self, by: Duration) {
             let nanos = u64::try_from(by.as_nanos()).unwrap_or(u64::MAX);
             self.nanos.fetch_add(nanos, Ordering::SeqCst);
@@ -145,14 +146,17 @@ pub(crate) mod testing {
     }
 
     impl Clock for TestClock {
+        /// Returns the current wall-clock time of the test clock.
         fn now(&self) -> WallTime {
             WallTime(i128::from(self.nanos.load(Ordering::SeqCst)))
         }
 
+        /// Returns the monotonic time of the test clock.
         fn monotonic(&self) -> Duration {
             Duration::from_nanos(self.nanos.load(Ordering::SeqCst))
         }
 
+        /// Returns the stamp of the test clock.
         fn stamp(&self) -> ClockStamp {
             ClockStamp {
                 wall: self.now(),
@@ -162,6 +166,7 @@ pub(crate) mod testing {
             }
         }
 
+        /// Advances the test clock instead of sleeping.
         fn sleep(&self, duration: Duration, cancel: &CancelToken) -> Result<(), CancelReason> {
             if let Some(reason) = cancel.reason() {
                 return Err(reason);
@@ -179,6 +184,7 @@ pub(crate) mod testing {
     }
 
     impl Failpoints for OneFault {
+        /// Returns the action of the failpoint.
         fn hit(&self, point: FailPoint, _n: Option<u32>) -> FailAction {
             if point == self.point {
                 self.action
@@ -227,18 +233,22 @@ pub(crate) mod testing {
         state: Arc<Mutex<State>>,
     }
 
+    /// Creates the error of an unsupported operation.
     fn unsupported(op: &str) -> FsError {
         FsError::new(FsErrorKind::Unsupported, op, None)
     }
 
+    /// Creates the error of a missing path.
     fn not_found(op: &str, path: &Path) -> FsError {
         FsError::new(FsErrorKind::NotFound, op, Some(path))
     }
 
+    /// Creates the absolute path of the text for the tests.
     pub(crate) fn path(text: &str) -> AbsPath {
         AbsPath::for_test(&format!("/{text}"))
     }
 
+    /// Creates the identifier of the volume used by the tests.
     pub(crate) fn volume_id() -> VolumeId {
         VolumeId {
             dev: 7,
@@ -247,6 +257,7 @@ pub(crate) mod testing {
         }
     }
 
+    /// Creates the information about the volume for the tests.
     pub(crate) fn volume_info(rotational: bool) -> VolumeInfo {
         VolumeInfo {
             id: volume_id(),
@@ -260,6 +271,7 @@ pub(crate) mod testing {
     }
 
     impl TestVolume {
+        /// Creates the test volume with the capacity.
         pub(crate) fn new(capacity: u64) -> Self {
             Self {
                 clock: Arc::new(TestClock::default()),
@@ -274,6 +286,7 @@ pub(crate) mod testing {
             }
         }
 
+        /// Locks the state of the test volume.
         fn state(&self) -> MutexGuard<'_, State> {
             self.state.lock().expect("test volume state")
         }
@@ -305,22 +318,27 @@ pub(crate) mod testing {
             fits
         }
 
+        /// Sets the remaining quota.
         pub(crate) fn set_quota_remaining(&self, remaining: Option<u64>) {
             *self.quota_remaining.lock().expect("quota") = remaining;
         }
 
+        /// Sets the quota limit.
         pub(crate) fn set_quota_limit(&self, limit: Option<u64>) {
             *self.quota_limit.lock().expect("quota") = limit;
         }
 
+        /// Sets the delay before released space becomes available.
         pub(crate) fn set_release_delay(&self, delay: Duration) {
             *self.release_delay.lock().expect("delay") = delay;
         }
 
+        /// Sets the time that each file costs.
         pub(crate) fn set_per_file(&self, cost: Duration) {
             *self.per_file.lock().expect("per file") = cost;
         }
 
+        /// Makes the space query fail or succeed.
         pub(crate) fn fail_space(&self, fail: bool) {
             self.fail_space.store(fail, Ordering::SeqCst);
         }
@@ -330,6 +348,7 @@ pub(crate) mod testing {
             Self::insert_file(&mut self.state(), at, size);
         }
 
+        /// Inserts the file and its missing ancestors.
         fn insert_file(state: &mut State, at: &AbsPath, size: u64) {
             for ancestor in at.as_path().ancestors().skip(1) {
                 state.nodes.entry(ancestor.to_path_buf()).or_insert(Node {
@@ -346,33 +365,40 @@ pub(crate) mod testing {
             );
         }
 
+        /// Reports whether the path exists.
         pub(crate) fn exists(&self, at: &AbsPath) -> bool {
             self.state().nodes.contains_key(at.as_path())
         }
 
+        /// Returns the log of the operations.
         pub(crate) fn log(&self) -> Vec<String> {
             self.state().log.clone()
         }
 
+        /// Returns the recorded parallelism of tree removals.
         pub(crate) fn tree_parallelism(&self) -> Vec<usize> {
             self.state().tree_parallelism.clone()
         }
 
+        /// Returns the available space.
         pub(crate) fn free(&self) -> u64 {
             self.space(&volume_id()).map_or(0, |space| space.available)
         }
 
+        /// Releases the bytes, honouring the release delay.
         fn release(&self, state: &mut State, bytes: u64) {
             let delay = *self.release_delay.lock().expect("delay");
             let due = self.clock.monotonic().saturating_add(delay);
             state.pending.push((due, bytes));
         }
 
+        /// Advances the clock by the cost of one file.
         fn charge_file(&self) {
             let cost = *self.per_file.lock().expect("per file");
             self.clock.advance(cost);
         }
 
+        /// Returns the space in use.
         fn used(&self, state: &State) -> u64 {
             let now = self.clock.monotonic();
             let files: u64 = state.nodes.values().map(|node| node.size).sum();
@@ -387,6 +413,7 @@ pub(crate) mod testing {
                 .saturating_add(state.foreign)
         }
 
+        /// Returns the paths of the subtree.
         fn subtree(state: &State, root: &Path) -> Vec<PathBuf> {
             state
                 .nodes
@@ -403,6 +430,7 @@ pub(crate) mod testing {
     }
 
     impl io::Write for TestHandle {
+        /// Writes the bytes to the file of the test volume.
         fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
             let mut state = self.state.lock().expect("test volume state");
             if let Some(node) = state.nodes.get_mut(self.path.as_path()) {
@@ -411,48 +439,58 @@ pub(crate) mod testing {
             Ok(buf.len())
         }
 
+        /// Reports success because there is nothing to flush.
         fn flush(&mut self) -> io::Result<()> {
             Ok(())
         }
     }
 
     impl io::Seek for TestHandle {
+        /// Reports position zero because seeking is not supported.
         fn seek(&mut self, _pos: io::SeekFrom) -> io::Result<u64> {
             Ok(0)
         }
     }
 
     impl WriteHandle for TestHandle {
+        /// Returns the path of the handle.
         fn path(&self) -> &AbsPath {
             &self.path
         }
 
+        /// Reports success because there is nothing to synchronise.
         fn sync(&mut self, _durability: nurt_contracts::fs::Durability) -> FsResult<()> {
             Ok(())
         }
 
+        /// Reports that setting the length is not supported.
         fn set_length(&mut self, _length: u64) -> FsResult<()> {
             Err(unsupported("set_length"))
         }
 
+        /// Reports that applying metadata is not supported.
         fn apply_meta(&mut self, _meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
             Err(unsupported("apply_meta"))
         }
     }
 
     impl Fs for TestVolume {
+        /// Reports that metadata is not supported.
         fn metadata(&self, _path: &AbsPath, _follow: Follow) -> FsResult<FileMeta> {
             Err(unsupported("metadata"))
         }
 
+        /// Reports that extended metadata is not supported.
         fn extended_metadata(&self, _path: &AbsPath, _follow: Follow) -> FsResult<ExtendedMeta> {
             Err(unsupported("extended_metadata"))
         }
 
+        /// Reports that opening for reading is not supported.
         fn open_read(&self, _path: &AbsPath) -> FsResult<Box<dyn ReadHandle>> {
             Err(unsupported("open_read"))
         }
 
+        /// Reports that opening a stream for reading is not supported.
         fn open_stream_read(
             &self,
             _path: &AbsPath,
@@ -461,6 +499,7 @@ pub(crate) mod testing {
             Err(unsupported("open_stream_read"))
         }
 
+        /// Reports that listing a directory is not supported.
         fn read_dir<'a>(
             &'a self,
             _path: &AbsPath,
@@ -468,22 +507,27 @@ pub(crate) mod testing {
             Err(unsupported("read_dir"))
         }
 
+        /// Reports that reading a link is not supported.
         fn read_link(&self, _path: &AbsPath) -> FsResult<PathBuf> {
             Err(unsupported("read_link"))
         }
 
+        /// Returns the path unchanged.
         fn real_path(&self, path: &AbsPath) -> FsResult<AbsPath> {
             Ok(path.clone())
         }
 
+        /// Reports that hashing is not supported.
         fn content_hash(&self, _path: &AbsPath) -> FsResult<ContentHash> {
             Err(unsupported("content_hash"))
         }
 
+        /// Returns the information about the test volume.
         fn volume(&self, _path: &AbsPath) -> FsResult<VolumeInfo> {
             Ok(self.info.clone())
         }
 
+        /// Returns the space of the test volume or fails when requested.
         fn space(&self, volume: &VolumeId) -> FsResult<SpaceInfo> {
             if self.fail_space.load(Ordering::SeqCst) {
                 return Err(FsError::new(FsErrorKind::Io, "space", None));
@@ -501,20 +545,24 @@ pub(crate) mod testing {
             })
         }
 
+        /// Reports that path keys are not supported.
         fn path_key(&self, _path: &AbsPath) -> FsResult<PathKey> {
             Err(unsupported("path_key"))
         }
 
+        /// Returns no holders.
         fn holders(&self, _path: &AbsPath) -> FsResult<Vec<Holder>> {
             Ok(Vec::new())
         }
 
+        /// Reports that the directory can be written.
         fn can_write_dir(&self, _dir: &AbsPath) -> FsResult<bool> {
             Ok(true)
         }
     }
 
     impl FsWrite for TestVolume {
+        /// Creates a temporary file in the directory.
         fn create_temp_in(
             &self,
             _scope: &TxScope,
@@ -524,6 +572,7 @@ pub(crate) mod testing {
             Err(unsupported("create_temp_in"))
         }
 
+        /// Creates a new file in the test volume.
         fn create_new(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
             let mut state = self.state();
             let parent = path.as_path().parent().map(Path::to_path_buf);
@@ -550,6 +599,7 @@ pub(crate) mod testing {
             }))
         }
 
+        /// Reports that opening in place is not supported.
         fn open_in_place(
             &self,
             _scope: &TxScope,
@@ -558,6 +608,7 @@ pub(crate) mod testing {
             Err(unsupported("open_in_place"))
         }
 
+        /// Reports that opening a stream for writing is not supported.
         fn open_stream_write(
             &self,
             _scope: &TxScope,
@@ -567,6 +618,7 @@ pub(crate) mod testing {
             Err(unsupported("open_stream_write"))
         }
 
+        /// Renames the path in the test volume.
         fn rename(
             &self,
             _scope: &TxScope,
@@ -601,10 +653,12 @@ pub(crate) mod testing {
             Ok(())
         }
 
+        /// Reports that exchanging paths is not supported.
         fn exchange(&self, _scope: &TxScope, _a: &AbsPath, _b: &AbsPath) -> FsResult<()> {
             Err(unsupported("exchange"))
         }
 
+        /// Reports that replacing with a backup is not supported.
         fn replace_with_backup(
             &self,
             _scope: &TxScope,
@@ -615,18 +669,22 @@ pub(crate) mod testing {
             Err(unsupported("replace_with_backup"))
         }
 
+        /// Reports that hard links are not supported.
         fn hard_link(&self, _scope: &TxScope, _existing: &AbsPath, _new: &AbsPath) -> FsResult<()> {
             Err(unsupported("hard_link"))
         }
 
+        /// Reports that cloning is not supported.
         fn clone_file(&self, _scope: &TxScope, _src: &AbsPath, _dst: &AbsPath) -> FsResult<()> {
             Err(unsupported("clone_file"))
         }
 
+        /// Reports that copying is not supported.
         fn copy_file(&self, _scope: &TxScope, _src: &AbsPath, _dst: &AbsPath) -> FsResult<u64> {
             Err(unsupported("copy_file"))
         }
 
+        /// Removes the file from the test volume.
         fn remove_file(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
             let mut state = self.state();
             match state.nodes.get(path.as_path()).copied() {
@@ -647,6 +705,7 @@ pub(crate) mod testing {
             }
         }
 
+        /// Removes the directory from the test volume.
         fn remove_dir(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
             let mut state = self.state();
             if Self::subtree(&state, path.as_path()).len() > 1 {
@@ -663,6 +722,7 @@ pub(crate) mod testing {
                 .ok_or_else(|| not_found("remove_dir", path.as_path()))
         }
 
+        /// Removes the tree from the test volume.
         fn remove_tree(
             &self,
             _scope: &TxScope,
@@ -694,6 +754,7 @@ pub(crate) mod testing {
             Ok(removed)
         }
 
+        /// Creates the directory in the test volume.
         fn create_dir(&self, _scope: &TxScope, path: &AbsPath, _mode: u32) -> FsResult<()> {
             let mut state = self.state();
             if state.nodes.contains_key(path.as_path()) {
@@ -713,6 +774,7 @@ pub(crate) mod testing {
             Ok(())
         }
 
+        /// Reports that creating links is not supported.
         fn create_link(
             &self,
             _scope: &TxScope,
@@ -723,6 +785,7 @@ pub(crate) mod testing {
             Err(unsupported("create_link"))
         }
 
+        /// Reports that setting metadata is not supported.
         fn set_meta(
             &self,
             _scope: &TxScope,
@@ -732,6 +795,7 @@ pub(crate) mod testing {
             Err(unsupported("set_meta"))
         }
 
+        /// Reports that restoring metadata is not supported.
         fn restore_meta(
             &self,
             _scope: &TxScope,
@@ -741,15 +805,18 @@ pub(crate) mod testing {
             Err(unsupported("restore_meta"))
         }
 
+        /// Reports that truncating is not supported.
         fn truncate(&self, _scope: &TxScope, _path: &AbsPath, _length: u64) -> FsResult<()> {
             Err(unsupported("truncate"))
         }
 
+        /// Logs the synchronisation of the directory.
         fn sync_dir(&self, _scope: &TxScope, dir: &AbsPath) -> FsResult<()> {
             self.state().log.push(format!("sync_dir {}", dir));
             Ok(())
         }
 
+        /// Reports that locking is not supported.
         fn lock_exclusive(
             &self,
             _path: &AbsPath,
@@ -758,6 +825,7 @@ pub(crate) mod testing {
             Err(unsupported("lock_exclusive"))
         }
 
+        /// Reports success because hiding needs no action.
         fn mark_hidden(&self, _scope: &TxScope, _path: &AbsPath) -> FsResult<()> {
             Ok(())
         }
@@ -775,6 +843,7 @@ mod tests {
     use super::testing::{TestVolume, path, volume_id};
     use super::*;
 
+    /// Creates the space information for the tests.
     fn space(total: u64, available: u64, quota_remaining: Option<u64>) -> SpaceInfo {
         SpaceInfo {
             total,
@@ -785,6 +854,7 @@ mod tests {
         }
     }
 
+    /// Creates the space information limited by a quota for the tests.
     fn quota_space(total: u64, available: u64, remaining: u64, limit: u64) -> SpaceInfo {
         SpaceInfo {
             quota_limit: Some(limit),
@@ -792,6 +862,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: free space is available bytes without quota.
     #[test]
     fn free_space_is_available_bytes_without_quota() {
         let reading = Measurement::from_space(&space(1_000, 400, None), true);
@@ -800,6 +871,7 @@ mod tests {
         assert!(!reading.quota_limited);
     }
 
+    /// Covers the case: quota bounds free space when quota aware.
     #[test]
     fn quota_bounds_free_space_when_quota_aware() {
         let reading = Measurement::from_space(&space(1_000, 400, Some(150)), true);
@@ -809,6 +881,7 @@ mod tests {
         assert_eq!(larger_quota.free, 400);
     }
 
+    /// Covers the case: quota size bounds capacity when quota aware.
     #[test]
     fn quota_size_bounds_capacity_when_quota_aware() {
         let reading = Measurement::from_space(&quota_space(1_000_000, 4_000, 150, 1_000), true);
@@ -823,6 +896,7 @@ mod tests {
         assert!(!unaware.quota_limited);
     }
 
+    /// Covers the case: quota size alone marks the account quota limited.
     #[test]
     fn quota_size_alone_marks_the_account_quota_limited() {
         let only_limit = SpaceInfo {
@@ -835,6 +909,7 @@ mod tests {
         assert!(reading.quota_limited);
     }
 
+    /// Covers the case: quota is ignored when not quota aware.
     #[test]
     fn quota_is_ignored_when_not_quota_aware() {
         let reading = Measurement::from_space(&space(1_000, 400, Some(150)), false);
@@ -842,12 +917,14 @@ mod tests {
         assert!(!reading.quota_limited);
     }
 
+    /// Covers the case: purgeable space is not counted as free.
     #[test]
     fn purgeable_space_is_not_counted_as_free() {
         let reading = Measurement::from_space(&space(1_000, 0, None), true);
         assert_eq!(reading.free, 0);
     }
 
+    /// Covers the case: measure reads the volume.
     #[test]
     fn measure_reads_the_volume() {
         let volume = TestVolume::new(1_000);
@@ -863,6 +940,7 @@ mod tests {
         assert!(measure(&volume, &volume_id(), true).is_err());
     }
 
+    /// Covers the case: poll period is fast at or below soft threshold.
     #[test]
     fn poll_period_is_fast_at_or_below_soft_threshold() {
         let config = SpaceConfig::default();
@@ -875,6 +953,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: poll period never falls below the minimum.
     #[test]
     fn poll_period_never_falls_below_the_minimum() {
         let mut config = SpaceConfig::default();
@@ -889,6 +968,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: extreme figures of the file system do not overflow.
     #[test]
     fn extreme_figures_of_the_file_system_do_not_overflow() {
         let reading = Measurement::from_space(&space(u64::MAX, u64::MAX, Some(0)), true);
@@ -922,6 +1002,7 @@ mod tests {
         assert!(volume.clock.monotonic() < Duration::from_secs(1));
     }
 
+    /// Covers the case: settle gives up after window.
     #[test]
     fn settle_gives_up_after_window() {
         let volume = TestVolume::new(1_000);
@@ -940,6 +1021,7 @@ mod tests {
         assert_eq!(volume.clock.monotonic(), Duration::from_millis(200));
     }
 
+    /// Covers the case: settle reports measurement errors.
     #[test]
     fn settle_reports_measurement_errors() {
         let volume = TestVolume::new(1_000);

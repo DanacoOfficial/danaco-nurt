@@ -122,14 +122,17 @@ pub struct SpaceAdmission {
     reclaiming: Mutex<()>,
 }
 
+/// Locks the mutex and recovers it after a poisoned lock.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Creates the decision that skips the operation for the reason.
 fn skip(reason: Irreversible) -> AdmissionDecision {
     AdmissionDecision::Skip { reason }
 }
 
+/// Reports whether the operation exceeds its size limit.
 fn too_large(request: &AdmissionRequest) -> bool {
     let over_limit = request
         .op_size_limit
@@ -140,14 +143,17 @@ fn too_large(request: &AdmissionRequest) -> bool {
     over_limit || (over_budget && !request.oversize_keep)
 }
 
+/// Reports whether the bytes held plus the extra stay within the budget.
 fn within_budget(bytes_held: u64, extra: u64, budget: Option<u64>) -> bool {
     budget.is_none_or(|budget| u128::from(bytes_held) + u128::from(extra) <= u128::from(budget))
 }
 
+/// Returns the number of available processor cores.
 fn cores() -> NonZeroUsize {
     std::thread::available_parallelism().unwrap_or(NonZeroUsize::MIN)
 }
 
+/// Reports whether the volume state is hard or an emergency.
 fn hard(state: VolumeState) -> bool {
     matches!(state, VolumeState::Hard | VolumeState::Emergency)
 }
@@ -216,18 +222,22 @@ impl SpaceAdmission {
         }
     }
 
+    /// Measures the space of the volume.
     fn measure(&self, volume: &VolumeId) -> Result<Measurement> {
         measure::measure(self.fs.as_ref(), volume, self.config.quota_aware).map_err(Error::from)
     }
 
+    /// Resolves the thresholds for the measurement.
     fn thresholds(&self, reading: &Measurement) -> Thresholds {
         thresholds::resolve(&self.config, reading.total, reading.quota_limited)
     }
 
+    /// Returns what is known about the volume, if anything.
     fn known(&self, volume: &VolumeId) -> Option<Known> {
         lock(&self.known).get(volume).cloned()
     }
 
+    /// Remembers the volume and returns its eligibility.
     fn remember(&self, info: &VolumeInfo) -> Eligibility {
         let class = self.link.eligibility(info);
         lock(&self.known).insert(
@@ -240,10 +250,12 @@ impl SpaceAdmission {
         class
     }
 
+    /// Converts the milliseconds into a duration.
     fn duration(millis: u32) -> Duration {
         Duration::from_millis(u64::from(millis))
     }
 
+    /// Creates the reclaimer for the volume with the number of workers.
     fn reclaimer<'a>(&'a self, info: &'a VolumeInfo, workers: usize) -> Reclaimer<'a> {
         Reclaimer {
             fs: self.fs.as_ref(),
@@ -451,6 +463,7 @@ impl SpaceAdmission {
 }
 
 impl SpaceReporter for SpaceAdmission {
+    /// Returns the space of the volume or of all volumes.
     fn space(&self, volume: Option<&AbsPath>) -> Result<Vec<VolumeSpace>> {
         let volumes = match volume {
             Some(path) => vec![self.fs.volume(path)?],
@@ -475,6 +488,7 @@ impl SpaceReporter for SpaceAdmission {
 }
 
 impl Admission for SpaceAdmission {
+    /// Returns the eligibility of the volume.
     fn eligibility(&self, volume: &VolumeInfo) -> Eligibility {
         match self.remember(volume) {
             Eligibility::Eligible if self.link.liveness() == ServiceLiveness::Down => {
@@ -484,6 +498,7 @@ impl Admission for SpaceAdmission {
         }
     }
 
+    /// Decides whether the operation is admitted.
     fn admit(&self, request: &AdmissionRequest) -> AdmissionDecision {
         if let Some(reason) = self.precheck(request) {
             return skip(reason);
@@ -507,6 +522,7 @@ impl Admission for SpaceAdmission {
         self.reclaim_for(request, &thresholds, &known)
     }
 
+    /// Handles the state of the volume after an operation.
     fn after_operation(&self, volume: &VolumeId) {
         let status = self.volume_status(volume);
         if hard(status.state) {
@@ -514,6 +530,7 @@ impl Admission for SpaceAdmission {
         }
     }
 
+    /// Returns the status of the volume.
     fn volume_status(&self, volume: &VolumeId) -> VolumeStatus {
         match self.measure(volume) {
             Ok(reading) => {
@@ -530,6 +547,7 @@ impl Admission for SpaceAdmission {
         }
     }
 
+    /// Returns the liveness of the service.
     fn liveness(&self) -> ServiceLiveness {
         self.link.liveness()
     }
@@ -570,10 +588,12 @@ mod tests {
     }
 
     impl ServiceLink for TestLink {
+        /// Returns the eligibility class set by the tests.
         fn eligibility(&self, _volume: &VolumeInfo) -> Eligibility {
             *self.class.lock().expect("class")
         }
 
+        /// Returns the liveness set by the tests.
         fn liveness(&self) -> ServiceLiveness {
             if self.alive.load(Ordering::SeqCst) {
                 ServiceLiveness::Alive
@@ -582,15 +602,18 @@ mod tests {
             }
         }
 
+        /// Returns the volumes used by the tests.
         fn volumes(&self) -> Vec<VolumeInfo> {
             vec![volume_info(false)]
         }
 
+        /// Records that the volume was woken with the state.
         fn wake(&self, _volume: &VolumeId, state: VolumeState) {
             self.woken.lock().expect("woken").push(state);
         }
     }
 
+    /// Returns the configuration used by the tests.
     fn config() -> SpaceConfig {
         let mut config = SpaceConfig::default();
         config.reserve = SizeOrPercent::Size(SizeSetting::from_bytes(RESERVE));
@@ -607,12 +630,14 @@ mod tests {
     }
 
     impl Setup {
+        /// Creates the setup with the foreign usage and registers the volume.
         fn new(foreign: u64) -> Self {
             let setup = Self::unregistered(foreign);
             let _ = setup.admission.eligibility(&volume_info(false));
             setup
         }
 
+        /// Creates the setup without registering the volume.
         fn unregistered(foreign: u64) -> Self {
             let volume = Arc::new(TestVolume::new(CAPACITY));
             volume.set_foreign(foreign);
@@ -638,11 +663,13 @@ mod tests {
             }
         }
 
+        /// Returns the states that the volume was woken with.
         fn woken(&self) -> Vec<VolumeState> {
             self.link.woken.lock().expect("woken").clone()
         }
     }
 
+    /// Creates an admission request for the extra bytes for the tests.
     fn request(extra: u64) -> AdmissionRequest {
         AdmissionRequest {
             volume: volume_id(),
@@ -656,16 +683,19 @@ mod tests {
         }
     }
 
+    /// Creates the decision that skips the operation for the tests.
     fn skipped(reason: Irreversible) -> AdmissionDecision {
         AdmissionDecision::Skip { reason }
     }
 
+    /// Creates the decision that keeps the operation after reclaiming for the tests.
     fn after_reclaim(ops: &[u64]) -> AdmissionDecision {
         AdmissionDecision::KeepAfterReclaim {
             released: ops.iter().copied().map(OpId).collect(),
         }
     }
 
+    /// Covers the case: admit conditions space boundary is reserve plus margin.
     #[test]
     fn admit_conditions_space_boundary_is_reserve_plus_margin() {
         let setup = Setup::new(5_000);
@@ -679,6 +709,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: admit conditions space releases entries by score.
     #[test]
     fn admit_conditions_space_releases_entries_by_score() {
         let setup = Setup::new(6_000);
@@ -688,6 +719,7 @@ mod tests {
         assert_eq!(setup.catalog.tombs(), vec![(OpId(2), ExpiryReason::Space)]);
     }
 
+    /// Covers the case: admit conditions budget alone.
     #[test]
     fn admit_conditions_budget_alone() {
         let setup = Setup::new(0);
@@ -703,6 +735,7 @@ mod tests {
         assert_eq!(setup.catalog.tombs(), vec![(OpId(1), ExpiryReason::Size)]);
     }
 
+    /// Covers the case: admit conditions both unmet are met by one reclaim.
     #[test]
     fn admit_conditions_both_unmet_are_met_by_one_reclaim() {
         let setup = Setup::new(6_000);
@@ -714,6 +747,7 @@ mod tests {
         assert_eq!(setup.admission.admit(&both), after_reclaim(&[1]));
     }
 
+    /// Covers the case: admit conditions budget met but space short skips.
     #[test]
     fn admit_conditions_budget_met_but_space_short_skips() {
         let setup = Setup::new(8_000);
@@ -727,6 +761,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: admit conditions op size limit.
     #[test]
     fn admit_conditions_op_size_limit() {
         let setup = Setup::new(0);
@@ -740,6 +775,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: admit conditions operation above budget skips without expiring entries.
     #[test]
     fn admit_conditions_operation_above_budget_skips_without_expiring_entries() {
         let setup = Setup::new(0);
@@ -754,6 +790,7 @@ mod tests {
         assert!(setup.catalog.tombs().is_empty());
     }
 
+    /// Covers the case: admit conditions oversize keep expires other entries and keeps.
     #[test]
     fn admit_conditions_oversize_keep_expires_other_entries_and_keeps() {
         let setup = Setup::new(0);
@@ -784,6 +821,7 @@ mod tests {
         assert_eq!(setup.catalog.state(source), Some(EntryState::Committed));
     }
 
+    /// Covers the case: admit conditions unreachable budget skips.
     #[test]
     fn admit_conditions_unreachable_budget_skips() {
         let setup = Setup::new(0);
@@ -798,6 +836,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: admit inactive volume never seen by eligibility.
     #[test]
     fn admit_inactive_volume_never_seen_by_eligibility() {
         let setup = Setup::unregistered(0);
@@ -807,6 +846,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: admit inactive classes map to irreversible reasons.
     #[test]
     fn admit_inactive_classes_map_to_irreversible_reasons() {
         let cases = [
@@ -833,6 +873,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: quota size sets the capacity of the thresholds.
     #[test]
     fn quota_size_sets_the_capacity_of_the_thresholds() {
         let setup = Setup::new(0);
@@ -856,6 +897,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: admit inactive service down keeps no new data.
     #[test]
     fn admit_inactive_service_down_keeps_no_new_data() {
         let setup = Setup::new(0);
@@ -871,6 +913,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: admit hard state skips without waiting and wakes service.
     #[test]
     fn admit_hard_state_skips_without_waiting_and_wakes_service() {
         let setup = Setup::new(9_000);
@@ -883,6 +926,7 @@ mod tests {
         assert!(setup.catalog.tombs().is_empty());
     }
 
+    /// Covers the case: admit emergency state skips and wakes service.
     #[test]
     fn admit_emergency_state_skips_and_wakes_service() {
         let setup = Setup::new(9_600);
@@ -893,6 +937,7 @@ mod tests {
         assert_eq!(setup.woken(), vec![VolumeState::Emergency]);
     }
 
+    /// Covers the case: admit unmeasurable volume keeps nothing.
     #[test]
     fn admit_unmeasurable_volume_keeps_nothing() {
         let setup = Setup::new(0);
@@ -905,6 +950,7 @@ mod tests {
         assert_eq!(status.state, VolumeState::Hard);
     }
 
+    /// Covers the case: admit with unreadable catalog skips.
     #[test]
     fn admit_with_unreadable_catalog_skips() {
         let setup = Setup::new(5_000);
@@ -915,6 +961,7 @@ mod tests {
         );
     }
 
+    /// Creates a setup with timing for the tests.
     fn timed_setup(foreign: u64) -> Setup {
         let setup = Setup::new(foreign);
         setup.volume.set_per_file(Duration::from_millis(400));
@@ -932,6 +979,7 @@ mod tests {
         setup
     }
 
+    /// Covers the case: admit sync reclaim budget.
     #[test]
     fn admit_sync_reclaim_budget() {
         let setup = timed_setup(4_000);
@@ -991,6 +1039,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: write within free succeeds.
     #[test]
     fn write_within_free_succeeds() {
         let setup = Arc::new(Setup::new(0));
@@ -1022,6 +1071,7 @@ mod tests {
         assert_eq!(writer.join().expect("writer"), 0);
     }
 
+    /// Covers the case: after operation wakes service below reserve.
     #[test]
     fn after_operation_wakes_service_below_reserve() {
         let setup = Setup::new(0);
@@ -1032,6 +1082,7 @@ mod tests {
         assert_eq!(setup.woken(), vec![VolumeState::Hard]);
     }
 
+    /// Covers the case: volume status and poll period follow free space.
     #[test]
     fn volume_status_and_poll_period_follow_free_space() {
         let setup = Setup::new(0);
@@ -1056,6 +1107,7 @@ mod tests {
         );
     }
 
+    /// Creates an entry summary for the tests.
     fn entry(op: u64, state: EntryState, bytes: u64) -> EntrySummary {
         EntrySummary {
             op: OpId(op),
@@ -1068,6 +1120,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: space record names the bytes of the entries being released.
     #[test]
     fn space_record_names_the_bytes_of_the_entries_being_released() {
         let thresholds = Thresholds {
@@ -1102,6 +1155,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: space record fields.
     #[test]
     fn space_record_fields() {
         let info = volume_info(false);
@@ -1167,6 +1221,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: space reports one volume or all.
     #[test]
     fn space_reports_one_volume_or_all() {
         let setup = Setup::new(1_000);
@@ -1185,6 +1240,7 @@ mod tests {
         assert!(setup.admission.space(None).is_err());
     }
 
+    /// Covers the case: background reclaim soft targets soft plus hysteresis.
     #[test]
     fn background_reclaim_soft_targets_soft_plus_hysteresis() {
         let setup = Setup::new(7_300);
@@ -1202,6 +1258,7 @@ mod tests {
         assert!(report.reached);
     }
 
+    /// Covers the case: background reclaim hard releases largest items of an entry.
     #[test]
     fn background_reclaim_hard_releases_largest_items_of_an_entry() {
         let setup = Setup::new(8_500);
@@ -1218,6 +1275,7 @@ mod tests {
         assert_eq!(setup.catalog.state(op), Some(EntryState::Partial));
     }
 
+    /// Covers the case: background reclaim in normal state releases nothing.
     #[test]
     fn background_reclaim_in_normal_state_releases_nothing() {
         let setup = Setup::new(0);
@@ -1231,6 +1289,7 @@ mod tests {
         assert!(setup.catalog.tombs().is_empty());
     }
 
+    /// Covers the case: background reclaim requires known volume.
     #[test]
     fn background_reclaim_requires_known_volume() {
         let setup = Setup::unregistered(0);
@@ -1241,6 +1300,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: calibration smooths the cost model.
     #[test]
     fn calibration_smooths_the_cost_model() {
         let setup = Setup::new(0);
