@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-fs::audit
-// Responsibility:   Wrapper that detects mutations made outside an active journal entry.
+// Responsibility:   Wrapper that detects mutations made outside an active log entry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Wrapper that detects mutations made outside an active journal entry.
+//! Wrapper that detects mutations made outside an active log entry.
 //!
 //! [`AuditFs`] wraps any [`FsWrite`] and classifies every mutating call
 //! before forwarding it. A call is admitted in one of four classes:
@@ -17,7 +17,7 @@
 //! | Class | Condition |
 //! |---|---|
 //! | [`WriteClass::Internal`] | every path lies inside a registered internal directory (state directory of the account, `.nurt*` directories); any scope purpose |
-//! | [`WriteClass::Unlogged`] | every path lies inside a registered directory of a volume without a journal; scope purpose [`ScopePurpose::Operation`] |
+//! | [`WriteClass::Unlogged`] | every path lies inside a registered directory of a volume without a log; scope purpose [`ScopePurpose::Operation`] |
 //! | [`WriteClass::Transaction`] | scope purpose [`ScopePurpose::Operation`] and entry state `prepared` or `rolling_back` |
 //! | [`WriteClass::Recovery`] | scope purpose [`ScopePurpose::Recovery`] or [`ScopePurpose::Reclaim`] and entry state `prepared`, `rolling_back` or `expiring` |
 //!
@@ -43,10 +43,10 @@ use nurt_contracts::fs::{
 };
 use nurt_contracts::log::{EntryState, OpId};
 
-/// Source of the state of journal entries, consulted by [`AuditFs`] and
+/// Source of the state of log entries, consulted by [`AuditFs`] and
 /// [`AuditProvider`] on every mutating call.
 ///
-/// The journal implementation provides it by reading the persisted state of
+/// The log implementation provides it by reading the persisted state of
 /// the entry of `op` (the `STATE` file of the entry directory). The state
 /// must reflect the latest durable transition: an entry whose `prepared`
 /// state is not yet durable reports `None`, so that mutations of user data
@@ -87,7 +87,7 @@ pub enum WriteClass {
     /// Recovery or reclaim of an entry that is prepared, rolling back or
     /// expiring.
     Recovery,
-    /// Mutation of user data on a volume that keeps no journal, so no entry
+    /// Mutation of user data on a volume that keeps no log, so no entry
     /// can exist.
     Unlogged,
     /// Mutation confined to registered internal directories.
@@ -205,7 +205,7 @@ impl<F: ?Sized + FsWrite> AuditFs<F> {
             .push(root);
     }
 
-    /// Registers a directory of a volume that keeps no journal; operations
+    /// Registers a directory of a volume that keeps no log; operations
     /// below it may change user data without an entry.
     pub fn add_untrashed_root(&self, root: AbsPath) {
         self.unlogged
@@ -611,8 +611,8 @@ mod tests {
         AbsPath::for_test(text)
     }
 
-    // Tests stand in for the journal, the only producer of scopes.
-    #[allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
+    // Tests stand in for the log, the only producer of scopes.
+    #[allow(clippy::disallowed_methods, reason = "tests stand in for the log")]
     fn scope(op: u64, purpose: ScopePurpose) -> TxScope {
         TxScope::new_for_log(OpId(op), purpose)
     }
@@ -659,9 +659,9 @@ mod tests {
     fn maintenance_inside_internal_roots_is_admitted() {
         let fs = audited(&[]);
         let maintenance = scope(3, ScopePurpose::Maintenance);
-        fs.create_dir(&maintenance, &p("/state/journal"), 0o755)
+        fs.create_dir(&maintenance, &p("/state/log"), 0o755)
             .expect("internal write");
-        fs.mark_hidden(&maintenance, &p("/state/journal"))
+        fs.mark_hidden(&maintenance, &p("/state/log"))
             .expect("hide");
         fs.sync_dir(&maintenance, &p("/state")).expect("sync");
         let records = fs.recorded();
@@ -683,7 +683,7 @@ mod tests {
             &p("/home/user/project/d"),
             0o755,
         )
-        .expect("unjournaled write");
+        .expect("unrecorded write");
         let classes: Vec<WriteClass> = fs.recorded().iter().map(|record| record.class).collect();
         assert_eq!(classes, [WriteClass::Unlogged]);
     }

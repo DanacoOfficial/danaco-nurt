@@ -247,7 +247,7 @@ impl Workspace {
             .build()
     }
 
-    /// Context that has a recording journal store.
+    /// Context that has a recording log store.
     pub(crate) fn logged(&self) -> (ExecCtx, Arc<RecordingLog>) {
         let clock = Arc::new(VirtualClock::new());
         let log = Arc::new(RecordingLog::new(Arc::new(VirtualFs::new(clock))));

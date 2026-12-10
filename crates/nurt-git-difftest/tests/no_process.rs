@@ -80,7 +80,7 @@ fn only_hook_and_test_modules_are_exempt_from_the_process_check() {
         "/crate/src/hooks.rs",
         "/crate/src/hooks/run.rs",
         "/crate/src/tests.rs",
-        "/crate/src/apply/testjournal.rs",
+        "/crate/src/apply/testlog.rs",
         "/crate/src/push/ssh_tests.rs",
         "/crate/src/push/ssh_test.rs",
         "/crate/src/send_pack/support_test.rs",

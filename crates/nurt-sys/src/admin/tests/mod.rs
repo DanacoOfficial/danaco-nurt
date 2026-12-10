@@ -45,7 +45,7 @@ fn bound(command: &str, params: &[(&str, Value)]) -> BoundArgs {
 }
 
 /// Runs the plan of `args`: the programs, then the file edits, as the stage
-/// does; the journal is emulated by the caller through snapshots.
+/// does; the log is emulated by the caller through snapshots.
 fn execute(sys: &FakeSys, args: &BoundArgs) -> Plan {
     let planned = plan(sys, args).unwrap_or_else(|error| panic!("{}: {error}", args.command()));
     run_plan(sys, &planned);

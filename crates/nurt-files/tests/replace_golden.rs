@@ -123,7 +123,7 @@ fn with_files(entries: &[(&str, &str)]) -> TestContext {
     test
 }
 
-/// Declared targets and successfully applied target indexes of the journal.
+/// Declared targets and successfully applied target indexes of the log.
 fn log(test: &TestContext) -> (Vec<TargetPath>, Vec<TargetIndex>) {
     let mut declared = Vec::new();
     let mut applied = Vec::new();

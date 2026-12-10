@@ -647,7 +647,7 @@ Opis urządzenia.
 | `timezone` | text | tak | Lokalna strefa czasowa. |
 | `path_style` | text | tak | Styl ścieżek: `posix` lub `windows`. |
 | `nurt_version` | text | tak | Wersja tej implementacji. |
-| `features` | list<text> | tak | Dostępne funkcje, na przykład `reflink` i `journal`. |
+| `features` | list<text> | tak | Dostępne funkcje, na przykład `reflink` i `log`. |
 | `kernel` | text | nie | Wersja jądra. |
 | `memory_free` | size | nie | Pamięć wolna. |
 | `uid` | text | nie | Identyfikator konta. |
@@ -1168,7 +1168,7 @@ Wartość w rejestrze systemu Windows.
 | `size` | size | tak | Rozmiar w bajtach. |
 | `view` | enum(64\|32) | nie | Widok rejestru. |
 
-### log_state {#journalstate}
+### log_state {#log_state}
 
 Stan i limity logu operacji.
 
@@ -1182,7 +1182,7 @@ Stan i limity logu operacji.
 | `bytes_reclaimable` | size | nie | Bajty, które odzyskiwanie miejsca może teraz zwolnić. |
 | `entries_in_active_sessions` | int | nie | Wpisy, których limity kroków i wieku jeszcze nie wygaszają, bo ich sesja się nie skończyła. |
 | `session_idle` | duration | nie | Czas bez operacji, po którym sesja jest zakończona. |
-| `limits` | list<object [`JournalLimit`](#journallimit)> | tak | Aktywne limity wraz z ich źródłami. |
+| `limits` | list<object [`LogLimit`](#loglimit)> | tak | Aktywne limity wraz z ich źródłami. |
 | `volume` | path | nie | Wolumin, gdy został wybrany. |
 | `oldest` | instant | nie | Czas najstarszego wpisu. |
 | `oldest_id` | int | nie | Numer najstarszego wpisu. |
@@ -1852,7 +1852,7 @@ Stan podmodułu.
 | `modified` | bool | tak | Śledzona treść została zmodyfikowana. |
 | `untracked` | bool | tak | Obecna jest treść nieśledzona. |
 
-### JournalLimit {#journallimit}
+### LogLimit {#loglimit}
 
 Aktywny limit kosza.
 

@@ -14,7 +14,7 @@
 //! [`RegistryProvider`] implements [`RegistryAccess`], the interface the file
 //! commands use for `registry:` paths: the reading operations of the provider
 //! with records as results, and the translation of a path into the provider
-//! key that a change declares to the journal.
+//! key that a change declares to the log.
 
 use std::path::Path as StdPath;
 

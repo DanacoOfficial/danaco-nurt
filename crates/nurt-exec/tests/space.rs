@@ -140,7 +140,7 @@ fn a_write_that_does_not_fit_is_refused_before_the_first_change() {
     for file in &files {
         assert_eq!(world.content(file), ORIGINAL, "{file}");
     }
-    assert_eq!(world.begins(), 0, "the journal was not asked to begin");
+    assert_eq!(world.begins(), 0, "the log was not asked to begin");
     assert!(world.log.committed().is_empty());
 }
 

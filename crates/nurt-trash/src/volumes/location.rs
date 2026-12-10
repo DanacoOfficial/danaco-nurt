@@ -12,7 +12,7 @@
 //! Locations of the command log (`nurt.log`) and of the trash (`nurt.trash`)
 //! of an account.
 //!
-//! The journal of Danaco Nurt has two parts. The command log holds the
+//! The log of Danaco Nurt has two parts. The command log holds the
 //! sequence of operation numbers, the index of the operations of the account
 //! (one line per command) and the lock of the account; it is small and kept
 //! in one place. The trash holds the entries of the operations with the
@@ -30,7 +30,7 @@
 //! The roots belong to the administrator with mode `0711`; the directory of an
 //! account belongs to the account with mode `0700`. Where a system directory
 //! is missing (an installation without the administrator, Windows), the
-//! journal keeps both parts next to each other in the directory `.nurt` at the
+//! log keeps both parts next to each other in the directory `.nurt` at the
 //! highest writable directory of the volume, for example
 //! `/data/.nurt/nurt.log` and `/data/.nurt/nurt.trash`.
 

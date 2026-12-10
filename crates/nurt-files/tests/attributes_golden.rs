@@ -76,7 +76,7 @@ fn text(value: &str) -> Value {
     Value::Text(value.to_owned())
 }
 
-/// Plans and applies one call in a transaction of the recording journal.
+/// Plans and applies one call in a transaction of the recording log.
 fn run(
     test: &TestContext,
     args: &BoundArgs,

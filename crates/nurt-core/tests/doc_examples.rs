@@ -22,7 +22,7 @@
 //! shows.
 //!
 //! The examples of `journal.*`, `log.*` and `trash.*` are left out: those
-//! commands change with the work on the journal. An example that cannot work in
+//! commands change with the work on the log. An example that cannot work in
 //! a bare directory for a reason that is not a defect of the example is named,
 //! with the reason, in [`NOT_BOUND`] and [`NOT_RUN`].
 

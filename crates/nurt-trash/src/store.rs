@@ -3,18 +3,18 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::store
-// Responsibility:   Journal store: construction, shared context and services.
+// Responsibility:   Log store: construction, shared context and services.
 // Dependencies:     nurt_contracts, nurt_fs, sha2
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Journal store: construction, shared context and services.
+//! Log store: construction, shared context and services.
 //!
 //! [`Log`] is assembled by [`LogBuilder`] from the file system, the
-//! admission control of the space service, the clock, the volume journal
+//! admission control of the space service, the clock, the volume log
 //! locator and the retention limits. Every module of the crate works on the
-//! shared context held by the journal; [`Log`] implements
+//! shared context held by the log; [`Log`] implements
 //! [`LogStore`] by delegating to them, and [`EntryCatalog`] for reclaim
 //! by the space service.
 
@@ -41,32 +41,32 @@ use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints, NoFailpoints};
 use crate::layout::{TrashLayout, StateLayout};
 use crate::{catalog, history, pin, recovery, retention, session, tx, undo};
 
-/// Time to wait for a journal or account lock before the journal is treated
+/// Time to wait for a log or account lock before the log is treated
 /// as failing for the operation.
 pub const DEFAULT_LOCK_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Where the journal of a volume lives.
+/// Where the log of a volume lives.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TrashLocation {
-    /// The journal is active in this directory.
+    /// The log is active in this directory.
     Active(AbsPath),
-    /// The journal is inactive on the volume.
+    /// The log is inactive on the volume.
     Inactive(InactiveReason),
 }
 
-/// Locates the journal directory of each volume.
+/// Locates the log directory of each volume.
 ///
 /// Implemented by the volume registry, which chooses the anchor directory,
-/// creates the journal directory and records it in the account state.
+/// creates the log directory and records it in the account state.
 pub trait VolumeTrashes: Send + Sync {
-    /// Journal directory of `volume`, or the reason the journal is inactive
+    /// Log directory of `volume`, or the reason the log is inactive
     /// there.
     fn locate(&self, volume: &VolumeInfo) -> TrashLocation;
 
-    /// Journal directory of `volume` for an operation that changes `path`
+    /// Log directory of `volume` for an operation that changes `path`
     /// there. An implementation that chooses the anchor of a volume met for
     /// the first time also searches the ancestors of `path`, so a volume
-    /// whose mount point the account cannot write still gets a journal.
+    /// whose mount point the account cannot write still gets a log.
     fn locate_near(&self, volume: &VolumeInfo, path: &AbsPath) -> TrashLocation {
         let _ = path;
         self.locate(volume)
@@ -91,12 +91,12 @@ pub trait VolumeTrashes: Send + Sync {
         self.fallback(volume).into_iter().collect()
     }
 
-    /// Journal directories of all volumes known to the account with an
-    /// active journal.
+    /// Log directories of all volumes known to the account with an
+    /// active log.
     fn active(&self) -> Vec<AbsPath>;
 
-    /// Current journal directory of a directory recorded in a manifest or in
-    /// the index. A journal directory whose entries were moved into the trash
+    /// Current log directory of a directory recorded in a manifest or in
+    /// the index. A log directory whose entries were moved into the trash
     /// of the account is translated to that trash; any other directory is
     /// returned as it is.
     fn current_dir(&self, recorded: &AbsPath) -> AbsPath {
@@ -129,10 +129,10 @@ pub trait RetentionLimits: Send + Sync {
     }
 
     /// User configuration file written by `trash.limits` with
-    /// `scope: user`; `None` when the journal has none.
+    /// `scope: user`; `None` when the log has none.
     ///
     /// The default implementation has no file; [`LogBuilder::user_config`]
-    /// sets one for a journal.
+    /// sets one for a log.
     fn user_config(&self) -> Option<AbsPath> {
         None
     }
@@ -163,7 +163,7 @@ impl RetentionLimits for UserConfigLimits {
     }
 }
 
-/// Space report of the space service, injected because the journal does not
+/// Space report of the space service, injected because the log does not
 /// depend on the service implementation.
 pub trait SpaceReporter: Send + Sync {
     /// Space report per volume; all known volumes when `volume` is `None`.
@@ -174,7 +174,7 @@ pub trait SpaceReporter: Send + Sync {
     fn space(&self, volume: Option<&AbsPath>) -> Result<Vec<VolumeSpace>>;
 }
 
-/// Entry of a volume journal as seen by reclaim.
+/// Entry of a volume log as seen by reclaim.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntrySummary {
     /// Entry number.
@@ -182,7 +182,7 @@ pub struct EntrySummary {
     /// Persistent state.
     pub state: EntryState,
     /// Logical bytes of preserved data still held; zero for data shared with
-    /// names outside the journal.
+    /// names outside the log.
     pub bytes: u64,
     /// Files in the entry directory.
     pub files: u64,
@@ -214,7 +214,7 @@ pub struct ReclaimPaths {
     pub reap: AbsPath,
 }
 
-/// Access to the journal entries of a volume for reclaim.
+/// Access to the log entries of a volume for reclaim.
 ///
 /// Reclaim of an entry runs under its entry lock, taken with
 /// [`EntryCatalog::lock_entry`]; recovery passes over entries whose lock is
@@ -229,12 +229,12 @@ pub trait EntryCatalog: Send + Sync {
     /// Fails with `E_IN_USE` when another process holds the lock.
     fn lock_entry(&self, volume: &VolumeId, op: OpId) -> Result<Box<dyn FileLock>>;
 
-    /// Entries of the volume journal that hold data or are being reclaimed,
+    /// Entries of the volume log that hold data or are being reclaimed,
     /// in any order.
     ///
     /// # Errors
     ///
-    /// Fails with `E_IO` when the journal index cannot be read.
+    /// Fails with `E_IO` when the log index cannot be read.
     fn entries(&self, volume: &VolumeId) -> Result<Vec<EntrySummary>>;
 
     /// Items of an entry whose preserved data is still held.
@@ -291,7 +291,7 @@ pub trait EntryCatalog: Send + Sync {
     fn finish_release(&self, volume: &VolumeId, op: OpId) -> Result<()>;
 }
 
-/// Settings of the journal store that are not retention limits.
+/// Settings of the log store that are not retention limits.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Settings {
     /// Strategy of keeping overwritten files (`nurt-trash.overwrite`).
@@ -307,9 +307,9 @@ pub(crate) struct Settings {
     pub(crate) review_interval: Duration,
 }
 
-/// Context shared by all modules of the journal store.
+/// Context shared by all modules of the log store.
 pub(crate) struct LogCtx {
-    /// File system holding the targets and the journal directories.
+    /// File system holding the targets and the log directories.
     pub(crate) fs: Arc<dyn FsWrite>,
     /// Writable providers of path-like resources.
     pub(crate) providers: Vec<Arc<dyn ProviderWrite>>,
@@ -319,7 +319,7 @@ pub(crate) struct LogCtx {
     pub(crate) limits: Arc<dyn RetentionLimits>,
     /// Source of time.
     pub(crate) clock: Arc<dyn Clock>,
-    /// Volume journal locator.
+    /// Volume log locator.
     pub(crate) logs: Arc<dyn VolumeTrashes>,
     /// Account state directory.
     pub(crate) state: StateLayout,
@@ -333,14 +333,14 @@ pub(crate) struct LogCtx {
     /// transaction. A failed recovery degrades preservation of every target
     /// to `none` with the reason `trash_error`; it never fails an operation.
     pub(crate) startup: OnceLock<std::result::Result<RecoveryReport, Error>>,
-    /// Cascade of preservation paths that keeps previous content the journal
+    /// Cascade of preservation paths that keeps previous content the log
     /// of the volume of a target could not keep.
     pub(crate) rescue: crate::rescue::Rescue,
 }
 
 impl LogCtx {
-    /// Layouts of the journal directories of all volumes with an active
-    /// journal.
+    /// Layouts of the log directories of all volumes with an active
+    /// log.
     pub(crate) fn active_logs(&self) -> Vec<TrashLayout> {
         self.logs
             .active()
@@ -377,7 +377,7 @@ impl LogCtx {
     }
 }
 
-/// Failure of a journal step.
+/// Failure of a log step.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Fault {
     /// A file system call failed, or an error was injected at a fault point.
@@ -392,7 +392,7 @@ impl From<FsError> for Fault {
     }
 }
 
-/// Creates a transaction scope; the journal store is the only creator of
+/// Creates a transaction scope; the log store is the only creator of
 /// scopes.
 #[expect(
     clippy::disallowed_methods,
@@ -482,7 +482,7 @@ impl LogBuilder {
 
     /// Sets the time during which [`LogStore::recover`] does not repeat
     /// the expiry review after a review ended. The review reads every entry of
-    /// every journal volume, so a program that starts often sets an interval
+    /// every log volume, so a program that starts often sets an interval
     /// to avoid its cost at every start.
     ///
     /// The review is repeated earlier when the boot changed, when the account
@@ -565,9 +565,9 @@ impl LogBuilder {
         self
     }
 
-    /// Builds the journal.
+    /// Builds the log.
     ///
-    /// No journal file is read or written here; crash recovery runs before
+    /// No log file is read or written here; crash recovery runs before
     /// the first transaction or when [`LogStore::recover`] is called.
     ///
     /// # Errors
@@ -590,12 +590,12 @@ impl LogBuilder {
     }
 }
 
-/// Operation journal of an account.
+/// Operation log of an account.
 ///
 /// Assembled by [`LogBuilder`] from injected services: the file system
 /// ([`FsWrite`]), admission control of the space service ([`Admission`]), the
-/// clock, the volume journal locator ([`VolumeTrashes`], implemented by
-/// [`JournalDirectories`](crate::volumes::JournalDirectories)), the retention
+/// clock, the volume log locator ([`VolumeTrashes`], implemented by
+/// [`TrashDirectories`](crate::volumes::TrashDirectories)), the retention
 /// limits ([`RetentionLimits`], implemented by
 /// [`ConfiguredLimits`](crate::ConfiguredLimits)) and optionally the space
 /// report of the space service ([`SpaceReporter`]) and, with the feature
@@ -863,7 +863,7 @@ impl EntryCatalog for Log {
 #[cfg(test)]
 mod tests;
 
-/// File system and services for tests of the journal store.
+/// File system and services for tests of the log store.
 ///
 /// [`DiskFs`](test_support::DiskFs) implements the file system interface on
 /// a temporary directory: two volumes (`vol-a`, `vol-b`) with configurable
@@ -2102,7 +2102,7 @@ pub(crate) mod test_support {
         }
     }
 
-    /// Journal locations keyed by device number.
+    /// Log locations keyed by device number.
     pub(crate) struct TestLogs(pub(crate) Mutex<HashMap<u64, TrashLocation>>);
 
     impl VolumeTrashes for TestLogs {
@@ -2229,7 +2229,7 @@ pub(crate) mod test_support {
         }
     }
 
-    /// Test file system with services: state directory `vol-a/state`, journal
+    /// Test file system with services: state directory `vol-a/state`, log
     /// of each volume in `<volume>/nurt.trash`.
     pub(crate) struct Fixture {
         pub(crate) fs: SharedFs,
@@ -2316,12 +2316,12 @@ pub(crate) mod test_support {
             ctx
         }
 
-        /// Journal over the fixture services.
+        /// Log over the fixture services.
         pub(crate) fn log(&self) -> super::Log {
             LogBuilder { ctx: self.ctx() }.build().unwrap()
         }
 
-        /// Journal directory of test volume `index`.
+        /// Log directory of test volume `index`.
         pub(crate) fn trash_dir(&self, index: usize) -> AbsPath {
             self.fs.path(&format!("{}/nurt.trash", VOLUMES[index]))
         }

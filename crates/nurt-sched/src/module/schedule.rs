@@ -54,7 +54,7 @@ const ACK_STATES: [RunState; 5] = [
 /// The module reads the definitions written by the schedule commands, keeps
 /// the run state in `state.json` and executes actions on their own threads.
 /// It re-reads the definitions after `schedule.changed` and whenever the
-/// definition files change, so an undo through the journal takes effect
+/// definition files change, so an undo through the log takes effect
 /// without a notification.
 ///
 /// ```

@@ -12,7 +12,7 @@
 //! In-memory registry with the semantics of the Win32 registry.
 //!
 //! [`MemRegistry`] implements [`RegistryApi`] for tests of the provider and
-//! of the journal on every operating system. It reproduces the behaviour the
+//! of the log on every operating system. It reproduces the behaviour the
 //! provider depends on: names compared without regard to case and returned
 //! in their stored spelling, subkeys and values in creation order, the time
 //! of the last write of each key, volatile keys, symbolic link keys, access

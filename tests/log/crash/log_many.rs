@@ -15,7 +15,7 @@
 //! in its manifest and makes the new content durable with one flush before
 //! the commit instead of one flush per file. This corpus overwrites more files
 //! than the thresholds of both mechanisms in one operation on the crash model
-//! and checks the guarantees of the journal for it: a crash at any protocol
+//! and checks the guarantees of the log for it: a crash at any protocol
 //! point or file system call leaves the tree in the state before or after the
 //! operation, never a mixture, with the previous content of every file on the
 //! volume at every moment; an operation that returned survives a power loss
@@ -46,7 +46,7 @@ use crate::log_prior::{program, relative};
 use crate::support::{scope, volume_root};
 
 /// Files overwritten by the operation; above the thresholds at which the
-/// journal keeps small previous content in the manifest and flushes together.
+/// log keeps small previous content in the manifest and flushes together.
 const FILES: usize = 72;
 const DIR: &str = "data/many";
 const DIR_MODE: u32 = 0o755;
@@ -183,7 +183,7 @@ struct ManyOverwrite;
 
 impl Scenario for ManyOverwrite {
     fn name(&self) -> &str {
-        "journal_many_overwrite"
+        "log_many_overwrite"
     }
 
     fn volumes(&self) -> Vec<nurt_crashfs::crash::VolumeSpec> {

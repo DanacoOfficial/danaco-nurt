@@ -57,7 +57,7 @@ impl EventSink for RecordingEvents {
 }
 
 /// Doubles of one test: a virtual clock, a host, a virtual file system on
-/// that clock, a recording journal over that file system, a recording event
+/// that clock, a recording log over that file system, a recording event
 /// sink and the service doubles of [`test_services`].
 ///
 /// [`TestContext::builder`] returns an [`ExecCtxBuilder`] with all of them
@@ -121,7 +121,7 @@ impl TestContext {
         }
     }
 
-    /// Replaces the journal by a [`RecordingLog::keeping`] journal over
+    /// Replaces the log by a [`RecordingLog::keeping`] log over
     /// the same file system, for tests of rollback and of
     /// `E_ROLLBACK_FAILED`.
     #[must_use]
@@ -185,7 +185,7 @@ impl TestContext {
         &self.fs
     }
 
-    /// Journal of the context.
+    /// Log of the context.
     #[must_use]
     pub fn log(&self) -> &Arc<RecordingLog> {
         &self.log
@@ -246,7 +246,7 @@ impl fmt::Debug for TestContext {
         f.debug_struct("TestContext")
             .field("clock", &self.clock)
             .field("fs", &self.fs)
-            .field("journal", &self.log)
+            .field("log", &self.log)
             .field("services", &self.services)
             .field("evaluator", &self.evaluator.is_some())
             .field("pipelines", &self.pipelines.is_some())

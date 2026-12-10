@@ -63,7 +63,7 @@ fn assert_valid(validator: &jsonschema::Validator, message: &Value, what: &str) 
 /// Checks every message of the conversation: requests that were answered
 /// with a result, replies, results by method and events. The methods in
 /// `unchecked` and the methods answered with a failure report (an engine
-/// without language front end or journal) are checked as messages only, not
+/// without language front end or log) are checked as messages only, not
 /// as requests and results.
 fn assert_conforms(requests: &[Value], output: &[Value], unchecked: &[&str]) {
     let message = validator("nurt-rpc-1.schema.json");

@@ -13,7 +13,7 @@
 //!
 //! A fetch has two phases. [`plan_fetch`] connects to the remote, lists its
 //! references, negotiates the objects to send and writes the received pack
-//! into the object store, an addition that is exempt from the journal. It
+//! into the object store, an addition that is exempt from the log. It
 //! computes the reference updates and the new content of `FETCH_HEAD` and of
 //! the `shallow` file without writing them. [`write_fetch`] declares every
 //! target of these writes before the first change and performs them through

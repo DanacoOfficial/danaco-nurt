@@ -33,7 +33,7 @@ use nurt_core::system::{SystemClock, SystemHost};
 use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
 /// The engine over `dir`, which is declared as the project, with a default
-/// wait of 300 ms for the runs and a reserve of 1 MiB, so that the journal
+/// wait of 300 ms for the runs and a reserve of 1 MiB, so that the log
 /// keeps the changes whatever the free space of the volume.
 fn engine(dir: &Path) -> Engine {
     let root = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());

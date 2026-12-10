@@ -241,7 +241,7 @@ pub fn plan_create(repo: &Path, request: &CreateRequest, ctx: &ExecCtx) -> Resul
 ///
 /// Fails with `E_GIT_LOCKED` when another process holds the lock of the reference,
 /// Fails with `E_STALE` when the reference appeared after planning, and the errors of
-/// the journal.
+/// the log.
 pub fn apply_create(plan: &CreatePlan, tx: &mut dyn MutationTx) -> Result<GitCheckpoint> {
     let mut writes = TxPlan::default();
     plan.declare(&mut writes, tx)?;
@@ -358,7 +358,7 @@ pub fn plan_delete(repo: &Path, request: &DeleteRequest) -> Result<DeletePlan> {
 /// # Errors
 ///
 /// Fails with `E_GIT_LOCKED` when a reference is locked, `E_STALE` when a reference
-/// changed after planning, and the errors of the journal.
+/// changed after planning, and the errors of the log.
 pub fn apply_delete(plan: &DeletePlan, tx: &mut dyn MutationTx) -> Result<Vec<String>> {
     let repo = support::open_repo(&plan.repo)?;
     let mut writes = TxPlan::default();

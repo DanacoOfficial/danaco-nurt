@@ -565,7 +565,7 @@ impl<'a> Builder<'a> {
         Ok(dirs)
     }
 
-    /// Schedules `content` to be written to `path`; the journal checks the
+    /// Schedules `content` to be written to `path`; the log checks the
     /// previous content read now atomically with the switch.
     fn schedule_write(&mut self, path: AbsPath, content: Vec<u8>) -> Result<()> {
         let state = self.loose(&path)?;

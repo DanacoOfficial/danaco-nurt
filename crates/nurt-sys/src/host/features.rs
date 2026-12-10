@@ -20,7 +20,7 @@ use nurt_contracts::stage::ExecCtx;
 /// Feature reported in `host.features`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum HostFeature {
-    /// The operation journal is available, so changes can be undone.
+    /// The operation log is available, so changes can be undone.
     Log,
     /// The background service is running.
     Service,

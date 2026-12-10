@@ -68,7 +68,7 @@ reason = "Python syntax check is verified by the differential test against the r
 
 [[pending]]
 id = "DL-14"
-reason = "Journal expiry has no source case; covered by journal tests."
+reason = "Log expiry has no source case; covered by log tests."
 
 [[pending]]
 id = "DL-20"

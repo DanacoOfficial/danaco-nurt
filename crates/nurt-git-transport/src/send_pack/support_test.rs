@@ -3,18 +3,18 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git-transport::send_pack::testing
-// Responsibility:   Test support: repositories built without the `git` program, a recording journal transaction and a process host for hooks.
+// Responsibility:   Test support: repositories built without the `git` program, a recording log transaction and a process host for hooks.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test support: repositories built without the `git` program, a recording
-//! journal transaction and a process host for hooks.
+//! log transaction and a process host for hooks.
 //!
 //! The module is compiled for tests and with the `testutil` feature only.
 
-// Test support fails loudly on setup errors and on misuse of the journal
+// Test support fails loudly on setup errors and on misuse of the log
 // protocol, so the panicking helpers are intended. The process host of the
 // tests starts hook scripts as programs, which production code never does.
 #![allow(
@@ -346,14 +346,14 @@ fn restore(path: &Path, snapshot: &Snapshot) {
     }
 }
 
-/// Journal transaction that performs the changes on disk, enforces the
+/// Log transaction that performs the changes on disk, enforces the
 /// protocol of [`MutationTx`] with panics and undoes the changes on request.
 #[derive(Default)]
 pub struct RecordingTx {
     targets: Vec<TargetSpec>,
     undo_log: Vec<(PathBuf, Snapshot)>,
     changed: bool,
-    /// Writes recorded as exempt from the journal.
+    /// Writes recorded as exempt from the log.
     pub exempt: Vec<ExemptWrite>,
     /// Irreversible markers.
     pub irreversible: Vec<IrreversibleEntry>,

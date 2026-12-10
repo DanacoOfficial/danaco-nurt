@@ -107,7 +107,7 @@ impl Clock for SystemClock {
 
     /// Readings of the clocks of the operating system. The two monotonic
     /// readings count from the boot of the computer, not from the start of the
-    /// process: the journal compares readings of different processes that
+    /// process: the log compares readings of different processes that
     /// share a boot, and a reading counted from the start of a process would
     /// move the time of its entries forwards by the age of the process.
     fn stamp(&self) -> ClockStamp {

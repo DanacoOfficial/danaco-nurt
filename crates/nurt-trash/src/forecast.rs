@@ -20,7 +20,7 @@
 //! cascade keeps the content in most of them. A volume without a trash is
 //! forecast when no other volume takes its trash: the cascade then keeps the
 //! content in a file, but no entry names it and `undo` cannot bring it back. A
-//! journal disabled by the configuration is a decision and is not forecast.
+//! log disabled by the configuration is a decision and is not forecast.
 
 use std::collections::BTreeMap;
 
@@ -155,7 +155,7 @@ fn trash_volume(ctx: &LogCtx, group: &Group) -> Result<VolumeInfo, Irreversible>
         },
     };
     // A volume below its reserve is a failure that the cascade of preservation
-    // paths may overcome, and a disabled journal is a decision of the
+    // paths may overcome, and a disabled log is a decision of the
     // configuration: neither is forecast.
     if matches!(
         inactive,
@@ -187,7 +187,7 @@ fn trash_volume(ctx: &LogCtx, group: &Group) -> Result<VolumeInfo, Irreversible>
         .filter(|home| !matches!(ctx.admission.eligibility(home), Eligibility::Inactive(_)));
     // No trash on another volume: the cascade of preservation paths keeps the
     // previous content in a file that the report names, but no entry of the
-    // journal can name it, so `undo` cannot bring it back.
+    // log can name it, so `undo` cannot bring it back.
     fallback.ok_or_else(|| reason.irreversible())
 }
 

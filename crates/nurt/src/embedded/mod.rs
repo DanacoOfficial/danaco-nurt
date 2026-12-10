@@ -234,14 +234,14 @@ impl Embedded {
             .map_err(language_error)
     }
 
-    /// Journal history; `query` holds the parameters of the command
+    /// Log history; `query` holds the parameters of the command
     /// `history`.
     ///
     /// # Errors
     ///
     /// Returns [`ErrorKind::InvalidArgument`] when `query` is not valid and
     /// [`ErrorKind::Language`] with `E_UNSUPPORTED` when the engine has no
-    /// journal.
+    /// log.
     pub fn history(&self, query: Option<&Value>) -> Result<Value, Error> {
         let query = match query {
             None => HistoryQuery::default(),
@@ -256,14 +256,14 @@ impl Embedded {
         value_of(&records)
     }
 
-    /// Space used by the journal on the volume holding `volume`, or on every
+    /// Space used by the log on the volume holding `volume`, or on every
     /// volume.
     ///
     /// # Errors
     ///
     /// Returns [`ErrorKind::InvalidArgument`] when `volume` is not an
     /// absolute path and [`ErrorKind::Language`] with `E_UNSUPPORTED` when
-    /// the engine has no journal.
+    /// the engine has no log.
     pub fn space(&self, volume: Option<&str>) -> Result<Value, Error> {
         let volume = volume
             .map(|volume| {

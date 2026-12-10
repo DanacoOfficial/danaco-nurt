@@ -3,21 +3,21 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/crash/log_prior.rs
-// Responsibility:   Journal steps shared by the undo, reclaim and scale corpora.
+// Responsibility:   Log steps shared by the undo, reclaim and scale corpora.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Journal steps shared by the undo, reclaim and scale corpora.
+//! Log steps shared by the undo, reclaim and scale corpora.
 //!
-//! The initial state of these cases contains committed journal entries, so
-//! it is built with [`perform_prior`] through a journal without failpoints.
+//! The initial state of these cases contains committed log entries, so
+//! it is built with [`perform_prior`] through a log without failpoints.
 //! Reclaim is driven through `EntryCatalog` with the steps of the space
 //! service: a whole entry is locked, marked expiring, renamed into the
 //! reclaim area, removed and completed; a partial release marks the largest
 //! items released, removes their data and clears the pending marker. The
-//! views below read the journal through its public interface for the
+//! views below read the log through its public interface for the
 //! oracles.
 
 use std::collections::{BTreeMap, HashSet};
@@ -50,7 +50,7 @@ use crate::support::volume_root;
 
 /// Content written by the later of two operations on the same file.
 pub const NEWER: &[u8] = b"content written by a later operation";
-/// Strategy of every journal of these corpora.
+/// Strategy of every log of these corpora.
 pub const STRATEGY: OverwriteStrategy = OverwriteStrategy::Exchange;
 
 /// Suffix of the files that hold preserved content in an entry.
@@ -86,7 +86,7 @@ pub fn applied(tree: TreeSnapshot, changes: &[Change]) -> TreeSnapshot {
     changes.iter().fold(tree, |tree, change| tree.with(change))
 }
 
-/// Bound program recorded by the journal calls of these corpora.
+/// Bound program recorded by the log calls of these corpora.
 pub fn program() -> BoundDocument {
     BoundDocument::new(
         "catalog",
@@ -120,7 +120,7 @@ pub fn commit(log: &Log, command: &str, ops: Vec<FileOp>) -> Result<Option<OpId>
     Ok(tx.commit()?.op)
 }
 
-/// Step of an initial state, performed through the journal without faults.
+/// Step of an initial state, performed through the log without faults.
 #[derive(Debug)]
 pub enum Prior {
     /// One operation of kind `command` made of the listed changes.
@@ -133,18 +133,18 @@ pub enum Prior {
 }
 
 impl Prior {
-    /// Whether the step creates a journal entry.
+    /// Whether the step creates a log entry.
     pub fn creates_entry(&self) -> bool {
         !matches!(self, Self::Release(_))
     }
 }
 
-/// Performs `steps` in order with a journal without failpoints.
+/// Performs `steps` in order with a log without failpoints.
 ///
 /// # Errors
 ///
 /// Fails with the error of the first step that fails, as an `E_IO` file
-/// system error naming the journal error.
+/// system error naming the log error.
 pub fn perform_prior(fs: &CrashFs, steps: Vec<Prior>) -> FsResult<()> {
     let log = view(fs);
     for step in steps {
@@ -158,18 +158,18 @@ pub fn perform_prior(fs: &CrashFs, steps: Vec<Prior>) -> FsResult<()> {
     Ok(())
 }
 
-/// Journal on `fs` without failpoints, as a process that only reads it.
+/// Log on `fs` without failpoints, as a process that only reads it.
 pub fn view(fs: &CrashFs) -> Log {
     log(Arc::new(fs.clone()), fs, None, STRATEGY)
 }
 
-/// Journal on `fs` with the failpoint registry of a run.
+/// Log on `fs` with the failpoint registry of a run.
 pub fn instrumented(fs: &CrashFs, failpoints: &Arc<SeededFailpoints>) -> Log {
     let registry: Arc<dyn Failpoints> = Arc::clone(failpoints) as Arc<dyn Failpoints>;
     log(Arc::new(fs.clone()), fs, Some(registry), STRATEGY)
 }
 
-/// Recovers the journal of `fs` in a new journal instance.
+/// Recovers the log of `fs` in a new log instance.
 ///
 /// # Errors
 ///
@@ -181,7 +181,7 @@ pub fn recover(log: &Log) -> FsResult<()> {
         .map_err(|error| FsError::new(FsErrorKind::Io, &format!("recover: {error}"), None))
 }
 
-/// Outcome of a journal call for the oracle: an injected crash stops the
+/// Outcome of a log call for the oracle: an injected crash stops the
 /// call with `E_INTERNAL`; every other error has changed nothing.
 pub fn outcome_of<T>(result: &Result<T, Error>, irreversible: impl Fn(&T) -> bool) -> OpOutcome {
     match result {
@@ -336,14 +336,14 @@ pub fn release_items(
     Ok(())
 }
 
-/// Violation for a journal call of an oracle that failed.
+/// Violation for a log call of an oracle that failed.
 pub fn unreadable(error: &Error) -> Violation {
     Violation::Unreadable {
         detail: error.to_string(),
     }
 }
 
-/// Tree of the volume without the journal and the account state.
+/// Tree of the volume without the log and the account state.
 ///
 /// # Errors
 ///
@@ -360,7 +360,7 @@ pub fn user_tree(fs: &dyn Fs) -> Result<TreeSnapshot, Violation> {
     )?)
 }
 
-/// Tree of the whole volume, the journal included.
+/// Tree of the whole volume, the log included.
 ///
 /// # Errors
 ///
@@ -410,7 +410,7 @@ fn names(fs: &dyn Fs, dir: &AbsPath) -> Result<Vec<String>, Violation> {
     Ok(names)
 }
 
-/// Checks that the journal holds the data of every item it lists and
+/// Checks that the log holds the data of every item it lists and
 /// nothing else: the reclaim area is empty, no entry is left expiring, every
 /// listed entry has the data of each item it counts, and every block in an
 /// entry belongs to an item that still holds data.

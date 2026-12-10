@@ -10,7 +10,7 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Two sessions write in one watched directory: the list of the run holds
-//! only the changes that the journal does not record as operations of the
+//! only the changes that the log does not record as operations of the
 //! other session, and the other changes are counted.
 
 #![allow(
@@ -38,7 +38,7 @@ use super::support::{Harness, RecordingTx};
 use crate::iface::TrackMode;
 use crate::track::sessions::is_shared_directory;
 
-/// Journal store that holds the operations given to it and answers the
+/// Log store that holds the operations given to it and answers the
 /// queries `history` and `details`; the other methods are not used by the
 /// change tracker.
 #[derive(Default)]

@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::records
-// Responsibility:   Conversion of journal results into records of the language.
+// Responsibility:   Conversion of log results into records of the language.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_testkit
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Conversion of journal results into records of the language.
+//! Conversion of log results into records of the language.
 
 use nurt_contracts::fs::{AbsPath, FileKind, Follow, Fs};
 use nurt_contracts::log::{
@@ -269,7 +269,7 @@ pub(super) fn preview_irreversible(preview: &UndoPreview) -> Vec<IrreversibleEnt
 }
 
 /// `effect` record of the preview of an undo: the scope, the entries, the
-/// differences from the journal, the entries of other sessions that stay
+/// differences from the log, the entries of other sessions that stay
 /// alone, the items that cannot be restored and the entries that expired.
 pub(super) fn preview_record(kind: &str, preview: &UndoPreview) -> Record {
     let mut after = Fields::new();
@@ -330,7 +330,7 @@ pub(super) fn preview_record(kind: &str, preview: &UndoPreview) -> Record {
     })
 }
 
-/// `effect` record of a journal command.
+/// `effect` record of a log command.
 pub(super) fn effect(kind: &str, status: EffectStatus) -> Effect {
     Effect {
         status,

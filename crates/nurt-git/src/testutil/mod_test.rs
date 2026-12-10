@@ -16,7 +16,7 @@
 //! references, annotated tags and configuration. [`test_ctx`] gives an
 //! execution context with a fixed clock and an environment that never
 //! reaches the configuration of the machine running the tests.
-//! [`RecordingLog`] is a journal for tests that applies changes to the
+//! [`RecordingLog`] is a log for tests that applies changes to the
 //! real file system, panics on any change of an undeclared target, and
 //! undoes committed operations byte for byte.
 
@@ -606,7 +606,7 @@ impl BuildState {
 
     #[allow(
         clippy::disallowed_methods,
-        reason = "fixtures are built with the repository library outside any journal"
+        reason = "fixtures are built with the repository library outside any log"
     )]
     fn commit(&mut self, message: &str) {
         let repo = self.repo();
@@ -712,12 +712,12 @@ struct LogState {
     exempt: Vec<ExemptWrite>,
 }
 
-/// Journal for tests: transactions write to the real file system, keep the
+/// Log for tests: transactions write to the real file system, keep the
 /// previous content of every declared target, and can be undone after
 /// commit.
 ///
-/// The journal follows the rules of the reference journal through
-/// [`crate::apply::testjournal::RecordingLog`]: a change of a target that
+/// The log follows the rules of the reference log through
+/// [`crate::apply::testlog::RecordingLog`]: a change of a target that
 /// was not declared, or a mutation that does not match the declared action,
 /// panics.
 #[derive(Debug, Clone, Default)]
@@ -727,7 +727,7 @@ pub struct RecordingLog {
 }
 
 impl RecordingLog {
-    /// Empty journal.
+    /// Empty log.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
@@ -808,7 +808,7 @@ impl MutationTx for RecordingTx<'_> {
             match &spec.path {
                 TargetPath::Fs(path) => self.declared.push(path.as_path().to_path_buf()),
                 TargetPath::Provider(_) => {
-                    panic!("provider targets are not supported by RecordingJournal")
+                    panic!("provider targets are not supported by RecordingLog")
                 }
             }
         }

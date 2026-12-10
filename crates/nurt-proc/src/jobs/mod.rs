@@ -85,7 +85,7 @@ pub struct SupervisorCommand {
 /// no job has run and no run has been requested for a minute. Returns at
 /// once when another supervisor serves the directory.
 ///
-/// The context provides the state directory, the configuration, the journal
+/// The context provides the state directory, the configuration, the log
 /// store and the job finishers of tool runs.
 ///
 /// # Errors

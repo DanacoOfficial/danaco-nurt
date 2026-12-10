@@ -165,7 +165,7 @@ fn fs_type(stat: &StatFs) -> String {
 /// The data volume of macOS is mounted at `/System/Volumes/Data` and entered
 /// through firmlinks (`/Users`, `/private`, `/Applications`), so no path of
 /// its files lies below that mount point. Such a volume reports the root of
-/// the name space, which holds every path that leads to it; the journal
+/// the name space, which holds every path that leads to it; the log
 /// attributes a path to a volume by the prefix of the mount point.
 fn visible_mount(existing: &AbsPath, mount: AbsPath, op: &str) -> FsResult<AbsPath> {
     if existing.starts_with(&mount) {

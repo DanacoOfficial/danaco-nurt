@@ -12,14 +12,14 @@
 //! Free space measurement.
 //!
 //! Free space `F` is what ordinary programs see: the bytes available to the
-//! account after the journal took its share (`statvfs` `f_bavail × f_frsize`,
+//! account after the log took its share (`statvfs` `f_bavail × f_frsize`,
 //! `volumeAvailableCapacityKey`, `lpFreeBytesAvailableToCaller`). The safety
 //! condition is `F ≥ R`, never `F + J ≥ R`, because installers check free space
 //! before they write. With quota awareness the remaining account quota bounds
 //! `F` and the size of the quota bounds the capacity `T`, from which the
 //! reserve of a quota-limited account `R_q` is derived. Purgeable space
 //! reported by macOS is not counted: the system gives no public way to make
-//! journal data purgeable.
+//! log data purgeable.
 
 use std::time::Duration;
 
@@ -82,7 +82,7 @@ pub(crate) fn poll_period(state: VolumeState, config: &SpaceConfig) -> Duration 
 /// every `poll`, and returns the last reading.
 ///
 /// File systems release blocks of removed files with a delay (ext4 at the
-/// next journal commit, btrfs and APFS asynchronously, XFS after the log
+/// next log commit, btrfs and APFS asynchronously, XFS after the log
 /// commit), so the effect of a reclaim is judged by the growth of `F` within
 /// the settle window, not by the sizes of the removed files.
 pub(crate) fn settle(

@@ -22,7 +22,7 @@
 //! after `duration`, or when the execution is cancelled, and a stage after it
 //! sees each record as soon as it arrives. Several events of one path in a
 //! short time are reported once (`debounce`). The command only reads: it opens
-//! no journal operation.
+//! no log operation.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

@@ -119,7 +119,7 @@ pub(crate) fn state(free: u64, thresholds: &Thresholds) -> VolumeState {
     }
 }
 
-/// Whether `extra` more journal bytes leave at least reserve plus margin
+/// Whether `extra` more log bytes leave at least reserve plus margin
 /// free.
 pub(crate) fn leaves_reserve(free: u64, extra: u64, thresholds: &Thresholds) -> bool {
     u128::from(free)

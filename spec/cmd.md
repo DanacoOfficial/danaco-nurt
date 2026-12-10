@@ -579,7 +579,7 @@ the redirections `>` and `>>` that create, truncate or extend a file.
 2. The trash never refuses an operation for lack of space: when it cannot keep
    the previous content, the operation proceeds and the trash marks the target
    as not undoable (the principle of space priority in [trash.md](trash.md)).
-3. The variable `NURT_CMD_JOURNAL` with the value `off` turns the trash off for
+3. The variable `NURT_CMD_TRASH` with the value `off` turns the trash off for
    the process and the processes it starts as interpreter instances; any other
    value, or an unset variable, leaves it on.
 4. A program started by the interpreter changes files by its own means; those
@@ -589,7 +589,7 @@ the redirections `>` and `>>` that create, truncate or extend a file.
 
 | Variable | Values | Default | Effect |
 |---|---|---|---|
-| `NURT_CMD_JOURNAL` | `off` or `on` | `on` | turns the trash of file changes off or on for the process |
+| `NURT_CMD_TRASH` | `off` or `on` | `on` | turns the trash of file changes off or on for the process |
 | `NURT_CMD_TRACE` | `1` | unset | writes every command to standard error before it runs, in the form `+<depth> <text>`, where `<depth>` is the number of active frames (1 for the outermost file) and `<text>` the command after phases 1, 3 and 4 |
 | `NURT_PERSONALITY` | `cmd`, `nurt` | unset | overrides the selection of the interpreter by the name of the executable |
 

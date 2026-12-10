@@ -19,7 +19,7 @@ use nurt_contracts::value::{Record, Value};
 /// Prefix of the `detail` of the marker of an administration change.
 pub(crate) const MARKER_PREFIX: &str = "admin:";
 
-/// Marker that opens the journal entry of a change outside the file system.
+/// Marker that opens the log entry of a change outside the file system.
 ///
 /// The engine removes the marker when it derives the inverse of the
 /// operation from the recorded states.

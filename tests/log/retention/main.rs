@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/retention/main.rs
-// Responsibility:   Retention scenario tests of the journal.
+// Responsibility:   Retention scenario tests of the log.
 // Dependencies:     harness, nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Retention scenario tests of the journal.
+//! Retention scenario tests of the log.
 
 #![allow(
     clippy::unwrap_used,

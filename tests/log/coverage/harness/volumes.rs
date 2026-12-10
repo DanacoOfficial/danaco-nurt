@@ -12,10 +12,10 @@
 //! Volumes of a fixture and the changes other programs make to them.
 //!
 //! Volumes are simulated in memory by default. With a crash seed they are
-//! simulated with power loss, and the journal hits seeded failpoints. Mounted
+//! simulated with power loss, and the log hits seeded failpoints. Mounted
 //! directories use the platform file system. Every volume gets its own root;
 //! the state directory of the account lies outside them, so that snapshots
-//! of a volume see user data and the journal directory only.
+//! of a volume see user data and the log directory only.
 
 use std::io::{Read, Write};
 use std::sync::Arc;
@@ -32,12 +32,12 @@ use tempfile::TempDir;
 
 use super::fixture::FixtureOptions;
 
-/// File system type of the simulated volumes: a local journaled one, on
-/// which the journal is active.
+/// File system type of the simulated volumes: a local recorded one, on
+/// which the log is active.
 const LOCAL_FS_TYPE: &str = "ext4";
 /// Entries that fit on a volume simulated with power loss.
 const CRASH_VOLUME_ENTRIES: u64 = 1 << 22;
-/// Chance of a crash at each failpoint hit of the journal, per million.
+/// Chance of a crash at each failpoint hit of the log, per million.
 const CRASH_PER_MILLION: u32 = 20_000;
 /// Mode of directories created by other programs.
 const DIR_MODE: u32 = 0o755;
@@ -45,10 +45,10 @@ const DIR_MODE: u32 = 0o755;
 const STATE_DIR: &str = "state";
 
 /// Scope of changes made by other programs. The file systems below the
-/// journal do not check scopes, and these changes bypass the mutation audit.
+/// log do not check scopes, and these changes bypass the mutation audit.
 #[expect(
     clippy::disallowed_methods,
-    reason = "the fixture acts as another program that changes files without the journal"
+    reason = "the fixture acts as another program that changes files without the log"
 )]
 fn outside() -> TxScope {
     TxScope::new_for_log(OpId(0), ScopePurpose::Maintenance)
@@ -67,7 +67,7 @@ enum Backing {
     Mounted,
 }
 
-/// Volumes of a fixture with the file system below the journal.
+/// Volumes of a fixture with the file system below the log.
 pub(crate) struct Volumes {
     backing: Backing,
     fs: Arc<dyn FsWrite>,
@@ -200,7 +200,7 @@ impl Volumes {
         }
     }
 
-    /// File system below the journal.
+    /// File system below the log.
     pub(crate) fn fs(&self) -> Arc<dyn FsWrite> {
         self.fs.clone()
     }
@@ -215,7 +215,7 @@ impl Volumes {
         &self.state_dir
     }
 
-    /// Failpoint registry of a run with power loss, shared by the journal and
+    /// Failpoint registry of a run with power loss, shared by the log and
     /// the file system.
     pub(crate) fn failpoints(&self) -> Option<Arc<SeededFailpoints>> {
         match &self.backing {

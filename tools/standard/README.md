@@ -43,7 +43,7 @@ Exit codes: 0 no violations or the mode `report`; 1 violations in the mode `bloc
 | `naming.case` | lower case letters, digits, hyphens, dots and underscores | yes |
 | `transient.extension` | no files `*.bak`, `*.old`, `*.orig`, `*.tmp`, `*.log`, `*.out` | yes |
 | `transient.name` | no working names (`tmp`, `scratch`, `draft`, `notes`, `test1`, `copy`, `kopia`) | yes |
-| `docs.phase-document` | no phase documents (report, status, plan, brief, order, protocol, dates in the name, a journal with times) | yes |
+| `docs.phase-document` | no phase documents (report, status, plan, brief, order, protocol, dates in the name, a log with times) | yes |
 | `scripts.unreferenced` | a script outside `tools/`, `scripts/`, `deploy/steps/`, `.githooks/`, `tests/` that nothing refers to | yes |
 | `worktree.untracked` | no untracked files that are not ignored | no |
 | `host.paths` | in a global repository: no server paths, host names or account directories | yes |

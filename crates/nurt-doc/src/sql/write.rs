@@ -3,22 +3,22 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-doc::sql::write
-// Responsibility:   Changes of a database through the operation journal.
+// Responsibility:   Changes of a database through the operation log.
 // Dependencies:     nurt_contracts, rusqlite
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Changes of a database through the operation journal.
+//! Changes of a database through the operation log.
 //!
-//! The order is fixed: the database file and its journal files are
+//! The order is fixed: the database file and its log files are
 //! preserved, the statements run (see [`Database::run_write`]), every
 //! write-ahead log is checkpointed into its database file with `TRUNCATE`,
 //! the connection is closed and the new state of the files is reported to
-//! the journal. A database that the statements attach, and the file that
-//! `VACUUM INTO` creates, are declared to the journal before the statement
+//! the log. A database that the statements attach, and the file that
+//! `VACUUM INTO` creates, are declared to the log before the statement
 //! that changes them. A failure rolls the SQLite transaction back and reports
-//! nothing, so the executor rolls the journal transaction back and the files
+//! nothing, so the executor rolls the log transaction back and the files
 //! return to their state before the call.
 
 use std::fs;
@@ -57,7 +57,7 @@ pub(crate) struct WriteOutcome {
     /// Changes of the other database files of the call: attached databases
     /// and the files that `VACUUM INTO` creates.
     pub(crate) others: Vec<Change>,
-    /// Files whose previous content the journal did not keep.
+    /// Files whose previous content the log did not keep.
     pub(crate) irreversible: Vec<IrreversibleEntry>,
 }
 
@@ -196,7 +196,7 @@ struct Logged<'a> {
     irreversible: Vec<IrreversibleEntry>,
 }
 
-/// One database with its side files, declared to the journal.
+/// One database with its side files, declared to the log.
 struct Watched {
     files: DatabaseFiles,
     before: Vec<FileState>,
@@ -231,7 +231,7 @@ impl<'a> Logged<'a> {
         }
     }
 
-    /// Preserves the files of a database that the journal does not know yet.
+    /// Preserves the files of a database that the log does not know yet.
     fn declare(&mut self, files: DatabaseFiles) -> Result<()> {
         if self.sets.iter().any(|set| set.files.same_database(&files)) {
             return Ok(());
@@ -249,7 +249,7 @@ impl<'a> Logged<'a> {
         Ok(())
     }
 
-    /// Reports the changes of every declared file to the journal and
+    /// Reports the changes of every declared file to the log and
     /// returns the size of the database of the call before and after, and
     /// the changes of the other database files.
     fn finish(&mut self, wrote: bool) -> Result<(Option<u64>, Option<u64>, Vec<Change>)> {

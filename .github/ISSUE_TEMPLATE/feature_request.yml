@@ -45,7 +45,7 @@ body:
         - Language and syntax
         - Commands and catalog
         - Reports and errors
-        - Journal and undo
+        - Trash and undo
         - Integration (library, C interface, MCP server)
         - Documentation
         - Other

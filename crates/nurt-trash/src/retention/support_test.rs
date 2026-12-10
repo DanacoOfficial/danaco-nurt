@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::retention::testing
-// Responsibility:   In-memory journal store and virtual clock for retention tests.
+// Responsibility:   In-memory log store and virtual clock for retention tests.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! In-memory journal store and virtual clock for retention tests.
+//! In-memory log store and virtual clock for retention tests.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, MutexGuard};
@@ -96,7 +96,7 @@ struct Inner {
     account: Option<String>,
 }
 
-/// Journal store in memory.
+/// Log store in memory.
 pub(crate) struct MemStore {
     inner: Mutex<Inner>,
 }
@@ -119,7 +119,7 @@ impl MemStore {
     }
 
     /// Adds a volume of `capacity` bytes with `free` bytes free including
-    /// the journal.
+    /// the log.
     pub(crate) fn volume(&self, path: &str, capacity: u64, free: u64) {
         let mut inner = self.lock();
         inner.volumes.push(VolumeFacts {

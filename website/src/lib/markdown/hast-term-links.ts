@@ -24,7 +24,7 @@ interface Term {
 
 const terms: readonly Term[] = [
   { path: '/product/effect-reports/', forms: { en: ['change reports', 'change report', 'report of its effects'], pl: ['raport zmian', 'raportu zmian', 'raportem zmian', 'raporcie zmian', 'raporty zmian', 'raportów zmian'] } },
-  { path: '/product/trash-and-undo/', forms: { en: ['journal'], pl: ['dziennikiem', 'dziennika', 'dzienniku', 'dziennik'] } },
+  { path: '/product/trash-and-undo/', forms: { en: ['log'], pl: ['dziennikiem', 'dziennika', 'dzienniku', 'dziennik'] } },
   { path: '/product/commands/', forms: { en: ['command catalog'], pl: ['katalogiem poleceń', 'katalogu poleceń', 'katalog poleceń'] } },
   { path: '/product/ai-agents/', forms: { en: ['Model Context Protocol'], pl: ['Model Context Protocol'] } },
   { path: '/product/migration/', forms: { en: ['nurt migrate'], pl: ['nurt migrate'] } },
@@ -92,7 +92,7 @@ export const termLinks = defineHastPlugin({
     for (let match = pattern.exec(node.value); match; match = pattern.exec(node.value)) {
       const term = termOf(match[1], from.locale);
       const rest = node.value.slice(match.index + match[1].length);
-      // A term that closes its piece of text names what follows it (a file, a value), and a journal of changes is the changelog, not the journal of the product.
+      // A term that closes its piece of text names what follows it (a file, a value), and a log of changes is the changelog, not the log of the product.
       if (!term || linked.has(term.path) || term.path === from.path || from.path.startsWith(term.path) || rest.trim() === '' || /^ (zmian|of changes)/.test(rest)) {
         continue;
       }

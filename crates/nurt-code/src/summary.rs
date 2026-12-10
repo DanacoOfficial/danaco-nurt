@@ -13,7 +13,7 @@
 //! directory, line counts, changed symbols and the stated reasons.
 //!
 //! The summary is composed from data only; nothing in it is inferred. The data
-//! are the net changes of the files that the journal reports, the symbols of
+//! are the net changes of the files that the log reports, the symbols of
 //! the files in the languages that have a built-in grammar (compared before the
 //! first operation and now), the marks of the session that name tasks, and the
 //! reasons that the recorded programs state: the `label` and `description` of
@@ -80,7 +80,7 @@ pub struct FileSummary {
     pub binary: bool,
     /// The file is a directory.
     pub directory: bool,
-    /// The file was changed outside the journal after the session.
+    /// The file was changed outside the log after the session.
     pub external: bool,
     /// Symbols of the file; `None` for a language without a built-in grammar
     /// and for content that is not available.
@@ -269,7 +269,7 @@ pub fn file_summary(
     }
 }
 
-/// What the journal tells about a session, as given to [`summarize`].
+/// What the log tells about a session, as given to [`summarize`].
 #[derive(Debug, Clone, Copy)]
 pub struct SessionFacts<'a> {
     /// Session.
@@ -288,7 +288,7 @@ pub struct SessionFacts<'a> {
     pub marks: &'a [SessionMark],
 }
 
-/// Summary of a session from the data of the journal.
+/// Summary of a session from the data of the log.
 #[must_use]
 pub fn summarize(registry: &Registry, facts: &SessionFacts<'_>) -> SessionSummary {
     SessionSummary {

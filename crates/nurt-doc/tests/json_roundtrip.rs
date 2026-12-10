@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-doc/tests/json_roundtrip.rs
-// Responsibility:   Round-trip harness runs over the JSON and JSONC corpus and the JSON Test Suite, and a change of a document written and undone through the in-memory journal.
+// Responsibility:   Round-trip harness runs over the JSON and JSONC corpus and the JSON Test Suite, and a change of a document written and undone through the in-memory log.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
@@ -11,7 +11,7 @@
 
 //! Round-trip harness runs over the JSON and JSONC corpus and the JSON Test
 //! Suite, and a change of a document written and undone through the
-//! in-memory journal.
+//! in-memory log.
 
 #![cfg(feature = "testing")]
 // Test code fails through `unwrap` and `panic`; the failure is the result.

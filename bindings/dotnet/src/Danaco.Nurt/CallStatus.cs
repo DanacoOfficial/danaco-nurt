@@ -36,7 +36,7 @@ public enum CallStatus
     /// <summary>Incompatible interface version (<c>NURT_E_ABI</c>).</summary>
     AbiMismatch = 4,
 
-    /// <summary>A file, the journal, the state directory or an artifact cannot be opened or read (<c>NURT_E_IO</c>).</summary>
+    /// <summary>A file, the log, the state directory or an artifact cannot be opened or read (<c>NURT_E_IO</c>).</summary>
     Io = 5,
 
     /// <summary>Internal failure, including an unexpected end of the <c>nurt</c> process (<c>NURT_E_INTERNAL</c>).</summary>

@@ -12,7 +12,7 @@
 //! In-memory file system with the reference semantics of test implementations.
 //!
 //! [`VirtualFs`] implements [`Fs`] and [`FsWrite`] as specified for test
-//! implementations in the journal specification of the repository:
+//! implementations in the log specification of the repository:
 //!
 //! * one error kind per failure condition (a missing entry or parent is
 //!   [`FsErrorKind::NotFound`], a file used as a directory component is

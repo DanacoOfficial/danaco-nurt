@@ -373,7 +373,7 @@ impl RebaseSummary {
 /// the references; executed by [`apply_rebase`] or shown as a preview.
 ///
 /// Planning writes the replayed commits and merged trees to the object
-/// database, which the journal exempts. Callers that write more in the same
+/// database, which the log exempts. Callers that write more in the same
 /// transaction, such as `git.pull` with the fetched references, add their
 /// reference updates and state files to [`Self::apply`] before calling
 /// [`apply_rebase`].

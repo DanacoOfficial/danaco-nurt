@@ -644,7 +644,7 @@ pub struct ConstructPlan {
 }
 
 impl ConstructPlan {
-    /// Name of the construct as the journal records it: `when`, `each`,
+    /// Name of the construct as the log records it: `when`, `each`,
     /// `repeat`, `while`, `steps`, `define`, `params`, `break`, `continue`.
     #[must_use]
     pub fn name(&self) -> &'static str {

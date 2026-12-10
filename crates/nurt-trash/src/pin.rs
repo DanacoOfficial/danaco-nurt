@@ -13,7 +13,7 @@
 //!
 //! A pin protects an entry from expiry by steps, age and size until a given
 //! wall time; it never protects it from reclaim when the user needs space.
-//! Pins are kept outside the manifest, in the pin file of the journal
+//! Pins are kept outside the manifest, in the pin file of the log
 //! directory of every volume that holds a part of the entry, so that pinning
 //! changes neither the manifest hash nor the hash chain. Pinning creates no
 //! entry and consumes no operation number and no step.
@@ -151,7 +151,7 @@ fn damaged() -> Error {
     )
 }
 
-/// Storage of pins and the journal services `trash.pin` relies on.
+/// Storage of pins and the log services `trash.pin` relies on.
 pub(crate) trait PinBackend: EntrySource {
     /// Pins of one volume; an absent pin file yields an empty set.
     fn read_pins(&self, volume: &VolumeId) -> Result<PinSet>;
@@ -167,7 +167,7 @@ pub(crate) trait PinBackend: EntrySource {
     fn expire_over_limits(&self) -> Result<Vec<OpId>>;
 }
 
-/// Pins of the journal directory of one volume; an absent or damaged pin
+/// Pins of the log directory of one volume; an absent or damaged pin
 /// file yields the empty set, which the next pin replaces.
 ///
 /// Fails with the file system error when the pin file cannot be read.
@@ -179,7 +179,7 @@ pub(crate) fn read_pin_file(ctx: &LogCtx, log: &TrashLayout) -> Result<PinSet> {
     }
 }
 
-/// Active journal of the volume, when there is one.
+/// Active log of the volume, when there is one.
 fn volume_trash(ctx: &LogCtx, volume: &VolumeId) -> Result<Option<TrashLayout>> {
     for log in ctx.active_logs() {
         if &ctx.fs.volume(log.root())?.id == volume {
@@ -189,7 +189,7 @@ fn volume_trash(ctx: &LogCtx, volume: &VolumeId) -> Result<Option<TrashLayout>> 
     Ok(None)
 }
 
-/// Pin files in the journal directories of the journal store. The default
+/// Pin files in the log directories of the log store. The default
 /// pin duration is `nurt-trash.pin_max_age`, or [`DEFAULT_PIN_MAX_AGE`] when the
 /// configuration is invalid; releasing runs an expiry pass.
 impl PinBackend for LogCtx {
@@ -242,7 +242,7 @@ impl PinBackend for LogCtx {
     }
 }
 
-/// Pins or releases entries of the journal of the account.
+/// Pins or releases entries of the log of the account.
 ///
 /// Fails as [`pin_with`].
 pub(crate) fn pin(ctx: &LogCtx, request: &PinRequest) -> Result<PinOutcome> {

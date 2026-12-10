@@ -112,7 +112,7 @@ impl Database {
         Ok(Self { connection, policy })
     }
 
-    /// Actions of the call that the journal cannot undo, as the authorizer
+    /// Actions of the call that the log cannot undo, as the authorizer
     /// recorded them while it prepared the statements.
     pub(super) fn effects(&self) -> super::guard::Effects {
         self.policy.effects()
@@ -208,7 +208,7 @@ impl Database {
         };
         let result = self.run_script(request, files, &mut script, sink);
         if result.is_err() && script.open {
-            // A failed ROLLBACK leaves the files to the journal, which
+            // A failed ROLLBACK leaves the files to the log, which
             // restores them when the executor rolls the operation back.
             self.connection.execute_batch("ROLLBACK").ok();
         }
@@ -295,7 +295,7 @@ impl Database {
     }
 
     /// Ends the call for a `ROLLBACK` statement: the open transaction is
-    /// rolled back and the executor restores the journaled files. Effects
+    /// rolled back and the executor restores the recorded files. Effects
     /// that cannot be undone and were reported before are named in the error.
     fn rolled_back(&self, script: &mut Script<'_>, number: usize, files: &dyn Files) -> Error {
         if script.open {
@@ -323,9 +323,9 @@ impl Database {
     }
 
     /// Runs `ATTACH` outside the transaction. The file is computed, resolved
-    /// like a path argument and journaled before the statement; the statement
+    /// like a path argument and recorded before the statement; the statement
     /// then runs with the resolved name, so SQLite opens the file that the
-    /// journal preserved. A file that cannot be told is reported as an effect
+    /// log preserved. A file that cannot be told is reported as an effect
     /// that cannot be undone, before the change.
     fn attach(
         &self,
@@ -357,7 +357,7 @@ impl Database {
     }
 
     /// Runs `VACUUM [schema] INTO` in its place, after the earlier statements
-    /// committed, with the new file resolved and journaled first.
+    /// committed, with the new file resolved and recorded first.
     fn vacuum_into(
         &self,
         mut statement: Statement<'_>,
@@ -549,14 +549,14 @@ fn enable_extensions(connection: &Connection) -> rusqlite::Result<()> {
 }
 
 /// The files that a change touches besides the database of the call; the
-/// journal preserves each of them before the statements change it.
+/// log preserves each of them before the statements change it.
 pub(super) trait Files {
     /// Declares the database file `file` and its `-wal`, `-shm` and
     /// `-journal` files; a file declared before is ignored.
     ///
     /// # Errors
     ///
-    /// Fails with the errors of the journal when it cannot preserve the
+    /// Fails with the errors of the log when it cannot preserve the
     /// files.
     fn watch(&mut self, file: PathBuf, label: &str) -> Result<()>;
 

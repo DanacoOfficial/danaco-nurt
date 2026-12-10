@@ -99,7 +99,7 @@ przejrzany przy tworzeniu skrzynki.
   są prywatne (`mod`, nie `pub mod`), a elementy publiczne są reeksportowane
   przez `pub use`. Wyjątkiem jest `nurt-contracts`, której moduły publiczne to
   przestrzenie nazw kontraktów (`nurt_contracts::config`,
-  `nurt_contracts::journal` i tak dalej).
+  `nurt_contracts::log` i tak dalej).
 - Lint `unreachable_pub` jest włączony dla przestrzeni roboczej: element `pub`, który
   nie jest osiągalny z `lib.rs`, jest zgłaszany.
 - `#[doc(hidden)] pub` nie służy do współdzielenia elementów wewnętrznych między skrzynkami; potrzeba

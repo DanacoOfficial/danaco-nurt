@@ -13,7 +13,7 @@
 //!
 //! A file such as `.git/index` or `.git/ORIG_HEAD` is replaced by one
 //! target of the transaction: `modify`, expecting the content read when the
-//! target is declared, or the absence of the file. The journal keeps the
+//! target is declared, or the absence of the file. The log keeps the
 //! previous content, and a change of the file by another program between
 //! the declaration and the write fails the operation with `E_STALE`.
 //!
@@ -49,7 +49,7 @@ pub fn lock_path(file: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
-/// Hash of `bytes` in the form the journal compares.
+/// Hash of `bytes` in the form the log compares.
 #[must_use]
 pub fn content_hash(bytes: &[u8]) -> ContentHash {
     ContentHash(Sha256::digest(bytes).into())

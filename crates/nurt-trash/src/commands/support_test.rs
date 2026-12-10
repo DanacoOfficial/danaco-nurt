@@ -3,17 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::testing
-// Responsibility:   Journal on in-memory volumes, execution contexts and catalog signatures for the tests of the journal stages.
+// Responsibility:   Log on in-memory volumes, execution contexts and catalog signatures for the tests of the log stages.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Journal on in-memory volumes, execution contexts and catalog signatures
-//! for the tests of the journal stages.
+//! Log on in-memory volumes, execution contexts and catalog signatures
+//! for the tests of the log stages.
 //!
 //! The file system has the volumes `/` and `/home`; only `/home` has a
-//! journal, and the account state directory lies on it. Every context has the
+//! log, and the account state directory lies on it. Every context has the
 //! session [`SESSION`] and a bound program.
 
 use std::collections::BTreeMap;
@@ -75,7 +75,7 @@ fn trash_root() -> AbsPath {
     path(HOME).join_name("nurt.trash").unwrap()
 }
 
-/// Journal directory of the volume `/home` only.
+/// Log directory of the volume `/home` only.
 struct HomeTrash;
 
 impl VolumeTrashes for HomeTrash {
@@ -94,8 +94,8 @@ impl VolumeTrashes for HomeTrash {
     }
 }
 
-/// Space service with the volumes `/home` (journal active, 100 GiB) and
-/// `/mnt/data` (no journal).
+/// Space service with the volumes `/home` (log active, 100 GiB) and
+/// `/mnt/data` (no log).
 struct FixedSpace;
 
 impl FixedSpace {
@@ -200,7 +200,7 @@ fn begin(command: &str, session: Option<&str>) -> BeginRequest {
     }
 }
 
-/// Context of `command` without a journal store and a bound program.
+/// Context of `command` without a log store and a bound program.
 pub(super) fn bare_ctx(command: &str) -> ExecCtx {
     ExecCtx::builder(Arc::new(VirtualClock::default()), Arc::new(TestHost::new()))
         .frame(StageFrame {
@@ -210,7 +210,7 @@ pub(super) fn bare_ctx(command: &str) -> ExecCtx {
         .build()
 }
 
-/// In-memory volumes, a virtual clock and a journal with built-in limits.
+/// In-memory volumes, a virtual clock and a log with built-in limits.
 pub(super) struct Env {
     fs: Arc<MemFs>,
     clock: Arc<VirtualClock>,
@@ -279,7 +279,7 @@ impl Env {
         crate::manifest::read_bytes(self.fs.as_ref(), target).unwrap()
     }
 
-    /// Replaces the content of `target` as one journal operation of the
+    /// Replaces the content of `target` as one log operation of the
     /// session.
     pub(super) fn write(&self, target: &AbsPath, content: &[u8]) -> OpId {
         self.write_in(Some(SESSION), target, content)
@@ -336,7 +336,7 @@ impl Env {
         )
     }
 
-    /// Replaces the content of `target` without a journal operation, as a
+    /// Replaces the content of `target` without a log operation, as a
     /// program outside the console does.
     pub(super) fn change_outside(&self, target: &AbsPath, content: &[u8]) {
         let scope = crate::store::scope(OpId(0), nurt_contracts::fs::ScopePurpose::Maintenance);
@@ -403,7 +403,7 @@ impl Env {
             .is_some_and(|entry| entry.pinned)
     }
 
-    /// Context of `command` with the journal, the session and the program.
+    /// Context of `command` with the log, the session and the program.
     pub(super) fn ctx(&self, command: &str) -> ExecCtx {
         self.ctx_with(command, |_| {})
     }

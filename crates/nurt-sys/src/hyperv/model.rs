@@ -116,7 +116,7 @@ impl VmState {
         }
     }
 
-    /// The word that reports and the journal show.
+    /// The word that reports and the log show.
     #[must_use]
     pub(crate) const fn word(self) -> &'static str {
         match self {

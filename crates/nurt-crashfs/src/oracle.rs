@@ -12,7 +12,7 @@
 //! Oracle checking that previous content is never lost.
 //!
 //! The oracle compares snapshots of a directory tree taken through [`Fs`]
-//! with an expected model computed independently of the journal: the tree
+//! with an expected model computed independently of the log: the tree
 //! before an operation and the tree after it, derived by applying
 //! [`Change`] values. After a crash and after recovery it checks that
 //!
@@ -64,7 +64,7 @@ pub enum EntrySnapshot {
     },
 }
 
-/// Whether `relative` is the manifest of a journal entry, `ops/<N>/op.json`.
+/// Whether `relative` is the manifest of a log entry, `ops/<N>/op.json`.
 fn is_entry_manifest(relative: &Path) -> bool {
     relative.file_name().is_some_and(|name| name == "op.json")
         && relative
@@ -115,7 +115,7 @@ impl TreeSnapshot {
     /// Captures the tree below `root`, skipping relative paths listed in
     /// `exclude` and everything below them. Modification times are not
     /// recorded: recovery may legitimately change them. The previous content
-    /// that a journal entry keeps in its manifest is listed as files named
+    /// that a log entry keeps in its manifest is listed as files named
     /// `op.json.inline-<N>` next to the manifest, so that it counts as content
     /// kept on the volume.
     ///
@@ -253,7 +253,7 @@ impl TreeSnapshot {
     }
 
     /// Snapshot with `change` applied: the expected state after an operation,
-    /// computed without the journal.
+    /// computed without the log.
     #[must_use]
     pub fn with(&self, change: &Change) -> TreeSnapshot {
         let mut next = self.clone();
@@ -495,7 +495,7 @@ impl fmt::Display for Violation {
 impl std::error::Error for Violation {}
 
 /// Checks that the previous content of every target exists somewhere in
-/// `volume`, a snapshot of the whole volume including the journal.
+/// `volume`, a snapshot of the whole volume including the log.
 ///
 /// Targets are relative paths in `before`; a directory target covers every
 /// file and link below it. Files are matched by content digest, links by
@@ -773,7 +773,7 @@ mod tests {
                 path: PathBuf::from("a")
             })
         );
-        let kept = tree(&[write("journal/copy", b"1")]);
+        let kept = tree(&[write("log/copy", b"1")]);
         assert_eq!(check_preserved(&before, &targets, &kept), Ok(()));
         assert_eq!(check_preserved(&before, &[], &lost), Ok(()));
     }
@@ -853,7 +853,7 @@ mod tests {
     }
 
     /// Checks that a captured tree lists entries below the root and honours exclusions.
-    #[allow(clippy::disallowed_methods)] // the test builds a transaction scope as the journal does
+    #[allow(clippy::disallowed_methods)] // the test builds a transaction scope as the log does
     #[test]
     fn a_captured_tree_lists_entries_below_the_root_and_honours_exclusions() {
         let root = AbsPath::new(if cfg!(windows) { "C:\\vol" } else { "/vol" }).unwrap();

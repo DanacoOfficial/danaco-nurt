@@ -3,23 +3,23 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::volumes::anchor
-// Responsibility:   Selection of the journal anchor directory and creation of the journal directory with its markers and format files.
+// Responsibility:   Selection of the log anchor directory and creation of the log directory with its markers and format files.
 // Dependencies:     nurt_contracts, nurt_testkit, serde
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Selection of the journal anchor directory and creation of the journal
+//! Selection of the log anchor directory and creation of the log
 //! directory with its markers and format files.
 //!
-//! Previous content is moved into the journal by renaming, which works only
+//! Previous content is moved into the log by renaming, which works only
 //! within one mount of one file system (`EXDEV` otherwise). The anchor is
 //! therefore a directory of the same volume and mount as the target: the
 //! mount point when the account may write there, otherwise the highest
 //! writable ancestor of the target on that volume.
 //!
 //! Directories of an overlay mount report the device of the overlay itself, so
-//! the walk stays on the overlay mount and the journal directory is created in
+//! the walk stays on the overlay mount and the log directory is created in
 //! its upper layer.
 
 use std::io::{self, Write};
@@ -43,7 +43,7 @@ pub(crate) const HOST_OS: Os = if cfg!(target_os = "macos") {
     Os::Linux
 };
 
-/// Permission bits of the journal directory and its subdirectories: the
+/// Permission bits of the log directory and its subdirectories: the
 /// account only.
 pub(crate) const TRASH_DIR_MODE: u32 = 0o700;
 
@@ -56,7 +56,7 @@ pub(crate) const CACHEDIR_TAG: &str = "Signature: 8a477f597d28d172789f06886806bc
 # This file is a cache directory tag created by Danaco Nurt.\n\
 # For information about cache directory tags see https://bford.info/cachedir/\n";
 
-/// Ignore rule that keeps the journal out of version control.
+/// Ignore rule that keeps the log out of version control.
 const GITIGNORE_NAME: &str = ".gitignore";
 const GITIGNORE: &str = "*\n";
 
@@ -67,7 +67,7 @@ const APPLE_NOINDEX_SUFFIX: &str = ".noindex";
 /// from iCloud synchronisation on macOS.
 const APPLE_MARKERS: [&str; 2] = [".metadata_never_index", ".nosync"];
 
-/// Name of the journal directory: the configured name, with the `.noindex`
+/// Name of the log directory: the configured name, with the `.noindex`
 /// suffix on macOS.
 pub(crate) fn trash_dir_name(configured: &str, os: Os) -> String {
     if os != Os::Macos || configured.ends_with(APPLE_NOINDEX_SUFFIX) {
@@ -77,7 +77,7 @@ pub(crate) fn trash_dir_name(configured: &str, os: Os) -> String {
     }
 }
 
-/// Marker files of the journal directory with their content.
+/// Marker files of the log directory with their content.
 fn markers(os: Os) -> Vec<(&'static str, &'static str)> {
     let mut markers = vec![
         (CACHEDIR_TAG_NAME, CACHEDIR_TAG),
@@ -89,7 +89,7 @@ fn markers(os: Os) -> Vec<(&'static str, &'static str)> {
     markers
 }
 
-/// Volume description kept in the journal directory (`vol.json`).
+/// Volume description kept in the log directory (`vol.json`).
 #[derive(Debug, Serialize)]
 struct VolumeDescription<'a> {
     dev: u64,
@@ -134,15 +134,15 @@ fn feature_names(features: &FsFeatures) -> Vec<&'static str> {
     .collect()
 }
 
-/// Selects the anchor of `volume` and makes sure the journal directory `name`
-/// exists there; returns the journal directory, or `None` when the volume has
+/// Selects the anchor of `volume` and makes sure the log directory `name`
+/// exists there; returns the log directory, or `None` when the volume has
 /// no usable anchor.
 ///
 /// Candidates are tried in order: the mount point, then for each path of
 /// `within` the path itself and its ancestors from the top. A candidate is
 /// used when it is a directory (not a link) of the same volume and mount, the
-/// account may write in it, and the journal directory in it is a writable
-/// directory or can be created. The journal itself uses [`select_nested`];
+/// account may write in it, and the log directory in it is a writable
+/// directory or can be created. The log itself uses [`select_nested`];
 /// this form keeps the order of the candidates under test.
 #[cfg(test)]
 pub(crate) fn select(
@@ -165,9 +165,9 @@ pub(crate) fn select(
     Ok(None)
 }
 
-/// Selects the anchor of `volume` as [`select`] does and keeps the journal
+/// Selects the anchor of `volume` as [`select`] does and keeps the log
 /// directory `name` inside the directory `holder` there, which is created
-/// first. The journal of the account then lies next to its command log, for
+/// first. The log of the account then lies next to its command log, for
 /// example `/data/.nurt/nurt.trash` next to `/data/.nurt/nurt.log`.
 pub(crate) fn select_nested(
     fs: &dyn FsWrite,
@@ -197,7 +197,7 @@ pub(crate) fn select_nested(
 
 /// Selects the anchor of `volume` as [`select_nested`] does and keeps the
 /// plain directory `name` inside the directory `holder` there. The command
-/// log of the account uses it: it has no journal layout of its own.
+/// log of the account uses it: it has no log layout of its own.
 pub(crate) fn select_plain(
     fs: &dyn FsWrite,
     volume: &VolumeInfo,
@@ -291,9 +291,9 @@ fn is_absent(kind: FsErrorKind) -> bool {
     )
 }
 
-/// Creates the journal directory `name` in `anchor` with its markers, the
+/// Creates the log directory `name` in `anchor` with its markers, the
 /// format version file, the volume description and the directories of the
-/// journal layout, or completes an existing one; returns the journal
+/// log layout, or completes an existing one; returns the log
 /// directory.
 ///
 /// Every step tolerates a concurrent process doing the same: directories are
@@ -303,8 +303,8 @@ fn is_absent(kind: FsErrorKind) -> bool {
 ///
 /// # Errors
 ///
-/// Fails with [`FsErrorKind::NotADirectory`] when the journal name is taken by
-/// a file or a link, with [`FsErrorKind::PermissionDenied`] when the journal
+/// Fails with [`FsErrorKind::NotADirectory`] when the log name is taken by
+/// a file or a link, with [`FsErrorKind::PermissionDenied`] when the log
 /// directory belongs to another account, and with the error of any failing
 /// file system call.
 pub(crate) fn ensure_trash_dir(
@@ -345,17 +345,17 @@ fn create_dir_once(fs: &dyn FsWrite, scope: &TxScope, dir: &AbsPath) -> FsResult
     }
 }
 
-/// Accepts an existing journal directory only when it is a real directory of
+/// Accepts an existing log directory only when it is a real directory of
 /// the account that the account may write in. A link planted under the
-/// journal name is refused, and so is a directory of another user: a process
-/// of the administrator never writes into the journal of an account with its
+/// log name is refused, and so is a directory of another user: a process
+/// of the administrator never writes into the log of an account with its
 /// own rights.
 fn check_trash_dir(fs: &dyn Fs, dir: &AbsPath) -> FsResult<()> {
     let meta = fs.metadata(dir, Follow::NoFollow)?;
     if meta.kind != FileKind::Directory {
         return Err(FsError::new(
             FsErrorKind::NotADirectory,
-            "journal_dir",
+            "trash_dir",
             Some(dir.as_path()),
         ));
     }
@@ -364,14 +364,14 @@ fn check_trash_dir(fs: &dyn Fs, dir: &AbsPath) -> FsResult<()> {
     {
         return Err(FsError::new(
             FsErrorKind::PermissionDenied,
-            "journal_owner",
+            "trash_owner",
             Some(dir.as_path()),
         ));
     }
     if !fs.can_write_dir(dir)? {
         return Err(FsError::new(
             FsErrorKind::PermissionDenied,
-            "journal_dir",
+            "trash_dir",
             Some(dir.as_path()),
         ));
     }
@@ -472,7 +472,7 @@ mod tests {
         purgeable_system: None,
     };
 
-    /// Entries of a complete journal directory on Linux, in byte order.
+    /// Entries of a complete log directory on Linux, in byte order.
     const LOG_ENTRIES: [&str; 9] = [
         ".gitignore",
         "CACHEDIR.TAG",
@@ -648,7 +648,7 @@ mod tests {
         let name = trash_dir_name(".nurt", Os::Macos);
         assert_eq!(name, ".nurt.noindex");
         assert_eq!(trash_dir_name(&name, Os::Macos), name);
-        assert_eq!(trash_dir_name(".journal", Os::Macos), ".journal.noindex");
+        assert_eq!(trash_dir_name(".log", Os::Macos), ".log.noindex");
         assert_eq!(trash_dir_name(".nurt", Os::Windows), ".nurt");
         ensure_trash_dir(&fs, &abs("/home/user"), &name, Os::Macos, &volume).unwrap();
         let root = "/home/user/.nurt.noindex";

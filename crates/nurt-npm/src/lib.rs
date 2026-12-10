@@ -85,7 +85,7 @@ publish and node-gyp are not supported.\n";
 pub const PROJECT_CHANGING_COMMANDS: &[&str] = &["install", "ci", "uninstall", "update", "prune"];
 
 /// The project folder of an npm invocation whose command changes the files of
-/// the project, so that the host can record the changes in a journal; `None`
+/// the project, so that the host can record the changes in a log; `None`
 /// for npx, for a command that reads only, for `--global`, `--dry-run`,
 /// `--help` and `--version`.
 #[must_use]

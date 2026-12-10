@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::redo
-// Responsibility:   Stage of the `redo` command: applies again the changes reversed by an undo entry, as a new journal entry.
+// Responsibility:   Stage of the `redo` command: applies again the changes reversed by an undo entry, as a new log entry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `redo` command: applies again the changes reversed by an
-//! undo entry, as a new journal entry.
+//! undo entry, as a new log entry.
 
 use nurt_contracts::error::Result;
 use nurt_contracts::log::{MutationTx, OpId, RedoRequest};

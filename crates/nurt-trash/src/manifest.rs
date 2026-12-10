@@ -158,7 +158,7 @@ pub struct Manifest {
     /// Operation-level notable effects.
     #[serde(default)]
     pub notable: Vec<LogNotable>,
-    /// Writes exempt from the journal by design.
+    /// Writes exempt from the log by design.
     #[serde(default)]
     pub exempt: Vec<ExemptWrite>,
     /// Limits in force at commit, for information only; retention evaluates
@@ -359,7 +359,7 @@ impl BeforeRecord {
         })
     }
 
-    /// State before in the form of the journal interface.
+    /// State before in the form of the log interface.
     #[must_use]
     pub fn to_state(&self) -> BeforeState {
         BeforeState {
@@ -447,7 +447,7 @@ pub struct AfterRecord {
 }
 
 impl AfterRecord {
-    /// State after in the form of the journal interface.
+    /// State after in the form of the log interface.
     #[must_use]
     pub fn to_state(&self) -> AfterState {
         AfterState {
@@ -466,7 +466,7 @@ impl AfterRecord {
 pub struct PartRef {
     /// Volume of the part.
     pub vol: VolumeId,
-    /// Journal directory of the volume.
+    /// Log directory of the volume.
     pub dir: AbsPath,
 }
 
@@ -1009,7 +1009,7 @@ pub fn read_manifest(fs: &dyn Fs, path: &AbsPath) -> Result<Manifest, ReadError>
 /// Reads a file of an entry. A file the process may not read is reported as
 /// [`FormatError::Unreadable`]: the entry is damaged for this account, and the
 /// callers that skip or mark a malformed entry treat it the same way instead
-/// of failing the whole journal.
+/// of failing the whole log.
 fn read_entry_file(fs: &dyn Fs, path: &AbsPath) -> Result<Vec<u8>, ReadError> {
     match read_bytes(fs, path) {
         Ok(bytes) => Ok(bytes),

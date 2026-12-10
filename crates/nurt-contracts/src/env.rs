@@ -107,7 +107,7 @@ pub struct BootId(pub String);
 
 /// Readings of all clocks taken at one moment.
 ///
-/// Used by the journal to evaluate the age of entries across suspend,
+/// Used by the log to evaluate the age of entries across suspend,
 /// hibernation, reboots and wall-clock changes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ClockStamp {

@@ -91,7 +91,7 @@ pub(crate) fn run_captured(
 
 /// Runs a program in a scratch directory and captures its output, without
 /// watching the directory: what the program writes there is not a change of
-/// the user's files, so the journal must not hold an operation for it.
+/// the user's files, so the log must not hold an operation for it.
 ///
 /// # Errors
 ///

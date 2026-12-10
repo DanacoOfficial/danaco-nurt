@@ -165,7 +165,7 @@ impl Host for SystemHost {
 
 /// Time since boot of Linux, suspended time included; `None` where the file
 /// does not exist. A reading that counts from the creation of the clock would
-/// make the ages of journal entries made by other processes of the same boot
+/// make the ages of log entries made by other processes of the same boot
 /// wrong.
 fn uptime() -> Option<Duration> {
     parse_uptime(&read_trimmed("/proc/uptime")?)

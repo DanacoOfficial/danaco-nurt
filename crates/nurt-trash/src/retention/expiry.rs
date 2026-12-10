@@ -132,7 +132,7 @@ pub(crate) fn grouped<'a>(parts: impl Iterator<Item = &'a EntryFacts>) -> Groups
     groups
 }
 
-/// Parts of the entries of the journal. Entries rolled back before their
+/// Parts of the entries of the log. Entries rolled back before their
 /// commit are not entries: limits neither expire them nor count their bytes.
 fn groups(entries: &[EntryFacts]) -> Groups<'_> {
     grouped(entries.iter().filter(|part| !part.rolled_back))
@@ -345,7 +345,7 @@ pub(crate) struct Snapshot {
     pub(crate) now: ClockStamp,
     /// Persisted age state.
     pub(crate) age: AgeState,
-    /// Volumes of the journal.
+    /// Volumes of the log.
     pub(crate) volumes: Vec<VolumeFacts>,
     /// Entry parts of every volume.
     pub(crate) entries: Vec<EntryFacts>,
@@ -414,8 +414,8 @@ impl Snapshot {
     /// Effective limits of every volume.
     ///
     /// A budget given as a share of free space is computed from the free
-    /// bytes of the volume plus the bytes held by the journal there (`F + J`),
-    /// so that the journal does not shrink its own budget by growing.
+    /// bytes of the volume plus the bytes held by the log there (`F + J`),
+    /// so that the log does not shrink its own budget by growing.
     pub(crate) fn limits(&self) -> BTreeMap<AbsPath, EffectiveRetention> {
         let resolver = self.resolver();
         self.volumes
@@ -688,9 +688,9 @@ fn finish(store: &dyn RetentionStore, part: &EntryFacts, reason: ExpiryReason) -
 /// so that the time of a pass does not grow with the number of orphans.
 pub(crate) const ORPHAN_LOCKS_PER_PASS: usize = 512;
 
-/// Removes the lock files that belong to no entry from the journals of
+/// Removes the lock files that belong to no entry from the logs of
 /// `volumes`, examining at most `limit` files in each. The removal is housekeeping: a
-/// journal that cannot be listed is left for a later pass and never fails the
+/// log that cannot be listed is left for a later pass and never fails the
 /// call. Returns the number of files removed.
 fn discard_orphan_locks<'a>(
     store: &dyn RetentionStore,
@@ -785,7 +785,7 @@ pub(crate) struct PurgeFacts {
 /// # Errors
 ///
 /// Returns `E_NOT_FOUND` when no volume contains the requested path and
-/// `E_IO` when the journal cannot be read.
+/// `E_IO` when the log cannot be read.
 pub(crate) fn purge_plan_store(
     store: &dyn RetentionStore,
     request: &PurgeRequest,
@@ -896,7 +896,7 @@ pub(crate) fn complete_reap_store(store: &dyn RetentionStore, op: OpId) -> Resul
         })
 }
 
-/// Expires the entries of the journal store over any limit (steps, age,
+/// Expires the entries of the log store over any limit (steps, age,
 /// size); the expiry pass of `LogStore::sweep` and the step of
 /// `LogStore::recover` that follows recovery. The recovery before the
 /// first transaction of a process does not run it.
@@ -904,14 +904,14 @@ pub(crate) fn complete_reap_store(store: &dyn RetentionStore, op: OpId) -> Resul
 /// # Errors
 ///
 /// Returns `E_CONFIG` for an invalid configuration, `E_IN_USE` or `E_IO`
-/// when an entry lock cannot be taken, and `E_IO` when a journal directory
+/// when an entry lock cannot be taken, and `E_IO` when a log directory
 /// cannot be read or an entry cannot be reclaimed.
 pub(crate) fn sweep(ctx: &LogCtx) -> Result<SweepReport> {
     sweep_store(&CtxStore(ctx))
 }
 
 /// The expiry review of the start of a program: as [`sweep`], unless a review
-/// ended less than the review interval of the journal (`LogBuilder::review_interval`)
+/// ended less than the review interval of the log (`LogBuilder::review_interval`)
 /// ago and nothing it depended on changed (see [`review`]), in which case
 /// nothing is read and nothing expires. A zero interval always reviews. A
 /// review that ran is recorded.
@@ -954,7 +954,7 @@ pub(crate) fn sweep_after_commit(ctx: &LogCtx) -> Result<SweepReport> {
     Ok(report)
 }
 
-/// Completes the reclaim of an entry of the journal store moved to
+/// Completes the reclaim of an entry of the log store moved to
 /// `reap/<N>`, under the lock of the entry; idempotent. Used by recovery and
 /// by reclaim for space.
 ///
@@ -967,11 +967,11 @@ pub(crate) fn complete_reap(ctx: &LogCtx, op: OpId) -> Result<ExpiredEntry> {
     complete_reap_store(&CtxStore(ctx), op)
 }
 
-/// Releases entries of the journal store immediately (`trash.purge`).
+/// Releases entries of the log store immediately (`trash.purge`).
 ///
 /// # Errors
 ///
-/// Returns `E_NOT_FOUND` when no journal volume contains the requested path
+/// Returns `E_NOT_FOUND` when no log volume contains the requested path
 /// and `E_IO` when an entry cannot be reclaimed or the audit record cannot be
 /// written.
 pub(crate) fn purge(ctx: &LogCtx, request: &PurgeRequest) -> Result<PurgeOutcome> {
@@ -982,13 +982,13 @@ pub(crate) fn purge(ctx: &LogCtx, request: &PurgeRequest) -> Result<PurgeOutcome
 ///
 /// # Errors
 ///
-/// Returns `E_NOT_FOUND` when no journal volume contains the requested path
-/// and `E_IO` when the journal cannot be read.
+/// Returns `E_NOT_FOUND` when no log volume contains the requested path
+/// and `E_IO` when the log cannot be read.
 pub(crate) fn purge_plan(ctx: &LogCtx, request: &PurgeRequest) -> Result<Vec<PurgeFacts>> {
     purge_plan_store(&CtxStore(ctx), request)
 }
 
-/// Decision of the size budget for new journal data on one volume.
+/// Decision of the size budget for new log data on one volume.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum BudgetAdmission {
     /// The data fits after the listed entries expire, oldest first.
@@ -1007,11 +1007,11 @@ pub(crate) enum BudgetAdmission {
     },
 }
 
-/// Checks new journal data of an operation against the size limits of a
+/// Checks new log data of an operation against the size limits of a
 /// volume.
 ///
 /// `entries` are the entry parts of the volume, `extra` the bytes the
-/// journal will additionally hold and `op_size` the logical size of the
+/// log will additionally hold and `op_size` the logical size of the
 /// operation. The data fits when `bytes_held + extra` stays within the
 /// budget after the oldest removable entries expire. With `oversize =
 /// keep` an operation larger than the budget is kept and every other
@@ -1026,7 +1026,7 @@ pub(crate) fn budget_admission(
 }
 
 /// As [`budget_admission`], expiring only the entries of `account` and the
-/// entries without an account, as the passes of retention do: the journal
+/// entries without an account, as the passes of retention do: the log
 /// directory of a volume is shared by every account, and the bytes of all of
 /// them count against the budget. The entries `protected` are never expired:
 /// they are the sources of the undo that asks, which still reads them.
@@ -1100,7 +1100,7 @@ pub(crate) fn oversize_note(op_size: u64, limits: &EffectiveRetention) -> Option
 /// oldest removable entries first.
 ///
 /// The entries of the volume are read only when a size budget is set and the
-/// operation does not already exceed a limit, so a journal without a budget
+/// operation does not already exceed a limit, so a log without a budget
 /// pays nothing at admission. Entries are expired in the same way as by
 /// [`sweep`], with the reason `size`.
 ///
@@ -1179,7 +1179,7 @@ mod tests {
             .collect()
     }
 
-    /// Effective retention of the volume `/home` for the limits `journal`
+    /// Effective retention of the volume `/home` for the limits `log`
     /// given in the user configuration layer.
     fn effective(log: Value) -> EffectiveRetention {
         let values = crate::retention::resolve::config_sections(log);

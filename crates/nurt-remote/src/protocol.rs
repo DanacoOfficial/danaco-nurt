@@ -42,7 +42,7 @@ pub struct Answer {
     pub status: String,
     /// Kind of the operation of the remote report.
     pub kind: String,
-    /// Number of the journal entry on the remote host.
+    /// Number of the log entry on the remote host.
     pub op: Option<u64>,
     /// Number of changes that the remote report lists.
     pub changes: u64,

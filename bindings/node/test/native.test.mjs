@@ -173,7 +173,7 @@ describe("library backend", () => {
   });
 
   it("rejects configuration overrides", async () => {
-    await withClient({ ...LIBRARY, config: { journal: { max_ops: 5 } } }, async (client) => {
+    await withClient({ ...LIBRARY, config: { log: { max_ops: 5 } } }, async (client) => {
       await assert.rejects(client.info(), { status: "NURT_E_ARG" });
     });
   });

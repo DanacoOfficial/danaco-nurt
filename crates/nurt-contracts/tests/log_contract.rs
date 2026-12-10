@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-contracts/tests/log_contract.rs
-// Responsibility:   Checks of the journal and file system contracts.
+// Responsibility:   Checks of the log and file system contracts.
 // Dependencies:     serde_json
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Checks of the journal and file system contracts: object safety and thread
+//! Checks of the log and file system contracts: object safety and thread
 //! safety of the interfaces, stable serialized names, path normalisation,
 //! content hashes and entity tags.
 
@@ -352,7 +352,7 @@ fn fs_error_kinds_map_to_language_codes() {
 
 #[allow(
     clippy::disallowed_methods,
-    reason = "the constructor is reserved for journal implementations; this test checks the constructor itself"
+    reason = "the constructor is reserved for log implementations; this test checks the constructor itself"
 )]
 #[test]
 fn tx_scope_carries_operation_and_purpose() {

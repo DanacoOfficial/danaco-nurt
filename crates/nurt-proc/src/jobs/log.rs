@@ -3,17 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-proc::jobs::log
-// Responsibility:   Journal transaction of a run.
+// Responsibility:   Log transaction of a run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Journal transaction of a run.
+//! Log transaction of a run.
 //!
 //! A run keeps its transaction open from the preparation of change detection
 //! until the program has ended and its changes are recorded. Without a
-//! journal store the run proceeds with a transaction that keeps nothing and
+//! log store the run proceeds with a transaction that keeps nothing and
 //! marks every change irreversible.
 
 use std::fs;
@@ -35,7 +35,7 @@ use nurt_contracts::stage::ExecCtx;
 
 use crate::iface::RunRequest;
 
-/// Why a run without a journal store keeps nothing: the journal is
+/// Why a run without a log store keeps nothing: the log is
 /// unavailable as on a volume whose space service is not running.
 const NO_STORE: InactiveReason = InactiveReason::ServiceDown;
 
@@ -79,8 +79,8 @@ pub(crate) fn bound_program(
     )
 }
 
-/// Opens the transaction of a run: a journal transaction when the context
-/// has a journal store, otherwise a transaction that keeps nothing.
+/// Opens the transaction of a run: a log transaction when the context
+/// has a log store, otherwise a transaction that keeps nothing.
 pub(crate) fn begin<'a>(
     ctx: &'a ExecCtx,
     command_name: &str,
@@ -102,7 +102,7 @@ pub(crate) fn begin<'a>(
     }
 }
 
-/// Transaction used without a journal store: nothing is kept, every
+/// Transaction used without a log store: nothing is kept, every
 /// declared target and every observed change of an existing entry is
 /// irreversible, and no entry is written. A created entry had no previous
 /// content to lose.

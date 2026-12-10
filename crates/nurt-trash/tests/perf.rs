@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-trash/tests/perf.rs
-// Responsibility:   Wall-clock limits of the journal.
+// Responsibility:   Wall-clock limits of the log.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Wall-clock limits of the journal. The binary is named `perf` so that the
+//! Wall-clock limits of the log. The binary is named `perf` so that the
 //! filter `not binary(perf)` of `cargo nextest` skips it on loaded machines.
 
 use std::time::Duration;

@@ -14,7 +14,7 @@
 //! The order follows `git`: removals of files, removals of directories left
 //! empty (deepest first), new directories (shallowest first), then files and
 //! links in path order. A path that changes its kind is one change, so the
-//! journal preserves the previous entry as a whole.
+//! log preserves the previous entry as a whole.
 
 use std::collections::{BTreeMap, BTreeSet};
 

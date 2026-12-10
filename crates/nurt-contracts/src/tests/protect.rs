@@ -186,7 +186,7 @@ fn the_log_is_protected_wherever_it_lies() {
     ] {
         assert_eq!(
             problem(Some(Os::Linux), None, path),
-            Some("journal"),
+            Some("trash"),
             "{path}"
         );
     }

@@ -130,7 +130,7 @@ fn preview_drops_the_operation_number_and_keeps_notable_effects() {
 
 #[test]
 fn a_recorded_operation_without_a_listed_target_keeps_its_number() {
-    // `git.reset` with `soft` moves a reference: the journal records an entry,
+    // `git.reset` with `soft` moves a reference: the log records an entry,
     // no file is listed, and `undo` needs the number.
     let ctx = ctx();
     let report = ReportBuilder::changing(&ctx, "git.reset", ReportStatus::Ok)

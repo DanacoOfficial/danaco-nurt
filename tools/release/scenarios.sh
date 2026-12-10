@@ -18,8 +18,8 @@
 # elevated console) and the scenario 2.11 (`options.base` of `nurt serve`) against a built executable. Every
 # scenario runs in its own empty directory with its own HOME, XDG_STATE_HOME
 # and XDG_CONFIG_HOME. The directories lie under $TMPDIR, so they share the
-# journal of that volume, as scenario T01 requires; a memory-backed $TMPDIR
-# (tmpfs) has no active journal and ends the script with exit code 2.
+# trash of that volume, as scenario T01 requires; a memory-backed $TMPDIR
+# (tmpfs) has no active log and ends the script with exit code 2.
 #
 # Usage:
 #
@@ -59,11 +59,11 @@ TIMEOUT="${NURT_SCENARIO_TIMEOUT:-120}"
 FILES="${NURT_SCENARIO_FILES:-3000}"
 LIMIT="${NURT_SCENARIO_LIMIT:-60}"
 mkdir -p "${TMPDIR:-/tmp}" || exit 2
-# The journal is inactive on memory-backed volumes, so the scenarios of undo
+# The log is inactive on memory-backed volumes, so the scenarios of undo
 # need a temporary directory on a disk volume.
 case "$(stat -f -c %T "${TMPDIR:-/tmp}" 2>/dev/null)" in
   tmpfs | ramfs)
-    echo "scenarios: ${TMPDIR:-/tmp} is a memory-backed volume where the journal is inactive; set TMPDIR to a directory on a disk volume" >&2
+    echo "scenarios: ${TMPDIR:-/tmp} is a memory-backed volume where the log is inactive; set TMPDIR to a directory on a disk volume" >&2
     exit 2
     ;;
 esac

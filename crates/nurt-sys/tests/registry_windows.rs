@@ -35,7 +35,7 @@ use nurt_sys::registry::path::{KeyPath, RegistryPath};
 
 #[allow(
     clippy::disallowed_methods,
-    reason = "the tests act as the journal, which owns transaction scopes"
+    reason = "the tests act as the log, which owns transaction scopes"
 )]
 fn scope() -> TxScope {
     TxScope::new_for_log(OpId(1), ScopePurpose::Operation)

@@ -14,7 +14,7 @@
 /// Suffix of directory names that Spotlight does not index.
 ///
 /// Spotlight skips every directory whose name ends with `.noindex`, together
-/// with its content, so the journal directory of a macOS volume carries this
+/// with its content, so the log directory of a macOS volume carries this
 /// suffix (`.nurt.noindex`). The suffix is part of the stored name:
 /// renaming, identity keys and the hidden flag treat it like any other
 /// character sequence.
@@ -64,7 +64,7 @@ mod tests {
     use super::*;
     use crate::key::{name_key, path_key};
 
-    /// Journal directory name used on macOS volumes.
+    /// Log directory name used on macOS volumes.
     const TRASH_DIR: &str = ".nurt.noindex";
 
     #[test]

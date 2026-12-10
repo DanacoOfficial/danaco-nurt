@@ -14,7 +14,7 @@
 //! Resolution only reads: it tests whether a path is a file or a directory,
 //! reads `package.json` files and computes real paths. The operations are the
 //! trait [`ResolverFs`]. [`StdFs`] implements it on `std::fs`; the operations
-//! never change a file, so they do not pass through the journal of Nurt. The
+//! never change a file, so they do not pass through the log of Nurt. The
 //! tests of the crate use [`MemoryFs`](crate::MemoryFs).
 
 use std::io::{self, Read};

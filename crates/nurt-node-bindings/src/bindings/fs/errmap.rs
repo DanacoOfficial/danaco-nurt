@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-node-bindings/src/bindings/fs/errmap.rs
-// Responsibility:   Mapping of file system and journal errors to libuv codes and Node errors.
+// Responsibility:   Mapping of file system and log errors to libuv codes and Node errors.
 // Dependencies:     nurt_contracts, nurt_js, crate::uv, crate::errors
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
@@ -146,7 +146,7 @@ pub fn fs_errno(error: &FsError) -> i32 {
     })
 }
 
-/// The libuv code of an error of the journal. The journal reports the target
+/// The libuv code of an error of the log. The log reports the target
 /// errors with the codes of the language, so only the classes survive.
 pub fn contract_errno(error: &ContractError) -> i32 {
     named(match error.code().as_str() {
@@ -161,10 +161,10 @@ pub fn contract_errno(error: &ContractError) -> i32 {
     })
 }
 
-/// `true` for an error that says the journal itself could not do its work,
+/// `true` for an error that says the log itself could not do its work,
 /// as opposed to an error of the target. Such an error that arises before the
 /// first change never refuses an operation: the operation is repeated
-/// without the journal.
+/// without the log.
 pub fn is_log_failure(error: &ContractError) -> bool {
     let code = error.code().as_str();
     code.starts_with("E_LOG_") || code.starts_with("E_TRASH_")

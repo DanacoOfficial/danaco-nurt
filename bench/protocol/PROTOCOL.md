@@ -127,7 +127,7 @@ line `[description of the group <name>]`.
 
 The Danaco Nurt server of a run gets `NURT_STATE_DIR` and `NURT_CONFIG` in
 the temporary directory, so that a run never reads or changes the
-configuration and the journal of the user.
+configuration and the log of the user.
 
 Linux and macOS tasks run in a temporary directory of the host or in the
 container image of [`containers/linux/`](containers/linux/); Windows tasks
@@ -276,7 +276,7 @@ plans with different questions.
 | Tasks | 540 tasks, 45 per domain, taken from the task set | 720 tasks, 60 per domain, including 72 held-out tasks |
 | Models | 4 models | at least 6 models of at least 4 producers |
 | Conditions | notation variants A, B and C, description length, description language, correction on and off, bash as control | `bash`, `pwsh`, `nurt`, `nurt-groups` |
-| Execution | parser, correction, binding and a reduced executor on a virtual file system, without the journal and without the operating system | the released executable on a real file system in a container or virtual machine |
+| Execution | parser, correction, binding and a reduced executor on a virtual file system, without the log and without the operating system | the released executable on a real file system in a container or virtual machine |
 | Main measures | FV, FC, FE, FCR, AMB, steps to completion, notation tokens | completion, harm, tokens, steps, time, scripts, command corrections, and FV to AMB |
 | Use of the result | choice of the notation variant and of the description | public comparison and entry rule |
 

@@ -18,7 +18,7 @@
     reason = "tests report failures by panicking"
 )]
 // The tests drive the mutating interface directly and stand in for the
-// journal, which the scope constructor is reserved for.
+// log, which the scope constructor is reserved for.
 #![allow(clippy::disallowed_methods)]
 
 use std::io::{Read, Write};

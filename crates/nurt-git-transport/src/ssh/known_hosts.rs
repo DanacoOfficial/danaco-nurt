@@ -43,7 +43,7 @@ const DIRECTORY_MODE: u32 = 0o700;
 /// this connection.
 ///
 /// [`record_host_key`] appends [`HostKeyAddition::line`] to
-/// [`HostKeyAddition::file`] through the journal.
+/// [`HostKeyAddition::file`] through the log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostKeyAddition {
     /// Known hosts file of Nurt that receives the line.
@@ -65,7 +65,7 @@ pub struct HostKeyAddition {
 ///
 /// # Errors
 ///
-/// Fails with the errors of the journal, such as `E_IO`, `E_PERMISSION` and
+/// Fails with the errors of the log, such as `E_IO`, `E_PERMISSION` and
 /// `E_STALE`, and with `E_ARG` when the file path is not absolute.
 ///
 /// # Examples
@@ -94,7 +94,7 @@ pub fn record_host_key(tx: &mut dyn MutationTx, addition: &HostKeyAddition) -> R
 /// A transaction declares every target before its first change, but a key is
 /// accepted only when the connection is made, which can come later (a clone
 /// creates its directory first). Reserving the file keeps the write
-/// journaled; nothing changes unless [`HostKeyReservation::record`] has keys
+/// recorded; nothing changes unless [`HostKeyReservation::record`] has keys
 /// to write.
 #[derive(Debug)]
 pub struct HostKeyReservation {
@@ -137,7 +137,7 @@ pub fn reserve_host_key_file(tx: &mut dyn MutationTx, file: &Path) -> Result<Hos
     let preserved = tx.preserve(&targets)?;
     let (target, dir_targets) = preserved
         .split_last()
-        .ok_or_else(|| Error::new(ErrorCode::Internal, "journal returned no preserved target"))?;
+        .ok_or_else(|| Error::new(ErrorCode::Internal, "log returned no preserved target"))?;
     Ok(HostKeyReservation {
         file: file.to_path_buf(),
         directories: dir_targets.iter().map(|dir| dir.index).collect(),

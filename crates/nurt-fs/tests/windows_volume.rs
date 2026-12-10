@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-fs/tests/windows_volume.rs
-// Responsibility:   Volume description, space figures, journal directory attributes, flushes and block cloning.
+// Responsibility:   Volume description, space figures, log directory attributes, flushes and block cloning.
 // Dependencies:     common, nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Volume description, space figures, journal directory attributes, flushes
+//! Volume description, space figures, log directory attributes, flushes
 //! and block cloning.
 //!
 //! The temporary directory of the account is expected on a fixed NTFS volume.
@@ -96,7 +96,7 @@ fn reports_consistent_space_figures() {
 #[test]
 fn marks_the_trash_directory_hidden_system_and_not_indexed() {
     let fx = fixture();
-    let dir = fx.dir("journal");
+    let dir = fx.dir("log");
     fx.fs.mark_hidden(&fx.scope, &dir).unwrap();
     let meta = fx.fs.metadata(&dir, Follow::NoFollow).unwrap();
     assert_eq!(

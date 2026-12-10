@@ -48,7 +48,7 @@ pub(crate) const DIR_MODE: u32 = 0o755;
 
 #[expect(
     clippy::disallowed_methods,
-    reason = "the tests act as the journal that owns the transaction"
+    reason = "the tests act as the log that owns the transaction"
 )]
 pub(crate) fn scope() -> TxScope {
     TxScope::new_for_log(OpId(1), ScopePurpose::Operation)

@@ -177,7 +177,7 @@ fn verify_with_a_failed_check_rolls_the_effect_back() {
                 method: "rollback_committed"
             }
         )),
-        "the journal was not asked to roll the operation back"
+        "the log was not asked to roll the operation back"
     );
 }
 

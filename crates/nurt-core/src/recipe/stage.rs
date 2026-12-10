@@ -12,7 +12,7 @@
 //! The command `recipe`: save, list, show and remove saved programs.
 //!
 //! `list` and `show` read. `save` and `remove` change one recipe file through
-//! the transaction of the operation journal, so `undo` restores the file as
+//! the transaction of the operation log, so `undo` restores the file as
 //! it was. The action `run` never runs here: the engine replaces a call of
 //! `recipe` with `action: run` by the program of the recipe before it plans
 //! the program, so that the program runs exactly as if it had been given

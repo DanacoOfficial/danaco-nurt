@@ -28,7 +28,7 @@
 //!   values or record fields;
 //! * short source forms expanded to their single canonical pipeline.
 //!
-//! The journal and the report store the bound tree, so a later change of a
+//! The log and the report store the bound tree, so a later change of a
 //! default value never changes the meaning of a recorded program. Value nodes
 //! of the bound tree carry no source range.
 //!

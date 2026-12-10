@@ -21,11 +21,11 @@
 //!
 //! The digest given in `hash` is computed while the bytes arrive. After a
 //! complete download with a matching digest the content is switched in
-//! through the journal transaction, so the previous content of the target
+//! through the log transaction, so the previous content of the target
 //! can be restored, and the partial file is removed. A digest mismatch
 //! removes the partial file and leaves the target unchanged.
 //!
-//! The partial file is written outside the journal: it is not a target named
+//! The partial file is written outside the log: it is not a target named
 //! by the user, and it stays after a failure or a cancellation so that the
 //! download can continue.
 
@@ -836,7 +836,7 @@ fn planned_change(to: &AbsPath, existing: Option<Existing>) -> Change {
 /// Requires room for a second copy of the downloaded content on the volume
 /// of the target.
 ///
-/// The journal receives the content through a staged file while the partial
+/// The log receives the content through a staged file while the partial
 /// file still holds it, so for a moment both occupy the volume. A volume that
 /// has no room for the copy fails here with `E_NO_SPACE`, and the partial
 /// file stays for a later call, instead of the switch failing halfway. A

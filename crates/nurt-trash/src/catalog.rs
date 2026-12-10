@@ -3,16 +3,16 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::catalog
-// Responsibility:   Entries of a volume journal as seen by reclaim for space.
+// Responsibility:   Entries of a volume log as seen by reclaim for space.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Entries of a volume journal as seen by reclaim for space.
+//! Entries of a volume log as seen by reclaim for space.
 //!
 //! These functions back [`EntryCatalog`](crate::store::EntryCatalog) of the
-//! journal store. The caller takes the entry lock with [`lock_entry`] and
+//! log store. The caller takes the entry lock with [`lock_entry`] and
 //! holds it across every other call for the same entry; no other function of
 //! this module takes the lock.
 //!
@@ -46,7 +46,7 @@ use crate::retention::port::RetentionStore;
 use crate::retention::tomb::{self, Tombstone};
 use crate::store::{EntrySummary, HeldItem, LogCtx, ReclaimPaths, scope};
 
-/// Permission bits of journal directories created on demand.
+/// Permission bits of log directories created on demand.
 const DIR_MODE: u32 = 0o700;
 
 /// Files of every entry directory besides preserved data: the manifest and
@@ -56,13 +56,13 @@ const ENTRY_FILES: u64 = 2;
 /// Directories of every entry directory: the entry directory itself.
 const ENTRY_DIRECTORIES: u64 = 1;
 
-/// Active journal of one volume.
+/// Active log of one volume.
 struct VolumeTrash {
     layout: TrashLayout,
     mount: AbsPath,
 }
 
-/// Active journal of `volume`.
+/// Active log of `volume`.
 fn trash_of(ctx: &LogCtx, volume: &VolumeId) -> Result<VolumeTrash> {
     for layout in ctx.active_logs() {
         let Ok(info) = ctx.fs.volume(layout.root()) else {
@@ -155,7 +155,7 @@ fn entry_manifest(ctx: &LogCtx, log: &VolumeTrash, op: OpId) -> Result<Manifest>
 /// # Errors
 ///
 /// Fails with `E_IN_USE` when another holder keeps the lock beyond the lock
-/// timeout, `E_NOT_FOUND` for a volume without an active journal and `E_IO`
+/// timeout, `E_NOT_FOUND` for a volume without an active log and `E_IO`
 /// when the lock directory cannot be created.
 pub(crate) fn lock_entry(
     ctx: &LogCtx,
@@ -258,7 +258,7 @@ fn summary(
     Ok(summary)
 }
 
-/// Entries of the volume journal that hold data or are being reclaimed:
+/// Entries of the volume log that hold data or are being reclaimed:
 /// every entry in `ops/` except expired ones, and every entry in `reap/` as
 /// expiring.
 ///
@@ -267,9 +267,9 @@ fn summary(
 ///
 /// # Errors
 ///
-/// Fails with `E_NOT_FOUND` for a volume without an active journal,
+/// Fails with `E_NOT_FOUND` for a volume without an active log,
 /// `E_CONFIG` for an invalid retention configuration and `E_IO` when the
-/// journal cannot be read.
+/// log cannot be read.
 pub(crate) fn entries(ctx: &LogCtx, volume: &VolumeId) -> Result<Vec<EntrySummary>> {
     let log = trash_of(ctx, volume)?;
     let fs = ctx.fs.as_ref();

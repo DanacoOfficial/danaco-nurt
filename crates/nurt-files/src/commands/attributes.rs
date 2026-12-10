@@ -16,7 +16,7 @@
 //! The plan step reads every target, computes the metadata change from the
 //! current state and leaves out targets whose metadata already has the
 //! requested values; they are reported as `unchanged`. The apply step makes
-//! every change through the transaction as one bulk operation; the journal
+//! every change through the transaction as one bulk operation; the log
 //! keeps the previous metadata, so the change is undone as a whole.
 //!
 //! The same parameters act differently on the three systems:

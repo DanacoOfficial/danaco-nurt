@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::purge
-// Responsibility:   Stage of the `trash.purge` command: releases journal entries and the space they hold at once.
+// Responsibility:   Stage of the `trash.purge` command: releases log entries and the space they hold at once.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Stage of the `trash.purge` command: releases journal entries and the
+//! Stage of the `trash.purge` command: releases log entries and the
 //! space they hold at once.
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
@@ -87,7 +87,7 @@ fn request(parsed: &PurgeArgs, ctx: &ExecCtx) -> Result<PurgeRequest> {
     if parsed.scope == LogScope::AllAccounts && !super::is_elevated(ctx) {
         return Err(Error::new(
             ErrorCode::Privilege,
-            "`scope: all_accounts` reaches the journal entries of other accounts and needs the \
+            "`scope: all_accounts` reaches the log entries of other accounts and needs the \
              privilege `elevated`; give `privilege: elevated` in the call, or use `scope: account` \
              for the entries of your account",
         )
@@ -116,7 +116,7 @@ enum Owner {
     OwnSession,
     /// Made by the same account in another session, or in no recorded one.
     OtherSessions,
-    /// Made by another account that shares the journal of the volume.
+    /// Made by another account that shares the log of the volume.
     OtherAccounts,
 }
 

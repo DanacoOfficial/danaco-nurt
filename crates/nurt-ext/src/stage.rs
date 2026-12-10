@@ -18,7 +18,7 @@
 //! with `writes` is an effect stage: during the plan step the extension runs
 //! and the files it writes through the host are only recorded; the preview
 //! shows them as changes, and the apply step writes them through the
-//! journal transaction, so the change can be undone.
+//! log transaction, so the change can be undone.
 
 use std::path::PathBuf;
 use std::str::FromStr;

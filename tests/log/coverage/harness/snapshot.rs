@@ -53,7 +53,7 @@ pub(crate) struct TreeSnapshot {
 
 impl TreeSnapshot {
     /// Snapshot of the tree below `root`, skipping directories named in
-    /// `skip` (the journal directory).
+    /// `skip` (the log directory).
     pub(crate) fn take(fs: &dyn Fs, root: &AbsPath, skip: &[&str]) -> Self {
         let mut entries = BTreeMap::new();
         let mut pending = vec![(root.clone(), String::new())];

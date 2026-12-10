@@ -12,7 +12,7 @@
 //! Normalization of values that differ between runs of the same program.
 //!
 //! Members marked `"x-nurt-volatile": true` in a published schema, such as
-//! the journal entry number `op` of a report, and paths below the working
+//! the log entry number `op` of a report, and paths below the working
 //! directory of a case are rewritten before an expected value is compared
 //! with an actual one.
 

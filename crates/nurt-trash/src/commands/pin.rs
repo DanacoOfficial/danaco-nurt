@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::pin
-// Responsibility:   Stage of the `trash.pin` command: protects journal entries from expiry by steps, age and size, or releases that protection.
+// Responsibility:   Stage of the `trash.pin` command: protects log entries from expiry by steps, age and size, or releases that protection.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Stage of the `trash.pin` command: protects journal entries from expiry
+//! Stage of the `trash.pin` command: protects log entries from expiry
 //! by steps, age and size, or releases that protection.
 
 use std::time::Duration;

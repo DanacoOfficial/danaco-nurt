@@ -70,7 +70,7 @@ fn oracle_accepts_complete_states_only() {
 #[test]
 fn oracle_finds_previous_content_anywhere_on_the_volume() {
     let moved = after().with(&Change::Write {
-        path: Path::new("journal").join("blob"),
+        path: Path::new("log").join("blob"),
         content: b"old".to_vec(),
     });
     assert_eq!(check_preserved(&before(), &[target()], &moved), Ok(()));

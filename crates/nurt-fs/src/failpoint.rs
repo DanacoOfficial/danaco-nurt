@@ -3,15 +3,15 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-fs::failpoint
-// Responsibility:   Named fault injection points of the file system and journal protocol.
+// Responsibility:   Named fault injection points of the file system and log protocol.
 // Dependencies:     nurt_contracts, seeded, serde
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Named fault injection points of the file system and journal protocol.
+//! Named fault injection points of the file system and log protocol.
 //!
-//! The journal calls [`Failpoints::hit`] at every step of its protocol.
+//! The log calls [`Failpoints::hit`] at every step of its protocol.
 //! Production builds pass [`NoFailpoints`], which always continues. With the
 //! `failpoints` feature, [`SeededFailpoints`] decides per hit whether to
 //! continue, fail the current system call or simulate a crash, following a
@@ -21,7 +21,7 @@
 use nurt_contracts::fs::FsErrorKind;
 use serde::{Deserialize, Serialize};
 
-/// Injection point of the journal protocol.
+/// Injection point of the log protocol.
 ///
 /// Names are stable: they identify crash points in recorded runs. Points that
 /// concern one target or item receive its index as the `n` argument of

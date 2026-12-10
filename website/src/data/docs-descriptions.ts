@@ -37,7 +37,7 @@ export const docsDescriptions: Record<string, Partial<Record<Locale, string>>> =
     pl: 'Polecenie git.resolve w Danaco Nurt rozstrzyga konflikty zatrzymanego scalania lub rebase w dwóch krokach, list i resolve, bez edycji znaczników konfliktu.',
   },
   '/docs/commands/session.summary/': {
-    en: 'The session.summary command of Danaco Nurt writes a short Markdown summary of what a session changed, built only from the journal and ready for a report.',
+    en: 'The session.summary command of Danaco Nurt writes a short Markdown summary of what a session changed, built only from the log and ready for a report.',
     pl: 'Polecenie session.summary w Danaco Nurt tworzy krótkie podsumowanie w Markdown tego, co zmieniła sesja, wyłącznie z danych dziennika, gotowe do raportu.',
   },
   '/docs/commands/sql/': {

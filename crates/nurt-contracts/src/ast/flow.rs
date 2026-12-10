@@ -15,7 +15,7 @@
 //! Every construct is a statement node; a block is a list of statements.
 //! No construct holds program text: conditions and values are expressions of
 //! the tree, so a construct is checked before any effect and executed as one
-//! journal entry.
+//! log entry.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

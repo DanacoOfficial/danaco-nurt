@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-doc::testing::log
-// Responsibility:   In-memory files and operation journal for tests of commands that change documents.
+// Responsibility:   In-memory files and operation log for tests of commands that change documents.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
@@ -37,7 +37,7 @@ struct State {
     next_op: u64,
 }
 
-/// In-memory files and journal for tests of commands that change
+/// In-memory files and log for tests of commands that change
 /// documents.
 ///
 /// Transactions from [`MemoryLog::begin`] implement
@@ -49,12 +49,12 @@ struct State {
 /// ```
 /// use nurt_contracts::fs::AbsPath;
 /// use nurt_contracts::log::{Expect, Mutation, OpKind, TargetAction, TargetIndex, TargetPath, TargetSpec};
-/// use nurt_doc::testing::MemoryJournal;
+/// use nurt_doc::testing::MemoryLog;
 ///
 /// # let root = if cfg!(windows) { "C:" } else { "" };
 /// let path = AbsPath::new(format!("{root}/srv/app/config.json"))?;
-/// let journal = MemoryJournal::new().with_file(path.as_path(), b"{}".to_vec());
-/// let mut tx = journal.begin(OpKind::command("set"));
+/// let log = MemoryLog::new().with_file(path.as_path(), b"{}".to_vec());
+/// let mut tx = log.begin(OpKind::command("set"));
 /// tx.preserve(&[TargetSpec {
 ///     path: TargetPath::Fs(path.clone()),
 ///     action: TargetAction::Modify,
@@ -63,9 +63,9 @@ struct State {
 /// }])?;
 /// tx.apply(TargetIndex(0), Mutation::WriteBytes(b"{\"a\": 1}".to_vec()))?;
 /// tx.commit()?;
-/// assert_eq!(journal.file(path.as_path()).as_deref(), Some(&b"{\"a\": 1}"[..]));
-/// journal.undo_last()?;
-/// assert_eq!(journal.file(path.as_path()).as_deref(), Some(&b"{}"[..]));
+/// assert_eq!(log.file(path.as_path()).as_deref(), Some(&b"{\"a\": 1}"[..]));
+/// log.undo_last()?;
+/// assert_eq!(log.file(path.as_path()).as_deref(), Some(&b"{}"[..]));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Debug, Clone, Default)]
@@ -74,13 +74,13 @@ pub struct MemoryLog {
 }
 
 impl MemoryLog {
-    /// Journal without files.
+    /// Log without files.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// The journal with a file added.
+    /// The log with a file added.
     #[must_use]
     pub fn with_file(self, path: &Path, content: Vec<u8>) -> Self {
         self.lock().files.insert(path.to_owned(), content);

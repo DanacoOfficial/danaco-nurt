@@ -47,7 +47,7 @@ pub struct IndexRow {
     /// The entry counts towards the step limit.
     pub counts_as_step: bool,
     /// Parts of the operation with their manifest digests, ordered by volume.
-    /// Empty when the journal was inactive on every volume and the
+    /// Empty when the log was inactive on every volume and the
     /// operation is listed for its irreversible markers only.
     pub parts: Vec<IndexPart>,
 }
@@ -57,7 +57,7 @@ pub struct IndexRow {
 pub struct IndexPart {
     /// Volume.
     pub vol: VolumeId,
-    /// Journal directory of the volume.
+    /// Log directory of the volume.
     pub dir: AbsPath,
     /// Digest of the committed manifest of the part.
     pub manifest_sha256: ContentHash,

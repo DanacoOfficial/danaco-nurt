@@ -120,7 +120,7 @@ fn is_executable(_meta: &std::fs::Metadata) -> bool {
     false
 }
 
-/// Expected state of an observed entry for the journal check.
+/// Expected state of an observed entry for the log check.
 ///
 /// On Unix the entity tag (size, modification time, device and inode) is
 /// used; elsewhere files are identified by the hash of their content, and
@@ -163,13 +163,13 @@ fn etag_expect(path: &Path, node: Node, _meta: &std::fs::Metadata) -> Result<Exp
     }
 }
 
-/// SHA-256 of content, as used by the journal.
+/// SHA-256 of content, as used by the log.
 pub(crate) fn content_hash(bytes: &[u8]) -> ContentHash {
     ContentHash(Sha256::digest(bytes).into())
 }
 
 /// Checks that the entry at `path` still has the state `expect`; used for
-/// files guarded by a lock that the journal cannot check atomically.
+/// files guarded by a lock that the log cannot check atomically.
 pub(crate) fn verify_expect(path: &Path, expect: &Expect) -> Result<()> {
     let observation = observe_native(path)?;
     let matches = match expect {

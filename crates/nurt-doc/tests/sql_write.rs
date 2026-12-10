@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-doc/tests/sql_write.rs
-// Responsibility:   Changes of SQLite databases with `sql write: true` through the operation journal.
+// Responsibility:   Changes of SQLite databases with `sql write: true` through the operation log.
 // Dependencies:     nurt_contracts, rusqlite, sql_support
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Changes of SQLite databases with `sql write: true` through the operation
-//! journal: preservation of the database and its journal files, one
+//! log: preservation of the database and its log files, one
 //! transaction, rollback after errors and undo to the previous bytes.
 
 #![allow(
@@ -39,7 +39,7 @@ use sql_support::{
     database_files, failure, text, write,
 };
 
-/// Table of the change tests, in rollback journal mode.
+/// Table of the change tests, in rollback log mode.
 const USERS: &str = "create table users(id integer primary key, name text not null);
                      insert into users(name) values ('ada');";
 

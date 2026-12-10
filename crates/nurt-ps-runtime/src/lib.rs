@@ -24,7 +24,7 @@
 //! - [`context::CallContext`] and [`context::PsHost`]: services of the
 //!   runtime and the host user interface;
 //! - [`gateway::SystemGateway`]: system operations executed through the
-//!   Nurt engine, with the operation journal and undo;
+//!   Nurt engine, with the operation log and undo;
 //! - [`error::RuntimeError`]: exceptions and error records;
 //! - [`module::ModuleLoader`]: the interface to the module loader.
 //!

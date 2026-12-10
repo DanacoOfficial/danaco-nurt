@@ -20,7 +20,7 @@
 //! - `Remove-NetFirewallRule` and `Disable-NetFirewallRule` run
 //!   `firewall.remove`; a disabled rule is a removed rule;
 //! - `Set-NetFirewallRule` removes the rule and creates the changed one in
-//!   one program of two statements, so the engine journals both changes as
+//!   one program of two statements, so the engine logs both changes as
 //!   one operation;
 //! - `Enable-NetFirewallRule` creates the rules of its `-InputObject` that
 //!   the firewall does not list.

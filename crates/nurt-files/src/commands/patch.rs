@@ -200,7 +200,7 @@ impl EffectStage for ApplyPatch {
             .map(|step| (step.op, step.change))
             .unzip();
         // The new text is known before the first byte is written, so a rejected
-        // patch leaves the files as they are even without the journal.
+        // patch leaves the files as they are even without the log.
         for check in &state.checks {
             check_change(
                 ctx,

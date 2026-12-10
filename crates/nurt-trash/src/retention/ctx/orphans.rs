@@ -12,7 +12,7 @@
 //! Removal of lock files that belong to no entry.
 //!
 //! The transaction of an entry holds `lock/<N>.lock`. A reclaim removes the
-//! file together with the entry, but a journal written before that removal
+//! file together with the entry, but a log written before that removal
 //! was added keeps one file for every entry ever reclaimed. [`discard`]
 //! removes such files: a lock file is an orphan when no entry directory,
 //! temporary entry directory, reclaim directory or pending marker carries its
@@ -47,7 +47,7 @@ const GRACE: Duration = Duration::from_secs(600);
 const NANOS_PER_SECOND: i128 = 1_000_000_000;
 
 /// Operation number of a lock file name; `None` for any other name, including
-/// the lock file of the journal.
+/// the lock file of the log.
 fn lock_number(name: &str) -> Option<OpId> {
     name.strip_suffix(layout::LOCK_SUFFIX)
         .and_then(layout::parse_entry_name)
@@ -67,7 +67,7 @@ fn numbers_in(store: &CtxStore<'_>, dir: &AbsPath) -> Result<BTreeSet<OpId>> {
         .collect())
 }
 
-/// Numbers of every entry of the journal: prepared, committed, being
+/// Numbers of every entry of the log: prepared, committed, being
 /// reclaimed or marked as pending.
 fn live_numbers(store: &CtxStore<'_>, log: &TrashLayout) -> Result<BTreeSet<OpId>> {
     let mut live = numbers_in(store, &log.ops_dir()?)?;
@@ -76,7 +76,7 @@ fn live_numbers(store: &CtxStore<'_>, log: &TrashLayout) -> Result<BTreeSet<OpId
     Ok(live)
 }
 
-/// Whether some part of the journal carries the number `op`.
+/// Whether some part of the log carries the number `op`.
 fn has_entry(fs: &dyn FsWrite, log: &TrashLayout, op: OpId) -> bool {
     let paths = [
         log.entry(op).map(|entry| entry.dir().clone()),
@@ -124,14 +124,14 @@ fn discard_one(
     removed
 }
 
-/// Removes the orphaned lock files of the journal of `volume`, examining at
+/// Removes the orphaned lock files of the log of `volume`, examining at
 /// most `limit` of them in ascending order of number. Returns the number of
 /// files removed.
 ///
 /// # Errors
 ///
-/// Returns `E_NOT_FOUND` for a volume without an active journal and `E_IO`
-/// when a journal directory cannot be listed. A file that cannot be removed is
+/// Returns `E_NOT_FOUND` for a volume without an active log and `E_IO`
+/// when a log directory cannot be listed. A file that cannot be removed is
 /// left for a later pass.
 pub(super) fn discard(store: &CtxStore<'_>, volume: &AbsPath, limit: usize) -> Result<usize> {
     let log = store.log(volume)?;

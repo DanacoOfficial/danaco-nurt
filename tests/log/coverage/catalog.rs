@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/coverage/catalog.rs
-// Responsibility:   Commands of the command catalog `catalog/*.toml` with the fields that decide journal coverage.
+// Responsibility:   Commands of the command catalog `catalog/*.toml` with the fields that decide log coverage.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commands of the command catalog `catalog/*.toml` with the fields that
-//! decide journal coverage.
+//! decide log coverage.
 
 use std::fs;
 use std::path::PathBuf;
@@ -64,8 +64,8 @@ pub(crate) struct Command {
 }
 
 impl Command {
-    /// Whether the table must describe how the command is journaled: it
-    /// changes data, runs a program, or is a journal command with an effect.
+    /// Whether the table must describe how the command is recorded: it
+    /// changes data, runs a program, or is a log command with an effect.
     pub(crate) fn is_logged(&self) -> bool {
         match self.category {
             Category::Change | Category::Run => true,

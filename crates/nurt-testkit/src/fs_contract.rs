@@ -883,8 +883,8 @@ impl<'a> FsContract<'a> {
         Self { fs, root, scope }
     }
 
-    /// Scope for a run outside a journal, belonging to the operation 0.
-    // The checks stand in for the journal, the only holder of scopes in
+    /// Scope for a run outside a log, belonging to the operation 0.
+    // The checks stand in for the log, the only holder of scopes in
     // production, so they create the scope with the reserved constructor.
     #[allow(clippy::disallowed_methods)]
     #[must_use]

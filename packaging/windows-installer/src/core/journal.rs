@@ -12,13 +12,13 @@
 //! Journal of the setup.
 //!
 //! The journal is a file of the setup and not the journal of `nurt`. It is written
-//! next to the program, in `setup-journal.jsonl` of the root of the installation.
+//! next to the program, in `setup-log.jsonl` of the root of the installation.
 //! Every line is one JSON object: the number of the entry `n`, the UTC time `t`,
 //! the kind of the change `op` and the fields of that kind. The format is
-//! `nurt-setup-journal/1`; `packaging/windows-installer/README.md` describes every
+//! `nurt-setup-log/1`; `packaging/windows-installer/README.md` describes every
 //! kind.
 //!
-//! A run writes `setup-journal.jsonl.new`; the run that ends well replaces the
+//! A run writes `setup-log.jsonl.new`; the run that ends well replaces the
 //! journal of an earlier installation with it, so that a failed run leaves the
 //! earlier journal untouched.
 
@@ -33,13 +33,13 @@ use crate::model::{Options, Scope};
 use crate::registry::{KeyRecord, ValueRecord};
 
 /// Name of the journal in the root of the installation.
-pub(crate) const FILE_NAME: &str = "setup-journal.jsonl";
+pub(crate) const FILE_NAME: &str = "setup-log.jsonl";
 
 /// Suffix of the journal that a run is writing.
 pub(crate) const WRITING_SUFFIX: &str = ".new";
 
 /// Identifier of the format of the journal.
-pub(crate) const FORMAT: &str = "nurt-setup-journal/1";
+pub(crate) const FORMAT: &str = "nurt-setup-log/1";
 
 /// A file that the setup wrote.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

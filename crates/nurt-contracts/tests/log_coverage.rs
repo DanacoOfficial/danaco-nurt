@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-contracts/tests/log_coverage.rs
-// Responsibility:   Checks of the journal coverage table `tables/log-coverage.toml`.
+// Responsibility:   Checks of the log coverage table `tables/log-coverage.toml`.
 // Dependencies:     serde
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Checks of the journal coverage table `tables/log-coverage.toml`: the
+//! Checks of the log coverage table `tables/log-coverage.toml`: the
 //! table is well formed, and every command and action of the catalog that
 //! changes data or runs a program has a row.
 
@@ -287,7 +287,7 @@ fn coverage_rule_violations(row: &Row) -> Vec<&'static str> {
 fn fail_on(problems: &[String]) -> bool {
     assert!(
         problems.is_empty(),
-        "journal coverage problems:\n{}",
+        "log coverage problems:\n{}",
         problems.join("\n")
     );
     true
@@ -334,7 +334,7 @@ fn coverage_table_is_well_formed() {
 }
 
 /// Whether a catalog command must have rows: it changes data, runs a
-/// program, or is a journal command with an effect.
+/// program, or is a log command with an effect.
 fn needs_rows(command: &CatalogCommand) -> bool {
     match command.category {
         Category::Change | Category::Run => true,

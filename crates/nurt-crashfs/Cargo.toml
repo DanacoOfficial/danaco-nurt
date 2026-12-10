@@ -11,7 +11,7 @@
 
 [package]
 name = "nurt-crashfs"
-description = "Crash and fault injection harness of the Danaco Nurt journal."
+description = "Crash and fault injection harness of the Danaco Nurt log."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

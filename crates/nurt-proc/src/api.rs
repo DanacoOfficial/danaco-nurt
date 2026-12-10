@@ -84,7 +84,7 @@ pub struct ToolResult {
     pub stdout_file: Option<PathBuf>,
     /// Complete standard error.
     pub stderr_file: Option<PathBuf>,
-    /// Journal entry of the changes.
+    /// Log entry of the changes.
     pub op: Option<u64>,
 }
 
@@ -98,7 +98,7 @@ pub enum ToolOutcome {
 }
 
 /// Runs a tool under the rules of the run command: without a shell, under
-/// process tree limits, with spooled output, change detection and journal
+/// process tree limits, with spooled output, change detection and log
 /// entries.
 ///
 /// # Errors

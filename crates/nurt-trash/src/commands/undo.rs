@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::undo
-// Responsibility:   Stage of the `undo` command: restores the state that preceded selected journal entries, as a new journal entry.
+// Responsibility:   Stage of the `undo` command: restores the state that preceded selected log entries, as a new log entry.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `undo` command: restores the state that preceded selected
-//! journal entries, as a new journal entry.
+//! log entries, as a new log entry.
 
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::{Error, ErrorCode, Result};
@@ -244,7 +244,7 @@ impl EffectStage for Undo {
     /// lists the items that the undo restores. In a preview of a range (`to`,
     /// `session`, `since`) the plan lists every effect: the files and the state
     /// they return to, the items that cannot be restored and why, the
-    /// differences from the journal and the entries that are left alone.
+    /// differences from the log and the entries that are left alone.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,

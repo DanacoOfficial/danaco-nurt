@@ -14,7 +14,7 @@
 //! The command `exec` does not start the program itself. It resolves the
 //! program, checks the limits and hands a [`Replacement`] to the process that
 //! hosts the engine. The host takes it with [`take_replacement`] after the
-//! program ended, the journal entry was committed and the report was written,
+//! program ended, the log entry was committed and the report was written,
 //! and calls [`Replacement::run`]. Only a process that called
 //! [`allow_replacement`] can be replaced: the command line does, a server
 //! that answers many requests does not, and `exec` fails there.
@@ -25,7 +25,7 @@
 //! image, the program starts in a new process, the console waits for it and
 //! returns its exit code, so the console ends with the code of the program.
 //! In both cases the changes the program makes are not detected and not
-//! journaled: the entry of the program that contained `exec` is complete
+//! recorded: the entry of the program that contained `exec` is complete
 //! before the replacement.
 
 use std::ffi::OsString;

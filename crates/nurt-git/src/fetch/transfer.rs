@@ -16,7 +16,7 @@
 //! is started for any address. The protocol library writes the received
 //! pack into the object store; it would also write the `shallow` file, so it
 //! is given a copy of that file in a scratch directory of the object store
-//! and the new content is returned for a journaled write. References are
+//! and the new content is returned for a recorded write. References are
 //! never written here.
 
 use std::collections::HashMap;

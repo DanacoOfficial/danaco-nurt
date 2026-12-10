@@ -12,7 +12,7 @@
 //! A `verify` that ends a `steps` block or a script, end to end over a real
 //! directory.
 //!
-//! The steps of the block are one journal entry. A check that passes leaves
+//! The steps of the block are one log entry. A check that passes leaves
 //! the entry, and one `undo` reverts every file. A check that fails, or a
 //! step that fails, restores every file and the error says why and what was
 //! rolled back. A preview plans every step and does not run the check.
@@ -33,7 +33,7 @@ use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
 /// The engine over `state`, with `project` declared as the project and a
 /// reserve of 1 MiB, so that a write there is neither a write in the home
-/// directory outside the project nor left without a journal, whatever the
+/// directory outside the project nor left without a log, whatever the
 /// place of the target directory of the build and the free space of its
 /// volume.
 fn engine(state: &Path, project: &Path) -> Engine {

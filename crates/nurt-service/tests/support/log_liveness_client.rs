@@ -3,16 +3,16 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-service/tests/support/log_liveness_client.rs
-// Responsibility:   Reference client of the journal liveness rule, written against the file and wire formats only.
+// Responsibility:   Reference client of the log liveness rule, written against the file and wire formats only.
 // Dependencies:     serde_json
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Reference client of the journal liveness rule, written against the file
+//! Reference client of the log liveness rule, written against the file
 //! and wire formats only.
 //!
-//! The journal keeps data only while the service is active: `service.hb`
+//! The log keeps data only while the service is active: `service.hb`
 //! holds a JSON object whose `beat` is at most 2000 ms old, its `pid`
 //! exists, and `{"v":1,"op":"ping"}` on `service.sock` answers with
 //! `"ok":true` and the same `pid` within 50 ms.

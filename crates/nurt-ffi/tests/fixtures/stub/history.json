@@ -1,5 +1,5 @@
 {
-  "description": "Empty journal history.",
+  "description": "Empty log history.",
   "function": "history",
   "input": null,
   "output": [{"operations": []}]

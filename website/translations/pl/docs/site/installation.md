@@ -84,7 +84,7 @@ Każde wydanie zawiera kreator instalacji dla każdej architektury Windows, `nur
 7. Przegląd, następnie Install: kreator weryfikuje sumę SHA-256 osadzonego archiwum, kopiuje pliki i wprowadza zmiany. Błąd lub Cancel cofa wszystkie dotychczas wprowadzone zmiany.
 8. Zakończenie: wybierz, czy otworzyć terminal i uruchomić `nurt` oraz czy pokazać dokumentację, a następnie zamknij kreator.
 
-Każda zmiana jest zapisywana w dzienniku `setup-journal.jsonl` w folderze instalacji (format `nurt-setup-journal/1`). Program jest wymieniony w „Zainstalowane aplikacje”; jego wpis, skrót „Uninstall Danaco Nurt” i `uninstall.exe` w folderze instalacji odwracają dziennik i usuwają program, jego skróty, jego wpis w `PATH` i jego profil Windows Terminal. `nurt.toml` pozostaje, chyba że podano `--remove-config`. Ponowne uruchomienie instalatora na komputerze z zainstalowanym programem oferuje Repair (lub Update, gdy instalator zawiera inną wersję) i Undo.
+Każda zmiana jest zapisywana w dzienniku `setup-log.jsonl` w folderze instalacji (format `nurt-setup-log/1`). Program jest wymieniony w „Zainstalowane aplikacje”; jego wpis, skrót „Uninstall Danaco Nurt” i `uninstall.exe` w folderze instalacji odwracają dziennik i usuwają program, jego skróty, jego wpis w `PATH` i jego profil Windows Terminal. `nurt.toml` pozostaje, chyba że podano `--remove-config`. Ponowne uruchomienie instalatora na komputerze z zainstalowanym programem oferuje Repair (lub Update, gdy instalator zawiera inną wersję) i Undo.
 
 Tryb cichy instaluje bez okna:
 

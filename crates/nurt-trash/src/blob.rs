@@ -14,7 +14,7 @@
 //! A clone or copy of previous content is created under a temporary name in
 //! the `tmp/` directory of the entry, flushed and only then renamed to its
 //! final name in `blobs/`: an existing blob is always complete. Content moved
-//! or exchanged into the journal keeps its file identity, so it is recognised
+//! or exchanged into the log keeps its file identity, so it is recognised
 //! by the identity recorded in the manifest.
 
 use std::collections::HashSet;
@@ -340,7 +340,7 @@ pub(crate) fn stream_copy(
 ///
 /// Moved, exchanged, hard-linked, cloned and copied content counts with its
 /// logical size; content that keeps its file identity counts once per
-/// identity; content that still has names outside the journal counts zero.
+/// identity; content that still has names outside the log counts zero.
 #[derive(Debug, Default)]
 pub(crate) struct HeldBytes {
     seen: HashSet<FileId>,

@@ -13,7 +13,7 @@
 //!
 //! Every file is one target of the mutation transaction. A written file is
 //! declared as `modify` with the expected previous content (`Expect::Hash`,
-//! or `Expect::Absent` for a new file), so the journal checks the previous
+//! or `Expect::Absent` for a new file), so the log checks the previous
 //! value atomically with the switch. A lock file of Git (`<file>.lock`) held
 //! by another process fails the transaction with `E_GIT_LOCKED`; the check is
 //! made when planning, when declaring and immediately before the first switch.
@@ -109,7 +109,7 @@ fn spec(path: &AbsPath, action: TargetAction, expect: Expect) -> TargetSpec {
     }
 }
 
-/// SHA-256 of `bytes`, the content hash of the journal.
+/// SHA-256 of `bytes`, the content hash of the log.
 pub(in crate::refs_tx) fn content_hash(bytes: &[u8]) -> nurt_contracts::fs::ContentHash {
     use sha2::Digest;
     nurt_contracts::fs::ContentHash(sha2::Sha256::digest(bytes).into())

@@ -458,7 +458,7 @@ fn only_deleted_files(dir: &Path, rela: &BString, deleted: &BTreeSet<BString>) -
 /// # Errors
 ///
 /// Fails with `E_STALE` when a file or the index changed after planning.
-/// Fails with `E_GIT_LOCKED` when the index is locked. Errors of the journal
+/// Fails with `E_GIT_LOCKED` when the index is locked. Errors of the log
 /// are passed on.
 pub fn apply_restore(plan: &RestorePlan, tx: &mut dyn MutationTx) -> Result<()> {
     if plan.is_empty() {

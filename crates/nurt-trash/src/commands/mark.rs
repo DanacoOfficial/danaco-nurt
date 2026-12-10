@@ -3,20 +3,20 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::mark
-// Responsibility:   Stage of the `session.mark` command: names a point of the journal of the session so that a task can be listed and undone as a unit.
+// Responsibility:   Stage of the `session.mark` command: names a point of the log of the session so that a task can be listed and undone as a unit.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Stage of the `session.mark` command: names a point of the journal of the
+//! Stage of the `session.mark` command: names a point of the log of the
 //! session so that a task can be listed and undone as a unit.
 //!
 //! A mark records the newest operation number of the account at the time it
 //! is set. `session.changes since: "name"`, `session.summary since: "name"`
 //! and `undo since: "name"` then mean the operations of the session after
 //! that number. Setting a mark takes no operation number and is not an entry
-//! of the journal; a mark set again under the same name moves to the new
+//! of the log; a mark set again under the same name moves to the new
 //! point.
 
 use nurt_contracts::error::{Error, ErrorCode, Result};

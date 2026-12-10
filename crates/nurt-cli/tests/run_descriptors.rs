@@ -36,7 +36,7 @@ fn bin() -> &'static str {
 }
 
 /// Text of the result of a call of the program `nurt` with its own state
-/// directory, with the standard error. The reserve of 1 MiB keeps the journal
+/// directory, with the standard error. The reserve of 1 MiB keeps the log
 /// active whatever the free space of the volume.
 fn text(home: &Path, args: &[&str]) -> String {
     let output = Command::new(bin())

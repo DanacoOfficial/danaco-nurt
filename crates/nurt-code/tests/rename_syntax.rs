@@ -76,7 +76,7 @@ fn rename_args(
 }
 
 /// Renames by syntax analysis, checks every file against the expected
-/// content and restores the files from the journal double.
+/// content and restores the files from the log double.
 fn check(case: &Case) -> bool {
     let (_dir, root) = rename_support::project();
     write_case(&root, case);

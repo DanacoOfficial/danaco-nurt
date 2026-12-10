@@ -17,7 +17,7 @@
 //! program. The state of one session is a file `<state>/sessions/<hash>.json`
 //! named by the SHA-256 of the session identifier, readable only by the
 //! account of the engine, because environment values can be secrets: reports
-//! and the journal name the variables but never show their values. A session
+//! and the log name the variables but never show their values. A session
 //! without state has no file.
 
 use std::collections::BTreeMap;

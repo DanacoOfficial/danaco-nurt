@@ -17,7 +17,7 @@
 //! | `NURT_REMOTE_USER` | `user` |
 //! | `NURT_REMOTE_PASSWORD` | `password` of WinRM |
 //!
-//! A password is never written in the journal or the report: the catalog marks
+//! A password is never written in the log or the report: the catalog marks
 //! the parameter secret, and the target keeps it out of the `Debug` text.
 
 use std::fmt;
@@ -104,7 +104,7 @@ impl Target {
         })
     }
 
-    /// The target of the changes that the journal records: `remote:<host>`.
+    /// The target of the changes that the log records: `remote:<host>`.
     #[must_use]
     pub fn label(&self) -> String {
         format!("remote:{}", self.host)

@@ -17,7 +17,7 @@
 //! outside the database and the function `load_extension`; each refusal is
 //! recorded, so that the failure of the statement reports its reason instead
 //! of the generic `not authorized` of SQLite. A connection opened for
-//! writing allows all of them: the call changes files, and the journal
+//! writing allows all of them: the call changes files, and the log
 //! preserves them before the change.
 
 use std::sync::{Arc, Mutex, PoisonError};
@@ -52,7 +52,7 @@ pub(super) struct Policy {
 }
 
 /// Actions that a connection opened for writing performed and whose effect
-/// the journal cannot undo.
+/// the log cannot undo.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(super) struct Effects {
     /// A statement called `load_extension`.

@@ -22,7 +22,7 @@
 //! emulated are named in the same file.
 //!
 //! Changes to the file system and processes go through the system gateway
-//! of the session, so that the operation journal can undo them. HTTP
+//! of the session, so that the operation log can undo them. HTTP
 //! requests, name resolution and ping go through the same gateway, so the
 //! zones and the consent of the engine apply to them as to the cmdlets.
 

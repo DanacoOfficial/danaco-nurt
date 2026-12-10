@@ -12,7 +12,7 @@
 //! HTTP response cache.
 //!
 //! The cache lives in the state directory of the engine, outside the
-//! journal of operations. An entry holds the decompressed body of a `200`
+//! log of operations. An entry holds the decompressed body of a `200`
 //! response to `GET`, limited to the size requested when it was stored, and
 //! the headers needed to revalidate it. The key covers the method, the
 //! normalized address and the client identity (`User-Agent` and the

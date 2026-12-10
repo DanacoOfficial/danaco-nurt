@@ -55,7 +55,7 @@ pub(crate) fn ctx() -> ExecCtx {
         .build()
 }
 
-/// Journal for tests: runs a transaction on the real file system and
+/// Log for tests: runs a transaction on the real file system and
 /// checks that every change below the test directory was declared.
 #[derive(Debug, Default)]
 pub(crate) struct Log {
@@ -63,7 +63,7 @@ pub(crate) struct Log {
 }
 
 impl Log {
-    /// Empty journal.
+    /// Empty log.
     pub(crate) fn new() -> Self {
         Self::default()
     }

@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/property/model.rs
-// Responsibility:   Reference model of retention by steps and age, against which the journal is compared after random sequences of operations.
+// Responsibility:   Reference model of retention by steps and age, against which the log is compared after random sequences of operations.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Reference model of retention by steps and age, against which the journal
+//! Reference model of retention by steps and age, against which the log
 //! is compared after random sequences of operations.
 //!
 //! An entry expires when at least the step limit of later steps exist, or
@@ -46,7 +46,7 @@ pub(crate) enum Action {
     StepBack(u16),
     /// Wall clock step forward in minutes.
     StepForward(u16),
-    /// Power off for the given minutes and a new journal instance.
+    /// Power off for the given minutes and a new log instance.
     Restart(u16),
 }
 
@@ -65,7 +65,7 @@ pub(crate) struct Entry {
     pub(crate) expired: bool,
 }
 
-/// Model of the journal of one session.
+/// Model of the log of one session.
 #[derive(Debug, Clone)]
 pub(crate) struct Model {
     steps: u32,
@@ -78,7 +78,7 @@ pub(crate) struct Model {
     /// Effective wall time: never moves backwards and advances with every
     /// running or suspended minute.
     effective: i64,
-    /// The journal has observed the clock at least once. Before the first
+    /// The log has observed the clock at least once. Before the first
     /// observation the effective wall time is the wall clock as read, so a
     /// step back before that point is not remembered.
     observed: bool,

@@ -1583,7 +1583,7 @@
               "const": "log_state"
             },
             "record": {
-              "$ref": "#/$defs/JournalState"
+              "$ref": "#/$defs/LogState"
             }
           },
           "required": [
@@ -11629,7 +11629,7 @@
       ],
       "description": "View of the Windows registry."
     },
-    "JournalState": {
+    "LogState": {
       "type": "object",
       "properties": {
         "active": {
@@ -11702,7 +11702,7 @@
         "limits": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/JournalLimit"
+            "$ref": "#/$defs/LogLimit"
           },
           "description": "Active limits with their sources."
         },
@@ -11771,7 +11771,7 @@
       ],
       "description": "State and limits of the operation log."
     },
-    "JournalLimit": {
+    "LogLimit": {
       "type": "object",
       "properties": {
         "name": {

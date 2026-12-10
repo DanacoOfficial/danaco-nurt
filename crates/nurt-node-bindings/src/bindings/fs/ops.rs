@@ -297,8 +297,8 @@ pub fn extensionless_format(path: &Path) -> i64 {
 
 // ----- descriptors ----------------------------------------------------------
 
-/// `open`: returns the descriptor. With the journal active, a file that is
-/// opened for writing gets a journal entry that is closed with the
+/// `open`: returns the descriptor. With the log active, a file that is
+/// opened for writing gets a log entry that is closed with the
 /// descriptor.
 pub fn open_file(path: &Path, open_flags: i32, mode: u32) -> OpResult<i32> {
     let pending = plan::begin_open_write(path, open_flags);

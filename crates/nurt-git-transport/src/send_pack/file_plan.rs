@@ -3,15 +3,15 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git-transport::send_pack::file_plan
-// Responsibility:   Journaled changes of repository files.
+// Responsibility:   Recorded changes of repository files.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Journaled changes of repository files.
+//! Recorded changes of repository files.
 //!
-//! A [`FilePlan`] lists the journal targets of a set of file changes and the
+//! A [`FilePlan`] lists the log targets of a set of file changes and the
 //! mutations that perform them. A file guarded by a `git` lock (`<file>.lock`)
 //! is one `modify` target expecting the content seen at planning time, or its
 //! absence. The lock file is honoured but not created: when it exists the
@@ -56,7 +56,7 @@ enum Step {
     Append(u32, Vec<u8>),
 }
 
-/// Planned file changes with their journal targets.
+/// Planned file changes with their log targets.
 #[derive(Default)]
 pub struct FilePlan {
     targets: Vec<TargetSpec>,
@@ -89,7 +89,7 @@ impl FilePlan {
         self.targets.is_empty()
     }
 
-    /// Journal targets in declaration order.
+    /// Log targets in declaration order.
     #[must_use]
     pub fn targets(&self) -> &[TargetSpec] {
         &self.targets
@@ -265,7 +265,7 @@ impl FilePlan {
 ///
 /// # Errors
 ///
-/// Fails with the error of the journal or of a plan, `E_GIT_LOCKED` when a
+/// Fails with the error of the log or of a plan, `E_GIT_LOCKED` when a
 /// lock file exists.
 pub fn preserve_and_apply(tx: &mut dyn MutationTx, plans: &[&FilePlan]) -> Result<()> {
     let targets: Vec<TargetSpec> = plans

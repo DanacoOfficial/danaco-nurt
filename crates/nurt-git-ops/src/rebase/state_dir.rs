@@ -94,7 +94,7 @@ pub(super) struct RebaseState {
     pub(super) stopped: Option<ObjectId>,
     /// Content of `rewritten-list`.
     pub(super) rewritten: BString,
-    /// Every file of the directory with its content, for the journal.
+    /// Every file of the directory with its content, for the log.
     pub(super) files: BTreeMap<String, Vec<u8>>,
 }
 

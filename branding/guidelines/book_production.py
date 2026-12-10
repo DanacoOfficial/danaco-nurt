@@ -251,7 +251,7 @@ def idea(b):
     bx = 640
     para(b, bx, 262, "Two identical chevrons. The left one is silver and points back: the step back, undo. The right one is gold and points forward: the step forward, the change. The gold chevron is the silver one turned by 180 degrees about the centre of the grid, so the two are one figure.", 760, 19, WHITE)
     para(b, bx, 410, "The channel between the two parallel arms is the stream, in Polish nurt. It has one width along the whole band, half of the stroke.", 760, 17)
-    para(b, bx, 490, "Nurt is a command shell and a language in which every change is recorded in a journal and can be undone. The mark says it without a word: the silver chevron is always on the left and raised, the gold chevron on the right and lowered.", 760, 17)
+    para(b, bx, 490, "Nurt is a command shell and a language in which every change is recorded in a log and can be undone. The mark says it without a word: the silver chevron is always on the left and raised, the gold chevron on the right and lowered.", 760, 17)
     card(b, bx, 620, 760, 120)
     b.text(bx + 24, 665, "Silver  #DDE1E6", 16, SILVER, 500)
     b.text(bx + 24, 696, "the step back", 14, MUTED)

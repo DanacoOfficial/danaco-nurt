@@ -11,11 +11,11 @@
 
 //! The `verify` that ends a `steps` block or a script.
 //!
-//! The block is one journal entry. It is committed first, as every
+//! The block is one log entry. It is committed first, as every
 //! construct is, and then the check runs on its effect: the check pipeline
 //! of `verify`, or, when `check` is not given, `project.check` for the
 //! directory of every project that holds a changed file. A check that fails
-//! rolls the whole entry back from the journal, the same way a failed
+//! rolls the whole entry back from the log, the same way a failed
 //! `verify` of a single pipeline does, and the error carries the cause of
 //! the check and the difference of the changes that were rolled back.
 //!

@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-testkit/tests/log.rs
-// Responsibility:   Pass-through journal: transaction protocol and store queries.
+// Responsibility:   Pass-through log: transaction protocol and store queries.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Pass-through journal: transaction protocol and store queries.
+//! Pass-through log: transaction protocol and store queries.
 
 #![allow(
     clippy::unwrap_used,

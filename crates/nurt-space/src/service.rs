@@ -47,7 +47,7 @@ use crate::heartbeat::{self, Heartbeat, RunState};
 use crate::measure::MIN_POLL_PERIOD;
 
 /// Name of the scratch directory of cost model calibration, inside the
-/// journal directory of a volume.
+/// log directory of a volume.
 const CALIBRATION_DIR: &str = "calibration";
 
 /// Space module hosted by the service process.
@@ -60,7 +60,7 @@ pub trait SpaceService: Send {
     ///
     /// # Errors
     ///
-    /// Fails with the error of journal recovery. The module then stays
+    /// Fails with the error of log recovery. The module then stays
     /// stopped and writes no heartbeat, so callers keep no new data.
     fn start(&mut self) -> Result<()>;
 
@@ -82,7 +82,7 @@ pub trait SpaceService: Send {
     fn stop(&mut self);
 }
 
-/// Journal operations the space module drives. Every [`LogStore`]
+/// Log operations the space module drives. Every [`LogStore`]
 /// implements them.
 pub trait LogMaintenance: Send + Sync {
     /// Runs recovery with the synchronous expiry review, as the method
@@ -139,7 +139,7 @@ pub trait SpaceWorker: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Fails with the error of measurement or of the journal index.
+    /// Fails with the error of measurement or of the log index.
     fn reclaim(&self, volume: &VolumeId, budget: Duration) -> Result<()>;
 }
 
@@ -161,7 +161,7 @@ impl SpaceWorker for SpaceAdmission {
 }
 
 /// Space module: drives recovery, expiry, reclaim and heartbeats of the
-/// journal volumes recorded in the registry of the account.
+/// log volumes recorded in the registry of the account.
 pub struct SpaceModule<J: ?Sized> {
     fs: Arc<dyn FsWrite>,
     clock: Arc<dyn Clock>,
@@ -179,7 +179,7 @@ pub struct SpaceModule<J: ?Sized> {
 }
 
 impl<J: LogMaintenance + ?Sized> SpaceModule<J> {
-    /// Space module over a file system, a clock, the journal, the
+    /// Space module over a file system, a clock, the log, the
     /// measurement and reclaim worker, the registry of the account and the
     /// `[space]` configuration.
     #[must_use]
@@ -260,7 +260,7 @@ impl<J: LogMaintenance + ?Sized> SpaceModule<J> {
         Duration::from_millis(u64::from(value))
     }
 
-    /// Recorded volumes that are mounted where recorded, with their journal
+    /// Recorded volumes that are mounted where recorded, with their log
     /// directories. A volume that does not answer within the limit, or
     /// fails, is left out of the round and kept in the registry.
     fn volumes(&mut self) -> Vec<(VolumeInfo, AbsPath)> {
@@ -545,9 +545,9 @@ mod tests {
         AbsPath::for_test(path)
     }
 
-    /// Two volumes (`/home`, `/mnt/data`) with journal directories recorded
+    /// Two volumes (`/home`, `/mnt/data`) with log directories recorded
     /// in the registry of `/home/user/.local/state/nurt`, a virtual clock and
-    /// the journal directories.
+    /// the log directories.
     struct World {
         fs: MemFs,
         clock: Arc<VirtualClock>,
@@ -557,7 +557,7 @@ mod tests {
     }
 
     impl World {
-        /// Creates the two volumes, the registry and the journal directories.
+        /// Creates the two volumes, the registry and the log directories.
         fn new() -> Self {
             let clock = Arc::new(VirtualClock::default());
             let fs = MemFs::builder()
@@ -621,7 +621,7 @@ mod tests {
         }
     }
 
-    /// Journal that records its calls together with what a caller saw at
+    /// Log that records its calls together with what a caller saw at
     /// that moment.
     struct TestLog {
         events: Events,
@@ -661,7 +661,7 @@ mod tests {
             if self.fail_recover.load(Ordering::SeqCst) {
                 return Err(Error::new(
                     ErrorCode::Io,
-                    "journal directory cannot be read",
+                    "log directory cannot be read",
                 ));
             }
             Ok(RecoveryReport::default())
@@ -670,7 +670,7 @@ mod tests {
         fn sweep(&self) -> Result<SweepReport> {
             self.note("sweep");
             if self.fail_sweep.load(Ordering::SeqCst) {
-                return Err(Error::new(ErrorCode::Io, "journal index cannot be read"));
+                return Err(Error::new(ErrorCode::Io, "log index cannot be read"));
             }
             Ok(SweepReport::default())
         }
@@ -1325,7 +1325,7 @@ mod tests {
         assert_eq!(volumes[0].mount, abs("/home"));
     }
 
-    /// Journal that records how many volumes were skipped when recovery ran.
+    /// Log that records how many volumes were skipped when recovery ran.
     struct ProbeAwareLog {
         probe: Arc<VolumeProbe>,
         seen: Mutex<Option<usize>>,

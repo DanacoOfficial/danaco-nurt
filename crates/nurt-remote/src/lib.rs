@@ -30,7 +30,7 @@
 //! | [`tls`] | the HTTP connection over TLS that NTLM needs |
 //! | [`stages`] | the stages of the two commands |
 //!
-//! What the remote host does is journaled by the remote engine, not here: a
+//! What the remote host does is recorded by the remote engine, not here: a
 //! call is named irreversible before it runs, unless `dry` makes the remote
 //! engine only preview the program.
 

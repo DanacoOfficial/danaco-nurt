@@ -16,7 +16,7 @@
 //! and shows the program, the arguments as the program receives them, the
 //! working directory and the names of the variables set. The apply step hands
 //! each request to the run host, which detects file changes, starts the
-//! program, keeps its output and records the changes in the journal. A
+//! program, keeps its output and records the changes in the log. A
 //! single run that outlives its `wait` continues in the background and
 //! yields a `job` record; a run over input records waits for every batch and
 //! yields one `exec` record with the batches.

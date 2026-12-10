@@ -1320,7 +1320,7 @@ fn the_plan_names_the_files_of_the_commit_and_not_the_files_inside_git() {
     let plan = plan(&repo, &CommitRequest::new("two\n\nbody", Selection::All)).unwrap();
     assert!(
         plan.changes().len() >= 2,
-        "the journal keeps the files inside .git: {:?}",
+        "the log keeps the files inside .git: {:?}",
         plan.changes()
     );
     let planned = plan.commit(&repo).unwrap();

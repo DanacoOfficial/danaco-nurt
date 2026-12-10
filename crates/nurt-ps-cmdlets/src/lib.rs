@@ -22,7 +22,7 @@
 //! building a program of the Nurt command language and running it through
 //! [`nurt_ps_runtime::SystemGateway`].
 //! [`EngineGateway`] implements the gateway on [`nurt_core::Engine`]; the
-//! engine records every change in the operation journal, so `nurt undo`
+//! engine records every change in the operation log, so `nurt undo`
 //! reverts the changes of a script, and `-WhatIf` becomes a preview.
 //!
 //! [`admin`] holds the cmdlets of the administration modules

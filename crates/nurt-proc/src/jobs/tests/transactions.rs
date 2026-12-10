@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-proc::jobs::tests::transactions
-// Responsibility:   The journal transaction of a run: the bound program of its entry and the transaction used without a journal store.
+// Responsibility:   The log transaction of a run: the bound program of its entry and the transaction used without a log store.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! The journal transaction of a run: the bound program of its entry and the
-//! transaction used without a journal store.
+//! The log transaction of a run: the bound program of its entry and the
+//! transaction used without a log store.
 
 use nurt_contracts::bound::{BoundDocument, BoundExpr, BoundHead, BoundStatement};
 use nurt_contracts::fs::{AbsPath, FileKind};

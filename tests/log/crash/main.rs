@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/crash/main.rs
-// Responsibility:   Crash recovery tests of the journal.
+// Responsibility:   Crash recovery tests of the log.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Crash recovery tests of the journal.
+//! Crash recovery tests of the log.
 
 #![allow(
     clippy::unwrap_used,

@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-testkit/tests/log_paths.rs
-// Responsibility:   Mutations, expectations, restoring and failure paths of the pass-through and keeping journals, and the fixed-answer admission.
+// Responsibility:   Mutations, expectations, restoring and failure paths of the pass-through and keeping logs, and the fixed-answer admission.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mutations, expectations, restoring and failure paths of the pass-through
-//! and keeping journals, and the fixed-answer admission.
+//! and keeping logs, and the fixed-answer admission.
 
 #![allow(
     clippy::unwrap_used,
@@ -18,10 +18,10 @@
     clippy::panic,
     reason = "tests report failures by panicking"
 )]
-#![allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
+#![allow(clippy::disallowed_methods, reason = "tests stand in for the log")]
 #![allow(
     clippy::cognitive_complexity,
-    reason = "one test walks every store query of two journals"
+    reason = "one test walks every store query of two logs"
 )]
 
 use std::io::Write;
