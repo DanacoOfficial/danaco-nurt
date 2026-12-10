@@ -1265,6 +1265,12 @@ fn records_page(out: &mut Lines, report: &Report, page: &RecordsPage, options: &
         failed_tests(out, &failed, options.base.as_deref());
         return;
     }
+    if let Some(parts) = crate::page_kinds::by_kind(page) {
+        for part in &parts {
+            records_page(out, report, part, options);
+        }
+        return;
+    }
     let expanded = expand_cells(page).filter(|_| options.verbosity != Verbosity::Detailed);
     let page = expanded.as_ref().unwrap_or(page);
     if let Some(header) = page.header.as_ref().filter(|header| {

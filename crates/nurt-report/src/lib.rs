@@ -36,6 +36,7 @@ mod headline;
 mod lines;
 mod markdown;
 mod options;
+mod page_kinds;
 mod render;
 mod session;
 mod shape;

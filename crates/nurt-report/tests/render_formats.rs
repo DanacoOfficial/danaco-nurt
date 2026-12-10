@@ -1153,6 +1153,26 @@ fn json_carries_the_result_file_and_validates() {
     assert!(common::report_validator().is_valid(&value));
 }
 
+/// The rows of two kinds are written as two tables, each with the columns of
+/// its own kind.
+#[test]
+fn rows_of_two_kinds_are_written_as_two_tables() {
+    let edit = |line: i64| {
+        Record::new(RecordKind::Row)
+            .with("line", Value::Int(line))
+            .with("new_text", Value::Text("beta".to_owned()))
+    };
+    let summary = Record::new(RecordKind::Map).with("plan", Value::Text("p1".to_owned()));
+    let report = read_report("code.rename", RecordKind::Row, vec![edit(1), summary, edit(2)]);
+    let shown = text_of(&report);
+    let heads: Vec<&str> = shown
+        .lines()
+        .filter(|line| line.contains("line") || line.contains("plan"))
+        .collect();
+    assert_eq!(heads.len(), 2, "{shown}");
+    assert!(heads.iter().all(|line| !(line.contains("line") && line.contains("plan"))), "{shown}");
+}
+
 fn read_report(kind: &str, record_type: RecordKind, rows: Vec<Record>) -> Report {
     let mut report = Report::new(ReportStatus::Ok, kind);
     report.records = Some(RecordsPage {
