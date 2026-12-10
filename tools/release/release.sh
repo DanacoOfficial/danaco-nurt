@@ -55,12 +55,15 @@ cycle_name=release
 # shellcheck source=tools/release/cycle-lib.sh
 . "$root/tools/release/cycle-lib.sh"
 
+# Prints the usage of the command (the header of this file) and ends with exit code 2.
 release_usage() {
   sed -n '/^# Usage:/,/^# Exit code/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
+# Prints a line of progress to the standard error. Arguments: the words of the message.
 release_log() { printf '[release] %s\n' "$*" >&2; }
+# Prints an error to the standard error and ends with exit code 1. Arguments: the words of the message.
 release_die() { printf '[release] error: %s\n' "$*" >&2; exit 1; }
 
 # Prints the section of a version from CHANGELOG.md without its heading, for the notes of
@@ -178,10 +181,12 @@ Co-Authored-By: Danaco Agent in Danaco Code CLI [danaco-agent-5-0] <support@dana
 EOF
 }
 
-# Runs the full check and the build at the same time and waits for both. Arguments: version,
-# output directory, directory of the logs. The array release_check_arguments holds
-# --post-status when the check posts its result as the status danaco/git-test of the commit.
+# The arguments of the full check: --post-status when the check posts its result as the status
+# danaco/git-test of the commit.
 release_check_arguments=()
+
+# Runs the full check and the build at the same time and waits for both. Arguments: version,
+# output directory, directory of the logs. The check gets the arguments of release_check_arguments.
 release_check_and_build() {
   local version="$1" output="$2" logs="$3" check_status=0 build_status=0
   bash "$root/tools/release/full-check.sh" "${release_check_arguments[@]}" >"$logs/check.log" 2>&1 &
@@ -270,8 +275,10 @@ release_publish() {
   release_verify_published "$version" "$work/published"
 }
 
-# Prints the summary of the run: the time of every step against the budget.
+# The steps that ran: seconds and name, in order.
 release_steps=()
+
+# Prints the summary of the run: the time of every step against the budget.
 release_summary() {
   local entry
   printf '\n[release] summary of the release %s, exit code %s\n' "${release_version:-?}" "$cycle_exit_code" >&2
@@ -292,6 +299,8 @@ release_step() {
   release_steps+=("$((SECONDS - started))|$name")
 }
 
+# Runs the release of the version named by the arguments: preflight, version, check and build,
+# and, with --publish, the publication. Arguments: version [--publish].
 release_main() {
   local publish=0 version="" old output work logs branch changes
   while [ $# -gt 0 ]; do
