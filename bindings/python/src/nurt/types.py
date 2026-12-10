@@ -855,6 +855,7 @@ _RequestOptionsOptional = TypedDict(
         "trace": bool,
         "privilege": Literal["account", "elevated", "auto"],
         "as_user": str,
+        "answer": bool,
     },
     total=False,
 )
@@ -950,6 +951,7 @@ REQUEST_OPTIONS: Tuple[str, ...] = (
     "trace",
     "privilege",
     "as_user",
+    "answer",
 )
 """Names of the options of ``nurt-request/1``."""
 

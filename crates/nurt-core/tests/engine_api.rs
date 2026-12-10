@@ -30,8 +30,8 @@ use nurt_contracts::envelope::{
 };
 use nurt_contracts::error::{AbiStatus, Candidate, Error, ErrorCode};
 use nurt_contracts::fs::RegistryAccess;
-use nurt_contracts::log::{HistoryQuery, LogStore};
 use nurt_contracts::kinds::{EffectKind, SyntaxVariant};
+use nurt_contracts::log::{HistoryQuery, LogStore};
 use nurt_contracts::report::ReportStatus;
 use nurt_contracts::services::ServiceKind;
 use nurt_core::config::{ConfigSources, toml_table};
@@ -331,6 +331,7 @@ fn defaults_follow_the_envelope_and_the_configuration() {
         privilege: Some(nurt_contracts::envelope::Privilege::Account),
         as_user: None,
         trace: Some(false),
+        answer: None,
     };
     assert_eq!(ctx.options(), &expected);
 }
