@@ -105,7 +105,7 @@ impl Kind {
             Self::Bind => "bind",
             Self::Error => "error",
             Self::Exec => "exec",
-            Self::Log => "journal",
+            Self::Log => "log",
             Self::Correction => "correction",
             Self::Parity => "parity",
             Self::Binding => "binding",
@@ -1490,7 +1490,7 @@ volatile = ["/report/x"]
 
 [[case]]
 id = "exec/two"
-kind = "journal"
+kind = "log"
 summary = "s"
 language = "2.0"
 

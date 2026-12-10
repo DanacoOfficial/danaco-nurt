@@ -1049,30 +1049,30 @@ program = 'schedule.run "${step2/report/records/rows/0/fields/id/v}"'
 program = 'schedule.history "${step2/report/records/rows/0/fields/id/v}"'
 expect = { report = { status = "ok", records = { type = "schedule_run", matched = 1 } } }
 
-# journal
+# log and trash
 
 [[case]]
-id = "exec/journal/log.status/state"
+id = "exec/log/log.status/state"
 kind = "exec"
-class = "optional:journal"
+class = "optional:log"
 summary = "log.status reports the entries and the active limits as log_state records, one per volume that holds a trash; a fresh state has none."
 fs_before = { entries = [] }
 program = "log.status"
 expect = { report = { status = "ok", kind = "log.status", records = { type = "log_state" } } }
 
 [[case]]
-id = "exec/journal/trash.space/volumes"
+id = "exec/trash/trash.space/volumes"
 kind = "exec"
-class = "optional:journal"
+class = "optional:log"
 summary = "trash.space reports free and reclaimable space as volume records, one per volume that holds a trash; a volume without a trash is E_NOT_FOUND."
 fs_before = { entries = [] }
 program = "trash.space"
 expect = { report = { status = "ok", records = { type = "volume" } } }
 
 [[case]]
-id = "exec/journal/trash.pin/entry"
+id = "exec/trash/trash.pin/entry"
 kind = "exec"
-class = "optional:journal"
+class = "optional:log"
 summary = "trash.pin protects an entry; history shows it pinned."
 fs_before = { entries = [] }
 
@@ -1088,9 +1088,9 @@ program = "history ${step1/report/op}"
 expect = { report = { records = { rows = [{ kind = "operation", fields = { pinned = { t = "bool", v = true } } }] } } }
 
 [[case]]
-id = "exec/journal/trash.limits/read"
+id = "exec/trash/trash.limits/read"
 kind = "exec"
-class = "optional:journal"
+class = "optional:log"
 summary = "trash.limits without parameters only reads the limits of the volumes that hold a trash and changes nothing; a fresh state has no such volume."
 fs_before = { entries = [] }
 program = "trash.limits"
@@ -1098,9 +1098,9 @@ expect = { report = { status = "ok", kind = "trash.limits" } }
 fs_after = "unchanged"
 
 [[case]]
-id = "exec/journal/trash.purge/irreversible"
+id = "exec/trash/trash.purge/irreversible"
 kind = "exec"
-class = "optional:journal"
+class = "optional:log"
 summary = "trash.purge releases entries and reports the purge as irreversible."
 fs_before = { entries = [] }
 

@@ -43,7 +43,7 @@ impl HostFeature {
     /// Name of the feature in the record.
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
-            Self::Log => "journal",
+            Self::Log => "log",
             Self::Service => "service",
             Self::Reflink => "reflink",
             Self::Hardlink => "hardlink",

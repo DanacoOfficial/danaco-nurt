@@ -189,7 +189,7 @@ REMOVED = _Removed()
 
 @dataclass
 class Collection:
-    """Cases of one collection file: parity scenarios by tool and topic, or journal cases by topic."""
+    """Cases of one collection file: parity scenarios by tool and topic, or log cases by topic."""
 
     tool: str
     topic: str | None

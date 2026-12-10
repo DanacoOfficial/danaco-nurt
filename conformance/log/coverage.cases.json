@@ -2,9 +2,9 @@
   "format": "nurt-conformance-cases/1",
   "case": [
     {
-      "id": "journal/coverage/verify",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/verify",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "A failed verification after a change restores every target of the change.",
       "fs_before": {
         "entries": [
@@ -28,9 +28,9 @@
       "fs_after": "unchanged"
     },
     {
-      "id": "journal/coverage/write-create",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/write-create",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a created file removes it.",
       "fs_before": {
         "entries": [
@@ -101,9 +101,9 @@
       ]
     },
     {
-      "id": "journal/coverage/write-overwrite",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/write-overwrite",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of an overwrite restores the previous bytes.",
       "fs_before": {
         "entries": [
@@ -169,9 +169,9 @@
       ]
     },
     {
-      "id": "journal/coverage/write-append",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/write-append",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of an append restores the previous length.",
       "fs_before": {
         "entries": [
@@ -237,9 +237,9 @@
       ]
     },
     {
-      "id": "journal/coverage/write-prepend",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/write-prepend",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a prepend restores the previous bytes.",
       "fs_before": {
         "entries": [
@@ -305,9 +305,9 @@
       ]
     },
     {
-      "id": "journal/coverage/write-files",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/write-files",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a batch of writes restores every file of the batch as one operation.",
       "fs_before": {
         "entries": [
@@ -378,9 +378,9 @@
       ]
     },
     {
-      "id": "journal/coverage/write-truncate",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/write-truncate",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a truncation restores the removed bytes.",
       "fs_before": {
         "entries": [
@@ -446,9 +446,9 @@
       ]
     },
     {
-      "id": "journal/coverage/write-extend",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/write-extend",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of an extension restores the previous length.",
       "fs_before": {
         "entries": [
@@ -499,9 +499,9 @@
       ]
     },
     {
-      "id": "journal/coverage/write-registry",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/write-registry",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:windows"
       ],
@@ -557,9 +557,9 @@
       ]
     },
     {
-      "id": "journal/coverage/write-special-file",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/write-special-file",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -588,9 +588,9 @@
       ]
     },
     {
-      "id": "journal/coverage/replace",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/replace",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a replacement restores the previous bytes.",
       "fs_before": {
         "entries": [
@@ -656,9 +656,9 @@
       ]
     },
     {
-      "id": "journal/coverage/insert",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/insert",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of an insertion restores the previous bytes.",
       "fs_before": {
         "entries": [
@@ -724,9 +724,9 @@
       ]
     },
     {
-      "id": "journal/coverage/insert-end",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/insert-end",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of an insertion at the end restores the previous length.",
       "fs_before": {
         "entries": [
@@ -778,9 +778,9 @@
       ]
     },
     {
-      "id": "journal/coverage/edit",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/edit",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of an edit restores the previous bytes.",
       "fs_before": {
         "entries": [
@@ -846,9 +846,9 @@
       ]
     },
     {
-      "id": "journal/coverage/copy",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/copy",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a copied tree removes the copy.",
       "fs_before": {
         "entries": [
@@ -954,9 +954,9 @@
       ]
     },
     {
-      "id": "journal/coverage/copy-overwrite",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/copy-overwrite",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a copy onto an existing file restores the destination.",
       "fs_before": {
         "entries": [
@@ -1052,9 +1052,9 @@
       ]
     },
     {
-      "id": "journal/coverage/copy-registry",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/copy-registry",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:windows"
       ],
@@ -1132,9 +1132,9 @@
       ]
     },
     {
-      "id": "journal/coverage/move-overwrite",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/move-overwrite",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a move onto an existing file restores both files.",
       "fs_before": {
         "entries": [
@@ -1195,9 +1195,9 @@
       ]
     },
     {
-      "id": "journal/coverage/move",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/move",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a move to a new name restores the old name.",
       "fs_before": {
         "entries": [
@@ -1263,9 +1263,9 @@
       ]
     },
     {
-      "id": "journal/coverage/move-registry",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/move-registry",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:windows"
       ],
@@ -1343,9 +1343,9 @@
       ]
     },
     {
-      "id": "journal/coverage/remove",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/remove",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a removed directory tree restores every entry.",
       "fs_before": {
         "entries": [
@@ -1431,9 +1431,9 @@
       ]
     },
     {
-      "id": "journal/coverage/remove/files",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/remove/files",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of several removed files restores all of them as one operation.",
       "fs_before": {
         "entries": [
@@ -1519,9 +1519,9 @@
       ]
     },
     {
-      "id": "journal/coverage/remove-records",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/remove-records",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of removed lines restores the previous bytes.",
       "fs_before": {
         "entries": [
@@ -1587,9 +1587,9 @@
       ]
     },
     {
-      "id": "journal/coverage/remove-registry",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/remove-registry",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:windows"
       ],
@@ -1658,9 +1658,9 @@
       ]
     },
     {
-      "id": "journal/coverage/remove-job",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/remove-job",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -1692,9 +1692,9 @@
       ]
     },
     {
-      "id": "journal/coverage/move-cross-volume",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/move-cross-volume",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "fixture:second-volume"
       ],
@@ -1773,9 +1773,9 @@
       ]
     },
     {
-      "id": "journal/coverage/create-temporary",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/create-temporary",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a created temporary file removes it.",
       "fs_before": {
         "entries": [
@@ -1827,9 +1827,9 @@
       ]
     },
     {
-      "id": "journal/coverage/rename",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/rename",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a rename restores the old name.",
       "fs_before": {
         "entries": [
@@ -1895,9 +1895,9 @@
       ]
     },
     {
-      "id": "journal/coverage/create",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/create",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a created file removes it.",
       "fs_before": {
         "entries": [
@@ -1968,9 +1968,9 @@
       ]
     },
     {
-      "id": "journal/coverage/create-directory",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/create-directory",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of created directories removes them, parents included.",
       "fs_before": {
         "entries": [
@@ -2040,9 +2040,9 @@
       ]
     },
     {
-      "id": "journal/coverage/create-link",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/create-link",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -2116,9 +2116,9 @@
       ]
     },
     {
-      "id": "journal/coverage/create-link/hard",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/create-link/hard",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a created hard link removes the link and keeps the file.",
       "fs_before": {
         "entries": [
@@ -2189,9 +2189,9 @@
       ]
     },
     {
-      "id": "journal/coverage/create-junction",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/create-junction",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:windows"
       ],
@@ -2266,9 +2266,9 @@
       ]
     },
     {
-      "id": "journal/coverage/create-touch",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/create-touch",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a touch restores the previous modification time.",
       "fs_before": {
         "entries": [
@@ -2312,9 +2312,9 @@
       ]
     },
     {
-      "id": "journal/coverage/attributes",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/attributes",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -2371,9 +2371,9 @@
       ]
     },
     {
-      "id": "journal/coverage/attributes/modified",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/attributes/modified",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a changed modification time restores the previous time.",
       "fs_before": {
         "entries": [
@@ -2427,9 +2427,9 @@
       ]
     },
     {
-      "id": "journal/coverage/run",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/run",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -2488,10 +2488,10 @@
       ]
     },
     {
-      "id": "journal/coverage/run/unpreserved",
-      "kind": "journal",
+      "id": "log/coverage/run/unpreserved",
+      "kind": "log",
       "config": "../exec/config/no-preimage.toml",
-      "class": "optional:journal",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -2528,9 +2528,9 @@
       }
     },
     {
-      "id": "journal/coverage/stop",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/stop",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -2559,9 +2559,9 @@
       ]
     },
     {
-      "id": "journal/coverage/retry",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/retry",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -2624,10 +2624,10 @@
       ]
     },
     {
-      "id": "journal/coverage/retry/unpreserved",
-      "kind": "journal",
+      "id": "log/coverage/retry/unpreserved",
+      "kind": "log",
       "config": "../exec/config/no-preimage.toml",
-      "class": "optional:journal",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -2659,9 +2659,9 @@
       ]
     },
     {
-      "id": "journal/coverage/undo",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/undo",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "The undo entry keeps the restored items, so its redo returns the state after the change.",
       "fs_before": {
         "entries": [
@@ -2750,9 +2750,9 @@
       ]
     },
     {
-      "id": "journal/coverage/redo",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/redo",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a redo restores the state before the redo.",
       "fs_before": {
         "entries": [
@@ -2850,9 +2850,9 @@
       ]
     },
     {
-      "id": "journal/coverage/set",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/set",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a changed document value restores the previous bytes.",
       "fs_before": {
         "entries": [
@@ -2903,9 +2903,9 @@
       ]
     },
     {
-      "id": "journal/coverage/sql-write",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/sql-write",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a database change restores the content of the database.",
       "fs_before": {
         "entries": []
@@ -2954,9 +2954,9 @@
       ]
     },
     {
-      "id": "journal/coverage/sql-write/create",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/sql-write/create",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a created database removes the database and its side files.",
       "fs_before": {
         "entries": []
@@ -2986,9 +2986,9 @@
       ]
     },
     {
-      "id": "journal/coverage/patch",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/patch",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of an applied patch restores the previous bytes.",
       "fs_before": {
         "entries": [
@@ -3039,9 +3039,9 @@
       ]
     },
     {
-      "id": "journal/coverage/patch/files",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/patch/files",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a patch that creates and deletes files restores both.",
       "fs_before": {
         "entries": [
@@ -3107,9 +3107,9 @@
       ]
     },
     {
-      "id": "journal/coverage/convert",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/convert",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a line ending conversion restores the previous bytes.",
       "fs_before": {
         "entries": [
@@ -3160,9 +3160,9 @@
       ]
     },
     {
-      "id": "journal/coverage/convert/encoding",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/convert/encoding",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of an encoding conversion restores the previous bytes.",
       "fs_before": {
         "entries": [
@@ -3213,9 +3213,9 @@
       ]
     },
     {
-      "id": "journal/coverage/code.rename",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/code.rename",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:code"
       ],
@@ -3270,9 +3270,9 @@
       ]
     },
     {
-      "id": "journal/coverage/code.edit",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/code.edit",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:code"
       ],
@@ -3326,9 +3326,9 @@
       ]
     },
     {
-      "id": "journal/coverage/notebook.insert",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/notebook.insert",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of notebook.insert restores the notebook byte for byte.",
       "fs_before": {
         "entries": [
@@ -3370,9 +3370,9 @@
       ]
     },
     {
-      "id": "journal/coverage/notebook.replace",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/notebook.replace",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of notebook.replace restores the notebook byte for byte.",
       "fs_before": {
         "entries": [
@@ -3414,9 +3414,9 @@
       ]
     },
     {
-      "id": "journal/coverage/notebook.move",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/notebook.move",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of notebook.move restores the notebook byte for byte.",
       "fs_before": {
         "entries": [
@@ -3458,9 +3458,9 @@
       ]
     },
     {
-      "id": "journal/coverage/notebook.copy",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/notebook.copy",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of notebook.copy restores the notebook byte for byte.",
       "fs_before": {
         "entries": [
@@ -3502,9 +3502,9 @@
       ]
     },
     {
-      "id": "journal/coverage/notebook.normalize",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/notebook.normalize",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of notebook.normalize restores the notebook byte for byte.",
       "fs_before": {
         "entries": [
@@ -3546,9 +3546,9 @@
       ]
     },
     {
-      "id": "journal/coverage/notebook.ops",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/notebook.ops",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of notebook.ops restores the notebook byte for byte.",
       "fs_before": {
         "entries": [
@@ -3590,9 +3590,9 @@
       ]
     },
     {
-      "id": "journal/coverage/notebook.remove",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/notebook.remove",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of notebook.remove restores the notebook byte for byte.",
       "fs_before": {
         "entries": [
@@ -3634,9 +3634,9 @@
       ]
     },
     {
-      "id": "journal/coverage/notebook.clear-outputs",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/notebook.clear-outputs",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of notebook.clear_outputs restores the notebook byte for byte.",
       "fs_before": {
         "entries": [
@@ -3678,9 +3678,9 @@
       ]
     },
     {
-      "id": "journal/coverage/notebook.export",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/notebook.export",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of notebook.export restores the notebook byte for byte.",
       "fs_before": {
         "entries": [
@@ -3722,9 +3722,9 @@
       ]
     },
     {
-      "id": "journal/coverage/archive.extract",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/archive.extract",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of an extraction removes the extracted files.",
       "fs_before": {
         "entries": [
@@ -3780,9 +3780,9 @@
       ]
     },
     {
-      "id": "journal/coverage/archive.extract-overwrite",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/archive.extract-overwrite",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of an extraction over existing files restores them.",
       "fs_before": {
         "entries": [
@@ -3848,9 +3848,9 @@
       ]
     },
     {
-      "id": "journal/coverage/archive.create",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/archive.create",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a created archive removes it.",
       "fs_before": {
         "entries": [
@@ -3892,9 +3892,9 @@
       ]
     },
     {
-      "id": "journal/coverage/compress",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/compress",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a compression removes the compressed file and keeps the source.",
       "fs_before": {
         "entries": [
@@ -3936,9 +3936,9 @@
       ]
     },
     {
-      "id": "journal/coverage/compress-remove-source",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/compress-remove-source",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a compression without a kept source restores the source.",
       "fs_before": {
         "entries": [
@@ -3980,9 +3980,9 @@
       ]
     },
     {
-      "id": "journal/coverage/decompress",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/decompress",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a decompression removes the decompressed file and keeps the source.",
       "fs_before": {
         "entries": [
@@ -4038,9 +4038,9 @@
       ]
     },
     {
-      "id": "journal/coverage/decompress-remove-source",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/decompress-remove-source",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a decompression without a kept source restores the compressed file.",
       "fs_before": {
         "entries": [
@@ -4091,10 +4091,10 @@
       ]
     },
     {
-      "id": "journal/coverage/sleep",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "A command without an effect creates no journal entry.",
+      "id": "log/coverage/sleep",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "A command without an effect creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -4123,9 +4123,9 @@
       ]
     },
     {
-      "id": "journal/coverage/suspend",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/suspend",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -4158,9 +4158,9 @@
       ]
     },
     {
-      "id": "journal/coverage/resume",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/resume",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -4196,9 +4196,9 @@
       ]
     },
     {
-      "id": "journal/coverage/start",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/start",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:services"
       ],
@@ -4221,9 +4221,9 @@
       "fs_after": "unchanged"
     },
     {
-      "id": "journal/coverage/restart",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/restart",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:services"
       ],
@@ -4246,9 +4246,9 @@
       "fs_after": "unchanged"
     },
     {
-      "id": "journal/coverage/enable",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/enable",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:services"
       ],
@@ -4271,9 +4271,9 @@
       "fs_after": "unchanged"
     },
     {
-      "id": "journal/coverage/disable",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/disable",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:services"
       ],
@@ -4296,9 +4296,9 @@
       "fs_after": "unchanged"
     },
     {
-      "id": "journal/coverage/package.install",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/package.install",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:packages"
       ],
@@ -4321,9 +4321,9 @@
       "fs_after": "unchanged"
     },
     {
-      "id": "journal/coverage/package.remove",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/package.remove",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:packages"
       ],
@@ -4346,9 +4346,9 @@
       "fs_after": "unchanged"
     },
     {
-      "id": "journal/coverage/package.upgrade",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/package.upgrade",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:packages"
       ],
@@ -4371,9 +4371,9 @@
       "fs_after": "unchanged"
     },
     {
-      "id": "journal/coverage/http.request-save",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/http.request-save",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "fixture:http"
       ],
@@ -4459,9 +4459,9 @@
       ]
     },
     {
-      "id": "journal/coverage/http.download",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/http.download",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "fixture:http"
       ],
@@ -4547,9 +4547,9 @@
       ]
     },
     {
-      "id": "journal/coverage/http.request-post",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/http.request-post",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "fixture:http"
       ],
@@ -4590,9 +4590,9 @@
       ]
     },
     {
-      "id": "journal/coverage/http.request-put",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/http.request-put",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "fixture:http"
       ],
@@ -4633,9 +4633,9 @@
       ]
     },
     {
-      "id": "journal/coverage/http.request-patch",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/http.request-patch",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "fixture:http"
       ],
@@ -4676,9 +4676,9 @@
       ]
     },
     {
-      "id": "journal/coverage/http.request-delete",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/http.request-delete",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "fixture:http"
       ],
@@ -4719,9 +4719,9 @@
       ]
     },
     {
-      "id": "journal/coverage/http.request-options",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/http.request-options",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "fixture:http"
       ],
@@ -4762,9 +4762,9 @@
       ]
     },
     {
-      "id": "journal/coverage/schedule.create",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/schedule.create",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a created schedule removes it.",
       "fs_before": {
         "entries": []
@@ -4803,9 +4803,9 @@
       ]
     },
     {
-      "id": "journal/coverage/schedule.remove",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/schedule.remove",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a removed schedule restores it.",
       "fs_before": {
         "entries": []
@@ -4850,9 +4850,9 @@
       ]
     },
     {
-      "id": "journal/coverage/schedule.pause",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/schedule.pause",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a paused schedule makes it active again.",
       "fs_before": {
         "entries": []
@@ -4897,9 +4897,9 @@
       ]
     },
     {
-      "id": "journal/coverage/schedule.resume",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/schedule.resume",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a resumed schedule pauses it again.",
       "fs_before": {
         "entries": []
@@ -4944,9 +4944,9 @@
       ]
     },
     {
-      "id": "journal/coverage/schedule.run",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/schedule.run",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a run schedule action restores the files the action wrote.",
       "fs_before": {
         "entries": []
@@ -4991,9 +4991,9 @@
       ]
     },
     {
-      "id": "journal/coverage/trash.pin",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/trash.pin",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a pin restores the previous pin state.",
       "fs_before": {
         "entries": [
@@ -5063,9 +5063,9 @@
       ]
     },
     {
-      "id": "journal/coverage/trash.pin-release",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/trash.pin-release",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Entries that expire after a released pin are reported and cannot be undone.",
       "fs_before": {
         "entries": [
@@ -5185,9 +5185,9 @@
       ]
     },
     {
-      "id": "journal/coverage/trash.limits-session",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/trash.limits-session",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Lowered limits of the session expire entries; undo of the limits does not restore them.",
       "fs_before": {
         "entries": [
@@ -5290,9 +5290,9 @@
       ]
     },
     {
-      "id": "journal/coverage/trash.purge-id",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/trash.purge-id",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "A purged entry is reported as irreversible and cannot be undone.",
       "fs_before": {
         "entries": [
@@ -5373,9 +5373,9 @@
       ]
     },
     {
-      "id": "journal/coverage/test.run",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/test.run",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:tests",
         "os:unix"
@@ -5421,9 +5421,9 @@
       ]
     },
     {
-      "id": "journal/coverage/test.failed",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/test.failed",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:tests",
         "os:unix"
@@ -5477,9 +5477,9 @@
       ]
     },
     {
-      "id": "journal/coverage/analyze.check",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/analyze.check",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:analysis"
       ],
@@ -5524,9 +5524,9 @@
       ]
     },
     {
-      "id": "journal/coverage/analyze.format",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/analyze.format",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:analysis"
       ],
@@ -5571,9 +5571,9 @@
       ]
     },
     {
-      "id": "journal/coverage/remove-item",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/remove-item",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a removed document key restores the previous bytes.",
       "fs_before": {
         "entries": [
@@ -5615,9 +5615,9 @@
       ]
     },
     {
-      "id": "journal/coverage/set-create",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/set-create",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a created document removes it.",
       "fs_before": {
         "entries": []
@@ -5647,9 +5647,9 @@
       ]
     },
     {
-      "id": "journal/coverage/rename-overwrite",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/rename-overwrite",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a rename onto an existing file restores both files.",
       "fs_before": {
         "entries": [
@@ -5710,9 +5710,9 @@
       ]
     },
     {
-      "id": "journal/coverage/attributes-system-attributes",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/attributes-system-attributes",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:windows"
       ],
@@ -5781,9 +5781,9 @@
       ]
     },
     {
-      "id": "journal/coverage/run-background",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/run-background",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -5834,10 +5834,10 @@
       ]
     },
     {
-      "id": "journal/coverage/run-external",
-      "kind": "journal",
+      "id": "log/coverage/run-external",
+      "kind": "log",
       "config": "../exec/config/external-pattern.toml",
-      "class": "optional:journal",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -5866,9 +5866,9 @@
       ]
     },
     {
-      "id": "journal/coverage/patch-create",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/patch-create",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a patch that adds a file removes the file.",
       "fs_before": {
         "entries": [
@@ -5939,9 +5939,9 @@
       ]
     },
     {
-      "id": "journal/coverage/patch-delete",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/patch-delete",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a patch that deletes a file restores the file.",
       "fs_before": {
         "entries": [
@@ -6002,9 +6002,9 @@
       ]
     },
     {
-      "id": "journal/coverage/patch-rename",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/patch-rename",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a patch that renames a file restores the name.",
       "fs_before": {
         "entries": [
@@ -6070,9 +6070,9 @@
       ]
     },
     {
-      "id": "journal/coverage/patch-mode",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/patch-mode",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -6129,9 +6129,9 @@
       ]
     },
     {
-      "id": "journal/coverage/schedule.create-run-now",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/schedule.create-run-now",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a schedule that ran at once removes the schedule record.",
       "fs_before": {
         "entries": []
@@ -6169,9 +6169,9 @@
       ]
     },
     {
-      "id": "journal/coverage/trash.purge",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/trash.purge",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Purged entries up to an operation are reported as irreversible and cannot be undone.",
       "fs_before": {
         "entries": [
@@ -6229,9 +6229,9 @@
       ]
     },
     {
-      "id": "journal/coverage/http.download-overwrite",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/http.download-overwrite",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "fixture:http"
       ],
@@ -6327,9 +6327,9 @@
       ]
     },
     {
-      "id": "journal/coverage/http.download-resume",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/http.download-resume",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "fixture:http"
       ],
@@ -6425,9 +6425,9 @@
       ]
     },
     {
-      "id": "journal/coverage/undo-to",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/undo-to",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo to an operation reverts every later operation as one undo.",
       "fs_before": {
         "entries": [
@@ -6502,9 +6502,9 @@
       ]
     },
     {
-      "id": "journal/coverage/undo-file",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/undo-file",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of one file restores only that file.",
       "fs_before": {
         "entries": [
@@ -6556,9 +6556,9 @@
       ]
     },
     {
-      "id": "journal/coverage/undo-paths",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/undo-paths",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of selected paths of one operation restores those paths only.",
       "fs_before": {
         "entries": [
@@ -6605,9 +6605,9 @@
       ]
     },
     {
-      "id": "journal/coverage/undo-on-conflict",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/undo-on-conflict",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo with force undoes the operation and keeps a later change of other lines.",
       "fs_before": {
         "entries": [
@@ -6668,9 +6668,9 @@
       ]
     },
     {
-      "id": "journal/coverage/undo-partial",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/undo-partial",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a partial entry restores the remaining items when partial asks for them.",
       "fs_before": {
         "entries": [
@@ -6731,9 +6731,9 @@
       ]
     },
     {
-      "id": "journal/coverage/erase",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/erase",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Erase keeps no copy: the report names the reason and undo finds nothing to restore.",
       "fs_before": {
         "entries": [
@@ -6800,9 +6800,9 @@
       ]
     },
     {
-      "id": "journal/coverage/signal",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/signal",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -6831,9 +6831,9 @@
       ]
     },
     {
-      "id": "journal/coverage/renice",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/renice",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -6866,9 +6866,9 @@
       ]
     },
     {
-      "id": "journal/coverage/disown",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/disown",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -6900,10 +6900,10 @@
       ]
     },
     {
-      "id": "journal/coverage/exec",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "A server cannot be replaced by a program: the call fails and creates no journal entry.",
+      "id": "log/coverage/exec",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "A server cannot be replaced by a program: the call fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -6937,9 +6937,9 @@
       ]
     },
     {
-      "id": "journal/coverage/net.udp",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/net.udp",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "A datagram is reported as irreversible and changes no file.",
       "fs_before": {
         "entries": [
@@ -6977,10 +6977,10 @@
       ]
     },
     {
-      "id": "journal/coverage/net.tcp",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "A connection that fails creates no journal entry.",
+      "id": "log/coverage/net.tcp",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "A connection that fails creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7017,10 +7017,10 @@
       ]
     },
     {
-      "id": "journal/coverage/remote.exec",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "A command on a host that cannot be reached fails and creates no journal entry.",
+      "id": "log/coverage/remote.exec",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "A command on a host that cannot be reached fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7057,10 +7057,10 @@
       ]
     },
     {
-      "id": "journal/coverage/remote.run",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "A program on a host that cannot be reached fails and creates no journal entry.",
+      "id": "log/coverage/remote.run",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "A program on a host that cannot be reached fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7097,10 +7097,10 @@
       ]
     },
     {
-      "id": "journal/coverage/session.mark",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "A mark is not an entry of the journal: the report has no operation and undo finds none.",
+      "id": "log/coverage/session.mark",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "A mark is not an entry of the log: the report has no operation and undo finds none.",
       "fs_before": {
         "entries": []
       },
@@ -7138,9 +7138,9 @@
       ]
     },
     {
-      "id": "journal/coverage/project.check",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/project.check",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
@@ -7214,10 +7214,10 @@
       ]
     },
     {
-      "id": "journal/coverage/environment.set",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command environment.set with a name that is not a variable fails and creates no journal entry; the profile file of the account lies outside the directory of the case.",
+      "id": "log/coverage/environment.set",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command environment.set with a name that is not a variable fails and creates no log entry; the profile file of the account lies outside the directory of the case.",
       "fs_before": {
         "entries": []
       },
@@ -7251,10 +7251,10 @@
       ]
     },
     {
-      "id": "journal/coverage/environment.unset",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command environment.unset with a name that is not a variable fails and creates no journal entry; the profile file of the account lies outside the directory of the case.",
+      "id": "log/coverage/environment.unset",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command environment.unset with a name that is not a variable fails and creates no log entry; the profile file of the account lies outside the directory of the case.",
       "fs_before": {
         "entries": []
       },
@@ -7288,13 +7288,13 @@
       ]
     },
     {
-      "id": "journal/coverage/defender.scan",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/defender.scan",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
-      "summary": "The command defender.scan on another system fails and creates no journal entry.",
+      "summary": "The command defender.scan on another system fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7328,13 +7328,13 @@
       ]
     },
     {
-      "id": "journal/coverage/defender.update",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/defender.update",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
-      "summary": "The command defender.update on another system fails and creates no journal entry.",
+      "summary": "The command defender.update on another system fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7368,13 +7368,13 @@
       ]
     },
     {
-      "id": "journal/coverage/defender.exclusion",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/defender.exclusion",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
-      "summary": "The command defender.exclusion on another system fails and creates no journal entry.",
+      "summary": "The command defender.exclusion on another system fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7408,13 +7408,13 @@
       ]
     },
     {
-      "id": "journal/coverage/vm.create",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/vm.create",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
-      "summary": "The command vm.create on another system fails and creates no journal entry.",
+      "summary": "The command vm.create on another system fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7448,13 +7448,13 @@
       ]
     },
     {
-      "id": "journal/coverage/vm.modify",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/vm.modify",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
-      "summary": "The command vm.modify on another system fails and creates no journal entry.",
+      "summary": "The command vm.modify on another system fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7488,13 +7488,13 @@
       ]
     },
     {
-      "id": "journal/coverage/vm.remove",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/vm.remove",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
-      "summary": "The command vm.remove on another system fails and creates no journal entry.",
+      "summary": "The command vm.remove on another system fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7528,13 +7528,13 @@
       ]
     },
     {
-      "id": "journal/coverage/vm.power",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/vm.power",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
-      "summary": "The command vm.power on another system fails and creates no journal entry.",
+      "summary": "The command vm.power on another system fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7568,13 +7568,13 @@
       ]
     },
     {
-      "id": "journal/coverage/vm.checkpoint",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/vm.checkpoint",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
-      "summary": "The command vm.checkpoint on another system fails and creates no journal entry.",
+      "summary": "The command vm.checkpoint on another system fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7608,13 +7608,13 @@
       ]
     },
     {
-      "id": "journal/coverage/iis.state",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/iis.state",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
-      "summary": "The command iis.state on another system fails and creates no journal entry.",
+      "summary": "The command iis.state on another system fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7648,10 +7648,10 @@
       ]
     },
     {
-      "id": "journal/coverage/directory.create",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command directory.create without a directory server fails and creates no journal entry.",
+      "id": "log/coverage/directory.create",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command directory.create without a directory server fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7685,10 +7685,10 @@
       ]
     },
     {
-      "id": "journal/coverage/directory.modify",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command directory.modify without a directory server fails and creates no journal entry.",
+      "id": "log/coverage/directory.modify",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command directory.modify without a directory server fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7722,10 +7722,10 @@
       ]
     },
     {
-      "id": "journal/coverage/directory.remove",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command directory.remove without a directory server fails and creates no journal entry.",
+      "id": "log/coverage/directory.remove",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command directory.remove without a directory server fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7759,10 +7759,10 @@
       ]
     },
     {
-      "id": "journal/coverage/directory.password",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command directory.password without a directory server fails and creates no journal entry.",
+      "id": "log/coverage/directory.password",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command directory.password without a directory server fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7796,10 +7796,10 @@
       ]
     },
     {
-      "id": "journal/coverage/directory.member",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command directory.member without a directory server fails and creates no journal entry.",
+      "id": "log/coverage/directory.member",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command directory.member without a directory server fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7833,10 +7833,10 @@
       ]
     },
     {
-      "id": "journal/coverage/directory.account",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command directory.account without a directory server fails and creates no journal entry.",
+      "id": "log/coverage/directory.account",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command directory.account without a directory server fails and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -7870,9 +7870,9 @@
       ]
     },
     {
-      "id": "journal/coverage/iis.site",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/iis.site",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of iis.site restores the configuration file byte for byte.",
       "fs_before": {
         "entries": [
@@ -7917,9 +7917,9 @@
       ]
     },
     {
-      "id": "journal/coverage/iis.pool",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/iis.pool",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of iis.pool restores the configuration file byte for byte.",
       "fs_before": {
         "entries": [
@@ -7964,9 +7964,9 @@
       ]
     },
     {
-      "id": "journal/coverage/iis.binding",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/iis.binding",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of iis.binding restores the configuration file byte for byte.",
       "fs_before": {
         "entries": [
@@ -8011,9 +8011,9 @@
       ]
     },
     {
-      "id": "journal/coverage/iis.app",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/iis.app",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of iis.app restores the configuration file byte for byte.",
       "fs_before": {
         "entries": [
@@ -8058,10 +8058,10 @@
       ]
     },
     {
-      "id": "journal/coverage/list",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command list only reads and creates no journal entry.",
+      "id": "log/coverage/list",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command list only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8108,10 +8108,10 @@
       ]
     },
     {
-      "id": "journal/coverage/find",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command find only reads and creates no journal entry.",
+      "id": "log/coverage/find",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command find only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8158,10 +8158,10 @@
       ]
     },
     {
-      "id": "journal/coverage/info",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command info only reads and creates no journal entry.",
+      "id": "log/coverage/info",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command info only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8198,10 +8198,10 @@
       ]
     },
     {
-      "id": "journal/coverage/read",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command read only reads and creates no journal entry.",
+      "id": "log/coverage/read",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command read only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8238,10 +8238,10 @@
       ]
     },
     {
-      "id": "journal/coverage/lines",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command lines only reads and creates no journal entry.",
+      "id": "log/coverage/lines",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command lines only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8278,10 +8278,10 @@
       ]
     },
     {
-      "id": "journal/coverage/search",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command search only reads and creates no journal entry.",
+      "id": "log/coverage/search",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command search only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8318,10 +8318,10 @@
       ]
     },
     {
-      "id": "journal/coverage/filter",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command filter only reads and creates no journal entry.",
+      "id": "log/coverage/filter",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command filter only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8368,10 +8368,10 @@
       ]
     },
     {
-      "id": "journal/coverage/select",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command select only reads and creates no journal entry.",
+      "id": "log/coverage/select",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command select only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8408,10 +8408,10 @@
       ]
     },
     {
-      "id": "journal/coverage/sort",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command sort only reads and creates no journal entry.",
+      "id": "log/coverage/sort",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command sort only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8458,10 +8458,10 @@
       ]
     },
     {
-      "id": "journal/coverage/first",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command first only reads and creates no journal entry.",
+      "id": "log/coverage/first",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command first only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8498,10 +8498,10 @@
       ]
     },
     {
-      "id": "journal/coverage/last",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command last only reads and creates no journal entry.",
+      "id": "log/coverage/last",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command last only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8538,10 +8538,10 @@
       ]
     },
     {
-      "id": "journal/coverage/skip",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command skip only reads and creates no journal entry.",
+      "id": "log/coverage/skip",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command skip only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8578,10 +8578,10 @@
       ]
     },
     {
-      "id": "journal/coverage/count",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command count only reads and creates no journal entry.",
+      "id": "log/coverage/count",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command count only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8623,10 +8623,10 @@
       ]
     },
     {
-      "id": "journal/coverage/assert",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command assert only reads and creates no journal entry.",
+      "id": "log/coverage/assert",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command assert only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8663,10 +8663,10 @@
       ]
     },
     {
-      "id": "journal/coverage/session",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command session only reads and creates no journal entry.",
+      "id": "log/coverage/session",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command session only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -8700,10 +8700,10 @@
       ]
     },
     {
-      "id": "journal/coverage/history",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command history only reads and creates no journal entry.",
+      "id": "log/coverage/history",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command history only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -8734,10 +8734,10 @@
       ]
     },
     {
-      "id": "journal/coverage/next",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command next only reads and creates no journal entry.",
+      "id": "log/coverage/next",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command next only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8785,10 +8785,10 @@
       ]
     },
     {
-      "id": "journal/coverage/help",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command help only reads and creates no journal entry.",
+      "id": "log/coverage/help",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command help only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -8819,10 +8819,10 @@
       ]
     },
     {
-      "id": "journal/coverage/query",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command query only reads and creates no journal entry.",
+      "id": "log/coverage/query",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command query only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8859,10 +8859,10 @@
       ]
     },
     {
-      "id": "journal/coverage/diff",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command diff only reads and creates no journal entry.",
+      "id": "log/coverage/diff",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command diff only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8904,10 +8904,10 @@
       ]
     },
     {
-      "id": "journal/coverage/hash",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command hash only reads and creates no journal entry.",
+      "id": "log/coverage/hash",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command hash only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -8944,10 +8944,10 @@
       ]
     },
     {
-      "id": "journal/coverage/evaluate",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command evaluate only reads and creates no journal entry.",
+      "id": "log/coverage/evaluate",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command evaluate only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -8978,10 +8978,10 @@
       ]
     },
     {
-      "id": "journal/coverage/eval",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command eval only reads and creates no journal entry.",
+      "id": "log/coverage/eval",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command eval only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -9012,10 +9012,10 @@
       ]
     },
     {
-      "id": "journal/coverage/group",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command group only reads and creates no journal entry.",
+      "id": "log/coverage/group",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command group only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9062,10 +9062,10 @@
       ]
     },
     {
-      "id": "journal/coverage/summarize",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command summarize only reads and creates no journal entry.",
+      "id": "log/coverage/summarize",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command summarize only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9107,10 +9107,10 @@
       ]
     },
     {
-      "id": "journal/coverage/distinct",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command distinct only reads and creates no journal entry.",
+      "id": "log/coverage/distinct",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command distinct only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9147,10 +9147,10 @@
       ]
     },
     {
-      "id": "journal/coverage/describe",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command describe only reads and creates no journal entry.",
+      "id": "log/coverage/describe",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command describe only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9187,10 +9187,10 @@
       ]
     },
     {
-      "id": "journal/coverage/parse",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command parse only reads and creates no journal entry.",
+      "id": "log/coverage/parse",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command parse only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9227,10 +9227,10 @@
       ]
     },
     {
-      "id": "journal/coverage/split",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command split only reads and creates no journal entry.",
+      "id": "log/coverage/split",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command split only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9267,13 +9267,13 @@
       ]
     },
     {
-      "id": "journal/coverage/code.symbols",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/code.symbols",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:code"
       ],
-      "summary": "The command code.symbols only reads and creates no journal entry.",
+      "summary": "The command code.symbols only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9310,13 +9310,13 @@
       ]
     },
     {
-      "id": "journal/coverage/code.outline",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/code.outline",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:code"
       ],
-      "summary": "The command code.outline only reads and creates no journal entry.",
+      "summary": "The command code.outline only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9353,13 +9353,13 @@
       ]
     },
     {
-      "id": "journal/coverage/code.read",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/code.read",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:code"
       ],
-      "summary": "The command code.read only reads and creates no journal entry.",
+      "summary": "The command code.read only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9396,13 +9396,13 @@
       ]
     },
     {
-      "id": "journal/coverage/code.definition",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/code.definition",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:code"
       ],
-      "summary": "The command code.definition only reads and creates no journal entry.",
+      "summary": "The command code.definition only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9439,13 +9439,13 @@
       ]
     },
     {
-      "id": "journal/coverage/code.references",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/code.references",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:code"
       ],
-      "summary": "The command code.references only reads and creates no journal entry.",
+      "summary": "The command code.references only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9482,13 +9482,13 @@
       ]
     },
     {
-      "id": "journal/coverage/code.hover",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/code.hover",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:code"
       ],
-      "summary": "The command code.hover only reads and creates no journal entry.",
+      "summary": "The command code.hover only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9525,13 +9525,13 @@
       ]
     },
     {
-      "id": "journal/coverage/code.diagnostics",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/code.diagnostics",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:code"
       ],
-      "summary": "The command code.diagnostics only reads and creates no journal entry.",
+      "summary": "The command code.diagnostics only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9568,13 +9568,13 @@
       ]
     },
     {
-      "id": "journal/coverage/code.languages",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/code.languages",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:code"
       ],
-      "summary": "The command code.languages only reads and creates no journal entry.",
+      "summary": "The command code.languages only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -9605,13 +9605,13 @@
       ]
     },
     {
-      "id": "journal/coverage/code.implementations",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/code.implementations",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:code"
       ],
-      "summary": "The command code.implementations only reads and creates no journal entry.",
+      "summary": "The command code.implementations only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9648,13 +9648,13 @@
       ]
     },
     {
-      "id": "journal/coverage/code.type-definition",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/code.type-definition",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:code"
       ],
-      "summary": "The command code.type_definition only reads and creates no journal entry.",
+      "summary": "The command code.type_definition only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9691,13 +9691,13 @@
       ]
     },
     {
-      "id": "journal/coverage/code.call-hierarchy",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/code.call-hierarchy",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:code"
       ],
-      "summary": "The command code.call_hierarchy only reads and creates no journal entry.",
+      "summary": "The command code.call_hierarchy only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9734,13 +9734,13 @@
       ]
     },
     {
-      "id": "journal/coverage/code.actions",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/code.actions",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:code"
       ],
-      "summary": "The command code.actions only reads and creates no journal entry.",
+      "summary": "The command code.actions only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9777,13 +9777,13 @@
       ]
     },
     {
-      "id": "journal/coverage/code.profile",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/code.profile",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:code"
       ],
-      "summary": "The command code.profile only reads and creates no journal entry.",
+      "summary": "The command code.profile only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9820,10 +9820,10 @@
       ]
     },
     {
-      "id": "journal/coverage/notebook.cells",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command notebook.cells only reads and creates no journal entry.",
+      "id": "log/coverage/notebook.cells",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command notebook.cells only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -9860,10 +9860,10 @@
       ]
     },
     {
-      "id": "journal/coverage/processes",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command processes only reads and creates no journal entry.",
+      "id": "log/coverage/processes",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command processes only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -9894,10 +9894,10 @@
       ]
     },
     {
-      "id": "journal/coverage/ports",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command ports only reads and creates no journal entry.",
+      "id": "log/coverage/ports",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command ports only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -9928,10 +9928,10 @@
       ]
     },
     {
-      "id": "journal/coverage/disks",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command disks only reads and creates no journal entry.",
+      "id": "log/coverage/disks",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command disks only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -9962,10 +9962,10 @@
       ]
     },
     {
-      "id": "journal/coverage/host",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command host only reads and creates no journal entry.",
+      "id": "log/coverage/host",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command host only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -9996,13 +9996,13 @@
       ]
     },
     {
-      "id": "journal/coverage/environment",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/environment",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
-      "summary": "The command environment only reads and creates no journal entry.",
+      "summary": "The command environment only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10033,10 +10033,10 @@
       ]
     },
     {
-      "id": "journal/coverage/open-files",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command open_files only reads and creates no journal entry.",
+      "id": "log/coverage/open-files",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command open_files only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -10073,10 +10073,10 @@
       ]
     },
     {
-      "id": "journal/coverage/accounts",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command accounts only reads and creates no journal entry.",
+      "id": "log/coverage/accounts",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command accounts only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10107,10 +10107,10 @@
       ]
     },
     {
-      "id": "journal/coverage/watch",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command watch only reads and creates no journal entry.",
+      "id": "log/coverage/watch",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command watch only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10141,10 +10141,10 @@
       ]
     },
     {
-      "id": "journal/coverage/signals",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command signals only reads and creates no journal entry.",
+      "id": "log/coverage/signals",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command signals only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10175,10 +10175,10 @@
       ]
     },
     {
-      "id": "journal/coverage/limits",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command limits only reads and creates no journal entry.",
+      "id": "log/coverage/limits",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command limits only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10209,13 +10209,13 @@
       ]
     },
     {
-      "id": "journal/coverage/logs",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/logs",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:system-logs"
       ],
-      "summary": "The command logs only reads and creates no journal entry.",
+      "summary": "The command logs only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10246,13 +10246,13 @@
       ]
     },
     {
-      "id": "journal/coverage/services",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/services",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:services"
       ],
-      "summary": "The command services only reads and creates no journal entry.",
+      "summary": "The command services only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10283,13 +10283,13 @@
       ]
     },
     {
-      "id": "journal/coverage/package.list",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/package.list",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:packages"
       ],
-      "summary": "The command package.list only reads and creates no journal entry.",
+      "summary": "The command package.list only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10320,13 +10320,13 @@
       ]
     },
     {
-      "id": "journal/coverage/package.search",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/package.search",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:packages"
       ],
-      "summary": "The command package.search only reads and creates no journal entry.",
+      "summary": "The command package.search only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10357,13 +10357,13 @@
       ]
     },
     {
-      "id": "journal/coverage/network.ping",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/network.ping",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:network"
       ],
-      "summary": "The command network.ping only reads and creates no journal entry.",
+      "summary": "The command network.ping only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10394,13 +10394,13 @@
       ]
     },
     {
-      "id": "journal/coverage/network.resolve",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/network.resolve",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:network"
       ],
-      "summary": "The command network.resolve only reads and creates no journal entry.",
+      "summary": "The command network.resolve only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10431,10 +10431,10 @@
       ]
     },
     {
-      "id": "journal/coverage/network.interfaces",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command network.interfaces only reads and creates no journal entry.",
+      "id": "log/coverage/network.interfaces",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command network.interfaces only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10465,10 +10465,10 @@
       ]
     },
     {
-      "id": "journal/coverage/schedule.list",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command schedule.list only reads and creates no journal entry.",
+      "id": "log/coverage/schedule.list",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command schedule.list only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10499,10 +10499,10 @@
       ]
     },
     {
-      "id": "journal/coverage/trash.space",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command trash.space only reads and creates no journal entry.",
+      "id": "log/coverage/trash.space",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command trash.space only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10533,10 +10533,10 @@
       ]
     },
     {
-      "id": "journal/coverage/log.status",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command log.status only reads and creates no journal entry.",
+      "id": "log/coverage/log.status",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command log.status only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10567,10 +10567,10 @@
       ]
     },
     {
-      "id": "journal/coverage/trash.limits",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command trash.limits only reads and creates no journal entry.",
+      "id": "log/coverage/trash.limits",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command trash.limits only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10601,10 +10601,10 @@
       ]
     },
     {
-      "id": "journal/coverage/session.changes",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command session.changes only reads and creates no journal entry.",
+      "id": "log/coverage/session.changes",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command session.changes only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10638,13 +10638,13 @@
       ]
     },
     {
-      "id": "journal/coverage/program.find",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/program.find",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
-      "summary": "The command program.find only reads and creates no journal entry.",
+      "summary": "The command program.find only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10675,10 +10675,10 @@
       ]
     },
     {
-      "id": "journal/coverage/program.search",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command program.search only reads and creates no journal entry.",
+      "id": "log/coverage/program.search",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command program.search only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10709,13 +10709,13 @@
       ]
     },
     {
-      "id": "journal/coverage/program.describe",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/program.describe",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
-      "summary": "The command program.describe only reads and creates no journal entry.",
+      "summary": "The command program.describe only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10746,10 +10746,10 @@
       ]
     },
     {
-      "id": "journal/coverage/program.catalog",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command program.catalog only reads and creates no journal entry.",
+      "id": "log/coverage/program.catalog",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command program.catalog only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10780,10 +10780,10 @@
       ]
     },
     {
-      "id": "journal/coverage/test.list",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command test.list only reads and creates no journal entry.",
+      "id": "log/coverage/test.list",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command test.list only reads and creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10814,13 +10814,13 @@
       ]
     },
     {
-      "id": "journal/coverage/analyze.check-complexity",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/analyze.check-complexity",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:analysis"
       ],
-      "summary": "The command analyze.check only reads and creates no journal entry.",
+      "summary": "The command analyze.check only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -10857,13 +10857,13 @@
       ]
     },
     {
-      "id": "journal/coverage/analyze.tools",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/analyze.tools",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "feature:analysis"
       ],
-      "summary": "The command analyze.tools only reads and creates no journal entry.",
+      "summary": "The command analyze.tools only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -10900,10 +10900,10 @@
       ]
     },
     {
-      "id": "journal/coverage/iis.list",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "The command iis.list only reads and creates no journal entry.",
+      "id": "log/coverage/iis.list",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command iis.list only reads and creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -10940,10 +10940,10 @@
       ]
     },
     {
-      "id": "journal/coverage/sql",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "A read of a database creates no journal entry.",
+      "id": "log/coverage/sql",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "A read of a database creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -10972,13 +10972,13 @@
       ]
     },
     {
-      "id": "journal/coverage/jobs",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/jobs",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
-      "summary": "Reading a job creates no journal entry.",
+      "summary": "Reading a job creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -11012,10 +11012,10 @@
       ]
     },
     {
-      "id": "journal/coverage/archive.list",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "Listing an archive creates no journal entry.",
+      "id": "log/coverage/archive.list",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "Listing an archive creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -11053,13 +11053,13 @@
       ]
     },
     {
-      "id": "journal/coverage/http.request",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/http.request",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "fixture:http"
       ],
-      "summary": "A request that only reads a resource creates no journal entry.",
+      "summary": "A request that only reads a resource creates no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -11114,10 +11114,10 @@
       ]
     },
     {
-      "id": "journal/coverage/schedule.history",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "Reading the history of a schedule creates no journal entry.",
+      "id": "log/coverage/schedule.history",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "Reading the history of a schedule creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -11143,10 +11143,10 @@
       ]
     },
     {
-      "id": "journal/coverage/test.show",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "Showing an unknown test run creates no journal entry.",
+      "id": "log/coverage/test.show",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "Showing an unknown test run creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -11180,10 +11180,10 @@
       ]
     },
     {
-      "id": "journal/coverage/analyze.show",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "Showing an unknown analysis creates no journal entry.",
+      "id": "log/coverage/analyze.show",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "Showing an unknown analysis creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -11217,10 +11217,10 @@
       ]
     },
     {
-      "id": "journal/coverage/ask",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "A question without a terminal creates no journal entry.",
+      "id": "log/coverage/ask",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "A question without a terminal creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -11254,10 +11254,10 @@
       ]
     },
     {
-      "id": "journal/coverage/session.summary",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "A summary without a session creates no journal entry.",
+      "id": "log/coverage/session.summary",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "A summary without a session creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -11291,10 +11291,10 @@
       ]
     },
     {
-      "id": "journal/coverage/directory.find",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "A directory query without a server creates no journal entry.",
+      "id": "log/coverage/directory.find",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "A directory query without a server creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -11328,13 +11328,13 @@
       ]
     },
     {
-      "id": "journal/coverage/vm.list",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/vm.list",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
-      "summary": "Listing virtual machines on another system creates no journal entry.",
+      "summary": "Listing virtual machines on another system creates no log entry.",
       "fs_before": {
         "entries": []
       },
@@ -11368,13 +11368,13 @@
       ]
     },
     {
-      "id": "journal/coverage/defender.status",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/coverage/defender.status",
+      "kind": "log",
+      "class": "optional:log",
       "requires": [
         "os:unix"
       ],
-      "summary": "Reading Defender on another system creates no journal entry.",
+      "summary": "Reading Defender on another system creates no log entry.",
       "fs_before": {
         "entries": []
       },

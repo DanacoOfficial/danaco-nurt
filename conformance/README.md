@@ -47,7 +47,7 @@ temporary directory with three subdirectories and passes them to the server:
 | Directory | Passed as | Content |
 |---|---|---|
 | `work` | `options.base` of every `run` and `check` request; placeholder `${base}` | the file system state of the case |
-| `state` | environment variable `NURT_STATE_DIR` | journal and other state of the instance |
+| `state` | environment variable `NURT_STATE_DIR` | log, trash and other state of the instance |
 | `config` | environment variable `NURT_CONFIG` (path of `config/config.toml`) | configuration of the case with its placeholders replaced (see "Placeholders"); empty when the case has none |
 
 A case that requires fixtures also gets the fixtures described in "Fixtures".
@@ -130,7 +130,7 @@ An implementation that lists the feature `testkit` offers test methods:
 | `testkit.clock.advance` | `by`: duration, an integer followed by `ms`, `s`, `m`, `h` or `d`, for example `"2h"` | `now`: time of the clock after the advance, RFC 3339 in UTC |
 
 `testkit.clock.advance` moves the clock of the instance; the times that the
-implementation measures, such as the age of journal entries and the times of
+implementation measures, such as the age of log entries and the times of
 events, follow that clock. The optional cases of `errors/injected` use
 failpoints for errors that depend on the state of the system, of remote hosts
 or of external programs. Mandatory cases never require the feature.
@@ -150,7 +150,7 @@ any other step.
 | `bind` | `bind/` | binding: explicit defaults, expansion of short forms, phases after the effect, `E_ONE_EFFECT`, `check` without effect |
 | `error` | `errors/` | every error code of the language |
 | `exec` | `exec/` | execution of commands on a file system state |
-| `journal` | `journal/` | journal, undo and redo |
+| `log` | `log/` | log, trash, undo and redo |
 | `correction` | `correction/` | correction of program text |
 | `parity` | `parity/` | results equal to those of established tools |
 | `binding` | `bindings/` | application interface of the language bindings (separate format, see below) |
@@ -196,7 +196,7 @@ from the files of the directory:
 |---|---|---|
 | `golden` | `a.nurt`, `b.nurt`, `c.nurt` (each optional), `ast.json` (required), `ast.hash`, `c.json`, `c.hash`, `bound.json`, `bound.hash` | see "Golden cases" |
 | `bind` | `program.nurt`, `bound.json` and/or `expect.json` | `check` of the program; the bound tree is compared as a tree, `expect.json` as a subset of the result; `work` must be unchanged |
-| `error`, `exec`, `journal` | `program.nurt` or `request.json`, `expect.json` or `report.json`, `fs-after.json` | `run` of the program or request; `expect.json` is compared with the response, `report.json` with its member `report`; `fs-after.json` with `work` after the call |
+| `error`, `exec`, `log` | `program.nurt` or `request.json`, `expect.json` or `report.json`, `fs-after.json` | `run` of the program or request; `expect.json` is compared with the response, `report.json` with its member `report`; `fs-after.json` with `work` after the call |
 
 ### Golden cases
 
@@ -279,7 +279,7 @@ Text values of `program`, `options` and `params` may contain:
 
 A text value that consists of a single placeholder is replaced by the JSON
 value itself, which keeps numbers and objects; inside a longer text the value
-is inserted as text. Example: `program = "journal.undo op: ${step1/report/op}"`.
+is inserted as text. Example: `program = "undo op: ${step1/report/op}"`.
 
 The text of the configuration file of a case may contain `${base}`,
 `${second_volume}` and `${work_mount}`. `${work_mount}` is the mount point of

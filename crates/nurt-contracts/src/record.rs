@@ -3320,7 +3320,7 @@ record_struct! {
         path_style: String,
         /// Version of this implementation.
         nurt_version: String,
-        /// Features available, for example `reflink` and `journal`.
+        /// Features available, for example `reflink` and `log`.
         features: Vec<String>,
         /// Kernel version.
         kernel: Option<String>,

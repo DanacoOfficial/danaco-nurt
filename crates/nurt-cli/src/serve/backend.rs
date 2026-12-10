@@ -32,9 +32,9 @@ use super::call::{
 };
 use super::protocol::{self, EVENT_METHOD, RpcError};
 
-/// Feature of an engine whose changes are recorded in the journal and can be
+/// Feature of an engine whose changes are recorded in the log and can be
 /// undone.
-const LOG_FEATURE: &str = "journal";
+const LOG_FEATURE: &str = "log";
 
 /// Interval at which a running request checks whether it was cancelled.
 const CANCEL_POLL: Duration = Duration::from_millis(10);
@@ -262,7 +262,7 @@ impl EngineBackend {
 }
 
 impl Backend for EngineBackend {
-    /// Summary of the engine: version, features (with the journal feature
+    /// Summary of the engine: version, features (with the log feature
     /// when `nurt-trash.enabled` is set) and service groups.
     fn summary(&self) -> Summary {
         let info = self.engine.info();

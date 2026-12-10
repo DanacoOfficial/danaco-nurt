@@ -6665,7 +6665,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Features available, for example `reflink` and `journal`."
+          "description": "Features available, for example `reflink` and `log`."
         },
         "kernel": {
           "type": [

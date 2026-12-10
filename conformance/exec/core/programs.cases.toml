@@ -275,7 +275,7 @@ expect = { report = { status = "failed", error = { code = "E_UNKNOWN_JOB" } } }
 id = "exec/core/verify/passes"
 kind = "exec"
 summary = "verify keeps a change whose check passes."
-class = "optional:journal"
+class = "optional:log"
 fs_before = { entries = [{ path = "a.txt", type = "file", content_utf8 = "old\n" }] }
 program = 'replace "old" "new" in: ["a.txt"] |> verify (read "a.txt" |> assert contains: "new")'
 fs_after = { entries = [{ path = "a.txt", type = "file", content_utf8 = "new\n" }] }
@@ -285,7 +285,7 @@ expect = { report = { status = "ok" } }
 id = "exec/core/verify/fails-rolls-back"
 kind = "exec"
 summary = "verify rolls a change back when its check fails."
-class = "optional:journal"
+class = "optional:log"
 fs_before = { entries = [{ path = "a.txt", type = "file", content_utf8 = "old\n" }] }
 program = 'replace "old" "new" in: ["a.txt"] |> verify (read "a.txt" |> assert contains: "missing")'
 fs_after = "unchanged"
@@ -295,20 +295,20 @@ expect = { report = { status = "rolled_back", error = { code = "E_ROLLED_BACK", 
 id = "exec/core/verify/with-program"
 kind = "exec"
 summary = "verify with a program rolls back when the program fails."
-class = "optional:journal"
+class = "optional:log"
 requires = ["os:unix"]
 fs_before = { entries = [{ path = "a.txt", type = "file", content_utf8 = "old\n" }] }
 program = 'replace "old" "new" in: ["a.txt"] |> verify (run ["sh", "-c", "exit 1"] cwd: "${base}" |> assert exit_code: 0)'
 fs_after = "unchanged"
 expect = { report = { status = "rolled_back" } }
 
-# Journal commands of the core: history, undo, redo.
+# Log commands of the core: history, undo, redo.
 
 [[case]]
 id = "exec/core/history/lists"
 kind = "exec"
 summary = "history lists operations with their kind and state."
-class = "optional:journal"
+class = "optional:log"
 fs_before = { entries = [] }
 
 [[case.step]]
@@ -324,7 +324,7 @@ expect = { report = { status = "ok", kind = "history", records = { type = "opera
 id = "exec/core/history/empty"
 kind = "exec"
 summary = "history of a new state directory is empty."
-class = "optional:journal"
+class = "optional:log"
 fs_before = { entries = [] }
 program = "history"
 expect = { report = { status = "ok", records = { matched = 0 } } }
@@ -333,7 +333,7 @@ expect = { report = { status = "ok", records = { matched = 0 } } }
 id = "exec/core/history/details"
 kind = "exec"
 summary = "history with details returns the tree hash and the targets of an operation."
-class = "optional:journal"
+class = "optional:log"
 fs_before = { entries = [] }
 
 [[case.step]]
@@ -347,7 +347,7 @@ expect = { report = { status = "ok", records = { matched = 1 } } }
 id = "exec/core/undo/last"
 kind = "exec"
 summary = "undo restores the state before the last operation."
-class = "optional:journal"
+class = "optional:log"
 fs_before = { entries = [{ path = "a.txt", type = "file", content_utf8 = "a" }] }
 
 [[case.step]]
@@ -362,7 +362,7 @@ fs_after = { entries = [{ path = "a.txt", type = "file", content_utf8 = "a" }] }
 id = "exec/core/undo/nothing"
 kind = "exec"
 summary = "undo without operations fails with E_LOG_NOOP."
-class = "optional:journal"
+class = "optional:log"
 fs_before = { entries = [] }
 program = "undo"
 expect = { report = { status = "failed", error = { code = "E_LOG_NOOP" } } }
@@ -370,7 +370,7 @@ expect = { report = { status = "failed", error = { code = "E_LOG_NOOP" } } }
 [[case]]
 id = "exec/core/undo/trash-disabled"
 kind = "exec"
-summary = "With the journal disabled a change is reported as irreversible and undo has nothing to undo."
+summary = "With the trash disabled a change is reported as irreversible and undo has nothing to undo."
 config = "../config/trash-disabled.toml"
 fs_before = { entries = [{ path = "a.txt", type = "file", content_utf8 = "a" }] }
 
@@ -386,7 +386,7 @@ expect = { report = { status = "failed", error = { code = "E_LOG_NOOP" } } }
 id = "exec/core/redo/after-undo"
 kind = "exec"
 summary = "redo applies an undone operation again."
-class = "optional:journal"
+class = "optional:log"
 fs_before = { entries = [{ path = "a.txt", type = "file", content_utf8 = "a" }] }
 
 [[case.step]]
@@ -404,7 +404,7 @@ fs_after = { entries = [] }
 id = "exec/core/redo/nothing"
 kind = "exec"
 summary = "redo of an operation that is not an undo fails with E_LOG_NOOP."
-class = "optional:journal"
+class = "optional:log"
 fs_before = { entries = [] }
 
 [[case.step]]
@@ -418,7 +418,7 @@ expect = { report = { status = "failed", error = { code = "E_LOG_NOOP" } } }
 id = "exec/core/redo/unknown"
 kind = "exec"
 summary = "redo of an unknown operation fails."
-class = "optional:journal"
+class = "optional:log"
 fs_before = { entries = [] }
 program = "redo 999999"
 expect = { report = { status = "failed", error = { code = "E_LOG_NOOP" } } }

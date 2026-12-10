@@ -135,7 +135,7 @@
     {
       "id": "parity/safety/transactions/verify-passes",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "A change whose verification passes stays.",
       "fs_before": {
         "entries": [
@@ -215,7 +215,7 @@
     {
       "id": "parity/safety/transactions/verify-fails-rolls-back",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "A change whose verification fails is rolled back.",
       "fs_before": {
         "entries": [
@@ -265,7 +265,7 @@
     {
       "id": "parity/safety/transactions/verify-fails-bulk",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "A failed verification rolls back every file of a bulk change.",
       "fs_before": {
         "entries": [

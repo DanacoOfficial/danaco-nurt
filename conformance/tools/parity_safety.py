@@ -11,8 +11,8 @@
 
 """Parity scenarios of the safety tools: undo, redo, transactions, checks and unusual effects.
 
-Scenarios that undo or redo need the journal and belong to the class
-`optional:journal`; they are mandatory for implementations that declare it.
+Scenarios that undo or redo need the log and belong to the class
+`optional:log`; they are mandatory for implementations that declare it.
 """
 
 from __future__ import annotations
@@ -70,95 +70,95 @@ def undo_scenarios() -> Collection:
     c = Collection("safety", "undo")
     fs = tree(BASE)
     for name, program, updates in CHANGES:
-        c.add(f"undo-last-{name}", f"Undo of the last operation restores the tree after {name}.", fs, feature="journal",
+        c.add(f"undo-last-{name}", f"Undo of the last operation restores the tree after {name}.", fs, feature="log",
               steps=[step(program, report={"status": "ok"}, after=after(updates)),
                      step("undo", report={"status": "ok", "kind": "undo"}, after=fs)])
-        c.add(f"undo-operation-{name}", f"Undo by operation number restores the tree after {name}.", fs, feature="journal",
+        c.add(f"undo-operation-{name}", f"Undo by operation number restores the tree after {name}.", fs, feature="log",
               steps=[step(program, report={"status": "ok"}, after=after(updates)),
                      step('write "other.txt" "o\\n" mode: create', report={"status": "ok"}),
                      step("undo ${step1/report/op}", report={"status": "ok"},
                           after=changed(BASE, other_dot_txt="o\n"))])
     for name, program, updates in CHANGES[:10]:
-        c.add(f"redo-{name}", f"Redo after undo applies {name} again.", fs, feature="journal",
+        c.add(f"redo-{name}", f"Redo after undo applies {name} again.", fs, feature="log",
               steps=[step(program, report={"status": "ok"}),
                      step("undo", report={"status": "ok"}),
                      step("redo ${step2/report/op}", report={"status": "ok", "kind": "redo"}, after=after(updates))])
     return c
 
 
-def journal_scenarios() -> Collection:
-    """Selections, conflicts and the journal history."""
+def log_scenarios() -> Collection:
+    """Selections, conflicts and the log history."""
     c = Collection("safety", "log")
     fs = tree(BASE)
     edited = dict(a_dot_txt="alpha\nBETA\n")
-    c.add("undo-file", "Undo of one file restores only that file.", fs, feature="journal",
+    c.add("undo-file", "Undo of one file restores only that file.", fs, feature="log",
           steps=[step('replace "a" "A" in: ["a.txt", "b.txt"]', report={"status": "ok"}),
                  step('undo file: "a.txt"', report={"status": "ok"},
                       after=changed(BASE, b_dot_txt="brAvo\n"))])
-    c.add("undo-paths", "Undo of selected paths of one operation restores those paths.", fs, feature="journal",
+    c.add("undo-paths", "Undo of selected paths of one operation restores those paths.", fs, feature="log",
           steps=[step('remove ["a.txt", "b.txt"]', report={"status": "ok"}),
                  step('undo ${step1/report/op} paths: ["b.txt"]', report={"status": "ok"},
                       after=changed(BASE, a_dot_txt=REMOVED))])
-    c.add("undo-to", "Undo to an operation reverts every later operation.", fs, feature="journal",
+    c.add("undo-to", "Undo to an operation reverts every later operation.", fs, feature="log",
           steps=[step('write "x.txt" "x\\n" mode: create', report={"status": "ok"}),
                  step('replace "beta" "BETA" in: ["a.txt"]', report={"status": "ok"}),
                  step('remove "b.txt"', report={"status": "ok"}),
                  step("undo to: ${step1/report/op}", report={"status": "ok"},
                       after=changed(BASE, x_dot_txt="x\n"))])
     c.add("conflict-report", "Undo after a later change of the same file reports the conflict and changes nothing.",
-          fs, feature="journal",
+          fs, feature="log",
           steps=[step('replace "beta" "BETA" in: ["a.txt"]', report={"status": "ok"}),
                  step('write "a.txt" "later\\n" mode: append', report={"status": "ok"}),
                  step("undo ${step1/report/op}", report={"status": "failed", "error": {"code": "E_LOG_CONFLICT"}},
                       after=changed(BASE, a_dot_txt="alpha\nBETA\nlater\n"))])
     c.add("conflict-force", "Undo with force undoes the operation and keeps a later change of other lines.", fs,
-          feature="journal",
+          feature="log",
           steps=[step('replace "beta" "BETA" in: ["a.txt"]', report={"status": "ok"}),
                  step('write "a.txt" "later\\n" mode: append', report={"status": "ok"}),
                  step("undo ${step1/report/op} on_conflict: force", report={"status": "ok"},
                       after=changed(BASE, a_dot_txt="alpha\nbeta\nlater\n"))])
     c.add("conflict-restore", "Undo with restore restores the whole file despite a later change.", fs,
-          feature="journal",
+          feature="log",
           steps=[step('replace "beta" "BETA" in: ["a.txt"]', report={"status": "ok"}),
                  step('write "a.txt" "later\\n" mode: append', report={"status": "ok"}),
                  step("undo ${step1/report/op} on_conflict: restore", report={"status": "ok"}, after=tree(BASE))])
-    c.add("conflict-include-later", "Undo with include_later also undoes the later change.", fs, feature="journal",
+    c.add("conflict-include-later", "Undo with include_later also undoes the later change.", fs, feature="log",
           steps=[step('replace "beta" "BETA" in: ["a.txt"]', report={"status": "ok"}),
                  step('write "a.txt" "later\\n" mode: append', report={"status": "ok"}),
                  step("undo ${step1/report/op} on_conflict: include_later", report={"status": "ok"}, after=tree(BASE))])
-    c.add("conflict-abort", "Undo with abort changes nothing on a conflict.", fs, feature="journal",
+    c.add("conflict-abort", "Undo with abort changes nothing on a conflict.", fs, feature="log",
           steps=[step('replace "beta" "BETA" in: ["a.txt"]', report={"status": "ok"}),
                  step('write "a.txt" "later\\n" mode: append', report={"status": "ok"}),
                  step("undo ${step1/report/op} on_conflict: abort",
                       after=changed(BASE, a_dot_txt="alpha\nBETA\nlater\n"))])
-    c.add("redo-invalidated", "Redo after a later change of the same file reports the conflict.", fs, feature="journal",
+    c.add("redo-invalidated", "Redo after a later change of the same file reports the conflict.", fs, feature="log",
           steps=[step('replace "beta" "BETA" in: ["a.txt"]', report={"status": "ok"}),
                  step("undo", report={"status": "ok"}),
                  step('write "a.txt" "x\\n" mode: overwrite', report={"status": "ok"}),
                  step("redo ${step2/report/op}", report={"status": "failed", "error": {"code": "E_LOG_CONFLICT"}},
                       after=changed(BASE, a_dot_txt="x\n"))])
-    c.add("undo-nothing", "Undo without operations reports that there is nothing to undo.", fs, feature="journal",
+    c.add("undo-nothing", "Undo without operations reports that there is nothing to undo.", fs, feature="log",
           steps=[step("undo", report={"status": "failed", "error": {"code": "E_LOG_NOOP"}}, after=UNCHANGED)])
-    c.add("undo-unknown-operation", "Undo of an unknown operation changes nothing.", fs, feature="journal",
+    c.add("undo-unknown-operation", "Undo of an unknown operation changes nothing.", fs, feature="log",
           steps=[step("undo 999999", report={"status": "failed", "error": {"code": "E_LOG_NOOP"}}, after=UNCHANGED)])
-    c.add("history-lists-operations", "History lists the operations, newest first.", fs, feature="journal",
+    c.add("history-lists-operations", "History lists the operations, newest first.", fs, feature="log",
           steps=[step('write "x.txt" "x\\n" mode: create', report={"status": "ok"}),
                  step('remove "b.txt"', report={"status": "ok"}),
                  step("history limit: 2", report={"status": "ok", "kind": "history", "records": records("operation", [
                      row("operation", kind="remove"), row("operation", kind="write")])})])
-    c.add("history-state-undone", "History shows an undone operation as undone.", fs, feature="journal",
+    c.add("history-state-undone", "History shows an undone operation as undone.", fs, feature="log",
           steps=[step('remove "b.txt"', report={"status": "ok"}),
                  step("undo", report={"status": "ok"}),
                  step("history ${step1/report/op}", report={"status": "ok", "records": records("operation", [
                      {"kind": "operation", "fields": {"state": {"t": "enum", "v": "undone"}}}])})])
-    c.add("history-of-path", "History of one path lists only the operations that touched it.", fs, feature="journal",
+    c.add("history-of-path", "History of one path lists only the operations that touched it.", fs, feature="log",
           steps=[step('write "x.txt" "x\\n" mode: create', report={"status": "ok"}),
                  step('remove "b.txt"', report={"status": "ok"}),
                  step('history path: "b.txt"', report={"status": "ok", "records": records("operation", matched=1)})])
     c.add("report-has-no-expiry", "The report of a change carries the operation number and no expiry.", fs,
-          'remove "b.txt"', feature="journal", report={"status": "ok", "op": "<volatile>"},
+          'remove "b.txt"', feature="log", report={"status": "ok", "op": "<volatile>"},
           after=changed(BASE, b_dot_txt=REMOVED))
-    c.add("edited-then-undone-twice", "A second undo of the same operation reports nothing to undo.", fs, feature="journal",
+    c.add("edited-then-undone-twice", "A second undo of the same operation reports nothing to undo.", fs, feature="log",
           steps=[step('replace "beta" "BETA" in: ["a.txt"]', report={"status": "ok"}, after=after(edited)),
                  step("undo ${step1/report/op}", report={"status": "ok"}, after=tree(BASE)),
                  step("undo ${step1/report/op}", report={"status": "failed", "error": {"code": "E_LOG_NOOP"}},
@@ -178,13 +178,13 @@ def transaction_scenarios() -> Collection:
           after=after(CHANGES[-1][2]))
     c.add("verify-passes", "A change whose verification passes stays.", fs,
           'replace "beta" "BETA" in: ["a.txt"] |> verify (read "a.txt" |> assert contains: "BETA")',
-          report={"status": "ok"}, after=after({"a_dot_txt": "alpha\nBETA\n"}), feature="journal")
+          report={"status": "ok"}, after=after({"a_dot_txt": "alpha\nBETA\n"}), feature="log")
     c.add("verify-fails-rolls-back", "A change whose verification fails is rolled back.", fs,
           'replace "beta" "BETA" in: ["a.txt"] |> verify (read "a.txt" |> assert contains: "gamma")',
-          report={"status": "rolled_back", "error": {"code": "E_ROLLED_BACK"}}, feature="journal")
+          report={"status": "rolled_back", "error": {"code": "E_ROLLED_BACK"}}, feature="log")
     c.add("verify-fails-bulk", "A failed verification rolls back every file of a bulk change.", fs,
           'replace "a" "A" in: ["."] glob: "**/*.txt" |> verify (find "." glob: "**/*.txt" |> assert empty: true)',
-          report={"status": "rolled_back"}, feature="journal")
+          report={"status": "rolled_back"}, feature="log")
     c.add("assert-before-holds", "An assertion on the targets before the change holds.", fs,
           'find "." glob: "**/*.txt" |> assert count: 5 |> filter name == "b.txt" |> remove',
           report={"status": "ok"}, after=after({"b_dot_txt": REMOVED}))
@@ -286,7 +286,7 @@ def check_scenarios() -> Collection:
 
 def collections() -> list[Collection]:
     """Returns every parity collection of the safety tools."""
-    return [undo_scenarios(), journal_scenarios(), transaction_scenarios(), check_scenarios()]
+    return [undo_scenarios(), log_scenarios(), transaction_scenarios(), check_scenarios()]
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

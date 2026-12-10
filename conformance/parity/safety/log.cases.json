@@ -4,7 +4,7 @@
     {
       "id": "parity/safety/log/undo-file",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "Undo of one file restores only that file.",
       "fs_before": {
         "entries": [
@@ -96,7 +96,7 @@
     {
       "id": "parity/safety/log/undo-paths",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "Undo of selected paths of one operation restores those paths.",
       "fs_before": {
         "entries": [
@@ -183,7 +183,7 @@
     {
       "id": "parity/safety/log/undo-to",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "Undo to an operation reverts every later operation.",
       "fs_before": {
         "entries": [
@@ -296,7 +296,7 @@
     {
       "id": "parity/safety/log/conflict-report",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "Undo after a later change of the same file reports the conflict and changes nothing.",
       "fs_before": {
         "entries": [
@@ -399,7 +399,7 @@
     {
       "id": "parity/safety/log/conflict-force",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "Undo with force undoes the operation and keeps a later change of other lines.",
       "fs_before": {
         "entries": [
@@ -499,7 +499,7 @@
     {
       "id": "parity/safety/log/conflict-restore",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "Undo with restore restores the whole file despite a later change.",
       "fs_before": {
         "entries": [
@@ -599,7 +599,7 @@
     {
       "id": "parity/safety/log/conflict-include-later",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "Undo with include_later also undoes the later change.",
       "fs_before": {
         "entries": [
@@ -699,7 +699,7 @@
     {
       "id": "parity/safety/log/conflict-abort",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "Undo with abort changes nothing on a conflict.",
       "fs_before": {
         "entries": [
@@ -794,7 +794,7 @@
     {
       "id": "parity/safety/log/redo-invalidated",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "Redo after a later change of the same file reports the conflict.",
       "fs_before": {
         "entries": [
@@ -905,7 +905,7 @@
     {
       "id": "parity/safety/log/undo-nothing",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "Undo without operations reports that there is nothing to undo.",
       "fs_before": {
         "entries": [
@@ -959,7 +959,7 @@
     {
       "id": "parity/safety/log/undo-unknown-operation",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "Undo of an unknown operation changes nothing.",
       "fs_before": {
         "entries": [
@@ -1013,7 +1013,7 @@
     {
       "id": "parity/safety/log/history-lists-operations",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "History lists the operations, newest first.",
       "fs_before": {
         "entries": [
@@ -1104,7 +1104,7 @@
     {
       "id": "parity/safety/log/history-state-undone",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "History shows an undone operation as undone.",
       "fs_before": {
         "entries": [
@@ -1185,7 +1185,7 @@
     {
       "id": "parity/safety/log/history-of-path",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "History of one path lists only the operations that touched it.",
       "fs_before": {
         "entries": [
@@ -1255,7 +1255,7 @@
     {
       "id": "parity/safety/log/report-has-no-expiry",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "The report of a change carries the operation number and no expiry.",
       "fs_before": {
         "entries": [
@@ -1331,7 +1331,7 @@
     {
       "id": "parity/safety/log/edited-then-undone-twice",
       "kind": "parity",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "A second undo of the same operation reports nothing to undo.",
       "fs_before": {
         "entries": [

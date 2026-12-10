@@ -2,9 +2,9 @@
   "format": "nurt-conformance-cases/1",
   "case": [
     {
-      "id": "journal/semantics/undo-last",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/undo-last",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo without a selector undoes the newest operation.",
       "fs_before": {
         "entries": [
@@ -70,9 +70,9 @@
       ]
     },
     {
-      "id": "journal/semantics/undo-last-skips-undo-entries",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/undo-last-skips-undo-entries",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo without a selector never undoes an undo entry.",
       "fs_before": {
         "entries": [
@@ -161,9 +161,9 @@
       ]
     },
     {
-      "id": "journal/semantics/undo-op",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/undo-op",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of an operation by number leaves later operations in place.",
       "fs_before": {
         "entries": [
@@ -229,9 +229,9 @@
       ]
     },
     {
-      "id": "journal/semantics/undo-report-has-operation-number",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/undo-report-has-operation-number",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "The report of an undo carries its own operation number.",
       "fs_before": {
         "entries": [
@@ -284,9 +284,9 @@
       ]
     },
     {
-      "id": "journal/semantics/undo-bulk-as-whole",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/undo-bulk-as-whole",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a change of several files restores every file.",
       "fs_before": {
         "entries": [
@@ -341,9 +341,9 @@
       ]
     },
     {
-      "id": "journal/semantics/undo-to",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/undo-to",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo to an operation reverts every later operation as one undo.",
       "fs_before": {
         "entries": [
@@ -441,9 +441,9 @@
       ]
     },
     {
-      "id": "journal/semantics/undo-file",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/undo-file",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of one file restores only that file.",
       "fs_before": {
         "entries": [
@@ -518,9 +518,9 @@
       ]
     },
     {
-      "id": "journal/semantics/undo-paths",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/undo-paths",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of selected paths of one operation restores those paths only.",
       "fs_before": {
         "entries": [
@@ -590,9 +590,9 @@
       ]
     },
     {
-      "id": "journal/semantics/redo",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/redo",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Redo of an undo applies the operation again.",
       "fs_before": {
         "entries": [
@@ -667,9 +667,9 @@
       ]
     },
     {
-      "id": "journal/semantics/redo-invalidated",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/redo-invalidated",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Redo after a later change of the same file reports the conflict.",
       "fs_before": {
         "entries": [
@@ -728,9 +728,9 @@
       ]
     },
     {
-      "id": "journal/semantics/redo-of-change",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/redo-of-change",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Redo of an operation that is not an undo reports nothing to redo.",
       "fs_before": {
         "entries": [
@@ -771,10 +771,10 @@
       ]
     },
     {
-      "id": "journal/semantics/undo-nothing",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "Undo with an empty journal reports nothing to undo.",
+      "id": "log/semantics/undo-nothing",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "Undo with an empty log reports nothing to undo.",
       "fs_before": {
         "entries": [
           {
@@ -801,9 +801,9 @@
       "fs_after": "unchanged"
     },
     {
-      "id": "journal/semantics/undo-unknown-operation",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/undo-unknown-operation",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of an unknown operation changes nothing.",
       "fs_before": {
         "entries": [
@@ -831,9 +831,9 @@
       "fs_after": "unchanged"
     },
     {
-      "id": "journal/semantics/undo-twice",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/undo-twice",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "A second undo of the same operation reports nothing to undo.",
       "fs_before": {
         "entries": [
@@ -897,9 +897,9 @@
       ]
     },
     {
-      "id": "journal/semantics/undo-after-preview",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/undo-after-preview",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "A preview creates no operation, so there is nothing to undo.",
       "fs_before": {
         "entries": [
@@ -942,9 +942,9 @@
       ]
     },
     {
-      "id": "journal/semantics/conflict-report",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/conflict-report",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo after a later change of the same file fails and changes nothing.",
       "fs_before": {
         "entries": [
@@ -1008,9 +1008,9 @@
       ]
     },
     {
-      "id": "journal/semantics/conflict-report-explicit",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/conflict-report-explicit",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "The choice report is the default of on_conflict.",
       "fs_before": {
         "entries": [
@@ -1060,9 +1060,9 @@
       ]
     },
     {
-      "id": "journal/semantics/conflict-force",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/conflict-force",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo with force undoes the operation and keeps a later change of other lines.",
       "fs_before": {
         "entries": [
@@ -1123,9 +1123,9 @@
       ]
     },
     {
-      "id": "journal/semantics/conflict-restore",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/conflict-restore",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo with restore restores the whole file despite a later change.",
       "fs_before": {
         "entries": [
@@ -1186,9 +1186,9 @@
       ]
     },
     {
-      "id": "journal/semantics/conflict-force-redo",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/conflict-force-redo",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo with force keeps the current content, so its redo restores it.",
       "fs_before": {
         "entries": [
@@ -1272,9 +1272,9 @@
       ]
     },
     {
-      "id": "journal/semantics/conflict-include-later",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/conflict-include-later",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo with include_later also undoes the later change.",
       "fs_before": {
         "entries": [
@@ -1335,9 +1335,9 @@
       ]
     },
     {
-      "id": "journal/semantics/conflict-abort",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/conflict-abort",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo with abort changes nothing on a conflict.",
       "fs_before": {
         "entries": [
@@ -1379,9 +1379,9 @@
       ]
     },
     {
-      "id": "journal/semantics/conflict-partial",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/conflict-partial",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo of a partial entry fails unless partial asks for the remaining items.",
       "fs_before": {
         "entries": [
@@ -1454,9 +1454,9 @@
       ]
     },
     {
-      "id": "journal/semantics/history-newest-first",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/history-newest-first",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "History lists the operations, newest first.",
       "fs_before": {
         "entries": [
@@ -1527,9 +1527,9 @@
       ]
     },
     {
-      "id": "journal/semantics/history-state-undone",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/history-state-undone",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "History shows an undone operation as undone.",
       "fs_before": {
         "entries": [
@@ -1590,9 +1590,9 @@
       ]
     },
     {
-      "id": "journal/semantics/history-state-filter",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/history-state-filter",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "History filtered by state lists only the matching operations.",
       "fs_before": {
         "entries": [
@@ -1651,9 +1651,9 @@
       ]
     },
     {
-      "id": "journal/semantics/history-of-path",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/history-of-path",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "History of one path lists only the operations that touched it.",
       "fs_before": {
         "entries": [
@@ -1703,10 +1703,10 @@
       ]
     },
     {
-      "id": "journal/semantics/history-reads-create-no-entry",
-      "kind": "journal",
-      "class": "optional:journal",
-      "summary": "Reading programs create no journal entry.",
+      "id": "log/semantics/history-reads-create-no-entry",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "Reading programs create no log entry.",
       "fs_before": {
         "entries": [
           {
@@ -1762,9 +1762,9 @@
       ]
     },
     {
-      "id": "journal/semantics/history-undo-scope",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/history-undo-scope",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "History records the scope of an undo.",
       "fs_before": {
         "entries": [
@@ -1825,9 +1825,9 @@
       ]
     },
     {
-      "id": "journal/semantics/no-expiry-in-change-report",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/no-expiry-in-change-report",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "The report of a change has the operation number and no expiry member.",
       "fs_before": {
         "entries": [
@@ -1868,15 +1868,15 @@
             "/report/expiry",
             "/report/undoable",
             "/report/reversible",
-            "/report/journal"
+            "/report/log"
           ]
         }
       ]
     },
     {
-      "id": "journal/semantics/no-expiry-in-undo-report",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/no-expiry-in-undo-report",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "The report of an undo has no expiry member.",
       "fs_before": {
         "entries": [
@@ -1931,15 +1931,15 @@
             "/report/expiry",
             "/report/undoable",
             "/report/reversible",
-            "/report/journal"
+            "/report/log"
           ]
         }
       ]
     },
     {
-      "id": "journal/semantics/no-expiry-in-history-report",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/no-expiry-in-history-report",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "The report of a history query has no expiry member.",
       "fs_before": {
         "entries": [
@@ -1983,9 +1983,9 @@
       ]
     },
     {
-      "id": "journal/semantics/expiry-steps",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/expiry-steps",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "An entry beyond the step limit expires and cannot be undone.",
       "fs_before": {
         "entries": [
@@ -2094,9 +2094,9 @@
       ]
     },
     {
-      "id": "journal/semantics/expiry-in-selection",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/expiry-in-selection",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Undo to an operation fails and changes nothing when the selection has an expired entry.",
       "fs_before": {
         "entries": [
@@ -2179,11 +2179,11 @@
       ]
     },
     {
-      "id": "journal/semantics/expiry-age",
-      "kind": "journal",
+      "id": "log/semantics/expiry-age",
+      "kind": "log",
       "class": "optional:testkit",
       "requires": [
-        "feature:journal"
+        "feature:log"
       ],
       "summary": "An entry older than the age limit expires on the test clock.",
       "fs_before": {
@@ -2263,11 +2263,11 @@
       ]
     },
     {
-      "id": "journal/semantics/expiry-age-within-limit",
-      "kind": "journal",
+      "id": "log/semantics/expiry-age-within-limit",
+      "kind": "log",
       "class": "optional:testkit",
       "requires": [
-        "feature:journal"
+        "feature:log"
       ],
       "summary": "An entry younger than the age limit can still be undone on the test clock.",
       "fs_before": {
@@ -2335,11 +2335,11 @@
       ]
     },
     {
-      "id": "journal/semantics/expiry-age-pinned",
-      "kind": "journal",
+      "id": "log/semantics/expiry-age-pinned",
+      "kind": "log",
       "class": "optional:testkit",
       "requires": [
-        "feature:journal"
+        "feature:log"
       ],
       "summary": "A pinned entry survives the age limit and can be undone after the clock advanced.",
       "fs_before": {
@@ -2416,9 +2416,9 @@
       ]
     },
     {
-      "id": "journal/semantics/expiry-size",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/expiry-size",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "The oldest entry expires when the kept content exceeds the size limit.",
       "fs_before": {
         "entries": [
@@ -2515,9 +2515,9 @@
       ]
     },
     {
-      "id": "journal/semantics/pin-protects-from-limits",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/pin-protects-from-limits",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "A pinned entry survives lowered limits and can still be undone.",
       "fs_before": {
         "entries": [
@@ -2621,9 +2621,9 @@
       ]
     },
     {
-      "id": "journal/semantics/pin-release-within-limits",
-      "kind": "journal",
-      "class": "optional:journal",
+      "id": "log/semantics/pin-release-within-limits",
+      "kind": "log",
+      "class": "optional:log",
       "summary": "Releasing a pin within the limits expires nothing; the entry can be undone.",
       "fs_before": {
         "entries": [
@@ -2693,11 +2693,11 @@
       ]
     },
     {
-      "id": "journal/semantics/journal-inactive",
-      "kind": "journal",
+      "id": "log/semantics/log-inactive",
+      "kind": "log",
       "config": "../exec/config/trash-disabled.toml",
-      "class": "optional:journal",
-      "summary": "A change with the journal disabled is reported as irreversible and cannot be undone.",
+      "class": "optional:log",
+      "summary": "A change with the log disabled is reported as irreversible and cannot be undone.",
       "fs_before": {
         "entries": [
           {
@@ -2751,10 +2751,10 @@
       ]
     },
     {
-      "id": "journal/semantics/journal-below-reserve",
-      "kind": "journal",
+      "id": "log/semantics/log-below-reserve",
+      "kind": "log",
       "config": "../exec/config/below-reserve.toml",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "A change on a volume below the space reserve is made without a copy and reported as no_space_for_copy.",
       "fs_before": {
         "entries": [
@@ -2797,10 +2797,10 @@
       ]
     },
     {
-      "id": "journal/semantics/volume-max-size-skip",
-      "kind": "journal",
+      "id": "log/semantics/volume-max-size-skip",
+      "kind": "log",
       "config": "../exec/config/volume-max-size.toml",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "An operation larger than the size budget of the volume holding the work directory is made without a copy.",
       "fs_before": {
         "entries": [
@@ -2832,10 +2832,10 @@
       ]
     },
     {
-      "id": "journal/semantics/volume-max-size-expiry",
-      "kind": "journal",
+      "id": "log/semantics/volume-max-size-expiry",
+      "kind": "log",
       "config": "../exec/config/volume-max-size.toml",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "The size budget of a volume expires the oldest entry of that volume.",
       "fs_before": {
         "entries": [
@@ -2908,10 +2908,10 @@
       ]
     },
     {
-      "id": "journal/semantics/journal-op-too-large",
-      "kind": "journal",
+      "id": "log/semantics/log-op-too-large",
+      "kind": "log",
       "config": "../exec/config/op-size-limit.toml",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "An operation larger than the limit of one entry is made without a copy and reported as too_large_for_trash.",
       "fs_before": {
         "entries": [
@@ -2943,10 +2943,10 @@
       ]
     },
     {
-      "id": "journal/semantics/journal-oversize-skip",
-      "kind": "journal",
+      "id": "log/semantics/log-oversize-skip",
+      "kind": "log",
       "config": "../exec/config/size-budget.toml",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "An operation larger than the size budget is made without a copy by default.",
       "fs_before": {
         "entries": [
@@ -2978,10 +2978,10 @@
       ]
     },
     {
-      "id": "journal/semantics/journal-oversize-keep",
-      "kind": "journal",
+      "id": "log/semantics/log-oversize-keep",
+      "kind": "log",
       "config": "../exec/config/size-budget-keep.toml",
-      "class": "optional:journal",
+      "class": "optional:log",
       "summary": "With oversize keep, an operation larger than the size budget is kept and can be undone.",
       "fs_before": {
         "entries": [

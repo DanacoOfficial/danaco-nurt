@@ -9,11 +9,11 @@
 # Version:          0.1.9, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-"""Writes the generated collection files of the parity and journal parts of the suite.
+"""Writes the generated collection files of the parity and log parts of the suite.
 
 The scenario definitions live in `parity_files.py`, `parity_safety.py` and
 `log_cases.py`; the files under `conformance/parity/` and
-`conformance/journal/` are their output and are not edited by hand.
+`conformance/log/` are their output and are not edited by hand.
 
 Run from the repository root:
     python3 conformance/tools/generate_cases.py           writes every file
@@ -32,7 +32,7 @@ import parity_safety
 import suite
 from parity_model import Collection
 
-GENERATED_ROOTS = (suite.CONFORMANCE / "parity", suite.CONFORMANCE / "journal")
+GENERATED_ROOTS = (suite.CONFORMANCE / "parity", suite.CONFORMANCE / "log")
 TOOL_MARKER = "_danaco"
 """Member that local editing tools may add to JSON objects; it is not part of the content."""
 

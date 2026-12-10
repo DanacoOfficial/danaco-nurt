@@ -2314,7 +2314,7 @@ impl Engine {
         self.inner
             .log
             .as_deref()
-            .ok_or_else(|| unavailable("journal"))
+            .ok_or_else(|| unavailable("log"))
     }
 
     fn projects(&self) -> MutexGuard<'_, HashMap<Option<PathBuf>, CachedConfig>> {
