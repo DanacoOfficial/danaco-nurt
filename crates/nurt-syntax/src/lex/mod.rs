@@ -269,6 +269,7 @@ impl<'a> Lexer<'a> {
         self.comments.truncate(checkpoint.comments);
     }
 
+    /// Advances the position to the end offset.
     fn advance_to(&mut self, end: usize) {
         let end = end.clamp(self.position, self.text.len());
         self.cursor
@@ -276,6 +277,7 @@ impl<'a> Lexer<'a> {
         self.position = end;
     }
 
+    /// Skips spaces, comments and line breaks and returns what was skipped.
     fn skip_trivia(&mut self) -> Trivia {
         let mut trivia = Trivia::default();
         loop {
@@ -301,6 +303,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Skips a line break and records it in the trivia.
     fn skip_line_break(&mut self, trivia: &mut Trivia, length: usize) {
         if trivia.line_break.is_none() {
             trivia.line_break = Some(LineBreak {
@@ -313,6 +316,7 @@ impl<'a> Lexer<'a> {
         trivia.space = true;
     }
 
+    /// Skips a comment.
     fn skip_comment(&mut self) {
         let start = self.position;
         let start_cursor = self.cursor;
@@ -340,6 +344,7 @@ impl<'a> Lexer<'a> {
                 && ((rest.starts_with('|') && !rest.starts_with("||")) || rest.starts_with("->")))
     }
 
+    /// Builds the token of a line break.
     fn line_break_token(&mut self, line_break: LineBreak) -> Token {
         self.previous = Previous::Newline;
         self.space_pending = true;
@@ -359,6 +364,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Builds the token of the end of the text.
     fn end_token(&self, space_before: bool) -> Token {
         let end = self.text.len();
         Token {
@@ -371,6 +377,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Emits the token that starts at the offset.
     fn emit(&mut self, start: usize, lexeme: Lexeme, space_before: bool) -> Token {
         let end = if lexeme.end > start {
             lexeme.end
@@ -390,6 +397,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Rejects the text from the offset with the reason.
     fn reject(
         &mut self,
         start: usize,
@@ -418,6 +426,7 @@ impl<'a> Lexer<'a> {
         Err(error)
     }
 
+    /// Updates the state of the lexer after the token.
     fn update_state(&mut self, kind: &TokenKind) {
         match kind {
             TokenKind::LParen | TokenKind::LBracket => {
@@ -460,6 +469,7 @@ impl<'a> Lexer<'a> {
             .is_none_or(|next| next == '#' || foreign::is_space(next))
     }
 
+    /// Returns how the character at the offset is glued to its neighbours.
     fn glued_at(&self, offset: usize) -> Glued {
         let bytes = self.text.as_bytes();
         match bytes.get(offset) {
@@ -503,6 +513,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Scans a simple token that starts at the offset.
     fn scan_simple(&self, start: usize) -> Scanned {
         let rest = self.text.get(start..).unwrap_or_default();
         let Some((simple, length)) = simple::longest(rest) else {
@@ -529,6 +540,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Scans a token that starts with a slash.
     fn scan_slash(&self, start: usize, context: LexContext, space_before: bool) -> Scanned {
         let starts_regex = match context {
             LexContext::Value | LexContext::Key => true,
@@ -655,6 +667,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Scans a token that starts with a non-ASCII character.
     fn scan_unicode(&self, start: usize) -> Scanned {
         let Some(first) = self.text.get(start..).and_then(|rest| rest.chars().next()) else {
             return Err(unexpected_character(self.text, start));
@@ -680,6 +693,7 @@ fn is_division_assignment(rest: &str) -> bool {
         .is_some_and(foreign::is_space)
 }
 
+/// Builds the span between the two cursors.
 fn span(start: Cursor, end: Cursor) -> Span {
     Span {
         line: start.line,
@@ -761,6 +775,7 @@ fn foreign_word(text: &str, start: usize) -> Box<Rejected> {
     )
 }
 
+/// Builds the rejection of an unexpected character.
 fn unexpected_character(text: &str, start: usize) -> Box<Rejected> {
     let character = text
         .get(start..)
@@ -800,6 +815,7 @@ fn unexpected_character(text: &str, start: usize) -> Box<Rejected> {
 /// assert!(tokens[2].space_before && !tokens[2].space_after);
 /// # Ok::<(), nurt_syntax::lex::LexError>(())
 /// ```
+/// The example shows the use of `tokenize`.
 pub fn tokenize(text: &str, options: LexOptions) -> Result<Vec<Token>, LexError> {
     let mut lexer = Lexer::new(text, options);
     let mut tokens = Vec::new();
@@ -833,6 +849,7 @@ pub fn tokenize(text: &str, options: LexOptions) -> Result<Vec<Token>, LexError>
 ///     .collect();
 /// assert_eq!(found, [r#""\d+""#, r#""C:\proj""#]);
 /// ```
+/// The example shows the use of `unknown_escape_texts`.
 #[must_use]
 pub fn unknown_escape_texts(text: &str) -> Vec<Range<usize>> {
     let mut lexer = Lexer::new(text, LexOptions::default()).keeping_unknown_escapes();

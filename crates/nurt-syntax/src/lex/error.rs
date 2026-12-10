@@ -74,6 +74,7 @@ impl LexError {
 }
 
 impl From<LexErrorData> for LexError {
+    /// Creates the error from its data.
     fn from(data: LexErrorData) -> Self {
         Self(Box::new(data))
     }
@@ -82,18 +83,21 @@ impl From<LexErrorData> for LexError {
 impl Deref for LexError {
     type Target = LexErrorData;
 
+    /// Returns the data of the error.
     fn deref(&self) -> &LexErrorData {
         &self.0
     }
 }
 
 impl DerefMut for LexError {
+    /// Returns the data of the error for modification.
     fn deref_mut(&mut self) -> &mut LexErrorData {
         &mut self.0
     }
 }
 
 impl fmt::Display for LexError {
+    /// Writes the error with its position.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (self.at.line, self.at.column) {
             (Some(line), Some(column)) => {
@@ -107,6 +111,7 @@ impl fmt::Display for LexError {
 impl std::error::Error for LexError {}
 
 impl From<LexError> for Error {
+    /// Converts the lexical error into a general error.
     fn from(error: LexError) -> Self {
         let LexErrorData {
             code,

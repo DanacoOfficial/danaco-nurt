@@ -82,6 +82,7 @@ enum FlagProblem {
     Repeated,
 }
 
+/// Checks the flags of the regular expression.
 fn check_flags(flags: &[u8]) -> Result<(), FlagProblem> {
     if flags.iter().any(|byte| !byte.is_ascii_alphabetic()) {
         return Err(FlagProblem::Suffix);
@@ -122,12 +123,14 @@ fn reads_as_path(flags: &[u8], continues: bool) -> bool {
             .any(|flag| flag.is_ascii_alphabetic() && !FLAGS.contains(flag) && *flag != b'g')
 }
 
+/// Builds the fault of a regular expression path.
 fn path_fault(text: &str, start: usize, problem: &'static str, message: String) -> Fault {
     let end = bare_path_end(text, start);
     let path = text.get(start..end).unwrap_or_default();
     Fault::lexical(start..end, problem, message, "regex").with_fix(scan::quote(path))
 }
 
+/// Builds the fault of an unterminated regular expression.
 fn unterminated(text: &str, start: usize) -> Fault {
     let end = line_end(text, start);
     let path_end = bare_path_end(text, start);
@@ -138,6 +141,7 @@ fn unterminated(text: &str, start: usize) -> Fault {
     Fault::lexical(start..end, "unterminated_regex", message, "regex")
 }
 
+/// Builds the fault of an empty regular expression.
 fn empty(text: &str, start: usize, flags_end: usize) -> Fault {
     let message =
         "empty regular expression; write a pattern between the slashes or a path as text \"…\"";
@@ -147,6 +151,7 @@ fn empty(text: &str, start: usize, flags_end: usize) -> Fault {
     Fault::lexical(start..flags_end, "empty_regex", message, "regex")
 }
 
+/// Builds the fault of a bad flag.
 fn flag_fault(
     text: &str,
     start: usize,
@@ -220,6 +225,7 @@ fn flag_fault(
 /// );
 /// # Ok::<(), nurt_syntax::lex::LexError>(())
 /// ```
+/// The example shows the use of `decode_regex`.
 pub fn decode_regex(src: &str) -> Result<Expr, LexError> {
     if !src.starts_with('/') {
         return Err(not_regex(src));
@@ -238,6 +244,7 @@ pub fn decode_regex(src: &str) -> Result<Expr, LexError> {
     })
 }
 
+/// Builds the error of a text that is not a regular expression.
 fn not_regex(src: &str) -> LexError {
     Fault::lexical(
         0..src.len(),
@@ -248,6 +255,7 @@ fn not_regex(src: &str) -> LexError {
     .into_standalone(src)
 }
 
+/// Replaces the escaped slashes of the pattern.
 fn unescape_slashes(pattern: &str) -> String {
     let mut value = String::with_capacity(pattern.len());
     let mut characters = pattern.chars();
@@ -272,6 +280,7 @@ fn unescape_slashes(pattern: &str) -> String {
 mod tests {
     use super::{FlagProblem, canonical_flags, check_flags, unescape_slashes};
 
+    /// Covers the case: checks flags.
     #[test]
     fn checks_flags() {
         assert_eq!(check_flags(b"xsmi"), Ok(()));
@@ -280,12 +289,14 @@ mod tests {
         assert_eq!(check_flags(b"i2"), Err(FlagProblem::Suffix));
     }
 
+    /// Covers the case: orders flags canonically.
     #[test]
     fn orders_flags_canonically() {
         assert_eq!(canonical_flags(b"xsi"), "isx");
         assert_eq!(canonical_flags(b"gii"), "i");
     }
 
+    /// Covers the case: keeps escaped pairs except slash.
     #[test]
     fn keeps_escaped_pairs_except_slash() {
         assert_eq!(unescape_slashes(r"a\/b\\c\d"), r"a/b\\c\d");

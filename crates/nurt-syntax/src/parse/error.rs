@@ -43,6 +43,7 @@ pub(crate) fn at_of(p: &Parser<'_>, token: &Token) -> At {
     )
 }
 
+/// Returns the position of the node.
 fn at_of_node(p: &Parser<'_>, span: Span, range: &Range<usize>) -> At {
     At::new(
         span.line,
@@ -51,6 +52,7 @@ fn at_of_node(p: &Parser<'_>, span: Span, range: &Range<usize>) -> At {
     )
 }
 
+/// Counts the characters of the text.
 fn char_count(text: &str) -> u32 {
     u32::try_from(text.chars().count()).unwrap_or(u32::MAX)
 }
@@ -72,6 +74,7 @@ fn quoted(p: &Parser<'_>, token: &Token) -> String {
     }
 }
 
+/// Builds the error at the token.
 fn at_token(p: &Parser<'_>, token: &Token, problem: &str, message: String) -> SyntaxError {
     SyntaxError::syntax(message)
         .with_at(at_of(p, token))
@@ -79,6 +82,7 @@ fn at_token(p: &Parser<'_>, token: &Token, problem: &str, message: String) -> Sy
         .with_problem(problem)
 }
 
+/// Builds the error at the node.
 fn at_node(
     p: &Parser<'_>,
     span: Span,
@@ -759,6 +763,7 @@ pub(crate) fn missing_value(p: &Parser<'_>, name: &Token, colon: &Token) -> Synt
     .with_expected(["value"])
 }
 
+/// Reports whether the token is a keyword.
 fn is_keyword(kind: &TokenKind) -> bool {
     matches!(
         kind,
@@ -777,6 +782,7 @@ fn is_keyword(kind: &TokenKind) -> bool {
 mod tests {
     use super::*;
 
+    /// Covers the case: edits replace insert and delete.
     #[test]
     fn edits_replace_insert_and_delete() {
         assert_eq!(edit("abc", &(1..2), "XY"), "aXYc");
@@ -785,12 +791,14 @@ mod tests {
         assert_eq!(edit("abc", &(5..9), "!"), "abc!");
     }
 
+    /// Covers the case: finds the start of spaces and tabs.
     #[test]
     fn finds_the_start_of_spaces_and_tabs() {
         assert_eq!(whitespace_start("ab \t c", 5), 2);
         assert_eq!(whitespace_start("abc", 3), 3);
     }
 
+    /// Covers the case: keeps neighbours apart when removing a separator.
     #[test]
     fn keeps_neighbours_apart_when_removing_a_separator() {
         assert_eq!(remove_separator("a, b", &(1..2)), "a b");

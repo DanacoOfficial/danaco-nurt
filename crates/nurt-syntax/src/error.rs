@@ -177,6 +177,7 @@ impl SyntaxError {
 }
 
 impl From<SyntaxErrorData> for SyntaxError {
+    /// Creates the error from its data.
     fn from(data: SyntaxErrorData) -> Self {
         Self(Box::new(data))
     }
@@ -185,18 +186,21 @@ impl From<SyntaxErrorData> for SyntaxError {
 impl Deref for SyntaxError {
     type Target = SyntaxErrorData;
 
+    /// Returns the data of the error.
     fn deref(&self) -> &SyntaxErrorData {
         &self.0
     }
 }
 
 impl DerefMut for SyntaxError {
+    /// Returns the data of the error for modification.
     fn deref_mut(&mut self) -> &mut SyntaxErrorData {
         &mut self.0
     }
 }
 
 impl fmt::Display for SyntaxError {
+    /// Writes the error with its position.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.at {
             Some(At {
@@ -212,6 +216,7 @@ impl fmt::Display for SyntaxError {
 impl std::error::Error for SyntaxError {}
 
 impl From<LexError> for SyntaxError {
+    /// Converts the lexical error into a syntax error.
     fn from(error: LexError) -> Self {
         let data = error.into_data();
         Self::from(SyntaxErrorData {
@@ -228,6 +233,7 @@ impl From<LexError> for SyntaxError {
 }
 
 impl From<SyntaxError> for Error {
+    /// Converts the syntax error into a general error.
     fn from(error: SyntaxError) -> Self {
         let SyntaxErrorData {
             code,
@@ -266,6 +272,7 @@ impl From<SyntaxError> for Error {
 mod tests {
     use super::*;
 
+    /// Covers the case: keeps up to three distinct fixes.
     #[test]
     fn keeps_up_to_three_distinct_fixes() {
         let error = SyntaxError::syntax("m")
@@ -277,6 +284,7 @@ mod tests {
         assert_eq!(error.fix, ["a", "b", "c"]);
     }
 
+    /// Covers the case: converts every field into the language error.
     #[test]
     fn converts_every_field_into_the_language_error() {
         let error = SyntaxError::syntax("expected `)`")
@@ -299,6 +307,7 @@ mod tests {
         assert_eq!(converted.expected, Some(serde_json::json!(["`)`"])));
     }
 
+    /// Covers the case: omits absent fields in the language error.
     #[test]
     fn omits_absent_fields_in_the_language_error() {
         let converted = Error::from(SyntaxError::ast_schema("missing member `program`"));
@@ -310,6 +319,7 @@ mod tests {
         assert_eq!(converted.code, ErrorCode::AstVersion);
     }
 
+    /// Covers the case: displays code message and position.
     #[test]
     fn displays_code_message_and_position() {
         let error = SyntaxError::syntax("expected `)`").with_at(At::new(1, 4, 1));
@@ -318,6 +328,7 @@ mod tests {
         assert_eq!(error.to_string(), "E_AST_SCHEMA: bad");
     }
 
+    /// Covers the case: exposes and releases its content.
     #[test]
     fn exposes_and_releases_its_content() {
         let mut error = SyntaxError::syntax("m");
@@ -327,6 +338,7 @@ mod tests {
         assert_eq!(SyntaxError::from(data), error);
     }
 
+    /// Covers the case: keeps the fields of a lexical error.
     #[test]
     fn keeps_the_fields_of_a_lexical_error() {
         let lexical = crate::lex::decode_text(r#""\d""#).expect_err("invalid escape");

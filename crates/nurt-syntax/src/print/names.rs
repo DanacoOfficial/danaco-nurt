@@ -163,6 +163,7 @@ pub trait PositionalNames {
 /// assert_eq!(print::try_print(&named, Variant::C)?, "first count=20\n");
 /// # Ok::<(), print::PrintError>(())
 /// ```
+/// The example shows the use of `name_positional`.
 pub fn name_positional(
     document: &AstDocument,
     names: &dyn PositionalNames,
@@ -173,6 +174,7 @@ pub fn name_positional(
     Ok(named)
 }
 
+/// Names the positional arguments of the statements.
 fn name_statements(namer: &mut Namer<'_>, statements: &mut [Statement]) -> Result<(), PrintError> {
     for statement in statements {
         match statement {
@@ -318,6 +320,7 @@ struct Namer<'a> {
 }
 
 impl Namer<'_> {
+    /// Names the positional arguments of the pipeline.
     fn pipeline(&mut self, pipeline: &mut Pipeline, depth: usize) -> Result<(), PrintError> {
         if let Head::Stage(stage) = &mut pipeline.head {
             self.stage(stage, true, depth)?;
@@ -350,6 +353,7 @@ impl Namer<'_> {
         }
     }
 
+    /// Names the positional arguments of the stage.
     fn stage(&mut self, stage: &mut Stage, head: bool, depth: usize) -> Result<(), PrintError> {
         self.name_flags(stage);
         let count = stage.args.iter().filter(|arg| arg.name.is_none()).count();
@@ -366,6 +370,7 @@ impl Namer<'_> {
             .try_for_each(|arg| self.expr(&mut arg.value, depth + 1))
     }
 
+    /// Names the arguments by their index.
     fn name_by_index(&self, stage: &mut Stage) -> Result<(), PrintError> {
         for (position, arg) in stage
             .args
@@ -385,6 +390,7 @@ impl Namer<'_> {
         Ok(())
     }
 
+    /// Names the arguments by the positional form.
     fn name_by_form(
         stage: &mut Stage,
         form: &PositionalForm,
@@ -426,6 +432,7 @@ impl Namer<'_> {
         Ok(())
     }
 
+    /// Names the positional arguments of the expression.
     fn expr(&mut self, expr: &mut Expr, depth: usize) -> Result<(), PrintError> {
         if depth > MAX_NESTING_DEPTH {
             return Err(PrintError::TooDeep {
