@@ -528,6 +528,7 @@ impl<'a> Placer<'a> {
         }
     }
 
+    /// Checks that the parent directory of the path exists.
     fn require_parent(&self, path: &AbsPath) -> Result<()> {
         let parent = path.parent().ok_or_else(|| nameless_error(path))?;
         if self.is_dir(&parent)? {
@@ -545,6 +546,7 @@ impl<'a> Placer<'a> {
         }
     }
 
+    /// Plans the creation of the missing directories up to the directory.
     fn ensure_dir(&mut self, dir: &AbsPath) -> Result<()> {
         let mut missing = Vec::new();
         let mut current = Some(dir.clone());
@@ -649,6 +651,7 @@ impl<'a> Placer<'a> {
         })
     }
 
+    /// Records a note when the destination differs only by case from an existing name.
     fn note_case_collision(&mut self, destination: &AbsPath) -> Result<()> {
         if self.case_sensitive(destination)? {
             return Ok(());
@@ -714,6 +717,7 @@ pub(crate) fn require_shared_directory(
     }
 }
 
+/// Builds the error of a path that has no name.
 fn nameless_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -721,6 +725,7 @@ fn nameless_error(path: &AbsPath) -> Error {
     )
 }
 
+/// Builds the error of a path that is not a directory.
 fn not_a_directory_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -1065,6 +1070,7 @@ fn project_root(fs: &dyn Fs, target: &AbsPath) -> AbsPath {
     own
 }
 
+/// Returns the names of the reference targets.
 fn reference_names(targets: &[AbsPath]) -> Vec<String> {
     let mut names = Vec::new();
     for target in targets {
@@ -1086,6 +1092,7 @@ fn reference_names(targets: &[AbsPath]) -> Vec<String> {
     names
 }
 
+/// Returns the reference files below the root.
 fn reference_files(
     fs: &dyn Fs,
     ctx: &ExecCtx,
@@ -1131,6 +1138,7 @@ fn reference_files(
     Ok(files)
 }
 
+/// Reads a small file as text, if it is one.
 fn small_text(fs: &dyn Fs, path: &AbsPath) -> Option<String> {
     let mut handle = fs.open_read(path).ok()?;
     let mut bytes = Vec::new();
@@ -1346,10 +1354,12 @@ mod tests {
     use super::testing::{abs, dir, entry, file, path_arg};
     use super::*;
 
+    /// Returns the metadata of the path for the tests.
     fn meta(test: &TestContext, path: &AbsPath) -> FileMeta {
         test.fs().metadata(path, Follow::NoFollow).unwrap()
     }
 
+    /// Covers the case: on conflict reads every value and the default.
     #[test]
     fn on_conflict_reads_every_value_and_the_default() {
         let read = |value: &str| {
@@ -1371,6 +1381,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: destination needs exactly one of to and into.
     #[test]
     fn destination_needs_exactly_one_of_to_and_into() {
         let test = TestContext::new();
@@ -1395,6 +1406,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sources read paths and entry records.
     #[test]
     fn sources_read_paths_and_entry_records() {
         let test = TestContext::new();
@@ -1422,6 +1434,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a source with an old etag is stale.
     #[test]
     fn a_source_with_an_old_etag_is_stale() {
         let test = TestContext::new();
@@ -1443,6 +1456,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: into plans missing directories parents first.
     #[test]
     fn into_plans_missing_directories_parents_first() {
         let test = TestContext::new();
@@ -1467,6 +1481,7 @@ mod tests {
         assert!(notable.is_empty());
     }
 
+    /// Covers the case: to an existing directory places inside and is notable.
     #[test]
     fn to_an_existing_directory_places_inside_and_is_notable() {
         let test = TestContext::new();
@@ -1482,6 +1497,7 @@ mod tests {
         assert_eq!(notable[0].code, Notable::ToIsDir);
     }
 
+    /// Covers the case: to with a missing directory fails.
     #[test]
     fn to_with_a_missing_directory_fails() {
         let test = TestContext::new();
@@ -1498,6 +1514,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: two sources cannot share a destination.
     #[test]
     fn two_sources_cannot_share_a_destination() {
         let test = TestContext::new();
@@ -1510,6 +1527,7 @@ mod tests {
         assert_eq!(error.problem.as_deref(), Some("duplicate_destination"));
     }
 
+    /// Covers the case: letter case collides on insensitive volumes.
     #[test]
     fn letter_case_collides_on_insensitive_volumes() {
         let test = TestContext::new();
@@ -1533,6 +1551,7 @@ mod tests {
         assert!(test.fs().exists(&existing));
     }
 
+    /// Covers the case: the source itself is recognised.
     #[test]
     fn the_source_itself_is_recognised() {
         let test = TestContext::new();
@@ -1548,6 +1567,7 @@ mod tests {
         assert!(!is_case_variant(&abs("/d/a.txt"), &abs("/d/a.txt")));
     }
 
+    /// Covers the case: in use errors list the holders.
     #[test]
     fn in_use_errors_list_the_holders() {
         let test = TestContext::new();
@@ -1571,6 +1591,7 @@ mod tests {
         assert_eq!(other.message, "io");
     }
 
+    /// Covers the case: words are matched on boundaries.
     #[test]
     fn words_are_matched_on_boundaries() {
         assert!(contains_word("import utils", "utils"));
@@ -1583,6 +1604,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: words next to multibyte letters are not references.
     #[test]
     fn words_next_to_multibyte_letters_are_not_references() {
         assert!(contains_word("\u{e9} utils \u{fc}", "utils"));
@@ -1591,6 +1613,7 @@ mod tests {
         assert!(contains_word("(utils)", "utils"));
     }
 
+    /// Covers the case: large and hidden files are not read for references.
     #[test]
     fn large_and_hidden_files_are_not_read_for_references() {
         let test = TestContext::new();
@@ -1603,6 +1626,7 @@ mod tests {
         assert_eq!(references_left(&ctx, &[target]).unwrap(), None);
     }
 
+    /// Covers the case: choices and flags read values and defaults.
     #[test]
     fn choices_and_flags_read_values_and_defaults() {
         let given = BoundArgs::new("copy")
@@ -1625,6 +1649,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: an unknown value names the accepted ones.
     #[test]
     fn an_unknown_value_names_the_accepted_ones() {
         let error = unknown_value(ON_CONFLICT, "merge", &ON_CONFLICT_VALUES);
@@ -1633,6 +1658,7 @@ mod tests {
         assert!(error.message.contains("overwrite, skip, error"));
     }
 
+    /// Covers the case: walk tree lists directories before their content and keeps links.
     #[test]
     fn walk_tree_lists_directories_before_their_content_and_keeps_links() {
         let test = TestContext::new();
@@ -1645,6 +1671,7 @@ mod tests {
         assert_eq!(relative, ["a.txt", "b", "b/inner.txt", "link"]);
     }
 
+    /// Covers the case: in use errors without holders stay as they are.
     #[test]
     fn in_use_errors_without_holders_stay_as_they_are() {
         let test = TestContext::new();
@@ -1660,6 +1687,7 @@ mod tests {
         assert!(!free.details.contains_key(HOLDERS_DETAIL));
     }
 
+    /// Covers the case: remaining references are counted with locations.
     #[test]
     fn remaining_references_are_counted_with_locations() {
         let test = TestContext::new();
@@ -1676,6 +1704,7 @@ mod tests {
         assert_eq!(references_left(&ctx, &[]).unwrap(), None);
     }
 
+    /// Covers the case: a rename detail that names only its source and destination gets the new path.
     #[test]
     fn a_rename_detail_that_names_only_its_source_and_destination_gets_the_new_path() {
         let source = abs("/a.txt");
@@ -1691,6 +1720,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a rename step gives the previous path and the destination.
     #[test]
     fn a_rename_step_gives_the_previous_path_and_the_destination() {
         let source = abs("/a.txt");
@@ -1708,6 +1738,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: steps report the source and planned details.
     #[test]
     fn steps_report_the_source_and_planned_details() {
         let source = abs("/a.txt");
