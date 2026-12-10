@@ -104,7 +104,7 @@ pub(crate) struct StepMark {
 /// Directory a retention file belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Area<'a> {
-    /// Log directory of the volume with this mount point.
+    /// Trash directory of the volume with this mount point.
     Log(&'a AbsPath),
     /// State directory of the account.
     State,

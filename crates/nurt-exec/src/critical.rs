@@ -11,11 +11,11 @@
 
 //! The commands that need an approval whatever their targets.
 //!
-//! An approval is kept only for a change outside the host that cannot be
-//! undone and for a destruction of data that `undo` does not restore. The
-//! list names each such command with the condition on its arguments; every
-//! other command, also one that the catalog marks external or irreversible,
-//! runs without an approval and its result shows what cannot be undone.
+//! An approval is kept only for the five commands of the list approved by
+//! Danaco Official. The list names each command with the condition on its
+//! arguments; every other command, also one that the catalog marks external
+//! or irreversible, runs without an approval and its result shows what cannot
+//! be undone.
 
 use nurt_contracts::bound::{BoundExpr, BoundStage};
 
@@ -44,7 +44,8 @@ fn always(_: &BoundStage) -> bool {
 }
 
 /// Whether a push overwrites or deletes history of the remote: `force` set to
-/// `true`, `yes` or `lease`, `force_with_lease` given, or `delete: true`.
+/// `true`, `yes` or `lease`, `force_with_lease` given, `delete: true`, or a
+/// refspec of `branch` that forces (`+main`) or deletes (`:main`).
 fn rewrites_the_remote(stage: &BoundStage) -> bool {
     stage
         .args
@@ -53,8 +54,22 @@ fn rewrites_the_remote(stage: &BoundStage) -> bool {
             ("force" | "delete", BoundExpr::Bool { v }) => *v,
             ("force", BoundExpr::Enum { v }) => v != "no",
             ("force_with_lease", value) => !arg.default && *value != BoundExpr::Null,
+            ("branch", value) => rewriting_refspec(value),
             _ => false,
         })
+}
+
+/// Whether a refspec, or one refspec of a list, forces an update (`+src` or
+/// `+src:dst`) or deletes a remote reference (`:dst`).
+fn rewriting_refspec(value: &BoundExpr) -> bool {
+    match value {
+        BoundExpr::Text { v } => {
+            let refspec = v.trim();
+            refspec.starts_with('+') || refspec.starts_with(':')
+        }
+        BoundExpr::List { items } => items.iter().any(rewriting_refspec),
+        _ => false,
+    }
 }
 
 #[cfg(test)]
@@ -101,8 +116,8 @@ mod tests {
         assert_eq!(command_of(&stage("trash.purge", vec![])), None);
     }
 
-    /// A push needs an approval only with `force`, `force_with_lease` or
-    /// `delete`.
+    /// A push needs an approval only with `force`, `force_with_lease`,
+    /// `delete` or a refspec that forces or deletes.
     #[test]
     fn a_push_needs_an_approval_only_when_it_rewrites_the_remote() {
         let push = |args| command_of(&stage("git.push", args)).is_some();
@@ -125,6 +140,19 @@ mod tests {
                 v: "abc".to_owned()
             }
         )]));
+        let branch = |refspec: &str| {
+            push(vec![(
+                "branch",
+                BoundExpr::Text {
+                    v: refspec.to_owned(),
+                },
+            )])
+        };
+        assert!(branch("+main"));
+        assert!(branch(":main"));
+        assert!(branch("+main:release"));
+        assert!(!branch("main"));
+        assert!(!branch("main:release"));
     }
 }
 

@@ -30,6 +30,11 @@ fn to(args: BoundArgs, path: &AbsPath) -> BoundArgs {
     args.with(TO, path_arg(path), false)
 }
 
+/// Adds `on_conflict: overwrite`, which a test needs to replace an existing target.
+fn overwriting(args: BoundArgs) -> BoundArgs {
+    args.with(ON_CONFLICT, choice_arg("overwrite"), false)
+}
+
 #[test]
 fn a_plan_that_changes_a_directory_that_cannot_be_written_fails_with_permission() {
     let test = TestContext::new();
@@ -235,7 +240,8 @@ fn overwriting_an_existing_file_is_noted_with_the_replaced_size() {
     let test = TestContext::new();
     let source = file(&test, "/data/a.txt", b"new");
     let target = file(&test, "/data/b.txt", b"older");
-    let run = run(&Move, &test, &to(args(&[&source]), &target), None).unwrap();
+    let call = overwriting(to(args(&[&source]), &target));
+    let run = run(&Move, &test, &call, None).unwrap();
     assert_eq!(run.codes(), [Notable::OverwroteExisting]);
     let noted = run
         .notable
@@ -384,7 +390,8 @@ fn a_move_inside_a_volume_or_over_an_entry_declares_no_size() {
 
     let source = file(&test, "/data/c.txt", b"gamma");
     let existing = file(&test, "/mnt/c.txt", b"old");
-    let over = run(&Move, &test, &to(args(&[&source]), &existing), None).unwrap();
+    let call = overwriting(to(args(&[&source]), &existing));
+    let over = run(&Move, &test, &call, None).unwrap();
     assert_eq!(over.planned[0].size_after, None);
 }
 

@@ -144,8 +144,7 @@ pub struct ExtractPlan {
 ///
 /// # Errors
 ///
-/// * [`ArchiveError::Format`] or [`ArchiveError::Unsupported`] when the
-///   archive cannot be read;
+/// * [`ArchiveError::Format`] when the archive cannot be read;
 /// * [`ArchiveError::Encrypted`] when a selected regular file is
 ///   encrypted;
 /// * [`ArchiveError::Limit`] when the declared sizes exceed `limits`;

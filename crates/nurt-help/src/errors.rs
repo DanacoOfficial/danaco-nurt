@@ -378,7 +378,7 @@ pub const NOTES: &[ErrorNote] = &[
         "check the identifier with history",
     ),
     note(
-        ErrorCode::LogExpired,
+        ErrorCode::TrashExpired,
         "an entry of the trash has expired; nothing changed",
         "restore the content from another source",
     ),
@@ -393,7 +393,7 @@ pub const NOTES: &[ErrorNote] = &[
         "undo selected files with paths: or give on_conflict: partial",
     ),
     note(
-        ErrorCode::LogCorrupt,
+        ErrorCode::TrashCorrupt,
         "an entry of the trash failed its integrity check",
         "keep the data and report the entry",
     ),

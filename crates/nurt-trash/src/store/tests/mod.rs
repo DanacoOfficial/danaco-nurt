@@ -65,7 +65,7 @@ fn trash_layout() -> TrashLayout {
     TrashLayout::new(trash_root())
 }
 
-/// Log directory of the volume `/home` only.
+/// Trash directory of the volume `/home` only.
 struct HomeTrash;
 
 impl VolumeTrashes for HomeTrash {
@@ -1283,7 +1283,7 @@ fn undo_of_an_entry_with_a_damaged_manifest_reports_corruption_and_changes_nothi
             ..undo_last()
         })
         .unwrap_err();
-    assert_eq!(error.code, ErrorCode::LogCorrupt);
+    assert_eq!(error.code, ErrorCode::TrashCorrupt);
     assert_eq!(env.read(&notes), b"final");
 }
 

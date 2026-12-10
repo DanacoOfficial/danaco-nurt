@@ -730,7 +730,7 @@ pub(crate) fn expired_error(entries: &[(OpId, Option<ExpiryReason>)]) -> Error {
             reason.map(|reason| (op.0.to_string(), Value::from(reason.as_str())))
         })
         .collect();
-    Error::new(ErrorCode::LogExpired, message)
+    Error::new(ErrorCode::TrashExpired, message)
         .with_detail("expired", Value::from(numbers))
         .with_detail("reasons", Value::Object(reasons))
 }
@@ -750,7 +750,7 @@ pub(crate) fn expiry_cause(reason: ExpiryReason) -> &'static str {
 /// `E_TRASH_CORRUPT` for an entry that failed its integrity check.
 pub(crate) fn corrupt_error(op: OpId) -> Error {
     Error::new(
-        ErrorCode::LogCorrupt,
+        ErrorCode::TrashCorrupt,
         format!(
             "operation {} failed its integrity check; its data is kept for salvage",
             op.0
@@ -1317,7 +1317,7 @@ mod tests {
         assert_eq!(conflict.path, target.path);
 
         let missing = check_blob(&BlobHashes::new(), OpId(1), &target).unwrap_err();
-        assert_eq!(missing.code(), ErrorCode::LogCorrupt);
+        assert_eq!(missing.code(), ErrorCode::TrashCorrupt);
 
         for mode in [PreserveMode::Copy, PreserveMode::Clone, PreserveMode::None] {
             let private = outcome(3, "/home/user/a", TargetAction::Delete, mode);
@@ -1385,7 +1385,7 @@ mod tests {
     #[test]
     fn errors_name_the_expired_entries_and_count_the_items() {
         let expired = expired_error(&[(OpId(3), None), (OpId(4), None)]);
-        assert_eq!(expired.code, ErrorCode::LogExpired);
+        assert_eq!(expired.code, ErrorCode::TrashExpired);
         assert_eq!(expired.details["expired"], serde_json::json!([3, 4]));
         assert_eq!(expired.details["reasons"], serde_json::json!({}));
         assert!(expired.message.starts_with("2 operations of the selection"));
@@ -1421,7 +1421,7 @@ mod tests {
     #[test]
     fn the_corrupt_error_names_the_entry() {
         let corrupt = corrupt_error(OpId(8));
-        assert_eq!(corrupt.code, ErrorCode::LogCorrupt);
+        assert_eq!(corrupt.code, ErrorCode::TrashCorrupt);
         assert_eq!(corrupt.details["op"], 8);
     }
 

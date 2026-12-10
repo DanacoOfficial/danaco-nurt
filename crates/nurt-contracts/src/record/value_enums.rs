@@ -774,14 +774,22 @@ object_struct! {
 object_struct! {
     /// Errors and warnings found in the output of a known tool.
     ExecDiagnostics {
-        /// Tool whose format was recognised: `cargo`, `pytest`, `tsc`, `gcc`
-        /// (gcc or clang) or `go`.
+        /// Tool whose format was recognised: `cargo` (build, test, `clippy`,
+        /// `nextest`), `pytest`, `go`, `npm` (and the test runners it starts),
+        /// `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc` (gcc or clang) or
+        /// `git`.
         tool: String,
         /// Number of errors in the output.
         errors: u64,
-        /// Of the errors, the number of tests that failed; only for `pytest`.
-        /// The rest are errors outside a test, such as an error of collection.
+        /// Of the errors, the number of tests that failed; for the tools that
+        /// run tests. The rest are errors outside a test, such as an error of
+        /// collection or of compilation.
         failed: Option<u64>,
+        /// Number of tests that passed, when the output reports tests.
+        passed: Option<u64>,
+        /// Number of tests that were skipped or ignored, when the output
+        /// reports tests.
+        skipped: Option<u64>,
         /// Number of warnings in the output.
         warnings: u64,
         /// Number of distinct causes of the errors, after the numbers, paths

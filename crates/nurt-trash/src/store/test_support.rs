@@ -1458,7 +1458,7 @@ impl Fixture {
         LogBuilder { ctx: self.ctx() }.build().unwrap()
     }
 
-    /// Log directory of test volume `index`.
+    /// Trash directory of test volume `index`.
     pub(crate) fn trash_dir(&self, index: usize) -> AbsPath {
         self.fs.path(&format!("{}/nurt.trash", VOLUMES[index]))
     }

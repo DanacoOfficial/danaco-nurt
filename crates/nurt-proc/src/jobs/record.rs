@@ -229,8 +229,11 @@ fn digest(request: &RunRequest, result: &RunResult) -> Option<String> {
         output.stdout_bytes + output.stderr_bytes,
     );
     if let Some(found) = &output.diagnostics {
+        let passed = found
+            .passed
+            .map_or_else(String::new, |passed| format!(", {passed} passed"));
         line.push_str(&format!(
-            "; {}: {} errors, {} warnings",
+            "; {}: {} errors{passed}, {} warnings",
             found.tool, found.errors, found.warnings
         ));
     }

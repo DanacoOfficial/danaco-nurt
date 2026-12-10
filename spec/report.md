@@ -310,12 +310,35 @@ counters and the facts of the call come last:
    lines are left out, and it replaces the sizes. The block `notable` does not
    repeat an entry that the first line says completely (the entry has no path,
    count or detail and the line names its code after `warn:` or says `nothing
-   matched`), and the note `detection_scope` is written at `normal` only when
-   the run changed files that were observed. The verbosity `quiet` leaves out
+   matched`), and the notes of the severity `info` that only tell the context of
+   the run, `detection_scope` and `post_stages_deferred`, are written at
+   `detailed` only; a `detection_scope` note that asks for action (the detection
+   was skipped, with the severity `notice`, or the scan stopped, with the
+   severity `warning`) is written at every verbosity. The verbosity `quiet`
+   leaves out
    the notes of the severity `info`. The line `defaulted cwd=<directory>` is
    written at `detailed` only when the directory is `base`. The details of an
    error that repeat the fields of a run (`command`, `pid`, `exit_code`,
    `elapsed` and the like) are written at `detailed` only.
+
+The counters of a run of a known program (`run` with `show: summary` or
+`show: auto`) are the field `diagnostics` of the record: `tool`, `errors`,
+`warnings`, and for a program that runs tests also `failed`, `passed` and
+`skipped` (the tests that failed, passed and were skipped or ignored). The
+verdict line writes them in this order: `cargo: 2 failed, 116 passed, 3
+skipped, 0 warnings`; `passed` is written whenever the program reported the
+tests, `skipped` only when it is more than 0. Each of the first errors has the
+file, line, column, code and message, and a failed test has the place of its
+panic or of its assertion. The `digest` of a run that exited with 0 holds the
+same counters (`cargo: 0 errors, 116 passed, 0 warnings`). The whole output
+stays in the files `stdout_file` and `stderr_file`. The formats that `run`
+reads are those of `cargo` (build, `test`, `clippy`, `nextest`), `pytest`,
+`go`, `npm` (also `jest`, `vitest`, `mocha`, `node --test`), `tsc`, `eslint`,
+`ruff`, `mypy`, `make`, `gcc` and `clang`, and `git`; the new fields of the
+record are `passed` and `skipped` of `diagnostics`. For the output of a
+program that is none of these, `show: summary` of a run that failed returns the
+first 10 error lines with 2 lines of context and then the last 5 lines; a run
+that exited with 0 returns the last 5 lines, as before.
 
 The header of a result of a test run, an analysis or a repository operation
 (the counters in the first line) is not written again below it at `quiet` and
