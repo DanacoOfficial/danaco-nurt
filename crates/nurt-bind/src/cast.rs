@@ -77,16 +77,21 @@ impl Binder<'_> {
         })
     }
 
-    /// Type error of a value; a bare word in a place of type `text` comes
-    /// with the program that writes it as a text, and a text in a place of
-    /// type `bytes` with the program that writes it as a bytes literal.
+    /// Type error of a value; a bare word, an integer or a boolean in a place
+    /// of type `text` comes with the program that writes it as a text, and a
+    /// text in a place of type `bytes` with the program that writes it as a
+    /// bytes literal.
     fn mismatch(&self, expr: &Expr, ty: &ParamType, place: Place<'_>) -> BindError {
         let error = type_error(expr, ty, place);
         match expr {
-            Expr::Ident { span, .. } if takes_text(ty) => match self.program_quoting(*span) {
-                Some(program) => error.fix(program),
-                None => error,
-            },
+            Expr::Ident { span, .. } | Expr::Int { span, .. } | Expr::Bool { span, .. }
+                if takes_text(ty) =>
+            {
+                match self.program_quoting(*span) {
+                    Some(program) => error.fix(program),
+                    None => error,
+                }
+            }
             Expr::Text { v, span } => match ty {
                 ParamType::Enum(values) if values.contains(v) => {
                     match self.program_unquoting(*span, v) {
@@ -109,20 +114,7 @@ impl Binder<'_> {
                 let Expr::Ident { v: flag, .. } = r.as_ref() else {
                     return error;
                 };
-                let flagged = BindError::new(
-                    ErrorCode::Uncorrectable,
-                    format!(
-                        "`-{flag}` is a flag of another shell; `{}` has no parameter written as a flag",
-                        place.command
-                    ),
-                )
-                .at(*span)
-                .found(format!("-{flag}"))
-                .help(place.command.to_owned());
-                match self.program_keeping_left(*span, l) {
-                    Some(program) => flagged.fix(program),
-                    None => flagged,
-                }
+                foreign_flag(flag, *span, place, self.program_keeping_left(*span, l))
             }
             // `remove "/a" -rf`: a short flag read as a negated word.
             Expr::Un {
@@ -133,20 +125,7 @@ impl Binder<'_> {
                 let Expr::Ident { v: flag, .. } = x.as_ref() else {
                     return error;
                 };
-                let flagged = BindError::new(
-                    ErrorCode::Uncorrectable,
-                    format!(
-                        "`-{flag}` is a flag of another shell; `{}` has no parameter written as a flag",
-                        place.command
-                    ),
-                )
-                .at(*span)
-                .found(format!("-{flag}"))
-                .help(place.command.to_owned());
-                match self.program_without_argument(*span) {
-                    Some(program) => flagged.fix(program),
-                    None => flagged,
-                }
+                foreign_flag(flag, *span, place, self.program_without_argument(*span))
             }
             Expr::Int { v, span } => match self.unit_literal(*v, ty) {
                 Some(replacement) => match self.program_replacing(*span, &replacement) {
@@ -1257,6 +1236,31 @@ fn duplicate_key(entry: &MapEntry) -> BindError {
     )
     .at(entry.span)
     .found(entry.k.clone())
+}
+
+/// The refusal of `-flag`, a flag of another shell written for a command
+/// that has no parameter written as a flag, with `program` as its fix when
+/// there is one.
+fn foreign_flag(
+    flag: &str,
+    span: Option<Span>,
+    place: Place<'_>,
+    program: Option<String>,
+) -> BindError {
+    let flagged = BindError::new(
+        ErrorCode::Uncorrectable,
+        format!(
+            "`-{flag}` is a flag of another shell; `{}` has no parameter written as a flag",
+            place.command
+        ),
+    )
+    .at(span)
+    .found(format!("-{flag}"))
+    .help(place.command.to_owned());
+    match program {
+        Some(program) => flagged.fix(program),
+        None => flagged,
+    }
 }
 
 fn type_error(expr: &Expr, ty: &ParamType, place: Place<'_>) -> BindError {

@@ -60,6 +60,21 @@ fn a_bare_word_in_a_changing_program_is_offered_not_run() {
     );
 }
 
+#[test]
+fn an_integer_in_a_place_of_text_is_offered_as_a_text() {
+    let error = corrected("write \"/home/user/a.txt\" 42").unwrap_err();
+    let offered: Vec<&str> = error
+        .fix
+        .iter()
+        .map(String::as_str)
+        .chain(error.candidates.iter().map(|c| c.program.as_str()))
+        .collect();
+    assert!(
+        offered.iter().any(|program| program.ends_with("\"42\"")),
+        "{error:?}"
+    );
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl
