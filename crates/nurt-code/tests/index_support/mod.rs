@@ -15,7 +15,10 @@
 //! text forms of symbols used by the corpus snapshots.
 
 // Each test target uses a subset of these helpers.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};

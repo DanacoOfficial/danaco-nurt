@@ -19,7 +19,10 @@
 
 // The loader is shared by several test crates, each of which reads a
 // different subset of its items.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 
 use std::fs;
 use std::path::{Path, PathBuf};

@@ -16,7 +16,10 @@
 
 // Every test binary that includes this module uses a different subset of
 // the helpers.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 // Tests report failures by panicking.
 #![allow(clippy::expect_used)]
 #![allow(

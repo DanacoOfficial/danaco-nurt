@@ -21,7 +21,10 @@
 //! the report is pending, with the reason.
 
 // Each test target links a different subset of the helpers.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 #![allow(
     clippy::indexing_slicing,
     reason = "tests index data whose shape they build or check; an index out of range fails the test"

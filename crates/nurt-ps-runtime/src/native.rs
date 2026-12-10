@@ -112,7 +112,13 @@ pub(crate) struct NativeStage {
     args: Vec<String>,
     expecting_input: bool,
     raw_output: bool,
-    #[cfg_attr(not(windows), allow(dead_code))]
+    #[cfg_attr(
+        not(windows),
+        expect(
+            dead_code,
+            reason = "only the Windows launch path reads the passing mode"
+        )
+    )]
     mode: PassingMode,
     directory: PathBuf,
     environment: Vec<(String, String)>,
@@ -120,7 +126,13 @@ pub(crate) struct NativeStage {
     child: Option<Child>,
 }
 
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(
+    not(windows),
+    expect(
+        dead_code,
+        reason = "only the Windows launch path quotes a legacy command line"
+    )
+)]
 fn quote_legacy(argument: &str) -> String {
     if argument.is_empty() {
         return "\"\"".to_owned();

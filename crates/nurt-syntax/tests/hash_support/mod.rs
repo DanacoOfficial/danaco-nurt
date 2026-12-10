@@ -19,7 +19,10 @@
 //! comparing them; the files under `spec/` are never written.
 
 // Every test crate includes this module and uses a subset of the helpers.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 #![allow(

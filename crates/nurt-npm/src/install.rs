@@ -183,7 +183,13 @@ fn link_directory(target: &Path, link: &Path) -> std::io::Result<()> {
 
 /// The interpreter named by the first line `#!` of `file`: `node` for
 /// `#!/usr/bin/env node`, else the program of the line.
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(
+    not(windows),
+    allow(
+        dead_code,
+        reason = "only the Windows install reads it; the tests of every platform do"
+    )
+)]
 fn shebang(file: &Path) -> Option<String> {
     let mut head = [0_u8; 256];
     let read = std::fs::File::open(file)
