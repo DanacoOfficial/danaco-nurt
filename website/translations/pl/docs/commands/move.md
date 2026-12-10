@@ -56,6 +56,9 @@ Istniejący katalog nigdy nie jest zastępowany. Katalog nie może zostać
 przeniesiony do samego siebie, a źródło wewnątrz innego źródła tego samego
 wywołania jest odrzucane.
 
+Kosz przechowuje treść zastępowaną przez `overwrite` przez ograniczony czas;
+czas podaje `help undo`.
+
 Rekord wpisu z `etag` musi nadal mieć ten znacznik encji; zmieniony wpis kończy
 się błędem `E_STALE`, zanim cokolwiek się zmieni. Puste wejście niczego nie
 przenosi i zgłasza `nothing_matched`.

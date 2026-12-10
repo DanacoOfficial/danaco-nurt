@@ -50,6 +50,9 @@ w miejscu docelowym: `overwrite` je zastępuje, `skip` je zachowuje i pomija
 niepowodzeniem przed wprowadzeniem jakiejkolwiek zmiany. Dowiązanie symboliczne jest kopiowane jako dowiązanie o tym samym
 celu; jego cel nie jest kopiowany.
 
+Kosz przechowuje treść zastępowaną przez `overwrite` przez ograniczony czas;
+czas podaje `help undo`.
+
 Skopiowany plik ma bity uprawnień źródła, niezależnie od umask procesu: plik
 z trybem `0640` jest kopiowany z trybem `0640`. Źródło tylko do odczytu (tryb
 `0444`, jak obiekty katalogu `.git`) daje kopię tylko do odczytu: kopia jest
