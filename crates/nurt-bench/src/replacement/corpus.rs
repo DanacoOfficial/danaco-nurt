@@ -76,6 +76,8 @@ pub enum Language {
     Bash,
     /// PowerShell.
     PowerShell,
+    /// Batch file of `cmd`.
+    Cmd,
 }
 
 impl Language {
@@ -85,6 +87,7 @@ impl Language {
         match self {
             Self::Bash => "bash",
             Self::PowerShell => "powershell",
+            Self::Cmd => "cmd",
         }
     }
 
@@ -94,6 +97,7 @@ impl Language {
         match self {
             Self::Bash => "sh",
             Self::PowerShell => "ps1",
+            Self::Cmd => "bat",
         }
     }
 }
@@ -288,6 +292,8 @@ fn collect_scripts(root: &Path, directory: &Path, found: &mut Vec<ScriptFile>) -
     Ok(())
 }
 
+/// The language of a script file, from its extension or, for a file without
+/// one, from its interpreter line; `None` when the file is not a script.
 fn script_language(path: &Path) -> Option<Language> {
     let extension = path
         .extension()
@@ -295,6 +301,7 @@ fn script_language(path: &Path) -> Option<Language> {
     match extension.as_deref() {
         Some("sh" | "bash") => Some(Language::Bash),
         Some("ps1" | "psm1") => Some(Language::PowerShell),
+        Some("bat" | "cmd") => Some(Language::Cmd),
         Some(_) => None,
         None => language_of_interpreter_line(path),
     }

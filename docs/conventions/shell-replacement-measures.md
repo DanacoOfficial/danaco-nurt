@@ -77,7 +77,7 @@ A statement of a script or command is classified from its item in the report of 
 | `run` | Translated and runs a program with `run` and no shell. Running a script file of the project (`run ["bash", "tools/x.sh"]`) is a `run`; it is measured by M3. |
 | `needs_base` | Depends on the current directory (`E_PATH_RELATIVE`, a lone `cd`, a program without `cwd`). The call parameter `base` supplies the directory. |
 | `requires_shell` | A shell construct without translation (loop, condition, function, block, `eval`, `source`, parameters, flow control, `||`, here-document), or a translation that runs a shell: `run ["bash", "-c", ...]`, `run ["sh", "-c", ...]`, `run ["pwsh", "-Command", ...]`, `run ["cmd", "/C", ...]` or the parameter `shell:`. |
-| `rejected` | Refused: an unknown flag, program or operand, or an unsupported form. A command of `cmd` is rejected because no translator exists. |
+| `rejected` | Refused: an unknown flag, program or operand, or an unsupported form. A command of `cmd` is translated with `nurt migrate --language cmd`, as a command of bash is with `--language bash`; one without a rule is rejected. |
 
 A command passes when its class is `native`, `run` or `needs_base`. A single-line bash command is translated as `cd /home/user/work && COMMAND`, which stands for the working directory of the tool of an agent; every other command is translated as it is. The directory applies to the first statement of the line, because `nurt migrate` applies `cd` only to the command after it in the same line; a later statement of the line, or a statement of a multi-line command, that needs a directory is `needs_base`.
 
