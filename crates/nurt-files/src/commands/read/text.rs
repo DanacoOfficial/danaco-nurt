@@ -143,9 +143,29 @@ pub(crate) enum TagMatch {
     Etag(Etag),
     /// Leading hexadecimal digits of a content hash, in lower case.
     Hash(String),
+    /// The version of the file that this session was given last; only for
+    /// `since`.
+    Last,
 }
 
+/// Value of `since` that names the version delivered to the session last.
+const SINCE_LAST: &str = "last";
+
 impl TagMatch {
+    /// Reads the value of `since`: `last` or an entity tag, a content hash or
+    /// the first digits of one.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_INVALID_VALUE` for any other text.
+    pub(crate) fn parse_since(text: &str) -> Result<Self> {
+        if text.trim() == SINCE_LAST {
+            Ok(Self::Last)
+        } else {
+            Self::parse(text)
+        }
+    }
+
     /// Reads an entity tag, a content hash or the first digits of one.
     ///
     /// # Errors
@@ -181,13 +201,16 @@ impl TagMatch {
                 .hash
                 .as_ref()
                 .is_some_and(|hash| hash_digits(hash).starts_with(prefix.as_str())),
+            Self::Last => false,
         }
     }
 
+    /// Leading digits of the content hash that the tag names, when it names one.
     fn hash_prefix(&self) -> Option<String> {
         match self {
             Self::Etag(etag) => etag.hash.as_ref().map(hash_digits),
             Self::Hash(prefix) => Some(prefix.clone()),
+            Self::Last => None,
         }
     }
 }
@@ -398,11 +421,15 @@ pub(crate) fn read_source(
         return Ok(Vec::new());
     }
     let now = ctx.clock().monotonic();
-    let previous = options.since.as_ref().map(|tag| {
-        tag.hash_prefix()
-            .and_then(|prefix| cache.get(&source.path, &prefix, now))
+    let session = ctx.options().session.as_deref().unwrap_or_default();
+    let previous = options.since.as_ref().map(|tag| match tag {
+        TagMatch::Last => cache.latest(session, &source.path, now),
+        other => other
+            .hash_prefix()
+            .and_then(|prefix| cache.get(&source.path, &prefix, now)),
     });
     cache.put(&source.path, &source.hash, &source.text, now);
+    cache.deliver(session, &source.path, &source.hash, now);
     let lines = Lines::new(&source.text);
     if options
         .unchanged_since

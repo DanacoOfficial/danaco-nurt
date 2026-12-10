@@ -30,6 +30,10 @@ mod launch;
 mod list;
 mod output;
 mod run;
+mod request;
+mod reuse;
+mod run_spec;
+mod selection;
 mod show;
 #[cfg(test)]
 pub(crate) mod support;
@@ -132,6 +136,7 @@ pub(crate) fn run_for_check(
         wait: request.wait,
         shape,
         retry_of: None,
+        modes: launch::Modes::default(),
     })?;
     Ok(
         match launch::start(ctx, &prepared, request.wait, Some(wrap))? {

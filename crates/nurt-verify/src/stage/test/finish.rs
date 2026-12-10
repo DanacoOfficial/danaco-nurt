@@ -380,6 +380,7 @@ fn header_record(
         coverage: analysis.coverage.clone(),
         causes: (!causes.listed.is_empty()).then_some(causes.listed),
         causes_more: (causes.more > 0).then_some(causes.more),
+        selection: spec.selection.as_ref().map(|chosen| chosen.record()),
         ..TestRun::default()
     };
     let mut record = Record::from(run);

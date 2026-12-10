@@ -9887,6 +9887,24 @@
           "format": "uint64",
           "minimum": 0,
           "description": "Number of causes left out of `causes`."
+        },
+        "selection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TestSelection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Packages whose tests the run executed, when `affected` chose them\nor asked to."
+        },
+        "reused_from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Earlier run whose result answers this call, when `cache` reused it\nand started no tests."
         }
       },
       "required": [
@@ -10132,6 +10150,41 @@
         "example"
       ],
       "description": "Failure cause shared by the tests of a run."
+    },
+    "TestSelection": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "description": "`affected` when only the tests of the affected packages ran, `all`\nwhen the tests of every package ran."
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Packages whose tests ran; empty for the mode `all`."
+        },
+        "skipped_packages": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of packages of the workspace whose tests did not run."
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Why all the tests ran, for the mode `all`: `framework_unsupported`,\n`not_a_repository`, `outside_package:<path>`, `metadata_failed` or\n`no_changes`."
+        }
+      },
+      "required": [
+        "mode",
+        "packages",
+        "skipped_packages"
+      ],
+      "description": "Choice of the packages whose tests a run executed."
     },
     "TestResult": {
       "type": "object",

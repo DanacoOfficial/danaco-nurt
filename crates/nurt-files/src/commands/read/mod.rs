@@ -254,6 +254,7 @@ fn decompress_param(args: &BoundArgs) -> bool {
     )
 }
 
+/// Settings of a call shared by all its targets, read from the arguments.
 fn read_options(args: &BoundArgs, ctx: &ExecCtx) -> Result<ReadOptions> {
     let depth = non_negative(args, DEPTH)?.map(|depth| u32::try_from(depth).unwrap_or(u32::MAX));
     Ok(ReadOptions {
@@ -267,7 +268,7 @@ fn read_options(args: &BoundArgs, ctx: &ExecCtx) -> Result<ReadOptions> {
             .text(UNCHANGED_SINCE)?
             .map(TagMatch::parse)
             .transpose()?,
-        since: args.text(SINCE)?.map(TagMatch::parse).transpose()?,
+        since: args.text(SINCE)?.map(TagMatch::parse_since).transpose()?,
         known: known_param(args, ctx)?,
     })
 }
@@ -425,6 +426,10 @@ fn check_view(view: View, selector: &Selector) -> Result<()> {
         ))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/since_last.rs"]
+mod since_last;
 
 #[cfg(test)]
 mod tests {

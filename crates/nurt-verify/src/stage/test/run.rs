@@ -21,7 +21,7 @@ use nurt_contracts::stage::{
 };
 
 use super::args::{self, check_targets};
-use super::launch::{self, Prepared, Request, Shape};
+use super::launch::{self, Modes, Prepared, Request, Shape};
 use crate::test::Framework;
 
 /// Default time limit of a test run.
@@ -91,6 +91,11 @@ fn request(ctx: &ExecCtx, args: &BoundArgs) -> Result<Request> {
         wait: args::duration(args, "wait")?,
         shape: shape(args, 0)?,
         retry_of: None,
+        modes: Modes {
+            affected: args::flag(args, "affected")?,
+            affected_since: args::text(args, "affected_since")?,
+            cache: args::flag(args, "cache")?,
+        },
     })
 }
 
@@ -102,6 +107,7 @@ impl EffectStage for TestRun {
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
         let prepared = launch::prepare(request(ctx, args)?)?;
+        let prepared = launch::with_reuse(ctx, launch::with_selection(ctx, prepared)?)?;
         Ok(launch::preview(ctx, &prepared))
     }
 

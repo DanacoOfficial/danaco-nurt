@@ -3944,6 +3944,23 @@ record_struct! {
 }
 
 object_struct! {
+    /// Choice of the packages whose tests a run executed.
+    TestSelection {
+        /// `affected` when only the tests of the affected packages ran, `all`
+        /// when the tests of every package ran.
+        mode: String,
+        /// Packages whose tests ran; empty for the mode `all`.
+        packages: Vec<String>,
+        /// Number of packages of the workspace whose tests did not run.
+        skipped_packages: u64,
+        /// Why all the tests ran, for the mode `all`: `framework_unsupported`,
+        /// `not_a_repository`, `outside_package:<path>`, `metadata_failed` or
+        /// `no_changes`.
+        reason: Option<String>,
+    }
+}
+
+object_struct! {
     /// Failure cause shared by the tests of a run.
     TestCause {
         /// First line of the message of the first test with the cause.
@@ -4016,6 +4033,12 @@ record_struct! {
         causes: Option<Vec<TestCause>>,
         /// Number of causes left out of `causes`.
         causes_more: Option<u64>,
+        /// Packages whose tests the run executed, when `affected` chose them
+        /// or asked to.
+        selection: Option<TestSelection>,
+        /// Earlier run whose result answers this call, when `cache` reused it
+        /// and started no tests.
+        reused_from: Option<String>,
     }
 }
 

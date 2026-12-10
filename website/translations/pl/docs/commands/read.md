@@ -59,7 +59,7 @@ Pliki z rozszerzeniem `.ipynb` są odczytywane jako notatniki: rekord zawiera ko
 
 `view` wybiera, co zawiera rekord: `full` tekst; `header` metadane bez tekstu; `outline` symbole pliku w `symbols` i jeden wcięty wiersz na symbol w `text`; `symbols` symbole bez tekstu; `outline_first` symbole i tekst wyboru. `header`, `outline` i `symbols` nie przyjmują selektora. Bez analizy kodu lub gdy żadna gramatyka nie rozpoznaje pliku, widoki, `symbol` i `key` zwracają cały tekst i zgłaszają godny uwagi skutek `semantic_fallback`.
 
-Odczyty warunkowe unikają wysyłania tekstu, który jest już znany. Każda z wartości `unchanged_since`, `since` i `known` jest etagiem, skrótem zawartości `sha256:…` lub co najmniej 8 początkowymi cyframi szesnastkowymi jednego z nich. Z `unchanged_since` plik, który nadal ma tę wersję, daje rekord z `unchanged: true` i bez tekstu. Z `since` rekord zawiera fragmenty różnicy względem tej wersji w `diff`, bez tekstu, gdy wersja znajduje się w pamięci podręcznej odczytu; w przeciwnym razie zawiera tekst i `since_missing: true`. Każdy odczyt tekstu zapisuje tekst w pamięci podręcznej, która przechowuje 64 MiB przez godzinę. Pliki wymienione w `known`, które nadal mają podaną wersję, są pomijane w wyniku.
+Odczyty warunkowe unikają wysyłania tekstu, który jest już znany. Każda z wartości `unchanged_since`, `since` i `known` jest etagiem, skrótem zawartości `sha256:…` lub co najmniej 8 początkowymi cyframi szesnastkowymi jednego z nich. Z `unchanged_since` plik, który nadal ma tę wersję, daje rekord z `unchanged: true` i bez tekstu. Z `since` rekord zawiera fragmenty różnicy względem tej wersji w `diff`, bez tekstu, gdy wersja znajduje się w pamięci podręcznej odczytu; w przeciwnym razie zawiera tekst i `since_missing: true`. `since: last` oznacza wersję pliku, którą `read` przekazał tej sesji (`session` wywołania) ostatnio, więc wołający nie przenosi etagów: drugi odczyt niezmienionego pliku zwraca `unchanged: true`, a zmienionego fragmenty różnicy. Bez sesji w wywołaniu albo gdy ta wersja nie znajduje się już w pamięci podręcznej, rekord zawiera tekst i `since_missing: true`. Każdy odczyt tekstu zapisuje tekst w pamięci podręcznej, która przechowuje 64 MiB przez godzinę. Pliki wymienione w `known`, które nadal mają podaną wersję, są pomijane w wyniku.
 
 `max_line` obcina dłuższe wiersze po tylu znakach i dopisuje `[N characters omitted]`; rekord ma wtedy `truncated: true`, a godny uwagi skutek `truncated_lines` podaje liczbę obciętych wierszy.
 
@@ -112,7 +112,7 @@ Z `encoding: auto` najpierw sprawdzane są sygnatury formatów binarnych: plik z
 | `encoding` | `text` | `"auto"` | Kodowanie tekstu; auto wykrywa je automatycznie. |
 | `decompress` | `enum(auto\|none)` | `auto` | Odczytuje pliki skompresowane po ich dekompresji w locie. |
 | `unchanged_since` | `text` | none | Etag; niezmieniony plik jest zwracany bez tekstu. |
-| `since` | `text` | none | Etag wcześniejszego odczytu; wynik zawiera różnice od tego czasu. |
+| `since` | `text` | none | Etag wcześniejszego odczytu albo last dla wersji pliku, którą ta sesja otrzymała ostatnio; wynik zawiera różnice od tego czasu. |
 | `known` | `map<text>` | none | Mapa ze ścieżki na etag; niezmienione pliki są pomijane. |
 | `line_numbers` | `bool` | `false` | Poprzedza wiersze ich numerami. |
 | `max_line` | `int` | brak limitu | Maksymalna długość zwracanego wiersza w znakach; dłuższe wiersze są obcinane i oznaczane. |

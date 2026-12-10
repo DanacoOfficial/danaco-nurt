@@ -48,6 +48,21 @@ their own version numbers, described in the specification.
   distinct)`. The header of `test.run` carries `causes` and `causes_more` when
   more tests failed than `failures` shows in detail: each cause with its count
   and the first test that has it.
+- `test.run affected: true` runs only the tests of the Cargo packages that the
+  files changed in the repository affect, and of the packages that depend on
+  them; `affected_since` names the revision the changes are counted from. All
+  the tests run when the choice is not certain, for example for a changed file
+  outside every package, and the field `selection` of the header tells which
+  packages ran or why all of them did.
+- `read since: last` returns the difference against the version of the file
+  that `read` gave to the session of the call last, or `unchanged: true` when
+  the file did not change, so the caller does not carry etags. A call without a
+  session, and a version that left the cache, give the text with
+  `since_missing: true`.
+- `test.run cache: true` returns a stored run that passed for the same code
+  (`fingerprint`), directory, command, targets and filter instead of running
+  the tests again, with the field `reused_from` that names that run. Failed
+  runs, runs with coverage, reruns and truncated fingerprints are never reused.
 - `libnurt` carries the language front end of the executable, so the calls that
   need a program (`parse`, `check`, running a program) work in the library;
   up to 0.1.9 they failed there with `E_UNSUPPORTED` when the library was

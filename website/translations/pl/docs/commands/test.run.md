@@ -71,6 +71,40 @@ tworzą same; jest on odczytywany po przebiegu, a jego format (LCOV, Cobertura,
 Istanbul, Go, LLVM) jest wykrywany z jego zawartości. Wynikiem jest pole
 `coverage` rekordu `test_run`.
 
+Przy `affected: true` projekt `cargo` uruchamia tylko testy pakietów, których
+dotyczą zmienione pliki. Zmienione pliki to pliki różniące się od `HEAD` albo od
+rewizji `affected_since` oraz pliki nieśledzone. Plik należy do pakietu o
+najdłuższym katalogu, który go zawiera; pakiety dotknięte zmianą to pakiety
+z zmienionymi plikami oraz każdy pakiet obszaru roboczego, który od nich zależy,
+bezpośrednio lub pośrednio, przez dowolny rodzaj zależności. Pliki dokumentacji
+(`*.md`) i `LICENSE*` nie są liczone. Zmieniony plik poza każdym pakietem
+(`Cargo.lock`, manifest obszaru roboczego, `catalog/`, `docs/`) może być
+odczytany przez dowolny test, więc uruchamiane są wszystkie testy. Wszystkie
+testy są uruchamiane także wtedy, gdy framework nie jest `cargo`, gdy podano
+`command` albo `coverage`, gdy projekt nie leży w repozytorium, gdy `cargo
+metadata --no-deps --offline` zawiedzie i gdy żaden zmieniony plik nie może być
+odczytany przez test. Polecenie to `cargo test -p <package>` dla każdego pakietu.
+Nagłówek zawiera `selection`: `mode` (`affected` albo `all`), `packages`
+(pakiety, które uruchomiono), `skipped_packages` (liczba pakietów, których nie
+uruchomiono) oraz, dla `all`, `reason`: `framework_unsupported`,
+`not_a_repository`, `outside_package:<path>`, `metadata_failed` albo
+`no_changes`. Podgląd pokazuje dobór i polecenie i nie uruchamia żadnego testu.
+`affected_since`, które nie jest rewizją, kończy się błędem `E_INVALID_VALUE`.
+
+Przy `cache: true` zapisany przebieg odpowiada na wywołanie bez uruchamiania
+testów, gdy zakończył się powodzeniem dla tego samego kodu i tego samego
+polecenia: jego `fingerprint`, katalog, polecenie, `targets` i `filter` są równe
+wartościom wywołania. Odpowiedzią jest nagłówek zapisanego przebiegu z polem
+`reused_from` (identyfikator tego przebiegu) i jego wyniki, ukształtowane przez
+`failures` i `message_lines`; nic nie jest zapisywane ponownie, a historia
+czasów się nie zmienia. Nigdy nie jest używany przebieg, który nie zakończył się
+powodzeniem, przebieg z `coverage`, powtórzenie nieudanych testów, przebieg
+powtórzony więcej niż raz ani przebieg, którego odcisk obejmuje tylko część
+plików. Środowisko i wersje narzędzi nie należą do klucza, więc `cache` służy
+testom zależnym wyłącznie od plików śledzonych. Bez dopasowania testy działają
+jak bez `cache`. Podgląd pokazuje `reused_from` i niczego nie uruchamia, gdy
+przebieg pasuje.
+
 `fingerprint` nagłówka to `sha256:` i skrót posortowanej listy ścieżek plików
 i skrótów ich zawartości. W repozytorium git plikami są pliki śledzone i
 zmienione pliki niezśledzone; w przeciwnym razie są to pliki znalezione według
@@ -144,6 +178,9 @@ chwili i licznikami ostatniego zdarzenia postępu. Zadanie zakończone nie ma
 | `command` | `list<text>` | brak | Polecenie testowe uruchamiane zamiast wykrytego polecenia frameworka. |
 | `coverage` | `bool` | `false` | Zbiera pokrycie kodu i zwraca je wraz z przebiegiem. |
 | `coverage_file` | `path` | brak | Raport pokrycia w formacie LCOV, Cobertura lub Go tworzony przez testy; pominięty jest wykrywany z frameworka. |
+| `affected` | `bool` | `false` | Uruchom tylko testy pakietów Cargo, których dotyczą pliki zmienione w repozytorium, oraz pakietów, które od nich zależą; gdy dobór nie jest pewny, uruchamiane są wszystkie testy. |
+| `affected_since` | `text` | HEAD, z plikami nieśledzonymi | Rewizja, względem której liczone są zmienione pliki, razem z affected. |
+| `cache` | `bool` | `false` | Zwróć zapisany przebieg, który zakończył się powodzeniem dla tego samego kodu i polecenia, zamiast uruchamiać testy ponownie; dla testów zależnych wyłącznie od plików śledzonych. |
 | `timeout` | `duration` | `30m` | Limit czasu przebiegu testów. |
 | `wait` | `duration` | `3s` | Czas oczekiwania, zanim przebieg będzie kontynuowany w tle jako zadanie. |
 | `slowest` | `int` | `0` | Liczba zgłaszanych najwolniejszych testów. |
@@ -196,6 +233,13 @@ Uruchomienie projektu Go z pokryciem i pokazanie pokrycia przebiegu.
 test.run framework: go coverage: true |> select coverage
 ```
 
+Uruchomienie testów pakietów Cargo, których dotyczą zmienione pliki, i pokazanie
+uruchomionych pakietów.
+
+```nurt example
+test.run affected: true |> select id selection
+```
+
 ## Błędy {#errors}
 
 | Kod | Znaczenie | Typowa poprawka |
@@ -203,7 +247,7 @@ test.run framework: go coverage: true |> select coverage
 | `E_TEST_NO_FRAMEWORK` | Nie rozpoznano żadnego frameworka. | Wskaż framework lub podaj `command:`. |
 | `E_EXTERNAL_MISSING` | Program testowy nie jest zainstalowany. | Zainstaluj go lub podaj `command:`. |
 | `E_OUTPUT_PARSE` | Nie można odczytać raportu ani wyjścia. | Uruchom z `command:`, aby zobaczyć wyjście; błąd zawiera rekord wykonania. |
-| `E_INVALID_VALUE` | Cel wygląda jak opcja. | Przekaż opcje przez `command:`. |
+| `E_INVALID_VALUE` | Cel wygląda jak opcja albo `affected_since` nie jest rewizją repozytorium. | Przekaż opcje przez `command:`; podaj istniejącą rewizję. |
 
 ## Powiązane {#related}
 

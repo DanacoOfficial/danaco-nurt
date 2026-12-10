@@ -54,6 +54,10 @@ pub(crate) fn plan(request: &PlanRequest<'_>) -> CommandPlan {
         };
     }
     let mut argv = vec!["cargo".to_owned(), "test".to_owned()];
+    for package in request.packages {
+        argv.push("-p".to_owned());
+        argv.push(package.clone());
+    }
     argv.extend(request.targets.iter().cloned());
     let mut notes = Vec::new();
     if !request.only.is_empty() {

@@ -119,7 +119,12 @@ hash `sha256:…` or at least 8 leading hexadecimal digits of one. With
 `unchanged: true` and no text. With `since` the record holds the hunks of the
 difference against that version in `diff`, without text, when the version is
 in the read cache; otherwise it holds the text and `since_missing: true`.
-Every text read stores the text in the cache, which keeps 64 MiB for one
+`since: last` names the version of the file that `read` gave to this session
+(the `session` of the call) last, so the caller carries no etag: the second
+read of an unchanged file returns `unchanged: true`, and of a changed file the
+hunks. Without a session in the call, or when that version is no longer in
+the cache, the record holds the text and `since_missing: true`. Every text
+read stores the text in the cache, which keeps 64 MiB for one
 hour. Files named in `known` that still have the given version are left out
 of the result.
 
@@ -238,7 +243,7 @@ Content with more than one control character in twenty characters is binary.
 | `encoding` | `text` | `"auto"` | Text encoding; auto detects it. |
 | `decompress` | `enum(auto\|none)` | `auto` | Read compressed files after decompressing them on the fly. |
 | `unchanged_since` | `text` | none | Etag; an unchanged file is returned without text. |
-| `since` | `text` | none | Etag of an earlier read; the result holds the differences since then. |
+| `since` | `text` | none | Etag of an earlier read, or last for the version of the file that this session was given last; the result holds the differences since then. |
 | `known` | `map<text>` | none | Map from path to etag; unchanged files are skipped. |
 | `line_numbers` | `bool` | `false` | Prefix lines with their numbers. |
 | `max_line` | `int` | no limit | Maximum length of a returned line in characters; longer lines are cut and marked. |
