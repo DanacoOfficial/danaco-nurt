@@ -106,6 +106,7 @@ impl MemoryReadCache {
         }
     }
 
+    /// Locks the state of the cache.
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -140,6 +141,7 @@ impl MemoryReadCache {
 }
 
 impl Default for MemoryReadCache {
+    /// Creates the cache with the default capacity and lifetime.
     fn default() -> Self {
         Self::new(DEFAULT_CAPACITY, DEFAULT_TTL)
     }
@@ -190,6 +192,7 @@ impl ReadCache for MemoryReadCache {
         Self::lookup(&mut state, path, &hash)
     }
 
+    /// Stores the text of the file in the cache.
     fn put(&self, path: &AbsPath, hash: &ContentHash, text: &str, now: Duration) {
         let hash = hash_digits(hash);
         let cost = text.len() + path.as_path().as_os_str().len() + hash.len();
@@ -236,16 +239,19 @@ mod tests {
 
     use super::*;
 
+    /// Parses the absolute path for the tests.
     fn path(text: &str) -> AbsPath {
         test_path(text).unwrap()
     }
 
+    /// Creates the content hash from the byte for the tests.
     fn hash(byte: u8) -> ContentHash {
         ContentHash([byte; 32])
     }
 
     const MINUTE: Duration = Duration::from_secs(60);
 
+    /// Covers the case: stored text is found by a hash prefix.
     #[test]
     fn stored_text_is_found_by_a_hash_prefix() {
         let cache = MemoryReadCache::default();
@@ -265,6 +271,7 @@ mod tests {
         assert!(cache.get(&path("/data/b.txt"), "abab", MINUTE).is_none());
     }
 
+    /// Covers the case: several versions of a file are kept.
     #[test]
     fn several_versions_of_a_file_are_kept() {
         let cache = MemoryReadCache::default();
@@ -281,6 +288,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: entries expire after the time to live.
     #[test]
     fn entries_expire_after_the_time_to_live() {
         let cache = MemoryReadCache::new(DEFAULT_CAPACITY, MINUTE);
@@ -290,6 +298,7 @@ mod tests {
         assert!(cache.get(&file, "0101", MINUTE).is_none());
     }
 
+    /// Covers the case: least recently used entries are evicted first.
     #[test]
     fn least_recently_used_entries_are_evicted_first() {
         let file = path("/a");
@@ -304,6 +313,7 @@ mod tests {
         assert!(cache.get(&file, "0303", Duration::ZERO).is_some());
     }
 
+    /// Covers the case: texts above the budget are not stored.
     #[test]
     fn texts_above_the_budget_are_not_stored() {
         let cache = MemoryReadCache::new(8, DEFAULT_TTL);
@@ -317,6 +327,7 @@ mod tests {
         assert!(cache.get(&file, "01", Duration::ZERO).is_none());
     }
 
+    /// Covers the case: storing the same version again replaces it.
     #[test]
     fn storing_the_same_version_again_replaces_it() {
         let cache = MemoryReadCache::default();
@@ -327,6 +338,7 @@ mod tests {
         assert_eq!(cache.lock().entries.len(), 1);
     }
 
+    /// Covers the case: hash digits drop the prefix.
     #[test]
     fn hash_digits_drop_the_prefix() {
         assert_eq!(hash_digits(&hash(0xff)), "ff".repeat(32));

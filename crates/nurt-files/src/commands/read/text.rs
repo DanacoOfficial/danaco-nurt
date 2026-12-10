@@ -239,6 +239,7 @@ pub(crate) struct ReadOptions {
 }
 
 impl Default for ReadOptions {
+    /// Creates the default options of the read command.
     fn default() -> Self {
         Self {
             view: View::Full,
@@ -368,6 +369,7 @@ fn read_bounded(fs: &dyn Fs, path: &AbsPath, limit: u64) -> Result<(Vec<u8>, boo
     Ok((bytes, complete))
 }
 
+/// Builds the error of a path that is not a file.
 fn not_file_error(path: &AbsPath, kind: FileKind) -> Error {
     let shown = path.to_language_string();
     let what = if kind == FileKind::Directory {
@@ -383,6 +385,7 @@ fn not_file_error(path: &AbsPath, kind: FileKind) -> Error {
     .with_found(shown)
 }
 
+/// Builds the error of a file larger than the limit.
 fn limit_error(path: &AbsPath, size: u64, limit: u64) -> Error {
     Error::new(
         ErrorCode::Limit,
@@ -459,6 +462,7 @@ enum Selected {
 }
 
 impl Selected {
+    /// Converts the selection into records.
     fn into_records(self, since_missing: bool) -> Vec<Record> {
         match self {
             Self::Content(mut content) => {
@@ -472,6 +476,7 @@ impl Selected {
     }
 }
 
+/// Selects the part of the text that the selector describes.
 fn select(
     ctx: &ExecCtx,
     source: &TextSource,
@@ -502,10 +507,12 @@ fn select(
     Ok(Selected::Content(Box::new(content)))
 }
 
+/// Wraps the content into a selection.
 fn boxed(content: Content) -> Selected {
     Selected::Content(Box::new(content))
 }
 
+/// Builds the base content record of the source.
 fn base_content(source: &TextSource) -> Content {
     Content {
         path: path_field(&source.path),
@@ -519,6 +526,7 @@ fn base_content(source: &TextSource) -> Content {
     }
 }
 
+/// Builds the content of the whole file.
 fn whole_content(
     ctx: &ExecCtx,
     source: &TextSource,
@@ -553,6 +561,7 @@ struct Rendered {
     cut: Vec<(u64, String)>,
 }
 
+/// Renders the spans of the lines as text.
 fn render(lines: &Lines<'_>, spans: &[LineSpan], options: &ReadOptions) -> Rendered {
     let mut rendered = Rendered {
         text: String::new(),
@@ -602,6 +611,7 @@ fn shorten(line: &str, max: usize) -> Option<String> {
     })
 }
 
+/// Builds the content of the selected lines.
 fn lines_content(
     ctx: &ExecCtx,
     source: &TextSource,
@@ -651,6 +661,7 @@ fn lines_content(
     }
 }
 
+/// Builds the content that shows the changes since the old text.
 fn since_content(source: &TextSource, lines: &Lines<'_>, old: &str) -> Content {
     let path = path_field(&source.path);
     let hunks: Vec<Hunk> = unified_diff(old, &source.text, DIFF_CONTEXT, false)
@@ -669,6 +680,7 @@ fn since_content(source: &TextSource, lines: &Lines<'_>, old: &str) -> Content {
     }
 }
 
+/// Builds the record of a hunk.
 fn hunk_record(path: &value::Path, number: usize, hunk: &diff::Hunk) -> Hunk {
     Hunk {
         path: path.clone(),
@@ -683,6 +695,7 @@ fn hunk_record(path: &value::Path, number: usize, hunk: &diff::Hunk) -> Hunk {
     }
 }
 
+/// Records the note that a fallback was used.
 fn note_fallback(ctx: &ExecCtx, path: &AbsPath, detail: &str) {
     ctx.note(NotableEntry {
         detail: Some(detail.to_owned()),
@@ -699,6 +712,7 @@ enum Outline {
     Unavailable(&'static str),
 }
 
+/// Returns the outline of the source.
 fn outline(ctx: &ExecCtx, source: &TextSource, depth: Option<u32>) -> Result<Outline> {
     let Some(code) = ctx.code() else {
         return Ok(Outline::Unavailable(NO_CODE_SERVICE));
@@ -711,6 +725,7 @@ fn outline(ctx: &ExecCtx, source: &TextSource, depth: Option<u32>) -> Result<Out
     Ok(Outline::Symbols { symbols, language })
 }
 
+/// Builds the content that holds the outline.
 fn outline_content(
     ctx: &ExecCtx,
     source: &TextSource,
@@ -744,6 +759,7 @@ fn outline_content(
     })
 }
 
+/// Attaches the outline to the content.
 fn attach_outline(
     ctx: &ExecCtx,
     source: &TextSource,
@@ -807,6 +823,7 @@ fn last_line(symbol: &SymbolInfo) -> u32 {
     }
 }
 
+/// Builds the record of a symbol.
 fn symbol_record(
     source: &TextSource,
     language: &LanguageId,
@@ -832,6 +849,7 @@ fn symbol_record(
     }
 }
 
+/// Converts the kind of the symbol into the kind of the record.
 fn symbol_kind(kind: services::SymbolKind) -> record::SymbolKind {
     match kind {
         services::SymbolKind::Function => record::SymbolKind::Function,
@@ -850,6 +868,7 @@ fn symbol_kind(kind: services::SymbolKind) -> record::SymbolKind {
     }
 }
 
+/// Builds the content of a symbol.
 fn symbol_content(
     ctx: &ExecCtx,
     source: &TextSource,
@@ -899,6 +918,7 @@ fn symbol_content(
     Ok(content)
 }
 
+/// Builds the error of a symbol name that matches several symbols.
 fn ambiguous_symbol(shown: &str, name: &str, symbols: &[SymbolInfo]) -> Error {
     let candidates: Vec<String> = symbols
         .iter()
@@ -919,6 +939,7 @@ fn ambiguous_symbol(shown: &str, name: &str, symbols: &[SymbolInfo]) -> Error {
     .with_expected(serde_json::json!(candidates))
 }
 
+/// Returns the items of the document at the key.
 fn key_items(
     ctx: &ExecCtx,
     source: &TextSource,
@@ -960,6 +981,7 @@ fn key_items(
     ))
 }
 
+/// Builds the record of an item of the document.
 fn item_record(path: &value::Path, format: &str, etag: &str, item: DocItem) -> Item {
     let span = item.span;
     Item {
@@ -982,6 +1004,7 @@ fn item_record(path: &value::Path, format: &str, etag: &str, item: DocItem) -> I
     }
 }
 
+/// Returns the type of the value.
 fn value_type(value: &Value) -> ValueType {
     match value {
         Value::Null => ValueType::Null,
@@ -996,12 +1019,14 @@ fn value_type(value: &Value) -> ValueType {
     }
 }
 
+/// Reports whether the path is a notebook.
 fn is_notebook(path: &AbsPath) -> bool {
     path.as_path()
         .extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case(NOTEBOOK_EXTENSION))
 }
 
+/// Builds the content of a notebook cell.
 fn notebook_content(
     source: &TextSource,
     lines: &Lines<'_>,
@@ -1061,6 +1086,7 @@ fn notebook_content(
     })
 }
 
+/// Reports whether the cell matches the reference.
 fn cell_matches(data: &CellData, wanted: &CellRef) -> bool {
     let index_is = |index: i64| i64::try_from(data.index).is_ok_and(|own| own == index);
     let id_is = |id: &str| data.id.as_deref() == Some(id);
@@ -1071,6 +1097,7 @@ fn cell_matches(data: &CellData, wanted: &CellRef) -> bool {
     }
 }
 
+/// Describes the cell reference as text.
 fn describe_cell(cell: &CellRef) -> String {
     match cell {
         CellRef::Index(index) => format!("at index {index}"),
@@ -1078,6 +1105,7 @@ fn describe_cell(cell: &CellRef) -> String {
     }
 }
 
+/// Builds the record of a cell.
 fn cell_record(path: &value::Path, etag: &str, data: CellData) -> Cell {
     Cell {
         path: path.clone(),
@@ -1100,6 +1128,7 @@ fn cell_record(path: &value::Path, etag: &str, data: CellData) -> Cell {
     }
 }
 
+/// Converts the length to an unsigned number, saturating at the maximum.
 fn count(length: usize) -> u64 {
     u64::try_from(length).unwrap_or(u64::MAX)
 }

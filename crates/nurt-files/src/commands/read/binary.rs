@@ -169,6 +169,7 @@ enum Kind {
 }
 
 impl Kind {
+    /// Detects the binary kind from the prefix of the file.
     fn of(prefix: &[u8]) -> Self {
         if prefix.starts_with(PDF_SIGNATURE) {
             Self::Pdf
@@ -179,6 +180,7 @@ impl Kind {
         }
     }
 
+    /// Returns the description of the kind.
     fn description(self) -> &'static str {
         match self {
             Self::Pdf => "a PDF document",
@@ -187,6 +189,7 @@ impl Kind {
         }
     }
 
+    /// Returns the hint about how to select a part of the kind.
     fn selection_hint(self) -> &'static str {
         match self {
             Self::Pdf => "select pages with `pages`",
@@ -212,6 +215,7 @@ struct Params {
 }
 
 impl Params {
+    /// Reads the settings of the command from the arguments.
     fn from_args(args: &BoundArgs) -> Result<Self> {
         let mode = match choice(args, MODE, &MODES)? {
             Some(MODE_LAYOUT) => PdfMode::Text(PdfTextMode::Layout),
@@ -266,6 +270,7 @@ fn ranges_param(args: &BoundArgs, name: &str) -> Result<Option<Vec<Range>>> {
     }
 }
 
+/// Returns the single range of the argument.
 fn one_range(name: &str, value: &Value) -> Result<Range> {
     let range = match value {
         Value::Range(range) => *range,
@@ -290,6 +295,7 @@ fn one_range(name: &str, value: &Value) -> Result<Range> {
     Ok(range)
 }
 
+/// Parses the range from the text.
 fn parse_range_text(name: &str, text: &str) -> Result<Range> {
     let written = text.trim();
     let invalid = || {
@@ -313,6 +319,7 @@ fn parse_range_text(name: &str, text: &str) -> Result<Range> {
     }
 }
 
+/// Builds the error of an argument of a wrong type.
 fn type_error(name: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -363,10 +370,12 @@ fn check_document(kind: Kind, path: &AbsPath, selector: &Selector, view: View) -
     Ok(())
 }
 
+/// Converts the length to an unsigned number, saturating at the maximum.
 fn count(len: usize) -> u64 {
     u64::try_from(len).unwrap_or(u64::MAX)
 }
 
+/// Builds the error of an input and output failure.
 fn io_error(path: &AbsPath, error: &io::Error) -> Error {
     Error::new(ErrorCode::Io, format!("reading `{path}` failed: {error}"))
 }
@@ -400,6 +409,7 @@ fn read_whole(fs: &dyn Fs, file: &File<'_>, limit: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// Builds the error of a file larger than the memory limit.
 fn memory_limit_error(path: &AbsPath, size: u64, limit: u64) -> Error {
     Error::new(
         ErrorCode::Limit,
@@ -411,6 +421,7 @@ fn memory_limit_error(path: &AbsPath, size: u64, limit: u64) -> Error {
     .with_actual(serde_json::json!(size))
 }
 
+/// Builds the error of a path that is not a file.
 fn not_file_error(path: &AbsPath, kind: FileKind) -> Error {
     let shown = path.to_language_string();
     let what = if kind == FileKind::Directory {
@@ -426,6 +437,7 @@ fn not_file_error(path: &AbsPath, kind: FileKind) -> Error {
     .with_found(shown)
 }
 
+/// Builds the error of a binary file that cannot be read as text.
 fn binary_error(path: &AbsPath) -> Error {
     let shown = path.to_language_string();
     Error::new(
@@ -436,6 +448,7 @@ fn binary_error(path: &AbsPath) -> Error {
     .with_detail("path", serde_json::Value::from(shown))
 }
 
+/// Builds the error of a PDF that cannot be read.
 fn pdf_error(path: &AbsPath, error: &PdfError) -> Error {
     let base = Error::new(error.code(), format!("`{path}`: {error}"));
     match error {
@@ -446,10 +459,12 @@ fn pdf_error(path: &AbsPath, error: &PdfError) -> Error {
     }
 }
 
+/// Builds the error of an image that cannot be read.
 fn image_error(path: &AbsPath, error: &ImageError) -> Error {
     Error::new(error.code(), format!("`{path}`: {error}"))
 }
 
+/// Builds the error of a file that cannot be decompressed.
 fn decompress_error(path: &AbsPath, error: &DecompressError) -> Error {
     let base = Error::new(error.code(), format!("`{path}`: {error}"));
     match error {
@@ -458,6 +473,7 @@ fn decompress_error(path: &AbsPath, error: &DecompressError) -> Error {
     }
 }
 
+/// Builds the error of image reading that is not available.
 fn images_unavailable() -> Error {
     Error::new(
         ErrorCode::ExternalMissing,
@@ -466,6 +482,7 @@ fn images_unavailable() -> Error {
     .with_found(MODE_IMAGES)
 }
 
+/// Builds the entity tag of the file with the hash of the bytes.
 fn hashed_etag(file: &File<'_>, bytes: &[u8]) -> Etag {
     Etag {
         hash: Some(content_hash(bytes)),
@@ -473,6 +490,7 @@ fn hashed_etag(file: &File<'_>, bytes: &[u8]) -> Etag {
     }
 }
 
+/// Builds the base content record of the file.
 fn base_content(file: &File<'_>, etag: &Etag) -> Content {
     Content {
         path: path_field(file.path),
@@ -518,6 +536,7 @@ fn conditional(file: &File<'_>, etag: &Etag, options: &ReadOptions) -> Option<Ve
         })
 }
 
+/// Marks the records as coming from a decompressed file.
 fn mark_decompressed(records: Vec<Record>, path: &AbsPath) -> Vec<Record> {
     records
         .into_iter()
@@ -552,6 +571,7 @@ fn loaded_document(
     }
 }
 
+/// Builds the record of an image.
 fn image_record(
     file: &File<'_>,
     etag: &Etag,
@@ -731,6 +751,7 @@ enum Rows {
 }
 
 impl Rows {
+    /// Selects the pages of the document.
     fn select(selector: &Selector, pages: Option<&Vec<Range>>) -> Result<Self> {
         match (selector, pages) {
             (Selector::Whole, None) => Ok(Self::All),
@@ -773,6 +794,7 @@ struct Budget<'a> {
 }
 
 impl Budget<'_> {
+    /// Appends the hexadecimal row to the part.
     fn append(&mut self, part: &mut Part, number: u64, row: &HexRow) -> Result<()> {
         let line = row.to_string();
         self.used = self.used.saturating_add(count(line.len()) + 1);
@@ -799,6 +821,7 @@ fn row_bound(bound: Option<i64>) -> Option<u64> {
     bound.map(|number| u64::try_from(number).unwrap_or(0))
 }
 
+/// Returns the range of the rows.
 fn row_range(first: u64, last: u64) -> Range {
     let row = |number: u64| i64::try_from(number).unwrap_or(i64::MAX);
     Range::new(Some(row(first)), Some(row(last))).unwrap_or_else(|_| Range::single(row(first)))
@@ -985,16 +1008,19 @@ mod tests {
     use super::super::{Read, VIEW};
     use super::*;
 
+    /// Parses the absolute path for the tests.
     fn abs(text: &str) -> AbsPath {
         test_path(text).unwrap()
     }
 
+    /// Creates the file with the content for the tests.
     fn file(test: &TestContext, path: &str, content: &[u8]) -> AbsPath {
         let path = abs(path);
         test.fs().write_file(&path, content).unwrap();
         path
     }
 
+    /// Builds the arguments of the read command for the tests.
     fn args(path: &AbsPath, pairs: Vec<(&str, Value)>) -> BoundArgs {
         pairs.into_iter().fold(
             BoundArgs::new(COMMAND).with(
@@ -1006,6 +1032,7 @@ mod tests {
         )
     }
 
+    /// Runs the read command and returns its records for the tests.
     fn run(ctx: &ExecCtx, path: &AbsPath, pairs: Vec<(&str, Value)>) -> Result<Vec<Content>> {
         let stage = Read::default();
         let args = args(path, pairs);
@@ -1018,20 +1045,24 @@ mod tests {
         }
     }
 
+    /// Returns the argument that selects the hexadecimal view for the tests.
     fn hex() -> (&'static str, Value) {
         (VIEW, Value::Enum("hex".to_owned()))
     }
 
+    /// Creates the range for the tests.
     fn range(first: i64, last: i64) -> Range {
         Range::new(Some(first), Some(last)).unwrap()
     }
 
+    /// Compresses the data with the algorithm for the tests.
     fn compress(algorithm: Algorithm, data: &[u8]) -> Vec<u8> {
         let mut encoder = codec::encoder(algorithm, None, Vec::new()).unwrap();
         encoder.write_all(data).unwrap();
         encoder.finish().unwrap()
     }
 
+    /// Creates a PNG image of the size for the tests.
     fn png(width: u32, height: u32) -> Vec<u8> {
         let mut bytes = Vec::new();
         DynamicImage::new_rgb8(width, height)
@@ -1040,6 +1071,7 @@ mod tests {
         bytes
     }
 
+    /// Creates the context with the memory limit for the tests.
     fn limited(test: &TestContext, limit: u64) -> ExecCtx {
         test.builder()
             .limits(Limits {
@@ -1054,6 +1086,7 @@ mod tests {
         (0u8..64).collect()
     }
 
+    /// Covers the case: whole dump matches xxd and counts rows.
     #[test]
     fn whole_dump_matches_xxd_and_counts_rows() {
         let test = TestContext::new();
@@ -1071,6 +1104,7 @@ mod tests {
         assert!(!read[0].etag.contains("sha256:"));
     }
 
+    /// Covers the case: rows are selected with lines last and pages.
     #[test]
     fn rows_are_selected_with_lines_last_and_pages() {
         let test = TestContext::new();
@@ -1117,6 +1151,7 @@ mod tests {
         assert_eq!(beyond[0].total_lines, Some(4));
     }
 
+    /// Covers the case: dump rows are selected once and only by row selectors.
     #[test]
     fn dump_rows_are_selected_once_and_only_by_row_selectors() {
         let test = TestContext::new();
@@ -1138,6 +1173,7 @@ mod tests {
         assert_eq!(around.code(), ErrorCode::Unsupported);
     }
 
+    /// Covers the case: dump above the text limit fails.
     #[test]
     fn dump_above_the_text_limit_fails() {
         let test = TestContext::new();
@@ -1153,6 +1189,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: dump of a directory is invalid.
     #[test]
     fn dump_of_a_directory_is_invalid() {
         let test = TestContext::new();
@@ -1161,6 +1198,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: compressed text is read after decompression.
     #[test]
     fn compressed_text_is_read_after_decompression() {
         let test = TestContext::new();
@@ -1182,6 +1220,7 @@ mod tests {
         assert!(notes.iter().any(|note| note.code == Notable::Decompressed));
     }
 
+    /// Covers the case: every automatic format is decompressed.
     #[test]
     fn every_automatic_format_is_decompressed() {
         let test = TestContext::new();
@@ -1200,6 +1239,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: decompress none keeps compressed content binary.
     #[test]
     fn decompress_none_keeps_compressed_content_binary() {
         let test = TestContext::new();
@@ -1219,6 +1259,7 @@ mod tests {
         assert_eq!(raw[0].decompressed_from, None);
     }
 
+    /// Covers the case: dump of a compressed file shows decompressed bytes.
     #[test]
     fn dump_of_a_compressed_file_shows_decompressed_bytes() {
         let test = TestContext::new();
@@ -1232,6 +1273,7 @@ mod tests {
         assert!(read[0].decompressed_from.is_some());
     }
 
+    /// Covers the case: streamed dump selects ranges and last rows.
     #[test]
     fn streamed_dump_selects_ranges_and_last_rows() {
         let test = TestContext::new();
@@ -1264,6 +1306,7 @@ mod tests {
         assert_eq!(last[0].range, Some(range(3, 4)));
     }
 
+    /// Covers the case: decompression beyond the limit fails.
     #[test]
     fn decompression_beyond_the_limit_fails() {
         let test = TestContext::new();
@@ -1281,6 +1324,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: corrupt compressed data is a format error.
     #[test]
     fn corrupt_compressed_data_is_a_format_error() {
         let test = TestContext::new();
@@ -1291,6 +1335,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Format);
     }
 
+    /// Covers the case: decompressed binary content of no known kind is binary.
     #[test]
     fn decompressed_binary_content_of_no_known_kind_is_binary() {
         let test = TestContext::new();
@@ -1305,6 +1350,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: images carry type dimensions and data.
     #[test]
     fn images_carry_type_dimensions_and_data() {
         let test = TestContext::new();
@@ -1326,6 +1372,7 @@ mod tests {
         assert!(!header[0].etag.contains("sha256:"));
     }
 
+    /// Covers the case: compressed images are read after decompression.
     #[test]
     fn compressed_images_are_read_after_decompression() {
         let test = TestContext::new();
@@ -1342,6 +1389,7 @@ mod tests {
         assert!(read[0].decompressed_from.is_some());
     }
 
+    /// Covers the case: text selectors and views do not apply to images.
     #[test]
     fn text_selectors_and_views_do_not_apply_to_images() {
         let test = TestContext::new();
@@ -1354,6 +1402,7 @@ mod tests {
         assert_eq!(outline.code(), ErrorCode::Unsupported);
     }
 
+    /// Covers the case: conditional reads apply to images.
     #[test]
     fn conditional_reads_apply_to_images() {
         let test = TestContext::new();
@@ -1376,6 +1425,7 @@ mod tests {
         assert!(since[0].image.is_some());
     }
 
+    /// Covers the case: parameter values of binary reads are checked.
     #[test]
     fn parameter_values_of_binary_reads_are_checked() {
         let test = TestContext::new();
@@ -1404,6 +1454,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: range text accepts open and single bounds.
     #[test]
     fn range_text_accepts_open_and_single_bounds() {
         assert_eq!(
@@ -1415,6 +1466,7 @@ mod tests {
         assert!(parse_range_text(PAGES, "3..1").is_err());
     }
 
+    /// Covers the case: kinds are recognised from leading bytes.
     #[test]
     fn kinds_are_recognised_from_leading_bytes() {
         assert_eq!(Kind::of(b"%PDF-1.7\n"), Kind::Pdf);
@@ -1426,6 +1478,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: images mode reports the missing library.
     #[test]
     fn images_mode_reports_the_missing_library() {
         let error = images_unavailable();
