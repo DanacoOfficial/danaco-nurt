@@ -20,14 +20,18 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use winreg::enums::{
-    HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_BINARY, REG_DWORD, REG_EXPAND_SZ, REG_MULTI_SZ,
+    HKEY_CURRENT_USER, KEY_READ, REG_BINARY, REG_DWORD, REG_EXPAND_SZ, REG_MULTI_SZ,
     REG_QWORD, REG_SZ, RegType,
 };
 use winreg::{RegKey, RegValue};
 
 use crate::model::{Layout, Scope};
 use crate::paths::expand_env;
-use crate::path_variable::{decode, encode};
+#[cfg(test)]
+pub(crate) use crate::registry_values::read_text;
+pub(crate) use crate::registry_values::{
+    ValueRecord, inherit_previous, restore_value, value_state, write_text,
+};
 pub(crate) use crate::path_variable::{
     environment_path, path_delete, path_insert, path_insert_front, write_path,
 };
@@ -124,7 +128,7 @@ pub(crate) fn discard_test_hive() {
 
 /// The type of the registry with the number `number`; any number that the
 /// setup does not store by name is `REG_BINARY`.
-fn kind_of(number: u32) -> RegType {
+pub(crate) fn kind_of(number: u32) -> RegType {
     match number {
         0 => RegType::REG_NONE,
         1 => REG_SZ,
@@ -138,7 +142,7 @@ fn kind_of(number: u32) -> RegType {
 
 /// The number of the registry type `kind`, as the setup log keeps it; a type
 /// that the setup does not name is stored as 3, `REG_BINARY`.
-fn number_of(kind: &RegType) -> u32 {
+pub(crate) fn number_of(kind: &RegType) -> u32 {
     match kind {
         RegType::REG_NONE => 0,
         RegType::REG_SZ => 1,
@@ -151,13 +155,13 @@ fn number_of(kind: &RegType) -> u32 {
 }
 
 /// Returns `bytes` as lowercase hexadecimal digits, two per byte.
-fn to_hex(bytes: &[u8]) -> String {
+pub(crate) fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// Returns the bytes written as hexadecimal digits in `text`; a pair that is
 /// not hexadecimal is skipped.
-fn from_hex(text: &str) -> Vec<u8> {
+pub(crate) fn from_hex(text: &str) -> Vec<u8> {
     (0..text.len() / 2)
         .filter_map(|index| u8::from_str_radix(&text[index * 2..index * 2 + 2], 16).ok())
         .collect()
@@ -209,122 +213,6 @@ pub(crate) fn delete_tree(scope: Scope, path: &str) -> io::Result<()> {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),
     }
-}
-
-/// A value that the setup wrote, with what it replaced.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct ValueRecord {
-    /// Path of the key below the hive.
-    pub(crate) key: String,
-    /// Name of the value; empty for the default value of the key.
-    pub(crate) name: String,
-    /// The text that the setup wrote.
-    pub(crate) written: String,
-    /// The value before; `None` when the key had none.
-    pub(crate) previous: Option<StoredValue>,
-    /// The topmost key that the setup created for the value; `None` when the key existed.
-    pub(crate) created: Option<String>,
-}
-
-/// Takes the state of a value before it is written.
-pub(crate) fn value_state(scope: Scope, key: &str, name: &str, written: &str) -> ValueRecord {
-    let hive = root(scope);
-    let previous = hive
-        .open_subkey_with_flags(key, KEY_READ)
-        .ok()
-        .and_then(|opened| opened.get_raw_value(name).ok())
-        .map(|value| StoredValue {
-            name: name.to_string(),
-            kind: number_of(&value.vtype),
-            data: to_hex(&value.bytes),
-        });
-    let parts: Vec<&str> = key.split('\\').collect();
-    let created = (1..=parts.len())
-        .map(|count| parts[..count].join("\\"))
-        .find(|prefix| hive.open_subkey_with_flags(prefix, KEY_READ).is_err());
-    ValueRecord {
-        key: key.to_string(),
-        name: name.to_string(),
-        written: written.to_string(),
-        previous,
-        created,
-    }
-}
-
-/// Reads a text value of the test registry; `None` when the key or the value does not exist.
-#[cfg(test)]
-pub(crate) fn read_text(scope: Scope, key: &str, name: &str) -> Option<String> {
-    let opened = root(scope).open_subkey_with_flags(key, KEY_READ).ok()?;
-    opened.get_raw_value(name).ok().map(|value| decode(&value))
-}
-
-/// A run that finds the value its own earlier run wrote keeps what that earlier run replaced, so
-/// that Undo puts back the state before the first installation.
-pub(crate) fn inherit_previous(record: &mut ValueRecord, earlier: &ValueRecord) {
-    let ours = record
-        .previous
-        .as_ref()
-        .is_some_and(|stored| stored.data == to_hex(&encode(&earlier.written)));
-    if ours {
-        record.previous.clone_from(&earlier.previous);
-        record.created.clone_from(&earlier.created);
-    }
-}
-
-/// Writes a text value and creates the key when it does not exist.
-pub(crate) fn write_text(
-    scope: Scope,
-    key: &str,
-    name: &str,
-    text: &str,
-    expand: bool,
-) -> io::Result<()> {
-    let (opened, _) = root(scope).create_subkey_with_flags(key, KEY_READ | KEY_WRITE)?;
-    opened.set_raw_value(
-        name,
-        &RegValue {
-            bytes: Cow::Owned(encode(text)),
-            vtype: if expand { REG_EXPAND_SZ } else { REG_SZ },
-        },
-    )
-}
-
-/// Puts a value back to the state taken before the setup wrote it. A value that has another text
-/// than the setup wrote stays as it is: somebody changed it since.
-pub(crate) fn restore_value(scope: Scope, record: &ValueRecord) -> io::Result<()> {
-    let Ok(opened) = root(scope).open_subkey_with_flags(&record.key, KEY_READ | KEY_WRITE) else {
-        return Ok(());
-    };
-    let current = opened
-        .get_raw_value(&record.name)
-        .ok()
-        .map(|value| decode(&value));
-    if current.is_some_and(|text| text != record.written) {
-        return Ok(());
-    }
-    match &record.previous {
-        Some(stored) => {
-            let bytes = from_hex(&stored.data);
-            opened.set_raw_value(
-                &record.name,
-                &RegValue {
-                    bytes: Cow::Borrowed(&bytes),
-                    vtype: kind_of(stored.kind),
-                },
-            )?;
-        }
-        None => match opened.delete_value(&record.name) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-            _ => {}
-        },
-    }
-    drop(opened);
-    if record.previous.is_none()
-        && let Some(top) = &record.created
-    {
-        delete_tree(scope, top)?;
-    }
-    Ok(())
 }
 
 /// An installation found in the registry, the machine one first.

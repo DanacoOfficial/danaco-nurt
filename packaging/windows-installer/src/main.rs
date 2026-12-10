@@ -58,6 +58,9 @@ mod payload;
 #[path = "core/registry.rs"]
 mod registry;
 #[cfg(windows)]
+#[path = "core/registry_values.rs"]
+mod registry_values;
+#[cfg(windows)]
 #[path = "core/requirements.rs"]
 mod requirements;
 #[cfg(windows)]
