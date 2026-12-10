@@ -81,6 +81,7 @@ pub(crate) fn starts_argument(token: &Token) -> bool {
         TokenKind::Ident
         | TokenKind::Text
         | TokenKind::RawText
+        | TokenKind::BytesText
         | TokenKind::Regex
         | TokenKind::Int
         | TokenKind::Number

@@ -443,12 +443,14 @@ fn surface_ref(place: &Place, reference: &Ref) -> Checked {
     reference_names(place, &reference.name, &reference.fields)
 }
 
+/// Checks an expression of the surface tree at `place` and returns the first node that the tree of its layer does not allow.
 fn surface_expr(place: &Place, expr: &Expr, list_item: bool) -> Checked {
     match expr {
         Expr::Ref(reference) => surface_ref(place, reference),
-        Expr::Text { span, .. } | Expr::Bool { span, .. } | Expr::Null { span } => {
-            place.object(span.as_ref())
-        }
+        Expr::Text { span, .. }
+        | Expr::Bytes { span, .. }
+        | Expr::Bool { span, .. }
+        | Expr::Null { span } => place.object(span.as_ref()),
         Expr::Ident { v, span } => {
             place.object(span.as_ref())?;
             name(&place.member("v"), v)
@@ -969,12 +971,14 @@ fn bound_ref(place: &Place, reference: &BoundRef) -> Checked {
     reference_names(place, &reference.name, &reference.fields)
 }
 
+/// Checks an expression of the bound tree at `place` and returns the first node that the tree of its layer does not allow.
 fn bound_expr(place: &Place, expr: &BoundExpr, list_item: bool) -> Checked {
     place.object(None)?;
     match expr {
         BoundExpr::Null
         | BoundExpr::Bool { .. }
         | BoundExpr::Text { .. }
+        | BoundExpr::Bytes { .. }
         | BoundExpr::Enum { .. } => Ok(()),
         BoundExpr::Glob { v } => non_empty(&place.member("v"), v, EMPTY_GLOB_MESSAGE),
         BoundExpr::Key { v } => non_empty(&place.member("v"), v, EMPTY_KEY_MESSAGE),

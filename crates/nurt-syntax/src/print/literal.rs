@@ -118,6 +118,27 @@ pub(crate) fn text_value(value: &str) -> String {
     }
 }
 
+/// Spells the bytes literal `b"…"` of `value`: printable ASCII characters as
+/// they are, `\\`, `\"`, `\n`, `\r` and `\t` as escapes and every other byte
+/// as `\xNN`.
+pub(crate) fn bytes_value(value: &[u8]) -> String {
+    let mut spelled = String::with_capacity(value.len() + 3);
+    spelled.push_str("b\"");
+    for &byte in value {
+        match byte {
+            b'\\' => spelled.push_str("\\\\"),
+            b'"' => spelled.push_str("\\\""),
+            b'\n' => spelled.push_str("\\n"),
+            b'\r' => spelled.push_str("\\r"),
+            b'\t' => spelled.push_str("\\t"),
+            0x20..=0x7e => spelled.push(char::from(byte)),
+            other => spelled.push_str(&format!("\\x{other:02x}")),
+        }
+    }
+    spelled.push('"');
+    spelled
+}
+
 /// Spells the call `format(template, @a, @b…)` as a text with places for
 /// values, `"{@a}-{@b}"`, when the template has only plain `{}` placeholders
 /// and one reference for each. `None` when the call has another form or when

@@ -47,6 +47,7 @@ mod error;
 mod foreign;
 mod number;
 mod regex;
+mod bytes;
 mod scan;
 mod simple;
 mod text;
@@ -61,6 +62,7 @@ use self::error::Fault;
 use self::scan::{Lexeme, Rejected, Scanned, char_len_at};
 use self::simple::Simple;
 
+pub use self::bytes::decode_bytes;
 pub use self::error::{LexError, LexErrorData};
 pub use self::number::{
     duration_ms, parse_duration, parse_int, parse_number, parse_size, size_bytes,
@@ -468,6 +470,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Scans the token that starts at `start` in `context` and returns its lexeme, or the rejection of a malformed token.
     fn scan(&self, start: usize, context: LexContext, space_before: bool) -> Scanned {
         let Some(&first) = self.text.as_bytes().get(start) else {
             return Ok(Lexeme::new(start, TokenKind::Eof));
@@ -482,6 +485,9 @@ impl<'a> Lexer<'a> {
                 && text::raw_hashes(self.text, start).is_some() =>
             {
                 text::scan_raw(self.text, start)
+            }
+            b'b' if self.glued_word_at != Some(start) && bytes::starts_at(self.text, start) => {
+                bytes::scan_bytes(self.text, start)
             }
             b'\'' => foreign::scan_single_quoted(self.text, start),
             b'-' => self.scan_minus(start, space_before),
@@ -857,6 +863,7 @@ fn context_after(kind: &TokenKind) -> LexContext {
         | TokenKind::Null
         | TokenKind::Text
         | TokenKind::RawText
+        | TokenKind::BytesText
         | TokenKind::Regex
         | TokenKind::Int
         | TokenKind::Number
