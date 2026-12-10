@@ -251,6 +251,9 @@ impl StageImpl for CodeReferences {
 }
 
 impl ReadStage for CodeReferences {
+    /// Finds the references of the symbol given by position, name or input
+    /// records; a directory in `path` with a `symbol` is searched for the file
+    /// that defines the symbol. Fails with the errors of the target.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
