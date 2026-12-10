@@ -59,6 +59,10 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- `expected` of `E_UNKNOWN_PARAM` and `E_UNKNOWN_FIELD` lists every parameter
+  of the form or every field of the records, the nearest first, and no longer
+  only the eight nearest names; the list is the one of `usage` and of the
+  message.
 - `copy` and `move` no longer replace an existing target by default: the
   default of `on_conflict` is `error`, as in `rename`; `on_conflict:
   overwrite` keeps the old behaviour and `undo` restores the replaced file.
