@@ -74,6 +74,7 @@ fn volume_root(path: &WidePath) -> Result<WidePath, u32> {
     ))
 }
 
+/// Returns the volume identifier of the root.
 fn volume_guid(root: &[u16]) -> Option<String> {
     let root = WidePath::from_units(root);
     let mut buffer = [0_u16; VOLUME_NAME_CAPACITY];

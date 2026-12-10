@@ -161,6 +161,7 @@ pub struct VolumeSpec {
 }
 
 impl VolumeSpec {
+    /// Builds the volume preset with the mount point, the type, the kind and the features.
     fn preset(mount: AbsPath, fs_type: &str, kind: VolumeKind, features: FsFeatures) -> Self {
         Self {
             mount,
@@ -266,6 +267,7 @@ pub struct MemFsBuilder {
 }
 
 impl fmt::Debug for MemFsBuilder {
+    /// Formats the value for debug output.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("MemFsBuilder")
             .field("os", &self.os)
@@ -360,6 +362,7 @@ impl MemFsBuilder {
     }
 }
 
+/// Returns the root of the host file system.
 fn host_root() -> FsResult<AbsPath> {
     AbsPath::new(if cfg!(windows) { r"C:\" } else { "/" })
 }
@@ -515,11 +518,13 @@ struct Shared {
 }
 
 impl fmt::Debug for MemFs {
+    /// Formats the value for debug output.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("MemFs").finish_non_exhaustive()
     }
 }
 
+/// Locks the mutex and returns the guard, also when the mutex is poisoned.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -546,10 +551,12 @@ impl MemFs {
         }
     }
 
+    /// Returns the guard of the state.
     fn state(&self) -> MutexGuard<'_, State> {
         lock(&self.shared.state)
     }
 
+    /// Runs the operation on the state for the path.
     fn run<T>(
         &self,
         op: &'static str,
@@ -750,6 +757,7 @@ impl MemFs {
         state.snapshot(loc.vol, ino, at)
     }
 
+    /// Opens a reader for the path.
     fn open_reader(
         &self,
         op: &'static str,
@@ -785,6 +793,7 @@ impl MemFs {
         }))
     }
 
+    /// Builds the writer for the node of the volume.
     fn writer(
         &self,
         vol: usize,
@@ -804,6 +813,7 @@ impl MemFs {
 }
 
 impl Fs for MemFs {
+    /// Returns the metadata of the path.
     fn metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<FileMeta> {
         self.run("metadata", path, |state, at| {
             let loc = state.locate(path.as_path(), follow == Follow::Follow, at)?;
@@ -811,6 +821,7 @@ impl Fs for MemFs {
         })
     }
 
+    /// Returns the extended metadata of the path.
     fn extended_metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<ExtendedMeta> {
         self.run("extended_metadata", path, |state, at| {
             let loc = state.locate(path.as_path(), follow == Follow::Follow, at)?;
@@ -818,14 +829,17 @@ impl Fs for MemFs {
         })
     }
 
+    /// Opens the file at the path for reading.
     fn open_read(&self, path: &AbsPath) -> FsResult<Box<dyn ReadHandle>> {
         self.open_reader("open_read", path, None)
     }
 
+    /// Opens the stream of the file for reading.
     fn open_stream_read(&self, path: &AbsPath, stream: &str) -> FsResult<Box<dyn ReadHandle>> {
         self.open_reader("open_stream_read", path, Some(stream))
     }
 
+    /// Returns the entries of the directory.
     fn read_dir<'a>(
         &'a self,
         path: &AbsPath,
@@ -837,6 +851,7 @@ impl Fs for MemFs {
         Ok(Box::new(entries.into_iter().map(Ok)))
     }
 
+    /// Returns the target of the link.
     fn read_link(&self, path: &AbsPath) -> FsResult<PathBuf> {
         self.run("read_link", path, |state, at| {
             let loc = state.locate(path.as_path(), false, at)?;
@@ -847,6 +862,7 @@ impl Fs for MemFs {
         })
     }
 
+    /// Returns the real path of the path.
     fn real_path(&self, path: &AbsPath) -> FsResult<AbsPath> {
         self.run("real_path", path, |state, at| {
             let loc = state.locate(path.as_path(), true, at)?;
@@ -855,6 +871,7 @@ impl Fs for MemFs {
         })
     }
 
+    /// Returns the content hash of the file.
     fn content_hash(&self, path: &AbsPath) -> FsResult<ContentHash> {
         self.run("content_hash", path, |state, at| {
             let loc = state.locate(path.as_path(), true, at)?;
@@ -867,6 +884,7 @@ impl Fs for MemFs {
         })
     }
 
+    /// Returns the information about the volume of the path.
     fn volume(&self, path: &AbsPath) -> FsResult<VolumeInfo> {
         self.run("volume", path, |state, at| {
             let mut probe = Some(path.clone());
@@ -883,6 +901,7 @@ impl Fs for MemFs {
         })
     }
 
+    /// Returns the space of the volume.
     fn space(&self, volume: &VolumeId) -> FsResult<SpaceInfo> {
         let state = self.state();
         state
@@ -893,12 +912,14 @@ impl Fs for MemFs {
             .ok_or_else(|| FsError::new(FsErrorKind::NotFound, "space", None))
     }
 
+    /// Returns the key of the path.
     fn path_key(&self, path: &AbsPath) -> FsResult<PathKey> {
         self.run("path_key", path, |state, at| {
             state.fault_key(path.as_path(), at)
         })
     }
 
+    /// Returns the holders of the path.
     fn holders(&self, path: &AbsPath) -> FsResult<Vec<Holder>> {
         self.run("holders", path, |state, at| {
             state.locate(path.as_path(), false, at)?.existing(at)?;
@@ -906,6 +927,7 @@ impl Fs for MemFs {
         })
     }
 
+    /// Returns whether the directory is writable.
     fn can_write_dir(&self, dir: &AbsPath) -> FsResult<bool> {
         let state = self.state();
         let at = At::new("can_write_dir", dir.as_path());
@@ -923,6 +945,7 @@ impl Fs for MemFs {
 }
 
 impl FsWrite for MemFs {
+    /// Creates a temporary file in the directory.
     fn create_temp_in(
         &self,
         _scope: &TxScope,
@@ -960,6 +983,7 @@ impl FsWrite for MemFs {
         Ok(self.writer(vol, ino, None, path))
     }
 
+    /// Creates a new file at the path.
     fn create_new(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         let (vol, ino) = self.run("create_new", path, |state, at| {
             let loc = state.locate(path.as_path(), false, at)?;
@@ -970,6 +994,7 @@ impl FsWrite for MemFs {
         Ok(self.writer(vol, ino, None, path.clone()))
     }
 
+    /// Opens the file for writing in place.
     fn open_in_place(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         let (vol, ino) = self.run("open_in_place", path, |state, at| {
             let loc = state.locate(path.as_path(), false, at)?;
@@ -983,6 +1008,7 @@ impl FsWrite for MemFs {
         Ok(self.writer(vol, ino, None, path.clone()))
     }
 
+    /// Opens the stream of the file for writing.
     fn open_stream_write(
         &self,
         _scope: &TxScope,
@@ -1011,6 +1037,7 @@ impl FsWrite for MemFs {
         Ok(self.writer(vol, ino, Some(stream), path.clone()))
     }
 
+    /// Renames the path.
     fn rename(
         &self,
         _scope: &TxScope,
@@ -1024,6 +1051,7 @@ impl FsWrite for MemFs {
         })
     }
 
+    /// Exchanges the two paths.
     fn exchange(&self, _scope: &TxScope, a: &AbsPath, b: &AbsPath) -> FsResult<()> {
         self.run("exchange", a, |state, at| {
             state.check_fault("exchange", b.as_path())?;
@@ -1031,6 +1059,7 @@ impl FsWrite for MemFs {
         })
     }
 
+    /// Replaces the target with the new file and keeps a backup.
     fn replace_with_backup(
         &self,
         _scope: &TxScope,
@@ -1045,6 +1074,7 @@ impl FsWrite for MemFs {
         })
     }
 
+    /// Creates a hard link.
     fn hard_link(&self, _scope: &TxScope, existing: &AbsPath, new: &AbsPath) -> FsResult<()> {
         self.run("hard_link", existing, |state, at| {
             state.check_fault("hard_link", new.as_path())?;
@@ -1052,6 +1082,7 @@ impl FsWrite for MemFs {
         })
     }
 
+    /// Clones the file.
     fn clone_file(&self, _scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<()> {
         self.run("clone_file", src, |state, at| {
             state.check_fault("clone_file", dst.as_path())?;
@@ -1059,6 +1090,7 @@ impl FsWrite for MemFs {
         })
     }
 
+    /// Copies the file and returns the number of copied bytes.
     fn copy_file(&self, _scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<u64> {
         self.run("copy_file", src, |state, at| {
             state.check_fault("copy_file", dst.as_path())?;
@@ -1066,6 +1098,7 @@ impl FsWrite for MemFs {
         })
     }
 
+    /// Removes the file.
     fn remove_file(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         self.run("remove_file", path, |state, at| {
             let loc = state.locate(path.as_path(), false, at)?;
@@ -1078,6 +1111,7 @@ impl FsWrite for MemFs {
         })
     }
 
+    /// Removes the directory.
     fn remove_dir(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         self.run("remove_dir", path, |state, at| {
             let loc = state.locate(path.as_path(), false, at)?;
@@ -1091,6 +1125,7 @@ impl FsWrite for MemFs {
         })
     }
 
+    /// Removes the tree.
     fn remove_tree(
         &self,
         _scope: &TxScope,
@@ -1100,6 +1135,7 @@ impl FsWrite for MemFs {
         self.run("remove_tree", path, |state, at| state.remove_tree(path, at))
     }
 
+    /// Creates the directory with the mode.
     fn create_dir(&self, _scope: &TxScope, path: &AbsPath, mode: u32) -> FsResult<()> {
         self.run("create_dir", path, |state, at| {
             let loc = state.locate(path.as_path(), false, at)?;
@@ -1110,6 +1146,7 @@ impl FsWrite for MemFs {
         })
     }
 
+    /// Creates the link to the target.
     fn create_link(
         &self,
         _scope: &TxScope,
@@ -1135,6 +1172,7 @@ impl FsWrite for MemFs {
         })
     }
 
+    /// Changes the metadata of the path.
     fn set_meta(&self, _scope: &TxScope, path: &AbsPath, change: &MetaChange) -> FsResult<()> {
         self.run("set_meta", path, |state, at| {
             let loc = state.locate(path.as_path(), false, at)?;
@@ -1144,6 +1182,7 @@ impl FsWrite for MemFs {
         })
     }
 
+    /// Restores the metadata of the path.
     fn restore_meta(
         &self,
         _scope: &TxScope,
@@ -1158,6 +1197,7 @@ impl FsWrite for MemFs {
         })
     }
 
+    /// Truncates the file to the length.
     fn truncate(&self, _scope: &TxScope, path: &AbsPath, length: u64) -> FsResult<()> {
         self.run("truncate", path, |state, at| {
             let loc = state.locate(path.as_path(), false, at)?;
@@ -1177,6 +1217,7 @@ impl FsWrite for MemFs {
         })
     }
 
+    /// Synchronizes the directory.
     fn sync_dir(&self, _scope: &TxScope, dir: &AbsPath) -> FsResult<()> {
         self.run("sync_dir", dir, |state, at| {
             let loc = state.locate(dir.as_path(), true, at)?;
@@ -1186,6 +1227,7 @@ impl FsWrite for MemFs {
         })
     }
 
+    /// Locks the path exclusively.
     fn lock_exclusive(&self, path: &AbsPath, timeout: Duration) -> FsResult<Box<dyn FileLock>> {
         let key = self.run("lock_exclusive", path, |state, at| {
             let loc = state.locate(path.as_path(), true, at)?;
@@ -1225,6 +1267,7 @@ impl FsWrite for MemFs {
         }))
     }
 
+    /// Marks the path as hidden.
     fn mark_hidden(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         self.run("mark_hidden", path, |state, at| {
             let loc = state.locate(path.as_path(), false, at)?;
@@ -1257,27 +1300,33 @@ struct At<'a> {
 }
 
 impl<'a> At<'a> {
+    /// Creates the location of the operation and the path.
     fn new(op: &'static str, path: &'a Path) -> Self {
         Self { op, path }
     }
 
+    /// Builds the error of the kind for the location.
     fn err(self, kind: FsErrorKind) -> FsError {
         FsError::new(kind, self.op, Some(self.path))
     }
 
+    /// Returns the location with another path.
     fn on(self, path: &'a Path) -> Self {
         Self { op: self.op, path }
     }
 }
 
+/// Converts the number into a 64-bit number, saturating at the maximum.
 fn to_u64(value: usize) -> u64 {
     u64::try_from(value).unwrap_or(u64::MAX)
 }
 
+/// Returns whether the name is a valid name of an entry.
 fn valid_name(name: &str) -> bool {
     !(name.is_empty() || name == "." || name == ".." || name.contains(['/', '\\', '\0']))
 }
 
+/// Returns the names of the path below the mount point.
 fn relative_names(mount: &Path, path: &Path) -> Vec<OsString> {
     path.strip_prefix(mount)
         .map(|rest| {
@@ -1291,6 +1340,7 @@ fn relative_names(mount: &Path, path: &Path) -> Vec<OsString> {
         .unwrap_or_default()
 }
 
+/// Converts the nanoseconds into a 64-bit number, saturating at the limits.
 fn clamp_nanos(nanos: i128) -> i64 {
     i64::try_from(nanos).unwrap_or(if nanos < 0 { i64::MIN } else { i64::MAX })
 }
@@ -1302,10 +1352,12 @@ struct Blob {
 }
 
 impl Blob {
+    /// Returns the number of allocated bytes.
     fn allocated(&self) -> u64 {
         to_u64(self.data.len())
     }
 
+    /// Reads bytes at the position into the buffer and returns their number.
     fn read_at(&self, position: u64, buf: &mut [u8], limit: Option<usize>) -> usize {
         if position >= self.len {
             return 0;
@@ -1323,6 +1375,7 @@ impl Blob {
         count
     }
 
+    /// Returns the content hash of the data.
     fn digest(&self) -> ContentHash {
         static ZEROS: [u8; HASH_CHUNK] = [0; HASH_CHUNK];
         let mut hasher = Sha256::new();
@@ -1380,6 +1433,7 @@ struct Inode {
 }
 
 impl Inode {
+    /// Returns the kind of the node.
     fn kind(&self) -> FileKind {
         match &self.body {
             Body::File(_) => FileKind::File,
@@ -1392,6 +1446,7 @@ impl Inode {
         }
     }
 
+    /// Returns the size of the node.
     fn size(&self) -> u64 {
         match &self.body {
             Body::File(content) => content.len,
@@ -1400,6 +1455,7 @@ impl Inode {
         }
     }
 
+    /// Returns the blobs held by the node.
     fn blobs(&self) -> impl Iterator<Item = &Content> {
         let content = match &self.body {
             Body::File(content) => Some(content),
@@ -1416,6 +1472,7 @@ impl Inode {
             .sum()
     }
 
+    /// Returns the number of bytes allocated by the node.
     fn allocated(&self) -> u64 {
         self.blobs().map(|blob| blob.allocated()).sum()
     }
@@ -1433,6 +1490,7 @@ struct Volume {
 }
 
 impl Volume {
+    /// Returns the space of the volume.
     fn space(&self) -> SpaceInfo {
         let free = self
             .capacity
@@ -1483,10 +1541,12 @@ struct Loc {
 }
 
 impl Loc {
+    /// Returns the identifier of the existing node or an error when it does not exist.
     fn existing(&self, at: At<'_>) -> FsResult<u64> {
         self.ino.ok_or_else(|| at.err(FsErrorKind::NotFound))
     }
 
+    /// Returns the identifier of the parent or an error when there is none.
     fn parent(&self, at: At<'_>) -> FsResult<u64> {
         self.parent.ok_or_else(|| at.err(FsErrorKind::InUse))
     }
@@ -1515,6 +1575,7 @@ enum Edit<'a> {
 }
 
 impl Edit<'_> {
+    /// Returns the length of the data after the change.
     fn data_len_after(&self, data_len: usize, at: At<'_>) -> FsResult<usize> {
         match self {
             Self::Write { offset, bytes } => usize::try_from(*offset)
@@ -1528,6 +1589,7 @@ impl Edit<'_> {
         }
     }
 
+    /// Applies the change to the blob.
     fn apply(&self, blob: &mut Blob) {
         match self {
             Self::Write { offset, bytes } => {

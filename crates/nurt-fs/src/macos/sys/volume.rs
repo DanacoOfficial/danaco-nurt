@@ -148,6 +148,7 @@ fn find_mount(id: &VolumeId) -> FsResult<AbsPath> {
         .and_then(|stat| mount_point(stat, OP))
 }
 
+/// Returns the capabilities of the volume of the file system statistics.
 fn capabilities(stat: &StatFs) -> Option<crate::macos::VolumeCapabilities> {
     let mount = mount_point(stat, "volume").ok()?;
     let mount_c = c_path(mount.as_path(), "volume").ok()?;
@@ -156,6 +157,7 @@ fn capabilities(stat: &StatFs) -> Option<crate::macos::VolumeCapabilities> {
         .map(|reply| reply.capabilities)
 }
 
+/// Returns the file system type name of the statistics.
 fn fs_type(stat: &StatFs) -> String {
     String::from_utf8_lossy(statfs_name(&c_bytes(&stat.f_fstypename))).into_owned()
 }
@@ -174,6 +176,7 @@ fn visible_mount(existing: &AbsPath, mount: AbsPath, op: &str) -> FsResult<AbsPa
     AbsPath::new(Path::new("/")).map_err(|_| FsError::new(FsErrorKind::Io, op, None))
 }
 
+/// Returns the mount point of the statistics.
 fn mount_point(stat: &StatFs, op: &str) -> FsResult<AbsPath> {
     let bytes = c_bytes(&stat.f_mntonname);
     let name = statfs_name(&bytes);
@@ -181,6 +184,7 @@ fn mount_point(stat: &StatFs, op: &str) -> FsResult<AbsPath> {
         .map_err(|_| FsError::new(FsErrorKind::Io, op, None))
 }
 
+/// Converts the character field into bytes up to the first null byte.
 fn c_bytes(field: &[std::ffi::c_char]) -> Vec<u8> {
     field.iter().map(|&byte| byte.cast_unsigned()).collect()
 }

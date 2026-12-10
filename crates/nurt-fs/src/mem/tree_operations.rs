@@ -12,10 +12,12 @@
 use super::*;
 
 impl State {
+    /// Returns the current time in nanoseconds.
     pub(super) fn now(&self) -> i64 {
         clamp_nanos(self.clock.now().unix_nanos())
     }
 
+    /// Adds the volume described by the specification.
     pub(super) fn add_volume(&mut self, spec: VolumeSpec) {
         let dev = to_u64(self.volumes.len()) + 1;
         let now = self.now();
@@ -54,6 +56,7 @@ impl State {
         });
     }
 
+    /// Creates the directories of the mount points.
     pub(super) fn create_mount_points(&mut self) -> FsResult<()> {
         let mounts: Vec<_> = self
             .volumes
@@ -76,6 +79,7 @@ impl State {
         Ok(())
     }
 
+    /// Builds the metadata with the mode and the time.
     pub(super) fn new_meta(&self, mode: u32, now: i64) -> Meta {
         Meta {
             mode,
@@ -94,6 +98,7 @@ impl State {
         }
     }
 
+    /// Returns the index of the volume that contains the path.
     pub(super) fn volume_of(&self, path: &Path) -> Option<usize> {
         let mut best: Option<(usize, usize)> = None;
         for (index, volume) in self.volumes.iter().enumerate() {
@@ -108,11 +113,13 @@ impl State {
         best.map(|(index, _)| index)
     }
 
+    /// Returns the index of the volume of the path or an error.
     pub(super) fn volume_index(&self, path: &Path, at: At<'_>) -> FsResult<usize> {
         self.volume_of(path)
             .ok_or_else(|| at.err(FsErrorKind::NotFound))
     }
 
+    /// Returns the features of the volume.
     pub(super) fn features(&self, vol: usize) -> FsFeatures {
         self.volumes
             .get(vol)
@@ -120,22 +127,26 @@ impl State {
             .unwrap_or_default()
     }
 
+    /// Returns the reference to the volume or an error.
     pub(super) fn volume_ref(&self, vol: usize, at: At<'_>) -> FsResult<&Volume> {
         self.volumes
             .get(vol)
             .ok_or_else(|| at.err(FsErrorKind::NotFound))
     }
 
+    /// Returns the mutable reference to the volume or an error.
     pub(super) fn volume_mut(&mut self, vol: usize, at: At<'_>) -> FsResult<&mut Volume> {
         self.volumes
             .get_mut(vol)
             .ok_or_else(|| at.err(FsErrorKind::NotFound))
     }
 
+    /// Returns the comparison key of the name on the volume.
     pub(super) fn key_for(&self, vol: usize, name: &OsStr) -> Vec<u8> {
         key::name_key(self.os, self.features(vol).case_sensitive, name)
     }
 
+    /// Returns the key of the path for the fault rules.
     pub(super) fn fault_key(&self, path: &Path, at: At<'_>) -> FsResult<PathKey> {
         let vol = self.volume_index(path, at)?;
         Ok(key::path_key(
@@ -145,6 +156,7 @@ impl State {
         ))
     }
 
+    /// Returns an error when a fault is configured for the operation on the path.
     pub(super) fn check_fault(&mut self, op: &'static str, path: &Path) -> FsResult<()> {
         if self.faults.is_empty() {
             return Ok(());
@@ -179,6 +191,7 @@ impl State {
         }
     }
 
+    /// Returns whether access to the path is denied.
     pub(super) fn denied(&self, path: &Path) -> bool {
         let Ok(key) = self.fault_key(path, At::new("can_write_dir", path)) else {
             return false;
@@ -188,6 +201,7 @@ impl State {
         })
     }
 
+    /// Returns the holders configured for the path.
     pub(super) fn holders_of(&self, path: &Path) -> Vec<Holder> {
         self.fault_key(path, At::new("holders", path))
             .ok()
@@ -195,12 +209,14 @@ impl State {
             .unwrap_or_default()
     }
 
+    /// Returns the read limit configured for the path.
     pub(super) fn read_limit(&self, path: &Path) -> Option<usize> {
         self.fault_key(path, At::new("open_read", path))
             .ok()
             .and_then(|key| self.read_limits.get(&key).copied())
     }
 
+    /// Returns whether the account may write to the node.
     pub(super) fn may_write(&self, node: &Inode) -> bool {
         if self.uid == ROOT_ACCOUNT {
             return true;
@@ -215,14 +231,17 @@ impl State {
         (node.meta.mode >> shift) & WRITE_AND_SEARCH == WRITE_AND_SEARCH
     }
 
+    /// Returns the node of the volume with the identifier when it exists.
     pub(super) fn inode(&self, vol: usize, ino: u64) -> Option<&Inode> {
         self.volumes.get(vol)?.inodes.get(&ino)
     }
 
+    /// Returns the node of the volume or an error.
     pub(super) fn node(&self, vol: usize, ino: u64, at: At<'_>) -> FsResult<&Inode> {
         self.inode(vol, ino).ok_or_else(|| at.err(FsErrorKind::Io))
     }
 
+    /// Returns the mutable node of the volume or an error.
     pub(super) fn node_mut(&mut self, vol: usize, ino: u64, at: At<'_>) -> FsResult<&mut Inode> {
         self.volumes
             .get_mut(vol)
@@ -230,6 +249,7 @@ impl State {
             .ok_or_else(|| at.err(FsErrorKind::Io))
     }
 
+    /// Returns the entries of the directory or an error.
     pub(super) fn entries(&self, vol: usize, ino: u64, at: At<'_>) -> FsResult<&BTreeMap<Vec<u8>, Slot>> {
         match &self.node(vol, ino, at)?.body {
             Body::Dir(entries) => Ok(entries),
@@ -237,6 +257,7 @@ impl State {
         }
     }
 
+    /// Returns the mutable entries of the directory or an error.
     pub(super) fn entries_mut(
         &mut self,
         vol: usize,
@@ -249,6 +270,7 @@ impl State {
         }
     }
 
+    /// Returns the blob of the node or of its stream.
     pub(super) fn blob(&self, vol: usize, ino: u64, stream: Option<&str>) -> Option<&Content> {
         let node = self.inode(vol, ino)?;
         match stream {
@@ -260,6 +282,7 @@ impl State {
         }
     }
 
+    /// Checks that the node is a file.
     pub(super) fn require_file(&self, vol: usize, ino: u64, at: At<'_>) -> FsResult<()> {
         match self.node(vol, ino, at)?.body {
             Body::File(_) => Ok(()),
@@ -277,6 +300,7 @@ impl State {
         self.require_file(vol, ino, at)
     }
 
+    /// Checks that the volume supports streams.
     pub(super) fn require_streams(&self, vol: usize, at: At<'_>) -> FsResult<()> {
         if self.features(vol).alternate_streams {
             Ok(())
@@ -285,6 +309,7 @@ impl State {
         }
     }
 
+    /// Checks that the volume is writable.
     pub(super) fn writable(&self, vol: usize, at: At<'_>) -> FsResult<()> {
         if self.volume_ref(vol, at)?.info.read_only {
             Err(at.err(FsErrorKind::ReadOnly))
@@ -293,6 +318,7 @@ impl State {
         }
     }
 
+    /// Locates the node of the path, optionally following the final link.
     pub(super) fn locate(&self, path: &Path, follow: bool, at: At<'_>) -> FsResult<Loc> {
         let mut current = path.to_path_buf();
         for _ in 0..=MAX_LINK_HOPS {
@@ -304,6 +330,7 @@ impl State {
         Err(at.err(FsErrorKind::Loop))
     }
 
+    /// Walks the path and returns the nodes that it passes.
     pub(super) fn walk(&self, path: &Path, follow: bool, at: At<'_>) -> FsResult<Walk> {
         let vol = self.volume_index(path, at)?;
         let volume = self.volume_ref(vol, at)?;
@@ -333,6 +360,7 @@ impl State {
         self.finish(vol, dir, last, &real, follow, at)
     }
 
+    /// Takes one step into the directory.
     pub(super) fn step(
         &self,
         vol: usize,
@@ -353,6 +381,7 @@ impl State {
         Ok(Step::Into(slot.ino, slot.name.clone()))
     }
 
+    /// Finishes the walk at the directory.
     pub(super) fn finish(
         &self,
         vol: usize,
@@ -386,6 +415,7 @@ impl State {
         }))
     }
 
+    /// Allocates a new node with the body and the mode.
     pub(super) fn alloc(&mut self, vol: usize, body: Body, mode: u32, at: At<'_>) -> FsResult<u64> {
         let now = self.now();
         let meta = self.new_meta(mode, now);
@@ -405,6 +435,7 @@ impl State {
         Ok(ino)
     }
 
+    /// Updates the times of the directory.
     pub(super) fn touch_dir(&mut self, vol: usize, dir: u64) {
         let now = self.now();
         if let Some(node) = self
@@ -417,6 +448,7 @@ impl State {
         }
     }
 
+    /// Inserts the entry into the parent directory.
     pub(super) fn insert_entry(
         &mut self,
         vol: usize,
@@ -432,6 +464,7 @@ impl State {
         Ok(())
     }
 
+    /// Removes the entry with the key from the parent directory.
     pub(super) fn remove_entry(&mut self, vol: usize, parent: u64, key: &[u8], at: At<'_>) -> FsResult<Slot> {
         let slot = self
             .entries_mut(vol, parent, at)?
@@ -441,6 +474,7 @@ impl State {
         Ok(slot)
     }
 
+    /// Creates a child node in the parent directory.
     pub(super) fn create_child(
         &mut self,
         vol: usize,
@@ -459,6 +493,7 @@ impl State {
         Ok(ino)
     }
 
+    /// Creates a node at the location.
     pub(super) fn create_at(&mut self, loc: &Loc, body: Body, mode: u32, at: At<'_>) -> FsResult<u64> {
         if loc.ino.is_some() {
             return Err(at.err(FsErrorKind::Exists));
@@ -470,6 +505,7 @@ impl State {
         Ok(ino)
     }
 
+    /// Creates the chain of the directories with the names.
     pub(super) fn create_chain(&mut self, vol: usize, names: &[OsString], at: At<'_>) -> FsResult<u64> {
         let mut dir = self.volume_ref(vol, at)?.root;
         for name in names {
@@ -486,6 +522,7 @@ impl State {
         Ok(dir)
     }
 
+    /// Creates the parent directories of the path for seeding.
     pub(super) fn seed_parent(&mut self, path: &AbsPath, at: At<'_>) -> FsResult<(usize, u64, OsString)> {
         let vol = self.volume_index(path.as_path(), at)?;
         let names = relative_names(
@@ -499,6 +536,7 @@ impl State {
         Ok((vol, parent, name.clone()))
     }
 
+    /// Marks the node and its descendants as lower layer nodes.
     pub(super) fn mark_lower(&mut self, vol: usize, ino: u64) {
         let mut pending = vec![ino];
         while let Some(current) = pending.pop() {
@@ -523,6 +561,7 @@ impl State {
         }
     }
 
+    /// Charges the bytes to the capacity of the volume.
     pub(super) fn charge(&mut self, vol: usize, bytes: u64, at: At<'_>) -> FsResult<()> {
         if bytes == 0 {
             return Ok(());
@@ -543,12 +582,14 @@ impl State {
         Ok(())
     }
 
+    /// Releases the bytes from the capacity of the volume.
     pub(super) fn release(&mut self, vol: usize, bytes: u64) {
         if let Some(volume) = self.volumes.get_mut(vol) {
             volume.used = volume.used.saturating_sub(bytes);
         }
     }
 
+    /// Copies the node of the lower layer up to the upper layer.
     pub(super) fn copy_up(&mut self, vol: usize, ino: u64, at: At<'_>) -> FsResult<()> {
         let node = self.node(vol, ino, at)?;
         if !node.lower || !matches!(node.body, Body::File(_)) {
@@ -561,6 +602,7 @@ impl State {
         Ok(())
     }
 
+    /// Registers an open handle of the node.
     pub(super) fn open(&mut self, vol: usize, ino: u64) {
         if let Some(node) = self
             .volumes
@@ -571,6 +613,7 @@ impl State {
         }
     }
 
+    /// Unregisters an open handle of the node.
     pub(super) fn close(&mut self, vol: usize, ino: u64) {
         if let Some(node) = self
             .volumes
@@ -582,6 +625,7 @@ impl State {
         self.release_if_unused(vol, ino);
     }
 
+    /// Drops one link of the node.
     pub(super) fn drop_link(&mut self, vol: usize, ino: u64) {
         let now = self.now();
         if let Some(node) = self
@@ -595,6 +639,7 @@ impl State {
         self.release_if_unused(vol, ino);
     }
 
+    /// Releases the node when no link and no handle uses it.
     pub(super) fn release_if_unused(&mut self, vol: usize, ino: u64) {
         let Some(volume) = self.volumes.get_mut(vol) else {
             return;
@@ -616,6 +661,7 @@ impl State {
         }
     }
 
+    /// Applies the edit to the target.
     pub(super) fn edit(&mut self, target: Target<'_>, edit: &Edit<'_>, at: At<'_>) -> FsResult<()> {
         let content = self
             .blob(target.vol, target.ino, target.stream)
@@ -648,6 +694,7 @@ impl State {
         Ok(())
     }
 
+    /// Returns the metadata of the node.
     pub(super) fn file_meta(&self, vol: usize, ino: u64, at: At<'_>) -> FsResult<FileMeta> {
         let node = self.node(vol, ino, at)?;
         let unix = self.os != Os::Windows;
@@ -671,6 +718,7 @@ impl State {
         })
     }
 
+    /// Returns the extended metadata of the node.
     pub(super) fn extended_meta(&self, vol: usize, ino: u64, at: At<'_>) -> FsResult<ExtendedMeta> {
         let basic = self.file_meta(vol, ino, at)?;
         let node = self.node(vol, ino, at)?;
@@ -704,6 +752,7 @@ impl State {
         })
     }
 
+    /// Returns the entries of the directory.
     pub(super) fn list(&self, vol: usize, ino: u64, at: At<'_>) -> FsResult<Vec<DirEntry>> {
         let mut out: Vec<DirEntry> = self
             .entries(vol, ino, at)?
@@ -717,6 +766,7 @@ impl State {
         Ok(out)
     }
 
+    /// Checks that the location is not a mount point.
     pub(super) fn require_unmounted(&self, loc: &Loc, at: At<'_>) -> FsResult<()> {
         let mounted = self
             .volumes
@@ -729,6 +779,7 @@ impl State {
         }
     }
 
+    /// Removes the link at the location.
     pub(super) fn unlink(&mut self, loc: &Loc, at: At<'_>) -> FsResult<()> {
         let parent = loc.parent(at)?;
         let slot = self.remove_entry(loc.vol, parent, &loc.key, at)?;
@@ -736,11 +787,13 @@ impl State {
         Ok(())
     }
 
+    /// Returns whether the node is a directory.
     pub(super) fn is_dir(&self, vol: usize, ino: u64) -> bool {
         self.inode(vol, ino)
             .is_some_and(|node| matches!(node.body, Body::Dir(_)))
     }
 
+    /// Checks that the node can be moved.
     pub(super) fn move_guard(&mut self, vol: usize, ino: u64, at: At<'_>) -> FsResult<()> {
         let node = self.node(vol, ino, at)?;
         if node.lower && matches!(node.body, Body::Dir(_)) {
@@ -749,6 +802,7 @@ impl State {
         self.copy_up(vol, ino, at)
     }
 
+    /// Renames the path.
     pub(super) fn rename(
         &mut self,
         from: &AbsPath,
@@ -793,6 +847,7 @@ impl State {
         Ok(())
     }
 
+    /// Changes the stored spelling of the name at the location.
     pub(super) fn respell(&mut self, src: &Loc, dst: &Loc, spelling: &OsStr, at: At<'_>) -> FsResult<()> {
         if src.parent == dst.parent && src.key == dst.key {
             let parent = src.parent(at)?;
@@ -804,6 +859,7 @@ impl State {
         Ok(())
     }
 
+    /// Checks that the source can replace the destination.
     pub(super) fn check_replace(&self, vol: usize, src: u64, dst: u64, at: At<'_>) -> FsResult<()> {
         match (self.is_dir(vol, src), self.is_dir(vol, dst)) {
             (true, false) => Err(at.err(FsErrorKind::NotADirectory)),
@@ -815,6 +871,7 @@ impl State {
         }
     }
 
+    /// Exchanges the two paths.
     pub(super) fn exchange(&mut self, a: &AbsPath, b: &AbsPath, at: At<'_>) -> FsResult<()> {
         let first = self.locate(a.as_path(), false, at)?;
         let first_ino = first.existing(at)?;
@@ -843,6 +900,7 @@ impl State {
         Ok(())
     }
 
+    /// Sets the slot of the directory entry.
     pub(super) fn set_slot(
         &mut self,
         vol: usize,
@@ -860,6 +918,7 @@ impl State {
         Ok(())
     }
 
+    /// Returns the location of the existing file at the path.
     pub(super) fn existing_file(&self, path: &AbsPath, at: At<'_>) -> FsResult<Loc> {
         let at = at.on(path.as_path());
         let loc = self.locate(path.as_path(), false, at)?;
@@ -913,6 +972,7 @@ impl State {
         Ok(())
     }
 
+    /// Copies the inherited properties of the source node to the target node.
     pub(super) fn inherit(&mut self, vol: usize, from: u64, to: u64, at: At<'_>) -> FsResult<()> {
         let source = self.node(vol, from, at)?.meta.clone();
         let node = self.node_mut(vol, to, at)?;
@@ -926,6 +986,7 @@ impl State {
         Ok(())
     }
 
+    /// Creates a hard link to the existing file.
     pub(super) fn hard_link(&mut self, existing: &AbsPath, new: &AbsPath, at: At<'_>) -> FsResult<()> {
         let src = self.locate(existing.as_path(), false, at)?;
         let ino = src.existing(at)?;
@@ -953,6 +1014,7 @@ impl State {
         Ok(())
     }
 
+    /// Returns the location for a new file at the path.
     pub(super) fn new_file_at(&self, path: &AbsPath, at: At<'_>) -> FsResult<Loc> {
         let loc = self.locate(path.as_path(), false, at.on(path.as_path()))?;
         if loc.ino.is_some() {
@@ -962,6 +1024,7 @@ impl State {
         Ok(loc)
     }
 
+    /// Clones the source file to the destination.
     pub(super) fn clone_file(&mut self, src: &AbsPath, dst: &AbsPath, at: At<'_>) -> FsResult<()> {
         let source = self.locate(src.as_path(), true, at)?;
         let ino = source.existing(at)?;
@@ -979,6 +1042,7 @@ impl State {
         Ok(())
     }
 
+    /// Copies the source file to the destination and returns the number of copied bytes.
     pub(super) fn copy_file(&mut self, src: &AbsPath, dst: &AbsPath, at: At<'_>) -> FsResult<u64> {
         let source = self.locate(src.as_path(), true, at)?;
         let ino = source.existing(at)?;
@@ -1010,6 +1074,7 @@ impl State {
         Ok(copied)
     }
 
+    /// Removes the tree at the path and returns the statistics.
     pub(super) fn remove_tree(&mut self, path: &AbsPath, at: At<'_>) -> FsResult<RemoveStats> {
         let loc = self.locate(path.as_path(), false, at)?;
         let ino = loc.existing(at)?;
@@ -1046,6 +1111,7 @@ impl State {
         Ok(stats)
     }
 
+    /// Counts the removed nodes below the node into the statistics.
     pub(super) fn count_removed(&self, vol: usize, ino: u64, stats: &mut RemoveStats) {
         if let Some(node) = self.inode(vol, ino) {
             if matches!(node.body, Body::Dir(_)) {
@@ -1057,12 +1123,14 @@ impl State {
         }
     }
 
+    /// Returns whether the account may change the current value to the requested value.
     pub(super) fn may_change_account(&self, current: u32, requested: Option<u32>, own: u32) -> bool {
         requested.is_none_or(|value| {
             value == current || self.uid == ROOT_ACCOUNT || (own != u32::MAX && value == own)
         })
     }
 
+    /// Validates the metadata change of the node.
     pub(super) fn validate_change(
         &self,
         vol: usize,
@@ -1089,6 +1157,7 @@ impl State {
         }
     }
 
+    /// Changes the metadata of the node.
     pub(super) fn set_meta(&mut self, vol: usize, ino: u64, change: &MetaChange, at: At<'_>) -> FsResult<()> {
         self.validate_change(vol, self.node(vol, ino, at)?, change, at)?;
         self.copy_up(vol, ino, at)?;
@@ -1176,6 +1245,7 @@ impl State {
         Ok(report)
     }
 
+    /// Returns the metadata that cannot be transferred to the node.
     pub(super) fn untransferable(
         &self,
         vol: usize,
@@ -1231,6 +1301,7 @@ impl State {
         })
     }
 
+    /// Returns the snapshot of the tree below the node.
     pub(super) fn snapshot(&self, vol: usize, ino: u64, at: At<'_>) -> FsResult<TreeSnapshot> {
         let mut out = TreeSnapshot::default();
         let mut pending = vec![(String::new(), ino)];
@@ -1253,6 +1324,7 @@ impl State {
     }
 }
 
+/// Returns the snapshot of the entry of the node.
 pub(super) fn entry_snapshot(node: &Inode) -> EntrySnapshot {
     EntrySnapshot {
         kind: node.kind(),
@@ -1293,6 +1365,7 @@ pub(super) fn entry_snapshot(node: &Inode) -> EntrySnapshot {
     }
 }
 
+/// Builds the path that results from redirecting the link.
 pub(super) fn redirect(base: &Path, target: &Path, rest: &[OsString], at: At<'_>) -> FsResult<PathBuf> {
     let mut next = if target.is_absolute() {
         target.to_path_buf()
@@ -1307,6 +1380,7 @@ pub(super) fn redirect(base: &Path, target: &Path, rest: &[OsString], at: At<'_>
         .map_err(|_| at.err(FsErrorKind::NotFound))
 }
 
+/// Converts the file system error into an input and output error.
 pub(super) fn to_io(error: FsError) -> io::Error {
     let kind = match error.kind {
         FsErrorKind::NoSpace => io::ErrorKind::StorageFull,
@@ -1319,6 +1393,7 @@ pub(super) fn to_io(error: FsError) -> io::Error {
     io::Error::new(kind, error)
 }
 
+/// Returns the new position for the seek target.
 pub(super) fn seek_position(current: u64, len: u64, target: SeekFrom) -> io::Result<u64> {
     let (base, offset) = match target {
         SeekFrom::Start(position) => return Ok(position),
@@ -1343,6 +1418,7 @@ pub(super) struct MemReader {
 }
 
 impl MemReader {
+    /// Returns the length of the blob.
     pub(super) fn len(&self) -> u64 {
         lock(&self.shared.state)
             .blob(self.vol, self.ino, self.stream.as_deref())
@@ -1351,6 +1427,7 @@ impl MemReader {
 }
 
 impl Read for MemReader {
+    /// Reads bytes into the buffer.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let state = lock(&self.shared.state);
         let count = state
@@ -1362,6 +1439,7 @@ impl Read for MemReader {
 }
 
 impl Seek for MemReader {
+    /// Moves the position of the reader.
     fn seek(&mut self, target: SeekFrom) -> io::Result<u64> {
         self.position = seek_position(self.position, self.len(), target)?;
         Ok(self.position)
@@ -1369,6 +1447,7 @@ impl Seek for MemReader {
 }
 
 impl ReadHandle for MemReader {
+    /// Returns the metadata of the file.
     fn meta(&self) -> FsResult<FileMeta> {
         let state = lock(&self.shared.state);
         state.file_meta(self.vol, self.ino, At::new("meta", Path::new("")))
@@ -1376,6 +1455,7 @@ impl ReadHandle for MemReader {
 }
 
 impl Drop for MemReader {
+    /// Closes the node when the reader is dropped.
     fn drop(&mut self) {
         lock(&self.shared.state).close(self.vol, self.ino);
     }
@@ -1391,6 +1471,7 @@ pub(super) struct MemWriter {
 }
 
 impl MemWriter {
+    /// Returns the target that the writer writes to.
     pub(super) fn target(&self) -> Target<'_> {
         Target {
             vol: self.vol,
@@ -1399,12 +1480,14 @@ impl MemWriter {
         }
     }
 
+    /// Returns the location of the operation at the path of the writer.
     pub(super) fn at(&self, op: &'static str) -> At<'_> {
         At::new(op, self.path.as_path())
     }
 }
 
 impl Write for MemWriter {
+    /// Writes the buffer to the file.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         if buf.is_empty() {
             return Ok(0);
@@ -1422,12 +1505,14 @@ impl Write for MemWriter {
         Ok(buf.len())
     }
 
+    /// Flushes the writer, which has no effect.
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
 }
 
 impl Seek for MemWriter {
+    /// Moves the position of the writer.
     fn seek(&mut self, target: SeekFrom) -> io::Result<u64> {
         let len = lock(&self.shared.state)
             .blob(self.vol, self.ino, self.stream.as_deref())
@@ -1438,15 +1523,18 @@ impl Seek for MemWriter {
 }
 
 impl WriteHandle for MemWriter {
+    /// Returns the path of the writer.
     fn path(&self) -> &AbsPath {
         &self.path
     }
 
+    /// Synchronizes the writer, which has no effect.
     fn sync(&mut self, _durability: Durability) -> FsResult<()> {
         lock(&self.shared.state).counters.file_syncs += 1;
         Ok(())
     }
 
+    /// Sets the length of the file.
     fn set_length(&mut self, length: u64) -> FsResult<()> {
         let mut state = lock(&self.shared.state);
         let at = self.at("set_length");
@@ -1454,6 +1542,7 @@ impl WriteHandle for MemWriter {
         state.edit(self.target(), &Edit::SetLength(length), at)
     }
 
+    /// Applies the extended metadata to the file.
     fn apply_meta(&mut self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
         let mut state = lock(&self.shared.state);
         let at = self.at("apply_meta");
@@ -1463,6 +1552,7 @@ impl WriteHandle for MemWriter {
 }
 
 impl Drop for MemWriter {
+    /// Closes the node when the writer is dropped.
     fn drop(&mut self) {
         lock(&self.shared.state).close(self.vol, self.ino);
     }
@@ -1475,12 +1565,14 @@ pub(super) struct MemLock {
 }
 
 impl FileLock for MemLock {
+    /// Returns the path of the lock.
     fn path(&self) -> &AbsPath {
         &self.path
     }
 }
 
 impl Drop for MemLock {
+    /// Releases the lock when it is dropped.
     fn drop(&mut self) {
         lock(&self.shared.locks).remove(&self.key);
         self.shared.released.notify_all();

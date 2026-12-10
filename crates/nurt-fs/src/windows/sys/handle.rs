@@ -309,6 +309,7 @@ pub(crate) struct FindHandle(HANDLE);
 unsafe impl Send for FindHandle {}
 
 impl Drop for FindHandle {
+    /// Closes the find handle when the iterator is dropped.
     fn drop(&mut self) {
         // SAFETY: the handle was returned by a successful find call and is
         // closed exactly once here; a failure leaves nothing to release.
@@ -376,6 +377,7 @@ pub(crate) fn list_dir(dir: &WidePath) -> Result<DirEntries, u32> {
 impl Iterator for DirEntries {
     type Item = Result<RawEntry, u32>;
 
+    /// Returns the next alternate stream of the file.
     fn next(&mut self) -> Option<Self::Item> {
         loop {
             let data = if let Some(data) = self.pending.take() {
@@ -412,6 +414,7 @@ impl Iterator for DirEntries {
     }
 }
 
+/// Appends the stream described by the find data to the output.
 fn push_stream(out: &mut Vec<AlternateStream>, data: &WIN32_FIND_STREAM_DATA) -> Result<(), u32> {
     match decode_stream_name(&data.cStreamName) {
         Ok(Some(name)) => {

@@ -69,6 +69,7 @@ pub struct ArchiveLimits {
 }
 
 impl Default for ArchiveLimits {
+    /// Returns the default limits of the archive provider.
     fn default() -> Self {
         Self {
             max_value_size: MIB,
@@ -112,6 +113,7 @@ impl ArchiveAddress {
     /// # Ok(())
     /// # }
     /// ```
+    /// The example shows the use of `parse`.
     pub fn parse(text: &str) -> FsResult<Self> {
         let body = text
             .strip_prefix(SCHEME)
@@ -199,6 +201,7 @@ pub struct ArchiveProvider {
 }
 
 impl std::fmt::Debug for ArchiveProvider {
+    /// Formats the value for debug output.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ArchiveProvider")
             .field("limits", &self.limits)
@@ -292,6 +295,7 @@ impl ArchiveProvider {
         }))
     }
 
+    /// Returns the index of the members of the archive.
     fn index(&self, archive: &AbsPath) -> FsResult<BTreeMap<Vec<String>, Member>> {
         let mut handle = self.fs.open_read(archive)?;
         let mut magic = [0_u8; MAGIC_LEN];
@@ -309,10 +313,12 @@ impl ArchiveProvider {
 }
 
 impl Provider for ArchiveProvider {
+    /// Returns the scheme of the provider.
     fn scheme(&self) -> ProviderScheme {
         ProviderScheme(SCHEME.to_owned())
     }
 
+    /// Returns the capabilities of the provider.
     fn caps(&self) -> ProviderCaps {
         ProviderCaps {
             writable: false,
@@ -371,6 +377,7 @@ impl Provider for ArchiveProvider {
             .collect())
     }
 
+    /// Returns the snapshot of the entry that the key addresses.
     fn snapshot(&self, key: &ProviderKey) -> FsResult<ProviderSnapshot> {
         let address = ArchiveAddress::from_key(key)?;
         let existed = match self.entry(&address) {
@@ -388,6 +395,7 @@ impl Provider for ArchiveProvider {
     }
 }
 
+/// Builds the error that reports an invalid address.
 fn invalid(text: &str) -> FsError {
     FsError::new(
         FsErrorKind::InvalidPath,
@@ -396,22 +404,26 @@ fn invalid(text: &str) -> FsError {
     )
 }
 
+/// Builds the error of the kind for the address.
 fn fail(kind: FsErrorKind, address: &ArchiveAddress) -> FsError {
     let mut path = address.archive.as_path().to_path_buf();
     path.push(address.inner.join("/"));
     FsError::new(kind, OP, Some(&path))
 }
 
+/// Builds the error that reports that the entry was not found.
 fn not_found(address: &ArchiveAddress) -> FsError {
     fail(FsErrorKind::NotFound, address)
 }
 
+/// Builds the input and output error for the archive.
 fn io_at(error: &dyn std::fmt::Display, archive: &AbsPath) -> FsError {
     let mut failure = FsError::new(FsErrorKind::Io, OP, Some(archive.as_path()));
     failure.op = format!("{OP}: {error}");
     failure
 }
 
+/// Builds the input and output error for the address.
 fn io_fail(error: &dyn std::fmt::Display, address: &ArchiveAddress) -> FsError {
     io_at(error, &address.archive)
 }
@@ -435,6 +447,7 @@ fn inner_components(raw: &[u8]) -> FsResult<Vec<String>> {
     Ok(out)
 }
 
+/// Reads up to the length of the buffer from the reader.
 fn read_prefix(reader: &mut dyn Read, buf: &mut [u8]) -> io::Result<usize> {
     let mut filled = 0;
     while let Some(rest) = buf.get_mut(filled..) {
@@ -462,6 +475,7 @@ enum Format {
     Tar(Compression),
 }
 
+/// Detects the format of the archive from its first bytes.
 fn detect(prefix: &[u8]) -> Format {
     if ZIP_MAGICS.iter().any(|magic| prefix.starts_with(magic)) {
         Format::Zip
@@ -500,6 +514,7 @@ struct Member {
     location: Location,
 }
 
+/// Builds the directory entry with the path.
 fn directory(path: Vec<String>) -> ArchiveEntry {
     ArchiveEntry {
         path,
@@ -510,6 +525,7 @@ fn directory(path: Vec<String>) -> ArchiveEntry {
     }
 }
 
+/// Adds the missing parent directories of the members.
 fn with_parents(members: Vec<Member>) -> BTreeMap<Vec<String>, Member> {
     let mut parents = BTreeSet::new();
     for member in &members {
@@ -547,6 +563,7 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     era * 146_097 + day_of_era - 719_468
 }
 
+/// Converts the ZIP time into seconds since the Unix epoch.
 fn zip_time(time: zip::DateTime) -> i64 {
     let days = days_from_civil(
         i64::from(time.year()),
@@ -560,6 +577,7 @@ fn zip_time(time: zip::DateTime) -> i64 {
     seconds * NANOS_PER_SECOND
 }
 
+/// Converts the compression method into the supported method.
 fn zip_method(method: zip::CompressionMethod) -> Option<ZipMethod> {
     match method {
         zip::CompressionMethod::Stored => Some(ZipMethod::Stored),
@@ -569,6 +587,7 @@ fn zip_method(method: zip::CompressionMethod) -> Option<ZipMethod> {
     }
 }
 
+/// Reads the members of the ZIP archive.
 fn zip_members(handle: Box<dyn ReadHandle>, archive: &AbsPath) -> FsResult<Vec<Member>> {
     let mut zip = zip::ZipArchive::new(handle).map_err(|error| io_at(&error, archive))?;
     let mut members = Vec::with_capacity(zip.len());
@@ -601,6 +620,7 @@ fn zip_members(handle: Box<dyn ReadHandle>, archive: &AbsPath) -> FsResult<Vec<M
     Ok(members)
 }
 
+/// Converts the TAR entry type into the file kind.
 fn tar_kind(kind: tar::EntryType) -> FileKind {
     if kind.is_dir() {
         FileKind::Directory
@@ -613,6 +633,7 @@ fn tar_kind(kind: tar::EntryType) -> FileKind {
     }
 }
 
+/// Reads the members of the TAR archive.
 fn tar_members(
     handle: Box<dyn ReadHandle>,
     compression: Compression,
@@ -662,6 +683,7 @@ struct Counted<R> {
 }
 
 impl<R: Read> Read for Counted<R> {
+    /// Reads bytes into the buffer and counts them against the limit.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let count = self.inner.read(buf)?;
         self.consumed
@@ -680,6 +702,7 @@ struct Bounded<R> {
 }
 
 impl<R: Read> Read for Bounded<R> {
+    /// Reads bytes into the buffer and counts them against the expansion limit.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let count = self.inner.read(buf)?;
         self.produced = self
@@ -700,6 +723,7 @@ impl<R: Read> Read for Bounded<R> {
 
 type Stream = Box<dyn Read + Send>;
 
+/// Wraps the stream so that it enforces the limits.
 fn bounded(inner: Stream, consumed: Arc<AtomicU64>, limit: u64, limits: ArchiveLimits) -> Stream {
     Box::new(Bounded {
         inner,
@@ -710,6 +734,7 @@ fn bounded(inner: Stream, consumed: Arc<AtomicU64>, limit: u64, limits: ArchiveL
     })
 }
 
+/// Returns the stream of the decompressed content.
 fn decompressed(
     handle: Box<dyn ReadHandle>,
     compression: Compression,
@@ -738,6 +763,7 @@ struct Source {
 }
 
 impl Source {
+    /// Opens the stream of the archive.
     fn open(&self) -> io::Result<Stream> {
         let mut handle = self.fs.open_read(&self.archive).map_err(io::Error::other)?;
         match self.location {
@@ -781,6 +807,7 @@ impl Source {
     }
 }
 
+/// Skips the number of bytes of the stream.
 fn skip(stream: &mut Stream, count: u64) -> io::Result<()> {
     let skipped = io::copy(&mut Read::by_ref(stream).take(count), &mut io::sink())?;
     if skipped == count {
@@ -802,6 +829,7 @@ struct EntryReader {
 }
 
 impl Read for EntryReader {
+    /// Reads bytes of the entry into the buffer.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let reader = self
             .reader
@@ -814,6 +842,7 @@ impl Read for EntryReader {
 }
 
 impl Seek for EntryReader {
+    /// Moves the position within the entry.
     fn seek(&mut self, target: SeekFrom) -> io::Result<u64> {
         let (base, offset) = match target {
             SeekFrom::Start(position) => (position, 0),
@@ -844,6 +873,7 @@ impl Seek for EntryReader {
 }
 
 impl ReadHandle for EntryReader {
+    /// Returns the metadata of the entry.
     fn meta(&self) -> FsResult<FileMeta> {
         Ok(FileMeta {
             kind: self.entry.kind,
@@ -880,10 +910,12 @@ mod tests {
     use super::*;
     use crate::mem::MemFs;
 
+    /// Builds the absolute path for the test from the text.
     fn p(text: &str) -> AbsPath {
         AbsPath::for_test(text)
     }
 
+    /// Builds the provider over an archive file with the bytes.
     fn provider_with(name: &str, bytes: &[u8]) -> ArchiveProvider {
         let fs = MemFs::new().expect("build");
         fs.seed_file(&p(name), bytes).expect("seed");
@@ -907,6 +939,7 @@ mod tests {
         ArchiveAddress::parse(&text).expect("address")
     }
 
+    /// Builds the bytes of a ZIP archive with the members.
     fn zip_bytes(method: zip::CompressionMethod, members: &[(&str, &[u8])]) -> Vec<u8> {
         let mut writer = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
         let options = zip::write::SimpleFileOptions::default().compression_method(method);
@@ -918,6 +951,7 @@ mod tests {
         writer.finish().expect("finish").into_inner()
     }
 
+    /// Builds the bytes of a TAR archive with the members.
     fn tar_bytes(members: &[(&str, &[u8])]) -> Vec<u8> {
         let mut builder = tar::Builder::new(Vec::new());
         for (name, content) in members {
@@ -939,6 +973,7 @@ mod tests {
         ("top.bin", b"\x00\x01\x02"),
     ];
 
+    /// Checks listing and reading of the members of the archive.
     fn check_list_and_read(provider: &ArchiveProvider, archive: &str) -> bool {
         let root = address(&format!("archive:{archive}!"));
         let children = provider.list(&root.to_key()).expect("list");
@@ -974,6 +1009,7 @@ mod tests {
         true
     }
 
+    /// Checks the values and the errors of the archive.
     fn check_values_and_errors(provider: &ArchiveProvider, archive: &str) {
         let readme = address(&format!("{archive}!/docs/readme.txt"));
         assert_eq!(
@@ -1013,6 +1049,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: zip members are listed and streamed.
     #[test]
     fn zip_members_are_listed_and_streamed() {
         for method in [
@@ -1025,6 +1062,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: tar gz members are listed and streamed.
     #[test]
     fn tar_gz_members_are_listed_and_streamed() {
         let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
@@ -1033,6 +1071,7 @@ mod tests {
         check_list_and_read(&provider, "/a.tar.gz");
     }
 
+    /// Covers the case: tar zst and plain tar members are listed and streamed.
     #[test]
     fn tar_zst_and_plain_tar_members_are_listed_and_streamed() {
         let plain = tar_bytes(MEMBERS);
@@ -1041,6 +1080,7 @@ mod tests {
         check_list_and_read(&provider_with("/a.tar", &plain), "/a.tar");
     }
 
+    /// Covers the case: tar whose first member name starts with pk is not a zip.
     #[test]
     fn tar_whose_first_member_name_starts_with_pk_is_not_a_zip() {
         let plain = tar_bytes(&[("PKGBUILD", b"pkgname=x"), ("docs/a.txt", b"a")]);
@@ -1052,6 +1092,7 @@ mod tests {
         assert!(entries.iter().any(|entry| entry.path == ["PKGBUILD"]));
     }
 
+    /// Covers the case: unsafe member names are rejected.
     #[test]
     fn unsafe_member_names_are_rejected() {
         for name in ["../escape", "/abs/path", "dir\\file", "C:/x", "a/../../b"] {
@@ -1092,6 +1133,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: damaged and truncated archives fail without panic.
     #[test]
     fn damaged_and_truncated_archives_fail_without_panic() {
         let zip = zip_bytes(zip::CompressionMethod::Deflated, MEMBERS);
@@ -1120,6 +1162,7 @@ mod tests {
         assert!(gz.entries(&p("/bad.tar.gz")).is_err());
     }
 
+    /// Covers the case: decompression beyond the limits fails.
     #[test]
     fn decompression_beyond_the_limits_fails() {
         let zeros = vec![0_u8; 4 * 1024 * 1024];
@@ -1159,6 +1202,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: addresses round trip through provider keys.
     #[test]
     fn addresses_round_trip_through_provider_keys() {
         let parsed = address("archive:/srv/a.zip!/dir/file");
@@ -1182,6 +1226,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: tar links are listed as links and cannot be opened.
     #[test]
     fn tar_links_are_listed_as_links_and_cannot_be_opened() {
         let mut builder = tar::Builder::new(Vec::new());
@@ -1213,6 +1258,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: multi byte member names are listed and read.
     #[test]
     fn multi_byte_member_names_are_listed_and_read() {
         let name = "za\u{17c}\u{f3}\u{142}\u{107}/\u{1f600}.txt";
@@ -1235,6 +1281,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: default limits are one mebibyte sixty four gibibytes and ratio one thousand.
     #[test]
     fn default_limits_are_one_mebibyte_sixty_four_gibibytes_and_ratio_one_thousand() {
         let limits = ArchiveLimits::default();
@@ -1246,6 +1293,7 @@ mod tests {
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(64))]
 
+        /// Covers the case: arbitrary bytes never panic.
         #[test]
         fn arbitrary_bytes_never_panic(bytes in proptest::collection::vec(any::<u8>(), 0..2048)) {
             for name in ["/r.zip", "/r.tar"] {

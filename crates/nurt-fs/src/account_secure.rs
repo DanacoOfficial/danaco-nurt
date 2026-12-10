@@ -72,10 +72,12 @@ pub(crate) struct Owner<'a> {
     pub state_dir: &'a Path,
 }
 
+/// Converts the name into a C string.
 fn cstring(name: &OsStr) -> io::Result<CString> {
     CString::new(name.as_bytes()).map_err(|_| io::Error::from_raw_os_error(libc::EINVAL))
 }
 
+/// Converts the negative result of a system call into the last operating system error.
 fn check(code: libc::c_int) -> io::Result<libc::c_int> {
     if code < 0 {
         Err(io::Error::last_os_error())
@@ -84,12 +86,14 @@ fn check(code: libc::c_int) -> io::Result<libc::c_int> {
     }
 }
 
+/// Wraps the descriptor into an owned descriptor.
 fn owned(fd: libc::c_int) -> OwnedFd {
     // SAFETY: `fd` is a descriptor that the caller has obtained from a
     // successful system call and that nothing else owns.
     unsafe { OwnedFd::from_raw_fd(fd) }
 }
 
+/// Opens the entry with the name relative to the directory descriptor.
 fn open_at(dir: libc::c_int, name: &OsStr, flags: libc::c_int) -> io::Result<OwnedFd> {
     let name = cstring(name)?;
     // SAFETY: `name` is a valid C string; `dir` is an open descriptor.
@@ -97,6 +101,7 @@ fn open_at(dir: libc::c_int, name: &OsStr, flags: libc::c_int) -> io::Result<Own
     Ok(owned(fd))
 }
 
+/// Verifies that the directory belongs to the owner.
 fn verify_directory(fd: &OwnedFd, owner: &Owner<'_>) -> io::Result<()> {
     // SAFETY: an all-zero `stat` is a valid buffer for `fstat` to fill.
     let mut info: libc::stat = unsafe { std::mem::zeroed() };
@@ -163,6 +168,7 @@ pub(crate) fn open_dir(owner: &Owner<'_>, dir: &Path) -> io::Result<OwnedFd> {
     Ok(current)
 }
 
+/// Gives the descriptor to the account with the mode.
 fn give_to_account(fd: libc::c_int, owner: &Owner<'_>, mode: u32) -> io::Result<()> {
     // SAFETY: `fd` is an open descriptor; the arguments are plain numbers.
     check(unsafe { libc::fchown(fd, owner.uid, owner.gid) })?;
@@ -171,6 +177,7 @@ fn give_to_account(fd: libc::c_int, owner: &Owner<'_>, mode: u32) -> io::Result<
     Ok(())
 }
 
+/// Removes the entry with the name relative to the directory descriptor.
 fn unlink_at(dir: libc::c_int, name: &OsStr, flags: libc::c_int) {
     if let Ok(name) = cstring(name) {
         // SAFETY: `name` is a valid C string; `dir` is an open descriptor.
@@ -234,6 +241,7 @@ pub(crate) fn create_node_in(
     finished
 }
 
+/// Gives the permission bits of the created pipe to the account.
 fn give_bits_to_pipe(
     dir: &OwnedFd,
     name: &OsStr,
@@ -356,6 +364,7 @@ pub(crate) fn split(path: &Path) -> io::Result<(&Path, &OsStr)> {
     }
 }
 
+/// Converts the error number into an input and output error.
 fn from_errno(errno: Errno) -> io::Error {
     io::Error::from_raw_os_error(errno.raw_os_error())
 }
@@ -390,6 +399,7 @@ fn stat_entry(dir: &OwnedFd, name: &OsStr) -> io::Result<libc::stat> {
     Ok(info)
 }
 
+/// Returns whether the status describes a directory.
 fn is_directory(info: &libc::stat) -> bool {
     info.st_mode & libc::S_IFMT == libc::S_IFDIR
 }
@@ -502,6 +512,7 @@ pub(crate) fn rename_in(
     }
 }
 
+/// Moves the entry to the destination without replacing an existing entry.
 fn move_without_replacing(
     from_dir: &OwnedFd,
     from: &OsStr,
@@ -583,6 +594,7 @@ pub(crate) fn remove_tree_in(dir: &OwnedFd, name: &OsStr) -> io::Result<Removed>
     remove_entry(dir, name, 0)
 }
 
+/// Removes the entry with the name, descending into directories up to the depth.
 fn remove_entry(dir: &OwnedFd, name: &OsStr, depth: usize) -> io::Result<Removed> {
     let info = stat_entry(dir, name)?;
     let mut total = Removed::default();
@@ -682,6 +694,7 @@ pub(crate) fn hand_over_tree(owner: &Owner<'_>, dir: &OwnedFd) -> io::Result<u64
     hand_over_in(owner, dir, 0)
 }
 
+/// Hands over the entries of the directory to the owner and returns their number.
 fn hand_over_in(owner: &Owner<'_>, dir: &OwnedFd, depth: usize) -> io::Result<u64> {
     if depth >= TREE_DEPTH_MAX {
         return Err(io::Error::from_raw_os_error(libc::ELOOP));
@@ -810,6 +823,7 @@ mod tests {
 
     use super::*;
 
+    /// Returns the owner that matches the current process.
     fn me(state: &Path) -> Owner<'_> {
         // SAFETY: `geteuid` and `getegid` take no arguments and cannot fail.
         let (uid, gid) = unsafe { (libc::geteuid(), libc::getegid()) };
@@ -840,6 +854,7 @@ mod tests {
         assert_eq!(dir_meta.uid(), owner.uid);
     }
 
+    /// Covers the case: a directory is ensured once and a link in its place is refused.
     #[test]
     fn a_directory_is_ensured_once_and_a_link_in_its_place_is_refused() {
         let root = tempfile::tempdir().unwrap();
@@ -858,6 +873,7 @@ mod tests {
         assert!(ensure_dir_in(&owner, &dir, OsStr::new("linked"), 0o700).is_err());
     }
 
+    /// Covers the case: handing over a tree of the account changes nothing and follows no link.
     #[test]
     fn handing_over_a_tree_of_the_account_changes_nothing_and_follows_no_link() {
         let root = tempfile::tempdir().unwrap();
@@ -874,6 +890,7 @@ mod tests {
         assert_eq!(std::fs::read(outside.join("kept")).unwrap(), b"kept");
     }
 
+    /// Covers the case: an existing name or a link in its place is not used.
     #[test]
     fn an_existing_name_or_a_link_in_its_place_is_not_used() {
         let root = tempfile::tempdir().unwrap();
@@ -891,6 +908,7 @@ mod tests {
         assert!(create_file_in(&owner, &dir, OsStr::new("once"), 0o600).is_err());
     }
 
+    /// Covers the case: a link in the chain below the state directory is refused.
     #[test]
     fn a_link_in_the_chain_below_the_state_directory_is_refused() {
         let root = tempfile::tempdir().unwrap();
@@ -913,6 +931,7 @@ mod tests {
         assert!(open_dir(&other, &alias).is_ok());
     }
 
+    /// Covers the case: a directory of another owner below the state directory is refused.
     #[test]
     fn a_directory_of_another_owner_below_the_state_directory_is_refused() {
         let root = tempfile::tempdir().unwrap();
@@ -923,6 +942,7 @@ mod tests {
         assert!(open_dir(&owner, &state).is_err());
     }
 
+    /// Covers the case: a link is created owned by the account and not over a name.
     #[test]
     fn a_link_is_created_owned_by_the_account_and_not_over_a_name() {
         let root = tempfile::tempdir().unwrap();
@@ -958,6 +978,7 @@ mod tests {
         (checked, moved, outside)
     }
 
+    /// Covers the case: a read after the swap of the directory for a link stays in the checked directory.
     #[test]
     fn a_read_after_the_swap_of_the_directory_for_a_link_stays_in_the_checked_directory() {
         let root = tempfile::tempdir().unwrap();
@@ -983,6 +1004,7 @@ mod tests {
         assert!(open_dir(&owner, &state.join(".nurt/ops")).is_err());
     }
 
+    /// Covers the case: a move after the swap of the directory for a link leaves the outside alone.
     #[test]
     fn a_move_after_the_swap_of_the_directory_for_a_link_leaves_the_outside_alone() {
         let root = tempfile::tempdir().unwrap();
@@ -1023,6 +1045,7 @@ mod tests {
         assert!(!outside.join("linked").exists());
     }
 
+    /// Covers the case: a removal after the swap of the directory for a link leaves the outside alone.
     #[test]
     fn a_removal_after_the_swap_of_the_directory_for_a_link_leaves_the_outside_alone() {
         let root = tempfile::tempdir().unwrap();
@@ -1049,6 +1072,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a removal of a tree removes a link inside it and not what it points to.
     #[test]
     fn a_removal_of_a_tree_removes_a_link_inside_it_and_not_what_it_points_to() {
         let root = tempfile::tempdir().unwrap();
@@ -1069,6 +1093,7 @@ mod tests {
         assert_eq!(std::fs::read(outside.join("keep")).unwrap(), b"keep");
     }
 
+    /// Covers the case: a link in the place of the entry is not opened for reading or writing.
     #[test]
     fn a_link_in_the_place_of_the_entry_is_not_opened_for_reading_or_writing() {
         let root = tempfile::tempdir().unwrap();
@@ -1087,6 +1112,7 @@ mod tests {
         assert_eq!(std::fs::read(&outside).unwrap(), b"outside");
     }
 
+    /// Covers the case: a move without replacing keeps an existing destination.
     #[test]
     fn a_move_without_replacing_keeps_an_existing_destination() {
         let root = tempfile::tempdir().unwrap();
@@ -1118,6 +1144,7 @@ mod tests {
         assert_eq!(std::fs::read(state.join("fresh")).unwrap(), b"from");
     }
 
+    /// Covers the case: the lock is taken once and the attributes of a file are read.
     #[test]
     fn the_lock_is_taken_once_and_the_attributes_of_a_file_are_read() {
         let root = tempfile::tempdir().unwrap();

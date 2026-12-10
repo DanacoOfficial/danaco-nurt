@@ -88,6 +88,7 @@ pub(super) fn timespec(nanoseconds: i64) -> Timespec {
 mod tests {
     use super::*;
 
+    /// Covers the case: retries interrupted call a bounded number of times.
     #[test]
     fn retries_interrupted_call_a_bounded_number_of_times() {
         let mut calls = 0;
@@ -110,12 +111,14 @@ mod tests {
         assert_eq!(result, Ok(3));
     }
 
+    /// Covers the case: reports interruption after retries.
     #[test]
     fn reports_interruption_after_retries() {
         let error = sys_error(Errno::INTR, "fsync", Path::new("/a"));
         assert_eq!(error.kind, FsErrorKind::Interrupted);
     }
 
+    /// Covers the case: converts standard library errors.
     #[test]
     fn converts_standard_library_errors() {
         let error = io_error(&io::Error::from_raw_os_error(2), "open", Path::new("/a"));
@@ -131,6 +134,7 @@ mod tests {
         assert_eq!((error.kind, error.os_code), (FsErrorKind::Io, None));
     }
 
+    /// Covers the case: classifies privileged eperm.
     #[test]
     fn classifies_privileged_eperm() {
         let error = privileged_error(Errno::PERM, "fchown", Path::new("/a"));
@@ -144,6 +148,7 @@ mod tests {
         assert_eq!(error.os_code, Some(Errno::INVAL.raw_os_error()));
     }
 
+    /// Covers the case: converts time stamps in both directions.
     #[test]
     fn converts_time_stamps_in_both_directions() {
         assert_eq!(nanos(1, 5), 1_000_000_005);

@@ -81,6 +81,7 @@ impl AttrList {
     ///
     /// assert_eq!(AttrList::creation_time().commonattr, ATTR_CMN_CRTIME);
     /// ```
+    /// The example shows the use of `creation_time`.
     #[must_use]
     pub fn creation_time() -> Self {
         Self {
@@ -99,6 +100,7 @@ impl AttrList {
     ///
     /// assert_ne!(AttrList::volume_info().volattr & ATTR_VOL_INFO, 0);
     /// ```
+    /// The example shows the use of `volume_info`.
     #[must_use]
     pub fn volume_info() -> Self {
         Self {
@@ -107,6 +109,7 @@ impl AttrList {
         }
     }
 
+    /// Returns the empty attribute list request.
     fn empty() -> Self {
         Self {
             bitmapcount: ATTR_BIT_MAP_COUNT,
@@ -132,6 +135,7 @@ impl AttrList {
 /// assert_eq!(split_nanos(1_500_000_000), (1, 500_000_000));
 /// assert_eq!(split_nanos(-1), (-1, 999_999_999));
 /// ```
+/// The example shows the use of `split_nanos`.
 #[must_use]
 pub fn split_nanos(nanos: i64) -> (i64, i64) {
     (
@@ -150,6 +154,7 @@ pub fn split_nanos(nanos: i64) -> (i64, i64) {
 ///
 /// assert_eq!(timespec_nanos(-1, 999_999_999), -1);
 /// ```
+/// The example shows the use of `timespec_nanos`.
 #[must_use]
 pub fn timespec_nanos(seconds: i64, nanos: i64) -> i64 {
     seconds
@@ -202,6 +207,7 @@ pub struct VolumeInfoReply {
 /// assert_eq!(decoded.uuid, None);
 /// assert!(parse_volume_info(&reply[..8]).is_none());
 /// ```
+/// The example shows the use of `parse_volume_info`.
 #[must_use]
 pub fn parse_volume_info(reply: &[u8]) -> Option<VolumeInfoReply> {
     let length = usize::try_from(u32::from_ne_bytes(read_array(reply, 0)?)).ok()?;
@@ -236,6 +242,7 @@ pub fn parse_volume_info(reply: &[u8]) -> Option<VolumeInfoReply> {
 /// let uuid = [0xAB; 16];
 /// assert_eq!(uuid_text(&uuid), "ABABABAB-ABAB-ABAB-ABAB-ABABABABABAB");
 /// ```
+/// The example shows the use of `uuid_text`.
 #[must_use]
 pub fn uuid_text(uuid: &[u8; UUID_SIZE]) -> String {
     const GROUP_ENDS: [usize; 4] = [4, 6, 8, 10];
@@ -267,6 +274,7 @@ mod tests {
     /// Size of `struct attrlist` on every Darwin target.
     const ATTRLIST_SIZE: usize = 24;
 
+    /// Covers the case: lays out attrlist header like sys attr h.
     #[test]
     fn lays_out_attrlist_header_like_sys_attr_h() {
         assert_eq!(std::mem::size_of::<AttrList>(), ATTRLIST_SIZE);
@@ -286,6 +294,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: requests volume info with capabilities and uuid.
     #[test]
     fn requests_volume_info_with_capabilities_and_uuid() {
         let request = AttrList::volume_info();
@@ -293,6 +302,7 @@ mod tests {
         assert_eq!(request.commonattr, 0);
     }
 
+    /// Covers the case: encodes creation time as native timespec.
     #[test]
     fn encodes_creation_time_as_native_timespec() {
         let nanos = 1_700_000_000_123_456_789;
@@ -303,6 +313,7 @@ mod tests {
         assert_eq!((seconds, fraction), (1_700_000_000, 123_456_789));
     }
 
+    /// Covers the case: encodes creation time before epoch with positive fraction.
     #[test]
     fn encodes_creation_time_before_epoch_with_positive_fraction() {
         let buffer = creation_time_buffer(-1_500_000_000);
@@ -311,6 +322,7 @@ mod tests {
         assert_eq!((seconds, fraction), (-2, 500_000_000));
     }
 
+    /// Covers the case: round trips nanoseconds through timespec.
     #[test]
     fn round_trips_nanoseconds_through_timespec() {
         for nanos in [0, 1, -1, 999_999_999, -1_000_000_000, 1_234_567_890_123] {
@@ -321,6 +333,7 @@ mod tests {
         assert_eq!(timespec_nanos(i64::MAX, 0), i64::MAX);
     }
 
+    /// Builds the reply bytes of the volume information request.
     fn reply(words: [u32; 8], uuid: [u8; 16]) -> Vec<u8> {
         let mut bytes = u32::try_from(VOLUME_INFO_REPLY_SIZE)
             .unwrap()
@@ -333,6 +346,7 @@ mod tests {
         bytes
     }
 
+    /// Covers the case: decodes capabilities and uuid of volume info reply.
     #[test]
     fn decodes_capabilities_and_uuid_of_volume_info_reply() {
         let uuid: [u8; 16] = std::array::from_fn(|index| u8::try_from(index + 1).unwrap());
@@ -347,6 +361,7 @@ mod tests {
         assert_eq!(uuid_text(&uuid), "01020304-0506-0708-090A-0B0C0D0E0F10");
     }
 
+    /// Covers the case: rejects truncated volume info reply.
     #[test]
     fn rejects_truncated_volume_info_reply() {
         let bytes = reply([0; 8], [1; 16]);
@@ -357,6 +372,7 @@ mod tests {
         assert!(parse_volume_info(&short_length).is_none());
     }
 
+    /// Covers the case: reports null uuid as absent.
     #[test]
     fn reports_null_uuid_as_absent() {
         let decoded = parse_volume_info(&reply([0; 8], [0; 16])).unwrap();

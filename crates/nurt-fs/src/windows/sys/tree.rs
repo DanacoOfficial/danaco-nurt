@@ -27,6 +27,7 @@ use crate::windows::meta::{classify_kind, is_leaf_for_recursion};
 
 const OP: &str = "remove_tree";
 
+/// Adds the partial statistics to the total.
 fn add(total: &mut RemoveStats, part: RemoveStats) {
     total.files += part.files;
     total.directories += part.directories;
@@ -44,6 +45,7 @@ fn leaf_stats(kind: FileKind, size: u64) -> RemoveStats {
     }
 }
 
+/// Returns the path of the entry inside the directory.
 fn child(dir: &AbsPath, entry: &RawEntry) -> FsResult<AbsPath> {
     AbsPath::new(dir.as_path().join(OsString::from_wide(&entry.name)))
 }

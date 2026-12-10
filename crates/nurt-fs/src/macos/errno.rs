@@ -101,6 +101,7 @@ pub enum ErrnoContext {
 /// assert_eq!(error_kind(69, ErrnoContext::Plain), FsErrorKind::QuotaExceeded);
 /// assert_eq!(error_kind(22, ErrnoContext::Exchange), FsErrorKind::Unsupported);
 /// ```
+/// The example shows the use of `error_kind`.
 #[must_use]
 pub fn error_kind(errno: i32, context: ErrnoContext) -> FsErrorKind {
     match (errno, context) {
@@ -113,6 +114,7 @@ pub fn error_kind(errno: i32, context: ErrnoContext) -> FsErrorKind {
     }
 }
 
+/// Returns the error kind of the error number without the context.
 fn plain_kind(errno: i32) -> FsErrorKind {
     match errno {
         code::ENOENT | code::ENOATTR => FsErrorKind::NotFound,
@@ -151,6 +153,7 @@ fn plain_kind(errno: i32) -> FsErrorKind {
 /// assert_eq!(error.kind, FsErrorKind::NotEmpty);
 /// assert_eq!(error.os_code, Some(66));
 /// ```
+/// The example shows the use of `errno_error`.
 #[must_use]
 pub fn errno_error(errno: i32, context: ErrnoContext, op: &str, path: Option<&Path>) -> FsError {
     let mut error = FsError::new(error_kind(errno, context), op, path);
@@ -172,6 +175,7 @@ pub fn errno_error(errno: i32, context: ErrnoContext, op: &str, path: Option<&Pa
 /// assert!(full_sync_unsupported(45));
 /// assert!(!full_sync_unsupported(5));
 /// ```
+/// The example shows the use of `full_sync_unsupported`.
 #[must_use]
 pub fn full_sync_unsupported(errno: i32) -> bool {
     matches!(
@@ -215,6 +219,7 @@ mod tests {
         (102, "EOPNOTSUPP", FsErrorKind::Unsupported),
     ];
 
+    /// Covers the case: maps darwin errno table to kinds.
     #[test]
     fn maps_darwin_errno_table_to_kinds() {
         for &(errno, name, expected) in DARWIN_TABLE {
@@ -226,6 +231,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: classifies eperm of privileged call as privilege.
     #[test]
     fn classifies_eperm_of_privileged_call_as_privilege() {
         assert_eq!(
@@ -238,6 +244,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: classifies einval of exchange as unsupported.
     #[test]
     fn classifies_einval_of_exchange_as_unsupported() {
         assert_eq!(
@@ -251,6 +258,7 @@ mod tests {
         assert_eq!(error_kind(2, ErrnoContext::Exchange), FsErrorKind::NotFound);
     }
 
+    /// Covers the case: classifies exdev of clone as unsupported.
     #[test]
     fn classifies_exdev_of_clone_as_unsupported() {
         assert_eq!(
@@ -260,17 +268,20 @@ mod tests {
         assert_eq!(error_kind(17, ErrnoContext::Clone), FsErrorKind::Exists);
     }
 
+    /// Covers the case: classifies eagain of lock as in use.
     #[test]
     fn classifies_eagain_of_lock_as_in_use() {
         assert_eq!(error_kind(35, ErrnoContext::Lock), FsErrorKind::InUse);
     }
 
+    /// Covers the case: classifies unknown errno as io.
     #[test]
     fn classifies_unknown_errno_as_io() {
         assert_eq!(error_kind(9999, ErrnoContext::Plain), FsErrorKind::Io);
         assert_eq!(error_kind(-1, ErrnoContext::Privileged), FsErrorKind::Io);
     }
 
+    /// Covers the case: keeps errno operation and path in error.
     #[test]
     fn keeps_errno_operation_and_path_in_error() {
         let error = errno_error(
@@ -285,6 +296,7 @@ mod tests {
         assert_eq!(error.path.as_deref(), Some(Path::new("/Users/user/f")));
     }
 
+    /// Covers the case: falls back to fsync only for unsupported full sync.
     #[test]
     fn falls_back_to_fsync_only_for_unsupported_full_sync() {
         for errno in [45, 102, 25, 22] {

@@ -29,6 +29,7 @@ fn sparse_source(dir: &Path) -> (std::path::PathBuf, Vec<u8>) {
     (path, content)
 }
 
+/// Covers the case: source that shrank gives a copy of its present length.
 #[test]
 fn source_that_shrank_gives_a_copy_of_its_present_length() {
     let dir = tempfile::tempdir().expect("directory");
@@ -47,6 +48,7 @@ fn source_that_shrank_gives_a_copy_of_its_present_length() {
     assert_eq!(copy_file(&source, &dir.path().join("whole")), Ok(10));
 }
 
+/// Covers the case: file that reports no size is copied to its end.
 #[test]
 fn file_that_reports_no_size_is_copied_to_its_end() {
     let source = Path::new("/proc/self/status");
@@ -65,6 +67,7 @@ fn file_that_reports_no_size_is_copied_to_its_end() {
     assert_eq!(copy_file(&empty, &dir.path().join("copy")), Ok(0));
 }
 
+/// Covers the case: buffered fallback copies every range.
 #[test]
 fn buffered_fallback_copies_every_range() {
     let dir = tempfile::tempdir().expect("directory");
@@ -82,6 +85,7 @@ fn buffered_fallback_copies_every_range() {
     assert_eq!(fs::read(&target).expect("target"), content);
 }
 
+/// Covers the case: copy without hole detection copies whole length.
 #[test]
 fn copy_without_hole_detection_copies_whole_length() {
     let dir = tempfile::tempdir().expect("directory");
@@ -99,6 +103,7 @@ fn copy_without_hole_detection_copies_whole_length() {
     assert_eq!(fs::read(&target).expect("target"), content);
 }
 
+/// Covers the case: copies file consisting of one hole.
 #[test]
 fn copies_file_consisting_of_one_hole() {
     let dir = tempfile::tempdir().expect("directory");
@@ -114,6 +119,7 @@ fn copies_file_consisting_of_one_hole() {
     assert_eq!(fs::read(&target).expect("target"), vec![0; length]);
 }
 
+/// Covers the case: failed copy reports missing source and leaves no destination.
 #[test]
 fn failed_copy_reports_missing_source_and_leaves_no_destination() {
     let dir = tempfile::tempdir().expect("directory");

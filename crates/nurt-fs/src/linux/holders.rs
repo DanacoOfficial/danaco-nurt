@@ -27,6 +27,7 @@ use super::meta::stat_at;
 /// Process directory of procfs.
 const PROC: &str = "/proc";
 
+/// Returns the processes that hold the file at the path open.
 pub(super) fn holders(path: &Path) -> FsResult<Vec<Holder>> {
     let target = stat_at(CWD, path, Follow::Follow, "holders", path)?.file_id;
     let Ok(processes) = fs::read_dir(PROC) else {
