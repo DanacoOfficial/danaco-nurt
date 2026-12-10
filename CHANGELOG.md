@@ -83,6 +83,10 @@ their own version numbers, described in the specification.
   the detail `conclusions` holds the sentences (the same error as an earlier
   call, a file of the error that the session changed, a change that precedes the
   failure of a run, a test or a build) and `next_steps` the programs to send.
+  A file that the errors of a known tool name in `exec.diagnostics.first[].file`
+  (a failed test or a failed build, also as a path relative to the project)
+  counts as a file of the error, so `test X failed` is tied to the file that the
+  session changed.
 - The text of the result of a sentence in natural language starts with a short
   answer in the language of the sentence, at most 300 characters (`Liczba
   wyników: 10; pierwszy: /src/main.rs (41.2 KiB).`).
@@ -307,6 +311,7 @@ their own version numbers, described in the specification.
   with `E_MISSING_PARAM` instead of `E_PARAM_CONFLICT`; the problem
   `missing_selection` is unchanged, and a conflict of the three keeps
   `E_PARAM_CONFLICT`.
+- On Linux, `run` learns the process that wrote each file of the watched directories (fanotify; it needs `CAP_SYS_ADMIN`) and leaves out a change that only processes outside the process tree of Nurt wrote, such as a build started elsewhere. Without the capability, and on the other systems, nothing changes: the changes are found by the comparison, and the note `detection_scope` says that the changes of other processes are not told apart.
 - The first line of a result no longer says `next: cursor c_…`, which `next`
   refuses (`E_INVALID_VALUE`): it says `more: next` when a continuation exists
   (`c3`, the form that `next` takes and the field `continuation` of the report
