@@ -2,8 +2,8 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           conformance/tools/journal_cases.py
-# Responsibility:   Script journal_cases.py.
+# Module:           conformance/tools/log_cases.py
+# Responsibility:   Script log_cases.py.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          0.1.9, 2026-12-05
@@ -11,7 +11,7 @@
 
 """Journal cases: undo of every row of the coverage table, and the semantics of undo and redo.
 
-Every row of `tables/journal-coverage.toml` outside the group `git` has a case
+Every row of `tables/log-coverage.toml` outside the group `git` has a case
 `journal/coverage/<row>`. A row that keeps the previous state performs the
 operation, undoes it and compares the whole tree with the state before the
 operation, byte for byte and with the metadata the snapshot lists. A row
@@ -34,7 +34,7 @@ from parity_model import (
 
 JOURNAL = "journal"
 NO_PREIMAGE = "../exec/config/no-preimage.toml"
-JOURNAL_DISABLED = "../exec/config/journal-disabled.toml"
+JOURNAL_DISABLED = "../exec/config/trash-disabled.toml"
 EXTERNAL_PATTERN = "../exec/config/external-pattern.toml"
 BELOW_RESERVE = "../exec/config/below-reserve.toml"
 OP_SIZE_LIMIT = "../exec/config/op-size-limit.toml"
@@ -784,7 +784,7 @@ def no_effect_rows(b: Coverage) -> None:
     for case in suite.load_cases("exec"):
         by_command.setdefault(case.id.split("/")[2], []).append(case)
     skipped = set(PENDING_ROWS) | set(NO_EFFECT_OWN_CASES) | {c["id"].rsplit("/", 1)[1] for c in b.c.cases}
-    for table_row in suite.journal_coverage():
+    for table_row in suite.log_coverage():
         key = suite.coverage_key(table_row)
         if table_row["group"] == "git" or table_row["coverage"] != "no_effect" or key in skipped:
             continue

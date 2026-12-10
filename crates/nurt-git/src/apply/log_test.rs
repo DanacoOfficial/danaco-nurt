@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-git::apply::testjournal
+// Module:           nurt-git::apply::testlog
 // Responsibility:   Journal test double that applies mutations to the real file system.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official

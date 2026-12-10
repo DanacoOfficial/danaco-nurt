@@ -162,7 +162,7 @@ mod tests {
     }
 
     /// A minimal syntax tree from the published examples.
-    const TREE: &str = include_str!("../../../spec/golden/ast/example-37-journal-space.json");
+    const TREE: &str = include_str!("../../../spec/golden/ast/example-37-trash-space.json");
 
     #[test]
     fn parses_ast_text_in_formats_that_pass_objects_as_text() {

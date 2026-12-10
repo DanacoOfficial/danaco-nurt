@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           crates/nurt-testkit/tests/journal_paths.rs
+// Module:           crates/nurt-testkit/tests/log_paths.rs
 // Responsibility:   Mutations, expectations, restoring and failure paths of the pass-through and keeping journals, and the fixed-answer admission.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official

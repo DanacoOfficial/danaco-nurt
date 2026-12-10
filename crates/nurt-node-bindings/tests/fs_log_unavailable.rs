@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-node-bindings/tests/fs_journal_unavailable.rs
+// Module:           nurt-node-bindings/tests/fs_log_unavailable.rs
 // Responsibility:   Test of invariant C1: a journal that is requested but missing never refuses an operation.
 // Dependencies:     nurt_node_bindings, tempfile
 // Author:           Danaco Official

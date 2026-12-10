@@ -2,14 +2,14 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           crates/nurt-contracts/tests/journal_coverage.rs
-// Responsibility:   Checks of the journal coverage table `tables/journal-coverage.toml`.
+// Module:           crates/nurt-contracts/tests/log_coverage.rs
+// Responsibility:   Checks of the journal coverage table `tables/log-coverage.toml`.
 // Dependencies:     serde
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Checks of the journal coverage table `tables/journal-coverage.toml`: the
+//! Checks of the journal coverage table `tables/log-coverage.toml`: the
 //! table is well formed, and every command and action of the catalog that
 //! changes data or runs a program has a row.
 
@@ -135,7 +135,7 @@ fn repository_root() -> PathBuf {
 }
 
 fn load_coverage() -> CoverageFile {
-    let path = repository_root().join("tables/journal-coverage.toml");
+    let path = repository_root().join("tables/log-coverage.toml");
     let text = fs::read_to_string(&path)
         .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()));
     toml::from_str(&text).unwrap_or_else(|error| panic!("{}: {error}", path.display()))

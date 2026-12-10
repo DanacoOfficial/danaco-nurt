@@ -17,7 +17,7 @@ target declared in `crates/nurt-crashfs/Cargo.toml`.
 | Target | Directory | Scope |
 |---|---|---|
 | `crash` | `tests/log/crash` | Crash points, fault injection and recovery of the journal. |
-| `coverage` | `tests/log/coverage` | Coverage table `tables/journal-coverage.toml` against the command catalog; undo and redo round trip of every row. |
+| `coverage` | `tests/log/coverage` | Coverage table `tables/log-coverage.toml` against the command catalog; undo and redo round trip of every row. |
 | `retention` | `tests/log/retention` | Step, age and size limits, space reserve, precedence of configuration levels, absence of expiry times in results. |
 | `property` | `tests/log/property` | Random sequences of operations, undos, limit changes, clock steps and restarts against a reference model. |
 | `perf` | `tests/log/perf` | Latency of journaled writes and counts of file system operations. |

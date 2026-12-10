@@ -11,7 +11,7 @@
 
 //! Journal coverage tests of catalog commands.
 //!
-//! The coverage table `tables/journal-coverage.toml` states for every command
+//! The coverage table `tables/log-coverage.toml` states for every command
 //! and action of the catalog how the journal preserves the previous state.
 //! These tests check the table against the catalog and run the undo and redo
 //! round trip of every row.

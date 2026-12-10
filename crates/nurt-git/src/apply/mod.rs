@@ -47,7 +47,7 @@ mod refs;
 mod resolve_undo;
 mod sparse;
 #[cfg(any(test, feature = "testutil"))]
-#[path = "journal_test.rs"]
+#[path = "log_test.rs"]
 pub mod testlog;
 #[cfg(test)]
 mod tests;

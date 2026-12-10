@@ -368,10 +368,10 @@ program = "undo"
 expect = { report = { status = "failed", error = { code = "E_LOG_NOOP" } } }
 
 [[case]]
-id = "exec/core/undo/journal-disabled"
+id = "exec/core/undo/trash-disabled"
 kind = "exec"
 summary = "With the journal disabled a change is reported as irreversible and undo has nothing to undo."
-config = "../config/journal-disabled.toml"
+config = "../config/trash-disabled.toml"
 fs_before = { entries = [{ path = "a.txt", type = "file", content_utf8 = "a" }] }
 
 [[case.step]]

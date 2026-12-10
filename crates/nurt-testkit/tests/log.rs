@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           crates/nurt-testkit/tests/journal.rs
+// Module:           crates/nurt-testkit/tests/log.rs
 // Responsibility:   Pass-through journal: transaction protocol and store queries.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official

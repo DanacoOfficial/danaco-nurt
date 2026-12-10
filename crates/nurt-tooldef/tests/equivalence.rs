@@ -32,7 +32,7 @@ use common::{as_json_schema, encode, input_schema, read_json, validator};
 
 /// Smallest syntax tree of the published examples.
 fn tree() -> Value {
-    read_json(&common::crate_dir().join("../../spec/golden/ast/example-37-journal-space.json"))
+    read_json(&common::crate_dir().join("../../spec/golden/ast/example-37-trash-space.json"))
 }
 
 /// Arguments and whether the instance accepts them.

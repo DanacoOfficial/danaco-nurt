@@ -22,7 +22,7 @@ reference semantics of test implementations.
 1. Coverage. Every change of files, provider values or repository state
    made by a command goes through a mutation transaction and is recorded in
    the trash. The only exceptions are listed in the coverage table
-   (`tables/journal-coverage.toml`, section 13) and are always reported with an
+   (`tables/log-coverage.toml`, section 13) and are always reported with an
    explicit irreversible marker.
 2. Order. The previous content of every target is preserved before
    anything is changed. At every instant of a crash the previous content exists
@@ -671,7 +671,7 @@ unless configured otherwise; a configured decision applies to every request.
 
 ## 13. Coverage table
 
-`tables/journal-coverage.toml` (format `nurt-coverage/1`) is the source
+`tables/log-coverage.toml` (format `nurt-coverage/1`) is the source
 of the coverage table. It has one row per command, or per command and action,
 of the categories change and run, and of trash commands with an effect.
 

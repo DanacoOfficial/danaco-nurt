@@ -36,7 +36,7 @@ from unittest import mock
 
 import generate_cases
 import generate_correction
-import journal_cases
+import log_cases
 import parity_files
 import parity_model
 import suite
@@ -356,7 +356,7 @@ class CatalogConsistency(unittest.TestCase):
     def test_inactive_journal_reasons_follow_the_contract(self) -> None:
         by_id = {c.id: c for c in CASES}
         self.assertLessEqual(set(suite.INACTIVE_IRREVERSIBLE.values()), IRREVERSIBLE)
-        for case_id, inactive in journal_cases.INACTIVE_CASES.items():
+        for case_id, inactive in log_cases.INACTIVE_CASES.items():
             with self.subTest(case=case_id):
                 self.assertIn(case_id, by_id)
                 case = by_id[case_id]
@@ -548,17 +548,17 @@ class Coverage(unittest.TestCase):
 
     def test_every_journal_coverage_row_has_an_undo_case(self) -> None:
         present = set(ids("journal"))
-        for row in suite.journal_coverage():
+        for row in suite.log_coverage():
             key = suite.coverage_key(row)
-            if row["group"] == "git" or key in journal_cases.PENDING_ROWS:
+            if row["group"] == "git" or key in log_cases.PENDING_ROWS:
                 continue
             with self.subTest(row=key):
                 self.assertIn(f"journal/coverage/{key}", present)
 
     def test_pending_journal_rows_exist_and_have_no_case(self) -> None:
-        keys = {suite.coverage_key(r) for r in suite.journal_coverage() if r["group"] != "git"}
+        keys = {suite.coverage_key(r) for r in suite.log_coverage() if r["group"] != "git"}
         present = set(ids("journal"))
-        for key in journal_cases.PENDING_ROWS:
+        for key in log_cases.PENDING_ROWS:
             with self.subTest(row=key):
                 self.assertIn(key, keys)
                 self.assertNotIn(f"journal/coverage/{key}", present)

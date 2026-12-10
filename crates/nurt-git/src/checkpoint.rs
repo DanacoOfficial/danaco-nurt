@@ -35,7 +35,7 @@ mod restore;
 pub(crate) mod snapshot;
 pub(crate) mod support;
 #[cfg(test)]
-#[path = "checkpoint/journal_test.rs"]
+#[path = "checkpoint/log_test.rs"]
 pub(crate) mod test_log;
 
 use std::collections::BTreeMap;

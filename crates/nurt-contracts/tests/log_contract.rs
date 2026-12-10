@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           crates/nurt-contracts/tests/journal_contract.rs
+// Module:           crates/nurt-contracts/tests/log_contract.rs
 // Responsibility:   Checks of the journal and file system contracts.
 // Dependencies:     serde_json
 // Author:           Danaco Official

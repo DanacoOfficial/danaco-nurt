@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-git::refs_tx::test_journal
+// Module:           nurt-git::refs_tx::test_log
 // Responsibility:   Recording mutation transaction on the real file system for unit tests.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official

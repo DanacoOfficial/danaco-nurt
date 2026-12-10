@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           crates/nurt-core/tests/elevation_journal.rs
+// Module:           crates/nurt-core/tests/elevation_log.rs
 // Responsibility:   One journal for the entries of the account and of the elevated operations.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_testkit, serde_json, support
 // Author:           Danaco Official

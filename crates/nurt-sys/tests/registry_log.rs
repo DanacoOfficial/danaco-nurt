@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           crates/nurt-sys/tests/registry_journal.rs
+// Module:           crates/nurt-sys/tests/registry_log.rs
 // Responsibility:   Journal scenarios of the `registry:` provider on the in-memory registry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official

@@ -2695,7 +2695,7 @@
     {
       "id": "journal/semantics/journal-inactive",
       "kind": "journal",
-      "config": "../exec/config/journal-disabled.toml",
+      "config": "../exec/config/trash-disabled.toml",
       "class": "optional:journal",
       "summary": "A change with the journal disabled is reported as irreversible and cannot be undone.",
       "fs_before": {

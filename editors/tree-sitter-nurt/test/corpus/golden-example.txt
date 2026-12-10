@@ -951,7 +951,7 @@ history limit: 5
         (integer)))))
 
 =============================================
-spec/golden/ast/example-37-journal-space.nurt
+spec/golden/ast/example-37-trash-space.nurt
 =============================================
 
 trash.space

@@ -203,9 +203,9 @@ def irreversible_reasons() -> set[str]:
     return set(_table_codes(text, "Irreversible effects"))
 
 
-def journal_coverage() -> list[dict]:
+def log_coverage() -> list[dict]:
     """Returns the rows of the journal coverage table."""
-    data = tomllib.loads((REPO / "tables" / "journal-coverage.toml").read_text(encoding="utf-8"))
+    data = tomllib.loads((REPO / "tables" / "log-coverage.toml").read_text(encoding="utf-8"))
     return data["row"]
 
 

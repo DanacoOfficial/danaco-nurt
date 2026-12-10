@@ -22,7 +22,7 @@ odniesienia implementacji testowych.
 1. Pokrycie. Każda zmiana plików, wartości dostawców lub stanu repozytorium
    wykonana przez polecenie przechodzi przez transakcję mutacji i jest
    zapisywana w koszu. Jedyne wyjątki są wymienione w tabeli pokrycia
-   (`tables/journal-coverage.toml`, sekcja 13) i są zawsze raportowane z
+   (`tables/log-coverage.toml`, sekcja 13) i są zawsze raportowane z
    jawnym znacznikiem nieodwracalności.
 2. Kolejność. Poprzednia zawartość każdego celu jest zachowywana, zanim
    cokolwiek zostanie zmienione. W każdej chwili awarii poprzednia zawartość
@@ -668,7 +668,7 @@ Testowe dopuszczenie zwraca `eligible`, `keep`, stan `normal` i `alive`, chyba
 
 ## 13. Tabela pokrycia {#13-coverage-table}
 
-`tables/journal-coverage.toml` (format `nurt-coverage/1`) jest źródłem
+`tables/log-coverage.toml` (format `nurt-coverage/1`) jest źródłem
 tabeli pokrycia. Ma jeden wiersz na polecenie, albo na polecenie i akcję,
 kategorii zmiany i uruchamiania oraz poleceń kosza ze skutkiem.
 

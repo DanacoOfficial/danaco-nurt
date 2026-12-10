@@ -88,7 +88,7 @@ def undo_scenarios() -> Collection:
 
 def journal_scenarios() -> Collection:
     """Selections, conflicts and the journal history."""
-    c = Collection("safety", "journal")
+    c = Collection("safety", "log")
     fs = tree(BASE)
     edited = dict(a_dot_txt="alpha\nBETA\n")
     c.add("undo-file", "Undo of one file restores only that file.", fs, feature="journal",

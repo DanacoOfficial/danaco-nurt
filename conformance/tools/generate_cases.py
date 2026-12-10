@@ -12,7 +12,7 @@
 """Writes the generated collection files of the parity and journal parts of the suite.
 
 The scenario definitions live in `parity_files.py`, `parity_safety.py` and
-`journal_cases.py`; the files under `conformance/parity/` and
+`log_cases.py`; the files under `conformance/parity/` and
 `conformance/journal/` are their output and are not edited by hand.
 
 Run from the repository root:
@@ -26,7 +26,7 @@ import json
 import sys
 from pathlib import Path
 
-import journal_cases
+import log_cases
 import parity_files
 import parity_safety
 import suite
@@ -39,7 +39,7 @@ TOOL_MARKER = "_danaco"
 
 def collections() -> list[Collection]:
     """Returns every generated collection."""
-    return parity_files.collections() + parity_safety.collections() + journal_cases.collections()
+    return parity_files.collections() + parity_safety.collections() + log_cases.collections()
 
 
 def build() -> dict[Path, str]:

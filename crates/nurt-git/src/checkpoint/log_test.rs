@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-git::checkpoint::test_journal
+// Module:           nurt-git::checkpoint::test_log
 // Responsibility:   Repositories and a checked journal for the tests of the checkpoint and working tree commands.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official

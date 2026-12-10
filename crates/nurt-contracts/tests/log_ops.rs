@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           crates/nurt-contracts/tests/journal_ops.rs
+// Module:           crates/nurt-contracts/tests/log_ops.rs
 // Responsibility:   Command-level file operations, the protocol pass of `apply_ops` and the serialized names of the journal types.
 // Dependencies:     serde_json
 // Author:           Danaco Official
