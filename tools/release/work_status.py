@@ -151,7 +151,8 @@ def done_items(repo: Path, base: str, refs: list[str]) -> dict[str, str]:
         for record in log.split("\x1e"):
             if "\x1f" not in record:
                 continue
-            when, ids = record.strip().split("\x1f", 1)
+            when, _, ids = record.strip("\n").partition("\x1f")
+            when = when.strip()
             for item_id in re.split(r"[,\s]+", ids.strip()):
                 if ITEM_ID.match(item_id) and (item_id not in found or when < found[item_id]):
                     found[item_id] = when
@@ -342,12 +343,21 @@ def main() -> int:
         if head_ref:
             refs.append(head_ref)
     now = dt.datetime.now(dt.timezone.utc)
-    rows = render(agents, header, done_items(options.repo, options.base, refs), now, options.idle)
-    stamp = f"<sub>Stan z commitów (przyczepka Item), drzew roboczych i zapisów sesji agentów; aktualizacja {now.strftime('%Y-%m-%d %H:%M:%S UTC')}.</sub>"
-    new_region = "\n" + "\n".join(rows) + "\n\n" + stamp + "\n"
+    moment = now.strftime('%Y-%m-%d %H:%M:%S UTC')
+    code = 0
+    try:
+        rows = render(agents, header, done_items(options.repo, options.base, refs), now, options.idle)
+        stamp = f"<sub>Stan z commitów (przyczepka Item), drzew roboczych i zapisów sesji agentów; aktualizacja {moment}.</sub>"
+        new_region = "\n" + "\n".join(rows) + "\n\n" + stamp + "\n"
+    except Exception as error:  # every failure must be visible in the list itself
+        print(f"{options.list}: {type(error).__name__}: {error}", file=sys.stderr)
+        warning = f"<sub>⚠ Odświeżenie wykazu nie powiodło się ({moment}): {type(error).__name__}: {error}. Stan powyżej pochodzi z ostatniego udanego odświeżenia.</sub>"
+        kept = [line for line in region.splitlines() if not line.startswith("<sub>")]
+        new_region = "\n".join(kept).rstrip("\n") + "\n\n" + warning + "\n"
+        code = 1
     if options.check:
         print(new_region)
-        return 0
+        return code
     updated = head + START + new_region + END + tail
     if updated != text:
         handle, temporary = tempfile.mkstemp(dir=options.list.parent, prefix=".work-status-", suffix=".md")
@@ -355,7 +365,7 @@ def main() -> int:
             stream.write(updated)
         os.chmod(temporary, options.list.stat().st_mode & 0o777)
         os.replace(temporary, options.list)
-    return 0
+    return code
 
 
 if __name__ == "__main__":
