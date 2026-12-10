@@ -87,6 +87,9 @@ pub(crate) fn resolve(command: &[String], cwd: &Path, env: &ChildEnv) -> Result<
     })
 }
 
+/// Finds the program that a name with a directory part (`./tool`, `/usr/bin/tool`)
+/// points to, taken against the working directory of the program (`cwd`), and
+/// fails with `E_PROGRAM_NOT_FOUND` when the file does not exist.
 fn find_explicit(
     name: &str,
     cwd: &Path,
@@ -124,7 +127,7 @@ fn find_explicit(
         None => Err(Error::new(
             ErrorCode::ProgramNotFound,
             format!(
-                "program {} does not exist; check the path relative to the working directory",
+                "program {} does not exist; check the path relative to the working directory of the program (`cwd`); the console has no current directory",
                 base.display()
             ),
         )
