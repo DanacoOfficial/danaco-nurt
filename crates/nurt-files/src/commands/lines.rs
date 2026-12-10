@@ -83,6 +83,9 @@ impl StageImpl for Lines {
 }
 
 impl ReadStage for Lines {
+    /// Produces the `line` records of a file, or of the input records, in the
+    /// requested range; reads only the start of a file when the pipeline uses
+    /// few records. Fails with the errors of the range and of reading the text.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
