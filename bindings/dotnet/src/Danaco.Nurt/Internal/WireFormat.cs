@@ -105,6 +105,7 @@ internal static class WireFormat
         Trace = options?.Trace,
         Privilege = PrivilegeName(options?.Privilege),
         AsUser = options?.AsUser,
+        Answer = options?.Answer,
     };
 
     private static Dictionary<string, JsonElement>? Parameters(IReadOnlyDictionary<string, JsonElement>? parameters)

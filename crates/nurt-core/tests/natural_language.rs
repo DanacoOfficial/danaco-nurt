@@ -20,7 +20,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use nurt_contracts::envelope::{Request, RequestOptions, Response};
+use nurt_contracts::envelope::{Language, Request, RequestOptions, Response};
 use nurt_core::config::ConfigSources;
 use nurt_core::system::{SystemClock, SystemHost};
 use nurt_core::{Engine, EngineConfig, LanguageFrontend};
@@ -63,6 +63,50 @@ fn run(engine: &Engine, sentence: &str, base: &str) -> Response {
     let response = engine.run(&Request::program(sentence).with_options(options));
     response.validate().unwrap();
     response
+}
+
+/// Runs `program` with the call option `answer` and the language `language`.
+fn run_answering(
+    engine: &Engine,
+    program: &str,
+    base: &str,
+    answer: Option<bool>,
+    language: Option<Language>,
+) -> String {
+    let options = RequestOptions {
+        base: Some(base.to_owned()),
+        answer,
+        language,
+        ..RequestOptions::default()
+    };
+    let response = engine.run(&Request::program(program).with_options(options));
+    response.validate().unwrap();
+    response.rendered.unwrap().text
+}
+
+/// The call option `answer` opens the result of a program with an answer in
+/// the language of the call, and `answer: false` takes it from a sentence.
+#[test]
+fn the_call_option_answer_decides_whether_a_result_has_an_answer() {
+    let temp = tempfile::tempdir().unwrap();
+    let base = tree(temp.path());
+    let engine = engine(temp.path());
+    let program = "find \"crates\" type: file |> first 2";
+    let plain = run_answering(&engine, program, &base, None, None);
+    assert!(!plain.starts_with("Results:"), "{plain}");
+    let english = run_answering(&engine, program, &base, Some(true), None);
+    assert!(
+        english.starts_with("Results: 2; the first is "),
+        "{english}"
+    );
+    let polish = run_answering(&engine, program, &base, Some(true), Some(Language::Pl));
+    assert!(
+        polish.starts_with("Liczba wyników: 2; pierwszy: "),
+        "{polish}"
+    );
+    let sentence = "show the 2 largest files in crates";
+    let silent = run_answering(&engine, sentence, &base, Some(false), None);
+    assert!(!silent.starts_with("Results:"), "{silent}");
 }
 
 /// The largest files of a place, asked in Polish, run and name their program.

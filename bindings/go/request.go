@@ -160,6 +160,10 @@ type Options struct {
 	// AsUser is the account that runs the operation (Linux and macOS); it
 	// implies elevation for the switch.
 	AsUser string `json:"as_user,omitempty"`
+	// Answer opens the text of the result with a short answer in sentences;
+	// nil keeps the default, true for a command written as a sentence in
+	// natural language and false for any other program.
+	Answer *bool `json:"answer,omitempty"`
 }
 
 // MarshalJSON encodes the options, writing Timeout in the duration syntax

@@ -417,6 +417,18 @@ public final class Request {
     }
 
     /**
+     * Opens the text of the result with a short answer in sentences, in the
+     * language of the call; without this option the answer is given for a
+     * command written as a sentence in natural language and for no other.
+     *
+     * @param answer whether the text of the result starts with an answer
+     * @return this request
+     */
+    public Request answer(boolean answer) {
+        return option("answer", answer);
+    }
+
+    /**
      * Values of the parameters of a script that starts with {@code params { ... }},
      * by name: typed JSON values, or text that the declared type reads.
      *
