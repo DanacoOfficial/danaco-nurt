@@ -120,6 +120,7 @@ pub(crate) fn parse_uid_min(text: &str) -> Option<u32> {
     })
 }
 
+/// Returns the fields of the entries of an account file.
 fn entries(text: &str) -> impl Iterator<Item = Vec<&str>> {
     text.lines()
         .map(str::trim_end)

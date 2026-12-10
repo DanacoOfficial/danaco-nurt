@@ -72,10 +72,12 @@ const TOKEN_PRIVILEGES_LEN: u32 = size_of::<TOKEN_PRIVILEGES>() as u32;
 pub(crate) struct SystemNative;
 
 impl NativeAdmin for SystemNative {
+    /// Returns the state of the account.
     fn account(&self, name: &str) -> NativeResult<Option<AccountState>> {
         read_account(name)
     }
 
+    /// Performs the native operation.
     fn perform(&self, op: &NativeOp) -> NativeResult<()> {
         match op {
             NativeOp::ClockSet(instant) => set_clock(instant),
@@ -124,6 +126,7 @@ pub(crate) fn system_time(instant: &str) -> Option<SYSTEMTIME> {
 struct Token(HANDLE);
 
 impl Drop for Token {
+    /// Closes the handle of the token when the value is dropped.
     fn drop(&mut self) {
         // SAFETY: the handle was opened by `OpenProcessToken` and is closed
         // once.
@@ -131,6 +134,7 @@ impl Drop for Token {
     }
 }
 
+/// Returns the empty locally unique identifier.
 const fn no_luid() -> LUID {
     LUID {
         LowPart: 0,
@@ -200,6 +204,7 @@ fn enable_privilege(name: &str) -> Result<(), u32> {
     Ok(())
 }
 
+/// Sets the system clock to the instant.
 fn set_clock(instant: &str) -> NativeResult<()> {
     let time = system_time(instant).ok_or_else(|| {
         NativeError::Failed(Error::new(
@@ -235,6 +240,7 @@ fn set_clock(instant: &str) -> NativeResult<()> {
     Ok(())
 }
 
+/// Builds the error of a failed network call.
 fn net_failure(status: u32, what: &str) -> NativeError {
     if status == ERROR_ACCESS_DENIED {
         return NativeError::denied(format!("{what} needs the rights of an administrator"));
@@ -278,6 +284,7 @@ fn users_group_name() -> Option<String> {
         .then(|| String::from_utf16_lossy(name.get(..name_length as usize).unwrap_or_default()))
 }
 
+/// Reads the state of the account.
 fn read_account(name: &str) -> NativeResult<Option<AccountState>> {
     let wide_name = wide(name);
     let mut buffer: *mut u8 = ptr::null_mut();
@@ -313,6 +320,7 @@ fn read_account(name: &str) -> NativeResult<Option<AccountState>> {
     Ok(Some(state))
 }
 
+/// Sets the password of the account.
 fn set_password(account: &str, password: &str) -> NativeResult<()> {
     let wide_name = wide(account);
     let mut secret = wide(password);
@@ -343,6 +351,7 @@ fn set_password(account: &str, password: &str) -> NativeResult<()> {
 mod tests {
     use super::*;
 
+    /// Covers the case: reads an instant into the structure.
     #[test]
     fn reads_an_instant_into_the_structure() {
         let time = system_time("2026-11-21T09:12:05Z").unwrap();
@@ -360,6 +369,7 @@ mod tests {
         assert!(system_time("2026-11-21T09:12:05.250Z").is_some());
     }
 
+    /// Covers the case: refuses text that is not an instant.
     #[test]
     fn refuses_text_that_is_not_an_instant() {
         for bad in [

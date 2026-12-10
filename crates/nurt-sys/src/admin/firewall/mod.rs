@@ -81,6 +81,7 @@ pub fn stages() -> Vec<Arc<dyn StageImpl>> {
     ]
 }
 
+/// Returns the word argument with the name.
 fn word<'a>(args: &'a BoundArgs, name: &str) -> Result<Option<&'a str>> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(None),
@@ -89,6 +90,7 @@ fn word<'a>(args: &'a BoundArgs, name: &str) -> Result<Option<&'a str>> {
     }
 }
 
+/// Returns the range of ports of the arguments.
 fn port_of(args: &BoundArgs) -> Result<Option<(u16, u16)>> {
     match args.value(PARAM_PORT) {
         None | Some(Value::Null) => Ok(None),
@@ -98,6 +100,7 @@ fn port_of(args: &BoundArgs) -> Result<Option<(u16, u16)>> {
     }
 }
 
+/// Builds the error of an invalid argument.
 fn invalid(name: &str, text: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -106,6 +109,7 @@ fn invalid(name: &str, text: &str, expected: &str) -> Error {
     .with_found(text)
 }
 
+/// Returns the protocol of the arguments.
 fn protocol_of(args: &BoundArgs) -> Result<Protocol> {
     match word(args, PARAM_PROTOCOL)? {
         None | Some("tcp") => Ok(Protocol::Tcp),
@@ -114,6 +118,7 @@ fn protocol_of(args: &BoundArgs) -> Result<Protocol> {
     }
 }
 
+/// Returns the direction of the arguments.
 fn direction_of(args: &BoundArgs) -> Result<Direction> {
     match word(args, PARAM_DIRECTION)? {
         None | Some("inbound" | "in") => Ok(Direction::In),
@@ -122,6 +127,7 @@ fn direction_of(args: &BoundArgs) -> Result<Direction> {
     }
 }
 
+/// Returns the source address of the arguments.
 fn source_of(args: &BoundArgs) -> Result<Option<String>> {
     match args.text(PARAM_SOURCE)? {
         None => Ok(None),
@@ -134,6 +140,7 @@ fn source_of(args: &BoundArgs) -> Result<Option<String>> {
     }
 }
 
+/// Returns the zone of the arguments.
 fn zone_of(args: &BoundArgs) -> Result<Option<String>> {
     match args.text(PARAM_ZONE)? {
         None => Ok(None),
@@ -142,6 +149,7 @@ fn zone_of(args: &BoundArgs) -> Result<Option<String>> {
     }
 }
 
+/// Returns the name of the backend of the arguments.
 fn backend_name(args: &BoundArgs) -> Result<String> {
     match word(args, PARAM_BACKEND)? {
         None => Ok("auto".to_owned()),
@@ -150,6 +158,7 @@ fn backend_name(args: &BoundArgs) -> Result<String> {
     }
 }
 
+/// Returns the table of the arguments.
 fn table_of(args: &BoundArgs) -> Result<String> {
     match args.text(PARAM_TABLE)? {
         None => Ok(DEFAULT_TABLE.to_owned()),
@@ -158,6 +167,7 @@ fn table_of(args: &BoundArgs) -> Result<String> {
     }
 }
 
+/// Returns the static information of an external effect.
 fn external_info(args: &BoundArgs) -> Result<StaticInfo> {
     let mut info = StaticInfo::default();
     let programs: &[&str] = match backend_name(args)?.as_str() {
@@ -181,6 +191,7 @@ fn external_info(args: &BoundArgs) -> Result<StaticInfo> {
 pub struct FirewallRules;
 
 impl StageImpl for FirewallRules {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "firewall.rules".to_owned(),
@@ -189,6 +200,7 @@ impl StageImpl for FirewallRules {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         port_of(args)?;
         protocol_of(args)?;
@@ -196,6 +208,7 @@ impl StageImpl for FirewallRules {
         external_info(args)
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
@@ -225,6 +238,7 @@ pub fn rule_record(backend: &str, listed: &Listed) -> Record {
 }
 
 impl ReadStage for FirewallRules {
+    /// Runs the command and returns the rules.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -278,6 +292,7 @@ impl FirewallChange {
         change: Verb::Remove,
     };
 
+    /// Returns the name of the command of the change.
     fn command(self) -> &'static str {
         match self.change {
             Verb::Allow => "firewall.allow",
@@ -286,6 +301,7 @@ impl FirewallChange {
         }
     }
 
+    /// Builds the request of the change from the arguments.
     fn request(self, args: &BoundArgs) -> Result<Request> {
         let (from, to) = port_of(args)?.ok_or_else(|| {
             Error::new(
@@ -341,6 +357,7 @@ struct State {
 }
 
 impl StageImpl for FirewallChange {
+    /// Returns the descriptor of the command of the change.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.command().to_owned(),
@@ -349,11 +366,13 @@ impl StageImpl for FirewallChange {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         self.request(args)?;
         external_info(args)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -365,6 +384,7 @@ fn marker_kind(backend: &str, table: &str) -> String {
     format!("firewall:{backend}:{table}")
 }
 
+/// Returns the records of the effects of the steps.
 fn effects_of(kind: &str, steps: &[Step], status: EffectStatus) -> Vec<Record> {
     steps
         .iter()
@@ -411,6 +431,7 @@ impl FirewallChange {
 }
 
 impl EffectStage for FirewallChange {
+    /// Plans the change of the rules.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -486,6 +507,7 @@ impl EffectStage for FirewallChange {
         }))
     }
 
+    /// Applies the planned change of the rules.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -552,6 +574,7 @@ mod tests {
 
     const EMPTY_NFT: &str = r#"{"nftables":[{"metainfo":{"version":"1.0.9"}}]}"#;
 
+    /// Builds the arguments of an allow rule for port 22 for the tests.
     fn allow_22() -> BoundArgs {
         args(
             "firewall.allow",
@@ -563,6 +586,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: allow adds a rule with its key as comment.
     #[test]
     fn allow_adds_a_rule_with_its_key_as_comment() {
         let process = FakeProcess::new();
@@ -595,6 +619,7 @@ mod tests {
         assert_eq!(records(outcome.output).len(), 1);
     }
 
+    /// Covers the case: allow of an existing rule changes nothing.
     #[test]
     fn allow_of_an_existing_rule_changes_nothing() {
         let process = FakeProcess::new();
@@ -616,6 +641,7 @@ mod tests {
         assert_eq!(process.lines().len(), 1);
     }
 
+    /// Covers the case: remove deletes by handle and records the removed rule.
     #[test]
     fn remove_deletes_by_handle_and_records_the_removed_rule() {
         let process = FakeProcess::new();
@@ -650,6 +676,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: remove of a missing rule is not found.
     #[test]
     fn remove_of_a_missing_rule_is_not_found() {
         let process = FakeProcess::new();
@@ -666,6 +693,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: invalid values are rejected before any program runs.
     #[test]
     fn invalid_values_are_rejected_before_any_program_runs() {
         let process = FakeProcess::new();
@@ -692,6 +720,7 @@ mod tests {
         assert!(process.lines().is_empty());
     }
 
+    /// Covers the case: auto prefers firewalld then ufw then nftables.
     #[test]
     fn auto_prefers_firewalld_then_ufw_then_nftables() {
         let process = FakeProcess::new();
@@ -714,6 +743,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a backend of another system is os only.
     #[test]
     fn a_backend_of_another_system_is_os_only() {
         let process = FakeProcess::new();
@@ -729,6 +759,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: firewalld normalizes the default zone and adds both runtime and permanent.
     #[test]
     fn firewalld_normalizes_the_default_zone_and_adds_both_runtime_and_permanent() {
         let process = FakeProcess::new();
@@ -760,6 +791,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a failure of the permanent change removes the runtime rule.
     #[test]
     fn a_failure_of_the_permanent_change_removes_the_runtime_rule() {
         let process = FakeProcess::new();
@@ -784,6 +816,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: ufw adds and deletes with force.
     #[test]
     fn ufw_adds_and_deletes_with_force() {
         let process = FakeProcess::new();
@@ -812,6 +845,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: pf loads the whole anchor through standard input.
     #[test]
     fn pf_loads_the_whole_anchor_through_standard_input() {
         let process = FakeProcess::new();
@@ -835,6 +869,7 @@ mod tests {
         assert!(loaded[0].contains("label \"nurt:allow tcp 22 in any -\""));
     }
 
+    /// Covers the case: a change without rights is a privilege error with the fix.
     #[test]
     fn a_change_without_rights_is_a_privilege_error_with_the_fix() {
         let process = FakeProcess::new();
@@ -854,6 +889,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a preview without rights is unverified and changes nothing.
     #[test]
     fn a_preview_without_rights_is_unverified_and_changes_nothing() {
         let process = FakeProcess::new();
@@ -873,6 +909,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: windows rules are created and removed by label.
     #[test]
     fn windows_rules_are_created_and_removed_by_label() {
         let process = FakeProcess::new();
@@ -896,6 +933,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rules lists records with the fields of the rule.
     #[test]
     fn rules_lists_records_with_the_fields_of_the_rule() {
         let process = FakeProcess::new();

@@ -67,6 +67,7 @@ pub(crate) fn target(path: &str) -> String {
     format!("mount:{path}")
 }
 
+/// Plans the administration of a mount.
 pub(crate) fn plan(sys: &dyn Sys, args: &BoundArgs) -> Result<Plan> {
     let mount_point = args::required(args, "target")?;
     args::operand("mount point", &mount_point)?;
@@ -84,6 +85,7 @@ pub(crate) fn plan(sys: &dyn Sys, args: &BoundArgs) -> Result<Plan> {
     }
 }
 
+/// Plans the mounting of the file system.
 fn mount(sys: &dyn Sys, args: &BoundArgs, mount_point: &str, persistent: bool) -> Result<Plan> {
     let device = args::required(args, "device")?;
     args::operand("device", &device)?;
@@ -192,6 +194,7 @@ fn check_paths(sys: &dyn Sys, device: &str, mount_point: &str) -> Result<()> {
     }
 }
 
+/// Plans the unmounting of the file system.
 fn unmount(sys: &dyn Sys, mount_point: &str, persistent: bool) -> Result<Plan> {
     let Some(before) = read(sys, mount_point)? else {
         return Err(Error::new(
@@ -227,6 +230,7 @@ fn unmount(sys: &dyn Sys, mount_point: &str, persistent: bool) -> Result<Plan> {
     })
 }
 
+/// Returns the path of the table of file systems.
 fn fstab_path() -> Result<AbsPath> {
     super::system_file(FSTAB)
 }
@@ -289,6 +293,7 @@ pub(crate) fn fstab_remove(text: &str, mount_point: &str) -> String {
     join_lines(&kept)
 }
 
+/// Joins the lines into text.
 fn join_lines(lines: &[String]) -> String {
     if lines.is_empty() {
         String::new()
@@ -358,6 +363,7 @@ pub(crate) fn parse_findmnt(line: &str) -> Option<MountState> {
     })
 }
 
+/// Replaces the escaped spaces of the text.
 fn unescape(text: &str) -> String {
     text.replace("\\x20", " ")
 }

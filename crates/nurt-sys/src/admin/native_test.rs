@@ -41,12 +41,14 @@ use super::testing::{
 use super::testsys::{FakeSys, WithNative};
 use super::{System, Tool, plan};
 
+/// Checks that the planned calls were written for the tests.
 fn written(sys: &WithNative<'_>, planned: &super::Plan) {
     for call in &planned.calls {
         run_ok(sys, call).unwrap();
     }
 }
 
+/// Covers the case: a kernel parameter is written through the native interface.
 #[test]
 fn a_kernel_parameter_is_written_through_the_native_interface() {
     let fake = FakeSys::linux();
@@ -73,6 +75,7 @@ fn a_kernel_parameter_is_written_through_the_native_interface() {
     assert!(sys.notes().is_empty());
 }
 
+/// Covers the case: the program runs and the report says so when the interface is not there.
 #[test]
 fn the_program_runs_and_the_report_says_so_when_the_interface_is_not_there() {
     let fake = FakeSys::linux();
@@ -103,6 +106,7 @@ fn the_program_runs_and_the_report_says_so_when_the_interface_is_not_there() {
     }
 }
 
+/// Covers the case: a refusal of the interface is an error and no program runs.
 #[test]
 fn a_refusal_of_the_interface_is_an_error_and_no_program_runs() {
     let fake = FakeSys::linux();
@@ -119,6 +123,7 @@ fn a_refusal_of_the_interface_is_an_error_and_no_program_runs() {
     assert!(sys.notes().is_empty());
 }
 
+/// Covers the case: an unknown kernel parameter is not found through the interface.
 #[test]
 fn an_unknown_kernel_parameter_is_not_found_through_the_interface() {
     let fake = FakeSys::linux();
@@ -132,6 +137,7 @@ fn an_unknown_kernel_parameter_is_not_found_through_the_interface() {
     assert_eq!(error.code(), ErrorCode::NotFound);
 }
 
+/// Covers the case: mounts are read and changed through the native interface.
 #[test]
 fn mounts_are_read_and_changed_through_the_native_interface() {
     let fake = FakeSys::linux();
@@ -195,6 +201,7 @@ fn mounts_are_read_and_changed_through_the_native_interface() {
     assert!(fake.calls().is_empty(), "{:?}", fake.calls());
 }
 
+/// Covers the case: kernel modules are loaded and unloaded through the native interface.
 #[test]
 fn kernel_modules_are_loaded_and_unloaded_through_the_native_interface() {
     let fake = FakeSys::linux();
@@ -232,6 +239,7 @@ fn kernel_modules_are_loaded_and_unloaded_through_the_native_interface() {
     assert!(fake.calls().is_empty(), "{:?}", fake.calls());
 }
 
+/// Covers the case: restart shutdown and cancel carry their native operation.
 #[test]
 fn restart_shutdown_and_cancel_carry_their_native_operation() {
     let fake = FakeSys::linux();
@@ -254,6 +262,7 @@ fn restart_shutdown_and_cancel_carry_their_native_operation() {
     assert!(fake.calls().is_empty(), "{:?}", fake.calls());
 }
 
+/// Covers the case: a missing program is reported with the package that holds it.
 #[test]
 fn a_missing_program_is_reported_with_the_package_that_holds_it() {
     let process = FakeProcess::new();
@@ -274,6 +283,7 @@ fn a_missing_program_is_reported_with_the_package_that_holds_it() {
     assert!(!error.data().fix.is_empty(), "{error:?}");
 }
 
+/// Builds a route that is present for the tests.
 fn present_route() -> Route {
     Route {
         destination: "10.20.0.0/16".to_owned(),
@@ -283,6 +293,7 @@ fn present_route() -> Route {
     }
 }
 
+/// Builds the arguments of a route request for the tests.
 fn route_request() -> nurt_contracts::stage::BoundArgs {
     args(
         "network.route_add",
@@ -293,6 +304,7 @@ fn route_request() -> nurt_contracts::stage::BoundArgs {
     )
 }
 
+/// Covers the case: a route is added through netlink and no program runs.
 #[test]
 fn a_route_is_added_through_netlink_and_no_program_runs() {
     let process = FakeProcess::new();
@@ -314,6 +326,7 @@ fn a_route_is_added_through_netlink_and_no_program_runs() {
     assert!(context.take_notes().is_empty());
 }
 
+/// Covers the case: an existing route is found through netlink.
 #[test]
 fn an_existing_route_is_found_through_netlink() {
     let process = FakeProcess::new();
@@ -331,6 +344,7 @@ fn an_existing_route_is_found_through_netlink() {
     assert_eq!(plan.notable.len(), 1);
 }
 
+/// Covers the case: a route is added by ip when netlink is not there.
 #[test]
 fn a_route_is_added_by_ip_when_netlink_is_not_there() {
     let process = FakeProcess::new();
@@ -361,6 +375,7 @@ fn a_route_is_added_by_ip_when_netlink_is_not_there() {
     );
 }
 
+/// Covers the case: a route change that the system refuses asks for rights.
 #[test]
 fn a_route_change_that_the_system_refuses_asks_for_rights() {
     let process = FakeProcess::new();
@@ -377,6 +392,7 @@ fn a_route_change_that_the_system_refuses_asks_for_rights() {
     assert!(process.lines().is_empty(), "{:?}", process.lines());
 }
 
+/// Covers the case: the time zone and network time are changed through timedated.
 #[test]
 fn the_time_zone_and_network_time_are_changed_through_timedated() {
     let process = FakeProcess::new();
@@ -409,6 +425,7 @@ fn the_time_zone_and_network_time_are_changed_through_timedated() {
     assert!(process.lines().is_empty(), "{:?}", process.lines());
 }
 
+/// Covers the case: the clock is set by the native call with date as the fallback.
 #[test]
 fn the_clock_is_set_by_the_native_call_with_date_as_the_fallback() {
     let calls = set_calls(System::Linux, "2026-11-21T09:12:05Z");
@@ -425,6 +442,7 @@ fn the_clock_is_set_by_the_native_call_with_date_as_the_fallback() {
     );
 }
 
+/// Covers the case: dns is changed through resolved and no program runs.
 #[test]
 fn dns_is_changed_through_resolved_and_no_program_runs() {
     let process = FakeProcess::new();
@@ -455,6 +473,7 @@ fn dns_is_changed_through_resolved_and_no_program_runs() {
     assert!(process.lines().is_empty(), "{:?}", process.lines());
 }
 
+/// Covers the case: dns is changed by resolvectl when resolved is not on the bus.
 #[test]
 fn dns_is_changed_by_resolvectl_when_resolved_is_not_on_the_bus() {
     let process = FakeProcess::new();

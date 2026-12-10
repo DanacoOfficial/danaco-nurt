@@ -49,6 +49,7 @@ pub(super) fn relative_path(key: &str) -> Option<String> {
     good.then_some(path)
 }
 
+/// Returns the path of the kernel parameter.
 fn locate(root: &Path, key: &str) -> NativeResult<PathBuf> {
     if !root.is_dir() {
         return Err(NativeError::unavailable(format!(
@@ -98,6 +99,7 @@ pub(super) fn write(root: &Path, key: &str, value: &str) -> NativeResult<()> {
         .map_err(|error| failure(key, value, &error))
 }
 
+/// Builds the error of a failed write of a kernel parameter.
 fn failure(key: &str, value: &str, error: &std::io::Error) -> NativeError {
     if error.raw_os_error() == Some(libc::EROFS) {
         return NativeError::unavailable(format!("the kernel parameters are read-only: {error}"));
@@ -121,6 +123,7 @@ fn failure(key: &str, value: &str, error: &std::io::Error) -> NativeError {
 mod tests {
     use super::*;
 
+    /// Builds a directory tree of parameters for the tests.
     fn tree() -> tempfile::TempDir {
         let dir = tempfile::tempdir().expect("temporary directory");
         std::fs::create_dir_all(dir.path().join("net/ipv4/conf/eth0.100")).expect("directories");
@@ -134,6 +137,7 @@ mod tests {
         dir
     }
 
+    /// Covers the case: a dotted name becomes a path.
     #[test]
     fn a_dotted_name_becomes_a_path() {
         assert_eq!(
@@ -146,6 +150,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a slashed name keeps the dots of its parts.
     #[test]
     fn a_slashed_name_keeps_the_dots_of_its_parts() {
         assert_eq!(
@@ -154,6 +159,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a dotted name with a slash swaps both separators.
     #[test]
     fn a_dotted_name_with_a_slash_swaps_both_separators() {
         assert_eq!(
@@ -162,6 +168,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: names that leave the tree are refused.
     #[test]
     fn names_that_leave_the_tree_are_refused() {
         assert_eq!(relative_path("net..ipv4"), None);
@@ -171,6 +178,7 @@ mod tests {
         assert_eq!(relative_path(".net"), None);
     }
 
+    /// Covers the case: a value is read and trimmed.
     #[test]
     fn a_value_is_read_and_trimmed() {
         let dir = tree();
@@ -188,6 +196,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a missing parameter and a directory are not parameters.
     #[test]
     fn a_missing_parameter_and_a_directory_are_not_parameters() {
         let dir = tree();
@@ -196,6 +205,7 @@ mod tests {
         assert_eq!(read(dir.path(), "kernel.hostname").expect("read"), None);
     }
 
+    /// Covers the case: an invalid name is an error and not a missing parameter.
     #[test]
     fn an_invalid_name_is_an_error_and_not_a_missing_parameter() {
         let dir = tree();
@@ -203,6 +213,7 @@ mod tests {
         assert!(matches!(error, NativeError::Failed(_)), "{error:?}");
     }
 
+    /// Covers the case: a value is written with a newline.
     #[test]
     fn a_value_is_written_with_a_newline() {
         let dir = tree();
@@ -211,6 +222,7 @@ mod tests {
         assert_eq!(text, "1\n");
     }
 
+    /// Covers the case: writing a missing parameter fails with not found.
     #[test]
     fn writing_a_missing_parameter_fails_with_not_found() {
         let dir = tree();
@@ -221,6 +233,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a missing root makes the interface unavailable.
     #[test]
     fn a_missing_root_makes_the_interface_unavailable() {
         let dir = tempfile::tempdir().expect("temporary directory");

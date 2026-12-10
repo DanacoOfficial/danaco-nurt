@@ -60,6 +60,7 @@ pub(super) fn set(instant: &str) -> NativeResult<()> {
 mod tests {
     use super::*;
 
+    /// Covers the case: instants become unix seconds.
     #[test]
     fn instants_become_unix_seconds() {
         assert_eq!(unix_seconds("1970-01-01T00:00:00Z"), Some(0));
@@ -67,6 +68,7 @@ mod tests {
         assert_eq!(unix_seconds("nonsense"), None);
     }
 
+    /// Covers the case: a text that is not an instant is refused before the call.
     #[test]
     fn a_text_that_is_not_an_instant_is_refused_before_the_call() {
         let error = set("tomorrow").expect_err("an error");

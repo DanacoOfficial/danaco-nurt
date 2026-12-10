@@ -200,6 +200,7 @@ pub(super) fn helper_in(directories: &[&Path], fstype: &str) -> Option<PathBuf> 
         .find(|candidate| candidate.is_file())
 }
 
+/// Returns the helper program of the file system type, if one exists.
 fn helper_of(fstype: &str) -> Option<PathBuf> {
     let directories: Vec<&Path> = HELPER_DIRECTORIES.iter().map(Path::new).collect();
     helper_in(&directories, fstype)
@@ -262,6 +263,7 @@ fn resolve_source(source: &str, bind: bool) -> Result<String, String> {
     Ok(source.to_owned())
 }
 
+/// Converts the text to a C string.
 fn cstring(text: &str) -> Result<CString, NativeError> {
     CString::new(text).map_err(|_| {
         NativeError::Failed(Error::new(
@@ -312,6 +314,7 @@ pub(super) fn mount(request: &MountRequest) -> NativeResult<()> {
     mount_classic(&source, request, &options)
 }
 
+/// Mounts the file system with the classic call.
 fn mount_classic(source: &str, request: &MountRequest, options: &Options) -> NativeResult<()> {
     let source_c = cstring(source)?;
     let target_c = cstring(&request.target)?;
@@ -376,10 +379,12 @@ fn check(code: c_long, what: &str) -> Result<c_long, ApiError> {
     })
 }
 
+/// Converts the text to a C string for the mount interface.
 fn api_text(text: &str) -> Result<CString, ApiError> {
     CString::new(text).map_err(|_| ApiError::Failed("a NUL character in the options".to_owned()))
 }
 
+/// Sets a flag of the context of the mount.
 fn config_flag(context: &OwnedFd, key: &str) -> Result<(), ApiError> {
     let key_c = api_text(key)?;
     // SAFETY: `key_c` is a NUL-terminated string that outlives the call; the
@@ -397,6 +402,7 @@ fn config_flag(context: &OwnedFd, key: &str) -> Result<(), ApiError> {
     check(code, &format!("fsconfig of `{key}`")).map(drop)
 }
 
+/// Sets a string parameter of the context of the mount.
 fn config_string(context: &OwnedFd, key: &str, value: &str) -> Result<(), ApiError> {
     let key_c = api_text(key)?;
     let value_c = api_text(value)?;
@@ -415,6 +421,7 @@ fn config_string(context: &OwnedFd, key: &str, value: &str) -> Result<(), ApiErr
     check(code, &format!("fsconfig of `{key}`")).map(drop)
 }
 
+/// Creates the file system of the context.
 fn config_create(context: &OwnedFd) -> Result<(), ApiError> {
     // SAFETY: the command `FSCONFIG_CMD_CREATE` takes no key and no value.
     let code = unsafe {
@@ -484,6 +491,7 @@ fn superblock_flags(set: c_ulong) -> Vec<&'static str> {
     .collect()
 }
 
+/// Configures the context with the source and the options.
 fn configure(context: &OwnedFd, source: &str, options: &Options) -> Result<(), ApiError> {
     if !source.is_empty() {
         config_string(context, "source", source)?;
@@ -500,6 +508,7 @@ fn configure(context: &OwnedFd, source: &str, options: &Options) -> Result<(), A
     config_create(context)
 }
 
+/// Attaches the mounted file system to the target.
 fn attach(context: &OwnedFd, target: &str, options: &Options) -> Result<(), ApiError> {
     // SAFETY: `fsmount` takes the descriptor of a configured context and two
     // flag words; it returns a descriptor or -1.
@@ -622,6 +631,7 @@ pub(super) fn parse_mountinfo(text: &str, target: &str) -> Option<MountState> {
         .next_back()
 }
 
+/// Returns the state of the mount that a line of the table describes.
 fn mount_of_line(line: &str, target: &str) -> Option<MountState> {
     let fields: Vec<&str> = line.split(' ').collect();
     let dash = fields.iter().position(|field| *field == "-")?;
@@ -679,10 +689,12 @@ mod tests {
 43 36 0:41 / /mnt/stack rw,nosuid - tmpfs second rw,size=1k
 ";
 
+    /// Converts the items to owned texts for the tests.
     fn texts(items: &[&str]) -> Vec<String> {
         items.iter().map(|item| (*item).to_owned()).collect()
     }
 
+    /// Covers the case: options split into flags and data.
     #[test]
     fn options_split_into_flags_and_data() {
         let parsed = parse_options(&texts(&[
@@ -697,6 +709,7 @@ mod tests {
         assert_eq!(parsed.data, texts(&["uid=1000", "umask=022"]));
     }
 
+    /// Covers the case: a later option overrides an earlier one.
     #[test]
     fn a_later_option_overrides_an_earlier_one() {
         let parsed = parse_options(&texts(&["ro", "rw"])).expect("options");
@@ -705,6 +718,7 @@ mod tests {
         assert_eq!(parsed.set & MS_RDONLY, MS_RDONLY);
     }
 
+    /// Covers the case: the options of fstab and mount are dropped.
     #[test]
     fn the_options_of_fstab_and_mount_are_dropped() {
         let parsed = parse_options(&texts(&[
@@ -719,12 +733,14 @@ mod tests {
         assert_eq!(parsed, Options::default());
     }
 
+    /// Covers the case: rbind sets bind and recursion.
     #[test]
     fn rbind_sets_bind_and_recursion() {
         let parsed = parse_options(&texts(&["rbind"])).expect("options");
         assert_eq!(parsed.set, MS_BIND | MS_REC);
     }
 
+    /// Covers the case: loop and propagation go to the program.
     #[test]
     fn loop_and_propagation_go_to_the_program() {
         for option in [
@@ -739,6 +755,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: attributes follow the flags.
     #[test]
     fn attributes_follow_the_flags() {
         assert_eq!(attributes_of(0), 0);
@@ -750,6 +767,7 @@ mod tests {
         assert!(superblock_flags(MS_NOATIME).is_empty());
     }
 
+    /// Covers the case: labels and uuids are looked up below dev disk.
     #[test]
     fn labels_and_uuids_are_looked_up_below_dev_disk() {
         assert_eq!(
@@ -771,6 +789,7 @@ mod tests {
         assert_eq!(device_paths("server:/export"), None);
     }
 
+    /// Covers the case: a helper is found for the type and for its family.
     #[test]
     fn a_helper_is_found_for_the_type_and_for_its_family() {
         let dir = tempfile::tempdir().expect("temporary directory");
@@ -783,6 +802,7 @@ mod tests {
         assert!(helper_in(&directories, "xfs").is_none());
     }
 
+    /// Covers the case: octal escapes of the mount table are decoded.
     #[test]
     fn octal_escapes_of_the_mount_table_are_decoded() {
         assert_eq!(unescape("/srv/data\\040disk"), "/srv/data disk");
@@ -791,6 +811,7 @@ mod tests {
         assert_eq!(unescape("\\04"), "\\04");
     }
 
+    /// Covers the case: the mount of a device is read.
     #[test]
     fn the_mount_of_a_device_is_read() {
         let state = parse_mountinfo(TABLE, "/").expect("the root mount");
@@ -803,6 +824,7 @@ mod tests {
         assert!(!state.persistent);
     }
 
+    /// Covers the case: a mount point with a space is found.
     #[test]
     fn a_mount_point_with_a_space_is_found() {
         let state = parse_mountinfo(TABLE, "/srv/data disk").expect("mount");
@@ -811,12 +833,14 @@ mod tests {
         assert_eq!(state.options, texts(&["rw", "noatime", "attr2", "inode64"]));
     }
 
+    /// Covers the case: a bind of a subtree names its root.
     #[test]
     fn a_bind_of_a_subtree_names_its_root() {
         let state = parse_mountinfo(TABLE, "/mnt/bind").expect("mount");
         assert_eq!(state.device, "/dev/sdb1[/sub]");
     }
 
+    /// Covers the case: the topmost mount of a mount point wins.
     #[test]
     fn the_topmost_mount_of_a_mount_point_wins() {
         let state = parse_mountinfo(TABLE, "/mnt/stack").expect("mount");
@@ -824,6 +848,7 @@ mod tests {
         assert_eq!(state.options, texts(&["rw", "nosuid", "size=1k"]));
     }
 
+    /// Covers the case: a directory without a mount has no state.
     #[test]
     fn a_directory_without_a_mount_has_no_state() {
         assert_eq!(parse_mountinfo(TABLE, "/mnt/none"), None);
@@ -831,6 +856,7 @@ mod tests {
         assert_eq!(parse_mountinfo("", "/"), None);
     }
 
+    /// Covers the case: a missing table makes the interface unavailable.
     #[test]
     fn a_missing_table_makes_the_interface_unavailable() {
         let dir = tempfile::tempdir().expect("temporary directory");
@@ -838,6 +864,7 @@ mod tests {
         assert!(matches!(error, NativeError::Unavailable(_)), "{error:?}");
     }
 
+    /// Covers the case: the state is read from a table file.
     #[test]
     fn the_state_is_read_from_a_table_file() {
         let dir = tempfile::tempdir().expect("temporary directory");
@@ -847,6 +874,7 @@ mod tests {
         assert_eq!(state.fstype, "ext4");
     }
 
+    /// Covers the case: a file system without a type goes to the program.
     #[test]
     fn a_file_system_without_a_type_goes_to_the_program() {
         let request = MountRequest {
@@ -859,6 +887,7 @@ mod tests {
         assert!(matches!(error, NativeError::Unavailable(_)), "{error:?}");
     }
 
+    /// Covers the case: a loop option goes to the program.
     #[test]
     fn a_loop_option_goes_to_the_program() {
         let request = MountRequest {

@@ -82,6 +82,7 @@ impl ClockCommand {
     /// The command `clock.ntp`.
     pub const NTP: Self = Self { verb: Verb::Ntp };
 
+    /// Returns the name of the command of the verb.
     fn command(self) -> &'static str {
         match self.verb {
             Verb::Timezone => "clock.timezone_set",
@@ -90,6 +91,7 @@ impl ClockCommand {
         }
     }
 
+    /// Returns the target of the verb.
     fn target(self) -> &'static str {
         match self.verb {
             Verb::Timezone => TIMEZONE_TARGET,
@@ -134,6 +136,7 @@ enum Request {
     Set(String),
 }
 
+/// Builds the request of the verb from the arguments.
 fn request(verb: Verb, args: &BoundArgs) -> Result<Request> {
     match verb {
         Verb::Timezone => {
@@ -180,6 +183,7 @@ fn request(verb: Verb, args: &BoundArgs) -> Result<Request> {
     }
 }
 
+/// Returns the first line of the text, trimmed.
 fn single_line(text: &str) -> String {
     text.lines().next().unwrap_or_default().trim().to_owned()
 }
@@ -348,6 +352,7 @@ struct State {
 }
 
 impl StageImpl for ClockCommand {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.command().to_owned(),
@@ -356,6 +361,7 @@ impl StageImpl for ClockCommand {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         request(self.verb, args)?;
         let mut info = StaticInfo::default();
@@ -375,12 +381,14 @@ impl StageImpl for ClockCommand {
         Ok(info)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for ClockCommand {
+    /// Plans the effect of the command.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -428,6 +436,7 @@ impl EffectStage for ClockCommand {
         }))
     }
 
+    /// Applies the planned effect of the command.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -480,6 +489,7 @@ mod tests {
     use super::*;
     use crate::admin::testing::{FakeProcess, RecordingTx, args, ctx, input, text, word};
 
+    /// Covers the case: zone names are checked.
     #[test]
     fn zone_names_are_checked() {
         assert!(valid_zone_name("Europe/Warsaw"));
@@ -490,6 +500,7 @@ mod tests {
         assert!(!valid_zone_name(""));
     }
 
+    /// Covers the case: instants are split into date and time.
     #[test]
     fn instants_are_split_into_date_and_time() {
         assert_eq!(
@@ -499,6 +510,7 @@ mod tests {
         assert_eq!(date_and_time("nonsense"), None);
     }
 
+    /// Covers the case: set calls per system.
     #[test]
     fn set_calls_per_system() {
         let at = "2026-11-21T09:12:05Z";
@@ -514,6 +526,7 @@ mod tests {
         assert_eq!(windows[0].line(), "cmd /c date 11-21-2026 & time 09:12:05");
     }
 
+    /// Covers the case: the start type of the time service is read from the registry.
     #[test]
     fn the_start_type_of_the_time_service_is_read_from_the_registry() {
         let disabled = "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\W32Time\r\n    Start    REG_DWORD    0x4\r\n";
@@ -522,6 +535,7 @@ mod tests {
         assert_eq!(registry_dword("nothing"), None);
     }
 
+    /// Covers the case: ntp calls on windows use the service programs.
     #[test]
     fn ntp_calls_on_windows_use_the_service_programs() {
         let on = ntp_calls(System::Windows, true);
@@ -531,6 +545,7 @@ mod tests {
         assert_eq!(off[1].line(), "sc config w32time start= disabled");
     }
 
+    /// Covers the case: timezone change is recorded and applied.
     #[test]
     fn timezone_change_is_recorded_and_applied() {
         let process = FakeProcess::new();
@@ -553,6 +568,7 @@ mod tests {
         assert_eq!(tx.markers.len(), 1);
     }
 
+    /// Covers the case: the same zone changes nothing.
     #[test]
     fn the_same_zone_changes_nothing() {
         let process = FakeProcess::new();
@@ -571,6 +587,7 @@ mod tests {
         assert_eq!(process.lines().len(), 1);
     }
 
+    /// Covers the case: ntp state is read per system.
     #[test]
     fn ntp_state_is_read_per_system() {
         let process = FakeProcess::new();
@@ -584,6 +601,7 @@ mod tests {
         assert_eq!(plan.changes[0].after.as_deref(), Some("off"));
     }
 
+    /// Covers the case: a failing program is an error and missing rights are reported.
     #[test]
     fn a_failing_program_is_an_error_and_missing_rights_are_reported() {
         let process = FakeProcess::new();
@@ -604,6 +622,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Privilege);
     }
 
+    /// Covers the case: setting the time shows the reading of the clock as the previous value.
     #[test]
     fn setting_the_time_shows_the_reading_of_the_clock_as_the_previous_value() {
         let process = FakeProcess::new();

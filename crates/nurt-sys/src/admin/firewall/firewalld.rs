@@ -21,6 +21,7 @@ use crate::admin::{Call, Tool};
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Firewalld;
 
+/// Returns the arguments that select the zone of the rule.
 fn zone_args(rule: &Rule) -> Vec<String> {
     rule.zone
         .as_ref()
@@ -28,6 +29,7 @@ fn zone_args(rule: &Rule) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Reports whether the rule can be written as a simple rule.
 fn simple(rule: &Rule) -> bool {
     rule.verdict == Verdict::Allow && rule.source.is_none()
 }
@@ -52,6 +54,7 @@ pub(crate) fn rich_rule(rule: &Rule) -> String {
     text
 }
 
+/// Returns the arguments that specify the rule with the verb.
 fn spec_args(rule: &Rule, verb: &str) -> Vec<String> {
     if simple(rule) {
         vec![format!(
@@ -97,6 +100,7 @@ pub(crate) fn parse_port_entry(entry: &str, zone: &str) -> Option<Rule> {
     })
 }
 
+/// Returns the quoted text after the name.
 fn quoted_after<'a>(text: &'a str, name: &str) -> Option<&'a str> {
     let start = text.find(&format!("{name}=\""))? + name.len() + 2;
     let end = text[start..].find('"')? + start;
@@ -139,6 +143,7 @@ pub(crate) fn parse_rich_rule(text: &str, zone: &str) -> Option<Rule> {
 }
 
 impl Firewalld {
+    /// Returns the active zones.
     fn zones(tool: &Tool<'_>) -> Result<Vec<String>> {
         let active = tool.ok(&Call::new("firewall-cmd", &["--get-active-zones"]))?;
         let mut zones: Vec<String> = active
@@ -153,6 +158,7 @@ impl Firewalld {
         Ok(zones)
     }
 
+    /// Returns the default zone.
     fn default_zone(tool: &Tool<'_>) -> Result<String> {
         let output = tool.ok(&Call::new("firewall-cmd", &["--get-default-zone"]))?;
         Ok(output.stdout.trim().to_owned())
@@ -160,10 +166,12 @@ impl Firewalld {
 }
 
 impl Backend for Firewalld {
+    /// Returns the name of the backend.
     fn name(&self) -> &'static str {
         "firewalld"
     }
 
+    /// Normalizes the rule for the backend.
     fn normalize(&self, tool: &Tool<'_>, rule: &mut Rule) -> Result<()> {
         if rule.direction == Direction::Out {
             return Err(Error::new(
@@ -177,6 +185,7 @@ impl Backend for Firewalld {
         Ok(())
     }
 
+    /// Lists the rules of the backend.
     fn list(&self, tool: &Tool<'_>) -> Result<Vec<Listed>> {
         let mut found = Vec::new();
         for zone in Self::zones(tool)? {
@@ -206,6 +215,7 @@ impl Backend for Firewalld {
         Ok(found)
     }
 
+    /// Adds the rule to the backend.
     fn add(&self, tool: &Tool<'_>, rule: &Rule) -> Result<()> {
         let calls = calls(rule, "add");
         tool.ok(&calls[0])?;
@@ -217,6 +227,7 @@ impl Backend for Firewalld {
         Ok(())
     }
 
+    /// Removes the rule from the backend.
     fn remove(&self, tool: &Tool<'_>, rule: &Rule) -> Result<()> {
         let calls = calls(rule, "remove");
         let runtime = tool.run(&calls[0])?;
@@ -229,6 +240,7 @@ impl Backend for Firewalld {
     }
 }
 
+/// Returns the arguments that remove the rule from the runtime configuration.
 fn calls_remove_runtime(rule: &Rule) -> Vec<String> {
     let mut args = zone_args(rule);
     args.extend(spec_args(rule, "remove"));
@@ -239,6 +251,7 @@ fn calls_remove_runtime(rule: &Rule) -> Vec<String> {
 mod tests {
     use super::*;
 
+    /// Covers the case: plain allow uses a port.
     #[test]
     fn plain_allow_uses_a_port() {
         let rule = Rule::parse_key("allow tcp 8000-8100 in any public").unwrap();
@@ -253,6 +266,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: source or deny uses a rich rule.
     #[test]
     fn source_or_deny_uses_a_rich_rule() {
         let rule = Rule::parse_key("deny udp 53 in 10.0.0.0/8 public").unwrap();
@@ -265,12 +279,14 @@ mod tests {
         assert_eq!(parse_rich_rule(&rich_rule(&any), "public"), Some(any));
     }
 
+    /// Covers the case: rich rule with a negated source is not a plain rule.
     #[test]
     fn rich_rule_with_a_negated_source_is_not_a_plain_rule() {
         let text = "rule family=\"ipv4\" source NOT address=\"10.0.0.0/8\" port port=\"22\" protocol=\"tcp\" accept";
         assert_eq!(parse_rich_rule(text, "public"), None);
     }
 
+    /// Covers the case: parses port entries.
     #[test]
     fn parses_port_entries() {
         assert_eq!(

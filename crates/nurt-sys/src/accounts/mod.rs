@@ -143,6 +143,7 @@ impl AccountsStage {
 }
 
 impl StageImpl for AccountsStage {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -151,12 +152,14 @@ impl StageImpl for AccountsStage {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for AccountsStage {
+    /// Runs the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -175,6 +178,7 @@ impl ReadStage for AccountsStage {
     }
 }
 
+/// Returns the name filter of the arguments, if there is one.
 fn name_filter(args: &BoundArgs) -> Result<Option<&str>> {
     match args.value(NAME) {
         None | Some(Value::Null) => Ok(None),
@@ -208,6 +212,7 @@ pub(crate) fn is_system(id: u32, name: &str, os: Os, uid_min: u32) -> bool {
     }
 }
 
+/// Lists the accounts of the selection from the files of the root.
 #[cfg(unix)]
 fn list(root: &SysRoot, selection: Selection, os: Os, ctx: &ExecCtx) -> Result<Vec<Account>> {
     let users =
@@ -234,6 +239,7 @@ fn list(root: &SysRoot, selection: Selection, os: Os, ctx: &ExecCtx) -> Result<V
     Ok(accounts)
 }
 
+/// Lists no accounts on a system that is not supported.
 #[cfg(windows)]
 fn list(_root: &SysRoot, selection: Selection, _os: Os, _ctx: &ExecCtx) -> Result<Vec<Account>> {
     windows::accounts(selection)
@@ -266,6 +272,7 @@ pub(crate) fn shadow_flags(
     }
 }
 
+/// Builds the account of a user.
 #[cfg(unix)]
 fn user_account(
     user: &files::PasswdEntry,
@@ -302,6 +309,7 @@ fn user_account(
     }
 }
 
+/// Builds the account of a group.
 #[cfg(unix)]
 fn group_account(group: &files::GroupEntry, os: Os, uid_min: u32) -> Account {
     Account {
@@ -314,6 +322,7 @@ fn group_account(group: &files::GroupEntry, os: Os, uid_min: u32) -> Account {
     }
 }
 
+/// Returns the text, or nothing when it is empty.
 #[cfg(unix)]
 fn non_empty(text: &str) -> Option<&str> {
     (!text.is_empty()).then_some(text)

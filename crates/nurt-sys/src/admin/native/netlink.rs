@@ -132,6 +132,7 @@ pub(super) struct Destination {
     pub prefix: u8,
 }
 
+/// Returns the family and the bytes of the address.
 fn address_bytes(address: IpAddr) -> (u8, Vec<u8>) {
     match address {
         IpAddr::V4(v4) => (AF_INET, v4.octets().to_vec()),
@@ -174,6 +175,7 @@ pub(super) fn parse_destination(text: &str, gateway: Option<&str>) -> Result<Des
     })
 }
 
+/// Parses the text of a gateway for the family.
 fn parse_gateway(text: &str, family: u8) -> Result<Vec<u8>, String> {
     let address: IpAddr = text
         .parse()
@@ -243,10 +245,12 @@ pub(super) fn route_message(
     Ok(message(kind, flags, seq, &body))
 }
 
+/// Reads a 16-bit number at the offset.
 fn u16_at(bytes: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_ne_bytes(bytes.get(at..at + 2)?.try_into().ok()?))
 }
 
+/// Reads a 32-bit number at the offset.
 fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_ne_bytes(bytes.get(at..at + 4)?.try_into().ok()?))
 }
@@ -296,6 +300,7 @@ pub(super) fn attributes(payload: &[u8], skip: usize) -> Vec<(u16, &[u8])> {
     found
 }
 
+/// Returns the text of the address of the family.
 fn address_text(family: u8, bytes: &[u8]) -> Option<String> {
     match family {
         AF_INET => Some(Ipv4Addr::from(<[u8; 4]>::try_from(bytes).ok()?).to_string()),
@@ -304,6 +309,7 @@ fn address_text(family: u8, bytes: &[u8]) -> Option<String> {
     }
 }
 
+/// Returns the 32-bit number of the attribute of the kind.
 fn attribute_u32(attributes: &[(u16, &[u8])], kind: u16) -> Option<u32> {
     attributes
         .iter()
@@ -311,6 +317,7 @@ fn attribute_u32(attributes: &[(u16, &[u8])], kind: u16) -> Option<u32> {
         .and_then(|(_, bytes)| u32_at(bytes, 0))
 }
 
+/// Returns the bytes of the attribute of the kind.
 fn attribute_bytes<'a>(attributes: &[(u16, &'a [u8])], kind: u16) -> Option<&'a [u8]> {
     attributes
         .iter()
@@ -405,6 +412,7 @@ struct Socket {
 }
 
 impl Socket {
+    /// Opens the socket of the kernel.
     fn open() -> NativeResult<Self> {
         // SAFETY: `socket` takes three integers and returns a descriptor or -1.
         let raw = unsafe {
@@ -427,6 +435,7 @@ impl Socket {
         Ok(socket)
     }
 
+    /// Limits the time of a wait on the socket.
     fn limit_wait(&self) -> NativeResult<()> {
         let timeout = libc::timeval {
             tv_sec: REPLY_TIMEOUT_SECONDS,
@@ -453,6 +462,7 @@ impl Socket {
         }
     }
 
+    /// Sends the request to the kernel.
     fn send(&self, request: &[u8]) -> NativeResult<()> {
         // SAFETY: a zeroed `sockaddr_nl` is valid; the family is set below.
         let mut kernel: libc::sockaddr_nl = unsafe { std::mem::zeroed() };
@@ -478,6 +488,7 @@ impl Socket {
         Ok(())
     }
 
+    /// Receives a message of the kernel into the buffer.
     fn receive(&self, buffer: &mut [u8]) -> NativeResult<usize> {
         // SAFETY: `buffer` is writable for its whole length, which is the size
         // passed to `recv`.
@@ -538,6 +549,7 @@ fn acknowledged(payload: &[u8], data: Vec<u8>) -> NativeResult<Vec<u8>> {
     }
 }
 
+/// Builds the error of a code of the kernel.
 fn kernel_error(number: i32) -> NativeError {
     let error = std::io::Error::from_raw_os_error(number);
     match number {
@@ -559,6 +571,7 @@ pub(super) fn routes(v6: bool) -> NativeResult<Vec<Route>> {
     Ok(routes_from_dump(&reply, &interface_name))
 }
 
+/// Adds or removes the route.
 fn change(add: bool, route: &Route) -> NativeResult<()> {
     let ifindex = match &route.interface {
         Some(name) => Some(interface_index(name).ok_or_else(|| {
@@ -589,6 +602,7 @@ pub(super) fn remove(route: &Route) -> NativeResult<()> {
 mod tests {
     use super::*;
 
+    /// Builds a route for the tests.
     fn route(destination: &str, gateway: Option<&str>, interface: Option<&str>) -> Route {
         Route {
             destination: destination.to_owned(),
@@ -598,6 +612,7 @@ mod tests {
         }
     }
 
+    /// Returns the name of the interface with the index for the tests.
     fn names(index: u32) -> Option<String> {
         match index {
             2 => Some("eth0".to_owned()),
@@ -623,6 +638,7 @@ mod tests {
         message(RTM_NEWROUTE, 0x2, 1, &body)
     }
 
+    /// Covers the case: a dump request has the layout of the kernel.
     #[test]
     fn a_dump_request_has_the_layout_of_the_kernel() {
         let request = dump_request(false, 7);
@@ -637,6 +653,7 @@ mod tests {
         assert_eq!(dump_request(true, 1)[16], 10);
     }
 
+    /// Covers the case: an added route carries destination interface gateway and metric.
     #[test]
     fn an_added_route_carries_destination_interface_gateway_and_metric() {
         let mut wanted = route("10.9.0.0/16", Some("192.0.2.1"), Some("eth0"));
@@ -663,6 +680,7 @@ mod tests {
         assert_eq!(attribute_u32(&found, RTA_PRIORITY), Some(321));
     }
 
+    /// Covers the case: a route on the link has the scope link.
     #[test]
     fn a_route_on_the_link_has_the_scope_link() {
         let wanted = route("192.168.7.0/24", None, Some("eth0"));
@@ -672,6 +690,7 @@ mod tests {
         assert_eq!(attributes(payload, RTMSG_LEN).len(), 2);
     }
 
+    /// Covers the case: a default route has no destination attribute.
     #[test]
     fn a_default_route_has_no_destination_attribute() {
         let wanted = route("default", Some("203.0.113.1"), None);
@@ -682,6 +701,7 @@ mod tests {
         assert!(attribute_bytes(&attributes(payload, RTMSG_LEN), RTA_DST).is_none());
     }
 
+    /// Covers the case: the family of a default route follows its gateway.
     #[test]
     fn the_family_of_a_default_route_follows_its_gateway() {
         let wanted = route("default", Some("fe80::1"), Some("eth0"));
@@ -692,6 +712,7 @@ mod tests {
         assert_eq!(gateway.map(<[u8]>::len), Some(16));
     }
 
+    /// Covers the case: a host route has the longest prefix.
     #[test]
     fn a_host_route_has_the_longest_prefix() {
         let destination = parse_destination("198.51.100.5", None).expect("a destination");
@@ -701,6 +722,7 @@ mod tests {
         assert_eq!(destination.family, AF_INET6);
     }
 
+    /// Covers the case: a removed route matches by its fields.
     #[test]
     fn a_removed_route_matches_by_its_fields() {
         let mut wanted = route("10.9.0.0/16", Some("192.0.2.1"), Some("eth0"));
@@ -715,6 +737,7 @@ mod tests {
         assert_eq!(attributes(payload, RTMSG_LEN).len(), 4);
     }
 
+    /// Covers the case: invalid routes are refused with a reason.
     #[test]
     fn invalid_routes_are_refused_with_a_reason() {
         let wrong_prefix = route("10.0.0.0/33", None, Some("eth0"));
@@ -726,6 +749,7 @@ mod tests {
         assert!(reason.contains("address family"), "{reason}");
     }
 
+    /// Covers the case: a dump becomes the routes of the main table.
     #[test]
     fn a_dump_becomes_the_routes_of_the_main_table() {
         let mut reply = Vec::new();
@@ -791,6 +815,7 @@ mod tests {
         assert_eq!(routes[3].destination, "198.51.100.5");
     }
 
+    /// Covers the case: other tables and cached routes are left out.
     #[test]
     fn other_tables_and_cached_routes_are_left_out() {
         let mut reply = Vec::new();
@@ -827,6 +852,7 @@ mod tests {
         assert_eq!(routes[0].destination, "10.2.0.0/8");
     }
 
+    /// Covers the case: an ipv6 dump is read with compressed addresses.
     #[test]
     fn an_ipv6_dump_is_read_with_compressed_addresses() {
         let mut destination = vec![0u8; 16];
@@ -865,6 +891,7 @@ mod tests {
         assert_eq!(routes[1].gateway.as_deref(), Some("fe80::1"));
     }
 
+    /// Covers the case: a truncated reply yields what is complete.
     #[test]
     fn a_truncated_reply_yields_what_is_complete() {
         let one = dumped(2, 16, 254, 0, &[(RTA_DST, vec![10, 9, 0, 0])]);
@@ -875,6 +902,7 @@ mod tests {
         assert!(routes_from_dump(&[], &names).is_empty());
     }
 
+    /// Covers the case: done and error messages are recognised.
     #[test]
     fn done_and_error_messages_are_recognised() {
         let done = message(NLMSG_DONE, 0x2, 1, &0i32.to_ne_bytes());
@@ -889,6 +917,7 @@ mod tests {
         assert_eq!(error_number(&0i32.to_ne_bytes()), Some(0));
     }
 
+    /// Covers the case: errors of the kernel are sorted by cause.
     #[test]
     fn errors_of_the_kernel_are_sorted_by_cause() {
         assert!(matches!(kernel_error(libc::EPERM), NativeError::Denied(_)));
@@ -902,6 +931,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: attributes are padded to four bytes.
     #[test]
     fn attributes_are_padded_to_four_bytes() {
         let mut body = Vec::new();
