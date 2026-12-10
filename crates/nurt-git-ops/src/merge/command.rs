@@ -54,6 +54,7 @@ use super::trees::{
     ConflictStyle, Favor, MergeLabels, MergeOptions, io_error, merge_bases, merge_commits,
     revision_error, unrelated_error,
 };
+use crate::hint::{merge_program, other_branch};
 use crate::state::{self, OpState, StateFile, abs_path, id_content, merge_head_content, quote};
 
 /// Reflog message of `git merge --abort`, which runs `git reset --merge`.
@@ -498,12 +499,15 @@ fn hex(id: ObjectId) -> String {
     id.to_hex().to_string()
 }
 
+/// Plans the start of a merge: the checks of the repository, the merge of
+/// the trees and the files that it changes; the refusal says what to change
+/// when a check fails.
 fn plan_start(ctx: &ApplyContext<'_>, request: &MergeRequest) -> Result<MergePlan> {
     let repo = ctx.repo();
     let target = request
         .target
         .as_ref()
-        .ok_or_else(|| missing_branch(&request.repo))?;
+        .ok_or_else(|| missing_branch(&request.repo, other_branch(repo).as_deref()))?;
     refuse_in_progress(repo, &request.repo)?;
     refuse_unmerged(ctx, &request.repo)?;
     let head = read_head(repo)?;
@@ -926,7 +930,9 @@ fn write_commit(
         .map_err(io_error("write the merge commit"))
 }
 
-fn no_merge_error(label: &str, action: MergeAction) -> Error {
+/// The refusal of `continue` or `abort` without a merge in progress, with the
+/// program that starts a merge of another branch of the repository.
+fn no_merge_error(label: &str, action: MergeAction, repo: &gix::Repository) -> Error {
     Error::new(
         ErrorCode::GitInProgress,
         format!(
@@ -935,7 +941,7 @@ fn no_merge_error(label: &str, action: MergeAction) -> Error {
         ),
     )
     .with_problem("no_merge_in_progress")
-    .with_fix(format!("git.merge {} branch: \"<name>\"", quote(label)))
+    .with_fix(merge_program(label, other_branch(repo).as_deref()))
     .with_next_step(format!("git.status {}", quote(label)))
 }
 
@@ -947,10 +953,12 @@ fn unborn_error() -> Error {
     .with_problem("unborn_branch")
 }
 
+/// Plans the completion of a stopped merge: the commit that its resolved
+/// files give, or the refusal when no merge is in progress.
 fn plan_continue(ctx: &ApplyContext<'_>, request: &MergeRequest) -> Result<MergePlan> {
     let repo = ctx.repo();
     let completion = prepare_completion(repo.git_dir(), ctx.index(), &request.repo)?
-        .ok_or_else(|| no_merge_error(&request.repo, MergeAction::Continue))?;
+        .ok_or_else(|| no_merge_error(&request.repo, MergeAction::Continue, repo))?;
     let head = read_head(repo)?;
     let head_commit = head.commit.ok_or_else(unborn_error)?;
     let message = completion.message(
@@ -1027,10 +1035,12 @@ fn tree_kind(mode: gix_index::entry::Mode) -> Option<gix_object::tree::EntryKind
     .map(|(_, kind)| kind)
 }
 
+/// Plans the abort of a stopped merge: the return of the files and the
+/// index to `HEAD`, or the refusal when no merge is in progress.
 fn plan_abort(ctx: &ApplyContext<'_>, request: &MergeRequest) -> Result<MergePlan> {
     let repo = ctx.repo();
     if state::read_merge_state(repo.git_dir())?.is_none() {
-        return Err(no_merge_error(&request.repo, MergeAction::Abort));
+        return Err(no_merge_error(&request.repo, MergeAction::Abort, repo));
     }
     let head = read_head(repo)?;
     let (Some(head_commit), Some(head_tree)) = (head.commit, head.tree) else {

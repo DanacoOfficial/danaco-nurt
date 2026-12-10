@@ -30,6 +30,7 @@ pub mod stash;
 pub mod state;
 pub mod switch;
 
+mod hint;
 mod registry;
 
 pub use registry::register;
