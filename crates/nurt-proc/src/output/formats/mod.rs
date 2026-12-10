@@ -26,6 +26,7 @@
 //! | `cargo_tests` | `cargo test`, `cargo nextest` | `test name ... FAILED`, `test result: ...`, `Summary [..] 3 tests run: ...` |
 //! | `pytest` | `pytest` | `FAILED file::test - message` and the traceback |
 //! | `tsc` | `tsc` | `file(line,col): error TS2322: message` |
+//! | `eslint` | `eslint` | the file, then `12:5  error  message  rule` |
 //! | `gcc` | `gcc`, `clang` | `file:line:col: error: message` |
 //! | `go` | `go` | `file.go:line:col: message` and `--- FAIL: TestName` |
 
@@ -39,6 +40,7 @@ mod cargo;
 mod cargo_tests;
 mod cause;
 mod collector;
+mod eslint;
 mod gcc;
 mod go;
 mod pytest;

@@ -13,7 +13,7 @@
 
 use nurt_contracts::record::ExecDiagnostics;
 
-use super::{Tally, cargo, cargo_tests, gcc, go, pytest, tsc};
+use super::{Tally, cargo, cargo_tests, eslint, gcc, go, pytest, tsc};
 
 /// Counts of the known tools, one tally for each.
 #[derive(Debug, Default)]
@@ -21,6 +21,7 @@ struct Tallies {
     cargo: Tally,
     pytest: Tally,
     tsc: Tally,
+    eslint: Tally,
     gcc: Tally,
     go: Tally,
 }
@@ -28,11 +29,12 @@ struct Tallies {
 impl Tallies {
     /// The tallies with the names of their tools, in the order in which a tie
     /// of findings is decided.
-    fn named(self) -> [(&'static str, Tally); 5] {
+    fn named(self) -> [(&'static str, Tally); 6] {
         [
             ("cargo", self.cargo),
             ("pytest", self.pytest),
             ("tsc", self.tsc),
+            ("eslint", self.eslint),
             ("gcc", self.gcc),
             ("go", self.go),
         ]
@@ -46,6 +48,7 @@ pub(in super::super) struct Collector {
     cargo: cargo::State,
     cargo_tests: cargo_tests::State,
     pytest: pytest::State,
+    eslint: eslint::State,
     go: go::State,
 }
 
@@ -60,6 +63,7 @@ impl Collector {
             || cargo_tests::observe(&mut self.cargo_tests, &mut tallies.cargo, line)
             || pytest::observe(&mut self.pytest, &mut tallies.pytest, line)
             || tsc::observe(&mut tallies.tsc, line)
+            || eslint::observe(&mut self.eslint, &mut tallies.eslint, line)
             || gcc::observe(&mut tallies.gcc, line)
             || go::observe(&mut self.go, &mut tallies.go, line);
     }
