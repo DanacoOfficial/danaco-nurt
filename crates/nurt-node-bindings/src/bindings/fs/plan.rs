@@ -119,6 +119,7 @@ pub fn parse_log_request(value: &str) -> bool {
     )
 }
 
+/// Tells whether the log is requested, by the override when one is set and otherwise by the environment variable.
 fn log_requested() -> bool {
     match OVERRIDE.load(Ordering::SeqCst) {
         1 => false,
@@ -138,6 +139,7 @@ pub fn log_state() -> LogState {
     }
 }
 
+/// Returns the log store when the log is requested and one is installed, and none otherwise.
 fn active_store() -> Option<&'static dyn LogStore> {
     if log_requested() {
         STORE.get().copied()
@@ -305,6 +307,7 @@ fn effective_mode(mode: u32) -> u32 {
     (mode & 0o7777) & !fdio::process_umask()
 }
 
+/// Returns the transaction scope for the direct changes that need no transaction, with operation 0 and the operation purpose.
 #[allow(
     clippy::disallowed_methods,
     reason = "without a trash the binding changes files directly through nurt-fs, which needs a scope that no transaction supplies"
@@ -358,6 +361,7 @@ enum Outcome {
     LogUnavailable,
 }
 
+/// Builds the bound program that stands for the action `action` in the history of the log.
 fn bound_program(action: &str) -> BoundDocument {
     let words = [LOG_COMMAND.to_owned(), format!("fs.{action}")];
     let command = BoundExpr::List {
@@ -388,6 +392,7 @@ fn bound_program(action: &str) -> BoundDocument {
     )
 }
 
+/// Builds the request that opens the transaction of the action `action`, marking it as bulk when `bulk` is set.
 fn begin_request(action: &str, bulk: bool) -> BeginRequest {
     BeginRequest {
         kind: OpKind::with_action(LOG_COMMAND, action),
@@ -400,6 +405,11 @@ fn begin_request(action: &str, bulk: bool) -> BeginRequest {
     }
 }
 
+/// Runs the steps as one transaction of `store` and returns nothing on success.
+///
+/// # Errors
+///
+/// Returns the libuv code of the first failing step as the target error, or `LogUnavailable` when the log cannot take the change.
 fn run_logged(
     store: &'static dyn LogStore,
     action: &str,

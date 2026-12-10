@@ -746,6 +746,7 @@ mod tests {
         run_in(test, &test.ctx(), args)
     }
 
+    /// Plans and applies the command in the context `ctx` in a log transaction and returns the changes, the notable codes and the bulk flag.
     fn run_in(test: &TestContext, ctx: &ExecCtx, args: &BoundArgs) -> Result<Run> {
         let plan = Create.plan(args, StageInput::none(), ctx)?;
         let notable = plan.notable.iter().map(|entry| entry.code).collect();
@@ -767,6 +768,7 @@ mod tests {
             .kind
     }
 
+    /// Checks that the transaction declared at least one target and that every declared target was applied successfully.
     fn assert_every_change_declared(test: &TestContext) {
         let calls = test.log().calls();
         let declared: usize = calls

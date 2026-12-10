@@ -134,6 +134,11 @@ fn effect(parsed: &MarkArgs, marks: &[SessionMark], changed: Option<&SessionMark
     }
 }
 
+/// Returns the session of the request.
+///
+/// # Errors
+///
+/// Returns an invalid-value error when the request has no session.
 fn session_of(ctx: &ExecCtx) -> Result<nurt_contracts::log::SessionId> {
     super::session(ctx).ok_or_else(|| {
         Error::new(

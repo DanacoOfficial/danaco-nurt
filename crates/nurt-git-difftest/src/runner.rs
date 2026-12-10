@@ -604,6 +604,11 @@ impl Runner {
         Ok(())
     }
 
+    /// Runs the scenario on the side of Nurt: binds the command, executes the stage in a fixed context against the recording log, and reports writes outside the transaction, protocol violations and mismatches with the expectation of the scenario.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the command cannot be bound, has parameters missing from the catalog, is unknown to the catalog or when the directory snapshot fails.
     #[allow(clippy::too_many_arguments)] // The case parts are borrowed separately from the runner state.
     fn run_nurt_side(
         &self,

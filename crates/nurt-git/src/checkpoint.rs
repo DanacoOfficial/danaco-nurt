@@ -1122,6 +1122,7 @@ mod tests {
         Value::Text(value.to_owned())
     }
 
+    /// Plans a checkpoint of the fixture for `request`, applies it in a transaction of `log` and returns the record of the checkpoint.
     fn create(
         fixture: &Fixture,
         log: &RecordingLog,

@@ -702,6 +702,11 @@ pub(crate) fn entry_changes(
     summarize(ctx, entries, expired, None, with_content)
 }
 
+/// Summarizes the net changes of the session `entries` into files: combines the changes of each path, joins a delete and a create of the same content into a rename, keeps only the paths in `scope` when one is given, and returns them sorted by path with the operations and the expired entries.
+///
+/// # Errors
+///
+/// Returns the error of reading the content of a changed path.
 fn summarize(
     ctx: &LogCtx,
     entries: Vec<LogEntry>,

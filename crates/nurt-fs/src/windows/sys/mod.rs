@@ -911,6 +911,11 @@ impl FsWrite for WindowsFs {
         }
     }
 
+    /// Gives the directory `path` the hidden and system attributes of a trash directory.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the path cannot be converted, when its attributes cannot be read or when they cannot be set.
     fn mark_hidden(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         let wide = WidePath::of(path)?;
         let current = attributes_of(&wide)

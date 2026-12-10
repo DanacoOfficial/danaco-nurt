@@ -2031,6 +2031,7 @@ mod tests {
         run_with(test, &test.ctx(), args, StageInput::none())
     }
 
+    /// Plans and applies the command in the context `ctx` on `input` in a log transaction and returns the changes, the planned changes, the notable codes, the irreversible reasons and the bulk flag.
     fn run_with(
         test: &TestContext,
         ctx: &ExecCtx,
@@ -2058,6 +2059,7 @@ mod tests {
         test.fs().read_file(&abs(path)).unwrap()
     }
 
+    /// Checks that the transaction declared at least one target and that every declared target was applied successfully.
     fn assert_every_change_declared(test: &TestContext) {
         let calls = test.log().calls();
         let declared: usize = calls
@@ -2075,6 +2077,7 @@ mod tests {
         assert_eq!(declared, applied);
     }
 
+    /// Returns the names of the mutations that the transaction applied, in order.
     fn mutations(test: &TestContext) -> Vec<&'static str> {
         test.log()
             .calls()

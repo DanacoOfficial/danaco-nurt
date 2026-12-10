@@ -157,6 +157,7 @@ mod tests {
         .id
     }
 
+    /// Creates a temporary repository with two commits on `main` whose newer tree is checked out through a recording log, and returns it with the log.
     fn fixture() -> Fixture {
         let dir = tempfile::tempdir().expect("temporary directory");
         let repo = gix::ThreadSafeRepository::init_opts(
@@ -194,6 +195,11 @@ mod tests {
         }
     }
 
+    /// Plans and applies the restore `request` in a log transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of opening the context, of planning or of applying the restore.
     fn restore(fixture: &Fixture, request: &RestoreRequest) -> Result<()> {
         let ctx = ApplyContext::open(&fixture.repo)?;
         let plan = plan_restore(&ctx, request)?;

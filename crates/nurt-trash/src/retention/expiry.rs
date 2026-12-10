@@ -1734,6 +1734,7 @@ mod tests {
         store
     }
 
+    /// Builds a purge request for `scope` with `selector`, for `session` when one is given, and for every volume.
     fn scoped(scope: LogScope, session: Option<&str>, selector: PurgeSelector) -> PurgeRequest {
         PurgeRequest {
             volume: None,

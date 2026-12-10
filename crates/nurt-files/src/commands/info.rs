@@ -863,6 +863,7 @@ mod tests {
             .collect()
     }
 
+    /// Applies the metadata change `change` to `path` in a log transaction.
     fn set_meta(test: &TestContext, path: &AbsPath, change: MetaChange) {
         let mut tx = test.log().begin(begin_request("attributes"));
         apply_ops(tx.as_mut(), vec![FileOp::set_meta(path.clone(), change)]).unwrap();

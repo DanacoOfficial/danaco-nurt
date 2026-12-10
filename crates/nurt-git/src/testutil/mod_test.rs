@@ -743,6 +743,7 @@ impl RecordingLog {
         })
     }
 
+    /// Locks the state of the log and returns the guard, also when another thread panicked while holding it.
     fn lock(&self) -> MutexGuard<'_, LogState> {
         self.state
             .lock()
@@ -844,6 +845,11 @@ impl MutationTx for RecordingTx<'_> {
         self.inner.record_exempt(write);
     }
 
+    /// Commits the inner transaction, adds its exempt writes to the log and records whether it changed anything, and returns the handle of the operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the inner commit.
     fn commit(self: Box<Self>) -> nurt_contracts::error::Result<OpHandle> {
         let Self {
             log,

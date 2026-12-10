@@ -526,6 +526,11 @@ impl<'e> Execution<'e> {
         )
     }
 
+    /// Builds an executor of `plan` in `env` that stops on `cancel`, resolving the timeout and the limits and creating the execution context and the runner of the subpipelines.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the environment cannot resolve its timeout.
     #[allow(
         clippy::too_many_arguments,
         reason = "the parts of one execution are given once"
@@ -990,6 +995,11 @@ impl<'e> Execution<'e> {
         .map_err(|error| at_step(error, ExecStep::Plan))
     }
 
+    /// Applies the effect of one stage, inside the shared transaction when there is one and otherwise through a new request to the log, and returns the applied effect.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the stage needs a log and the environment has none, or when the effect fails.
     fn apply(
         &self,
         pipeline: &PipelinePlan,
@@ -1201,6 +1211,7 @@ fn thread_pool(env: &ExecEnv, threads: u32) -> Option<Arc<ThreadPool>> {
         .map(Arc::new)
 }
 
+/// Records the outcome of an applied effect in `report`: the changes with the context limited to `diff_context`, the notable entries, the irreversible marks, the detached flag and the handle.
 fn record_applied(
     report: &mut EffectReport,
     handle: Option<nurt_contracts::log::OpHandle>,

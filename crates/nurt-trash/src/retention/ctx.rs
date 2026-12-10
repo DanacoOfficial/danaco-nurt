@@ -93,6 +93,11 @@ impl CtxStore<'_> {
         self.0.fs.as_ref()
     }
 
+    /// Returns the layout of the active log on the volume `volume`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a not-found error when the volume has no active log, or the error of looking up a volume.
     fn log(&self, volume: &AbsPath) -> Result<TrashLayout> {
         for layout in self.0.active_logs() {
             if &self.0.fs.volume(layout.root())?.mount == volume {
@@ -105,6 +110,11 @@ impl CtxStore<'_> {
         ))
     }
 
+    /// Returns the path of the file `name` in the given area, which is the log directory of a volume or the state directory.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the volume has no active log or when a segment of the name is invalid.
     fn path(&self, area: Area<'_>, name: &str) -> Result<AbsPath> {
         let mut path = match area {
             Area::Log(volume) => self.log(volume)?.root().clone(),
@@ -241,6 +251,11 @@ impl CtxStore<'_> {
         Ok(entries)
     }
 
+    /// Lists the numbers of the entries in the reap directory of `layout`, in ascending order.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of listing the reap directory.
     fn reaped_ops(&self, layout: &TrashLayout) -> Result<Vec<OpId>> {
         let mut ops: Vec<OpId> = list_names(self.fs(), &layout.reap_dir()?)?
             .iter()
@@ -510,6 +525,11 @@ impl RetentionStore for CtxStore<'_> {
         }))
     }
 
+    /// Lists the volumes with an active log together with their capacity and free space, and marks them inactive while the space service is down.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of looking up a volume or of reading its space.
     fn volumes(&self) -> Result<Vec<VolumeFacts>> {
         let inactive = (self.0.admission.liveness() == ServiceLiveness::Down)
             .then_some(InactiveReason::ServiceDown);
@@ -566,6 +586,11 @@ impl RetentionStore for CtxStore<'_> {
             .collect())
     }
 
+    /// Locks the entry `op` of `volume` exclusively and returns the lock.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the volume has no active log, when the lock directory cannot be created or when the lock cannot be taken.
     fn lock_entry(&self, volume: &AbsPath, op: OpId) -> Result<Box<dyn FileLock>> {
         let layout = self.log(volume)?;
         self.ensure_dir(&layout.lock_dir()?)?;
@@ -578,6 +603,11 @@ impl RetentionStore for CtxStore<'_> {
         orphans::discard(self, volume, limit)
     }
 
+    /// Begins the reap of the entry `op` of `volume`: records the reason, moves the entry to the reap directory and marks it as expiring unless it was rolled back; an entry that is already reaped is accepted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a no-op error when the entry exists neither in the log nor in the reap directory, or the error of writing, renaming or syncing.
     fn begin_reap(&self, volume: &AbsPath, op: OpId, reason: ExpiryReason) -> Result<()> {
         let layout = self.log(volume)?;
         let entry = layout.entry(op)?;
@@ -618,6 +648,11 @@ impl RetentionStore for CtxStore<'_> {
         Ok(())
     }
 
+    /// Removes the reaped entry `op` of `volume`: releases its rescued content, removes its tree and its lock, and syncs the reap directory.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the volume lookup, of removing the tree or of syncing the directory.
     fn remove_reaped(&self, volume: &AbsPath, op: OpId) -> Result<()> {
         let layout = self.log(volume)?;
         let reaped = layout.reaped(op)?;
@@ -833,6 +868,7 @@ mod tests {
         mount(STATE_DIR)
     }
 
+    /// Returns the layout of the trash directory on the volume `volume`.
     fn trash_of(volume: &str) -> TrashLayout {
         TrashLayout::new(mount(volume).join_name("nurt.trash").unwrap())
     }
@@ -867,6 +903,7 @@ mod tests {
     struct Logs(Vec<AbsPath>);
 
     impl VolumeTrashes for Logs {
+        /// Returns the trash directory of the volume as active and any other volume as having no anchor.
         fn locate(&self, volume: &VolumeInfo) -> TrashLocation {
             self.0
                 .iter()
@@ -924,10 +961,12 @@ mod tests {
             }
         }
 
+        /// Builds a context without fail points.
         fn ctx(&self) -> LogCtx {
             self.ctx_with(Arc::new(NoFailpoints))
         }
 
+        /// Builds a context that simulates a crash at the fail point `point`.
         fn crashing_at(&self, point: FailPoint) -> LogCtx {
             let rule = FailRule {
                 point,
@@ -938,6 +977,7 @@ mod tests {
             self.ctx_with(Arc::new(SeededFailpoints::new(FailPlan::at(0, rule))))
         }
 
+        /// Builds the context with the fail points `failpoints`, over the file system, the limits and the logs of both volumes.
         fn ctx_with(&self, failpoints: Arc<dyn Failpoints>) -> LogCtx {
             let limits =
                 ConfiguredLimits::new(&self.layers, false, self.fs.clone(), &state_dir()).unwrap();
@@ -1044,11 +1084,13 @@ mod tests {
             manifest::write_atomic(self.fs.as_ref(), &scope, dir, path, content).unwrap();
         }
 
+        /// Overwrites the state record of the entry `op` of `volume` with text that is not a state record.
         fn corrupt_state(&self, volume: &str, op: u64) {
             let entry = trash_of(volume).entry(OpId(op)).unwrap();
             self.replace(entry.dir(), &entry.state().unwrap(), b"not a state record");
         }
 
+        /// Pins the entry `op` of `volume` until `until` by writing a pin file.
         fn pin(&self, volume: &str, op: u64, until: WallTime) {
             let mut pins = PinSet::default();
             pins.pin(OpId(op), until);
@@ -1060,6 +1102,7 @@ mod tests {
                 .unwrap();
         }
 
+        /// Lists the numbers of the entries that remain in the log of `volume`, in ascending order.
         fn live(&self, volume: &str) -> Vec<u64> {
             let mut live: Vec<u64> = layout::entries(self.fs.as_ref(), &trash_of(volume))
                 .unwrap()
@@ -1506,6 +1549,7 @@ mod tests {
         assert_eq!(state.limits.max_size_bytes, Some((free + GIB) / 10));
     }
 
+/// Returns the limits of the volume `/home` as the status command reports them.
     fn home_limits(env: &Env) -> nurt_contracts::log::EffectiveRetention {
         let ctx = env.ctx();
         status(&ctx, &StatusRequest::account(Some(mount(HOME))))

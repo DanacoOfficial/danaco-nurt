@@ -467,6 +467,7 @@ enum Stop<'a> {
 }
 
 impl Stop<'_> {
+    /// Tells whether the loading of the history has reached `entry`, which is the entry that stops it.
     fn reached(&self, entry: &LogEntry) -> bool {
         match self {
             Self::Never => false,
@@ -477,10 +478,12 @@ impl Stop<'_> {
     }
 }
 
+/// Tells whether `entry` is available, not an undo and in `session`, so that an undo would pick it.
 fn is_undo_candidate(entry: &LogEntry, session: Option<&SessionId>) -> bool {
     entry.is_available() && !entry.is_undo() && entry.in_session(session)
 }
 
+/// Tells whether `entry` is available, an undo and in `session`, so that a redo would pick it.
 fn is_redo_candidate(entry: &LogEntry, session: Option<&SessionId>) -> bool {
     entry.is_available() && entry.is_undo() && entry.in_session(session)
 }
@@ -518,6 +521,7 @@ impl View {
         Ok(Self::from_entries(entries))
     }
 
+    /// Builds the view from `entries` and indexes them by operation and by the position of each target item.
     fn from_entries(entries: Vec<LogEntry>) -> Self {
         let index = entries
             .iter()
@@ -542,6 +546,7 @@ impl View {
         }
     }
 
+    /// Returns the loaded entry `op`, when there is one.
     fn get(&self, op: OpId) -> Option<&LogEntry> {
         self.index
             .get(&op)
@@ -557,6 +562,7 @@ impl View {
         entry.items.get(position)
     }
 
+    /// Iterates over the loaded entries, newest first.
     fn newest_first(&self) -> impl Iterator<Item = &LogEntry> {
         self.entries.iter()
     }
@@ -587,6 +593,7 @@ impl Bound {
         }
     }
 
+    /// Tells whether `entry` lies in the range: every entry for the whole history, a newer operation than the one given, or an entry made at or after the given time.
     fn contains(self, entry: &LogEntry) -> bool {
         match self {
             Self::All => true,
@@ -742,6 +749,11 @@ fn expired_in(view: &View, ops: &[OpId]) -> Error {
     conflict::expired_error(&entries)
 }
 
+/// Returns the entry `op` when it can be undone or redone, which means committed or partial.
+///
+/// # Errors
+///
+/// Returns a no-op error when the entry is unknown or not in a usable state, an expired error when it expired, and a corrupt error when it is corrupt.
 fn entry_gate(view: &View, op: OpId) -> Result<&LogEntry> {
     let entry = view.get(op).ok_or_else(|| conflict::noop_error(op, None))?;
     match entry.state {
@@ -2697,6 +2709,7 @@ pub(crate) mod testkit {
             self.lock().world.get(&fs_path(path)).cloned()
         }
 
+        /// Returns a copy of the entry `op`; panics when the log has none.
         pub(crate) fn entry(&self, op: OpId) -> LogEntry {
             self.lock().entries[&op].clone()
         }
@@ -2820,6 +2833,7 @@ pub(crate) mod testkit {
             })
         }
 
+        /// Starts the builder of an operation in `session` on one volume.
         pub(crate) fn op(&self, session: Option<&str>) -> OpBuilder<'_> {
             OpBuilder {
                 log: self,
@@ -2868,6 +2882,7 @@ pub(crate) mod testkit {
     }
 
     impl State {
+        /// Builds the entry of the operation `op` from its items, with the next manifest hash chained to the previous one and the current time of the test log.
         fn entry_for(
             &mut self,
             op: OpId,
@@ -3102,6 +3117,7 @@ pub(crate) mod testkit {
             self
         }
 
+        /// Records the operation described by the builder as an entry of the log and returns its id.
         pub(crate) fn commit(self) -> OpId {
             self.log.record(self)
         }
@@ -3218,6 +3234,11 @@ pub(crate) mod testkit {
             Ok(self.lock().entries.keys().rev().copied().collect())
         }
 
+        /// Returns the entry `op` of the test log, when it has one.
+        ///
+        /// # Errors
+        ///
+        /// Never fails.
         fn load(&self, op: OpId) -> Result<Option<LogEntry>> {
             Ok(self.lock().entries.get(&op).cloned())
         }
@@ -3287,6 +3308,7 @@ pub(crate) mod testkit {
     }
 
     impl UndoBackend for TestLog {
+        /// Opens a restore transaction over `plan` and records whether the plan counts as a step.
         fn begin_restore<'a>(&'a self, plan: &'a RestorePlan) -> Box<dyn RestoreTx + 'a> {
             self.lock().last_plan_counts_as_step = Some(plan.counts_as_step);
             Box::new(TestTx {
@@ -3383,6 +3405,7 @@ pub(crate) mod testkit {
     }
 
     impl TestTx<'_> {
+        /// Reverts the changes done so far, newest first, and returns the paths it restored.
         fn undo_changes(&mut self) -> Vec<TargetPath> {
             let mut state = self.log.lock();
             let mut restored = Vec::new();
@@ -3412,6 +3435,11 @@ pub(crate) mod testkit {
     }
 
     impl RestoreTx for TestTx<'_> {
+        /// Keeps the current content of the items of the plan as blobs of a new operation.
+        ///
+        /// # Errors
+        ///
+        /// Never fails.
         fn preserve(&mut self) -> Result<()> {
             let mut state = self.log.lock();
             state.seq += 1;
@@ -3426,6 +3454,11 @@ pub(crate) mod testkit {
             Ok(())
         }
 
+        /// Restores the item `n` of the plan in the world and returns its outcome.
+        ///
+        /// # Errors
+        ///
+        /// Returns an error when the test sets this item to fail or when the expected state of the target does not hold.
         fn restore(&mut self, n: usize) -> Result<TargetOutcome> {
             let mut state = self.log.lock();
             if state.fail_restore_at == Some(n) {
@@ -3514,6 +3547,11 @@ pub(crate) mod testkit {
             Ok(outcome)
         }
 
+        /// Commits the restore as a new entry of the test log, updates the sources of the restored items and returns the executed restore.
+        ///
+        /// # Errors
+        ///
+        /// Returns the error of updating the sources, marked as applied.
         fn commit(mut self: Box<Self>) -> Result<Executed> {
             let op = self.op.unwrap();
             let restored: Vec<TargetOutcome> =
@@ -3561,6 +3599,11 @@ pub(crate) mod testkit {
             })
         }
 
+        /// Rolls the restore back: returns the restored paths after reverting the changes, or reports every path as failed while the rollback is set to fail.
+        ///
+        /// # Errors
+        ///
+        /// Never fails.
         fn rollback(mut self: Box<Self>) -> Result<RollbackReport> {
             let failing = self.log.lock().fail_rollback;
             let paths: Vec<TargetPath> = self.done.iter().map(|done| done.0.clone()).collect();
@@ -3670,6 +3713,7 @@ mod tests {
         }
     }
 
+    /// Undoes the operation `op` with the conflict policy `on_conflict`.
     fn undo_op(log: &TestLog, op: u64, on_conflict: OnConflict) -> Result<UndoOutcome> {
         undo(
             log,
@@ -3677,6 +3721,7 @@ mod tests {
         )
     }
 
+    /// Redoes the undo entry `undo_entry`, or the default one, in `session`.
     fn redo_entry(
         log: &TestLog,
         undo_entry: Option<u64>,
@@ -4339,6 +4384,7 @@ mod tests {
         assert_eq!(log.get("/home/user/a"), file(b"a"));
     }
 
+    /// Builds a test log in which `/home/user/a` and `/home/user/c` are created and then `a` is rewritten.
     fn file_history() -> TestLog {
         let log = TestLog::new();
         log
@@ -5384,6 +5430,7 @@ mod log_ctx_tests {
     }
 
     impl World {
+        /// Creates the world: a memory file system with one volume that has the features of a modern POSIX volume, an empty trash directory, and a registry provider.
         fn new() -> Self {
             let features = FsFeatures {
                 exchange: true,
@@ -5451,11 +5498,13 @@ mod log_ctx_tests {
             tx.commit().unwrap().op.unwrap()
         }
 
+        /// Reads the state record of the entry `op` from the world file system.
         fn state(&self, op: OpId) -> manifest::StateRecord {
             let entry = TrashLayout::new(abs(LOG)).entry(op).unwrap();
             manifest::read_state(&*self.fs, &entry.state().unwrap()).unwrap()
         }
 
+        /// Reads the manifest of the entry `op` from the world file system.
         fn manifest(&self, op: OpId) -> manifest::Manifest {
             let entry = TrashLayout::new(abs(LOG)).entry(op).unwrap();
             manifest::read_manifest(&*self.fs, &entry.manifest().unwrap()).unwrap()

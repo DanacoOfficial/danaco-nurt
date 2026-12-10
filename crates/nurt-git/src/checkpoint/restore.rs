@@ -548,6 +548,7 @@ mod tests {
     use super::super::{CreateRequest, apply_create, plan_create};
     use super::*;
 
+    /// Creates a checkpoint of the fixture in a transaction of `log`, including the index when `index` is set.
     fn checkpoint(fixture: &Fixture, log: &RecordingLog, index: bool) {
         let plan = plan_create(
             &fixture.root,
@@ -564,6 +565,7 @@ mod tests {
         log.commit(tx);
     }
 
+    /// Restores the fixture from the checkpoint `request` names, in a transaction of `log`.
     fn restore(fixture: &Fixture, log: &RecordingLog, request: &RestoreRequest) {
         let plan = plan_restore(&fixture.root, request).unwrap();
         let mut tx = log.begin(fixture.base());

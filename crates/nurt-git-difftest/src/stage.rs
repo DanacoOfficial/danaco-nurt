@@ -161,6 +161,7 @@ pub fn run_stage(
     }
 }
 
+/// Plans and applies an effect stage in a transaction of the recording log, committing it when the effect was applied and rolling it back otherwise, and returns the result of the stage.
 fn run_effect(
     effect: &dyn EffectStage,
     spec: &StageSpec,

@@ -474,6 +474,11 @@ impl ProgramScript {
     }
 }
 
+/// Applies the scripted writes and removals to the virtual file system `fs`, and does nothing when there is none.
+///
+/// # Errors
+///
+/// Returns the error of the first change that the file system rejects.
 fn apply_changes(fs: Option<&VirtualFs>, changes: &[ScriptedChange]) -> Result<()> {
     let Some(fs) = fs else {
         return Ok(());

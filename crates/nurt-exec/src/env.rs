@@ -130,6 +130,7 @@ impl ExecEnv {
         Self::build(registry, fs, None, clock, host)
     }
 
+    /// Builds an environment from the given parts, with the default configuration, options and services, a new cancellation token and no timeout.
     fn build(
         registry: Arc<Registry>,
         fs: Arc<dyn Fs>,

@@ -874,6 +874,11 @@ fn with_expectation(source: &Path, id: &str, steps: Vec<Step>) -> Result<Plan, E
     Ok(Plan::Steps(steps))
 }
 
+/// Builds the plan of a case from its `step` list, from its inline step or, for a case that is a directory, from the golden files or the step files of its kind.
+///
+/// # Errors
+///
+/// Returns an error when a step cannot be built, when the case has no calls or when its last step states no expectation.
 fn build_plan(
     source: &Path,
     dir: &Path,

@@ -579,6 +579,11 @@ fn help(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u
     Ok(exit::SUCCESS)
 }
 
+/// Runs the command `name` with the words in `args` as a program request, applying the execution flags.
+///
+/// # Errors
+///
+/// Returns the error of flag parsing or of the request execution.
 fn log_shortcut(
     name: &str,
     args: &[String],

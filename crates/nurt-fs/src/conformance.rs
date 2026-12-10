@@ -1225,6 +1225,7 @@ mod tests {
     use super::*;
     use crate::mem::{MemFault, MemFs, VolumeSpec};
 
+    /// Returns the transaction scope of operation 1 with the operation purpose, which the tests of this module use.
     #[allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
     fn scope() -> TxScope {
         TxScope::new_for_log(OpId(1), ScopePurpose::Operation)

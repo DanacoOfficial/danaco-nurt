@@ -1046,6 +1046,7 @@ mod tests {
         })
     }
 
+    /// Plans and applies the extraction in a log transaction and returns the changes it made.
     fn extract(test: &TestContext, args: &BoundArgs) -> Result<Vec<Change>> {
         let ctx = test.ctx();
         let plan = ArchiveExtract.plan(args, StageInput::none(), &ctx)?;

@@ -293,6 +293,7 @@ fn same_identity(left: &VolumeId, right: &VolumeId) -> bool {
     same_device && left.subvolume == right.subvolume
 }
 
+/// Moves the log directory `log` from below `from` to the same relative place below `to`, and returns nothing when `log` is not below `from` or the result is not an absolute path.
 fn relocate(log: &AbsPath, from: &AbsPath, to: &AbsPath) -> Option<AbsPath> {
     let relative = log.as_path().strip_prefix(from.as_path()).ok()?;
     AbsPath::new(to.as_path().join(relative)).ok()

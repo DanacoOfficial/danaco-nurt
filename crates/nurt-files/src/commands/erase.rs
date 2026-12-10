@@ -737,6 +737,7 @@ fn is_system_path(os: Os, path: &str) -> bool {
     })
 }
 
+/// Tells whether `name` is the name of a trash directory.
 fn is_trash_name(name: &std::ffi::OsStr) -> bool {
     name.to_str()
         .is_some_and(|text| TRASH_NAMES.contains(&text))
@@ -868,6 +869,13 @@ impl<'a> Scanner<'a> {
         }
     }
 
+    /// Scans the directory `path` on `volume` and returns its node; the directory is queued as a whole only when everything inside it is clean, otherwise its clean children are queued one by one.
+    ///
+    /// Unreadable entries and entries on another file system, when the scan is limited to one file system, are counted and keep the directory.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the directory or one of its entries cannot be read for a reason other than a missing permission, or when a trash directory lies inside the target.
     fn visit_directory(&mut self, path: &AbsPath, volume: u64) -> Result<Node> {
         let mut children: Vec<(AbsPath, FileMeta, Node)> = Vec::new();
         let mut kept = false;

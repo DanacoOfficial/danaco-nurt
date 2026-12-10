@@ -134,6 +134,11 @@ impl EngineSource for SystemEngine {
         Engine::open(EngineConfig::system().with_frontend(integrations::frontend()))
     }
 
+    /// Opens an engine with the system configuration, binding the operation log to the account described by `owner` when one is given.
+    ///
+    /// # Errors
+    ///
+    /// Returns the engine error when the engine cannot be opened.
     fn open_elevated(
         &self,
         owner: Option<&nurt_core::ElevatedOwner>,

@@ -761,6 +761,11 @@ impl LogStore for Log {
         Ok(PurgePlan { candidates })
     }
 
+    /// Returns the states of the log by delegating to the retention status.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the status query.
     fn status_for(&self, request: &StatusRequest) -> Result<Vec<LogState>> {
         retention::limits::status(&self.ctx, request)
     }
@@ -2101,6 +2106,7 @@ pub(crate) mod test_support {
     pub(crate) struct TestLogs(pub(crate) Mutex<HashMap<u64, TrashLocation>>);
 
     impl VolumeTrashes for TestLogs {
+        /// Returns the location that is registered for the device of the volume, or an inactive location without an anchor.
         fn locate(&self, volume: &VolumeInfo) -> TrashLocation {
             self.0
                 .lock()
@@ -2112,6 +2118,7 @@ pub(crate) mod test_support {
                 ))
         }
 
+        /// Returns the active trash directories, which are those of the active locations.
         fn active(&self) -> Vec<AbsPath> {
             let mut dirs: Vec<AbsPath> = self
                 .0
@@ -2238,6 +2245,7 @@ pub(crate) mod test_support {
     // the fixture; they use the temporary directory, not the fixture state.
     #[allow(clippy::unused_self)]
     impl Fixture {
+        /// Creates the fixture over a disk file system with a state directory and an active trash directory on each test volume.
         pub(crate) fn new() -> Self {
             let fs = SharedFs(Arc::new(DiskFs::new()));
             let state_dir = fs.path("vol-a/state");

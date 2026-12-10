@@ -891,6 +891,7 @@ mod tests {
         effect: Effect,
     }
 
+    /// Plans and applies the command on `input` in a log transaction and returns the planned changes, the notable entries, the applied changes and the effect record.
     fn run(test: &TestContext, args: &BoundArgs, input: StageInput<'_>) -> Result<Outcome> {
         let ctx = test.ctx();
         let plan = Attributes.plan(args, input, &ctx)?;

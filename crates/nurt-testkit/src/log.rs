@@ -463,6 +463,7 @@ impl NoopLog {
         }
     }
 
+    /// Appends `call` to the list of recorded calls when the log records.
     fn record(&self, call: LogCall) {
         if let Some(calls) = &self.calls {
             lock(calls).push(call);
@@ -525,6 +526,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Builds the error that the pass-through log returns for `what`, which keeps no entries to act on.
 fn log_noop(what: &str) -> Error {
     Error::new(
         ErrorCode::LogNoop,
@@ -551,11 +553,13 @@ fn rollback_failed(cause: Option<ErrorCode>, failed: &[TargetPath]) -> Error {
 }
 
 impl LogStore for NoopLog {
+    /// Records the call and returns an empty recovery report, because the pass-through log keeps nothing to recover.
     fn recover(&self) -> Result<RecoveryReport> {
         self.record(LogCall::Recover);
         Ok(RecoveryReport::default())
     }
 
+    /// Records the call, registers an open transaction for the request and returns a pass-through transaction.
     fn begin(&self, request: BeginRequest) -> Box<dyn MutationTx + '_> {
         self.record(LogCall::Begin {
             kind: request.kind.clone(),
@@ -582,6 +586,11 @@ impl LogStore for NoopLog {
         })
     }
 
+    /// Restores the targets of the committed operation `op` from the kept images and marks its transaction as rolled back for `reason`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a no-op error when the log keeps no entries, a not-found error when the operation has no committed entry, and a rollback error when a target could not be restored.
     fn rollback_committed(&self, op: OpId, reason: RollbackReason) -> Result<UndoOutcome> {
         self.record(LogCall::Store {
             method: "rollback_committed",
@@ -636,26 +645,43 @@ impl LogStore for NoopLog {
         })
     }
 
+    /// Records the call and returns an empty history.
     fn history(&self, _query: &HistoryQuery) -> Result<Vec<OperationRecord>> {
         self.record(LogCall::Store { method: "history" });
         Ok(Vec::new())
     }
 
+    /// Records the call and returns a no-op error, because the pass-through log keeps no entries.
+    ///
+    /// # Errors
+    ///
+    /// Always returns the no-op error.
     fn details(&self, _op: OpId) -> Result<OperationDetails> {
         self.record(LogCall::Store { method: "details" });
         Err(log_noop("details"))
     }
 
+    /// Records the call and returns a no-op error, because the pass-through log keeps nothing to undo.
+    ///
+    /// # Errors
+    ///
+    /// Always returns the no-op error.
     fn undo(&self, _request: &UndoRequest) -> Result<UndoOutcome> {
         self.record(LogCall::Store { method: "undo" });
         Err(log_noop("undo"))
     }
 
+    /// Records the call and returns a no-op error, because the pass-through log keeps nothing to redo.
+    ///
+    /// # Errors
+    ///
+    /// Always returns the no-op error.
     fn redo(&self, _request: &RedoRequest) -> Result<UndoOutcome> {
         self.record(LogCall::Store { method: "redo" });
         Err(log_noop("redo"))
     }
 
+    /// Records the call and reports every requested entry as not available for pinning.
     fn pin(&self, request: &PinRequest) -> Result<PinOutcome> {
         self.record(LogCall::Store { method: "pin" });
         Ok(PinOutcome {
@@ -664,6 +690,7 @@ impl LogStore for NoopLog {
         })
     }
 
+    /// Records the call and releases nothing.
     fn purge(&self, _request: &PurgeRequest) -> Result<PurgeOutcome> {
         self.record(LogCall::Store { method: "purge" });
         Ok(PurgeOutcome {
@@ -672,6 +699,7 @@ impl LogStore for NoopLog {
         })
     }
 
+    /// Records the call and returns an empty purge plan.
     fn purge_plan(&self, _request: &PurgeRequest) -> Result<PurgePlan> {
         self.record(LogCall::Store {
             method: "purge_plan",
@@ -679,11 +707,13 @@ impl LogStore for NoopLog {
         Ok(PurgePlan::default())
     }
 
+    /// Records the call and returns no states.
     fn status_for(&self, _request: &StatusRequest) -> Result<Vec<LogState>> {
         self.record(LogCall::Store { method: "status" });
         Ok(Vec::new())
     }
 
+    /// Records the call and returns empty limits that were not applied.
     fn limits(&self, _request: &LimitsRequest) -> Result<LimitsOutcome> {
         self.record(LogCall::Store { method: "limits" });
         Ok(LimitsOutcome {
@@ -694,11 +724,13 @@ impl LogStore for NoopLog {
         })
     }
 
+    /// Records the call and returns no volume space.
     fn space(&self, _volume: Option<&AbsPath>) -> Result<Vec<VolumeSpace>> {
         self.record(LogCall::Store { method: "space" });
         Ok(Vec::new())
     }
 
+    /// Records the call and returns an empty sweep report.
     fn sweep(&self) -> Result<SweepReport> {
         self.record(LogCall::Store { method: "sweep" });
         Ok(SweepReport::default())
@@ -864,6 +896,7 @@ impl LogStore for RecordingLog {
         self.inner.purge_plan(request)
     }
 
+    /// Returns the states of the log by delegating to the wrapped log.
     fn status_for(&self, request: &StatusRequest) -> Result<Vec<LogState>> {
         self.inner.status_for(request)
     }
@@ -1032,10 +1065,12 @@ fn no_provider(key: &TargetPath) -> Error {
 }
 
 impl NoopTx<'_> {
+    /// Returns the file system of the log that the transaction changes.
     fn fs(&self) -> &dyn FsWrite {
         self.log.fs.as_ref()
     }
 
+    /// Returns the transaction scope of the operation of this transaction.
     fn scope(&self) -> TxScope {
         NoopLog::scope_for(self.op)
     }
@@ -1139,6 +1174,7 @@ impl NoopTx<'_> {
         failed
     }
 
+    /// Handles a failed call: removes the staged files when the transaction is already rolled back and otherwise restores the changes made since the last savepoint or all of them, and returns `error`, or a rollback error when restoring failed on a log that keeps content.
     fn fail(&mut self, error: Error) -> Error {
         if self.rolled_back {
             self.remove_staged();
@@ -1220,6 +1256,7 @@ impl NoopTx<'_> {
         if matches { Ok(()) } else { Err(stale(path)) }
     }
 
+    /// Returns the reason why the previous content of a target is not kept: it is not kept by this log, or the log is inactive.
     fn not_kept(&self) -> Irreversible {
         if self.log.keep || self.request.kind.is_erase() {
             Irreversible::PreviousContentNotKept
@@ -1228,6 +1265,11 @@ impl NoopTx<'_> {
         }
     }
 
+    /// Declares the target `spec`: checks that its existence suits the action and that its expectation holds, observes its state, captures the images that a rollback needs and returns the target with the volume it lies on.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a target to create already exists, a target to change does not exist, the expectation does not hold or the state of the target cannot be read.
     fn declare(&self, spec: &TargetSpec) -> Result<(Target, Option<VolumeId>)> {
         let TargetPath::Fs(path) = &spec.path else {
             let target = Target {
@@ -1433,6 +1475,11 @@ impl NoopTx<'_> {
         }
     }
 
+    /// Performs `mutation` on the file system target at `path` in the scope of the transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the mutation does not suit a file system target or the file system operation fails.
     fn perform(
         &mut self,
         index: usize,
@@ -1519,6 +1566,7 @@ impl NoopTx<'_> {
         }
     }
 
+    /// Marks the target `index` as changed with the state `after` and, on its first change, records the path as applied in the register of the log.
     fn mark_changed(&mut self, index: usize, after: AfterState) {
         let Some(entry) = self.targets.get_mut(index) else {
             return;
@@ -1628,6 +1676,11 @@ impl MutationTx for NoopTx<'_> {
         }
     }
 
+    /// Declares the `targets`, allocating the operation on the first call, and returns the preservation result of each.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the transaction is no longer open, when a change was already applied without incremental preservation, or when a target cannot be declared; a failed declaration restores the earlier changes.
     fn preserve(&mut self, targets: &[TargetSpec]) -> Result<Vec<Preserved>> {
         self.ensure_open()?;
         if self.applied && !self.incremental {
@@ -1664,6 +1717,11 @@ impl MutationTx for NoopTx<'_> {
         Ok(out)
     }
 
+    /// Creates a temporary file beside the declared target and returns its handle, to write the new content of the target.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the transaction is no longer open, the target is undeclared, a provider target or the root directory, its action writes no content, or the temporary file cannot be created.
     fn stage(&mut self, target: TargetIndex) -> Result<Box<dyn WriteHandle>> {
         self.ensure_open()?;
         self.log.record(LogCall::Stage {
@@ -1703,6 +1761,11 @@ impl MutationTx for NoopTx<'_> {
         Ok(handle)
     }
 
+    /// Applies `mutation` to the declared target, records the call and returns the resulting state.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the transaction is no longer open, the target is undeclared, the mutation does not match its action, the expectation does not hold or the change fails.
     fn apply(&mut self, target: TargetIndex, mutation: Mutation) -> Result<Applied> {
         self.ensure_open()?;
         let result = self.apply_inner(target, &mutation);
@@ -1715,6 +1778,11 @@ impl MutationTx for NoopTx<'_> {
         result
     }
 
+    /// Records the external `changes`, declaring a target for each that was not declared before, and returns their resulting states.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the transaction is no longer open, when a declared target is not an external write, or when the state of a changed path cannot be read.
     fn observe_external(&mut self, changes: &[ExternalChange]) -> Result<Vec<Applied>> {
         self.ensure_open()?;
         self.log.record(LogCall::ObserveExternal {
@@ -1779,6 +1847,7 @@ impl MutationTx for NoopTx<'_> {
         Ok(out)
     }
 
+    /// Records the irreversibility `marker` unless the transaction is already rolled back.
     fn mark_irreversible(&mut self, marker: IrreversibleEntry) {
         if self.rolled_back {
             return;
@@ -1790,6 +1859,7 @@ impl MutationTx for NoopTx<'_> {
         self.markers.push(marker);
     }
 
+    /// Records the exempt write `write` unless the transaction is already rolled back.
     fn record_exempt(&mut self, write: ExemptWrite) {
         if self.rolled_back {
             return;
@@ -1799,6 +1869,11 @@ impl MutationTx for NoopTx<'_> {
         self.exempt.push(write);
     }
 
+    /// Commits the transaction: removes the staged files, keeps the changed targets when the log keeps content, records the commit and returns the handle of the operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the transaction is no longer open.
     fn commit(mut self: Box<Self>) -> Result<OpHandle> {
         self.ensure_open()?;
         self.remove_staged();

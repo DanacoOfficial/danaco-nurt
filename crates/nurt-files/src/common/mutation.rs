@@ -166,6 +166,7 @@ mod tests {
     use crate::common::etag::observe;
     use crate::common::fixture::abs;
 
+    /// Returns the targets that the transaction declared when it preserved the files.
     fn declared(test: &TestContext) -> Vec<TargetPath> {
         test.log()
             .calls()
@@ -178,6 +179,7 @@ mod tests {
             .collect()
     }
 
+    /// Returns the indexes of the targets whose change the transaction applied successfully.
     fn applied_ok(test: &TestContext) -> Vec<TargetIndex> {
         test.log()
             .calls()

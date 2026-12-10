@@ -131,6 +131,11 @@ fn apply_options(request: &mut Request, options: &GatewayOptions) {
     request.options.timeout = Some(PROGRAM_TIMEOUT.to_owned());
 }
 
+/// Adds the records, the execution data, the job, the number of changes, the log id and the notes of `report` to `result`; the execution data, the job and the counts are taken from the first report only.
+///
+/// # Errors
+///
+/// Returns the mapped error when the report carries one, and an `IOException` when the program failed or was rolled back.
 fn absorb(report: &Report, first: bool, result: &mut GatewayResult) -> Result<(), RuntimeError> {
     if let Some(error) = &report.error {
         return Err(map_error(error));

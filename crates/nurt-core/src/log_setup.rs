@@ -182,10 +182,16 @@ struct LateCatalog {
 }
 
 impl LateCatalog {
+    /// Binds the catalog to `log`, keeping only a weak reference; a later call has no effect.
     fn bind(&self, log: &Arc<Log>) {
         self.log.get_or_init(|| Arc::downgrade(log));
     }
 
+    /// Returns the bound log.
+    ///
+    /// # Errors
+    ///
+    /// Returns `ServiceNotRunning` when the log was never bound or has been dropped.
     fn log(&self) -> Result<Arc<Log>> {
         self.log
             .get()
@@ -195,28 +201,58 @@ impl LateCatalog {
 }
 
 impl LogMaintenance for LateCatalog {
+    /// Recovers the log and returns the report, by delegating to the bound log.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the log is closed or the recovery fails.
     fn recover(&self) -> Result<RecoveryReport> {
         LogStore::recover(&*self.log()?)
     }
 
+    /// Sweeps the log and returns the report, by delegating to the bound log.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the log is closed or the sweep fails.
     fn sweep(&self) -> Result<SweepReport> {
         LogStore::sweep(&*self.log()?)
     }
 }
 
 impl EntryCatalog for LateCatalog {
+    /// Locks the entry `op` on `volume` and returns the lock, by delegating to the bound log.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the log is closed or the entry cannot be locked.
     fn lock_entry(&self, volume: &VolumeId, op: OpId) -> Result<Box<dyn FileLock>> {
         self.log()?.lock_entry(volume, op)
     }
 
+    /// Lists the summaries of the entries of `volume` by delegating to the bound log.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the log is closed or cannot list the entries.
     fn entries(&self, volume: &VolumeId) -> Result<Vec<EntrySummary>> {
         self.log()?.entries(volume)
     }
 
+    /// Lists the items held by the entry `op` on `volume` by delegating to the bound log.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the log is closed or cannot read the entry.
     fn held_items(&self, volume: &VolumeId, op: OpId) -> Result<Vec<HeldItem>> {
         self.log()?.held_items(volume, op)
     }
 
+    /// Begins the reclaim of the entry `op` on `volume` for `reason` and returns its paths, by delegating to the bound log.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the log is closed or cannot begin the reclaim.
     fn begin_reclaim(
         &self,
         volume: &VolumeId,
@@ -226,14 +262,29 @@ impl EntryCatalog for LateCatalog {
         self.log()?.begin_reclaim(volume, op, reason)
     }
 
+    /// Completes the reclaim of the entry `op` on `volume` and returns the expired entry, by delegating to the bound log.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the log is closed or cannot complete the reclaim.
     fn complete_reclaim(&self, volume: &VolumeId, op: OpId) -> Result<ExpiredEntry> {
         self.log()?.complete_reclaim(volume, op)
     }
 
+    /// Marks the items `items` of the entry `op` on `volume` as released by delegating to the bound log.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the log is closed or cannot mark the items.
     fn mark_released(&self, volume: &VolumeId, op: OpId, items: &[u32]) -> Result<()> {
         self.log()?.mark_released(volume, op, items)
     }
 
+    /// Finishes the release of the entry `op` on `volume` by delegating to the bound log.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the log is closed or cannot finish the release.
     fn finish_release(&self, volume: &VolumeId, op: OpId) -> Result<()> {
         self.log()?.finish_release(volume, op)
     }
@@ -337,6 +388,7 @@ fn check_state_owner(fs: &dyn Fs, state_dir: &AbsPath) -> Result<()> {
     }
 }
 
+/// Adds the registry provider to the log builder when a registry is available and returns the builder unchanged otherwise.
 fn with_providers(
     builder: LogBuilder,
     registry: Option<Arc<RegistryProvider>>,

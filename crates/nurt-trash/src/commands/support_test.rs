@@ -70,6 +70,7 @@ pub(super) fn sample_path() -> Value {
     Value::Path(format!("{DOCS}/notes.txt"))
 }
 
+/// Returns the trash directory of the volume `/home`.
 fn trash_root() -> AbsPath {
     path(HOME).join_name("nurt.trash").unwrap()
 }
@@ -78,6 +79,7 @@ fn trash_root() -> AbsPath {
 struct HomeTrash;
 
 impl VolumeTrashes for HomeTrash {
+    /// Returns the trash directory of the volume `/home` as active and marks every other volume as having no anchor.
     fn locate(&self, volume: &VolumeInfo) -> TrashLocation {
         if volume.mount == path(HOME) {
             TrashLocation::Active(trash_root())
@@ -86,6 +88,7 @@ impl VolumeTrashes for HomeTrash {
         }
     }
 
+    /// Returns the active trash directories, which are the one of the volume `/home`.
     fn active(&self) -> Vec<AbsPath> {
         vec![trash_root()]
     }
@@ -225,6 +228,7 @@ impl Env {
         Self::build(Some(Arc::new(FixedSpace)))
     }
 
+    /// Builds the environment over a memory file system with the log of the `/home` volume, using `space` as the space reporter when one is given.
     fn build(space: Option<Arc<dyn SpaceReporter>>) -> Self {
         let clock = Arc::new(VirtualClock::default());
         let fs = MemFs::builder()
@@ -298,6 +302,7 @@ impl Env {
         path(&format!("{DOCS}/{name}"))
     }
 
+    /// Runs the file operations `ops` of the command `command` as one logged operation of `session` and returns its id.
     fn run_in(&self, session: Option<&str>, command: &str, ops: Vec<FileOp>) -> OpId {
         let mut tx = self.log.begin(begin(command, session));
         apply_ops(tx.as_mut(), ops).unwrap();

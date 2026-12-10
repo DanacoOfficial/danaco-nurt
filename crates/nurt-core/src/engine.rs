@@ -2260,6 +2260,7 @@ impl Engine {
         config.session.id.clone().map(SessionId::new).transpose()
     }
 
+    /// Builds the execution context of a prepared request from its configuration, options, timeout and limits, adding the services and the optional facilities of the engine.
     fn build_context(&self, prepared: &Prepared, cancel: CancelToken) -> ExecCtx {
         let config = prepared.config.config();
         let mut limits = Limits::default();
@@ -2310,6 +2311,11 @@ impl Engine {
         builder.build()
     }
 
+    /// Returns the operation log of the engine.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the engine was opened without an operation log.
     fn log(&self) -> Result<&dyn LogStore, Error> {
         self.inner
             .log

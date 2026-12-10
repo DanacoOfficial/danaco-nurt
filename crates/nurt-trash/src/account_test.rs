@@ -60,6 +60,7 @@ fn request(command: &str) -> BeginRequest {
     }
 }
 
+/// Declares the target `path` with the action `action` and no expectation.
 fn spec(path: &AbsPath, action: TargetAction) -> TargetSpec {
     TargetSpec {
         path: TargetPath::Fs(path.clone()),
@@ -118,6 +119,7 @@ fn mark(path: &AbsPath, mode: u32, value: &[u8]) -> bool {
         .is_ok()
 }
 
+/// Returns the transaction scope of operation 1 with the maintenance purpose, which the tests of this module use.
 #[allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
 fn log_scope() -> nurt_contracts::fs::TxScope {
     nurt_contracts::fs::TxScope::new_for_log(
@@ -134,6 +136,7 @@ fn expect_attribute(path: &AbsPath, value: &[u8], kept: bool) {
     }
 }
 
+/// Undoes the operation `op` and returns the entry of the undo; a conflict is reported.
 fn undo_entry(ctx: &LogCtx, op: OpId) -> OpId {
     undo(
         ctx,
@@ -148,6 +151,7 @@ fn undo_entry(ctx: &LogCtx, op: OpId) -> OpId {
     .entry
 }
 
+/// Redoes the undo entry `undone`.
 fn redo_entry(ctx: &LogCtx, undone: OpId) {
     redo(
         ctx,

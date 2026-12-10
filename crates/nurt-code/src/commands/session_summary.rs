@@ -213,6 +213,11 @@ impl StageImpl for SessionSummary {
 }
 
 impl ReadStage for SessionSummary {
+    /// Summarises the file changes a session made, limited by the optional mark or operation, path and glob, and returns the summary as a stream of records.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the context has no operation store, when no session is given, when the `since` mark is unknown, when `path` is not absolute, when the glob is invalid or when the store cannot be read.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

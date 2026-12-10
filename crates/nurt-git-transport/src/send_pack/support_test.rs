@@ -388,6 +388,11 @@ impl RecordingTx {
         (path.as_path().to_path_buf(), target.action.clone())
     }
 
+    /// Checks the expectation of the declared target `index` against the file at `path`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a stale error when the file no longer matches the expected absence or content hash.
     fn check_expect(&self, index: TargetIndex, path: &Path) -> Result<()> {
         let Some(target) = self.targets.get(index.0 as usize) else {
             return Ok(());

@@ -554,6 +554,7 @@ mod tests {
         std::fs::write(path, content).expect("ref");
     }
 
+    /// Creates a temporary repository with the branches `main` and `side` on two commits, with `main` checked out through a recording log, and returns it with the log.
     fn fixture() -> Fixture {
         let dir = tempfile::tempdir().expect("temporary directory");
         let repo = gix::ThreadSafeRepository::init_opts(

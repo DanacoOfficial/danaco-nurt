@@ -517,6 +517,7 @@ mod tests {
         AbsPath::new(if cfg!(windows) { "C:\\vol" } else { "/vol" }).unwrap()
     }
 
+    /// Returns the transaction scope of operation 1 with the maintenance purpose, which the tests of this module use.
     #[allow(clippy::disallowed_methods)] // the test builds a transaction scope as the journal does
     fn scope() -> TxScope {
         TxScope::new_for_log(OpId(1), ScopePurpose::Maintenance)

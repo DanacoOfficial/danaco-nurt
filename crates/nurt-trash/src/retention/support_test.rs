@@ -222,6 +222,7 @@ impl MemStore {
         self.lock().user_writes.clone()
     }
 
+    /// Builds the key of a file in the in-memory store from its area and name.
     fn key(area: Area<'_>, name: &str) -> (Option<AbsPath>, String) {
         match area {
             Area::Log(volume) => (Some(volume.clone()), name.to_owned()),
