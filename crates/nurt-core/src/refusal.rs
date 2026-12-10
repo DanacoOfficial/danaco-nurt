@@ -41,6 +41,10 @@ use crate::defaults::value_text;
 use crate::engine::{Engine, Prepared, nested_pipelines, request_config};
 use crate::frontend::Compiled;
 
+/// Problem of a recipe of the project saved without a base directory; the
+/// same program with `scope: account` saves it in the account.
+const RECIPE_BASE: &str = "recipe_base";
+
 /// Parameter of `run` that runs the command line by a shell.
 const SHELL: &str = "shell";
 
@@ -66,7 +70,7 @@ const MAX_NAME_DISTANCE: usize = 2;
 const MAX_LISTED: usize = 8;
 
 /// The refusals that get a program or the accepted values here.
-const REFUSALS: [ErrorCode; 14] = [
+const REFUSALS: [ErrorCode; 15] = [
     ErrorCode::Exists,
     ErrorCode::NotFound,
     ErrorCode::UnknownField,
@@ -81,6 +85,7 @@ const REFUSALS: [ErrorCode; 14] = [
     ErrorCode::LogNoop,
     ErrorCode::GitSign,
     ErrorCode::InvalidValue,
+    ErrorCode::MissingParam,
 ];
 
 impl Engine {
@@ -233,6 +238,13 @@ impl Engine {
                 .map(Fixed::program)
                 .unwrap_or_default(),
             ErrorCode::InvalidValue => self.invalid_value_fixes(document, command, error),
+            ErrorCode::MissingParam if error.problem.as_deref() == Some(RECIPE_BASE) => self
+                .edit_program(document, command, |stage| {
+                    set_param(stage, "scope", ident("account"));
+                    true
+                })
+                .map(Fixed::program)
+                .unwrap_or_default(),
             _ => Fixed::default(),
         }
     }
