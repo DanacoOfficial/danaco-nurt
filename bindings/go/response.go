@@ -38,7 +38,7 @@ type Report struct {
 	Status ReportStatus `json:"status"`
 	// Kind is the kind of operation, for example "replace" or "find".
 	Kind string `json:"kind"`
-	// Op is the number of the journal entry, or 0 when there is none.
+	// Op is the number of the log entry, or 0 when there is none.
 	Op int64 `json:"op,omitempty"`
 	// Ran is the canonical text of the program that ran, present when
 	// corrections were applied.

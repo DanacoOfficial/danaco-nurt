@@ -107,7 +107,7 @@ export const en = {
   section: {
     product: {
       title: 'Product',
-      lead: 'Danaco Nurt features: the program language, the change journal, the commands, reports and integrations.',
+      lead: 'Danaco Nurt features: the program language, the change log, the commands, reports and integrations.',
     },
     ai: {
       title: 'AI',
@@ -168,7 +168,7 @@ export const en = {
     hub: {
       startEyebrow: 'Start',
       startTitle: 'Install Nurt and run the first program',
-      startLead: 'One command installs a single executable. The first steps lead from the first command to the change report and the journal.',
+      startLead: 'One command installs a single executable. The first steps lead from the first command to the change report and the log.',
       startSteps: 'First steps',
       pages: 'pages',
       bands: {
@@ -179,7 +179,7 @@ export const en = {
       },
     },
     sectionLeads: {
-      guide: 'Installation, first steps, the language, the command line, the change report, the journal, configuration and integration.',
+      guide: 'Installation, first steps, the language, the command line, the change report, the log, configuration and integration.',
       guides: 'Topic guides: administration, documents, character encodings, Git, migration from bash and PowerShell, refactoring and scheduling.',
       cookbook: 'Ready-made programs for common tasks, organised by topic.',
       commands: 'A description of each of the 229 commands: parameters, default values and examples.',
@@ -191,7 +191,7 @@ export const en = {
       cli: 'The nurt executable on the command line: running programs, the interactive session, the protocol servers, the background service and the exit codes.',
       providers: 'Path providers, such as registry:, which exposes the Windows registry as a path tree for list, find, read, write and the other file commands.',
       conventions: 'Code style, commits, licensing and naming in the repository.',
-      specification: 'The language, the syntax tree, the catalog, the records, the stages, the report, the journal, errors and configuration.',
+      specification: 'The language, the syntax tree, the catalog, the records, the stages, the report, the log, errors and configuration.',
     },
   },
   search: {

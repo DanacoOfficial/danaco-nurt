@@ -456,8 +456,8 @@ def intro(f):
     body += text(f.inter, "Command shell and language where every change can be undone.", 22, 64, 190, "#D6DAE0")
     columns = [
         ("A shell and a language", ["One program for Linux, Windows and", "macOS. Commands are joined with the", "pipe |> and return structured results."]),
-        ("Every change can be undone", ["The undo journal records changes to files,", "provider values and repository state; a", "change can be reviewed, undone and redone."]),
-        ("For people and AI agents", ["The same program, the same results and", "the same journal for a person at a", "terminal and for an agent in a script."]),
+        ("Every change can be undone", ["The undo log records changes to files,", "provider values and repository state; a", "change can be reviewed, undone and redone."]),
+        ("For people and AI agents", ["The same program, the same results and", "the same log for a person at a", "terminal and for an agent in a script."]),
     ]
     for index, (title, lines) in enumerate(columns):
         x = 64 + index * 392
@@ -602,7 +602,7 @@ def web(f):
     body += card(330, 172, 560, 24, "#0B0C0E", rx=12) + text(f.inter, "nurt.danaco-group.pl/installation", 12, 348, 189, MUTED)
     header, height = embed(documents["lockup-horizontal-dark.svg"], 96, 228, 200)
     body += header
-    for index, item in enumerate(("Installation", "Language", "Commands", "Journal", "Security")):
+    for index, item in enumerate(("Installation", "Language", "Commands", "Log", "Security")):
         body += text(f.inter, item, 14, 640 + index * 110, 262, "#B7BDC6")
     body += '<path d="M64 296 H1216" stroke="#262A31" stroke-width="1"/>'
     body += text(f.sora[600], "Every change can be undone", 40, 96, 380, B.WHITE)

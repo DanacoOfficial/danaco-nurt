@@ -71,7 +71,7 @@ Te cele są odrzucane błędem `E_INVALID_VALUE` i nigdy nie są po cichu pomija
 | `mount_point` | punkt montowania |
 | `home` | katalog domowy konta i każdy katalog, który go zawiera |
 | `system_path` | katalog systemowy i wszystko pod nim, tak jak definiuje je `system_path` raportu |
-| `journal` | katalog stanu produktu, katalog, który go zawiera, ścieżka w katalogu o nazwie `.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash` lub `.nurt-rescue` oraz drzewo, które zawiera taki katalog |
+| `log` | katalog stanu produktu, katalog, który go zawiera, ścieżka w katalogu o nazwie `.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash` lub `.nurt-rescue` oraz drzewo, które zawiera taki katalog |
 | `relative_path` | ścieżka względna; kończy się błędem `E_PATH_RELATIVE` |
 
 Dowiązania symboliczne i punkty połączenia nie są śledzone: dowiązanie jest

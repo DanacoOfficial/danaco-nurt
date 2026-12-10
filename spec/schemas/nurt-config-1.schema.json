@@ -287,7 +287,7 @@
       ]
     },
     "Oversize": {
-      "description": "Handling of an operation larger than the size budget of the journal.",
+      "description": "Handling of an operation larger than the size budget of the trash.",
       "oneOf": [
         {
           "description": "Perform the operation without keeping the previous content; the report\nmarks it as irreversible (`too_large_for_trash`).",
@@ -302,7 +302,7 @@
       ]
     },
     "AgeClock": {
-      "description": "Clock that measures the age of journal entries.",
+      "description": "Clock that measures the age of log entries.",
       "oneOf": [
         {
           "description": "Wall-clock time; entries age while the computer sleeps or is off.",
@@ -354,12 +354,12 @@
       "type": "object",
       "properties": {
         "network": {
-          "description": "Key `nurt-trash.volumes.network`, variable `NURT_TRASH_NETWORK`: keep a\njournal on network volumes. Default `false`.",
+          "description": "Key `nurt-trash.volumes.network`, variable `NURT_TRASH_NETWORK`: keep a\ntrash on network volumes. Default `false`.",
           "type": "boolean",
           "default": false
         },
         "removable": {
-          "description": "Key `nurt-trash.volumes.removable`, variable `NURT_TRASH_REMOVABLE`:\nkeep a journal on removable volumes. Default `false`.",
+          "description": "Key `nurt-trash.volumes.removable`, variable `NURT_TRASH_REMOVABLE`:\nkeep a log on removable volumes. Default `false`.",
           "type": "boolean",
           "default": false
         }
@@ -370,7 +370,7 @@
       "type": "object",
       "properties": {
         "enabled": {
-          "description": "Journal enabled on this volume.",
+          "description": "Log enabled on this volume.",
           "type": [
             "boolean",
             "null"
@@ -523,7 +523,7 @@
       "type": "object",
       "properties": {
         "reserve": {
-          "description": "Key `space.reserve`, variable `NURT_SPACE_RESERVE`: free space that\nthe journal never takes (size or percentage of capacity). Default\n`15%`.",
+          "description": "Key `space.reserve`, variable `NURT_SPACE_RESERVE`: free space that\nthe log never takes (size or percentage of capacity). Default\n`15%`.",
           "$ref": "#/$defs/SizeOrPercent",
           "default": "15%"
         },
@@ -538,7 +538,7 @@
           "default": "50gib"
         },
         "soft": {
-          "description": "Key `space.soft`, variable `NURT_SPACE_SOFT`: soft threshold at which\nthe service starts releasing journal data. Default none: reserve plus\nthe larger of 5 % and 2 GiB, no more than reserve plus 20 GiB.",
+          "description": "Key `space.soft`, variable `NURT_SPACE_SOFT`: soft threshold at which\nthe service starts releasing trash data. Default none: reserve plus\nthe larger of 5 % and 2 GiB, no more than reserve plus 20 GiB.",
           "anyOf": [
             {
               "$ref": "#/$defs/SizeOrPercent"
@@ -1745,7 +1745,7 @@
       "type": "object",
       "properties": {
         "id": {
-          "description": "Key `session.id`, variable `NURT_SESSION`: session identifier recorded\nin the journal. Default none.",
+          "description": "Key `session.id`, variable `NURT_SESSION`: session identifier recorded\nin the log. Default none.",
           "type": [
             "string",
             "null"

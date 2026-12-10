@@ -421,7 +421,7 @@ total = 148
 [[file]]
 name = "core"
 file = "core.toml"
-summary = "Core commands for files, text, records, programs, the journal and help."
+summary = "Core commands for files, text, records, programs, the log and help."
 commands = 33
 ```
 

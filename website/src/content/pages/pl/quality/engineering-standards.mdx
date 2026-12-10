@@ -39,7 +39,7 @@ Komunikaty commitów stosują Conventional Commits 1.0.0: `<typ>(<zakres>)[!]: <
 | stopki | `BREAKING CHANGE:` z `!` po zakresie; `Refs:` lub `Closes:`; `Signed-off-by:` zgodne z autorem |
 
 ```text
-feat(journal): record the pre-image of truncated files
+feat(log): record the pre-image of truncated files
 ```
 
 Każdy commit niesie podpis Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <zakres>` sprawdza temat i stopkę każdego commitu w zakresie i kończy się kodem 1, gdy jakikolwiek commit jest nieprawidłowy. Lokalna weryfikacja `danaco-git-test` uruchamia go dla commitów każdego pull requestu (hooki `pre-commit` i `pre-push` w `.githooks`), a zadanie o tej samej nazwie w `ci.yml` uruchamia go dla `origin/main..HEAD` w pełnym przebiegu wydania. Skrypt pomija commity wymienione w `tools/ci/commits-allow.txt`, opublikowane, zanim objęły je kontrole.

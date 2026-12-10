@@ -498,7 +498,7 @@ native bytes of `path` when it is not valid Unicode.
 | `trash_entries_expired` | trash entries of earlier operations expired because of this operation, for example when the trash limits were lowered |
 | `trash_error` | the trash failed while recording the operation; the change was made without preserved previous content |
 
-A target is listed once: an entry of a change and the entry of the journal for
+A target is listed once: an entry of a change and the entry of the log for
 the same reason and path are merged into one, and the entry that gives only a
 number of targets (as the plan of `erase` does) is left out when the entries
 with a path already name that many targets. A file that the operation created

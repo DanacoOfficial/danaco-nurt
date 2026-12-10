@@ -24,7 +24,7 @@
     {
       "reason": "trash_error",
       "path": "/srv/app/.nurt.toml",
-      "detail": "the journal directory is read-only"
+      "detail": "the trash directory is read-only"
     }
   ]
 }

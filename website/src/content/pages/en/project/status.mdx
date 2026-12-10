@@ -25,7 +25,7 @@ Version 0.1.9 changed:
 - `run` adds the paths that its command line names outside `watch` to the watched scope, so that `undo` restores them; a removing or overwriting program that names a system directory or a tree of more than 2000 entries is announced as irreversible and needs the approval ([`run`](/docs/commands/run/));
 - `E_APPROVAL_REQUIRED` carries `irreversible: true` for an irreversible effect;
 - `retry` without `wait` starts the job again in the background, and `redo` accepts the number of the undone operation;
-- `sysctl.set`, `groups.*`, `accounts.*`, `mount`, `unmount` and `modules.*` write a journal entry, so `undo` and `redo` can name them (Linux);
+- `sysctl.set`, `groups.*`, `accounts.*`, `mount`, `unmount` and `modules.*` write a log entry, so `undo` and `redo` can name them (Linux);
 - `undo` and `redo` keep more file metadata, and the undo of the copy of a tree of 3000 files takes seconds;
 - the interpreter of `sh` and `bash` (`nurt-shcompat`) follows bash 5 and dash in the cases of a conformance corpus.
 
