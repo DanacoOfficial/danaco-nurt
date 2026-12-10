@@ -68,6 +68,10 @@ their own version numbers, described in the specification.
 - The zone `free`, the key `scope.free_dirs` and the detail `outside` of
   `E_APPROVAL_REQUIRED` are removed; `scope.free_dirs` in a configuration file
   gives the note of an unknown key.
+- The configuration sections `[journal]` are now `[nurt-trash]` and
+  `[nurt-log]`; a key of the former section is refused with the name of the new
+  key. The public Rust module `nurt_contracts::journal` is `log`, and the types
+  `Journal*` are `Log*` or `Trash*`. This change is not backward compatible.
 - The thresholds `scope.approve_targets` and `scope.approve_bytes` no longer
   stop a change: the change is applied and the report gets the entry
   `target_count_high` with the sum and the threshold.
@@ -102,8 +106,7 @@ their own version numbers, described in the specification.
 - The setup wizard for Windows calls the file of its changes the setup log in
   its windows, messages and documentation; the stage that writes it is
   `setup-log`, and an unreadable file ends Undo with the error
-  `setup-log-unreadable` (formerly `journal-unreadable`). The file
-  `setup-log.jsonl` and its format `nurt-setup-log/1` do not change.
+  `setup-log-unreadable` (formerly `journal-unreadable`).
 - The lint `clippy::undocumented_unsafe_blocks` is `deny` for the whole workspace
   (`[workspace.lints.clippy]`): every `unsafe` block needs a `SAFETY` comment
   above it or above its statement. Eight crates denied it in their own source
