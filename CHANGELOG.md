@@ -194,6 +194,15 @@ their own version numbers, described in the specification.
 - The conflict of an `undo` reports in `actual` the hash of a file that exists
   also when the log expected no hash (for example a file created again after a
   deletion), instead of `null`.
+- The conflicts of an `undo` of the kinds `later_entry` and `created` (an entry
+  that another program put into a directory of the operation) report in
+  `actual` the hash of a file that exists, instead of `null`.
+- `git.commit` without `staged`, `all` or `paths` (and without `amend`) fails
+  with `E_MISSING_PARAM` instead of `E_PARAM_CONFLICT`; the problem
+  `missing_selection` is unchanged, and a conflict of the three keeps
+  `E_PARAM_CONFLICT`.
+- The message of `E_UNKNOWN_FIELD` offers the same names as `expected`, nearest
+  first, and no longer the whole list of the fields.
 - `copy` of a file keeps the permission bits of the source whatever the umask
   of the process: a file with mode `0640` was copied with mode `0600` under a
   umask of `0077`, because the bits were given to the creation of the copy and

@@ -328,6 +328,11 @@ fn conflict_kinds_report_each_difference() {
     let error = undo_op(&later, 1, OnConflict::Report).unwrap_err();
     assert_eq!(conflict_kinds(&error), ["later_entry"]);
     assert_eq!(error.details["conflicts"][0]["kind"]["op"], 2);
+    // The file exists, so the conflict names its hash.
+    assert_eq!(
+        error.details["conflicts"][0]["actual"],
+        hash_of(b"2").to_string()
+    );
 
     let modified = TestLog::new();
     modified.op(None).create("/home/user/a", b"x").commit();

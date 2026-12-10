@@ -697,6 +697,7 @@ fn selection_flags_exclude_each_other() {
         Selection::All
     );
     let missing = Selection::from_flags(Vec::new(), false, false, false).unwrap_err();
+    assert_eq!(missing.code(), ErrorCode::MissingParam);
     assert_eq!(missing.data().problem.as_deref(), Some("missing_selection"));
     let both = Selection::from_flags(vec!["a".to_owned()], true, false, false).unwrap_err();
     assert_eq!(both.code(), ErrorCode::ParamConflict);

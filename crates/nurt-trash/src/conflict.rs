@@ -449,6 +449,19 @@ where
     }))
 }
 
+/// Hash of the content that the address has now, for the conflicts that are
+/// not found by comparing the address with its expected state (a later entry,
+/// a foreign child); `None` for an address that is not a file or does not
+/// exist.
+///
+/// Fails when the address cannot be read.
+pub(crate) fn current_hash<P>(probe: &P, path: &TargetPath) -> Result<Option<ContentHash>>
+where
+    P: TargetProbe + ?Sized,
+{
+    Ok(probe.observe(path, true)?.hash)
+}
+
 /// Hash recorded before the change for a target whose preserved content is
 /// compared with it.
 ///

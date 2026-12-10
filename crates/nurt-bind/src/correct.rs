@@ -732,21 +732,20 @@ impl<'a> Binder<'a> {
                 .iter()
                 .map(|field| NameEntry::name(*field, NameKind::Field)),
         );
-        let mut known: Vec<String> = fields.iter().map(|field| (*field).to_owned()).collect();
-        known.sort();
+        let nearest = nearest_first(
+            tie,
+            expected(written, &index, NameKind::Field, EXPECTED_LIMIT),
+        );
         Err(BindError::new(
             ErrorCode::UnknownField,
             format!(
                 "the input records have no field `{written}`; use one of {}",
-                known.join(", ")
+                nearest.join(", ")
             ),
         )
         .at(span)
         .found(written.to_owned())
-        .expected(&nearest_first(
-            tie,
-            expected(written, &index, NameKind::Field, EXPECTED_LIMIT),
-        ))
+        .expected(&nearest)
         .help("records"))
     }
 

@@ -269,6 +269,14 @@ fn reports_an_unknown_field_without_correction() {
     assert_eq!(error.code(), ErrorCode::UnknownField);
     let names = expected_names(&error);
     assert!(!names.is_empty() && names.len() <= 8);
+    // The message offers the same names as `expected`, in the same order.
+    let offered = error
+        .error()
+        .message
+        .rsplit_once("use one of ")
+        .map(|(_, list)| list.to_owned())
+        .unwrap_or_default();
+    assert_eq!(offered, names.join(", "));
 }
 
 #[test]
