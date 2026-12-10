@@ -85,6 +85,7 @@ const PERMISSION_BITS: u32 = 0o7777;
 pub(crate) struct ArchiveCreate;
 
 impl StageImpl for ArchiveCreate {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -93,6 +94,7 @@ impl StageImpl for ArchiveCreate {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -130,6 +132,7 @@ struct CreateState {
 }
 
 impl EffectStage for ArchiveCreate {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -182,6 +185,7 @@ impl EffectStage for ArchiveCreate {
         }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -365,6 +369,7 @@ fn normalised_name(name: &str, path: &AbsPath) -> Result<String> {
     Ok(parts.join("/"))
 }
 
+/// Converts the file name into text, or reports an error naming the path.
 fn unicode_name(name: OsString, path: &AbsPath) -> Result<String> {
     name.into_string().map_err(|_| {
         Error::new(
@@ -389,6 +394,7 @@ struct Collector<'a> {
 }
 
 impl Collector<'_> {
+    /// Adds the path to the archive under the name.
     fn add(&mut self, path: &AbsPath, name: Option<&str>) -> Result<()> {
         self.ctx.checkpoint()?;
         let meta = self.fs.metadata(path, Follow::NoFollow)?;
@@ -441,6 +447,7 @@ impl Collector<'_> {
         }
     }
 
+    /// Adds the directory and its content to the archive.
     fn add_directory(&mut self, path: &AbsPath, name: Option<&str>, meta: &FileMeta) -> Result<()> {
         let real = if self.follow_links {
             let real = self.fs.real_path(path)?;
@@ -495,6 +502,7 @@ impl Collector<'_> {
     }
 }
 
+/// Returns the name of the entry, or an error when the path has none.
 fn required_name<'n>(name: Option<&'n str>, path: &AbsPath) -> Result<&'n str> {
     name.ok_or_else(|| {
         Error::new(
@@ -526,10 +534,12 @@ mod tests {
 
     use super::*;
 
+    /// Parses the absolute path for the tests.
     fn abs(path: &str) -> nurt_contracts::fs::AbsPath {
         nurt_testkit::vfs::test_path(path).unwrap()
     }
 
+    /// Builds the arguments of the create command for the tests.
     fn args(to: &str, given: &[(&str, Value)]) -> BoundArgs {
         let base = BoundArgs::new(COMMAND).with(
             TO,
@@ -541,6 +551,7 @@ mod tests {
         })
     }
 
+    /// Creates the entry record of the path for the tests.
     fn entry(path: &str) -> Record {
         Record::new(RecordKind::Entry).with("path", Value::Path(abs(path).to_language_string()))
     }
@@ -564,6 +575,7 @@ mod tests {
         Ok(names)
     }
 
+    /// Creates the tree of files used by the tests.
     fn tree(test: &TestContext) {
         test.fs().write_file(&abs("/src/app/a.txt"), b"a").unwrap();
         test.fs()
@@ -571,6 +583,7 @@ mod tests {
             .unwrap();
     }
 
+    /// Covers the case: directories add their whole tree.
     #[test]
     fn directories_add_their_whole_tree() {
         let test = TestContext::new();
@@ -582,6 +595,7 @@ mod tests {
         assert_eq!(names, ["app", "app/a.txt", "app/sub", "app/sub/b.txt"]);
     }
 
+    /// Covers the case: base names members relative to it.
     #[test]
     fn base_names_members_relative_to_it() {
         let test = TestContext::new();
@@ -602,6 +616,7 @@ mod tests {
         assert_eq!(outside.unwrap_err().code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: relative fields name members without base.
     #[test]
     fn relative_fields_name_members_without_base() {
         let test = TestContext::new();
@@ -615,6 +630,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: the root record of a listing adds its content without a member.
     #[test]
     fn the_root_record_of_a_listing_adds_its_content_without_a_member() {
         let test = TestContext::new();
@@ -627,6 +643,7 @@ mod tests {
         assert_eq!(names, ["a.txt", "sub", "sub/b.txt"]);
     }
 
+    /// Covers the case: a root file is stored under its own name.
     #[test]
     fn a_root_file_is_stored_under_its_own_name() {
         let test = TestContext::new();
@@ -638,6 +655,7 @@ mod tests {
         assert_eq!(names, ["a.txt"]);
     }
 
+    /// Covers the case: links are stored or followed.
     #[test]
     fn links_are_stored_or_followed() {
         let test = TestContext::new();
@@ -656,6 +674,7 @@ mod tests {
         assert!(!followed.iter().any(|name| name.starts_with("app/sub/up")));
     }
 
+    /// Covers the case: formats and levels are checked.
     #[test]
     fn formats_and_levels_are_checked() {
         let test = TestContext::new();
@@ -702,6 +721,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: an existing archive is not replaced.
     #[test]
     fn an_existing_archive_is_not_replaced() {
         let test = TestContext::new();
@@ -712,6 +732,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&abs("/src/app.zip")).unwrap(), b"old");
     }
 
+    /// Covers the case: dangling links fail when followed.
     #[test]
     fn dangling_links_fail_when_followed() {
         let test = TestContext::new();
