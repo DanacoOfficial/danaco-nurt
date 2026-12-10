@@ -78,6 +78,7 @@ impl SearchError {
 }
 
 impl fmt::Display for SearchError {
+    /// Writes the message of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Pattern {
@@ -109,6 +110,7 @@ impl fmt::Display for SearchError {
 }
 
 impl StdError for SearchError {
+    /// Returns the I/O error of an input failure, and nothing for the other errors.
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
         match self {
             Self::Io(error) => Some(error),
@@ -118,6 +120,7 @@ impl StdError for SearchError {
 }
 
 impl From<io::Error> for SearchError {
+    /// Converts an I/O error into a search error.
     fn from(error: io::Error) -> Self {
         Self::Io(error)
     }

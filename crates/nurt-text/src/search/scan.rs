@@ -53,6 +53,7 @@ pub(super) struct Scanner<'s, 'h> {
 }
 
 impl<'s, 'h> Scanner<'s, 'h> {
+    /// Creates a scanner of the haystack for the patterns of the set, in multiline mode when requested.
     pub(super) fn new(set: &'s PatternSet, haystack: &'h [u8], multiline: bool) -> Self {
         let sources = set.sources();
         let slots = vec![Slot::Unknown; sources.len()];
@@ -86,6 +87,7 @@ impl<'s, 'h> Scanner<'s, 'h> {
         bounds
     }
 
+    /// Returns the number of searches that reached the backtracking limit.
     pub(super) const fn backtrack_limit_hits(&self) -> u64 {
         self.backtrack_limit_hits
     }
@@ -120,6 +122,7 @@ impl<'s, 'h> Scanner<'s, 'h> {
         }
     }
 
+    /// Searches the patterns whose next match is unknown from the current position.
     fn fill(&mut self) {
         for index in 0..self.slots.len() {
             let (Some(Slot::Unknown), Some(&source)) =
@@ -136,6 +139,7 @@ impl<'s, 'h> Scanner<'s, 'h> {
         }
     }
 
+    /// Returns the known match that starts first; the lower pattern index wins a tie.
     fn leftmost(&self) -> Option<RawMatch> {
         self.slots
             .iter()
@@ -146,6 +150,7 @@ impl<'s, 'h> Scanner<'s, 'h> {
             .min_by_key(|found| (found.start, found.pattern))
     }
 
+    /// Forgets the known matches that start before the current position.
     fn forget_before_pos(&mut self) {
         for slot in &mut self.slots {
             if let Slot::Found(found) = slot
@@ -156,6 +161,7 @@ impl<'s, 'h> Scanner<'s, 'h> {
         }
     }
 
+    /// Returns the next match of the pattern source from the position, searching the whole haystack, line by line or within a line.
     fn search(&mut self, source: MatchSource, from: usize) -> Option<RawMatch> {
         if self.multiline {
             self.find(source, self.haystack, from, self.haystack.len())
@@ -166,6 +172,7 @@ impl<'s, 'h> Scanner<'s, 'h> {
         }
     }
 
+    /// Returns the next match of the source from the position up to the bound.
     fn find(
         &mut self,
         source: MatchSource,
@@ -307,6 +314,7 @@ struct ColumnCursor {
 }
 
 impl Locator<'_, '_> {
+    /// Converts the raw matches to matches with their line and column and stores them in `out`.
     pub(super) fn locate(&self, raw: &[RawMatch], out: &mut Vec<Match>) {
         out.clear();
         let mut cursor = ColumnCursor {
@@ -319,6 +327,7 @@ impl Locator<'_, '_> {
         }
     }
 
+    /// Returns the match with its line and column and advances the column cursor.
     fn locate_one(&self, found: RawMatch, cursor: &mut ColumnCursor) -> Match {
         let haystack = self.haystack;
         let (line, first) = if self.multiline {

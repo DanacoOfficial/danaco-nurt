@@ -42,6 +42,7 @@ struct OwnedLine {
 }
 
 impl OwnedLine {
+    /// Creates a line from its number, start offset and bytes, without the line ending.
     fn new(line: Option<u64>, start: u64, bytes: &[u8]) -> Self {
         // A `\r` belongs to the line ending only before a `\n`; the search of
         // a slice reads the last line of a text without a line ending the
@@ -67,6 +68,7 @@ impl OwnedLine {
         self.bytes.strip_suffix(b"\n").unwrap_or(&self.bytes)
     }
 
+    /// Returns the line as a context line with the limit of the line length.
     fn context(&self, max_line: Option<usize>) -> ContextLine<'_> {
         ContextLine {
             line: self.line,
@@ -143,6 +145,7 @@ where
         true
     }
 
+    /// Adds the line to the context after the pending hit while it has fewer lines than wanted and returns whether the search goes on.
     fn on_after(&mut self, line: OwnedLine) -> bool {
         let wanted = self.searcher.options.after;
         if let Some(pending) = self.pending.as_mut()
@@ -172,6 +175,7 @@ where
         !self.stopped
     }
 
+    /// Returns the matches of the patterns in the line; an inverted search has none.
     fn locate(&mut self, line: &OwnedLine) -> Vec<Match> {
         let mut located = Vec::new();
         if self.searcher.options.invert {
@@ -192,6 +196,7 @@ where
         located
     }
 
+    /// Emits the pending hit with its context lines, unless there is none or the search has stopped.
     fn flush(&mut self) {
         let Some(pending) = self.pending.take() else {
             return;
@@ -234,6 +239,7 @@ where
 {
     type Error = io::Error;
 
+    /// Handles the matched lines reported by the line searcher and returns whether the search goes on.
     fn matched(
         &mut self,
         _searcher: &LineSearcher,
@@ -251,6 +257,7 @@ where
         Ok(true)
     }
 
+    /// Handles a context line reported by the line searcher and returns whether the search goes on.
     fn context(
         &mut self,
         _searcher: &LineSearcher,
@@ -283,6 +290,7 @@ where
 pub(super) struct LinePool(Mutex<Vec<LineSearcher>>);
 
 impl LinePool {
+    /// Returns an idle line searcher of the pool, or a new one built from the options.
     fn take(&self, options: &SearchOptions) -> LineSearcher {
         let idle = self.0.lock().unwrap_or_else(PoisonError::into_inner).pop();
         idle.unwrap_or_else(|| {
@@ -297,6 +305,7 @@ impl LinePool {
         })
     }
 
+    /// Returns the line searcher to the pool.
     fn give_back(&self, line_searcher: LineSearcher) {
         self.0
             .lock()
