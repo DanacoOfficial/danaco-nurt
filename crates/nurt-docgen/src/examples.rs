@@ -117,6 +117,7 @@ mod tests {
 
     const PAGE: &str = "## Examples\n\nFirst.\n\n```nurt example\nfind \"/home/user\"\n```\n\n```json fs-before\n{}\n```\n\n```text expected\n/home/user/a\n```\n\nSecond.\n\n```nurt example\ncount\n```\n";
 
+    /// Covers the case: extracts programs with attached blocks.
     #[test]
     fn extracts_programs_with_attached_blocks() {
         let examples = extract(&parse(PAGE));
@@ -127,6 +128,7 @@ mod tests {
         assert_eq!(examples[1].fs_before, None);
     }
 
+    /// Covers the case: heading ends association of blocks.
     #[test]
     fn heading_ends_association_of_blocks() {
         let examples = extract(&parse(
@@ -135,18 +137,21 @@ mod tests {
         assert_eq!(examples[0].expected, None);
     }
 
+    /// Covers the case: accepts valid snapshot.
     #[test]
     fn accepts_valid_snapshot() {
         let text = r#"{"format":"nurt-fs-snapshot/1","entries":[{"path":"/home/user/a","type":"file","content_utf8":"x"}]}"#;
         assert!(check_snapshot(text).is_empty());
     }
 
+    /// Covers the case: rejects snapshot with wrong format and relative path.
     #[test]
     fn rejects_snapshot_with_wrong_format_and_relative_path() {
         let text = r#"{"format":"x","entries":[{"path":"a","type":"file"}]}"#;
         assert_eq!(check_snapshot(text).len(), 2);
     }
 
+    /// Covers the case: accepts drive paths only with a letter and a slash.
     #[test]
     fn accepts_drive_paths_only_with_a_letter_and_a_slash() {
         assert!(is_drive_path("C:/Users/user"));
@@ -156,6 +161,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reports unknown entry types and missing lists.
     #[test]
     fn reports_unknown_entry_types_and_missing_lists() {
         let text = r#"{"format":"nurt-fs-snapshot/1","entries":[{"path":"/a","type":"socket"},{"type":"file"}]}"#;
@@ -167,6 +173,7 @@ mod tests {
         assert_eq!(none, vec!["snapshot has no entries list".to_string()]);
     }
 
+    /// Covers the case: rejects invalid json snapshot.
     #[test]
     fn rejects_invalid_json_snapshot() {
         assert_eq!(check_snapshot("{").len(), 1);

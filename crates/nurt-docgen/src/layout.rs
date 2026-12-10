@@ -93,6 +93,7 @@ impl Layout {
 mod tests {
     use super::*;
 
+    /// Covers the case: directories are derived from the root.
     #[test]
     fn directories_are_derived_from_the_root() {
         let root = Path::new("repo");

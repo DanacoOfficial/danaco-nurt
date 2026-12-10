@@ -143,6 +143,7 @@ pub fn program_summary() -> String {
     }
 }
 
+/// Builds the command of the subcommand.
 fn subcommand(sub: &Subcommand, page: bool) -> Command {
     let mut cmd = if page {
         Command::new(format!("{PROGRAM_NAME}-{}", sub.name))
@@ -177,6 +178,7 @@ fn subcommand(sub: &Subcommand, page: bool) -> Command {
     cmd
 }
 
+/// Adds the argument described by the text to the command.
 fn add_argument(cmd: Command, text: &str, required: bool, positionals: &mut usize) -> Command {
     if let Some(option) = text.strip_prefix("--") {
         let (name, value) = match option.split_once(' ') {
@@ -222,6 +224,7 @@ fn add_argument(cmd: Command, text: &str, required: bool, positionals: &mut usiz
     )
 }
 
+/// Reports whether the text is a word.
 fn is_word(text: &str) -> bool {
     !text.is_empty()
         && text.starts_with(|c: char| c.is_ascii_lowercase())
@@ -230,6 +233,7 @@ fn is_word(text: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
+/// Splits the text into the choices.
 fn split_choices(text: &str) -> Vec<String> {
     let choices: Vec<String> = text.split('|').map(|c| c.trim().to_string()).collect();
     if choices.iter().all(|c| is_word(c)) {
@@ -312,6 +316,7 @@ pub fn write_completions(tree: &Tree, out: &Path) -> Result<Vec<String>> {
     Ok(names)
 }
 
+/// Renders a section of the manual page.
 fn mangen_section(
     render: impl FnOnce(&clap_mangen::Man, &mut Vec<u8>) -> std::io::Result<()>,
     cmd: &Command,
@@ -475,10 +480,12 @@ arguments = ["<file | -e program>"]
         date: "2026-01-01",
     };
 
+    /// Returns the tree used by the tests.
     fn tree() -> Tree {
         Tree::parse("table", TABLE).expect("fixture parses")
     }
 
+    /// Covers the case: rejects unknown format and duplicates.
     #[test]
     fn rejects_unknown_format_and_duplicates() {
         let wrong = TABLE.replace("/1", "/2");
@@ -487,6 +494,7 @@ arguments = ["<file | -e program>"]
         assert!(Tree::parse("table", &twice).is_err());
     }
 
+    /// Covers the case: rejects subcommand names that would break completion scripts.
     #[test]
     fn rejects_subcommand_names_that_would_break_completion_scripts() {
         for name in ["a b", "a;b", "$(x)", "A", "", "-x", "za\u{17c}"] {
@@ -497,6 +505,7 @@ arguments = ["<file | -e program>"]
         }
     }
 
+    /// Covers the case: completion scripts keep descriptions with quotes and dollars.
     #[test]
     fn completion_scripts_keep_descriptions_with_quotes_and_dollars() {
         let text = "format = \"nurt-cli-subcommands/1\"\n\n[[subcommand]]\nname = \"quote\"\ndescription = \"Say 'hi', \\\"there\\\" $HOME `date`.\"\n";
@@ -510,6 +519,7 @@ arguments = ["<file | -e program>"]
         }
     }
 
+    /// Covers the case: command tree lists every subcommand.
     #[test]
     fn command_tree_lists_every_subcommand() {
         let command = tree().command();
@@ -520,6 +530,7 @@ arguments = ["<file | -e program>"]
         );
     }
 
+    /// Covers the case: summary lowercases the first letter of the product sentence.
     #[test]
     fn summary_lowercases_the_first_letter_of_the_product_sentence() {
         assert_eq!(
@@ -528,6 +539,7 @@ arguments = ["<file | -e program>"]
         );
     }
 
+    /// Covers the case: arguments become options and positionals.
     #[test]
     fn arguments_become_options_and_positionals() {
         let mut command = tree().command();
@@ -546,6 +558,7 @@ arguments = ["<file | -e program>"]
         assert!(exec.get_positionals().any(|a| a.is_required_set()));
     }
 
+    /// Covers the case: completions exist for every shell and subcommand.
     #[test]
     fn completions_exist_for_every_shell_and_subcommand() {
         let out = tempfile::tempdir().expect("temporary directory");
@@ -560,6 +573,7 @@ arguments = ["<file | -e program>"]
         }
     }
 
+    /// Covers the case: page has name synopsis and options.
     #[test]
     fn page_has_name_synopsis_and_options() {
         let tree = tree();
@@ -572,6 +586,7 @@ arguments = ["<file | -e program>"]
         assert!(page.contains(".SH SEE ALSO"));
     }
 
+    /// Covers the case: command line section replaces the synopsis heading.
     #[test]
     fn command_line_section_replaces_the_synopsis_heading() {
         let tree = tree();
@@ -580,6 +595,7 @@ arguments = ["<file | -e program>"]
         assert!(!section.contains(".SH SYNOPSIS"));
     }
 
+    /// Covers the case: reference sections drop title and synopsis.
     #[test]
     fn reference_sections_drop_title_and_synopsis() {
         let text =

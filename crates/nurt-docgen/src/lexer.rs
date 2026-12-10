@@ -83,23 +83,28 @@ pub fn tokenize(program: &str) -> (Vec<Token>, Vec<String>) {
     (lexer.tokens, lexer.problems)
 }
 
+/// Reports whether the character can start an identifier.
 fn is_ident_start(c: char) -> bool {
     c.is_ascii_alphabetic() || c == '_'
 }
 
+/// Reports whether the character can continue an identifier.
 fn is_ident_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
 
 impl Lexer {
+    /// Returns the character at the offset from the position.
     fn peek(&self, offset: usize) -> Option<char> {
         self.chars.get(self.pos + offset).copied()
     }
 
+    /// Appends the token.
     fn push(&mut self, kind: Kind, space_before: bool) {
         self.tokens.push(Token { kind, space_before });
     }
 
+    /// Tokenizes the whole text.
     fn run(&mut self) {
         let mut space = true;
         while let Some(c) = self.peek(0) {
@@ -123,6 +128,7 @@ impl Lexer {
         }
     }
 
+    /// Scans the token that starts with the character.
     fn token(&mut self, c: char, space: bool) -> bool {
         match c {
             '"' => self.text(space),
@@ -145,6 +151,7 @@ impl Lexer {
         }
     }
 
+    /// Scans a text token.
     fn text(&mut self, space: bool) -> bool {
         self.pos += 1;
         let mut content = String::new();
@@ -170,6 +177,7 @@ impl Lexer {
         false
     }
 
+    /// Scans a raw text token.
     fn raw_text(&mut self, space: bool) -> bool {
         let start = self.pos;
         let mut offset = 1;
@@ -203,6 +211,7 @@ impl Lexer {
         false
     }
 
+    /// Reports whether a regular expression may start here.
     fn regex_start(&self, space: bool) -> bool {
         let before_ok = space
             || self.tokens.last().is_none_or(|t| {
@@ -214,6 +223,7 @@ impl Lexer {
         before_ok && self.peek(1).is_some_and(|c| !c.is_whitespace())
     }
 
+    /// Scans a regular expression token.
     fn regex(&mut self, space: bool) -> bool {
         self.pos += 1;
         let mut content = String::new();
@@ -243,6 +253,7 @@ impl Lexer {
         false
     }
 
+    /// Scans a reference token.
     fn reference(&mut self, space: bool) -> bool {
         self.pos += 1;
         let mut name = String::new();
@@ -262,6 +273,7 @@ impl Lexer {
         true
     }
 
+    /// Scans a number token.
     fn number(&mut self, space: bool) -> bool {
         let start = self.pos;
         if self.peek(0) == Some('.') {
@@ -298,6 +310,7 @@ impl Lexer {
         self.classify_unit(&text, &unit, start, space)
     }
 
+    /// Classifies the number with the unit.
     fn classify_unit(&mut self, number: &str, unit: &str, start: usize, space: bool) -> bool {
         let literal = format!("{number}{unit}");
         if SIZE_UNITS.contains(&unit) {
@@ -329,6 +342,7 @@ impl Lexer {
         false
     }
 
+    /// Reads the digits.
     fn digits(&mut self) -> String {
         let mut digits = String::new();
         while let Some(c) = self.peek(0) {
@@ -342,6 +356,7 @@ impl Lexer {
         digits
     }
 
+    /// Reads the letters of the unit.
     fn unit_letters(&mut self) -> String {
         let mut unit = String::new();
         while let Some(c) = self.peek(0) {
@@ -355,6 +370,7 @@ impl Lexer {
         unit
     }
 
+    /// Scans a word token.
     fn word(&mut self, space: bool) -> bool {
         if self.peek(0) == Some('r') && matches!(self.peek(1), Some('"' | '#')) {
             return self.raw_text(space);
@@ -362,6 +378,7 @@ impl Lexer {
         self.word_body(space)
     }
 
+    /// Scans the body of a word.
     fn word_body(&mut self, space: bool) -> bool {
         let mut name = String::new();
         while let Some(c) = self.peek(0) {
@@ -410,6 +427,7 @@ impl Lexer {
         true
     }
 
+    /// Scans an operator token.
     fn operator(&mut self, c: char, space: bool) -> bool {
         let two: String = [c, self.peek(1).unwrap_or(' ')].iter().collect();
         if matches!(two.as_str(), "==" | "!=" | "<=" | ">=" | "!~") {
@@ -431,12 +449,14 @@ impl Lexer {
 mod tests {
     use super::*;
 
+    /// Returns the kinds of the tokens of the program for the tests.
     fn kinds(program: &str) -> Vec<Kind> {
         let (tokens, problems) = tokenize(program);
         assert!(problems.is_empty(), "{problems:?}");
         tokens.into_iter().map(|t| t.kind).collect()
     }
 
+    /// Covers the case: lexes command text and named argument.
     #[test]
     fn lexes_command_text_and_named_argument() {
         assert_eq!(
@@ -451,6 +471,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: lexes regex after space and division between spaces.
     #[test]
     fn lexes_regex_after_space_and_division_between_spaces() {
         assert_eq!(
@@ -467,6 +488,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: lexes sizes durations and ranges.
     #[test]
     fn lexes_sizes_durations_and_ranges() {
         assert_eq!(
@@ -483,6 +505,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: lexes raw text with hashes.
     #[test]
     fn lexes_raw_text_with_hashes() {
         assert_eq!(
@@ -491,6 +514,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: lexes pipe reference and comment.
     #[test]
     fn lexes_pipe_reference_and_comment() {
         assert_eq!(
@@ -503,23 +527,27 @@ mod tests {
         );
     }
 
+    /// Covers the case: lexes dotted command names.
     #[test]
     fn lexes_dotted_command_names() {
         assert_eq!(kinds("git.status"), vec![Kind::Word("git.status".into())]);
     }
 
+    /// Covers the case: reports unterminated text.
     #[test]
     fn reports_unterminated_text() {
         let (_, problems) = tokenize("find \"/a");
         assert_eq!(problems, vec!["unterminated text"]);
     }
 
+    /// Covers the case: reports unknown unit.
     #[test]
     fn reports_unknown_unit() {
         let (_, problems) = tokenize("first 10xx");
         assert_eq!(problems, vec!["invalid number or unit 10xx"]);
     }
 
+    /// Covers the case: keeps multi byte text and skips multi byte comments.
     #[test]
     fn keeps_multi_byte_text_and_skips_multi_byte_comments() {
         assert_eq!(
@@ -531,12 +559,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects non ascii identifiers.
     #[test]
     fn rejects_non_ascii_identifiers() {
         let (_, problems) = tokenize("\u{142}\u{f3}d\u{17a}");
         assert_eq!(problems, vec!["unexpected character \u{142}"]);
     }
 
+    /// Covers the case: crlf gives one newline token per line.
     #[test]
     fn crlf_gives_one_newline_token_per_line() {
         let (tokens, problems) = tokenize("count\r\ncount\r\n");
@@ -548,6 +578,7 @@ mod tests {
         assert_eq!(newlines, 2);
     }
 
+    /// Covers the case: keeps escapes of text as written.
     #[test]
     fn keeps_escapes_of_text_as_written() {
         assert_eq!(
@@ -556,6 +587,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reports unterminated raw text regex and empty reference.
     #[test]
     fn reports_unterminated_raw_text_regex_and_empty_reference() {
         assert_eq!(tokenize("r#\"abc\"").1, vec!["unterminated raw text"]);
@@ -567,11 +599,13 @@ mod tests {
         assert_eq!(tokenize("a | b").1, vec!["unexpected character |"]);
     }
 
+    /// Covers the case: reports invalid duration parts.
     #[test]
     fn reports_invalid_duration_parts() {
         assert_eq!(tokenize("1h30").1, vec!["invalid duration near 30"]);
     }
 
+    /// Covers the case: marks whitespace before tokens.
     #[test]
     fn marks_whitespace_before_tokens() {
         let (tokens, _) = tokenize("ago(1h)");

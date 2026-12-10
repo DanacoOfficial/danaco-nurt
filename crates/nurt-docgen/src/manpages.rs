@@ -52,6 +52,7 @@ fn table_cell(text: &str) -> String {
     text.replace('|', "\\|")
 }
 
+/// Builds the manual page.
 fn page(
     name: &str,
     section: u8,
@@ -162,6 +163,7 @@ pub fn name_line(page: &str) -> Option<String> {
     lines.next().map(unescape)
 }
 
+/// Removes the escapes from the line.
 fn unescape(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
     let mut chars = line.chars();
@@ -248,6 +250,7 @@ mod tests {
         date: "2026-01-01",
     };
 
+    /// Covers the case: command page has title name and sections.
     #[test]
     fn command_page_has_title_name_and_sections() {
         let catalog = catalog();
@@ -262,6 +265,7 @@ mod tests {
         assert!(text.contains(".SH PARAMETERS\n"));
     }
 
+    /// Covers the case: index lists every command.
     #[test]
     fn index_lists_every_command() {
         let catalog = catalog();
@@ -271,6 +275,7 @@ mod tests {
         assert!(text.contains(".SS \"core\""));
     }
 
+    /// Covers the case: program page names the program with the product sentence.
     #[test]
     fn program_page_names_the_program_with_the_product_sentence() {
         let text = program_page(
@@ -288,6 +293,7 @@ mod tests {
         assert!(!text.contains("title"));
     }
 
+    /// Covers the case: program page lists groups before see also.
     #[test]
     fn program_page_lists_groups_before_see_also() {
         let catalog = catalog();
@@ -307,12 +313,14 @@ mod tests {
         assert!(text.contains(".TP\n\\fBcore\\fR\n"));
     }
 
+    /// Covers the case: program page appends groups without see also.
     #[test]
     fn program_page_appends_groups_without_see_also() {
         let text = program_page("## Description\n\nText.\n", &catalog(), &OPTIONS);
         assert!(text.contains(".SH COMMANDS"));
     }
 
+    /// Covers the case: table cells keep pipes inside the cell.
     #[test]
     fn table_cells_keep_pipes_inside_the_cell() {
         assert_eq!(table_cell("a | b"), "a \\| b");
@@ -326,6 +334,7 @@ mod tests {
         assert_eq!(rows[0].len(), 2);
     }
 
+    /// Covers the case: page escapes quotes and backslashes of the name line.
     #[test]
     fn page_escapes_quotes_and_backslashes_of_the_name_line() {
         let text = page("nurt-x", 1, "a \"quoted\" back\\slash.", "", &OPTIONS);
@@ -335,6 +344,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: name line resolves roff escapes.
     #[test]
     fn name_line_resolves_roff_escapes() {
         let page = ".TH \"X\" \"1\"\n.SH NAME\nnurt\\-find \\- a\\eb \\&.c\n.SH SYNOPSIS\n";

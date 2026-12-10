@@ -124,6 +124,7 @@ impl Catalog {
     }
 }
 
+/// Reads and parses the TOML file at the path.
 fn parse_toml<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
     let text = read_text(path)?;
     toml::from_str(&text)
@@ -278,6 +279,7 @@ required = true
 summary = "Repository path."
 "#;
 
+    /// Returns the catalog used by the tests.
     pub(crate) fn catalog() -> Catalog {
         let index: CatalogIndex = toml::from_str(INDEX).expect("index fixture parses");
         let mut groups: Vec<CatalogFile> = [CORE, GIT]
@@ -295,6 +297,7 @@ summary = "Repository path."
 mod tests {
     use super::*;
 
+    /// Covers the case: counts commands and groups.
     #[test]
     fn counts_commands_and_groups() {
         let catalog = fixtures::catalog();
@@ -303,6 +306,7 @@ mod tests {
         assert_eq!(catalog.optional_groups(), 1);
     }
 
+    /// Covers the case: finds command by full name.
     #[test]
     fn finds_command_by_full_name() {
         let catalog = fixtures::catalog();
@@ -310,6 +314,7 @@ mod tests {
         assert!(catalog.command("git.missing").is_none());
     }
 
+    /// Covers the case: resolves group of commands.
     #[test]
     fn resolves_group_of_commands() {
         let catalog = fixtures::catalog();
@@ -319,6 +324,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: keyword of enumeration is snake case.
     #[test]
     fn keyword_of_enumeration_is_snake_case() {
         let catalog = fixtures::catalog();
@@ -326,6 +332,7 @@ mod tests {
         assert_eq!(keyword(&find.reversibility), "reversible");
     }
 
+    /// Covers the case: rejects missing index.
     #[test]
     fn rejects_missing_index() {
         let dir = tempfile::tempdir().expect("temporary directory");
