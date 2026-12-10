@@ -29,10 +29,12 @@ use nurt_testkit::vfs::test_path;
 use super::super::cache::MemoryReadCache;
 use super::*;
 
+/// Parses the absolute path for the tests.
 fn abs(text: &str) -> AbsPath {
     test_path(text).unwrap()
 }
 
+/// Creates the context with a file for the tests.
 fn with_file(path: &str, content: &[u8]) -> (TestContext, AbsPath) {
     let test = TestContext::new();
     let path = abs(path);
@@ -40,6 +42,7 @@ fn with_file(path: &str, content: &[u8]) -> (TestContext, AbsPath) {
     (test, path)
 }
 
+/// Creates the text source of the path for the tests.
 fn text_source(test: &TestContext, path: &AbsPath) -> TextSource {
     match load(&test.ctx(), path, EncodingParam::Auto).unwrap() {
         Loaded::Text(source) => *source,
@@ -47,6 +50,7 @@ fn text_source(test: &TestContext, path: &AbsPath) -> TextSource {
     }
 }
 
+/// Reads the path with the context and returns its records for the tests.
 fn read_with(
     test: &TestContext,
     ctx: &ExecCtx,
@@ -58,6 +62,7 @@ fn read_with(
     read_source(ctx, &cache, &text_source(test, path), selector, options)
 }
 
+/// Converts the records into contents for the tests.
 fn contents(records: Vec<Record>) -> Vec<Content> {
     records
         .into_iter()
@@ -65,12 +70,14 @@ fn contents(records: Vec<Record>) -> Vec<Content> {
         .collect()
 }
 
+/// Returns the single content of the records for the tests.
 fn one(records: Vec<Record>) -> Content {
     let mut list = contents(records);
     assert_eq!(list.len(), 1);
     list.remove(0)
 }
 
+/// Creates the selector of the line ranges for the tests.
 fn lines_selector(ranges: &[(i64, i64)]) -> Selector {
     Selector::Lines(
         ranges
@@ -80,10 +87,12 @@ fn lines_selector(ranges: &[(i64, i64)]) -> Selector {
     )
 }
 
+/// Returns the text with the numbered lines for the tests.
 fn numbered(count: u64) -> String {
     (1..=count).map(|line| format!("line {line}\n")).collect()
 }
 
+/// Covers the case: whole text carries metadata and a hashed etag.
 #[test]
 fn whole_text_carries_metadata_and_a_hashed_etag() {
     let (test, path) = with_file("/data/a.txt", b"one\ntwo\n");
@@ -107,6 +116,7 @@ fn whole_text_carries_metadata_and_a_hashed_etag() {
     assert_eq!(etag.hash, Some(content_hash(b"one\ntwo\n")));
 }
 
+/// Covers the case: empty files have no lines.
 #[test]
 fn empty_files_have_no_lines() {
     let (test, path) = with_file("/data/empty.txt", b"");
@@ -135,6 +145,7 @@ fn empty_files_have_no_lines() {
     assert_eq!(last.ranges, Some(Vec::new()));
 }
 
+/// Covers the case: a missing final line feed is kept.
 #[test]
 fn a_missing_final_line_feed_is_kept() {
     let (test, path) = with_file("/data/a.txt", b"a\nb\nc");
@@ -161,6 +172,7 @@ fn a_missing_final_line_feed_is_kept() {
     assert_eq!(all.total_lines, Some(3));
 }
 
+/// Covers the case: several ranges are reported as ranges.
 #[test]
 fn several_ranges_are_reported_as_ranges() {
     let text = numbered(20);
@@ -189,6 +201,7 @@ fn several_ranges_are_reported_as_ranges() {
     assert_eq!(content.range, None);
 }
 
+/// Covers the case: line numbers are aligned and crlf is kept.
 #[test]
 fn line_numbers_are_aligned_and_crlf_is_kept() {
     let (test, path) = with_file(
@@ -211,6 +224,7 @@ fn line_numbers_are_aligned_and_crlf_is_kept() {
     assert_eq!(content.line_ending, record::LineEnding::Crlf);
 }
 
+/// Covers the case: long lines are shortened and noted.
 #[test]
 fn long_lines_are_shortened_and_noted() {
     let (test, path) = with_file("/data/a.txt", b"short\n0123456789abcdef\n");
@@ -228,6 +242,7 @@ fn long_lines_are_shortened_and_noted() {
     assert_eq!(notes[0].count, Some(1));
 }
 
+/// Covers the case: header view has no text.
 #[test]
 fn header_view_has_no_text() {
     let (test, path) = with_file("/data/a.txt", b"a\nb\n");
@@ -243,6 +258,7 @@ fn header_view_has_no_text() {
     assert!(!content.etag.is_empty());
 }
 
+/// Covers the case: legacy encodings and byte order marks are decoded.
 #[test]
 fn legacy_encodings_and_byte_order_marks_are_decoded() {
     let (test, path) = with_file("/data/pl.txt", b"\xbf\xf3\xb3ty \x9cwierszcz\r\n");
@@ -269,6 +285,7 @@ fn legacy_encodings_and_byte_order_marks_are_decoded() {
     assert!(content.bom);
 }
 
+/// Covers the case: a named encoding that does not decode fails with its position.
 #[test]
 fn a_named_encoding_that_does_not_decode_fails_with_its_position() {
     let (test, path) = with_file("/data/a.txt", b"ok \xff\n");
@@ -277,6 +294,7 @@ fn a_named_encoding_that_does_not_decode_fails_with_its_position() {
     assert!(error.location.is_some());
 }
 
+/// Covers the case: binary content is recognised.
 #[test]
 fn binary_content_is_recognised() {
     let (test, path) = with_file("/data/a.bin", b"\x7fELF\x00\x01\x02\x00");
@@ -286,6 +304,7 @@ fn binary_content_is_recognised() {
     ));
 }
 
+/// Covers the case: directories and large text are rejected.
 #[test]
 fn directories_and_large_text_are_rejected() {
     let (test, path) = with_file("/data/a.txt", b"0123456789\n");
@@ -310,6 +329,7 @@ fn directories_and_large_text_are_rejected() {
     ));
 }
 
+/// Covers the case: tags accept etags hashes and hash prefixes.
 #[test]
 fn tags_accept_etags_hashes_and_hash_prefixes() {
     let (test, path) = with_file("/data/a.txt", b"x\n");
@@ -338,6 +358,7 @@ fn tags_accept_etags_hashes_and_hash_prefixes() {
     }
 }
 
+/// Covers the case: unchanged files are returned without text.
 #[test]
 fn unchanged_files_are_returned_without_text() {
     let (test, path) = with_file("/data/a.txt", b"a\nb\n");
@@ -358,6 +379,7 @@ fn unchanged_files_are_returned_without_text() {
     assert_eq!(changed.text, "a\nB\n");
 }
 
+/// Covers the case: known files are skipped.
 #[test]
 fn known_files_are_skipped() {
     let (test, path) = with_file("/data/a.txt", b"a\n");
@@ -373,6 +395,7 @@ fn known_files_are_skipped() {
     );
 }
 
+/// Covers the case: since returns the difference against the cached version.
 #[test]
 fn since_returns_the_difference_against_the_cached_version() {
     let (test, path) = with_file("/data/a.txt", b"one\ntwo\nthree\n");
@@ -419,6 +442,7 @@ fn since_returns_the_difference_against_the_cached_version() {
     assert_eq!(same.unchanged, Some(true));
 }
 
+/// Covers the case: since without a cached version returns the content.
 #[test]
 fn since_without_a_cached_version_returns_the_content() {
     let (test, path) = with_file("/data/a.txt", b"a\n");
@@ -432,6 +456,7 @@ fn since_without_a_cached_version_returns_the_content() {
     assert_eq!(content.text, "a\n");
 }
 
+/// Covers the case: cached versions expire.
 #[test]
 fn cached_versions_expire() {
     let (test, path) = with_file("/data/a.txt", b"a\n");
@@ -461,6 +486,7 @@ const RUST: &str = "fn alpha() {\n    1\n}\nfn beta() {}\nfn beta() {}\n";
 /// a function that does not end on its line ends at the next `}` line.
 struct LineCode;
 
+/// Creates the position of the line and the column for the tests.
 fn position(line: usize, column: usize) -> TextPosition {
     TextPosition {
         line: u32::try_from(line).unwrap(),
@@ -468,6 +494,7 @@ fn position(line: usize, column: usize) -> TextPosition {
     }
 }
 
+/// Returns the functions found in the text for the tests.
 fn functions(text: &str) -> Vec<SymbolInfo> {
     let lines: Vec<&str> = text.lines().collect();
     let mut symbols = Vec::new();
@@ -502,6 +529,7 @@ fn functions(text: &str) -> Vec<SymbolInfo> {
     symbols
 }
 
+/// Returns the error of an operation that the fake does not support.
 fn unused<T>() -> Result<T> {
     Err(Error::new(
         ErrorCode::Unsupported,
@@ -510,13 +538,16 @@ fn unused<T>() -> Result<T> {
 }
 
 impl CodeService for LineCode {
+    /// Returns no languages.
     fn languages(&self) -> Vec<LanguageInfo> {
         Vec::new()
     }
+    /// Detects the language of the path for the tests.
     fn language_of(&self, path: Option<&Path>, _bytes: &[u8]) -> Option<LanguageId> {
         path.filter(|path| path.extension().is_some_and(|e| e == "rs"))
             .map(|_| LanguageId::new("rust").unwrap())
     }
+    /// Returns the outline of the bytes for the tests.
     fn outline(
         &self,
         bytes: &[u8],
@@ -525,6 +556,7 @@ impl CodeService for LineCode {
     ) -> Result<Vec<SymbolInfo>> {
         Ok(functions(std::str::from_utf8(bytes).unwrap()))
     }
+    /// Finds the symbols of the bytes for the tests.
     fn find_symbol(
         &self,
         bytes: &[u8],
@@ -536,6 +568,7 @@ impl CodeService for LineCode {
             .filter(|symbol| symbol.name == name)
             .collect())
     }
+    /// Reports that the fake does not support finding the enclosing symbol.
     fn enclosing(
         &self,
         _bytes: &[u8],
@@ -544,6 +577,7 @@ impl CodeService for LineCode {
     ) -> Result<Option<SymbolInfo>> {
         unused()
     }
+    /// Reports that the fake does not classify spans.
     fn classify_spans(
         &self,
         _bytes: &[u8],
@@ -551,9 +585,11 @@ impl CodeService for LineCode {
     ) -> Result<Vec<ClassifiedSpan>> {
         unused()
     }
+    /// Reports that the fake does not check syntax.
     fn check_syntax(&self, _bytes: &[u8], _language: &LanguageId) -> Result<Vec<SyntaxIssue>> {
         unused()
     }
+    /// Reports that the fake does not compile patterns.
     fn compile_pattern(
         &self,
         _pattern: &str,
@@ -561,6 +597,7 @@ impl CodeService for LineCode {
     ) -> Result<Box<dyn SyntaxPattern>> {
         unused()
     }
+    /// Reports that the fake does not search syntax.
     fn syntax_search(
         &self,
         _bytes: &[u8],
@@ -568,9 +605,11 @@ impl CodeService for LineCode {
     ) -> Result<Vec<SyntaxMatch>> {
         unused()
     }
+    /// Reports that the fake does not render templates.
     fn render_template(&self, _found: &SyntaxMatch, _template: &str) -> Result<String> {
         unused()
     }
+    /// Reports that the fake does not return references.
     fn references(
         &self,
         _bytes: &[u8],
@@ -579,6 +618,7 @@ impl CodeService for LineCode {
     ) -> Result<Vec<SymbolReference>> {
         unused()
     }
+    /// Reports that the fake does not compute function metrics.
     fn function_metrics(
         &self,
         _bytes: &[u8],
@@ -586,6 +626,7 @@ impl CodeService for LineCode {
     ) -> Result<Vec<FunctionMetrics>> {
         unused()
     }
+    /// Reports that the fake does not return tokens.
     fn tokens(&self, _bytes: &[u8], _language: &LanguageId) -> Result<Vec<SyntaxToken>> {
         unused()
     }
@@ -595,13 +636,16 @@ impl CodeService for LineCode {
 struct NameDoc;
 
 impl DocService for NameDoc {
+    /// Returns no formats.
     fn formats(&self) -> Vec<DocFormatInfo> {
         Vec::new()
     }
+    /// Detects the format of the path for the tests.
     fn detect_format(&self, path: Option<&Path>, _bytes: &[u8]) -> Option<DocFormatId> {
         path.filter(|path| path.extension().is_some_and(|e| e == "json"))
             .map(|_| DocFormatId::JSON)
     }
+    /// Returns the keys of the document for the tests.
     fn read_keys(
         &self,
         _bytes: &[u8],
@@ -627,9 +671,11 @@ impl DocService for NameDoc {
             tag: None,
         }])
     }
+    /// Reports that the fake does not check the syntax of documents.
     fn check_syntax(&self, _bytes: &[u8], _format: &DocFormatId) -> Result<Vec<SyntaxIssue>> {
         Ok(Vec::new())
     }
+    /// Reports that the fake does not serialize records.
     fn serialize_records(
         &self,
         _records: &[Record],
@@ -640,6 +686,7 @@ impl DocService for NameDoc {
     }
 }
 
+/// Creates the context with the services and a file for the tests.
 fn with_services(path: &str, content: &[u8]) -> (TestContext, AbsPath) {
     let test = TestContext::new().with_services(
         Services::new()
@@ -651,6 +698,7 @@ fn with_services(path: &str, content: &[u8]) -> (TestContext, AbsPath) {
     (test, path)
 }
 
+/// Covers the case: symbols select their definition.
 #[test]
 fn symbols_select_their_definition() {
     let (test, path) = with_services("/src/lib.rs", RUST.as_bytes());
@@ -670,6 +718,7 @@ fn symbols_select_their_definition() {
     assert_eq!(symbols[0].source, SymbolSource::Syntax);
 }
 
+/// Covers the case: missing and ambiguous symbols fail.
 #[test]
 fn missing_and_ambiguous_symbols_fail() {
     let (test, path) = with_services("/src/lib.rs", RUST.as_bytes());
@@ -708,6 +757,7 @@ fn missing_and_ambiguous_symbols_fail() {
     assert_eq!(unsupported.code(), ErrorCode::UnsupportedLanguage);
 }
 
+/// Covers the case: outline views list the symbols.
 #[test]
 fn outline_views_list_the_symbols() {
     let (test, path) = with_services("/src/lib.rs", RUST.as_bytes());
@@ -738,6 +788,7 @@ fn outline_views_list_the_symbols() {
     assert_eq!(first.view.as_deref(), Some("outline_first"));
 }
 
+/// Covers the case: views fall back to the text without code analysis.
 #[test]
 fn views_fall_back_to_the_text_without_code_analysis() {
     let test = TestContext::new().with_services(Services::new());
@@ -774,6 +825,7 @@ fn views_fall_back_to_the_text_without_code_analysis() {
     assert_eq!(ctx.take_notes()[0].detail.as_deref(), Some(NO_GRAMMAR));
 }
 
+/// Covers the case: keys give item records.
 #[test]
 fn keys_give_item_records() {
     let (test, path) = with_services("/data/package.json", b"{\n  \"name\": \"nurt\"\n}\n");
@@ -799,6 +851,7 @@ fn keys_give_item_records() {
     assert_eq!(error.code(), ErrorCode::Unsupported);
 }
 
+/// Covers the case: keys fall back to the text without document analysis.
 #[test]
 fn keys_fall_back_to_the_text_without_document_analysis() {
     let test = TestContext::new().with_services(Services::new());
@@ -817,6 +870,7 @@ const NOTEBOOK: &str = r##"{"cells": [
 ], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}
 "##;
 
+/// Covers the case: notebooks are read as cells.
 #[test]
 fn notebooks_are_read_as_cells() {
     let (test, path) = with_file("/nb/a.ipynb", NOTEBOOK.as_bytes());
@@ -873,6 +927,7 @@ fn notebooks_are_read_as_cells() {
     assert_eq!(unknown_id.code(), ErrorCode::KeyNotFound);
 }
 
+/// Covers the case: lines beyond the end are out of range.
 #[test]
 fn lines_beyond_the_end_are_out_of_range() {
     let (test, path) = with_file("/data/a.txt", b"a\nb\nc\n");
@@ -897,6 +952,7 @@ fn lines_beyond_the_end_are_out_of_range() {
     assert_eq!(clipped.text, "b\nc\n");
 }
 
+/// Covers the case: cells need a notebook.
 #[test]
 fn cells_need_a_notebook() {
     let (test, path) = with_file("/nb/a.txt", b"text\n");
@@ -921,6 +977,7 @@ fn cells_need_a_notebook() {
     assert_eq!(error.code(), ErrorCode::Format);
 }
 
+/// Covers the case: views combine only with line selectors.
 #[test]
 fn views_combine_only_with_line_selectors() {
     let lines = lines_selector(&[(1, 2)]);
