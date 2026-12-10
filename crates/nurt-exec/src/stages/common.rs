@@ -242,9 +242,9 @@ fn absent_field(record: &Record, name: &str) -> Result<Value> {
         && let Some(path) = record.get(PATH_FIELD).and_then(Value::as_str)
     {
         let parent = std::path::Path::new(path).parent();
-        return Ok(Value::from(
-            parent.map_or_else(String::new, |dir| dir.to_string_lossy().into_owned()),
-        ));
+        return Ok(Value::from(parent.map_or_else(String::new, |dir| {
+            dir.to_string_lossy().into_owned()
+        })));
     }
     if TypedRecord::is_declared_field(record.kind, name) {
         return Ok(Value::Null);
