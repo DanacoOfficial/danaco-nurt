@@ -6,7 +6,7 @@
 // Responsibility:   The `replace` command: replacement of text in files, in input lines or content, and of input matches.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `replace` command: replacement of text in files, in input lines or
@@ -535,68 +535,83 @@ fn record_targets(stream: RecordStream<'_>, ctx: &ExecCtx) -> Result<Vec<Target>
         let kind = record.kind;
         let path = record_path(&record, ctx)?;
         let slot = *index.entry(path.clone()).or_insert_with(|| {
-            targets.push(Target {
-                path,
-                origin: Origin::Record,
-                etag: None,
-                work: match kind {
-                    RecordKind::Match => Work::Matches(Vec::new()),
-                    _ => Work::Pattern(Region::Lines(Vec::new())),
-                },
-            });
+            targets.push(record_target(path, kind));
             targets.len() - 1
         });
         let Some(target) = targets.get_mut(slot) else {
             continue;
         };
-        match (kind, &mut target.work) {
-            (RecordKind::Match, Work::Matches(matches)) => {
-                let found = record::Match::try_from(record)?;
-                target.etag.get_or_insert_with(|| found.etag.clone());
-                matches.push(found);
-            }
-            (RecordKind::Line, Work::Pattern(region)) => {
-                let line = record::Line::try_from(record)?;
-                target.etag.get_or_insert_with(|| line.etag.clone());
-                region.add(line.no, line.no);
-            }
-            (RecordKind::Content, Work::Pattern(region)) => {
-                let content = record::Content::try_from(record)?;
-                target.etag.get_or_insert_with(|| content.etag.clone());
-                let ranges: Vec<Range> = content
-                    .ranges
-                    .clone()
-                    .or_else(|| content.range.map(|range| vec![range]))
-                    .unwrap_or_default();
-                if ranges.is_empty() {
-                    *region = Region::Whole;
-                }
-                for range in ranges {
-                    let first = range.start().and_then(|line| u64::try_from(line).ok());
-                    let last = range.end().and_then(|line| u64::try_from(line).ok());
-                    region.add(first.unwrap_or(1), last.unwrap_or(u64::MAX));
-                }
-            }
-            (RecordKind::Match | RecordKind::Line | RecordKind::Content, _) => {
-                return Err(Error::new(
-                    ErrorCode::Type,
-                    format!(
-                        "`{COMMAND}` received `match` and `line` or `content` records for `{}`: replace matches and lines in separate calls",
-                        target.path
-                    ),
-                ));
-            }
-            (other, _) => {
-                return Err(Error::new(
-                    ErrorCode::Type,
-                    format!(
-                        "`{COMMAND}` does not accept `{other}` records: pass `match`, `line` or `content` records"
-                    ),
-                ));
-            }
-        }
+        absorb_record(target, kind, record)?;
     }
     Ok(targets)
+}
+
+/// The target of the first record of a file: it collects matches for a `match` record and a region of lines for the other kinds.
+fn record_target(path: AbsPath, kind: RecordKind) -> Target {
+    Target {
+        path,
+        origin: Origin::Record,
+        etag: None,
+        work: match kind {
+            RecordKind::Match => Work::Matches(Vec::new()),
+            _ => Work::Pattern(Region::Lines(Vec::new())),
+        },
+    }
+}
+
+/// Adds a `record` of the `kind` to the work of its `target`: a match to the matches, a line or the ranges of a content record to the region.
+///
+/// # Errors
+///
+/// Returns an error when the record cannot be read as its kind, when matches and lines are mixed for one file, or when the kind of the record is not accepted.
+fn absorb_record(target: &mut Target, kind: RecordKind, record: value::Record) -> Result<()> {
+    match (kind, &mut target.work) {
+        (RecordKind::Match, Work::Matches(matches)) => {
+            let found = record::Match::try_from(record)?;
+            target.etag.get_or_insert_with(|| found.etag.clone());
+            matches.push(found);
+        }
+        (RecordKind::Line, Work::Pattern(region)) => {
+            let line = record::Line::try_from(record)?;
+            target.etag.get_or_insert_with(|| line.etag.clone());
+            region.add(line.no, line.no);
+        }
+        (RecordKind::Content, Work::Pattern(region)) => {
+            let content = record::Content::try_from(record)?;
+            target.etag.get_or_insert_with(|| content.etag.clone());
+            let ranges: Vec<Range> = content
+                .ranges
+                .clone()
+                .or_else(|| content.range.map(|range| vec![range]))
+                .unwrap_or_default();
+            if ranges.is_empty() {
+                *region = Region::Whole;
+            }
+            for range in ranges {
+                let first = range.start().and_then(|line| u64::try_from(line).ok());
+                let last = range.end().and_then(|line| u64::try_from(line).ok());
+                region.add(first.unwrap_or(1), last.unwrap_or(u64::MAX));
+            }
+        }
+        (RecordKind::Match | RecordKind::Line | RecordKind::Content, _) => {
+            return Err(Error::new(
+                ErrorCode::Type,
+                format!(
+                    "`{COMMAND}` received `match` and `line` or `content` records for `{}`: replace matches and lines in separate calls",
+                    target.path
+                ),
+            ));
+        }
+        (other, _) => {
+            return Err(Error::new(
+                ErrorCode::Type,
+                format!(
+                    "`{COMMAND}` does not accept `{other}` records: pass `match`, `line` or `content` records"
+                ),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// A located match and its replacement; offsets in the decoded text, lines
@@ -726,20 +741,7 @@ fn locate(
     };
     let mut hits = Vec::new();
     match pattern {
-        Compiled::Literal(literal) => {
-            let matching = MatchOptions {
-                whitespace: options.whitespace,
-                case_sensitive: options.case_sensitive,
-                whole_word: options.whole_word,
-            };
-            let found = fuzzy_match::find(text, literal, &matching)
-                .map_err(|error| match_error(&error, &file.path))?;
-            let adapter = Adapter::new(text, literal, options.whitespace);
-            for found in &found {
-                let replacement = adapter.adapt(found, &options.with);
-                hits.push(lines.hit(text, found.start..found.end, replacement));
-            }
-        }
+        Compiled::Literal(literal) => hits.extend(literal_hits(file, literal, options, &lines)?),
         Compiled::Regex(regex) => {
             let template = options.regex_template(Groups::from_names(regex.capture_names()))?;
             for captures in regex.captures_iter(text) {
@@ -768,29 +770,76 @@ fn locate(
             }
         }
         Compiled::Syntax(source) => {
-            let (code, language) = grammar(
-                ctx,
-                &file.path,
-                text.as_bytes(),
-                "`mode: syntax`",
-                "use `mode: literal` or `mode: regex`",
-            )?;
-            let compiled = code.compile_pattern(source, &language)?;
-            for found in code.syntax_search(text.as_bytes(), compiled.as_ref())? {
-                let (Ok(start), Ok(end)) = (
-                    usize::try_from(found.span.bytes.start),
-                    usize::try_from(found.span.bytes.end),
-                ) else {
-                    continue;
-                };
-                if start > end || text.get(start..end).is_none() {
-                    continue;
-                }
-                let replacement =
-                    to_line_ending(&code.render_template(&found, &options.with)?, ending);
-                hits.push(lines.hit(text, start..end, replacement));
-            }
+            hits.extend(syntax_hits(ctx, file, source, options, &lines, ending)?);
         }
+    }
+    Ok(hits)
+}
+
+/// Matches of a literal in a file with their replacements: the literal is found with the whitespace and case options and the replacement keeps the form of the matched text.
+///
+/// # Errors
+///
+/// Returns an error when the search of the literal fails.
+fn literal_hits(
+    file: &TextFile,
+    literal: &str,
+    options: &Options,
+    lines: &LineStarts,
+) -> Result<Vec<Hit>> {
+    let text = file.text.as_str();
+    let matching = MatchOptions {
+        whitespace: options.whitespace,
+        case_sensitive: options.case_sensitive,
+        whole_word: options.whole_word,
+    };
+    let found = fuzzy_match::find(text, literal, &matching)
+        .map_err(|error| match_error(&error, &file.path))?;
+    let adapter = Adapter::new(text, literal, options.whitespace);
+    Ok(found
+        .iter()
+        .map(|found| {
+            let replacement = adapter.adapt(found, &options.with);
+            lines.hit(text, found.start..found.end, replacement)
+        })
+        .collect())
+}
+
+/// Matches of a syntax pattern in a file with their replacements, rendered from the template of the replacement in the line ending of the file.
+///
+/// # Errors
+///
+/// Returns an error when the language of the file has no grammar, the pattern does not compile or a replacement cannot be rendered.
+fn syntax_hits(
+    ctx: &ExecCtx,
+    file: &TextFile,
+    source: &str,
+    options: &Options,
+    lines: &LineStarts,
+    ending: &str,
+) -> Result<Vec<Hit>> {
+    let text = file.text.as_str();
+    let (code, language) = grammar(
+        ctx,
+        &file.path,
+        text.as_bytes(),
+        "`mode: syntax`",
+        "use `mode: literal` or `mode: regex`",
+    )?;
+    let compiled = code.compile_pattern(source, &language)?;
+    let mut hits = Vec::new();
+    for found in code.syntax_search(text.as_bytes(), compiled.as_ref())? {
+        let (Ok(start), Ok(end)) = (
+            usize::try_from(found.span.bytes.start),
+            usize::try_from(found.span.bytes.end),
+        ) else {
+            continue;
+        };
+        if start > end || text.get(start..end).is_none() {
+            continue;
+        }
+        let replacement = to_line_ending(&code.render_template(&found, &options.with)?, ending);
+        hits.push(lines.hit(text, start..end, replacement));
     }
     Ok(hits)
 }
@@ -1114,6 +1163,11 @@ impl<'o> Run<'o> {
         }
     }
 
+    /// Reads the file of a target, checks the expectations of the call and of the record, finds the hits of the pattern, notes the nearest excerpts and the candidates and plans the replacement of the selected hits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the file cannot be read, an expectation does not hold or the pattern cannot be applied.
     fn file(&mut self, ctx: &ExecCtx, target: &Target, if_match: Option<&IfMatch>) -> Result<()> {
         let Some(file) = self.read(ctx, target)? else {
             return Ok(());
@@ -1130,42 +1184,9 @@ impl<'o> Run<'o> {
         if let Some(etag) = &target.etag {
             check_record_etag(&file, etag)?;
         }
-        let hits = match &target.work {
-            Work::Pattern(region) => {
-                let pattern = self
-                    .options
-                    .pattern
-                    .as_ref()
-                    .ok_or_else(|| missing_param(COMMAND, PATTERN))?;
-                let hits = region.keep(locate(ctx, &file, pattern, self.options)?);
-                in_scope(ctx, &file, hits, self.options.scope)?
-            }
-            Work::Matches(records) => input_hits(&file, records, self.options)?,
-        };
+        let hits = self.hits_of(ctx, &file, target)?;
         self.found += hits.len();
-        if self.options.on_missing == OnMissing::Error
-            && self.nearest.is_empty()
-            && hits.is_empty()
-            && let Some(literal) = self.options.literal()
-        {
-            self.nearest = fuzzy_match::nearest(&file.text, literal)
-                .iter()
-                .map(|excerpt| format!("{}:{}: {}", file.path, excerpt.line, excerpt.text))
-                .collect();
-        }
-        let lines = LineStarts::new(&file.text);
-        for hit in hits
-            .iter()
-            .take(CANDIDATES_SHOWN.saturating_sub(self.candidates.len()))
-        {
-            self.candidates.push(format!(
-                "{}:{}:{}: {}",
-                file.path,
-                hit.line,
-                hit.column,
-                lines.excerpt(&file.text, hit.line)
-            ));
-        }
+        self.note_nearest_and_candidates(&file, &hits);
         let selected: Vec<Hit> = match self.options.occurrence {
             None => hits,
             Some(occurrence) => hits
@@ -1192,6 +1213,53 @@ impl<'o> Run<'o> {
             replacements: Some(count_u64(count)),
         });
         Ok(())
+    }
+
+    /// The hits of the work of a target in a file: the matches of the pattern inside the region, limited to the scope, or the matches that the input records carry.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the pattern is missing, the search fails or the input matches do not fit the file.
+    fn hits_of(&self, ctx: &ExecCtx, file: &TextFile, target: &Target) -> Result<Vec<Hit>> {
+        match &target.work {
+            Work::Pattern(region) => {
+                let pattern = self
+                    .options
+                    .pattern
+                    .as_ref()
+                    .ok_or_else(|| missing_param(COMMAND, PATTERN))?;
+                let hits = region.keep(locate(ctx, file, pattern, self.options)?);
+                in_scope(ctx, file, hits, self.options.scope)
+            }
+            Work::Matches(records) => input_hits(file, records, self.options),
+        }
+    }
+
+    /// Keeps the nearest excerpts of a literal that matched nothing, when a missing match is an error, and the first lines of the matches as candidates for the report.
+    fn note_nearest_and_candidates(&mut self, file: &TextFile, hits: &[Hit]) {
+        if self.options.on_missing == OnMissing::Error
+            && self.nearest.is_empty()
+            && hits.is_empty()
+            && let Some(literal) = self.options.literal()
+        {
+            self.nearest = fuzzy_match::nearest(&file.text, literal)
+                .iter()
+                .map(|excerpt| format!("{}:{}: {}", file.path, excerpt.line, excerpt.text))
+                .collect();
+        }
+        let lines = LineStarts::new(&file.text);
+        for hit in hits
+            .iter()
+            .take(CANDIDATES_SHOWN.saturating_sub(self.candidates.len()))
+        {
+            self.candidates.push(format!(
+                "{}:{}:{}: {}",
+                file.path,
+                hit.line,
+                hit.column,
+                lines.excerpt(&file.text, hit.line)
+            ));
+        }
     }
 
     fn count_references(

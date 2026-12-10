@@ -6,7 +6,7 @@
 // Responsibility:   The `edit` command, and the planning and writing of text changes shared with `replace` and `insert`.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `edit` command, and the planning and writing of text changes shared
@@ -242,77 +242,109 @@ fn change_from_map(
         .with_found(unknown.clone())
         .with_expected(serde_json::json!(allowed)));
     }
+    match *kind {
+        REPLACE => replace_change(number, map, expect, command_on_missing),
+        INSERT => insert_change(number, map),
+        _ => delete_lines_change(number, map),
+    }
+}
+
+/// The change of a `replace` entry of `changes`: the pattern, the text and the optional occurrence, expectation, whitespace and missing-match handling of the entry; an entry without an expectation expects one match, or none when a missing match is skipped.
+///
+/// # Errors
+///
+/// Returns the error of the first value of the entry that has the wrong type or is missing.
+fn replace_change(
+    number: usize,
+    map: &Fields,
+    expect: Option<Range>,
+    command_on_missing: OnMissing,
+) -> Result<edit_plan::Change> {
     let entry = |key: &str| map.get(key).filter(|value| !value.is_null());
     let key_name = |key: &str| format!("{CHANGES}[{number}].{key}");
-    match *kind {
-        REPLACE => {
-            let pattern = match entry(REPLACE) {
-                Some(Value::Text(text)) => Pattern::Literal(text.clone()),
-                Some(Value::Regex(regex)) => regex_pattern(regex, true, false)?,
-                Some(Value::Map(inner)) if synonym_renames(inner, REPLACE).is_some() => {
-                    return Err(change_kind_error(number, map));
-                }
-                _ => {
-                    return Err(type_error(
-                        COMMAND,
-                        &key_name(REPLACE),
-                        "a text or a regular expression",
-                    ));
-                }
-            };
-            let with = match entry(WITH) {
-                Some(Value::Text(text)) => text.clone(),
-                Some(_) => return Err(type_error(COMMAND, &key_name(WITH), "a text")),
-                None => {
-                    return Err(missing_param(COMMAND, &key_name(WITH)));
-                }
-            };
-            let mut change = ReplaceChange::new(pattern, with);
-            change.occurrence = occurrence_value(&key_name(OCCURRENCE), entry(OCCURRENCE))?;
-            change.expect = range_value(&key_name(EXPECT), entry(EXPECT))?.or(expect);
-            change.whitespace = entry(WHITESPACE)
-                .map(|value| whitespace_value(&key_name(WHITESPACE), value))
-                .transpose()?;
-            change.on_missing = entry(params::ON_MISSING)
-                .map(|value| on_missing_value(&key_name(params::ON_MISSING), value))
-                .transpose()?;
-            if change.expect.is_none() && change.occurrence.is_none() {
-                let skipping = matches!(
-                    change.on_missing.unwrap_or(command_on_missing),
-                    OnMissing::Skip
-                );
-                change.expect = Range::new(Some(i64::from(!skipping)), Some(1)).ok();
-            }
-            change.whole_word = match entry(WHOLE_WORD) {
-                None => false,
-                Some(Value::Bool(flag)) => *flag,
-                Some(_) => return Err(type_error(COMMAND, &key_name(WHOLE_WORD), "a bool")),
-            };
-            Ok(edit_plan::Change::Replace(change))
+    let pattern = match entry(REPLACE) {
+        Some(Value::Text(text)) => Pattern::Literal(text.clone()),
+        Some(Value::Regex(regex)) => regex_pattern(regex, true, false)?,
+        Some(Value::Map(inner)) if synonym_renames(inner, REPLACE).is_some() => {
+            return Err(change_kind_error(number, map));
         }
-        INSERT => {
-            let Some(Value::Text(text)) = entry(INSERT) else {
-                return Err(type_error(COMMAND, &key_name(INSERT), "a text"));
-            };
-            let line = match entry(LINE) {
-                None => None,
-                Some(Value::Int(line)) => Some(*line),
-                Some(_) => return Err(type_error(COMMAND, &key_name(LINE), "an int")),
-            };
-            let position = entry(POSITION)
-                .map(|value| position_value(&key_name(POSITION), value))
-                .transpose()?
-                .unwrap_or_default();
-            Ok(edit_plan::Change::Insert(InsertChange {
-                text: text.clone(),
-                line,
-                position,
-            }))
+        _ => {
+            return Err(type_error(
+                COMMAND,
+                &key_name(REPLACE),
+                "a text or a regular expression",
+            ));
         }
-        _ => range_value(&key_name(DELETE_LINES), entry(DELETE_LINES))?
-            .map(edit_plan::Change::DeleteLines)
-            .ok_or_else(|| type_error(COMMAND, &key_name(DELETE_LINES), "a range of lines")),
+    };
+    let with = match entry(WITH) {
+        Some(Value::Text(text)) => text.clone(),
+        Some(_) => return Err(type_error(COMMAND, &key_name(WITH), "a text")),
+        None => {
+            return Err(missing_param(COMMAND, &key_name(WITH)));
+        }
+    };
+    let mut change = ReplaceChange::new(pattern, with);
+    change.occurrence = occurrence_value(&key_name(OCCURRENCE), entry(OCCURRENCE))?;
+    change.expect = range_value(&key_name(EXPECT), entry(EXPECT))?.or(expect);
+    change.whitespace = entry(WHITESPACE)
+        .map(|value| whitespace_value(&key_name(WHITESPACE), value))
+        .transpose()?;
+    change.on_missing = entry(params::ON_MISSING)
+        .map(|value| on_missing_value(&key_name(params::ON_MISSING), value))
+        .transpose()?;
+    if change.expect.is_none() && change.occurrence.is_none() {
+        let skipping = matches!(
+            change.on_missing.unwrap_or(command_on_missing),
+            OnMissing::Skip
+        );
+        change.expect = Range::new(Some(i64::from(!skipping)), Some(1)).ok();
     }
+    change.whole_word = match entry(WHOLE_WORD) {
+        None => false,
+        Some(Value::Bool(flag)) => *flag,
+        Some(_) => return Err(type_error(COMMAND, &key_name(WHOLE_WORD), "a bool")),
+    };
+    Ok(edit_plan::Change::Replace(change))
+}
+
+/// The change of an `insert` entry of `changes`: the text, the optional line and the position.
+///
+/// # Errors
+///
+/// Returns the error of the first value of the entry that has the wrong type.
+fn insert_change(number: usize, map: &Fields) -> Result<edit_plan::Change> {
+    let entry = |key: &str| map.get(key).filter(|value| !value.is_null());
+    let key_name = |key: &str| format!("{CHANGES}[{number}].{key}");
+    let Some(Value::Text(text)) = entry(INSERT) else {
+        return Err(type_error(COMMAND, &key_name(INSERT), "a text"));
+    };
+    let line = match entry(LINE) {
+        None => None,
+        Some(Value::Int(line)) => Some(*line),
+        Some(_) => return Err(type_error(COMMAND, &key_name(LINE), "an int")),
+    };
+    let position = entry(POSITION)
+        .map(|value| position_value(&key_name(POSITION), value))
+        .transpose()?
+        .unwrap_or_default();
+    Ok(edit_plan::Change::Insert(InsertChange {
+        text: text.clone(),
+        line,
+        position,
+    }))
+}
+
+/// The change of a `delete_lines` entry of `changes`: the range of the lines.
+///
+/// # Errors
+///
+/// Returns the error of the range when it is missing or is not a range of lines.
+fn delete_lines_change(number: usize, map: &Fields) -> Result<edit_plan::Change> {
+    let entry = |key: &str| map.get(key).filter(|value| !value.is_null());
+    let key_name = |key: &str| format!("{CHANGES}[{number}].{key}");
+    range_value(&key_name(DELETE_LINES), entry(DELETE_LINES))?
+        .map(edit_plan::Change::DeleteLines)
+        .ok_or_else(|| type_error(COMMAND, &key_name(DELETE_LINES), "a range of lines"))
 }
 
 /// A text file read for a change and its new text.
