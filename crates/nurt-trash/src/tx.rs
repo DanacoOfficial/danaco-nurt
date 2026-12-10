@@ -843,126 +843,165 @@ impl<'a> Tx<'a> {
         volume: &VolumeInfo,
         near: Option<&AbsPath>,
     ) -> std::result::Result<usize, Located> {
-        if let Some(position) = self.parts.iter().position(|p| p.volume.id == volume.id) {
-            return if self.parts.get(position).is_none_or(|part| part.broken) {
-                Err(Located::Skip(Irreversible::TrashError))
-            } else {
-                Ok(position)
-            };
+        if let Some(known) = self.known_part(volume) {
+            return known;
         }
-        if let Some(&(_, position)) = self.diverted.iter().find(|(id, _)| *id == volume.id) {
-            return if self.parts.get(position).is_none_or(|part| part.broken) {
-                Err(Located::Skip(Irreversible::TrashError))
-            } else {
-                Ok(position)
-            };
+        match self.place_volume(volume, near) {
+            Placement::Done(result) => result,
+            Placement::Open { trash_volume, dir } => self.open_new_part(volume, trash_volume, dir),
         }
-        if let Some((_, reason)) = self.failed_volumes.iter().find(|(id, _)| *id == volume.id) {
-            return Err(Located::Skip(*reason));
+    }
+
+    /// The answer of `part_for` for a volume that it has met already: the position of its part
+    /// or of the part that holds its diverted trash, or the reason why its log cannot be used.
+    /// `None` when the volume is new.
+    fn known_part(&self, volume: &VolumeInfo) -> Option<std::result::Result<usize, Located>> {
+        let position = self
+            .parts
+            .iter()
+            .position(|p| p.volume.id == volume.id)
+            .or_else(|| {
+                self.diverted
+                    .iter()
+                    .find(|(id, _)| *id == volume.id)
+                    .map(|&(_, position)| position)
+            });
+        if let Some(position) = position {
+            return Some(self.usable_part(position));
         }
-        let skip = |tx: &mut Self, reason: Irreversible| {
-            tx.failed_volumes.push((volume.id.clone(), reason));
-            Err(Located::Skip(reason))
-        };
-        let mut trash_volume = volume.clone();
-        let mut dir = None;
-        let mut inactive = match self.ctx.admission.eligibility(volume) {
+        self.failed_volumes
+            .iter()
+            .find(|(id, _)| *id == volume.id)
+            .map(|(_, reason)| Err(Located::Skip(*reason)))
+    }
+
+    /// The position of the part at `position`, or the skip that a broken part causes.
+    fn usable_part(&self, position: usize) -> std::result::Result<usize, Located> {
+        if self.parts.get(position).is_none_or(|part| part.broken) {
+            Err(Located::Skip(Irreversible::TrashError))
+        } else {
+            Ok(position)
+        }
+    }
+
+    /// Remembers that the log of `volume` cannot be used for `reason` and returns the skip.
+    fn mark_failed(&mut self, volume: &VolumeInfo, reason: Irreversible) -> Located {
+        self.failed_volumes.push((volume.id.clone(), reason));
+        Located::Skip(reason)
+    }
+
+    /// Remembers that the log of `volume` cannot be used for `reason` and gives the failure
+    /// of `part_for`.
+    fn skip_volume(
+        &mut self,
+        volume: &VolumeInfo,
+        reason: Irreversible,
+    ) -> std::result::Result<usize, Located> {
+        Err(self.mark_failed(volume, reason))
+    }
+
+    /// Decides where the log of a new `volume` lives: on the volume itself, on the volume of
+    /// the account state when the class of the volume holds no trash, or nowhere.
+    fn place_volume(&mut self, volume: &VolumeInfo, near: Option<&AbsPath>) -> Placement {
+        let inactive = match self.ctx.admission.eligibility(volume) {
             Eligibility::Inactive(reason) => Some(reason),
             Eligibility::Eligible => None,
         };
-        if inactive.is_none() {
-            if self.ctx.admission.liveness() == ServiceLiveness::Down {
-                return skip(self, Irreversible::TrashInactive);
-            }
-            let location = match near {
-                Some(path) => self.ctx.logs.locate_near(volume, path),
-                None => self.ctx.logs.locate(volume),
-            };
-            match location {
-                TrashLocation::Active(found) => dir = Some(found),
-                TrashLocation::Inactive(reason) => inactive = Some(reason),
-            }
-        }
         if let Some(reason) = inactive {
-            // A volume of a class that holds no trash keeps the previous
-            // content in the trash of the volume of the account state, so
-            // that `undo` works there too. The service, the space reserve and
-            // the configuration still decide for the whole trash.
-            let diverts = matches!(
-                reason,
-                InactiveReason::MemoryVolume
-                    | InactiveReason::NetworkVolume
-                    | InactiveReason::RemovableVolume
-                    | InactiveReason::NotDurable
-                    | InactiveReason::NoAnchor
-            );
-            let candidates = if diverts {
-                self.ctx.logs.fallbacks(volume)
-            } else {
-                Vec::new()
-            };
-            let Some((home, home_dir)) = candidates.into_iter().find(|(home, _)| {
-                !matches!(
-                    self.ctx.admission.eligibility(home),
-                    Eligibility::Inactive(_)
-                )
-            }) else {
-                if diverts {
-                    // No other volume takes the trash of this one: the
-                    // cascade of preservation paths keeps the content.
-                    self.class_inactive.push(volume.mount.clone());
-                }
-                return skip(self, reason.irreversible());
-            };
-            if let Some(position) = self.parts.iter().position(|p| p.volume.id == home.id) {
-                if self.parts.get(position).is_none_or(|part| part.broken) {
-                    return skip(self, Irreversible::TrashError);
-                }
-                self.diverted.push((volume.id.clone(), position));
-                return Ok(position);
-            }
-            if self.ctx.admission.liveness() == ServiceLiveness::Down {
-                return skip(self, Irreversible::TrashInactive);
-            }
-            trash_volume = home;
-            dir = Some(home_dir);
+            return self.divert(volume, reason);
         }
-        let Some(dir) = dir else {
-            return skip(self, Irreversible::TrashInactive);
+        if self.ctx.admission.liveness() == ServiceLiveness::Down {
+            return Placement::Done(self.skip_volume(volume, Irreversible::TrashInactive));
+        }
+        let location = match near {
+            Some(path) => self.ctx.logs.locate_near(volume, path),
+            None => self.ctx.logs.locate(volume),
         };
+        match location {
+            TrashLocation::Active(dir) => Placement::Open {
+                trash_volume: volume.clone(),
+                dir,
+            },
+            TrashLocation::Inactive(reason) => self.divert(volume, reason),
+        }
+    }
+
+    /// Places the trash of a `volume` that holds none for `reason`. A volume of a class that
+    /// holds no trash keeps the previous content in the trash of the volume of the account
+    /// state, so that `undo` works there too. The service, the space reserve and the
+    /// configuration still decide for the whole trash.
+    fn divert(&mut self, volume: &VolumeInfo, reason: InactiveReason) -> Placement {
+        let diverts = matches!(
+            reason,
+            InactiveReason::MemoryVolume
+                | InactiveReason::NetworkVolume
+                | InactiveReason::RemovableVolume
+                | InactiveReason::NotDurable
+                | InactiveReason::NoAnchor
+        );
+        let candidates = if diverts {
+            self.ctx.logs.fallbacks(volume)
+        } else {
+            Vec::new()
+        };
+        let Some((home, home_dir)) = candidates.into_iter().find(|(home, _)| {
+            !matches!(
+                self.ctx.admission.eligibility(home),
+                Eligibility::Inactive(_)
+            )
+        }) else {
+            if diverts {
+                // No other volume takes the trash of this one: the
+                // cascade of preservation paths keeps the content.
+                self.class_inactive.push(volume.mount.clone());
+            }
+            return Placement::Done(self.skip_volume(volume, reason.irreversible()));
+        };
+        if let Some(position) = self.parts.iter().position(|p| p.volume.id == home.id) {
+            if self.parts.get(position).is_none_or(|part| part.broken) {
+                return Placement::Done(self.skip_volume(volume, Irreversible::TrashError));
+            }
+            self.diverted.push((volume.id.clone(), position));
+            return Placement::Done(Ok(position));
+        }
+        if self.ctx.admission.liveness() == ServiceLiveness::Down {
+            return Placement::Done(self.skip_volume(volume, Irreversible::TrashInactive));
+        }
+        Placement::Open {
+            trash_volume: home,
+            dir: home_dir,
+        }
+    }
+
+    /// Opens a part for `volume` in the log directory `dir` of `trash_volume` and returns its
+    /// position.
+    ///
+    /// The number of the operation was checked against the logs known to the account. A volume
+    /// met for the first time registers its log only now, so a number another account already
+    /// used there is replaced while no part is open.
+    ///
+    /// Another process can still take the number between that check and the creation of the
+    /// marker, because accounts with separate state directories share the log of a volume and
+    /// the marker is the only exclusive claim. The loser takes a new number and tries again: it
+    /// finds the marker, or it cannot take the lock of the entry, which the winner holds for
+    /// the whole operation.
+    fn open_new_part(
+        &mut self,
+        volume: &VolumeInfo,
+        trash_volume: VolumeInfo,
+        dir: AbsPath,
+    ) -> std::result::Result<usize, Located> {
         let Some(mut op) = self.op else {
             let reason = self.unavailable.unwrap_or(Irreversible::TrashError);
-            return skip(self, reason);
+            return self.skip_volume(volume, reason);
         };
-        // The number was checked against the logs known to the account.
-        // A volume met for the first time registers its log only now, so
-        // a number another account already used there is replaced while no
-        // part is open.
-        //
-        // Another process can still take the number between that check and
-        // the creation of the marker, because accounts with separate state
-        // directories share the log of a volume and the marker is the
-        // only exclusive claim. The loser takes a new number and tries again:
-        // it finds the marker, or it cannot take the lock of the entry, which
-        // the winner holds for the whole operation.
         let mut lost_races = 0;
         loop {
             if self.parts.is_empty() && self.named_in(&TrashLayout::new(dir.clone()), op) {
-                match self.renumber() {
-                    Ok(Some(renumbered)) => op = renumbered,
-                    Ok(None) | Err(Fault::Fs(_)) => return skip(self, Irreversible::TrashError),
-                    Err(Fault::Halt) => return Err(Located::Halt),
-                }
+                op = self.renumbered(volume)?;
             }
             match self.open_part(op, trash_volume.clone(), dir.clone()) {
-                Ok(part) => {
-                    self.parts.push(part);
-                    let position = self.parts.len() - 1;
-                    if trash_volume.id != volume.id {
-                        self.diverted.push((volume.id.clone(), position));
-                    }
-                    return Ok(position);
-                }
+                Ok(part) => return Ok(self.add_part(volume, &trash_volume, part)),
                 Err(Fault::Halt) => return Err(Located::Halt),
                 Err(Fault::Fs(error))
                     if lost_number_race(&error)
@@ -970,17 +1009,34 @@ impl<'a> Tx<'a> {
                         && lost_races < MAX_NUMBER_RACES =>
                 {
                     lost_races += 1;
-                    match self.renumber() {
-                        Ok(Some(renumbered)) => op = renumbered,
-                        Ok(None) | Err(Fault::Fs(_)) => {
-                            return skip(self, Irreversible::TrashError);
-                        }
-                        Err(Fault::Halt) => return Err(Located::Halt),
-                    }
+                    op = self.renumbered(volume)?;
                 }
-                Err(Fault::Fs(_)) => return skip(self, Irreversible::TrashError),
+                Err(Fault::Fs(_)) => return self.skip_volume(volume, Irreversible::TrashError),
             }
         }
+    }
+
+    /// Takes a new number for the operation of `volume`; the volume is skipped when no number
+    /// is free, and the transaction halts when it must.
+    fn renumbered(&mut self, volume: &VolumeInfo) -> std::result::Result<OpId, Located> {
+        match self.renumber() {
+            Ok(Some(renumbered)) => Ok(renumbered),
+            Ok(None) | Err(Fault::Fs(_)) => {
+                Err(self.mark_failed(volume, Irreversible::TrashError))
+            }
+            Err(Fault::Halt) => Err(Located::Halt),
+        }
+    }
+
+    /// Adds the opened `part` to the transaction and returns its position; the trash of
+    /// `volume` is diverted to it when the part lies on another volume.
+    fn add_part(&mut self, volume: &VolumeInfo, trash_volume: &VolumeInfo, part: Part) -> usize {
+        self.parts.push(part);
+        let position = self.parts.len() - 1;
+        if trash_volume.id != volume.id {
+            self.diverted.push((volume.id.clone(), position));
+        }
+        position
     }
 
     /// Opens the part of the transaction that lies in the log directory `dir` of `volume`: checks its version, creates its directories, takes the lock of the entry `op` and writes the pending marker.
@@ -1305,10 +1361,29 @@ fn fill_entry_tmp(
     Ok(())
 }
 
+/// Result of trying the variants of the exchange of a staged file with its target.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Exchanged {
+    /// The switch is complete or the previous content is lost; nothing more is to be done.
+    Done,
+    /// The content goes into the existing file.
+    Fallback,
+}
+
 /// Outcome of locating the log part of a target.
 enum Located {
     Skip(Irreversible),
     Halt,
+}
+
+/// Where the log of a volume lives: a directory of a volume to open a part in, or the answer of
+/// `part_for` when no part has to be opened.
+enum Placement {
+    Open {
+        trash_volume: VolumeInfo,
+        dir: AbsPath,
+    },
+    Done(std::result::Result<usize, Located>),
 }
 
 /// Whether opening a part failed because another process already claimed the
@@ -2075,58 +2150,130 @@ impl Tx<'_> {
     ///
     /// Returns a fault when the content cannot be written, read or moved, when it exceeds the inline limit or when a fail point halts the run.
     fn preserve_one(&mut self, position: usize) -> std::result::Result<(), Fault> {
-        if table_at(&self.targets, position)?.adopted {
+        let target = table_at(&self.targets, position)?;
+        if target.adopted {
             // The cascade of preservation paths already keeps the content.
             return Ok(());
         }
-        let ctx = self.ctx;
-        let fs = ctx.fs.as_ref();
-        let scope = self.log_scope();
-        let target = table_at(&self.targets, position)?;
-        let index = target.index();
-        if let Some(snapshot) = target.snapshot.clone() {
-            if let Some(part) = target.part {
-                let entry = table_at(&self.parts, part)?.entry.clone();
-                let id = BlobId::new(index, BlobRole::Previous);
-                let bytes = serde_json::to_vec(&snapshot)
-                    .map_err(|_| FsError::new(FsErrorKind::Io, "encode_snapshot", None))?;
-                manifest::write_atomic(fs, &scope, &entry.tmp()?, &entry.blob(id)?, &bytes)?;
-                ctx.hit(FailPoint::PreserveMoved, Some(index.0))?;
-                table_at_mut(&mut self.targets, position)?
-                    .record
-                    .before
-                    .blob = Some(id.content_name());
-            }
-            return Ok(());
+        if target.snapshot.is_some() {
+            return self.preserve_snapshot(position);
         }
         let (Some(path), Some(part)) = (target.path.clone(), target.part) else {
             return Ok(());
         };
         if target.inline {
-            // The content is read into the manifest. A previous content that
-            // changed since the target was inspected fails the expected state
-            // check of the change, so it is recorded as read.
-            let mut bytes = Vec::new();
-            fs.open_read(&path)?
-                .take(INLINE_MAX_BYTES + 1)
-                .read_to_end(&mut bytes)
-                .map_err(|_| FsError::new(FsErrorKind::Io, "read", Some(path.as_path())))?;
-            if bytes.len() as u64 > INLINE_MAX_BYTES {
-                return Err(
-                    FsError::new(FsErrorKind::Io, "inline_size", Some(path.as_path())).into(),
-                );
-            }
-            ctx.hit(FailPoint::PreserveMoved, Some(index.0))?;
-            let record = &mut table_at_mut(&mut self.targets, position)?.record;
-            record.bytes_held = bytes.len() as u64;
-            record.before.inline = Some(bytes);
-            return Ok(());
+            return self.preserve_inline(position, &path);
         }
+        self.preserve_file(position, &path, part)
+    }
+
+    /// Writes the snapshot of the target at `position` as the previous content of its entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a fault when the snapshot cannot be encoded or written or when a fail point halts the run.
+    fn preserve_snapshot(&mut self, position: usize) -> std::result::Result<(), Fault> {
+        let ctx = self.ctx;
+        let fs = ctx.fs.as_ref();
+        let scope = self.log_scope();
+        let target = table_at(&self.targets, position)?;
+        let index = target.index();
+        let (Some(snapshot), Some(part)) = (target.snapshot.clone(), target.part) else {
+            return Ok(());
+        };
         let entry = table_at(&self.parts, part)?.entry.clone();
-        let mode = target.mode();
+        let id = BlobId::new(index, BlobRole::Previous);
+        let bytes = serde_json::to_vec(&snapshot)
+            .map_err(|_| FsError::new(FsErrorKind::Io, "encode_snapshot", None))?;
+        manifest::write_atomic(fs, &scope, &entry.tmp()?, &entry.blob(id)?, &bytes)?;
+        ctx.hit(FailPoint::PreserveMoved, Some(index.0))?;
+        table_at_mut(&mut self.targets, position)?
+            .record
+            .before
+            .blob = Some(id.content_name());
+        Ok(())
+    }
+
+    /// Reads the previous content of the target at `position` from `path` into its manifest.
+    /// A previous content that changed since the target was inspected fails the expected state
+    /// check of the change, so it is recorded as read.
+    ///
+    /// # Errors
+    ///
+    /// Returns a fault when the content cannot be read, when it exceeds the inline limit or when a fail point halts the run.
+    fn preserve_inline(
+        &mut self,
+        position: usize,
+        path: &AbsPath,
+    ) -> std::result::Result<(), Fault> {
+        let ctx = self.ctx;
+        let fs = ctx.fs.as_ref();
+        let index = table_at(&self.targets, position)?.index();
+        let mut bytes = Vec::new();
+        fs.open_read(path)?
+            .take(INLINE_MAX_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| FsError::new(FsErrorKind::Io, "read", Some(path.as_path())))?;
+        if bytes.len() as u64 > INLINE_MAX_BYTES {
+            return Err(FsError::new(FsErrorKind::Io, "inline_size", Some(path.as_path())).into());
+        }
+        ctx.hit(FailPoint::PreserveMoved, Some(index.0))?;
+        let record = &mut table_at_mut(&mut self.targets, position)?.record;
+        record.bytes_held = bytes.len() as u64;
+        record.before.inline = Some(bytes);
+        Ok(())
+    }
+
+    /// Preserves the previous content of the target at `position`, held in the entry of the part
+    /// `part`: it writes the metadata, copies the file first when the strategy asks for it and
+    /// hashes the prefix of a file that is appended to.
+    ///
+    /// # Errors
+    ///
+    /// Returns a fault when the metadata or the content cannot be written or read.
+    fn preserve_file(
+        &mut self,
+        position: usize,
+        path: &AbsPath,
+        part: usize,
+    ) -> std::result::Result<(), Fault> {
+        let mode = table_at(&self.targets, position)?.mode();
+        self.write_previous_meta(position, path, part)?;
+        let copies_first = match (&table_at(&self.targets, position)?.plan, mode) {
+            (Some(plan), _) => plan.copies_first(),
+            (None, PreserveMode::Clone | PreserveMode::Copy) => true,
+            _ => false,
+        };
+        if copies_first && mode.is_preserved() {
+            self.copy_before_change(position, path, part, mode)?;
+        }
+        if mode == PreserveMode::Append {
+            self.hash_appended_prefix(position, path)?;
+        }
+        Ok(())
+    }
+
+    /// Writes the extended metadata of the target at `position` and, when its destination is
+    /// moved aside, the metadata of the destination, into the entries of their parts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a fault when the metadata cannot be read or written.
+    fn write_previous_meta(
+        &mut self,
+        position: usize,
+        path: &AbsPath,
+        part: usize,
+    ) -> std::result::Result<(), Fault> {
+        let ctx = self.ctx;
+        let fs = ctx.fs.as_ref();
+        let scope = self.log_scope();
+        let target = table_at(&self.targets, position)?;
+        let index = target.index();
+        let entry = table_at(&self.parts, part)?.entry.clone();
         let id = BlobId::new(index, BlobRole::Previous);
         if target.record.before.meta.is_some() {
-            let meta = fs.extended_metadata(&path, Follow::NoFollow)?;
+            let meta = fs.extended_metadata(path, Follow::NoFollow)?;
             blob::write_meta(fs, &scope, &entry.tmp()?, &entry.blob_meta(id)?, &meta)?;
             table_at_mut(&mut self.targets, position)?.old_meta = Some(meta);
         }
@@ -2145,52 +2292,82 @@ impl Tx<'_> {
                 &meta,
             )?;
         }
-        let copies_first = match (&table_at(&self.targets, position)?.plan, mode) {
-            (Some(plan), _) => plan.copies_first(),
-            (None, PreserveMode::Clone | PreserveMode::Copy) => true,
-            _ => false,
-        };
-        if copies_first && mode.is_preserved() {
-            let allow_clone = mode == PreserveMode::Clone;
-            let used = blob::preserve_copy(
-                fs,
-                &scope,
-                &path,
-                &entry.tmp()?,
-                &entry.blob(id)?,
-                allow_clone,
-            )?;
-            ctx.hit(FailPoint::PreserveMoved, Some(index.0))?;
-            let size = table_at(&self.targets, position)?
-                .record
-                .before
-                .size
-                .unwrap_or(0);
-            let record = &mut table_at_mut(&mut self.targets, position)?.record;
-            record.before.store = used;
-            record.bytes_held = size;
+        Ok(())
+    }
+
+    /// Copies or clones the file at `path` of the target at `position` into the entry of the
+    /// part `part`, before the change, and records the way it was kept.
+    ///
+    /// # Errors
+    ///
+    /// Returns a fault when the copy fails or when a fail point halts the run.
+    fn copy_before_change(
+        &mut self,
+        position: usize,
+        path: &AbsPath,
+        part: usize,
+        mode: PreserveMode,
+    ) -> std::result::Result<(), Fault> {
+        let ctx = self.ctx;
+        let fs = ctx.fs.as_ref();
+        let scope = self.log_scope();
+        let index = table_at(&self.targets, position)?.index();
+        let entry = table_at(&self.parts, part)?.entry.clone();
+        let id = BlobId::new(index, BlobRole::Previous);
+        let allow_clone = mode == PreserveMode::Clone;
+        let used = blob::preserve_copy(
+            fs,
+            &scope,
+            path,
+            &entry.tmp()?,
+            &entry.blob(id)?,
+            allow_clone,
+        )?;
+        ctx.hit(FailPoint::PreserveMoved, Some(index.0))?;
+        let size = table_at(&self.targets, position)?
+            .record
+            .before
+            .size
+            .unwrap_or(0);
+        let record = &mut table_at_mut(&mut self.targets, position)?.record;
+        record.before.store = used;
+        record.bytes_held = size;
+        Ok(())
+    }
+
+    /// Hashes the content of the file at `path` that the target at `position` appends to, and
+    /// keeps the running hash for the check of the prefix; nothing is done when the hash of the
+    /// content is known already.
+    ///
+    /// # Errors
+    ///
+    /// Returns a fault when the file cannot be read.
+    fn hash_appended_prefix(
+        &mut self,
+        position: usize,
+        path: &AbsPath,
+    ) -> std::result::Result<(), Fault> {
+        let fs = self.ctx.fs.as_ref();
+        let before = &table_at(&self.targets, position)?.record.before;
+        if before.hash.is_some() {
+            return Ok(());
         }
-        if mode == PreserveMode::Append {
-            let before = &table_at(&self.targets, position)?.record.before;
-            if before.hash.is_none() {
-                let mut hasher = Sha256::new();
-                let mut reader = fs.open_read(&path)?;
-                let mut buffer = vec![0_u8; blob::COPY_BUFFER];
-                loop {
-                    let read = std::io::Read::read(&mut reader, &mut buffer)
-                        .map_err(|_| FsError::new(FsErrorKind::Io, "read", Some(path.as_path())))?;
-                    if read == 0 {
-                        break;
-                    }
-                    hasher.update(buffer.get(..read).unwrap_or_default());
-                }
-                table_at_mut(&mut self.targets, position)?
-                    .record
-                    .before
-                    .hash = Some(ContentHash(hasher.clone().finalize().into()));
-                table_at_mut(&mut self.targets, position)?.prefix = Some(hasher);
+        let mut hasher = Sha256::new();
+        let mut reader = fs.open_read(path)?;
+        let mut buffer = vec![0_u8; blob::COPY_BUFFER];
+        loop {
+            let read = std::io::Read::read(&mut reader, &mut buffer)
+                .map_err(|_| FsError::new(FsErrorKind::Io, "read", Some(path.as_path())))?;
+            if read == 0 {
+                break;
             }
+            hasher.update(buffer.get(..read).unwrap_or_default());
         }
+        table_at_mut(&mut self.targets, position)?
+            .record
+            .before
+            .hash = Some(ContentHash(hasher.clone().finalize().into()));
+        table_at_mut(&mut self.targets, position)?.prefix = Some(hasher);
         Ok(())
     }
 }
@@ -3035,73 +3212,22 @@ impl Tx<'_> {
         (complete, deferred): (bool, bool),
         recorded: Option<&ExtendedMeta>,
     ) -> Result<()> {
-        let ctx = self.ctx;
-        let fs = ctx.fs.as_ref();
-        let scope = self.scope();
+        let fs = self.ctx.fs.as_ref();
         let index = table_at(&self.targets, position)?.index();
         let blob_path = self.previous_blob(position);
-        let target = table_at(&self.targets, position)?;
-        let variants = match (&target.plan, complete, &blob_path) {
-            (Some(plan), true, Some(_)) => plan.exchange.clone(),
-            _ => Vec::new(),
-        };
         if let Some(blob_path) = &blob_path {
-            for variant in variants {
-                match overwrite::switch(fs, &scope, variant, path, staged, blob_path) {
-                    Ok(()) => {
-                        if variant == Exchange::Backup && !self.security_kept(position, path) {
-                            if overwrite::revert(fs, &scope, path, staged, blob_path).is_ok() {
-                                // The staged file cannot carry the account, ACL
-                                // or streams of the target, so the new content
-                                // goes into the existing file after the copy.
-                                table_at_mut(&mut self.targets, position)?.record.in_place = true;
-                                break;
-                            }
-                            table_at_mut(&mut self.targets, position)?
-                                .degrade(Irreversible::TrashError);
-                            table_at_mut(&mut self.targets, position)?.staged = None;
-                            return Ok(());
-                        }
-                        let size = table_at(&self.targets, position)?
-                            .record
-                            .before
-                            .size
-                            .unwrap_or(0);
-                        let record = &mut table_at_mut(&mut self.targets, position)?.record;
-                        record.before.store = variant.mode();
-                        record.bytes_held = size;
-                        record.in_place = false;
-                        table_at_mut(&mut self.targets, position)?.staged = None;
-                        // `switch` flushes the link of the hard-link variant
-                        // itself, before the target changes.
-                        if variant != Exchange::Link
-                            && let Ok(blobs) = table_at(
-                                &self.parts,
-                                table_at(&self.targets, position)?.part.unwrap_or(0),
-                            )?
-                            .entry
-                            .blobs()
-                        {
-                            if deferred {
-                                self.unsynced.dir(blobs);
-                            } else if fs.sync_dir(&scope, &blobs).is_err() {
-                                table_at_mut(&mut self.targets, position)?
-                                    .record
-                                    .irreversible = Some(Irreversible::TrashError);
-                            }
-                        }
-                        return Ok(());
-                    }
-                    Err(Switch::Before(_)) => {}
-                    Err(Switch::Exchanged(_)) => {
-                        if fs.exchange(&scope, staged, path).is_err() {
-                            table_at_mut(&mut self.targets, position)?
-                                .degrade(Irreversible::TrashError);
-                            table_at_mut(&mut self.targets, position)?.staged = None;
-                            return Ok(());
-                        }
-                    }
-                }
+            let variants = match (&table_at(&self.targets, position)?.plan, complete) {
+                (Some(plan), true) => plan.exchange.clone(),
+                _ => Vec::new(),
+            };
+            let kept = self.exchange_variants(
+                position,
+                variants,
+                (path, staged, blob_path),
+                deferred,
+            )?;
+            if kept == Exchanged::Done {
+                return Ok(());
             }
             if fs.metadata(blob_path, Follow::NoFollow).is_err() {
                 self.copy_previous(position, path, blob_path);
@@ -3109,58 +3235,167 @@ impl Tx<'_> {
         }
         let in_place = table_at(&self.targets, position)?.record.in_place || !complete;
         if in_place {
-            // The staged file carries the modification time the new content
-            // must have; writing into the existing file would replace it with
-            // the time of the write.
-            let modified_ns = fs
-                .metadata(staged, Follow::NoFollow)
-                .map_err(|error| target_error(index, error))?
-                .modified_ns;
-            let mut handle = fs
-                .open_in_place(&scope, path)
-                .map_err(|error| target_error(index, error))?;
-            handle
-                .set_length(0)
-                .and_then(|()| blob::stream_copy(fs, staged, handle.as_mut(), None).map(|_| ()))
-                .map_err(|error| target_error(index, error))?;
-            if let Some(meta) = recorded {
-                handle
-                    .apply_meta(meta)
-                    .map_err(|error| target_error(index, error))?;
-            }
-            handle
-                .sync(Durability::Full)
-                .map_err(|error| target_error(index, error))?;
-            drop(handle);
-            let timed = MetaChange {
-                modified_ns: Some(modified_ns),
-                ..MetaChange::default()
-            };
-            fs.set_meta(&scope, path, &timed)
-                .map_err(|error| target_error(index, error))?;
-            fs.remove_file(&scope, staged)
-                .map_err(|error| target_error(index, error))?;
-            table_at_mut(&mut self.targets, position)?.record.in_place = true;
-            if table_at(&self.targets, position)?
-                .record
-                .before
-                .links
-                .unwrap_or(1)
-                > 1
-            {
-                let notable = LogNotable::HardlinkSetPreserved {
-                    path: table_at(&self.targets, position)?.record.path.clone(),
-                };
-                table_at_mut(&mut self.targets, position)?
-                    .record
-                    .notable
-                    .push(notable);
-            }
+            self.copy_over_existing(position, index, (path, staged), recorded)?;
         } else {
+            let scope = self.scope();
             fs.rename(&scope, staged, path, RenameMode::Replace)
                 .map_err(|error| target_error(index, error))?;
         }
         table_at_mut(&mut self.targets, position)?.staged = None;
+        Ok(())
+    }
+
+    /// Tries the variants of the exchange of `staged` with `path` in order, keeping the previous
+    /// file at `blob_path`: the first one that works ends the switch (`Done`); when none does, or
+    /// when the staged file cannot carry the security of the target, the content goes into the
+    /// existing file (`Fallback`).
+    fn exchange_variants(
+        &mut self,
+        position: usize,
+        variants: Vec<Exchange>,
+        (path, staged, blob_path): (&AbsPath, &AbsPath, &AbsPath),
+        deferred: bool,
+    ) -> Result<Exchanged> {
+        let fs = self.ctx.fs.as_ref();
+        let scope = self.scope();
+        for variant in variants {
+            match overwrite::switch(fs, &scope, variant, path, staged, blob_path) {
+                Ok(()) => {
+                    return self.keep_switched(position, variant, (path, staged, blob_path), deferred);
+                }
+                Err(Switch::Before(_)) => {}
+                Err(Switch::Exchanged(_)) => {
+                    if fs.exchange(&scope, staged, path).is_err() {
+                        self.degrade_unstaged(position)?;
+                        return Ok(Exchanged::Done);
+                    }
+                }
+            }
+        }
+        Ok(Exchanged::Fallback)
+    }
+
+    /// Finishes a switch by the `variant` that worked: it reverts the switch of the variant
+    /// `Backup` when the staged file did not keep the security of the target, and otherwise
+    /// records how the previous content is held and flushes the directory of the blobs.
+    fn keep_switched(
+        &mut self,
+        position: usize,
+        variant: Exchange,
+        (path, staged, blob_path): (&AbsPath, &AbsPath, &AbsPath),
+        deferred: bool,
+    ) -> Result<Exchanged> {
+        let fs = self.ctx.fs.as_ref();
+        let scope = self.scope();
+        if variant == Exchange::Backup && !self.security_kept(position, path) {
+            if overwrite::revert(fs, &scope, path, staged, blob_path).is_ok() {
+                // The staged file cannot carry the account, ACL
+                // or streams of the target, so the new content
+                // goes into the existing file after the copy.
+                table_at_mut(&mut self.targets, position)?.record.in_place = true;
+                return Ok(Exchanged::Fallback);
+            }
+            self.degrade_unstaged(position)?;
+            return Ok(Exchanged::Done);
+        }
+        let size = table_at(&self.targets, position)?
+            .record
+            .before
+            .size
+            .unwrap_or(0);
+        let record = &mut table_at_mut(&mut self.targets, position)?.record;
+        record.before.store = variant.mode();
+        record.bytes_held = size;
+        record.in_place = false;
+        table_at_mut(&mut self.targets, position)?.staged = None;
+        // `switch` flushes the link of the hard-link variant
+        // itself, before the target changes.
+        if variant != Exchange::Link
+            && let Ok(blobs) = table_at(
+                &self.parts,
+                table_at(&self.targets, position)?.part.unwrap_or(0),
+            )?
+            .entry
+            .blobs()
+        {
+            if deferred {
+                self.unsynced.dir(blobs);
+            } else if fs.sync_dir(&scope, &blobs).is_err() {
+                table_at_mut(&mut self.targets, position)?
+                    .record
+                    .irreversible = Some(Irreversible::TrashError);
+            }
+        }
+        Ok(Exchanged::Done)
+    }
+
+    /// Marks the previous content of the target at `position` as lost to the trash and drops
+    /// its staged file.
+    fn degrade_unstaged(&mut self, position: usize) -> Result<()> {
+        table_at_mut(&mut self.targets, position)?.degrade(Irreversible::TrashError);
+        table_at_mut(&mut self.targets, position)?.staged = None;
+        Ok(())
+    }
+
+    /// Writes the staged file into the existing file at `path` of the target at `position`: the
+    /// modification time of the staged file is kept, the recorded metadata is applied, and a
+    /// file with more than one hard link is noted.
+    fn copy_over_existing(
+        &mut self,
+        position: usize,
+        index: TargetIndex,
+        (path, staged): (&AbsPath, &AbsPath),
+        recorded: Option<&ExtendedMeta>,
+    ) -> Result<()> {
+        let fs = self.ctx.fs.as_ref();
+        let scope = self.scope();
+        // The staged file carries the modification time the new content
+        // must have; writing into the existing file would replace it with
+        // the time of the write.
+        let modified_ns = fs
+            .metadata(staged, Follow::NoFollow)
+            .map_err(|error| target_error(index, error))?
+            .modified_ns;
+        let mut handle = fs
+            .open_in_place(&scope, path)
+            .map_err(|error| target_error(index, error))?;
+        handle
+            .set_length(0)
+            .and_then(|()| blob::stream_copy(fs, staged, handle.as_mut(), None).map(|_| ()))
+            .map_err(|error| target_error(index, error))?;
+        if let Some(meta) = recorded {
+            handle
+                .apply_meta(meta)
+                .map_err(|error| target_error(index, error))?;
+        }
+        handle
+            .sync(Durability::Full)
+            .map_err(|error| target_error(index, error))?;
+        drop(handle);
+        let timed = MetaChange {
+            modified_ns: Some(modified_ns),
+            ..MetaChange::default()
+        };
+        fs.set_meta(&scope, path, &timed)
+            .map_err(|error| target_error(index, error))?;
+        fs.remove_file(&scope, staged)
+            .map_err(|error| target_error(index, error))?;
+        table_at_mut(&mut self.targets, position)?.record.in_place = true;
+        if table_at(&self.targets, position)?
+            .record
+            .before
+            .links
+            .unwrap_or(1)
+            > 1
+        {
+            let notable = LogNotable::HardlinkSetPreserved {
+                path: table_at(&self.targets, position)?.record.path.clone(),
+            };
+            table_at_mut(&mut self.targets, position)?
+                .record
+                .notable
+                .push(notable);
+        }
         Ok(())
     }
 
@@ -3285,51 +3520,7 @@ impl Tx<'_> {
                     return Ok(());
                 }
                 Err(error) if error.kind == FsErrorKind::CrossDevice => {
-                    let copied = entry.tmp().and_then(|tmp| {
-                        let temp = tmp.join_name(&format!("{id}.blob"))?;
-                        blob::copy_entry(fs, &scope, path, &temp)?;
-                        blob::sync_tree(fs, &scope, &temp)?;
-                        fs.rename(&scope, &temp, &blob_path, RenameMode::NoReplace)?;
-                        blob::sync_parents(fs, &scope, &[&temp, &blob_path])
-                    });
-                    match copied {
-                        Ok(()) => {
-                            let size = table_at(&self.targets, position)?
-                                .record
-                                .before
-                                .size
-                                .unwrap_or(0);
-                            let target = table_at_mut(&mut self.targets, position)?;
-                            target.record.before.store = PreserveMode::Copy;
-                            target.record.bytes_held = size;
-                            target.copied_on_move = true;
-                            target.record.notable.push(LogNotable::CrossDeviceCopy {
-                                path: target.record.path.clone(),
-                            });
-                        }
-                        Err(error) => {
-                            entry
-                                .tmp()
-                                .and_then(|tmp| {
-                                    blob::remove_entry(
-                                        fs,
-                                        &scope,
-                                        &tmp.join_name(&format!("{id}.blob"))?,
-                                    )
-                                })
-                                .ok();
-                            let special = table_at(&self.targets, position)?.record.before.kind
-                                == Some(FileKind::Special);
-                            if error.kind == FsErrorKind::Unsupported && special {
-                                // A node cannot be copied to another volume.
-                                self.lose(position, Irreversible::SpecialFile);
-                            } else if error.kind == FsErrorKind::NoSpace {
-                                self.lose(position, Irreversible::NoSpaceForCopy);
-                            } else {
-                                return Err(log_kept_nothing(index, error));
-                            }
-                        }
-                    }
+                    self.copy_across_devices(position, path, &entry, &blob_path)?;
                 }
                 // The log has no room even for the name of the entry: the
                 // content is kept by the cascade and the operation runs.
@@ -3346,6 +3537,73 @@ impl Tx<'_> {
         }
         blob::remove_entry(fs, &scope, path).map_err(|error| target_error(index, error))?;
         table_at_mut(&mut self.targets, position)?.changed = true;
+        Ok(())
+    }
+
+    /// Copies the entry at `path` of the target at `position` into the log at `blob_path`
+    /// through the temporary directory of `entry`, because the log lies on another volume, and
+    /// records the copy. A copy that fails is removed; the content is then lost for a special
+    /// file or for lack of space, and any other failure fails the operation.
+    fn copy_across_devices(
+        &mut self,
+        position: usize,
+        path: &AbsPath,
+        entry: &EntryLayout,
+        blob_path: &AbsPath,
+    ) -> Result<()> {
+        let fs = self.ctx.fs.as_ref();
+        let scope = self.scope();
+        let index = table_at(&self.targets, position)?.index();
+        let id = BlobId::new(index, BlobRole::Previous);
+        let copied = entry.tmp().and_then(|tmp| {
+            let temp = tmp.join_name(&format!("{id}.blob"))?;
+            blob::copy_entry(fs, &scope, path, &temp)?;
+            blob::sync_tree(fs, &scope, &temp)?;
+            fs.rename(&scope, &temp, blob_path, RenameMode::NoReplace)?;
+            blob::sync_parents(fs, &scope, &[&temp, blob_path])
+        });
+        match copied {
+            Ok(()) => {
+                let size = table_at(&self.targets, position)?
+                    .record
+                    .before
+                    .size
+                    .unwrap_or(0);
+                let target = table_at_mut(&mut self.targets, position)?;
+                target.record.before.store = PreserveMode::Copy;
+                target.record.bytes_held = size;
+                target.copied_on_move = true;
+                target.record.notable.push(LogNotable::CrossDeviceCopy {
+                    path: target.record.path.clone(),
+                });
+                Ok(())
+            }
+            Err(error) => {
+                entry
+                    .tmp()
+                    .and_then(|tmp| {
+                        blob::remove_entry(fs, &scope, &tmp.join_name(&format!("{id}.blob"))?)
+                    })
+                    .ok();
+                self.copy_failed(position, index, error)
+            }
+        }
+    }
+
+    /// Handles the failure of the copy of the target at `position` into the log: the content is
+    /// lost for a special file that cannot be copied to another volume and for lack of space; any
+    /// other failure fails the operation with the entry still in place.
+    fn copy_failed(&mut self, position: usize, index: TargetIndex, error: FsError) -> Result<()> {
+        let special =
+            table_at(&self.targets, position)?.record.before.kind == Some(FileKind::Special);
+        if error.kind == FsErrorKind::Unsupported && special {
+            // A node cannot be copied to another volume.
+            self.lose(position, Irreversible::SpecialFile);
+        } else if error.kind == FsErrorKind::NoSpace {
+            self.lose(position, Irreversible::NoSpaceForCopy);
+        } else {
+            return Err(log_kept_nothing(index, error));
+        }
         Ok(())
     }
 
@@ -3483,6 +3741,50 @@ impl Tx<'_> {
             self.forget_destination(position);
             return Ok(());
         }
+        let (blob_path, tmp_dir) = self.destination_places(position, index)?;
+        if blob_path.is_none() {
+            self.rescue_dest(position);
+        }
+        // A destination that the log should keep is never removed: when
+        // it cannot be moved into the entry, the operation fails and is
+        // rolled back with the destination in place. Only a destination on a
+        // volume without an active log is replaced without preservation.
+        let (moved, copied) = match &blob_path {
+            Some(blob_path) => self.move_destination(
+                position,
+                index,
+                (&path, blob_path),
+                tmp_dir,
+            )?,
+            None => (false, false),
+        };
+        // Both directories of the move are flushed before the destination
+        // name is reused; otherwise a crash can persist the rename over the
+        // destination without the move and lose the previous destination.
+        let durable = match &blob_path {
+            Some(blob_path) if moved => {
+                blob::sync_parents(fs, &self.log_scope(), &[&path, blob_path]).is_ok()
+            }
+            _ => {
+                blob::remove_entry(fs, &scope, &path)
+                    .map_err(|error| target_error(index, error))?;
+                true
+            }
+        };
+        self.record_displaced(position, (moved, copied), durable)
+    }
+
+    /// The path of the blob that holds the destination of the rename at `position` in the log
+    /// and the temporary directory of its entry; the blob is absent when the destination is
+    /// not kept by moving it.
+    fn destination_places(
+        &self,
+        position: usize,
+        index: TargetIndex,
+    ) -> Result<(Option<AbsPath>, Option<AbsPath>)> {
+        let Some(dest) = table_at(&self.targets, position)?.dest.as_ref() else {
+            return Ok((None, None));
+        };
         let blob_path = dest
             .part
             .filter(|_| dest.record.before.store == PreserveMode::Moved)
@@ -3497,77 +3799,104 @@ impl Tx<'_> {
             .part
             .and_then(|part| self.parts.get(part))
             .and_then(|part_entry| part_entry.entry.tmp().ok());
-        if blob_path.is_none() {
-            self.rescue_dest(position);
-        }
-        // A destination that the log should keep is never removed: when
-        // it cannot be moved into the entry, the operation fails and is
-        // rolled back with the destination in place. Only a destination on a
-        // volume without an active log is replaced without preservation.
-        let mut moved = false;
-        let mut copied = false;
-        if let Some(blob_path) = &blob_path {
-            match fs.rename(&scope, &path, blob_path, RenameMode::NoReplace) {
-                Ok(()) => moved = true,
-                // The trash of a volume without one lies on another volume:
-                // the destination is copied into the entry and then removed.
-                Err(error) if error.kind == FsErrorKind::CrossDevice => {
-                    let kept = tmp_dir.clone().ok_or_else(|| {
-                        FsError::new(FsErrorKind::Io, "trash", Some(blob_path.as_path()))
-                    });
-                    let kept = kept.and_then(|dir| {
-                        let name = blob_path
-                            .file_name()
-                            .and_then(|name| name.to_str())
-                            .unwrap_or("destination");
-                        let temp = dir.join_name(name)?;
-                        blob::copy_entry(fs, &scope, &path, &temp)?;
-                        blob::sync_tree(fs, &scope, &temp)?;
-                        fs.rename(&scope, &temp, blob_path, RenameMode::NoReplace)?;
-                        blob::sync_parents(fs, &scope, &[&temp, blob_path])
-                    });
-                    match kept {
-                        Ok(()) => {
-                            blob::remove_entry(fs, &scope, &path)
-                                .map_err(|error| target_error(index, error))?;
-                            moved = true;
-                            copied = true;
-                        }
-                        Err(error) if error.kind == FsErrorKind::NoSpace => {
-                            if let Some(dest) =
-                                table_at_mut(&mut self.targets, position)?.dest.as_mut()
-                            {
-                                dest.record.irreversible = Some(Irreversible::NoSpaceForCopy);
-                            }
-                            self.rescue_dest(position);
-                        }
-                        Err(error) => return Err(target_error(index, error)),
-                    }
-                }
-                // The log has no room even for the name of the entry: the
-                // destination is kept by the cascade and replaced.
-                Err(error) if error.kind == FsErrorKind::NoSpace => {
-                    if let Some(dest) = table_at_mut(&mut self.targets, position)?.dest.as_mut() {
-                        dest.record.irreversible = Some(Irreversible::NoSpaceForCopy);
-                    }
-                    self.rescue_dest(position);
-                }
-                Err(error) => return Err(target_error(index, error)),
+        Ok((blob_path, tmp_dir))
+    }
+
+    /// Moves the destination `path` into the log at `blob_path`: by a rename, or by a copy when
+    /// the log lies on another volume. Returns whether it was moved and whether it was copied. A
+    /// log without room keeps the destination by the cascade of preservation paths.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the destination cannot be moved for any other reason.
+    fn move_destination(
+        &mut self,
+        position: usize,
+        index: TargetIndex,
+        (path, blob_path): (&AbsPath, &AbsPath),
+        tmp_dir: Option<AbsPath>,
+    ) -> Result<(bool, bool)> {
+        let fs = self.ctx.fs.as_ref();
+        let scope = self.scope();
+        match fs.rename(&scope, path, blob_path, RenameMode::NoReplace) {
+            Ok(()) => Ok((true, false)),
+            // The trash of a volume without one lies on another volume:
+            // the destination is copied into the entry and then removed.
+            Err(error) if error.kind == FsErrorKind::CrossDevice => {
+                self.copy_destination(position, index, (path, blob_path), tmp_dir)
             }
-        }
-        // Both directories of the move are flushed before the destination
-        // name is reused; otherwise a crash can persist the rename over the
-        // destination without the move and lose the previous destination.
-        let durable = match &blob_path {
-            Some(blob_path) if moved => {
-                blob::sync_parents(fs, &self.log_scope(), &[&path, blob_path]).is_ok()
+            // The log has no room even for the name of the entry: the
+            // destination is kept by the cascade and replaced.
+            Err(error) if error.kind == FsErrorKind::NoSpace => {
+                self.destination_lacks_room(position)?;
+                Ok((false, false))
             }
-            _ => {
-                blob::remove_entry(fs, &scope, &path)
+            Err(error) => Err(target_error(index, error)),
+        }
+    }
+
+    /// Copies the destination `path` into the log at `blob_path` through the directory
+    /// `tmp_dir` and removes it. Returns that it was moved and copied, or that it was not when the
+    /// log has no room.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the copy or the removal fails for any other reason.
+    fn copy_destination(
+        &mut self,
+        position: usize,
+        index: TargetIndex,
+        (path, blob_path): (&AbsPath, &AbsPath),
+        tmp_dir: Option<AbsPath>,
+    ) -> Result<(bool, bool)> {
+        let fs = self.ctx.fs.as_ref();
+        let scope = self.scope();
+        let kept = tmp_dir.ok_or_else(|| {
+            FsError::new(FsErrorKind::Io, "trash", Some(blob_path.as_path()))
+        });
+        let kept = kept.and_then(|dir| {
+            let name = blob_path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("destination");
+            let temp = dir.join_name(name)?;
+            blob::copy_entry(fs, &scope, path, &temp)?;
+            blob::sync_tree(fs, &scope, &temp)?;
+            fs.rename(&scope, &temp, blob_path, RenameMode::NoReplace)?;
+            blob::sync_parents(fs, &scope, &[&temp, blob_path])
+        });
+        match kept {
+            Ok(()) => {
+                blob::remove_entry(fs, &scope, path)
                     .map_err(|error| target_error(index, error))?;
-                true
+                Ok((true, true))
             }
-        };
+            Err(error) if error.kind == FsErrorKind::NoSpace => {
+                self.destination_lacks_room(position)?;
+                Ok((false, false))
+            }
+            Err(error) => Err(target_error(index, error)),
+        }
+    }
+
+    /// Notes that the log has no room for the destination of the rename at `position` and gives
+    /// it to the cascade of preservation paths.
+    fn destination_lacks_room(&mut self, position: usize) -> Result<()> {
+        if let Some(dest) = table_at_mut(&mut self.targets, position)?.dest.as_mut() {
+            dest.record.irreversible = Some(Irreversible::NoSpaceForCopy);
+        }
+        self.rescue_dest(position);
+        Ok(())
+    }
+
+    /// Records how the destination of the rename at `position` was displaced: moved, and copied
+    /// or not, or not kept; `durable` tells whether the directories of the move were flushed.
+    fn record_displaced(
+        &mut self,
+        position: usize,
+        (moved, copied): (bool, bool),
+        durable: bool,
+    ) -> Result<()> {
         if let Some(dest) = table_at_mut(&mut self.targets, position)?.dest.as_mut() {
             if moved {
                 dest.moved = true;
@@ -3965,56 +4294,13 @@ impl Tx<'_> {
     ///
     /// Returns a halt fault when a fail point halts the run, or the fault of a table lookup.
     fn restore_all(&mut self, cause: UndoneCause) -> std::result::Result<RollbackReport, Fault> {
-        let ctx = self.ctx;
-        let fs = ctx.fs.as_ref();
         self.unsynced = Unsynced::default();
-        let log_scope = self.log_scope();
-        for part in 0..self.parts.len() {
-            if table_at(&self.parts, part)?.prepared && !table_at(&self.parts, part)?.broken {
-                let entry = table_at(&self.parts, part)?.entry.clone();
-                let written = entry.state().and_then(|state| {
-                    manifest::write_state(
-                        fs,
-                        &log_scope,
-                        entry.dir(),
-                        &state,
-                        StateRecord::rolling_back(cause),
-                    )
-                });
-                if written.is_err() {
-                    table_at_mut(&mut self.parts, part)?.broken = true;
-                }
-            }
-        }
-        if let Err(Fault::Halt) = ctx.hit(FailPoint::RollbackStarted, None) {
+        self.mark_rolling_back(cause)?;
+        if let Err(Fault::Halt) = self.ctx.hit(FailPoint::RollbackStarted, None) {
             return Err(Fault::Halt);
         }
-        let mut restored = Vec::new();
-        let mut failed = Vec::new();
-        for position in (0..self.targets.len()).rev() {
-            let target = table_at(&self.targets, position)?;
-            let dest_changed = target.dest.as_ref().is_some_and(|d| d.moved || d.created);
-            if !target.changed && !dest_changed {
-                continue;
-            }
-            // A restored target is durable before the entry becomes undone and
-            // loses its marker; otherwise the rollback stays incomplete and
-            // recovery repeats it.
-            match self
-                .restore(position)
-                .and_then(|()| self.flush_restored(position))
-            {
-                Ok(()) => restored.push(table_at(&self.targets, position)?.spec.path.clone()),
-                Err(_) => failed.push(table_at(&self.targets, position)?.spec.path.clone()),
-            }
-            table_at_mut(&mut self.targets, position)?.changed = false;
-            if let Err(Fault::Halt) = ctx.hit(
-                FailPoint::RollbackRestored,
-                Some(table_at(&self.targets, position)?.index().0),
-            ) {
-                return Err(Fault::Halt);
-            }
-        }
+        let (restored, failed) = self.restore_targets()?;
+        let fs = self.ctx.fs.as_ref();
         let scope = self.scope();
         for target in &mut self.targets {
             if let Some(staged) = target.staged.take() {
@@ -4036,6 +4322,73 @@ impl Tx<'_> {
             restored,
             failed,
         })
+    }
+
+    /// Writes the state `rolling back` for `cause` into every prepared part that is not broken;
+    /// a part whose state cannot be written is marked broken.
+    ///
+    /// # Errors
+    ///
+    /// Returns the fault of a table lookup.
+    fn mark_rolling_back(&mut self, cause: UndoneCause) -> std::result::Result<(), Fault> {
+        let fs = self.ctx.fs.as_ref();
+        let log_scope = self.log_scope();
+        for part in 0..self.parts.len() {
+            if table_at(&self.parts, part)?.prepared && !table_at(&self.parts, part)?.broken {
+                let entry = table_at(&self.parts, part)?.entry.clone();
+                let written = entry.state().and_then(|state| {
+                    manifest::write_state(
+                        fs,
+                        &log_scope,
+                        entry.dir(),
+                        &state,
+                        StateRecord::rolling_back(cause),
+                    )
+                });
+                if written.is_err() {
+                    table_at_mut(&mut self.parts, part)?.broken = true;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Restores every changed target in reverse order and returns the paths of the restored and
+    /// of the failed targets.
+    ///
+    /// # Errors
+    ///
+    /// Returns a halt fault when a fail point halts the run, or the fault of a table lookup.
+    fn restore_targets(
+        &mut self,
+    ) -> std::result::Result<(Vec<TargetPath>, Vec<TargetPath>), Fault> {
+        let mut restored = Vec::new();
+        let mut failed = Vec::new();
+        for position in (0..self.targets.len()).rev() {
+            let target = table_at(&self.targets, position)?;
+            let dest_changed = target.dest.as_ref().is_some_and(|d| d.moved || d.created);
+            if !target.changed && !dest_changed {
+                continue;
+            }
+            // A restored target is durable before the entry becomes undone and
+            // loses its marker; otherwise the rollback stays incomplete and
+            // recovery repeats it.
+            match self
+                .restore(position)
+                .and_then(|()| self.flush_restored(position))
+            {
+                Ok(()) => restored.push(table_at(&self.targets, position)?.spec.path.clone()),
+                Err(_) => failed.push(table_at(&self.targets, position)?.spec.path.clone()),
+            }
+            table_at_mut(&mut self.targets, position)?.changed = false;
+            if let Err(Fault::Halt) = self.ctx.hit(
+                FailPoint::RollbackRestored,
+                Some(table_at(&self.targets, position)?.index().0),
+            ) {
+                return Err(Fault::Halt);
+            }
+        }
+        Ok((restored, failed))
     }
 
     /// Writes the terminal state of a part (when given), removes its marker
@@ -4309,11 +4662,39 @@ impl Tx<'_> {
     ///
     /// Returns an error when syncing fails or the parts cannot be committed; the transaction then fails and rolls back.
     fn do_commit(&mut self) -> Result<OpHandle> {
-        let ctx = self.ctx;
-        let fs = ctx.fs.as_ref();
         if let Err(error) = self.flush_unsynced() {
             return Err(self.fail(error));
         }
+        self.drop_unneeded_targets()?;
+        let has_markers = !self.irreversible.is_empty() || !self.exempt.is_empty();
+        if self.targets.is_empty() && !has_markers {
+            self.release_parts();
+            return Ok(self.handle(None));
+        }
+        self.open_part_for_markers()?;
+        if let Err(Fault::Halt) = self.ctx.hit(FailPoint::ApplyDone, None) {
+            return Err(self.halt());
+        }
+        let Some(op) = self.op else {
+            return Ok(self.handle(None));
+        };
+        match self.commit_parts(op) {
+            Ok(()) => {}
+            Err(Fault::Halt) => return Err(self.halt()),
+            Err(Fault::Fs(_)) => {}
+        }
+        Ok(self.handle(Some(op)))
+    }
+
+    /// Removes from the transaction the targets that were restored or that an external write
+    /// never touched, releases the content that the cascade kept for them and deletes their
+    /// blobs from the log.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of a table lookup.
+    fn drop_unneeded_targets(&mut self) -> Result<()> {
+        let fs = self.ctx.fs.as_ref();
         let dropped: Vec<usize> = self
             .targets
             .iter()
@@ -4344,42 +4725,37 @@ impl Tx<'_> {
             .filter(|(position, _)| !dropped.contains(position))
             .map(|(_, target)| target)
             .collect();
-        let has_markers = !self.irreversible.is_empty() || !self.exempt.is_empty();
-        if self.targets.is_empty() && !has_markers {
-            self.release_parts();
-            return Ok(self.handle(None));
+        Ok(())
+    }
+
+    /// Gives the operation its number and opens a part on the volume of the account state when
+    /// the transaction has no part yet but must write markers.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error that halts the transaction when a fail point halts the run.
+    fn open_part_for_markers(&mut self) -> Result<()> {
+        if self.op.is_some() || self.unavailable.is_some() {
+            return Ok(());
         }
-        if self.op.is_none() && self.unavailable.is_none() {
-            if self.number().is_err() {
-                return Err(self.halt());
-            }
-            if self.op.is_some() && self.parts.is_empty() {
-                let volume = fs.volume(ctx.state.root()).ok();
-                if let Some(volume) = volume {
-                    match self.part_for(&volume, None) {
-                        Ok(part) => {
-                            if let Err(Fault::Halt) = self.write_prepared(part) {
-                                return Err(self.halt());
-                            }
+        if self.number().is_err() {
+            return Err(self.halt());
+        }
+        if self.op.is_some() && self.parts.is_empty() {
+            let volume = self.ctx.fs.volume(self.ctx.state.root()).ok();
+            if let Some(volume) = volume {
+                match self.part_for(&volume, None) {
+                    Ok(part) => {
+                        if let Err(Fault::Halt) = self.write_prepared(part) {
+                            return Err(self.halt());
                         }
-                        Err(Located::Halt) => return Err(self.halt()),
-                        Err(Located::Skip(_)) => {}
                     }
+                    Err(Located::Halt) => return Err(self.halt()),
+                    Err(Located::Skip(_)) => {}
                 }
             }
         }
-        if let Err(Fault::Halt) = ctx.hit(FailPoint::ApplyDone, None) {
-            return Err(self.halt());
-        }
-        let Some(op) = self.op else {
-            return Ok(self.handle(None));
-        };
-        match self.commit_parts(op) {
-            Ok(()) => {}
-            Err(Fault::Halt) => return Err(self.halt()),
-            Err(Fault::Fs(_)) => {}
-        }
-        Ok(self.handle(Some(op)))
+        Ok(())
     }
 
     /// Commits the prepared parts of the operation `op` in the order of their volumes, under the lock of the account index, chaining the index rows, and abandons a part that cannot be committed.
@@ -4393,20 +4769,71 @@ impl Tx<'_> {
         let scope = self.log_scope();
         let lock = ctx.lock_account().ok();
         let index_path = ctx.state.index()?;
-        let chain = if lock.is_some() {
-            manifest::last_index_row(fs, &index_path)
+        let mut order: Vec<usize> = (0..self.parts.len()).collect();
+        order.sort_by_key(|part| self.parts.get(*part).map(|entry| entry.volume.id.clone()));
+        self.seal_parts(&order, lock.is_some(), &index_path)?;
+        for &part in &order {
+            if table_at(&self.parts, part)?.digest.is_none() {
+                continue;
+            }
+            if let Err(fault) = self.write_committed(part) {
+                if fault == Fault::Halt {
+                    return Err(Fault::Halt);
+                }
+                self.abandon(part);
+            }
+        }
+        let row = self.index_row(op, &order);
+        let indexed =
+            lock.is_some() && manifest::append_index_row(fs, &scope, &index_path, &row).is_ok();
+        drop(lock);
+        let linked = match self.link.after_commit.take() {
+            Some(update) if indexed => update(ctx, op).is_ok(),
+            Some(_) => false,
+            None => true,
+        };
+        for &part in &order {
+            if table_at(&self.parts, part)?.digest.is_some() {
+                if indexed && linked {
+                    self.close_part(part, None);
+                } else {
+                    table_at_mut(&mut self.parts, part)?.lock = None;
+                }
+                ctx.admission
+                    .after_operation(&table_at(&self.parts, part)?.volume.id);
+            }
+        }
+        Ok(())
+    }
+
+    /// Writes the sealed manifest of every part in `order` and keeps its digest; a part that is
+    /// broken, not prepared, or written without the lock of the account index is abandoned, and so
+    /// is a part whose manifest cannot be written. The manifests chain to the last row of the
+    /// index when the lock is held.
+    ///
+    /// # Errors
+    ///
+    /// Returns the fault of a table lookup.
+    fn seal_parts(
+        &mut self,
+        order: &[usize],
+        locked: bool,
+        index_path: &AbsPath,
+    ) -> std::result::Result<(), Fault> {
+        let fs = self.ctx.fs.as_ref();
+        let scope = self.log_scope();
+        let chain = if locked {
+            manifest::last_index_row(fs, index_path)
                 .ok()
                 .flatten()
                 .and_then(|row| row.digest())
         } else {
             None
         };
-        let mut order: Vec<usize> = (0..self.parts.len()).collect();
-        order.sort_by_key(|part| self.parts.get(*part).map(|entry| entry.volume.id.clone()));
-        for &part in &order {
+        for &part in order {
             if table_at(&self.parts, part)?.broken
                 || !table_at(&self.parts, part)?.prepared
-                || lock.is_none()
+                || !locked
             {
                 self.abandon(part);
                 continue;
@@ -4428,17 +4855,12 @@ impl Tx<'_> {
                 Err(_) => self.abandon(part),
             }
         }
-        for &part in &order {
-            if table_at(&self.parts, part)?.digest.is_none() {
-                continue;
-            }
-            if let Err(fault) = self.write_committed(part) {
-                if fault == Fault::Halt {
-                    return Err(Fault::Halt);
-                }
-                self.abandon(part);
-            }
-        }
+        Ok(())
+    }
+
+    /// The row of the account index for the operation `op`, with the parts of `order` that were
+    /// sealed.
+    fn index_row(&self, op: OpId, order: &[usize]) -> IndexRow {
         let parts: Vec<IndexPart> = order
             .iter()
             .filter_map(|&part| {
@@ -4450,35 +4872,15 @@ impl Tx<'_> {
                 })
             })
             .collect();
-        let row = IndexRow {
+        IndexRow {
             op,
-            time: ctx.clock.now(),
+            time: self.ctx.clock.now(),
             kind: self.request.kind.clone(),
             session: self.request.session.clone(),
             bulk: self.request.bulk,
             counts_as_step: self.request.counts_as_step,
             parts,
-        };
-        let indexed =
-            lock.is_some() && manifest::append_index_row(fs, &scope, &index_path, &row).is_ok();
-        drop(lock);
-        let linked = match self.link.after_commit.take() {
-            Some(update) if indexed => update(ctx, op).is_ok(),
-            Some(_) => false,
-            None => true,
-        };
-        for &part in &order {
-            if table_at(&self.parts, part)?.digest.is_some() {
-                if indexed && linked {
-                    self.close_part(part, None);
-                } else {
-                    table_at_mut(&mut self.parts, part)?.lock = None;
-                }
-                ctx.admission
-                    .after_operation(&table_at(&self.parts, part)?.volume.id);
-            }
         }
-        Ok(())
     }
 
     /// Writes the committed state of the part `part` through a temporary file next to the state file, renaming it over the state and syncing the directory, with a fail point after each step.
