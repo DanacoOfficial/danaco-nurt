@@ -217,12 +217,16 @@ lines and bytes of output (for a known tool also its counters, for example
 Known formats. After a failure of output longer than 20 lines, `show: auto`
 recognises the output of `cargo` and `rustc` (`error[E0308]` with
 `--> file:line:col`) and of `pytest` (`FAILED file::test - message` with the
-traceback line). The field `diagnostics` then has `tool`, `errors` and
-`warnings` (the numbers of all of them), for `pytest` also `failed` (of the
+traceback line), of `tsc` (`file(line,col): error TS2322: message` and the
+closing line `Found N errors`) and of `go` (`file.go:line:col: message` of the
+compiler and of `go vet`, and `--- FAIL: TestName` of the tests). The field
+`diagnostics` then has `tool`, `errors` and
+`warnings` (the numbers of all of them), for `pytest` and `go` also `failed` (of the
 errors, the tests that failed) and `first`, the first 10 distinct
 errors, each with the one-line fields `file`, `line`, `col`, `code`, `message`
 and `severity` (and `count` when the same error was reported in several
-places). A shorter output has no `diagnostics`. A line `error: message` without a code and a location counts as
+places). A shorter output has no `diagnostics`, except with `show: summary`, which shows only the
+last 5 lines and so keeps the `diagnostics` of a failed run of any length. A line `error: message` without a code and a location counts as
 an error of `cargo` only when the output shows another mark of it.
 
 Verdict in the text. A record with `diagnostics` is written as the verdict

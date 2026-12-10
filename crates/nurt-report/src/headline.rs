@@ -341,6 +341,7 @@ fn result_parts(report: &Report, quiet: bool) -> Vec<String> {
             parts.push(format!("matched {}", format_count(matched)));
         }
         parts.push(format!("shown {}", format_count(shown_entries(page))));
+        parts.extend(crate::conclusion::of(page));
     } else {
         parts.extend(effect_parts(report));
     }

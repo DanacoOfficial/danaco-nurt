@@ -349,10 +349,10 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.log.read_text().count("cargo fmt"), 2)
 
     def test_the_unused_dependencies_may_not_exceed_the_limit(self):
-        passing = self.run_script("--only", "unused-dependencies", "--no-cache", STUB_UNUSED=16)
+        passing = self.run_script("--only", "unused-dependencies", "--no-cache", STUB_UNUSED=11)
         self.assertEqual(passing.returncode, 0, passing.stdout + passing.stderr)
         shutil.rmtree(self.out)
-        failing = self.run_script("--only", "unused-dependencies", "--no-cache", STUB_UNUSED=17)
+        failing = self.run_script("--only", "unused-dependencies", "--no-cache", STUB_UNUSED=12)
         self.assertEqual(failing.returncode, 1, failing.stdout + failing.stderr)
         self.assertEqual(self.summary()["unused-dependencies"][0], "FAIL")
 

@@ -12,7 +12,10 @@
 //! Helpers shared by the integration tests of the crate.
 
 // Every test binary includes this module and uses a different subset of it.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 #![allow(

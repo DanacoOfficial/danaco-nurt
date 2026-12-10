@@ -60,7 +60,7 @@ Every binding (Python, Node.js, Go, Java and .NET) reaches the engine by one of 
 
 Which backend to choose:
 
-1. A host that runs commands that change files or run programs uses the process backend. In 0.1.9 the library of the engine has no frontend of the language in a production build, so a command that needs a program fails there with `E_UNSUPPORTED`; the process backend is the only complete one.
+1. A host that runs commands that change files or run programs uses the process backend. Up to 0.1.9 the library of the engine had no frontend of the language in a production build, so a command that needs a program failed there with `E_UNSUPPORTED`; from 0.1.10 `libnurt` carries the frontend of the executable, and the process backend remains the one that keeps a fault of the engine out of the host.
 2. A host that only analyses programs (`check`, `parse`, `correct`, `describe`, `print`) and cannot start a child process uses the library backend. Both backends report the language errors the same way, and the binding cases of `conformance/bindings` run on both.
 3. With `auto` a binding takes the library when it is usable, so a host that needs the complete engine sets the process backend explicitly.
 4. The library is looked up in `NURT_LIBRARY` and in the platform package; the executable in `NURT_EXECUTABLE`, in the platform package and in `PATH`.

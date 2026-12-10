@@ -4,7 +4,7 @@
 //
 // Module:           nurt-node-bindings
 // Responsibility:   Native bindings, event loop and thread pool of the Node.js compatibility layer.
-// Dependencies:     nurt_js, mio, libc, thiserror
+// Dependencies:     nurt_js, mio, libc
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl

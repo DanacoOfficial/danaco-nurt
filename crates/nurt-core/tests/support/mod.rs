@@ -12,7 +12,10 @@
 //! Test stages, front end and engine set-up shared by the end-to-end tests.
 
 // Every test crate uses a part of the items.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 // Tests stop at the first unexpected value by unwrapping.
 #![allow(clippy::unwrap_used)]
 
@@ -26,8 +29,8 @@ use nurt_contracts::envelope::Language;
 use nurt_contracts::envelope::{Request, RequestOptions, Response, Verbosity};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::log::{FileOp, MutationTx, apply_ops};
 use nurt_contracts::kinds::SyntaxVariant;
+use nurt_contracts::log::{FileOp, MutationTx, apply_ops};
 use nurt_contracts::record::{Change, ChangeAction};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, ReadStage,
@@ -330,11 +333,7 @@ fn world_built(
         config = config.with_volume_probe(probe);
     }
     let engine = Engine::open(config).unwrap();
-    World {
-        engine,
-        vfs,
-        log,
-    }
+    World { engine, vfs, log }
 }
 
 pub(crate) fn exists(world: &World, path: &str) -> bool {

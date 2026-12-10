@@ -833,6 +833,21 @@ fn summarize_groups_skips_nulls_and_handles_empty_input() {
     assert_eq!(counts[1].get("count"), Some(&Value::Int(2)));
 }
 
+#[test]
+fn summarize_groups_records_with_a_path_by_their_directory() {
+    let lines: Vec<Record> = ["/p/src/a.rs", "/p/src/a.rs", "/p/src/b.rs", "/p/tests/c.rs"]
+        .iter()
+        .map(|path| Record::new(RecordKind::Map).with("path", Value::from(*path)))
+        .collect();
+    let args = harness::args("summarize", &[("by", expr(field("directory")))]);
+    let summary = records_of(&Summarize, &args, lines);
+    assert_eq!(summary.len(), 2);
+    assert_eq!(summary[0].get("directory"), Some(&Value::from("/p/src")));
+    assert_eq!(summary[0].get("count"), Some(&Value::Int(3)));
+    assert_eq!(summary[1].get("directory"), Some(&Value::from("/p/tests")));
+    assert_eq!(summary[1].get("count"), Some(&Value::Int(1)));
+}
+
 fn args_fields(names: &[&str]) -> BoundArgs {
     args("summarize", &[("fields", fields(names))])
 }

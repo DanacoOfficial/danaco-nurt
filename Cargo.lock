@@ -6078,7 +6078,6 @@ dependencies = [
  "bytes",
  "chacha20",
  "crc32fast",
- "crypto-bigint",
  "ctrlc",
  "curve25519-dalek",
  "dsa",
@@ -6117,7 +6116,6 @@ dependencies = [
  "sha2 0.11.1",
  "signal-hook",
  "tempfile",
- "thiserror",
  "tokio",
  "url",
  "wasmtime",
@@ -6206,7 +6204,6 @@ dependencies = [
  "euclid",
  "log",
  "lopdf",
- "postscript",
  "type1-encoding-parser",
  "unicode-normalization",
 ]
@@ -7198,12 +7195,6 @@ dependencies = [
  "embedded-io 0.6.1",
  "serde",
 ]
-
-[[package]]
-name = "postscript"
-version = "0.14.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "78451badbdaebaf17f053fd9152b3ffb33b516104eacb45e7864aaa9c712f306"
 
 [[package]]
 name = "potential_utf"
