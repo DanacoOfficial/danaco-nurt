@@ -49,6 +49,7 @@ struct Options {
     json: Option<PathBuf>,
 }
 
+/// Parses the options of the command line.
 fn parse_options() -> Result<Options, String> {
     let mut options = Options {
         root: PathBuf::new(),
@@ -95,6 +96,7 @@ fn parse_options() -> Result<Options, String> {
     Ok(options)
 }
 
+/// Runs the selected tests and prints the summary.
 fn main() {
     let options = match parse_options() {
         Ok(options) => options,

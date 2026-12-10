@@ -85,6 +85,7 @@ impl Baseline {
     }
 }
 
+/// Collects the test files of the folder recursively.
 fn collect(folder: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(folder) else {
         return;
@@ -133,6 +134,7 @@ pub fn relative_path(root: &Path, path: &Path) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: the scope leaves fixtures and other folders out.
     #[test]
     fn the_scope_leaves_fixtures_and_other_folders_out() {
         let root = tempfile::tempdir().unwrap();
@@ -156,6 +158,7 @@ mod tests {
         assert_eq!(filtered.len(), 1);
     }
 
+    /// Covers the case: the baseline round trips.
     #[test]
     fn the_baseline_round_trips() {
         let folder = tempfile::tempdir().unwrap();
