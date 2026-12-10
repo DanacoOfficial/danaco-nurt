@@ -1703,7 +1703,7 @@ Errors and warnings found in the output of a known tool.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `tool` | text | yes | Tool whose format was recognised: `cargo` (also `cargo test`, `clippy` and `nextest`), `pytest`, `tsc`, `gcc` (gcc or clang) or `go`. |
+| `tool` | text | yes | Tool whose format was recognised: `cargo` (build, test, `clippy`, `nextest`), `pytest`, `go`, `npm` (and the test runners it starts), `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc` (gcc or clang) or `git`. |
 | `errors` | int | yes | Number of errors in the output. |
 | `failed` | int | no | Of the errors, the number of tests that failed; for the tools that run tests. The rest are errors outside a test, such as an error of collection or of compilation. |
 | `passed` | int | no | Number of tests that passed, when the output reports tests. |

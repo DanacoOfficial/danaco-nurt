@@ -1696,7 +1696,7 @@ Błędy i ostrzeżenia znalezione w wyjściu znanego narzędzia.
 
 | Pole | Typ | Wymagane | Znaczenie |
 |---|---|---|---|
-| `tool` | text | tak | Narzędzie, którego format rozpoznano: `cargo` (także `cargo test`, `clippy` i `nextest`), `pytest`, `tsc`, `gcc` (gcc lub clang) albo `go`. |
+| `tool` | text | tak | Narzędzie, którego format rozpoznano: `cargo` (budowa, test, `clippy`, `nextest`), `pytest`, `go`, `npm` (i uruchamiane przez niego narzędzia testów), `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc` (gcc lub clang) albo `git`. |
 | `errors` | int | tak | Liczba błędów w wyjściu. |
 | `failed` | int | nie | Z błędów: liczba testów zakończonych niepowodzeniem; dla narzędzi, które uruchamiają testy. Pozostałe to błędy poza testem, na przykład błąd zbierania testów albo kompilacji. |
 | `passed` | int | nie | Liczba testów zakończonych powodzeniem, gdy wyjście podaje testy. |

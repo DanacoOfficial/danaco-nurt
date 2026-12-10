@@ -47,6 +47,14 @@ their own version numbers, described in the specification.
   `cargo build -p nurt-ffi --no-default-features --features language,git`
   builds a library without the other command groups. The executable and the
   default library are unchanged.
+- `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
+  `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
+  `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the
+  field `diagnostics` of the record has the new fields `passed` and `skipped`
+  next to `errors`, `failed` and `warnings`, and each failed test has the file,
+  line and message of its failure. `show: summary` of a failed run of a
+  program that no tool explains returns its first error lines and then its
+  last 5 lines.
 
 ### Changed
 

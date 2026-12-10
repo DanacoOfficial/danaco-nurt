@@ -5581,7 +5581,7 @@
       "properties": {
         "tool": {
           "type": "string",
-          "description": "Tool whose format was recognised: `cargo` (also `cargo test`,\n`clippy` and `nextest`), `pytest`, `tsc`, `gcc` (gcc or clang) or\n`go`."
+          "description": "Tool whose format was recognised: `cargo` (build, test, `clippy`,\n`nextest`), `pytest`, `go`, `npm` (and the test runners it starts),\n`tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc` (gcc or clang) or\n`git`."
         },
         "errors": {
           "type": "integer",
