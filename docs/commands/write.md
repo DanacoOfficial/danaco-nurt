@@ -29,7 +29,10 @@ write [<path>] [<text>] (path: <path> | files: <list<map<any>>>) [name: value]..
 transaction: all files are written or none. The content is `text`, the
 content named by `from`, the bytes of `data`, or the input records. `size`
 truncates or extends the file without content; `data` with `offset` writes
-bytes in place.
+bytes in place. `data` takes a bytes literal, `b"MZ\x90\x00"`: printable ASCII
+characters and the escapes `\\`, `\"`, `\n`, `\r`, `\t`, `\0` and `\xNN` (two
+hexadecimal digits), one byte each. A text given for `data` fails with
+`E_TYPE`, and its `fix` is the same text written as `b"…"`.
 
 `mode` is `auto` when it is not given: a missing file is created and an
 existing one is replaced, and the result carries the warning
@@ -181,6 +184,16 @@ write "/home/user/app/settings.json" r#"{"debug": false}"#
 + /home/user/app/settings.json
 ```
 
+Write bytes, not text, with a bytes literal; `\x90` and `\x00` are single bytes:
+
+```nurt example
+write "/home/user/app/header.bin" data: b"MZ\x90\x00" mode: create
+```
+
+```text expected
++ /home/user/app/header.bin
+```
+
 Write two files in one transaction; the missing directory `docs` is created:
 
 ```nurt example
@@ -194,6 +207,7 @@ write files: [{path: "/home/user/app/a.txt", text: "a\n"}, {path: "/home/user/ap
 | `E_MISSING_PARAM` | both `path` and `files` are missing | give the file to write |
 | `E_EXISTS` | `mode: create` and the file exists | add `mode: overwrite` or `mode: append`, or leave `mode` out |
 | `E_PARAM_CONFLICT` | two sources of content, `path` with `files`, or `offset` without `data` | give one source of content |
+| `E_TYPE` | a text given for `data` | write the text as a bytes literal, `b"…"` |
 | `E_ENCODING` | a character the encoding of the file cannot represent | `convert` the file to UTF-8 first, or give `encoding` |
 | `E_STALE` | the file changed after its etag was read, or after the plan, also when it is overwritten with `mode: overwrite` | read the file again and use the new etag, or overwrite deliberately with `NURT_CONFLICT=force` |
 | `E_NOT_FOUND` | a parent directory is missing and `parents` is `false`, or a link names a missing entry | set `parents: true` or create the target |

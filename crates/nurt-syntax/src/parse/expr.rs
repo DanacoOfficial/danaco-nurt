@@ -247,11 +247,13 @@ impl<'s> ExprParser<'s> {
         rebuild(p, list, value, span, range, height)
     }
 
+    /// Parses the operand at the current token, a literal, a reference, a list, a map or a group, and returns it or the syntax error at the token.
     fn parse_primary(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
         match p.kind() {
             TokenKind::Int => parse_int_or_range(p),
             TokenKind::Text
             | TokenKind::RawText
+            | TokenKind::BytesText
             | TokenKind::Regex
             | TokenKind::Number
             | TokenKind::Size
@@ -839,6 +841,7 @@ fn parse_literal(p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
         TokenKind::Null => Ok(Expr::Null { span: None }),
         TokenKind::Text => p.decode_text(source),
         TokenKind::RawText => lex::decode_raw(source),
+        TokenKind::BytesText => lex::decode_bytes(source),
         TokenKind::Regex => lex::decode_regex(source),
         TokenKind::Int => lex::parse_int(source),
         TokenKind::Number => lex::parse_number(source),
@@ -950,6 +953,7 @@ fn set_span(expression: &mut Expr, new: Span) {
     match expression {
         Expr::Ref(Ref { span, .. })
         | Expr::Text { span, .. }
+        | Expr::Bytes { span, .. }
         | Expr::Ident { span, .. }
         | Expr::Regex { span, .. }
         | Expr::Int { span, .. }

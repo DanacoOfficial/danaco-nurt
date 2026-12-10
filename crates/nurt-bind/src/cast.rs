@@ -78,7 +78,8 @@ impl Binder<'_> {
     }
 
     /// Type error of a value; a bare word in a place of type `text` comes
-    /// with the program that writes it as a text.
+    /// with the program that writes it as a text, and a text in a place of
+    /// type `bytes` with the program that writes it as a bytes literal.
     fn mismatch(&self, expr: &Expr, ty: &ParamType, place: Place<'_>) -> BindError {
         let error = type_error(expr, ty, place);
         match expr {
@@ -93,6 +94,10 @@ impl Binder<'_> {
                         None => error,
                     }
                 }
+                ParamType::Scalar(ScalarType::Bytes) => match self.program_bytes_of(*span, v) {
+                    Some(program) => error.fix(program),
+                    None => error,
+                },
                 _ => error,
             },
             Expr::Bin {
@@ -298,7 +303,8 @@ impl Binder<'_> {
             ScalarType::Pipeline => self.pipeline_value(expr),
             ScalarType::Field => self.field(expr, place),
             ScalarType::NamedExpression => self.named_expression(expr),
-            ScalarType::Text | ScalarType::Bytes => text(expr),
+            ScalarType::Text => text(expr),
+            ScalarType::Bytes => bytes(expr),
             ScalarType::Int => integer(expr),
             ScalarType::Number => number(expr),
             ScalarType::Bool => boolean(expr),
@@ -920,6 +926,7 @@ fn takes_text(ty: &ParamType) -> bool {
 fn constant(expr: &Expr) -> Option<BoundExpr> {
     match expr {
         Expr::Text { v, .. } => Some(BoundExpr::Text { v: v.clone() }),
+        Expr::Bytes { v, .. } => Some(BoundExpr::Bytes { v: v.clone() }),
         Expr::Regex { v, flags, .. } => Some(BoundExpr::Regex {
             v: v.clone(),
             flags: flags.clone(),
@@ -933,11 +940,17 @@ fn constant(expr: &Expr) -> Option<BoundExpr> {
         Expr::Range { lo, hi, .. } => Some(BoundExpr::Range { lo: *lo, hi: *hi }),
         Expr::Un {
             op: UnOp::Neg, x, ..
-        } => match x.as_ref() {
-            Expr::Int { v, .. } => v.checked_neg().map(|v| BoundExpr::Int { v }),
-            Expr::Num { v, .. } => Some(BoundExpr::Num { v: -v }),
-            _ => None,
-        },
+        } => negated_number(x),
+        _ => None,
+    }
+}
+
+/// Returns the bound form of the negation of a number literal, or `None` for
+/// another operand and for an integer whose negation overflows.
+fn negated_number(operand: &Expr) -> Option<BoundExpr> {
+    match operand {
+        Expr::Int { v, .. } => v.checked_neg().map(|v| BoundExpr::Int { v }),
+        Expr::Num { v, .. } => Some(BoundExpr::Num { v: -v }),
         _ => None,
     }
 }
@@ -1062,6 +1075,15 @@ fn is_record_expression(expr: &Expr) -> bool {
 fn text(expr: &Expr) -> CastResult {
     match expr {
         Expr::Text { v, .. } => Ok(BoundExpr::Text { v: v.clone() }),
+        _ => Err(Cast::Mismatch),
+    }
+}
+
+/// Binds a bytes literal `b"..."` to a value of type `bytes`; a text is a
+/// mismatch, whose error carries the program that writes it as bytes.
+fn bytes(expr: &Expr) -> CastResult {
+    match expr {
+        Expr::Bytes { v, .. } => Ok(BoundExpr::Bytes { v: v.clone() }),
         _ => Err(Cast::Mismatch),
     }
 }
@@ -1306,6 +1328,7 @@ pub(crate) fn expr_span(expr: &Expr) -> Option<Span> {
     match expr {
         Expr::Ref(reference) => reference.span,
         Expr::Text { span, .. }
+        | Expr::Bytes { span, .. }
         | Expr::Ident { span, .. }
         | Expr::Regex { span, .. }
         | Expr::Int { span, .. }
@@ -1328,10 +1351,12 @@ pub(crate) fn expr_span(expr: &Expr) -> Option<Span> {
     }
 }
 
+/// Returns the name of the kind of an expression, with its article, for the messages of type errors.
 fn expr_kind(expr: &Expr) -> &'static str {
     match expr {
         Expr::Ref(_) => "a reference",
         Expr::Text { .. } => "a text",
+        Expr::Bytes { .. } => "a bytes literal",
         Expr::Ident { .. } => "a bare word",
         Expr::Regex { .. } => "a regular expression",
         Expr::Int { .. } => "an integer",

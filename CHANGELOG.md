@@ -22,6 +22,11 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Bytes literal `b"..."`: printable ASCII and the escapes `\\`, `\"`, `\n`, `\r`,
+  `\t`, `\0` and `\xNN`. `write "/a/h.bin" data: b"MZ\x90\x00"` writes bytes; a
+  text given for `data` fails with `E_TYPE` and a `fix` that writes the same
+  text as `b"..."`. A character outside ASCII in the literal is `E_SYNTAX` with
+  a `fix` that writes its UTF-8 bytes as `\xNN`.
 - The `effect` record has the field `path`, the path of the target of an effect
   that changed exactly one file: `write "/a/b.txt" "x" |> select path` works.
 - Node.js: `monitorEventLoopDelay({ samplePerIteration: true })` records one

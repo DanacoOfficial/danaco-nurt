@@ -380,6 +380,7 @@ fn starts_value(kind: &TokenKind) -> bool {
         TokenKind::Ident
             | TokenKind::Text
             | TokenKind::RawText
+            | TokenKind::BytesText
             | TokenKind::Regex
             | TokenKind::Int
             | TokenKind::Number

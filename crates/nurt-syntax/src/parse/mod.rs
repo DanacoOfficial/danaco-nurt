@@ -658,6 +658,7 @@ impl<'a> Parser<'a> {
             | TokenKind::Duration
             | TokenKind::Text
             | TokenKind::RawText
+            | TokenKind::BytesText
             | TokenKind::Regex
             | TokenKind::True
             | TokenKind::False
@@ -1014,6 +1015,7 @@ pub(crate) fn ends_operand(kind: &TokenKind) -> bool {
             | TokenKind::Null
             | TokenKind::Text
             | TokenKind::RawText
+            | TokenKind::BytesText
             | TokenKind::Regex
             | TokenKind::Int
             | TokenKind::Number
