@@ -150,6 +150,7 @@ pub(crate) fn object_format(url: &str, remote: gix::hash::Kind, local: gix::hash
 mod tests {
     use super::*;
 
+    /// Covers the case: network errors keep the problem and hide credentials.
     #[test]
     fn network_errors_keep_the_problem_and_hide_credentials() {
         let failure = NetworkFailure::new(
@@ -163,6 +164,7 @@ mod tests {
         assert!(!error.message.contains("secret"));
     }
 
+    /// Covers the case: protocol errors name the address without credentials.
     #[test]
     fn protocol_errors_name_the_address_without_credentials() {
         let error = protocol("https://u:pw@h.example/r", "bad packet", "the handshake");

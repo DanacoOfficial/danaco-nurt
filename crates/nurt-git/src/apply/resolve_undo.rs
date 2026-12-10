@@ -94,6 +94,7 @@ mod tests {
     use super::*;
     use gix_index::entry::{Flags, Mode, Stat};
 
+    /// Builds the index state from the given entries of path, stage and mode.
     fn state(entries: &[(&str, u8, u8)]) -> gix_index::State {
         let mut state = gix_index::State::new(gix::hash::Kind::Sha1);
         for (path, byte, stage) in entries {
@@ -111,6 +112,7 @@ mod tests {
         state
     }
 
+    /// Covers the case: records stages of resolved path.
     #[test]
     fn records_stages_of_resolved_path() {
         let before = state(&[("a", 1, 1), ("a", 2, 2), ("a", 3, 3), ("b", 9, 0)]);
@@ -123,6 +125,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: omits missing stage and keeps unresolved paths out.
     #[test]
     fn omits_missing_stage_and_keeps_unresolved_paths_out() {
         let before = state(&[("a", 2, 2), ("a", 3, 3), ("c", 4, 2), ("c", 5, 3)]);
@@ -132,6 +135,7 @@ mod tests {
         assert_eq!(payload.len(), "a\x000\x00100644\x00100644\x00".len() + 40);
     }
 
+    /// Covers the case: appended extension carries valid checksum.
     #[test]
     fn appended_extension_carries_valid_checksum() {
         let before = state(&[("a", 2, 2), ("a", 3, 3)]);
@@ -149,6 +153,7 @@ mod tests {
         assert!(body.windows(4).any(|window| window == SIGNATURE));
     }
 
+    /// Covers the case: leaves index unchanged without payload.
     #[test]
     fn leaves_index_unchanged_without_payload() {
         let mut bytes = vec![1, 2, 3];

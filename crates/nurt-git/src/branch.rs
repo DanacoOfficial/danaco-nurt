@@ -80,6 +80,7 @@ struct ConfigWrite {
 }
 
 impl BranchPlan {
+    /// Creates the transaction state from the prepared reference transaction.
     fn from_refs(refs: PreparedRefTx) -> Self {
         Self {
             refs,
@@ -234,6 +235,7 @@ pub fn list(repo: &gix::Repository, remote: bool) -> Result<Vec<Branch>> {
     Ok(out)
 }
 
+/// Builds the branch record for the commit with the given identifier.
 fn commit_record(repo: &gix::Repository, name: &str, id: ObjectId, remote: bool) -> Result<Branch> {
     let commit = repo
         .find_object(id)
@@ -563,6 +565,7 @@ pub fn plan_delete(
     })
 }
 
+/// Returns the identifier of the commit to which the branch points.
 fn branch_id(repo: &gix::Repository, full: &FullName, name: &str) -> Result<ObjectId> {
     repo.try_find_reference(full.as_ref())
         .map_err(read_error)?
@@ -578,6 +581,7 @@ fn branch_id(repo: &gix::Repository, full: &FullName, name: &str) -> Result<Obje
         })
 }
 
+/// Checks that the branch can be deleted.
 fn check_deletable(
     repo: &gix::Repository,
     name: &str,
@@ -634,6 +638,7 @@ fn is_merged(repo: &gix::Repository, full: &FullName, id: ObjectId) -> Result<bo
     Ok(matches!(repo.merge_base(id, reference), Ok(Some(base)) if base.detach() == id))
 }
 
+/// Builds the error that reports that the branch is not fully merged.
 fn not_merged(repo: &gix::Repository, name: &str) -> Error {
     Error::new(
         ErrorCode::GitRef,
@@ -714,6 +719,7 @@ fn branch_name(repo: &gix::Repository, name: &str) -> Result<FullName> {
     FullName::try_from(format!("{HEADS}{name}")).map_err(|_| invalid_name(repo, name))
 }
 
+/// Builds the error that reports an invalid branch name.
 fn invalid_name(repo: &gix::Repository, name: &str) -> Error {
     Error::new(
         ErrorCode::GitRef,
@@ -724,6 +730,7 @@ fn invalid_name(repo: &gix::Repository, name: &str) -> Error {
     .with_next_step(format!("git.branch {}", quoted_repo(repo)))
 }
 
+/// Resolves the revision to the identifier of a commit.
 fn resolve_commit(repo: &gix::Repository, revision: &str) -> Result<ObjectId> {
     let id = repo
         .rev_parse_single(revision)
@@ -736,6 +743,7 @@ fn resolve_commit(repo: &gix::Repository, revision: &str) -> Result<ObjectId> {
     Ok(commit.id)
 }
 
+/// Builds the error that reports that the branch already exists.
 fn exists(name: &str) -> Error {
     Error::new(
         ErrorCode::GitRef,
@@ -827,6 +835,7 @@ fn read_config(repo: &gix::Repository) -> Result<(AbsPath, Vec<u8>, gix_config::
     Ok((path, bytes, file))
 }
 
+/// Builds the error that reports a failure to process the configuration.
 fn config_error(error: impl std::fmt::Display) -> Error {
     Error::new(
         ErrorCode::GitUnsupported,
@@ -835,6 +844,7 @@ fn config_error(error: impl std::fmt::Display) -> Error {
     .with_problem("invalid_config")
 }
 
+/// Builds the error that reports a failure to read a file.
 fn read_error(error: impl std::fmt::Display) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -842,6 +852,7 @@ fn read_error(error: impl std::fmt::Display) -> Error {
     )
 }
 
+/// Returns the content hash of the bytes.
 fn content_hash(bytes: &[u8]) -> nurt_contracts::fs::ContentHash {
     use sha2::Digest;
     nurt_contracts::fs::ContentHash(sha2::Sha256::digest(bytes).into())
@@ -878,38 +889,46 @@ pub(crate) mod test_repo {
             }
         }
 
+        /// Opens the isolated repository of the fixture.
         pub(crate) fn open(&self) -> gix::Repository {
             crate::testutil::open_isolated(self.dir.path()).unwrap()
         }
 
+        /// Returns the path of the git directory of the fixture.
         pub(crate) fn git_dir(&self) -> PathBuf {
             self.dir.path().join(".git")
         }
 
+        /// Returns the path of the relative file in the git directory.
         pub(crate) fn path(&self, relative: &str) -> PathBuf {
             self.git_dir().join(relative)
         }
 
+        /// Returns the content of the relative file in the git directory.
         pub(crate) fn read(&self, relative: &str) -> String {
             std::fs::read_to_string(self.path(relative)).unwrap()
         }
 
+        /// Writes the content to the relative file in the git directory.
         pub(crate) fn write(&self, relative: &str, content: &str) {
             let path = self.path(relative);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, content).unwrap();
         }
 
+        /// Appends the text to the configuration file.
         pub(crate) fn append_config(&self, text: &str) {
             let mut config = self.read("config");
             config.push_str(text);
             self.write("config", &config);
         }
 
+        /// Returns the identity used by the tests.
         pub(crate) fn ident(&self) -> &'static str {
             IDENT
         }
 
+        /// Returns the signature used by the tests.
         pub(crate) fn signature(&self) -> gix_actor::Signature {
             gix_actor::Signature {
                 name: "Nurt Test".into(),
@@ -1016,10 +1035,12 @@ mod tests {
     use super::test_repo::{IDENT, TestRepo};
     use super::*;
 
+    /// Returns the null object identifier as text.
     fn null() -> String {
         "0".repeat(40)
     }
 
+    /// Covers the case: create writes branch and reflog like git.
     #[test]
     fn create_writes_branch_and_reflog_like_git() {
         let repo = TestRepo::new();
@@ -1034,6 +1055,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: create from a remote tracking branch sets the upstream.
     #[test]
     fn create_from_a_remote_tracking_branch_sets_the_upstream() {
         let repo = TestRepo::new();
@@ -1061,6 +1083,7 @@ mod tests {
         assert!(remotes[0].remote);
     }
 
+    /// Covers the case: main working tree of a linked one follows the common directory.
     #[test]
     fn main_working_tree_of_a_linked_one_follows_the_common_directory() {
         let dir = tempfile::tempdir().unwrap();
@@ -1101,6 +1124,7 @@ mod tests {
         assert_eq!(heads[0].1.as_path(), common.as_path());
     }
 
+    /// Covers the case: a config lock stops the configuration write.
     #[test]
     fn a_config_lock_stops_the_configuration_write() {
         let repo = TestRepo::new();
@@ -1116,6 +1140,7 @@ mod tests {
         assert!(!repo.read("config").contains("[branch \"feature\"]"));
     }
 
+    /// Covers the case: auto setup merge accepts every false spelling.
     #[test]
     fn auto_setup_merge_accepts_every_false_spelling() {
         for value in ["false", "no", "off", "0", "FALSE"] {
@@ -1131,6 +1156,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: create rejects existing invalid and unknown start points.
     #[test]
     fn create_rejects_existing_invalid_and_unknown_start_points() {
         let repo = TestRepo::new();
@@ -1149,6 +1175,7 @@ mod tests {
         assert!(error.next_steps[0].starts_with("git.log "));
     }
 
+    /// Covers the case: list marks current branch and reports ahead behind.
     #[test]
     fn list_marks_current_branch_and_reports_ahead_behind() {
         let repo = TestRepo::new();
@@ -1178,6 +1205,7 @@ mod tests {
         assert!(branches.windows(2).all(|w| w[0].name < w[1].name));
     }
 
+    /// Covers the case: rename moves ref reflog head and config section.
     #[test]
     fn rename_moves_ref_reflog_head_and_config_section() {
         let repo = TestRepo::new();
@@ -1209,6 +1237,7 @@ mod tests {
         )));
     }
 
+    /// Covers the case: rename rejects an existing target and a missing source.
     #[test]
     fn rename_rejects_an_existing_target_and_a_missing_source() {
         let repo = TestRepo::new();
@@ -1224,6 +1253,7 @@ mod tests {
         assert_eq!(error.problem.as_deref(), Some("invalid_name"));
     }
 
+    /// Covers the case: delete checks merge state and current branch.
     #[test]
     fn delete_checks_merge_state_and_current_branch() {
         let repo = TestRepo::new();
@@ -1273,6 +1303,7 @@ mod tests {
         assert!(!repo.read("config").contains("[branch \"merged\"]"));
     }
 
+    /// Covers the case: delete with trash keeps the value under refs nurt trash.
     #[test]
     fn delete_with_trash_keeps_the_value_under_refs_nurt_trash() {
         let repo = TestRepo::new();
@@ -1288,6 +1319,7 @@ mod tests {
         assert!(!repo.read("packed-refs").contains("refs/heads/old"));
     }
 
+    /// Covers the case: delete refuses a branch checked out in another worktree.
     #[test]
     fn delete_refuses_a_branch_checked_out_in_another_worktree() {
         let repo = TestRepo::new();
@@ -1309,6 +1341,7 @@ mod tests {
         assert!(wt.worktree.as_ref().unwrap().as_str().ends_with("/wt"));
     }
 
+    /// Covers the case: repository argument is the quoted working tree.
     #[test]
     fn repository_argument_is_the_quoted_working_tree() {
         let repo = TestRepo::new();

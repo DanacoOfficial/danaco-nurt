@@ -34,6 +34,7 @@ pub(crate) struct Blob {
 }
 
 impl Blob {
+    /// Creates the snapshot of the given index entry.
     pub(crate) fn of(entry: &gix_index::Entry) -> Self {
         Self {
             mode: entry.mode,
@@ -115,6 +116,7 @@ fn fold_name(name: &[u8], ignore_case: bool) -> Vec<u8> {
     }
 }
 
+/// Builds the error that reports a name collision between the two paths.
 fn name_collision(path: &[u8], other: &[u8]) -> Error {
     unsafe_path(
         path,
@@ -125,6 +127,7 @@ fn name_collision(path: &[u8], other: &[u8]) -> Error {
     )
 }
 
+/// Rejects the tree map in which a file path clashes with a directory path.
 fn reject_file_directory_clash(map: &TreeMap) -> Result<()> {
     for path in map.keys() {
         for (position, byte) in path.iter().enumerate() {
@@ -305,6 +308,7 @@ fn verify_leading(
     Ok(true)
 }
 
+/// Records the untracked path of the given kind as rejected.
 fn reject_untracked(changes: &mut Changes, path: &BStr, kind: Untracked) {
     let list = match kind {
         Untracked::Overwritten => &mut changes.rejections.untracked_overwritten,
@@ -313,6 +317,7 @@ fn reject_untracked(changes: &mut Changes, path: &BStr, kind: Untracked) {
     list.insert(path.to_owned());
 }
 
+/// Verifies that the directory can be removed without losing untracked files.
 fn verify_clean_directory(
     ctx: &ApplyContext<'_>,
     worktree: &mut Worktree<'_>,

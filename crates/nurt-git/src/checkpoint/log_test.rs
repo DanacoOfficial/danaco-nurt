@@ -167,6 +167,7 @@ impl Fixture {
     }
 }
 
+/// Returns the entries of the index with their blobs.
 fn index_entries(repo: &gix::Repository) -> BTreeMap<BString, Blob> {
     let index = repo.index_or_empty().unwrap();
     index
@@ -179,6 +180,7 @@ fn index_entries(repo: &gix::Repository) -> BTreeMap<BString, Blob> {
         .collect()
 }
 
+/// Writes the entries into the index.
 fn write_index(repo: &gix::Repository, entries: &BTreeMap<BString, Blob>) {
     let mut state = gix::index::State::new(repo.object_hash());
     for (path, (kind, id)) in entries {
@@ -200,6 +202,7 @@ fn write_index(repo: &gix::Repository, entries: &BTreeMap<BString, Blob>) {
     std::fs::write(repo.index_path(), bytes).unwrap();
 }
 
+/// Returns the snapshot of the working tree below the base path.
 fn checked_state(base: &Path) -> BTreeMap<PathBuf, TreeEntry> {
     testutil::snapshot(base)
         .into_iter()
@@ -280,10 +283,12 @@ struct CheckedTx<'j> {
 }
 
 impl MutationTx for CheckedTx<'_> {
+    /// Returns the operation identifier of the inner log.
     fn op(&self) -> Option<OpId> {
         self.inner.op()
     }
 
+    /// Preserves the content of the targets in the inner log.
     fn preserve(&mut self, targets: &[TargetSpec]) -> Result<Vec<Preserved>> {
         let mut declared = self.declared.lock().unwrap();
         for spec in targets {
@@ -298,30 +303,37 @@ impl MutationTx for CheckedTx<'_> {
         self.inner.preserve(targets)
     }
 
+    /// Stages the write of the target in the inner log.
     fn stage(&mut self, target: TargetIndex) -> Result<Box<dyn WriteHandle>> {
         self.inner.stage(target)
     }
 
+    /// Applies the mutation to the target in the inner log.
     fn apply(&mut self, target: TargetIndex, mutation: Mutation) -> Result<Applied> {
         self.inner.apply(target, mutation)
     }
 
+    /// Records the external changes in the inner log.
     fn observe_external(&mut self, changes: &[ExternalChange]) -> Result<Vec<Applied>> {
         self.inner.observe_external(changes)
     }
 
+    /// Marks the entry as irreversible in the inner log.
     fn mark_irreversible(&mut self, marker: IrreversibleEntry) {
         self.inner.mark_irreversible(marker);
     }
 
+    /// Records the exempt write in the inner log.
     fn record_exempt(&mut self, write: ExemptWrite) {
         self.inner.record_exempt(write);
     }
 
+    /// Commits the inner log.
     fn commit(self: Box<Self>) -> Result<OpHandle> {
         self.inner.commit()
     }
 
+    /// Rolls back the inner log.
     fn rollback(self: Box<Self>, reason: RollbackReason) -> Result<RollbackReport> {
         self.inner.rollback(reason)
     }

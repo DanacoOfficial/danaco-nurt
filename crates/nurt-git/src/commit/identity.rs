@@ -38,6 +38,7 @@ enum Role {
 }
 
 impl Role {
+    /// Returns the name of the environment variable that holds the name of the role.
     const fn env_name(self) -> &'static str {
         match self {
             Self::Author => "GIT_AUTHOR_NAME",
@@ -45,6 +46,7 @@ impl Role {
         }
     }
 
+    /// Returns the name of the environment variable that holds the e-mail address of the role.
     const fn env_email(self) -> &'static str {
         match self {
             Self::Author => "GIT_AUTHOR_EMAIL",
@@ -52,6 +54,7 @@ impl Role {
         }
     }
 
+    /// Returns the name of the environment variable that holds the date of the role.
     const fn env_date(self) -> &'static str {
         match self {
             Self::Author => "GIT_AUTHOR_DATE",
@@ -59,6 +62,7 @@ impl Role {
         }
     }
 
+    /// Returns the name of the configuration section of the role.
     const fn section(self) -> &'static str {
         match self {
             Self::Author => "author",
@@ -172,6 +176,7 @@ pub(crate) fn resolve(
     })
 }
 
+/// Builds the signature from the identity and the time.
 fn signature(ident: &Ident, time: gix::date::Time) -> gix::actor::Signature {
     gix::actor::Signature {
         name: BString::from(ident.name.as_str()),
@@ -180,6 +185,7 @@ fn signature(ident: &Ident, time: gix::date::Time) -> gix::actor::Signature {
     }
 }
 
+/// Returns the value of the environment variable when it is set.
 fn env(ctx: &ExecCtx, name: &str) -> Option<String> {
     ctx.host()
         .env_var(name)
@@ -187,6 +193,7 @@ fn env(ctx: &ExecCtx, name: &str) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
+/// Returns the identity of the role from the configuration.
 fn configured(
     repo: &GitRepo,
     ctx: &ExecCtx,
@@ -216,6 +223,7 @@ fn configured(
     }
 }
 
+/// Builds the error that reports a missing part of the identity.
 fn missing_identity(repo: &GitRepo, role: Role, name_missing: bool) -> Error {
     let part = if name_missing { "name" } else { "e-mail" };
     let section = role.section();
@@ -232,6 +240,7 @@ fn missing_identity(repo: &GitRepo, role: Role, name_missing: bool) -> Error {
     ))
 }
 
+/// Returns the time of the role.
 fn time(ctx: &ExecCtx, role: Role) -> Result<gix::date::Time> {
     if let Some(value) = env(ctx, role.env_date()) {
         return gix::date::parse(&value, None).map_err(|error| {
@@ -259,11 +268,13 @@ mod tests {
     use super::*;
     use crate::testutil::{RepoBuilder, TestHost, test_ctx_with};
 
+    /// Opens the repository of the fixture with the execution context.
     fn open(fixture: &crate::testutil::Fixture, host: TestHost) -> (GitRepo, ExecCtx) {
         let ctx = test_ctx_with(host);
         (GitRepo::open(fixture.path(), &ctx).unwrap(), ctx)
     }
 
+    /// Covers the case: parse accepts name and email and drops crud.
     #[test]
     fn parse_accepts_name_and_email_and_drops_crud() {
         let ident = Ident::parse("  Ada Lovelace. <ada@example.com>").unwrap();
@@ -278,6 +289,7 @@ mod tests {
         assert_eq!(error.data().problem.as_deref(), Some("invalid_author"));
     }
 
+    /// Covers the case: environment takes precedence over configuration.
     #[test]
     fn environment_takes_precedence_over_configuration() {
         let fixture = RepoBuilder::new()
@@ -299,6 +311,7 @@ mod tests {
         assert_eq!(ids.committer.time.seconds, RepoBuilder::EPOCH);
     }
 
+    /// Covers the case: author section overrides user for the author only.
     #[test]
     fn author_section_overrides_user_for_the_author_only() {
         let fixture = RepoBuilder::new()
@@ -312,6 +325,7 @@ mod tests {
         assert_eq!(ids.committer.name, "User");
     }
 
+    /// Covers the case: missing identity is a configuration error with a fix.
     #[test]
     fn missing_identity_is_a_configuration_error_with_a_fix() {
         let fixture = RepoBuilder::new().build();
@@ -322,6 +336,7 @@ mod tests {
         assert!(error.data().fix[0].contains("author:"));
     }
 
+    /// Covers the case: author argument also serves as committer without configuration.
     #[test]
     fn author_argument_also_serves_as_committer_without_configuration() {
         let fixture = RepoBuilder::new().build();
@@ -335,6 +350,7 @@ mod tests {
         assert_eq!(ids.committer.email, "bo@example.com");
     }
 
+    /// Covers the case: amend keeps the author time and replaces only name and email.
     #[test]
     fn amend_keeps_the_author_time_and_replaces_only_name_and_email() {
         let fixture = RepoBuilder::new()
@@ -373,6 +389,7 @@ mod tests {
         assert_eq!(renamed.author.time.seconds, 42);
     }
 
+    /// Covers the case: invalid date variable is rejected.
     #[test]
     fn invalid_date_variable_is_rejected() {
         let fixture = RepoBuilder::new()
@@ -385,6 +402,7 @@ mod tests {
         assert_eq!(error.data().problem.as_deref(), Some("invalid_date"));
     }
 
+    /// Covers the case: email variable is the last fallback.
     #[test]
     fn email_variable_is_the_last_fallback() {
         let fixture = RepoBuilder::new().config("user.name", "User").build();

@@ -42,6 +42,7 @@ pub enum Mode {
 }
 
 impl Mode {
+    /// Returns the side that the mode reads from.
     fn side(self) -> Side {
         match self {
             Self::Add => Side::Worktree,
@@ -49,6 +50,7 @@ impl Mode {
         }
     }
 
+    /// Returns the direction in which the mode applies the hunks.
     fn direction(self) -> Direction {
         match self {
             Self::Add => Direction::Forward,
@@ -56,6 +58,7 @@ impl Mode {
         }
     }
 
+    /// Returns the name of the changes that the mode selects from.
     fn changes(self) -> &'static str {
         match self {
             Self::Add => "unstaged",
@@ -177,6 +180,7 @@ mod tests {
     use super::*;
     use crate::testutil::RepoBuilder;
 
+    /// Parses the texts into hunk identifiers.
     fn ids(texts: &[&str]) -> Vec<HunkId> {
         texts
             .iter()
@@ -184,6 +188,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: identifiers are grouped by path and validated.
     #[test]
     fn identifiers_are_grouped_by_path_and_validated() {
         let groups = group_ids(&["dir/a#b.txt#3", "z#1", "dir/a#b.txt#1@2"]).unwrap();
@@ -193,6 +198,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::Arg);
     }
 
+    /// Covers the case: staging rows of a worktree hunk keeps unselected lines.
     #[test]
     fn staging_rows_of_a_worktree_hunk_keeps_unselected_lines() {
         let fixture = RepoBuilder::new()
@@ -223,6 +229,7 @@ mod tests {
         assert_eq!(rows, b"a\nB\nc\n");
     }
 
+    /// Covers the case: unstaging a staged hunk restores the head content.
     #[test]
     fn unstaging_a_staged_hunk_restores_the_head_content() {
         let fixture = RepoBuilder::new()
@@ -244,6 +251,7 @@ mod tests {
         assert_eq!(restored, b"one\ntwo\n");
     }
 
+    /// Covers the case: new file can be staged partially.
     #[test]
     fn new_file_can_be_staged_partially() {
         let fixture = RepoBuilder::new()
@@ -300,6 +308,7 @@ mod tests {
         assert_eq!(error.problem.as_deref(), Some("not_found"));
     }
 
+    /// Covers the case: stale fingerprint is rejected.
     #[test]
     fn stale_fingerprint_is_rejected() {
         let fixture = RepoBuilder::new()

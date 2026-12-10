@@ -152,6 +152,7 @@ impl Rejections {
         error
     }
 
+    /// Returns an iterator over all paths that the error reports.
     fn all_paths(&self) -> impl Iterator<Item = &BString> {
         self.local_changes
             .iter()
@@ -161,6 +162,7 @@ impl Rejections {
     }
 }
 
+/// Returns the paths joined into one quoted text.
 fn quote_paths(paths: &BTreeSet<BString>) -> String {
     let mut quoted: Vec<String> = paths
         .iter()
@@ -177,6 +179,7 @@ fn quote_paths(paths: &BTreeSet<BString>) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: io error maps kinds to codes.
     #[test]
     fn io_error_maps_kinds_to_codes() {
         let path = Path::new("/r/f");
@@ -190,6 +193,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: repository and object errors carry operation and id.
     #[test]
     fn repository_and_object_errors_carry_operation_and_id() {
         let repo = repo_error("broken", "read the index");
@@ -203,6 +207,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unsafe path and lock errors use contract codes.
     #[test]
     fn unsafe_path_and_lock_errors_use_contract_codes() {
         let unsafe_error = unsafe_path(b".git/config", "reserved name");

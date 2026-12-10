@@ -160,6 +160,7 @@ impl SwitchPart {
     }
 }
 
+/// Returns the identifier of the tree of the commit.
 fn tree_of(repo: &gix::Repository, commit: ObjectId) -> Result<ObjectId> {
     let commit = repo
         .find_object(commit)
@@ -179,6 +180,7 @@ mod tests {
     use super::*;
     use crate::testutil::RepoBuilder;
 
+    /// Returns the committer signature used by the tests.
     fn committer() -> gix_actor::Signature {
         gix_actor::Signature {
             name: "Test".into(),
@@ -190,6 +192,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: changes list a file replaced by a directory as modified.
     #[test]
     fn changes_list_a_file_replaced_by_a_directory_as_modified() {
         let fixture = RepoBuilder::new()

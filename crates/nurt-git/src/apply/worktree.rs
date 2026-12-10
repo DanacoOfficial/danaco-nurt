@@ -44,10 +44,12 @@ pub(crate) enum Node {
 }
 
 impl Node {
+    /// Returns whether the observed object exists.
     pub(crate) fn exists(self) -> bool {
         self != Self::Missing
     }
 
+    /// Returns whether the observed object is a directory.
     pub(crate) fn is_dir(self) -> bool {
         self == Self::Dir
     }
@@ -93,6 +95,7 @@ pub(crate) fn observe_native(path: &Path) -> Result<Observation> {
     }
 }
 
+/// Returns the node kind described by the metadata.
 fn node_of(meta: &std::fs::Metadata) -> Node {
     let kind = meta.file_type();
     if kind.is_symlink() {
@@ -108,6 +111,7 @@ fn node_of(meta: &std::fs::Metadata) -> Node {
     }
 }
 
+/// Returns whether the file is executable.
 #[cfg(unix)]
 fn is_executable(meta: &std::fs::Metadata) -> bool {
     use std::os::unix::fs::PermissionsExt;
@@ -115,6 +119,7 @@ fn is_executable(meta: &std::fs::Metadata) -> bool {
     meta.permissions().mode() & USER_EXECUTE != 0
 }
 
+/// Returns false because the platform has no executable bit.
 #[cfg(not(unix))]
 fn is_executable(_meta: &std::fs::Metadata) -> bool {
     false
@@ -132,6 +137,7 @@ pub(crate) fn expect_of(path: &Path, observation: &Observation) -> Result<Expect
     etag_expect(path, observation.node, meta)
 }
 
+/// Returns the expectation of the path without an entity tag.
 #[cfg(unix)]
 fn etag_expect(_path: &Path, _node: Node, meta: &std::fs::Metadata) -> Result<Expect> {
     use nurt_contracts::fs::{Etag, FileId};
@@ -152,6 +158,7 @@ fn etag_expect(_path: &Path, _node: Node, meta: &std::fs::Metadata) -> Result<Ex
     }))
 }
 
+/// Returns the expectation of the path with the entity tag of the file.
 #[cfg(not(unix))]
 fn etag_expect(path: &Path, node: Node, _meta: &std::fs::Metadata) -> Result<Expect> {
     match node {
@@ -244,10 +251,12 @@ impl<'r> Worktree<'r> {
         })
     }
 
+    /// Returns the native path of the relative path in the working tree.
     pub(crate) fn path(&self, rela: &BStr) -> Result<PathBuf> {
         native_path(&self.root, rela)
     }
 
+    /// Returns the observation of the relative path in the working tree.
     pub(crate) fn observe(&self, rela: &BStr) -> Result<Observation> {
         observe_native(&self.path(rela)?)
     }
@@ -358,6 +367,7 @@ impl<'r> Worktree<'r> {
         })
     }
 
+    /// Returns whether the node kind matches the entry mode.
     fn kind_matches(&self, mode: Mode, node: Node) -> bool {
         match (mode, node) {
             (Mode::SYMLINK, Node::Symlink) => true,
@@ -501,6 +511,7 @@ pub(crate) fn smudge_racily_clean(
 mod tests {
     use super::*;
 
+    /// Covers the case: modification time after the year 2262 saturates like the file system back ends.
     #[test]
     fn modification_time_after_the_year_2262_saturates_like_the_file_system_back_ends() {
         let dir = tempfile::tempdir().expect("directory");

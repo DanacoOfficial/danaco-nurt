@@ -96,6 +96,7 @@ impl HunkProblem {
         }
     }
 
+    /// Returns the error code of the failure kind.
     fn code(self) -> ErrorCode {
         match self {
             Self::NotFound => ErrorCode::NotFound,
@@ -115,6 +116,7 @@ pub fn hunk_error(problem: HunkProblem, message: impl Into<String>) -> Error {
     Error::new(problem.code(), message).with_problem(problem.as_str())
 }
 
+/// Returns the regular expression of the hunk identifier grammar.
 fn grammar() -> &'static Regex {
     static GRAMMAR: OnceLock<Regex> = OnceLock::new();
     GRAMMAR.get_or_init(|| {
@@ -162,6 +164,7 @@ impl FromStr for HunkId {
     }
 }
 
+/// Parses the row ranges of the identifier.
 fn parse_rows(text: &str) -> Result<Vec<RowRange>, Error> {
     let invalid = || {
         hunk_error(
@@ -185,6 +188,7 @@ fn parse_rows(text: &str) -> Result<Vec<RowRange>, Error> {
 }
 
 impl fmt::Display for HunkId {
+    /// Formats the identifier as the path and the hunk number.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}#{}", self.path, self.number)?;
         if let Some(fingerprint) = &self.fingerprint {
@@ -221,10 +225,12 @@ impl HunkId {
 mod tests {
     use super::*;
 
+    /// Parses the text into a hunk identifier.
     fn parse(text: &str) -> Result<HunkId, Error> {
         text.parse()
     }
 
+    /// Covers the case: accepts valid identifiers.
     #[test]
     fn accepts_valid_identifiers() {
         let plain = parse("a.txt#1").unwrap();
@@ -245,6 +251,7 @@ mod tests {
         assert_eq!(hash_in_name.number, 2);
     }
 
+    /// Covers the case: rejects malformed identifiers.
     #[test]
     fn rejects_malformed_identifiers() {
         for text in [
@@ -264,6 +271,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects invalid rows.
     #[test]
     fn rejects_invalid_rows() {
         for text in ["a.txt#1@0", "a.txt#1@5-3", "a.txt#1@5001"] {
@@ -277,6 +285,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: writes identifier back.
     #[test]
     fn writes_identifier_back() {
         for text in ["a.txt#1", "dir/a b.txt#12:0a1b2c@1-2,4"] {
@@ -286,6 +295,7 @@ mod tests {
         assert_eq!(id.to_string(), "x#3:abcdef");
     }
 
+    /// Covers the case: maps problems to codes.
     #[test]
     fn maps_problems_to_codes() {
         assert_eq!(

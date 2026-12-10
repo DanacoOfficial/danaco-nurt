@@ -94,6 +94,7 @@ impl CloneRequest {
     /// assert!(!request.bare);
     /// assert_eq!(request.depth, None);
     /// ```
+    /// The example shows the use of `new`.
     #[must_use]
     pub fn new(url: impl Into<String>, to: impl Into<PathBuf>) -> Self {
         Self {

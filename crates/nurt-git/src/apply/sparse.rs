@@ -152,6 +152,7 @@ impl Sparse {
     }
 }
 
+/// Returns the last pattern that matches the path.
 fn last_match(
     patterns: &[gix::glob::Pattern],
     path: &BStr,
@@ -195,10 +196,12 @@ fn unescape(escaped: &[u8]) -> BString {
 mod tests {
     use super::*;
 
+    /// Returns whether the sparse selection includes the path.
     fn includes(selection: &Sparse, path: &str) -> bool {
         selection.includes(path.as_bytes().as_bstr())
     }
 
+    /// Covers the case: cone selects root files parent files and recursive directories.
     #[test]
     fn cone_selects_root_files_parent_files_and_recursive_directories() {
         let text = b"/*\n!/*/\n/a/\n!/a/*/\n/a/b/\n/c\\*d/\n";
@@ -211,6 +214,7 @@ mod tests {
         assert!(!includes(&selection, "z/x.txt"));
     }
 
+    /// Covers the case: cone with foreign line falls back to patterns.
     #[test]
     fn cone_with_foreign_line_falls_back_to_patterns() {
         let selection = Sparse::from_text(b"/*\n*.md\n", true, false);
@@ -218,6 +222,7 @@ mod tests {
         assert!(includes(&selection, "docs/readme.md"));
     }
 
+    /// Covers the case: patterns use last match and directory inheritance.
     #[test]
     fn patterns_use_last_match_and_directory_inheritance() {
         let selection = Sparse::from_text(b"# comment\n*.txt\n!secret.txt\nsrc/\n", false, false);
@@ -228,6 +233,7 @@ mod tests {
         assert!(!includes(&selection, "docs/x.md"));
     }
 
+    /// Covers the case: patterns fold case when the file system ignores it.
     #[test]
     fn patterns_fold_case_when_the_file_system_ignores_it() {
         let selection = Sparse::from_text(b"*.TXT\n", false, true);
@@ -236,6 +242,7 @@ mod tests {
         assert!(!includes(&selection, "a.txt"));
     }
 
+    /// Covers the case: off includes everything.
     #[test]
     fn off_includes_everything() {
         assert!(includes(&Sparse::Off, "any/path"));

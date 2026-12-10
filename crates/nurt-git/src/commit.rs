@@ -123,6 +123,7 @@ impl Selection {
         }
     }
 
+    /// Returns the text of the arguments that the mode adds to the record.
     fn arguments(&self) -> Option<String> {
         match self {
             Self::Staged => Some("staged: true".to_owned()),
@@ -350,6 +351,7 @@ pub fn apply(repo: &GitRepo, plan: CommitPlan, tx: &mut dyn MutationTx) -> Resul
     })
 }
 
+/// Returns the short name of the branch of the prepared commit.
 fn short_branch(prepared: &prepare::Prepared) -> Option<String> {
     prepared
         .branch
@@ -357,6 +359,7 @@ fn short_branch(prepared: &prepare::Prepared) -> Option<String> {
         .map(|name| records::short_ref_name(&name.as_bstr().to_string()).to_owned())
 }
 
+/// Builds the output records of the commit outcome.
 fn outcome_records(
     repo: &GitRepo,
     prepared: &prepare::Prepared,
@@ -449,6 +452,7 @@ struct Planned {
     plan: CommitPlan,
 }
 
+/// Builds the error that reports a missing argument.
 fn missing(args: &BoundArgs, name: &str) -> Error {
     Error::new(
         ErrorCode::MissingParam,
@@ -464,6 +468,7 @@ pub(crate) mod args {
     use nurt_contracts::stage::BoundArgs;
     use nurt_contracts::value::Value;
 
+    /// Returns the text of the scalar value when the value is a scalar.
     fn scalar(value: &Value) -> Option<String> {
         match value {
             Value::Text(text) | Value::Path(text) | Value::Glob(text) | Value::Enum(text) => {
@@ -473,6 +478,7 @@ pub(crate) mod args {
         }
     }
 
+    /// Builds the error that reports an argument of the wrong type.
     fn type_error(args: &BoundArgs, name: &str, expected: &str) -> Error {
         Error::new(
             ErrorCode::Type,
@@ -560,6 +566,7 @@ pub fn request_from_args(args: &BoundArgs) -> Result<CommitRequest> {
 }
 
 impl StageImpl for GitCommit {
+    /// Returns the descriptor of the commit stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -568,17 +575,20 @@ impl StageImpl for GitCommit {
         }
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         request_from_args(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for GitCommit {
+    /// Plans the effect of the stage for the given arguments.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -602,6 +612,7 @@ impl EffectStage for GitCommit {
         }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,

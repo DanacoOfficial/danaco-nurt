@@ -389,6 +389,7 @@ struct Exchange<'a> {
 }
 
 impl Exchange<'_> {
+    /// Runs the transfer in the session until it finishes or is interrupted.
     fn run(&self, session: &mut Session, interrupt: &AtomicBool) -> gix::Result<Received> {
         let repo = self.repo;
         let mut graph = repo.revision_graph(None);
@@ -486,6 +487,7 @@ fn watched<T>(ctx: &ExecCtx, interrupt: &AtomicBool, work: impl FnOnce() -> T) -
 struct StopWatch<'a>(&'a AtomicBool);
 
 impl Drop for StopWatch<'_> {
+    /// Sets the flag when the value is dropped.
     fn drop(&mut self) {
         self.0.store(true, Ordering::Relaxed);
     }
@@ -515,6 +517,7 @@ impl Negotiation<'_, '_> {
 }
 
 impl gix::protocol::fetch::Negotiate for Negotiation<'_, '_> {
+    /// Marks the complete and the common references and returns the negotiation action.
     fn mark_complete_and_common_ref(&mut self) -> gix::Result<negotiate::Action> {
         self.check_interrupt()?;
         negotiate::mark_complete_and_common_ref(
@@ -531,6 +534,7 @@ impl gix::protocol::fetch::Negotiate for Negotiation<'_, '_> {
         )
     }
 
+    /// Adds the wanted objects to the arguments and returns whether any were added.
     fn add_wants(&mut self, arguments: &mut Arguments, remote_ref_target_known: &[bool]) -> bool {
         negotiate::add_wants(
             &self.repo.objects,
@@ -542,6 +546,7 @@ impl gix::protocol::fetch::Negotiate for Negotiation<'_, '_> {
         )
     }
 
+    /// Runs one round of the negotiation.
     fn one_round(
         &mut self,
         state: &mut negotiate::one_round::State,
@@ -567,6 +572,7 @@ struct Scratch {
 }
 
 impl Scratch {
+    /// Creates the scratch directory for the shallow file.
     fn new(objects_dir: &Path, shallow_file: &Path) -> Result<Self> {
         let serial = SCRATCH_COUNTER.fetch_add(1, Ordering::Relaxed);
         let dir = objects_dir.join(format!("{SCRATCH_PREFIX}{}-{serial}", std::process::id()));
@@ -583,6 +589,7 @@ impl Scratch {
         Ok(scratch)
     }
 
+    /// Returns the path of the shallow file in the scratch directory.
     fn file(&self) -> PathBuf {
         self.dir.join(SHALLOW_FILE)
     }
@@ -600,12 +607,14 @@ impl Scratch {
 }
 
 impl Drop for Scratch {
+    /// Removes the scratch directory.
     fn drop(&mut self) {
         std::fs::remove_dir_all(&self.dir).ok();
     }
 }
 
 impl std::fmt::Debug for Network {
+    /// Formats the value for debug output.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Network")
             .field("url", &super::head::anonymize(&self.url))
@@ -617,6 +626,7 @@ impl std::fmt::Debug for Network {
 mod tests {
     use super::*;
 
+    /// Covers the case: protocol version follows configuration.
     #[test]
     fn protocol_version_follows_configuration() {
         let config: gix::config::File = "[protocol]\n\tversion = 1\n".parse().unwrap();
@@ -625,6 +635,7 @@ mod tests {
         assert_eq!(protocol_version(&config), Protocol::V2);
     }
 
+    /// Covers the case: scratch reports only changed shallow files.
     #[test]
     fn scratch_reports_only_changed_shallow_files() {
         let dir = tempfile::tempdir().unwrap();
@@ -641,6 +652,7 @@ mod tests {
         assert!(!path.exists());
     }
 
+    /// Covers the case: watcher ends when the work panics.
     #[test]
     fn watcher_ends_when_the_work_panics() {
         let ctx = crate::testutil::test_ctx();

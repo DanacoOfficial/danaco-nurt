@@ -87,6 +87,7 @@ pub fn word_lines(hunk: &Hunk, pattern: Option<&Regex>) -> Vec<BString> {
     out
 }
 
+/// Flushes the removed and the added text as word differences into the output.
 fn flush(out: &mut Vec<BString>, minus: &[u8], plus: &[u8], pattern: Option<&Regex>) {
     if minus.is_empty() && plus.is_empty() {
         return;
@@ -145,6 +146,7 @@ fn span(words: &[Word], run: &std::ops::Range<usize>) -> (usize, usize) {
     (start, end)
 }
 
+/// Adds the pieces of the text with the prefix to the output.
 fn segment(out: &mut Vec<BString>, prefix: u8, text: &[u8]) {
     let mut pieces = text.split(|&byte| byte == b'\n').peekable();
     while let Some(piece) = pieces.next() {
@@ -160,6 +162,7 @@ fn segment(out: &mut Vec<BString>, prefix: u8, text: &[u8]) {
     }
 }
 
+/// Splits the text into words with the optional pattern.
 fn split_words(text: &[u8], pattern: Option<&Regex>) -> Vec<Word> {
     match pattern {
         Some(regex) => text
@@ -212,6 +215,7 @@ mod tests {
     use super::*;
     use crate::diff::text_hunks;
 
+    /// Returns the word difference in the porcelain format.
     fn porcelain(old: &str, new: &str, pattern: Option<&Regex>) -> Vec<String> {
         let hunks = text_hunks("w.txt", old.as_bytes(), new.as_bytes());
         word_lines(&hunks[0], pattern)
@@ -220,6 +224,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: marks replaced and added words.
     #[test]
     fn marks_replaced_and_added_words() {
         let lines = porcelain(
@@ -242,6 +247,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: context lines end with newline mark.
     #[test]
     fn context_lines_end_with_newline_mark() {
         let old = "alpha\nbeta gamma\nctx1\nctx2\ndelta\nlast\n";
@@ -270,12 +276,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: removed word leaves following space in context.
     #[test]
     fn removed_word_leaves_following_space_in_context() {
         let lines = porcelain("a b c\n", "a c\n", None);
         assert_eq!(lines, [" a", "-b", "  c", "~"]);
     }
 
+    /// Covers the case: pattern splits inside runs.
     #[test]
     fn pattern_splits_inside_runs() {
         let regex = Regex::new("[a-z]+|[0-9]+|[^[:space:]]").unwrap();
@@ -283,6 +291,7 @@ mod tests {
         assert_eq!(lines, [" x=", "-1", "+10", " ;", "~"]);
     }
 
+    /// Covers the case: missing final line feed has no mark.
     #[test]
     fn missing_final_line_feed_has_no_mark() {
         let lines = porcelain("a\nb", "a\nc", None);

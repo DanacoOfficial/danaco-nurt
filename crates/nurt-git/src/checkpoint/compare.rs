@@ -121,6 +121,7 @@ pub fn compare(repo_path: &Path, request: &CompareRequest) -> Result<Comparison>
     Ok(Comparison::Hunks(out))
 }
 
+/// Returns the identifier of the tree of the revision.
 fn revision_tree(repo: &gix::Repository, revision: &str) -> Result<ObjectId> {
     let not_found = |err: gix::Error| {
         problem(
@@ -135,6 +136,7 @@ fn revision_tree(repo: &gix::Repository, revision: &str) -> Result<ObjectId> {
     Ok(tree.id)
 }
 
+/// Returns the paths that differ between the old and the new tree.
 fn changed_paths(
     old: &BTreeMap<BString, TreeEntry>,
     new: &BTreeMap<BString, TreeEntry>,
@@ -155,6 +157,7 @@ struct Sides {
     new_mode: Option<String>,
 }
 
+/// Loads the contents of the old and the new side of the entry.
 fn load_sides(
     repo: &gix::Repository,
     old: Option<&TreeEntry>,
@@ -189,6 +192,7 @@ fn load_sides(
     })
 }
 
+/// Returns whether the content is binary.
 fn is_binary(content: &[u8]) -> bool {
     content
         .get(..content.len().min(BINARY_PROBE))
@@ -196,6 +200,7 @@ fn is_binary(content: &[u8]) -> bool {
         .contains(&0)
 }
 
+/// Returns the statistics of the change of the path.
 fn stat_of(
     repo: &gix::Repository,
     path: &BString,
@@ -229,12 +234,14 @@ fn stat_of(
     })
 }
 
+/// Computes the line difference of the input.
 fn line_diff(input: &InternedInput<&[u8]>) -> Diff {
     let mut diff = Diff::compute(Algorithm::Myers, input);
     diff.postprocess_lines(input);
     diff
 }
 
+/// Returns the hunks of the change of the path.
 fn hunks_of(
     repo: &gix::Repository,
     path: &BString,
@@ -319,6 +326,7 @@ struct GroupLines {
     text: Vec<String>,
 }
 
+/// Renders the group of changes as the lines of a hunk.
 fn render_group(
     group: &Range<usize>,
     changes: &[(Range<u32>, Range<u32>)],
@@ -383,6 +391,7 @@ fn render_group(
     }
 }
 
+/// Appends the line with the prefix to the output.
 fn push_line(out: &mut Vec<String>, prefix: char, line: &[u8]) {
     let content = line.strip_suffix(b"\n").unwrap_or(line);
     let content = content.strip_suffix(b"\r").map_or(content, |trimmed| {
@@ -418,6 +427,7 @@ mod tests {
         log.commit(tx);
     }
 
+    /// Builds the compare request from the given values.
     fn request(against: Option<&str>, stat: bool, paths: &[&str]) -> CompareRequest {
         CompareRequest {
             checkpoint: "cp-1".into(),
@@ -428,6 +438,7 @@ mod tests {
         }
     }
 
+    /// Returns the numbered lines, replacing the changed lines with the given text.
     fn numbered(count: usize, changed: &[(usize, &str)]) -> String {
         (1..=count)
             .map(|line| {
@@ -603,6 +614,7 @@ mod tests {
         clippy::single_range_in_vec_init,
         reason = "the expected groups are a list of one range"
     )]
+    /// Covers the case: grouping with the largest context does not overflow.
     fn grouping_with_the_largest_context_does_not_overflow() {
         let changes = [(0..1, 0..1), (10..11, 10..11)];
         assert_eq!(group_changes(&changes, u32::MAX), vec![0..2]);
@@ -610,6 +622,7 @@ mod tests {
         assert_eq!(group_changes(&changes, 5), vec![0..2]);
     }
 
+    /// Covers the case: header start of empty range is the line before.
     #[test]
     fn header_start_of_empty_range_is_the_line_before() {
         assert_eq!(header_start(0, 0), 0);

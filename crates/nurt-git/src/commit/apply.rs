@@ -195,6 +195,7 @@ fn sign(repo: &GitRepo, object: &mut gix::objs::Commit) -> Result<Vec<NotableEnt
     Ok(notes)
 }
 
+/// Converts the path into an absolute path.
 fn abs(path: &Path) -> Result<AbsPath> {
     AbsPath::new(path).map_err(|_| {
         Error::new(
@@ -204,6 +205,7 @@ fn abs(path: &Path) -> Result<AbsPath> {
     })
 }
 
+/// Returns the full name of the head reference.
 fn head_name() -> Result<FullName> {
     FullName::try_from("HEAD").map_err(|error| {
         Error::new(
@@ -256,6 +258,7 @@ fn write_targets(
     Ok(())
 }
 
+/// Builds the reference update that moves the branch to the new commit.
 fn reference_update(
     repo: &GitRepo,
     prepared: &Prepared,
@@ -335,6 +338,7 @@ fn pre_commit(
     prepared.check_not_empty()
 }
 
+/// Writes the bytes to the scratch file.
 fn write_scratch(path: &Path, bytes: &[u8]) -> Result<()> {
     std::fs::write(path, bytes).map_err(|error| crate::repo::error::io(path, &error))
 }
@@ -421,6 +425,7 @@ struct Scratch {
 }
 
 impl Scratch {
+    /// Creates the scratch directory in the temporary directory of the host.
     fn create(ctx: &ExecCtx) -> Result<Self> {
         let base = &ctx.host().info().temp;
         let stamp = ctx.clock().now().unix_nanos();
@@ -444,16 +449,19 @@ impl Scratch {
         ))
     }
 
+    /// Returns the path of the scratch index file.
     fn index(&self) -> PathBuf {
         self.dir.join("index")
     }
 
+    /// Returns the path of the commit message file.
     fn message(&self) -> PathBuf {
         self.dir.join("COMMIT_EDITMSG")
     }
 }
 
 impl Drop for Scratch {
+    /// Removes the scratch directory.
     fn drop(&mut self) {
         std::fs::remove_dir_all(&self.dir).ok();
     }
@@ -467,6 +475,7 @@ fn create_private_dir(path: &Path) -> std::io::Result<()> {
     std::fs::DirBuilder::new().mode(0o700).create(path)
 }
 
+/// Creates the private directory at the path.
 #[cfg(not(unix))]
 fn create_private_dir(path: &Path) -> std::io::Result<()> {
     std::fs::create_dir(path)
@@ -480,6 +489,7 @@ mod tests {
     use super::*;
     use crate::testutil::test_ctx;
 
+    /// Covers the case: scratch directory is private to its account.
     #[test]
     fn scratch_directory_is_private_to_its_account() {
         let scratch = Scratch::create(&test_ctx()).unwrap();

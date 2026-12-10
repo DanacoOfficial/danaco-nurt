@@ -49,6 +49,7 @@ struct Planned {
 }
 
 impl StageImpl for GitFetchCommand {
+    /// Returns the descriptor of the fetch stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -57,12 +58,14 @@ impl StageImpl for GitFetchCommand {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for GitFetchCommand {
+    /// Plans the effect of the stage for the given arguments.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -79,6 +82,7 @@ impl EffectStage for GitFetchCommand {
         Ok(plan.with_state(Planned { path, request }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,

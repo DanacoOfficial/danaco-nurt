@@ -62,14 +62,17 @@ impl Fixture {
         std::fs::remove_file(self.full(path)).expect("remove");
     }
 
+    /// Returns the full path of the relative path in the fixture.
     fn full(&self, path: &str) -> PathBuf {
         self.root().join(path)
     }
 
+    /// Returns the identifier of the tree of the head.
     fn head_tree(&self, repo: &gix::Repository) -> ObjectId {
         repo.head_tree_id_or_empty().expect("head tree").detach()
     }
 
+    /// Builds a tree from the base tree with the given changes.
     fn tree_with(
         &self,
         repo: &gix::Repository,
@@ -84,6 +87,7 @@ impl Fixture {
         editor.write().expect("tree").detach()
     }
 
+    /// Writes the tree into the index of the repository.
     fn write_index(&self, repo: &gix::Repository, tree: ObjectId) {
         let mut index = repo.index_from_tree(&tree).expect("index");
         self.save_index(&mut index);

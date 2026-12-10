@@ -166,6 +166,7 @@ fn ambiguous(repo: &gix::Repository, name: &str, kept: &[(FullName, ObjectId)]) 
     .with_next_step(format!("git.branch {} trash: true", quoted_repo(repo)))
 }
 
+/// Builds the error that reports that the branch does not exist.
 fn missing(repo: &gix::Repository, name: &str) -> Error {
     Error::new(
         ErrorCode::GitRef,
@@ -181,6 +182,7 @@ mod tests {
     use super::super::test_repo::TestRepo;
     use super::*;
 
+    /// Covers the case: copies are listed as trash entries.
     #[test]
     fn copies_are_listed_as_trash_entries() {
         let repo = TestRepo::new();
@@ -197,6 +199,7 @@ mod tests {
         assert_eq!(kept[1].subject.as_deref(), Some("first"));
     }
 
+    /// Covers the case: copies are purged by reference copy name branch name or all.
     #[test]
     fn copies_are_purged_by_reference_copy_name_branch_name_or_all() {
         let repo = TestRepo::new();
@@ -223,6 +226,7 @@ mod tests {
         assert!(list_trash(&repo.open()).unwrap().is_empty());
     }
 
+    /// Covers the case: a name of a copy and of a branch is ambiguous.
     #[test]
     fn a_name_of_a_copy_and_of_a_branch_is_ambiguous() {
         let repo = TestRepo::new();
@@ -246,6 +250,7 @@ mod tests {
         assert_eq!(plan.outcomes().len(), 1);
     }
 
+    /// Covers the case: copy names split at the last numeric suffix.
     #[test]
     fn copy_names_split_at_the_last_numeric_suffix() {
         assert_eq!(split_copy_name("topic-17"), ("topic", Some(17)));

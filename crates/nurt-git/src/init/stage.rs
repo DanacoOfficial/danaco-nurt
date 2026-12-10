@@ -41,6 +41,7 @@ struct Planned {
 }
 
 impl StageImpl for GitInitCommand {
+    /// Returns the descriptor of the init stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -49,12 +50,14 @@ impl StageImpl for GitInitCommand {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for GitInitCommand {
+    /// Plans the effect of the stage for the given arguments.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -66,6 +69,7 @@ impl EffectStage for GitInitCommand {
         Ok(EffectPlan::new().with_state(Planned { request }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,

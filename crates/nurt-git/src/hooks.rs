@@ -82,6 +82,7 @@ impl Hook {
 }
 
 impl fmt::Display for Hook {
+    /// Formats the hook as its file name.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.file_name())
     }
@@ -145,6 +146,7 @@ impl HookDir {
     }
 }
 
+/// Returns whether the file is executable.
 #[cfg(unix)]
 fn is_executable(metadata: &std::fs::Metadata) -> bool {
     use std::os::unix::fs::PermissionsExt;
@@ -152,6 +154,7 @@ fn is_executable(metadata: &std::fs::Metadata) -> bool {
     metadata.is_file() && metadata.permissions().mode() & ANY_EXECUTE != 0
 }
 
+/// Returns whether the path is a regular file.
 #[cfg(not(unix))]
 fn is_executable(metadata: &std::fs::Metadata) -> bool {
     metadata.is_file()

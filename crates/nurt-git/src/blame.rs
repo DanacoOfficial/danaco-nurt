@@ -70,6 +70,7 @@ const DIFF_PROGRAM_KEYS: [&str; 2] = ["textconv", "command"];
 pub struct GitBlame;
 
 impl StageImpl for GitBlame {
+    /// Returns the descriptor of the blame stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -78,6 +79,7 @@ impl StageImpl for GitBlame {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
@@ -134,6 +136,7 @@ struct Query {
 }
 
 impl Query {
+    /// Builds the query from the bound arguments.
     fn from_args(bound: &BoundArgs) -> Result<Self, Error> {
         let revision = if bound.is_defaulted("revision") {
             None
@@ -164,12 +167,14 @@ enum Start {
 }
 
 impl Start {
+    /// Returns the content of the file that is annotated.
     fn content(&self) -> &[u8] {
         match self {
             Self::Commit { content, .. } | Self::Worktree { content, .. } => content,
         }
     }
 
+    /// Finds the file at the relative path in the revision of the query.
     fn find(
         repo: &OpenRepo,
         query: &Query,
@@ -248,12 +253,14 @@ fn worktree_file(
         .map(|(content, _)| content))
 }
 
+/// Returns whether the relative path is tracked in the index.
 fn in_index(repo: &OpenRepo, relative: &BString) -> bool {
     repo.repo
         .index_or_empty()
         .is_ok_and(|index| index.entry_by_path(relative.as_bstr()).is_some())
 }
 
+/// Builds the error that reports that the path does not exist in the revision.
 fn not_found(repo: &OpenRepo, path: &str, revision: &str) -> Error {
     Error::new(
         ErrorCode::NotFound,
@@ -267,6 +274,7 @@ fn not_found(repo: &OpenRepo, path: &str, revision: &str) -> Error {
     ))
 }
 
+/// Builds the error that reports that the path is not tracked.
 fn not_tracked(repo: &OpenRepo, path: &str) -> Error {
     Error::new(
         ErrorCode::NotFound,
@@ -314,6 +322,7 @@ struct Origin {
     boundary: bool,
 }
 
+/// Computes the blame of the file for the query.
 fn blame(
     repo: &OpenRepo,
     query: &Query,
@@ -427,6 +436,7 @@ fn blame(
     Ok(out.into_iter().map(Record::from).collect())
 }
 
+/// Returns the origin of the commit with the given identifier.
 fn origin_of(records: &CommitRecords<'_>, id: ObjectId, ctx: &ExecCtx) -> Result<Origin, Error> {
     if id.is_null() {
         return Ok(uncommitted_origin(id, ctx));
@@ -447,6 +457,7 @@ fn origin_of(records: &CommitRecords<'_>, id: ObjectId, ctx: &ExecCtx) -> Result
     })
 }
 
+/// Returns the origin that describes the uncommitted content.
 fn uncommitted_origin(id: ObjectId, ctx: &ExecCtx) -> Origin {
     let nanos = ctx.clock().now().unix_nanos();
     Origin {
@@ -525,6 +536,7 @@ mod tests {
     use crate::revwalk::fixture::{Fixture, args as bound, exec_ctx, run as execute};
     use nurt_contracts::value::Value;
 
+    /// Returns the blame lines of the file in the fixture for the given arguments.
     fn blame_lines(fixture: &Fixture, file: &str, values: &[(&str, Value)]) -> Vec<BlameLine> {
         let mut all = vec![("path", Value::Path(fixture.path(file)))];
         all.extend(values.iter().cloned());
@@ -535,6 +547,7 @@ mod tests {
             .collect()
     }
 
+    /// Returns the error code that the blame of the file produces.
     fn blame_error(fixture: &Fixture, file: &str, values: &[(&str, Value)]) -> ErrorCode {
         let mut all = vec![("path", Value::Path(fixture.path(file)))];
         all.extend(values.iter().cloned());
@@ -543,14 +556,17 @@ mod tests {
             .code()
     }
 
+    /// Converts the string into a text value.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
 
+    /// Returns the commit identifiers of the blame lines.
     fn commits(lines: &[BlameLine]) -> Vec<String> {
         lines.iter().map(|line| line.commit.clone()).collect()
     }
 
+    /// Covers the case: attributes each line to the commit that changed it.
     #[test]
     fn attributes_each_line_to_the_commit_that_changed_it() {
         let mut fixture = Fixture::new();
@@ -575,6 +591,7 @@ mod tests {
         assert_eq!(commits(&older), vec![first.to_string(); 3]);
     }
 
+    /// Covers the case: follows renames of the whole file.
     #[test]
     fn follows_renames_of_the_whole_file() {
         let mut fixture = Fixture::new();
@@ -595,6 +612,7 @@ mod tests {
         assert_eq!(lines[6].path, "new.txt");
     }
 
+    /// Covers the case: changes of the working tree are not committed yet.
     #[test]
     fn changes_of_the_working_tree_are_not_committed_yet() {
         let mut fixture = Fixture::new();
@@ -609,6 +627,7 @@ mod tests {
         assert_eq!(committed[1].text, "two");
     }
 
+    /// Covers the case: limits the lines.
     #[test]
     fn limits_the_lines() {
         let mut fixture = Fixture::new();
@@ -636,6 +655,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: strips carriage returns from line text.
     #[test]
     fn strips_carriage_returns_from_line_text() {
         let mut fixture = Fixture::new();
@@ -650,6 +670,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects missing untracked and directory paths.
     #[test]
     fn rejects_missing_untracked_and_directory_paths() {
         let mut fixture = Fixture::new();
@@ -683,6 +704,7 @@ mod tests {
     const BLOCK: &str =
         "first block line with text\nsecond block line with text\nthird block line with text\n";
 
+    /// Covers the case: moved lines belong to the commit that wrote them with find moves.
     #[test]
     fn moved_lines_belong_to_the_commit_that_wrote_them_with_find_moves() {
         let mut fixture = Fixture::new();
@@ -716,6 +738,7 @@ mod tests {
         assert_eq!(moved[0].commit, first.to_string());
     }
 
+    /// Covers the case: copied lines belong to the commit that wrote them with find copies.
     #[test]
     fn copied_lines_belong_to_the_commit_that_wrote_them_with_find_copies() {
         let mut fixture = Fixture::new();
@@ -752,6 +775,7 @@ mod tests {
         assert_eq!(copied[3].original_no, Some(4));
     }
 
+    /// Covers the case: empty file has no lines.
     #[test]
     fn empty_file_has_no_lines() {
         let mut fixture = Fixture::new();
@@ -759,6 +783,7 @@ mod tests {
         assert!(blame_lines(&fixture, "e", &[("revision", text("HEAD"))]).is_empty());
     }
 
+    /// Covers the case: maps authors through mailmap.
     #[test]
     fn maps_authors_through_mailmap() {
         let mut fixture = Fixture::new();
