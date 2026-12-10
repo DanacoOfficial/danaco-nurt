@@ -17,7 +17,7 @@
 //! alone, with fixed forms and no model of a language, and it never exceeds
 //! [`MAX_ANSWER_CHARS`] characters.
 
-use nurt_contracts::envelope::Response;
+use nurt_contracts::envelope::{Language, Response};
 use nurt_contracts::report::Report;
 use nurt_contracts::value::{Record, Value};
 
@@ -165,11 +165,18 @@ impl Engine {
             .clone()
             .or_else(|| prepared.shown_program.clone());
         let mut lines: Vec<String> = Vec::new();
-        if let Some(sentence) = prepared.asked_program.as_deref()
-            && is_sentence_run(response, sentence, ran.as_deref())
-            && let Some(answer) = answer_of(&response.report, tongue_of(sentence))
-        {
-            lines.push(answer);
+        let sentence = prepared.asked_program.as_deref();
+        let is_sentence =
+            sentence.is_some_and(|text| is_sentence_run(response, text, ran.as_deref()));
+        // The call decides; without the option a sentence is answered and any
+        // other program is not.
+        if prepared.options.answer().unwrap_or(is_sentence) {
+            let tongue = match (sentence, prepared.options.language) {
+                (Some(text), _) if is_sentence => tongue_of(text),
+                (_, Some(Language::Pl)) => Tongue::Polish,
+                _ => Tongue::English,
+            };
+            lines.extend(answer_of(&response.report, tongue));
         }
         if let (None, Some(program)) = (&response.report.ran, &prepared.shown_program) {
             lines.push(format!("ran: {program}"));

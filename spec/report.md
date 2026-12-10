@@ -604,6 +604,7 @@ below. Options of the call override the configuration.
 | `language` | `en` or `pl`, `en` | language of messages and help; codes, fields and keywords are always English |
 | `script` | bool, `false` | several pipelines, each its own operation |
 | `trace` | bool, `false` | write the trace of the execution into the report member `trace` (the option `--trace` of the command line) |
+| `answer` | bool, absent | open the text of the result with a short answer in sentences, in the language of the call, at most 300 characters; absent means `true` for a command written as a sentence in natural language and `false` for any other program |
 
 Unknown fields are rejected in the envelope and in `options`: a misspelt
 option is never ignored. Paths are absolute in canonical notation: `/srv/app`,

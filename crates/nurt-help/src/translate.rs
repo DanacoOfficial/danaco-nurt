@@ -6,7 +6,7 @@
 // Responsibility:   Polish texts of the messages, notes and irreversible effects of a report.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Polish texts of the messages, notes and irreversible effects of a report.
@@ -405,6 +405,10 @@ pub fn error_text(code: ErrorCode) -> Option<&'static str> {
 
 /// Polish text of a note code, `None` for a code without one.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "a table of the Polish texts of the notes, one arm for each code"
+)]
 pub fn notable_text(code: Notable) -> Option<&'static str> {
     Some(match code {
         Notable::OutsideProject => "cel leży poza każdym skonfigurowanym katalogiem projektu",

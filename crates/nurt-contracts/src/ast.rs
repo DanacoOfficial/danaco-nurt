@@ -374,6 +374,15 @@ pub enum Expr {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         span: Option<Span>,
     },
+    /// Bytes, `b"abc\x00"`; the value after escape processing. The JSON form
+    /// is standard base64.
+    Bytes {
+        /// Byte value.
+        v: crate::value::Bytes,
+        /// Source range.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        span: Option<Span>,
+    },
     /// Bare identifier: an enumeration value or a field name (`desc`, `size`).
     Ident {
         /// Identifier, `[a-z][a-z0-9_]*`.

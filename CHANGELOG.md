@@ -22,6 +22,18 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Git: a repository with `extensions.refStorage = reftable` (names of 20
+  bytes) is read and written like one with files, without a new crate: the
+  tables of `reftable/` with their references and deflated logs, the stack
+  `tables.list` with its lock file, new tables for the changes and the merging
+  of tables of a similar size. A linked working tree of such a repository is
+  refused with `E_GIT_UNSUPPORTED`; a storage other than `files` and `reftable`
+  still is.
+- Bytes literal `b"..."`: printable ASCII and the escapes `\\`, `\"`, `\n`, `\r`,
+  `\t`, `\0` and `\xNN`. `write "/a/h.bin" data: b"MZ\x90\x00"` writes bytes; a
+  text given for `data` fails with `E_TYPE` and a `fix` that writes the same
+  text as `b"..."`. A character outside ASCII in the literal is `E_SYNTAX` with
+  a `fix` that writes its UTF-8 bytes as `\xNN`.
 - `project.check commands:` accepts a name that is none of the steps `format`,
   `build`, `lint` and `test`: it defines a step of the call that runs after the
   steps of the table, in the order of the call. A chain of any programs is one
@@ -95,6 +107,11 @@ their own version numbers, described in the specification.
 - The text of the result of a sentence in natural language starts with a short
   answer in the language of the sentence, at most 300 characters (`Liczba
   wyników: 10; pierwszy: /src/main.rs (41.2 KiB).`).
+- The call parameter `answer` (bool; in the request, the schema, the tool
+  definitions and the bindings for Go, Python, Java and .NET) decides whether
+  the text of the result opens with that answer: `answer: true` gives it to an
+  ordinary program too, in the language of `language`, and `answer: false` takes
+  it from a sentence. Without it a sentence is answered and no other program.
 - `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
   `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
   `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the
