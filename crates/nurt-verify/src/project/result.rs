@@ -88,6 +88,7 @@ impl StepResult {
         }
     }
 
+    /// Creates the result of the step with the status.
     fn of(name: &str, status: CheckStepStatus) -> Self {
         Self {
             name: name.to_owned(),
@@ -114,6 +115,7 @@ impl StepResult {
         )
     }
 
+    /// Returns the summary of the step.
     fn summary(&self) -> CheckStepSummary {
         CheckStepSummary {
             name: self.name.clone(),
@@ -129,6 +131,7 @@ impl StepResult {
         }
     }
 
+    /// Returns the record of the step with the first lines of its output.
     fn record(&self, run: &str, shown: usize) -> CheckStep {
         let first: Vec<String> = self.lines.iter().take(shown).cloned().collect();
         CheckStep {

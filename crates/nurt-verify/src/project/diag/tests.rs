@@ -11,6 +11,7 @@
 
 use super::*;
 
+/// Builds the diagnostic for the tests.
 fn diagnostic(file: &str, line: u64, code: Option<&str>, message: &str) -> Diagnostic {
     Diagnostic {
         file: file.to_owned(),
@@ -22,6 +23,7 @@ fn diagnostic(file: &str, line: u64, code: Option<&str>, message: &str) -> Diagn
     }
 }
 
+/// Covers the case: rustc short lines give position code and message.
 #[test]
 fn rustc_short_lines_give_position_code_and_message() {
     let output = "src/a.rs:12:5: error[E0308]: mismatched types\n\
@@ -35,6 +37,7 @@ fn rustc_short_lines_give_position_code_and_message() {
     assert_eq!(counts(&found), (1, 1));
 }
 
+/// Covers the case: go lines lose the leading dot and may lack a column.
 #[test]
 fn go_lines_lose_the_leading_dot_and_may_lack_a_column() {
     let output = "# example.com/p\n./main.go:7:2: undefined: x\nutil.go:3: missing return\n";
@@ -46,6 +49,7 @@ fn go_lines_lose_the_leading_dot_and_may_lack_a_column() {
     assert_eq!(found[1].column, 0);
 }
 
+/// Covers the case: tsc lines give the code.
 #[test]
 fn tsc_lines_give_the_code() {
     let output = "src/a.ts(12,5): error TS2322: Type 'string' is not assignable.\n";
@@ -55,6 +59,7 @@ fn tsc_lines_give_the_code() {
     assert_eq!(found[0].line, 12);
 }
 
+/// Covers the case: generic reads every form and colors are ignored.
 #[test]
 fn generic_reads_every_form_and_colors_are_ignored() {
     let output = "\u{1b}[31msrc/a.rs:1:1: error: boom\u{1b}[0m\nmain.go:2:3: bad\n";
@@ -63,12 +68,14 @@ fn generic_reads_every_form_and_colors_are_ignored() {
     assert_eq!(Parser::from_name("unknown"), None);
 }
 
+/// Covers the case: a repeated diagnostic is reported once.
 #[test]
 fn a_repeated_diagnostic_is_reported_once() {
     let output = "src/a.rs:1:1: error: boom\nsrc/a.rs:1:1: error: boom\n";
     assert_eq!(Parser::Rustc.parse(output).len(), 1);
 }
 
+/// Covers the case: the key ignores the position.
 #[test]
 fn the_key_ignores_the_position() {
     let before = diagnostic("src/a.rs", 12, Some("E0308"), "mismatched types");
@@ -80,6 +87,7 @@ fn the_key_ignores_the_position() {
     );
 }
 
+/// Covers the case: comparison counts new and fixed diagnostics.
 #[test]
 fn comparison_counts_new_and_fixed_diagnostics() {
     let kept = diagnostic("src/a.rs", 12, Some("E0308"), "mismatched types");
@@ -95,6 +103,7 @@ fn comparison_counts_new_and_fixed_diagnostics() {
     assert_eq!(compare(&[], &[kept.key()]), Difference { new: 1, fixed: 0 });
 }
 
+/// Covers the case: a key reported twice counts twice.
 #[test]
 fn a_key_reported_twice_counts_twice() {
     let one = diagnostic("src/a.rs", 1, None, "same");
@@ -103,6 +112,7 @@ fn a_key_reported_twice_counts_twice() {
     assert_eq!(difference, Difference { new: 0, fixed: 1 });
 }
 
+/// Covers the case: information findings are not diagnostics.
 #[test]
 fn information_findings_are_not_diagnostics() {
     let info = Finding {
