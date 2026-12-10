@@ -219,6 +219,54 @@ fn replacement(dialect: Dialect, line: &str) -> Option<String> {
     }
 }
 
+/// The line of a program that is one `run` of bash with one line and nothing
+/// after it: `run ["bash", "-c", "…"]`, `run ["/bin/bash", "-lc", "…"]` or
+/// `run "…" shell: "bash"`. Bash is disconnected from Nurt, so the engine runs
+/// the translation of such a line instead of starting bash.
+pub(crate) fn bash_line(document: &BoundDocument) -> Option<String> {
+    let [BoundStatement::Pipeline(value)] = document.program.statements.as_slice() else {
+        return None;
+    };
+    let BoundHead::Stage(stage) = &value.head else {
+        return None;
+    };
+    if stage.name != "run" || !value.stages.is_empty() {
+        return None;
+    }
+    let items = command_items(stage)?;
+    if let Some(shell) = argument_word(stage, "shell") {
+        return match (shell.as_str(), items.as_slice()) {
+            ("bash", [line]) => Some(line.clone()),
+            _ => None,
+        };
+    }
+    let program = items.first()?;
+    let file = program
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(program)
+        .to_ascii_lowercase();
+    let name = file.strip_suffix(".exe").unwrap_or(&file);
+    if !matches!(name, "bash" | "rbash") {
+        return None;
+    }
+    explicit_shell(&items).map(|(_, line)| line)
+}
+
+/// The translation of a line of bash into a program of Nurt, with the
+/// corrections it applied and the other interpretations of the line.
+pub(crate) fn bash_translation(
+    line: &str,
+    base: Option<&str>,
+) -> Option<Result<bash::Translation, nurt_contracts::error::Error>> {
+    let context = bash::TranslateContext {
+        base,
+        mode: bash::Mode::Script,
+        ..bash::TranslateContext::default()
+    };
+    bash::translate_with(line, &context)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Dialect, MAX_DETAIL, POINTER, UNTRANSLATED, detail_of, explicit_shell};

@@ -21,6 +21,7 @@
 //! yields a `job` record; a run over input records waits for every batch and
 //! yields one `exec` record with the batches.
 
+mod bash_check;
 mod coproc;
 mod line;
 mod named;
@@ -552,6 +553,7 @@ fn plan_launch(
     command: Vec<String>,
     batch_args: Vec<String>,
 ) -> Result<PlannedLaunch> {
+    bash_check::refuse_bash(&command, ctx.config().run.allow_bash)?;
     let launch = spawn::prepare_launch(&command, &settings.cwd, &env.child)?;
     let terminal = terminal::decide(
         &command,

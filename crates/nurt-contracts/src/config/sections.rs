@@ -548,6 +548,11 @@ pub struct RunConfig {
     /// (`wait` with `until`). A longer `wait` is shortened to it. Default
     /// `10m`.
     pub max_wait: DurationSetting,
+    /// Key `run.allow_bash`: allows `run` and `exec` to start bash (`bash`,
+    /// `rbash`), directly, through a program that starts another program or
+    /// in a command line. Default `false`: such a command fails with
+    /// `E_UNSUPPORTED`.
+    pub allow_bash: bool,
 }
 
 impl Default for RunConfig {
@@ -593,6 +598,7 @@ impl Default for RunConfig {
             supervisor: Supervisor::Auto,
             waits_threshold: DurationSetting::from_secs(3),
             max_wait: DurationSetting::from_secs(600),
+            allow_bash: false,
         }
     }
 }

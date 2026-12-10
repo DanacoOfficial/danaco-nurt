@@ -287,6 +287,7 @@ Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, pla
 | `run.supervisor` | `auto`, `none` | `auto` | nadzór nad programami, które kontynuują w tle po zakończeniu wiersza poleceń; `none` dopuszcza programy w tle wyłącznie wewnątrz długo żyjącego procesu |
 | `run.waits_threshold` | czas trwania | `3s` | czas oczekiwania, powyżej którego program jest wymieniany wśród oczekiwań sprawdzanego programu |
 | `run.max_wait` | czas trwania | `10m` | najdłuższy czas, przez który jedno wywołanie `jobs` czeka na zadania (`wait` z `until`); dłuższy `wait` jest skracany do tej wartości, a wynik zawiera notatkę |
+| `run.allow_bash` | wartość logiczna | `false` | pozwala `run` i `exec` uruchamiać bash (`bash`, `rbash`); przy `false` bash jest odłączony: program będący jednym `run` linii basha (`run ["bash", "-c", "…"]`, `shell: "bash"`) wykonuje się jako jej przekład na program Nurta, bez basha, a raport zawiera `corrected` i `ran`; każde inne polecenie uruchamiające bash (bezpośrednio, przez `nohup`, `setsid`, `env`, `timeout`, `sudo`, `xargs`, `find -exec` i inne albo jako słowo linii `sh -c`, `su -c`, `script -c`, `watch`) kończy się błędem `E_UNSUPPORTED` z problemem `bash_disconnected`; inne powłoki działają bez zmian |
 
 ### 7.7 `[output]` {#77-output}
 

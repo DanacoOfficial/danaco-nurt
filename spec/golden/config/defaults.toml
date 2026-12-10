@@ -90,6 +90,7 @@ spool_max = "1gib"
 supervisor = "auto"
 waits_threshold = "3s"
 max_wait = "10m"
+allow_bash = false
 
 [run.env_defaults]
 PYTHONUTF8 = "1"

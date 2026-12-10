@@ -742,6 +742,11 @@
           "description": "Key `run.max_wait`: longest time one call of `jobs` waits for jobs\n(`wait` with `until`). A longer `wait` is shortened to it. Default\n`10m`.",
           "$ref": "#/$defs/DurationSetting",
           "default": "10m"
+        },
+        "allow_bash": {
+          "description": "Key `run.allow_bash`: allows `run` and `exec` to start bash (`bash`,\n`rbash`), directly, through a program that starts another program or\nin a command line. Default `false`: such a command fails with\n`E_UNSUPPORTED`.",
+          "type": "boolean",
+          "default": false
         }
       }
     },
@@ -1961,7 +1966,8 @@
         "spool_max": "1gib",
         "supervisor": "auto",
         "waits_threshold": "3s",
-        "max_wait": "10m"
+        "max_wait": "10m",
+        "allow_bash": false
       }
     },
     "output": {
