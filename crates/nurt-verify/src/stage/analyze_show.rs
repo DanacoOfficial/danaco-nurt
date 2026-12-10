@@ -33,6 +33,7 @@ const CANDIDATES_MAX: usize = 5;
 pub(crate) struct Show;
 
 impl StageImpl for Show {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "analyze.show".to_owned(),
@@ -41,12 +42,14 @@ impl StageImpl for Show {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Show {
+    /// Executes the stage and returns the stored analysis.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -83,6 +86,7 @@ impl ReadStage for Show {
     }
 }
 
+/// Returns the identifier of the latest analysis.
 fn latest_id(ctx: &ExecCtx) -> Result<String> {
     let headers = verify_store().list(ctx, EntryKind::Analysis, 1)?;
     headers
@@ -95,6 +99,7 @@ fn latest_id(ctx: &ExecCtx) -> Result<String> {
         })
 }
 
+/// Creates the error of an unknown analysis.
 fn unknown(ctx: &ExecCtx, id: &str) -> Error {
     let mut error =
         Error::new(ErrorCode::UnknownAnalysis, format!("unknown analysis {id}")).with_found(id);

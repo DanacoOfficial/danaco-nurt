@@ -65,6 +65,7 @@ struct Prepared {
 }
 
 impl StageImpl for ProjectCheck {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "project.check".to_owned(),
@@ -73,6 +74,7 @@ impl StageImpl for ProjectCheck {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -83,6 +85,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
     vec![Arc::new(ProjectCheck)]
 }
 
+/// Creates the error of an argument of the wrong type.
 fn type_error(name: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -90,6 +93,7 @@ fn type_error(name: &str, expected: &str) -> Error {
     )
 }
 
+/// Returns the directory of the project.
 fn directory(ctx: &ExecCtx, args: &BoundArgs) -> Result<PathBuf> {
     match args.value("path") {
         None | Some(Value::Null) => base_dir(ctx),
@@ -98,6 +102,7 @@ fn directory(ctx: &ExecCtx, args: &BoundArgs) -> Result<PathBuf> {
     }
 }
 
+/// Returns the duration argument or its default.
 fn duration(args: &BoundArgs, name: &str, default: Duration) -> Result<Duration> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(default),
@@ -116,6 +121,7 @@ fn wait(args: &BoundArgs) -> Result<Option<Duration>> {
     }
 }
 
+/// Returns the step with the name.
 fn step_named(word: &str) -> Result<StepName> {
     StepName::from_name(word).ok_or_else(|| {
         Error::new(ErrorCode::UnknownValue, format!("unknown step `{word}`"))
@@ -123,6 +129,7 @@ fn step_named(word: &str) -> Result<StepName> {
     })
 }
 
+/// Returns the steps requested by the arguments.
 fn steps(args: &BoundArgs) -> Result<Vec<StepName>> {
     list_arg(args, "steps")
         .iter()
@@ -179,6 +186,7 @@ fn commands(args: &BoundArgs) -> Result<(BTreeMap<StepName, Vec<String>>, Vec<Cu
     Ok((table, custom))
 }
 
+/// Returns whether the check stops on the first failure.
 fn stop_on(args: &BoundArgs) -> Result<bool> {
     match text_arg(args, "stop_on").as_deref() {
         None | Some("first_failure") => Ok(false),
@@ -191,6 +199,7 @@ fn stop_on(args: &BoundArgs) -> Result<bool> {
     }
 }
 
+/// Returns whether the check runs only after the last run.
 fn since_last(args: &BoundArgs) -> Result<bool> {
     match text_arg(args, "since").as_deref() {
         None | Some("last") => Ok(true),
@@ -231,6 +240,7 @@ fn prepare(ctx: &ExecCtx, args: &BoundArgs) -> Result<Prepared> {
     })
 }
 
+/// Returns the record that previews the plan.
 fn preview(prepared: &Prepared) -> Record {
     let lines = prepared.plan.steps.iter().map(|step| {
         let how = match (&step.skip, step.command()) {
@@ -250,6 +260,7 @@ fn preview(prepared: &Prepared) -> Record {
 }
 
 impl EffectStage for ProjectCheck {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -262,6 +273,7 @@ impl EffectStage for ProjectCheck {
         Ok(plan.with_state(prepared))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,

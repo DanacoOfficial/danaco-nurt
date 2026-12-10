@@ -73,6 +73,7 @@ pub(crate) fn parse(text: &str, dir: &Path) -> Result<Vec<FileData>, String> {
     Ok(files)
 }
 
+/// Returns the file data of the source file.
 fn source_file(source: &SourceFile, dir: &Path) -> FileData {
     let mut file = FileData::new(normalize_path(&source.filename, dir));
     file.line_tally = Some(tally(&source.summary.lines));
@@ -95,6 +96,7 @@ fn source_file(source: &SourceFile, dir: &Path) -> FileData {
     file
 }
 
+/// Returns the tally of the item.
 fn tally(item: &Item) -> Tally {
     Tally {
         found: item.count,

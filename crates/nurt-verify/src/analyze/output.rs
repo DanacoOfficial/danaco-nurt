@@ -23,6 +23,7 @@ use nurt_contracts::value::Path as RecordPath;
     clippy::panic,
     reason = "the pattern is a constant checked by the tests"
 )]
+/// Compiles the constant pattern.
 pub(crate) fn constant_pattern(pattern: &str) -> regex::Regex {
     regex::Regex::new(pattern)
         .unwrap_or_else(|error| panic!("invalid constant pattern {pattern}: {error}"))

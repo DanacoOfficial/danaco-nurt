@@ -64,6 +64,7 @@ impl Counts {
         self.passed + self.failed + self.skipped
     }
 
+    /// Adds the status to the counters.
     fn add(&mut self, status: TestStatus) {
         match status {
             TestStatus::Passed => self.passed += 1,
@@ -139,6 +140,7 @@ impl TestReader {
         progress
     }
 
+    /// Returns the status of a test from the line of output.
     fn status_of(&mut self, line: &str) -> Option<TestStatus> {
         match &mut self.source {
             Source::Silent => None,
@@ -150,6 +152,7 @@ impl TestReader {
 }
 
 impl ToolProgress for TestReader {
+    /// Observes the lines of the output of the test run.
     fn observe(&mut self, _stream: OutputStream, lines: &[String]) {
         for line in lines {
             if let Some(status) = self.status_of(line) {
@@ -158,6 +161,7 @@ impl ToolProgress for TestReader {
         }
     }
 
+    /// Returns the progress report of the test run.
     fn report(&self, _elapsed: Duration) -> Option<ToolProgressReport> {
         Some(ToolProgressReport {
             command: self.command.clone(),
@@ -171,10 +175,12 @@ impl ToolProgress for TestReader {
 mod tests {
     use super::*;
 
+    /// Converts the text into lines for the tests.
     fn lines(text: &[&str]) -> Vec<String> {
         text.iter().map(|line| (*line).to_owned()).collect()
     }
 
+    /// Creates the expectation for the tests.
     fn expected(tests: Option<u64>, seconds: Option<u64>) -> Expectation {
         Expectation {
             estimate: seconds.map(Duration::from_secs),
@@ -182,6 +188,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: cargo results are counted as they come.
     #[test]
     fn cargo_results_are_counted_as_they_come() {
         let mut reader =
@@ -206,6 +213,7 @@ mod tests {
         assert_eq!(progress.estimate.map(|time| time.as_millis()), Some(30_000));
     }
 
+    /// Covers the case: the total is dropped when the run has more tests than the history.
     #[test]
     fn the_total_is_dropped_when_the_run_has_more_tests_than_the_history() {
         let mut reader = TestReader::new("test.run", Framework::Cargo, expected(Some(1), None));
@@ -218,6 +226,7 @@ mod tests {
         assert_eq!(progress.line, "2 tests");
     }
 
+    /// Covers the case: go events count subtests and not their parents.
     #[test]
     fn go_events_count_subtests_and_not_their_parents() {
         let mut reader = TestReader::new("test.run", Framework::Go, Expectation::default());
@@ -246,6 +255,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: script runners are counted from points and marked lines.
     #[test]
     fn script_runners_are_counted_from_points_and_marked_lines() {
         let mut reader = TestReader::new("test.run", Framework::Custom, Expectation::default());
@@ -268,6 +278,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a framework that reports at the end gives only the time.
     #[test]
     fn a_framework_that_reports_at_the_end_gives_only_the_time() {
         let mut reader = TestReader::new("test.run", Framework::Pytest, expected(Some(9), Some(4)));

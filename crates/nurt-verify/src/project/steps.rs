@@ -71,14 +71,17 @@ pub(crate) enum Ran {
     Pending(Box<Job>),
 }
 
+/// Returns the milliseconds elapsed since the start.
 fn elapsed_ms(ctx: &ExecCtx, started: Duration) -> u64 {
     u64::try_from(ctx.clock().monotonic().saturating_sub(started).as_millis()).unwrap_or(u64::MAX)
 }
 
+/// Wraps the result as a completed step.
 fn done(result: StepResult) -> Result<Ran> {
     Ok(Ran::Done(Box::new(result)))
 }
 
+/// Returns the message of the error.
 fn describe(error: &Error) -> String {
     error.data().message.clone()
 }
@@ -113,6 +116,7 @@ pub(crate) fn run_step(
     }
 }
 
+/// Runs the format step.
 fn format_step(ctx: &ExecCtx, spec: &CheckSpec, step: &PlannedStep) -> StepResult {
     let started = ctx.clock().monotonic();
     let dir = spec.dir_path();
@@ -154,6 +158,7 @@ fn names_of(files: &[String]) -> String {
     text
 }
 
+/// Returns the count with its noun.
 fn count_of(count: usize, noun: &str) -> String {
     if count == 1 {
         format!("{count} {noun}")
@@ -162,6 +167,7 @@ fn count_of(count: usize, noun: &str) -> String {
     }
 }
 
+/// Runs the lint step.
 fn lint_step(ctx: &ExecCtx, spec: &CheckSpec, step: &PlannedStep, checks: &[String]) -> StepResult {
     let started = ctx.clock().monotonic();
     let kinds: Vec<FindingKind> = checks.iter().filter_map(|name| name.parse().ok()).collect();
@@ -185,6 +191,7 @@ fn lint_step(ctx: &ExecCtx, spec: &CheckSpec, step: &PlannedStep, checks: &[Stri
     result
 }
 
+/// Converts the outcome of the lint into the result of the step.
 fn lint_result(name: &str, outcome: &CheckOutcome) -> StepResult {
     let ran =
         outcome.analysis.checks.iter().any(|check| {
@@ -231,6 +238,7 @@ fn lint_result(name: &str, outcome: &CheckOutcome) -> StepResult {
     result
 }
 
+/// Returns the environment variables that quieten the tools.
 fn quiet_env() -> Vec<EnvVar> {
     QUIET_ENV
         .iter()
@@ -241,6 +249,7 @@ fn quiet_env() -> Vec<EnvVar> {
         .collect()
 }
 
+/// Reports whether the error is a missing program.
 fn missing_program(error: &Error) -> bool {
     matches!(
         error.code(),
@@ -248,6 +257,7 @@ fn missing_program(error: &Error) -> bool {
     )
 }
 
+/// Runs a step that executes a command.
 fn command_step(
     ctx: &ExecCtx,
     spec: &CheckSpec,
@@ -323,6 +333,7 @@ pub(crate) fn command_result(
     outcome
 }
 
+/// Returns the last non-empty line of the text, or a note of the exit code.
 fn last_line(text: &str, exit_code: i64) -> String {
     text.lines()
         .map(str::trim)
@@ -355,6 +366,7 @@ fn write_output(
     Some(file.to_string_lossy().into_owned())
 }
 
+/// Runs the test step.
 fn test_step(
     ctx: &ExecCtx,
     spec: &CheckSpec,
@@ -415,6 +427,7 @@ pub(crate) fn finished_test_result(
     }
 }
 
+/// Converts the finished test run into the result of the step.
 fn test_result(spec: &CheckSpec, name: &str, finished: &CheckTest) -> StepResult {
     let Ok(run) = TestRun::try_from(finished.header.clone()) else {
         return StepResult::errored(
@@ -459,6 +472,7 @@ fn test_result(spec: &CheckSpec, name: &str, finished: &CheckTest) -> StepResult
     result
 }
 
+/// Returns the detail of the test run.
 fn test_detail(run: &TestRun) -> String {
     if run.status == TestRunStatus::NoTests {
         return "no tests".to_owned();
@@ -488,6 +502,7 @@ fn failed_tests(items: &[Record], message_lines: usize) -> Vec<String> {
         .collect()
 }
 
+/// Returns the text that describes the failed test.
 fn failed_test(case: &TestResult, message_lines: usize) -> String {
     let message: Vec<String> = case
         .message
@@ -522,18 +537,21 @@ pub(crate) fn time_left(wait: Option<Duration>, spent: Duration) -> Option<Durat
 mod tests {
     use super::*;
 
+    /// Covers the case: the last non empty line explains a failure without diagnostics.
     #[test]
     fn the_last_non_empty_line_explains_a_failure_without_diagnostics() {
         assert_eq!(last_line("one\n\ntwo error \n\n", 2), "two error");
         assert_eq!(last_line("\n\n", 7), "the program ended with exit code 7");
     }
 
+    /// Covers the case: counts are written with the right number.
     #[test]
     fn counts_are_written_with_the_right_number() {
         assert_eq!(count_of(1, "file"), "1 file");
         assert_eq!(count_of(3, "file"), "3 files");
     }
 
+    /// Covers the case: the time left never goes below zero.
     #[test]
     fn the_time_left_never_goes_below_zero() {
         let wait = Some(Duration::from_secs(5));
@@ -548,6 +566,7 @@ mod tests {
         assert_eq!(time_left(None, Duration::from_secs(9)), None);
     }
 
+    /// Covers the case: a failed test is one line with its position and message.
     #[test]
     fn a_failed_test_is_one_line_with_its_position_and_message() {
         let case = TestResult {

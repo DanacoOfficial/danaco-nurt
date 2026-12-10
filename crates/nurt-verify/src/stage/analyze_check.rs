@@ -36,6 +36,7 @@ const MAX_FINDINGS_DEFAULT: usize = 100;
 pub(crate) struct Check;
 
 impl StageImpl for Check {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "analyze.check".to_owned(),
@@ -44,11 +45,13 @@ impl StageImpl for Check {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
+/// Builds the request of the check from the arguments.
 fn request(
     args: &BoundArgs,
     dir: std::path::PathBuf,
@@ -100,6 +103,7 @@ fn tool_name(request: &CheckRequest) -> String {
 }
 
 impl EffectStage for Check {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -109,6 +113,7 @@ impl EffectStage for Check {
         Ok(EffectPlan::new())
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,

@@ -35,6 +35,7 @@ fn properties(text: &str) -> HashMap<&str, &str> {
         .collect()
 }
 
+/// Returns the annotations of the output of the tool.
 fn annotations(output: &ToolOutput) -> Vec<(String, String, String)> {
     output
         .combined()

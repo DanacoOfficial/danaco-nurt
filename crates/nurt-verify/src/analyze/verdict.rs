@@ -101,6 +101,7 @@ pub(crate) fn not_run(checks: &[AnalysisCheck]) -> Vec<String> {
     listed(checks)
 }
 
+/// Returns the descriptions of the checks.
 fn listed(checks: &[AnalysisCheck]) -> Vec<String> {
     checks
         .iter()
@@ -151,6 +152,7 @@ pub(crate) fn kind_rank(kind: FindingKind) -> u8 {
     }
 }
 
+/// Returns the identity of the finding used to merge duplicates.
 fn identity(finding: &Finding) -> (String, u64, String, String) {
     (
         finding.path.as_str().to_owned(),

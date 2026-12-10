@@ -41,6 +41,7 @@ pub(crate) mod support;
 #[cfg(test)]
 mod tests;
 
+/// Returns the stages of the test commands.
 pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
     vec![
         Arc::new(run::TestRun),

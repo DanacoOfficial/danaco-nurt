@@ -64,6 +64,7 @@ struct Imitated {
     extensions: &'static [&'static str],
 }
 
+/// Runs the fixture that imitates a tool and returns its exit code.
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(name) = program_name() else {
@@ -164,10 +165,12 @@ fn replay_stem(name: &str, args: &[String]) -> String {
     }
 }
 
+/// Writes the text to the standard output.
 fn write_out(text: &str) {
     std::io::stdout().write_all(text.as_bytes()).ok();
 }
 
+/// Returns the name of the program that the fixture imitates.
 fn program_name() -> Option<String> {
     let program = std::env::args().next()?;
     Path::new(&program)
@@ -175,12 +178,14 @@ fn program_name() -> Option<String> {
         .map(|stem| stem.to_string_lossy().into_owned())
 }
 
+/// Prints the report of the imitated tool.
 fn report(name: &str) -> ExitCode {
     let text = fs::read_to_string(format!("{name}.report")).unwrap_or_default();
     write_out(&text);
     ExitCode::from(if text.trim().is_empty() { 0 } else { FOUND })
 }
 
+/// Formats the files with the imitated tool.
 fn format(tool: &Imitated, args: &[String]) -> ExitCode {
     let list = args.iter().any(|arg| arg == tool.list_flag);
     let write = args.iter().any(|arg| arg == tool.write_flag);
@@ -217,6 +222,7 @@ fn format(tool: &Imitated, args: &[String]) -> ExitCode {
     ExitCode::from(if list && different { FOUND } else { 0 })
 }
 
+/// Collects the files with the extensions below the path.
 fn collect(path: &Path, extensions: &[&str], found: &mut Vec<PathBuf>) {
     if path.is_dir() {
         let Ok(entries) = fs::read_dir(path) else {
@@ -241,6 +247,7 @@ fn collect(path: &Path, extensions: &[&str], found: &mut Vec<PathBuf>) {
     }
 }
 
+/// Returns the text with the line endings normalised.
 fn normal_form(text: &str) -> String {
     let mut normal = String::new();
     for line in text.lines() {

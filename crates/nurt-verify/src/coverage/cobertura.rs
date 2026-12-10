@@ -39,6 +39,7 @@ pub(crate) fn parse(text: &str, dir: &Path) -> Result<Vec<FileData>, String> {
     Ok(files)
 }
 
+/// Collects the files of the report element.
 fn collect(element: &Element, dir: &Path, prefix: &str, files: &mut Vec<FileData>) {
     for child in &element.children {
         if child.name == "class" {
@@ -71,6 +72,7 @@ fn source_prefix(coverage: &Element, dir: &Path) -> String {
     }
 }
 
+/// Returns the file data of the class.
 fn class_file(class: &Element, dir: &Path, prefix: &str) -> FileData {
     let name = class.attribute("filename").unwrap_or_default();
     let joined = if name.starts_with('/') || name.contains(":\\") {
@@ -95,6 +97,7 @@ fn class_file(class: &Element, dir: &Path, prefix: &str) -> FileData {
     file
 }
 
+/// Records the hits of the line.
 fn line_hits(file: &mut FileData, line: &Element) {
     let number = line
         .attribute("number")
@@ -115,6 +118,7 @@ fn line_hits(file: &mut FileData, line: &Element) {
     }
 }
 
+/// Parses the condition coverage text.
 fn conditions(text: &str) -> Option<Tally> {
     let captures = CONDITIONS.as_ref()?.captures(text)?;
     Some(Tally {
@@ -123,6 +127,7 @@ fn conditions(text: &str) -> Option<Tally> {
     })
 }
 
+/// Reports whether the method was hit.
 fn method_hit(method: &Element) -> bool {
     method.children_named("lines").any(|lines| {
         lines.children_named("line").any(|line| {

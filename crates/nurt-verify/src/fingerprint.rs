@@ -92,11 +92,13 @@ pub(crate) fn digest(entries: &BTreeMap<String, String>) -> String {
     format!("{PREFIX}{}", hex::encode(hasher.finalize()))
 }
 
+/// Reports whether the path is excluded.
 fn excluded(path: &str, exclude: &[String]) -> bool {
     path.split('/')
         .any(|part| exclude.iter().any(|name| name == part))
 }
 
+/// Lists the files of the repository.
 fn repository_files(
     git: &dyn GitQueryService,
     root: &Path,
@@ -183,12 +185,14 @@ mod tests {
     use super::*;
     use crate::stage::test::support::{ctx, write};
 
+    /// Computes the fingerprint of the directory.
     fn fingerprint(dir: &Path, exclude: &[&str]) -> Fingerprint {
         let state = tempfile::tempdir().unwrap();
         let exclude: Vec<String> = exclude.iter().map(|name| (*name).to_owned()).collect();
         compute(&ctx(state.path()), dir, &exclude).unwrap()
     }
 
+    /// Covers the case: same content gives the same fingerprint.
     #[test]
     fn same_content_gives_the_same_fingerprint() {
         let first = tempfile::tempdir().unwrap();
@@ -203,6 +207,7 @@ mod tests {
         assert_eq!(left.files, 2);
     }
 
+    /// Covers the case: changed content or name changes the fingerprint.
     #[test]
     fn changed_content_or_name_changes_the_fingerprint() {
         let dir = tempfile::tempdir().unwrap();
@@ -215,6 +220,7 @@ mod tests {
         assert_ne!(changed.id, fingerprint(dir.path(), &[]).id);
     }
 
+    /// Covers the case: excluded names and ignored files do not count.
     #[test]
     fn excluded_names_and_ignored_files_do_not_count() {
         let dir = tempfile::tempdir().unwrap();
@@ -226,6 +232,7 @@ mod tests {
         assert_eq!(before, fingerprint(dir.path(), &["node_modules"]));
     }
 
+    /// Covers the case: excluded directories do not use up the limit of covered files.
     #[test]
     fn excluded_directories_do_not_use_up_the_limit_of_covered_files() {
         let dir = tempfile::tempdir().unwrap();
@@ -242,6 +249,7 @@ mod tests {
         assert_ne!(covered.id, fingerprint(dir.path(), &["node_modules"]).id);
     }
 
+    /// Covers the case: digest does not depend on insertion order.
     #[test]
     fn digest_does_not_depend_on_insertion_order() {
         let mut first = BTreeMap::new();

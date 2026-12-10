@@ -44,6 +44,7 @@ fn environment() -> Vec<EnvVar> {
         .collect()
 }
 
+/// Reads the text of the file, or returns the fallback.
 fn read_text(file: Option<&PathBuf>, fallback: &str) -> String {
     file.and_then(|path| std::fs::read(path).ok()).map_or_else(
         || fallback.to_owned(),
@@ -100,6 +101,7 @@ pub(crate) fn run_in_scratch(ctx: &ExecCtx, dir: &Path, command: Vec<String>) ->
     run_watching(ctx, dir, command, Vec::new(), None)
 }
 
+/// Runs the command and reports progress while it runs.
 fn run_watching(
     ctx: &ExecCtx,
     dir: &Path,

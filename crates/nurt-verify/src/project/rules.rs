@@ -149,10 +149,12 @@ struct StepEntry {
     needs_script: Option<String>,
 }
 
+/// Creates the message of an invalid rule table.
 fn invalid(detail: String) -> String {
     format!("the project rule table is invalid: {detail}")
 }
 
+/// Converts the entry of the project into a rule step.
 fn step_of(project: &str, entry: StepEntry) -> std::result::Result<RuleStep, String> {
     let name = StepName::from_name(&entry.name)
         .ok_or_else(|| invalid(format!("`{project}` has the unknown step `{}`", entry.name)))?;
@@ -193,6 +195,7 @@ fn step_of(project: &str, entry: StepEntry) -> std::result::Result<RuleStep, Str
     })
 }
 
+/// Reads the rules from the text.
 fn read(text: &str) -> std::result::Result<Rules, String> {
     let document: Document =
         toml::from_str(text).map_err(|failure| invalid(failure.to_string()))?;
@@ -244,6 +247,7 @@ pub(crate) fn rules() -> Result<&'static Rules> {
 mod tests {
     use super::*;
 
+    /// Covers the case: the table of the program is valid and covers every kind.
     #[test]
     fn the_table_of_the_program_is_valid_and_covers_every_kind() {
         let table = rules().unwrap();
@@ -252,6 +256,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: cargo plans format build lint and test.
     #[test]
     fn cargo_plans_format_build_lint_and_test() {
         let table = rules().unwrap();
@@ -266,6 +271,7 @@ mod tests {
         assert_eq!(lint.checks, [FindingKind::Types, FindingKind::Lint]);
     }
 
+    /// Covers the case: python has no build step and node builds by script.
     #[test]
     fn python_has_no_build_step_and_node_builds_by_script() {
         let table = rules().unwrap();
@@ -283,6 +289,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: steps have the order in which they run.
     #[test]
     fn steps_have_the_order_in_which_they_run() {
         let mut shuffled = vec![
@@ -295,6 +302,7 @@ mod tests {
         assert_eq!(shuffled, StepName::ALL);
     }
 
+    /// Covers the case: a table with a defect is refused with the defect named.
     #[test]
     fn a_table_with_a_defect_is_refused_with_the_defect_named() {
         let cases = [
