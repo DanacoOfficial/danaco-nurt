@@ -84,6 +84,7 @@ SEEDS: dict[str, str] = {
     "describe": 'find "/home/user/app" |> {cmd}',
     "parse": 'lines "/home/user/app/a.log" |> {cmd} /(?P<level>[A-Z]+): (?P<text>.*)/',
     "split": 'lines "/home/user/app/a.csv" |> {cmd} ","',
+    "join": 'find "/home/user/app" |> {cmd} (search "TODO" "/home/user/app") on: path',
     "code.symbols": '{cmd} "parse" path: ["/home/user/app/src"]',
     "code.outline": '{cmd} "/home/user/app/src/main.rs"',
     "code.definition": '{cmd} "/home/user/app/src/main.rs" line: 10 column: 5',
