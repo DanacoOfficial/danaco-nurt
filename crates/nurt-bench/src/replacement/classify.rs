@@ -233,6 +233,7 @@ impl Classifier {
         "?".to_owned()
     }
 
+    /// Classifies the translated output of an item.
     fn classify_translated(&self, output: &str) -> ItemVerdict {
         let interpreter = self
             .interpreter
@@ -273,6 +274,7 @@ impl Classifier {
     }
 }
 
+/// Builds the verdict of an item that has no translation.
 fn untranslated(class: Class, gap: String) -> ItemVerdict {
     ItemVerdict {
         class,
@@ -282,6 +284,7 @@ fn untranslated(class: Class, gap: String) -> ItemVerdict {
     }
 }
 
+/// Returns the text under the key, or an empty text.
 fn text_of<'a>(item: &'a Value, key: &str) -> &'a str {
     item.get(key).and_then(Value::as_str).unwrap_or("")
 }

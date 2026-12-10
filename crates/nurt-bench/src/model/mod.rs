@@ -250,6 +250,7 @@ impl Provider {
         }
     }
 
+    /// Returns the default base address of the provider, if it has one.
     const fn default_base_url(self) -> Option<&'static str> {
         match self {
             Self::Anthropic => Some("https://api.anthropic.com"),
@@ -315,14 +316,17 @@ const MAX_TIMEOUT_SECONDS: u64 = 3600;
 /// Largest number of repeated attempts of one request.
 const MAX_RETRIES: u32 = 10;
 
+/// Returns the default time limit of a request in seconds.
 const fn default_timeout_seconds() -> u64 {
     300
 }
 
+/// Returns the default number of retries.
 const fn default_retries() -> u32 {
     4
 }
 
+/// Returns the default delay between retries in milliseconds.
 const fn default_retry_delay_ms() -> u64 {
     2000
 }
@@ -343,6 +347,7 @@ impl ModelConfig {
         Ok(config)
     }
 
+    /// Checks the configuration and returns the description of the first error.
     fn validate(&self) -> std::result::Result<(), String> {
         if self.format != MODEL_FORMAT {
             return Err(format!("format must be {MODEL_FORMAT}"));
@@ -385,6 +390,7 @@ impl ModelConfig {
             .map(|url| url.trim_end_matches('/').to_owned())
     }
 
+    /// Reads the API key from the environment variable named in the configuration.
     fn api_key(&self) -> Result<Option<String>> {
         let Some(name) = &self.api_key_env else {
             return Ok(None);
@@ -394,6 +400,7 @@ impl ModelConfig {
             .map_err(|_| BenchError::MissingKey(name.clone()))
     }
 
+    /// Builds the settings of the HTTP client from the configuration.
     fn http_settings(&self) -> http::Settings {
         http::Settings {
             provider: self.provider.as_str(),
@@ -506,6 +513,7 @@ pub(crate) fn input_text(input: &Value) -> String {
 mod tests {
     use super::*;
 
+    /// Creates the configuration of the provider and the address for the tests.
     pub(crate) fn config(provider: &str, base_url: &str) -> ModelConfig {
         toml::from_str(&format!(
             r#"
@@ -526,6 +534,7 @@ mod tests {
         .unwrap()
     }
 
+    /// Covers the case: validates configuration.
     #[test]
     fn validates_configuration() {
         let mut ok = config("anthropic", "https://example.com/");
@@ -547,6 +556,7 @@ mod tests {
         assert!(config("mock", "https://example.com").validate().is_err());
     }
 
+    /// Covers the case: rejects limits that cannot work.
     #[test]
     fn rejects_limits_that_cannot_work() {
         let mut no_output = config("anthropic", "https://example.com");
@@ -571,6 +581,7 @@ mod tests {
         assert!(many.validate().is_ok());
     }
 
+    /// Covers the case: default base urls of providers.
     #[test]
     fn default_base_urls_of_providers() {
         let mut anthropic = config("anthropic", "x");
@@ -581,6 +592,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: loads configuration file and reports missing key.
     #[test]
     fn loads_configuration_file_and_reports_missing_key() {
         let dir = tempfile::tempdir().unwrap();
@@ -601,6 +613,7 @@ mod tests {
         assert!(ModelSpec::from_argument(path.to_str().unwrap()).is_err());
     }
 
+    /// Covers the case: response becomes model message.
     #[test]
     fn response_becomes_model_message() {
         let response = ChatResponse {

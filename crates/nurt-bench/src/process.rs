@@ -156,6 +156,7 @@ pub fn run(spec: &ProcessSpec) -> Result<ProcessOutput> {
     })
 }
 
+/// Waits for the child process and returns its exit code and the time-out flag.
 fn wait(child: &mut Child, timeout: Duration) -> Result<(Option<i32>, bool)> {
     let deadline = Instant::now() + timeout;
     loop {
@@ -205,6 +206,7 @@ pub fn kill_tree_by_id(id: u32) -> bool {
     killer.is_ok_and(|status| status.success())
 }
 
+/// Starts a thread that reads the source and sends the chunks.
 fn spawn_reader(mut source: impl Read + Send + 'static) -> Receiver<Vec<u8>> {
     let (sender, receiver) = mpsc::channel();
     thread::spawn(move || {
@@ -232,6 +234,7 @@ fn spawn_reader(mut source: impl Read + Send + 'static) -> Receiver<Vec<u8>> {
     receiver
 }
 
+/// Collects the chunks received until the deadline.
 fn collect(receiver: &Receiver<Vec<u8>>, deadline: Instant) -> Vec<u8> {
     let mut output = Vec::new();
     loop {
@@ -302,6 +305,7 @@ pub fn split_command(text: &str) -> Result<Vec<String>> {
 mod tests {
     use super::*;
 
+    /// Builds the specification of a shell process for the script.
     #[cfg(unix)]
     fn shell(script: &str, timeout: Duration) -> ProcessSpec {
         ProcessSpec::new(
@@ -312,6 +316,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: splits words and quotes.
     #[test]
     fn splits_words_and_quotes() {
         assert_eq!(split_command("a  b\tc").unwrap(), ["a", "b", "c"]);
@@ -321,6 +326,7 @@ mod tests {
         assert!(split_command("   ").is_err());
     }
 
+    /// Covers the case: captures output and exit code.
     #[cfg(unix)]
     #[test]
     fn captures_output_and_exit_code() {
@@ -336,6 +342,7 @@ mod tests {
         assert!(!output.timed_out);
     }
 
+    /// Covers the case: captures only the first bytes of endless output.
     #[cfg(unix)]
     #[test]
     fn captures_only_the_first_bytes_of_endless_output() {
@@ -350,6 +357,7 @@ mod tests {
         assert_eq!(output.stderr, b"done");
     }
 
+    /// Covers the case: passes standard input and environment.
     #[cfg(unix)]
     #[test]
     fn passes_standard_input_and_environment() {
@@ -361,6 +369,7 @@ mod tests {
         assert!(output.success());
     }
 
+    /// Covers the case: kills a process that exceeds the limit.
     #[cfg(unix)]
     #[test]
     fn kills_a_process_that_exceeds_the_limit() {
@@ -370,6 +379,7 @@ mod tests {
         assert!(output.duration < Duration::from_secs(4));
     }
 
+    /// Covers the case: reports a program that cannot start.
     #[test]
     fn reports_a_program_that_cannot_start() {
         let spec = ProcessSpec::new(

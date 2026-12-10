@@ -29,6 +29,7 @@ pub(crate) struct OpenAiClient {
 }
 
 impl OpenAiClient {
+    /// Creates the client of the OpenAI service from the configuration.
     pub(crate) fn new(
         config: ModelConfig,
         base: String,
@@ -44,6 +45,7 @@ impl OpenAiClient {
     }
 }
 
+/// Encodes the message for the OpenAI service and appends it to the output.
 fn encode_message(message: &Message, tool_name: &str, out: &mut Vec<Value>) {
     let mut text = String::new();
     let mut calls = Vec::new();
@@ -105,6 +107,7 @@ pub(crate) fn encode(config: &ModelConfig, request: &ChatRequest<'_>) -> Value {
     body
 }
 
+/// Decodes the arguments of a tool call into a value.
 fn decode_arguments(raw: &Value) -> Value {
     match raw {
         Value::String(text) => {
@@ -158,6 +161,7 @@ pub(crate) fn decode(body: &Value) -> std::result::Result<ChatResponse, String> 
 }
 
 impl ModelClient for OpenAiClient {
+    /// Sends the request to the OpenAI service and returns the response.
     fn complete(&mut self, request: &ChatRequest<'_>) -> Result<ChatResponse> {
         let url = format!("{}/v1/chat/completions", self.base);
         let headers: Vec<(&str, String)> = self
@@ -171,10 +175,12 @@ impl ModelClient for OpenAiClient {
         decode(&body).map_err(|message| self.http.error(message, false))
     }
 
+    /// Returns no token count, because the service has no counting endpoint.
     fn count_tokens(&mut self, _text: &str) -> Result<Option<u64>> {
         Ok(None)
     }
 
+    /// Sets the time left for the requests.
     fn set_time_limit(&mut self, remaining: std::time::Duration) {
         self.http.set_time_limit(Some(remaining));
     }
@@ -187,6 +193,7 @@ mod tests {
     use super::super::tests::config;
     use super::*;
 
+    /// Covers the case: talks to the chat completions api.
     #[test]
     fn talks_to_the_chat_completions_api() {
         let reply = json!({
@@ -268,6 +275,7 @@ mod tests {
         assert_eq!(body["messages"][3]["tool_call_id"], "call_0");
     }
 
+    /// Covers the case: compatible servers use max tokens.
     #[test]
     fn compatible_servers_use_max_tokens() {
         let model = config("openai-compatible", "http://127.0.0.1");
@@ -289,6 +297,7 @@ mod tests {
         assert!(body.get("max_completion_tokens").is_none());
     }
 
+    /// Covers the case: maps finish reasons and keeps invalid arguments as text.
     #[test]
     fn maps_finish_reasons_and_keeps_invalid_arguments_as_text() {
         let reply = json!({"choices": [{"message": {"content": "done", "tool_calls": [

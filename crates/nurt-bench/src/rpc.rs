@@ -234,6 +234,7 @@ impl RpcClient {
         self.close();
     }
 
+    /// Closes the writer of the client.
     fn close(&mut self) {
         self.writer = None;
         if let Some(mut child) = self.child.take() {
@@ -251,6 +252,7 @@ impl RpcClient {
 }
 
 impl Drop for RpcClient {
+    /// Closes the client when it is dropped.
     fn drop(&mut self) {
         self.close();
     }
@@ -291,6 +293,7 @@ impl CommandLauncher {
 }
 
 impl ServeLauncher for CommandLauncher {
+    /// Starts the server in the scratch directory and connects to it.
     fn launch(&self, scratch: &Path) -> Result<RpcClient> {
         let state = scratch.join("state");
         let config_dir = scratch.join("config");
@@ -386,6 +389,7 @@ pub(crate) mod testing {
     pub(crate) struct FakeLauncher(pub(crate) std::sync::Arc<Handler>);
 
     impl ServeLauncher for FakeLauncher {
+        /// Connects to the running server without using the scratch directory.
         fn launch(&self, _scratch: &Path) -> Result<RpcClient> {
             let mut client = connect(std::sync::Arc::clone(&self.0));
             client.initialize()?;

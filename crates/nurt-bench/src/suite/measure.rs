@@ -193,6 +193,7 @@ fn nearest_rank(sorted: &[f64], fraction: f64) -> f64 {
     value_at(sorted, rank.saturating_sub(1).min(sorted.len() - 1))
 }
 
+/// Starts a thread that reads the source to its end.
 fn drain(mut source: impl Read + Send + 'static) -> thread::JoinHandle<Vec<u8>> {
     thread::spawn(move || {
         let mut kept = Vec::new();
@@ -278,6 +279,7 @@ fn check(timed: &Timed, scenario: &Scenario) -> Result<()> {
     Ok(())
 }
 
+/// Measures the scenario for the subject and returns its result.
 fn measure_scenario(
     scenario: &Scenario,
     context: &Context<'_>,
@@ -334,6 +336,7 @@ fn measure_scenario(
     })
 }
 
+/// Builds the result of a scenario that failed.
 fn failed(scenario: &Scenario, message: String) -> ScenarioResult {
     ScenarioResult {
         id: scenario.id.clone(),
@@ -347,6 +350,7 @@ fn failed(scenario: &Scenario, message: String) -> ScenarioResult {
     }
 }
 
+/// Builds the result of a scenario that was skipped.
 fn skipped(scenario: &Scenario, subject_layer: Layer) -> ScenarioResult {
     ScenarioResult {
         id: scenario.id.clone(),
@@ -476,6 +480,7 @@ pub fn describe(result: &ScenarioResult) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: the summary of an odd and an even list.
     #[test]
     fn the_summary_of_an_odd_and_an_even_list() {
         let odd = summarize(&[3.0, 1.0, 2.0]).unwrap();
@@ -490,12 +495,14 @@ mod tests {
         assert!(summarize(&[]).is_none());
     }
 
+    /// Covers the case: the nearest rank of ten values.
     #[test]
     fn the_nearest_rank_of_ten_values() {
         let values: Vec<f64> = (1..=10).map(f64::from).collect();
         assert!((nearest_rank(&values, 0.9) - 9.0).abs() < 1e-12);
     }
 
+    /// Covers the case: a process is timed and its output is kept.
     #[cfg(unix)]
     #[test]
     fn a_process_is_timed_and_its_output_is_kept() {
@@ -512,6 +519,7 @@ mod tests {
         assert!(timed.elapsed < Duration::from_secs(30));
     }
 
+    /// Covers the case: a process that exceeds its limit is killed.
     #[cfg(unix)]
     #[test]
     fn a_process_that_exceeds_its_limit_is_killed() {
@@ -526,6 +534,7 @@ mod tests {
         assert!(timed.elapsed < Duration::from_secs(20));
     }
 
+    /// Covers the case: a result survives a round trip.
     #[test]
     fn a_result_survives_a_round_trip() {
         let result = SuiteResult {

@@ -202,6 +202,7 @@ where
 mod tests {
     use super::*;
 
+    /// Covers the case: parallel map keeps the order of the items.
     #[test]
     fn parallel_map_keeps_the_order_of_the_items() -> Result<()> {
         let items: Vec<usize> = (0..200).collect();
@@ -213,6 +214,7 @@ mod tests {
         Ok(())
     }
 
+    /// Covers the case: parallel map accepts an empty list and zero jobs.
     #[test]
     fn parallel_map_accepts_an_empty_list_and_zero_jobs() -> Result<()> {
         let none: Vec<u8> = Vec::new();

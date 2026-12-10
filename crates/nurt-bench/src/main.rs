@@ -211,14 +211,17 @@ struct PairsArgs {
     out: PathBuf,
 }
 
+/// Writes the text to the standard output.
 fn say(text: &str) {
     writeln!(std::io::stdout().lock(), "{text}").ok();
 }
 
+/// Writes the text to the standard error.
 fn note(text: &str) {
     writeln!(std::io::stderr().lock(), "{text}").ok();
 }
 
+/// Selects the tasks that match the filters.
 fn select(tasks: Vec<TaskFile>, filters: &[String]) -> Vec<TaskFile> {
     if filters.is_empty() {
         return tasks;
@@ -233,6 +236,7 @@ fn select(tasks: Vec<TaskFile>, filters: &[String]) -> Vec<TaskFile> {
         .collect()
 }
 
+/// Prints the progress of the run.
 fn progress(report: &RunReport) {
     let status = match &report.status {
         RunStatus::Logged { outcome, passed } => {
@@ -251,6 +255,7 @@ fn progress(report: &RunReport) {
     note(&format!("{} {status}", report.run_id));
 }
 
+/// Runs the benchmark.
 fn run(args: RunArgs) -> Result<bool> {
     if args.seeds == 0 || args.seeds > MAX_SEEDS {
         return Err(BenchError::Argument(format!(
@@ -293,6 +298,7 @@ fn run(args: RunArgs) -> Result<bool> {
     Ok(summary.failed == 0)
 }
 
+/// Analyses the logged runs.
 fn analyze(args: &AnalyzeArgs) -> Result<bool> {
     let bootstrap = Bootstrap {
         resamples: args.resamples,
@@ -313,6 +319,7 @@ fn analyze(args: &AnalyzeArgs) -> Result<bool> {
     Ok(analysis.runs > 0)
 }
 
+/// Launches the command and connects to it.
 fn launch(command: &str) -> Result<(tempfile::TempDir, nurt_bench::rpc::RpcClient)> {
     let scratch = tempfile::tempdir()
         .map_err(|error| nurt_bench::BenchError::io(&std::env::temp_dir(), error))?;
@@ -320,6 +327,7 @@ fn launch(command: &str) -> Result<(tempfile::TempDir, nurt_bench::rpc::RpcClien
     Ok((scratch, client))
 }
 
+/// Writes the variants of the tasks.
 fn variants(args: &VariantsArgs) -> Result<bool> {
     let tasks = task::load_tasks(&args.tasks)?;
     let (_scratch, mut client) = launch(&args.nurt)?;
@@ -331,6 +339,7 @@ fn variants(args: &VariantsArgs) -> Result<bool> {
     Ok(failed == 0)
 }
 
+/// Writes the pairs of the tasks.
 fn pairs(args: &PairsArgs) -> Result<bool> {
     let tasks = task::load_tasks(&args.tasks)?;
     let mut candidates = dataset::from_tasks(&tasks, &args.fixtures)?;
@@ -363,6 +372,7 @@ fn pairs(args: &PairsArgs) -> Result<bool> {
     Ok(true)
 }
 
+/// Runs the suite.
 fn run_suite_command(args: &SuiteRunArgs) -> Result<bool> {
     let subjects = suite_definition::load_subjects(&args.subjects)?;
     let settings = SuiteSettings {
@@ -394,6 +404,7 @@ fn run_suite_command(args: &SuiteRunArgs) -> Result<bool> {
     Ok(clean)
 }
 
+/// Compares the results of the suites.
 fn compare_suites_command(args: &SuiteCompareArgs) -> Result<bool> {
     let results = suite_compare::load_results(&args.results)?;
     let reference = results
@@ -426,6 +437,7 @@ fn compare_suites_command(args: &SuiteCompareArgs) -> Result<bool> {
     Ok(gates_hold && suite_compare::output_differences(&results, &reference).is_empty())
 }
 
+/// Runs the program and returns the exit code.
 fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Command::Run(args) => run(args),
