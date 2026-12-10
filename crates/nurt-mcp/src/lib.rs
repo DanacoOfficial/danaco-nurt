@@ -58,6 +58,7 @@ mod error;
 mod events;
 #[cfg(feature = "http")]
 mod http;
+mod job_result;
 mod resources;
 mod server;
 mod tool_schema;
