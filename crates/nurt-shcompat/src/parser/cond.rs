@@ -65,10 +65,12 @@ impl Parser {
         .with_context(self.line_text())
     }
 
+    /// Skips the blanks inside the conditional expression.
     fn cond_skip(&mut self) {
         self.skip_newlines();
     }
 
+    /// Returns whether the conditional expression ends here.
     fn cond_at_close(&self) -> bool {
         self.starts_with("]]")
             && matches!(
@@ -77,6 +79,7 @@ impl Parser {
             )
     }
 
+    /// Parses the or expression of the conditional.
     fn cond_or(&mut self) -> Result<CondExpr, ParseError> {
         let mut left = self.cond_and()?;
         loop {
@@ -92,6 +95,7 @@ impl Parser {
         }
     }
 
+    /// Parses the and expression of the conditional.
     fn cond_and(&mut self) -> Result<CondExpr, ParseError> {
         let mut left = self.cond_not()?;
         loop {
@@ -107,6 +111,7 @@ impl Parser {
         }
     }
 
+    /// Parses the negation of the conditional.
     fn cond_not(&mut self) -> Result<CondExpr, ParseError> {
         self.cond_skip();
         if self.peek() == Some('!') && matches!(self.peek_at(1), Some(' ' | '\t' | '\n')) {
@@ -117,6 +122,7 @@ impl Parser {
         self.cond_primary()
     }
 
+    /// Parses the word of the conditional until the stop.
     fn cond_word(&mut self, stop: &Stop) -> Result<Word, ParseError> {
         self.cond_skip();
         let start = self.pos;
@@ -128,6 +134,7 @@ impl Parser {
         Ok(word)
     }
 
+    /// Returns whether the operand of the conditional ends here.
     fn cond_at_end_of_operand(&mut self) -> bool {
         self.cond_skip();
         self.cond_at_close()
@@ -136,6 +143,7 @@ impl Parser {
             || self.peek() == Some(')')
     }
 
+    /// Parses the primary expression of the conditional.
     fn cond_primary(&mut self) -> Result<CondExpr, ParseError> {
         self.cond_skip();
         if self.peek() == Some('(') {
@@ -267,6 +275,7 @@ mod tests {
     use crate::dialect::Dialect;
     use crate::parser::parse;
 
+    /// Parses the text and returns its conditional expression for the tests.
     fn condition(text: &str) -> CondExpr {
         let program = parse(text, Dialect::Bash).unwrap();
         match &program.items[0].and_or.first.commands[0] {
@@ -278,6 +287,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reads unary binary and words.
     #[test]
     fn reads_unary_binary_and_words() {
         assert!(matches!(condition("[[ -f x ]]"), CondExpr::Unary { .. }));
@@ -291,6 +301,7 @@ mod tests {
         assert!(error.message.contains("conditional unary operator"));
     }
 
+    /// Covers the case: reads logical operators and grouping.
     #[test]
     fn reads_logical_operators_and_grouping() {
         assert!(matches!(condition("[[ a && b || c ]]"), CondExpr::Or(..)));
@@ -301,6 +312,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: reads regular expressions with parentheses.
     #[test]
     fn reads_regular_expressions_with_parentheses() {
         match condition("[[ $x =~ ^(a|b)+$ ]]") {
@@ -312,6 +324,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reads extglob patterns.
     #[test]
     fn reads_extglob_patterns() {
         assert!(matches!(
@@ -320,6 +333,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: rejects missing terminator.
     #[test]
     fn rejects_missing_terminator() {
         assert!(parse("[[ a == b", Dialect::Bash).is_err());

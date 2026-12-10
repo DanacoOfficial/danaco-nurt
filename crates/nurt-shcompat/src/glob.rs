@@ -46,6 +46,7 @@ pub(crate) struct GlobOptions {
     clippy::cognitive_complexity,
     reason = "the function handles the cases of the syntax or of the command one after another"
 )]
+/// Expands the pattern into the matching paths.
 pub(crate) fn expand(pattern: &str, options: &GlobOptions) -> Vec<String> {
     let segments = split_segments(pattern);
     let last = segments.len() - 1;
@@ -132,6 +133,7 @@ pub(crate) fn expand(pattern: &str, options: &GlobOptions) -> Vec<String> {
     current
 }
 
+/// Splits the pattern into the path segments.
 fn split_segments(pattern: &str) -> Vec<String> {
     let mut segments = Vec::new();
     let mut current = String::new();
@@ -152,6 +154,7 @@ fn split_segments(pattern: &str) -> Vec<String> {
     segments
 }
 
+/// Joins the base path and the name.
 fn join(base: &str, name: &str) -> String {
     if base.is_empty() {
         name.to_owned()
@@ -162,6 +165,7 @@ fn join(base: &str, name: &str) -> String {
     }
 }
 
+/// Appends the trailing slash to the path.
 fn with_trailing_slash(mut path: String) -> String {
     if !path.ends_with('/') {
         path.push('/');
@@ -169,14 +173,17 @@ fn with_trailing_slash(mut path: String) -> String {
     path
 }
 
+/// Returns the directory argument for the path.
 fn directory_argument(path: &str) -> &str {
     if path.is_empty() { "." } else { path }
 }
 
+/// Returns whether the path is a directory.
 fn is_directory(path: &str) -> bool {
     fs::metadata(directory_argument(path)).is_ok_and(|metadata| metadata.is_dir())
 }
 
+/// Lists the names of the entries of the directory.
 fn list_names(directory: &str) -> Vec<String> {
     let Ok(entries) = fs::read_dir(directory_argument(directory)) else {
         return Vec::new();
@@ -189,6 +196,7 @@ fn list_names(directory: &str) -> Vec<String> {
     names
 }
 
+/// Returns whether the path is a directory and not a link.
 fn is_real_directory(path: &str) -> bool {
     fs::symlink_metadata(directory_argument(path)).is_ok_and(|metadata| metadata.is_dir())
 }
@@ -241,6 +249,7 @@ mod tests {
         dir
     }
 
+    /// Expands the pattern in the temporary directory for the tests.
     fn names(dir: &tempfile::TempDir, pattern: &str, options: &GlobOptions) -> Vec<String> {
         let root = format!("{}/", escape(&dir.path().to_string_lossy()));
         let prefix = dir.path().to_string_lossy().into_owned();
@@ -255,6 +264,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: expands in byte order and skips hidden names.
     #[test]
     fn expands_in_byte_order_and_skips_hidden_names() {
         let dir = fixture();
@@ -265,6 +275,7 @@ mod tests {
         assert!(names(&dir, "*.none", &options).is_empty());
     }
 
+    /// Covers the case: dotglob includes hidden names.
     #[test]
     fn dotglob_includes_hidden_names() {
         let dir = fixture();
@@ -275,6 +286,7 @@ mod tests {
         assert_eq!(names(&dir, "*.txt", &options).len(), 4);
     }
 
+    /// Covers the case: expands directory levels and trailing slash.
     #[test]
     fn expands_directory_levels_and_trailing_slash() {
         let dir = fixture();
@@ -285,6 +297,7 @@ mod tests {
         assert!(names(&dir, "sub/missing.txt", &options).is_empty());
     }
 
+    /// Covers the case: globstar matches any depth.
     #[test]
     fn globstar_matches_any_depth() {
         let dir = fixture();
@@ -298,6 +311,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: nocase and ignore options apply.
     #[test]
     fn nocase_and_ignore_options_apply() {
         let dir = fixture();

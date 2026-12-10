@@ -38,6 +38,7 @@ struct ReadOptions {
     fd: i32,
 }
 
+/// Parses the options of the read builtin.
 fn parse_read_options<'a>(
     shell: &Shell,
     name: &str,
@@ -205,6 +206,7 @@ fn read_record(options: &ReadOptions) -> (Vec<Unit>, bool, bool) {
     (units, terminated, any)
 }
 
+/// Splits the units into the fields by the separators.
 fn split_fields(units: &[Unit], ifs: &str, count: usize) -> Vec<String> {
     let is_space = |c: char| matches!(c, ' ' | '\t' | '\n') && ifs.contains(c);
     let is_other = |c: char| ifs.contains(c) && !matches!(c, ' ' | '\t' | '\n');
@@ -280,6 +282,7 @@ fn split_fields(units: &[Unit], ifs: &str, count: usize) -> Vec<String> {
     fields
 }
 
+/// Returns all fields of the units.
 fn all_fields(units: &[Unit], ifs: &str) -> Vec<String> {
     split_fields(units, ifs, usize::MAX)
 }
@@ -635,10 +638,12 @@ pub(crate) fn getopts(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
 mod tests {
     use super::{all_fields, split_fields};
 
+    /// Converts the text to the units for the tests.
     fn units(text: &str) -> Vec<(char, bool)> {
         text.chars().map(|c| (c, false)).collect()
     }
 
+    /// Covers the case: splits a line into the variables.
     #[test]
     fn splits_a_line_into_the_variables() {
         assert_eq!(split_fields(&units("a b c"), " \t\n", 3), ["a", "b", "c"]);
@@ -649,6 +654,7 @@ mod tests {
         assert_eq!(split_fields(&units("a : b"), " :", 2), ["a", "b"]);
     }
 
+    /// Covers the case: quoted delimiters stay in the field.
     #[test]
     fn quoted_delimiters_stay_in_the_field() {
         let line = vec![
@@ -661,6 +667,7 @@ mod tests {
         assert_eq!(split_fields(&line, " \t\n", 2), ["a b", "c"]);
     }
 
+    /// Covers the case: splits a whole line for an array.
     #[test]
     fn splits_a_whole_line_for_an_array() {
         assert_eq!(all_fields(&units("a b  c"), " \t\n"), ["a", "b", "c"]);

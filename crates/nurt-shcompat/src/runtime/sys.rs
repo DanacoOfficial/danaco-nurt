@@ -104,6 +104,7 @@ pub(crate) enum ChildState {
     Continued,
 }
 
+/// Converts the negative result of the call to the input and output error.
 fn check(result: libc::c_int) -> io::Result<libc::c_int> {
     if result < 0 {
         Err(io::Error::last_os_error())
@@ -368,6 +369,7 @@ pub(crate) fn window_size(fd: RawFd) -> Option<(u16, u16)> {
     (result == 0 && size.ws_row > 0 && size.ws_col > 0).then_some((size.ws_row, size.ws_col))
 }
 
+/// Records the received signal in the table of pending signals.
 extern "C" fn record_signal(signal: libc::c_int) {
     if let Ok(index) = usize::try_from(signal)
         && let Some(slot) = PENDING.get(index)
@@ -542,6 +544,7 @@ pub(crate) fn access(path: &str, mode: i32) -> bool {
     clippy::useless_conversion,
     reason = "`mode_t` is `u32` on Linux and `u16` on macOS"
 )]
+/// Sets the file creation mask and returns the previous one.
 pub(crate) fn umask(mask: u32) -> u32 {
     // SAFETY: `umask` takes a plain number and cannot fail.
     u32::from(unsafe { libc::umask(mask as libc::mode_t) })
@@ -563,6 +566,7 @@ pub(crate) struct Limit {
     pub(crate) hard: Option<u64>,
 }
 
+/// Converts the limit of the system to the optional value.
 fn limit_value(value: libc::rlim_t) -> Option<u64> {
     if value == libc::RLIM_INFINITY {
         None
@@ -571,6 +575,7 @@ fn limit_value(value: libc::rlim_t) -> Option<u64> {
     }
 }
 
+/// Converts the optional value to the limit of the system.
 fn raw_limit(value: Option<u64>) -> libc::rlim_t {
     value.map_or(libc::RLIM_INFINITY, |v| v as libc::rlim_t)
 }
@@ -613,6 +618,7 @@ type RawResource = libc::__rlimit_resource_t;
 #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
 type RawResource = libc::c_int;
 
+/// Reads the limit of the resource.
 fn read_limit(resource: RawResource) -> io::Result<Limit> {
     let mut raw = libc::rlimit {
         rlim_cur: 0,
@@ -626,6 +632,7 @@ fn read_limit(resource: RawResource) -> io::Result<Limit> {
     })
 }
 
+/// Writes the limit of the resource.
 fn write_limit(resource: RawResource, limit: Limit) -> io::Result<()> {
     let raw = libc::rlimit {
         rlim_cur: raw_limit(limit.soft),
@@ -670,6 +677,7 @@ resource_table! {
 mod tests {
     use super::{ChildState, signal_name, signal_number, status_of};
 
+    /// Covers the case: maps signal names and numbers.
     #[test]
     fn maps_signal_names_and_numbers() {
         assert_eq!(signal_number("INT"), Some(libc::SIGINT));
@@ -680,6 +688,7 @@ mod tests {
         assert_eq!(signal_name(libc::SIGHUP), Some("HUP"));
     }
 
+    /// Covers the case: maps child states to statuses.
     #[test]
     fn maps_child_states_to_statuses() {
         assert_eq!(status_of(ChildState::Exited(3)), 3);

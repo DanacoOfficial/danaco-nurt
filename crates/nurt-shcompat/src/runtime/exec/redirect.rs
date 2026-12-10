@@ -87,6 +87,7 @@ impl Shell {
         }
     }
 
+    /// Expands the word of the redirection to the single target.
     fn redirect_target(&mut self, word: &Word) -> Flow<Option<String>> {
         let fields = expand_argument(self, word)?;
         if fields.len() == 1 {
@@ -97,6 +98,7 @@ impl Shell {
         }
     }
 
+    /// Installs the descriptor in the place of the target.
     fn install(
         &mut self,
         target: RedirFd,
@@ -144,6 +146,7 @@ impl Shell {
         }
     }
 
+    /// Opens the file for the kind of the redirection.
     fn open_file(&mut self, path: &str, kind: &RedirKind) -> Result<RawFd, io::Error> {
         if let Some(rest) = path
             .strip_prefix("/dev/tcp/")
@@ -181,6 +184,7 @@ impl Shell {
         options.open(path).map(IntoRawFd::into_raw_fd)
     }
 
+    /// Applies the redirection and records how to undo it.
     fn apply_redirect(&mut self, redirect: &Redirect, undo: &mut Vec<Saved>) -> Flow<bool> {
         let fd = redirect.fd.clone();
         match &redirect.kind {
@@ -249,6 +253,7 @@ impl Shell {
         }
     }
 
+    /// Redirects both output streams to the file.
     fn both_to_file(&mut self, path: &str, kind: &RedirKind, undo: &mut Vec<Saved>) -> Flow<bool> {
         let source = match self.open_file(path, kind) {
             Ok(source) => source,
@@ -268,6 +273,7 @@ impl Shell {
         self.install(RedirFd::Number(2), 2, copy, undo)
     }
 
+    /// Duplicates or closes the descriptor.
     fn apply_dup(
         &mut self,
         fd: RedirFd,
@@ -326,6 +332,7 @@ impl Shell {
         Ok(false)
     }
 
+    /// Feeds the here document text to the descriptor.
     fn here_text(&mut self, fd: RedirFd, text: &str, undo: &mut Vec<Saved>) -> Flow<bool> {
         let source = if text.len() <= PIPE_LIMIT {
             match sys::pipe() {
@@ -352,6 +359,7 @@ impl Shell {
     }
 }
 
+/// Returns whether the path is a regular file.
 fn is_regular_file(path: &str) -> bool {
     std::fs::metadata(path).is_ok_and(|metadata| metadata.is_file())
 }
@@ -379,6 +387,7 @@ pub(crate) fn temporary_file(data: &[u8]) -> io::Result<RawFd> {
     Ok(fd)
 }
 
+/// Connects the socket for the network redirection.
 fn connect_socket(rest: &str, tcp: bool) -> io::Result<RawFd> {
     let mut parts = rest.splitn(2, '/');
     let host = parts.next().unwrap_or_default();
@@ -403,6 +412,7 @@ mod tests {
     use super::os_message;
     use std::io;
 
+    /// Covers the case: strips the error code from system messages.
     #[test]
     fn strips_the_error_code_from_system_messages() {
         let error = io::Error::from_raw_os_error(2);

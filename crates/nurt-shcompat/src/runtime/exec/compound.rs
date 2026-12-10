@@ -54,6 +54,7 @@ impl Shell {
         result
     }
 
+    /// Runs the kind of the compound command.
     fn run_compound_kind(&mut self, kind: &Compound) -> Flow<i32> {
         match kind {
             Compound::Group(list) => self.run_list(list),
@@ -101,6 +102,7 @@ impl Shell {
         }
     }
 
+    /// Runs the list in a subshell.
     fn run_subshell(&mut self, list: &List) -> Flow<i32> {
         match sys::fork() {
             Ok(Fork::Child) => {
@@ -118,6 +120,7 @@ impl Shell {
         }
     }
 
+    /// Runs the condition without triggering the exit on error.
     fn run_condition(&mut self, list: &List) -> Flow<i32> {
         self.suppress_errexit += 1;
         let result = self.run_list(list);
@@ -125,6 +128,7 @@ impl Shell {
         result
     }
 
+    /// Runs the if clause.
     fn run_if(&mut self, clause: &IfClause) -> Flow<i32> {
         for (condition, body) in &clause.branches {
             if self.run_condition(condition)? == 0 {
@@ -168,6 +172,7 @@ impl Shell {
         }
     }
 
+    /// Runs the while or the until loop.
     fn run_while(&mut self, until: bool, condition: &List, body: &List) -> Flow<i32> {
         let mut status = 0;
         loop {
@@ -183,6 +188,7 @@ impl Shell {
         Ok(status)
     }
 
+    /// Runs the for loop over the items.
     fn run_for(&mut self, variable: &str, items: Vec<String>, body: &List) -> Flow<i32> {
         let mut status = 0;
         let listed = items.join(" ");
@@ -198,6 +204,7 @@ impl Shell {
         Ok(status)
     }
 
+    /// Evaluates the arithmetic word of the for loop.
     fn arith_value(&mut self, word: &Word, prefix: &str) -> Flow<Option<i64>> {
         let text = expand_word(self, word)?;
         if text.trim().is_empty() {
@@ -207,6 +214,7 @@ impl Shell {
         Ok(Some(arithmetic_prefixed(self, &text, prefix)?))
     }
 
+    /// Runs the arithmetic for loop.
     fn run_arith_for(
         &mut self,
         init: &Word,
@@ -231,6 +239,7 @@ impl Shell {
         Ok(status)
     }
 
+    /// Runs the arithmetic command.
     fn run_arith_command(&mut self, word: &Word) -> Flow<i32> {
         match self.arith_value(word, "((: ") {
             Ok(Some(value)) => Ok(i32::from(value == 0)),
@@ -240,6 +249,7 @@ impl Shell {
         }
     }
 
+    /// Runs the select loop over the items.
     fn run_select(&mut self, variable: &str, items: &[String], body: &List) -> Flow<i32> {
         let mut status = 0;
         if items.is_empty() {
@@ -290,6 +300,7 @@ impl Shell {
         Ok(status)
     }
 
+    /// Returns whether the case clause matches the subject.
     fn case_matches(&mut self, clause: &CaseClause, subject: &str) -> Flow<bool> {
         let nocase = self.state.options.shopt("nocasematch");
         let extglob = self.state.options.shopt("extglob");
@@ -302,6 +313,7 @@ impl Shell {
         Ok(false)
     }
 
+    /// Runs the case command.
     fn run_case(&mut self, word: &Word, clauses: &[CaseClause]) -> Flow<i32> {
         let subject = expand_word(self, word)?;
         if self.state.options.xtrace {
@@ -328,6 +340,7 @@ impl Shell {
         Ok(status)
     }
 
+    /// Runs the coproc command.
     fn run_coproc(&mut self, name: Option<&str>, body: &Command) -> Flow<i32> {
         let name = name.unwrap_or("COPROC").to_owned();
         let (to_child_read, to_child_write) = match sys::pipe() {

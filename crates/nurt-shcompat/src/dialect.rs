@@ -65,6 +65,7 @@ impl Dialect {
     /// assert_eq!(Dialect::from_program_name("-bash"), Some(Dialect::Bash));
     /// assert_eq!(Dialect::from_program_name("nurt"), None);
     /// ```
+    /// The example shows the use of `from_program_name`.
     #[must_use]
     pub fn from_program_name(argv0: &str) -> Option<Self> {
         let base = argv0.rsplit(['/', '\\']).next().unwrap_or(argv0);
@@ -88,6 +89,7 @@ impl Dialect {
 }
 
 impl fmt::Display for Dialect {
+    /// Formats the dialect as its name.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -97,6 +99,7 @@ impl fmt::Display for Dialect {
 mod tests {
     use super::Dialect;
 
+    /// Covers the case: selects dialect from program name.
     #[test]
     fn selects_dialect_from_program_name() {
         assert_eq!(Dialect::from_program_name("sh"), Some(Dialect::Sh));
@@ -112,6 +115,7 @@ mod tests {
         assert_eq!(Dialect::from_program_name("zsh"), None);
     }
 
+    /// Covers the case: recognizes login names.
     #[test]
     fn recognizes_login_names() {
         assert!(Dialect::is_login_name("-bash"));
@@ -119,6 +123,7 @@ mod tests {
         assert!(!Dialect::is_login_name("bash"));
     }
 
+    /// Covers the case: labels follow the report format.
     #[test]
     fn labels_follow_the_report_format() {
         assert_eq!(Dialect::Sh.compat_label(), "compat: sh");

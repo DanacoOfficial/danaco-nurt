@@ -206,6 +206,7 @@ pub(super) fn expand_param(
     Ok(())
 }
 
+/// Returns the label of the expansion for error messages.
 fn label(exp: &ParamExp) -> String {
     describe(exp, true)
 }
@@ -247,6 +248,7 @@ pub(super) fn fatal(state: &mut State) -> Interrupt {
     }
 }
 
+/// Checks that the value is set when the expansion requires it.
 fn check_set(host: &mut dyn Host, exp: &ParamExp, value: &PValue) -> Flow<()> {
     if *value == PValue::Unset {
         let state = host.state();
@@ -258,6 +260,7 @@ fn check_set(host: &mut dyn Host, exp: &ParamExp, value: &PValue) -> Flow<()> {
     Ok(())
 }
 
+/// Returns whether the value triggers the operator of the expansion.
 fn triggers(value: &PValue, colon: bool) -> bool {
     match value {
         PValue::Unset => true,
@@ -268,6 +271,7 @@ fn triggers(value: &PValue, colon: bool) -> bool {
     }
 }
 
+/// Converts the value to the output of the expansion.
 fn to_out(value: PValue) -> Out {
     match value {
         PValue::Unset => Out::Nothing,
@@ -276,6 +280,7 @@ fn to_out(value: PValue) -> Out {
     }
 }
 
+/// Returns the length of the value in characters or bytes.
 fn length_of(value: &PValue, utf8: bool) -> usize {
     match value {
         PValue::Unset => 0,
@@ -285,6 +290,7 @@ fn length_of(value: &PValue, utf8: bool) -> usize {
     }
 }
 
+/// Maps each text of the value with the function.
 fn map_text(value: PValue, mut f: impl FnMut(&str) -> String) -> Out {
     match value {
         PValue::Unset => Out::Nothing,
@@ -296,6 +302,7 @@ fn map_text(value: PValue, mut f: impl FnMut(&str) -> String) -> Out {
     }
 }
 
+/// Emits the output of the expansion into the builder.
 fn emit(host: &mut dyn Host, builder: &mut Builder, quoted: bool, out: Out) {
     match out {
         Out::Nothing => {}
@@ -346,6 +353,7 @@ fn expand_branch(
     Ok(())
 }
 
+/// Resolves the value of the expansion.
 fn resolve(host: &mut dyn Host, exp: &ParamExp) -> Flow<PValue> {
     if exp.indirect
         && exp.subscript.is_none()
@@ -383,6 +391,7 @@ fn resolve(host: &mut dyn Host, exp: &ParamExp) -> Flow<PValue> {
     lookup(host, &target, None)
 }
 
+/// Looks up the variable with the optional subscript.
 fn lookup(host: &mut dyn Host, name: &str, subscript: Option<&Subscript>) -> Flow<PValue> {
     match subscript {
         None => Ok(lookup_plain(host.state(), name)),
@@ -395,6 +404,7 @@ fn lookup(host: &mut dyn Host, name: &str, subscript: Option<&Subscript>) -> Flo
     }
 }
 
+/// Looks up the plain variable or the special parameter.
 fn lookup_plain(state: &mut State, name: &str) -> PValue {
     match name {
         "@" => PValue::List {
@@ -422,6 +432,7 @@ fn lookup_plain(state: &mut State, name: &str) -> PValue {
     }
 }
 
+/// Looks up the list of the positional parameters or the array.
 fn lookup_list(state: &mut State, name: &str, at: bool) -> PValue {
     if name == "@" || name == "*" {
         return lookup_plain(state, name);
@@ -440,6 +451,7 @@ fn lookup_list(state: &mut State, name: &str, at: bool) -> PValue {
     PValue::List { values, at }
 }
 
+/// Looks up the element of the array by the subscript text.
 fn lookup_element(host: &mut dyn Host, name: &str, text: &str) -> Flow<PValue> {
     let kind = host
         .state()
@@ -471,6 +483,7 @@ fn lookup_element(host: &mut dyn Host, name: &str, text: &str) -> Flow<PValue> {
     }
 }
 
+/// Assigns the default value to the variable and returns it.
 fn assign_default(host: &mut dyn Host, exp: &ParamExp, word: &Word) -> Flow<String> {
     let text = expand_word(host, word)?;
     let special = exp.name.chars().all(|c| c.is_ascii_digit()) || !is_valid_name(&exp.name);
@@ -496,6 +509,7 @@ fn assign_default(host: &mut dyn Host, exp: &ParamExp, word: &Word) -> Flow<Stri
     Ok(text)
 }
 
+/// Raises the error of the expansion with the message word.
 fn raise_error(host: &mut dyn Host, exp: &ParamExp, word: &Word, colon: bool) -> Flow<Interrupt> {
     let message = expand_word(host, word)?;
     let message = if message.is_empty() {
@@ -514,12 +528,14 @@ fn raise_error(host: &mut dyn Host, exp: &ParamExp, word: &Word, colon: bool) ->
     Ok(fatal(state))
 }
 
+/// Compiles the word into the pattern.
 fn compile(host: &mut dyn Host, word: &Word) -> Flow<Pattern> {
     let text = expand_pattern(host, word)?;
     let extglob = host.state().options.shopt("extglob");
     Ok(Pattern::parse(&text, extglob, false))
 }
 
+/// Removes the matching prefix from the text.
 fn trim_prefix(text: &str, pattern: &Pattern, longest: bool) -> String {
     let chars: Vec<char> = text.chars().collect();
     match pattern.prefix_length(&chars, longest) {
@@ -528,6 +544,7 @@ fn trim_prefix(text: &str, pattern: &Pattern, longest: bool) -> String {
     }
 }
 
+/// Removes the matching suffix from the text.
 fn trim_suffix(text: &str, pattern: &Pattern, longest: bool) -> String {
     let chars: Vec<char> = text.chars().collect();
     match pattern.suffix_start(&chars, longest) {
@@ -557,6 +574,7 @@ fn substitute_ampersand(replacement: &str, matched: &str) -> String {
     result
 }
 
+/// Replaces the matches of the pattern in the text.
 fn replace(
     text: &str,
     pattern: &Pattern,
@@ -631,6 +649,7 @@ fn push_lower(result: &mut String, c: char, utf8: bool) {
     }
 }
 
+/// Changes the case of the text.
 fn change_case(
     text: &str,
     upper: bool,
@@ -670,6 +689,7 @@ fn toggle_case(text: &str, all: bool, pattern: Option<&Pattern>, utf8: bool) -> 
     result
 }
 
+/// Capitalizes the first character of the text.
 fn capitalize_first(text: &str, utf8: bool) -> String {
     let mut chars = text.chars();
     match chars.next() {
@@ -683,11 +703,13 @@ fn capitalize_first(text: &str, utf8: bool) -> String {
     }
 }
 
+/// Evaluates the word as an arithmetic expression.
 fn evaluate_word(host: &mut dyn Host, word: &Word, prefix: &str) -> Flow<i64> {
     let text = expand_word(host, word)?;
     arithmetic_prefixed(host, &text, prefix)
 }
 
+/// Builds the interrupt for the invalid substring expression.
 fn substring_error(host: &mut dyn Host, length: Option<i64>) -> Interrupt {
     host.state().report(&format!(
         "{}: substring expression < 0",
@@ -696,6 +718,7 @@ fn substring_error(host: &mut dyn Host, length: Option<i64>) -> Interrupt {
     Interrupt::Discard(1)
 }
 
+/// Extracts the substring of the value.
 fn substring(
     host: &mut dyn Host,
     exp: &ParamExp,
@@ -800,6 +823,7 @@ enum Bounds {
     Negative,
 }
 
+/// Computes the bounds of the slice.
 fn slice_bounds(len: usize, offset: i64, length: Option<i64>) -> Bounds {
     let size = i64::try_from(len).unwrap_or(i64::MAX);
     let start = if offset < 0 { size + offset } else { offset };
@@ -861,6 +885,7 @@ pub(crate) fn quote_for_reuse(text: &str) -> String {
     }
 }
 
+/// Returns the attribute flags of the variable.
 fn attribute_flags(state: &State, name: &str) -> String {
     let Some(variable) = state.vars.get(name) else {
         return String::new();
@@ -888,6 +913,7 @@ fn attribute_flags(state: &State, name: &str) -> String {
     flags
 }
 
+/// Quotes the text with double quotes.
 fn double_quote(text: &str) -> String {
     let mut result = String::from("\"");
     for c in text.chars() {
@@ -900,6 +926,7 @@ fn double_quote(text: &str) -> String {
     result
 }
 
+/// Returns the assignment form of the variable.
 fn assignment_form(state: &State, name: &str, whole_array: bool) -> Option<String> {
     let variable = state.vars.get(name)?;
     let value = variable.value.as_ref()?;
@@ -932,6 +959,7 @@ fn assignment_form(state: &State, name: &str, whole_array: bool) -> Option<Strin
     })
 }
 
+/// Quotes the key of the array when it is required.
 fn quote_key(key: &str) -> String {
     if key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
         key.to_owned()
@@ -940,6 +968,7 @@ fn quote_key(key: &str) -> String {
     }
 }
 
+/// Returns the keys and the values of the array as words.
 fn key_value_words(state: &State, exp: &ParamExp, quote_values: bool) -> Option<Vec<String>> {
     let variable = state.vars.get(&exp.name)?;
     let value = variable.value.as_ref()?;
@@ -957,6 +986,7 @@ fn key_value_words(state: &State, exp: &ParamExp, quote_values: bool) -> Option<
     Some(words)
 }
 
+/// Applies the transformation of the kind to the value.
 fn transform(host: &mut dyn Host, exp: &ParamExp, value: PValue, kind: char) -> Flow<Out> {
     let out = match kind {
         'Q' => map_text(value, quote_for_reuse),
@@ -1048,10 +1078,12 @@ mod tests {
     use crate::ast::ReplaceAnchor;
     use crate::pattern::Pattern;
 
+    /// Parses the text into the pattern for the tests.
     fn pattern(text: &str) -> Pattern {
         Pattern::parse(text, true, false)
     }
 
+    /// Covers the case: trims by shortest and longest match.
     #[test]
     fn trims_by_shortest_and_longest_match() {
         assert_eq!(trim_prefix("a/b/c", &pattern("*/"), false), "b/c");
@@ -1061,6 +1093,7 @@ mod tests {
         assert_eq!(trim_prefix("abc", &pattern("x*"), true), "abc");
     }
 
+    /// Covers the case: replaces with anchors and ampersand.
     #[test]
     fn replaces_with_anchors_and_ampersand() {
         let p = pattern("b");
@@ -1107,6 +1140,7 @@ mod tests {
         assert_eq!(substitute_ampersand("a\\&b&", "M"), "a&bM");
     }
 
+    /// Covers the case: changes case of selected characters.
     #[test]
     fn changes_case_of_selected_characters() {
         assert_eq!(change_case("hello", true, false, None, true), "Hello");
@@ -1119,6 +1153,7 @@ mod tests {
         assert_eq!(capitalize_first("abc", true), "Abc");
     }
 
+    /// Covers the case: computes slice bounds.
     #[test]
     fn computes_slice_bounds() {
         assert!(matches!(slice_bounds(6, 2, None), Bounds::Range(2, 6)));
@@ -1130,6 +1165,7 @@ mod tests {
         assert!(matches!(slice_bounds(6, 4, Some(-3)), Bounds::Negative));
     }
 
+    /// Covers the case: quotes for reuse.
     #[test]
     fn quotes_for_reuse() {
         assert_eq!(quote_for_reuse("a b"), "'a b'");

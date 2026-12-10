@@ -154,12 +154,14 @@ pub(crate) fn normalize_path(path: &str) -> String {
     format!("/{}", parts.join("/"))
 }
 
+/// Returns the physical working directory.
 fn physical_directory() -> String {
     std::env::current_dir()
         .map(|path| path.to_string_lossy().into_owned())
         .unwrap_or_default()
 }
 
+/// Returns the logical working directory.
 fn logical_directory(shell: &Shell) -> String {
     match shell.state.vars.get_scalar("PWD") {
         Some(pwd) if pwd.starts_with('/') => pwd,
@@ -297,6 +299,7 @@ pub(crate) fn cd(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     })
 }
 
+/// Parses the exit status from the text.
 fn parse_status(text: &str) -> Option<i32> {
     text.trim().parse::<i64>().ok().map(|n| (n & 0xff) as i32)
 }
@@ -453,6 +456,7 @@ pub(crate) fn shift(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32>
     Ok(0)
 }
 
+/// Formats the seconds as the clock text of the times builtin.
 fn clock(seconds: f64) -> String {
     let minutes = (seconds / 60.0).floor();
     format!("{minutes:.0}m{:.3}s", seconds - minutes * 60.0)
@@ -490,6 +494,7 @@ pub(crate) fn let_command(shell: &mut Shell, name: &str, args: &[String]) -> Flo
     Ok(i32::from(value == 0))
 }
 
+/// Abbreviates the path with the tilde.
 fn abbreviate(shell: &Shell, path: &str, long: bool) -> String {
     if long {
         return path.to_owned();
@@ -503,12 +508,14 @@ fn abbreviate(shell: &Shell, path: &str, long: bool) -> String {
     }
 }
 
+/// Returns the entries of the directory stack.
 fn stack_entries(shell: &Shell) -> Vec<String> {
     let mut entries = vec![logical_directory(shell)];
     entries.extend(shell.dir_stack.iter().cloned());
     entries
 }
 
+/// Prints the directory stack.
 fn print_stack(shell: &Shell, long: bool, per_line: bool, numbered: bool) {
     let entries = stack_entries(shell);
     if numbered {
@@ -547,6 +554,7 @@ pub(crate) fn dirs(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
     Ok(0)
 }
 
+/// Parses the index of the directory stack.
 fn stack_index(argument: &str, size: usize) -> Option<usize> {
     let number = argument
         .strip_prefix('+')
@@ -624,6 +632,7 @@ pub(crate) fn pushd(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32>
     Ok(0)
 }
 
+/// Returns whether the arguments start with an index of the stack.
 fn rest_is_stack_index(args: &[String]) -> bool {
     args.first().is_some_and(|a| {
         (a.starts_with('+') || a.starts_with('-'))
@@ -686,6 +695,7 @@ pub(crate) fn popd(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
 mod tests {
     use super::{normalize_path, stack_index};
 
+    /// Covers the case: normalizes paths lexically.
     #[test]
     fn normalizes_paths_lexically() {
         assert_eq!(normalize_path("/a/b/../c/./d"), "/a/c/d");
@@ -694,6 +704,7 @@ mod tests {
         assert_eq!(normalize_path("/"), "/");
     }
 
+    /// Covers the case: resolves stack indexes from both ends.
     #[test]
     fn resolves_stack_indexes_from_both_ends() {
         assert_eq!(stack_index("+0", 3), Some(0));

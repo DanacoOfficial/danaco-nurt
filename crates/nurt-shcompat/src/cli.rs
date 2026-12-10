@@ -175,6 +175,7 @@ fn set_named_option(options: &mut ShellOptions, name: &str, on: bool) -> bool {
 /// assert!(request.options.errexit);
 /// # Ok::<(), String>(())
 /// ```
+/// The example shows the use of `parse_command_line`.
 pub fn parse_command_line(
     dialect: Dialect,
     program: &str,

@@ -186,6 +186,7 @@ mod tests {
     use super::{Request, Source};
     use crate::dialect::Dialect;
 
+    /// Covers the case: command request names the dialect as arg0.
     #[test]
     fn command_request_names_the_dialect_as_arg0() {
         let request = Request::command(Dialect::Bash, "echo hi");
@@ -194,6 +195,7 @@ mod tests {
         assert!(request.args.is_empty());
     }
 
+    /// Covers the case: script request uses the path as arg0.
     #[test]
     fn script_request_uses_the_path_as_arg0() {
         let request = Request::script(Dialect::Sh, "/home/user/run.sh", vec!["a".to_owned()]);

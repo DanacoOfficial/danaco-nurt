@@ -32,6 +32,7 @@ pub(super) enum Stop {
     End,
 }
 
+/// Moves the pending literal text to the parts of the word.
 fn flush(parts: &mut Vec<WordPart>, literal: &mut String) {
     if !literal.is_empty() {
         parts.push(WordPart::Literal(std::mem::take(literal)));
@@ -39,6 +40,7 @@ fn flush(parts: &mut Vec<WordPart>, literal: &mut String) {
 }
 
 impl Parser {
+    /// Parses the word.
     pub(super) fn parse_word(&mut self) -> Result<Word, ParseError> {
         let start = self.pos;
         let parts = self.parse_parts(&Stop::Meta, false, false)?;
@@ -69,6 +71,7 @@ impl Parser {
         Ok(Word::new(parts).with_raw(text))
     }
 
+    /// Returns whether the extended glob group opens at the position.
     fn extglob_open(&self, literal: &str, stop: &Stop) -> bool {
         self.dialect == Dialect::Bash
             && (self.extglob || matches!(stop, Stop::Cond))
@@ -78,6 +81,7 @@ impl Parser {
                 .is_some_and(|c| matches!(c, '?' | '*' | '+' | '@' | '!'))
     }
 
+    /// Returns whether the character stops the word.
     fn is_stop(
         &self,
         stop: &Stop,
@@ -218,6 +222,7 @@ impl Parser {
         Ok(parts)
     }
 
+    /// Parses the escape that starts with a backslash.
     fn parse_backslash(&mut self, quoted: bool, parts: &mut Vec<WordPart>, literal: &mut String) {
         self.bump();
         match self.peek() {
@@ -245,6 +250,7 @@ impl Parser {
         }
     }
 
+    /// Reads the single quoted text.
     fn read_single_quoted(&mut self) -> Result<String, ParseError> {
         let mut text = String::new();
         let start_line = self.line;
@@ -257,6 +263,7 @@ impl Parser {
         }
     }
 
+    /// Parses the double quoted part of the word.
     fn parse_double_quoted(&mut self) -> Result<WordPart, ParseError> {
         let start_line = self.line;
         self.bump();
@@ -268,6 +275,7 @@ impl Parser {
         Ok(WordPart::DoubleQuoted(parts))
     }
 
+    /// Tries to parse the tilde prefix.
     fn try_tilde(&mut self, assignment: bool) -> Option<String> {
         let mut i = self.pos + 1;
         let mut prefix = String::new();
@@ -297,6 +305,7 @@ impl Parser {
         Some(prefix)
     }
 
+    /// Parses the extended glob group.
     fn parse_extglob_group(
         &mut self,
         parts: &mut Vec<WordPart>,
@@ -323,6 +332,7 @@ impl Parser {
         }
     }
 
+    /// Parses the nested list of a substitution.
     pub(super) fn parse_nested_list(&mut self) -> Result<List, ParseError> {
         // The commands inside `$( )` are read as commands, also when the
         // substitution stands in the text of a here-document.
@@ -332,6 +342,7 @@ impl Parser {
         result
     }
 
+    /// Parses the nested list and tracks the nesting depth.
     fn parse_nested_list_inner(&mut self) -> Result<List, ParseError> {
         self.depth += 1;
         self.check_depth()?;
@@ -348,6 +359,7 @@ impl Parser {
         Ok(List { items })
     }
 
+    /// Parses the command substitution in backquotes.
     fn parse_backquote(&mut self, quoted: bool) -> Result<List, ParseError> {
         let start_line = self.line;
         self.bump();
@@ -416,6 +428,7 @@ impl Parser {
         None
     }
 
+    /// Parses the expansion that starts with a dollar sign.
     fn parse_dollar(
         &mut self,
         quoted: bool,
@@ -599,6 +612,7 @@ impl Parser {
         None
     }
 
+    /// Builds the error for the bad substitution.
     fn bad_substitution(&self) -> ParseError {
         if self.peek().is_none() {
             self.eof_error()
@@ -607,6 +621,7 @@ impl Parser {
         }
     }
 
+    /// Reads the name of the parameter.
     fn read_param_name(&mut self) -> Result<String, ParseError> {
         let mut name = String::new();
         match self.peek() {
@@ -643,6 +658,7 @@ impl Parser {
         clippy::cognitive_complexity,
         reason = "the function handles the cases of the syntax or of the command one after another"
     )]
+    /// Parses the parameter expansion in braces.
     fn parse_param_brace(&mut self, quoted: bool) -> Result<ParamExp, ParseError> {
         let mut length = false;
         let mut indirect = false;
@@ -723,11 +739,13 @@ impl Parser {
         })
     }
 
+    /// Parses the word inside the braces.
     fn parse_brace_word(&mut self, quoted: bool) -> Result<Word, ParseError> {
         let parts = self.parse_parts(&Stop::Chars(vec!['}']), quoted, false)?;
         Ok(Word::new(parts))
     }
 
+    /// Parses the operator of the parameter expansion.
     fn parse_param_operator(&mut self, quoted: bool) -> Result<ParamOp, ParseError> {
         let Some(c) = self.peek() else {
             return Err(self.eof_error());
@@ -864,6 +882,7 @@ impl Parser {
     }
 }
 
+/// Builds the part of the word for the simple parameter.
 fn simple_param(name: String) -> WordPart {
     WordPart::Param(Box::new(ParamExp {
         name,
@@ -874,6 +893,7 @@ fn simple_param(name: String) -> WordPart {
     }))
 }
 
+/// Builds the conditional operator of the parameter expansion.
 fn conditional_operator(op: char, colon: bool, word: Word) -> ParamOp {
     match op {
         '-' => ParamOp::Default { colon, word },
@@ -889,6 +909,7 @@ mod tests {
     use crate::dialect::Dialect;
     use crate::parser::parse;
 
+    /// Parses the text and returns its words for the tests.
     fn words(text: &str) -> Vec<Word> {
         let program = parse(text, Dialect::Bash).unwrap();
         match &program.items[0].and_or.first.commands[0] {
@@ -897,6 +918,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reads quotes and escapes.
     #[test]
     fn reads_quotes_and_escapes() {
         let w = words("echo 'a b' \"c $d\" e\\ f $'x\\ty'");
@@ -911,6 +933,7 @@ mod tests {
         clippy::cognitive_complexity,
         reason = "the function handles the cases of the syntax or of the command one after another"
     )]
+    /// Covers the case: the parser reads the parameter forms.
     fn reads_parameter_forms() {
         let w = words("echo ${a:-b} ${#a} ${a[@]} ${a[1]} ${!a} ${a//x/y} ${a:1:2} ${a^^} ${a@Q}");
         let op = |index: usize| match &w[index].parts[0] {
@@ -935,6 +958,7 @@ mod tests {
         assert!(matches!(op(9).op, ParamOp::Transform('Q')));
     }
 
+    /// Covers the case: reads substitutions.
     #[test]
     fn reads_substitutions() {
         let w = words("echo $(date) `uname` $((1 + 2)) <(ls) ~/x ~root");
@@ -949,6 +973,7 @@ mod tests {
         assert!(matches!(w[6].parts[0], WordPart::Tilde(ref t) if t == "root"));
     }
 
+    /// Covers the case: reads extglob groups.
     #[test]
     fn reads_extglob_groups() {
         let w = words("echo @(a|b)* !(x)");
@@ -956,6 +981,7 @@ mod tests {
         assert_eq!(w[2].static_text().as_deref(), Some("!(x)"));
     }
 
+    /// Covers the case: nested substitution depth is limited.
     #[test]
     fn nested_substitution_depth_is_limited() {
         let deep = format!("{}echo{}", "$(".repeat(400), ")".repeat(400));

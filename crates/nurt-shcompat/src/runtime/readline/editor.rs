@@ -228,6 +228,7 @@ mod tests {
     use super::{COMMAND_PREFIX, key_of, keys_of_command};
     use reedline::{KeyCode, KeyModifiers};
 
+    /// Covers the case: maps keys of the terminal.
     #[test]
     fn maps_keys_of_the_terminal() {
         assert_eq!(
@@ -245,6 +246,7 @@ mod tests {
         assert_eq!(key_of(&[24, 18]), None);
     }
 
+    /// Covers the case: reads the keys of a host command.
     #[test]
     fn reads_the_keys_of_a_host_command() {
         let text = format!("{COMMAND_PREFIX}1812");

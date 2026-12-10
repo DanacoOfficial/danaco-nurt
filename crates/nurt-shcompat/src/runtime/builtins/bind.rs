@@ -147,6 +147,7 @@ fn bind_command(shell: &mut Shell, map: MapId, text: &str) -> Result<(), String>
     clippy::too_many_lines,
     reason = "the function handles the options of `bind` one after another"
 )]
+/// Runs the bind builtin.
 pub(crate) fn bind(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     if !shell.state.options.interactive {
         shell.builtin_error(name, "warning: line editing not enabled");

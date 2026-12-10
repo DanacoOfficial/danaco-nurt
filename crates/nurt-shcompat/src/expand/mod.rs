@@ -100,6 +100,7 @@ pub(crate) fn expand_argument(host: &mut dyn Host, word: &Word) -> Flow<Vec<Stri
     Ok(result)
 }
 
+/// Expands the word into the fields.
 fn expand_to_fields(host: &mut dyn Host, word: &Word, split: bool) -> Flow<Vec<Field>> {
     let ifs = host.state().ifs();
     let mut builder = Builder::new(split, ifs);
@@ -107,6 +108,7 @@ fn expand_to_fields(host: &mut dyn Host, word: &Word, split: bool) -> Flow<Vec<F
     Ok(builder.finish())
 }
 
+/// Expands the parts of the word into the fields.
 fn expand_parts(
     host: &mut dyn Host,
     parts: &[WordPart],
@@ -188,6 +190,7 @@ pub(crate) fn expand_array_elements(
     Ok(result)
 }
 
+/// Returns the field of the matching entry of the user database.
 fn passwd_field(matches: impl Fn(&[&str]) -> bool) -> Option<String> {
     let passwd = std::fs::read_to_string("/etc/passwd").ok()?;
     passwd.lines().find_map(|line| {
@@ -197,6 +200,7 @@ fn passwd_field(matches: impl Fn(&[&str]) -> bool) -> Option<String> {
     })
 }
 
+/// Expands the tilde prefix to the home directory.
 fn expand_tilde(host: &mut dyn Host, prefix: &str) -> Option<String> {
     let state = host.state();
     match prefix {
@@ -213,6 +217,7 @@ fn expand_tilde(host: &mut dyn Host, prefix: &str) -> Option<String> {
     }
 }
 
+/// Builds the glob options from the state of the shell.
 fn glob_options(state: &State) -> GlobOptions {
     let ignore: Vec<String> = state
         .vars
@@ -229,6 +234,7 @@ fn glob_options(state: &State) -> GlobOptions {
     }
 }
 
+/// Expands the fields with the glob patterns.
 fn glob_fields(host: &mut dyn Host, fields: Vec<Field>, out: &mut Vec<String>) -> Flow<()> {
     let state = host.state();
     let options = glob_options(state);
@@ -259,6 +265,7 @@ struct Arith<'a> {
 }
 
 impl Arith<'_> {
+    /// Evaluates the index of the array.
     fn index_of(&mut self, name: &str, text: &str) -> Result<i64, String> {
         let index = evaluate(
             &mut Arith {
@@ -275,6 +282,7 @@ impl Arith<'_> {
         }
     }
 
+    /// Returns whether the variable is an associative array.
     fn is_assoc(&mut self, name: &str) -> bool {
         matches!(
             self.host
@@ -288,6 +296,7 @@ impl Arith<'_> {
 }
 
 impl ArithEnv for Arith<'_> {
+    /// Reads the variable with the optional subscript.
     fn get_var(&mut self, name: &str, subscript: Option<&str>) -> Result<String, String> {
         let Some(text) = subscript else {
             let state = self.host.state();
@@ -314,6 +323,7 @@ impl ArithEnv for Arith<'_> {
             .unwrap_or_default())
     }
 
+    /// Returns the canonical form of the subscript.
     fn canonical_subscript(&mut self, name: &str, text: &str) -> Result<String, String> {
         if self.is_assoc(name) {
             return Ok(text.to_owned());
@@ -321,6 +331,7 @@ impl ArithEnv for Arith<'_> {
         self.index_of(name, text).map(|index| index.to_string())
     }
 
+    /// Writes the numeric value to the variable.
     fn set_var(&mut self, name: &str, subscript: Option<&str>, value: i64) -> Result<(), String> {
         let text = value.to_string();
         match subscript {
@@ -520,6 +531,7 @@ pub(crate) fn assign_element(
     clippy::cognitive_complexity,
     reason = "the function handles the cases of the syntax or of the command one after another"
 )]
+/// Assigns the pairs to the array variable.
 pub(crate) fn assign_array(
     host: &mut dyn Host,
     name: &str,
@@ -638,16 +650,19 @@ mod tests {
     }
 
     impl TestHost {
+        /// Creates the host with the dialect for the tests.
         fn new(dialect: Dialect) -> Self {
             let mut state = State::new(dialect, "test");
             state.vars.set_scalar("IFS", " \t\n".to_owned()).unwrap();
             Self { state }
         }
 
+        /// Sets the scalar variable for the tests.
         fn set(&mut self, name: &str, value: &str) {
             self.state.vars.set_scalar(name, value.to_owned()).unwrap();
         }
 
+        /// Sets the array variable for the tests.
         fn array(&mut self, name: &str, values: &[&str]) {
             for (index, value) in values.iter().enumerate() {
                 self.state
@@ -659,19 +674,23 @@ mod tests {
     }
 
     impl Host for TestHost {
+        /// Returns the state of the shell for the tests.
         fn state(&mut self) -> &mut State {
             &mut self.state
         }
 
+        /// Returns the fixed result of the command substitution for the tests.
         fn command_substitution(&mut self, _list: &List) -> Flow<String> {
             Ok("substituted".to_owned())
         }
 
+        /// Returns the fixed path of the process substitution for the tests.
         fn process_substitution(&mut self, _output: bool, _list: &List) -> Flow<String> {
             Ok("/dev/fd/63".to_owned())
         }
     }
 
+    /// Parses the text into the words for the tests.
     fn words(text: &str, dialect: Dialect) -> Vec<Word> {
         let program = parse(&format!("echo {text}"), dialect).unwrap();
         match &program.items[0].and_or.first.commands[0] {
@@ -680,11 +699,13 @@ mod tests {
         }
     }
 
+    /// Expands the text with the host for the tests.
     fn expand(host: &mut TestHost, text: &str) -> Vec<String> {
         let words = words(text, Dialect::Bash);
         expand_words(host, &words).unwrap()
     }
 
+    /// Covers the case: expands parameters and quotes.
     #[test]
     fn expands_parameters_and_quotes() {
         let mut host = TestHost::new(Dialect::Bash);
@@ -700,6 +721,7 @@ mod tests {
         assert_eq!(expand(&mut host, "\"$unset\""), [""]);
     }
 
+    /// Covers the case: expands positional parameters.
     #[test]
     fn expands_positional_parameters() {
         let mut host = TestHost::new(Dialect::Bash);
@@ -714,6 +736,7 @@ mod tests {
         assert_eq!(expand(&mut host, "\"$*\""), [""]);
     }
 
+    /// Covers the case: expands arrays.
     #[test]
     fn expands_arrays() {
         let mut host = TestHost::new(Dialect::Bash);
@@ -735,6 +758,7 @@ mod tests {
         assert_eq!(expand(&mut host, "\"${arr[@]:1}\""), ["two words", "three"]);
     }
 
+    /// Covers the case: applies default assign error and alternative.
     #[test]
     fn applies_default_assign_error_and_alternative() {
         let mut host = TestHost::new(Dialect::Bash);
@@ -757,6 +781,7 @@ mod tests {
         assert_eq!(expand_words(&mut host, &words), Err(Interrupt::Exit(1)));
     }
 
+    /// Covers the case: trims replaces and changes case.
     #[test]
     fn trims_replaces_and_changes_case() {
         let mut host = TestHost::new(Dialect::Bash);
@@ -790,6 +815,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: takes substrings.
     #[test]
     fn takes_substrings() {
         let mut host = TestHost::new(Dialect::Bash);
@@ -802,6 +828,7 @@ mod tests {
         assert_eq!(expand(&mut host, "\"${@:2}\" ${*:1:1}"), ["b", "c", "a"]);
     }
 
+    /// Covers the case: handles indirection and transforms.
     #[test]
     fn handles_indirection_and_transforms() {
         let mut host = TestHost::new(Dialect::Bash);
@@ -816,6 +843,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: expands substitutions and arithmetic.
     #[test]
     fn expands_substitutions_and_arithmetic() {
         let mut host = TestHost::new(Dialect::Bash);
@@ -832,6 +860,7 @@ mod tests {
         assert_eq!(arithmetic(&mut host, "n + 1"), Ok(5));
     }
 
+    /// Covers the case: expands braces before parameters.
     #[test]
     fn expands_braces_before_parameters() {
         let mut host = TestHost::new(Dialect::Bash);
@@ -843,6 +872,7 @@ mod tests {
         assert_eq!(expand_words(&mut sh, &words).unwrap(), ["{a,b}"]);
     }
 
+    /// Covers the case: expands tilde and special parameters.
     #[test]
     fn expands_tilde_and_special_parameters() {
         let mut host = TestHost::new(Dialect::Bash);
@@ -855,6 +885,7 @@ mod tests {
         assert_eq!(expand(&mut host, "$? $0"), ["3", "test"]);
     }
 
+    /// Covers the case: expands patterns with quoted wildcards.
     #[test]
     fn expands_patterns_with_quoted_wildcards() {
         let mut host = TestHost::new(Dialect::Bash);
@@ -865,6 +896,7 @@ mod tests {
         assert_eq!(expand_word(&mut host, &words[0]).unwrap(), "a**");
     }
 
+    /// Covers the case: splits on a custom ifs.
     #[test]
     fn splits_on_a_custom_ifs() {
         let mut host = TestHost::new(Dialect::Bash);
@@ -874,6 +906,7 @@ mod tests {
         assert_eq!(expand(&mut host, "\"$*\""), [""]);
     }
 
+    /// Covers the case: assigns scalars elements and attributes.
     #[test]
     fn assigns_scalars_elements_and_attributes() {
         let mut host = TestHost::new(Dialect::Bash);
@@ -911,6 +944,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: single argument expansion keeps unmatched patterns.
     #[test]
     fn single_argument_expansion_keeps_unmatched_patterns() {
         let mut host = TestHost::new(Dialect::Bash);

@@ -68,6 +68,7 @@ impl ParseError {
 }
 
 impl fmt::Display for ParseError {
+    /// Formats the error with its line number.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "line {}: {}", self.line, self.message)
     }
@@ -79,6 +80,7 @@ impl Error for ParseError {}
 mod tests {
     use super::ParseError;
 
+    /// Covers the case: renders the message with the shell name.
     #[test]
     fn renders_the_message_with_the_shell_name() {
         let error = ParseError::new(3, 5, "syntax error near unexpected token `fi'");
@@ -89,6 +91,7 @@ mod tests {
         assert!(!error.incomplete);
     }
 
+    /// Covers the case: marks the end of text.
     #[test]
     fn marks_the_end_of_text() {
         let error = ParseError::new(1, 1, "unexpected end of file").at_end_of_text();

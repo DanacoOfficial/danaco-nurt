@@ -32,6 +32,7 @@ fn dialect_of(name: &str) -> Dialect {
     }
 }
 
+/// Runs the shell example with the script and the arguments from the command line.
 fn main() -> ExitCode {
     let mut arguments: Vec<String> = std::env::args().skip(1).collect();
     let invoked = std::env::args().next().unwrap_or_default();
