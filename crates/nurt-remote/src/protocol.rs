@@ -60,6 +60,8 @@ pub struct Answer {
 /// assert_eq!(text.lines().count(), 3);
 /// assert!(text.contains("\"method\":\"run\""));
 /// ```
+///
+/// The three lines are the messages of one session.
 #[must_use]
 pub fn session(program: &str, dry: bool, limit: Option<u64>) -> String {
     let mut options = json!({ "format": "json", "verbosity": "quiet" });
@@ -97,10 +99,12 @@ pub fn session(program: &str, dry: bool, limit: Option<u64>) -> String {
     text
 }
 
+/// Builds the error for a failure reported by the remote side.
 fn remote_failure(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::ExternalFailed, message)
 }
 
+/// Returns the text member of the value.
 fn text_of<'a>(value: &'a Value, name: &str) -> Option<&'a str> {
     value.get(name).and_then(Value::as_str)
 }
@@ -188,6 +192,7 @@ pub fn answer(output: &str) -> Result<Answer> {
     })
 }
 
+/// Builds the answer for a report that describes a failure.
 fn failed_report(report: &Value) -> Result<Answer> {
     let error = report.get("error");
     let code = error
@@ -207,11 +212,13 @@ fn failed_report(report: &Value) -> Result<Answer> {
 mod tests {
     use super::*;
 
+    /// Builds the JSON-RPC line that carries the report.
     fn run_line(report: &Value) -> String {
         json!({ "jsonrpc": "2.0", "id": 2, "result": { "nurt": "1.0", "report": report } })
             .to_string()
     }
 
+    /// Covers the case: the session has three messages with the program as a string.
     #[test]
     fn the_session_has_three_messages_with_the_program_as_a_string() {
         let text = session("find \"/a\" glob: \"*.rs\"", true, Some(20));
@@ -230,6 +237,7 @@ mod tests {
         assert!(!plain.contains("\"limit\""));
     }
 
+    /// Covers the case: reads the records of an answer.
     #[test]
     fn reads_the_records_of_an_answer() {
         let row = json!({ "kind": "map", "fields": { "name": { "t": "text", "v": "a" } } });
@@ -252,6 +260,7 @@ mod tests {
         assert!(answer.more);
     }
 
+    /// Covers the case: a failed report carries the remote code.
     #[test]
     fn a_failed_report_carries_the_remote_code() {
         let report = json!({
@@ -263,6 +272,7 @@ mod tests {
         assert!(error.to_string().contains("E_NOT_FOUND"));
     }
 
+    /// Covers the case: an output without an answer says that nurt may be missing.
     #[test]
     fn an_output_without_an_answer_says_that_nurt_may_be_missing() {
         let error = answer("bash: nurt: command not found\n").unwrap_err();
@@ -279,6 +289,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a record that is not valid is an error.
     #[test]
     fn a_record_that_is_not_valid_is_an_error() {
         let report = json!({

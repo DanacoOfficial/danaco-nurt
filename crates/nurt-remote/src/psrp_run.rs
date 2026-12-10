@@ -54,6 +54,7 @@ pub struct ScriptOutcome {
     pub failed: bool,
 }
 
+/// Builds the network error with the message.
 fn network(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::Network, message)
 }
@@ -106,6 +107,7 @@ impl Winrm<'_> {
         result
     }
 
+    /// Runs the script in the shell and the pool until the deadline.
     fn in_pool(
         &self,
         shell: &str,
