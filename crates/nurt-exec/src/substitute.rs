@@ -78,6 +78,7 @@ impl ExprBinding {
         bound
     }
 
+    /// Replaces the output references in the stage with their values.
     fn resolve_stage(&self, stage: &BoundStage, ctx: &ExecCtx) -> Result<BoundStage> {
         let mut resolved = stage.clone();
         resolved.args = stage
@@ -93,6 +94,7 @@ impl ExprBinding {
         Ok(resolved)
     }
 
+    /// Replaces the output references in the expression with their values.
     fn replace(&self, expr: &BoundExpr, ctx: &ExecCtx) -> Result<BoundExpr> {
         if !holds_output(expr) {
             return Ok(expr.clone());
@@ -242,6 +244,7 @@ fn output_text(record: &Record) -> Result<Value> {
     Ok(Value::Text(text.trim_end_matches(['\n', '\r']).to_owned()))
 }
 
+/// Reads the file up to the size limit.
 fn read_limited(path: &str) -> Result<Vec<u8>> {
     let failed = |error: std::io::Error| {
         Error::new(
@@ -278,6 +281,7 @@ pub(crate) fn scalar_of(data: &ResultData) -> Value {
     }
 }
 
+/// Returns the single field of the record as a value.
 fn single_field(record: &Record) -> Value {
     if record.kind == RecordKind::Value
         && let Some(value) = record.get("value")

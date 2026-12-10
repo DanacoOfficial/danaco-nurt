@@ -157,12 +157,14 @@ struct Stages {
 }
 
 impl Stages {
+    /// Returns the arguments of the stage at the index.
     fn args_at(&self, index: usize) -> Result<&BoundArgs> {
         self.args
             .get(index)
             .ok_or_else(|| internal(format!("no arguments for stage {index}")))
     }
 
+    /// Returns the context of the stage at the index.
     fn ctx_at(&self, index: usize) -> Result<&ExecCtx> {
         self.ctxs
             .get(index)
@@ -170,6 +172,7 @@ impl Stages {
     }
 }
 
+/// Returns the planned stage at the index.
 fn stage_at(stages: &[PlannedStage], index: usize) -> Result<&PlannedStage> {
     stages
         .get(index)
@@ -183,6 +186,7 @@ struct StepClock<'c> {
 }
 
 impl<'c> StepClock<'c> {
+    /// Creates the timer that uses the clock.
     fn new(clock: &'c dyn Clock) -> Self {
         Self {
             clock,
@@ -190,6 +194,7 @@ impl<'c> StepClock<'c> {
         }
     }
 
+    /// Runs the work and records the time it took for the step.
     fn time<T>(&mut self, step: ExecStep, work: impl FnOnce() -> T) -> T {
         let start = self.clock.monotonic();
         let result = work();
@@ -221,6 +226,7 @@ struct TraceLog {
 }
 
 impl TraceLog {
+    /// Creates the preview state; the flag marks the base pipeline.
     fn new(base: bool) -> Self {
         Self {
             base,
@@ -232,6 +238,7 @@ impl TraceLog {
         }
     }
 
+    /// Creates the state in which the output is muted.
     fn muted() -> Self {
         Self {
             muted: true,
@@ -414,6 +421,7 @@ struct Execution<'e> {
 struct Nested<'a>(&'a AtomicU32);
 
 impl<'a> Nested<'a> {
+    /// Increments the counter and returns the guard that decrements it on drop.
     fn enter(counter: &'a AtomicU32) -> Self {
         counter.fetch_add(1, Ordering::SeqCst);
         Self(counter)
@@ -421,12 +429,14 @@ impl<'a> Nested<'a> {
 }
 
 impl Drop for Nested<'_> {
+    /// Decrements the counter.
     fn drop(&mut self) {
         self.0.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
 impl<'e> Execution<'e> {
+    /// Prepares the executor for the plan in the environment.
     fn prepare(plan: &'e Plan, env: &'e ExecEnv) -> Result<Self> {
         let binding = Arc::new(match env.seed {
             Some(seed) => ExprBinding::with_seed(seed),
@@ -488,6 +498,7 @@ impl<'e> Execution<'e> {
         clippy::too_many_arguments,
         reason = "the parts of an executor are independent"
     )]
+    /// Builds the executor from the prepared parts.
     fn build(
         plan: &'e Plan,
         env: &'e ExecEnv,
@@ -538,6 +549,7 @@ impl<'e> Execution<'e> {
         clippy::too_many_arguments,
         reason = "the parts of one execution are given once"
     )]
+    /// Builds the executor with the cancellation token.
     fn build_with_cancel(
         plan: &'e Plan,
         env: &'e ExecEnv,
@@ -715,6 +727,7 @@ impl<'e> Execution<'e> {
         self.plan.statements.len()
     }
 
+    /// Returns the source of the program for the nested calls.
     fn program(&self) -> ProgramSource<'_> {
         ProgramSource {
             registry: &self.env.registry,
@@ -724,10 +737,12 @@ impl<'e> Execution<'e> {
         }
     }
 
+    /// Returns the limit of records of the run.
     fn max_records(&self) -> u64 {
         self.ctx.limits().max_records
     }
 
+    /// Prepares the implementations and the arguments of the stages.
     fn stages(&self, stages: &[PlannedStage]) -> Result<Stages> {
         let args = stages
             .iter()
@@ -759,6 +774,7 @@ impl<'e> Execution<'e> {
         })
     }
 
+    /// Returns the input of the head of the pipeline.
     fn head(&self, pipeline: &PipelinePlan) -> Result<StageInput<'static>> {
         match &pipeline.head {
             Some(reference) => {
@@ -771,6 +787,7 @@ impl<'e> Execution<'e> {
         }
     }
 
+    /// Returns the implementation of the stage at the index.
     fn implementation<'a>(
         &self,
         state: &'a Stages,
@@ -846,6 +863,7 @@ impl<'e> Execution<'e> {
         Ok(input)
     }
 
+    /// Returns the snapshot of the pipeline as a value.
     fn snapshot(&self, pipeline: &PipelinePlan) -> Result<Value> {
         let state = self.stages(&pipeline.stages)?;
         let input = self.head(pipeline)?;
@@ -855,10 +873,12 @@ impl<'e> Execution<'e> {
         Ok(data.to_value())
     }
 
+    /// Runs the operation and returns its outcome.
     fn operation(&self, operation: &OperationPlan) -> OperationOutcome {
         self.operation_of(operation.index, &operation.pipeline)
     }
 
+    /// Runs the operation of the pipeline with the index and returns its outcome.
     fn operation_of(&self, index: u32, pipeline: &PipelinePlan) -> OperationOutcome {
         let mut outcome = OperationOutcome::new(index);
         let mut clock = StepClock::new(self.ctx.clock());
@@ -1017,6 +1037,7 @@ impl<'e> Execution<'e> {
         );
     }
 
+    /// Plans the effect of the changing stage.
     fn plan_effect(
         &self,
         stages: &[PlannedStage],
@@ -1094,6 +1115,7 @@ impl<'e> Execution<'e> {
         clippy::too_many_arguments,
         reason = "the step continues the state of one operation"
     )]
+    /// Runs the stages that follow the effect.
     fn after_effect(
         &self,
         stages: &[PlannedStage],
@@ -1244,6 +1266,7 @@ fn input_limit(stages: &[PlannedStage], index: usize) -> Option<u64> {
         .and_then(|stage| stage.demand.limit)
 }
 
+/// Returns the thread pool for the number of threads, if one is needed.
 fn thread_pool(env: &ExecEnv, threads: u32) -> Option<Arc<ThreadPool>> {
     if threads <= 1 {
         return None;
@@ -1284,6 +1307,7 @@ fn record_applied(
     report.handle = handle;
 }
 
+/// Builds the error of a check that failed after the changes were restored.
 fn rolled_back(check: Error, restored: &[String]) -> Error {
     Error::new(
         ErrorCode::RolledBack,
@@ -1294,6 +1318,7 @@ fn rolled_back(check: Error, restored: &[String]) -> Error {
     .with_cause(check)
 }
 
+/// Reports whether any record describes a running job.
 fn has_running_job(records: &[Record]) -> bool {
     records.iter().any(|record| {
         record.kind == RecordKind::Job

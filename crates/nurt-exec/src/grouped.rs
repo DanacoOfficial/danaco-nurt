@@ -63,6 +63,7 @@ pub(crate) fn plan_effect(
     Ok((effect, plan))
 }
 
+/// Plans the selected groups of the command.
 fn plan_selected(
     selection: Selection<'_>,
     command: &str,
@@ -164,6 +165,7 @@ impl Effect {
     }
 }
 
+/// Merges the results of the groups into one outcome.
 fn merge<'a>(
     results: Vec<Result<EffectOutcome<'a>>>,
     failed: Option<usize>,
@@ -231,6 +233,7 @@ struct Turns {
 }
 
 impl Turns {
+    /// Creates the turns for the number of groups.
     fn new(groups: usize) -> Self {
         Self {
             state: Mutex::new(TurnState {
@@ -241,10 +244,12 @@ impl Turns {
         }
     }
 
+    /// Locks the state of the turns.
     fn lock(&self) -> MutexGuard<'_, TurnState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Sets the progress of the group and records its failure.
     fn set(&self, group: usize, progress: Progress, failed: bool) {
         let mut state = self.lock();
         if let Some(slot) = state.progress.get_mut(group) {
@@ -257,10 +262,12 @@ impl Turns {
         self.changed.notify_all();
     }
 
+    /// Returns the first group that failed.
     fn first_failure(&self) -> Option<usize> {
         self.lock().failed
     }
 
+    /// Waits until the progress of the groups satisfies the condition.
     fn wait_until(&self, ready: impl Fn(&[Progress]) -> bool) -> Result<()> {
         let mut state = self.lock();
         loop {
@@ -289,6 +296,7 @@ struct Finish<'t> {
 }
 
 impl<'t> Finish<'t> {
+    /// Creates the turn of the group.
     fn new(turns: &'t Turns, group: usize) -> Self {
         Self {
             turns,
@@ -297,6 +305,7 @@ impl<'t> Finish<'t> {
         }
     }
 
+    /// Marks the turn as finished and sets the group as done.
     fn finish(&mut self, failed: bool) {
         self.finished = true;
         self.turns.set(self.group, Progress::Done, failed);
@@ -304,6 +313,7 @@ impl<'t> Finish<'t> {
 }
 
 impl Drop for Finish<'_> {
+    /// Marks the group as done when the turn ends without being finished.
     fn drop(&mut self) {
         if !self.finished {
             self.turns.set(self.group, Progress::Done, true);
@@ -326,6 +336,7 @@ impl GroupTx<'_, '_> {
         call(&mut **tx)
     }
 
+    /// Waits for the turn before the group preserves its targets.
     fn before_preserve(&self) -> Result<()> {
         let group = self.group;
         self.turns.wait_until(|progress| {
@@ -336,6 +347,7 @@ impl GroupTx<'_, '_> {
         })
     }
 
+    /// Waits for the turn before the group changes its targets.
     fn before_change(&mut self) -> Result<()> {
         if self.cleared {
             return Ok(());
@@ -355,38 +367,46 @@ impl GroupTx<'_, '_> {
 }
 
 impl MutationTx for GroupTx<'_, '_> {
+    /// Returns the identifier of the operation of the transaction.
     fn op(&self) -> Option<OpId> {
         self.with(|tx| tx.op())
     }
 
+    /// Preserves the targets through the shared transaction.
     fn preserve(&mut self, targets: &[TargetSpec]) -> Result<Vec<Preserved>> {
         self.before_preserve()?;
         self.with(|tx| tx.preserve(targets))
     }
 
+    /// Stages the target through the shared transaction.
     fn stage(&mut self, target: TargetIndex) -> Result<Box<dyn WriteHandle>> {
         self.before_change()?;
         self.with(|tx| tx.stage(target))
     }
 
+    /// Applies the mutation to the target through the shared transaction.
     fn apply(&mut self, target: TargetIndex, mutation: Mutation) -> Result<Applied> {
         self.before_change()?;
         self.with(|tx| tx.apply(target, mutation))
     }
 
+    /// Records the external changes through the shared transaction.
     fn observe_external(&mut self, changes: &[ExternalChange]) -> Result<Vec<Applied>> {
         self.before_change()?;
         self.with(|tx| tx.observe_external(changes))
     }
 
+    /// Marks the entry as irreversible in the shared transaction.
     fn mark_irreversible(&mut self, marker: IrreversibleEntry) {
         self.with(|tx| tx.mark_irreversible(marker));
     }
 
+    /// Records the exempt write in the shared transaction.
     fn record_exempt(&mut self, write: ExemptWrite) {
         self.with(|tx| tx.record_exempt(write));
     }
 
+    /// Reports an error, because a grouped transaction cannot be committed on its own.
     fn commit(self: Box<Self>) -> Result<OpHandle> {
         Err(at_step(
             internal("a stage must not commit the operation"),
@@ -394,6 +414,7 @@ impl MutationTx for GroupTx<'_, '_> {
         ))
     }
 
+    /// Reports an error, because a grouped transaction cannot be rolled back on its own.
     fn rollback(self: Box<Self>, _reason: RollbackReason) -> Result<RollbackReport> {
         Err(at_step(
             internal("a stage must not roll back the operation"),
@@ -406,12 +427,14 @@ impl MutationTx for GroupTx<'_, '_> {
 mod tests {
     use super::*;
 
+    /// Covers the case: progress is ordered by protocol phase.
     #[test]
     fn progress_is_ordered_by_protocol_phase() {
         assert!(Progress::Preserving < Progress::Changing);
         assert!(Progress::Changing < Progress::Done);
     }
 
+    /// Covers the case: waiting ends with an error when a group failed.
     #[test]
     fn waiting_ends_with_an_error_when_a_group_failed() {
         let turns = Turns::new(2);
@@ -423,6 +446,7 @@ mod tests {
         assert_eq!(turns.first_failure(), Some(1));
     }
 
+    /// Covers the case: dropped guard marks the group failed.
     #[test]
     fn dropped_guard_marks_the_group_failed() {
         let turns = Turns::new(1);
@@ -430,6 +454,7 @@ mod tests {
         assert_eq!(turns.first_failure(), Some(0));
     }
 
+    /// Covers the case: waiting returns at once when the condition holds.
     #[test]
     fn waiting_returns_at_once_when_the_condition_holds() {
         let turns = Turns::new(2);
@@ -439,6 +464,7 @@ mod tests {
         assert_eq!(turns.first_failure(), None);
     }
 
+    /// Covers the case: merge joins the changes and flags of all groups.
     #[test]
     fn merge_joins_the_changes_and_flags_of_all_groups() {
         use nurt_contracts::record::{Change, ChangeAction};
@@ -454,6 +480,7 @@ mod tests {
         assert!(merged.detached);
     }
 
+    /// Covers the case: merge prefers the error of the first failed group.
     #[test]
     fn merge_prefers_the_error_of_the_first_failed_group() {
         let results: Vec<Result<EffectOutcome<'_>>> = vec![

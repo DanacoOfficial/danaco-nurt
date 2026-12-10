@@ -76,6 +76,7 @@ mod tests {
 
     use super::*;
 
+    /// Creates a change with the action and the size before it for the tests.
     fn change(action: ChangeAction, before: Option<u64>) -> Change {
         let mut change = Change::new("/home/user/a.txt", action);
         change.size_before = before.map(Size::from_bytes);

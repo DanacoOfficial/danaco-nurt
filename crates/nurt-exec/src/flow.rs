@@ -231,6 +231,7 @@ pub(crate) fn resolve<'a>(
     ))
 }
 
+/// Splits the records by the implementation that handles them.
 fn split_by_implementation(
     registry: &Registry,
     command: &str,
@@ -303,6 +304,7 @@ pub(crate) fn execute_split(
     Ok(output)
 }
 
+/// Resolves the implementation of the command, whatever its kind.
 fn resolve_any(registry: &Registry, command: &str) -> Result<Arc<dyn StageImpl>> {
     let kind = registry
         .implementations(command)
@@ -355,6 +357,7 @@ pub(crate) fn guard_kinds<'a>(
     }
 }
 
+/// Returns the record when its kind is accepted by the command, otherwise an error.
 fn check_kind(record: Record, command: &str, kinds: &[RecordKind]) -> Result<Record> {
     if kinds.contains(&record.kind) {
         return Ok(record);

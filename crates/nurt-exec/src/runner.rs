@@ -108,6 +108,7 @@ impl SubpipelineRunner {
         self
     }
 
+    /// Returns the source of the program for the nested calls.
     fn program(&self) -> ProgramSource<'_> {
         ProgramSource {
             registry: &self.registry,
@@ -229,6 +230,7 @@ impl SubpipelineRunner {
             .any(|descriptor| descriptor.source)
     }
 
+    /// Returns the value of the named reference.
     fn named(&self, reference: &BoundRef) -> Result<Value> {
         named_value(&self.binding, reference)
     }
@@ -248,6 +250,7 @@ pub(crate) fn named_value(binding: &ExprBinding, reference: &BoundRef) -> Result
 }
 
 impl PipelineRunner for SubpipelineRunner {
+    /// Runs the sub-pipeline over the input records.
     fn run<'a>(
         &'a self,
         pipeline: &'a BoundPipeline,
@@ -289,6 +292,7 @@ impl PipelineRunner for SubpipelineRunner {
 }
 
 impl fmt::Debug for SubpipelineRunner {
+    /// Writes the debug description of the sub-pipeline.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SubpipelineRunner")
             .field("catalog_rev", &self.catalog_rev)

@@ -12,6 +12,7 @@
 use super::{overlapping, trace_text};
 use nurt_contracts::value::Value;
 
+/// Covers the case: trace text shows scalars lists and types.
 #[test]
 fn trace_text_shows_scalars_lists_and_types() {
     assert_eq!(trace_text(&Value::Int(7)), "7");
@@ -26,6 +27,7 @@ fn trace_text_shows_scalars_lists_and_types() {
     assert!(long.ends_with('\u{2026}'));
 }
 
+/// Converts the items into the list of claims for the tests.
 fn claims(items: &[(&str, usize)]) -> Vec<(String, usize)> {
     items
         .iter()
@@ -33,6 +35,7 @@ fn claims(items: &[(&str, usize)]) -> Vec<(String, usize)> {
         .collect()
 }
 
+/// Covers the case: a path and a descendant overlap even when other names sort between.
 #[test]
 fn a_path_and_a_descendant_overlap_even_when_other_names_sort_between() {
     assert!(overlapping(&claims(&[
@@ -42,6 +45,7 @@ fn a_path_and_a_descendant_overlap_even_when_other_names_sort_between() {
     ])));
 }
 
+/// Covers the case: disjoint paths and the same iteration do not overlap.
 #[test]
 fn disjoint_paths_and_the_same_iteration_do_not_overlap() {
     assert!(!overlapping(&claims(&[
@@ -52,11 +56,13 @@ fn disjoint_paths_and_the_same_iteration_do_not_overlap() {
     assert!(!overlapping(&claims(&[("/srv/a", 1), ("/srv/a/x", 1)])));
 }
 
+/// Covers the case: the same target overlaps.
 #[test]
 fn the_same_target_overlaps() {
     assert!(overlapping(&claims(&[("/srv/a", 1), ("/srv/a", 2)])));
 }
 
+/// Covers the case: windows separators and case are compared cautiously.
 #[test]
 fn windows_separators_and_case_are_compared_cautiously() {
     assert!(overlapping(&claims(&[

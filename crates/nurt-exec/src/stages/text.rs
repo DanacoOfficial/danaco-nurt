@@ -61,6 +61,7 @@ struct Source<'r> {
     text: &'r str,
 }
 
+/// Returns the line number of the record.
 fn number_of(record: &Record) -> u64 {
     record
         .get(NUMBER_FIELD)
@@ -69,6 +70,7 @@ fn number_of(record: &Record) -> u64 {
         .unwrap_or_default()
 }
 
+/// Returns the text source of the record.
 fn source<'r>(record: &'r Record, text_field: &str) -> Result<Source<'r>> {
     let text = record
         .get(text_field)
@@ -99,6 +101,7 @@ fn first_line_of(record: &Record) -> u64 {
     }
 }
 
+/// Creates the record of a row with the cells.
 fn row(path: Path, no: u64, cells: Fields) -> Record {
     Record::from(Row {
         path,
@@ -118,6 +121,7 @@ struct Pattern {
 }
 
 impl Pattern {
+    /// Parses the pattern from the arguments.
     fn of(args: &BoundArgs) -> Result<Self> {
         let regex = match known_value(args, PATTERN) {
             None => return Err(missing_param(args, PATTERN)),
@@ -139,6 +143,7 @@ impl Pattern {
         Ok(Self { regex, names })
     }
 
+    /// Returns the cells of the captures.
     fn cells(&self, captures: &regex::Captures<'_>) -> Fields {
         self.names
             .iter()
@@ -180,6 +185,7 @@ impl Pattern {
         }
     }
 
+    /// Returns the first row that the pattern finds in the source.
     fn first_row(&self, source: Source<'_>) -> Vec<Record> {
         self.regex
             .captures(source.text)
@@ -208,6 +214,7 @@ impl Pattern {
 pub struct Parse;
 
 impl StageImpl for Parse {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor(
             PARSE,
@@ -219,17 +226,20 @@ impl StageImpl for Parse {
         )
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         Pattern::of(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Parse {
+    /// Runs the stage over the input records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -262,6 +272,7 @@ enum Delimiter {
 }
 
 impl Delimiter {
+    /// Parses the delimiter from the arguments.
     fn of(args: &BoundArgs) -> Result<Self> {
         match known_value(args, DELIMITER) {
             None => Err(missing_param(args, DELIMITER)),
@@ -280,6 +291,7 @@ impl Delimiter {
         }
     }
 
+    /// Splits the text into fields.
     fn split<'t>(&self, text: &'t str) -> Vec<&'t str> {
         match self {
             Self::Text(delimiter) => text.split(delimiter.as_str()).collect(),
@@ -288,6 +300,7 @@ impl Delimiter {
     }
 }
 
+/// Returns the names of the columns.
 fn column_names(args: &BoundArgs) -> Result<Vec<String>> {
     let name = |item: &Value| match item {
         Value::Text(text) => Ok(text.clone()),
@@ -300,6 +313,7 @@ fn column_names(args: &BoundArgs) -> Result<Vec<String>> {
     }
 }
 
+/// Splits the record into a row with the named columns.
 fn split_row(delimiter: &Delimiter, names: &[String], record: &Record) -> Result<Record> {
     if record.kind != RecordKind::Line {
         return Err(kind_error(SPLIT, record, &["line"]));
@@ -334,22 +348,26 @@ fn split_row(delimiter: &Delimiter, names: &[String], record: &Record) -> Result
 pub struct Split;
 
 impl StageImpl for Split {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor(SPLIT, InputKinds::Only(vec![RecordKind::Line]))
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         Delimiter::of(args)?;
         column_names(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Split {
+    /// Runs the stage over the input records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

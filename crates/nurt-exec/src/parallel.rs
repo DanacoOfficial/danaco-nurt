@@ -55,6 +55,7 @@ pub const BATCH_PER_THREAD: usize = 64;
 /// let kept: Vec<Option<Value>> = output.map(|item| item.ok().and_then(|r| r.get("n").cloned())).collect();
 /// assert_eq!(kept, [Some(Value::Int(0)), Some(Value::Int(2))]);
 /// ```
+/// The example shows the use of `ordered_filter_map`.
 pub fn ordered_filter_map<'a, F>(
     stream: RecordStream<'a>,
     ctx: &ExecCtx,
@@ -99,6 +100,7 @@ where
 {
     type Item = Result<Record>;
 
+    /// Returns the next result of the ordered parallel iterator.
     fn next(&mut self) -> Option<Self::Item> {
         while !self.done {
             let item = match self.input.next() {
@@ -131,6 +133,7 @@ impl<F> Batched<'_, F>
 where
     F: Fn(Record) -> Result<Option<Record>> + Send + Sync,
 {
+    /// Reads the next batch of records for the workers.
     fn fill(&mut self) {
         let mut batch = Vec::with_capacity(self.batch);
         while batch.len() < self.batch {
@@ -172,6 +175,7 @@ where
 {
     type Item = Result<Record>;
 
+    /// Returns the next result of the unordered parallel iterator.
     fn next(&mut self) -> Option<Self::Item> {
         loop {
             if let Some(item) = self.ready.pop_front() {
@@ -204,6 +208,7 @@ mod tests {
     const THREADS: u32 = 8;
     const FAILING: i64 = 700;
 
+    /// Creates the context with the number of threads for the tests.
     fn context(threads: u32) -> ExecCtx {
         let mut extensions = Extensions::new();
         let pool = ThreadPoolBuilder::new()
@@ -220,6 +225,7 @@ mod tests {
             .build()
     }
 
+    /// Creates the stream of the numbers up to the count for the tests.
     fn numbers(count: i64) -> RecordStream<'static> {
         RecordStream::from_records(
             (0..count)
@@ -228,6 +234,7 @@ mod tests {
         )
     }
 
+    /// Returns the number held by the record for the tests.
     fn number(record: &Record) -> i64 {
         match record.get("n") {
             Some(Value::Int(n)) => *n,
@@ -235,6 +242,7 @@ mod tests {
         }
     }
 
+    /// Keeps the record when its number is odd.
     fn keep_odd(record: Record) -> Result<Option<Record>> {
         let n = number(&record);
         let spin = u64::try_from(n % 13).unwrap_or(0) * 200;
@@ -245,6 +253,7 @@ mod tests {
         Ok((n % 2 == 1).then(|| record.with("acc", Value::Int(i64::from(acc > 0)))))
     }
 
+    /// Runs the filter in the threads and returns the results for the tests.
     fn run(threads: u32, count: i64) -> Vec<Result<i64>> {
         let ctx = context(threads);
         ordered_filter_map(numbers(count), &ctx, keep_odd)
@@ -252,6 +261,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: parallel output equals sequential output.
     #[test]
     fn parallel_output_equals_sequential_output() {
         let sequential = run(1, RECORDS);
@@ -260,6 +270,7 @@ mod tests {
         assert_eq!(sequential, parallel);
     }
 
+    /// Covers the case: output keeps the order at the batch boundaries.
     #[test]
     fn output_keeps_the_order_at_the_batch_boundaries() {
         let batch = usize::try_from(THREADS).unwrap() * BATCH_PER_THREAD;
@@ -269,6 +280,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: first failing record ends the stream in input order.
     #[test]
     fn first_failing_record_ends_the_stream_in_input_order() {
         for threads in [1, THREADS] {
@@ -291,6 +303,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: upstream error follows processed records.
     #[test]
     fn upstream_error_follows_processed_records() {
         let input = RecordStream::new(

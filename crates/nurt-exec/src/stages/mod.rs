@@ -129,6 +129,7 @@ pub fn implementations() -> Vec<Arc<dyn StageImpl>> {
 /// assert_eq!(stages.len(), 15);
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     for implementation in implementations() {
         registrar.register(implementation)?;

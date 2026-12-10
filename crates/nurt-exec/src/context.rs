@@ -34,10 +34,12 @@ pub(crate) fn limit_context(changes: &mut [Change], context: u32) {
     }
 }
 
+/// Reports whether the line is a context line of a hunk.
 fn is_context(line: &str) -> bool {
     line.starts_with(CONTEXT_PREFIX)
 }
 
+/// Trims the context lines of the hunk down to the number to keep.
 fn limit_hunk(hunk: &mut Hunk, keep: usize) {
     let leading = hunk
         .lines
@@ -80,6 +82,7 @@ mod tests {
     use nurt_contracts::record::ChangeAction;
     use nurt_contracts::value::Path;
 
+    /// Creates a hunk from the lines for the tests.
     fn hunk(lines: &[&str]) -> Hunk {
         let count = lines.len() as u64;
         Hunk {
@@ -95,18 +98,21 @@ mod tests {
         }
     }
 
+    /// Creates a change from the hunks for the tests.
     fn change(hunks: Vec<Hunk>) -> Change {
         let mut change = Change::new(Path::new("/f"), ChangeAction::Modify);
         change.diff = Some(hunks);
         change
     }
 
+    /// Returns the hunk limited to the number of context lines.
     fn limited(lines: &[&str], context: u32) -> Hunk {
         let mut changes = [change(vec![hunk(lines)])];
         limit_context(&mut changes, context);
         changes[0].diff.take().unwrap_or_default().remove(0)
     }
 
+    /// Covers the case: surplus context is removed at both ends.
     #[test]
     fn surplus_context_is_removed_at_both_ends() {
         let result = limited(&[" a", " b", " c", "-x", "+y", " d", " e", " f"], 1);
@@ -117,6 +123,7 @@ mod tests {
         assert_eq!(result.id.as_deref(), Some("/f#1"));
     }
 
+    /// Covers the case: zero context keeps only changed lines.
     #[test]
     fn zero_context_keeps_only_changed_lines() {
         let result = limited(&[" a", "-x", " b"], 0);
@@ -124,6 +131,7 @@ mod tests {
         assert_eq!((result.old_start, result.old_len), (2, 1));
     }
 
+    /// Covers the case: id without a fingerprint is kept.
     #[test]
     fn id_without_a_fingerprint_is_kept() {
         let mut wide = hunk(&[" a", " b", "-x", " c"]);
@@ -135,6 +143,7 @@ mod tests {
         assert_eq!(result.id.as_deref(), Some("/f#1"));
     }
 
+    /// Covers the case: hunk within the limit is untouched.
     #[test]
     fn hunk_within_the_limit_is_untouched() {
         let original = hunk(&[" a", "-x", " b"]);
@@ -142,12 +151,14 @@ mod tests {
         assert_eq!(result, original);
     }
 
+    /// Covers the case: hunk of context only is untouched.
     #[test]
     fn hunk_of_context_only_is_untouched() {
         let result = limited(&[" a", " b"], 0);
         assert_eq!(result.lines.len(), 2);
     }
 
+    /// Covers the case: changes without a difference are skipped.
     #[test]
     fn changes_without_a_difference_are_skipped() {
         let mut changes = [Change::new(Path::new("/f"), ChangeAction::Create)];
