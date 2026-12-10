@@ -67,6 +67,7 @@ impl IcmpEcho {
 }
 
 impl Drop for IcmpEcho {
+    /// Closes the handle when the channel is dropped.
     fn drop(&mut self) {
         // SAFETY: the handle was returned by `IcmpCreateFile` or
         // `Icmp6CreateFile` and is closed once.
@@ -75,6 +76,7 @@ impl Drop for IcmpEcho {
 }
 
 impl Echo for IcmpEcho {
+    /// Sends the echo request and waits for the reply within the timeout.
     fn echo(
         &mut self,
         _sequence: u16,

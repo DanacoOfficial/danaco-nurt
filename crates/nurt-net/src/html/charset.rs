@@ -53,6 +53,7 @@ pub struct Decoded {
 /// assert_eq!(decoded.charset, "windows-1250");
 /// assert!(decoded.text.ends_with("\u{105}\u{107}"));
 /// ```
+/// The example shows the use of `decode`.
 pub fn decode(
     bytes: &[u8],
     declared: Option<&str>,
@@ -98,6 +99,7 @@ fn with(encoding: &'static Encoding, bytes: &[u8]) -> Decoded {
     }
 }
 
+/// Returns the encoding declared by the meta element.
 fn meta_charset(bytes: &[u8]) -> Option<&'static Encoding> {
     let head = bytes.get(..META_PRESCAN).unwrap_or(bytes);
     let text = String::from_utf8_lossy(head).to_ascii_lowercase();
@@ -152,6 +154,7 @@ pub fn is_textual(media_type: Option<&str>, bytes: &[u8]) -> bool {
 mod tests {
     use super::*;
 
+    /// Covers the case: prefers forced then bom then declared.
     #[test]
     fn prefers_forced_then_bom_then_declared() {
         let latin2 = b"\xb1\xe6";
@@ -173,6 +176,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: meta declaration after the word charset in the text is found.
     #[test]
     fn meta_declaration_after_the_word_charset_in_the_text_is_found() {
         let bytes = b"<title>charset guide</title><meta charset=\"windows-1250\"><p>\xb9";
@@ -181,12 +185,14 @@ mod tests {
         assert!(decoded.text.ends_with('\u{105}'));
     }
 
+    /// Covers the case: rejects unknown forced charset.
     #[test]
     fn rejects_unknown_forced_charset() {
         let error = decode(b"x", None, Some("klingon"), false).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Arg);
     }
 
+    /// Covers the case: guesses legacy text without declaration.
     #[test]
     fn guesses_legacy_text_without_declaration() {
         let text = "Letters \u{105}\u{107}\u{119}\u{142}\u{144}\u{f3}\u{15b}\u{17a}\u{17c} \
@@ -198,6 +204,7 @@ mod tests {
         assert_eq!(decoded.text.chars().count(), text.chars().count());
     }
 
+    /// Covers the case: classifies media types.
     #[test]
     fn classifies_media_types() {
         assert!(is_textual(Some("text/html"), b""));

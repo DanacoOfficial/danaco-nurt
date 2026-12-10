@@ -97,6 +97,7 @@ impl DatagramEcho {
         })
     }
 
+    /// Builds the echo request with the sequence number.
     fn request(&self, sequence: u16) -> Vec<u8> {
         let request_type = match self.address {
             IpAddr::V4(_) => ICMP_ECHO_REQUEST,
@@ -115,6 +116,7 @@ impl DatagramEcho {
         packet
     }
 
+    /// Returns whether the datagram is the reply to the request.
     fn is_reply(&self, datagram: &[u8], sequence: u16) -> bool {
         let (reply_type, body) = match self.address {
             IpAddr::V4(_) => (ICMP_ECHO_REPLY, strip_ipv4_header(datagram)),
@@ -129,6 +131,7 @@ impl DatagramEcho {
             && body.get(HEADER_LEN..HEADER_LEN + PAYLOAD_LEN) == Some(self.token.as_slice())
     }
 
+    /// Builds the network error for the failed exchange.
     fn network_error(&self, error: &io::Error) -> Error {
         Error::new(
             ErrorCode::Network,
@@ -140,6 +143,7 @@ impl DatagramEcho {
 }
 
 impl Echo for DatagramEcho {
+    /// Sends the echo request and waits for the reply within the timeout.
     fn echo(
         &mut self,
         sequence: u16,
@@ -181,6 +185,7 @@ impl Echo for DatagramEcho {
     }
 }
 
+/// Strips the IPv4 header from the datagram.
 fn strip_ipv4_header(datagram: &[u8]) -> Option<&[u8]> {
     let first = *datagram.first()?;
     if first >> 4 != IPV4_VERSION {
@@ -189,6 +194,7 @@ fn strip_ipv4_header(datagram: &[u8]) -> Option<&[u8]> {
     datagram.get(usize::from(first & IHL_MASK) * IHL_UNIT..)
 }
 
+/// Returns whether the error means that the host is unreachable.
 fn is_unreachable(error: &io::Error) -> bool {
     matches!(
         error.raw_os_error(),
@@ -206,6 +212,7 @@ fn token() -> [u8; PAYLOAD_LEN] {
     hasher.finish().to_ne_bytes()
 }
 
+/// Sets the close-on-exec flag of the descriptor.
 #[cfg(not(target_os = "linux"))]
 fn set_close_on_exec(descriptor: &OwnedFd) {
     use std::os::fd::AsRawFd;
@@ -214,6 +221,7 @@ fn set_close_on_exec(descriptor: &OwnedFd) {
     unsafe { libc::fcntl(descriptor.as_raw_fd(), libc::F_SETFD, libc::FD_CLOEXEC) };
 }
 
+/// Builds the error for the failed opening of the socket.
 fn open_error(error: &io::Error, root: &SysRoot) -> Error {
     match error.raw_os_error() {
         Some(libc::EACCES | libc::EPERM) => privilege_error(root),

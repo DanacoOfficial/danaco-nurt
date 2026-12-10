@@ -86,6 +86,7 @@ pub(super) fn list() -> io::Result<Vec<NetworkInterface>> {
     ))
 }
 
+/// Walks the list of the adapters.
 fn walk(head: *const IP_ADAPTER_ADDRESSES_LH) -> Vec<NetworkInterface> {
     let mut found = Vec::new();
     let mut cursor = head;
@@ -99,6 +100,7 @@ fn walk(head: *const IP_ADAPTER_ADDRESSES_LH) -> Vec<NetworkInterface> {
     found
 }
 
+/// Builds the record of the adapter.
 fn adapter_record(adapter: &IP_ADAPTER_ADDRESSES_LH) -> NetworkInterface {
     let mac_len = usize::try_from(adapter.PhysicalAddressLength)
         .unwrap_or(0)
@@ -135,6 +137,7 @@ fn adapter_record(adapter: &IP_ADAPTER_ADDRESSES_LH) -> NetworkInterface {
     }
 }
 
+/// Returns the kind of the interface of the adapter type.
 fn kind(if_type: u32) -> InterfaceKind {
     match if_type {
         IF_TYPE_ETHERNET => InterfaceKind::Ethernet,
@@ -145,6 +148,7 @@ fn kind(if_type: u32) -> InterfaceKind {
     }
 }
 
+/// Returns the IP address of the socket address.
 fn socket_address(address: &SOCKET_ADDRESS) -> Option<IpAddr> {
     if address.lpSockaddr.is_null() {
         return None;
@@ -173,6 +177,7 @@ fn socket_address(address: &SOCKET_ADDRESS) -> Option<IpAddr> {
     None
 }
 
+/// Converts the wide text to a string.
 fn wide_text(text: windows_sys::core::PWSTR) -> String {
     if text.is_null() {
         return String::new();

@@ -79,6 +79,7 @@ pub const RESULTS_DIR: &str = "http-results";
 pub struct HttpRequest;
 
 impl StageImpl for HttpRequest {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -87,6 +88,7 @@ impl StageImpl for HttpRequest {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let params = Params::from_args(args, Addresses::Static)?;
         let mut info = StaticInfo::default();
@@ -105,16 +107,19 @@ impl StageImpl for HttpRequest {
         Ok(info)
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl ReadStage for HttpRequest {
+    /// Executes the stage and returns the response.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -135,6 +140,7 @@ impl ReadStage for HttpRequest {
 }
 
 impl EffectStage for HttpRequest {
+    /// Plans the request for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -154,6 +160,7 @@ impl EffectStage for HttpRequest {
         Ok(plan)
     }
 
+    /// Applies the planned request.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -182,6 +189,7 @@ impl EffectStage for HttpRequest {
     }
 }
 
+/// Builds the change that records the saved file.
 fn save_change(path: &AbsPath, existed: bool, before: Option<u64>, after: Option<u64>) -> Change {
     let action = if existed {
         ChangeAction::Modify
@@ -222,6 +230,7 @@ enum CacheMode {
 }
 
 impl CacheMode {
+    /// Returns the name of the proxy choice.
     fn as_str(self) -> &'static str {
         match self {
             Self::Bypass => "bypass",
@@ -310,10 +319,12 @@ struct Params {
     proxy: ProxyChoice,
 }
 
+/// Builds the error for the conflicting arguments.
 fn conflict(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::Arg, message).with_problem("param_conflict")
 }
 
+/// Builds the error for the value out of range.
 fn out_of_range(name: &str, value: i64, low: i64, high: i64) -> Error {
     Error::new(
         ErrorCode::Arg,
@@ -323,6 +334,7 @@ fn out_of_range(name: &str, value: i64, low: i64, high: i64) -> Error {
     .with_actual(serde_json::json!(value))
 }
 
+/// Returns the word of the argument.
 fn word<'a>(args: &'a BoundArgs, name: &str) -> Result<Option<&'a str>> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(None),
@@ -334,6 +346,7 @@ fn word<'a>(args: &'a BoundArgs, name: &str) -> Result<Option<&'a str>> {
     }
 }
 
+/// Returns the value of the choice or the default.
 fn choice<T: Copy>(args: &BoundArgs, name: &str, default: T, values: &[(&str, T)]) -> Result<T> {
     let Some(given) = word(args, name)? else {
         return Ok(default);
@@ -355,14 +368,17 @@ fn choice<T: Copy>(args: &BoundArgs, name: &str, default: T, values: &[(&str, T)
         })
 }
 
+/// Returns the integer argument or the default.
 fn int(args: &BoundArgs, name: &str, default: i64) -> Result<i64> {
     Ok(args.int(name)?.unwrap_or(default))
 }
 
+/// Returns the flag argument or the default.
 fn flag(args: &BoundArgs, name: &str, default: bool) -> Result<bool> {
     Ok(args.bool(name)?.unwrap_or(default))
 }
 
+/// Returns the count argument within the high limit.
 fn count(args: &BoundArgs, name: &str, default: i64, high: i64) -> Result<usize> {
     let value = int(args, name, default)?;
     if !(0..=high).contains(&value) {
@@ -371,6 +387,7 @@ fn count(args: &BoundArgs, name: &str, default: i64, high: i64) -> Result<usize>
     Ok(usize::try_from(value).unwrap_or_default())
 }
 
+/// Returns the regular expression argument.
 fn regex_arg(args: &BoundArgs, name: &str) -> Result<Option<Regex>> {
     let (pattern, flags) = match args.value(name) {
         None | Some(Value::Null) => return Ok(None),
@@ -399,6 +416,7 @@ fn regex_arg(args: &BoundArgs, name: &str) -> Result<Option<Regex>> {
         })
 }
 
+/// Returns the duration argument or the default.
 fn duration(args: &BoundArgs, name: &str, default: Duration) -> Result<Duration> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(default),
@@ -412,6 +430,7 @@ fn duration(args: &BoundArgs, name: &str, default: Duration) -> Result<Duration>
     }
 }
 
+/// Returns the size argument or the default.
 fn size(args: &BoundArgs, name: &str, default: u64) -> Result<u64> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(default),
@@ -425,6 +444,7 @@ fn size(args: &BoundArgs, name: &str, default: u64) -> Result<u64> {
     }
 }
 
+/// Returns the address facts of the arguments.
 fn addresses(args: &BoundArgs, mode: &Addresses<'_>) -> Result<Vec<AddressFact>> {
     let value = match (args.expr("url"), mode) {
         (Some(expr), Addresses::Static) => {
@@ -465,6 +485,7 @@ fn addresses(args: &BoundArgs, mode: &Addresses<'_>) -> Result<Vec<AddressFact>>
     Ok(texts.into_iter().map(AddressFact::Fixed).collect())
 }
 
+/// Returns the request headers of the arguments.
 fn headers(args: &BoundArgs) -> Result<Vec<(String, String)>> {
     match args.value("headers") {
         None | Some(Value::Null) => Ok(Vec::new()),
@@ -486,6 +507,7 @@ fn headers(args: &BoundArgs) -> Result<Vec<(String, String)>> {
     }
 }
 
+/// Returns the body of the request and its kind.
 fn request_body(args: &BoundArgs, mode: &Addresses<'_>) -> Result<(RequestBody, &'static str)> {
     let body = args.value("body").filter(|value| !value.is_null());
     let json = args.value("json").filter(|value| !value.is_null());
@@ -522,6 +544,7 @@ fn request_body(args: &BoundArgs, mode: &Addresses<'_>) -> Result<(RequestBody, 
 /// Largest file read into memory as the body of a request.
 const MAX_BODY_FILE_BYTES: u64 = 256 * 1024 * 1024;
 
+/// Reads the body of the request from the file.
 fn read_body_file(path: &str, mode: &Addresses<'_>) -> Result<RequestBody> {
     let Addresses::Evaluated(ctx) = mode else {
         return Ok(RequestBody::None);
@@ -555,6 +578,7 @@ fn read_within(reader: &mut dyn std::io::Read, shown: &str, limit: u64) -> Resul
     Ok(data)
 }
 
+/// Returns the pinned addresses of the arguments.
 fn pins(args: &BoundArgs) -> Result<Pins> {
     let mut pins = Pins::new();
     let Some(Value::Map(map)) = args.value("resolve") else {
@@ -582,6 +606,7 @@ fn pins(args: &BoundArgs) -> Result<Pins> {
     Ok(pins)
 }
 
+/// Returns the proxy choice of the arguments.
 fn proxy(args: &BoundArgs) -> Result<ProxyChoice> {
     Ok(match word(args, "proxy")? {
         None | Some("system") => ProxyChoice::System,
@@ -590,6 +615,7 @@ fn proxy(args: &BoundArgs) -> Result<ProxyChoice> {
     })
 }
 
+/// Returns the path where the response is saved.
 fn save_path(args: &BoundArgs, mode: &Addresses<'_>) -> Result<Option<SavePath>> {
     match args.value("save") {
         None | Some(Value::Null) => Ok(None),
@@ -605,6 +631,7 @@ fn save_path(args: &BoundArgs, mode: &Addresses<'_>) -> Result<Option<SavePath>>
 }
 
 impl Params {
+    /// Reads the request parameters from the arguments.
     fn from_args(args: &BoundArgs, mode: Addresses<'_>) -> Result<Self> {
         let (body, body_kind) = request_body(args, &mode)?;
         let params = Self {
@@ -714,6 +741,7 @@ impl Params {
         Ok(params)
     }
 
+    /// Validates the combination of the arguments.
     fn validate(&self, args: &BoundArgs) -> Result<()> {
         if args.is_given("query_limit") && self.query.is_none() {
             return Err(conflict("`query_limit` applies only together with `query`"));
@@ -745,6 +773,7 @@ impl Params {
         Ok(())
     }
 
+    /// Builds the facts of the request for the address.
     fn facts(&self, address: AddressFact) -> RequestFacts {
         RequestFacts {
             stage: 0,
@@ -765,6 +794,7 @@ impl Params {
         }
     }
 
+    /// Returns the entries of the irreversible changes of the request.
     fn irreversible(&self) -> Vec<IrreversibleEntry> {
         if self.method.is_read_only() {
             return Vec::new();
@@ -784,6 +814,7 @@ impl Params {
             .collect()
     }
 
+    /// Returns the textual form of the request.
     fn textual_form(&self) -> TextForm {
         if self.form == Form::Text {
             TextForm::Text
@@ -793,6 +824,7 @@ impl Params {
     }
 }
 
+/// Returns the limit of the query.
 fn query_limit(args: &BoundArgs) -> Result<usize> {
     let value = int(args, "query_limit", DEFAULT_QUERY_LIMIT)?;
     if !(1..=MAX_QUERY_LIMIT).contains(&value) {
@@ -813,6 +845,7 @@ struct Head {
 }
 
 impl Head {
+    /// Returns the value of the header.
     fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
@@ -820,11 +853,13 @@ impl Head {
             .map(|(_, value)| value.as_str())
     }
 
+    /// Returns the media type of the response.
     fn media_type(&self) -> Option<String> {
         let media = self.header("content-type")?.split(';').next()?.trim();
         (!media.is_empty()).then(|| media.to_ascii_lowercase())
     }
 
+    /// Returns the character set of the response.
     fn charset(&self) -> Option<String> {
         self.header("content-type")?
             .split(';')
@@ -834,6 +869,7 @@ impl Head {
             .map(|(_, value)| value.trim().trim_matches('"').to_ascii_lowercase())
     }
 
+    /// Builds the head of the response from the cache entry.
     fn from_entry(entry: &CachedResponse) -> Self {
         Self {
             status: entry.status,
@@ -865,6 +901,7 @@ struct Runner<'p> {
 }
 
 impl<'p> Runner<'p> {
+    /// Creates the fetcher for the parameters.
     fn new(params: &'p Params, ctx: &ExecCtx) -> Self {
         let settings = ClientSettings::from_config(ctx.config());
         let identity = format!(
@@ -888,6 +925,7 @@ impl<'p> Runner<'p> {
         }
     }
 
+    /// Fetches all targets and returns the records.
     fn run_all(&self, ctx: &ExecCtx) -> Result<Vec<Record>> {
         let targets = self.targets(ctx)?;
         let results = self.fetch_parallel(&targets, ctx);
@@ -911,6 +949,7 @@ impl<'p> Runner<'p> {
         }
     }
 
+    /// Returns the targets of the addresses.
     fn targets(&self, ctx: &ExecCtx) -> Result<Vec<Target>> {
         self.params
             .addresses
@@ -938,6 +977,7 @@ impl<'p> Runner<'p> {
             .collect()
     }
 
+    /// Fetches the targets in parallel.
     fn fetch_parallel(&self, targets: &[Target], ctx: &ExecCtx) -> Vec<Result<Vec<Record>>> {
         if let [only] = targets {
             return vec![self.fetch(only, ctx, None)];
@@ -977,6 +1017,7 @@ impl<'p> Runner<'p> {
             .collect()
     }
 
+    /// Fetches the target and saves the response to the path.
     fn run_saving(
         &self,
         ctx: &ExecCtx,
@@ -1026,6 +1067,7 @@ impl<'p> Runner<'p> {
         ))
     }
 
+    /// Fetches the target and returns the records.
     fn fetch(
         &self,
         target: &Target,
@@ -1070,10 +1112,12 @@ impl<'p> Runner<'p> {
         render.records(&obtained, elapsed)
     }
 
+    /// Returns the cache key of the target.
     fn cache_key(&self, target: &Target) -> String {
         CacheStore::key(self.params.method.as_str(), target.as_str(), &self.identity)
     }
 
+    /// Obtains the response of the target from the cache or from the network.
     fn obtain(&self, target: &Target, ctx: &ExecCtx, saver: Option<Saver<'_>>) -> Result<Obtained> {
         let params = self.params;
         let cache = self.cache.as_ref().filter(|_| {
@@ -1181,6 +1225,7 @@ impl<'p> Runner<'p> {
         })
     }
 
+    /// Builds the answer from the cached response.
     fn answer_from_cache(
         &self,
         target: &Target,
@@ -1205,12 +1250,14 @@ impl<'p> Runner<'p> {
         }
     }
 
+    /// Returns the time to live of the cache.
     fn cache_ttl(&self) -> Duration {
         self.cache
             .as_ref()
             .map_or(crate::cache::DEFAULT_TTL, CacheStore::ttl)
     }
 
+    /// Builds the specification of the request for the target.
     fn spec(&self, target: &Target) -> RequestSpec {
         let params = self.params;
         let mut spec = RequestSpec::new(params.method, target.clone());
@@ -1227,6 +1274,7 @@ impl<'p> Runner<'p> {
     }
 }
 
+/// Adds the conditional headers of the cache entry to the request.
 fn conditional_headers(spec: &mut RequestSpec, entry: &CachedResponse) {
     if let Some(etag) = entry.header("etag") {
         spec.headers
@@ -1238,6 +1286,7 @@ fn conditional_headers(spec: &mut RequestSpec, entry: &CachedResponse) {
     }
 }
 
+/// Builds the obtained response from the cache entry.
 fn from_entry(entry: &CachedResponse) -> Obtained {
     Obtained {
         head: Head::from_entry(entry),
@@ -1247,11 +1296,13 @@ fn from_entry(entry: &CachedResponse) -> Obtained {
     }
 }
 
+/// Returns the current time in seconds.
 fn unix_seconds(ctx: &ExecCtx) -> i64 {
     const PER_SECOND: i128 = 1_000_000_000;
     i64::try_from(ctx.clock().now().0 / PER_SECOND).unwrap_or(i64::MAX)
 }
 
+/// Emits the log event with the level and the message.
 fn log(ctx: &ExecCtx, level: LogLevel, message: String) {
     ctx.emit(Event::Log(LogEvent {
         level,
@@ -1260,6 +1311,7 @@ fn log(ctx: &ExecCtx, level: LogLevel, message: String) {
     }));
 }
 
+/// Reports the failure of the target.
 fn report_failure(ctx: &ExecCtx, target: &Target, error: &Error) {
     log(
         ctx,
@@ -1280,6 +1332,7 @@ fn report_failure(ctx: &ExecCtx, target: &Target, error: &Error) {
 ///
 /// assert_eq!(body_etag(""), "e3b0c44298fc");
 /// ```
+/// The example shows the use of `body_etag`.
 #[must_use]
 pub fn body_etag(body: &str) -> String {
     let digest = hex::encode(Sha256::digest(body.as_bytes()));
@@ -1298,6 +1351,7 @@ enum DocKind {
     Plain,
 }
 
+/// Returns the kind of the document.
 fn doc_kind(media: Option<&str>, url: &str, text: &str) -> DocKind {
     match media {
         Some("text/html" | "application/xhtml+xml") => DocKind::Html,
@@ -1335,6 +1389,7 @@ struct BodyText {
 }
 
 impl Render<'_> {
+    /// Builds the base response record.
     fn base(&self, obtained: &Obtained, elapsed: Duration) -> HttpResponse {
         let head = &obtained.head;
         HttpResponse {
@@ -1360,6 +1415,7 @@ impl Render<'_> {
         }
     }
 
+    /// Builds the record of the saved response.
     fn saved_record(&self, obtained: &Obtained, elapsed: Duration) -> Record {
         let mut record = self.base(obtained, elapsed);
         record.saved = self
@@ -1372,6 +1428,7 @@ impl Render<'_> {
         Record::from(record)
     }
 
+    /// Builds the records of the response.
     fn records(&self, obtained: &Obtained, elapsed: Duration) -> Result<Vec<Record>> {
         let mut record = self.base(obtained, elapsed);
         let empty = self.params.method == Method::Head || obtained.bytes.is_empty();
@@ -1392,6 +1449,7 @@ impl Render<'_> {
         Ok(vec![self.finish(record, body.text)])
     }
 
+    /// Completes the record with the body.
     fn finish(&self, mut record: HttpResponse, body: String) -> Record {
         let etag = body_etag(&body);
         let unchanged = self.params.unchanged_since.as_deref() == Some(etag.as_str());
@@ -1401,6 +1459,7 @@ impl Render<'_> {
         Record::from(record)
     }
 
+    /// Decodes the body of the response.
     fn decode(&self, obtained: &Obtained) -> Result<html::Decoded> {
         let head = &obtained.head;
         let media = head.media_type();
@@ -1429,6 +1488,7 @@ impl Render<'_> {
         )
     }
 
+    /// Builds the page of the text.
     fn page(&self, text: &str, head: &Head) -> Page {
         let media = head.media_type();
         match doc_kind(media.as_deref(), &head.final_url, text) {
@@ -1444,6 +1504,7 @@ impl Render<'_> {
         }
     }
 
+    /// Returns the text of the body.
     fn body(&self, decoded: &html::Decoded, head: &Head) -> Result<BodyText> {
         let full = match (self.params.extract, self.params.form) {
             (Extract::Content, Form::Raw) => decoded.text.clone(),
@@ -1470,6 +1531,7 @@ impl Render<'_> {
         })
     }
 
+    /// Returns the content of the page.
     fn content(&self, page: &Page) -> Result<String> {
         let params = self.params;
         let form = params.textual_form();
@@ -1510,6 +1572,7 @@ impl Render<'_> {
         ))
     }
 
+    /// Saves the full content to a file and returns its path.
     fn save_full(&self, content: &str, form: TextForm) -> Option<String> {
         let dir = self.ctx.state_dir()?.join(RESULTS_DIR);
         let extension = if form == TextForm::Markdown {
@@ -1532,6 +1595,7 @@ impl Render<'_> {
         }
     }
 
+    /// Returns the links of the page as text.
     fn links(&self, page: &Page) -> String {
         let host = url::Url::parse(self.target.as_str())
             .ok()
@@ -1559,6 +1623,7 @@ impl Render<'_> {
             .join("\n")
     }
 
+    /// Returns the headings of the page as text.
     fn headings(&self, page: &Page) -> String {
         select::sections(&page.blocks, self.params.textual_form())
             .iter()
@@ -1574,6 +1639,7 @@ impl Render<'_> {
             .join("\n")
     }
 
+    /// Returns the records of the rows of the page.
     fn rows(&self, page: &Page, head: &Head) -> Result<Vec<Record>> {
         let wanted = self.params.table;
         if wanted > page.tables.len() {
@@ -1616,6 +1682,7 @@ impl Render<'_> {
     }
 }
 
+/// Builds the error for the section that was not found.
 fn section_missing(title: &str, candidates: &[String]) -> Error {
     Error::new(
         ErrorCode::NotFound,
@@ -1624,6 +1691,7 @@ fn section_missing(title: &str, candidates: &[String]) -> Error {
     .with_expected(serde_json::json!(candidates))
 }
 
+/// Returns the metadata of the page as text.
 fn meta(page: &Page) -> String {
     let fields = [
         ("title", &page.metadata.title),
@@ -1638,6 +1706,7 @@ fn meta(page: &Page) -> String {
         .join("\n")
 }
 
+/// Builds the map of the headers for the record.
 fn record_headers(headers: &[(String, String)]) -> IndexMap<String, Value> {
     let mut out: IndexMap<String, Value> = IndexMap::new();
     for (name, value) in headers {
@@ -1662,6 +1731,7 @@ fn record_headers(headers: &[(String, String)]) -> IndexMap<String, Value> {
     out
 }
 
+/// Parses the HTTP date.
 fn parse_http_date(text: &str) -> Option<value::Instant> {
     let zoned = jiff::fmt::rfc2822::parse(text.trim()).ok()?;
     let since_epoch = i64::try_from(zoned.timestamp().as_nanosecond()).ok()?;
@@ -1672,6 +1742,7 @@ fn parse_http_date(text: &str) -> Option<value::Instant> {
 mod tests {
     use super::*;
 
+    /// Covers the case: a body file above the limit fails instead of filling the memory.
     #[test]
     fn a_body_file_above_the_limit_fails_instead_of_filling_the_memory() {
         let mut within = std::io::Cursor::new(b"12345".to_vec());
@@ -1687,6 +1758,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: joins repeated headers and lists cookies.
     #[test]
     fn joins_repeated_headers_and_lists_cookies() {
         let headers = vec![
@@ -1706,6 +1778,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a failure report never echoes the credentials of the address.
     #[test]
     fn a_failure_report_never_echoes_the_credentials_of_the_address() {
         let context = nurt_testkit::ctx::TestContext::new();
@@ -1726,6 +1799,7 @@ mod tests {
         assert!(!messages[0].contains("pass"), "{messages:?}");
     }
 
+    /// Covers the case: parses http dates.
     #[test]
     fn parses_http_dates() {
         let instant = parse_http_date("Sun, 06 Nov 1994 08:49:37 GMT").unwrap();
@@ -1733,6 +1807,7 @@ mod tests {
         assert!(parse_http_date("yesterday").is_none());
     }
 
+    /// Covers the case: short and multibyte html without a media type is still html.
     #[test]
     fn short_and_multibyte_html_without_a_media_type_is_still_html() {
         assert_eq!(doc_kind(None, "", "<html></html>"), DocKind::Html);
@@ -1740,6 +1815,7 @@ mod tests {
         assert_eq!(doc_kind(None, "", "plain \u{17c}"), DocKind::Plain);
     }
 
+    /// Covers the case: detects document kinds.
     #[test]
     fn detects_document_kinds() {
         assert_eq!(doc_kind(Some("text/html"), "", ""), DocKind::Html);

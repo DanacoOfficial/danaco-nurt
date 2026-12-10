@@ -70,6 +70,7 @@ pub(super) fn addresses() -> io::Result<Vec<InterfaceAddress>> {
     Ok(found)
 }
 
+/// Returns the address of the entry of the interface list.
 fn entry_address(entry: &libc::ifaddrs) -> Option<InterfaceAddress> {
     if entry.ifa_addr.is_null() || entry.ifa_name.is_null() {
         return None;
@@ -137,6 +138,7 @@ fn entry_address(entry: &libc::ifaddrs) -> Option<InterfaceAddress> {
 /// let interfaces = from_sysfs(&SysRoot::host(), &[]).unwrap_or_default();
 /// assert!(interfaces.iter().all(|interface| interface.addresses.is_empty()));
 /// ```
+/// The example shows the use of `from_sysfs`.
 pub fn from_sysfs(root: &SysRoot, addresses: &[InterfaceAddress]) -> Result<Vec<NetworkInterface>> {
     let class = root.path("/sys/class/net");
     let entries = fs::read_dir(&class).map_err(|error| read_error(&class, &error))?;
@@ -157,6 +159,7 @@ pub fn from_sysfs(root: &SysRoot, addresses: &[InterfaceAddress]) -> Result<Vec<
         .collect())
 }
 
+/// Builds the interface of the directory with the addresses.
 fn interface(
     dir: &Path,
     name: String,
@@ -188,6 +191,7 @@ fn interface(
     }
 }
 
+/// Returns the kind of the interface.
 fn kind(dir: &Path) -> InterfaceKind {
     let link_type = read_text(&dir.join("type")).and_then(|text| text.parse::<u32>().ok());
     if link_type == Some(ARPHRD_LOOPBACK) {
@@ -251,6 +255,7 @@ fn ipv6_default_route(line: &str) -> Option<(String, Ipv6Addr)> {
     (!gateway.is_unspecified()).then(|| ((*name).to_owned(), gateway))
 }
 
+/// Parses the IPv6 address written in hexadecimal digits.
 fn parse_ipv6_hex(text: &str) -> Option<Ipv6Addr> {
     if text.len() != IPV6_HEX_DIGITS {
         return None;
@@ -258,12 +263,14 @@ fn parse_ipv6_hex(text: &str) -> Option<Ipv6Addr> {
     u128::from_str_radix(text, 16).ok().map(Ipv6Addr::from)
 }
 
+/// Reads the text of the file.
 fn read_text(path: &Path) -> Option<String> {
     fs::read_to_string(path)
         .ok()
         .map(|text| text.trim().to_owned())
 }
 
+/// Builds the error for the failed read of the path.
 fn read_error(path: &Path, error: &io::Error) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -276,6 +283,7 @@ fn read_error(path: &Path, error: &io::Error) -> Error {
 mod tests {
     use super::*;
 
+    /// Covers the case: ipv4 default route reads gateway in host order.
     #[test]
     fn ipv4_default_route_reads_gateway_in_host_order() {
         let gateway = format!(
@@ -291,6 +299,7 @@ mod tests {
         assert_eq!(ipv4_default_route(network), None);
     }
 
+    /// Covers the case: ipv6 default route skips unspecified next hop.
     #[test]
     fn ipv6_default_route_skips_unspecified_next_hop() {
         let zero = "0".repeat(IPV6_HEX_DIGITS);
@@ -306,6 +315,7 @@ mod tests {
         assert_eq!(ipv6_default_route(&unreachable), None);
     }
 
+    /// Covers the case: files in the interface directory are not interfaces.
     #[test]
     fn files_in_the_interface_directory_are_not_interfaces() {
         let dir = tempfile::tempdir().unwrap();
@@ -320,6 +330,7 @@ mod tests {
         assert_eq!(names, ["eth0"]);
     }
 
+    /// Covers the case: addresses of host carry prefix.
     #[test]
     fn addresses_of_host_carry_prefix() {
         let found = addresses().unwrap();

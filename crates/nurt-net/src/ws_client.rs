@@ -98,6 +98,7 @@ struct Spec {
     ca: Option<PathBuf>,
 }
 
+/// Builds the error for the invalid value of the parameter.
 fn invalid(name: &str, reason: impl std::fmt::Display) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -105,6 +106,7 @@ fn invalid(name: &str, reason: impl std::fmt::Display) -> Error {
     )
 }
 
+/// Builds the error for the value of the wrong type.
 fn wrong_type(name: &str, expected: &str, found: &Value) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -115,6 +117,7 @@ fn wrong_type(name: &str, expected: &str, found: &Value) -> Error {
     )
 }
 
+/// Parses the address of the server.
 fn parse_url(text: &str) -> Result<Url> {
     let url = Url::parse(text).map_err(|error| invalid(PARAM_URL, error))?;
     if url.scheme() != "ws" && url.scheme() != "wss" {
@@ -132,6 +135,7 @@ fn parse_url(text: &str) -> Result<Url> {
     Ok(url)
 }
 
+/// Returns the messages to send from the arguments.
 fn messages(args: &BoundArgs) -> Result<Vec<Outgoing>> {
     let item = |value: &Value| match value {
         Value::Text(text) => Ok(Outgoing::Text(text.clone())),
@@ -149,6 +153,7 @@ fn messages(args: &BoundArgs) -> Result<Vec<Outgoing>> {
     }
 }
 
+/// Returns the headers of the request from the arguments.
 fn headers(args: &BoundArgs) -> Result<Vec<(String, String)>> {
     let fields = match args.value(PARAM_HEADERS) {
         None | Some(Value::Null) => return Ok(Vec::new()),
@@ -178,6 +183,7 @@ fn headers(args: &BoundArgs) -> Result<Vec<(String, String)>> {
 }
 
 impl Spec {
+    /// Builds the specification from the bound arguments.
     fn from_args(args: &BoundArgs) -> Result<Self> {
         let url = match args.value(PARAM_URL) {
             Some(Value::Text(text)) => parse_url(text)?,
@@ -255,6 +261,7 @@ impl Spec {
         })
     }
 
+    /// Returns the network target of the specification.
     fn network_target(&self) -> NetworkTarget {
         NetworkTarget {
             scheme: self.url.scheme().to_owned(),
@@ -264,6 +271,7 @@ impl Spec {
         }
     }
 
+    /// Returns the irreversible entry of the specification.
     fn irreversible(&self) -> IrreversibleEntry {
         let mut entry = IrreversibleEntry::new(Irreversible::Network);
         entry.detail = Some(format!(
@@ -340,6 +348,7 @@ enum Stream {
 }
 
 impl Stream {
+    /// Returns the underlying socket of the stream.
     fn socket(&self) -> &TcpStream {
         match self {
             Self::Plain(stream) => stream,
@@ -349,6 +358,7 @@ impl Stream {
 }
 
 impl Read for Stream {
+    /// Reads from the plain or the encrypted stream.
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         match self {
             Self::Plain(stream) => stream.read(buf),
@@ -358,6 +368,7 @@ impl Read for Stream {
 }
 
 impl Write for Stream {
+    /// Writes to the plain or the encrypted stream.
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         match self {
             Self::Plain(stream) => stream.write(buf),
@@ -365,6 +376,7 @@ impl Write for Stream {
         }
     }
 
+    /// Flushes the plain or the encrypted stream.
     fn flush(&mut self) -> std::io::Result<()> {
         match self {
             Self::Plain(stream) => stream.flush(),
@@ -373,6 +385,7 @@ impl Write for Stream {
     }
 }
 
+/// Builds the network error for the failed action.
 fn network_error(spec: &Spec, action: &str, error: impl std::fmt::Display) -> Error {
     Error::new(
         ErrorCode::Network,
@@ -381,6 +394,7 @@ fn network_error(spec: &Spec, action: &str, error: impl std::fmt::Display) -> Er
     .with_found(spec.url.to_string())
 }
 
+/// Returns the time that remains until the deadline.
 fn remaining(deadline: Instant, spec: &Spec) -> Result<Duration> {
     let left = deadline.saturating_duration_since(Instant::now());
     if left.is_zero() {
@@ -392,6 +406,7 @@ fn remaining(deadline: Instant, spec: &Spec) -> Result<Duration> {
     Ok(left)
 }
 
+/// Opens the stream to the server before the deadline.
 fn open(spec: &Spec, deadline: Instant) -> Result<Stream> {
     let address = (spec.host.as_str(), spec.port)
         .to_socket_addrs()
@@ -416,6 +431,7 @@ fn open(spec: &Spec, deadline: Instant) -> Result<Stream> {
     Ok(Stream::Tls(Box::new(StreamOwned::new(session, socket))))
 }
 
+/// Builds the handshake request with the key.
 fn handshake_request(spec: &Spec, key: &str) -> String {
     let default_port = if spec.secure { 443 } else { 80 };
     let host = if spec.host.contains(':') {
@@ -486,6 +502,7 @@ fn read_head(stream: &mut Stream, deadline: Instant, spec: &Spec) -> Result<Stri
     })
 }
 
+/// Checks the answer of the server to the handshake.
 fn check_answer(head: &str, key: &str, spec: &Spec) -> Result<()> {
     let mut lines = head.split("\r\n");
     let status = lines.next().unwrap_or_default();
@@ -510,6 +527,7 @@ fn check_answer(head: &str, key: &str, spec: &Spec) -> Result<()> {
     Ok(())
 }
 
+/// Converts the websocket error to the error of the stage.
 fn ws_failure(spec: &Spec, error: &WsError) -> Error {
     match error {
         WsError::Timeout => Error::new(
@@ -523,6 +541,7 @@ fn ws_failure(spec: &Spec, error: &WsError) -> Error {
     }
 }
 
+/// Builds the record of the received message.
 fn message_record(index: u64, kind: &str, data: String, spec: &Spec) -> Record {
     Record::new(RecordKind::Map)
         .with(
@@ -534,6 +553,7 @@ fn message_record(index: u64, kind: &str, data: String, spec: &Spec) -> Record {
         .with("url", Value::Text(spec.url.to_string()))
 }
 
+/// Sends all messages of the specification.
 fn send_all(socket: &mut WsConnection<Stream>, spec: &Spec) -> Result<()> {
     for message in &spec.send {
         let sent = match message {
@@ -545,6 +565,7 @@ fn send_all(socket: &mut WsConnection<Stream>, spec: &Spec) -> Result<()> {
     Ok(())
 }
 
+/// Receives the messages until the deadline.
 fn receive_all(
     socket: &mut WsConnection<Stream>,
     spec: &Spec,
@@ -619,6 +640,7 @@ fn connect(spec: &Spec, ctx: &ExecCtx) -> Result<Vec<Record>> {
 pub struct WsConnect;
 
 impl StageImpl for WsConnect {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -627,6 +649,7 @@ impl StageImpl for WsConnect {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let spec = Spec::from_args(args)?;
         let mut info = StaticInfo {
@@ -642,12 +665,14 @@ impl StageImpl for WsConnect {
         Ok(info)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for WsConnect {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -660,6 +685,7 @@ impl EffectStage for WsConnect {
         Ok(plan)
     }
 
+    /// Applies the effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -690,6 +716,7 @@ mod tests {
     use crate::serve::http_wire::read_request;
     use crate::serve::websocket::{validate_upgrade, write_upgrade_response};
 
+    /// Builds the bound arguments for the tests.
     fn args(pairs: &[(&str, Value)]) -> BoundArgs {
         let mut bound = BoundArgs::new(COMMAND);
         for (name, value) in pairs {
@@ -698,10 +725,12 @@ mod tests {
         bound
     }
 
+    /// Builds the text value for the tests.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
 
+    /// Builds the duration value from the milliseconds for the tests.
     fn duration(millis: u64) -> Value {
         Value::Duration(
             nurt_contracts::value::Duration::from_std(Duration::from_millis(millis)).unwrap(),
@@ -763,16 +792,19 @@ mod tests {
         (url, handle)
     }
 
+    /// Runs the stage with the pairs and returns the records.
     fn run(pairs: &[(&str, Value)]) -> Result<Vec<Record>> {
         let spec = Spec::from_args(&args(pairs))?;
         let context = TestContext::new();
         connect(&spec, &context.ctx())
     }
 
+    /// Returns the data of the record for the tests.
     fn data(record: &Record) -> &str {
         record.get("data").and_then(Value::as_str).unwrap()
     }
 
+    /// Covers the case: messages are sent and the answers are returned in order.
     #[test]
     fn messages_are_sent_and_the_answers_are_returned_in_order() {
         let (url, server) = server(Mode::Echo);
@@ -798,6 +830,7 @@ mod tests {
         assert!(headers.contains(&("sec-websocket-protocol".to_owned(), "chat".to_owned())));
     }
 
+    /// Covers the case: binary messages come back as base64.
     #[test]
     fn binary_messages_come_back_as_base64() {
         let (url, server) = server(Mode::Echo);
@@ -815,6 +848,7 @@ mod tests {
         server.join().unwrap();
     }
 
+    /// Covers the case: a server that closes first ends the result with a close record.
     #[test]
     fn a_server_that_closes_first_ends_the_result_with_a_close_record() {
         let (url, server) = server(Mode::CloseAfterOne);
@@ -833,6 +867,7 @@ mod tests {
         server.join().unwrap();
     }
 
+    /// Covers the case: a silent server ends with a timeout that counts the messages.
     #[test]
     fn a_silent_server_ends_with_a_timeout_that_counts_the_messages() {
         let (url, server) = server(Mode::Silent);
@@ -847,6 +882,7 @@ mod tests {
         server.join().unwrap();
     }
 
+    /// Covers the case: nothing to receive sends and closes.
     #[test]
     fn nothing_to_receive_sends_and_closes() {
         let (url, server) = server(Mode::Echo);
@@ -861,6 +897,7 @@ mod tests {
         server.join().unwrap();
     }
 
+    /// Covers the case: a server that does not upgrade is reported with its answer.
     #[test]
     fn a_server_that_does_not_upgrade_is_reported_with_its_answer() {
         let (url, server) = server(Mode::NotAWebSocket);
@@ -870,6 +907,7 @@ mod tests {
         server.join().unwrap();
     }
 
+    /// Covers the case: a closed port is a network error.
     #[test]
     fn a_closed_port_is_a_network_error() {
         let free = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -879,6 +917,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Network);
     }
 
+    /// Covers the case: the address and the options are validated.
     #[test]
     fn the_address_and_the_options_are_validated() {
         let cases: Vec<(Vec<(&str, Value)>, ErrorCode)> = vec![
@@ -935,6 +974,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: defaults and the target follow the address.
     #[test]
     fn defaults_and_the_target_follow_the_address() {
         let spec = Spec::from_args(&args(&[("url", text("wss://example.test/a/b?x=1"))])).unwrap();
@@ -960,6 +1000,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a missing or empty ca file is reported.
     #[test]
     fn a_missing_or_empty_ca_file_is_reported() {
         let dir = tempfile::tempdir().unwrap();

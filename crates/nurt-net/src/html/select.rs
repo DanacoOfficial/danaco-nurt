@@ -50,6 +50,7 @@ const OUTLINE_START: usize = 300;
 /// assert_eq!(found.len(), 2);
 /// assert!(select::section(&page.blocks, "missing").is_err());
 /// ```
+/// The example shows the use of `section`.
 pub fn section<'a>(blocks: &'a [Block], title: &str) -> Result<&'a [Block], Vec<String>> {
     let wanted = fold(title.trim());
     let headings: Vec<(usize, u8)> = blocks
@@ -113,6 +114,7 @@ pub fn find(blocks: &[Block], pattern: &Regex, context: usize) -> Vec<Block> {
     out
 }
 
+/// Builds the block that marks the omitted content.
 fn gap() -> Block {
     Block::new(
         BlockKind::Paragraph,
@@ -138,6 +140,7 @@ fn gap() -> Block {
 /// assert_eq!(best[0].text, "Setup");
 /// assert_eq!(best[1].text, "Installation of the package.");
 /// ```
+/// The example shows the use of `query`.
 #[must_use]
 pub fn query(blocks: &[Block], query: &str, limit: usize) -> Vec<Block> {
     let terms: Vec<String> = tokens(query);
@@ -162,6 +165,7 @@ pub fn query(blocks: &[Block], query: &str, limit: usize) -> Vec<Block> {
     with_headings(blocks, &chosen)
 }
 
+/// Scores the documents with the BM25 ranking for the terms.
 fn bm25(terms: &[String], documents: &[(usize, Vec<String>)]) -> Vec<(usize, f64)> {
     let count = documents.len() as f64;
     let average = documents
@@ -212,6 +216,7 @@ fn bm25(terms: &[String], documents: &[(usize, Vec<String>)]) -> Vec<(usize, f64
         .collect()
 }
 
+/// Adds the headings that precede the chosen blocks.
 fn with_headings(blocks: &[Block], chosen: &[usize]) -> Vec<Block> {
     let mut out = Vec::new();
     let mut last_heading: Option<usize> = None;
@@ -234,6 +239,7 @@ fn with_headings(blocks: &[Block], chosen: &[usize]) -> Vec<Block> {
     out
 }
 
+/// Returns whether the word matches the term.
 fn matches(term: &str, word: &str) -> bool {
     if term == word {
         return true;
@@ -256,6 +262,7 @@ fn matches(term: &str, word: &str) -> bool {
     common >= STEM_MIN && term_chars - common <= ending && word_chars - common <= ending
 }
 
+/// Splits the text into the tokens of the search.
 fn tokens(text: &str) -> Vec<String> {
     fold(text)
         .split(|c: char| !c.is_alphanumeric())

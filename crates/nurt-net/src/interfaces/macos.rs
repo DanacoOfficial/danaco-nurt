@@ -87,6 +87,7 @@ pub(super) fn list() -> io::Result<Vec<NetworkInterface>> {
         .collect())
 }
 
+/// Returns the kind of the interface.
 fn kind(name: &str, link_type: Option<u8>) -> InterfaceKind {
     match link_type {
         Some(IFT_LOOP) => InterfaceKind::Loopback,
@@ -102,6 +103,7 @@ fn kind(name: &str, link_type: Option<u8>) -> InterfaceKind {
     }
 }
 
+/// Returns the link information of the interfaces.
 fn links() -> io::Result<Vec<(String, Link)>> {
     let mut list = std::mem::MaybeUninit::<*mut libc::ifaddrs>::uninit();
     // SAFETY: `list` is a valid location for the list pointer; on success the
@@ -127,6 +129,7 @@ fn links() -> io::Result<Vec<(String, Link)>> {
     Ok(order)
 }
 
+/// Records the link entry in the order of the interfaces.
 fn record_entry(entry: &libc::ifaddrs, order: &mut Vec<(String, Link)>) {
     if entry.ifa_name.is_null() {
         return;
@@ -164,6 +167,7 @@ fn record_entry(entry: &libc::ifaddrs, order: &mut Vec<(String, Link)>) {
     }
 }
 
+/// Records the link layer data of the entry.
 fn record_link(entry: &libc::ifaddrs, link: &mut Link) {
     // SAFETY: the family is `AF_LINK`, so the address is a `sockaddr_dl`.
     let dl = unsafe { &*entry.ifa_addr.cast::<libc::sockaddr_dl>() };
@@ -188,6 +192,7 @@ fn record_link(entry: &libc::ifaddrs, link: &mut Link) {
     }
 }
 
+/// Returns the IP address of the entry.
 fn ip_address(entry: &libc::ifaddrs, name: &str, family: i32) -> Option<InterfaceAddress> {
     let (address, mask) = if family == libc::AF_INET {
         // SAFETY: the family is `AF_INET`, so the address and the mask (when
@@ -266,6 +271,7 @@ fn default_gateways() -> io::Result<HashMap<u16, IpAddr>> {
     Ok(parse_routes(&buffer))
 }
 
+/// Parses the routing table into the default routes.
 fn parse_routes(buffer: &[u8]) -> HashMap<u16, IpAddr> {
     let header = std::mem::size_of::<libc::rt_msghdr>();
     let mut found = HashMap::new();
@@ -286,6 +292,7 @@ fn parse_routes(buffer: &[u8]) -> HashMap<u16, IpAddr> {
     found
 }
 
+/// Returns the default route of the message.
 fn default_route(message: &[u8], header: usize) -> Option<(u16, IpAddr)> {
     let index = read_u16(message, RTM_INDEX_OFFSET)?;
     let addrs = read_u32(message, RTM_ADDRS_OFFSET)?;
@@ -318,6 +325,7 @@ fn default_route(message: &[u8], header: usize) -> Option<(u16, IpAddr)> {
     Some((index, sockaddr_ip(gateway?)?))
 }
 
+/// Returns the IP address of the socket address.
 fn sockaddr_ip(sockaddr: &[u8]) -> Option<IpAddr> {
     let family = i32::from(*sockaddr.get(1)?);
     if family == libc::AF_INET {
@@ -344,11 +352,13 @@ fn sockaddr_ip(sockaddr: &[u8]) -> Option<IpAddr> {
     None
 }
 
+/// Reads a 16-bit value at the offset.
 fn read_u16(bytes: &[u8], offset: usize) -> Option<u16> {
     let raw: [u8; 2] = bytes.get(offset..offset + 2)?.try_into().ok()?;
     Some(u16::from_ne_bytes(raw))
 }
 
+/// Reads a 32-bit value at the offset.
 fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
     let raw: [u8; 4] = bytes.get(offset..offset + 4)?.try_into().ok()?;
     Some(u32::from_ne_bytes(raw))

@@ -51,6 +51,7 @@ pub struct RetryPolicy {
 }
 
 impl Default for RetryPolicy {
+    /// Returns the default retry policy.
     fn default() -> Self {
         Self {
             base: DEFAULT_BASE,
@@ -95,6 +96,7 @@ pub(crate) fn retryable_error(error: &Error) -> bool {
 mod tests {
     use super::*;
 
+    /// Covers the case: classifies statuses.
     #[test]
     fn classifies_statuses() {
         assert!(retryable_status(429));
@@ -103,6 +105,7 @@ mod tests {
         assert!(!retryable_status(200));
     }
 
+    /// Covers the case: classifies errors.
     #[test]
     fn classifies_errors() {
         let reset = Error::new(ErrorCode::Network, "reset").with_problem("reset");
@@ -113,6 +116,7 @@ mod tests {
         assert!(!retryable_error(&timeout));
     }
 
+    /// Covers the case: grows exponentially without overflow.
     #[test]
     fn grows_exponentially_without_overflow() {
         let policy = RetryPolicy::default();

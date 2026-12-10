@@ -51,6 +51,7 @@ pub(super) enum WsOut {
     Close(u16, String),
 }
 
+/// Builds the integer value.
 fn int(number: u64) -> Value {
     Value::Int(i64::try_from(number).unwrap_or(i64::MAX))
 }
@@ -120,6 +121,7 @@ pub(super) fn message_record(
         .with("connection", int(connection))
 }
 
+/// Returns the text of the value.
 fn text_of<'a>(name: &str, value: &'a Value) -> Result<&'a str, String> {
     match value {
         Value::Text(text) | Value::Enum(text) | Value::Path(text) => Ok(text),
@@ -130,6 +132,7 @@ fn text_of<'a>(name: &str, value: &'a Value) -> Result<&'a str, String> {
     }
 }
 
+/// Returns the text of the header value when it is text.
 fn header_text(value: &Value) -> Option<String> {
     match value {
         Value::Text(text) | Value::Enum(text) => Some(text.clone()),
@@ -139,6 +142,7 @@ fn header_text(value: &Value) -> Option<String> {
     }
 }
 
+/// Opens the file at the absolute path and returns it with its size.
 fn open_file(path: &str) -> Result<(File, u64), String> {
     if !Path::new(path).is_absolute() {
         return Err(format!("`file` must be an absolute path, found `{path}`"));

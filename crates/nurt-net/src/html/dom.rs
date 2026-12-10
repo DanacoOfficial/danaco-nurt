@@ -34,6 +34,7 @@ pub(crate) struct Element {
 }
 
 impl Element {
+    /// Returns the value of the attribute with the name.
     pub(crate) fn attr(&self, name: &str) -> Option<&str> {
         self.attrs
             .iter()
@@ -71,6 +72,7 @@ impl Element {
     }
 }
 
+/// Collects the text of the element.
 fn collect_text(element: &Element, out: &mut String) {
     for child in &element.children {
         match child {
@@ -127,6 +129,7 @@ fn spaced(source: &str, previous_end: Option<usize>, start: usize) -> bool {
         .is_some_and(|gap| gap.chars().any(char::is_whitespace))
 }
 
+/// Appends the children of the node to the output.
 fn append_children(node: SyntaxNode<'_>, source: &str, out: &mut Vec<Node>, depth: usize) {
     let mut cursor = node.walk();
     let mut previous_end = None;
@@ -173,6 +176,7 @@ fn flat_text(node: SyntaxNode<'_>, source: &str) -> String {
     out
 }
 
+/// Builds the element of the node.
 fn element(node: SyntaxNode<'_>, source: &str, depth: usize) -> Element {
     let mut element = Element::default();
     if depth > MAX_ELEMENT_DEPTH {
@@ -215,6 +219,7 @@ fn element(node: SyntaxNode<'_>, source: &str, depth: usize) -> Element {
     element
 }
 
+/// Reads the tag of the element.
 fn read_tag(tag: SyntaxNode<'_>, source: &str, element: &mut Element) {
     let mut cursor = tag.walk();
     for part in tag.named_children(&mut cursor) {
@@ -226,6 +231,7 @@ fn read_tag(tag: SyntaxNode<'_>, source: &str, element: &mut Element) {
     }
 }
 
+/// Returns the name and the value of the attribute.
 fn attribute(node: SyntaxNode<'_>, source: &str) -> (String, String) {
     let mut name = String::new();
     let mut value = String::new();
@@ -248,6 +254,7 @@ fn attribute(node: SyntaxNode<'_>, source: &str) -> (String, String) {
     (name, value)
 }
 
+/// Returns the source text of the node.
 fn slice<'a>(node: SyntaxNode<'_>, source: &'a str) -> &'a str {
     source.get(node.byte_range()).unwrap_or_default()
 }
@@ -338,6 +345,7 @@ pub(crate) fn decode_entities(text: &str) -> String {
     out
 }
 
+/// Decodes one character reference at the start of the text.
 fn decode_one(text: &str) -> Option<(String, usize)> {
     let end = text.get(1..)?.find(';')? + 1;
     if end > MAX_ENTITY + 2 {

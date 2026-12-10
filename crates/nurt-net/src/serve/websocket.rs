@@ -124,6 +124,7 @@ impl WsError {
 }
 
 impl std::fmt::Display for WsError {
+    /// Formats the websocket error as text.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Closed => f.write_str("the peer closed the connection"),
@@ -136,6 +137,7 @@ impl std::fmt::Display for WsError {
     }
 }
 
+/// Classifies the input and output error as a websocket error.
 fn classify(error: &std::io::Error) -> WsError {
     match error.kind() {
         ErrorKind::UnexpectedEof
@@ -177,6 +179,7 @@ impl<S> Prefixed<S> {
         dead_code,
         reason = "kept for the platform backends and the next stages of this module"
     )]
+    /// Creates the stream that replays the prefix before the inner stream.
     pub(crate) fn new(prefix: Vec<u8>, inner: S) -> Self {
         Self {
             prefix,
@@ -187,6 +190,7 @@ impl<S> Prefixed<S> {
 }
 
 impl<S: Read> Read for Prefixed<S> {
+    /// Reads the prefix first and then the inner stream.
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         if self.position < self.prefix.len() {
             let available = self.prefix.get(self.position..).unwrap_or_default();
@@ -202,10 +206,12 @@ impl<S: Read> Read for Prefixed<S> {
 }
 
 impl<S: Write> Write for Prefixed<S> {
+    /// Writes to the inner stream.
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         self.inner.write(buf)
     }
 
+    /// Flushes the inner stream.
     fn flush(&mut self) -> std::io::Result<()> {
         self.inner.flush()
     }
@@ -219,6 +225,7 @@ pub(crate) struct WsConnection<S> {
     assembly: Option<(bool, Vec<u8>)>,
 }
 
+/// Reads the exact number of bytes and retries until the deadline.
 fn read_exact_retry<R: Read>(
     reader: &mut R,
     buf: &mut [u8],
@@ -266,6 +273,7 @@ impl<S: Read + Write> WsConnection<S> {
         dead_code,
         reason = "kept for the platform backends and the next stages of this module"
     )]
+    /// Returns the underlying stream.
     pub(crate) fn into_inner(self) -> S {
         self.stream
     }
@@ -331,6 +339,7 @@ impl<S: Read + Write> WsConnection<S> {
         }
     }
 
+    /// Reads the frame that starts with the two bytes.
     fn read_frame(
         &mut self,
         first: u8,
@@ -396,6 +405,7 @@ impl<S: Read + Write> WsConnection<S> {
         Ok((fin, opcode, payload))
     }
 
+    /// Completes the message from the collected data.
     fn complete(text: bool, data: Vec<u8>) -> Result<Incoming, WsError> {
         if text {
             String::from_utf8(data)
@@ -406,6 +416,7 @@ impl<S: Read + Write> WsConnection<S> {
         }
     }
 
+    /// Parses the payload of the close frame.
     fn parse_close(payload: &[u8]) -> Result<Incoming, WsError> {
         match payload {
             [] => Ok(Incoming::Close(None, String::new())),
@@ -421,6 +432,7 @@ impl<S: Read + Write> WsConnection<S> {
         }
     }
 
+    /// Sends the frame with the opcode and the payload.
     fn send_frame(&mut self, opcode: u8, payload: &[u8]) -> Result<(), WsError> {
         let mut frame = Vec::with_capacity(payload.len() + 14);
         frame.push(0x80 | opcode);
@@ -499,6 +511,7 @@ mod tests {
     }
 
     impl Pipe {
+        /// Creates the pipe with the input for the tests.
         fn new(input: Vec<u8>) -> Self {
             Self {
                 input: Cursor::new(input),
@@ -508,21 +521,25 @@ mod tests {
     }
 
     impl Read for Pipe {
+        /// Reads from the input of the pipe.
         fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
             self.input.read(buf)
         }
     }
 
     impl Write for Pipe {
+        /// Writes to the output of the pipe.
         fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
             self.output.write(buf)
         }
 
+        /// Flushes the pipe without any effect.
         fn flush(&mut self) -> std::io::Result<()> {
             Ok(())
         }
     }
 
+    /// Builds the masked frame for the tests.
     fn masked(opcode: u8, fin: bool, payload: &[u8]) -> Vec<u8> {
         let mask = [0x12, 0x34, 0x56, 0x78];
         let mut frame = vec![if fin { 0x80 } else { 0 } | opcode];
@@ -542,16 +559,19 @@ mod tests {
         frame
     }
 
+    /// Builds the unmasked frame for the tests.
     fn unmasked(opcode: u8, payload: &[u8]) -> Vec<u8> {
         let mut frame = vec![0x80 | opcode, u8::try_from(payload.len()).unwrap()];
         frame.extend_from_slice(payload);
         frame
     }
 
+    /// Builds the server connection over the pipe for the tests.
     fn server(input: Vec<u8>) -> WsConnection<Pipe> {
         WsConnection::new(Pipe::new(input), false, 1024)
     }
 
+    /// Covers the case: the accept key is that of the standard.
     #[test]
     fn the_accept_key_is_that_of_the_standard() {
         assert_eq!(
@@ -560,6 +580,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a text message of a client is unmasked.
     #[test]
     fn a_text_message_of_a_client_is_unmasked() {
         let mut connection = server(masked(OP_TEXT, true, b"hello"));
@@ -567,6 +588,7 @@ mod tests {
         assert_eq!(connection.receive(), Err(WsError::Closed));
     }
 
+    /// Covers the case: a fragmented message is assembled and a ping between fragments is answered.
     #[test]
     fn a_fragmented_message_is_assembled_and_a_ping_between_fragments_is_answered() {
         let mut input = masked(OP_TEXT, false, b"he");
@@ -578,6 +600,7 @@ mod tests {
         assert_eq!(connection.stream_mut().output, [0x80 | OP_PONG, 1, b'p']);
     }
 
+    /// Covers the case: long payloads use the extended lengths.
     #[test]
     fn long_payloads_use_the_extended_lengths() {
         let payload = vec![b'a'; 300];
@@ -590,6 +613,7 @@ mod tests {
         assert_eq!(output.len(), 4 + 300);
     }
 
+    /// Covers the case: a message above the limit is refused.
     #[test]
     fn a_message_above_the_limit_is_refused() {
         let mut connection =
@@ -601,6 +625,7 @@ mod tests {
         assert_eq!(fragmented.receive(), Err(WsError::TooLarge));
     }
 
+    /// Covers the case: protocol violations are refused with their close codes.
     #[test]
     fn protocol_violations_are_refused_with_their_close_codes() {
         let cases: Vec<(Vec<u8>, u16)> = vec![
@@ -632,6 +657,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: a close frame carries its code and reason.
     #[test]
     fn a_close_frame_carries_its_code_and_reason() {
         let mut payload = 1001_u16.to_be_bytes().to_vec();
@@ -647,6 +673,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a client masks what it sends and refuses masked frames.
     #[test]
     fn a_client_masks_what_it_sends_and_refuses_masked_frames() {
         let mut client = WsConnection::new(Pipe::new(unmasked(OP_TEXT, b"hi")), true, 1024);
@@ -666,6 +693,7 @@ mod tests {
         assert!(matches!(refused.receive(), Err(WsError::Protocol(_))));
     }
 
+    /// Covers the case: a server frame is not masked and a long reason is cut.
     #[test]
     fn a_server_frame_is_not_masked_and_a_long_reason_is_cut() {
         let mut connection = server(Vec::new());
@@ -682,6 +710,7 @@ mod tests {
         assert!(std::str::from_utf8(&output[4..]).is_ok());
     }
 
+    /// Covers the case: the handshake is checked.
     #[test]
     fn the_handshake_is_checked() {
         let request = |extra: &str| {
@@ -716,6 +745,7 @@ mod tests {
         assert!(text.ends_with("\r\n\r\n"));
     }
 
+    /// Covers the case: a prefix is read before the stream.
     #[test]
     fn a_prefix_is_read_before_the_stream() {
         let mut stream = Prefixed::new(b"ab".to_vec(), Cursor::new(b"cd".to_vec()));
@@ -724,6 +754,7 @@ mod tests {
         assert_eq!(all, b"abcd");
     }
 
+    /// Covers the case: client keys are 16 random bytes.
     #[test]
     fn client_keys_are_16_random_bytes() {
         let first = new_client_key().unwrap();
