@@ -145,6 +145,8 @@ impl Patch {
     /// assert_eq!(patch.files[0].target.as_deref(), Some("new.txt"));
     /// # Ok::<(), nurt_text::patch::PatchError>(())
     /// ```
+    ///
+    /// The example parses a git diff that renames a file.
     pub fn parse(text: &str) -> Result<Self, PatchError> {
         Parser {
             lines: text.split_inclusive('\n').map(trim_newline).collect(),
@@ -180,6 +182,7 @@ impl Patch {
     }
 }
 
+/// Returns the line without its final line feed.
 fn trim_newline(line: &str) -> &str {
     line.strip_suffix('\n').unwrap_or(line)
 }
@@ -357,6 +360,7 @@ impl PatchError {
 }
 
 impl fmt::Display for PatchError {
+    /// Writes the message of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Malformed { line, reason } => {
@@ -421,6 +425,7 @@ impl<'t> Parser<'t> {
             .map(|&line| line.strip_suffix('\r').unwrap_or(line))
     }
 
+    /// Returns the error for a malformed patch at the current line, with the reason.
     fn malformed(&self, reason: &'static str) -> PatchError {
         PatchError::Malformed {
             line: self.pos + 1,
@@ -428,6 +433,11 @@ impl<'t> Parser<'t> {
         }
     }
 
+    /// Parses all sections of the patch: git sections, unified sections and binary descriptions.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PatchError::Malformed`] for a line that starts no section, and [`PatchError::NoChanges`] when the patch has no file changes.
     fn parse(mut self) -> Result<Patch, PatchError> {
         let mut files = Vec::new();
         while let Some(line) = self.header(self.pos) {
@@ -450,6 +460,7 @@ impl<'t> Parser<'t> {
         }
     }
 
+    /// Whether the lines at the current position are the `---`, `+++` and `@@ -` lines of a unified section.
     fn starts_unified_section(&self) -> bool {
         let at = |offset, prefix| {
             self.header(self.pos + offset)
@@ -458,6 +469,11 @@ impl<'t> Parser<'t> {
         at(0, "--- ") && at(1, "+++ ") && at(2, "@@ -")
     }
 
+    /// Parses a section of a unified diff: the file names, the operation and the hunks.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PatchError::Malformed`] when both file names are `/dev/null` or a hunk is invalid.
     fn unified_section(&mut self) -> Result<FilePatch, PatchError> {
         let line = self.pos + 1;
         let (old_path, new_path) = self.labels()?;
@@ -499,6 +515,11 @@ impl<'t> Parser<'t> {
         Ok((old, new))
     }
 
+    /// Parses a section of a git diff: the header lines with names, modes, renames and copies, and then the hunks.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PatchError::Malformed`] when a header line or a hunk is invalid.
     fn git_section(&mut self, names: &str) -> Result<FilePatch, PatchError> {
         let line = self.pos + 1;
         let (old_path, new_path) = split_git_names(names).unzip();
@@ -586,6 +607,11 @@ impl<'t> Parser<'t> {
         Ok(true)
     }
 
+    /// Parses the hunks that follow at the current position.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PatchError::Malformed`] when a hunk is invalid.
     fn hunks(&mut self) -> Result<Vec<Hunk>, PatchError> {
         let mut hunks = Vec::new();
         while self
@@ -597,6 +623,11 @@ impl<'t> Parser<'t> {
         Ok(hunks)
     }
 
+    /// Parses one hunk: its header and its context, added and removed lines.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PatchError::Malformed`] when the header is invalid or the lines do not match the counts of the header.
     fn hunk(&mut self) -> Result<Hunk, PatchError> {
         let header = self.header(self.pos).unwrap_or_default();
         let (old_start, old_len, new_start, new_len, section) =
@@ -655,6 +686,11 @@ impl<'t> Parser<'t> {
         })
     }
 
+    /// Marks the last line of the hunk as having no final line feed.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PatchError::Malformed`] when the marker has no preceding line.
     fn mark_no_newline(&mut self, lines: &mut [HunkLine]) -> Result<(), PatchError> {
         let last = lines
             .last_mut()
@@ -686,6 +722,7 @@ fn parse_hunk_header(line: &str) -> Option<HunkHeader> {
     Some((old_start, old_len, new_start, new_len, section))
 }
 
+/// Parses a range `start,len` or `start` of a hunk header; a missing length is 1.
 fn parse_range(text: &str) -> Option<(usize, usize)> {
     match text.split_once(',') {
         Some((start, len)) => Some((start.parse().ok()?, len.parse().ok()?)),
@@ -693,6 +730,7 @@ fn parse_range(text: &str) -> Option<(usize, usize)> {
     }
 }
 
+/// Parses a file mode written in octal.
 fn parse_mode(text: &str) -> Option<u32> {
     u32::from_str_radix(text.trim(), 8).ok()
 }
@@ -837,6 +875,8 @@ fn resolve_path(path: &str, count: usize) -> Result<String, PatchError> {
 /// assert_eq!(applied.text, "a\r\nB\r\nc\r\n");
 /// # Ok::<(), nurt_text::patch::Rejection>(())
 /// ```
+///
+/// The example applies a hunk made for LF line endings to a text with CRLF line endings.
 pub fn apply_hunks(text: &str, hunks: &[Hunk], fuzz: usize) -> Result<Applied, Rejection> {
     let lines = split_lines(text);
     let mut out = Output {
@@ -905,6 +945,7 @@ const fn hunk_base(hunk: &Hunk) -> usize {
     }
 }
 
+/// Returns the value as `isize`, saturating at the largest value.
 fn to_isize(value: usize) -> isize {
     isize::try_from(value).unwrap_or(isize::MAX)
 }
@@ -926,6 +967,7 @@ struct Output {
 }
 
 impl Output {
+    /// Returns the line ending of the output: CRLF when the text uses it, otherwise LF.
     fn line_ending(&self) -> &'static str {
         if self.crlf == Some(true) {
             "\r\n"
@@ -942,6 +984,7 @@ impl Output {
         }
     }
 
+    /// Writes an existing line of the text, with the line ending of the output when it needs one.
     fn existing(&mut self, line: &Line<'_>, newline: bool) {
         self.close();
         self.text.push_str(line.text);
@@ -954,6 +997,7 @@ impl Output {
         }
     }
 
+    /// Writes a line added by the patch, converting its line ending to that of the output when `convert` is set.
     fn added(&mut self, line: &HunkLine, convert: bool) {
         self.close();
         if !convert {
@@ -974,6 +1018,7 @@ impl Output {
     }
 }
 
+/// Returns the text without a final carriage return.
 fn strip_cr(text: &str) -> &str {
     text.strip_suffix('\r').unwrap_or(text)
 }
@@ -990,6 +1035,9 @@ struct Place {
     tolerant: bool,
 }
 
+/// Finds the place of the hunk in the lines, trying the expected position and then fewer context lines up to `fuzz`.
+///
+/// Returns `None` when the hunk fits nowhere after `cursor`.
 fn locate(
     lines: &[Line<'_>],
     cursor: usize,
@@ -1109,6 +1157,7 @@ fn search(
     })
 }
 
+/// Returns the rejection of a hunk with the nearest line where it was expected.
 fn rejection(index: usize, hunk: &Hunk, lines: &[Line<'_>], expected: isize) -> Rejection {
     let expected_lines: Vec<String> = hunk
         .lines
@@ -1174,6 +1223,8 @@ fn rejection(index: usize, hunk: &Hunk, lines: &[Line<'_>], expected: isize) -> 
 /// );
 /// # Ok::<(), nurt_text::patch::PatchError>(())
 /// ```
+///
+/// The example plans the creation of an executable file from a patch.
 pub fn plan<F>(
     patch: &Patch,
     options: &ApplyOptions,
@@ -1227,6 +1278,11 @@ enum Action {
     },
 }
 
+/// Decides which action a file section of the patch means, given the options and the state of the tree.
+///
+/// # Errors
+///
+/// Returns a [`PatchError`] when a path is unsafe, missing, absent or already present.
 fn resolve_action<F>(
     file: &FilePatch,
     options: &ApplyOptions,
@@ -1305,6 +1361,7 @@ impl<F> Tree<F>
 where
     F: FnMut(&str) -> Option<String>,
 {
+    /// Returns the content of the file from the tree of planned changes or from the reader.
     fn get(&mut self, path: &str) -> Option<String> {
         match self.overlay.get(path) {
             Some(content) => content.clone(),
@@ -1312,12 +1369,22 @@ where
         }
     }
 
+    /// Returns the content of an existing file.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PatchError::NotFound`] when the file does not exist.
     fn existing(&mut self, path: &str) -> Result<String, PatchError> {
         self.get(path).ok_or_else(|| PatchError::NotFound {
             path: path.to_owned(),
         })
     }
 
+    /// Checks that the file does not exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PatchError::Exists`] when the file exists.
     fn absent(&mut self, path: &str) -> Result<(), PatchError> {
         match self.get(path) {
             Some(_) => Err(PatchError::Exists {
@@ -1327,6 +1394,11 @@ where
         }
     }
 
+    /// Carries out the action on the tree and returns the planned change, or `None` when nothing changes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PatchError`] when a file is missing, present or rejects a hunk.
     fn perform(
         &mut self,
         action: Action,
@@ -1421,6 +1493,11 @@ where
     }
 }
 
+/// Applies the hunks to the text of the file and names the file in a rejection.
+///
+/// # Errors
+///
+/// Returns [`PatchError::Rejected`] when a hunk does not apply.
 fn apply_file(path: &str, text: &str, hunks: &[Hunk], fuzz: usize) -> Result<Applied, PatchError> {
     apply_hunks(text, hunks, fuzz).map_err(|rejection| PatchError::Rejected {
         path: path.to_owned(),
@@ -1429,6 +1506,7 @@ fn apply_file(path: &str, text: &str, hunks: &[Hunk], fuzz: usize) -> Result<App
 }
 
 impl fmt::Display for Rejection {
+    /// Writes the number of the rejected hunk and the line.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "hunk {} does not apply at line {}", self.hunk, self.line)
     }
@@ -1441,6 +1519,7 @@ mod tests {
     use super::*;
     use crate::diff::unified_diff;
 
+    /// Returns the planned modification of the file with the content.
     fn modify(path: &str, content: &str) -> FileChange {
         FileChange::Modify {
             path: path.to_owned(),
@@ -1449,6 +1528,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: parses unified section with time stamps.
     #[test]
     fn parses_unified_section_with_time_stamps() {
         let patch = Patch::parse(
@@ -1464,6 +1544,7 @@ mod tests {
         assert_eq!(file.hunks[0].prefixed_lines(), [" a", "-b", "+c"]);
     }
 
+    /// Covers the case: skips text around sections.
     #[test]
     fn skips_text_around_sections() {
         let patch = Patch::parse(
@@ -1473,12 +1554,14 @@ mod tests {
         assert_eq!(patch.files.len(), 1);
     }
 
+    /// Covers the case: rejects text without sections.
     #[test]
     fn rejects_text_without_sections() {
         assert_eq!(Patch::parse("hello\n"), Err(PatchError::NoChanges));
         assert_eq!(PatchError::NoChanges.code(), ErrorCode::Format);
     }
 
+    /// Covers the case: rejects truncated hunk.
     #[test]
     fn rejects_truncated_hunk() {
         let error = Patch::parse("--- a\n+++ a\n@@ -1,2 +1,2 @@\n a\n").unwrap_err();
@@ -1491,12 +1574,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects invalid hunk line.
     #[test]
     fn rejects_invalid_hunk_line() {
         let error = Patch::parse("--- a\n+++ a\n@@ -1 +1 @@\n*x\n+y\n").unwrap_err();
         assert!(matches!(error, PatchError::Malformed { line: 4, .. }));
     }
 
+    /// Covers the case: reads marker of missing line feed.
     #[test]
     fn reads_marker_of_missing_line_feed() {
         let patch =
@@ -1507,6 +1592,7 @@ mod tests {
         assert!(!lines[1].no_newline);
     }
 
+    /// Covers the case: huge line counts in a hunk header are a malformed patch.
     #[test]
     fn huge_line_counts_in_a_hunk_header_are_a_malformed_patch() {
         let text = "--- a\n+++ a\n@@ -1,18446744073709551615 +1,18446744073709551615 @@\n x\n";
@@ -1516,6 +1602,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: accepts context line without leading space.
     #[test]
     fn accepts_context_line_without_leading_space() {
         let patch = Patch::parse("--- a\n+++ a\n@@ -1,3 +1,3 @@\n a\n\n-b\n+c\n").unwrap();
@@ -1525,6 +1612,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects binary patch.
     #[test]
     fn rejects_binary_patch() {
         let error = Patch::parse(
@@ -1541,6 +1629,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Format);
     }
 
+    /// Covers the case: decodes quoted names.
     #[test]
     fn decodes_quoted_names() {
         let patch = Patch::parse(
@@ -1550,6 +1639,7 @@ mod tests {
         assert_eq!(patch.files[0].new_path.as_deref(), Some("b/t\u{e9}st\tx"));
     }
 
+    /// Covers the case: splits git names with spaces.
     #[test]
     fn splits_git_names_with_spaces() {
         assert_eq!(
@@ -1558,6 +1648,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: strips leading components.
     #[test]
     fn strips_leading_components() {
         assert_eq!(resolve_path("a//src/main.rs", 1).unwrap(), "src/main.rs");
@@ -1584,6 +1675,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: applies hunk with offset.
     #[test]
     fn applies_hunk_with_offset() {
         let hunks = unified_diff("a\nb\nc\nd\n", "a\nb\nC\nd\n", 1, false);
@@ -1592,6 +1684,7 @@ mod tests {
         assert_eq!(applied.hunks, [HunkOutcome { offset: 2, fuzz: 0 }]);
     }
 
+    /// Covers the case: applies hunk with fuzz only when allowed.
     #[test]
     fn applies_hunk_with_fuzz_only_when_allowed() {
         let hunks = unified_diff("a\nb\nc\nd\ne\n", "a\nb\nC\nd\ne\n", 2, false);
@@ -1607,6 +1700,7 @@ mod tests {
         assert_eq!(applied.hunks[0].fuzz, 2);
     }
 
+    /// Covers the case: anchors hunk at start of file.
     #[test]
     fn anchors_hunk_at_start_of_file() {
         let hunks = unified_diff("a\nb\nc\nd\n", "A\nb\nc\nd\n", 3, false);
@@ -1617,6 +1711,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: keeps crlf of file for lf patch.
     #[test]
     fn keeps_crlf_of_file_for_lf_patch() {
         let hunks = unified_diff("a\nb\n", "a\nb\nc\n", 3, false);
@@ -1628,12 +1723,14 @@ mod tests {
         assert_eq!(apply_hunks("", &hunks, 0).unwrap().text, "x\ny\n");
     }
 
+    /// Covers the case: keeps lf of file for crlf patch.
     #[test]
     fn keeps_lf_of_file_for_crlf_patch() {
         let hunks = unified_diff("a\r\nb\r\n", "a\r\nB\r\n", 3, false);
         assert_eq!(apply_hunks("a\nb\n", &hunks, 0).unwrap().text, "a\nB\n");
     }
 
+    /// Covers the case: adds line feed before appended lines.
     #[test]
     fn adds_line_feed_before_appended_lines() {
         let patch = Patch::parse("--- a\n+++ a\n@@ -1 +1,2 @@\n x\n+y\n").unwrap();
@@ -1643,6 +1740,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: plans reverse creation as deletion.
     #[test]
     fn plans_reverse_creation_as_deletion() {
         let patch = Patch::parse("--- /dev/null\n+++ b/n.txt\n@@ -0,0 +1 @@\n+n\n").unwrap();
@@ -1662,6 +1760,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::PatchRejected);
     }
 
+    /// Covers the case: creates file from unified section with empty old range.
     #[test]
     fn creates_file_from_unified_section_with_empty_old_range() {
         let patch = Patch::parse("--- n.txt\n+++ n.txt\n@@ -0,0 +1 @@\n+n\n").unwrap();
@@ -1669,6 +1768,7 @@ mod tests {
         assert!(matches!(&changes[0].change, FileChange::Create { path, .. } if path == "n.txt"));
     }
 
+    /// Covers the case: sees earlier sections of same patch.
     #[test]
     fn sees_earlier_sections_of_same_patch() {
         let text = "--- a\n+++ a\n@@ -1 +1 @@\n-1\n+2\n--- a\n+++ a\n@@ -1 +1 @@\n-2\n+3\n";
@@ -1677,6 +1777,7 @@ mod tests {
         assert_eq!(changes[1].change, modify("a", "3\n"));
     }
 
+    /// Covers the case: reports missing and existing files.
     #[test]
     fn reports_missing_and_existing_files() {
         let patch = Patch::parse("--- a\n+++ a\n@@ -1 +1 @@\n-1\n+2\n").unwrap();
@@ -1693,6 +1794,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Exists);
     }
 
+    /// Covers the case: reports rejected hunk with path.
     #[test]
     fn reports_rejected_hunk_with_path() {
         let patch = Patch::parse("--- a\n+++ a\n@@ -1 +1 @@\n-1\n+2\n").unwrap();
