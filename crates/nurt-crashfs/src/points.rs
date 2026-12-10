@@ -65,6 +65,7 @@ pub enum Trigger {
 }
 
 impl Trigger {
+    /// Returns the failure plan of the point.
     fn plan(self, seed: u64) -> FailPlan {
         match self {
             Self::Protocol {
@@ -84,6 +85,7 @@ impl Trigger {
         }
     }
 
+    /// Arms the failpoints on the file system.
     fn arm(self, fs: &CrashFs, seed: u64) -> Arc<SeededFailpoints> {
         let failpoints = Arc::new(SeededFailpoints::new(self.plan(seed)));
         fs.attach_failpoints(Arc::clone(&failpoints));
@@ -217,6 +219,7 @@ pub struct CorpusReport {
 }
 
 impl CorpusReport {
+    /// Creates the report of the scenario.
     fn new(scenario: &str, profile: CrashProfile, seed: u64) -> Self {
         Self {
             scenario: scenario.to_owned(),
@@ -230,6 +233,7 @@ impl CorpusReport {
         }
     }
 
+    /// Records the result of a point.
     fn record(&mut self, result: Result<PointReport, Failure>) {
         self.points += 1;
         match result {
@@ -274,6 +278,7 @@ impl Harness {
         Self { profile }
     }
 
+    /// Prepares the file system for the scenario.
     fn prepare(self, scenario: &dyn Scenario, seed: u64) -> FsResult<CrashFs> {
         let fs = CrashFs::new(self.profile, seed, scenario.volumes())?;
         scenario.setup(&fs)?;
@@ -374,6 +379,7 @@ impl Harness {
         })
     }
 
+    /// Recovers the file system after the crash and checks it.
     fn recover_and_check(
         scenario: &dyn Scenario,
         fs: &CrashFs,
@@ -393,6 +399,7 @@ impl Harness {
         check_idempotent(&first, &second)
     }
 
+    /// Returns the snapshot of the volume of the scenario.
     fn volume_snapshot(scenario: &dyn Scenario, fs: &CrashFs) -> FsResult<TreeSnapshot> {
         let mounts: Vec<AbsPath> = scenario
             .volumes()
@@ -459,6 +466,7 @@ impl Harness {
     }
 }
 
+/// Returns the milliseconds elapsed since the start.
 fn elapsed_ms(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
@@ -485,6 +493,7 @@ pub fn random_point(triggers: &[Trigger], seed: u64) -> CrashPoint {
     CrashPoint { run, recovery }
 }
 
+/// Returns the trigger of a failure during recovery.
 fn recovery_trigger(rng: &mut SplitMix64) -> Trigger {
     match rng.below(3) {
         0 => Trigger::Protocol {
@@ -513,6 +522,7 @@ mod tests {
 
     use super::*;
 
+    /// Returns the root of the volume used by the tests.
     fn root() -> AbsPath {
         AbsPath::new(if cfg!(windows) { "C:\\vol" } else { "/vol" }).unwrap()
     }
@@ -529,18 +539,22 @@ mod tests {
     }
 
     impl Scenario for Writer {
+        /// Returns the name of the scenario.
         fn name(&self) -> &str {
             "writer"
         }
 
+        /// Returns the volumes of the scenario.
         fn volumes(&self) -> Vec<VolumeSpec> {
             vec![VolumeSpec::new(root())]
         }
 
+        /// Prepares nothing because the scenario needs no setup.
         fn setup(&self, _fs: &CrashFs) -> FsResult<()> {
             Ok(())
         }
 
+        /// Runs the scenario, which writes a file.
         fn run(&self, fs: &CrashFs, _failpoints: &Arc<SeededFailpoints>) -> OpOutcome {
             let path = root().join_name("f").unwrap();
             let done = fs
@@ -560,10 +574,12 @@ mod tests {
             }
         }
 
+        /// Recovers nothing because the scenario needs no recovery.
         fn recover(&self, _fs: &CrashFs, _failpoints: &Arc<SeededFailpoints>) -> FsResult<()> {
             Ok(())
         }
 
+        /// Checks the outcome of the scenario.
         fn check(&self, fs: &CrashFs, _phase: Phase, outcome: OpOutcome) -> Result<(), Violation> {
             if self.broken {
                 return Err(Violation::SilentError);
@@ -579,6 +595,7 @@ mod tests {
         }
     }
 
+    /// Creates a failure for the tests.
     fn failure() -> Failure {
         Failure {
             scenario: "s".to_owned(),
@@ -593,6 +610,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: derived seeds are stable and differ by index and base.
     #[test]
     fn derived_seeds_are_stable_and_differ_by_index_and_base() {
         assert_eq!(derive_seed(5, 1), derive_seed(5, 1));
@@ -600,6 +618,7 @@ mod tests {
         assert_ne!(derive_seed(5, 1), derive_seed(6, 1));
     }
 
+    /// Covers the case: triggers list protocol hits before file system calls.
     #[test]
     fn triggers_list_protocol_hits_before_file_system_calls() {
         let hit = Trigger::Protocol {
@@ -622,6 +641,7 @@ mod tests {
         assert!(Enumeration::default().triggers().is_empty());
     }
 
+    /// Covers the case: random points are deterministic and stay in their windows.
     #[test]
     fn random_points_are_deterministic_and_stay_in_their_windows() {
         let triggers: Vec<Trigger> = (1..=20).map(|call| Trigger::FsCall { call }).collect();
@@ -656,6 +676,7 @@ mod tests {
         assert!(with_recovery > 0 && with_recovery < 400);
     }
 
+    /// Covers the case: crash points survive a round trip through json.
     #[test]
     fn crash_points_survive_a_round_trip_through_json() {
         let point = CrashPoint {
@@ -673,6 +694,7 @@ mod tests {
         assert_eq!(serde_json::from_str::<Failure>(&text).unwrap(), failed);
     }
 
+    /// Covers the case: reports count points crashes and failures and merge.
     #[test]
     fn reports_count_points_crashes_and_failures_and_merge() {
         let mut report = CorpusReport::new("s", CrashProfile::Xfs, 1);
@@ -694,6 +716,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a report is written as json.
     #[test]
     fn a_report_is_written_as_json() {
         let dir = tempfile::tempdir().unwrap();
@@ -704,6 +727,7 @@ mod tests {
         assert_eq!(serde_json::from_str::<CorpusReport>(&text).unwrap(), report);
     }
 
+    /// Covers the case: a scenario is enumerated and every point passes its oracle.
     #[test]
     fn a_scenario_is_enumerated_and_every_point_passes_its_oracle() {
         let harness = Harness::new(CrashProfile::PosixWorstCase);
@@ -719,6 +743,7 @@ mod tests {
         assert!(random.failures.is_empty(), "{:?}", random.failures);
     }
 
+    /// Covers the case: a point after the end of the operation checks the returned state.
     #[test]
     fn a_point_after_the_end_of_the_operation_checks_the_returned_state() {
         let harness = Harness::new(CrashProfile::PosixWorstCase);
@@ -738,6 +763,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a recovery that makes no call is not crashed again.
     #[test]
     fn a_recovery_that_makes_no_call_is_not_crashed_again() {
         let harness = Harness::new(CrashProfile::PosixWorstCase);
@@ -752,6 +778,7 @@ mod tests {
         assert_eq!(report.outcome, OpOutcome::Crashed);
     }
 
+    /// Covers the case: oracle failures are recorded and replayed.
     #[test]
     fn oracle_failures_are_recorded_and_replayed() {
         let harness = Harness::new(CrashProfile::Ext4Ordered);
