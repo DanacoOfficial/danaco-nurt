@@ -22,6 +22,13 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Node.js: histograms keep the exponentially weighted statistics of a
+  `halfLife` (in milliseconds) and a `threshold`: `ewmaMean`, `ewmaStddev`,
+  `ewmaErrorRate` and `burnRate` work instead of throwing
+  `ERR_METHOD_NOT_IMPLEMENTED`. `histogram.export()` returns the state as a
+  CBOR map in a `Uint8Array`, and `perf_hooks.importHistogram(data)` rebuilds a
+  histogram from it, or throws `ERR_INVALID_ARG_VALUE` for data that is not such
+  a map.
 - Node.js: `SecureContext.loadPKCS12(bundle, passphrase)` reads a PKCS#12
   bundle (PBES1 and PBES2 bags, MAC check) and sets the key, the chain and the
   trusted certificates of the context; a wrong passphrase throws
@@ -41,6 +48,11 @@ their own version numbers, described in the specification.
   addons or WASI that the options do not allow throws `ERR_ACCESS_DENIED` with
   the `permission` and the `resource`, and `process.permission.has()` and
   `process.permission.drop()` follow the options.
+- Node.js: the event `keylog` of a TLS socket gives every secret of the
+  handshake as one line of the NSS key log format (`CLIENT_RANDOM`,
+  `CLIENT_HANDSHAKE_TRAFFIC_SECRET` and the other labels of rustls, followed by
+  the client random and the secret in hexadecimal), as Node does for
+  `tls.connect` and `tls.Server`.
 - Node.js: `tlsSocket.getEphemeralKeyInfo()` on a client socket returns the
   `type`, the `name` and the `size` of the key exchange of the handshake, `null`
   on a server socket and an empty object for a hybrid group; `renegotiate()`
@@ -144,6 +156,18 @@ their own version numbers, described in the specification.
 - The command line has the option `--answer` (no value) for `exec`, `script`,
   `run` and the shortcut `nurt <program>`; it sets the call parameter `answer`
   to `true`, in the usage, the table of subcommands and the manual.
+- `nurt migrate` translates batch files: the extensions `.bat` and `.cmd` and
+  `--language cmd` select the language `cmd`. The file is divided with the
+  reader and the parser of `nurt-cmd`, the existing batch-file parser; no second
+  parser and no tree-sitter grammar are added. The rules `C01` to `C12` translate
+  `echo` (also to a file), the state and console commands, `mkdir`, `rmdir`,
+  `copy`, `move`, `del`, `ren`, `type` and `dir`, with `&&` and `&`; a wildcard
+  becomes a `find` with `glob:`. A change of directory proposes the invocation
+  parameter `base`. Labels, `goto`, `if`, `for`, blocks, `||`, `|`, variables and
+  every command without a rule are reported with the reason. The measure of the
+  replacement of shell commands (`nurt-bench`) translates the commands of `cmd`
+  instead of rejecting them. New names: the language `cmd` and the rule
+  identifiers `C01` and up.
 - `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
   `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
   `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the
