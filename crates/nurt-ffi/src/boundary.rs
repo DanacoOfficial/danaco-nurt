@@ -73,6 +73,7 @@ pub(crate) fn caught_panic(context: &str, payload: &(dyn Any + Send)) -> CallErr
     CallError::internal(message)
 }
 
+/// Returns the message of a panic payload.
 fn panic_message(payload: &(dyn Any + Send)) -> &str {
     if let Some(text) = payload.downcast_ref::<&'static str>() {
         text
@@ -210,6 +211,7 @@ mod tests {
     use super::{guard, optional_object, optional_text, text};
     use crate::error::{CallError, NurtStatus, last};
 
+    /// Covers the case: panic becomes internal status with record.
     #[test]
     fn panic_becomes_internal_status_with_record() {
         let status = guard("nurt_test", || -> Result<NurtStatus, CallError> {
@@ -226,6 +228,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: non failure statuses are not recorded.
     #[test]
     fn non_failure_statuses_are_not_recorded() {
         let status = guard("nurt_test", || Ok(NurtStatus::Timeout));
@@ -233,6 +236,7 @@ mod tests {
         assert!(last().is_none());
     }
 
+    /// Covers the case: text arguments reject null and invalid utf8.
     #[test]
     fn text_arguments_reject_null_and_invalid_utf8() {
         // SAFETY: Null is accepted by the contract.
@@ -244,6 +248,7 @@ mod tests {
         assert_eq!(result.unwrap_err().status(), NurtStatus::Arg);
     }
 
+    /// Covers the case: object arguments reject other json.
     #[test]
     fn object_arguments_reject_other_json() {
         assert_eq!(

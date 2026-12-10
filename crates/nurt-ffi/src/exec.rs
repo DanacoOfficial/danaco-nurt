@@ -55,6 +55,7 @@ pub(crate) struct Callback {
 unsafe impl Send for Callback {}
 
 impl Callback {
+    /// Creates the callback of events, or `None` when there is none.
     pub(crate) fn new(callback: EventCallback, user: *mut c_void) -> Option<Self> {
         callback.map(|function| Self { function, user })
     }
@@ -100,6 +101,7 @@ impl Outcome {
         }
     }
 
+    /// Builds the outcome of a failed call.
     fn failed(error: CallError) -> Self {
         Self {
             status: error.status(),
@@ -117,6 +119,7 @@ pub(crate) struct Shared {
 }
 
 impl Shared {
+    /// Creates the shared state of the execution for the run.
     fn new(run: Arc<dyn Run>) -> Self {
         Self {
             outcome: Mutex::new(None),
@@ -161,6 +164,7 @@ impl Shared {
         outcome.clone()
     }
 
+    /// Stores the outcome and wakes the waiting threads.
     fn complete(&self, outcome: Outcome) {
         *lock(&self.outcome) = Some(outcome);
         self.completed.notify_all();
@@ -171,6 +175,7 @@ impl Shared {
 struct Queue(Sender<DeliveredEvent>);
 
 impl EventListener for Queue {
+    /// Passes the event to the delivery thread.
     fn deliver(&self, event: DeliveredEvent) {
         // The delivery thread receives until the listener is released, so
         // sending fails only when that thread could not be started; the
@@ -235,6 +240,7 @@ impl Exec {
 }
 
 impl Drop for Exec {
+    /// Cancels the execution and stops the delivery thread.
     fn drop(&mut self) {
         self.shared.cancel();
         if let Some(handle) = self.delivery.take() {
@@ -276,6 +282,7 @@ struct Delivery {
 }
 
 impl Delivery {
+    /// Sends the event to the callback and remembers its sequence number.
     fn send(&mut self, event: &DeliveredEvent) {
         self.last_seq = event.seq;
         if matches!(event.body, EventBody::Lifecycle(Lifecycle::Finished { .. })) {
@@ -301,6 +308,7 @@ impl Delivery {
         self.send(&self.frame(request_id, Lifecycle::Finished { status, error }));
     }
 
+    /// Builds the lifecycle event of the request.
     fn frame(&self, request_id: &str, lifecycle: Lifecycle) -> DeliveredEvent {
         DeliveredEvent {
             seq: self.last_seq + 1,
@@ -311,6 +319,7 @@ impl Delivery {
     }
 }
 
+/// Delivers the received events to the callback until the channel closes.
 fn deliver(shared: &Shared, receiver: &Receiver<DeliveredEvent>, callback: Option<Callback>) {
     let mut delivery = Delivery {
         callback,

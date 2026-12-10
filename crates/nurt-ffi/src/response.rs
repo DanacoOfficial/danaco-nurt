@@ -40,6 +40,7 @@ mod tests {
 
     use super::envelope_rule;
 
+    /// Covers the case: envelope rule response is valid.
     #[test]
     fn envelope_rule_response_is_valid() {
         let response = envelope_rule(&EnvelopeError::MissingInput);

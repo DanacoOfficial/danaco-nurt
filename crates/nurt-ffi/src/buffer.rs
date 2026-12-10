@@ -95,6 +95,7 @@ impl NurtBuf {
 }
 
 impl Default for NurtBuf {
+    /// Returns the empty buffer.
     fn default() -> Self {
         Self::EMPTY
     }
@@ -104,6 +105,7 @@ impl Default for NurtBuf {
 mod tests {
     use super::NurtBuf;
 
+    /// Covers the case: empty bytes give null buffer.
     #[test]
     fn empty_bytes_give_null_buffer() {
         let buf = NurtBuf::from_bytes(Vec::new());
@@ -112,6 +114,7 @@ mod tests {
         assert_eq!(buf.as_bytes(), b"");
     }
 
+    /// Covers the case: content is followed by nul.
     #[test]
     fn content_is_followed_by_nul() {
         let mut buf = NurtBuf::from_bytes(b"{}".to_vec());
@@ -126,6 +129,7 @@ mod tests {
         assert_eq!(buf, NurtBuf::EMPTY);
     }
 
+    /// Covers the case: invalid utf8 has no text.
     #[test]
     fn invalid_utf8_has_no_text() {
         let mut buf = NurtBuf::from_bytes(vec![0xff, 0xfe]);
