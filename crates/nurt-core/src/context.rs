@@ -30,6 +30,7 @@ use serde_json::Value as Json;
 
 use crate::session::SessionId;
 use crate::state::{StateArea, StateDir, read_optional, sha256_hex, write_atomic};
+use crate::timing::{self, Timing};
 
 /// Names of the references to the facts of a session.
 pub const REFERENCES: [&str; 3] = SESSION_REFS;
@@ -115,6 +116,9 @@ pub struct SessionFacts {
     /// Calls that failed, the latest last.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub failed: Vec<FailedCall>,
+    /// Durations of the runs and checks of the session, the latest last.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub timings: Vec<Timing>,
 }
 
 impl SessionFacts {
@@ -138,6 +142,7 @@ impl SessionFacts {
                 self.note_change(call, &fields);
             }
         }
+        timing::note(&mut self.timings, call, report);
         if let Some(page) = &report.records {
             let rows: Vec<Json> = page
                 .rows

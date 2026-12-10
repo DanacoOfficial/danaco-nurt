@@ -72,6 +72,9 @@ internal sealed class EnvelopeOptions
 
     [JsonPropertyName("as_user")]
     public string? AsUser { get; set; }
+
+    [JsonPropertyName("answer")]
+    public bool? Answer { get; set; }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

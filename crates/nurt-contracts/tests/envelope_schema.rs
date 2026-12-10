@@ -162,6 +162,7 @@ fn options_cover_every_shared_call_parameter() {
         "privilege",
         "as_user",
         "trace",
+        "answer",
     ]
     .into_iter()
     .map(str::to_owned)
