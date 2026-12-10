@@ -1,0 +1,124 @@
+{
+  "format": "nurt-migrate-report/1",
+  "language": "cmd",
+  "script": "c06-files.bat",
+  "summary": {
+    "statements": 9,
+    "translated": 8,
+    "assumption": 1,
+    "impossible": 0,
+    "error": 0
+  },
+  "items": [
+    {
+      "line": 1,
+      "column": 1,
+      "source": "@echo off",
+      "status": "translated",
+      "rules": [
+        "C02"
+      ],
+      "assumptions": [],
+      "fix": [],
+      "output": ""
+    },
+    {
+      "line": 6,
+      "column": 1,
+      "source": "copy /y D:\\etc\\app.conf D:\\srv\\backup\\app.conf",
+      "status": "translated",
+      "rules": [
+        "C06"
+      ],
+      "assumptions": [],
+      "fix": [],
+      "output": "copy \"D:/etc/app.conf\" to: \"D:/srv/backup/app.conf\" preserve: false"
+    },
+    {
+      "line": 7,
+      "column": 1,
+      "source": "copy D:\\srv\\app\\static\\*.css D:\\srv\\www\\",
+      "status": "assumption",
+      "rules": [
+        "C06"
+      ],
+      "assumptions": [
+        "`copy` without /y asks before it replaces a file; the program replaces it without asking"
+      ],
+      "fix": [],
+      "output": "find \"D:/srv/app/static\" glob: \"*.css\" depth: 1 hidden: false\n|> copy into: \"D:/srv/www\" preserve: false"
+    },
+    {
+      "line": 8,
+      "column": 1,
+      "source": "move /y D:\\srv\\app\\report.txt D:\\srv\\app\\archive\\",
+      "status": "translated",
+      "rules": [
+        "C07"
+      ],
+      "assumptions": [],
+      "fix": [],
+      "output": "move \"D:/srv/app/report.txt\" into: \"D:/srv/app/archive\""
+    },
+    {
+      "line": 9,
+      "column": 1,
+      "source": "del /q D:\\srv\\app\\old.log D:\\srv\\app\\older.log",
+      "status": "translated",
+      "rules": [
+        "C08"
+      ],
+      "assumptions": [],
+      "fix": [],
+      "output": "remove \"D:/srv/app/old.log\" \"D:/srv/app/older.log\""
+    },
+    {
+      "line": 10,
+      "column": 1,
+      "source": "del /q D:\\srv\\app\\build\\*.tmp",
+      "status": "translated",
+      "rules": [
+        "C08"
+      ],
+      "assumptions": [],
+      "fix": [],
+      "output": "find \"D:/srv/app/build\" glob: \"*.tmp\" depth: 1 hidden: false\n|> remove"
+    },
+    {
+      "line": 11,
+      "column": 1,
+      "source": "ren D:\\srv\\app\\app.conf app.conf.bak",
+      "status": "translated",
+      "rules": [
+        "C09"
+      ],
+      "assumptions": [],
+      "fix": [],
+      "output": "move \"D:/srv/app/app.conf\" to: \"D:/srv/app/app.conf.bak\""
+    },
+    {
+      "line": 12,
+      "column": 1,
+      "source": "type D:\\srv\\app\\app.conf.bak",
+      "status": "translated",
+      "rules": [
+        "C10"
+      ],
+      "assumptions": [],
+      "fix": [],
+      "output": "read \"D:/srv/app/app.conf.bak\""
+    },
+    {
+      "line": 13,
+      "column": 1,
+      "source": "dir D:\\srv\\app",
+      "status": "translated",
+      "rules": [
+        "C12"
+      ],
+      "assumptions": [],
+      "fix": [],
+      "output": "list \"D:/srv/app\""
+    }
+  ]
+}

@@ -32,6 +32,19 @@ their own version numbers, described in the specification.
   set), `Test-DscConfiguration` and `Get-DscConfiguration` read the applied
   configuration or a path, `Get-DscResource` lists the resources and
   `Invoke-DscResource` calls `Get`, `Set` or `Test` of one resource.
+- Node.js: histograms keep the exponentially weighted statistics of a
+  `halfLife` (in milliseconds) and a `threshold`: `ewmaMean`, `ewmaStddev`,
+  `ewmaErrorRate` and `burnRate` work instead of throwing
+  `ERR_METHOD_NOT_IMPLEMENTED`. `histogram.export()` returns the state as a
+  CBOR map in a `Uint8Array`, and `perf_hooks.importHistogram(data)` rebuilds a
+  histogram from it, or throws `ERR_INVALID_ARG_VALUE` for data that is not such
+  a map.
+- Node.js: `SecureContext.loadPKCS12(bundle, passphrase)` reads a PKCS#12
+  bundle (PBES1 and PBES2 bags, MAC check) and sets the key, the chain and the
+  trusted certificates of the context; a wrong passphrase throws
+  `ERR_OSSL_PKCS12_MAC_VERIFY_FAILURE` and unreadable data
+  `ERR_OSSL_UNSUPPORTED`. The crate `p12-keystore` 0.4.2 (MIT or Apache-2.0) is
+  the new dependency.
 - PowerShell: a `workflow` is parsed and runs. `parallel { }` runs each of
   its statements on a thread of its own, `sequence { }` runs them in order,
   `InlineScript { }` runs its statements in a scope of their own and
@@ -45,6 +58,11 @@ their own version numbers, described in the specification.
   addons or WASI that the options do not allow throws `ERR_ACCESS_DENIED` with
   the `permission` and the `resource`, and `process.permission.has()` and
   `process.permission.drop()` follow the options.
+- Node.js: the event `keylog` of a TLS socket gives every secret of the
+  handshake as one line of the NSS key log format (`CLIENT_RANDOM`,
+  `CLIENT_HANDSHAKE_TRAFFIC_SECRET` and the other labels of rustls, followed by
+  the client random and the secret in hexadecimal), as Node does for
+  `tls.connect` and `tls.Server`.
 - Node.js: `tlsSocket.getEphemeralKeyInfo()` on a client socket returns the
   `type`, the `name` and the `size` of the key exchange of the handshake, `null`
   on a server socket and an empty object for a hybrid group; `renegotiate()`
@@ -148,6 +166,18 @@ their own version numbers, described in the specification.
 - The command line has the option `--answer` (no value) for `exec`, `script`,
   `run` and the shortcut `nurt <program>`; it sets the call parameter `answer`
   to `true`, in the usage, the table of subcommands and the manual.
+- `nurt migrate` translates batch files: the extensions `.bat` and `.cmd` and
+  `--language cmd` select the language `cmd`. The file is divided with the
+  reader and the parser of `nurt-cmd`, the existing batch-file parser; no second
+  parser and no tree-sitter grammar are added. The rules `C01` to `C12` translate
+  `echo` (also to a file), the state and console commands, `mkdir`, `rmdir`,
+  `copy`, `move`, `del`, `ren`, `type` and `dir`, with `&&` and `&`; a wildcard
+  becomes a `find` with `glob:`. A change of directory proposes the invocation
+  parameter `base`. Labels, `goto`, `if`, `for`, blocks, `||`, `|`, variables and
+  every command without a rule are reported with the reason. The measure of the
+  replacement of shell commands (`nurt-bench`) translates the commands of `cmd`
+  instead of rejecting them. New names: the language `cmd` and the rule
+  identifiers `C01` and up.
 - `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
   `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
   `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the
@@ -171,6 +201,13 @@ their own version numbers, described in the specification.
 - `by: directory` of `group` and `summarize` binds for records that have a
   `path` (`search /^/ DIR glob: "**/*.rs" |> summarize by: directory`); the
   binder refused it with `E_UNKNOWN_FIELD` before the stage could run.
+- The fix of `E_PROGRAM_NOT_FOUND` keeps the absolute path of an existing
+  program with a space in one argument (`"/opt/My App/bin/app"`) and offers a
+  list of words only to a command whose first positional parameter takes a list.
+- A syntax error offers the programs that write one token of its `expected`
+  before `found` and compile (`[1, 2 3]` offers `[1, 2 ,3]`), and a type error
+  of an integer or a boolean in a place of text offers the program that writes
+  it as a text (`write "/a.txt" 42` offers `write "/a.txt" "42"`).
 
 ### Changed
 

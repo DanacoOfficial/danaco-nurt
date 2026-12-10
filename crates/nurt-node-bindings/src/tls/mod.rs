@@ -29,6 +29,7 @@
 //!   code that loads them;
 //! * [`certificate`]: the description of a certificate for
 //!   `getPeerCertificate()`;
+//! * [`key_log`]: the lines of the NSS key log format for the event `keylog`;
 //! * [`secure_context`] and [`engine`]: the classes `SecureContext` and
 //!   `TlsEngine` that expose the state of a context and a session to scripts.
 //!
@@ -38,7 +39,9 @@
 pub(crate) mod certificate;
 pub(crate) mod context;
 pub(crate) mod engine;
+pub(crate) mod key_log;
 pub(crate) mod pem;
+pub(crate) mod pkcs12;
 pub(crate) mod secure_context;
 pub(crate) mod session;
 #[cfg(test)]

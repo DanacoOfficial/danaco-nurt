@@ -17,8 +17,9 @@
 //! starts. The methods that Node implements with OpenSSL features that rustls
 //! has no counterpart for (Diffie-Hellman parameters, signature algorithm
 //! lists, session tickets, certificate revocation lists) accept their
-//! arguments and keep the defaults; the engines, PKCS#12 bundles and
-//! certificate compression throw `ERR_METHOD_NOT_IMPLEMENTED`.
+//! arguments and keep the defaults; the engines and
+//! certificate compression throw `ERR_METHOD_NOT_IMPLEMENTED`; `loadPKCS12`
+//! reads the bundle with `p12-keystore`.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -32,6 +33,7 @@ use crate::bindings::fs::codec;
 use crate::errors;
 use crate::tls::context::ContextData;
 use crate::tls::pem::OsslError;
+use crate::tls::pkcs12;
 use crate::tls::session::SharedContext;
 
 /// The object behind a native `SecureContext`.
@@ -194,6 +196,22 @@ fn set_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// `loadPKCS12(bundle, passphrase)`: takes the key, the chain and the trusted
+/// certificates of a PKCS#12 bundle.
+fn load_pkcs12(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let context = this_context(scope, call)?;
+    let value = call.arg(scope, 0);
+    let bytes = bytes_arg(scope, value, "pfx")?;
+    let pass = call.arg(scope, 1);
+    let passphrase = scope.as_string(pass).unwrap_or_default();
+    let bundle = pkcs12::parse(&bytes, &passphrase).map_err(ossl_thrown)?;
+    context
+        .borrow_mut()
+        .set_bundle(bundle)
+        .map_err(ossl_thrown)?;
+    Ok(scope.undefined())
+}
+
 fn ticket_keys(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let mut keys = vec![0_u8; 48];
     getrandom::fill(&mut keys).ok();
@@ -212,7 +230,7 @@ fn accepted(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
 
 /// Defines `SecureContext` on `exports`.
 pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
-    let mut spec = ClassSpec::new("SecureContext", 0, native_fn(construct))
+    let spec = ClassSpec::new("SecureContext", 0, native_fn(construct))
         .with_member(MemberSpec::method("init", native_fn(init)))
         .with_member(MemberSpec::method("setOptions", native_fn(set_options)))
         .with_member(MemberSpec::method("setCiphers", native_fn(set_ciphers)))
@@ -244,10 +262,7 @@ pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
         .with_member(MemberSpec::method("setCert", native_fn(set_cert)))
         .with_member(MemberSpec::method("setKey", native_fn(set_key)))
         .with_member(MemberSpec::method("getTicketKeys", native_fn(ticket_keys)))
-        .with_member(MemberSpec::method(
-            "loadPKCS12",
-            unavailable("SecureContext.loadPKCS12"),
-        ))
+        .with_member(MemberSpec::method("loadPKCS12", native_fn(load_pkcs12)))
         .with_member(MemberSpec::method(
             "setClientCertEngine",
             unavailable("SecureContext.setClientCertEngine"),
@@ -256,6 +271,13 @@ pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
             "setEngineKey",
             unavailable("SecureContext.setEngineKey"),
         ));
+    let spec = accepted_members(spec);
+    let class = scope.new_class(spec)?;
+    scope.set_named(exports, "SecureContext", class)
+}
+
+/// Adds the methods that accept their arguments and keep the defaults.
+fn accepted_members(mut spec: ClassSpec) -> ClassSpec {
     for name in [
         "setAllowPartialTrustChain",
         "setSigalgs",
@@ -274,8 +296,7 @@ pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
     ] {
         spec = spec.with_member(MemberSpec::method(name, native_fn(accepted)));
     }
-    let class = scope.new_class(spec)?;
-    scope.set_named(exports, "SecureContext", class)
+    spec
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

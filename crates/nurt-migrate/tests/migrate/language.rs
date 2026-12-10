@@ -21,6 +21,8 @@ fn detects_language_from_extension() {
         ("deploy.bash", ScriptLanguage::Bash),
         ("C:/scripts/Setup.PS1", ScriptLanguage::PowerShell),
         ("setup.ps1", ScriptLanguage::PowerShell),
+        ("build.bat", ScriptLanguage::Cmd),
+        ("D:/ci/Build.CMD", ScriptLanguage::Cmd),
     ];
     for (path, expected) in cases {
         assert_eq!(
@@ -71,7 +73,7 @@ fn rejects_program_file_as_input() {
         error,
         Some((
             ErrorCode::Arg,
-            "the file is already a program; migrate a .sh or .ps1 script".to_owned()
+            "the file is already a program; migrate a .sh, .ps1, .bat or .cmd script".to_owned()
         ))
     );
 }
@@ -94,6 +96,7 @@ fn rejects_script_of_unknown_language() {
 fn names_the_language() {
     assert_eq!(ScriptLanguage::Bash.as_str(), "bash");
     assert_eq!(ScriptLanguage::PowerShell.to_string(), "powershell");
+    assert_eq!(ScriptLanguage::Cmd.as_str(), "cmd");
 }
 
 #[test]

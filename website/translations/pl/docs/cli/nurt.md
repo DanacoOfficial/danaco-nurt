@@ -518,8 +518,29 @@ Tłumaczy skrypt powłoki na skrypt Nurt.
 Składnia:
 
 ```
-nurt migrate <file.sh | file.ps1>
+nurt migrate <file.sh | file.ps1 | file.bat | file.cmd> [--language bash|powershell|cmd]
 ```
+
+Język skryptu wynika z rozszerzenia (`.sh` i `.bash` to bash, `.ps1` to PowerShell, `.bat` i `.cmd` to `cmd`), z wiersza `#!` albo z `--language`.
+
+Plik wsadowy jest dzielony na instrukcje czytnikiem i parserem `nurt-cmd`, parserem plików wsadowych Nurta; `nurt migrate` nie ma drugiego parsera plików wsadowych. Wiersze `rem` i `::` stają się komentarzami programu; etykiety, `goto`, `exit`, `if`, `for` i bloki w nawiasach nie mają odpowiednika i są zgłaszane jako instrukcje bez tłumaczenia. Reguły instrukcji mają identyfikatory od `C01`:
+
+| Reguła | Instrukcja | Program |
+|---|---|---|
+| `C01` | `echo tekst` | `evaluate "tekst"` |
+| `C02` | `echo on`, `echo off`, `setlocal`, `endlocal` | brak programu |
+| `C03` | `cls`, `title`, `color`, `prompt`, `chcp` | brak programu, z założeniem |
+| `C04` | `mkdir`, `md` | `create <ścieżki> type: directory` |
+| `C05` | `rmdir`, `rd` | `remove <ścieżki> on_missing: error`; bez `/s` z założeniem, że katalog jest pusty |
+| `C06` | `copy` | `copy "a" to: "b" preserve: false` albo `into:` dla celu zakończonego znakiem `\` |
+| `C07` | `move` | `move "a" to: "b"` albo `into:` |
+| `C08` | `del`, `erase` | `remove <ścieżki>` |
+| `C09` | `ren`, `rename` | `move "a" to: "<katalog a>/<nowa nazwa>"` |
+| `C10` | `type` | `read <ścieżki>` |
+| `C11` | `echo tekst > plik`, `echo tekst >> plik` | `write "plik" "tekst\n" mode: overwrite` albo `mode: append` |
+| `C12` | `dir` | `list "ścieżka"` albo `find` z `glob:` dla wzorca |
+
+Ścieżka jest w programie zapisana z `/`. Wzorzec w ostatniej części ścieżki źródłowej staje się poleceniem `find` z `glob:`, którego wynik trafia do `copy`, `move` albo `remove`. `&&` łączy dwie instrukcje; `&` łączy je z założeniem, że skrypt zatrzymuje się przy pierwszym błędzie; `||` i `|` nie mają tłumaczenia. Przekierowanie, które tylko odrzuca wyjście (`>nul`, `2>&1`), jest pomijane z założeniem. Ścieżka względna jest zgłaszana jako `E_PATH_RELATIVE`, a `cd`, `chdir` i `pushd` z literalnym katalogiem sprawiają, że raport proponuje ten katalog jako parametr wywołania `base`. Zmienna lub parametr pliku wsadowego (`%x%`, `%1`, `!x!`) i każde polecenie bez reguły są zgłaszane jako `E_UNCORRECTABLE` z przyczyną.
 
 Instrukcja bez tłumaczenia pozostaje w programie jako komentarz z kodem błędu, problemem i poprawką. Nagłówek programu i pole `untranslated` raportu nazywają miejsca tych instrukcji (`line 7`, `lines 7, 12`). `nurt migrate` nigdy nie proponuje powłoki (`bash`, `pwsh`) jako sposobu uruchomienia tego, czego nie udało się przetłumaczyć.
 

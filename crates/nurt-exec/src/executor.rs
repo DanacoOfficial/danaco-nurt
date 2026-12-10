@@ -6,7 +6,7 @@
 // Responsibility:   Execution of plans.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_plan, nurt_testkit, rayon, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of plans.
@@ -870,6 +870,94 @@ impl<'e> Execution<'e> {
         outcome
     }
 
+    /// Writes the applied effect into the report and returns the error where it stopped: an effect that changed the world and stopped, for example a merge on conflicts, is committed and listed in the report, so `undo` reverts it, and the error tells where it stopped.
+    fn record_stop(
+        &self,
+        report: &mut EffectReport,
+        applied: &mut AppliedEffect,
+        planned: Vec<nurt_contracts::record::Change>,
+    ) -> Option<Error> {
+        record_applied(
+            report,
+            applied.handle.clone(),
+            applied,
+            planned,
+            self.ctx.options().diff_context(),
+        );
+        applied.stopped.take()
+    }
+
+    /// Runs the stages of a pipeline that has no effect stage and keeps the collected result in the outcome, or the error of the read.
+    fn drive_read(
+        &self,
+        stages: &[PlannedStage],
+        state: &Stages,
+        input: StageInput<'static>,
+        outcome: &mut OperationOutcome,
+        clock: &mut StepClock<'_>,
+    ) {
+        let collected = clock.time(ExecStep::Read, || {
+            self.chain(stages, state, 0..stages.len(), input)
+                .and_then(|output| ResultData::collect(output, self.max_records()))
+                .map_err(|error| at_step(error, ExecStep::Read))
+        });
+        match collected {
+            Ok(result) => outcome.result = result,
+            Err(error) => outcome.fail(error),
+        }
+    }
+
+    /// Decides whether a planned effect goes on to be applied. A preview, a plan that needs an approval (returned like a preview, with the error that tells how to approve it), a cancelled run and a failed `verify` stop the operation here and leave the report in the outcome. Returns the report when the effect is applied.
+    fn gate_effect(
+        &self,
+        stages: &[PlannedStage],
+        effect_stage: &PlannedStage,
+        effect_args: &nurt_contracts::stage::BoundArgs,
+        plan: &mut EffectPlan,
+        outcome: &mut OperationOutcome,
+    ) -> Option<EffectReport> {
+        limit_context(&mut plan.changes, self.ctx.options().diff_context());
+        let report = EffectReport::planned(effect_stage.command(), plan);
+        if self.preview || stage_previews(effect_args) {
+            outcome.status = ReportStatus::Planned;
+            outcome.result = ResultData::from_records(std::mem::take(&mut plan.preview));
+            outcome.effect = Some(report);
+            return None;
+        }
+        if let Some(error) = approval::required(&self.ctx, &self.approvals, effect_stage, plan) {
+            outcome.status = ReportStatus::Planned;
+            outcome.result = ResultData::from_records(std::mem::take(&mut plan.preview));
+            outcome.effect = Some(report);
+            outcome.error = Some(at_step(error, ExecStep::Plan));
+            return None;
+        }
+        if let Err(error) = self.ctx.checkpoint() {
+            outcome.effect = Some(report);
+            outcome.fail(at_step(error, ExecStep::Plan));
+            return None;
+        }
+        if let Some(verify) = stages.iter().find(|stage| stage.phase() == Phase::Verify)
+            && let Err(error) = self.verify_gate_of(&verify.stage, &plan.changes)
+        {
+            outcome.effect = Some(report);
+            outcome.fail(error);
+            return None;
+        }
+        Some(report)
+    }
+
+    /// Binds the stages of a pipeline and prepares the input that its head gives.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a stage cannot be bound or the head cannot be evaluated.
+    fn bind_stages_and_head(&self, pipeline: &PipelinePlan) -> Result<(Stages, StageInput<'static>)> {
+        let state = self.stages(&pipeline.stages)?;
+        let input = self.head(pipeline)?;
+        Ok((state, input))
+    }
+
+    /// Runs the stages of a pipeline into the outcome: the read-only run, or the plan, the gates, the apply and the steps after the effect, in the order of the report.
     fn drive(
         &self,
         pipeline: &PipelinePlan,
@@ -877,23 +965,12 @@ impl<'e> Execution<'e> {
         clock: &mut StepClock<'_>,
     ) {
         let stages = &pipeline.stages;
-        let prepared = self
-            .stages(stages)
-            .and_then(|state| Ok((state, self.head(pipeline)?)));
-        let (state, input) = match prepared {
+        let (state, input) = match self.bind_stages_and_head(pipeline) {
             Ok(prepared) => prepared,
             Err(error) => return outcome.fail(error),
         };
         let Some(effect_index) = stages.iter().position(PlannedStage::is_effect) else {
-            let collected = clock.time(ExecStep::Read, || {
-                self.chain(stages, &state, 0..stages.len(), input)
-                    .and_then(|output| ResultData::collect(output, self.max_records()))
-                    .map_err(|error| at_step(error, ExecStep::Read))
-            });
-            match collected {
-                Ok(result) => outcome.result = result,
-                Err(error) => outcome.fail(error),
-            }
+            self.drive_read(stages, &state, input, outcome, clock);
             return;
         };
         let planned = clock.time(ExecStep::Plan, || {
@@ -909,33 +986,11 @@ impl<'e> Execution<'e> {
         else {
             return outcome.fail(internal(format!("no state for stage {effect_index}")));
         };
-        limit_context(&mut plan.changes, self.ctx.options().diff_context());
-        let mut report = EffectReport::planned(effect_stage.command(), &plan);
-        if self.preview || stage_previews(effect_args) {
-            outcome.status = ReportStatus::Planned;
-            outcome.result = ResultData::from_records(plan.preview);
-            outcome.effect = Some(report);
+        let Some(mut report) =
+            self.gate_effect(stages, effect_stage, effect_args, &mut plan, outcome)
+        else {
             return;
-        }
-        if let Some(error) = approval::required(&self.ctx, &self.approvals, effect_stage, &plan) {
-            // The plan is returned like a preview, with the error that tells
-            // how to approve it; nothing changes.
-            outcome.status = ReportStatus::Planned;
-            outcome.result = ResultData::from_records(plan.preview);
-            outcome.effect = Some(report);
-            outcome.error = Some(at_step(error, ExecStep::Plan));
-            return;
-        }
-        if let Err(error) = self.ctx.checkpoint() {
-            outcome.effect = Some(report);
-            return outcome.fail(at_step(error, ExecStep::Plan));
-        }
-        if let Some(verify) = stages.iter().find(|stage| stage.phase() == Phase::Verify)
-            && let Err(error) = self.verify_gate_of(&verify.stage, &plan.changes)
-        {
-            outcome.effect = Some(report);
-            return outcome.fail(error);
-        }
+        };
         let planned_changes = plan.changes.clone();
         let applied = clock.time(ExecStep::Apply, || {
             self.apply(pipeline, effect_stage, &effect, &state, effect_index, plan)
@@ -947,18 +1002,7 @@ impl<'e> Execution<'e> {
                 return outcome.fail(error);
             }
         };
-        record_applied(
-            &mut report,
-            applied.handle.clone(),
-            &applied,
-            planned_changes,
-            self.ctx.options().diff_context(),
-        );
-        if let Some(error) = applied.stopped.take() {
-            // The effect changed the world and stopped, for example a merge
-            // on conflicts: the operation is committed and listed in the
-            // report, so `undo` reverts it, and the error tells where it
-            // stopped.
+        if let Some(error) = self.record_stop(&mut report, &mut applied, planned_changes) {
             outcome.effect = Some(report);
             return outcome.fail(error);
         }

@@ -1,0 +1,37 @@
+# Source: c20-build.bat (cmd)
+# Statements run in order; the first error stops the script.
+# Statements: 11; translated: 2; with assumptions: 2; impossible: 7; errors: 0.
+# Untranslated statements: lines 6, 10, 11, 12, 15, 16, 17; each is described below with its problem.
+# Relative paths require the invocation parameter base: "D:/srv/app"
+
+# translated: C02
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+# A build script: operators, a change of directory and constructs without an equivalent.
+# untranslated: E_UNCORRECTABLE: cd /d D:\srv\app
+#   problem: `cd` changes the current directory, which a program does not have; give the invocation parameter base
+# translated: C04, C06
+create "D:/srv/app/out" type: directory
+copy "D:/srv/app/app.conf" into: "D:/srv/app/out" preserve: false
+# translated: C01
+# assumption: the script stops on the first error; cmd runs the command after `&` even when the previous one fails
+evaluate "start "
+evaluate "next"
+# translated: C08
+# assumption: the output of `del` is discarded; the program keeps the result of the statement
+remove "D:/srv/app/old.log"
+# untranslated: E_UNCORRECTABLE: rd D:\srv\app\gone || echo not removed
+#   problem: an alternative branch (||) has no translation rule
+# untranslated: E_UNCORRECTABLE: set TARGET=release
+#   problem: `set`: the variables of a batch file have no translation rule
+# untranslated: E_UNCORRECTABLE: if exist D:\srv\app\out\app.conf (
+#   echo found
+# )
+#   problem: conditional statements have no equivalent; assert checks a precondition
+# untranslated: E_UNCORRECTABLE: for %%f in (D:\srv\app\*.log) do del %%f
+#   problem: loops have no equivalent; a pattern or a pipeline over records replaces a loop
+# untranslated: E_UNCORRECTABLE: :finish
+#   problem: flow control statements have no equivalent
+# untranslated: E_UNCORRECTABLE: goto finish
+#   problem: flow control statements have no equivalent
