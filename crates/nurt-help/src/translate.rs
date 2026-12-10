@@ -409,6 +409,7 @@ pub fn error_text(code: ErrorCode) -> Option<&'static str> {
     clippy::too_many_lines,
     reason = "a table of the Polish texts of the notes, one arm for each code"
 )]
+/// Returns the Polish text that explains the notable code.
 pub fn notable_text(code: Notable) -> Option<&'static str> {
     Some(match code {
         Notable::OutsideProject => "cel leży poza każdym skonfigurowanym katalogiem projektu",
@@ -762,6 +763,7 @@ mod tests {
 
     use super::*;
 
+    /// Covers the case: every error code has a polish text.
     #[test]
     fn every_error_code_has_a_polish_text() {
         for code in ErrorCode::ALL {
@@ -769,6 +771,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: every note code has a polish text.
     #[test]
     fn every_note_code_has_a_polish_text() {
         for code in Notable::ALL {
@@ -776,6 +779,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: every irreversible reason has a polish text.
     #[test]
     fn every_irreversible_reason_has_a_polish_text() {
         for reason in Irreversible::ALL {
@@ -783,6 +787,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the polish meaning of an sql error names write false as the english one does.
     #[test]
     fn the_polish_meaning_of_an_sql_error_names_write_false_as_the_english_one_does() {
         let english = crate::errors::error_note(ErrorCode::Sql).unwrap().meaning;
@@ -792,6 +797,7 @@ mod tests {
         assert!(!polish.contains("write: true"), "{polish}");
     }
 
+    /// Covers the case: polish texts differ from the english meanings.
     #[test]
     fn polish_texts_differ_from_the_english_meanings() {
         for note in crate::errors::NOTES {
@@ -799,6 +805,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: error message is translated with its parameters and the code is kept.
     #[test]
     fn error_message_is_translated_with_its_parameters_and_the_code_is_kept() {
         let mut error = Error::new(ErrorCode::UnknownCommand, "unknown command `remvoe`")
@@ -819,6 +826,7 @@ mod tests {
         assert_eq!(error.fix, ["remove \"/srv/a\""]);
     }
 
+    /// Covers the case: english and repeated translation change nothing.
     #[test]
     fn english_and_repeated_translation_change_nothing() {
         let original = Error::new(ErrorCode::Assert, "expected 12 paths, found 14");
@@ -832,6 +840,7 @@ mod tests {
         assert_eq!(polish, once);
     }
 
+    /// Covers the case: unknown lookup name says what is missing.
     #[test]
     fn unknown_lookup_name_says_what_is_missing() {
         for (subject, genitive) in [
@@ -855,6 +864,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: unknown name without a known subject keeps the text of the code.
     #[test]
     fn unknown_name_without_a_known_subject_keeps_the_text_of_the_code() {
         let mut plain = Error::new(ErrorCode::UnknownName, "no such name");
@@ -866,6 +876,7 @@ mod tests {
         assert!(other.message.starts_with("nazwa nie jest wynikiem"));
     }
 
+    /// Covers the case: causes are translated too.
     #[test]
     fn causes_are_translated_too() {
         let cause = Error::new(ErrorCode::Io, "disk error");
@@ -875,6 +886,7 @@ mod tests {
         assert_eq!(cause.message, "błąd wejścia lub wyjścia systemu plików");
     }
 
+    /// Covers the case: report notes and irreversible effects get polish text and keep the detail.
     #[test]
     fn report_notes_and_irreversible_effects_get_polish_text_and_keep_the_detail() {
         let mut report = Report::new(ReportStatus::Ok, "find");
@@ -907,6 +919,7 @@ mod tests {
         assert_eq!(report, before);
     }
 
+    /// Covers the case: english report is not changed.
     #[test]
     fn english_report_is_not_changed() {
         let mut report = Report::new(ReportStatus::Ok, "find");

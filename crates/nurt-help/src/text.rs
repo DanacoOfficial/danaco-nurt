@@ -38,6 +38,7 @@ pub fn first_line_in(language: Language) -> String {
     }
 }
 
+/// Builds the line that introduces the product from the tagline.
 fn product_line(tagline: &str) -> String {
     let mut chars = tagline.chars();
     let lowered: String = chars
@@ -56,6 +57,7 @@ pub(crate) struct Line {
 }
 
 impl Line {
+    /// Creates the text that is the same in every language.
     const fn same(priority: u32, text: &'static str) -> Self {
         Self {
             priority,
@@ -64,6 +66,7 @@ impl Line {
         }
     }
 
+    /// Returns the text in the language.
     pub(crate) fn text(&self, language: Language) -> &'static str {
         match language {
             Language::Pl => self.pl,
@@ -82,6 +85,7 @@ pub(crate) struct Block {
 }
 
 impl Block {
+    /// Returns the header in the language, if there is one.
     pub(crate) fn header(&self, language: Language) -> Option<&'static str> {
         match language {
             Language::Pl => self.header_pl,
@@ -406,6 +410,7 @@ const LABELS_PL: Labels = Labels {
     search_for: "szukanie:",
 };
 
+/// Returns the labels of the language.
 pub(crate) const fn labels(language: Language) -> &'static Labels {
     match language {
         Language::Pl => &LABELS_PL,
@@ -519,6 +524,7 @@ pub(crate) fn syntax(language: Language) -> Vec<&'static str> {
 mod tests {
     use super::*;
 
+    /// Covers the case: first line names the version and the tagline in ascii.
     #[test]
     fn first_line_names_the_version_and_the_tagline_in_ascii() {
         let line = first_line();
@@ -527,6 +533,7 @@ mod tests {
         assert!(line.is_ascii());
     }
 
+    /// Covers the case: tagline is the canonical sentence.
     #[test]
     fn tagline_is_the_canonical_sentence() {
         assert_eq!(
@@ -535,6 +542,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: priority zero lines exist in every head block.
     #[test]
     fn priority_zero_lines_exist_in_every_head_block() {
         for block in HEAD {
@@ -542,6 +550,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: syntax topic ends with the rule on stages after the effect.
     #[test]
     fn syntax_topic_ends_with_the_rule_on_stages_after_the_effect() {
         let lines = syntax(Language::En);

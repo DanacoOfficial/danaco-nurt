@@ -54,6 +54,7 @@ pub struct DocsError {
 }
 
 impl fmt::Display for DocsError {
+    /// Writes the source and the message of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.source, self.message)
     }
@@ -316,6 +317,7 @@ struct FrontMatter {
 }
 
 impl FrontMatter {
+    /// Returns the value of the key, if present.
     fn get(&self, key: &str) -> Option<&str> {
         self.entries
             .iter()
@@ -323,6 +325,7 @@ impl FrontMatter {
             .map(|(_, value)| value.as_str())
     }
 
+    /// Returns the non-empty value of the key or an error naming the source.
     fn require(&self, source: &str, key: &str) -> Result<String, DocsError> {
         self.get(key)
             .filter(|value| !value.is_empty())
@@ -331,6 +334,7 @@ impl FrontMatter {
     }
 }
 
+/// Creates the error of the source with the message.
 fn error(source: &str, message: impl Into<String>) -> DocsError {
     DocsError {
         source: source.to_owned(),
@@ -338,6 +342,7 @@ fn error(source: &str, message: impl Into<String>) -> DocsError {
     }
 }
 
+/// Reports whether the line is a comment.
 fn is_comment_line(line: &str) -> bool {
     let line = line.trim();
     line.starts_with("<!--") && line.ends_with("-->")
@@ -398,6 +403,7 @@ fn split_sections<'a>(lines: &[&'a str]) -> Vec<(String, Vec<&'a str>)> {
     sections
 }
 
+/// Parses the text of a page of a command.
 fn parse_page(source: &str, text: &str) -> Result<CommandPage, DocsError> {
     let (front, lines) = split_front_matter(source, text)?;
     let mut page = CommandPage {
@@ -441,6 +447,7 @@ fn section_name(heading: &str) -> &str {
     }
 }
 
+/// Parses the text of a guide.
 fn parse_guide(source: &str, text: &str) -> Result<Guide, DocsError> {
     let (front, lines) = split_front_matter(source, text)?;
     let commands = front
@@ -470,6 +477,7 @@ fn parse_guide(source: &str, text: &str) -> Result<Guide, DocsError> {
     })
 }
 
+/// Returns the lines inside fenced blocks of the body.
 fn fenced_lines(body: &[&str]) -> Vec<String> {
     let mut inside = false;
     let mut lines = Vec::new();
@@ -483,6 +491,7 @@ fn fenced_lines(body: &[&str]) -> Vec<String> {
     lines
 }
 
+/// Collects the examples of the body.
 fn examples(body: &[&str]) -> Vec<Example> {
     let mut examples: Vec<Example> = Vec::new();
     let mut caption = String::new();
@@ -511,6 +520,7 @@ fn examples(body: &[&str]) -> Vec<Example> {
     examples
 }
 
+/// Closes the fenced block and records the example with its caption.
 fn close_fence(examples: &mut Vec<Example>, caption: &mut String, info: &str, content: &[&str]) {
     let text = content.join("\n");
     match info {
@@ -555,16 +565,19 @@ fn table_cells(line: &str) -> Option<Vec<String>> {
     Some(cells)
 }
 
+/// Reports whether the cells form the separator row of a table.
 fn is_separator_row(cells: &[String]) -> bool {
     cells
         .iter()
         .all(|cell| !cell.is_empty() && cell.chars().all(|ch| ch == '-' || ch == ':'))
 }
 
+/// Trims the cell and removes its backticks.
 fn strip_ticks(cell: &str) -> String {
     cell.trim().replace('`', "")
 }
 
+/// Returns the rows of the tables of the body.
 fn table_rows(body: &[&str]) -> Vec<Vec<String>> {
     body.iter()
         .filter_map(|line| table_cells(line))
@@ -573,6 +586,7 @@ fn table_rows(body: &[&str]) -> Vec<Vec<String>> {
         .collect()
 }
 
+/// Returns the rows of the table of parameters.
 fn parameter_rows(body: &[&str]) -> Vec<ParameterRow> {
     table_rows(body)
         .into_iter()
@@ -588,6 +602,7 @@ fn parameter_rows(body: &[&str]) -> Vec<ParameterRow> {
         .collect()
 }
 
+/// Returns the rows of the table of errors.
 fn error_rows(body: &[&str]) -> Vec<PageError> {
     table_rows(body)
         .into_iter()
@@ -617,6 +632,7 @@ mod tests {
 
     const PAGE: &str = "<!-- header -->\n---\ncommand: count\ngroup: core\nsummary: Count records.\nsince: 0.1.0\n---\n\n# count\n\n## Synopsis\n\n```text\ncount\n```\n\n## Parameters\n\n| Parameter | Type | Default | Description |\n|---|---|---|---|\n| `by` | `enum(a\\|b)` | `a` | Key. |\n\n## Examples\n\nCount files.\n\n```nurt example\nfind \"/x\" |> count\n```\n\n```text expected\n3\n```\n\n## Errors\n\n| Code | Meaning | Typical fix |\n|---|---|---|\n| `E_TYPE` | wrong input | use a source |\n\n## Related\n\n`first`, `last`.\n";
 
+    /// Covers the case: page sections are parsed.
     #[test]
     fn page_sections_are_parsed() {
         let page = parse_page("count.md", PAGE).unwrap();
@@ -630,23 +646,27 @@ mod tests {
         assert_eq!(page.related, ["first", "last"]);
     }
 
+    /// Covers the case: missing front matter is rejected.
     #[test]
     fn missing_front_matter_is_rejected() {
         let error = parse_page("x.md", "# x\n").unwrap_err();
         assert!(error.message.contains("front matter"));
     }
 
+    /// Covers the case: unclosed front matter is rejected.
     #[test]
     fn unclosed_front_matter_is_rejected() {
         assert!(parse_page("x.md", "---\ncommand: x\n").is_err());
     }
 
+    /// Covers the case: missing key is reported by name.
     #[test]
     fn missing_key_is_reported_by_name() {
         let error = parse_page("x.md", "---\ncommand: x\n---\n").unwrap_err();
         assert!(error.message.contains("`group`"));
     }
 
+    /// Covers the case: guide sections and commands are parsed.
     #[test]
     fn guide_sections_and_commands_are_parsed() {
         let text = "---\nname: demo\ndescription: A demo.\ncommands: [find, remove]\n---\n\n# demo\n\n## One\n\nText one.\n\n## Two\n\nText two.\n";
@@ -657,6 +677,7 @@ mod tests {
         assert!(guide.render().starts_with("demo — A demo."));
     }
 
+    /// Covers the case: docs index pages and guides by name.
     #[test]
     fn docs_index_pages_and_guides_by_name() {
         let guide = "---\nname: g\ndescription: D.\ncommands: []\n---\n";
@@ -667,6 +688,7 @@ mod tests {
         assert_eq!(docs.guides().count(), 1);
     }
 
+    /// Covers the case: a second page or guide of the same name is rejected not overwritten.
     #[test]
     fn a_second_page_or_guide_of_the_same_name_is_rejected_not_overwritten() {
         let error = Docs::from_sources(&[("a.md", PAGE), ("b.md", PAGE)], &[]).unwrap_err();

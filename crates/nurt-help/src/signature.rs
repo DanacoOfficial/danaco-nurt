@@ -134,6 +134,7 @@ pub fn priority_params(spec: &StageSpec) -> (Vec<&ParamSpec>, usize) {
     fn is_used(used: &[bool], index: usize) -> bool {
         used.get(index).copied().unwrap_or(false)
     }
+    /// Marks the slot at the index as used.
     fn mark_used(used: &mut [bool], index: usize) {
         if let Some(slot) = used.get_mut(index) {
             *slot = true;
