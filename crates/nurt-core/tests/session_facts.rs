@@ -123,6 +123,58 @@ fn a_changed_file_is_read_as_changed() {
     assert_eq!(rows(&listed), 1);
 }
 
+/// A call that omits `path` takes the file that the session changed last, and
+/// `ran` shows the program with the file.
+#[test]
+fn an_omitted_path_is_the_file_changed_last() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path());
+    let target = temp.path().join("last.txt");
+    let written = run(
+        &engine,
+        &format!("write \"{}\" \"x\\n\"", text(&target)),
+        "s-1",
+    );
+    assert!(written.report.error.is_none(), "{:?}", written.report.error);
+
+    let filled = run(&engine, "info", "s-1");
+    assert!(filled.report.error.is_none(), "{:?}", filled.report.error);
+    let shown = &filled.rendered.as_ref().unwrap().text;
+    let ran = shown
+        .lines()
+        .find(|line| line.starts_with("ran: "))
+        .unwrap_or_default();
+    assert!(ran.starts_with("ran: info path: "), "{shown}");
+    assert!(ran.contains("last.txt"), "{ran}");
+
+    let other = run(&engine, "info", "s-2");
+    assert!(other.report.error.is_some());
+}
+
+/// The second call that fails with the same error names the first, and offers
+/// the program that lists the failed calls.
+#[test]
+fn a_repeated_error_is_concluded_from_the_facts() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path());
+    let missing = text(&temp.path().join("missing.txt"));
+    let program = format!("read \"{missing}\"");
+    let first = run(&engine, &program, "s-1");
+    let error = first.report.error.as_ref().expect("an error");
+    assert!(!error.details.contains_key("conclusions"), "{error:?}");
+
+    let second = run(&engine, &program, "s-1");
+    let error = second.report.error.as_ref().expect("an error");
+    let sentences = error.details.get("conclusions").expect("conclusions");
+    assert!(sentences.to_string().contains("call 1"), "{sentences}");
+    assert!(
+        error
+            .next_steps
+            .iter()
+            .any(|step| step == "@failed |> first 5")
+    );
+}
+
 /// `context` summarizes the facts of the session and is not itself a fact.
 #[test]
 fn context_summarizes_the_facts_and_is_not_one() {

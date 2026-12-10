@@ -49,6 +49,11 @@ entries that are not regular files are skipped, and files with binary
 content are skipped and counted in `binary_skipped`. A path given twice is
 converted once.
 
+A conversion that changes the text, for example its line endings, shows the
+difference in the `change` record as `edit` does: `diff` holds the hunks, at
+most `report.diff_max_hunks` of them, and `added` and `removed` count the lines
+of the whole difference.
+
 ## Parameters
 
 | Parameter | Type | Default | Description |

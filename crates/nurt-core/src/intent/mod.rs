@@ -27,6 +27,25 @@ mod plan;
 
 pub use plan::Reading;
 
+/// Language of a sentence of the dictionary of intents.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tongue {
+    /// Polish.
+    Polish,
+    /// English.
+    English,
+}
+
+/// The language that a sentence is written in.
+#[must_use]
+pub fn tongue_of(sentence: &str) -> Tongue {
+    if lexicon::is_polish(sentence) {
+        Tongue::Polish
+    } else {
+        Tongue::English
+    }
+}
+
 /// The programs that `sentence` can mean, best first; empty when the rules do
 /// not understand the sentence.
 ///

@@ -50,6 +50,9 @@ out, `error` (the default, as in `move` and `rename`) fails before anything
 changes. A symbolic link is copied as a
 link with the same target; its target is not copied.
 
+The trash keeps the content that `overwrite` replaces for a limited time; the
+time is given by `help undo`.
+
 A copied file has the permission bits of the source, whatever the umask of the
 process: a file with mode `0640` is copied with mode `0640`. A read-only source
 (mode `0444`, such as the objects of a `.git` directory) gives a read-only copy:

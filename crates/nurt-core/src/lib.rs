@@ -23,12 +23,14 @@
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
+pub mod answer;
 mod ask;
 mod auto_accept;
 mod builtin;
 pub mod candidates;
 pub mod config;
 pub mod context;
+mod context_fill;
 mod context_stage;
 pub mod continuation;
 pub mod cursor;
@@ -45,6 +47,7 @@ mod form_candidates;
 pub mod fixtures;
 pub mod frontend;
 mod imports;
+mod insight;
 pub mod intent;
 pub mod inverse;
 mod log_setup;

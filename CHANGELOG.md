@@ -69,6 +69,17 @@ their own version numbers, described in the specification.
   program that the rules of intents give, with no language model; `ran` names
   the program. A sentence with several meanings is an error whose `candidates`
   are the programs, and `accept` runs the chosen one.
+- A call of one stage that omits only `path` runs with the file that the
+  session changed last, and the text of the result starts with the line
+  `ran: info path: "/src/a.rs"`. The same line names the program that a
+  sentence gave when no correction applied.
+- The error of a failed call carries conclusions from the facts of its session:
+  the detail `conclusions` holds the sentences (the same error as an earlier
+  call, a file of the error that the session changed, a change that precedes the
+  failure of a run, a test or a build) and `next_steps` the programs to send.
+- The text of the result of a sentence in natural language starts with a short
+  answer in the language of the sentence, at most 300 characters (`Liczba
+  wyników: 10; pierwszy: /src/main.rs (41.2 KiB).`).
 - `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
   `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
   `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the
@@ -86,6 +97,12 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- `write` over the text of an existing file and `convert` show the difference
+  of the text in the `change` record (`diff`, `added`, `removed`) as `edit`
+  does; the three commands share one function for it.
+- The messages of `run` about a missing or unusable working directory name it
+  as the working directory of the program (`cwd`) and say that the console has
+  no current directory; the codes are unchanged.
 - `if_match` accepts the first digits of the content hash, at least 8, with or
   without `sha256:`, as the reports show the hash (`4fdbc441`), and no longer
   refuses them with `E_INVALID_VALUE`.
@@ -281,6 +298,17 @@ their own version numbers, described in the specification.
   with `E_MISSING_PARAM` instead of `E_PARAM_CONFLICT`; the problem
   `missing_selection` is unchanged, and a conflict of the three keeps
   `E_PARAM_CONFLICT`.
+- The first line of a result no longer says `next: cursor c_…`, which `next`
+  refuses (`E_INVALID_VALUE`): it says `more: next` when a continuation exists
+  (`c3`, the form that `next` takes and the field `continuation` of the report
+  describes) and nothing otherwise; the cursor of a page stays a field of the
+  JSON report. When the result is larger than `continuation.max_size` and no
+  continuation is kept, the note `limit_reached` says so and names the fix:
+  narrow the query or raise the limit. `next` takes the `limit` of the call as
+  the size of the part, as it takes a count.
+- The text of the result of `recipe save` and `recipe remove` names the recipe
+  file by its absolute path, also when the file lies in `base`, instead of a
+  path relative to `base` such as `.nurt.recipes.toml`.
 - `copy` of a file keeps the permission bits of the source whatever the umask
   of the process: a file with mode `0640` was copied with mode `0600` under a
   umask of `0077`, because the bits were given to the creation of the copy and

@@ -90,6 +90,14 @@ impl Facts {
         if let Some(place) = path_after_place(tokens) {
             facts.path = Some(place);
         }
+        // A crate is a unit of Rust, so lines of code of crates are lines of
+        // `rs` files; a place called `crates` alone says nothing of a language.
+        let about_crates = tokens
+            .iter()
+            .any(|token| matches!(token, Token::Word(Concept::Dirs, word) if is_crate(word)));
+        if about_crates && facts.has(Concept::Lines) && facts.language.is_none() {
+            facts.language = Some("rs");
+        }
         facts
     }
 
@@ -128,6 +136,11 @@ fn path_after_place(tokens: &[Token]) -> Option<String> {
         })
 }
 
+/// Whether a word is `crate` or `crates`.
+fn is_crate(word: &str) -> bool {
+    fold(word).starts_with("crate")
+}
+
 /// Whether a word names a directory in general, `katalogu` or `folder`.
 fn is_generic_directory(word: &str) -> bool {
     let folded = fold(word);
@@ -145,7 +158,7 @@ fn quote(text: &str) -> String {
 /// meaning.
 pub(crate) fn readings(tokens: &[Token]) -> Vec<Reading> {
     let facts = Facts::of(tokens);
-    let rules: [fn(&Facts) -> Vec<Reading>; 3] = [session, lines_of_code, files];
+    let rules: [fn(&Facts) -> Vec<Reading>; 4] = [session, lines_of_code, chain, files];
     rules
         .iter()
         .map(|rule| rule(&facts))
@@ -177,6 +190,45 @@ fn session(facts: &Facts) -> Vec<Reading> {
         )];
     }
     Vec::new()
+}
+
+/// A chain of steps of one project: build, lint and test in this order, with
+/// the first failure diagnosed and the rest of the chain in the background.
+/// A sentence that only says to check has every step of the project.
+fn chain(facts: &Facts) -> Vec<Reading> {
+    let steps: Vec<&str> = [
+        (Concept::Build, "build"),
+        (Concept::Lint, "lint"),
+        (Concept::Test, "test"),
+    ]
+    .into_iter()
+    .filter(|(concept, _)| facts.has(*concept))
+    .map(|(_, step)| step)
+    .collect();
+    let about_files = [
+        Concept::Files,
+        Concept::Lines,
+        Concept::Count,
+        Concept::Largest,
+    ]
+    .iter()
+    .any(|concept| facts.has(*concept));
+    if about_files || (steps.is_empty() && !facts.has(Concept::Check)) {
+        return Vec::new();
+    }
+    let mut program = String::from("project.check");
+    if let Some(path) = &facts.path {
+        program.push_str(&format!(" {}", quote(path)));
+    }
+    if !steps.is_empty() {
+        program.push_str(&format!(" steps: [{}]", steps.join(", ")));
+    }
+    let why = if steps.is_empty() {
+        "Runs every step of the project and stops at the first failure."
+    } else {
+        "Runs the steps in order and stops at the first failure."
+    };
+    vec![Reading::new(program, why)]
 }
 
 /// The lines of source code: in total, or for each directory. A sentence that
@@ -332,9 +384,13 @@ mod tests {
             programs("ile wierszy kodu rust ma ka\u{17c}dy katalog w crates"),
             ["search /^/ \"crates\" glob: \"**/*.rs\" |> summarize by: directory"]
         );
-        let unclear = programs("ile wierszy kodu ma ka\u{17c}dy crate");
+        let unclear = programs("ile wierszy kodu ma ka\u{17c}dy katalog");
         assert_eq!(unclear.len(), COMMON_LANGUAGES.len());
         assert!(unclear[0].ends_with("|> summarize by: directory"));
+        assert_eq!(
+            programs("ile wierszy kodu ma ka\u{17c}dy crate"),
+            ["search /^/ \".\" glob: \"**/*.rs\" |> summarize by: directory"]
+        );
     }
 
     /// Filters by size and by the time of the change.
@@ -360,6 +416,23 @@ mod tests {
         assert_eq!(programs("what failed"), ["@failed |> first 20"]);
         assert_eq!(programs("zmienione pliki"), ["@changed |> sort path"]);
         assert_eq!(programs("podsumuj sesj\u{119}"), ["context"]);
+    }
+
+    /// A chain of steps is one `project.check` with the steps named in order.
+    #[test]
+    fn a_chain_of_steps_is_one_check() {
+        let expected = ["project.check steps: [build, test]"];
+        assert_eq!(programs("zbuduj i przetestuj"), expected);
+        assert_eq!(programs("build and test"), expected);
+        assert_eq!(
+            programs("sprawd\u{17a} projekt w src"),
+            ["project.check \"src\""]
+        );
+        // A sentence about files is not a chain, whatever words it holds.
+        assert_eq!(
+            programs("count the lint files"),
+            ["find \".\" type: file |> count"]
+        );
     }
 
     /// A sentence without a meaning for the rules gives nothing, and so does

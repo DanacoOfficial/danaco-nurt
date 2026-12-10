@@ -354,6 +354,7 @@ and not the order of its words:
 | how many files or directories | `find "P" type: file \|> count` |
 | files larger than a size, files changed in a number of days or hours | `filter size > 1mb`, `filter modified > ago(7d)` after `find` |
 | lines of code, for each directory or in total, of a language | `search /^/ "P" glob: "**/*.rs" \|> summarize by: directory`, `… \|> count` |
+| build, lint, test or check, in a sentence | `project.check steps: [build, test]` (`project.check` without `steps` for check; a path after a word of place is the project) |
 | what changed, what failed, the summary of the session | `@changed \|> sort path`, `@failed \|> first 20`, `context` |
 
 `P` is the text after a word of place (`w`, `in`) or the first path of the

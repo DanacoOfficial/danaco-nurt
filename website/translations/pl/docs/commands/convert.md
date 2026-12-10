@@ -50,6 +50,10 @@ które nie są zwykłymi plikami, są pomijane, a pliki o zawartości binarnej s
 pomijane i liczone w `binary_skipped`. Ścieżka podana dwa razy jest
 konwertowana jeden raz.
 
+Konwersja, która zmienia tekst, na przykład zakończenia wierszy, pokazuje różnicę
+w rekordzie `change` tak jak `edit`: `diff` zawiera fragmenty, najwyżej
+`report.diff_max_hunks`, a `added` i `removed` liczą wiersze całej różnicy.
+
 ## Parametry {#parameters}
 
 | Parametr | Typ | Wartość domyślna | Opis |
