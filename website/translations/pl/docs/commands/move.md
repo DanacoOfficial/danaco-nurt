@@ -50,7 +50,8 @@ woluminie nierozróżniającym wielkości liter, przemianowuje sam wpis.
 
 `on_conflict` rozstrzyga, co dzieje się z istniejącym plikiem lub dowiązaniem
 w miejscu docelowym: `overwrite` zastępuje go, `skip` zachowuje go i pozostawia
-źródło na miejscu, `error` kończy się błędem, zanim cokolwiek się zmieni.
+źródło na miejscu, `error` (wartość domyślna, jak w `copy` i `rename`) kończy się
+błędem, zanim cokolwiek się zmieni.
 Istniejący katalog nigdy nie jest zastępowany. Katalog nie może zostać
 przeniesiony do samego siebie, a źródło wewnątrz innego źródła tego samego
 wywołania jest odrzucane.
@@ -73,7 +74,7 @@ przenosi i zgłasza `nothing_matched`.
 | `from` | `list<path>` | wymagany | Pliki i katalogi do przeniesienia w postaci źródłowej. |
 | `to` | `path` | jeden z `destination` | Ścieżka docelowa; istniejący katalog przyjmuje wpis. |
 | `into` | `path` | jeden z `destination` | Katalog docelowy, tworzony, gdy brakuje. |
-| `on_conflict` | `enum(overwrite\|skip\|error)` | `overwrite` | Zachowanie, gdy plik docelowy istnieje. |
+| `on_conflict` | `enum(overwrite\|skip\|error)` | `error` | Zachowanie, gdy plik docelowy istnieje. |
 
 ## Wejście i wyjście {#input-and-output}
 

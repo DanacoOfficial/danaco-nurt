@@ -57,6 +57,9 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- `copy` and `move` no longer replace an existing target by default: the
+  default of `on_conflict` is `error`, as in `rename`; `on_conflict:
+  overwrite` keeps the old behaviour and `undo` restores the replaced file.
 - `rename` of a directory with `pattern` and `with` no longer walks hidden
   entries and the directories of version control (`.git`, `.hg`, `.svn`)
   unless `hidden: true` is given; the default of `hidden` of `rename` is

@@ -1266,7 +1266,7 @@ summary = "Target directory, created when missing."
 [[command.param]]
 name = "on_conflict"
 type = "enum(overwrite|skip|error)"
-default = "overwrite"
+default = "error"
 report_default = true
 values = ["overwrite", "skip", "error"]
 summary = "Behaviour when the target file exists."
@@ -1336,7 +1336,7 @@ summary = "Target directory, created when missing."
 [[command.param]]
 name = "on_conflict"
 type = "enum(overwrite|skip|error)"
-default = "overwrite"
+default = "error"
 report_default = true
 values = ["overwrite", "skip", "error"]
 summary = "Behaviour when the target file exists."

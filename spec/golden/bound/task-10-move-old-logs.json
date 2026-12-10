@@ -247,7 +247,7 @@
                 "name": "on_conflict",
                 "value": {
                   "t": "enum",
-                  "v": "overwrite"
+                  "v": "error"
                 },
                 "default": true
               }

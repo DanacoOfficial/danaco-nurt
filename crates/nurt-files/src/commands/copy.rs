@@ -94,7 +94,7 @@ impl Settings {
             Some(other) => return Err(unknown_value(CLONE, other, &CLONE_VALUES)),
         };
         Ok(Self {
-            on_conflict: on_conflict_param(args, OnConflict::Overwrite)?,
+            on_conflict: on_conflict_param(args, OnConflict::Error)?,
             preserve: flag(args, PRESERVE, true)?,
             clone,
         })
@@ -498,6 +498,11 @@ mod tests {
         args.with(name, value, false)
     }
 
+    /// Adds `on_conflict: overwrite`, which a test needs to replace an existing target.
+    fn overwriting(args: BoundArgs) -> BoundArgs {
+        with(args, ON_CONFLICT_PARAM, choice_arg("overwrite"))
+    }
+
     #[test]
     fn descriptor_names_the_command_and_its_input() {
         let descriptor = Copy.descriptor();
@@ -577,7 +582,8 @@ mod tests {
         let test = TestContext::new();
         let source = file(&test, "/data/a.txt", b"new");
         let target = file(&test, "/data/b.txt", b"older");
-        let copied = run(&Copy, &test, &to(args(&[&source]), &target), None).unwrap();
+        let call = overwriting(to(args(&[&source]), &target));
+        let copied = run(&Copy, &test, &call, None).unwrap();
         assert_eq!(copied.codes(), [Notable::OverwroteExisting]);
         let noted = copied
             .notable
@@ -650,7 +656,7 @@ mod tests {
             .symlink(abs("/etc").as_path(), &abs("/out-link"))
             .unwrap();
         let outcome = |target: &str| {
-            let call = to(args(&[&abs("/src/a.txt")]), &abs(target));
+            let call = overwriting(to(args(&[&abs("/src/a.txt")]), &abs(target)));
             run(&Copy, &test, &call, None)
                 .err()
                 .map(|error| (error.code(), error.problem.clone()))
@@ -749,7 +755,8 @@ mod tests {
         assert_eq!(fresh.planned[0].size_after, Some(Size::from_bytes(5)));
 
         let existing = file(&test, "/data/c.txt", b"xy");
-        let over = run(&Copy, &test, &to(args(&[&source]), &existing), None).unwrap();
+        let call = overwriting(to(args(&[&source]), &existing));
+        let over = run(&Copy, &test, &call, None).unwrap();
         assert_eq!(over.planned[0].size_before, Some(Size::from_bytes(2)));
         assert_eq!(over.planned[0].size_after, Some(Size::from_bytes(5)));
     }
@@ -955,7 +962,8 @@ mod tests {
         test.fs().create_dir_all(&abs("/src")).unwrap();
         test.fs().symlink("target", &abs("/src/link")).unwrap();
         let target = file(&test, "/out/link", b"file");
-        let run = run(&Copy, &test, &to(args(&[&abs("/src/link")]), &target), None).unwrap();
+        let call = overwriting(to(args(&[&abs("/src/link")]), &target));
+        let run = run(&Copy, &test, &call, None).unwrap();
         assert_eq!(
             test.fs().read_link(&target).unwrap(),
             std::path::PathBuf::from("target")
