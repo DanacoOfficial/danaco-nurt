@@ -97,6 +97,7 @@ fn segment(text: &str) -> Option<String> {
         .filter(|text| !text.is_empty())
 }
 
+/// Returns the value of the hexadecimal digit.
 fn hex_value(digit: u8) -> Option<u8> {
     char::from(digit)
         .to_digit(16)
@@ -161,6 +162,7 @@ mod tests {
     use super::{NurtResource, fixed_resources, resource_templates, segment};
     use crate::backend::{DescribeSubject, SchemaName};
 
+    /// Covers the case: parses every kind of uri.
     #[test]
     fn parses_every_kind_of_uri() {
         assert_eq!(
@@ -183,6 +185,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects uris that name no resource.
     #[test]
     fn rejects_uris_that_name_no_resource() {
         for uri in [
@@ -198,6 +201,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: decodes percent encoded segments.
     #[test]
     fn decodes_percent_encoded_segments() {
         assert_eq!(segment("E_SYNTAX").as_deref(), Some("E_SYNTAX"));
@@ -209,6 +213,7 @@ mod tests {
         assert_eq!(segment("%2F"), Some("/".to_owned()));
     }
 
+    /// Covers the case: media types follow the content.
     #[test]
     fn media_types_follow_the_content() {
         assert_eq!(
@@ -221,6 +226,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: listed resources parse back.
     #[test]
     fn listed_resources_parse_back() {
         let resources = fixed_resources();

@@ -154,6 +154,7 @@ impl<B: Backend> NurtServer<B> {
         transport_session(context).or_else(|| self.session.clone())
     }
 
+    /// Runs the program of the arguments and returns the result of the tool.
     async fn run_program(
         &self,
         arguments: Option<JsonObject>,
@@ -201,6 +202,7 @@ impl<B: Backend> NurtServer<B> {
         run_result(joined)
     }
 
+    /// Checks the program of the arguments without running it.
     async fn check_program(
         &self,
         arguments: Option<JsonObject>,
@@ -221,6 +223,7 @@ impl<B: Backend> NurtServer<B> {
         }
     }
 
+    /// Returns the help for the query of the arguments.
     async fn read_help(&self, arguments: Option<JsonObject>) -> Result<CallToolResult, ErrorData> {
         let query = match help_query_from_arguments(arguments) {
             Ok(query) => query,
@@ -317,14 +320,17 @@ fn check_result(outcome: CheckOutcome) -> Result<CallToolResult, ErrorData> {
     }
 }
 
+/// Builds the result of the tool that reports the message as an error.
 fn error_text(message: String) -> CallToolResult {
     CallToolResult::error(vec![ContentBlock::text(message)])
 }
 
+/// Builds the result of the tool for a failed call.
 fn call_error_text(error: &CallError) -> CallToolResult {
     error_text(format!("call failed: {error}"))
 }
 
+/// Builds the protocol error for a resource that could not be read.
 fn resource_error(uri: &str, error: &CallError) -> ErrorData {
     let data = Some(json!({ "uri": uri, "status": error.status.name() }));
     if error.status == AbiStatus::Arg {
@@ -338,6 +344,7 @@ fn resource_error(uri: &str, error: &CallError) -> ErrorData {
 }
 
 impl<B: Backend> ServerHandler for NurtServer<B> {
+    /// Returns the description of the server.
     fn get_info(&self) -> ServerConfig {
         let mut implementation = Implementation::new(SERVER_NAME, self.shared.info.version.clone());
         implementation.title = Some(SERVER_TITLE.to_owned());
@@ -352,10 +359,12 @@ impl<B: Backend> ServerHandler for NurtServer<B> {
             .with_protocol_version(MAX_PROTOCOL_VERSION)
     }
 
+    /// Returns the protocol versions that the server supports.
     fn supported_protocol_versions(&self) -> Cow<'static, [ProtocolVersion]> {
         Cow::Borrowed(ProtocolVersion::known_up_to(&MAX_PROTOCOL_VERSION))
     }
 
+    /// Lists the tools of the server.
     async fn list_tools(
         &self,
         _request: Option<PaginatedRequestParams>,
@@ -378,6 +387,7 @@ impl<B: Backend> ServerHandler for NurtServer<B> {
         ]))
     }
 
+    /// Calls the tool named in the request.
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
@@ -399,6 +409,7 @@ impl<B: Backend> ServerHandler for NurtServer<B> {
         Ok(result.into())
     }
 
+    /// Lists the resources of the server.
     async fn list_resources(
         &self,
         _request: Option<PaginatedRequestParams>,
@@ -407,6 +418,7 @@ impl<B: Backend> ServerHandler for NurtServer<B> {
         Ok(ListResourcesResult::with_all_items(fixed_resources()))
     }
 
+    /// Lists the resource templates of the server.
     async fn list_resource_templates(
         &self,
         _request: Option<PaginatedRequestParams>,
@@ -417,6 +429,7 @@ impl<B: Backend> ServerHandler for NurtServer<B> {
         ))
     }
 
+    /// Reads the resource named in the request.
     async fn read_resource(
         &self,
         request: ReadResourceRequestParams,
@@ -448,6 +461,7 @@ impl<B: Backend> ServerHandler for NurtServer<B> {
         Ok(ReadResourceResult::new(vec![contents]).into())
     }
 
+    /// Sets the level of logging that the client wants.
     async fn set_level(
         &self,
         request: SetLevelRequestParams,
@@ -471,10 +485,12 @@ mod tests {
     };
     use crate::backend::{CallError, CheckOutcome};
 
+    /// Converts the result of the tool to JSON.
     fn as_json(result: rmcp::model::CallToolResult) -> serde_json::Value {
         serde_json::to_value(result).unwrap()
     }
 
+    /// Covers the case: a check document is the text and the structured content.
     #[test]
     fn a_check_document_is_the_text_and_the_structured_content() {
         let document = json!({"format": "nurt-check/1", "effect": "read"});
@@ -484,6 +500,7 @@ mod tests {
         assert_eq!(result["content"][0]["text"], document.to_string());
     }
 
+    /// Covers the case: a rejected check is an error with the language error as structured content.
     #[test]
     fn a_rejected_check_is_an_error_with_the_language_error_as_structured_content() {
         let error = Error::new(ErrorCode::Syntax, "unexpected token");
@@ -500,6 +517,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a failed call is an error result with the status name.
     #[test]
     fn a_failed_call_is_an_error_result_with_the_status_name() {
         let result = as_json(
@@ -517,6 +535,7 @@ mod tests {
         assert!(result["structuredContent"].is_null());
     }
 
+    /// Covers the case: a finished run is the result of its response.
     #[test]
     fn a_finished_run_is_the_result_of_its_response() {
         let response = Response::new(Report::new(ReportStatus::Ok, "find"));
@@ -525,6 +544,7 @@ mod tests {
         assert_eq!(result["structuredContent"]["kind"], "find");
     }
 
+    /// Covers the case: text errors carry only their message.
     #[test]
     fn text_errors_carry_only_their_message() {
         let result = as_json(error_text("bad \u{142}\u{f3}d\u{17a}".to_owned()));
@@ -534,6 +554,7 @@ mod tests {
         assert_eq!(call["content"][0]["text"], "call failed: NURT_E_ARG: x");
     }
 
+    /// Covers the case: a report that failed without an error is not an error result.
     #[test]
     fn a_report_that_failed_without_an_error_is_not_an_error_result() {
         let result =
@@ -541,6 +562,7 @@ mod tests {
         assert_eq!(result["isError"], false);
     }
 
+    /// Covers the case: other call failures of a resource are internal errors.
     #[test]
     fn other_call_failures_of_a_resource_are_internal_errors() {
         for status in [
@@ -553,6 +575,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rendered text is the first content.
     #[test]
     fn rendered_text_is_the_first_content() {
         let mut response = Response::new(Report::new(ReportStatus::Ok, "find"));
@@ -566,6 +589,7 @@ mod tests {
         assert_eq!(result["structuredContent"]["status"], "ok");
     }
 
+    /// Covers the case: report is the text without rendering.
     #[test]
     fn report_is_the_text_without_rendering() {
         let mut report = Report::new(ReportStatus::Failed, "find");
@@ -577,6 +601,7 @@ mod tests {
         assert_eq!(result["isError"], true);
     }
 
+    /// Covers the case: json of a script carries the report of every pipeline.
     #[test]
     fn json_of_a_script_carries_the_report_of_every_pipeline() {
         let mut response = Response::new(Report::new(ReportStatus::Ok, "read"));
@@ -595,6 +620,7 @@ mod tests {
         assert_eq!(&text, structured, "the text is the same document");
     }
 
+    /// Covers the case: json of a single program keeps the shape of the report.
     #[test]
     fn json_of_a_single_program_keeps_the_shape_of_the_report() {
         let result =
@@ -603,6 +629,7 @@ mod tests {
         assert!(result["structuredContent"].get("reports").is_none());
     }
 
+    /// Covers the case: unknown group is a missing resource.
     #[test]
     fn unknown_group_is_a_missing_resource() {
         let missing = resource_error(

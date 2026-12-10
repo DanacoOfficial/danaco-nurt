@@ -101,6 +101,7 @@ impl ChannelSink {
 }
 
 impl EventSink for ChannelSink {
+    /// Passes the event to the observed jobs and queues it for the sender.
     fn emit(&self, event: Event) {
         if let Some(jobs) = &self.jobs {
             jobs.observe(&event);
@@ -127,6 +128,7 @@ struct RequestState {
 }
 
 impl RequestJobs {
+    /// Creates the state of a request that reports to the notices of jobs.
     fn new(notices: Arc<JobNotices>) -> Self {
         Self {
             notices,
@@ -164,6 +166,7 @@ impl RequestJobs {
         }
     }
 
+    /// Marks the request as ended.
     fn end(&self) {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         state.ended = true;
@@ -252,6 +255,7 @@ impl JobSubscription {
 }
 
 impl Drop for JobSubscription {
+    /// Aborts the task when the value is dropped.
     fn drop(&mut self) {
         self.task.abort();
     }
@@ -452,6 +456,7 @@ impl<'a> Forwarder<'a> {
         }
     }
 
+    /// Sends the log event to the client when its level passes the threshold.
     async fn forward_log(&self, log: &LogEvent) {
         let level = logging_level(log.level);
         if !self.threshold.admits(level) {
@@ -465,6 +470,7 @@ impl<'a> Forwarder<'a> {
         }
     }
 
+    /// Sends the progress event to the client when it has a token and a message.
     async fn forward_progress(&mut self, event: &Event) {
         let (Some(token), Some(message)) = (&self.progress_token, progress_message(event)) else {
             return;
@@ -487,6 +493,7 @@ mod tests {
 
     use super::{ChannelSink, EVENT_BUFFER, LogThreshold, logging_level, progress_message};
 
+    /// Builds the progress event of a stage for the tests.
     fn stage_progress(total: Option<u64>, message: Option<&str>) -> Event {
         Event::Progress(Progress {
             command: "find".to_owned(),
@@ -498,6 +505,7 @@ mod tests {
         })
     }
 
+    /// Builds the progress event of a job for the tests.
     fn job_progress(percent: Option<f64>, line: Option<&str>) -> Event {
         Event::JobProgress(JobProgress {
             id: "j3".to_owned(),
@@ -506,6 +514,7 @@ mod tests {
         })
     }
 
+    /// Covers the case: stage progress uses its message or counts.
     #[test]
     fn stage_progress_uses_its_message_or_counts() {
         assert_eq!(
@@ -522,6 +531,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: job progress prefers the matching line.
     #[test]
     fn job_progress_prefers_the_matching_line() {
         assert_eq!(
@@ -538,6 +548,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: job output joins lines and logs are not progress.
     #[test]
     fn job_output_joins_lines_and_logs_are_not_progress() {
         let output = Event::JobOutput(JobOutput {
@@ -556,6 +567,7 @@ mod tests {
         assert_eq!(progress_message(&log), None);
     }
 
+    /// Covers the case: engine levels map to protocol levels.
     #[test]
     fn engine_levels_map_to_protocol_levels() {
         assert_eq!(logging_level(LogLevel::Error), LoggingLevel::Error);
@@ -565,6 +577,7 @@ mod tests {
         assert_eq!(logging_level(LogLevel::Trace), LoggingLevel::Debug);
     }
 
+    /// Covers the case: threshold admits levels at or above it.
     #[test]
     fn threshold_admits_levels_at_or_above_it() {
         let threshold = LogThreshold::new();
@@ -580,6 +593,7 @@ mod tests {
         assert!(!threshold.admits(LoggingLevel::Info));
     }
 
+    /// Covers the case: sink drops events beyond the buffer.
     #[test]
     fn sink_drops_events_beyond_the_buffer() {
         let (sink, mut receiver) = ChannelSink::channel(None);

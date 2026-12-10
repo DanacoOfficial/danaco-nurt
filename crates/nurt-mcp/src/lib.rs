@@ -184,12 +184,14 @@ fn runtime() -> Result<tokio::runtime::Runtime, McpError> {
 mod tests {
     use super::*;
 
+    /// Covers the case: options start without a session.
     #[test]
     fn options_start_without_a_session() {
         assert_eq!(McpOptions::new().session, None);
         assert_eq!(McpOptions::new(), McpOptions::default());
     }
 
+    /// Covers the case: a session is set from any text and the last one wins.
     #[test]
     fn a_session_is_set_from_any_text_and_the_last_one_wins() {
         let options = McpOptions::new().with_session("s1");
@@ -202,6 +204,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the runtime of a blocking entry point starts.
     #[test]
     fn the_runtime_of_a_blocking_entry_point_starts() {
         let runtime = runtime().unwrap();

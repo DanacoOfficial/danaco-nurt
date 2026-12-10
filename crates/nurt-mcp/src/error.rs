@@ -31,6 +31,7 @@ pub enum McpError {
 }
 
 impl fmt::Display for McpError {
+    /// Writes the error with its cause.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io(error) => write!(f, "transport input or output failed: {error}"),
@@ -42,6 +43,7 @@ impl fmt::Display for McpError {
 }
 
 impl std::error::Error for McpError {
+    /// Returns the underlying error.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Io(error) => Some(error),
@@ -51,6 +53,7 @@ impl std::error::Error for McpError {
 }
 
 impl From<std::io::Error> for McpError {
+    /// Wraps the I/O error.
     fn from(error: std::io::Error) -> Self {
         Self::Io(error)
     }
@@ -62,6 +65,7 @@ mod tests {
 
     use super::McpError;
 
+    /// Covers the case: displays each kind with its cause.
     #[test]
     fn displays_each_kind_with_its_cause() {
         let io = McpError::from(std::io::Error::other("pipe closed"));
