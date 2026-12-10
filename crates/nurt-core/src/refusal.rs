@@ -1468,6 +1468,32 @@ mod tests {
         assert_eq!(names, ["replace", "with", "whole_word"]);
         assert!(matches!(&entries[0].v, Expr::Text { v, .. } if v == "a"));
     }
+
+    /// The keys of a change written flat, `{old, new}`, become `replace` and
+    /// `with`; a key that the map already has is not taken twice.
+    #[test]
+    fn a_flat_change_gets_the_keys_of_the_command() {
+        let keys = json!({"old": "replace", "new": "with"});
+        let keys = keys.as_object().unwrap();
+        let names = |change: &Expr| -> Vec<String> {
+            let Expr::Map { entries, .. } = change else {
+                unreachable!()
+            };
+            entries.iter().map(|entry| entry.k.clone()).collect()
+        };
+        let mut flat = Expr::Map {
+            entries: vec![entry("old", text("a")), entry("new", text("b"))],
+            span: None,
+        };
+        assert!(rename_keys(&mut flat, keys));
+        assert_eq!(names(&flat), ["replace", "with"]);
+        let mut taken = Expr::Map {
+            entries: vec![entry("old", text("a")), entry("replace", text("b"))],
+            span: None,
+        };
+        assert!(!rename_keys(&mut taken, keys));
+        assert_eq!(names(&taken), ["old", "replace"]);
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
