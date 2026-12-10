@@ -20,6 +20,14 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- An unknown value, parameter or field and an invalid value (`E_UNKNOWN_VALUE`,
+  `E_UNKNOWN_PARAM`, `E_UNKNOWN_FIELD`, `E_INVALID_VALUE`) offer the programs
+  that write one value of `expected` in place of `found` and compile: one
+  program is the `fix`, several are `candidates` that `accept` runs. The code
+  of the error is unchanged.
+
 ### Changed
 
 - The feature `journal` is `log`: in the member `features` of the answer to
