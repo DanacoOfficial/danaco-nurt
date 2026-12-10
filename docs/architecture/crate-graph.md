@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Crate graph and visibility. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-07 -->
+<!-- Version:          0.1.10, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Crate graph and visibility
@@ -72,6 +72,7 @@ shared crates:
 | `nurt-trash` | the trash of changes |
 | `nurt-testkit` | test support; may also be a development dependency of any crate of the base layer or above |
 | `nurt-interp-host` | the selection of the compatibility interpreter and the invocation record that every interpreter crate receives |
+| `nurt-cmd` | the reader and the parser of batch files, which `nurt migrate` also uses to translate `.bat` and `.cmd` files |
 
 Commands of one area never call another area directly. When a command needs
 a service of another area (for example structured documents in a test

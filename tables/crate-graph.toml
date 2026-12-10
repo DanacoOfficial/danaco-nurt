@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of tables/crate-graph.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-07
+# Version:          0.1.10, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Allowed dependencies between the crates of the workspace.
@@ -239,6 +239,7 @@ deps = ["nurt-interp-host"]
 [crate.nurt-cmd]
 layer = "library"
 area = "process"
+shared = true
 summary = "Interpreter of the cmd batch language."
 deps = ["nurt-interp-host"]
 
