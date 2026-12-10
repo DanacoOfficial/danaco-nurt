@@ -76,6 +76,7 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     add_all(registry, platform, defs);
 }
 
+/// Returns whether the path has a file extension.
 fn has_extension(path: &str) -> bool {
     let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
     name.contains('.')
@@ -91,6 +92,7 @@ fn parent_of(path: &str) -> String {
     }
 }
 
+/// Implements the Compress-Archive cmdlet.
 fn compress_archive(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let mut paths = list(cx, "Path");
     paths.extend(list(cx, "LiteralPath"));
@@ -140,6 +142,7 @@ fn compress_archive(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Expand-Archive cmdlet.
 fn expand_archive(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let path = text(cx, "Path")
         .or_else(|| text(cx, "LiteralPath"))

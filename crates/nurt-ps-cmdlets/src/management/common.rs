@@ -190,6 +190,7 @@ pub(crate) fn separator(platform: Platform) -> char {
 mod iis_tests {
     use super::is_iis_path;
 
+    /// Covers the case: the drive iis is recognized without regard to case.
     #[test]
     fn the_drive_iis_is_recognized_without_regard_to_case() {
         assert!(is_iis_path("IIS:\\Sites\\Default"));

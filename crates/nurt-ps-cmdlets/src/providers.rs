@@ -121,10 +121,12 @@ pub struct PsPath {
     pub original: String,
 }
 
+/// Returns whether the character can be a part of a drive name.
 fn drive_name_char(character: char) -> bool {
     character.is_ascii_alphanumeric() || character == '_' || character == '.' || character == '-'
 }
 
+/// Returns the kind of the built-in provider of the drive.
 fn builtin_drive(name: &str) -> Option<ProviderKind> {
     match name.to_ascii_lowercase().as_str() {
         "env" => Some(ProviderKind::Environment),
@@ -137,10 +139,12 @@ fn builtin_drive(name: &str) -> Option<ProviderKind> {
     }
 }
 
+/// Returns the rest of the path without the leading separators.
 fn inner(rest: &str) -> String {
     rest.trim_start_matches(['/', '\\']).to_owned()
 }
 
+/// Returns the registry root of the name.
 fn registry_root(name: &str) -> String {
     match name.to_ascii_uppercase().as_str() {
         "HKEY_LOCAL_MACHINE" => "HKLM".to_owned(),
@@ -152,6 +156,7 @@ fn registry_root(name: &str) -> String {
     }
 }
 
+/// Builds the file system path of the text.
 fn file_system(cx: &mut dyn CmdletContext, original: &str, text: &str) -> PsPath {
     PsPath {
         provider: ProviderKind::FileSystem,
@@ -276,10 +281,12 @@ pub struct FlatItem {
     pub value: Value,
 }
 
+/// Returns the qualified path of the drive.
 fn drive_path(kind: ProviderKind, name: &str) -> String {
     format!("{}::{}", kind.qualified_name(), name)
 }
 
+/// Builds the dictionary entry of the name and the value.
 fn dictionary_entry(name: &str, value: Value) -> Value {
     custom_typed(
         &[
@@ -420,6 +427,7 @@ pub fn flat_items(
     Ok(items)
 }
 
+/// Returns the text of the options of the variable.
 fn variable_options_text(
     read_only: bool,
     constant: bool,

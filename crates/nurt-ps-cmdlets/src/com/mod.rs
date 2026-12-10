@@ -161,18 +161,22 @@ struct ComObjectType {
 }
 
 impl PsType for ComObjectType {
+    /// Returns the full name of the type.
     fn full_name(&self) -> &str {
         COM_TYPE_NAME
     }
 
+    /// Returns the kind of the type.
     fn kind(&self) -> TypeKind {
         TypeKind::Class
     }
 
+    /// Returns none because the type has no base type.
     fn base_type(&self) -> Option<TypeRef> {
         None
     }
 
+    /// Returns the instance members of the type.
     fn instance_members(&self) -> Vec<MemberInfo> {
         self.members.clone()
     }
@@ -197,14 +201,17 @@ pub(crate) fn wrap(node: impl Node + 'static) -> Value {
 }
 
 impl NetInstance for ComObject {
+    /// Returns the type of the object.
     fn ps_type(&self) -> TypeRef {
         self.ty.clone()
     }
 
+    /// Returns the object as a dynamic value.
     fn as_any(&self) -> &dyn Any {
         self
     }
 
+    /// Returns the value of the property.
     fn get_property(
         &self,
         name: &str,
@@ -213,6 +220,7 @@ impl NetInstance for ComObject {
         self.node.get(name, cx)
     }
 
+    /// Sets the value of the property.
     fn set_property(
         &self,
         name: &str,
@@ -222,6 +230,7 @@ impl NetInstance for ComObject {
         self.node.set(name, value, cx)
     }
 
+    /// Invokes the method of the object.
     fn invoke_method(
         &self,
         name: &str,
@@ -235,14 +244,17 @@ impl NetInstance for ComObject {
         }
     }
 
+    /// Returns the members of the object.
     fn members(&self) -> Vec<MemberInfo> {
         self.node.members()
     }
 
+    /// Returns the items of the object for enumeration.
     fn enumerate(&self, cx: &mut dyn CallContext) -> Option<Vec<Value>> {
         self.node.items(cx)
     }
 
+    /// Returns the item at the index.
     fn index_get(
         &self,
         index: &Value,
@@ -251,11 +263,13 @@ impl NetInstance for ComObject {
         self.node.index(index, cx)
     }
 
+    /// Returns the text form of the object.
     fn to_text(&self, cx: &mut dyn CallContext) -> String {
         let _ = cx;
         self.node.text()
     }
 
+    /// Releases the resources of the object.
     fn dispose(&self) {
         self.node.dispose();
     }
@@ -269,18 +283,22 @@ struct ComClass {
 }
 
 impl PsType for ComClass {
+    /// Returns the full name of the type.
     fn full_name(&self) -> &str {
         COM_TYPE_NAME
     }
 
+    /// Returns the kind of the type.
     fn kind(&self) -> TypeKind {
         TypeKind::Class
     }
 
+    /// Returns none because the type has no base type.
     fn base_type(&self) -> Option<TypeRef> {
         None
     }
 
+    /// Creates the COM object of the requested program identifier.
     fn construct(&self, args: &[Value], cx: &mut dyn CallContext) -> Result<Value, RuntimeError> {
         let _ = args;
         if cx.platform() != Platform::Windows {
@@ -296,14 +314,17 @@ impl PsType for ComClass {
     }
 }
 
+/// Returns the shell scripting object.
 fn shell_object() -> Value {
     wrap(shell::WshShell)
 }
 
+/// Returns the file system object.
 fn file_system_object() -> Value {
     wrap(filesystem::FileSystemObject)
 }
 
+/// Returns the shell application object.
 fn shell_application() -> Value {
     wrap(application::ShellApplication)
 }
@@ -335,19 +356,23 @@ fn looks_like_prog_id(text: &str) -> bool {
 struct ComProvider;
 
 impl TypeProvider for ComProvider {
+    /// Returns the name of the type resolver.
     fn name(&self) -> &str {
         "nurt-ps-cmdlets-com"
     }
 
+    /// Resolves the type with the full name.
     fn resolve(&self, full_name: &str, arguments: &[TypeRef]) -> Option<TypeRef> {
         let _ = (full_name, arguments);
         None
     }
 
+    /// Returns the names of the types of the resolver.
     fn type_names(&self) -> Vec<String> {
         Vec::new()
     }
 
+    /// Resolves the type of the program identifier.
     fn resolve_prog_id(&self, prog_id: &str) -> Option<TypeRef> {
         let factory = factory_of(prog_id);
         if factory.is_none() && !looks_like_prog_id(prog_id) {

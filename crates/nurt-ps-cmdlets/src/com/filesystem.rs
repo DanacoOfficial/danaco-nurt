@@ -48,10 +48,12 @@ pub(crate) fn display(path: &Path) -> String {
     }
 }
 
+/// Resolves the path against the current directory of the context.
 fn resolve(cx: &dyn CallContext, path: &str) -> PathBuf {
     normalize(&cx.resolve_path(path))
 }
 
+/// Returns whether the name contains a wildcard.
 fn has_wildcard(name: &str) -> bool {
     name.contains('*') || name.contains('?')
 }
@@ -82,6 +84,7 @@ fn expand_files(cx: &dyn CallContext, spec: &str) -> Vec<PathBuf> {
     found
 }
 
+/// Joins the statements into one text or returns none when there are none.
 fn join_statements(statements: Vec<Prog>) -> Option<String> {
     let mut iterator = statements.into_iter();
     let mut program = iterator.next()?;
@@ -104,6 +107,7 @@ fn transfer_statement(command: &str, source: &Path, destination: &str, overwrite
     program.word("on_conflict", conflict)
 }
 
+/// Copies or moves the sources with the command.
 fn transfer(
     cx: &mut dyn CallContext,
     command: &str,
@@ -140,6 +144,7 @@ fn transfer(
     Ok(())
 }
 
+/// Removes the paths.
 fn remove(cx: &mut dyn CallContext, paths: &[PathBuf]) -> Result<(), RuntimeError> {
     let mut statements = Vec::new();
     for path in paths {
@@ -153,6 +158,7 @@ fn remove(cx: &mut dyn CallContext, paths: &[PathBuf]) -> Result<(), RuntimeErro
 
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
+/// Returns a unique name of a temporary file.
 fn temp_name() -> String {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -187,6 +193,7 @@ pub(crate) fn folder_object(path: PathBuf) -> Value {
     })
 }
 
+/// Returns the total size of the files in the directory.
 fn directory_size(path: &Path) -> i64 {
     let mut total: i64 = 0;
     for entry in std::fs::read_dir(path).into_iter().flatten().flatten() {
@@ -202,6 +209,7 @@ fn directory_size(path: &Path) -> i64 {
     total
 }
 
+/// Returns the attributes of the file as flags.
 fn attributes_of(meta: &std::fs::Metadata) -> i32 {
     #[cfg(windows)]
     {
@@ -219,6 +227,7 @@ fn attributes_of(meta: &std::fs::Metadata) -> i32 {
     }
 }
 
+/// Returns the type name of the path.
 fn type_name_of(path: &Path, directory: bool) -> String {
     if directory {
         return "File folder".to_owned();
@@ -231,6 +240,7 @@ fn type_name_of(path: &Path, directory: bool) -> String {
     }
 }
 
+/// Returns the drive letter of the path.
 fn drive_letter_of(path: &str) -> Option<char> {
     let mut characters = path.chars();
     let letter = characters.next()?;
@@ -242,6 +252,7 @@ fn drive_letter_of(path: &str) -> Option<char> {
 }
 
 impl FsItem {
+    /// Returns the metadata of the path.
     fn meta(&self) -> Result<std::fs::Metadata, RuntimeError> {
         std::fs::metadata(&self.path).map_err(|_| {
             if self.directory {
@@ -252,6 +263,7 @@ impl FsItem {
         })
     }
 
+    /// Returns the child folders or files of the folder.
     fn children(&self, directories: bool) -> Vec<Value> {
         let mut paths: Vec<PathBuf> = std::fs::read_dir(&self.path)
             .into_iter()
@@ -277,6 +289,7 @@ impl FsItem {
             .collect()
     }
 
+    /// Returns the parent folder object.
     fn parent(&self) -> Value {
         match self.path.parent() {
             Some(parent) if !parent.as_os_str().is_empty() => folder_object(parent.to_path_buf()),
@@ -284,6 +297,7 @@ impl FsItem {
         }
     }
 
+    /// Returns whether the folder is a root.
     fn is_root(&self) -> bool {
         self.path
             .parent()
@@ -292,10 +306,12 @@ impl FsItem {
 }
 
 impl Node for FsItem {
+    /// Returns the class name of the file or the folder object.
     fn class(&self) -> &'static str {
         if self.directory { "Folder" } else { "File" }
     }
 
+    /// Returns the members of the file or the folder object.
     fn members(&self) -> Vec<MemberInfo> {
         let mut members = vec![
             MemberInfo::property("Attributes", "int Attributes {get;}"),
@@ -338,6 +354,7 @@ impl Node for FsItem {
         members
     }
 
+    /// Returns the value of the property.
     fn get(&self, name: &str, cx: &mut dyn CallContext) -> Result<Option<Value>, RuntimeError> {
         let _ = cx;
         let lower = name.to_ascii_lowercase();
@@ -376,6 +393,7 @@ impl Node for FsItem {
         Ok(Some(value))
     }
 
+    /// Calls the method of the file or the folder object.
     fn call(
         &self,
         name: &str,
@@ -422,15 +440,18 @@ impl Node for FsItem {
         }
     }
 
+    /// Returns the source of the object.
     fn source(&self) -> Option<super::Source> {
         Some(super::Source::Path(self.path.clone()))
     }
 
+    /// Returns the text form of the object.
     fn text(&self) -> String {
         display(&self.path)
     }
 }
 
+/// Creates the text file at the path.
 fn create_text_file(
     cx: &mut dyn CallContext,
     path: &Path,
@@ -469,6 +490,7 @@ struct Drive {
     letter: char,
 }
 
+/// Returns the record of the disk with the drive letter.
 fn disk_record(
     cx: &mut dyn CallContext,
     letter: char,
@@ -482,10 +504,12 @@ fn disk_record(
 }
 
 impl Node for Drive {
+    /// Returns the class name of the drive object.
     fn class(&self) -> &'static str {
         "Drive"
     }
 
+    /// Returns the members of the drive object.
     fn members(&self) -> Vec<MemberInfo> {
         vec![
             MemberInfo::property("AvailableSpace", "double AvailableSpace {get;}"),
@@ -501,6 +525,7 @@ impl Node for Drive {
         ]
     }
 
+    /// Returns the value of the property.
     fn get(&self, name: &str, cx: &mut dyn CallContext) -> Result<Option<Value>, RuntimeError> {
         let lower = name.to_ascii_lowercase();
         match lower.as_str() {
@@ -568,6 +593,7 @@ impl Node for Drive {
         Ok(Some(value))
     }
 
+    /// Calls the method of the drive object.
     fn call(
         &self,
         name: &str,
@@ -578,6 +604,7 @@ impl Node for Drive {
         Ok(None)
     }
 
+    /// Returns the text form of the drive.
     fn text(&self) -> String {
         format!("{}:", self.letter)
     }
@@ -587,6 +614,7 @@ impl Node for Drive {
 #[derive(Debug)]
 pub(crate) struct FileSystemObject;
 
+/// Returns the path of the special folder.
 fn special_folder(cx: &dyn CallContext, kind: i64) -> Result<PathBuf, RuntimeError> {
     let variable = |name: &str| {
         cx.environment()
@@ -613,10 +641,12 @@ fn special_folder(cx: &dyn CallContext, kind: i64) -> Result<PathBuf, RuntimeErr
 }
 
 impl Node for FileSystemObject {
+    /// Returns the class name of the file system object.
     fn class(&self) -> &'static str {
         PROG_ID
     }
 
+    /// Returns the members of the file system object.
     fn members(&self) -> Vec<MemberInfo> {
         let methods: [(&str, &str); 24] = [
             ("BuildPath", "string BuildPath (string, string)"),
@@ -661,6 +691,7 @@ impl Node for FileSystemObject {
         members
     }
 
+    /// Returns the value of the property.
     fn get(&self, name: &str, cx: &mut dyn CallContext) -> Result<Option<Value>, RuntimeError> {
         if !name.eq_ignore_ascii_case("Drives") {
             return Ok(None);
@@ -675,6 +706,7 @@ impl Node for FileSystemObject {
         Ok(Some(wrap(Collection::new("DriveCollection", drives))))
     }
 
+    /// Calls the method of the file system object.
     fn call(
         &self,
         name: &str,
@@ -838,6 +870,7 @@ impl Node for FileSystemObject {
         Ok(Some(value))
     }
 
+    /// Returns the text form of the object.
     fn text(&self) -> String {
         "System.__ComObject".to_owned()
     }

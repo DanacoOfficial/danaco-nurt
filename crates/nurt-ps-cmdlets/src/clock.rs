@@ -366,6 +366,7 @@ fn abbreviated(name: &str) -> &str {
     name.get(..3).unwrap_or(name)
 }
 
+/// Returns the length of the run of the same character.
 fn run_length(chars: &[char], index: usize) -> usize {
     let mut count = 1;
     let first = chars.get(index);
@@ -375,6 +376,7 @@ fn run_length(chars: &[char], index: usize) -> usize {
     count
 }
 
+/// Returns the pattern of the standard format character.
 fn standard_pattern(format: char) -> Option<&'static str> {
     Some(match format {
         'd' => "MM/dd/yyyy",
@@ -416,6 +418,7 @@ pub(crate) fn format_net(date: PsDateTime, format: &str) -> String {
     custom_format(value, &pattern)
 }
 
+/// Formats the date with the custom pattern.
 fn custom_format(date: PsDateTime, pattern: &str) -> String {
     let civil = civil_of(date.ticks);
     let chars: Vec<char> = pattern.chars().collect();
@@ -666,6 +669,7 @@ mod tests {
         civil_from_days, civil_of, days_from_civil, format_net, format_ufmt, parse_iso, ticks_of,
     };
 
+    /// Returns a sample date for the tests.
     fn sample() -> PsDateTime {
         PsDateTime::new(
             ticks_of(2026, 12, 3, 10, 15, 30, 0),
@@ -673,6 +677,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: epoch is day zero.
     #[test]
     fn epoch_is_day_zero() {
         assert_eq!(days_from_civil(1970, 1, 1), 0);
@@ -681,6 +686,7 @@ mod tests {
         assert_eq!(ticks_of(1970, 1, 1, 0, 0, 0, 0), UNIX_EPOCH_TICKS);
     }
 
+    /// Covers the case: calendar fields of a date.
     #[test]
     fn calendar_fields_of_a_date() {
         let civil = civil_of(sample().ticks);
@@ -690,6 +696,7 @@ mod tests {
         assert_eq!(civil.yday, 337);
     }
 
+    /// Covers the case: net custom formats.
     #[test]
     fn net_custom_formats() {
         assert_eq!(
@@ -706,6 +713,7 @@ mod tests {
         assert_eq!(format_net(sample(), "'at' HH"), "at 10");
     }
 
+    /// Covers the case: net standard formats.
     #[test]
     fn net_standard_formats() {
         assert_eq!(format_net(sample(), "d"), "12/03/2026");
@@ -717,6 +725,7 @@ mod tests {
         assert_eq!(format_net(utc, "u"), "2026-12-03 10:15:30Z");
     }
 
+    /// Covers the case: strftime formats.
     #[test]
     fn strftime_formats() {
         assert_eq!(
@@ -730,6 +739,7 @@ mod tests {
         assert_eq!(format_ufmt(sample(), "100%%"), "100%");
     }
 
+    /// Covers the case: iso dates.
     #[test]
     fn iso_dates() {
         let parsed = parse_iso("2026-12-03T10:15:30.5Z");

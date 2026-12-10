@@ -50,6 +50,7 @@ pub struct Login {
 }
 
 impl std::fmt::Debug for Login {
+    /// Writes the debug form of the value to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Login")
             .field("user", &self.user)
@@ -103,10 +104,12 @@ fn auth_of(login: Login, authentication: Option<&str>) -> Auth {
     }
 }
 
+/// Returns a random number.
 fn random_number() -> u64 {
     RandomState::new().build_hasher().finish()
 }
 
+/// Returns the current time in nanoseconds.
 fn now_nanos() -> i128 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)

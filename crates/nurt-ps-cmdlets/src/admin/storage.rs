@@ -154,11 +154,13 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     add_all(registry, platform, restricted);
 }
 
+/// Returns whether the context runs on Windows.
 fn is_windows(cx: &dyn CmdletContext) -> bool {
     use nurt_ps_runtime::CallContext;
     cx.platform() == Platform::Windows
 }
 
+/// Builds the program that queries the class of the storage namespace.
 fn cim_program(class: &str) -> String {
     Prog::new("windows.cim")
         .pos(class)
@@ -166,6 +168,7 @@ fn cim_program(class: &str) -> String {
         .build()
 }
 
+/// Returns the numbers of the parameter.
 fn numbers(cx: &mut dyn CmdletContext, name: &str) -> Vec<i64> {
     list(cx, name)
         .iter()
@@ -173,6 +176,7 @@ fn numbers(cx: &mut dyn CmdletContext, name: &str) -> Vec<i64> {
         .collect()
 }
 
+/// Implements the Get-Disk cmdlet.
 fn get_disk(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let wanted = numbers(cx, "Number");
     let friendly = list(cx, "FriendlyName");
@@ -205,6 +209,7 @@ fn get_disk(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit_matching(cx, &friendly, "FriendlyName", "MSFT_Disk", items)
 }
 
+/// Implements the Get-Partition cmdlet.
 fn get_partition(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let disks = numbers(cx, "DiskNumber");
     let parts = numbers(cx, "PartitionNumber");
@@ -263,6 +268,7 @@ fn drive_letter(mount: &str) -> Option<String> {
     }
 }
 
+/// Implements the Get-Volume cmdlet.
 fn get_volume(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let letters: Vec<String> = list(cx, "DriveLetter")
         .iter()
@@ -300,6 +306,7 @@ fn get_volume(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit_matching(cx, &labels, "FileSystemLabel", "MSFT_Volume", items)
 }
 
+/// Implements the Initialize-Disk cmdlet.
 fn initialize_disk(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let numbers = numbers(cx, "Number");
     if numbers.is_empty() {
@@ -322,6 +329,7 @@ fn initialize_disk(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the New-Partition cmdlet.
 fn new_partition(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let disk =
         int(cx, "DiskNumber").ok_or_else(|| invalid_parameters("-DiskNumber is required."))?;
@@ -342,6 +350,7 @@ fn new_partition(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Remove-Partition cmdlet.
 fn remove_partition(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let disk =
         int(cx, "DiskNumber").ok_or_else(|| invalid_parameters("-DiskNumber is required."))?;
@@ -362,6 +371,7 @@ fn remove_partition(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Resize-Partition cmdlet.
 fn resize_partition(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let disk =
         int(cx, "DiskNumber").ok_or_else(|| invalid_parameters("-DiskNumber is required."))?;
@@ -386,6 +396,7 @@ fn resize_partition(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Format-Volume cmdlet.
 fn format_volume(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let device = match (text(cx, "DriveLetter"), text(cx, "Path")) {
         (Some(letter), _) => format!("{}:", letter.trim_end_matches(':').to_ascii_uppercase()),

@@ -75,6 +75,7 @@ pub(crate) struct SortKey {
     pub(crate) descending: Option<bool>,
 }
 
+/// Returns the flag of the property definition.
 fn flag_of(table: &nurt_ps_runtime::PsHashtable, names: &[&str]) -> Option<bool> {
     for name in names {
         if let Some(value) = table.get_str(name) {
@@ -143,6 +144,7 @@ pub(crate) fn key_values(
     Ok(values)
 }
 
+/// Finishes the Sort-Object cmdlet.
 fn sort_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let case_sensitive = args.flag("CaseSensitive");
     let descending_all = args.flag("Descending");

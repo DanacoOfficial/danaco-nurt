@@ -80,6 +80,7 @@ pub(crate) fn expand_environment(cx: &dyn CallContext, text: &str) -> String {
     result
 }
 
+/// Returns the value of the environment variable.
 fn variable(cx: &dyn CallContext, name: &str) -> Option<String> {
     cx.environment()
         .into_iter()
@@ -150,6 +151,7 @@ pub(crate) fn registry_path(name: &str) -> (String, bool) {
     (format!("registry:/{}", segments.join("/")), is_key)
 }
 
+/// Builds the registry error for the action and the name.
 fn registry_error(action: &str, name: &str, inner: RuntimeError) -> RuntimeError {
     RuntimeError::new(
         "System.Runtime.InteropServices.COMException",
@@ -179,11 +181,13 @@ fn launch_argv(argv: Vec<String>) -> Vec<String> {
     command
 }
 
+/// Returns the literal list of the arguments.
 fn argv_literal(argv: &[String]) -> String {
     let parts: Vec<String> = argv.iter().map(|part| nurt_string(part)).collect();
     format!("[{}]", parts.join(", "))
 }
 
+/// Runs the program and returns its output.
 fn run_program(cx: &mut dyn CallContext, argv: &[String], background: bool) -> String {
     let mut program = Prog::new("run")
         .arg(&argv_literal(argv))
@@ -194,6 +198,7 @@ fn run_program(cx: &mut dyn CallContext, argv: &[String], background: bool) -> S
     program.build()
 }
 
+/// Converts the registry record to a value.
 fn registry_value(record: &serde_json::Value) -> Value {
     let kind = record_text(record, &["type"]);
     let Some(found) = record.get("value").filter(|value| !value.is_null()) else {
@@ -211,6 +216,7 @@ fn registry_value(record: &serde_json::Value) -> Value {
     }
 }
 
+/// Reads the registry value with the name.
 fn reg_read(cx: &mut dyn CallContext, name: &str) -> Result<Value, RuntimeError> {
     let (path, is_key) = registry_path(name);
     let path = if is_key {
@@ -227,6 +233,7 @@ fn reg_read(cx: &mut dyn CallContext, name: &str) -> Result<Value, RuntimeError>
     Ok(registry_value(record))
 }
 
+/// Writes the registry value with the name.
 fn reg_write(
     cx: &mut dyn CallContext,
     name: &str,
@@ -269,6 +276,7 @@ fn reg_write(
     Ok(())
 }
 
+/// Deletes the registry value or key with the name.
 fn reg_delete(cx: &mut dyn CallContext, name: &str) -> Result<(), RuntimeError> {
     let (path, _) = registry_path(name);
     let program = Prog::new("remove")
@@ -317,6 +325,7 @@ fn environment_collection(cx: &mut dyn CallContext, scope: &str) -> Result<Value
     ))
 }
 
+/// Builds the collection of the special folders.
 fn special_folders_collection(cx: &dyn CallContext) -> Value {
     let folders = special_folders(cx);
     let items: Vec<Value> = folders
@@ -331,10 +340,12 @@ fn special_folders_collection(cx: &dyn CallContext) -> Value {
 }
 
 impl Node for WshShell {
+    /// Returns the class name of the shell object.
     fn class(&self) -> &'static str {
         PROG_ID
     }
 
+    /// Returns the members of the shell object.
     fn members(&self) -> Vec<MemberInfo> {
         vec![
             MemberInfo::property("CurrentDirectory", "string CurrentDirectory {get;}"),
@@ -354,6 +365,7 @@ impl Node for WshShell {
         ]
     }
 
+    /// Returns the value of the property.
     fn get(&self, name: &str, cx: &mut dyn CallContext) -> Result<Option<Value>, RuntimeError> {
         match name.to_ascii_lowercase().as_str() {
             "currentdirectory" => Ok(Some(Value::from(path_text(&cx.location())))),
@@ -363,6 +375,7 @@ impl Node for WshShell {
         }
     }
 
+    /// Sets the value of the property.
     fn set(
         &self,
         name: &str,
@@ -380,6 +393,7 @@ impl Node for WshShell {
         Ok(false)
     }
 
+    /// Calls the method of the shell object.
     fn call(
         &self,
         name: &str,
@@ -480,6 +494,7 @@ impl Node for WshShell {
         }
     }
 
+    /// Returns the text form of the object.
     fn text(&self) -> String {
         "System.__ComObject".to_owned()
     }
@@ -494,10 +509,12 @@ struct WshScriptExec {
 }
 
 impl Node for WshScriptExec {
+    /// Returns the class name of the execution object.
     fn class(&self) -> &'static str {
         "WshScriptExec"
     }
 
+    /// Returns the members of the execution object.
     fn members(&self) -> Vec<MemberInfo> {
         vec![
             MemberInfo::property("ExitCode", "int ExitCode {get;}"),
@@ -509,6 +526,7 @@ impl Node for WshScriptExec {
         ]
     }
 
+    /// Returns the value of the property.
     fn get(&self, name: &str, cx: &mut dyn CallContext) -> Result<Option<Value>, RuntimeError> {
         let _ = cx;
         match name.to_ascii_lowercase().as_str() {
@@ -526,6 +544,7 @@ impl Node for WshScriptExec {
         }
     }
 
+    /// Calls the method of the execution object.
     fn call(
         &self,
         name: &str,
@@ -560,6 +579,7 @@ struct Shortcut {
 }
 
 impl Shortcut {
+    /// Creates the shortcut of the path.
     fn new(path: String) -> Self {
         Shortcut {
             path,
@@ -570,16 +590,19 @@ impl Shortcut {
         }
     }
 
+    /// Returns whether the shortcut is an internet shortcut.
     fn is_url(&self) -> bool {
         self.path.to_ascii_lowercase().ends_with(".url")
     }
 }
 
 impl Node for Shortcut {
+    /// Returns the class name of the shortcut object.
     fn class(&self) -> &'static str {
         "WshShortcut"
     }
 
+    /// Returns the members of the shortcut object.
     fn members(&self) -> Vec<MemberInfo> {
         vec![
             MemberInfo::property("Arguments", "string Arguments {get;set;}"),
@@ -594,6 +617,7 @@ impl Node for Shortcut {
         ]
     }
 
+    /// Returns the value of the property.
     fn get(&self, name: &str, cx: &mut dyn CallContext) -> Result<Option<Value>, RuntimeError> {
         let _ = cx;
         let state = self.state.lock();
@@ -611,6 +635,7 @@ impl Node for Shortcut {
         Ok(Some(value))
     }
 
+    /// Sets the value of the property.
     fn set(
         &self,
         name: &str,
@@ -636,6 +661,7 @@ impl Node for Shortcut {
         Ok(true)
     }
 
+    /// Calls the method of the shortcut object.
     fn call(
         &self,
         name: &str,

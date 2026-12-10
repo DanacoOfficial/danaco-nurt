@@ -132,6 +132,7 @@ fn register_show_markdown(registry: &mut CommandRegistry, platform: Platform) {
     });
 }
 
+/// Unescapes the characters of the string data.
 fn unescape_data(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     let mut chars = value.chars().peekable();
@@ -203,6 +204,7 @@ pub(crate) fn parse_string_data(text: &str, delimiter: &str) -> Result<PsHashtab
     Ok(table)
 }
 
+/// Implements the ConvertFrom-StringData cmdlet.
 fn string_data_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let text = match args.text(cx, "StringData") {
         Some(text) => text,
@@ -213,6 +215,7 @@ fn string_data_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) ->
     cx.write_object(Value::Hashtable(table))
 }
 
+/// Finishes the Join-String cmdlet.
 fn join_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let separator = match args.text(cx, "Separator") {
         Some(text) => text,
@@ -258,6 +261,7 @@ fn join_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) ->
     )))
 }
 
+/// Escapes the special characters of the text for HTML.
 fn html_escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -265,6 +269,7 @@ fn html_escape(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
+/// Finishes the ConvertTo-Html cmdlet.
 fn html_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let list_mode = args
         .text(cx, "As")
@@ -370,6 +375,7 @@ fn html_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) ->
     Ok(())
 }
 
+/// Converts the inline markdown of the text to HTML.
 fn inline_markdown(text: &str) -> String {
     let escaped = html_escape(text);
     let mut out = String::new();
@@ -438,6 +444,7 @@ pub(crate) fn markdown_to_html(text: &str) -> String {
     let mut list: Option<&'static str> = None;
     let mut fence: Option<String> = None;
     let mut code: Vec<String> = Vec::new();
+    /// Writes the collected paragraph to the output.
     fn flush(out: &mut String, paragraph: &mut Vec<String>) {
         if !paragraph.is_empty() {
             out.push_str(&format!(
@@ -447,6 +454,7 @@ pub(crate) fn markdown_to_html(text: &str) -> String {
             paragraph.clear();
         }
     }
+    /// Closes the open list in the output.
     fn close(out: &mut String, list: &mut Option<&'static str>) {
         if let Some(tag) = list.take() {
             out.push_str(&format!("</{tag}>\n"));
@@ -572,6 +580,7 @@ pub(crate) fn markdown_to_text(text: &str) -> Vec<String> {
     out
 }
 
+/// Returns the markdown texts selected by the arguments.
 fn markdown_sources(cx: &mut dyn CmdletContext, args: &Args) -> Result<Vec<String>, RuntimeError> {
     let mut texts: Vec<String> = Vec::new();
     let literal = args.texts(cx, "LiteralPath");
@@ -595,6 +604,7 @@ fn markdown_sources(cx: &mut dyn CmdletContext, args: &Args) -> Result<Vec<Strin
     Ok(texts)
 }
 
+/// Implements the ConvertFrom-Markdown cmdlet.
 fn markdown_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     for text in markdown_sources(cx, args)? {
         let html = markdown_to_html(&text);
@@ -614,6 +624,7 @@ fn markdown_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Ru
     Ok(())
 }
 
+/// Implements the Show-Markdown cmdlet.
 fn show_markdown_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     for text in markdown_sources(cx, args)? {
         for line in markdown_to_text(&text) {
@@ -628,6 +639,7 @@ mod tests {
     use super::{markdown_to_html, markdown_to_text, parse_string_data};
     use nurt_ps_runtime::Value;
 
+    /// Covers the case: markdown blocks.
     #[test]
     fn markdown_blocks() {
         assert_eq!(
@@ -644,6 +656,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: markdown as text.
     #[test]
     fn markdown_as_text() {
         assert_eq!(
@@ -652,6 +665,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: string data pairs.
     #[test]
     fn string_data_pairs() {
         let table = parse_string_data("a = 1\n# note\nb=x y", "=").ok();

@@ -249,6 +249,7 @@ pub(crate) fn read_text(
     Ok(text)
 }
 
+/// Splits the text by the delimiter.
 fn split_delimited(text: &str, delimiter: &str) -> Vec<String> {
     let mut parts: Vec<String> = text.split(delimiter).map(str::to_owned).collect();
     if parts.last().is_some_and(|last| last.is_empty()) {
@@ -257,6 +258,7 @@ fn split_delimited(text: &str, delimiter: &str) -> Vec<String> {
     parts
 }
 
+/// Returns the paths that the arguments select.
 fn target_paths(
     cx: &mut dyn CmdletContext,
     args: &Args,
@@ -308,6 +310,7 @@ fn target_paths(
     Ok(paths)
 }
 
+/// Writes the lines in groups of the given size.
 fn group_lines(cx: &mut dyn CmdletContext, lines: Vec<Value>, count: i64) -> Run {
     if count == 1 {
         return cx.write_enumerated(lines);
@@ -322,6 +325,7 @@ fn group_lines(cx: &mut dyn CmdletContext, lines: Vec<Value>, count: i64) -> Run
     Ok(())
 }
 
+/// Writes the text as lines or as one value.
 fn emit_text(cx: &mut dyn CmdletContext, args: &Args, text: &str) -> Run {
     if args.flag("AsByteStream") {
         let bytes: Vec<Value> = text.bytes().map(Value::Byte).collect();
@@ -341,6 +345,7 @@ fn emit_text(cx: &mut dyn CmdletContext, args: &Args, text: &str) -> Run {
     group_lines(cx, lines, count)
 }
 
+/// Implements the Get-Content cmdlet.
 fn get_content_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let encoding = args.text(cx, "Encoding");
     let paths = target_paths(cx, args, false)?;
@@ -376,6 +381,7 @@ fn get_content_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) ->
     Ok(())
 }
 
+/// Returns the text collected from the gateway result.
 fn collect_text(result: &nurt_ps_runtime::GatewayResult) -> String {
     let mut text = String::new();
     for record in &result.records {
@@ -386,6 +392,7 @@ fn collect_text(result: &nurt_ps_runtime::GatewayResult) -> String {
     text
 }
 
+/// Follows the file and writes the new lines.
 fn follow(
     cx: &mut dyn CmdletContext,
     args: &Args,
@@ -408,6 +415,7 @@ fn follow(
     Ok(())
 }
 
+/// Collects the input value of the content cmdlet.
 fn collect_value(state: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     match args.get("Value") {
         Some(value) => state.push(value.clone()),
@@ -420,6 +428,7 @@ fn collect_value(state: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args
     Ok(())
 }
 
+/// Returns the text of the values for writing to a file.
 fn content_text(cx: &mut dyn CmdletContext, values: &[Value], no_newline: bool) -> String {
     let separator = newline(cx.platform());
     let mut parts: Vec<String> = Vec::new();
@@ -440,6 +449,7 @@ fn content_text(cx: &mut dyn CmdletContext, values: &[Value], no_newline: bool) 
     }
 }
 
+/// Writes the values to the target files.
 fn write_content(
     cx: &mut dyn CmdletContext,
     values: &[Value],
@@ -460,14 +470,17 @@ fn write_content(
     Ok(())
 }
 
+/// Finishes the Set-Content cmdlet.
 fn set_content_done(state: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     write_content(cx, state, args, "overwrite", "Set Content")
 }
 
+/// Finishes the Add-Content cmdlet.
 fn add_content_done(state: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     write_content(cx, state, args, "append", "Add Content")
 }
 
+/// Implements the Clear-Content cmdlet.
 fn clear_content_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let paths = target_paths(cx, args, true)?;
     for path in paths {
@@ -476,6 +489,7 @@ fn clear_content_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) 
     Ok(())
 }
 
+/// Renders the items as text of the requested width.
 fn render_items(cx: &mut dyn CmdletContext, items: &[Value], width: Option<i64>) -> String {
     let plain = items.iter().all(|item| {
         matches!(
@@ -511,6 +525,7 @@ fn render_items(cx: &mut dyn CmdletContext, items: &[Value], width: Option<i64>)
     text
 }
 
+/// Finishes the Out-File cmdlet.
 fn out_file_done(state: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let literal = args.text(cx, "LiteralPath");
     let (text, is_literal) = match (literal, args.text(cx, "FilePath")) {
@@ -551,6 +566,7 @@ fn out_file_done(state: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args
     )
 }
 
+/// Implements the Get-FileHash cmdlet.
 fn file_hash_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     if args.has("InputStream") {
         return Err(unsupported("Get-FileHash -InputStream"));

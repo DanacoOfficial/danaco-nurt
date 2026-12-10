@@ -86,6 +86,7 @@ struct Settings {
     truncated: bool,
 }
 
+/// Converts the scalar value to a JSON value.
 fn scalar(cx: &mut dyn CmdletContext, value: &Value) -> Option<Json> {
     Some(match value {
         Value::Null | Value::AutomationNull => Json::Null,
@@ -112,6 +113,7 @@ fn scalar(cx: &mut dyn CmdletContext, value: &Value) -> Option<Json> {
     })
 }
 
+/// Returns the ISO text of the date for JSON.
 fn iso_json(date: nurt_ps_runtime::PsDateTime) -> String {
     let base = format_net(date, "yyyy-MM-dd'T'HH:mm:ss");
     let fraction = format_net(date, "FFFFFFF");
@@ -123,6 +125,7 @@ fn iso_json(date: nurt_ps_runtime::PsDateTime) -> String {
     }
 }
 
+/// Converts the floating point number to a JSON value.
 fn float_json(number: f64) -> Json {
     if number.is_finite() {
         let text = double_text(number);
@@ -136,6 +139,7 @@ fn float_json(number: f64) -> Json {
     }
 }
 
+/// Converts the value to a JSON value up to the depth level.
 fn convert(
     cx: &mut dyn CmdletContext,
     value: &Value,
@@ -247,6 +251,7 @@ pub(crate) fn quote(text: &str, escape_html: bool, escape_non_ascii: bool) -> St
     out
 }
 
+/// Writes the JSON value as text.
 fn write_json(
     json: &Json,
     compress: bool,
@@ -347,6 +352,7 @@ pub(crate) fn to_json_text(
     Ok(render(&json, compress, false, false))
 }
 
+/// Finishes the ConvertTo-Json cmdlet.
 fn to_json_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let depth = args.int("Depth").unwrap_or(2);
     let mut settings = Settings {
@@ -383,6 +389,7 @@ fn to_json_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args)
     cx.write_object(Value::from(text))
 }
 
+/// Collects the input text of the ConvertFrom-Json cmdlet.
 fn from_json_step(state: &mut Vec<String>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let value = match args.get("InputObject") {
         Some(value) => value.clone(),
@@ -465,6 +472,7 @@ pub(crate) fn parse_json(text: &str, as_hashtable: bool) -> Result<Value, Runtim
     }
 }
 
+/// Finishes the ConvertFrom-Json cmdlet.
 fn from_json_done(state: &mut Vec<String>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     if state.is_empty() {
         return Ok(());

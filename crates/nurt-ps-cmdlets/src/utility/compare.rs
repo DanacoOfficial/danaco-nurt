@@ -68,6 +68,7 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     });
 }
 
+/// Collects the input objects of the Compare-Object cmdlet.
 fn diff_collect(state: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     if let Some(item) = cx.input() {
         state.push(item.clone());
@@ -81,6 +82,7 @@ fn diff_collect(state: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args)
     Ok(())
 }
 
+/// Returns whether the two lists of values are the same.
 fn same(
     cx: &mut dyn CallContext,
     left: &[Value],
@@ -113,6 +115,7 @@ fn same(
     true
 }
 
+/// Returns the item with the side indicator.
 fn marked(cx: &mut dyn CmdletContext, item: &Value, indicator: &str) -> Value {
     match item {
         Value::Object(object) => {
@@ -138,6 +141,7 @@ fn marked(cx: &mut dyn CmdletContext, item: &Value, indicator: &str) -> Value {
     }
 }
 
+/// Builds the description of the difference for the item.
 fn describe(
     cx: &mut dyn CmdletContext,
     args: &Args,
@@ -163,6 +167,7 @@ fn describe(
     crate::values::custom_owned(properties)
 }
 
+/// Compares the collected objects and writes the differences.
 fn compare_done(difference: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let reference = args.items("ReferenceObject");
     let difference_items: Vec<Value> = difference.clone();
@@ -249,6 +254,7 @@ fn compare_done(difference: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &
     Ok(())
 }
 
+/// Handles the input object of the Tee-Object cmdlet.
 fn tee_step(state: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     if let Some(item) = current_input(cx, args) {
         state.push(item.clone());
@@ -257,6 +263,7 @@ fn tee_step(state: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> 
     Ok(())
 }
 
+/// Finishes the Tee-Object cmdlet and stores the collected objects.
 fn tee_done(state: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     if let Some(name) = args.text(cx, "Variable") {
         let value = match state.as_slice() {

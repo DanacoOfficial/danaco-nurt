@@ -52,6 +52,7 @@ pub struct FilterError {
 }
 
 impl fmt::Display for FilterError {
+    /// Writes the filter error with its position to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} (at position {})", self.message, self.position)
     }
@@ -59,6 +60,7 @@ impl fmt::Display for FilterError {
 
 impl std::error::Error for FilterError {}
 
+/// Builds the filter error with the message and the position.
 fn error<T>(message: impl Into<String>, position: usize) -> Result<T, FilterError> {
     Err(FilterError {
         message: message.into(),
@@ -228,6 +230,7 @@ enum Mapped {
     GroupCategory,
 }
 
+/// Maps the property name of the filter to the directory attribute.
 fn map_property(name: &str) -> Mapped {
     let lower = name.to_ascii_lowercase();
     match lower.as_str() {
@@ -265,6 +268,7 @@ enum Op {
     BitOr,
 }
 
+/// Returns the comparison operator of the word.
 fn comparison_operator(word: &str) -> Option<Op> {
     match word {
         "eq" | "ceq" | "ieq" => Some(Op::Eq),
@@ -302,10 +306,12 @@ struct Spanned {
     position: usize,
 }
 
+/// Returns whether the character can be a part of a word.
 fn is_word_character(character: char) -> bool {
     character.is_alphanumeric() || matches!(character, '_' | '.' | '-' | ':' | '@' | '/' | '\\')
 }
 
+/// Splits the filter text into tokens with positions.
 fn tokenize(text: &str) -> Result<Vec<Spanned>, FilterError> {
     let characters: Vec<char> = text.chars().collect();
     let mut tokens = Vec::new();
@@ -509,6 +515,7 @@ struct Parser<'a> {
     end: usize,
 }
 
+/// Returns the text of the numeric value.
 fn number_text(value: &Value) -> Option<String> {
     match value {
         Value::SByte(number) => Some(number.to_string()),
@@ -525,6 +532,7 @@ fn number_text(value: &Value) -> Option<String> {
     }
 }
 
+/// Converts the value to an operand of the filter.
 fn operand_from_value(value: &Value, position: usize) -> Result<Operand, FilterError> {
     if let Some(number) = number_text(value) {
         return Ok(Operand::Number(number));
@@ -559,6 +567,7 @@ fn operand_from_value(value: &Value, position: usize) -> Result<Operand, FilterE
     }
 }
 
+/// Resolves the variable of the filter to a value.
 fn resolve_variable(
     variables: Resolver<'_>,
     path: &str,
@@ -589,6 +598,7 @@ fn resolve_variable(
     Ok(value)
 }
 
+/// Returns the text of the value.
 fn value_as_text(value: &Value) -> String {
     if let Some(number) = number_text(value) {
         return number;
@@ -648,18 +658,22 @@ fn interpolate(
 }
 
 impl Parser<'_> {
+    /// Returns the current token without consuming it.
     fn peek(&self) -> Option<&Spanned> {
         self.tokens.get(self.index)
     }
 
+    /// Returns the position of the current token.
     fn position(&self) -> usize {
         self.peek().map_or(self.end, |spanned| spanned.position)
     }
 
+    /// Returns whether the current token is the boolean operator.
     fn is_boolean_operator(&self, word: &str) -> bool {
         matches!(self.peek(), Some(Spanned { token: Token::Operator(found), .. }) if found == word)
     }
 
+    /// Parses the disjunction of conjunctions.
     fn parse_or(&mut self) -> Result<Node, FilterError> {
         let mut nodes = vec![self.parse_and()?];
         while self.is_boolean_operator("or") {
@@ -673,6 +687,7 @@ impl Parser<'_> {
         })
     }
 
+    /// Parses the conjunction of negations.
     fn parse_and(&mut self) -> Result<Node, FilterError> {
         let mut nodes = vec![self.parse_not()?];
         while self.is_boolean_operator("and") {
@@ -686,6 +701,7 @@ impl Parser<'_> {
         })
     }
 
+    /// Parses the negation or the primary expression.
     fn parse_not(&mut self) -> Result<Node, FilterError> {
         if self.is_boolean_operator("not")
             || matches!(self.peek().map(|s| &s.token), Some(Token::Bang))
@@ -697,6 +713,7 @@ impl Parser<'_> {
         self.parse_primary()
     }
 
+    /// Parses the parenthesized expression or the comparison.
     fn parse_primary(&mut self) -> Result<Node, FilterError> {
         let position = self.position();
         let Some(spanned) = self.peek().cloned() else {
@@ -736,6 +753,7 @@ impl Parser<'_> {
         }
     }
 
+    /// Parses the comparison of the property with the operand.
     fn parse_comparison(&mut self, property: String, position: usize) -> Result<Node, FilterError> {
         let operator_position = self.position();
         let op = match self.peek().cloned() {
@@ -775,6 +793,7 @@ impl Parser<'_> {
         })
     }
 
+    /// Parses the operand of the comparison.
     fn parse_operand(&mut self) -> Result<Operand, FilterError> {
         let position = self.position();
         let Some(spanned) = self.peek().cloned() else {
@@ -795,6 +814,7 @@ impl Parser<'_> {
     }
 }
 
+/// Escapes the special characters of the text for the directory filter.
 fn escape(text: &str, keep_wildcard: bool) -> String {
     let mut result = String::with_capacity(text.len());
     for character in text.chars() {
@@ -810,6 +830,7 @@ fn escape(text: &str, keep_wildcard: bool) -> String {
     result
 }
 
+/// Returns the escaped hexadecimal form of the bytes.
 fn hex_bytes(bytes: &[u8]) -> String {
     let mut result = String::with_capacity(bytes.len() * 3);
     for byte in bytes {
@@ -907,6 +928,7 @@ fn generalized_time(ticks: i64) -> String {
     )
 }
 
+/// Returns the text of the operand for the attribute.
 fn operand_text(
     attribute: &str,
     operand: &Operand,
@@ -940,6 +962,7 @@ fn operand_text(
     }
 }
 
+/// Returns the truth value of the operator for the operand.
 fn truth_of(op: Op, operand: &Operand, position: usize) -> Result<bool, FilterError> {
     let wanted = match operand {
         Operand::Bool(flag) => *flag,
@@ -956,6 +979,7 @@ fn truth_of(op: Op, operand: &Operand, position: usize) -> Result<bool, FilterEr
     }
 }
 
+/// Builds the bitwise match clause of the attribute.
 fn bit_match(attribute: &str, bit: u64, present: bool) -> String {
     let positive = format!("({attribute}:{BIT_AND}:={bit})");
     if present {
@@ -965,6 +989,7 @@ fn bit_match(attribute: &str, bit: u64, present: bool) -> String {
     }
 }
 
+/// Renders the comparison of the attribute with the operand.
 fn render_attribute(
     attribute: &str,
     op: Op,
@@ -994,6 +1019,7 @@ fn render_attribute(
     })
 }
 
+/// Renders the comparison of the property with the operand.
 fn render_compare(
     property: &str,
     op: Op,
@@ -1059,6 +1085,7 @@ fn render_compare(
     }
 }
 
+/// Renders the node of the filter as the directory filter text.
 fn render(node: &Node) -> Result<String, FilterError> {
     match node {
         Node::And(children) => {
