@@ -6,7 +6,7 @@
 // Responsibility:   Runner of pipeline arguments (`verify check:`, `write from:`).
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runner of pipeline arguments (`verify check:`, `write from:`).
@@ -117,6 +117,36 @@ impl SubpipelineRunner {
         }
     }
 
+    /// Runs a reading stage on its selection: the one implementation that serves the input, or each part of a split input, and collects the records tagged with `step` within `max`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the stage does not read, a kind is not accepted or the stage fails.
+    fn read_selection(
+        selection: Selection<'_>,
+        name: &str,
+        args: &nurt_contracts::stage::BoundArgs,
+        stage_ctx: &ExecCtx,
+        step: ExecStep,
+        max: u64,
+    ) -> Result<ResultData> {
+        match selection {
+            Selection::One(implementation, input) => {
+                let read = read_interface(&implementation, name)?;
+                let input = guard_kinds(input, name, &implementation.descriptor().input);
+                let output = read
+                    .execute(args, input, stage_ctx)
+                    .map_err(|error| at_step(error, step))?;
+                ResultData::collect(tag_output(output, step, stage_ctx), max)
+            }
+            Selection::Split(split) => {
+                let output = execute_split(split, name, args, stage_ctx, max)
+                    .map_err(|error| at_step(error, step))?;
+                ResultData::collect(tag_output(output, step, stage_ctx), max)
+            }
+        }
+    }
+
     /// Runs one stage of the subpipeline on `input` and returns its records; an effect stage is planned, checked for approval and applied through the log.
     ///
     /// # Errors
@@ -145,21 +175,7 @@ impl SubpipelineRunner {
         let selection = resolve(&self.registry, &stage.name, input, None, max)
             .map_err(|error| at_step(error, step))?;
         if !stage.phase.is_effect() {
-            return match selection {
-                Selection::One(implementation, input) => {
-                    let read = read_interface(&implementation, &stage.name)?;
-                    let input = guard_kinds(input, &stage.name, &implementation.descriptor().input);
-                    let output = read
-                        .execute(&args, input, &stage_ctx)
-                        .map_err(|error| at_step(error, step))?;
-                    ResultData::collect(tag_output(output, step, &stage_ctx), max)
-                }
-                Selection::Split(split) => {
-                    let output = execute_split(split, &stage.name, &args, &stage_ctx, max)
-                        .map_err(|error| at_step(error, step))?;
-                    ResultData::collect(tag_output(output, step, &stage_ctx), max)
-                }
-            };
+            return Self::read_selection(selection, &stage.name, &args, &stage_ctx, step, max);
         }
         let (effect, plan) = plan_effect(selection, &stage.name, &args, &stage_ctx)
             .map_err(|error| at_step(error, ExecStep::Plan))?;
