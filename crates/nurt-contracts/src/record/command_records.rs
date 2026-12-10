@@ -1066,6 +1066,36 @@ record_struct! {
     }
 }
 
+object_struct! {
+    /// Choice of the packages whose tests a run executed.
+    TestSelection {
+        /// `affected` when only the tests of the affected packages ran, `all`
+        /// when the tests of every package ran.
+        mode: String,
+        /// Packages whose tests ran; empty for the mode `all`.
+        packages: Vec<String>,
+        /// Number of packages of the workspace whose tests did not run.
+        skipped_packages: u64,
+        /// Why all the tests ran, for the mode `all`: `framework_unsupported`,
+        /// `not_a_repository`, `outside_package:<path>`, `metadata_failed` or
+        /// `no_changes`.
+        reason: Option<String>,
+    }
+}
+
+object_struct! {
+    /// Failure cause shared by the tests of a run.
+    TestCause {
+        /// First line of the message of the first test with the cause.
+        cause: String,
+        /// Number of tests with the cause; numbers, paths and addresses of the
+        /// messages are ignored.
+        count: u64,
+        /// Identifier of the first test with the cause.
+        example: String,
+    }
+}
+
 record_struct! {
     /// User or group account.
     Account (Account) {

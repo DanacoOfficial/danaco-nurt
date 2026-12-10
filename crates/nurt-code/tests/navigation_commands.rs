@@ -1118,6 +1118,45 @@ fn references_from_syntax_analysis_carry_roles_in_path_order() {
     assert_eq!(fallback_details(&ctx).len(), 1);
 }
 
+#[test]
+fn references_of_a_symbol_are_found_from_a_directory_of_the_project() {
+    let project = Project::new();
+    let ctx = plain_context();
+    let by_file = references(
+        run(
+            &CodeReferences::new(None),
+            &references_args(&project, &[]),
+            &ctx,
+        )
+        .unwrap(),
+    );
+    let by_directory_args = args(
+        "code.references",
+        &[
+            ("path", path_value(&project.path(""))),
+            ("symbol", word("scale")),
+            ("language", word("python")),
+        ],
+    );
+    let by_directory =
+        references(run(&CodeReferences::new(None), &by_directory_args, &ctx).unwrap());
+    assert_eq!(
+        role_list(&project, &by_directory),
+        role_list(&project, &by_file)
+    );
+    let without_symbol = args(
+        "code.references",
+        &[
+            ("path", path_value(&project.path(""))),
+            ("language", word("python")),
+        ],
+    );
+    let error = run(&CodeReferences::new(None), &without_symbol, &ctx)
+        .err()
+        .expect("a directory needs a symbol");
+    assert_eq!(error.code, ErrorCode::MissingParam);
+}
+
 fn context_with_config(config: Config) -> ExecCtx {
     ExecCtx::builder(Arc::new(TestClock), Arc::new(TestHost::new()))
         .fs(Arc::new(StdFs))

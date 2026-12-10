@@ -184,7 +184,7 @@ export const pl: UiStrings = {
       guide: 'Instalacja, pierwsze kroki, język, wiersz poleceń, raport zmian, dziennik, konfiguracja i integracja.',
       guides: 'Poradniki tematyczne: administracja, dokumenty, kodowanie znaków, Git, migracja z bash i PowerShell, refaktoryzacja i harmonogramy.',
       cookbook: 'Gotowe programy do typowych zadań, uporządkowane tematycznie.',
-      commands: 'Opis każdego z 229 poleceń: parametry, wartości domyślne i przykłady.',
+      commands: 'Opis każdego z 230 poleceń: parametry, wartości domyślne i przykłady.',
       groups: 'Opcjonalne grupy poleceń: administracja, Git, sieć, pakiety, programy, harmonogramy i system.',
       cheatsheets: 'Zestawienia poleceń bash i PowerShell z ich odpowiednikami w Nurt, dla użytkowników przechodzących na Nurt.',
       reference: 'Interfejs C, rozszerzenia, format wyjścia raportu i protokół polecenia serve.',

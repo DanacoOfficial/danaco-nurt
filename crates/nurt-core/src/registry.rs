@@ -34,7 +34,7 @@ use nurt_ext::locations::ExtLocations;
 /// in this function through the registration trait `StageRegistrar` of the
 /// stage contract. The record stages (`filter`, `select`, `sort`, `first`,
 /// `last`, `skip`, `count`, `assert`, `verify`, `group`, `summarize`,
-/// `distinct`, `parse`, `split`) are registered here.
+/// `distinct`, `parse`, `split`, `join`) are registered here.
 ///
 /// # Errors
 ///

@@ -16,7 +16,9 @@
 //! function `observe` of the module of its format: it takes the line and the
 //! [`Tally`] of its tool and returns whether the line belonged to the format.
 //! The result has the numbers of errors and warnings and the first distinct
-//! errors of the tool with the most findings.
+//! errors of the tool with the most findings. Errors that differ only in
+//! numbers, paths and addresses count as one cause (see [`cause_key`]); the
+//! result also gives the number of distinct causes.
 //!
 //! | Module | Tool | Line |
 //! |---|---|---|
@@ -26,18 +28,27 @@
 //! | `gcc` | `gcc`, `clang` | `file:line:col: error: message` |
 //! | `go` | `go` | `file.go:line:col: message` and `--- FAIL: TestName` |
 
-use std::collections::HashMap;
+use std::collections::hash_map::DefaultHasher;
+use std::collections::{HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 
 use nurt_contracts::record::{ExecDiagnostic, ExecDiagnostics};
 
 mod cargo;
+mod cause;
 mod gcc;
 mod go;
 mod pytest;
 mod tsc;
 
+pub use cause::cause_key;
+
 /// Distinct errors kept in the result.
 pub(super) const MAX_ERRORS_LISTED: usize = 10;
+
+/// Most causes that are told apart; beyond it the number of causes is a lower
+/// bound.
+const MAX_CAUSES_TRACKED: usize = 100_000;
 
 /// Characters kept of the message and of the file of an error.
 const MAX_FIELD_CHARS: usize = 200;
@@ -83,7 +94,10 @@ pub(super) struct Tally {
     failed: u64,
     warnings: u64,
     listed: Vec<ExecDiagnostic>,
-    index: HashMap<(Option<String>, String), usize>,
+    /// Position in `listed` of each listed cause, by its key.
+    index: HashMap<String, usize>,
+    /// Hashes of the keys of all causes seen, up to [`MAX_CAUSES_TRACKED`].
+    causes: HashSet<u64>,
 }
 
 impl Tally {
@@ -99,9 +113,9 @@ impl Tally {
         self.warnings += 1;
     }
 
-    /// Counts an error. The first [`MAX_ERRORS_LISTED`] distinct errors, by
-    /// code and message, are kept; the same error reported again only raises
-    /// the count of the listed one.
+    /// Counts an error. The first [`MAX_ERRORS_LISTED`] distinct causes, by
+    /// [`cause_key`], are kept with the message of their first error; the same
+    /// cause reported again only raises the count of the listed one.
     pub(super) fn error(&mut self, found: ExecDiagnostic) {
         self.seen = true;
         self.errors += 1;
@@ -116,11 +130,13 @@ impl Tally {
         self.list(found);
     }
 
-    /// Lists the error unless it is a repetition of a listed one.
+    /// Lists the error unless it is a repetition of a listed one, and notes
+    /// its cause.
     fn list(&mut self, mut found: ExecDiagnostic) {
         found.message = one_line(&found.message);
         found.file = found.file.map(|file| one_line(&file));
-        let key = (found.code.clone(), found.message.clone());
+        let key = cause_key(found.code.as_deref(), &found.message);
+        self.note_cause(&key);
         if let Some(&at) = self.index.get(&key)
             && let Some(entry) = self.listed.get_mut(at)
         {
@@ -129,6 +145,23 @@ impl Tally {
             self.index.insert(key, self.listed.len());
             self.listed.push(found);
         }
+    }
+
+    /// Notes the cause by the hash of its key while fewer than
+    /// [`MAX_CAUSES_TRACKED`] causes are known.
+    fn note_cause(&mut self, key: &str) {
+        if self.causes.len() < MAX_CAUSES_TRACKED {
+            let mut hasher = DefaultHasher::new();
+            key.hash(&mut hasher);
+            self.causes.insert(hasher.finish());
+        }
+    }
+
+    /// Number of distinct causes when it exceeds the number of listed errors.
+    fn distinct_beyond_listed(&self) -> Option<u64> {
+        let distinct = u64::try_from(self.causes.len()).unwrap_or(u64::MAX);
+        let listed = u64::try_from(self.listed.len()).unwrap_or(u64::MAX);
+        (distinct > listed).then_some(distinct)
     }
 
     /// Replaces the counts the tool reports itself in a summary line.
@@ -190,6 +223,7 @@ impl Collector {
             errors: tally.errors,
             failed: (tally.failed > 0).then_some(tally.failed),
             warnings: tally.warnings,
+            distinct_errors: tally.distinct_beyond_listed(),
             first: tally.listed,
         })
     }
@@ -227,12 +261,14 @@ mod tests {
         collector.finish().expect("a format is recognised")
     }
 
+    /// At most ten distinct errors are listed.
     #[test]
     fn lists_at_most_ten_distinct_errors() {
         let mut tally = Tally::default();
-        for number in 0..30 {
+        for number in 0..30_u8 {
+            let name = [char::from(b'a' + number / 26), char::from(b'a' + number % 26)];
             tally.error(ExecDiagnostic {
-                message: format!("problem {number}"),
+                message: format!("problem {}", name.iter().collect::<String>()),
                 ..ExecDiagnostic::default()
             });
         }
@@ -253,6 +289,54 @@ mod tests {
         }
         assert_eq!((tally.errors, tally.listed.len()), (5, 1));
         assert_eq!(tally.listed[0].count, Some(5));
+    }
+
+    /// Messages that differ in numbers and paths are one cause with a count.
+    #[test]
+    fn errors_that_differ_in_numbers_and_paths_are_one_cause() {
+        let mut tally = Tally::default();
+        for line in 1..=30 {
+            tally.error(ExecDiagnostic {
+                file: Some(format!("src/m{line}.rs")),
+                line: Some(line),
+                code: Some("E0308".to_owned()),
+                message: format!("expected {line} items in src/m{line}.rs:{line}:5"),
+                ..ExecDiagnostic::default()
+            });
+        }
+        assert_eq!((tally.errors, tally.listed.len()), (30, 1));
+        assert_eq!(tally.listed[0].count, Some(30));
+        assert_eq!(tally.distinct_beyond_listed(), None);
+    }
+
+    /// Two identifiers between backticks are two causes.
+    #[test]
+    fn identifiers_in_backticks_are_distinct_causes() {
+        let mut tally = Tally::default();
+        for name in ["a1", "a2", "a1"] {
+            tally.error(ExecDiagnostic {
+                message: format!("no method named `{name}`"),
+                ..ExecDiagnostic::default()
+            });
+        }
+        assert_eq!((tally.errors, tally.listed.len()), (3, 2));
+        assert_eq!(tally.listed[0].count, Some(2));
+    }
+
+    /// The number of causes is reported only when it exceeds the listed errors.
+    #[test]
+    fn the_number_of_distinct_causes_beyond_the_listed_errors_is_reported() {
+        let text: String = ('a'..='o')
+            .map(|name| {
+                format!("error[E0308]: mismatched types of kind {name}\n --> src/{name}.rs:1:1\n")
+            })
+            .collect();
+        let result = collect(&text);
+        assert_eq!(result.errors, 15);
+        assert_eq!(result.first.len(), MAX_ERRORS_LISTED);
+        assert_eq!(result.distinct_errors, Some(15));
+        let few = collect("error[E0308]: mismatched types\n --> src/a.rs:1:1\n");
+        assert_eq!(few.distinct_errors, None);
     }
 
     #[test]

@@ -81,6 +81,7 @@ use crate::overwrite::{self, Exchange, Plan, Switch};
 use crate::rescue;
 use crate::retention::expiry::{self, BudgetAdmission};
 use crate::seq;
+use crate::staging;
 use crate::store::{self, Fault, LogCtx, TrashLocation};
 
 /// Permission bits of directories created inside a log.
@@ -253,6 +254,9 @@ struct Target {
     adopted: bool,
     /// Paths of the cascade that did not accept the content.
     attempts: Vec<rescue::Attempt>,
+    /// The target is a directory that a build recreates, removed without a
+    /// copy in the trash (see [`nurt_contracts::reproducible`]).
+    reproducible: bool,
 }
 
 impl Target {
@@ -317,6 +321,9 @@ struct Staging {
     hasher: Sha256,
     /// Whether `hasher` saw the whole content.
     hashed: bool,
+    /// Permission bits of the staged file that refused writing, which are set
+    /// again on the handle before the file is switched in.
+    restore_mode: Option<u32>,
 }
 
 /// Mutation transaction.
@@ -1470,6 +1477,42 @@ mod commit;
 
 mod observe;
 
+/// Writes `content` into the staged file behind `handle` and feeds `hasher`
+/// with what is written when the whole content passes through it. Returns
+/// whether `hasher` saw the whole content. `path` is the path of the target and
+/// `cloned` tells whether the staged file already holds its previous content.
+/// Fails with the error of the file system.
+fn write_staged_content(
+    fs: &dyn FsWrite,
+    handle: &mut dyn WriteHandle,
+    content: &Content,
+    (path, cloned): (&AbsPath, bool),
+    hasher: &mut Sha256,
+) -> FsResult<bool> {
+    match content {
+        Content::Bytes(bytes) => {
+            hasher.update(bytes);
+            manifest::write_all(handle, bytes)?;
+            Ok(true)
+        }
+        Content::Staged | Content::Copy { .. } => Ok(false),
+        Content::At { offset, bytes } => {
+            if !cloned {
+                blob::stream_copy(fs, path, handle, None)?;
+            }
+            handle
+                .seek(SeekFrom::Start(*offset))
+                .map_err(|_| FsError::new(FsErrorKind::Io, "seek", None))?;
+            manifest::write_all(handle, bytes)?;
+            Ok(false)
+        }
+        Content::Length(length) => {
+            handle.set_length(*length)?;
+            Ok(false)
+        }
+    }
+}
+
 /// Target of an entry that a program created: nothing existed at the path
 /// before the change, so the previous state is absent and nothing is kept.
 fn absent_target(index: TargetIndex, path: &AbsPath) -> Target {
@@ -1526,6 +1569,7 @@ fn absent_target(index: TargetIndex, path: &AbsPath) -> Target {
         rescued: None,
         adopted: false,
         attempts: Vec::new(),
+        reproducible: false,
     }
 }
 

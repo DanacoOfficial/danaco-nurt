@@ -544,6 +544,42 @@ fn prepend_is_recorded_as_an_overwrite() {
     assert_eq!(env.read(&path), b"head body");
 }
 
+/// Checks that a directory that a build recreates is removed without a copy
+/// in the trash and the result says so, while another directory is kept.
+#[test]
+fn a_reproducible_directory_is_removed_without_a_copy_in_the_trash() {
+    let env = Env::new();
+    let dependencies = env.fixture.fs.path("vol-a/proj/node_modules");
+    let data = env.fixture.fs.path("vol-a/proj/data");
+    for (directory, name, content) in [
+        (&dependencies, "index.js", &b"module"[..]),
+        (&data, "notes.txt", &b"notes"[..]),
+    ] {
+        std::fs::create_dir_all(directory.as_path()).unwrap();
+        std::fs::write(directory.as_path().join(name), content).unwrap();
+    }
+    let mut tx = begin(&env.ctx, request("remove"));
+    tx.preserve(&[
+        spec(&dependencies, TargetAction::Delete),
+        spec(&data, TargetAction::Delete),
+    ])
+    .unwrap();
+    tx.apply(TargetIndex(0), Mutation::Remove).unwrap();
+    tx.apply(TargetIndex(1), Mutation::Remove).unwrap();
+    let handle = tx.commit().unwrap();
+    assert!(!env.fixture.exists(&dependencies) && !env.fixture.exists(&data));
+    assert_eq!(handle.targets[0].mode, PreserveMode::None);
+    assert_eq!(
+        handle.targets[0].irreversible,
+        Some(Irreversible::PreviousContentNotKept)
+    );
+    assert_eq!(handle.targets[1].mode, PreserveMode::Moved);
+    assert_eq!(handle.irreversible.len(), 1);
+    let detail = handle.irreversible[0].detail.as_deref().unwrap();
+    assert!(detail.contains("can be recreated by the build"), "{detail}");
+    assert!(detail.contains("node_modules"), "{detail}");
+}
+
 #[test]
 fn deletion_moves_a_file_or_a_whole_tree_with_one_rename() {
     let env = Env::new();
@@ -1416,6 +1452,69 @@ fn replacing_a_file_by_a_directory_is_rolled_back_to_the_file() {
     assert!(std::fs::metadata(path.as_path()).unwrap().is_dir());
     tx.rollback(RollbackReason::Cancelled).unwrap();
     assert_eq!(env.read(&path), b"file");
+}
+
+/// Checks that content staged with a read-only mode (`file_mode: "0444"`) is
+/// switched in and keeps that mode: the commit reopens the staged file, which
+/// the mode set on the staging handle no longer lets be opened for writing.
+#[cfg(unix)]
+#[test]
+fn staged_content_with_a_read_only_mode_is_switched_in_with_that_mode() {
+    use std::os::unix::fs::PermissionsExt;
+    let env = Env::new();
+    let target = env.fixture.fs.path("vol-a/read-only.txt");
+    let mut tx = begin(&env.ctx, request("write"));
+    tx.preserve(&[spec(&target, TargetAction::Create)]).unwrap();
+    let mut handle = tx.stage(TargetIndex(0)).unwrap();
+    std::io::Write::write_all(&mut handle, b"fixed").unwrap();
+    let mut meta = env
+        .ctx
+        .fs
+        .extended_metadata(handle.path(), nurt_contracts::fs::Follow::NoFollow)
+        .unwrap();
+    meta.basic.mode = 0o444;
+    handle.apply_meta(&meta).unwrap();
+    drop(handle);
+    let applied = tx.apply(TargetIndex(0), Mutation::CommitStaged).unwrap();
+    assert_eq!(applied.after.hash, Some(manifest::hash_bytes(b"fixed")));
+    tx.commit().unwrap();
+    assert_eq!(env.read(&target), b"fixed");
+    let mode = std::fs::metadata(target.as_path()).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o444);
+    let leftovers = std::fs::read_dir(target.as_path().parent().unwrap())
+        .unwrap()
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.file_name().to_string_lossy().starts_with(".nurt-tmp"))
+        .count();
+    assert_eq!(leftovers, 0);
+}
+
+/// Checks that the copy of a read-only file is made and keeps the mode of
+/// the source.
+#[cfg(unix)]
+#[test]
+fn copy_of_a_read_only_file_is_made_with_the_mode_of_the_source() {
+    use std::os::unix::fs::PermissionsExt;
+    let env = Env::new();
+    let source = env.file("vol-a/object", b"packed");
+    std::fs::set_permissions(source.as_path(), std::fs::Permissions::from_mode(0o444)).unwrap();
+    let target = env.fixture.fs.path("vol-a/object-copy");
+    let mut tx = begin(&env.ctx, request("copy"));
+    tx.preserve(&[spec(&target, TargetAction::Create)]).unwrap();
+    let applied = tx
+        .apply(
+            TargetIndex(0),
+            Mutation::CopyFrom {
+                source,
+                clone: CloneMode::Auto,
+            },
+        )
+        .unwrap();
+    assert_eq!(applied.after.hash, Some(manifest::hash_bytes(b"packed")));
+    tx.commit().unwrap();
+    assert_eq!(env.read(&target), b"packed");
+    let mode = std::fs::metadata(target.as_path()).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o444);
 }
 
 #[test]

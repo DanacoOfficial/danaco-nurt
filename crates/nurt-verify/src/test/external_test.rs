@@ -38,6 +38,7 @@ fn run_and_parse(framework: Framework, dir: &Path) -> Vec<TestResult> {
         targets: &[],
         filter: None,
         bail: false,
+        packages: &[],
         only: &[],
         report: &report,
         coverage: None,

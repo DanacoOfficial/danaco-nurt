@@ -177,6 +177,9 @@ fn result_lines(record: &Record, trim: bool) -> Vec<String> {
         if more > 0 {
             head.push_str(&format!(" more={more}"));
         }
+        if let Some(distinct) = found.distinct {
+            head.push_str(&format!(" distinct={distinct}"));
+        }
         lines.push(head);
         for entry in found.first.iter().take(listed) {
             let mut parts = vec!["diagnostic".to_owned()];

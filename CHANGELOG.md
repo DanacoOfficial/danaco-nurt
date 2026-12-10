@@ -53,6 +53,38 @@ their own version numbers, described in the specification.
   (`opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `strip = "symbols"`)
   and the executable with the profile `release`, so the library is smaller; the
   panic boundary of the library still relies on unwinding.
+- The stage `join` combines two streams of records by a key: `find DIR |>
+  join (session.changes) on: path into: "change" kind: left` returns each
+  file with the list of its matching records of the right side, a pipeline
+  without effect or a named result. `right_on` names the key of the right
+  side, `kind: left` keeps records without a match, and a `null` key matches
+  nothing. `join` is allowed after the effect stage, like `group`.
+
+### Changed
+
+- Errors of a known tool that differ only in numbers, paths and addresses are
+  one error in the `diagnostics` of `run`: the first is listed with the
+  `count` of all, and the new field `distinct_errors` gives the number of
+  distinct causes when it is larger than the number listed. The verdict reads
+  `cargo: 40 errors (12 distinct), 40 warnings` and `… 30 more errors (2 more
+  distinct)`. The header of `test.run` carries `causes` and `causes_more` when
+  more tests failed than `failures` shows in detail: each cause with its count
+  and the first test that has it.
+- `test.run affected: true` runs only the tests of the Cargo packages that the
+  files changed in the repository affect, and of the packages that depend on
+  them; `affected_since` names the revision the changes are counted from. All
+  the tests run when the choice is not certain, for example for a changed file
+  outside every package, and the field `selection` of the header tells which
+  packages ran or why all of them did.
+- `read since: last` returns the difference against the version of the file
+  that `read` gave to the session of the call last, or `unchanged: true` when
+  the file did not change, so the caller does not carry etags. A call without a
+  session, and a version that left the cache, give the text with
+  `since_missing: true`.
+- `test.run cache: true` returns a stored run that passed for the same code
+  (`fingerprint`), directory, command, targets and filter instead of running
+  the tests again, with the field `reused_from` that names that run. Failed
+  runs, runs with coverage, reruns and truncated fingerprints are never reused.
 - `libnurt` carries the language front end of the executable, so the calls that
   need a program (`parse`, `check`, running a program) work in the library;
   up to 0.1.9 they failed there with `E_UNSUPPORTED` when the library was
@@ -88,6 +120,53 @@ their own version numbers, described in the specification.
   `trash_format`, `trash_version`, `trash_dir` and `trash_owner`; the detail
   `journal` of a failed preservation is `trash`, and the operation of
   `nurt trash salvage` is recorded as `trash.salvage`.
+- `remove` of a directory that a build recreates (`node_modules`, a directory
+  with a `CACHEDIR.TAG` file such as the build directory of `cargo`, `target`
+  next to `Cargo.toml` or `pom.xml`) deletes it at once, without a copy in the
+  trash, so the space is freed. The result lists it under `irreversible`
+  (`previous_content_not_kept`) with the detail that the build recreates it,
+  and the plan does not count it in the size that the trash would take.
+
+### Fixed
+
+- `undo` with `on_conflict: partial` that finds items differing from the log
+  fails with `E_LOG_CONFLICT` as before, but the message and the `warnings` of
+  the preview now say that `partial` applies only to items released for space
+  and name `force`, `restore` and `include_later` as the choices for
+  differences.
+- The conflict of an `undo` reports in `actual` the hash of a file that exists
+  also when the log expected no hash (for example a file created again after a
+  deletion), instead of `null`.
+- `copy` of a file keeps the permission bits of the source whatever the umask
+  of the process: a file with mode `0640` was copied with mode `0600` under a
+  umask of `0077`, because the bits were given to the creation of the copy and
+  the umask removed them; the bits are now set on the copy after the data.
+- `copy` of a read-only file (mode `0444`, for example the objects of `.git`)
+  and `write` with `file_mode: "0444"` no longer fail with `E_PERMISSION` from
+  `open_in_place` on the temporary file: the temporary file is opened with the
+  write bit of its owner and gets its final mode on the same handle before it is
+  switched in, and `privilege: elevated` is no longer proposed for it. A
+  temporary file of a copy is registered before it is created, so a failure
+  removes it.
+- `code.references` with a directory in `path` no longer fails with `E_IO`
+  `is_a_directory`: with `symbol` and `language` the file below the directory
+  that defines the symbol is the target and the directory is the project root.
+  A directory without `symbol` fails with `E_MISSING_PARAM`.
+- `recipe save` compiles the program with the `base` of its call, so a recipe
+  with a relative path is saved when the call gives `base`; without `base` the
+  call still fails with `E_PATH_RELATIVE`. The documentation of `recipe` states
+  that a relative path resolves against the `base` of the call that uses the
+  recipe and that `base` is an option of the call, not a parameter of `recipe`.
+- The documentation of `params` of a script states that a host gives the values in
+  the argument `params` of the tool `nurt` and of the method `run`, an object
+  of the envelope and not of the options of the call (a host built before 0.1.9
+  rejects it as an unknown field).
+- The documentation of `undo` states how long an operation can be undone: 30
+  minutes by default (`nurt-trash.max_age`), shown by `history` in `expires`.
+- `lines` of a UTF-8 file reads only the start of the file when the rest of the
+  program uses only its first records and needs no entity tag (`first 5`, the
+  page limit of the call): a file of 50 MiB gave its first lines after about 10
+  seconds, because the whole file was read, hashed and decoded.
 
 ## [0.1.9] - 2026-12-09
 

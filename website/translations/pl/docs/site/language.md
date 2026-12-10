@@ -360,7 +360,7 @@ rotate_logs("/var/log/app1", keep: 14)
 
 ## Parametry skryptu {#script-parameters}
 
-Plik zaczyna się od `params { … }`; każdy wiersz to nazwa, typ i opcjonalna wartość domyślna. `nurt run cleanup.nurt dir: "/srv/app" days: 7 dry` przekazuje wartości, `nurt run cleanup.nurt --help` wypisuje deklarację, a silnik pobiera wartości z elementu `params` żądania. Brakująca wartość, nieznana nazwa (z najbliższą nazwą) lub wartość niewłaściwego typu są zgłaszane, zanim cokolwiek się uruchomi.
+Plik zaczyna się od `params { … }`; każdy wiersz to nazwa, typ i opcjonalna wartość domyślna. `nurt run cleanup.nurt dir: "/srv/app" days: 7 dry` przekazuje wartości, `nurt run cleanup.nurt --help` wypisuje deklarację, a silnik pobiera wartości z elementu `params` żądania. Host, który wywołuje narzędzie `nurt` (MCP) albo metodę `run`, podaje je w argumencie `params`, który należy do koperty, a nie do opcji wywołania: `{"program": "params { dir: path }\nlist @dir", "params": {"dir": "/srv/app"}}`. Brakująca wartość, nieznana nazwa (z najbliższą nazwą) lub wartość niewłaściwego typu są zgłaszane, zanim cokolwiek się uruchomi.
 
 ```nurt example
 params {

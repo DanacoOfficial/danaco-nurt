@@ -117,6 +117,20 @@ fn failed_results(entry: &StoredEntry) -> Vec<TestResult> {
         .collect()
 }
 
+/// Texts of a list field of the header of a stored run; empty without it.
+fn header_texts(header: &Record, name: &str) -> Vec<String> {
+    header
+        .get(name)
+        .and_then(Value::as_list)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 fn rerun(ctx: &ExecCtx, args: &BoundArgs) -> Result<Rerun> {
     let store = verify_store();
     let run_id = args::text(args, "run_id")?;
@@ -133,16 +147,7 @@ fn rerun(ctx: &ExecCtx, args: &BoundArgs) -> Result<Rerun> {
     // A run that produced no test results (the program did not start or the
     // build failed) names no test to select: the whole scope runs again.
     let (only, targets, filter) = if only.iter().any(|case| case.id == RUN_MARKER) {
-        let targets: Vec<String> = header
-            .get("targets")
-            .and_then(Value::as_list)
-            .map(|items| {
-                items
-                    .iter()
-                    .filter_map(|item| item.as_str().map(str::to_owned))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let targets = header_texts(header, "targets");
         args::check_targets(&targets)?;
         let filter = header
             .get("filter")
@@ -165,16 +170,7 @@ fn rerun(ctx: &ExecCtx, args: &BoundArgs) -> Result<Rerun> {
         .and_then(Value::as_str)
         .and_then(Framework::from_name)
         .unwrap_or(Framework::Custom);
-    let command: Vec<String> = header
-        .get("command")
-        .and_then(Value::as_list)
-        .map(|items| {
-            items
-                .iter()
-                .filter_map(|item| item.as_str().map(str::to_owned))
-                .collect()
-        })
-        .unwrap_or_default();
+    let command = header_texts(header, "command");
     let request = Request {
         dir,
         framework: Some(framework),
@@ -189,6 +185,7 @@ fn rerun(ctx: &ExecCtx, args: &BoundArgs) -> Result<Rerun> {
         wait: args::duration(args, "wait")?,
         shape: shape(args, 0)?,
         retry_of: Some(entry.id),
+        modes: launch::Modes::default(),
     };
     Ok(Rerun::Run(launch::prepare(request)?))
 }

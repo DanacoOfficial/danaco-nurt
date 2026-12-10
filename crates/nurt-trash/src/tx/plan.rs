@@ -114,6 +114,11 @@ impl Tx<'_> {
                 snapshot = Some(taken);
             }
         }
+        let reproducible = spec.action == TargetAction::Delete
+            && before.kind == Some(FileKind::Directory)
+            && path.as_ref().is_some_and(|path| {
+                nurt_contracts::reproducible::is_reproducible_directory(fs, path)
+            });
         let mut target = Target {
             spec: spec.clone(),
             record: TargetRecord {
@@ -149,6 +154,7 @@ impl Tx<'_> {
             rescued: None,
             adopted: false,
             attempts: Vec::new(),
+            reproducible,
         };
         if let TargetAction::Rename { to, replace } = &spec.action {
             let existing = match fs.metadata(to, Follow::NoFollow) {
@@ -208,8 +214,9 @@ impl Tx<'_> {
         // Asked for by the command, not a failure: nothing is kept and no path
         // of the cascade of preservation is tried; the entry records the target
         // as not kept and the target is removed directly.
-        let erased = self.request.kind.is_erase()
-            && table_at(&self.targets, position)?.spec.action == TargetAction::Delete;
+        let target = table_at(&self.targets, position)?;
+        let erased = (self.request.kind.is_erase() && target.spec.action == TargetAction::Delete)
+            || target.reproducible;
         let volume = match self.volume_of(position, &path) {
             Ok(volume) => volume,
             Err(_) if erased => {

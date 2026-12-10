@@ -42,7 +42,7 @@ use crate::common::etag::etag_text;
 use crate::common::notable::counted;
 use crate::common::params::EncodingParam;
 use crate::common::path::{path_arg, path_field, record_path};
-use crate::common::text::{TextFile, read_text};
+use crate::common::text::{TextFile, read_text, read_text_head};
 
 /// Name of the command.
 const COMMAND: &str = "lines";
@@ -83,6 +83,9 @@ impl StageImpl for Lines {
 }
 
 impl ReadStage for Lines {
+    /// Produces the `line` records of a file, or of the input records, in the
+    /// requested range; reads only the start of a file when the pipeline uses
+    /// few records. Fails with the errors of the range and of reading the text.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -92,7 +95,10 @@ impl ReadStage for Lines {
         let range = range_param(args)?;
         if input.is_none() {
             let path = path_arg(args, PATH, ctx)?.ok_or_else(|| missing_path(args))?;
-            let file = read_text(ctx, &path, EncodingParam::Auto)?;
+            let file = match head_lines(ctx, &range) {
+                Some(count) => read_text_head(ctx, &path, count)?,
+                None => read_text(ctx, &path, EncodingParam::Auto)?,
+            };
             let lines = FileLines::from_file(ctx, file, range);
             return Ok(StageOutput::records(RecordStream::new(lines.map(Ok))));
         }
@@ -106,6 +112,23 @@ impl ReadStage for Lines {
                 done: false,
             })
         })
+    }
+}
+
+/// Number of lines from the start of the file that the rest of the pipeline
+/// can use: the lines of `range` up to the demand of the pipeline, and one
+/// more, which shows that the file goes on. `None` when the demand does not
+/// limit the records, or the entity tags need the hash of the whole file.
+fn head_lines(ctx: &ExecCtx, range: &Range) -> Option<u64> {
+    let demand = ctx.demand();
+    if demand.etag {
+        return None;
+    }
+    let start = u64::try_from(range.start().unwrap_or(1)).ok()?;
+    let wanted = start.saturating_add(demand.limit?);
+    match range.end() {
+        Some(end) => Some(wanted.min(u64::try_from(end).ok()?)),
+        None => Some(wanted),
     }
 }
 
@@ -764,6 +787,60 @@ mod tests {
         let plain = source(&ctx, &args(Some(&path), None)).unwrap();
         let meta = test.fs().metadata(&path, Follow::NoFollow).unwrap();
         assert_eq!(plain[0].etag, etag_text(&meta.etag()));
+    }
+
+    /// Context whose pipeline uses at most `limit` records and needs no hash.
+    fn limited(test: &TestContext, limit: u64) -> ExecCtx {
+        let frame = StageFrame {
+            demand: Demand {
+                etag: false,
+                limit: Some(limit),
+                ..Demand::default()
+            },
+            ..StageFrame::default()
+        };
+        test.builder().frame(frame).build()
+    }
+
+    /// Checks that a pipeline that uses a few lines does not read the whole of a
+    /// file of 50 MiB: the lines come in less than 200 ms.
+    #[test]
+    fn a_demand_for_a_few_lines_does_not_read_a_large_file() {
+        let line = b"a line of text in a large file\n";
+        let content: Vec<u8> = line
+            .iter()
+            .copied()
+            .cycle()
+            .take(50 * 1024 * 1024)
+            .collect();
+        let (test, path) = with_file("/data/large.txt", &content);
+        let ctx = limited(&test, 3);
+        let started = std::time::Instant::now();
+        let lines = source(&ctx, &args(Some(&path), None)).unwrap();
+        let elapsed = started.elapsed();
+        assert!(elapsed < std::time::Duration::from_millis(200), "{elapsed:?}");
+        assert!(lines.len() >= 4);
+        assert!(lines.iter().all(|line| line.text == "a line of text in a large file"));
+    }
+
+    /// Checks that the start of a file cut for a demand holds complete lines
+    /// only, numbered from 1, and that a range starts where it says.
+    #[test]
+    fn the_start_of_a_file_read_for_a_demand_holds_complete_lines() {
+        let content: String = (1..=20_000).map(|n| format!("line {n:06}\n")).collect();
+        let (test, path) = with_file("/data/numbered.txt", content.as_bytes());
+        let ctx = limited(&test, 2);
+        let lines = source(&ctx, &args(Some(&path), None)).unwrap();
+        assert!(lines.len() >= 3 && lines.len() < 20_000);
+        for (index, line) in lines.iter().enumerate() {
+            assert_eq!(line.no, index as u64 + 1);
+            assert_eq!(line.text, format!("line {:06}", index + 1));
+        }
+        let from = source(&ctx, &args(Some(&path), Some(range(Some(5), None)))).unwrap();
+        assert_eq!(from[0].no, 5);
+        assert_eq!(from[0].text, "line 000005");
+        let whole = source(&test.ctx(), &args(Some(&path), None)).unwrap();
+        assert_eq!(whole.len(), 20_000);
     }
 
     fn stage(ctx: &ExecCtx, args: &BoundArgs, records: Vec<Record>) -> Vec<Result<Line>> {

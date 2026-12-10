@@ -52,7 +52,7 @@ number of records of each role is the count of that role.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `path` | `path` | required | Source file in the source form. |
+| `path` | `path` | required | Source file in the source form, or a directory of the project: with a directory `symbol` and `language` are required, the file below the directory that defines the symbol is the target and the directory is the project root unless `root` is given. |
 | `line` | `int` | none | Line of the symbol, counted from 1. |
 | `column` | `int` | none | Column of the symbol, counted from 1. |
 | `symbol` | `text` | none | Symbol name, optionally qualified as Container.name, instead of a position. |
@@ -105,8 +105,8 @@ code.symbols path: ["/srv/app/src"] kind: class exported_only: true |> code.refe
 | `E_MISSING_PARAM` | Neither `line` nor `symbol` was given in the source form. | Give `line` or `symbol`. |
 | `E_INVALID_VALUE` | `scope`, `source` or the position is not valid. | Check the parameters. |
 | `E_TYPE` | An input record is not a `symbol` record. | Pipe the output of `code.symbols` or `code.definition`. |
-| `E_SYMBOL_NOT_FOUND` | `symbol` has no definition in the file. | Check the name with `code.symbols`. |
-| `E_SYMBOL_AMBIGUOUS` | `symbol` has several definitions in the file. | Qualify the name as `Container.name`, or give `line` and `column`. |
+| `E_SYMBOL_NOT_FOUND` | `symbol` has no definition in the file, or below the directory given in `path`. | Check the name with `code.symbols`. |
+| `E_SYMBOL_AMBIGUOUS` | `symbol` has several definitions in the file, or is defined in several files below the directory given in `path`. | Qualify the name as `Container.name`, give `line` and `column`, or give the path of the file. |
 | `E_UNSUPPORTED_LANGUAGE` | Syntax analysis is needed and no grammar is available for the file. | Give `language`. |
 | `E_EXTERNAL_MISSING` | `source: lsp` and no server is available for the language. | Install the server named by `fix`. |
 | `E_EXTERNAL_FAILED` | `source: lsp` and the server failed. | See the message of the server. |

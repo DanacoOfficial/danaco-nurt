@@ -784,6 +784,11 @@ object_struct! {
         failed: Option<u64>,
         /// Number of warnings in the output.
         warnings: u64,
+        /// Number of distinct causes of the errors, after the numbers, paths
+        /// and addresses of the messages are ignored; only when it is more
+        /// than the number of errors listed in `first`. A lower bound when
+        /// the output has more than 100000 causes.
+        distinct_errors: Option<u64>,
         /// The first distinct errors, at most 10.
         first: Vec<ExecDiagnostic>,
     }

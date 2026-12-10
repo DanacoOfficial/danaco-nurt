@@ -294,6 +294,9 @@ impl Tx<'_> {
         }
     }
 
+    /// Builds the handle of the operation `op`: the outcome of every target
+    /// and the irreversible and notable entries of the report, with the alert
+    /// text that names why a target was not kept.
     pub(super) fn handle(&self, op: Option<OpId>) -> OpHandle {
         let mut irreversible = Vec::new();
         let mut notable = Vec::new();
@@ -303,7 +306,10 @@ impl Tx<'_> {
             if let Some(reason) = record.irreversible {
                 let erased =
                     self.request.kind.is_erase() && reason == Irreversible::PreviousContentNotKept;
-                let detail = if erased {
+                let detail = if target.reproducible && reason == Irreversible::PreviousContentNotKept
+                {
+                    rescue::alert_reproducible(&record_path(&target.spec.path))
+                } else if erased {
                     rescue::alert_erased(&record_path(&target.spec.path))
                 } else {
                     target.alert(reason)

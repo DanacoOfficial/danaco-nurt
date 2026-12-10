@@ -43,8 +43,7 @@ impl Tx<'_> {
     /// larger, the content is written into the file itself instead (see
     /// [`Tx::write_without_room`]).
     pub(super) fn write(&mut self, position: usize, content: Content) -> Result<Applied> {
-        let ctx = self.ctx;
-        let fs = ctx.fs.as_ref();
+        let fs = self.ctx.fs.as_ref();
         let scope = self.scope();
         let index = table_at(&self.targets, position)?.index();
         let path = table_at(&self.targets, position)?.fs_path()?.clone();
@@ -57,22 +56,76 @@ impl Tx<'_> {
             _ => None,
         };
         let Staging {
-            mut handle,
+            handle,
             hasher,
             hashed,
+            restore_mode,
         } = match self.stage_content(position, &content, &staged) {
             Ok(staging) => staging,
             Err(error) => return self.write_without_room(position, &content, error),
         };
         self.step(FailPoint::StageWritten, index)?;
-        let previous = table_at(&self.targets, position)?
-            .old_meta
-            .as_ref()
-            .filter(|_| existed);
+        let (complete, deferred, recorded_state) = self.seal_staged(
+            position,
+            handle,
+            (&staged, restore_mode),
+            copied.as_ref(),
+        )?;
+        self.step(FailPoint::StageSynced, index)?;
+        let hash = if hashed {
+            ContentHash(hasher.finalize().into())
+        } else {
+            fs.content_hash(&staged).map_err(as_target)?
+        };
+        if !(replacing && table_at(&self.targets, position)?.changed) {
+            self.check_expect(table_at(&self.targets, position)?)?;
+        }
+        if existed {
+            self.switch_existing(
+                position,
+                (&path, &staged),
+                (complete, deferred),
+                recorded_state.as_ref(),
+            )?;
+        } else {
+            self.switch_in_new(position, (&path, &staged), replacing)?;
+        }
+        table_at_mut(&mut self.targets, position)?.changed = true;
+        self.step(FailPoint::ApplySwitched, index)?;
+        if deferred {
+            self.unsynced.file(path.clone());
+            if let Some(parent) = path.parent() {
+                self.unsynced.dir(parent);
+            }
+        } else if let Some(parent) = path.parent() {
+            fs.sync_dir(&scope, &parent).map_err(as_target)?;
+        }
+        self.finish(position, Some(hash))
+    }
+
+    /// Applies the metadata of the staged file of `position` on its handle,
+    /// flushes it unless the flush is left to the end of the transaction, and
+    /// closes the handle. Returns whether the metadata was transferred
+    /// completely, whether the flush is deferred, and the metadata that an undo
+    /// or a redo brings back, when the target has some. Fails with the error of
+    /// the target.
+    fn seal_staged(
+        &self,
+        position: usize,
+        mut handle: Box<dyn WriteHandle>,
+        (staged, restore_mode): (&AbsPath, Option<u32>),
+        copied: Option<&ExtendedMeta>,
+    ) -> Result<(bool, bool, Option<ExtendedMeta>)> {
+        let target = table_at(&self.targets, position)?;
+        let index = target.index();
+        let replacing = target.spec.action == TargetAction::Replace;
+        let existed = target.record.before.exists && !replacing;
+        let previous = target.old_meta.as_ref().filter(|_| existed);
+        let as_target = |error: FsError| target_error(index, error);
         let mut writable = true;
         let mut recorded_state: Option<ExtendedMeta> = None;
         let complete = match self
-            .metadata_for(index, previous, &staged, copied.as_ref())
+            .staged_metadata(index, previous, (staged, restore_mode), copied)
             .map_err(as_target)?
         {
             Some(meta) => {
@@ -92,52 +145,42 @@ impl Tx<'_> {
         if !deferred {
             handle.sync(Durability::Full).map_err(as_target)?;
         }
-        drop(handle);
-        self.step(FailPoint::StageSynced, index)?;
-        let hash = if hashed {
-            ContentHash(hasher.finalize().into())
-        } else {
-            fs.content_hash(&staged).map_err(as_target)?
-        };
-        if !(replacing && table_at(&self.targets, position)?.changed) {
-            self.check_expect(table_at(&self.targets, position)?)?;
+        Ok((complete, deferred, recorded_state))
+    }
+
+    /// Switches the staged file of a target that did not exist into place: the
+    /// rename does not replace a file that appeared meanwhile (`E_STALE`), and
+    /// the record of the target notes that the log created it. Fails with the
+    /// error of the target.
+    fn switch_in_new(
+        &mut self,
+        position: usize,
+        (path, staged): (&AbsPath, &AbsPath),
+        replacing: bool,
+    ) -> Result<()> {
+        let index = table_at(&self.targets, position)?.index();
+        let scope = self.scope();
+        match self
+            .ctx
+            .fs
+            .rename(&scope, staged, path, RenameMode::NoReplace)
+        {
+            Ok(()) => {}
+            Err(error) if error.kind == FsErrorKind::Exists => return Err(stale(path)),
+            Err(error) => return Err(target_error(index, error)),
         }
-        if existed {
-            self.switch_existing(
-                position,
-                (&path, &staged),
-                (complete, deferred),
-                recorded_state.as_ref(),
-            )?;
-        } else {
-            match fs.rename(&scope, &staged, &path, RenameMode::NoReplace) {
-                Ok(()) => {}
-                Err(error) if error.kind == FsErrorKind::Exists => return Err(stale(&path)),
-                Err(error) => return Err(as_target(error)),
-            }
-            table_at_mut(&mut self.targets, position)?.staged = None;
-            table_at_mut(&mut self.targets, position)?.created = true;
-            if !replacing {
-                table_at_mut(&mut self.targets, position)?
-                    .record
-                    .before
-                    .store = match table_at(&self.targets, position)?.mode() {
-                    PreserveMode::None => PreserveMode::None,
-                    _ => PreserveMode::Created,
-                };
-            }
+        table_at_mut(&mut self.targets, position)?.staged = None;
+        table_at_mut(&mut self.targets, position)?.created = true;
+        if !replacing {
+            table_at_mut(&mut self.targets, position)?
+                .record
+                .before
+                .store = match table_at(&self.targets, position)?.mode() {
+                PreserveMode::None => PreserveMode::None,
+                _ => PreserveMode::Created,
+            };
         }
-        table_at_mut(&mut self.targets, position)?.changed = true;
-        self.step(FailPoint::ApplySwitched, index)?;
-        if deferred {
-            self.unsynced.file(path.clone());
-            if let Some(parent) = path.parent() {
-                self.unsynced.dir(parent);
-            }
-        } else if let Some(parent) = path.parent() {
-            fs.sync_dir(&scope, &parent).map_err(as_target)?;
-        }
-        self.finish(position, Some(hash))
+        Ok(())
     }
 
     /// Creates the staged file of `position` and fills it with `content`.
@@ -149,84 +192,78 @@ impl Tx<'_> {
     ) -> Result<Staging> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
-        let scope = self.scope();
         let index = table_at(&self.targets, position)?.index();
         let path = table_at(&self.targets, position)?.fs_path()?.clone();
         let replacing = table_at(&self.targets, position)?.spec.action == TargetAction::Replace;
         let existed = table_at(&self.targets, position)?.record.before.exists && !replacing;
         let as_target = |error: FsError| target_error(index, error);
-        let mut hasher = Sha256::new();
-        let mut hashed = false;
-        let mut cloned = false;
-        let mut handle = match content {
-            Content::Staged => {
-                if table_at(&self.targets, position)?.staged.as_ref() != Some(staged) {
-                    return Err(misuse("no staged file was opened for the target"));
-                }
-                fs.open_in_place(&scope, staged).map_err(as_target)?
-            }
-            Content::Copy { source, clone } => {
-                blob::discard(fs, &scope, staged).ok();
-                // A copy by `copy_file` keeps the holes of a sparse file and
-                // does not pass the data through the process.
-                let shared = if *clone == CloneMode::Never {
-                    Err(FsError::new(FsErrorKind::Unsupported, "clone_file", None))
-                } else {
-                    fs.clone_file(&scope, source, staged)
-                };
-                match shared {
-                    Ok(()) => {}
-                    Err(error)
-                        if matches!(
-                            error.kind,
-                            FsErrorKind::Unsupported | FsErrorKind::CrossDevice
-                        ) && *clone != CloneMode::Always =>
-                    {
-                        fs.copy_file(&scope, source, staged).map_err(as_target)?;
-                    }
-                    Err(error) => return Err(as_target(error)),
-                }
-                cloned = true;
-                fs.open_in_place(&scope, staged).map_err(as_target)?
-            }
-            Content::At { .. } | Content::Length(_) if existed => {
-                blob::discard(fs, &scope, staged).ok();
-                fs.copy_file(&scope, &path, staged).map_err(as_target)?;
-                cloned = true;
-                fs.open_in_place(&scope, staged).map_err(as_target)?
-            }
-            _ => {
-                blob::discard(fs, &scope, staged).ok();
-                fs.create_new(&scope, staged).map_err(as_target)?
-            }
-        };
-        table_at_mut(&mut self.targets, position)?.staged = Some(staged.clone());
-        match content {
-            Content::Bytes(bytes) => {
-                hasher.update(bytes);
-                hashed = true;
-                manifest::write_all(handle.as_mut(), bytes).map_err(as_target)?;
-            }
-            Content::Staged => {}
-            Content::Copy { .. } => {}
-            Content::At { offset, bytes } => {
-                if !cloned {
-                    blob::stream_copy(fs, &path, handle.as_mut(), None).map_err(as_target)?;
-                }
-                handle
-                    .seek(SeekFrom::Start(*offset))
-                    .map_err(|_| as_target(FsError::new(FsErrorKind::Io, "seek", None)))?;
-                manifest::write_all(handle.as_mut(), bytes).map_err(as_target)?;
-            }
-            Content::Length(length) => {
-                handle.set_length(*length).map_err(as_target)?;
-            }
+        if !matches!(content, Content::Staged) {
+            // Registered before the file exists, so that a failure at any later
+            // step lets the rollback remove it.
+            table_at_mut(&mut self.targets, position)?.staged = Some(staged.clone());
         }
+        let (mut handle, restore_mode, cloned) =
+            self.open_for_content(position, content, staged, existed)?;
+        table_at_mut(&mut self.targets, position)?.staged = Some(staged.clone());
+        let mut hasher = Sha256::new();
+        let hashed = write_staged_content(fs, handle.as_mut(), content, (&path, cloned), &mut hasher)
+            .map_err(as_target)?;
         Ok(Staging {
             handle,
             hasher,
             hashed,
+            restore_mode,
         })
+    }
+
+    /// Opens the staged file of `position` for `content`: the staged file that
+    /// the caller filled, a copy of the source, a copy of the existing file for
+    /// a change of a part of it, or a new file. Returns the handle, the
+    /// permission bits that refused writing and are set again before the file
+    /// is switched in, and whether the file already holds the previous content.
+    /// Fails with the error of the target, and with a misuse error when no
+    /// staged file was opened for `Content::Staged`.
+    fn open_for_content(
+        &self,
+        position: usize,
+        content: &Content,
+        staged: &AbsPath,
+        existed: bool,
+    ) -> Result<(Box<dyn WriteHandle>, Option<u32>, bool)> {
+        let fs = self.ctx.fs.as_ref();
+        let scope = self.scope();
+        let target = table_at(&self.targets, position)?;
+        let path = target.fs_path()?.clone();
+        let as_target = |error: FsError| target_error(target.index(), error);
+        match content {
+            Content::Staged => {
+                if target.staged.as_ref() != Some(staged) {
+                    return Err(misuse("no staged file was opened for the target"));
+                }
+                let (handle, restore) =
+                    staging::open_staged(fs, &scope, staged).map_err(as_target)?;
+                Ok((handle, restore, false))
+            }
+            Content::Copy { source, clone } => {
+                blob::discard(fs, &scope, staged).ok();
+                staging::copy_into_staged(fs, &scope, source, staged, *clone).map_err(as_target)?;
+                let (handle, restore) =
+                    staging::open_staged(fs, &scope, staged).map_err(as_target)?;
+                Ok((handle, restore, true))
+            }
+            Content::At { .. } | Content::Length(_) if existed => {
+                blob::discard(fs, &scope, staged).ok();
+                fs.copy_file(&scope, &path, staged).map_err(as_target)?;
+                let (handle, restore) =
+                    staging::open_staged(fs, &scope, staged).map_err(as_target)?;
+                Ok((handle, restore, true))
+            }
+            _ => {
+                blob::discard(fs, &scope, staged).ok();
+                let handle = fs.create_new(&scope, staged).map_err(as_target)?;
+                Ok((handle, None, false))
+            }
+        }
     }
 
     /// Handles the failure to stage `content`. A lack of room for the staged
@@ -453,6 +490,32 @@ impl Tx<'_> {
             meta.basic.modified_ns = modified_ns;
         }
         Ok(Some(meta))
+    }
+
+    /// Metadata to apply to the staged file `written` before it is switched in,
+    /// as [`Tx::metadata_for`] decides. A staged file whose permission bits were
+    /// made writable to be reopened (`restore_mode`) gets its own bits back,
+    /// when no other metadata sets them, so that the file is never switched in
+    /// writable.
+    pub(super) fn staged_metadata(
+        &self,
+        index: TargetIndex,
+        previous: Option<&ExtendedMeta>,
+        (written, restore_mode): (&AbsPath, Option<u32>),
+        copied: Option<&ExtendedMeta>,
+    ) -> FsResult<Option<ExtendedMeta>> {
+        let meta = self.metadata_for(index, previous, written, copied)?;
+        match (meta, restore_mode) {
+            (None, Some(mode)) => {
+                let mut own = self
+                    .ctx
+                    .fs
+                    .extended_metadata(written, Follow::NoFollow)?;
+                own.basic.mode = mode;
+                Ok(Some(own))
+            }
+            (meta, _) => Ok(meta),
+        }
     }
 
     pub(super) fn step(&mut self, point: FailPoint, index: TargetIndex) -> Result<()> {

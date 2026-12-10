@@ -844,6 +844,14 @@ pub(crate) fn alert_erased(path: &str) -> String {
     )
 }
 
+/// Complete message of the removal of a reproducible directory (`node_modules`,
+/// the output of a build) that the trash did not keep. Never shortened.
+pub(crate) fn alert_reproducible(path: &str) -> String {
+    format!(
+        "The operation removed {path} without a copy in the trash: the directory can be recreated by the build, so its content was deliberately not kept and `undo` cannot bring it back."
+    )
+}
+
 /// Complete message for content that was kept but that no log entry names,
 /// so that `undo` cannot bring it back. Never shortened.
 pub(crate) fn alert_kept(path: &str, reason: Irreversible, kept: &Kept) -> String {

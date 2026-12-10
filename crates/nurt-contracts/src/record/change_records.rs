@@ -563,6 +563,17 @@ record_struct! {
         fixed: Option<Vec<String>>,
         /// The slowest tests, each as `id: <time>ms`.
         slowest: Option<Vec<String>>,
+        /// Causes of the failed tests and errors, with their counts, at most
+        /// 20; only when more tests failed than the command shows in detail.
+        causes: Option<Vec<TestCause>>,
+        /// Number of causes left out of `causes`.
+        causes_more: Option<u64>,
+        /// Packages whose tests the run executed, when `affected` chose them
+        /// or asked to.
+        selection: Option<TestSelection>,
+        /// Earlier run whose result answers this call, when `cache` reused it
+        /// and started no tests.
+        reused_from: Option<String>,
     }
 }
 

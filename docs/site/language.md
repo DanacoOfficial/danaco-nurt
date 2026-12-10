@@ -360,7 +360,7 @@ rotate_logs("/var/log/app1", keep: 14)
 
 ## Script parameters
 
-A file starts with `params { … }`; each line is a name, a type and an optional default. `nurt run cleanup.nurt dir: "/srv/app" days: 7 dry` passes the values, `nurt run cleanup.nurt --help` prints the declaration, and the engine takes the values in the `params` member of the request. A missing value, an unknown name (with the nearest name) or a value of the wrong type is reported before anything runs.
+A file starts with `params { … }`; each line is a name, a type and an optional default. `nurt run cleanup.nurt dir: "/srv/app" days: 7 dry` passes the values, `nurt run cleanup.nurt --help` prints the declaration, and the engine takes the values in the `params` member of the request. A host that calls the tool `nurt` (MCP) or the method `run` gives them in the argument `params`, an object of the envelope and not of the options of the call: `{"program": "params { dir: path }\nlist @dir", "params": {"dir": "/srv/app"}}`. A missing value, an unknown name (with the nearest name) or a value of the wrong type is reported before anything runs.
 
 ```nurt example
 params {

@@ -117,7 +117,7 @@ Przy `privilege: auto` etap działa z kontem i jest powtarzany jednokrotnie z `e
 | `format` | `enum(auto\|json\|yaml\|toml\|csv\|tsv\|text)` | `auto` | Serializacja zapisywanych rekordów; auto podąża za rozszerzeniem pliku. |
 | `files` | `list<map<any>>` | jeden z `target` | Partia plików zapisywanych w jednej transakcji, każdy ze ścieżką, tekstem i opcjonalnym trybem. |
 | `value_type` | `enum(string\|dword\|qword\|multi_string\|expand_string\|binary)` | brak | Typ wartości rejestru; tylko dla ścieżek registry:. |
-| `file_mode` | `text` | brak | Uprawnienia nowego pliku, takie jak "0644". |
+| `file_mode` | `text` | brak | Uprawnienia nowego pliku, takie jak "0644"; tryb tylko do odczytu, taki jak "0444", jest nadawany po zapisaniu treści, więc plik powstaje z tym trybem. |
 | `size` | `size` | brak | Obcina lub rozszerza plik do tego rozmiaru. |
 | `data` | `bytes` | brak | Bajty do zapisu. |
 | `offset` | `int` | brak | Przesunięcie w bajtach, od którego zapisywane są dane. |

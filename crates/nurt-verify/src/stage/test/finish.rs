@@ -24,6 +24,8 @@ use nurt_contracts::stage::ExecCtx;
 use nurt_contracts::value::{Path as PathValue, Record, Value};
 use nurt_proc::{JobFinisher, ToolProgress, ToolResult};
 
+use super::causes::causes;
+use super::details::{Comparison, add_details};
 use super::launch::RunSpec;
 use crate::coverage;
 use crate::iface::{EntryKind, StoredEntry, VerifyStore, verify_store};
@@ -286,13 +288,6 @@ fn previous_runs(ctx: &ExecCtx, store: &dyn VerifyStore, dir: &str) -> Vec<Store
     runs
 }
 
-#[derive(Default)]
-struct Comparison {
-    baseline: Option<String>,
-    regressions: Vec<String>,
-    fixed: Vec<String>,
-}
-
 /// Compares each result with the latest earlier result of the same test.
 /// The baseline is the earlier run that shared the largest number of tests.
 fn compare(previous: &[StoredEntry], current: &[TestResult]) -> Comparison {
@@ -358,6 +353,7 @@ fn header_record(
     };
     let framework = Framework::from_name(&spec.framework).unwrap_or(Framework::Custom);
     let todo = count(TestStatus::Todo);
+    let causes = causes(&analysis.results, spec.shape.failures);
     let run = TestRun {
         id: spec.run_id.clone(),
         framework: framework.record(),
@@ -382,29 +378,14 @@ fn header_record(
         retry_of: spec.retry_of.clone(),
         op: result.op,
         coverage: analysis.coverage.clone(),
+        causes: (!causes.listed.is_empty()).then_some(causes.listed),
+        causes_more: (causes.more > 0).then_some(causes.more),
+        selection: spec.selection.as_ref().map(|chosen| chosen.record()),
         ..TestRun::default()
     };
     let mut record = Record::from(run);
-    if let Some(baseline) = &comparison.baseline {
-        record.set("baseline", Value::Text(baseline.clone()));
-    }
-    if !comparison.regressions.is_empty() {
-        record.set("regressions", text_list(&comparison.regressions));
-    }
-    if !comparison.fixed.is_empty() {
-        record.set("fixed", text_list(&comparison.fixed));
-    }
-    if spec.shape.slowest > 0 {
-        let slowest = super::output::slowest(&analysis.results, spec.shape.slowest);
-        if !slowest.is_empty() {
-            record.set("slowest", text_list(&slowest));
-        }
-    }
+    add_details(&mut record, comparison, &analysis.results, spec.shape);
     record
-}
-
-fn text_list(items: &[String]) -> Value {
-    Value::List(items.iter().cloned().map(Value::Text).collect())
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

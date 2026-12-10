@@ -9,8 +9,8 @@
 // Version:          0.1.9, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Agreement of the fields set on typed records in `src/stage/test/finish.rs` with the fields of
-//! the record kinds `test_run`. The binder checks the fields of a pipeline against
+//! Agreement of the fields set on typed records in `src/stage/test/finish.rs` and
+//! `src/stage/test/details.rs` with the fields of the record kinds `test_run`. The binder checks the fields of a pipeline against
 //! the typed kinds, so a field set here and not declared would be refused by
 //! `select`, `filter`, `sort` and `evaluate` before the program runs.
 
@@ -24,7 +24,10 @@
 use nurt_contracts::record::TypedRecord;
 use nurt_contracts::value::RecordKind;
 
-const SOURCE: &str = include_str!("../src/stage/test/finish.rs");
+const SOURCE: &str = concat!(
+    include_str!("../src/stage/test/finish.rs"),
+    include_str!("../src/stage/test/details.rs")
+);
 const KINDS: &[RecordKind] = &[RecordKind::TestRun];
 
 /// Names of the fields set with `record.set("name", …)` in the source.

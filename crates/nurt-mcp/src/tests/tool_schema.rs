@@ -93,6 +93,31 @@ fn arguments_split_into_inputs_and_options() {
     assert_eq!(request.options.session, None);
 }
 
+/// Checks that the parameters of a script go to the envelope, not to the
+/// options, and that every property of the input schema of the tool is an
+/// argument that the conversion knows.
+#[test]
+fn params_of_a_script_go_to_the_envelope_and_every_schema_property_is_known() {
+    let arguments = object(json!({
+        "program": "params { dir: path }\nlist @dir",
+        "params": {"dir": "/srv/app"}
+    }));
+    let request = request_from_arguments(Some(arguments), None).unwrap();
+    let params = request.params.expect("the parameters of the script");
+    assert_eq!(params["dir"], "/srv/app");
+    assert_eq!(request.options.session, None);
+    let tool = serde_json::to_value(run_tool("Runs programs of the Nurt language.", None).unwrap())
+        .unwrap();
+    let properties = tool["inputSchema"]["properties"].as_object().unwrap();
+    assert!(properties.contains_key("params"));
+    for name in properties.keys() {
+        let outcome = request_from_arguments(Some(object(json!({ name.as_str(): null }))), None);
+        if let Err(message) = outcome {
+            assert!(!message.contains("unknown argument"), "{name}: {message}");
+        }
+    }
+}
+
 #[test]
 fn default_session_applies_only_when_absent() {
     let without = request_from_arguments(Some(object(json!({"program": "ok"}))), Some("s1"));

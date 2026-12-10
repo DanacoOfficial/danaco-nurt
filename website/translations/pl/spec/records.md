@@ -1028,6 +1028,10 @@ Przebieg testów.
 | `regressions` | list<text> | nie | Testy, które zaliczono w bazie porównawczej, a teraz nie przechodzą. |
 | `fixed` | list<text> | nie | Testy, które nie przechodziły w bazie porównawczej, a teraz przechodzą. |
 | `slowest` | list<text> | nie | Najwolniejsze testy, każdy jako `id: <time>ms`. |
+| `causes` | list<object [`TestCause`](#testcause)> | nie | Przyczyny testów zakończonych niepowodzeniem lub błędem wraz z liczbami, co najwyżej 20; tylko gdy niepowodzeń było więcej, niż polecenie pokazuje ze szczegółami. |
+| `causes_more` | int | nie | Liczba przyczyn pominiętych w `causes`. |
+| `selection` | object [`TestSelection`](#testselection) | nie | Pakiety, których testy uruchomił przebieg, gdy `affected` je dobrał albo o to poproszono. |
+| `reused_from` | text | nie | Wcześniejszy przebieg, którego wynik odpowiada na to wywołanie, gdy `cache` go użył i nie uruchomiono testów. |
 
 ### test_result {#testresult}
 
@@ -1694,7 +1698,29 @@ Błędy i ostrzeżenia znalezione w wyjściu znanego narzędzia.
 | `errors` | int | tak | Liczba błędów w wyjściu. |
 | `failed` | int | nie | Z błędów: liczba testów zakończonych niepowodzeniem; tylko dla `pytest`. Pozostałe to błędy poza testem, na przykład błąd zbierania testów. |
 | `warnings` | int | tak | Liczba ostrzeżeń w wyjściu. |
+| `distinct_errors` | int | nie | Liczba odrębnych przyczyn błędów, po pominięciu liczb, ścieżek i adresów w komunikatach; tylko gdy jest większa niż liczba błędów wymienionych w `first`. Dolne oszacowanie, gdy wyjście ma ponad 100000 przyczyn. |
 | `first` | list<object [`ExecDiagnostic`](#execdiagnostic)> | tak | Pierwsze różne błędy, co najwyżej 10. |
+
+### TestSelection {#testselection}
+
+Dobór pakietów, których testy uruchomił przebieg.
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `mode` | text | tak | `affected`, gdy uruchomiono tylko testy pakietów dotkniętych zmianą, `all`, gdy uruchomiono testy każdego pakietu. |
+| `packages` | list<text> | tak | Pakiety, których testy uruchomiono; puste dla trybu `all`. |
+| `skipped_packages` | int | tak | Liczba pakietów obszaru roboczego, których testów nie uruchomiono. |
+| `reason` | text | nie | Dlaczego uruchomiono wszystkie testy, dla trybu `all`: `framework_unsupported`, `not_a_repository`, `outside_package:<path>`, `metadata_failed` albo `no_changes`. |
+
+### TestCause {#testcause}
+
+Przyczyna niepowodzenia wspólna dla testów przebiegu.
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `cause` | text | tak | Pierwszy wiersz komunikatu pierwszego testu z tą przyczyną. |
+| `count` | int | tak | Liczba testów z tą przyczyną; liczby, ścieżki i adresy w komunikatach są pomijane. |
+| `example` | text | tak | Identyfikator pierwszego testu z tą przyczyną. |
 
 ### Progress {#progress}
 

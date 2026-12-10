@@ -1053,6 +1053,9 @@ where
                     return Err(conflict::conflict_error(&conflicts, &plan.fixes));
                 }
             }
+            OnConflict::Partial => {
+                return Err(conflict::partial_conflict_error(&conflicts, &plan.fixes));
+            }
             _ => return Err(conflict::conflict_error(&conflicts, &plan.fixes)),
         }
     }

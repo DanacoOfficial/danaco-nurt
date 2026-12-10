@@ -251,6 +251,9 @@ impl StageImpl for CodeReferences {
 }
 
 impl ReadStage for CodeReferences {
+    /// Finds the references of the symbol given by position, name or input
+    /// records; a directory in `path` with a `symbol` is searched for the file
+    /// that defines the symbol. Fails with the errors of the target.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -260,7 +263,10 @@ impl ReadStage for CodeReferences {
         let options = Self::options(args)?;
         let records = if input.is_none() {
             let files = Files::new(ctx);
-            let target = Target::resolve(args, ctx, &files, COMMAND)?;
+            let target = match Target::in_directory(args, ctx, &files, COMMAND)? {
+                Some(target) => target,
+                None => Target::resolve(args, ctx, &files, COMMAND)?,
+            };
             self.for_target(ctx, &files, &target, &options)?
         } else {
             self.for_input(args, input, ctx, &options)?

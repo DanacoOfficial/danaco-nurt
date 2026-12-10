@@ -51,6 +51,7 @@ pub use classify::{
 };
 pub use control::{ProcessRef, StopEnd, resume_process, stop_process, suspend_process};
 pub use jobs::{Supervision, SupervisorCommand, run_supervisor};
+pub use output::cause_key;
 pub use replace::{Replacement, allow_replacement, take_replacement};
 
 use nurt_contracts::error::Result;
