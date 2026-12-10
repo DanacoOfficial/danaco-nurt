@@ -66,6 +66,7 @@ TOPIC = re.compile(r"^\*\*(.+)\*\*$")
 CALL_TIME = re.compile(r"^\d\d:\d\d UTC · ")
 STATE_DONE, STATE_ACTIVE, STATE_PAUSED, STATE_TODO, STATE_REJECTED = "✅", "🔄", "⏸", "⬜", "❌"
 STATE_WAITING = "⏳"
+ITEM_MENTION = re.compile(r"(?<![\d.])(\d{1,2}\.\d{1,2})(?![\d.])")
 KEPT_STATES = (STATE_REJECTED, STATE_WAITING)
 TOOL_PREFIX = "mcp__Danaco__"
 SUMMARY_CHARS = 90
@@ -233,6 +234,45 @@ def last_activity(transcript: Path | None) -> tuple[dt.datetime | None, str]:
     return last_time, last_call
 
 
+def record_texts(record: dict) -> list[str]:
+    """Return the texts of an assistant record: its own text and the arguments of its tool calls."""
+    message = record.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if record.get("type") != "assistant" or not isinstance(content, list):
+        return []
+    texts = []
+    for part in content:
+        if not isinstance(part, dict):
+            continue
+        if part.get("type") == "text":
+            texts.append(str(part.get("text", "")))
+        elif part.get("type") == "tool_use":
+            texts.append(json.dumps(part.get("input"), ensure_ascii=False))
+    return texts
+
+
+def worked_item(transcript: Path | None, open_items: list[str]) -> str:
+    """Return the open item that the newest assistant records of the transcript name, or an empty string.
+
+    An item is named by its ID standing alone (not inside a version such as 0.1.10); the newest record
+    that names an open item of the agent decides, so the item in work is shown even when the agent
+    does not take the items in the order of the list.
+    """
+    if transcript is None or not open_items:
+        return ""
+    wanted = set(open_items)
+    with transcript.open("rb") as handle:
+        size = handle.seek(0, os.SEEK_END)
+        handle.seek(max(0, size - TAIL_BYTES))
+        tail = handle.read().decode("utf-8", errors="replace").splitlines()
+    for record in filter(None, map(load_record, reversed(tail))):
+        for text in reversed(record_texts(record)):
+            for item_id in reversed(ITEM_MENTION.findall(text)):
+                if item_id in wanted:
+                    return item_id
+    return ""
+
+
 def changed_files(worktree: Path) -> list[str]:
     """Return the paths changed in WORKTREE and not committed."""
     status = git(worktree, "status", "--porcelain", "--untracked-files=normal")
@@ -271,11 +311,12 @@ def item_state(entry: Entry, done: dict[str, str], current: str, active: bool) -
 
 def agent_rows(agent: Agent, done: dict[str, str], now: dt.datetime, idle: int) -> list[tuple[str, str, str]]:
     """Return the status rows and the item rows of one agent."""
-    last_time, last_call = last_activity(newest_transcript(agent.transcript))
+    transcript = newest_transcript(agent.transcript)
+    last_time, last_call = last_activity(transcript)
     active = last_time is not None and (now - last_time).total_seconds() <= idle * 60
     items = [entry for entry in agent.entries if entry.item_id]
     open_items = [entry.item_id for entry in items if entry.item_id not in done and entry.state not in KEPT_STATES]
-    current = open_items[0] if open_items else ""
+    current = worked_item(transcript, open_items) or (open_items[0] if open_items else "")
     changed = changed_files(agent.worktree)
     finished = sum(1 for entry in items if entry.item_id in done)
     rows = [
