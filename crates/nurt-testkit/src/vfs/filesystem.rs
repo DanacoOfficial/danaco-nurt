@@ -212,6 +212,69 @@ impl Fs for VirtualFs {
     }
 }
 
+impl State {
+    /// Checks that a rename stays on one volume and that the volume supports the no-replace mode when `mode` asks for it.
+    fn check_rename_support(
+        &self,
+        source: &Slot,
+        dest: &Slot,
+        mode: RenameMode,
+        from: &AbsPath,
+        to: &AbsPath,
+    ) -> FsResult<()> {
+        let op = "rename";
+        if source.vol != dest.vol {
+            return Err(fs_error(FsErrorKind::CrossDevice, op, to.as_path()));
+        }
+        if mode == RenameMode::NoReplace
+            && !self
+                .volume_at(source.vol, op, from.as_path())?
+                .info
+                .features
+                .rename_noreplace
+        {
+            return Err(fs_error(FsErrorKind::Unsupported, op, from.as_path()));
+        }
+        Ok(())
+    }
+
+    /// Removes the entry at `dest` that a rename replaces; fails when the kinds of the source and of the entry do not match, the entry is a directory with content, or `mode` forbids replacing.
+    fn unlink_replaced(
+        &mut self,
+        source_is_dir: bool,
+        dest: &Slot,
+        mode: RenameMode,
+        to: &AbsPath,
+        now: i64,
+    ) -> FsResult<()> {
+        let op = "rename";
+        let Some((_, existing)) = self.slot_inode(dest) else {
+            return Ok(());
+        };
+        if mode == RenameMode::NoReplace {
+            return Err(fs_error(FsErrorKind::Exists, op, to.as_path()));
+        }
+        match (source_is_dir, existing.is_dir()) {
+            (true, false) => {
+                return Err(fs_error(FsErrorKind::NotADirectory, op, to.as_path()));
+            }
+            (false, true) => return Err(fs_error(FsErrorKind::IsADirectory, op, to.as_path())),
+            (true, true)
+                if !self
+                    .volume_at(dest.vol, op, to.as_path())?
+                    .children(&dest.key)
+                    .is_empty() =>
+            {
+                return Err(fs_error(FsErrorKind::NotEmpty, op, to.as_path()));
+            }
+            _ => {}
+        }
+        self.volume_at_mut(dest.vol, op, to.as_path())?
+            .unlink(&dest.key, now);
+        Ok(())
+    }
+}
+
 impl FsWrite for VirtualFs {
     fn create_temp_in(
         &self,
@@ -254,6 +317,11 @@ impl FsWrite for VirtualFs {
         self.open_writer(scope, "open_stream_write", path, Some(stream.to_owned()))
     }
 
+    /// Renames `from` to `to` on the virtual volume, replacing an existing destination unless `mode` forbids it, and records the change in the transaction of `scope`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the source does not exist, the paths lie on different volumes, the destination cannot be replaced or the rename moves a directory into itself.
     fn rename(
         &self,
         scope: &TxScope,
@@ -272,18 +340,7 @@ impl FsWrite for VirtualFs {
             return Err(fs_error(FsErrorKind::NotFound, op, from.as_path()));
         };
         let source_is_dir = source_inode.is_dir();
-        if source.vol != dest.vol {
-            return Err(fs_error(FsErrorKind::CrossDevice, op, to.as_path()));
-        }
-        if mode == RenameMode::NoReplace
-            && !state
-                .volume_at(source.vol, op, from.as_path())?
-                .info
-                .features
-                .rename_noreplace
-        {
-            return Err(fs_error(FsErrorKind::Unsupported, op, from.as_path()));
-        }
+        state.check_rename_support(&source, &dest, mode, from, to)?;
         if mode != RenameMode::NoReplace
             && source.key != dest.key
             && state
@@ -305,29 +362,7 @@ impl FsWrite for VirtualFs {
         if dest.key.starts_with(&source.key) {
             return Err(fs_error(FsErrorKind::InvalidPath, op, to.as_path()));
         }
-        if let Some((_, existing)) = state.slot_inode(&dest) {
-            if mode == RenameMode::NoReplace {
-                return Err(fs_error(FsErrorKind::Exists, op, to.as_path()));
-            }
-            match (source_is_dir, existing.is_dir()) {
-                (true, false) => {
-                    return Err(fs_error(FsErrorKind::NotADirectory, op, to.as_path()));
-                }
-                (false, true) => return Err(fs_error(FsErrorKind::IsADirectory, op, to.as_path())),
-                (true, true)
-                    if !state
-                        .volume_at(dest.vol, op, to.as_path())?
-                        .children(&dest.key)
-                        .is_empty() =>
-                {
-                    return Err(fs_error(FsErrorKind::NotEmpty, op, to.as_path()));
-                }
-                _ => {}
-            }
-            state
-                .volume_at_mut(dest.vol, op, to.as_path())?
-                .unlink(&dest.key, now);
-        }
+        state.unlink_replaced(source_is_dir, &dest, mode, to, now)?;
         state
             .volume_at_mut(source.vol, op, from.as_path())?
             .move_subtree(&source.key, &dest.key, dest.name.clone(), now);
