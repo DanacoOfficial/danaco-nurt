@@ -9,6 +9,9 @@
 // Version:          0.1.9, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
+mod reftable_interop;
+mod reftable_storage;
+
 use super::*;
 use crate::testutil::{RepoBuilder, TestHost, test_ctx, test_ctx_with};
 use nurt_contracts::env::Os;
@@ -113,21 +116,20 @@ fn missing_path_is_reported_as_path_not_found() {
 }
 
 #[test]
-fn reftable_repository_is_unsupported() {
+fn another_reference_storage_is_unsupported() {
     let fixture = RepoBuilder::new()
         .config("core.repositoryFormatVersion", "1")
-        .config("extensions.refStorage", "reftable")
+        .config("extensions.refStorage", "sqlite")
         .build();
     let error = GitRepo::open(fixture.path(), &test_ctx()).unwrap_err();
     assert_eq!(error.code, ErrorCode::GitUnsupported);
 }
 
 #[test]
-fn reftable_directory_is_unsupported_without_the_extension() {
+fn reftable_directory_is_ignored_without_the_extension() {
     let fixture = RepoBuilder::new().build();
     std::fs::create_dir(fixture.git_dir().join("reftable")).unwrap();
-    let error = GitRepo::open(fixture.path(), &test_ctx()).unwrap_err();
-    assert_eq!(error.code, ErrorCode::GitUnsupported);
+    assert!(GitRepo::open(fixture.path(), &test_ctx()).is_ok());
 }
 
 #[test]

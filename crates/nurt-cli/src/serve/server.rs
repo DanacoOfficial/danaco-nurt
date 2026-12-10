@@ -6,7 +6,7 @@
 // Responsibility:   Connection of the server: reading, dispatch, execution and writing.
 // Dependencies:     nurt_contracts, nurt_core, nurt_ffi, nurt_testkit, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connection of the server: reading, dispatch, execution and writing.
@@ -427,6 +427,11 @@ impl<'scope, 'env> Connection<'scope, 'env> {
         None
     }
 
+    /// Answers `initialize`: checks the versions that the client names, refuses a second initialization and `config_overrides`, opens the session and returns the protocol, the versions, the features, the groups and the limits of the server.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the protocol when the connection is already initialized, a version differs or the parameters are not supported.
     fn initialize(&mut self, params: Option<Value>) -> Result<Value, RpcError> {
         if self.initialized.is_some() {
             return Err(RpcError::invalid_request(
@@ -435,40 +440,7 @@ impl<'scope, 'env> Connection<'scope, 'env> {
         }
         let params: InitializeParams = call::object(INITIALIZE, params)?;
         let summary = self.options.backend.summary();
-        if major(params.protocol.strip_prefix(PROTOCOL_FAMILY))
-            != major(PROTOCOL.strip_prefix(PROTOCOL_FAMILY))
-        {
-            return Err(RpcError::status(
-                AbiStatus::Abi,
-                format!(
-                    "unsupported protocol `{}`; this server speaks {PROTOCOL}",
-                    params.protocol
-                ),
-            )
-            .with_data("supported", PROTOCOL.into()));
-        }
-        if let (Some(requested), Some(provided)) = (params.abi, summary.abi)
-            && abi_major(requested) != abi_major(provided)
-        {
-            return Err(RpcError::status(
-                AbiStatus::Abi,
-                format!(
-                    "unsupported C interface version {requested:#x}; this server provides {provided:#x}"
-                ),
-            )
-            .with_data("supported", provided.into()));
-        }
-        if let Some(ast) = &params.ast
-            && major(Some(ast)) != major(Some(AST_VERSION))
-        {
-            return Err(RpcError::status(
-                AbiStatus::Abi,
-                format!(
-                    "unsupported syntax tree version `{ast}`; this server speaks {AST_VERSION}"
-                ),
-            )
-            .with_data("supported", AST_VERSION.into()));
-        }
+        check_versions(&params, summary.abi)?;
         if params
             .config_overrides
             .as_ref()
@@ -625,6 +597,47 @@ fn id_key(id: &Value) -> String {
 }
 
 /// Major version of a version text such as `1` or `1.2`.
+/// Checks that the major versions of the protocol, of the C interface and of the syntax tree that the client names are those of the server.
+///
+/// # Errors
+///
+/// Returns the error with the status `abi` and the supported version when a major version differs.
+fn check_versions(params: &InitializeParams, provided_abi: Option<u32>) -> Result<(), RpcError> {
+    if major(params.protocol.strip_prefix(PROTOCOL_FAMILY))
+        != major(PROTOCOL.strip_prefix(PROTOCOL_FAMILY))
+    {
+        return Err(RpcError::status(
+            AbiStatus::Abi,
+            format!(
+                "unsupported protocol `{}`; this server speaks {PROTOCOL}",
+                params.protocol
+            ),
+        )
+        .with_data("supported", PROTOCOL.into()));
+    }
+    if let (Some(requested), Some(provided)) = (params.abi, provided_abi)
+        && abi_major(requested) != abi_major(provided)
+    {
+        return Err(RpcError::status(
+            AbiStatus::Abi,
+            format!(
+                "unsupported C interface version {requested:#x}; this server provides {provided:#x}"
+            ),
+        )
+        .with_data("supported", provided.into()));
+    }
+    if let Some(ast) = &params.ast
+        && major(Some(ast)) != major(Some(AST_VERSION))
+    {
+        return Err(RpcError::status(
+            AbiStatus::Abi,
+            format!("unsupported syntax tree version `{ast}`; this server speaks {AST_VERSION}"),
+        )
+        .with_data("supported", AST_VERSION.into()));
+    }
+    Ok(())
+}
+
 fn major(version: Option<&str>) -> Option<&str> {
     version.map(|version| version.split('.').next().unwrap_or(version))
 }

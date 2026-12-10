@@ -495,6 +495,7 @@ command that observed the condition.
 | `opaque_script` | notice | command | a program ran a script given in its arguments (`bash -c`, `python -c`); the effects of the script are not classified |
 | `low_space` | warning | command | a write leaves less free space on its volume than `space.warn_below` (`path` names the first target on the volume); the write is applied, and the note stays at the verbosity `quiet` |
 | `native_fallback` | notice | command | an administration command ran the program of the system because the native interface (system call, netlink or D-Bus) is not available on this system (`path` names the target, `detail` is `fallback: program` with the reason) |
+| `session_conclusion` | info | command | a conclusion that joins the result with the facts of its session (`detail` is one sentence and, after `; next: `, the program of the next step): a run, a test run or a check that took at least 50% longer than the earlier one of the same kind in the session (and at least 2 s), with the program `session.changes diff: true` when files changed between the two |
 | `deprecated_shell` | warning | command | a run used a shell: the parameter `shell`, or a call of `bash -c`, `sh -c`, `pwsh -Command` or `cmd /C`; the form stays for compatibility, and `detail` holds `deprecated: shell` and the replacement: when the line has a translation, the program of Nurt that replaces it when it fits in one line of at most 120 characters (a pointer to `help skill: "bash-migration"` otherwise), and when it has none, the general replacement `use: run ["program", "argument"] or a command of Nurt`; the note is given once for a session, in one line |
 
 ## 7. Irreversible effects (`irreversible`)
@@ -603,6 +604,7 @@ below. Options of the call override the configuration.
 | `language` | `en` or `pl`, `en` | language of messages and help; codes, fields and keywords are always English |
 | `script` | bool, `false` | several pipelines, each its own operation |
 | `trace` | bool, `false` | write the trace of the execution into the report member `trace` (the option `--trace` of the command line) |
+| `answer` | bool, absent | open the text of the result with a short answer in sentences, in the language of the call, at most 300 characters; absent means `true` for a command written as a sentence in natural language and `false` for any other program |
 
 Unknown fields are rejected in the envelope and in `options`: a misspelt
 option is never ignored. Paths are absolute in canonical notation: `/srv/app`,

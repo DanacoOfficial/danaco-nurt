@@ -6,7 +6,7 @@
 // Responsibility:   In-memory file system with the reference semantics of test implementations.
 // Dependencies:     nurt_contracts, unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! In-memory file system with the reference semantics of test implementations.
@@ -748,15 +748,7 @@ impl State {
                 }
                 Part::Name(name) => {
                     let last = queue.is_empty();
-                    let (dir_vol, dir_key) = self.split(&current).ok_or_else(not_found)?;
-                    let dir = self
-                        .volumes
-                        .get(dir_vol)
-                        .and_then(|volume| volume.inode_at(&dir_key))
-                        .ok_or_else(not_found)?;
-                    if !dir.is_dir() {
-                        return Err(fs_error(FsErrorKind::NotADirectory, op, path));
-                    }
+                    self.require_directory(&current, op, path)?;
                     let candidate = current.join(&name);
                     let (vol, key) = self.split(&candidate).ok_or_else(not_found)?;
                     let Some((entry, inode)) =
@@ -801,6 +793,27 @@ impl State {
                 }
             }
         }
+        self.resolved_end(current, op, path)
+    }
+
+    /// Checks that `current` names an existing directory, the place where the next component of `path` is looked up.
+    fn require_directory(&self, current: &Path, op: &str, path: &Path) -> FsResult<()> {
+        let not_found = || fs_error(FsErrorKind::NotFound, op, path);
+        let (vol, key) = self.split(current).ok_or_else(not_found)?;
+        let dir = self
+            .volumes
+            .get(vol)
+            .and_then(|volume| volume.inode_at(&key))
+            .ok_or_else(not_found)?;
+        if !dir.is_dir() {
+            return Err(fs_error(FsErrorKind::NotADirectory, op, path));
+        }
+        Ok(())
+    }
+
+    /// The location that a walk over every component of `path` ended at: the real path `current` and whether an inode lies there.
+    fn resolved_end(&self, current: PathBuf, op: &str, path: &Path) -> FsResult<Resolved> {
+        let not_found = || fs_error(FsErrorKind::NotFound, op, path);
         let (vol, key) = self.split(&current).ok_or_else(not_found)?;
         let exists = self
             .volumes

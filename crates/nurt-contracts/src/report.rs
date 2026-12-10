@@ -572,6 +572,10 @@ pub enum Notable {
     /// compatibility; `detail` names the program of Nurt that replaces it
     /// when the translation of the line has one.
     DeprecatedShell,
+    /// A conclusion that joins the result with the facts of its session, for
+    /// example a run that took longer than the one before it; `detail` is the
+    /// sentence and, after `; next: `, the program of the next step.
+    SessionConclusion,
 }
 
 impl Notable {
@@ -678,10 +682,15 @@ impl Notable {
         Self::LowSpace,
         Self::NativeFallback,
         Self::DeprecatedShell,
+        Self::SessionConclusion,
     ];
 
     /// Returns the stable code, as written in JSON.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "a table of the stable codes of the notable notes, one arm for each code"
+    )]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::OutsideProject => "outside_project",
@@ -785,6 +794,7 @@ impl Notable {
             Self::LowSpace => "low_space",
             Self::NativeFallback => "native_fallback",
             Self::DeprecatedShell => "deprecated_shell",
+            Self::SessionConclusion => "session_conclusion",
         }
     }
 
@@ -793,6 +803,10 @@ impl Notable {
     /// The report builder may raise the severity; for example `mass_delete`
     /// at ten times its threshold is an alert.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "a table of the default severity of the notable notes, one arm for each code"
+    )]
     pub const fn default_severity(self) -> Severity {
         match self {
             Self::OutsideProject | Self::SystemPath | Self::ForcePush | Self::AmendPublished => {
@@ -892,6 +906,7 @@ impl Notable {
             | Self::UpstreamSet
             | Self::Signed
             | Self::PackWithoutDeltas
+            | Self::SessionConclusion
             | Self::LimitReached => Severity::Info,
         }
     }

@@ -51,6 +51,20 @@ zbuduj i przetestuj
 nich `.`. Język (`rust`, `python`, `typescript`, `javascript`, `go`, `java`)
 albo nazwa pliku (`main.rs`) wybiera pliki.
 
+## Odpowiedź zdaniami {#the-answer-in-sentences}
+
+Tekst wyniku zdania zaczyna się krótką odpowiedzią w języku zdania, najwyżej 300
+znaków, a szczegóły idą niżej:
+
+```text
+Liczba wyników: 10; pierwszy: /src/main.rs (41.2 KiB).
+```
+
+Parametr wywołania `answer` rozstrzyga dla każdego programu: `answer: true`
+otwiera odpowiedzią także wynik zwykłego programu (w języku parametru
+`language`, domyślnie po angielsku), a `answer: false` zdejmuje ją ze zdania.
+Bez parametru zdanie ma odpowiedź, a żaden inny program jej nie ma.
+
 ## Zdanie o kilku znaczeniach {#a-sentence-with-several-meanings}
 
 Pytanie o wiersze kodu, które nie nazywa języka, ma po jednym programie dla

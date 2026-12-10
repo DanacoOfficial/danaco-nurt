@@ -51,6 +51,20 @@ zbuduj i przetestuj
 sentence, and `.` without one. A language (`rust`, `python`, `typescript`,
 `javascript`, `go`, `java`) or a name of a file (`main.rs`) selects the files.
 
+## The answer in sentences
+
+The text of the result of a sentence starts with a short answer in the language
+of the sentence, at most 300 characters, and the details follow:
+
+```text
+Liczba wyników: 10; pierwszy: /src/main.rs (41.2 KiB).
+```
+
+The call parameter `answer` decides for any program: `answer: true` opens the
+result of an ordinary program with the answer too (in the language of the
+parameter `language`, English by default), and `answer: false` takes it from a
+sentence. Without the parameter a sentence is answered and no other program is.
+
 ## A sentence with several meanings
 
 A question about lines of code that names no language has one program for each

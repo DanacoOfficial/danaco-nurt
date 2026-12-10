@@ -5733,6 +5733,8 @@ name = "nurt-git"
 version = "0.1.9"
 dependencies = [
  "bstr",
+ "crc32fast",
+ "flate2",
  "gix",
  "gix-actor",
  "gix-attributes",

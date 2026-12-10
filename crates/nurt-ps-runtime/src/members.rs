@@ -374,11 +374,38 @@ impl Interp {
                 }
                 None => Ok(Value::Null),
             },
-            PsMember::ScriptMethod { .. } => Ok(Value::Null),
+            PsMember::ScriptMethod { .. }
+            | PsMember::CodeMethod { .. }
+            | PsMember::ParameterizedProperty { .. } => Ok(Value::Null),
+            PsMember::CodeProperty { getter, .. } => match getter {
+                Some(method) => {
+                    self.invoke_code_method(method, Value::Object(object.clone()), vec![])
+                }
+                None => Ok(Value::Null),
+            },
             PsMember::PropertySet { name, .. } | PsMember::MemberSet { name, .. } => {
                 Ok(Value::from(name.as_str()))
             }
         }
+    }
+
+    /// Calls the static method `Type::Method` of a `CodeProperty` or a
+    /// `CodeMethod` with the object first and then the arguments.
+    pub(crate) fn invoke_code_method(
+        &mut self,
+        reference: &str,
+        this: Value,
+        args: Vec<Value>,
+    ) -> R<Value> {
+        let Some((type_name, method)) = reference.rsplit_once("::") else {
+            return Err(Flow::from(RuntimeError::runtime(format!(
+                "The code reference '{reference}' must have the form 'Type::Method'."
+            ))));
+        };
+        let ty = self.resolve_type_text(type_name.trim_matches(['[', ']']))?;
+        let mut all = vec![this];
+        all.extend(args);
+        self.invoke_static_member(&ty, method, all)
     }
 
     /// Converts to the type named `type_name`.
@@ -815,6 +842,16 @@ impl Interp {
                         let output = self.invoke_with_this(&script, target.clone(), args)?;
                         return Ok(crate::eval::value_of_output(output));
                     }
+                    PsMember::CodeMethod { method, .. } => {
+                        return self.invoke_code_method(&method, target.clone(), args);
+                    }
+                    PsMember::ParameterizedProperty {
+                        getter: Some(script),
+                        ..
+                    } => {
+                        let output = self.invoke_with_this(&script, target.clone(), args)?;
+                        return Ok(crate::eval::value_of_output(output));
+                    }
                     PsMember::NoteProperty {
                         value: Value::ScriptBlock(block),
                         ..
@@ -1197,6 +1234,18 @@ pub(crate) fn member_infos(ip: &mut Interp, value: &Value) -> Vec<(String, Membe
                 }
                 PsMember::ScriptProperty { name, .. } => format!("System.Object {name} {{get=…;}}"),
                 PsMember::ScriptMethod { name, .. } => format!("System.Object {name}();"),
+                PsMember::CodeMethod { name, method } => {
+                    format!("System.Object {name}(); = {method}")
+                }
+                PsMember::ParameterizedProperty { name, .. } => {
+                    format!("System.Object {name}(System.Object[] args) {{get=…;}}")
+                }
+                PsMember::CodeProperty { name, getter, .. } => {
+                    format!(
+                        "System.Object {name} {{get={};}}",
+                        getter.as_deref().unwrap_or("")
+                    )
+                }
                 PsMember::AliasProperty { name, target, .. } => format!("{name} = {target}"),
                 other => other.name().to_owned(),
             };
@@ -1204,7 +1253,12 @@ pub(crate) fn member_infos(ip: &mut Interp, value: &Value) -> Vec<(String, Membe
                 member.member_type().to_owned(),
                 MemberInfo {
                     name: member.name().to_owned(),
-                    kind: if matches!(member, PsMember::ScriptMethod { .. }) {
+                    kind: if matches!(
+                        member,
+                        PsMember::ScriptMethod { .. }
+                            | PsMember::CodeMethod { .. }
+                            | PsMember::ParameterizedProperty { .. }
+                    ) {
                         MemberKind::Method
                     } else {
                         MemberKind::Property

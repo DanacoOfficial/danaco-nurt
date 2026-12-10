@@ -212,60 +212,75 @@ impl NoopTx<'_> {
         }
     }
 
-    /// Declares the target `spec`: checks that its existence suits the action and that its expectation holds, observes its state, captures the images that a rollback needs and returns the target with the volume it lies on.
+    /// Index of the declared target `declared` of an external change.
     ///
     /// # Errors
     ///
-    /// Returns an error when a target to create already exists, a target to change does not exist, the expectation does not hold or the state of the target cannot be read.
-    pub(super) fn declare(&self, spec: &TargetSpec) -> Result<(Target, Option<VolumeId>)> {
-        let TargetPath::Fs(path) = &spec.path else {
-            let target = Target {
-                spec: spec.clone(),
-                before: BeforeState::default(),
-                after: None,
-                changed: false,
-                staged: None,
-                undeclared: false,
-                mode: PreserveMode::None,
-                reason: Some(self.not_kept()),
-                images: Vec::new(),
-            };
-            return Ok((target, None));
-        };
-        let meta = self.meta(path)?;
-        let exists = meta.is_some();
-        match &spec.action {
-            TargetAction::Create | TargetAction::CreateTree | TargetAction::Link if exists => {
-                return Err(fs_error_to_error(&FsError::new(
-                    FsErrorKind::Exists,
-                    "preserve",
-                    Some(path.as_path()),
-                )));
-            }
-            TargetAction::Delete
-            | TargetAction::Replace
-            | TargetAction::Rename { .. }
-            | TargetAction::Attributes
-            | TargetAction::Truncate
-                if !exists =>
-            {
-                return Err(fs_error_to_error(&FsError::new(
-                    FsErrorKind::NotFound,
-                    "preserve",
-                    Some(path.as_path()),
-                )));
-            }
-            _ => {}
+    /// Returns an error when the target was not declared as an external write.
+    fn declared_external_index(&mut self, declared: TargetIndex) -> Result<usize> {
+        let index = usize::try_from(declared.0).unwrap_or(usize::MAX);
+        let external = self
+            .targets
+            .get(index)
+            .is_some_and(|target| target.spec.action == TargetAction::ExternalWrite);
+        if !external {
+            return Err(self.misuse("external change of a target not declared as external_write"));
         }
-        self.check_expect(path, &spec.expect)?;
-        let observed = self.observe(path)?;
-        let before = BeforeState {
-            exists: observed.exists,
-            kind: observed.kind,
-            size: observed.size,
-            hash: observed.hash,
-            mode: observed.mode,
-        };
+        Ok(index)
+    }
+
+    /// Declares the target of an external `change` that no earlier call declared, allocating the operation when it has none yet, and returns the index of the target.
+    fn declare_undeclared_external(&mut self, change: &ExternalChange) -> usize {
+        if self.op.is_none() {
+            self.op = Some(self.log.allocate());
+        }
+        let path = TargetPath::Fs(change.path.clone());
+        let op = self.op;
+        let declared = path.clone();
+        self.log.update(self.tx, |record| {
+            record.op = op;
+            record.preserved.push(declared);
+        });
+        self.targets.push(Target {
+            spec: TargetSpec {
+                path,
+                action: TargetAction::ExternalWrite,
+                expect: Expect::Unchecked,
+                size_hint: None,
+            },
+            before: BeforeState::default(),
+            after: None,
+            changed: false,
+            staged: None,
+            undeclared: true,
+            mode: PreserveMode::None,
+            reason: Some(Irreversible::PreviousContentNotKept),
+            images: Vec::new(),
+        });
+        self.targets.len() - 1
+    }
+
+    /// Declares the target `spec` that is not a path of the file system: nothing of it is observed or kept.
+    fn declare_outside_file_system(&self, spec: &TargetSpec) -> Target {
+        Target {
+            spec: spec.clone(),
+            before: BeforeState::default(),
+            after: None,
+            changed: false,
+            staged: None,
+            undeclared: false,
+            mode: PreserveMode::None,
+            reason: Some(self.not_kept()),
+            images: Vec::new(),
+        }
+    }
+
+    /// Captures the images of the path of the target `spec` (and of the destination of a rename) that a rollback restores; none when the log keeps nothing or the content is erased.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the state of a path cannot be captured.
+    fn capture_images(&self, spec: &TargetSpec, path: &AbsPath) -> Result<Vec<(AbsPath, PreImage)>> {
         let mut images = Vec::new();
         let erased = self.request.kind.is_erase() && matches!(spec.action, TargetAction::Delete);
         if self.log.keep && !erased {
@@ -280,6 +295,30 @@ impl NoopTx<'_> {
                 ));
             }
         }
+        Ok(images)
+    }
+
+    /// Declares the target `spec`: checks that its existence suits the action and that its expectation holds, observes its state, captures the images that a rollback needs and returns the target with the volume it lies on.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a target to create already exists, a target to change does not exist, the expectation does not hold or the state of the target cannot be read.
+    pub(super) fn declare(&self, spec: &TargetSpec) -> Result<(Target, Option<VolumeId>)> {
+        let TargetPath::Fs(path) = &spec.path else {
+            return Ok((self.declare_outside_file_system(spec), None));
+        };
+        let meta = self.meta(path)?;
+        check_existence(&spec.action, path, meta.is_some())?;
+        self.check_expect(path, &spec.expect)?;
+        let observed = self.observe(path)?;
+        let before = BeforeState {
+            exists: observed.exists,
+            kind: observed.kind,
+            size: observed.size,
+            hash: observed.hash,
+            mode: observed.mode,
+        };
+        let images = self.capture_images(spec, path)?;
         let mode = kept_mode(&spec.action, &images);
         let reason = if mode.is_preserved() {
             None
@@ -639,6 +678,37 @@ pub(super) fn path_text(path: &TargetPath) -> String {
     }
 }
 
+/// Checks that the existence of `path` suits the `action`: a target to create must not exist, a target to change must.
+///
+/// # Errors
+///
+/// Returns an error when a target to create exists or a target to change does not.
+fn check_existence(action: &TargetAction, path: &AbsPath, exists: bool) -> Result<()> {
+    match action {
+        TargetAction::Create | TargetAction::CreateTree | TargetAction::Link if exists => {
+            Err(fs_error_to_error(&FsError::new(
+                FsErrorKind::Exists,
+                "preserve",
+                Some(path.as_path()),
+            )))
+        }
+        TargetAction::Delete
+        | TargetAction::Replace
+        | TargetAction::Rename { .. }
+        | TargetAction::Attributes
+        | TargetAction::Truncate
+            if !exists =>
+        {
+            Err(fs_error_to_error(&FsError::new(
+                FsErrorKind::NotFound,
+                "preserve",
+                Some(path.as_path()),
+            )))
+        }
+        _ => Ok(()),
+    }
+}
+
 impl MutationTx for NoopTx<'_> {
     fn op(&self) -> Option<OpId> {
         self.op
@@ -784,47 +854,8 @@ impl MutationTx for NoopTx<'_> {
         let mut out = Vec::with_capacity(changes.len());
         for change in changes {
             let index = match change.declared {
-                Some(declared) => {
-                    let index = usize::try_from(declared.0).unwrap_or(usize::MAX);
-                    let external = self
-                        .targets
-                        .get(index)
-                        .is_some_and(|target| target.spec.action == TargetAction::ExternalWrite);
-                    if !external {
-                        return Err(self
-                            .misuse("external change of a target not declared as external_write"));
-                    }
-                    index
-                }
-                None => {
-                    if self.op.is_none() {
-                        self.op = Some(self.log.allocate());
-                    }
-                    let path = TargetPath::Fs(change.path.clone());
-                    let op = self.op;
-                    let declared = path.clone();
-                    self.log.update(self.tx, |record| {
-                        record.op = op;
-                        record.preserved.push(declared);
-                    });
-                    self.targets.push(Target {
-                        spec: TargetSpec {
-                            path,
-                            action: TargetAction::ExternalWrite,
-                            expect: Expect::Unchecked,
-                            size_hint: None,
-                        },
-                        before: BeforeState::default(),
-                        after: None,
-                        changed: false,
-                        staged: None,
-                        undeclared: true,
-                        mode: PreserveMode::None,
-                        reason: Some(Irreversible::PreviousContentNotKept),
-                        images: Vec::new(),
-                    });
-                    self.targets.len() - 1
-                }
+                Some(declared) => self.declared_external_index(declared)?,
+                None => self.declare_undeclared_external(change),
             };
             let after = self
                 .observe(&change.path)
