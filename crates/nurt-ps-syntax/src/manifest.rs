@@ -67,6 +67,7 @@ impl DataValue {
     }
 }
 
+/// Creates the error of an expression that a manifest cannot hold.
 fn reject(message: &str, span: Span) -> ParseError {
     ParseError::new("InvalidManifestExpression", message, span)
 }
@@ -104,6 +105,7 @@ pub fn parse_data(source: &str) -> Result<DataValue, ParseError> {
     }
 }
 
+/// Converts the statement of the manifest into a data value.
 fn convert_statement(statement: &StatementAst) -> Result<DataValue, ParseError> {
     if let StatementAst::Pipeline(PipelineBaseAst::Pipeline(pipeline)) = statement
         && let [CommandBaseAst::Expression(element)] = pipeline.pipeline_elements.as_slice()
@@ -117,6 +119,7 @@ fn convert_statement(statement: &StatementAst) -> Result<DataValue, ParseError> 
     ))
 }
 
+/// Returns the text of a hashtable key.
 fn key_text(key: &ExpressionAst) -> Result<String, ParseError> {
     match key {
         ExpressionAst::StringConstant(StringConstantExpressionAst { value, .. }) => {
@@ -130,6 +133,7 @@ fn key_text(key: &ExpressionAst) -> Result<String, ParseError> {
     }
 }
 
+/// Converts the expression into a data value.
 fn convert(expression: &ExpressionAst) -> Result<DataValue, ParseError> {
     match expression {
         ExpressionAst::StringConstant(text) => Ok(DataValue::String(text.value.clone())),
@@ -186,6 +190,7 @@ mod tests {
     use super::{DataValue, parse_data};
     use crate::literal::Constant;
 
+    /// Covers the case: reads a manifest.
     #[test]
     fn reads_a_manifest() {
         let source = "# comment\n@{\n  RootModule = 'M.psm1'\n  ModuleVersion = '1.2.3'\n  FunctionsToExport = @('A', 'B')\n  Count = 3\n  Enabled = $true\n  Missing = $null\n  PrivateData = @{ PSData = @{ Tags = 'x', 'y' } }\n}\n";
@@ -220,6 +225,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects variables commands and expressions.
     #[test]
     fn rejects_variables_commands_and_expressions() {
         for source in [
@@ -239,6 +245,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reports syntax errors.
     #[test]
     fn reports_syntax_errors() {
         let error = parse_data("@{ A = ").err();

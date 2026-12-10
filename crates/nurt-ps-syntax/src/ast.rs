@@ -1503,6 +1503,7 @@ pub struct ErrorExpressionAst {
 mod tests {
     use super::{Span, TypeName};
 
+    /// Creates a simple type name for the tests.
     fn simple(name: &str) -> TypeName {
         TypeName::Simple {
             span: Span::default(),
@@ -1511,6 +1512,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: full name of generic and array types.
     #[test]
     fn full_name_of_generic_and_array_types() {
         let list = TypeName::Generic {

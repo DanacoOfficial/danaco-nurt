@@ -54,20 +54,24 @@ enum J {
     Obj(Vec<(&'static str, J)>),
 }
 
+/// Creates the JSON node of the kind with the fields.
 fn node(kind: &'static str, mut fields: Vec<(&'static str, J)>) -> J {
     let mut members = vec![("Type", J::Str(kind.to_owned()))];
     members.append(&mut fields);
     J::Obj(members)
 }
 
+/// Creates a JSON string value.
 fn text(value: impl Into<String>) -> J {
     J::Str(value.into())
 }
 
+/// Converts the items into a JSON array.
 fn list<T>(items: &[T], convert: impl Fn(&T) -> J) -> J {
     J::Arr(items.iter().map(convert).collect())
 }
 
+/// Converts the optional value into JSON, using null when it is absent.
 fn optional<T>(value: &Option<T>, convert: impl Fn(&T) -> J) -> J {
     match value {
         Some(inner) => convert(inner),
@@ -75,10 +79,12 @@ fn optional<T>(value: &Option<T>, convert: impl Fn(&T) -> J) -> J {
     }
 }
 
+/// Creates the JSON object of a pair.
 fn pair(first: J, second: J) -> J {
     J::Obj(vec![("Item1", first), ("Item2", second)])
 }
 
+/// Appends the JSON string literal of the value to the output.
 fn render_string(out: &mut String, value: &str) {
     out.push('"');
     for c in value.chars() {
@@ -97,6 +103,7 @@ fn render_string(out: &mut String, value: &str) {
     out.push('"');
 }
 
+/// Renders the JSON value into the output.
 fn render(out: &mut String, value: &J) {
     match value {
         J::Null => out.push_str("null"),
@@ -128,6 +135,7 @@ fn render(out: &mut String, value: &J) {
     }
 }
 
+/// Returns the name of the static type of the constant.
 fn static_type(value: &Constant) -> &'static str {
     match value {
         Constant::SByte(_) => "System.SByte",
@@ -144,6 +152,7 @@ fn static_type(value: &Constant) -> &'static str {
     }
 }
 
+/// Converts the constant into its JSON value.
 fn constant_value(value: &Constant) -> J {
     match value {
         Constant::Double(number) if !number.is_finite() => text(number.to_string()),
@@ -151,6 +160,7 @@ fn constant_value(value: &Constant) -> J {
     }
 }
 
+/// Returns the names of the switch flags.
 fn switch_flags(flags: &SwitchFlags) -> String {
     let mut names = Vec::new();
     if flags.file {
@@ -178,6 +188,7 @@ fn switch_flags(flags: &SwitchFlags) -> String {
     }
 }
 
+/// Converts the variable expression into JSON.
 fn variable(node_value: &VariableExpressionAst) -> J {
     node(
         "VariableExpressionAst",
@@ -191,6 +202,7 @@ fn variable(node_value: &VariableExpressionAst) -> J {
     )
 }
 
+/// Converts the type constraint into JSON.
 fn type_constraint(value: &TypeConstraintAst) -> J {
     node(
         "TypeConstraintAst",
@@ -198,6 +210,7 @@ fn type_constraint(value: &TypeConstraintAst) -> J {
     )
 }
 
+/// Converts the attribute into JSON.
 fn attribute(value: &AttributeAst) -> J {
     node(
         "AttributeAst",
@@ -215,6 +228,7 @@ fn attribute(value: &AttributeAst) -> J {
     )
 }
 
+/// Converts the named attribute argument into JSON.
 fn named_argument(value: &NamedAttributeArgumentAst) -> J {
     node(
         "NamedAttributeArgumentAst",
@@ -226,6 +240,7 @@ fn named_argument(value: &NamedAttributeArgumentAst) -> J {
     )
 }
 
+/// Converts the attribute base into JSON.
 fn attribute_base(value: &AttributeBaseAst) -> J {
     match value {
         AttributeBaseAst::Attribute(inner) => attribute(inner),
@@ -233,6 +248,7 @@ fn attribute_base(value: &AttributeBaseAst) -> J {
     }
 }
 
+/// Converts the parameter into JSON.
 fn parameter(value: &ParameterAst) -> J {
     node(
         "ParameterAst",
@@ -244,6 +260,7 @@ fn parameter(value: &ParameterAst) -> J {
     )
 }
 
+/// Converts the named block into JSON.
 fn named_block(value: &NamedBlockAst) -> J {
     node(
         "NamedBlockAst",
@@ -265,6 +282,7 @@ fn named_block(value: &NamedBlockAst) -> J {
     )
 }
 
+/// Converts the trap statement into JSON.
 fn trap_statement(value: &crate::ast::TrapStatementAst) -> J {
     node(
         "TrapStatementAst",
@@ -275,6 +293,7 @@ fn trap_statement(value: &crate::ast::TrapStatementAst) -> J {
     )
 }
 
+/// Converts the script block into JSON.
 fn script_block(value: &ScriptBlockAst) -> J {
     node(
         "ScriptBlockAst",
@@ -307,6 +326,7 @@ fn script_block(value: &ScriptBlockAst) -> J {
     )
 }
 
+/// Converts the statement block into JSON.
 fn statement_block(value: &StatementBlockAst) -> J {
     node(
         "StatementBlockAst",
@@ -317,6 +337,7 @@ fn statement_block(value: &StatementBlockAst) -> J {
     )
 }
 
+/// Converts the using statement into JSON.
 fn using_statement(value: &UsingStatementAst) -> J {
     node(
         "UsingStatementAst",
@@ -344,6 +365,7 @@ fn using_statement(value: &UsingStatementAst) -> J {
     )
 }
 
+/// Converts the redirection into JSON.
 fn redirection(value: &RedirectionAst) -> J {
     match value {
         RedirectionAst::File(inner) => node(
@@ -364,6 +386,7 @@ fn redirection(value: &RedirectionAst) -> J {
     }
 }
 
+/// Converts the command element into JSON.
 fn command_element(value: &CommandElementAst) -> J {
     match value {
         CommandElementAst::Parameter(inner) => node(
@@ -383,6 +406,7 @@ fn command_element(value: &CommandElementAst) -> J {
     }
 }
 
+/// Converts the command base into JSON.
 fn command_base(value: &CommandBaseAst) -> J {
     match value {
         CommandBaseAst::Command(inner) => node(
@@ -413,6 +437,7 @@ fn command_base(value: &CommandBaseAst) -> J {
     }
 }
 
+/// Converts the pipeline into JSON.
 fn pipeline(value: &PipelineAst) -> J {
     node(
         "PipelineAst",
@@ -426,6 +451,7 @@ fn pipeline(value: &PipelineAst) -> J {
     )
 }
 
+/// Converts the pipeline base into JSON.
 fn pipeline_base(value: &PipelineBaseAst) -> J {
     match value {
         PipelineBaseAst::Pipeline(inner) => pipeline(inner),
@@ -453,6 +479,7 @@ fn pipeline_base(value: &PipelineBaseAst) -> J {
     }
 }
 
+/// Converts the member into JSON.
 fn member(value: &MemberAst) -> J {
     match value {
         MemberAst::Property(inner) => node(
@@ -485,6 +512,7 @@ fn member(value: &MemberAst) -> J {
     }
 }
 
+/// Converts the optional label into JSON.
 fn labeled(label: &Option<String>) -> J {
     match label {
         Some(name) => text(name.clone()),
@@ -492,6 +520,7 @@ fn labeled(label: &Option<String>) -> J {
     }
 }
 
+/// Converts the statement into JSON.
 fn statement(value: &StatementAst) -> J {
     match value {
         StatementAst::Pipeline(inner) => pipeline_base(inner),
@@ -695,6 +724,7 @@ fn statement(value: &StatementAst) -> J {
     }
 }
 
+/// Converts the expression into JSON.
 fn expression(value: &ExpressionAst) -> J {
     match value {
         ExpressionAst::Constant(inner) => node(
@@ -878,6 +908,7 @@ mod tests {
     use super::ast_to_json;
     use crate::parser::parse_input;
 
+    /// Covers the case: empty script has an unnamed end block.
     #[test]
     fn empty_script_has_an_unnamed_end_block() {
         let json = ast_to_json(&parse_input(""));
@@ -888,6 +919,7 @@ mod tests {
         assert!(json.ends_with("\"Errors\":[]}"));
     }
 
+    /// Covers the case: constants carry their type.
     #[test]
     fn constants_carry_their_type() {
         let json = ast_to_json(&parse_input("42"));
@@ -896,12 +928,14 @@ mod tests {
         ));
     }
 
+    /// Covers the case: strings are escaped.
     #[test]
     fn strings_are_escaped() {
         let json = ast_to_json(&parse_input("'a\"b'"));
         assert!(json.contains("\"Value\":\"a\\\"b\""));
     }
 
+    /// Covers the case: errors are listed by identifier.
     #[test]
     fn errors_are_listed_by_identifier() {
         let json = ast_to_json(&parse_input("if ($x) {"));
