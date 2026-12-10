@@ -127,6 +127,8 @@ impl Searcher {
     /// assert_eq!(searcher.engine(1), Some(RegexEngine::Backtracking));
     /// # Ok::<(), nurt_text::search::SearchError>(())
     /// ```
+    ///
+    /// The example compiles a literal that uses the linear engine and a pattern with a back-reference that needs the backtracking engine.
     pub fn new(patterns: &[Pattern], options: SearchOptions) -> Result<Self, SearchError> {
         let settings = CompileSettings {
             case_insensitive: !options.case_sensitive,
@@ -177,6 +179,8 @@ impl Searcher {
     /// assert_eq!(seen, [(1, "b".to_owned(), 1)]);
     /// # Ok::<(), nurt_text::search::SearchError>(())
     /// ```
+    ///
+    /// The example reports one hit of a line with one line of context before it and after it.
     pub fn search_slice<F>(&self, haystack: &[u8], sink: F) -> Summary
     where
         F: FnMut(&Hit<'_>) -> ControlFlow<()>,

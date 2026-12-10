@@ -45,6 +45,7 @@ pub struct SearchOptions {
 }
 
 impl Default for SearchOptions {
+    /// Returns the default options of the `search` command.
     fn default() -> Self {
         Self {
             case_sensitive: true,
