@@ -6,7 +6,7 @@
 // Responsibility:   Reference documentation of the commands in Markdown, man and HTML.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reference documentation of the commands in Markdown, man and HTML.
@@ -220,6 +220,29 @@ fn html_pre(lines: &[String]) -> String {
     format!("<pre>{}</pre>", escape_html(&lines.join("\n")))
 }
 
+/// Lines of the table of the parameters of a command; none for a command without parameters.
+fn html_parameters(entry: &Entry<'_>) -> Vec<String> {
+    if entry.spec.params.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![
+        "<table>".to_owned(),
+        "<tr><th>Parameter</th><th>Type</th><th>Default</th><th>Description</th></tr>".to_owned(),
+    ];
+    for param in &entry.spec.params {
+        lines.push(format!(
+            "<tr><td><code>{}</code></td><td><code>{}</code></td><td>{}</td><td>{}</td></tr>",
+            escape_html(&param.name),
+            escape_html(&param.ty.to_string()),
+            escape_html(&default_cell(param)),
+            escape_html(&param.summary),
+        ));
+    }
+    lines.push("</table>".to_owned());
+    lines
+}
+
+/// The reference of the commands `entries` as an HTML page titled after the command `name`, or after the whole reference when `name` is empty.
 fn html(name: &str, entries: &[Entry<'_>]) -> String {
     let title = if name.is_empty() {
         "Command reference".to_owned()
@@ -243,23 +266,7 @@ fn html(name: &str, entries: &[Entry<'_>]) -> String {
         lines.push(format!("<p>{}</p>", escape_html(&entry.spec.summary)));
         lines.push(html_pre(&entry.usages));
         lines.push(format!("<p>{}</p>", escape_html(&entry.facts)));
-        if !entry.spec.params.is_empty() {
-            lines.push("<table>".to_owned());
-            lines.push(
-                "<tr><th>Parameter</th><th>Type</th><th>Default</th><th>Description</th></tr>"
-                    .to_owned(),
-            );
-            for param in &entry.spec.params {
-                lines.push(format!(
-                    "<tr><td><code>{}</code></td><td><code>{}</code></td><td>{}</td><td>{}</td></tr>",
-                    escape_html(&param.name),
-                    escape_html(&param.ty.to_string()),
-                    escape_html(&default_cell(param)),
-                    escape_html(&param.summary),
-                ));
-            }
-            lines.push("</table>".to_owned());
-        }
+        lines.extend(html_parameters(entry));
         if !entry.examples.is_empty() {
             lines.push("<h3>Examples</h3>".to_owned());
             for example in &entry.examples {

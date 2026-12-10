@@ -6,7 +6,7 @@
 // Responsibility:   The `help` topics: overview, command, group, error code, guide, syntax, corrections and search.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `help` topics: overview, command, group, error code, guide, syntax,
@@ -22,7 +22,7 @@ use serde_json::{Value, json};
 
 use crate::catalog::Catalog;
 use crate::describe::{self, Layer, Length};
-use crate::docs::Guide;
+use crate::docs::{CommandPage, Guide};
 pub use crate::errors::help_reference;
 use crate::errors::{error_note_in, notes_in};
 use crate::lookup;
@@ -623,6 +623,55 @@ fn page_errors<'a>(
         .unwrap_or_default()
 }
 
+/// Usage lines of a command: the usage text alone for a command without forms, otherwise with the summary of the form.
+fn usage_lines(usages: &[signature::Usage]) -> Vec<String> {
+    usages
+        .iter()
+        .map(|usage| {
+            if usage.form.is_empty() {
+                format!("  {}", usage.text)
+            } else {
+                format!("  {}  — {}", usage.text, usage.summary)
+            }
+        })
+        .collect()
+}
+
+/// The line of the parameters of a command, wrapped to the width of the page; `None` for a command without parameters.
+fn parameters_line(spec: &StageSpec, labels: &Labels) -> Option<String> {
+    let items = parameter_items(spec);
+    if items.is_empty() {
+        return None;
+    }
+    let prefix = format!("  {} ", labels.params);
+    let indent = " ".repeat(prefix.chars().count());
+    let wrapped = signature::wrap(&items, &indent, WRAP_WIDTH);
+    Some(format!("{prefix}{}", wrapped.trim_start()))
+}
+
+/// The programs of the first `examples` examples of a page, converted to the syntax `variant`.
+///
+/// # Errors
+///
+/// Returns an error when an example cannot be converted.
+fn shown_examples(
+    catalog: &Catalog,
+    page: Option<&CommandPage>,
+    examples: usize,
+    variant: Variant,
+) -> Result<Vec<String>, Error> {
+    let shown = page
+        .map(|page| {
+            page.examples
+                .iter()
+                .take(examples)
+                .map(|example| variant::convert_program(catalog, &example.program, variant))
+                .collect::<Result<Vec<String>, _>>()
+        })
+        .transpose()?;
+    Ok(shown.unwrap_or_default())
+}
+
 fn command(
     catalog: &Catalog,
     spec: &StageSpec,
@@ -641,20 +690,8 @@ fn command(
         spec.name,
         catalog.summary(spec, language)
     )];
-    for usage in &usages {
-        if usage.form.is_empty() {
-            lines.push(format!("  {}", usage.text));
-        } else {
-            lines.push(format!("  {}  — {}", usage.text, usage.summary));
-        }
-    }
-    let items = parameter_items(spec);
-    if !items.is_empty() {
-        let prefix = format!("  {} ", labels.params);
-        let indent = " ".repeat(prefix.chars().count());
-        let wrapped = signature::wrap(&items, &indent, WRAP_WIDTH);
-        lines.push(format!("{prefix}{}", wrapped.trim_start()));
-    }
+    lines.extend(usage_lines(&usages));
+    lines.extend(parameters_line(spec, labels));
     lines.push(format!(
         "  {} {}   {} {}",
         labels.input,
@@ -667,16 +704,7 @@ fn command(
         labels.effect,
         signature::effect_text_in(spec, language)
     ));
-    let shown: Vec<String> = page
-        .map(|page| {
-            page.examples
-                .iter()
-                .take(examples)
-                .map(|example| variant::convert_program(catalog, &example.program, variant))
-                .collect::<Result<_, _>>()
-        })
-        .transpose()?
-        .unwrap_or_default();
+    let shown = shown_examples(catalog, page, examples, variant)?;
     if !shown.is_empty() {
         lines.push(labels.examples.to_owned());
         for program in &shown {
@@ -905,34 +933,42 @@ fn ranked(mut scored: Vec<(u32, String, String)>) -> Vec<(String, String)> {
         .collect()
 }
 
-fn search(catalog: &Catalog, query: &str, labels: &Labels, language: Language) -> (String, Value) {
-    let words = search_words(query);
-    let commands = ranked(
+/// The commands that match the search `words`, best first, with their summaries.
+fn ranked_commands(catalog: &Catalog, words: &[String], language: Language) -> Vec<(String, String)> {
+    ranked(
         catalog
             .commands()
             .map(|spec| {
                 (
-                    score_command(&words, spec, catalog.summary(spec, language)),
+                    score_command(words, spec, catalog.summary(spec, language)),
                     spec.name.clone(),
                     catalog.summary(spec, language).to_owned(),
                 )
             })
             .collect(),
-    );
-    let errors = ranked(
+    )
+}
+
+/// The error codes whose notes match the search `words`, best first, with their meanings.
+fn ranked_errors(words: &[String], language: Language) -> Vec<(String, String)> {
+    ranked(
         notes_in(language)
             .iter()
             .map(|note| {
                 let code = note.code.as_str();
                 (
-                    score_text(&words, code, note.meaning),
+                    score_text(words, code, note.meaning),
                     code.to_owned(),
                     note.meaning.to_owned(),
                 )
             })
             .collect(),
-    );
-    let guides = ranked(
+    )
+}
+
+/// The guides that match the search `words`, best first, with their descriptions.
+fn ranked_guides(catalog: &Catalog, words: &[String], language: Language) -> Vec<(String, String)> {
+    ranked(
         catalog
             .docs()
             .guides()
@@ -940,13 +976,21 @@ fn search(catalog: &Catalog, query: &str, labels: &Labels, language: Language) -
             .map(|guide| {
                 let text = format!("{} {}", guide.description, guide.commands.join(" "));
                 (
-                    score_text(&words, &guide.name, &text),
+                    score_text(words, &guide.name, &text),
                     guide.name.clone(),
                     guide.description.clone(),
                 )
             })
             .collect(),
-    );
+    )
+}
+
+/// Answers `help search: TEXT`: the commands, the error codes and the guides that match the words of the query, as the text lines and as the document of the result.
+fn search(catalog: &Catalog, query: &str, labels: &Labels, language: Language) -> (String, Value) {
+    let words = search_words(query);
+    let commands = ranked_commands(catalog, &words, language);
+    let errors = ranked_errors(&words, language);
+    let guides = ranked_guides(catalog, &words, language);
     let mut lines = vec![format!("{} {query}", labels.search_for)];
     let sections = [
         (labels.commands, &commands),

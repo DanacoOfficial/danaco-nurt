@@ -6,7 +6,7 @@
 // Responsibility:   The subcommand `test`: tests of programs written in Nurt, with assertions, a report and an exit code.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The subcommand `test`: tests of programs written in Nurt.
@@ -327,23 +327,14 @@ pub fn render_json(verdicts: &[Verdict], elapsed: Duration) -> Json {
     })
 }
 
-/// Runs `nurt test [--filter TEXT] [--timeout T] [--bail] [--list]
-/// [--json | --format F] [--verbosity V] [PATH…]`.
+/// Reads the test files under `paths` and returns a case for each named test of a file, or one case for a file that names none, with the text of the file.
 ///
 /// # Errors
 ///
-/// Returns the reason the command did not complete: a usage error, a path
-/// that cannot be read or the absence of tests.
-pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u8, CliError> {
-    let (options, rest) = split_options(args)?;
-    let (flags, words) = args::parse_flags(&rest, TEST_FLAGS, true)?;
-    let paths: Vec<PathBuf> = if words.is_empty() {
-        vec![PathBuf::from(".")]
-    } else {
-        words.iter().map(PathBuf::from).collect()
-    };
+/// Returns the reason a path or a file cannot be read.
+fn collect_cases(paths: &[PathBuf], io: &mut Io<'_>) -> Result<Vec<(Case, String)>, CliError> {
     let mut files = Vec::new();
-    for path in &paths {
+    for path in paths {
         collect_files(path, &mut files)?;
     }
     let mut cases: Vec<(Case, String)> = Vec::new();
@@ -364,6 +355,25 @@ pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
             }
         }
     }
+    Ok(cases)
+}
+
+/// Runs `nurt test [--filter TEXT] [--timeout T] [--bail] [--list]
+/// [--json | --format F] [--verbosity V] [PATH…]`.
+///
+/// # Errors
+///
+/// Returns the reason the command did not complete: a usage error, a path
+/// that cannot be read or the absence of tests.
+pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u8, CliError> {
+    let (options, rest) = split_options(args)?;
+    let (flags, words) = args::parse_flags(&rest, TEST_FLAGS, true)?;
+    let paths: Vec<PathBuf> = if words.is_empty() {
+        vec![PathBuf::from(".")]
+    } else {
+        words.iter().map(PathBuf::from).collect()
+    };
+    let mut cases = collect_cases(&paths, io)?;
     if let Some(filter) = &options.filter {
         cases.retain(|(case, _)| case.label().contains(filter.as_str()));
     }

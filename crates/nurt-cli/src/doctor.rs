@@ -6,7 +6,7 @@
 // Responsibility:   The `doctor` subcommand: a table of checks of the installation.
 // Dependencies:     comfy_table, nurt_contracts, nurt_core
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `doctor` subcommand: a table of checks of the installation.
@@ -153,31 +153,8 @@ fn gather(context: &Context, source: &dyn EngineSource) -> Vec<Check> {
         state_directory(engine),
     ];
     checks.extend(configuration_files(source));
-    checks.push(check(
-        "services",
-        if info.services.is_empty() {
-            Verdict::Unavailable
-        } else {
-            Verdict::Ok
-        },
-        if info.services.is_empty() {
-            "none".to_owned()
-        } else {
-            info.services.join(", ")
-        },
-    ));
-    checks.push(match engine.log_problem() {
-        Some(problem) => {
-            let mut detail = format!("the trash did not start: {problem}");
-            let causes = crate::repl::recovery_causes(problem);
-            if !causes.is_empty() {
-                detail.push_str("; causes: ");
-                detail.push_str(&causes.join("; "));
-            }
-            check("trash", Verdict::Unavailable, detail)
-        }
-        None => component("trash", engine.space(None).map(|_| ())),
-    });
+    checks.push(services_check(&info.services));
+    checks.push(trash_check(context));
     if let Some(note) = engine.volume_note() {
         checks.push(check("volumes", Verdict::Unavailable, note));
     }
@@ -197,6 +174,40 @@ fn gather(context: &Context, source: &dyn EngineSource) -> Vec<Check> {
             .map(|name| unconnected(name)),
     );
     checks
+}
+
+/// The check of the service groups of the engine: unavailable when it reports none.
+fn services_check(services: &[String]) -> Check {
+    check(
+        "services",
+        if services.is_empty() {
+            Verdict::Unavailable
+        } else {
+            Verdict::Ok
+        },
+        if services.is_empty() {
+            "none".to_owned()
+        } else {
+            services.join(", ")
+        },
+    )
+}
+
+/// The check of the trash: unavailable with the causes of the failure when the trash did not start, otherwise the check of the space query.
+fn trash_check(context: &Context) -> Check {
+    let engine = &context.engine;
+    match engine.log_problem() {
+        Some(problem) => {
+            let mut detail = format!("the trash did not start: {problem}");
+            let causes = crate::repl::recovery_causes(problem);
+            if !causes.is_empty() {
+                detail.push_str("; causes: ");
+                detail.push_str(&causes.join("; "));
+            }
+            check("trash", Verdict::Unavailable, detail)
+        }
+        None => component("trash", engine.space(None).map(|_| ())),
+    }
 }
 
 /// The check of a subcommand whose component is not connected: whether the
