@@ -22,7 +22,7 @@ use std::io::Read;
 
 use nurt_contracts::fs::{
     AbsPath, Durability, ExtendedMeta, FileId, FileKind, Follow, FsError, FsErrorKind, FsResult,
-    FsWrite, LinkKind, MetaChange, RenameMode, TxScope,
+    FsWrite, LinkKind, MetaChange, RenameMode, TxScope, WriteHandle,
 };
 use nurt_contracts::log::PreserveMode;
 
@@ -93,6 +93,31 @@ fn sync_copy(fs: &dyn FsWrite, scope: &TxScope, path: &AbsPath) -> FsResult<()> 
             flushed.and(restored)
         }
         other => other,
+    }
+}
+
+/// Opens the staged file `path` of a write for writing. A staged file whose
+/// permission bits refuse writing (the copy of a read-only source, or content
+/// staged with a mode such as `0444`) gets the write bit of its owner while the
+/// handle is open. The original bits are returned in that case, so that the
+/// caller sets them on the handle as its last change, before the file is
+/// switched in.
+pub(crate) fn open_staged(
+    fs: &dyn FsWrite,
+    scope: &TxScope,
+    path: &AbsPath,
+) -> FsResult<(Box<dyn WriteHandle>, Option<u32>)> {
+    match fs.open_in_place(scope, path) {
+        Err(error) if error.kind == FsErrorKind::PermissionDenied => {
+            let mode = fs.metadata(path, Follow::NoFollow)?.mode;
+            let change = MetaChange {
+                mode: Some(mode | OWNER_WRITE),
+                ..MetaChange::default()
+            };
+            fs.set_meta(scope, path, &change)?;
+            Ok((fs.open_in_place(scope, path)?, Some(mode)))
+        }
+        other => other.map(|handle| (handle, None)),
     }
 }
 

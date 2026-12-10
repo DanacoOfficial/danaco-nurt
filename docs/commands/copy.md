@@ -50,7 +50,10 @@ out, `error` fails before anything changes. A symbolic link is copied as a
 link with the same target; its target is not copied.
 
 A copied file has the permission bits of the source, whatever the umask of the
-process: a file with mode `0640` is copied with mode `0640`.
+process: a file with mode `0640` is copied with mode `0640`. A read-only source
+(mode `0444`, such as the objects of a `.git` directory) gives a read-only copy:
+the copy is written with the write bit of its owner and gets the mode of the
+source before it is switched in.
 
 `preserve: true` keeps the permission bits of directories, except that a
 directory whose user permissions lack read, write or search is created with

@@ -84,6 +84,13 @@ their own version numbers, described in the specification.
   of the process: a file with mode `0640` was copied with mode `0600` under a
   umask of `0077`, because the bits were given to the creation of the copy and
   the umask removed them; the bits are now set on the copy after the data.
+- `copy` of a read-only file (mode `0444`, for example the objects of `.git`)
+  and `write` with `file_mode: "0444"` no longer fail with `E_PERMISSION` from
+  `open_in_place` on the temporary file: the temporary file is opened with the
+  write bit of its owner and gets its final mode on the same handle before it is
+  switched in, and `privilege: elevated` is no longer proposed for it. A
+  temporary file of a copy is registered before it is created, so a failure
+  removes it.
 
 ## [0.1.9] - 2026-12-09
 
