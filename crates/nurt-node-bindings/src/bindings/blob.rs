@@ -49,6 +49,7 @@ struct BlobData {
 }
 
 impl BlobData {
+    /// Returns the bytes of the range of the blob.
     fn range(&self) -> &[u8] {
         self.bytes.get(self.start..self.end).unwrap_or_default()
     }
@@ -82,6 +83,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Returns the data of the blob of the value, if it is one.
 fn blob_data(scope: &mut dyn Scope, value: Value) -> JsResult<Option<Rc<BlobData>>> {
     if !matches!(scope.kind(value), ValueKind::Object) {
         return Ok(None);
@@ -91,6 +93,7 @@ fn blob_data(scope: &mut dyn Scope, value: Value) -> JsResult<Option<Rc<BlobData
         .and_then(|data| data.downcast::<BlobData>().ok()))
 }
 
+/// Creates the handle of the blob data.
 fn make_handle(scope: &mut dyn Scope, data: Rc<BlobData>) -> JsResult<Value> {
     let handle = scope.new_object()?;
     scope.wrap(handle, data)?;
@@ -99,6 +102,7 @@ fn make_handle(scope: &mut dyn Scope, data: Rc<BlobData>) -> JsResult<Value> {
     Ok(handle)
 }
 
+/// Creates the handle of a blob of the bytes.
 fn handle_of_bytes(scope: &mut dyn Scope, bytes: Vec<u8>) -> JsResult<Value> {
     let end = bytes.len();
     make_handle(
@@ -118,6 +122,7 @@ fn view_bytes(scope: &mut dyn Scope, value: Value) -> Option<Vec<u8>> {
     found.then_some(out)
 }
 
+/// Creates a blob from the parts.
 fn create_blob(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let sources = call.arg(scope, 0);
     if !scope.is_array(sources) {
@@ -148,6 +153,7 @@ fn create_blob(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     handle_of_bytes(scope, bytes)
 }
 
+/// Creates a blob from a file.
 fn create_blob_from_file(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let path = call.arg(scope, 0);
     let path = scope.to_rust_string(path)?;
@@ -159,6 +165,7 @@ fn create_blob_from_file(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult
     scope.new_array_from(&[handle, length])
 }
 
+/// Returns a slice of the blob.
 fn slice(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let Some(data) = blob_data(scope, call.this)? else {
         return Err(errors::invalid_this("Blob handle"));
@@ -179,6 +186,7 @@ fn slice(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     )
 }
 
+/// Returns a reader of the blob.
 fn get_reader(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let Some(data) = blob_data(scope, call.this)? else {
         return Err(errors::invalid_this("Blob handle"));
@@ -196,6 +204,7 @@ fn get_reader(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(reader)
 }
 
+/// Pulls the next chunk from the reader.
 fn pull(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = scope
         .wrapped(call.this)?
@@ -226,10 +235,12 @@ fn pull(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Sets the wakeup function of the reader.
 fn set_wakeup(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Concatenates the blobs.
 fn concat(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let views = call.arg(scope, 0);
     if !scope.is_array(views) {
@@ -254,12 +265,14 @@ fn concat(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.new_array_buffer_from_vec(bytes)
 }
 
+/// Returns the store of the data objects of the scope.
 fn store(scope: &mut dyn Scope) -> JsResult<Rc<ObjectStore>> {
     scope
         .host_data_as::<ObjectStore>(STORE_KEY)
         .ok_or_else(|| errors::invalid_state("the blob binding is not registered"))
 }
 
+/// Stores a data object under the URL.
 fn store_data_object(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let id = call.arg(scope, 0);
     let id = scope.to_rust_string(id)?;
@@ -284,6 +297,7 @@ fn store_data_object(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     Ok(scope.undefined())
 }
 
+/// Returns the data object stored under the URL.
 fn get_data_object(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let id = call.arg(scope, 0);
     let id = scope.to_rust_string(id)?;
@@ -304,6 +318,7 @@ fn get_data_object(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value
     scope.new_array_from(&[handle, size, kind])
 }
 
+/// Revokes the URL of a data object.
 fn revoke_object_url(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let url = call.arg(scope, 0);
     let url = scope.to_rust_string(url)?;

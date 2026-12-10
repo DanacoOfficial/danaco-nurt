@@ -41,12 +41,14 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Returns the slot of the context frame of the scope.
 fn slot(scope: &mut dyn Scope) -> JsResult<std::rc::Rc<FrameSlot>> {
     scope
         .host_data_as::<FrameSlot>(STATE_KEY)
         .ok_or_else(|| errors::invalid_state("the async_context_frame binding is not registered"))
 }
 
+/// Returns the data of the context frame.
 fn get_data(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let slot = slot(scope)?;
     match slot
@@ -59,6 +61,7 @@ fn get_data(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Sets the data of the context frame.
 fn set_data(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let slot = slot(scope)?;
     let value = call.arg(scope, 0);

@@ -11,6 +11,7 @@
 
 use super::*;
 
+/// Covers the case: pem blocks keep their headers.
 #[test]
 fn pem_blocks_keep_their_headers() {
     let text = "x\n-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00\n\nAAEC\n-----END RSA PRIVATE KEY-----\n";
@@ -20,6 +21,7 @@ fn pem_blocks_keep_their_headers() {
     assert_eq!(block.bytes, vec![0, 1, 2]);
 }
 
+/// Covers the case: ed25519 keys round trip through pkcs8 and spki.
 #[test]
 fn ed25519_keys_round_trip_through_pkcs8_and_spki() {
     let key = ed25519_from_seed([7; 32]);
@@ -30,6 +32,7 @@ fn ed25519_keys_round_trip_through_pkcs8_and_spki() {
     assert!(!public.is_private());
 }
 
+/// Covers the case: ec keys round trip through sec1.
 #[test]
 fn ec_keys_round_trip_through_sec1() {
     let key = ec_from_secret(Curve::P256, &[3; 32]).unwrap();
@@ -43,6 +46,7 @@ fn ec_keys_round_trip_through_sec1() {
     assert_eq!(compressed.len(), 33);
 }
 
+/// Covers the case: pbes2 round trips.
 #[test]
 fn pbes2_round_trips() {
     let key = ed25519_from_seed([9; 32]);

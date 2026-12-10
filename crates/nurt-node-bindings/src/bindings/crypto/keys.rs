@@ -120,6 +120,7 @@ impl Curve {
         }
     }
 
+    /// Returns the curve with the object identifier.
     fn from_oid(oid: &str) -> Option<Curve> {
         match oid {
             "1.2.840.10045.3.1.7" => Some(Curve::P256),
@@ -147,6 +148,7 @@ impl Curve {
         }
     }
 
+    /// Returns the object identifier of the curve.
     fn oid(self) -> &'static str {
         match self {
             Curve::P256 => "1.2.840.10045.3.1.7",
@@ -287,6 +289,7 @@ pub(crate) struct KeyData {
 }
 
 impl Default for KeyData {
+    /// Returns the default key data, which is a secret key.
     fn default() -> KeyData {
         KeyData {
             kind: KEY_SECRET,
@@ -325,6 +328,7 @@ pub(crate) fn ossl_error(code: &str, message: &str) -> Thrown {
     errors::node_error(ErrorKind::Error, code, message)
 }
 
+/// Builds the error of an unsupported operation.
 pub(crate) fn unsupported() -> Thrown {
     ossl_error(
         "ERR_OSSL_UNSUPPORTED",
@@ -332,6 +336,7 @@ pub(crate) fn unsupported() -> Thrown {
     )
 }
 
+/// Builds the error of a failed decryption.
 fn bad_decrypt() -> Thrown {
     ossl_error(
         "ERR_OSSL_BAD_DECRYPT",
@@ -339,6 +344,7 @@ fn bad_decrypt() -> Thrown {
     )
 }
 
+/// Builds the error of a missing passphrase.
 fn missing_passphrase() -> Thrown {
     ossl_error(
         "ERR_OSSL_CRYPTO_INTERRUPTED_OR_CANCELLED",
@@ -346,10 +352,12 @@ fn missing_passphrase() -> Thrown {
     )
 }
 
+/// Builds the error of a wrong DER tag.
 fn wrong_der() -> Thrown {
     ossl_error("ERR_OSSL_ASN1_WRONG_TAG", "Failed to read asymmetric key")
 }
 
+/// Builds the error of an invalid JSON Web Key of the kind.
 fn invalid_jwk(kind: &str) -> Thrown {
     errors::node_error(
         ErrorKind::TypeError,
@@ -358,6 +366,7 @@ fn invalid_jwk(kind: &str) -> Thrown {
     )
 }
 
+/// Converts the DER error to an unsupported operation.
 fn der_failure(_: der::DerError) -> Thrown {
     unsupported()
 }
@@ -372,10 +381,12 @@ fn is_unsupported(error: &Thrown) -> bool {
 
 // The conversions of big numbers follow.
 
+/// Converts the big-endian bytes to an unsigned integer.
 fn uint(bytes: &[u8]) -> BoxedUint {
     BoxedUint::from_be_slice_vartime(bytes)
 }
 
+/// Converts the unsigned integer to big-endian bytes.
 fn uint_bytes(value: &BoxedUint) -> Vec<u8> {
     let bytes = value.to_be_bytes_trimmed_vartime().to_vec();
     if bytes.is_empty() { vec![0] } else { bytes }
@@ -392,11 +403,13 @@ pub(crate) fn left_pad(bytes: &[u8], length: usize) -> Vec<u8> {
 /// The largest modulus that a key may have, as in OpenSSL.
 const RSA_MAX_BITS: usize = 16_384;
 
+/// Builds the RSA public key from the modulus and the exponent.
 fn rsa_public(n: &[u8], e: &[u8]) -> JsResult<rsa::PublicKey> {
     rsa::PublicKey::new_with_size_limits(uint(n), uint(e), 1..=RSA_MAX_BITS)
         .map_err(|_| unsupported())
 }
 
+/// Builds the RSA private key from its components.
 fn rsa_private(n: &[u8], e: &[u8], d: &[u8], p: &[u8], q: &[u8]) -> JsResult<rsa::PrivateKey> {
     rsa::PrivateKey::from_components(uint(n), uint(e), uint(d), vec![uint(p), uint(q)])
         .map_err(|_| unsupported())
@@ -428,6 +441,7 @@ pub(crate) fn rsa_components(key: &rsa::PrivateKey) -> [Vec<u8>; 8] {
     ]
 }
 
+/// Builds the RSA key from the public and the private key.
 fn rsa_key(
     public: rsa::PublicKey,
     private: Option<rsa::PrivateKey>,
@@ -495,6 +509,7 @@ pub(crate) fn ec_point_form(curve: Curve, point: &[u8], form: u32) -> JsResult<V
     Ok(out)
 }
 
+/// Builds the Ed25519 key from the seed.
 fn ed25519_from_seed(seed: [u8; 32]) -> Asymmetric {
     let public = ed25519_dalek::SigningKey::from_bytes(&seed)
         .verifying_key()
@@ -505,6 +520,7 @@ fn ed25519_from_seed(seed: [u8; 32]) -> Asymmetric {
     }
 }
 
+/// Builds the X25519 key from the secret.
 fn x25519_from_secret(secret: [u8; 32]) -> Asymmetric {
     let public = curve25519_dalek::montgomery::MontgomeryPoint::mul_base_clamped(secret).to_bytes();
     Asymmetric::X25519 {
@@ -519,6 +535,7 @@ fn array32(bytes: &[u8]) -> JsResult<[u8; 32]> {
 
 // The parsers of DER structures follow.
 
+/// Returns the name of the hash with the object identifier.
 fn hash_of_oid(oid: &str) -> Option<&'static str> {
     HASH_OIDS
         .iter()
@@ -526,6 +543,7 @@ fn hash_of_oid(oid: &str) -> Option<&'static str> {
         .map(|entry| entry.0)
 }
 
+/// Returns the object identifier of the hash with the name.
 fn oid_of_hash(name: &str) -> Option<&'static str> {
     HASH_OIDS
         .iter()
@@ -560,6 +578,7 @@ fn parse_pss_params(content: &[u8]) -> der::DerResult<PssParams> {
     Ok(params)
 }
 
+/// Parses a PKCS#1 private key in DER.
 fn parse_pkcs1_private_der(bytes: &[u8], pss: Option<PssParams>) -> JsResult<Asymmetric> {
     let parse = || -> der::DerResult<[Vec<u8>; 5]> {
         let mut seq = Reader::new(bytes).sequence()?;
@@ -577,6 +596,7 @@ fn parse_pkcs1_private_der(bytes: &[u8], pss: Option<PssParams>) -> JsResult<Asy
     Ok(rsa_key(public, Some(private), pss))
 }
 
+/// Parses a PKCS#1 public key in DER.
 fn parse_pkcs1_public_der(bytes: &[u8], pss: Option<PssParams>) -> JsResult<Asymmetric> {
     let parse = || -> der::DerResult<(Vec<u8>, Vec<u8>)> {
         let mut seq = Reader::new(bytes).sequence()?;
@@ -820,10 +840,12 @@ fn bytes_to_key(passphrase: &[u8], salt: &[u8], length: usize) -> Vec<u8> {
     out
 }
 
+/// Returns a digest that the code never uses.
 fn unreachable_digest() -> Digest {
     Digest::Md5(md5::Md5::default())
 }
 
+/// Returns the parameters of the encryption scheme with the name.
 fn pbe_cipher(name: &str) -> Option<(&'static str, &'static str, usize)> {
     let name = name.to_ascii_lowercase();
     let name = match name.as_str() {
@@ -856,6 +878,7 @@ fn legacy_decrypt(block: &PemBlock, passphrase: Option<&[u8]>) -> JsResult<Vec<u
     super::cipher::aes_cbc_decrypt(&key, &iv, &block.bytes).ok_or_else(bad_decrypt)
 }
 
+/// Decodes the hexadecimal text.
 pub(crate) fn hex_decode(text: &str) -> Option<Vec<u8>> {
     if !text.len().is_multiple_of(2) {
         return None;
@@ -866,6 +889,7 @@ pub(crate) fn hex_decode(text: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
+/// Encodes the bytes as hexadecimal text.
 pub(crate) fn hex_encode(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02X}")).collect()
 }

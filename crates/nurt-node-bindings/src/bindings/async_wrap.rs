@@ -177,18 +177,21 @@ pub fn promise_hooks(scope: &mut dyn Scope) -> PromiseHooks {
     }
 }
 
+/// Returns the asynchronous state of the scope.
 fn state(scope: &mut dyn Scope) -> JsResult<Rc<AsyncState>> {
     scope
         .host_data_as::<AsyncState>(STATE_HOST_KEY)
         .ok_or_else(|| errors::invalid_state("the async_wrap binding is not registered"))
 }
 
+/// Returns the view of the typed array behind the handle.
 fn view(scope: &mut dyn Scope, handle: Persistent) -> JsResult<Value> {
     scope
         .persistent_get(handle)
         .ok_or_else(|| errors::invalid_state("a table of async_wrap was released"))
 }
 
+/// Reads the 32-bit number at the index of the array behind the handle.
 fn read_u32(scope: &mut dyn Scope, handle: Persistent, index: u32) -> JsResult<u32> {
     let array = view(scope, handle)?;
     let mut out = 0u32;
@@ -201,6 +204,7 @@ fn read_u32(scope: &mut dyn Scope, handle: Persistent, index: u32) -> JsResult<u
     Ok(out)
 }
 
+/// Writes the 32-bit number at the index of the array behind the handle.
 fn write_u32(scope: &mut dyn Scope, handle: Persistent, index: u32, value: u32) -> JsResult<()> {
     let array = view(scope, handle)?;
     scope.with_bytes(array, &mut |bytes: &mut [u8]| {
@@ -212,6 +216,7 @@ fn write_u32(scope: &mut dyn Scope, handle: Persistent, index: u32, value: u32) 
     Ok(())
 }
 
+/// Reads the floating point number at the index of the array.
 fn read_f64(scope: &mut dyn Scope, array: Value, index: usize) -> f64 {
     let mut out = 0.0f64;
     scope.with_bytes(array, &mut |bytes: &mut [u8]| {
@@ -225,6 +230,7 @@ fn read_f64(scope: &mut dyn Scope, array: Value, index: usize) -> f64 {
     out
 }
 
+/// Writes the floating point number at the index of the array.
 fn write_f64(scope: &mut dyn Scope, array: Value, index: usize, value: f64) {
     scope.with_bytes(array, &mut |bytes: &mut [u8]| {
         let at = index * 8;
@@ -234,6 +240,7 @@ fn write_f64(scope: &mut dyn Scope, array: Value, index: usize, value: f64) {
     });
 }
 
+/// Creates an array of floating point numbers of the length.
 fn float_array(scope: &mut dyn Scope, length: usize) -> JsResult<Value> {
     let buffer = scope.new_array_buffer(length * 8)?;
     scope.new_typed_array(TypedArrayKind::Float64, buffer, 0, length)
@@ -318,6 +325,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Keeps the value in the slot as a persistent handle.
 fn keep(scope: &mut dyn Scope, slot: &Cell<Option<Persistent>>, value: Value) -> JsResult<()> {
     let handle = scope.persist(value, 1)?;
     if let Some(previous) = slot.replace(Some(handle)) {
@@ -326,6 +334,7 @@ fn keep(scope: &mut dyn Scope, slot: &Cell<Option<Persistent>>, value: Value) ->
     Ok(())
 }
 
+/// Sets up the hooks of the asynchronous resources.
 fn setup_hooks(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let hooks = call.arg(scope, 0);
     let record = state(scope)?;
@@ -333,6 +342,7 @@ fn setup_hooks(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Sets the trampoline that runs the callbacks.
 fn set_callback_trampoline(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let function = call.arg(scope, 0);
     let record = state(scope)?;
@@ -358,6 +368,7 @@ fn call_destroy(scope: &mut dyn Scope, record: &AsyncState, async_id: f64) -> Js
     Ok(())
 }
 
+/// Queues the destruction of the asynchronous identifier.
 fn queue_destroy_async_id(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let id = call.arg(scope, 0);
     let async_id = scope.to_number(id)?;
@@ -374,6 +385,7 @@ fn queue_destroy_async_id(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResul
     Ok(scope.undefined())
 }
 
+/// Registers the hook that runs on destruction.
 fn register_destroy_hook(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let resource = call.arg(scope, 0);
     let id = call.arg(scope, 1);
@@ -396,6 +408,7 @@ fn register_destroy_hook(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult
     Ok(scope.undefined())
 }
 
+/// Pushes an asynchronous context onto the stack.
 fn push_async_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let async_id = call.arg(scope, 0);
     let async_id = scope.to_number(async_id)?;
@@ -433,6 +446,7 @@ fn push_async_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Va
     Ok(scope.undefined())
 }
 
+/// Pops an asynchronous context from the stack.
 fn pop_async_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let async_id = call.arg(scope, 0);
     let async_id = scope.to_number(async_id)?;
@@ -465,6 +479,7 @@ fn pop_async_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     Ok(scope.boolean(offset > 0))
 }
 
+/// Returns the resource of the current execution.
 fn execution_async_resource(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let index = call.arg(scope, 0);
     let index = scope.to_number(index)?;
@@ -476,6 +491,7 @@ fn execution_async_resource(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRes
     scope.get(resources, PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(index)))
 }
 
+/// Clears the stack of asynchronous identifiers.
 fn clear_async_id_stack(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let record = state(scope)?;
     let ids = view(scope, record.id_fields)?;
@@ -488,6 +504,7 @@ fn clear_async_id_stack(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult
     Ok(scope.undefined())
 }
 
+/// Sets the hooks of promises.
 fn set_promise_hooks(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let record = state(scope)?;
     for (index, hook) in record.promise_hooks.iter().enumerate() {
@@ -501,6 +518,7 @@ fn set_promise_hooks(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     Ok(scope.undefined())
 }
 
+/// Returns the hooks of promises.
 fn get_promise_hooks(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let hooks = promise_hooks(scope);
     let mut items = Vec::with_capacity(4);

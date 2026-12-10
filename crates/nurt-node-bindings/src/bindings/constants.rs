@@ -146,6 +146,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Fills the target with the entries of the table.
 fn fill(scope: &mut dyn Scope, target: Value, table: &Table) -> JsResult<()> {
     for (name, value) in table {
         scope.set_number(target, name, *value as f64)?;
@@ -153,6 +154,7 @@ fn fill(scope: &mut dyn Scope, target: Value, table: &Table) -> JsResult<()> {
     Ok(())
 }
 
+/// Returns the table of the priority constants.
 fn priority_table() -> Table {
     vec![
         ("PRIORITY_LOW", 19),
@@ -164,6 +166,7 @@ fn priority_table() -> Table {
     ]
 }
 
+/// Returns the table of the trace constants.
 fn trace_table() -> Table {
     vec![
         ("TRACE_EVENT_PHASE_BEGIN", 66),
@@ -195,6 +198,7 @@ fn trace_table() -> Table {
     ]
 }
 
+/// Returns the table of the constants of dynamic loading.
 #[cfg(unix)]
 fn dlopen_table() -> Table {
     #[allow(unused_mut, reason = "RTLD_DEEPBIND exists with glibc only")]
@@ -209,11 +213,13 @@ fn dlopen_table() -> Table {
     table
 }
 
+/// Returns an empty table of the constants of dynamic loading.
 #[cfg(windows)]
 fn dlopen_table() -> Table {
     Vec::new()
 }
 
+/// Returns the table of the error numbers of the system.
 #[cfg(unix)]
 fn errno_table() -> Table {
     macro_rules! errno_list {
@@ -304,6 +310,7 @@ fn errno_table() -> Table {
     )
 }
 
+/// Returns the table of the error numbers for the platform.
 #[cfg(windows)]
 fn errno_table() -> Table {
     vec![
@@ -386,6 +393,7 @@ fn errno_table() -> Table {
     ]
 }
 
+/// Returns the table of the signals of the system.
 #[cfg(unix)]
 fn signal_table() -> Table {
     macro_rules! signal_list {
@@ -414,6 +422,7 @@ fn signal_table() -> Table {
     table
 }
 
+/// Returns the table of the signals for the platform.
 #[cfg(windows)]
 fn signal_table() -> Table {
     vec![
@@ -430,6 +439,7 @@ fn signal_table() -> Table {
     ]
 }
 
+/// Returns the table of the constants of the file system.
 #[cfg(unix)]
 fn fs_table() -> Table {
     #[allow(unused_mut, reason = "the platform specific flags are appended below")]
@@ -501,6 +511,7 @@ fn fs_table() -> Table {
     table
 }
 
+/// Returns the table of the constants of the file system for the platform.
 #[cfg(windows)]
 fn fs_table() -> Table {
     vec![

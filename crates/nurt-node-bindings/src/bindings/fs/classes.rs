@@ -45,6 +45,7 @@ struct HandleState {
     async_id: u64,
 }
 
+/// Returns the state of the handle.
 fn handle_state(scope: &mut dyn Scope, this: Value) -> JsResult<Rc<HandleState>> {
     match scope.wrapped(this)? {
         Some(data) => data
@@ -54,6 +55,7 @@ fn handle_state(scope: &mut dyn Scope, this: Value) -> JsResult<Rc<HandleState>>
     }
 }
 
+/// Registers the class of requests.
 fn register_request_class(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -79,6 +81,7 @@ fn register_request_class(
     scope.set_named(exports, "FSReqCallback", class)
 }
 
+/// Registers the class of file handles.
 fn register_file_handle(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -180,6 +183,7 @@ enum JobSpec {
 
 type JobSlot = RefCell<Option<JobSpec>>;
 
+/// Returns the slot of the job with the name.
 fn job_slot(scope: &mut dyn Scope, this: Value, name: &str) -> JsResult<Rc<JobSlot>> {
     match scope.wrapped(this)? {
         Some(data) => data
@@ -189,12 +193,14 @@ fn job_slot(scope: &mut dyn Scope, this: Value, name: &str) -> JsResult<Rc<JobSl
     }
 }
 
+/// Takes the specification of the job with the name.
 fn take_spec(scope: &mut dyn Scope, this: Value, name: &str) -> JsResult<JobSpec> {
     let slot = job_slot(scope, this, name)?;
     let taken = slot.borrow_mut().take();
     taken.ok_or_else(|| errors::invalid_state("the job was started already"))
 }
 
+/// Returns the error of the failure, or null when there is none.
 fn error_or_null(scope: &mut dyn Scope, failure: Option<&FsFailure>) -> JsResult<Value> {
     match failure {
         Some(failure) => error_value(scope, failure),
@@ -202,6 +208,7 @@ fn error_or_null(scope: &mut dyn Scope, failure: Option<&FsFailure>) -> JsResult
     }
 }
 
+/// Finishes the job that reads a file.
 fn finish_read_file(
     scope: &mut dyn Scope,
     _state: &FsState,
@@ -246,6 +253,7 @@ fn finish_read_file(
     }
 }
 
+/// Finishes the job that writes a file.
 fn finish_write_file(
     scope: &mut dyn Scope,
     _state: &FsState,
@@ -258,6 +266,7 @@ fn finish_write_file(
     Ok(vec![error])
 }
 
+/// Finishes the job that copies a directory.
 fn finish_copy_dir(
     scope: &mut dyn Scope,
     _state: &FsState,
@@ -278,6 +287,7 @@ fn finish_copy_dir(
     }
 }
 
+/// Starts the job.
 fn start_job(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -306,6 +316,7 @@ fn start_job(
     spawn_job(scope, state, this, syscall, job, finish)
 }
 
+/// Registers the jobs of the file system.
 fn register_jobs(scope: &mut dyn Scope, state: &Rc<FsState>, exports: Value) -> JsResult<()> {
     let read_constructor = native_fn(|scope, call| {
         let path = path_at(scope, call, 0, "path")?.path;
@@ -417,6 +428,7 @@ mod tests {
     use super::NEXT_ASYNC_ID;
     use std::sync::atomic::Ordering;
 
+    /// Covers the case: async identifiers grow.
     #[test]
     fn async_identifiers_grow() {
         let first = NEXT_ASYNC_ID.fetch_add(1, Ordering::Relaxed);

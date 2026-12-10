@@ -50,6 +50,7 @@ pub(crate) enum Rounds {
     Reduced,
 }
 
+/// Applies the Keccak permutation to the state.
 fn permute(state: &mut [u64; LANES], rounds: Rounds) {
     let backend = Keccak::new();
     match rounds {
@@ -318,6 +319,7 @@ pub(crate) enum Strength {
 }
 
 impl Strength {
+    /// Returns the rate of the strength in bytes.
     fn rate(self) -> usize {
         match self {
             Strength::Bits128 => 168,
@@ -334,6 +336,7 @@ impl Strength {
     }
 }
 
+/// Allocates the output of the length, if the allocation succeeds.
 fn allocate(length: usize) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     out.try_reserve_exact(length).ok()?;
@@ -413,20 +416,24 @@ pub(crate) fn kangaroo_twelve(
 mod tests {
     use super::*;
 
+    /// Returns the hexadecimal text of the bytes for the tests.
     fn hex(bytes: &[u8]) -> String {
         bytes.iter().map(|byte| format!("{byte:02x}")).collect()
     }
 
+    /// Returns the hexadecimal digest of the data for the tests.
     fn digest(kind: Kind, data: &[u8], length: usize) -> String {
         let mut hash = KeccakHash::new(kind);
         hash.update(data);
         hex(&hash.finish(length).unwrap())
     }
 
+    /// Returns the test pattern of the length.
     fn pattern(length: usize) -> Vec<u8> {
         (0..length).map(|index| num_traits::AsPrimitive::<u8>::as_(index % 251)).collect()
     }
 
+    /// Covers the case: sha3 matches fips 202.
     #[test]
     fn sha3_matches_fips_202() {
         assert_eq!(digest(Kind::Sha3_224, b"", 28), "6b4e03423667dbb73b6e15454f0eb1abd4597f9a1b078e3f5b5a6bc7");
@@ -442,6 +449,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sha3 input may arrive in pieces.
     #[test]
     fn sha3_input_may_arrive_in_pieces() {
         let data = pattern(1000);
@@ -452,6 +460,7 @@ mod tests {
         assert_eq!(hex(&split.finish(32).unwrap()), digest(Kind::Sha3_256, &data, 32));
     }
 
+    /// Covers the case: shake matches fips 202.
     #[test]
     fn shake_matches_fips_202() {
         assert_eq!(digest(Kind::Shake128, b"", 32), "7f9c2ba4e88f827d616045507605853ed73b8093f6efbc88eb1a6eacfa66ef26");
@@ -460,6 +469,7 @@ mod tests {
         assert_eq!(digest(Kind::Shake128, b"", 0), "");
     }
 
+    /// Covers the case: shake output extends across blocks.
     #[test]
     fn shake_output_extends_across_blocks() {
         let long = digest(Kind::Shake128, b"abc", 400);
@@ -467,6 +477,7 @@ mod tests {
         assert!(long.starts_with(&digest(Kind::Shake128, b"abc", 169)));
     }
 
+    /// Covers the case: cshake matches sp 800 185.
     #[test]
     fn cshake_matches_sp_800_185() {
         let mut sample = KeccakHash::new_customized(Kind::Shake128, b"", b"Email Signature");
@@ -483,6 +494,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: cshake with empty parameters is shake.
     #[test]
     fn cshake_with_empty_parameters_is_shake() {
         let mut plain = KeccakHash::new_customized(Kind::Shake256, b"", b"");
@@ -490,6 +502,7 @@ mod tests {
         assert_eq!(hex(&plain.finish(40).unwrap()), digest(Kind::Shake256, b"abc", 40));
     }
 
+    /// Covers the case: kmac matches sp 800 185.
     #[test]
     fn kmac_matches_sp_800_185() {
         let key: Vec<u8> = (0x40..0x60).collect();
@@ -513,6 +526,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: turboshake matches rfc 9861.
     #[test]
     fn turboshake_matches_rfc_9861() {
         assert_eq!(
@@ -525,6 +539,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: kangaroo twelve matches rfc 9861.
     #[test]
     fn kangaroo_twelve_matches_rfc_9861() {
         assert_eq!(
@@ -545,6 +560,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: length encoding follows the specifications.
     #[test]
     fn length_encoding_follows_the_specifications() {
         assert_eq!(left_encode(0), vec![1, 0]);

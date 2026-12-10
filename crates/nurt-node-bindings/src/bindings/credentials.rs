@@ -33,6 +33,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Returns the value of the environment variable, if it is safe to read.
 fn safe_getenv(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let name = call.arg(scope, 0);
     let name = scope.to_rust_string(name)?;
@@ -42,6 +43,7 @@ fn safe_getenv(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Returns the directory for temporary files.
 fn get_temp_dir(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let directory = std::env::temp_dir();
     let text = directory.to_string_lossy();
@@ -82,6 +84,7 @@ mod posix {
     id_getter!(get_gid, libc::getgid);
     id_getter!(get_egid, libc::getegid);
 
+    /// Registers the functions of the binding in the exports.
     pub(super) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
         scope.set_method(exports, "getuid", 0, get_uid)?;
         scope.set_method(exports, "geteuid", 0, get_euid)?;
@@ -97,10 +100,12 @@ mod posix {
         Ok(())
     }
 
+    /// Builds the error of a failed system call.
     fn system_failure(syscall: &str) -> Thrown {
         uv::UvException::from_io(&io::Error::last_os_error(), syscall).into_thrown()
     }
 
+    /// Builds the error of an unknown user or group.
     fn unknown_credential(kind: &str, name: &str) -> Thrown {
         errors::node_error(
             ErrorKind::Error,
@@ -113,6 +118,7 @@ mod posix {
         unsafe_code,
         reason = "getgroups(2) is called with a buffer whose length it is given"
     )]
+    /// Returns the groups of the process.
     fn get_groups(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
         // SAFETY: a zero length asks for the count only; the pointer is null.
         let count = unsafe { libc::getgroups(0, std::ptr::null_mut()) };
@@ -138,6 +144,7 @@ mod posix {
         scope.new_array_from(&values)
     }
 
+    /// Returns the identifier of the user with the name.
     #[allow(unsafe_code, reason = "getpwnam(3) takes a NUL-terminated name")]
     fn user_id(name: &str) -> Option<libc::uid_t> {
         let name = CString::new(name).ok()?;
@@ -150,6 +157,7 @@ mod posix {
         Some(unsafe { (*entry).pw_uid })
     }
 
+    /// Returns the identifier of the group with the name.
     #[allow(unsafe_code, reason = "getgrnam(3) takes a NUL-terminated name")]
     fn group_id(name: &str) -> Option<libc::gid_t> {
         let name = CString::new(name).ok()?;
@@ -162,6 +170,7 @@ mod posix {
         Some(unsafe { (*entry).gr_gid })
     }
 
+    /// Reads the identifier of the user or the group from the value.
     fn read_id(
         scope: &mut dyn Scope,
         value: Value,
@@ -204,6 +213,7 @@ mod posix {
         unsafe_code,
         reason = "setgroups(2) is called with a buffer and its length"
     )]
+    /// Sets the groups of the process.
     fn set_groups(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         let list = call.arg(scope, 0);
         if !scope.is_array(list) {
@@ -227,6 +237,7 @@ mod posix {
         unsafe_code,
         reason = "initgroups(3) takes a NUL-terminated user name and a group"
     )]
+    /// Initializes the groups of the process for the user.
     fn init_groups(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         let user = call.arg(scope, 0);
         let group = call.arg(scope, 1);
@@ -247,6 +258,7 @@ mod posix {
         Ok(scope.undefined())
     }
 
+    /// Returns the name of the user with the identifier.
     #[allow(unsafe_code, reason = "getpwuid(3) takes a user identifier")]
     fn name_of_user(uid: u32) -> Option<String> {
         // SAFETY: the result is read at once and not kept.

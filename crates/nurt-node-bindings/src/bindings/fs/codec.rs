@@ -94,6 +94,7 @@ pub fn hex_encode(bytes: &[u8]) -> String {
     text
 }
 
+/// Returns the value of the hexadecimal digit.
 fn hex_value(digit: u8) -> Option<u8> {
     match digit {
         b'0'..=b'9' => Some(digit - b'0'),
@@ -142,6 +143,7 @@ pub fn base64_encode(bytes: &[u8], url: bool) -> String {
     text
 }
 
+/// Returns the value of the base64 symbol.
 fn base64_value(symbol: u8) -> Option<u32> {
     match symbol {
         b'A'..=b'Z' => Some(u32::from(symbol - b'A')),
@@ -465,6 +467,7 @@ pub(crate) fn position_of(scope: &mut dyn Scope, value: Value) -> Option<u64> {
 mod tests {
     use super::{Encoding, base64_decode, base64_encode, hex_decode, hex_encode};
 
+    /// Covers the case: encodings are found by name.
     #[test]
     fn encodings_are_found_by_name() {
         assert_eq!(Encoding::parse("UTF-8"), Some(Encoding::Utf8));
@@ -473,6 +476,7 @@ mod tests {
         assert_eq!(Encoding::parse("klingon"), None);
     }
 
+    /// Covers the case: hex round trips and stops at a bad pair.
     #[test]
     fn hex_round_trips_and_stops_at_a_bad_pair() {
         assert_eq!(hex_encode(&[0, 15, 255]), "000fff");
@@ -480,6 +484,7 @@ mod tests {
         assert_eq!(hex_decode("0aZZ0b"), vec![10]);
     }
 
+    /// Covers the case: base64 round trips in both alphabets.
     #[test]
     fn base64_round_trips_in_both_alphabets() {
         assert_eq!(base64_encode(b"fo", false), "Zm8=");

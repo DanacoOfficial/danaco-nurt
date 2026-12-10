@@ -280,6 +280,7 @@ pub(crate) fn context(number: u8, content: &[u8]) -> Vec<u8> {
 mod tests {
     use super::*;
 
+    /// Covers the case: object identifiers round trip.
     #[test]
     fn object_identifiers_round_trip() {
         for dotted in [
@@ -294,6 +295,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: integers keep their sign bit clear.
     #[test]
     fn integers_keep_their_sign_bit_clear() {
         assert_eq!(unsigned(&[0x80]), vec![INTEGER, 2, 0, 0x80]);

@@ -121,6 +121,7 @@ impl ErrorCallbacks {
         self.names.borrow().clone()
     }
 
+    /// Stores the function in the slot.
     fn store(
         &self,
         scope: &mut dyn Scope,
@@ -186,11 +187,13 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Returns the error callbacks of the scope.
 fn callbacks(scope: &mut dyn Scope) -> JsResult<Rc<ErrorCallbacks>> {
     ErrorCallbacks::from_scope(scope)
         .ok_or_else(|| errors::invalid_state("the errors binding is not registered"))
 }
 
+/// Returns the function argument at the index.
 fn function_argument(
     scope: &mut dyn Scope,
     call: &CallInfo<'_>,
@@ -204,6 +207,7 @@ fn function_argument(
     Ok(value)
 }
 
+/// Sets the function that prepares the stack trace.
 fn set_prepare_stack_trace(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let function = function_argument(scope, call, 0, "fn")?;
     let record = callbacks(scope)?;
@@ -216,6 +220,7 @@ fn set_prepare_stack_trace(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
     Ok(scope.undefined())
 }
 
+/// Sets the function that enhances the stack.
 fn set_enhance_stack(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let before = function_argument(scope, call, 0, "beforeInspector")?;
     let after = function_argument(scope, call, 1, "afterInspector")?;
@@ -235,6 +240,7 @@ fn set_enhance_stack(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     Ok(scope.undefined())
 }
 
+/// Sets the function that caches the source of errors.
 fn set_maybe_cache(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let function = function_argument(scope, call, 0, "fn")?;
     let record = callbacks(scope)?;
@@ -247,6 +253,7 @@ fn set_maybe_cache(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value
     Ok(scope.undefined())
 }
 
+/// Sets the function that returns the source of an error.
 fn set_error_source(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let function = function_argument(scope, call, 0, "fn")?;
     let record = callbacks(scope)?;
@@ -259,6 +266,7 @@ fn set_error_source(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Valu
     Ok(scope.undefined())
 }
 
+/// Sets whether source maps are enabled.
 fn set_source_maps_enabled(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let value = call.arg(scope, 0);
     let enabled = scope.to_boolean(value);
@@ -266,12 +274,14 @@ fn set_source_maps_enabled(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
     Ok(scope.undefined())
 }
 
+/// Returns the text of the value without side effects.
 fn no_side_effects_to_string(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let value = call.arg(scope, 0);
     let text = describe(scope, value)?;
     scope.string(&text)
 }
 
+/// Returns the description of the value.
 fn describe(scope: &mut dyn Scope, value: Value) -> JsResult<String> {
     match scope.kind(value) {
         ValueKind::Symbol => {
@@ -332,6 +342,7 @@ fn data_property_value(
     Ok(None)
 }
 
+/// Returns the data property of the object with the name.
 fn data_property(scope: &mut dyn Scope, object: Value, name: &str) -> JsResult<Option<String>> {
     let Some(value) = data_property_value(scope, object, name)? else {
         return Ok(None);
@@ -342,11 +353,13 @@ fn data_property(scope: &mut dyn Scope, object: Value, name: &str) -> JsResult<O
     Ok(None)
 }
 
+/// Triggers the uncaught exception handler.
 fn trigger_uncaught_exception(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let error = call.arg(scope, 0);
     Err(Thrown::Value(error))
 }
 
+/// Returns the positions of the source of the error.
 fn error_source_positions(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let positions = scope.new_object()?;
     scope.set_string(positions, "sourceLine", "")?;

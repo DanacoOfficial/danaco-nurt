@@ -128,6 +128,7 @@ fn pem_certificates(text: &str) -> Vec<String> {
     found
 }
 
+/// Converts the certificates to an array.
 fn certificates_array(scope: &mut dyn Scope, certificates: &[String]) -> JsResult<Value> {
     let names: Vec<&str> = certificates.iter().map(String::as_str).collect();
     string_array(scope, &names)
@@ -340,10 +341,12 @@ const CURVE_NAMES: [&str; 3] = ["prime256v1", "secp384r1", "secp521r1"];
 /// the work.
 type JobBuilder = fn(&mut dyn Scope, &CallInfo<'_>) -> JsResult<jobs::NativeWork>;
 
+/// Reports that the job is not supported.
 fn unsupported_job(_scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<jobs::NativeWork> {
     Err(errors::method_not_implemented("this key type"))
 }
 
+/// Constructs a native job with the builder.
 fn native_job_construct(scope: &mut dyn Scope, call: &CallInfo<'_>, build: JobBuilder) -> JsResult<Value> {
     let mode = call.arg(scope, 0);
     let mode = scope.to_number(mode)?;
@@ -450,6 +453,7 @@ fn register_classes(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
     Ok(())
 }
 
+/// Converts the names to an array of strings.
 fn string_array(scope: &mut dyn Scope, names: &[&str]) -> JsResult<Value> {
     let mut items = Vec::with_capacity(names.len());
     for name in names {
@@ -458,6 +462,7 @@ fn string_array(scope: &mut dyn Scope, names: &[&str]) -> JsResult<Value> {
     scope.new_array_from(&items)
 }
 
+/// Returns the wrapped value of the type, if the value holds one.
 fn wrapped<T: 'static>(scope: &mut dyn Scope, value: Value) -> JsResult<Option<Rc<T>>> {
     if !matches!(scope.kind(value), ValueKind::Object | ValueKind::Function) {
         return Ok(None);
@@ -465,6 +470,7 @@ fn wrapped<T: 'static>(scope: &mut dyn Scope, value: Value) -> JsResult<Option<R
     Ok(scope.wrapped(value)?.and_then(|data| data.downcast::<T>().ok()))
 }
 
+/// Sets the FIPS mode of the cryptography.
 fn set_fips_crypto(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let value = call.arg(scope, 0);
     if scope.to_boolean(value) {
@@ -558,6 +564,7 @@ impl Digest {
         }
     }
 
+    /// Updates the digest with the data.
     pub(crate) fn update(&mut self, data: &[u8]) {
         match self {
             Digest::Md5(state) => state.update(data),
@@ -572,6 +579,7 @@ impl Digest {
         }
     }
 
+    /// Finishes the digest and returns its bytes.
     pub(crate) fn finish(self) -> Vec<u8> {
         match self {
             Digest::Md5(state) => state.finalize().to_vec(),
@@ -622,6 +630,7 @@ pub(crate) struct Hmac {
 }
 
 impl Hmac {
+    /// Creates the HMAC of the digest with the key.
     pub(crate) fn new(digest: Digest, key: &[u8]) -> Hmac {
         let block = digest.block_size();
         let mut key = if key.len() > block {
@@ -639,10 +648,12 @@ impl Hmac {
         Hmac { inner, outer }
     }
 
+    /// Updates the HMAC with the data.
     pub(crate) fn update(&mut self, data: &[u8]) {
         self.inner.update(data);
     }
 
+    /// Finishes the HMAC and returns its bytes.
     pub(crate) fn finish(self) -> Vec<u8> {
         let inner = self.inner.finish();
         let mut outer = self.outer;
@@ -677,6 +688,7 @@ pub(crate) fn pbkdf2(digest: &Digest, password: &[u8], salt: &[u8], iterations: 
     out
 }
 
+/// Builds the error of an invalid digest.
 fn invalid_digest(name: &str) -> nurt_js::Thrown {
     errors::node_error(
         ErrorKind::TypeError,
@@ -685,6 +697,7 @@ fn invalid_digest(name: &str) -> nurt_js::Thrown {
     )
 }
 
+/// Returns the encoding with the name.
 fn encoding_of(name: &str) -> Option<EncodingId> {
     Some(match codec::Encoding::parse(name)? {
         codec::Encoding::Utf8 => EncodingId::Utf8,
@@ -748,6 +761,7 @@ struct HashState {
     running: RefCell<Running>,
 }
 
+/// Constructs a hash object.
 fn hash_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let source = call.arg(scope, 0);
     let length_value = call.arg(scope, 1);
@@ -780,6 +794,7 @@ fn hash_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
     Ok(call.this)
 }
 
+/// Constructs an HMAC object.
 fn hmac_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.wrap(call.this, Rc::new(HashState { running: RefCell::new(Running::Empty) }))?;
     Ok(call.this)
@@ -799,6 +814,7 @@ fn check_output_length(digest: &Digest, length: Option<usize>) -> JsResult<()> {
     Ok(())
 }
 
+/// Builds the error of a failed allocation.
 fn allocation_failed() -> nurt_js::Thrown {
     errors::node_error(ErrorKind::RangeError, "ERR_MEMORY_ALLOCATION_FAILED", "Array buffer allocation failed")
 }
@@ -837,6 +853,7 @@ fn is_key_algorithm_available(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsR
     )))
 }
 
+/// Returns the bytes of the key.
 fn key_bytes(scope: &mut dyn Scope, key: Value) -> JsResult<Vec<u8>> {
     if let Some(handle) = wrapped::<KeyHandle>(scope, key)? {
         return Ok(handle.data.borrow().secret_bytes().to_vec());
@@ -845,6 +862,7 @@ fn key_bytes(scope: &mut dyn Scope, key: Value) -> JsResult<Vec<u8>> {
     data_bytes(scope, key, undefined)
 }
 
+/// Initializes the HMAC with the key.
 fn hmac_init(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let Some(state) = wrapped::<HashState>(scope, call.this)? else {
         return Err(errors::invalid_this("Hmac"));
@@ -866,6 +884,7 @@ fn hmac_init(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Updates the hash with the data.
 fn hash_update(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let Some(state) = wrapped::<HashState>(scope, call.this)? else {
         return Err(errors::invalid_this("Hash"));
@@ -887,6 +906,7 @@ fn hash_update(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.boolean(updated))
 }
 
+/// Returns the digest of the hash.
 fn hash_digest(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let Some(state) = wrapped::<HashState>(scope, call.this)? else {
         return Err(errors::invalid_this("Hash"));
@@ -901,6 +921,7 @@ fn hash_digest(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     output(scope, bytes, encoding)
 }
 
+/// Returns the digest of the data in one call.
 fn one_shot_digest(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let name = call.arg(scope, 0);
     let name = scope.to_rust_string(name)?;
@@ -935,6 +956,7 @@ fn one_shot_digest(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value
     output(scope, result, encoding)
 }
 
+/// Compares two buffers in constant time.
 fn timing_safe_equal(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let first = call.arg(scope, 0);
     let second = call.arg(scope, 1);
@@ -976,6 +998,7 @@ fn fill_random(scope: &mut dyn Scope, target: Value, offset: usize, length: Opti
     Ok(())
 }
 
+/// Returns the optional index of the value.
 fn optional_index(scope: &mut dyn Scope, value: Value) -> JsResult<Option<usize>> {
     match scope.kind(value) {
         ValueKind::Number => Ok(Some(num_traits::AsPrimitive::<usize>::as_(scope.to_number(value)?.max(0.0)))),
@@ -983,6 +1006,7 @@ fn optional_index(scope: &mut dyn Scope, value: Value) -> JsResult<Option<usize>
     }
 }
 
+/// Fills the buffer with random bytes synchronously.
 fn random_fill_sync(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let target = call.arg(scope, 0);
     let offset = call.arg(scope, 1);
@@ -993,6 +1017,7 @@ fn random_fill_sync(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Valu
     Ok(target)
 }
 
+/// Returns a secure buffer of random bytes.
 fn secure_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let size = call.arg(scope, 0);
     let size = optional_index(scope, size)?.unwrap_or(0);
@@ -1013,6 +1038,7 @@ struct JobState {
     work: RefCell<Option<JobWork>>,
 }
 
+/// Constructs the job that generates random bytes.
 fn random_job_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let mode = call.arg(scope, 0);
     let mode = scope.to_number(mode)?;
@@ -1030,6 +1056,7 @@ fn random_job_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<
     Ok(call.this)
 }
 
+/// Constructs the job that derives a key with PBKDF2.
 fn pbkdf2_job_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let mode = call.arg(scope, 0);
     let mode = scope.to_number(mode)?;
@@ -1114,6 +1141,7 @@ fn web_crypto_promise(scope: &mut dyn Scope, error: Value, result: Value) -> JsR
     scope.promise_reject(exception)
 }
 
+/// Runs the job.
 fn job_run(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let Some(state) = wrapped::<JobState>(scope, call.this)? else {
         return Err(errors::invalid_this("CryptoJob"));
@@ -1159,6 +1187,7 @@ struct NativeCryptoKey {
     slots: Vec<Persistent>,
 }
 
+/// Creates the class of native key objects.
 fn create_native_key_object_class(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let class = scope.new_class(ClassSpec::new(
         "NativeKeyObject",
@@ -1178,6 +1207,7 @@ fn create_native_key_object_class(scope: &mut dyn Scope, call: &CallInfo<'_>) ->
     scope.call(callback, undefined, &[class])
 }
 
+/// Returns the slots of the key object.
 fn get_key_object_slots(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let key = call.arg(scope, 0);
     let Some(native) = wrapped::<NativeKey>(scope, key)? else {
@@ -1194,6 +1224,7 @@ fn get_key_object_slots(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<
     scope.new_array_from(&[kind, handle])
 }
 
+/// Creates the class of cryptographic keys.
 fn create_crypto_key_class(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let class = scope.new_class(ClassSpec::new(
         "NativeCryptoKey",
@@ -1216,6 +1247,7 @@ fn create_crypto_key_class(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
     Ok(result)
 }
 
+/// Returns the slots of the cryptographic key.
 fn get_crypto_key_slots(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let key = call.arg(scope, 0);
     let Some(native) = wrapped::<NativeCryptoKey>(scope, key)? else {
@@ -1249,10 +1281,12 @@ fn get_crypto_key_slots(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<
 mod tests {
     use super::*;
 
+    /// Returns the hexadecimal text of the bytes for the tests.
     fn hex(bytes: &[u8]) -> String {
         codec::hex_encode(bytes)
     }
 
+    /// Covers the case: digests accept the names of openssl.
     #[test]
     fn digests_accept_the_names_of_openssl() {
         for name in ["sha256", "SHA256", "sha-256", "RSA-SHA256"] {
@@ -1269,6 +1303,7 @@ mod tests {
         assert_eq!(hex(&md5.finish()), "d41d8cd98f00b204e9800998ecf8427e");
     }
 
+    /// Covers the case: hmac matches rfc 4231.
     #[test]
     fn hmac_matches_rfc_4231() {
         let mut mac = Hmac::new(Digest::new("sha256").unwrap(), b"Jefe");
@@ -1279,6 +1314,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sha3 and shake digests accept the names of openssl.
     #[test]
     fn sha3_and_shake_digests_accept_the_names_of_openssl() {
         for name in ["sha3-256", "SHA3-256", "RSA-SHA3-256"] {
@@ -1298,6 +1334,7 @@ mod tests {
         assert!(!Digest::new("sha3-512").unwrap().is_xof());
     }
 
+    /// Covers the case: xof output has the requested length.
     #[test]
     fn xof_output_has_the_requested_length() {
         let mut digest = Digest::new("shake128").unwrap();
@@ -1311,6 +1348,7 @@ mod tests {
         assert!(check_output_length(&Digest::new("sha256").unwrap(), Some(10)).is_ok());
     }
 
+    /// Covers the case: customized shake follows sp 800 185.
     #[test]
     fn customized_shake_follows_sp_800_185() {
         let mut digest = Digest::new_customized("shake128", b"", b"Email Signature").unwrap();
@@ -1324,6 +1362,7 @@ mod tests {
         assert_eq!(hex(&finish_digest(plain, Some(32)).unwrap()), "5881092dd818bf5cf8a3ddb793fbcba74097d5c526a6d35f97b83351940f2cc8");
     }
 
+    /// Covers the case: hmac over sha3 uses the rate as the block.
     #[test]
     fn hmac_over_sha3_uses_the_rate_as_the_block() {
         let key: Vec<u8> = (0..32).collect();
@@ -1343,6 +1382,7 @@ mod tests {
         assert_eq!(Digest::new("sha3-384").unwrap().block_size(), 104);
     }
 
+    /// Covers the case: pbkdf2 and hkdf accept sha3.
     #[test]
     fn pbkdf2_and_hkdf_accept_sha3() {
         let digest = Digest::new("sha3-256").unwrap();
@@ -1353,6 +1393,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: pbkdf2 matches rfc 6070.
     #[test]
     fn pbkdf2_matches_rfc_6070() {
         let digest = Digest::new("sha1").unwrap();

@@ -45,6 +45,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Returns the 16-bit units of the string.
 fn units(scope: &mut dyn Scope, value: Value) -> JsResult<Vec<u16>> {
     if let Some(units) = scope.as_utf16(value) {
         return Ok(units);
@@ -53,6 +54,7 @@ fn units(scope: &mut dyn Scope, value: Value) -> JsResult<Vec<u16>> {
     Ok(scope.as_utf16(text).unwrap_or_default())
 }
 
+/// Encodes the string as UTF-8.
 fn encode_utf8_string(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let input = call.arg(scope, 0);
     let units = units(scope, input)?;
@@ -83,6 +85,7 @@ pub fn encode_prefix(units: &[u16], room: usize) -> (Vec<u8>, usize) {
     (out, read)
 }
 
+/// Encodes the string into the buffer and returns the counts.
 fn encode_into(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let input = call.arg(scope, 0);
     let units = units(scope, input)?;
@@ -113,6 +116,7 @@ fn encode_into(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Decodes UTF-8 bytes to a string.
 fn decode_utf8(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let input = call.arg(scope, 0);
     let mut bytes = Vec::new();
@@ -147,6 +151,7 @@ fn decode_utf8(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Converts the domain name to ASCII.
 fn to_ascii(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let input = call.arg(scope, 0);
     let input = scope.to_rust_string(input)?;
@@ -157,6 +162,7 @@ fn to_ascii(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 mod tests {
     use super::*;
 
+    /// Covers the case: encode into keeps characters whole.
     #[test]
     fn encode_into_keeps_characters_whole() {
         let units: Vec<u16> = "a€\u{1F600}".encode_utf16().collect();
