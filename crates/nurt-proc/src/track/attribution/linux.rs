@@ -160,9 +160,11 @@ fn read_chunk(fd: &OwnedFd, buffer: &mut [u8]) -> Chunk {
         return Chunk::Events(usize::try_from(read).unwrap_or(0));
     }
     let error = std::io::Error::last_os_error().kind();
-    if read < 0 && error == std::io::ErrorKind::WouldBlock {
-        Chunk::Empty
-    } else if read < 0 && error == std::io::ErrorKind::Interrupted {
+    let retry = matches!(
+        error,
+        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted
+    );
+    if read < 0 && retry {
         Chunk::Empty
     } else {
         Chunk::Failed

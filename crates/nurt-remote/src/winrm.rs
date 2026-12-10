@@ -77,6 +77,10 @@ pub enum Auth {
         /// Password.
         password: String,
     },
+    /// The Kerberos ticket of the user, which the HTTP connection itself
+    /// negotiates ([`crate::curl::CurlHttp`]); the message has no header
+    /// `Authorization` of its own.
+    Kerberos,
     /// NTLM version 2 in the header `Authorization: Negotiate`.
     Ntlm {
         /// Account name.
@@ -338,6 +342,7 @@ impl<'a> Winrm<'a> {
                     body,
                 )
             }
+            Auth::Kerberos => self.http.post(&self.url, &Self::headers(None), body),
             Auth::Ntlm {
                 user,
                 domain,
