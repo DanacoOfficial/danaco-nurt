@@ -127,6 +127,7 @@ mod tests {
     use jiff::civil::date;
     use jiff::tz::TimeZone;
 
+    /// Returns the evening date and time used by the tests.
     fn evening() -> ZonedDateTime {
         date(2026, 12, 3)
             .at(19, 5, 7, 250_000_000)
@@ -134,21 +135,25 @@ mod tests {
             .unwrap()
     }
 
+    /// Covers the case: short date has weekday and us order.
     #[test]
     fn short_date_has_weekday_and_us_order() {
         assert_eq!(short_date(&evening()), "Thu 12/03/2026");
     }
 
+    /// Covers the case: short time is twelve hour with meridiem.
     #[test]
     fn short_time_is_twelve_hour_with_meridiem() {
         assert_eq!(short_time(&evening()), "07:05 PM");
     }
 
+    /// Covers the case: long time has hundredths.
     #[test]
     fn long_time_has_hundredths() {
         assert_eq!(long_time(&evening()), "19:05:07.25");
     }
 
+    /// Covers the case: switch is recognised in either case.
     #[test]
     fn switch_is_recognised_in_either_case() {
         assert!(is_show_only("/t"));

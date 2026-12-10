@@ -79,6 +79,7 @@ impl LabelIndex {
     /// assert_eq!(script.labels().find("done"), Some(1));
     /// assert_eq!(script.labels().find("missing"), None);
     /// ```
+    /// The example shows the use of `find`.
     #[must_use]
     pub fn find(&self, name: &str) -> Option<usize> {
         let wanted = name.to_uppercase();
@@ -154,6 +155,7 @@ impl Script {
 /// assert_eq!(script.len(), 2);
 /// assert_eq!(script.lines()[1].text, "echo hi");
 /// ```
+/// The example shows the use of `read_bytes`.
 #[must_use]
 pub fn read_bytes(bytes: &[u8], code_page: u16) -> Script {
     read_text(&encoding::decode(bytes, code_page))
@@ -168,6 +170,7 @@ pub fn read_bytes(bytes: &[u8], code_page: u16) -> Script {
 /// assert_eq!(script.len(), 2);
 /// assert_eq!(script.lines()[0].text, "if 1==1 (\n  echo a\n)");
 /// ```
+/// The example shows the use of `read_text`.
 #[must_use]
 pub fn read_text(text: &str) -> Script {
     let physical = physical_lines(text);
@@ -274,10 +277,12 @@ struct Cursor {
 }
 
 impl Cursor {
+    /// Returns the current character without consuming it.
     fn peek(&self) -> Option<char> {
         self.chars.get(self.pos).copied()
     }
 
+    /// Skips the spaces and tabs.
     fn skip_blanks(&mut self) {
         while matches!(self.peek(), Some(' ' | '\t')) {
             self.pos += 1;
@@ -302,6 +307,7 @@ impl Cursor {
         word
     }
 
+    /// Reports whether the text at the cursor starts with an equals sign.
     fn starts_with_equals(&self) -> bool {
         self.peek() == Some('=') && self.chars.get(self.pos + 1) == Some(&'=')
     }
@@ -394,6 +400,7 @@ impl BlockScanner {
         cursor.ended_with_caret
     }
 
+    /// Moves the scanner one step forward.
     fn step(&mut self, cursor: &mut Cursor) {
         let Some(c) = cursor.peek() else {
             return;
@@ -433,6 +440,7 @@ impl BlockScanner {
         }
     }
 
+    /// Opens a nesting level when the cursor is at the start.
     fn open(&mut self, cursor: &mut Cursor) {
         if cursor.at_start {
             self.depth += 1;
@@ -441,6 +449,7 @@ impl BlockScanner {
         cursor.pos += 1;
     }
 
+    /// Closes a nesting level.
     fn close(&mut self, cursor: &mut Cursor) {
         if self.depth > 0 {
             self.depth -= 1;

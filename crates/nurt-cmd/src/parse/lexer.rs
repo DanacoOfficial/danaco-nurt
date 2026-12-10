@@ -212,6 +212,7 @@ impl Lexer {
 /// assert_eq!(strip_carets("\"a^&b\""), "\"a^&b\"");
 /// assert_eq!(strip_carets("end^"), "end");
 /// ```
+/// The example shows the use of `strip_carets`.
 #[must_use]
 pub fn strip_carets(text: &str) -> String {
     let mut lexer = Lexer::new(text);

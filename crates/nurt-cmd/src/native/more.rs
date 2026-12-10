@@ -78,6 +78,7 @@ enum Parsed {
     Show(Options),
 }
 
+/// Parses the count from the digits.
 fn parse_count(digits: &str) -> Option<usize> {
     if digits.is_empty() {
         return Some(0);
@@ -88,6 +89,7 @@ fn parse_count(digits: &str) -> Option<usize> {
     digits.parse().ok()
 }
 
+/// Parses the arguments of the more command.
 fn parse(args: &[String]) -> Result<Parsed, String> {
     let mut options = Options {
         clear: false,
@@ -158,6 +160,7 @@ enum Key {
     Page,
 }
 
+/// Reads a key from the input.
 fn read_key(io: &mut NativeIo<'_>) -> Key {
     let mut entered = Vec::new();
     let mut byte = [0u8; 1];

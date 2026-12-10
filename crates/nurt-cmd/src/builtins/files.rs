@@ -301,12 +301,14 @@ fn sort_entries(entries: &mut [Entry], order: &str) {
     });
 }
 
+/// Returns the extension of the name.
 fn extension(name: &str) -> String {
     name.rsplit_once('.')
         .map(|(_, extension)| extension.to_lowercase())
         .unwrap_or_default()
 }
 
+/// Returns the modification time of the path, if it can be read.
 fn modified(path: &Path) -> Option<std::time::SystemTime> {
     std::fs::metadata(path)
         .and_then(|metadata| metadata.modified())
@@ -359,6 +361,7 @@ struct Totals {
     clippy::cognitive_complexity,
     reason = "the function handles the cases of the syntax or of the command one after another"
 )]
+/// Lists the directory and writes the entries to the output.
 fn list_directory(
     interpreter: &Interpreter,
     io: &Io,
@@ -835,6 +838,7 @@ pub(crate) fn move_command(interpreter: &mut Interpreter, invocation: &Invocatio
     clippy::cognitive_complexity,
     reason = "the function handles the cases of the syntax or of the command one after another"
 )]
+/// Runs the DEL command.
 pub(crate) fn del(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -> Flow {
     let arguments = parse_arguments(invocation.arguments);
     if arguments.operands.is_empty() {
@@ -1143,6 +1147,7 @@ pub(crate) fn mklink(interpreter: &mut Interpreter, invocation: &Invocation<'_>)
 mod tests {
     use super::*;
 
+    /// Covers the case: arguments split into switches and operands.
     #[test]
     fn arguments_split_into_switches_and_operands() {
         let arguments = parse_arguments(" /s/q \"a b\",c /A:-H");
@@ -1151,6 +1156,7 @@ mod tests {
         assert_eq!(arguments.value("a").as_deref(), Some("-h"));
     }
 
+    /// Covers the case: numbers are grouped by thousands.
     #[test]
     fn numbers_are_grouped_by_thousands() {
         assert_eq!(grouped(0), "0");
@@ -1158,6 +1164,7 @@ mod tests {
         assert_eq!(grouped(1_234_567), "1,234,567");
     }
 
+    /// Covers the case: rename patterns keep the characters of the old name.
     #[test]
     fn rename_patterns_keep_the_characters_of_the_old_name() {
         assert_eq!(apply_rename_pattern("report.txt", "*.bak"), "report.bak");

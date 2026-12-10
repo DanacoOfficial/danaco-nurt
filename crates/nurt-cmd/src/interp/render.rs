@@ -32,6 +32,7 @@ pub(crate) fn render(command: &Command) -> String {
     text
 }
 
+/// Writes the command as text.
 fn write_command(command: &Command, out: &mut String) {
     match &command.kind {
         CommandKind::Simple(simple) => {
@@ -56,6 +57,7 @@ fn write_command(command: &Command, out: &mut String) {
     }
 }
 
+/// Writes the block as text.
 fn write_block(block: &Block, out: &mut String) {
     out.push('(');
     for (index, inner) in block.commands.iter().enumerate() {
@@ -68,6 +70,7 @@ fn write_block(block: &Block, out: &mut String) {
     out.push_str(&redirect::describe(&block.redirections));
 }
 
+/// Writes the if command as text.
 fn write_if(statement: &IfCommand, out: &mut String) {
     out.push_str("if ");
     if statement.case_insensitive {
@@ -85,6 +88,7 @@ fn write_if(statement: &IfCommand, out: &mut String) {
     }
 }
 
+/// Writes the for command as text.
 fn write_for(statement: &ForCommand, out: &mut String) {
     out.push_str("for ");
     match &statement.kind {
@@ -116,6 +120,7 @@ fn push_optional(text: Option<&str>, out: &mut String) {
     }
 }
 
+/// Writes the condition as text.
 fn write_condition(condition: &Condition, out: &mut String) {
     match condition {
         Condition::Compare {
@@ -202,27 +207,32 @@ mod tests {
     use crate::env::Environment;
     use crate::interp::{Interpreter, Io};
 
+    /// Expands the prompt template into the prompt text.
     fn prompt_of(template: &str) -> String {
         let mut environment = Environment::new();
         environment.set("PROMPT", template).unwrap();
         Interpreter::new(environment, Io::closed()).prompt_text()
     }
 
+    /// Covers the case: symbol codes are replaced.
     #[test]
     fn symbol_codes_are_replaced() {
         assert_eq!(prompt_of("$A$C$F$G$L$Q$B$S$$"), "&()><=| $");
     }
 
+    /// Covers the case: control codes are replaced.
     #[test]
     fn control_codes_are_replaced() {
         assert_eq!(prompt_of("$_$E$H"), "\r\n\u{1b}\u{8}");
     }
 
+    /// Covers the case: unknown codes are removed.
     #[test]
     fn unknown_codes_are_removed() {
         assert_eq!(prompt_of("a$Zb"), "ab");
     }
 
+    /// Covers the case: date time and version have their shape.
     #[test]
     fn date_time_and_version_have_their_shape() {
         let text = prompt_of("$D|$T|$V");

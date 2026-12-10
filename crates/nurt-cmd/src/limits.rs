@@ -44,6 +44,7 @@ pub const OUT_OF_MEMORY: &str = "Out of memory";
 /// assert_eq!(nurt_cmd::limits::utf16_length("abc"), 3);
 /// assert_eq!(nurt_cmd::limits::utf16_length("\u{1F600}"), 2);
 /// ```
+/// The example shows the use of `utf16_length`.
 #[must_use]
 pub fn utf16_length(text: &str) -> usize {
     text.encode_utf16().count()

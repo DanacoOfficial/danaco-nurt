@@ -60,6 +60,7 @@ use crate::limits::{MAX_LINE_LENGTH, utf16_length};
 /// let expanded = expand_percent("echo %name% 100%% %missing%|", &context).unwrap();
 /// assert_eq!(expanded, "echo world 100% |");
 /// ```
+/// The example shows the use of `expand_percent`.
 pub fn expand_percent(
     line: &str,
     context: &ExpansionContext<'_>,

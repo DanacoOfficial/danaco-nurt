@@ -99,6 +99,7 @@ impl ArithError {
 }
 
 impl std::fmt::Display for ArithError {
+    /// Writes the message of the arithmetic error.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.message())
     }
@@ -516,10 +517,12 @@ mod tests {
     }
 
     impl ArithVariables for Store {
+        /// Returns the value of the variable as text.
         fn get(&self, name: &str) -> Option<String> {
             self.vars.get(&name.to_uppercase()).cloned()
         }
 
+        /// Sets the variable to the number.
         fn set(&mut self, name: &str, value: i32) {
             self.vars.insert(name.to_uppercase(), value.to_string());
             self.assigned.insert(name.to_uppercase(), value);
@@ -553,10 +556,12 @@ mod tests {
         case: Vec<Case>,
     }
 
+    /// Evaluates the expression with an empty store for the tests.
     fn eval(expr: &str) -> Result<i32, ArithError> {
         evaluate(expr, &mut Store::default())
     }
 
+    /// Covers the case: table cases match.
     #[test]
     fn table_cases_match() {
         let path = concat!(
@@ -597,6 +602,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: messages are the texts of cmd.
     #[test]
     fn messages_are_the_texts_of_cmd() {
         assert_eq!(ArithError::MissingOperand.message(), "Missing operand.");
@@ -616,6 +622,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: errorlevels are distinct and not zero.
     #[test]
     fn errorlevels_are_distinct_and_not_zero() {
         let all = [
@@ -630,18 +637,21 @@ mod tests {
         assert!(levels.iter().all(|level| *level != 0));
     }
 
+    /// Covers the case: quotation marks are ignored.
     #[test]
     fn quotation_marks_are_ignored() {
         assert_eq!(eval("\"1+2\""), Ok(3));
         assert_eq!(eval("\"x=4\" "), Ok(4));
     }
 
+    /// Covers the case: unary plus is accepted.
     #[test]
     fn unary_plus_is_accepted() {
         assert_eq!(eval("+5"), Ok(5));
         assert_eq!(eval("5++3"), Ok(8));
     }
 
+    /// Covers the case: shift count is taken modulo 32.
     #[test]
     fn shift_count_is_taken_modulo_32() {
         assert_eq!(eval("1<<32"), Ok(1));
@@ -649,6 +659,7 @@ mod tests {
         assert_eq!(eval("-16>>33"), Ok(-8));
     }
 
+    /// Covers the case: minimum divided by minus one wraps.
     #[test]
     fn minimum_divided_by_minus_one_wraps() {
         let mut store = Store::default();
@@ -657,6 +668,7 @@ mod tests {
         assert_eq!(evaluate("m%-1", &mut store), Ok(0));
     }
 
+    /// Covers the case: lone angle bracket is not an operator.
     #[test]
     fn lone_angle_bracket_is_not_an_operator() {
         assert_eq!(eval("1<2"), Err(ArithError::MissingOperator));
@@ -664,6 +676,7 @@ mod tests {
         assert_eq!(eval("1>"), Err(ArithError::MissingOperator));
     }
 
+    /// Covers the case: parenthesis errors depend on the position.
     #[test]
     fn parenthesis_errors_depend_on_the_position() {
         assert_eq!(eval(")"), Err(ArithError::UnbalancedParenthesis));
@@ -673,6 +686,7 @@ mod tests {
         assert_eq!(eval("(1,2)+3"), Ok(5));
     }
 
+    /// Covers the case: error in the second expression keeps the first assignment.
     #[test]
     fn error_in_the_second_expression_keeps_the_first_assignment() {
         let mut store = Store::default();
@@ -689,6 +703,7 @@ mod tests {
         clippy::cognitive_complexity,
         reason = "the function handles the cases of the syntax or of the command one after another"
     )]
+    /// Covers the case: the value of a variable is read the way strtol reads it.
     fn variable_value_follows_strtol() {
         assert_eq!(variable_value(""), 0);
         assert_eq!(variable_value("abc"), 0);
@@ -715,6 +730,7 @@ mod tests {
         assert_eq!(variable_value("0x1FFFFFFFF"), i32::MAX);
     }
 
+    /// Covers the case: literal parser covers the limits.
     #[test]
     fn literal_parser_covers_the_limits() {
         assert_eq!(parse_literal("0"), Some(0));
@@ -729,6 +745,7 @@ mod tests {
         assert_eq!(parse_literal("\u{661}"), None);
     }
 
+    /// Covers the case: names may contain punctuation.
     #[test]
     fn names_may_contain_punctuation() {
         let mut store = Store::default();
@@ -737,6 +754,7 @@ mod tests {
         assert_eq!(evaluate("a.b*c#", &mut store), Ok(42));
     }
 
+    /// Covers the case: assignment reads the variable before the right side.
     #[test]
     fn assignment_reads_the_variable_before_the_right_side() {
         let mut store = Store::default();
@@ -745,6 +763,7 @@ mod tests {
         assert_eq!(store.assigned.get("X"), Some(&11));
     }
 
+    /// Covers the case: assignment through the trait object is case insensitive.
     #[test]
     fn assignment_through_the_trait_object_is_case_insensitive() {
         let mut store = Store::default();

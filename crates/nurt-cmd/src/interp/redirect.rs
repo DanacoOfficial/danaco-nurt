@@ -52,6 +52,7 @@ pub(crate) fn open_all(
     Ok(io)
 }
 
+/// Applies the redirection to the handles.
 fn apply(io: &mut Io, console: &Io, redirection: &Redirection) -> Result<(), String> {
     let handle = redirection.handle;
     match &redirection.kind {
@@ -93,6 +94,7 @@ fn apply(io: &mut Io, console: &Io, redirection: &Redirection) -> Result<(), Str
     Ok(())
 }
 
+/// Opens the output file of the redirection for the handle.
 fn open_output(
     io: &mut Io,
     console: &Io,
@@ -165,6 +167,7 @@ pub(crate) fn describe(redirections: &[Redirection]) -> String {
     parts.join(" ")
 }
 
+/// Returns the text that describes the redirection.
 fn describe_one(redirection: &Redirection) -> String {
     let (default, text) = match &redirection.kind {
         RedirectionKind::Read(target) => (0, format!("<{target}")),

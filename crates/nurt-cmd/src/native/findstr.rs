@@ -122,6 +122,7 @@ fn apply_switch(body: &str, options: &mut Options) -> Result<bool, &'static str>
     Ok(false)
 }
 
+/// Stores the value of the option of the kind.
 fn store_value(kind: char, value: &str, options: &mut Options) -> Result<(), &'static str> {
     match kind {
         'C' => options.strings.push(value.to_owned()),
@@ -144,6 +145,7 @@ fn store_value(kind: char, value: &str, options: &mut Options) -> Result<(), &'s
     Ok(())
 }
 
+/// Parses the arguments of the findstr command.
 fn parse(args: &[String]) -> Result<Parsed, &'static str> {
     let mut options = Options::default();
     for argument in args {
@@ -400,14 +402,17 @@ pub(crate) fn run(args: &[String], ctx: &NativeContext<'_>, io: &mut NativeIo<'_
 mod tests {
     use crate::native::testing::{Config, Outcome, run, run_in};
 
+    /// Runs the findstr command with the arguments and the input for the tests.
     fn findstr(args: &[&str], stdin: &str) -> Outcome {
         run(super::run, args, stdin.as_bytes())
     }
 
+    /// Runs the findstr command in the directory for the tests.
     fn findstr_in(dir: &std::path::Path, args: &[&str]) -> Outcome {
         run_in(super::run, args, b"", dir, &Config::default())
     }
 
+    /// Creates the directory with sample files for the tests.
     fn sample() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("a.txt"), "alpha\nbeta\ngamma\n").unwrap();
@@ -415,6 +420,7 @@ mod tests {
         dir
     }
 
+    /// Covers the case: prints matching lines from standard input.
     #[test]
     fn prints_matching_lines_from_standard_input() {
         let result = findstr(&["be"], "alpha\nbeta\nbeer\n");
@@ -422,6 +428,7 @@ mod tests {
         assert_eq!(result.code, 0);
     }
 
+    /// Covers the case: no match returns one.
     #[test]
     fn no_match_returns_one() {
         let result = findstr(&["zzz"], "a\nb\n");
@@ -429,30 +436,35 @@ mod tests {
         assert_eq!(result.code, 1);
     }
 
+    /// Covers the case: several words are alternatives.
     #[test]
     fn several_words_are_alternatives() {
         let result = findstr(&["one three"], "one\ntwo\nthree\n");
         assert_eq!(result.out(), "one\r\nthree\r\n");
     }
 
+    /// Covers the case: c option is one expression with spaces.
     #[test]
     fn c_option_is_one_expression_with_spaces() {
         let result = findstr(&["/C:two words"], "two words\ntwo\nwords\n");
         assert_eq!(result.out(), "two words\r\n");
     }
 
+    /// Covers the case: default mode uses expressions.
     #[test]
     fn default_mode_uses_expressions() {
         let result = findstr(&["^a.*z$"], "abcz\nabc\nxabz\n");
         assert_eq!(result.out(), "abcz\r\n");
     }
 
+    /// Covers the case: literal switch disables expressions.
     #[test]
     fn literal_switch_disables_expressions() {
         let result = findstr(&["/L", "a.c"], "a.c\nabc\n");
         assert_eq!(result.out(), "a.c\r\n");
     }
 
+    /// Covers the case: ignore case switch matches any case.
     #[test]
     fn ignore_case_switch_matches_any_case() {
         let result = findstr(&["/I", "HELLO"], "Hello\nbye\n");
@@ -460,18 +472,21 @@ mod tests {
         assert_eq!(findstr(&["HELLO"], "Hello\n").code, 1);
     }
 
+    /// Covers the case: invert prints lines without match.
     #[test]
     fn invert_prints_lines_without_match() {
         let result = findstr(&["/V", "a"], "a\nb\nc\n");
         assert_eq!(result.out(), "b\r\nc\r\n");
     }
 
+    /// Covers the case: combined switches are accepted.
     #[test]
     fn combined_switches_are_accepted() {
         let result = findstr(&["/IN", "B"], "a\nb\nc\nB\n");
         assert_eq!(result.out(), "2:b\r\n4:B\r\n");
     }
 
+    /// Covers the case: begin end and exact anchor literal strings.
     #[test]
     fn begin_end_and_exact_anchor_literal_strings() {
         assert_eq!(findstr(&["/B", "ab"], "abc\ncab\n").out(), "abc\r\n");
@@ -479,12 +494,14 @@ mod tests {
         assert_eq!(findstr(&["/X", "ab"], "ab\nabc\n").out(), "ab\r\n");
     }
 
+    /// Covers the case: offset is the byte position of the line.
     #[test]
     fn offset_is_the_byte_position_of_the_line() {
         let result = findstr(&["/O", "b"], "aa\nbb\nab\n");
         assert_eq!(result.out(), "3:bb\r\n6:ab\r\n");
     }
 
+    /// Covers the case: several files get a name prefix.
     #[test]
     fn several_files_get_a_name_prefix() {
         let dir = sample();
@@ -493,6 +510,7 @@ mod tests {
         assert_eq!(result.code, 0);
     }
 
+    /// Covers the case: single file has no prefix.
     #[test]
     fn single_file_has_no_prefix() {
         let dir = sample();
@@ -500,6 +518,7 @@ mod tests {
         assert_eq!(result.out(), "3:gamma\r\n");
     }
 
+    /// Covers the case: wildcards select files.
     #[test]
     fn wildcards_select_files() {
         let dir = sample();
@@ -507,6 +526,7 @@ mod tests {
         assert_eq!(result.out(), "b.txt:delta\r\n");
     }
 
+    /// Covers the case: m option prints only file names.
     #[test]
     fn m_option_prints_only_file_names() {
         let dir = sample();
@@ -514,6 +534,7 @@ mod tests {
         assert_eq!(result.out(), "a.txt\r\nb.txt\r\n");
     }
 
+    /// Covers the case: recursive search descends into directories.
     #[test]
     fn recursive_search_descends_into_directories() {
         let dir = sample();
@@ -525,6 +546,7 @@ mod tests {
         assert_eq!(result.out(), expected);
     }
 
+    /// Covers the case: g option reads strings from a file.
     #[test]
     fn g_option_reads_strings_from_a_file() {
         let dir = sample();
@@ -533,6 +555,7 @@ mod tests {
         assert_eq!(result.out(), "a.txt:alpha\r\nb.txt:delta\r\n");
     }
 
+    /// Covers the case: f option reads file names from a file.
     #[test]
     fn f_option_reads_file_names_from_a_file() {
         let dir = sample();
@@ -541,6 +564,7 @@ mod tests {
         assert_eq!(result.out(), "a.txt:gamma\r\n");
     }
 
+    /// Covers the case: d option searches listed directories.
     #[test]
     fn d_option_searches_listed_directories() {
         let dir = sample();
@@ -551,6 +575,7 @@ mod tests {
         assert_eq!(result.out(), format!("sub{separator}c.txt:gamma\r\n"));
     }
 
+    /// Covers the case: p option skips files with control characters.
     #[test]
     fn p_option_skips_files_with_control_characters() {
         let dir = sample();
@@ -560,6 +585,7 @@ mod tests {
         assert_eq!(result.code, 1);
     }
 
+    /// Covers the case: missing file is reported and returns two.
     #[test]
     fn missing_file_is_reported_and_returns_two() {
         let dir = sample();
@@ -568,6 +594,7 @@ mod tests {
         assert_eq!(result.code, 2);
     }
 
+    /// Covers the case: missing strings file returns two.
     #[test]
     fn missing_strings_file_returns_two() {
         let dir = sample();
@@ -576,6 +603,7 @@ mod tests {
         assert_eq!(result.code, 2);
     }
 
+    /// Covers the case: missing string is a bad command line.
     #[test]
     fn missing_string_is_a_bad_command_line() {
         let result = findstr(&[], "");
@@ -583,6 +611,7 @@ mod tests {
         assert_eq!(result.code, 2);
     }
 
+    /// Covers the case: unknown switch is a bad command line.
     #[test]
     fn unknown_switch_is_a_bad_command_line() {
         let result = findstr(&["/Z", "a"], "a\n");
@@ -590,6 +619,7 @@ mod tests {
         assert_eq!(result.code, 2);
     }
 
+    /// Covers the case: help switch prints usage.
     #[test]
     fn help_switch_prints_usage() {
         let result = findstr(&["/?"], "");

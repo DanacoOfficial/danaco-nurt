@@ -88,12 +88,14 @@ impl ProcessLauncher {
 }
 
 impl Default for ProcessLauncher {
+    /// Creates the default launcher.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl CommandLauncher for ProcessLauncher {
+    /// Launches the program of the request.
     fn launch(&self, interpreter: &mut Interpreter, request: &LaunchRequest<'_>) -> LaunchOutcome {
         let name = words::program_name(request.name);
         if let Some(outcome) = native::try_run(interpreter, request, &name) {

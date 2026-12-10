@@ -178,6 +178,7 @@ impl OwnedProcess {
 }
 
 impl Drop for OwnedProcess {
+    /// Closes the handle when the guard is dropped.
     fn drop(&mut self) {
         // SAFETY: `handle` was returned by `CreateProcessW`, is owned by this
         // value and is closed exactly once.

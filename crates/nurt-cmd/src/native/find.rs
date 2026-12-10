@@ -58,6 +58,7 @@ enum Parsed {
     },
 }
 
+/// Parses the arguments of the find command.
 fn parse(args: &[String]) -> Result<Parsed, &'static str> {
     let mut options = Options {
         invert: false,
@@ -138,6 +139,7 @@ fn report(name: Option<&str>, selected: &[(usize, &Line)], options: &Options) ->
     output
 }
 
+/// Expands the file specifications into the files to search.
 fn expand_files(ctx: &NativeContext<'_>, specs: &[String]) -> Vec<Result<Expanded, String>> {
     let mut targets = Vec::new();
     for spec in specs {
@@ -215,14 +217,17 @@ mod tests {
 
     use crate::native::testing::{Config, Outcome, run, run_in};
 
+    /// Runs the find command with the arguments and the input for the tests.
     fn find(args: &[&str], stdin: &str) -> Outcome {
         run(super::run, args, stdin.as_bytes())
     }
 
+    /// Runs the find command in the directory for the tests.
     fn find_in(dir: &std::path::Path, args: &[&str]) -> Outcome {
         run_in(super::run, args, b"", dir, &Config::default())
     }
 
+    /// Covers the case: prints matching lines from standard input.
     #[test]
     fn prints_matching_lines_from_standard_input() {
         let result = find(&["abc"], "xabcx\nnope\nabc\n");
@@ -230,6 +235,7 @@ mod tests {
         assert_eq!(result.code, 0);
     }
 
+    /// Covers the case: no match returns one.
     #[test]
     fn no_match_returns_one() {
         let result = find(&["zzz"], "a\nb\n");
@@ -237,6 +243,7 @@ mod tests {
         assert_eq!(result.code, 1);
     }
 
+    /// Covers the case: invert prints non matching lines.
     #[test]
     fn invert_prints_non_matching_lines() {
         let result = find(&["/V", "a"], "a\nb\nc\n");
@@ -244,6 +251,7 @@ mod tests {
         assert_eq!(result.code, 0);
     }
 
+    /// Covers the case: count prints only the number for standard input.
     #[test]
     fn count_prints_only_the_number_for_standard_input() {
         let result = find(&["/C", "a"], "a\nb\naa\n");
@@ -251,6 +259,7 @@ mod tests {
         assert_eq!(result.code, 0);
     }
 
+    /// Covers the case: count of zero returns one.
     #[test]
     fn count_of_zero_returns_one() {
         let result = find(&["/c", "q"], "a\nb\n");
@@ -258,12 +267,14 @@ mod tests {
         assert_eq!(result.code, 1);
     }
 
+    /// Covers the case: line numbers count every line.
     #[test]
     fn line_numbers_count_every_line() {
         let result = find(&["/N", "b"], "a\nb\nc\nb\n");
         assert_eq!(result.out(), "[2]b\r\n[4]b\r\n");
     }
 
+    /// Covers the case: ignore case matches any case.
     #[test]
     fn ignore_case_matches_any_case() {
         let result = find(&["/I", "HeLLo"], "hello\nHELLO world\nbye\n");
@@ -272,24 +283,28 @@ mod tests {
         assert_eq!(sensitive.code, 1);
     }
 
+    /// Covers the case: combined invert count and numbers.
     #[test]
     fn combined_invert_count_and_numbers() {
         let result = find(&["/V", "/C", "/N", "x"], "x\ny\nz\n");
         assert_eq!(result.out(), "2\r\n");
     }
 
+    /// Covers the case: empty string matches every line.
     #[test]
     fn empty_string_matches_every_line() {
         let result = find(&["/C", ""], "a\n\nb\n");
         assert_eq!(result.out(), "3\r\n");
     }
 
+    /// Covers the case: crlf input lines have no carriage return.
     #[test]
     fn crlf_input_lines_have_no_carriage_return() {
         let result = find(&["a"], "a\r\nb\r\n");
         assert_eq!(result.out(), "a\r\n");
     }
 
+    /// Covers the case: file report has header in upper case.
     #[test]
     fn file_report_has_header_in_upper_case() {
         let dir = tempfile::tempdir().unwrap();
@@ -299,6 +314,7 @@ mod tests {
         assert_eq!(result.code, 0);
     }
 
+    /// Covers the case: file count report names the file.
     #[test]
     fn file_count_report_names_the_file() {
         let dir = tempfile::tempdir().unwrap();
@@ -307,6 +323,7 @@ mod tests {
         assert_eq!(result.out(), "\r\n---------- A.TXT: 2\r\n");
     }
 
+    /// Covers the case: several files and wildcards are reported in order.
     #[test]
     fn several_files_and_wildcards_are_reported_in_order() {
         let dir = tempfile::tempdir().unwrap();
@@ -319,6 +336,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: missing file is reported and returns two.
     #[test]
     fn missing_file_is_reported_and_returns_two() {
         let dir = tempfile::tempdir().unwrap();
@@ -328,6 +346,7 @@ mod tests {
         assert_eq!(result.code, 2);
     }
 
+    /// Covers the case: missing string is a parameter error.
     #[test]
     fn missing_string_is_a_parameter_error() {
         let result = find(&[], "");
@@ -335,6 +354,7 @@ mod tests {
         assert_eq!(result.code, 2);
     }
 
+    /// Covers the case: unknown switch is rejected.
     #[test]
     fn unknown_switch_is_rejected() {
         let result = find(&["/Z", "x"], "x\n");
@@ -342,12 +362,14 @@ mod tests {
         assert_eq!(result.code, 2);
     }
 
+    /// Covers the case: offline switch is accepted.
     #[test]
     fn offline_switch_is_accepted() {
         let result = find(&["/OFF", "/offline", "a"], "a\n");
         assert_eq!(result.out(), "a\r\n");
     }
 
+    /// Covers the case: help describes the syntax.
     #[test]
     fn help_describes_the_syntax() {
         let result = find(&["/?"], "");
@@ -359,6 +381,7 @@ mod tests {
         assert_eq!(result.code, 0);
     }
 
+    /// Covers the case: utf16 input is decoded.
     #[test]
     fn utf16_input_is_decoded() {
         let mut bytes = vec![0xFF, 0xFE];
