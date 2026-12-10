@@ -132,14 +132,16 @@ pub(super) fn descends(
 
 #[cfg(target_os = "linux")]
 pub(super) use self::linux::Watch;
+#[cfg(target_os = "macos")]
+pub(super) use self::macos::Watch;
 #[cfg(windows)]
 pub(super) use self::windows::Watch;
 
 /// The watcher on the systems without attribution: it never starts.
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 pub(super) use self::other::Watch;
 
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 mod other {
     use std::path::PathBuf;
 
@@ -167,6 +169,11 @@ mod linux;
 
 #[cfg(any(windows, test))]
 mod etw;
+#[cfg(any(target_os = "macos", test))]
+mod fs_usage;
+#[cfg(any(target_os = "macos", test))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod macos;
 #[cfg(windows)]
 mod windows;
 
