@@ -13,6 +13,7 @@ use nurt_contracts::stage::ArgValue;
 
 use super::*;
 
+/// Builds the bound arguments for the tests.
 fn args(given: &[(&str, Value)]) -> BoundArgs {
     let mut args = BoundArgs::new(COMMAND);
     for name in ["since", "path", "glob", "agent", "format"] {
@@ -24,6 +25,7 @@ fn args(given: &[(&str, Value)]) -> BoundArgs {
     args
 }
 
+/// Covers the case: reads the arguments and defaults to markdown.
 #[test]
 fn reads_the_arguments_and_defaults_to_markdown() {
     let none = parse(&args(&[])).unwrap();
@@ -49,6 +51,7 @@ fn reads_the_arguments_and_defaults_to_markdown() {
     assert_eq!(number.since, Some(Since::Op(OpId(4))));
 }
 
+/// Covers the case: rejects values that are not valid.
 #[test]
 fn rejects_values_that_are_not_valid() {
     for (name, value) in [
@@ -64,6 +67,7 @@ fn rejects_values_that_are_not_valid() {
     assert_eq!(matcher("[").unwrap_err().code(), ErrorCode::InvalidValue);
 }
 
+/// Covers the case: describes a source stage without input.
 #[test]
 fn describes_a_source_stage_without_input() {
     let descriptor = SessionSummary::new().descriptor();

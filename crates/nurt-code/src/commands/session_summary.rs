@@ -70,6 +70,7 @@ enum Since {
     Mark(String),
 }
 
+/// Parses the arguments of the stage.
 fn parse(args: &BoundArgs) -> Result<Arguments> {
     let since = match args.value("since") {
         None | Some(Value::Null) => None,
@@ -193,12 +194,14 @@ impl SessionSummary {
 }
 
 impl Default for SessionSummary {
+    /// Creates the stage with the default settings.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl StageImpl for SessionSummary {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -207,6 +210,7 @@ impl StageImpl for SessionSummary {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
