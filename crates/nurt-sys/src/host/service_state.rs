@@ -171,6 +171,7 @@ pub(crate) fn heartbeat_pid_if_fresh(text: &str, now: WallTime, max_age: Duratio
     (age <= max_age).then_some(heartbeat.pid)
 }
 
+/// Reports whether the service of the probe is running.
 fn is_alive(probe: &Probe<'_>) -> bool {
     let Some(state_dir) = probe.state_dir.as_deref() else {
         return false;
@@ -193,6 +194,7 @@ fn exchange<S: std::io::Read + Write>(mut stream: S) -> bool {
     BufReader::new(stream).read_line(&mut reply).is_ok() && is_pong(&reply)
 }
 
+/// Reports whether the service answers on its socket.
 #[cfg(unix)]
 fn ping(state_dir: &Path) -> bool {
     let Ok(stream) = std::os::unix::net::UnixStream::connect(state_dir.join(SOCKET_FILE)) else {
@@ -204,6 +206,7 @@ fn ping(state_dir: &Path) -> bool {
     limits.is_ok() && exchange(stream)
 }
 
+/// Reports whether the service answers on its pipe.
 #[cfg(windows)]
 fn ping(_state_dir: &Path) -> bool {
     let Some(sid) = crate::accounts::windows::current_sid() else {
@@ -224,11 +227,13 @@ fn ping(_state_dir: &Path) -> bool {
     receiver.recv_timeout(PING_TIMEOUT).unwrap_or(false)
 }
 
+/// Reports whether the process exists on Linux.
 #[cfg(target_os = "linux")]
 fn process_exists(root: &SysRoot, pid: u32) -> bool {
     root.path(format!("/proc/{pid}")).is_dir()
 }
 
+/// Reports whether the process exists on macOS.
 #[cfg(target_os = "macos")]
 fn process_exists(_root: &SysRoot, pid: u32) -> bool {
     let Ok(pid) = i32::try_from(pid) else {
@@ -242,11 +247,13 @@ fn process_exists(_root: &SysRoot, pid: u32) -> bool {
     })
 }
 
+/// Reports whether the process exists on Windows.
 #[cfg(windows)]
 fn process_exists(_root: &SysRoot, pid: u32) -> bool {
     super::windows::process_alive(pid)
 }
 
+/// Reports whether the service is installed on Linux.
 #[cfg(target_os = "linux")]
 fn is_installed(probe: &Probe<'_>) -> bool {
     let user_dir = probe
@@ -260,6 +267,7 @@ fn is_installed(probe: &Probe<'_>) -> bool {
             .any(|dir| probe.root.path(dir).join(SYSTEMD_UNIT).is_file())
 }
 
+/// Reports whether the service is installed on macOS.
 #[cfg(target_os = "macos")]
 fn is_installed(probe: &Probe<'_>) -> bool {
     probe
@@ -274,6 +282,7 @@ fn is_installed(probe: &Probe<'_>) -> bool {
             .is_file()
 }
 
+/// Reports whether the service is installed on Windows.
 #[cfg(windows)]
 fn is_installed(_probe: &Probe<'_>) -> bool {
     super::windows::service_exists(WINDOWS_SERVICE)

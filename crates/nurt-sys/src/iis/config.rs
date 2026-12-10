@@ -74,6 +74,7 @@ impl Binding {
         (address.to_owned(), port.to_owned(), host.to_owned())
     }
 
+    /// Reports whether two bindings are the same.
     fn same(&self, other: &Self) -> bool {
         self.protocol.eq_ignore_ascii_case(&other.protocol)
             && self.information.eq_ignore_ascii_case(&other.information)
@@ -134,24 +135,29 @@ pub(crate) struct Pool {
     pub(crate) auto_start: bool,
 }
 
+/// Builds the error of an invalid argument.
 fn invalid(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidValue, message)
 }
 
+/// Builds the error of an item that does not exist.
 fn not_found(what: &str, name: &str, fix: &str) -> Error {
     Error::new(ErrorCode::NotFound, format!("there is no {what} `{name}`"))
         .with_found(name)
         .with_fix(fix)
 }
 
+/// Builds the error of an item that already exists.
 fn exists(what: &str, name: &str) -> Error {
     Error::new(ErrorCode::Exists, format!("{what} `{name}` exists already")).with_found(name)
 }
 
+/// Parses the text of the configuration.
 fn parse(text: &str) -> Result<Doc> {
     Doc::parse(text)
 }
 
+/// Returns the index of the host element.
 fn host_of(doc: &Doc) -> Result<usize> {
     doc.path(&[ROOT, HOST]).ok_or_else(|| {
         invalid(
@@ -160,6 +166,7 @@ fn host_of(doc: &Doc) -> Result<usize> {
     })
 }
 
+/// Returns the flag attribute of the element.
 fn flag(doc: &Doc, index: usize, name: &str, default: bool) -> bool {
     doc.attr(index, name)
         .map_or(default, |value| value.eq_ignore_ascii_case("true"))
@@ -230,6 +237,7 @@ pub(crate) fn sites(text: &str) -> Result<Vec<Site>> {
     sites_of(&doc)
 }
 
+/// Returns the sites of the configuration.
 fn sites_of(doc: &Doc) -> Result<Vec<Site>> {
     let host = host_of(doc)?;
     let Some(container) = doc.child(host, "sites") else {
@@ -291,6 +299,7 @@ pub(crate) fn pools(text: &str) -> Result<Vec<Pool>> {
     pools_of(&doc)
 }
 
+/// Returns the pools of the configuration.
 fn pools_of(doc: &Doc) -> Result<Vec<Pool>> {
     let host = host_of(doc)?;
     let Some(container) = doc.child(host, "applicationPools") else {
@@ -316,6 +325,7 @@ fn default_pool(doc: &Doc) -> Option<String> {
     doc.attr(defaults, "applicationPool").map(str::to_owned)
 }
 
+/// Returns the indexes of the site with the name.
 fn find_site(doc: &Doc, name: &str) -> Result<(usize, usize)> {
     let host = host_of(doc)?;
     let container = doc
@@ -331,6 +341,7 @@ fn find_site(doc: &Doc, name: &str) -> Result<(usize, usize)> {
         .ok_or_else(|| not_found("site", name, "iis.list kind: site"))
 }
 
+/// Returns the index of the application with the path.
 fn find_application(doc: &Doc, site: usize, path: &str) -> Result<usize> {
     doc.children(site, "application")
         .into_iter()
@@ -341,6 +352,7 @@ fn find_application(doc: &Doc, site: usize, path: &str) -> Result<usize> {
         .ok_or_else(|| not_found("application", path, "iis.list kind: application"))
 }
 
+/// Checks that the pool exists.
 fn require_pool(doc: &Doc, pool: &str) -> Result<()> {
     let known = pools_of(doc)?
         .iter()
@@ -369,10 +381,12 @@ pub(crate) struct NewSite {
     pub(crate) auto_start: bool,
 }
 
+/// Returns the value quoted for the configuration.
 fn quote(value: &str) -> String {
     encode(value)
 }
 
+/// Returns the lines of an application element.
 fn application_lines(
     path: &str,
     pool: Option<&str>,
@@ -393,6 +407,7 @@ fn application_lines(
     ]
 }
 
+/// Returns the line of a binding element.
 fn binding_line(binding: &Binding) -> String {
     format!(
         "<binding protocol=\"{}\" bindingInformation=\"{}\" />",
@@ -401,6 +416,7 @@ fn binding_line(binding: &Binding) -> String {
     )
 }
 
+/// Indents the lines.
 fn indented(lines: Vec<String>) -> Vec<String> {
     lines
         .into_iter()
@@ -408,6 +424,7 @@ fn indented(lines: Vec<String>) -> Vec<String> {
         .collect()
 }
 
+/// Returns the name of the site that already uses the binding.
 fn taken(sites: &[Site], binding: &Binding) -> Option<String> {
     sites
         .iter()
@@ -803,6 +820,7 @@ pub(crate) const SAMPLE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 mod tests {
     use super::*;
 
+    /// Builds a request of a new site for the tests.
     fn new_site(name: &str) -> NewSite {
         NewSite {
             name: name.to_owned(),
@@ -814,6 +832,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reads sites pools and their parts.
     #[test]
     fn reads_sites_pools_and_their_parts() {
         let found = sites(SAMPLE).unwrap();
@@ -836,12 +855,14 @@ mod tests {
         assert_eq!(found[1].pipeline.as_deref(), Some("Classic"));
     }
 
+    /// Covers the case: rejects a file that is not application host config.
     #[test]
     fn rejects_a_file_that_is_not_application_host_config() {
         let error = sites("<configuration><other/></configuration>").unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: splits a binding with an address of version 6.
     #[test]
     fn splits_a_binding_with_an_address_of_version_6() {
         let binding = Binding::new("https", "::1", 443, "a.example");
@@ -852,6 +873,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: adds a site after the last one with the next identifier.
     #[test]
     fn adds_a_site_after_the_last_one_with_the_next_identifier() {
         let (text, id) = add_site(SAMPLE, &new_site("Shop")).unwrap();
@@ -865,6 +887,7 @@ mod tests {
         assert!(text.contains("<logFile logFormat=\"W3C\" />"));
     }
 
+    /// Covers the case: a site is refused for a name an id a binding or a pool that does not fit.
     #[test]
     fn a_site_is_refused_for_a_name_an_id_a_binding_or_a_pool_that_does_not_fit() {
         let mut same_name = new_site("default web site");
@@ -891,6 +914,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: removes a site and leaves the rest.
     #[test]
     fn removes_a_site_and_leaves_the_rest() {
         let text = remove_site(SAMPLE, "Default Web Site").unwrap();
@@ -902,6 +926,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: adds and removes a pool and protects one in use.
     #[test]
     fn adds_and_removes_a_pool_and_protects_one_in_use() {
         let text = add_pool(SAMPLE, "Shop", "v4.0", true).unwrap();
@@ -923,6 +948,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: adds and removes a binding.
     #[test]
     fn adds_and_removes_a_binding() {
         let binding = Binding::new("https", "*", 443, "www.example.com");
@@ -940,6 +966,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: adds and removes an application and a directory.
     #[test]
     fn adds_and_removes_an_application_and_a_directory() {
         let text = add_application(
@@ -974,6 +1001,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: checks names and paths.
     #[test]
     fn checks_names_and_paths() {
         assert!(check_name("a site", "Shop 2").is_ok());

@@ -145,6 +145,7 @@ impl HostStage {
         Self { root }
     }
 
+    /// Builds the record of the host.
     fn describe(&self, args: &BoundArgs, ctx: &ExecCtx) -> Result<HostRecord> {
         let names = program_names(args)?;
         let versions = args.bool(VERSIONS)?.unwrap_or(false);
@@ -182,6 +183,7 @@ impl HostStage {
 }
 
 impl StageImpl for HostStage {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -190,12 +192,14 @@ impl StageImpl for HostStage {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for HostStage {
+    /// Runs the command and returns the record of the host.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -207,21 +211,25 @@ impl ReadStage for HostStage {
     }
 }
 
+/// Reads the facts of the host on Linux.
 #[cfg(target_os = "linux")]
 fn read_facts(root: &SysRoot, _info: &HostInfo) -> HostFacts {
     linux::read_facts(root)
 }
 
+/// Reads the facts of the host on macOS.
 #[cfg(target_os = "macos")]
 fn read_facts(root: &SysRoot, _info: &HostInfo) -> HostFacts {
     macos::read_facts(root)
 }
 
+/// Reads the facts of the host on Windows.
 #[cfg(windows)]
 fn read_facts(_root: &SysRoot, info: &HostInfo) -> HostFacts {
     windows::read_facts(&info.user)
 }
 
+/// Returns the names of the programs of the arguments.
 fn program_names(args: &BoundArgs) -> Result<Vec<String>> {
     let Some(value) = args.value(PROGRAMS) else {
         return Ok(Vec::new());
@@ -233,6 +241,7 @@ fn program_names(args: &BoundArgs) -> Result<Vec<String>> {
         .collect()
 }
 
+/// Builds the error of an argument that is not a list of program names.
 fn list_error() -> Error {
     Error::new(
         ErrorCode::Type,
@@ -240,6 +249,7 @@ fn list_error() -> Error {
     )
 }
 
+/// Locates the programs with the names.
 fn locate_programs(names: &[String], versions: bool, ctx: &ExecCtx) -> Vec<ProgramLocation> {
     let search_path = ctx.host().env_var("PATH").unwrap_or_default();
     let cwd = ctx.host().info().home.clone();
@@ -249,6 +259,7 @@ fn locate_programs(names: &[String], versions: bool, ctx: &ExecCtx) -> Vec<Progr
         .collect()
 }
 
+/// Locates the program in the search path.
 fn locate_program(
     name: &str,
     search_path: &OsString,
@@ -272,6 +283,7 @@ fn locate_program(
     }
 }
 
+/// Returns the locale of the environment, if it is set.
 fn locale_from_env(ctx: &ExecCtx) -> Option<String> {
     LOCALE_VARIABLES.iter().find_map(|name| {
         ctx.host()
@@ -281,6 +293,7 @@ fn locale_from_env(ctx: &ExecCtx) -> Option<String> {
     })
 }
 
+/// Converts the operating system to its kind.
 fn os_kind(os: Os) -> OsKind {
     match os {
         Os::Macos => OsKind::Macos,
@@ -289,6 +302,7 @@ fn os_kind(os: Os) -> OsKind {
     }
 }
 
+/// Returns the name of the style of paths.
 fn path_style(style: PathStyle) -> &'static str {
     match style {
         PathStyle::Windows => "windows",

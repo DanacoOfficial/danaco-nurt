@@ -42,6 +42,7 @@ const NAME_UNITS: usize = 261;
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Drives;
 
+/// Returns the kind of the volume of the drive type.
 fn drive_kind(drive_type: u32) -> Option<VolumeKind> {
     match drive_type {
         drive::FIXED => Some(VolumeKind::Fixed),
@@ -52,6 +53,7 @@ fn drive_kind(drive_type: u32) -> Option<VolumeKind> {
     }
 }
 
+/// Returns the roots of the drives.
 fn drive_roots() -> Result<Vec<String>> {
     // SAFETY: a null buffer of length zero asks for the required length only.
     let needed = unsafe { GetLogicalDriveStringsW(0, null_mut()) };
@@ -78,6 +80,7 @@ struct VolumeInformation {
     flags: u32,
 }
 
+/// Returns the information about the volume of the root.
 fn volume_information(root: &[u16]) -> Option<VolumeInformation> {
     let mut label = vec![0_u16; NAME_UNITS];
     let mut filesystem = vec![0_u16; NAME_UNITS];
@@ -112,6 +115,7 @@ fn space(root: &[u16]) -> Option<(u64, u64, u64)> {
 }
 
 impl VolumeSource for Drives {
+    /// Returns the volumes of the drives.
     fn volumes(&self) -> Result<VolumeList> {
         let mut list = VolumeList::default();
         for root in drive_roots()? {

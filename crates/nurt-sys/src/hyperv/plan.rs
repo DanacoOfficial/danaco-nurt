@@ -115,10 +115,12 @@ pub(crate) trait Wmi {
     fn pause(&mut self, duration: Duration) -> Result<()>;
 }
 
+/// Builds the error of an invalid argument.
 fn invalid(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidValue, message)
 }
 
+/// Returns the text property of the object.
 fn text_of(object: &CimObject, name: &str) -> Option<String> {
     match object.properties.get(name) {
         Some(Value::Text(value)) => Some(value.clone()),
@@ -126,6 +128,7 @@ fn text_of(object: &CimObject, name: &str) -> Option<String> {
     }
 }
 
+/// Returns the number property of the object.
 fn number_of(object: &CimObject, name: &str) -> Option<i64> {
     match object.properties.get(name) {
         Some(Value::Int(value)) => Some(*value),
@@ -189,6 +192,7 @@ pub(crate) struct Machine {
     pub(crate) path: String,
 }
 
+/// Builds the machine from the object.
 fn machine_of(object: &CimObject) -> Result<Machine> {
     let name = text_of(object, "Name")
         .ok_or_else(|| Error::new(ErrorCode::StageFailed, "a machine has no `Name`"))?;
@@ -202,6 +206,7 @@ fn machine_of(object: &CimObject) -> Result<Machine> {
 
 const MACHINE_PROPERTIES: [&str; 4] = ["CreationClassName", "Name", "ElementName", "EnabledState"];
 
+/// Returns the condition that selects the machine by identity.
 fn machine_condition(identity: &str) -> Result<String> {
     let value = literal(identity)?;
     Ok(format!(
@@ -364,6 +369,7 @@ pub(crate) struct Plan {
 }
 
 impl Plan {
+    /// Builds the outcome of a change that was not needed.
     fn unchanged(reason: impl Into<String>) -> Self {
         Self {
             unchanged: Some(reason.into()),
@@ -506,6 +512,7 @@ pub(crate) fn plan_power(wmi: &mut dyn Wmi, request: &PowerRequest) -> Result<Pl
     })
 }
 
+/// Plans the power action of the machine.
 fn power(
     wmi: &mut dyn Wmi,
     machine: &Machine,
@@ -732,6 +739,7 @@ fn management() -> String {
     service(MANAGEMENT_SERVICE)
 }
 
+/// Plans the creation of a checkpoint of the machine.
 fn create_checkpoint(
     wmi: &mut dyn Wmi,
     machine: &Machine,
@@ -957,6 +965,7 @@ struct Resources {
     processor: CimObject,
 }
 
+/// Returns the first object associated with the source.
 fn first_associated(
     wmi: &mut dyn Wmi,
     source: &str,
@@ -975,6 +984,7 @@ fn first_associated(
         })
 }
 
+/// Returns the resources of the machine.
 fn resources(wmi: &mut dyn Wmi, machine: &Machine) -> Result<Resources> {
     let settings = first_associated(
         wmi,
@@ -1097,6 +1107,7 @@ pub(crate) fn plan_modify(wmi: &mut dyn Wmi, request: &ModifyRequest) -> Result<
     })
 }
 
+/// Plans the modification of the machine.
 fn modify_machine(wmi: &mut dyn Wmi, machine: &Machine, request: &ModifyRequest) -> Result<()> {
     let found = resources(wmi, machine)?;
     let mut changed = false;
@@ -1273,6 +1284,7 @@ pub(crate) fn execute(wmi: &mut dyn Wmi, action: &Action) -> Result<Vec<StateCha
     }
 }
 
+/// Plans the creation of a machine.
 fn create_machine(wmi: &mut dyn Wmi, request: &CreateMachineRequest) -> Result<Vec<StateChange>> {
     let settings = cimxml::instance(
         SYSTEM_SETTINGS,
@@ -1329,6 +1341,7 @@ fn create_machine(wmi: &mut dyn Wmi, request: &CreateMachineRequest) -> Result<V
     )])
 }
 
+/// Plans the creation of a disk.
 fn create_disk(wmi: &mut dyn Wmi, request: &CreateDiskRequest) -> Result<Vec<StateChange>> {
     let format = disk_format(&request.path)?;
     let kind = if request.dynamic { 3 } else { 2 };
@@ -1418,6 +1431,7 @@ const MACHINE_LIST_PROPERTIES: [&str; 9] = [
     "InstallDate",
 ];
 
+/// Keeps only the requested properties of the object.
 fn keep(object: CimObject, properties: Option<&[String]>) -> CimObject {
     let Some(wanted) = properties.filter(|list| !list.is_empty()) else {
         return object;

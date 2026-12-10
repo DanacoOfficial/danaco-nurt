@@ -33,6 +33,7 @@ struct Fake {
     pauses: u32,
 }
 
+/// Builds an object of the class for the tests.
 fn object(class: &str, path: &str, pairs: &[(&str, Value)]) -> CimObject {
     let mut properties = IndexMap::new();
     for (name, value) in pairs {
@@ -45,6 +46,7 @@ fn object(class: &str, path: &str, pairs: &[(&str, Value)]) -> CimObject {
     }
 }
 
+/// Builds the object of a machine for the tests.
 fn machine_object(name: &str, display: &str, state: i64) -> CimObject {
     object(
         COMPUTER_SYSTEM,
@@ -60,6 +62,7 @@ fn machine_object(name: &str, display: &str, state: i64) -> CimObject {
 }
 
 impl Wmi for Fake {
+    /// Returns the prepared objects of the class.
     fn read(
         &mut self,
         class: &str,
@@ -89,6 +92,7 @@ impl Wmi for Fake {
         Ok(Vec::new())
     }
 
+    /// Returns the prepared objects associated with the source.
     fn associated(
         &mut self,
         source: &str,
@@ -109,6 +113,7 @@ impl Wmi for Fake {
             .unwrap_or_default())
     }
 
+    /// Records the call and returns the prepared reply.
     fn call(
         &mut self,
         class: &str,
@@ -128,6 +133,7 @@ impl Wmi for Fake {
         })
     }
 
+    /// Counts the pause instead of waiting.
     fn pause(&mut self, _duration: Duration) -> Result<()> {
         self.pauses += 1;
         Ok(())
@@ -136,6 +142,7 @@ impl Wmi for Fake {
 
 const GUID: &str = "11111111-2222-3333-4444-555555555555";
 
+/// Builds the fake backend with a machine in the state.
 fn fake(state: i64) -> Fake {
     Fake {
         machines: vec![machine_object(GUID, "web01", state)],
@@ -143,6 +150,7 @@ fn fake(state: i64) -> Fake {
     }
 }
 
+/// Builds the request of a power action for the tests.
 fn power_request(action: PowerAction) -> PowerRequest {
     PowerRequest {
         name: "web01".to_owned(),
@@ -152,6 +160,7 @@ fn power_request(action: PowerAction) -> PowerRequest {
     }
 }
 
+/// Covers the case: a machine is found by name with an escaped condition.
 #[test]
 fn a_machine_is_found_by_name_with_an_escaped_condition() {
     let mut wmi = fake(2);
@@ -178,6 +187,7 @@ fn a_machine_is_found_by_name_with_an_escaped_condition() {
     );
 }
 
+/// Covers the case: starting a running machine changes nothing.
 #[test]
 fn starting_a_running_machine_changes_nothing() {
     let mut wmi = fake(2);
@@ -186,6 +196,7 @@ fn starting_a_running_machine_changes_nothing() {
     assert!(plan.action.is_none());
 }
 
+/// Covers the case: a start requests the running state and waits for it.
 #[test]
 fn a_start_requests_the_running_state_and_waits_for_it() {
     let mut wmi = fake(3);
@@ -208,6 +219,7 @@ fn a_start_requests_the_running_state_and_waits_for_it() {
     assert_eq!(states[0].target, format!("vm:{GUID}"));
 }
 
+/// Covers the case: a graceful stop goes through the shutdown component.
 #[test]
 fn a_graceful_stop_goes_through_the_shutdown_component() {
     let mut wmi = fake(2);
@@ -233,6 +245,7 @@ fn a_graceful_stop_goes_through_the_shutdown_component() {
     );
 }
 
+/// Covers the case: a state that does not arrive ends with a timeout.
 #[test]
 fn a_state_that_does_not_arrive_ends_with_a_timeout() {
     let mut wmi = fake(3);
@@ -245,6 +258,7 @@ fn a_state_that_does_not_arrive_ends_with_a_timeout() {
     assert!(error.data().effect_applied);
 }
 
+/// Covers the case: impossible requests are refused before a call.
 #[test]
 fn impossible_requests_are_refused_before_a_call() {
     let mut wmi = fake(3);
@@ -263,6 +277,7 @@ fn impossible_requests_are_refused_before_a_call() {
     assert!(reset.irreversible.is_some());
 }
 
+/// Builds the object of a snapshot for the tests.
 fn snapshot_object(id: &str, name: &str) -> CimObject {
     object(
         SYSTEM_SETTINGS,
@@ -274,6 +289,7 @@ fn snapshot_object(id: &str, name: &str) -> CimObject {
     )
 }
 
+/// Covers the case: a checkpoint is taken and named.
 #[test]
 fn a_checkpoint_is_taken_and_named() {
     let mut wmi = fake(2);
@@ -310,6 +326,7 @@ fn a_checkpoint_is_taken_and_named() {
     assert_eq!(states[0].after.as_deref(), Some("before-upgrade"));
 }
 
+/// Covers the case: a checkpoint is found by name or id and removed.
 #[test]
 fn a_checkpoint_is_found_by_name_or_id_and_removed() {
     let mut wmi = fake(3);
@@ -345,6 +362,7 @@ fn a_checkpoint_is_found_by_name_or_id_and_removed() {
     clippy::field_reassign_with_default,
     reason = "the fake is filled in steps"
 )]
+/// Covers the definition of a machine with its memory and processors.
 fn a_machine_is_defined_with_its_memory_and_processors() {
     let mut wmi = Fake::default();
     wmi.outputs = vec![(
@@ -403,6 +421,7 @@ fn a_machine_is_defined_with_its_memory_and_processors() {
     assert_eq!(states[0].target, format!("vm:{GUID}"));
 }
 
+/// Covers the case: invalid machines and disks are refused.
 #[test]
 fn invalid_machines_and_disks_are_refused() {
     let mut wmi = fake(3);
@@ -428,6 +447,7 @@ fn invalid_machines_and_disks_are_refused() {
     assert!(disk_format("D:\\vm\\a.iso").is_err());
 }
 
+/// Covers the case: a disk is created through the image service.
 #[test]
 fn a_disk_is_created_through_the_image_service() {
     let mut wmi = Fake::default();
@@ -447,6 +467,7 @@ fn a_disk_is_created_through_the_image_service() {
     assert!(settings.contains("NAME=\"Format\" TYPE=\"uint16\"><VALUE>3<"));
 }
 
+/// Covers the case: a machine is modified only when off and only where it differs.
 #[test]
 fn a_machine_is_modified_only_when_off_and_only_where_it_differs() {
     let mut wmi = fake(2);
@@ -506,6 +527,7 @@ fn a_machine_is_modified_only_when_off_and_only_where_it_differs() {
     assert!(plan_modify(&mut off, &same).unwrap().unchanged.is_some());
 }
 
+/// Covers the case: only a machine that is off is removed.
 #[test]
 fn only_a_machine_that_is_off_is_removed() {
     let mut running = fake(2);
@@ -526,6 +548,7 @@ fn only_a_machine_that_is_off_is_removed() {
     );
 }
 
+/// Covers the case: the list of machines adds the state word and filters by pattern.
 #[test]
 fn the_list_of_machines_adds_the_state_word_and_filters_by_pattern() {
     let mut wmi = fake(32_769);
@@ -551,6 +574,7 @@ fn the_list_of_machines_adds_the_state_word_and_filters_by_pattern() {
     );
 }
 
+/// Covers the case: return codes have a text.
 #[test]
 fn return_codes_have_a_text() {
     let outcome = Outcome {

@@ -71,6 +71,7 @@ pub(crate) struct Called {
     pub(crate) outputs: Vec<(String, String)>,
 }
 
+/// Reports whether the text is an identifier.
 fn is_identifier(text: &str) -> bool {
     let mut chars = text.chars();
     chars
@@ -80,6 +81,7 @@ fn is_identifier(text: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+/// Builds the error of an invalid argument.
 fn invalid(name: &str, text: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -245,10 +247,12 @@ mod tests {
     use super::*;
     use nurt_contracts::stage::ArgValue;
 
+    /// Builds a query of the service class for the tests.
     fn query(condition: Option<&str>) -> CimQuery {
         CimQuery::new("Win32_Service", condition, "root/cimv2", &[]).unwrap()
     }
 
+    /// Builds the arguments from the values for the tests.
     fn args(values: &[(&str, Value)]) -> BoundArgs {
         values
             .iter()
@@ -257,11 +261,13 @@ mod tests {
             })
     }
 
+    /// Covers the case: a query without invoke is not a call.
     #[test]
     fn a_query_without_invoke_is_not_a_call() {
         assert_eq!(invocation_from_args(&args(&[])).unwrap(), None);
     }
 
+    /// Covers the case: invoke collects typed arguments.
     #[test]
     fn invoke_collects_typed_arguments() {
         let mut fields = nurt_contracts::value::Fields::new();
@@ -287,6 +293,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: invalid calls are rejected.
     #[test]
     fn invalid_calls_are_rejected() {
         let method = |name: &str| args(&[("invoke", Value::Text(name.to_owned()))]);
@@ -311,6 +318,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the plan names the target and marks the effect.
     #[test]
     fn the_plan_names_the_target_and_marks_the_effect() {
         let call = Invocation {

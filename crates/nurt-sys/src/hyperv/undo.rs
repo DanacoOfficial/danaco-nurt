@@ -42,11 +42,13 @@ const NOT_WRITABLE: &str = "a name of the change cannot be written in a program"
 /// assert!(handles("vm.power"));
 /// assert!(!handles("vm.list"));
 /// ```
+/// The example shows the use of `handles`.
 #[must_use]
 pub fn handles(kind: &str) -> bool {
     kind.starts_with("vm.") && kind != "vm.list"
 }
 
+/// Returns the text quoted for a command, if it can be quoted.
 fn quoted(text: &str) -> Option<String> {
     if text.chars().any(char::is_control) {
         return None;
@@ -57,6 +59,7 @@ fn quoted(text: &str) -> Option<String> {
     ))
 }
 
+/// Builds the undo of an effect that cannot be undone.
 fn irreversible(reason: &str) -> Undo {
     Undo::Irreversible(reason.to_owned())
 }
@@ -80,6 +83,7 @@ pub fn derive(kind: &str, changes: &[Change]) -> Option<Undo> {
     Some(Undo::Programs(programs))
 }
 
+/// Derives the programs that undo one change.
 fn one(kind: &str, change: &Change) -> Result<Vec<String>, String> {
     let path = change.path.as_str();
     let before = change.before.as_deref();
@@ -103,11 +107,13 @@ fn one(kind: &str, change: &Change) -> Result<Vec<String>, String> {
     }
 }
 
+/// Builds the program text of the action on the machine.
 fn program(guid: &str, action: &str) -> Result<String, String> {
     let name = quoted(guid).ok_or_else(|| NOT_WRITABLE.to_owned())?;
     Ok(format!("vm.power {name} action: {action}"))
 }
 
+/// Derives the programs that undo a power action.
 fn power(guid: &str, before: Option<&str>, after: Option<&str>) -> Result<Vec<String>, String> {
     let steps: &[&str] = match (before, after) {
         (Some("off"), Some("running")) => &["stop"],
@@ -125,6 +131,7 @@ fn power(guid: &str, before: Option<&str>, after: Option<&str>) -> Result<Vec<St
     steps.iter().map(|action| program(guid, action)).collect()
 }
 
+/// Derives the programs that undo a checkpoint.
 fn checkpoint(
     path: &str,
     before: Option<&str>,
@@ -148,6 +155,7 @@ fn checkpoint(
     Err(APPLY_REASON.to_owned())
 }
 
+/// Derives the programs that undo a creation.
 fn created(path: &str, before: Option<&str>) -> Result<Vec<String>, String> {
     if before.is_some() {
         return Ok(Vec::new());
@@ -163,6 +171,7 @@ fn created(path: &str, before: Option<&str>) -> Result<Vec<String>, String> {
     Ok(Vec::new())
 }
 
+/// Derives the programs that undo a modification.
 fn modified(guid: &str, before: Option<&str>, after: Option<&str>) -> Result<Vec<String>, String> {
     let (Some(before), Some(after)) = (before, after) else {
         return Ok(Vec::new());
@@ -199,6 +208,7 @@ mod tests {
     use super::*;
     use nurt_contracts::record::ChangeAction;
 
+    /// Builds a change for the tests.
     fn change(path: &str, before: Option<&str>, after: Option<&str>) -> Change {
         let mut change = Change::new(path.to_owned(), ChangeAction::State);
         change.before = before.map(str::to_owned);
@@ -206,6 +216,7 @@ mod tests {
         change
     }
 
+    /// Returns the programs of the undo.
     #[allow(clippy::panic, reason = "a test fails by panicking")]
     fn programs(undo: Option<Undo>) -> Vec<String> {
         match undo {
@@ -214,6 +225,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: power changes are undone by the opposite change.
     #[test]
     fn power_changes_are_undone_by_the_opposite_change() {
         let cases = [
@@ -236,6 +248,7 @@ mod tests {
         assert_eq!(programs(derive("vm.power", &both)).len(), 2);
     }
 
+    /// Covers the case: a reset and a lost saved state are irreversible.
     #[test]
     fn a_reset_and_a_lost_saved_state_are_irreversible() {
         for (before, after) in [("running", "running"), ("saved", "off")] {
@@ -247,6 +260,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a created checkpoint is removed and the others are irreversible.
     #[test]
     fn a_created_checkpoint_is_removed_and_the_others_are_irreversible() {
         let created = [change(
@@ -274,6 +288,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: creations are removed.
     #[test]
     fn creations_are_removed() {
         let machine = [change("vm:G1", None, Some("off"))];
@@ -288,6 +303,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a modification restores only what changed.
     #[test]
     fn a_modification_restores_only_what_changed() {
         let before = r#"{"name":"web01","memory_mb":1024,"processors":2}"#;
@@ -299,6 +315,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a removed machine and foreign commands.
     #[test]
     fn a_removed_machine_and_foreign_commands() {
         assert!(matches!(

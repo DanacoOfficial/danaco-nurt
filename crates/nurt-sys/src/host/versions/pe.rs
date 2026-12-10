@@ -73,6 +73,7 @@ struct Section {
 }
 
 impl<'a> Image<'a> {
+    /// Parses the headers of the image.
     fn parse(data: &'a [u8]) -> Option<Self> {
         let bytes = Bytes::little(data);
         if bytes.slice(0, 2)? != b"MZ" {
@@ -111,6 +112,7 @@ impl<'a> Image<'a> {
         })
     }
 
+    /// Returns the file offset of the relative virtual address.
     fn offset(&self, rva: usize) -> Option<usize> {
         self.sections
             .iter()
@@ -160,6 +162,7 @@ struct Block<'a> {
 }
 
 impl<'a> Block<'a> {
+    /// Parses the block of the version resource at the start.
     fn parse(data: &'a [u8], start: usize) -> Option<Self> {
         let bytes = Bytes::little(data);
         let length = usize::from(bytes.u16(start)?);
@@ -184,6 +187,7 @@ impl<'a> Block<'a> {
         })
     }
 
+    /// Returns the child blocks of the block.
     fn children(&self, data: &'a [u8]) -> Vec<Block<'a>> {
         let mut blocks = Vec::new();
         let mut at = self.children;
@@ -201,6 +205,7 @@ impl<'a> Block<'a> {
         blocks
     }
 
+    /// Returns the text value of the block.
     fn text(&self) -> Option<String> {
         (self.kind == TEXT_VALUE && self.value_words > 0)
             .then(|| utf16_string(self.value, 0, self.value.len()))
@@ -210,6 +215,7 @@ impl<'a> Block<'a> {
     }
 }
 
+/// Returns the version from the string table of the resource.
 fn string_version(data: &[u8], root: &Block<'_>) -> Option<String> {
     root.children(data)
         .into_iter()
@@ -220,6 +226,7 @@ fn string_version(data: &[u8], root: &Block<'_>) -> Option<String> {
         .and_then(|entry| entry.text())
 }
 
+/// Returns the version from the fixed information.
 fn fixed_version(value: &[u8]) -> Option<String> {
     let bytes = Bytes::little(value);
     if bytes.u32(0)? != FIXED_INFO_SIGNATURE {
@@ -253,6 +260,7 @@ fn utf16_string(data: &[u8], start: usize, end: usize) -> Option<(String, usize)
     Some((String::from_utf16_lossy(&units), at))
 }
 
+/// Rounds the offset up to a multiple of four.
 const fn align4(offset: usize) -> usize {
     (offset + 3) & !3
 }
@@ -261,6 +269,7 @@ const fn align4(offset: usize) -> usize {
 mod tests {
     use super::*;
 
+    /// Returns the zero-terminated UTF-16 bytes of the text.
     fn utf16z(text: &str) -> Vec<u8> {
         text.encode_utf16()
             .chain(std::iter::once(0))
@@ -268,6 +277,7 @@ mod tests {
             .collect()
     }
 
+    /// Pads the bytes to a multiple of four.
     fn pad4(bytes: &mut Vec<u8>) {
         while !bytes.len().is_multiple_of(4) {
             bytes.push(0);
@@ -290,6 +300,7 @@ mod tests {
         bytes
     }
 
+    /// Builds the bytes of a version resource for the tests.
     fn version_info(product: Option<&str>) -> Vec<u8> {
         let mut fixed = Vec::new();
         for word in [
@@ -362,6 +373,7 @@ mod tests {
         image
     }
 
+    /// Covers the case: host versions pe resource parser.
     #[test]
     fn host_versions_pe_resource_parser() {
         let with_string = pe_with_version(&version_info(Some("2.47.1")));

@@ -79,6 +79,7 @@ pub(crate) fn unsigned64(name: &'static str, value: u64) -> Property {
     dead_code,
     reason = "kept for the platform backends and the next stages of this module"
 )]
+/// Builds a boolean property.
 pub(crate) fn boolean(name: &'static str, value: bool) -> Property {
     (
         name,
@@ -92,6 +93,7 @@ pub(crate) fn boolean(name: &'static str, value: bool) -> Property {
 /// ```text
 /// a&b<c>"d" -> a&amp;b&lt;c&gt;&quot;d&quot;
 /// ```
+/// The example shows the use of `escape`.
 #[must_use]
 pub(crate) fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -127,6 +129,7 @@ pub(crate) fn instance(class: &str, properties: &[Property]) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: an instance lists typed properties.
     #[test]
     fn an_instance_lists_typed_properties() {
         let text = instance(
@@ -147,6 +150,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: values cannot close their element.
     #[test]
     fn values_cannot_close_their_element() {
         let text = instance(
@@ -157,6 +161,7 @@ mod tests {
         assert_eq!(text.matches("</VALUE>").count(), 1);
     }
 
+    /// Covers the case: small integers are written in decimal.
     #[test]
     fn small_integers_are_written_in_decimal() {
         assert_eq!(unsigned16("Format", 3).2, "3");
