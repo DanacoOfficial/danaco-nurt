@@ -1,0 +1,23 @@
+# Source: c01-echo.bat (cmd)
+# Statements run in order; the first error stops the script.
+# Statements: 8; translated: 5; with assumptions: 3; impossible: 0; errors: 0.
+
+# translated: C02
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+# C01: echo prints text; C02 and C03: state and console commands.
+# translated: C02
+# translated: C03
+# assumption: `cls` changes the console only and is left out of the program
+# translated: C01
+evaluate "Build finished"
+# translated: C01
+evaluate ""
+# translated: C11
+# assumption: cmd ends the line that `echo` writes with CR LF; the program writes LF
+write "D:/srv/app/status.txt" "done \n" mode: overwrite
+# translated: C11
+# assumption: cmd ends the line that `echo` writes with CR LF; the program writes LF
+write "D:/srv/app/log.txt" "line \n" mode: append
+# translated: C02

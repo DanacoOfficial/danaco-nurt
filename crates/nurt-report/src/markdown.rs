@@ -6,7 +6,7 @@
 // Responsibility:   Renderer of the Markdown format.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Renderer of the Markdown format.
@@ -74,6 +74,20 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     if let Some(job) = &report.job {
         job_block(&mut blocks, job, trim);
     }
+    record_blocks(&mut blocks, report, trim);
+    note_blocks(&mut blocks, report, options);
+    if let Some(path) = &report.result_file {
+        blocks.push(format!("result file {}", code(path)));
+    }
+    let timing = report.timing.map(timing_parts).unwrap_or_default();
+    if !timing.is_empty() {
+        blocks.push(format!("timing {}", timing.join(SEPARATOR)));
+    }
+    blocks.join("\n\n")
+}
+
+/// The blocks of the records of a test, an analysis and a repository; the record of a repository is left out unless `trim` is off, because the first line states it.
+fn record_blocks(blocks: &mut Vec<String>, report: &nurt_contracts::report::Report, trim: bool) {
     for (label, record) in [
         ("test", &report.test),
         ("analysis", &report.analysis),
@@ -85,6 +99,14 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
             blocks.push(format!("**{label}** {}", code(&record_text(record))));
         }
     }
+}
+
+/// The blocks of the notable and of the irreversible notes of a report.
+fn note_blocks(
+    blocks: &mut Vec<String>,
+    report: &nurt_contracts::report::Report,
+    options: &RenderOptions,
+) {
     if !report.notable.is_empty() {
         blocks.push(format!(
             "**notable**\n{}",
@@ -110,14 +132,6 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
         };
         blocks.push(format!("**irreversible**\n{}", list(items.into_iter())));
     }
-    if let Some(path) = &report.result_file {
-        blocks.push(format!("result file {}", code(path)));
-    }
-    let timing = report.timing.map(timing_parts).unwrap_or_default();
-    if !timing.is_empty() {
-        blocks.push(format!("timing {}", timing.join(SEPARATOR)));
-    }
-    blocks.join("\n\n")
 }
 
 /// Bulleted list; an item is written on one line, so that a line break in a

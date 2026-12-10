@@ -26,6 +26,7 @@
 //! | `output()`, `plain()` | the bytes for the peer (a `Buffer`) and the decrypted data (an `ArrayBuffer`), or `null` |
 //! | `failure()`, `verifyError()` | `{ code, reason, message }` or `null` |
 //! | `servername()`, `protocol()`, `cipher()`, `alpn()` | the negotiated values |
+//! | `enableKeylog()`, `keylog()` | the key log of the handshake: an array of `Buffer`s, one line of the NSS key log format each, or `null` |
 //! | `ephemeralKeyInfo()` | `{ type, name, size }` of the key exchange, `{}` when it is not described |
 //! | `exportKeyingMaterial(length, label, context)` | a `Buffer` of keying material (RFC 5705), or `null` before the handshake is done |
 //! | `hasPeerCertificate()`, `peerCertificate(detailed)` | the certificate of the peer |
@@ -138,6 +139,28 @@ fn enable_cert_cb(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
     let engine = engine_of(scope, call.this)?;
     engine.session.borrow_mut().set_cert_callback(true);
     Ok(scope.undefined())
+}
+
+/// `enableKeylog()`: keeps the key log of the handshake for `keylog()`.
+fn enable_keylog(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    engine.session.borrow_mut().enable_key_log();
+    Ok(scope.undefined())
+}
+
+/// `keylog()`: the lines of the key log written since the last call, as an
+/// array of `Buffer`s, or `null` when there is none.
+fn keylog(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let lines = engine.session.borrow().take_key_log();
+    if lines.is_empty() {
+        return Ok(scope.null());
+    }
+    let mut values = Vec::with_capacity(lines.len());
+    for line in lines {
+        values.push(codec::make_buffer(scope, line)?);
+    }
+    scope.new_array_from(&values)
 }
 
 fn start(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
@@ -533,12 +556,14 @@ fn close(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 /// Defines `TlsEngine` and the flag constants on `exports`.
 pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
-    let methods: [(&str, nurt_js::NativeFn); 23] = [
+    let methods: [(&str, nurt_js::NativeFn); 25] = [
         ("setServername", native_fn(set_servername)),
         ("setAlpn", native_fn(set_alpn)),
         ("setVerifyMode", native_fn(set_verify_mode)),
         ("setSniContext", native_fn(set_sni_context)),
         ("enableCertCb", native_fn(enable_cert_cb)),
+        ("enableKeylog", native_fn(enable_keylog)),
+        ("keylog", native_fn(keylog)),
         ("start", native_fn(start)),
         ("feed", native_fn(feed)),
         ("helloDone", native_fn(hello_done)),

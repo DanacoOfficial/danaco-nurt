@@ -41,9 +41,6 @@ pub const FORMAT: &str = "nurt-shell-replacement/1";
 /// Longest example of a gap, in characters.
 const EXAMPLE_LIMIT: usize = 160;
 
-/// Key of the gap of a command that has no translator.
-const NO_TRANSLATOR_GAP: &str = "cmd: no translator";
-
 /// Key of the gap of a command or script that `nurt migrate` could not
 /// translate at all.
 const MIGRATE_FAILURE_GAP: &str = "migrate-failure";
@@ -324,12 +321,7 @@ pub fn measure_commands(
         let language = match record.shell {
             Shell::Bash => Language::Bash,
             Shell::Pwsh => Language::PowerShell,
-            Shell::Cmd => {
-                return (
-                    Class::Rejected,
-                    BTreeSet::from([NO_TRANSLATOR_GAP.to_owned()]),
-                );
-            }
+            Shell::Cmd => Language::Cmd,
         };
         let report = migrator.migrate(index, &prepared(record), language, "command");
         classifier.classify_command(report.as_ref())

@@ -124,7 +124,7 @@ arguments = []
 [[subcommand]]
 name = "migrate"
 description = "Translate a shell script to a Nurt script."
-arguments = ["<file.sh | file.ps1>"]
+arguments = ["<file.sh | file.ps1 | file.bat | file.cmd>"]
 
 [[subcommand]]
 name = "service"
