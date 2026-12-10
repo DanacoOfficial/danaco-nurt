@@ -218,7 +218,8 @@ their own version numbers, described in the specification.
   every command without a rule are reported with the reason. The measure of the
   replacement of shell commands (`nurt-bench`) translates the commands of `cmd`
   instead of rejecting them. New names: the language `cmd` and the rule
-  identifiers `C01` and up.
+  identifiers `C01` and up. The translation is described in `docs/cli/nurt.md`
+  (`nurt migrate`) and `docs/conventions/shell-replacement-measures.md`.
 - `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
   `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
   `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the
