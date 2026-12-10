@@ -126,6 +126,7 @@ struct Scope<'a> {
 }
 
 impl Scope<'_> {
+    /// Evaluates the expression to a value.
     fn eval(&self, expr: &BoundExpr) -> Result<Value> {
         match expr {
             BoundExpr::List { items } => self.list(items).map(Value::List),
@@ -150,6 +151,7 @@ impl Scope<'_> {
         }
     }
 
+    /// Evaluates the items of a list and expands the spread items.
     fn list(&self, items: &[BoundExpr]) -> Result<Vec<Value>> {
         let mut values = Vec::with_capacity(items.len());
         for item in items {
@@ -161,6 +163,7 @@ impl Scope<'_> {
         Ok(values)
     }
 
+    /// Evaluates the expression to the items that it spreads.
     fn spread(&self, expr: &BoundExpr) -> Result<Vec<Value>> {
         match self.eval(expr)? {
             Value::List(items) => Ok(items),
@@ -169,6 +172,7 @@ impl Scope<'_> {
         }
     }
 
+    /// Evaluates the entries of a map.
     fn map(&self, entries: &[BoundMapEntry]) -> Result<Value> {
         entries
             .iter()
@@ -177,6 +181,7 @@ impl Scope<'_> {
             .map(Value::Map)
     }
 
+    /// Returns the value of the named reference or an error when it is unknown.
     fn reference(&self, reference: &BoundRef) -> Result<Value> {
         let value = self.env.named(&reference.name).ok_or_else(|| {
             Error::new(
@@ -188,6 +193,7 @@ impl Scope<'_> {
         get_path(value, &reference.fields)
     }
 
+    /// Reads the field of the expression, or of the current record when there is none.
     fn field(&self, name: &str, of: Option<&BoundExpr>) -> Result<Value> {
         if let Some(base) = of {
             return get_field(&self.eval(base)?, name);
@@ -210,6 +216,7 @@ impl Scope<'_> {
         }
     }
 
+    /// Evaluates the arguments and calls the function.
     fn call(&self, function: &str, args: &[BoundExpr]) -> Result<Value> {
         let mut values = Vec::with_capacity(args.len());
         let mut literal_text = Vec::with_capacity(args.len());
@@ -241,6 +248,7 @@ impl Scope<'_> {
         })
     }
 
+    /// Evaluates a unary operator.
     fn unary(&self, op: UnOp, operand: &BoundExpr) -> Result<Value> {
         let value = self.operand(operand)?;
         match op {
@@ -250,6 +258,7 @@ impl Scope<'_> {
         }
     }
 
+    /// Evaluates a binary operator.
     fn binary(&self, op: BinOp, left: &BoundExpr, right: &BoundExpr) -> Result<Value> {
         match op {
             BinOp::And => self.logical("`and`", left, right, false),
@@ -335,6 +344,7 @@ pub(crate) fn literal_value(expr: &BoundExpr, tz: &TimeZone) -> Result<Value> {
     })
 }
 
+/// Returns the truth value of the operand of the operator, or a type error.
 fn truth(operator: &str, value: Value) -> Result<bool> {
     match value {
         Value::Bool(truth) => Ok(truth),
@@ -343,6 +353,7 @@ fn truth(operator: &str, value: Value) -> Result<bool> {
     }
 }
 
+/// Reports whether the operator is a comparison.
 pub(crate) const fn is_comparison(op: BinOp) -> bool {
     matches!(
         op,
@@ -391,10 +402,12 @@ fn with_quoted_field_fix(error: Error, op: BinOp, left: &BoundExpr, right: &Boun
     error.with_fix(quoted)
 }
 
+/// Reports whether the expression is a text literal.
 pub(crate) const fn is_text_literal(expr: &BoundExpr) -> bool {
     matches!(expr, BoundExpr::Text { .. })
 }
 
+/// Converts the literal to the type of the other operand.
 fn convert_literal(literal: Value, other: &Value, tz: &TimeZone) -> Result<Value> {
     match ValueType::of(other) {
         Some(target) if converts_implicitly(ValueType::Text, target) => {
@@ -404,6 +417,7 @@ fn convert_literal(literal: Value, other: &Value, tz: &TimeZone) -> Result<Value
     }
 }
 
+/// Applies the binary operator to the values.
 pub(crate) fn apply(op: BinOp, left: &Value, right: &Value, regexes: &RegexCache) -> Result<Value> {
     match op {
         BinOp::Eq => equality(op, left, right).map(Value::Bool),
@@ -432,6 +446,7 @@ fn equality(op: BinOp, left: &Value, right: &Value) -> Result<bool> {
     }
 }
 
+/// Applies an ordering operator with the test of the resulting order.
 fn order(op: BinOp, left: &Value, right: &Value, test: fn(Ordering) -> bool) -> Result<Value> {
     if let Some(error) = comparison_error(op, left, right) {
         return Err(error);
@@ -485,6 +500,7 @@ fn unit_hint(left: &Value, right: &Value) -> Option<&'static str> {
     }
 }
 
+/// Reports whether the left value matches the right regular expression.
 fn matches(left: &Value, right: &Value, regexes: &RegexCache) -> Result<bool> {
     let regex = match right {
         Value::Regex(regex) => regex,
@@ -500,6 +516,7 @@ fn matches(left: &Value, right: &Value, regexes: &RegexCache) -> Result<bool> {
     Ok(regexes.compile(regex)?.is_match(text))
 }
 
+/// Reports whether the left value is contained in the right one.
 fn membership(left: &Value, right: &Value) -> Result<bool> {
     match right {
         Value::Null => Ok(false),

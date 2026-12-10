@@ -82,6 +82,7 @@ fn instant(function: &str, args: &Args, tz: &TimeZone) -> Result<Option<Instant>
     }
 }
 
+/// Converts the instant into a timestamp or reports an invalid argument.
 fn timestamp(function: &str, instant: Instant) -> Result<Timestamp> {
     Timestamp::from_nanosecond(i128::from(instant.as_unix_nanos()))
         .map_err(|_| invalid_argument(function, "the instant is outside the supported range"))

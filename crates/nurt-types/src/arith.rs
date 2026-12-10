@@ -47,6 +47,7 @@ enum Op {
 }
 
 impl Op {
+    /// Returns the quoted symbol of the operator.
     const fn symbol(self) -> &'static str {
         match self {
             Self::Add => "`+`",
@@ -56,6 +57,7 @@ impl Op {
         }
     }
 
+    /// Applies the operator to two floating-point numbers.
     fn apply(self, left: f64, right: f64) -> f64 {
         match self {
             Self::Add => left + right,
@@ -119,6 +121,7 @@ impl Op {
 /// assert!(add(&Value::from("a"), &Value::List(Vec::new())).is_err());
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `add`.
 pub fn add(left: &Value, right: &Value) -> Result<Value> {
     if left.is_null() || right.is_null() {
         return Ok(Value::Null);
@@ -238,6 +241,7 @@ pub fn mul(left: &Value, right: &Value) -> Result<Value> {
 /// assert!(div(&Value::Int(1), &Value::Int(0)).is_err());
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `div`.
 pub fn div(left: &Value, right: &Value) -> Result<Value> {
     if left.is_null() || right.is_null() {
         return Ok(Value::Null);
@@ -302,11 +306,13 @@ pub fn neg(value: &Value) -> Result<Value> {
     }
 }
 
+/// Negates the text of a number by adding or removing the leading minus sign.
 fn negate_text(text: &str) -> String {
     text.strip_prefix('-')
         .map_or_else(|| format!("-{text}"), str::to_owned)
 }
 
+/// Converts an absent result of the operation into an overflow error.
 fn checked(result: Option<Value>, op: Op, type_name: &str) -> Result<Value> {
     result.ok_or_else(|| overflow(op.symbol(), type_name))
 }
@@ -328,6 +334,7 @@ fn checked_int(result: Option<i64>, op: Op) -> Result<Value> {
     )
 }
 
+/// Divides the integers and fails on a zero divisor.
 fn divide_ints(dividend: i64, divisor: i64) -> Result<Value> {
     if divisor == 0 {
         return Err(division_by_zero());
@@ -343,6 +350,7 @@ fn divide_ints(dividend: i64, divisor: i64) -> Result<Value> {
     }
 }
 
+/// Divides the size by the integer divisor and fails on a zero divisor.
 fn divide_size(size: Size, divisor: i64) -> Result<Value> {
     if divisor == 0 {
         return Err(division_by_zero());
@@ -357,11 +365,13 @@ fn divide_size(size: Size, divisor: i64) -> Result<Value> {
     )
 }
 
+/// Divides the numbers and checks that the divisor is not zero and the result is finite.
 fn ratio(dividend: f64, divisor: f64) -> Result<Value> {
     nonzero(divisor)?;
     finite(dividend / divisor, Op::Div)
 }
 
+/// Fails with a division by zero error when the divisor is zero.
 fn nonzero(divisor: f64) -> Result<()> {
     if divisor.classify() == std::num::FpCategory::Zero {
         Err(division_by_zero())
@@ -370,6 +380,7 @@ fn nonzero(divisor: f64) -> Result<()> {
     }
 }
 
+/// Multiplies the size by the factor and fails when the result is out of range.
 fn scale_size(size: Size, factor: f64, op: Op) -> Result<Value> {
     let bytes = (size.bytes() as f64 * factor).round();
     if bytes.is_nan() || bytes < 0.0 || bytes >= U64_LIMIT {
@@ -381,6 +392,7 @@ fn scale_size(size: Size, factor: f64, op: Op) -> Result<Value> {
     )))
 }
 
+/// Multiplies the duration by the factor and fails when the result is out of range.
 fn scale_duration(duration: Duration, factor: f64, op: Op) -> Result<Value> {
     let millis = (duration.as_millis() as f64 * factor).round();
     if millis.is_nan() || millis < -I64_LIMIT || millis >= I64_LIMIT {
@@ -392,6 +404,7 @@ fn scale_duration(duration: Duration, factor: f64, op: Op) -> Result<Value> {
     )))
 }
 
+/// Returns the result as a number, or an overflow error when it is not finite.
 fn finite(result: f64, op: Op) -> Result<Value> {
     if result.is_finite() {
         Ok(Value::Number(result))
@@ -411,6 +424,7 @@ fn as_float(value: &Value) -> Option<f64> {
     }
 }
 
+/// Applies the operator to the operands converted to floating-point numbers.
 fn float_operation(op: Op, left: &Value, right: &Value) -> Result<Value> {
     match (as_float(left), as_float(right)) {
         (Some(dividend), Some(divisor)) if op == Op::Div => ratio(dividend, divisor),
@@ -419,6 +433,7 @@ fn float_operation(op: Op, left: &Value, right: &Value) -> Result<Value> {
     }
 }
 
+/// Creates the error of an operator applied to operand types that it does not support.
 fn operand_error(op: Op, left: &Value, right: &Value) -> nurt_contracts::error::Error {
     let accepted = op.right_types(left.type_name());
     if accepted.is_empty() {
