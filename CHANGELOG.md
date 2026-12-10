@@ -31,9 +31,23 @@ their own version numbers, described in the specification.
   of the `path` of a record, also for records that have no field `directory`,
   such as the matches of `search`: `search /^/ DIR glob: "**/*.rs" |>
   summarize by: directory` counts the lines of a tree per directory.
+- The stage `join` combines two streams of records by a key: `find DIR |>
+  join (session.changes) on: path into: "change" kind: left` returns each
+  file with the list of its matching records of the right side, a pipeline
+  without effect or a named result. `right_on` names the key of the right
+  side, `kind: left` keeps records without a match, and a `null` key matches
+  nothing. `join` is allowed after the effect stage, like `group`.
 
 ### Changed
 
+- Errors of a known tool that differ only in numbers, paths and addresses are
+  one error in the `diagnostics` of `run`: the first is listed with the
+  `count` of all, and the new field `distinct_errors` gives the number of
+  distinct causes when it is larger than the number listed. The verdict reads
+  `cargo: 40 errors (12 distinct), 40 warnings` and `… 30 more errors (2 more
+  distinct)`. The header of `test.run` carries `causes` and `causes_more` when
+  more tests failed than `failures` shows in detail: each cause with its count
+  and the first test that has it.
 - `libnurt` carries the language front end of the executable, so the calls that
   need a program (`parse`, `check`, running a program) work in the library;
   up to 0.1.9 they failed there with `E_UNSUPPORTED` when the library was

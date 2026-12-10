@@ -44,7 +44,7 @@ Błąd jest składnikiem `error` raportu skutku. Składniki inne niż `code` i `
 |---|---|---|
 | `command` | lista tekstów | Argumenty uruchomienia. |
 | `exit_code` | int lub null | Kod zakończenia uruchomienia; null dla uruchomienia zakończonego sygnałem lub limitem. |
-| `diagnostics` | obiekt | Tylko gdy wyjście pochodziło ze znanego narzędzia: `tool`, `errors`, `warnings` (liczby wszystkich) oraz `first`, pierwsze najwyżej 10 różnych błędów (`file`, `line`, `col`, `code`, `message`, `severity`, `count`). |
+| `diagnostics` | obiekt | Tylko gdy wyjście pochodziło ze znanego narzędzia: `tool`, `errors`, `warnings` (liczby wszystkich), `distinct_errors` (liczba odrębnych przyczyn, gdy jest większa niż liczba wymienionych) oraz `first`, pierwsze najwyżej 10 różnych błędów (`file`, `line`, `col`, `code`, `message`, `severity`, `count`). |
 | `tail` | lista tekstów | Ostatnie najwyżej 10 wierszy wyjścia (standardowe wyjście, a potem standardowe wyjście błędów), każdy najwyżej 200 znaków. |
 | `output_file` | tekst | Plik z całym wyjściem; nieobecny, gdy uruchomienie niczego nie zachowało. |
 

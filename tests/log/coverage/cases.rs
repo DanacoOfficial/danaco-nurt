@@ -219,6 +219,7 @@ coverage_cases! {
     describe_changes_nothing => Table(&[("describe", None)]), Plain, procedure::round_trip;
     parse_changes_nothing => Table(&[("parse", None)]), Plain, procedure::round_trip;
     split_changes_nothing => Table(&[("split", None)]), Plain, procedure::round_trip;
+    join_changes_nothing => Table(&[("join", None)]), Plain, procedure::round_trip;
     code_symbols_changes_nothing => Table(&[("code.symbols", None)]), Plain, procedure::round_trip;
     code_outline_changes_nothing => Table(&[("code.outline", None)]), Plain, procedure::round_trip;
     code_read_changes_nothing => Table(&[("code.read", None)]), Plain, procedure::round_trip;

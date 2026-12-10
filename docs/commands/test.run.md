@@ -54,7 +54,13 @@ pass), each only when it applies. With `slowest: n` the header carries
 
 `failures` limits how many failed tests keep their `message`, `stack`,
 `stdout` and `stderr` in the output; `message_lines` cuts each of them to
-that number of lines. The stored run keeps the complete texts.
+that number of lines. The stored run keeps the complete texts. When more tests
+failed or ended with an error than `failures`, the header carries `causes`:
+the causes of all of them, the most frequent first, each as `{cause, count,
+example}` where `cause` is the first line of the message of the first test with
+it, `count` the number of tests and `example` the identifier of the first test.
+Tests whose first lines differ only in numbers, paths and addresses have one
+cause. At most 20 causes are listed; `causes_more` is the number left out.
 
 With `coverage: true` the framework measures coverage: `--coverage` for bun,
 vitest and jest, `pytest-cov` for pytest, `-coverprofile` for go and

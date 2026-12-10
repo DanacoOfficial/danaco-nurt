@@ -147,7 +147,7 @@ effect are not run.
 ## 7. Stages after the effect
 
 The stages allowed after the effect (`assert`, `filter`, `select`, `first`,
-`last`, `skip`, `count`, `sort`, `group`, `lines`, `parse`, `split`) are read
+`last`, `skip`, `count`, `sort`, `group`, `lines`, `parse`, `split`, `join`) are read
 stages executed in step 5a on the records of the effect. They never change the
 world. A failed `assert` in step 5a reports `E_ASSERT` with step `5a` next to
 the full effect report; the effect is not rolled back. Only `verify` (step 6)

@@ -1,0 +1,11 @@
+{"program": "find \"/srv/app/src\" glob: \"**/*.rs\" |> join (session.changes) on: path into: \"change\" kind: left |> filter len(change) == 0 |> select path",
+ "command": "join",
+ "args": {"right": {"kind": "value", "value": {"t": "list", "v": [
+   {"t": "record", "v": {"kind": "change", "fields": {"path": {"t": "path", "v": "/srv/app/src/b.rs"}}}}]}},
+  "on": {"kind": "value", "value": {"t": "text", "v": "path"}},
+  "into": {"kind": "value", "value": {"t": "text", "v": "change"}},
+  "kind": {"kind": "value", "value": {"t": "enum", "v": "left"}}},
+ "input": [
+  {"kind": "entry", "fields": {"path": {"t": "path", "v": "/srv/app/src/a.rs"}, "size": {"t": "size", "v": 900}}},
+  {"kind": "entry", "fields": {"path": {"t": "path", "v": "/srv/app/src/b.rs"}, "size": {"t": "size", "v": 400}}}
+ ]}

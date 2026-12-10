@@ -225,18 +225,23 @@ compiler and of `go vet`, and `--- FAIL: TestName` of the tests). The field
 errors, the tests that failed) and `first`, the first 10 distinct
 errors, each with the one-line fields `file`, `line`, `col`, `code`, `message`
 and `severity` (and `count` when the same error was reported in several
-places). A shorter output has no `diagnostics`, except with `show: summary`, which shows only the
+places). Errors with the same code whose messages differ only in numbers, paths
+and addresses (`0x…`) are one error: the first is listed, with its original
+message and `count`. Text between backticks is an identifier and is compared as
+it is. When the errors have more distinct causes than `first` lists, the field
+`distinct_errors` gives their number. A shorter output has no `diagnostics`, except with `show: summary`, which shows only the
 last 5 lines and so keeps the `diagnostics` of a failed run of any length. A line `error: message` without a code and a location counts as
 an error of `cargo` only when the output shows another mark of it.
 
 Verdict in the text. A record with `diagnostics` is written as the verdict
-first: a line with the counters (`cargo: 40 errors, 40 warnings`; for `pytest` the failed tests are
+first: a line with the counters (`cargo: 40 errors, 40 warnings`, or `cargo: 40 errors (12 distinct), 40
+warnings` when `distinct_errors` is given; for `pytest` the failed tests are
 counted apart from the errors outside a test: `pytest: 2 failed, 1 error, 0
 warnings`), then one
 line for each of the first at most 10 errors in the form
 `file:line:col  code  message`, with `(×N)` when the error was reported in
 several places, and a line `… N more errors` for the errors that are not
-listed. Below the verdict the text writes the whole output of each stream, as
+listed (`… 30 more errors (2 more distinct)` when `distinct_errors` is given). Below the verdict the text writes the whole output of each stream, as
 it writes any output; the budget of the response is its only cut. A run with
 `show: summary` that exits with 0 has a `digest`, and the text writes the line
 `digest <text>` after the last lines when lines are left out; the stream then

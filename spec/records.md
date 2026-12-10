@@ -1035,6 +1035,8 @@ Test run.
 | `regressions` | list<text> | no | Tests that passed in the baseline and fail now. |
 | `fixed` | list<text> | no | Tests that failed in the baseline and pass now. |
 | `slowest` | list<text> | no | The slowest tests, each as `id: <time>ms`. |
+| `causes` | list<object [`TestCause`](#testcause)> | no | Causes of the failed tests and errors, with their counts, at most 20; only when more tests failed than the command shows in detail. |
+| `causes_more` | int | no | Number of causes left out of `causes`. |
 
 ### test_result
 
@@ -1701,7 +1703,18 @@ Errors and warnings found in the output of a known tool.
 | `errors` | int | yes | Number of errors in the output. |
 | `failed` | int | no | Of the errors, the number of tests that failed; only for `pytest`. The rest are errors outside a test, such as an error of collection. |
 | `warnings` | int | yes | Number of warnings in the output. |
+| `distinct_errors` | int | no | Number of distinct causes of the errors, after the numbers, paths and addresses of the messages are ignored; only when it is more than the number of errors listed in `first`. A lower bound when the output has more than 100000 causes. |
 | `first` | list<object [`ExecDiagnostic`](#execdiagnostic)> | yes | The first distinct errors, at most 10. |
+
+### TestCause
+
+Failure cause shared by the tests of a run.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `cause` | text | yes | First line of the message of the first test with the cause. |
+| `count` | int | yes | Number of tests with the cause; numbers, paths and addresses of the messages are ignored. |
+| `example` | text | yes | Identifier of the first test with the cause. |
 
 ### Progress
 

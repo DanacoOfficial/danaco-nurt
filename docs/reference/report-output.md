@@ -147,8 +147,9 @@ The JSON form keeps absolute paths.
 
 A run, and a finished job, whose record carries `diagnostics` (the errors of
 a known tool) is written with the verdict first: the counters (`cargo: 40
-errors, 40 warnings`), up to 10 lines `file:line:col  code  message`, a line
-`… N more errors` and the last 5 lines of the output with the file that holds
+errors, 40 warnings`, with `(12 distinct)` after the errors when the field
+`distinct_errors` is given), up to 10 lines `file:line:col  code  message`, a
+line `… N more errors` and the last 5 lines of the output with the file that holds
 all of it. The output of a run is always written as the record holds it: a run
 that exited with 0 and has the counters of a known tool holds the last 5 lines
 of each stream, and the text writes them; a stream with lines left out has the

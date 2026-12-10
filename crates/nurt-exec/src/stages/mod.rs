@@ -4,16 +4,16 @@
 //
 // Module:           nurt-exec::stages
 // Responsibility:   Record stages of the core command set.
-// Dependencies:     aggregate, check, filter, nurt_contracts, order, text
+// Dependencies:     aggregate, check, filter, join, nurt_contracts, order, text
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Record stages of the core command set.
 //!
 //! The stages `filter`, `select`, `sort`, `first`, `last`, `skip`, `count`,
-//! `assert`, `verify`, `group`, `summarize`, `distinct`, `parse` and `split`
-//! select, order, aggregate, split and check streams of records. Each stage
+//! `assert`, `verify`, `group`, `summarize`, `distinct`, `parse`, `split` and
+//! `join` select, order, aggregate, split, join and check streams of records. Each stage
 //! implements `StageImpl` from `nurt_contracts::stage` with the read
 //! interface; [`register`] adds all of them through the registration trait
 //! `StageRegistrar` of the stage contract. The executor applies the rollback
@@ -21,9 +21,11 @@
 //!
 //! Stages that only look at one record at a time (`filter`, `select`,
 //! `first`, `skip`, `parse`, `split`) are lazy and pull no more records than
-//! their output needs. Stages that need the whole input (`sort`, `last`,
-//! `assert`, `group`, `summarize`, `distinct`, `verify`) hold it within
-//! `limits.max_records` of the context and fail with `E_LIMIT` beyond it.
+//! their output needs; `join` also pulls only the records of its input that
+//! the output needs, after it has read its right side. Stages that need the
+//! whole input (`sort`, `last`, `assert`, `group`, `summarize`, `distinct`,
+//! `verify`) hold it within `limits.max_records` of the context and fail with
+//! `E_LIMIT` beyond it.
 //!
 //! Field arguments (`sort by:`, `distinct by:`, `summarize fields:`) are
 //! read from the record by name; expressions are evaluated by the
@@ -54,17 +56,19 @@ mod aggregate;
 pub(crate) mod check;
 mod common;
 mod filter;
+mod join;
 mod order;
 mod text;
 
 pub use aggregate::{Distinct, Group, Summarize};
 pub use check::{Assert, Verify};
 pub use filter::{Filter, Select};
+pub use join::Join;
 pub use order::{Count, First, LIMIT_DETAIL, Last, Skip, Sort};
 pub use text::{Parse, Split};
 
 /// Names of the commands implemented by this module, in catalog order.
-pub const COMMANDS: [&str; 14] = [
+pub const COMMANDS: [&str; 15] = [
     "filter",
     "select",
     "sort",
@@ -79,6 +83,7 @@ pub const COMMANDS: [&str; 14] = [
     "distinct",
     "parse",
     "split",
+    "join",
 ];
 
 /// Implementations of the record stages, in the order of [`COMMANDS`].
@@ -99,6 +104,7 @@ pub fn implementations() -> Vec<Arc<dyn StageImpl>> {
         Arc::new(Distinct),
         Arc::new(Parse),
         Arc::new(Split),
+        Arc::new(Join),
     ]
 }
 
@@ -120,7 +126,7 @@ pub fn implementations() -> Vec<Arc<dyn StageImpl>> {
 ///
 /// let mut stages: Vec<Arc<dyn StageImpl>> = Vec::new();
 /// nurt_exec::stages::register(&mut stages)?;
-/// assert_eq!(stages.len(), 14);
+/// assert_eq!(stages.len(), 15);
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {

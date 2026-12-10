@@ -22,6 +22,8 @@ use nurt_contracts::value::Record;
 use nurt_proc::{JobFinisher, ToolResult};
 
 mod args;
+mod causes;
+mod details;
 mod failed;
 mod finish;
 mod launch;
