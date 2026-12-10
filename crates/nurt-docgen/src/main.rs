@@ -48,6 +48,7 @@ struct Args {
     allow_missing_pages: bool,
 }
 
+/// Parses the command line arguments.
 fn parse_args(raw: &[String]) -> Result<Args, String> {
     let mut args = Args::default();
     let mut iter = raw.iter();
@@ -72,14 +73,17 @@ fn parse_args(raw: &[String]) -> Result<Args, String> {
     Ok(args)
 }
 
+/// Parses the text as a number.
 fn number(text: &str) -> Result<u64, String> {
     text.parse().map_err(|_| format!("{text} is not a number"))
 }
 
+/// Returns the value or an error naming the missing option.
 fn require<T>(value: Option<T>, name: &str) -> Result<T, String> {
     value.ok_or_else(|| format!("option {name} is required"))
 }
 
+/// Runs the generator and returns its messages.
 fn run(args: &Args) -> Result<Vec<String>, String> {
     let layout = Layout::new(&require(args.root.clone(), "--root")?);
     let version = args
@@ -137,6 +141,7 @@ fn run(args: &Args) -> Result<Vec<String>, String> {
     }
 }
 
+/// Runs the program and returns the exit code.
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args().skip(1).collect();
     let args = match parse_args(&raw) {
@@ -166,10 +171,12 @@ fn main() -> ExitCode {
 mod tests {
     use super::*;
 
+    /// Converts the items into strings for the tests.
     fn strings(items: &[&str]) -> Vec<String> {
         items.iter().map(|item| (*item).to_owned()).collect()
     }
 
+    /// Covers the case: options are parsed into arguments.
     #[test]
     fn options_are_parsed_into_arguments() {
         let raw = strings(&[
@@ -202,6 +209,7 @@ mod tests {
         assert!(args.allow_missing_pages);
     }
 
+    /// Covers the case: missing values unknown options and an empty line are errors.
     #[test]
     fn missing_values_unknown_options_and_an_empty_line_are_errors() {
         assert_eq!(parse_args(&[]).err(), Some(USAGE.to_owned()));
@@ -215,6 +223,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a command needs its root and a known name.
     #[test]
     fn a_command_needs_its_root_and_a_known_name() {
         let without_root = Args {
@@ -233,6 +242,7 @@ mod tests {
         assert_eq!(run(&unknown).unwrap_err(), USAGE.to_owned());
     }
 
+    /// Covers the case: the site and man commands need their output options.
     #[test]
     fn the_site_and_man_commands_need_their_output_options() {
         let site = Args {

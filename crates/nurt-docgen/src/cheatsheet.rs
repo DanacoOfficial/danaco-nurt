@@ -258,10 +258,12 @@ outcome = "error"
 note = "two effects in one program"
 "#;
 
+    /// Returns the table used by the tests.
     fn table() -> Table {
         toml::from_str(TABLE).expect("table fixture parses")
     }
 
+    /// Covers the case: renders one table per topic with result labels.
     #[test]
     fn renders_one_table_per_topic_with_result_labels() {
         let text = render(&table());
@@ -271,6 +273,7 @@ note = "two effects in one program"
         assert!(text.contains("error with fix: two effects in one program"));
     }
 
+    /// Covers the case: code span fence is longer than any backtick run in the text.
     #[test]
     fn code_span_fence_is_longer_than_any_backtick_run_in_the_text() {
         assert_eq!(cell("a|b"), "`a\\|b`");
@@ -283,6 +286,7 @@ note = "two effects in one program"
         );
     }
 
+    /// Covers the case: notes with pipes and line breaks stay in their row.
     #[test]
     fn notes_with_pipes_and_line_breaks_stay_in_their_row() {
         let mut table = table();
@@ -291,6 +295,7 @@ note = "two effects in one program"
         assert!(text.contains("error with fix: a \\| b c |\n"), "{text}");
     }
 
+    /// Covers the case: labels and file names of sheets.
     #[test]
     fn labels_and_file_names_of_sheets() {
         assert_eq!(shell_label("powershell"), "PowerShell");
@@ -301,6 +306,7 @@ note = "two effects in one program"
         assert_eq!(Outcome::Rejected.label(), "error without fix");
     }
 
+    /// Covers the case: a rejected habit has an error code and no other habit has.
     #[test]
     fn a_rejected_habit_has_an_error_code_and_no_other_habit_has() {
         let catalog = catalog();
@@ -323,6 +329,7 @@ note = "two effects in one program"
         );
     }
 
+    /// Covers the case: states the host and the base of the examples.
     #[test]
     fn states_the_host_and_the_base_of_the_examples() {
         let mut table = table();
@@ -338,6 +345,7 @@ note = "two effects in one program"
         assert!(render(&table).contains("The paths are those of a Windows host."));
     }
 
+    /// Covers the case: check reports canonical forms that do not bind.
     #[test]
     fn check_reports_canonical_forms_that_do_not_bind() {
         let catalog = catalog();
@@ -346,6 +354,7 @@ note = "two effects in one program"
         assert!(problems[0].starts_with("B22: E_STAGE_INPUT"));
     }
 
+    /// Covers the case: check reports duplicate identifiers.
     #[test]
     fn check_reports_duplicate_identifiers() {
         let mut table = table();
@@ -355,6 +364,7 @@ note = "two effects in one program"
         assert!(problems.iter().any(|p| p.contains("duplicate identifier")));
     }
 
+    /// Covers the case: rejects unknown format.
     #[test]
     fn rejects_unknown_format() {
         let dir = tempfile::tempdir().expect("temporary directory");

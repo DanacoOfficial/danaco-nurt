@@ -33,10 +33,12 @@ pub struct CheckOptions {
     pub total_tokens: Option<u64>,
 }
 
+/// Reports whether the file name is the name of a page.
 fn is_page_file(name: &str) -> bool {
     name.ends_with(".md") && !name.starts_with('_') && name != "README.md"
 }
 
+/// Checks the pages of the commands.
 fn check_command_pages(
     layout: &Layout,
     catalog: &Catalog,
@@ -99,6 +101,7 @@ pub fn load_tables(layout: &Layout) -> Result<Vec<Table>> {
         .collect()
 }
 
+/// Checks the cheat sheets.
 fn check_sheets(
     layout: &Layout,
     checker: &CatalogChecker<'_>,
@@ -135,6 +138,7 @@ fn check_sheets(
 /// Producer header written into a sheet that has none.
 const PRODUCER_HEADER: &str = "<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->\n<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->\n<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->\n";
 
+/// Reports whether the line is a comment.
 fn is_comment_line(line: &str) -> bool {
     line.starts_with("<!--") && line.ends_with("-->")
 }
@@ -155,6 +159,7 @@ struct SheetComments {
 }
 
 impl SheetComments {
+    /// Creates the value from the lines of the text.
     fn of(text: &str) -> Self {
         let lines: Vec<&str> = text.lines().collect();
         let before_count = lines.iter().take_while(|l| is_comment_line(l)).count();

@@ -45,6 +45,7 @@ pub fn escape(text: &str) -> String {
     out
 }
 
+/// Appends the text of the inline items.
 fn inline_text(inlines: &[Inline], out: &mut String) {
     for inline in inlines {
         match inline {
@@ -78,6 +79,7 @@ fn inline_text(inlines: &[Inline], out: &mut String) {
     }
 }
 
+/// Escapes the inline text for the manual page.
 fn escape_inline(text: &str) -> String {
     text.chars()
         .map(|c| match c {
@@ -88,6 +90,7 @@ fn escape_inline(text: &str) -> String {
         .collect()
 }
 
+/// Returns the line of the inline items.
 fn line_of(inlines: &[Inline]) -> String {
     let mut out = String::new();
     inline_text(inlines, &mut out);
@@ -114,6 +117,7 @@ fn quoted_argument(text: &str) -> String {
     text.replace('\\', "\\e").replace('"', "\\(dq")
 }
 
+/// Protects a line that would start a request.
 fn protect_line_start(line: String) -> String {
     if line.starts_with('.') || line.starts_with('\'') {
         format!("\\&{line}")
@@ -155,6 +159,7 @@ pub fn render_body(document: &Document) -> String {
     out
 }
 
+/// Renders the blocks.
 fn blocks(items: &[Block], out: &mut String) {
     for block in items {
         match block {
@@ -195,6 +200,7 @@ fn blocks(items: &[Block], out: &mut String) {
     }
 }
 
+/// Renders a list.
 fn list(ordered: bool, items: &[Vec<Block>], out: &mut String) {
     for (index, item) in items.iter().enumerate() {
         if ordered {
@@ -217,6 +223,7 @@ fn list(ordered: bool, items: &[Vec<Block>], out: &mut String) {
     }
 }
 
+/// Renders a table.
 fn table(header: &[Vec<Inline>], rows: &[Vec<Vec<Inline>>], out: &mut String) {
     for row in rows {
         let mut cells = row.iter();
@@ -260,6 +267,7 @@ mod tests {
         manual: "Danaco Nurt",
     };
 
+    /// Covers the case: writes title line in upper case.
     #[test]
     fn writes_title_line_in_upper_case() {
         let out = render(&HEADER, &parse("# find\n"));
@@ -269,24 +277,28 @@ mod tests {
         );
     }
 
+    /// Covers the case: writes sections and paragraphs.
     #[test]
     fn writes_sections_and_paragraphs() {
         let out = render(&HEADER, &parse("## Description\n\nUse `find` here.\n"));
         assert!(out.contains(".SH DESCRIPTION\n.PP\nUse \\fBfind\\fR here.\n"));
     }
 
+    /// Covers the case: escapes backslashes hyphens and leading dots.
     #[test]
     fn escapes_backslashes_hyphens_and_leading_dots() {
         assert_eq!(escape("a-b\\c"), "a\\-b\\ec");
         assert_eq!(escape(".x"), "\\&.x");
     }
 
+    /// Covers the case: writes code block in no fill mode.
     #[test]
     fn writes_code_block_in_no_fill_mode() {
         let out = render(&HEADER, &parse("```text\nfind \"/a\"\n.hidden\n```\n"));
         assert!(out.contains(".nf\nfind \"/a\"\n\\&.hidden\n.fi\n"));
     }
 
+    /// Covers the case: writes table rows as tagged paragraphs.
     #[test]
     fn writes_table_rows_as_tagged_paragraphs() {
         let source =
@@ -295,6 +307,7 @@ mod tests {
         assert!(out.contains(".TP\n\\fBdepth\\fR\nType: \\fBint\\fR; Levels.\n"));
     }
 
+    /// Covers the case: writes bullet and numbered lists.
     #[test]
     fn writes_bullet_and_numbered_lists() {
         let out = render(&HEADER, &parse("- a\n\n1. b\n"));
@@ -302,12 +315,14 @@ mod tests {
         assert!(out.contains(".IP 1. 4\nb\n"));
     }
 
+    /// Covers the case: protects a request character after a hard break.
     #[test]
     fn protects_a_request_character_after_a_hard_break() {
         let out = render(&HEADER, &parse("a\\\n.b\n"));
         assert!(out.contains(".PP\na\n.br\n\\&.b\n"), "{out}");
     }
 
+    /// Covers the case: escapes quotes and backslashes in the title line.
     #[test]
     fn escapes_quotes_and_backslashes_in_the_title_line() {
         let header = ManHeader {
@@ -323,6 +338,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: escapes backslashes and quotes in headings.
     #[test]
     fn escapes_backslashes_and_quotes_in_headings() {
         let out = render(&HEADER, &parse("## A\\\\B-c\n\n### Say \"hi\" a-b\n"));
@@ -330,12 +346,14 @@ mod tests {
         assert!(out.contains(".SS \"Say \\(dqhi\\(dq a\\-b\"\n"), "{out}");
     }
 
+    /// Covers the case: escapes multi byte text without changing it.
     #[test]
     fn escapes_multi_byte_text_without_changing_it() {
         let out = render(&HEADER, &parse("za\u{17c}\u{f3}\u{142}\u{107} \u{1f600}\n"));
         assert!(out.contains(".PP\nza\u{17c}\u{f3}\u{142}\u{107} \u{1f600}\n"));
     }
 
+    /// Covers the case: writes hard break as break request.
     #[test]
     fn writes_hard_break_as_break_request() {
         let out = render(&HEADER, &parse("a\\\nb\n"));
