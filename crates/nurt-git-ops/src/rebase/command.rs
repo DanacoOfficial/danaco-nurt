@@ -37,6 +37,7 @@ use nurt_git::apply::{
 };
 use nurt_git_transport::sign::CommitSigning;
 
+use crate::hint::other_branch;
 use crate::merge::{Cleanup, MergeConflict, clean_message, merge_bases, with_conflicts_section};
 use crate::state::{self, OpState, StateFile, abs_path, id_content, quote};
 
@@ -536,13 +537,28 @@ fn read_head(repo: &gix::Repository) -> Result<Head> {
     Ok(Head { commit, branch })
 }
 
+/// The refusal of a start without `onto`, with the program that rebases onto
+/// another branch of the repository.
+fn missing_onto_error(repo: &gix::Repository, label: &str) -> Error {
+    error::missing_onto(label, other_branch(repo).as_deref())
+}
+
+/// The refusal of `continue`, `skip` or `abort` without a rebase in progress,
+/// with the program that starts one onto another branch of the repository.
+fn no_rebase_error(repo: &gix::Repository, label: &str, action: RebaseAction) -> Error {
+    error::no_rebase(label, action.as_str(), other_branch(repo).as_deref())
+}
+
+/// Plans the start of a rebase: the checks of the repository, the commits to
+/// replay and the files that the first step changes; the refusal says what to
+/// change when a check fails.
 fn plan_start(ctx: &ApplyContext<'_>, request: &RebaseRequest) -> Result<RebasePlan> {
     let repo = ctx.repo();
     let label = request.repo.as_str();
     let onto = request
         .onto
         .as_ref()
-        .ok_or_else(|| error::missing_onto(label))?;
+        .ok_or_else(|| missing_onto_error(repo, label))?;
     refuse_in_progress(repo, label)?;
     refuse_settings(repo)?;
     let head = read_head(repo)?;
@@ -1093,6 +1109,8 @@ fn reflog_line(line: &HeadLine, committer: &gix::actor::Signature) -> Result<Vec
     Ok(out)
 }
 
+/// Reads the state of the rebase in progress for `continue`, `skip` and
+/// `abort`; the refusal names a rebase to start when there is none.
 fn read_state(repo: &gix::Repository, label: &str, action: RebaseAction) -> Result<RebaseState> {
     match state::detect(repo.git_dir())? {
         Some(OpState::Rebase { .. }) => {}
@@ -1102,7 +1120,7 @@ fn read_state(repo: &gix::Repository, label: &str, action: RebaseAction) -> Resu
                 "the rebase in progress uses the apply back end, which git.rebase cannot continue; abort it with git or finish it with git",
             ));
         }
-        _ => return Err(error::no_rebase(label, action.as_str())),
+        _ => return Err(no_rebase_error(repo, label, action)),
     }
     let resolve = |name: &str| -> Result<(ObjectId, String)> {
         let id = repo
@@ -1112,7 +1130,7 @@ fn read_state(repo: &gix::Repository, label: &str, action: RebaseAction) -> Resu
         Ok((id, objects::read_commit(repo, id)?.oneline()))
     };
     state_dir::read(&repo.git_dir().join(state_dir::DIR), &resolve)?
-        .ok_or_else(|| error::no_rebase(label, action.as_str()))
+        .ok_or_else(|| no_rebase_error(repo, label, action))
 }
 
 fn refuse_in_progress(repo: &gix::Repository, label: &str) -> Result<()> {

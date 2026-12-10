@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-ps-runtime::corelib::part_two
-// Responsibility:   Second part of corelib: the items that follow the first part
+// Module:           nurt-ps-runtime::corelib::location_and_help_cmdlets
+// Responsibility:   Cmdlets of the core library for commands, help, locations and drives, and the registration of the core cmdlets.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10

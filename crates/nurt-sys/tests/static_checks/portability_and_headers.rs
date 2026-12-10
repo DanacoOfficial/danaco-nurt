@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-sys::tests::static_checks::part_two
-// Responsibility:   Second part of static_checks: the items that follow the first part
+// Module:           nurt-sys::tests::static_checks::portability_and_headers
+// Responsibility:   Static checks of the repository: calls of programs, portability rules, hygiene of the files and the file headers.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10

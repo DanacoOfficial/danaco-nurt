@@ -1,4 +1,4 @@
-DECISION replace · 7 repl · 3 files · lines +7 −7 · warn: trash_oversize, trust_config_ignored · next: preview: false · next: cursor c_44b0
+DECISION replace · 7 repl · 3 files · lines +7 −7 · warn: trash_oversize, trust_config_ignored · next: preview: false
   /srv/app/src/a.go  3 repl
 diff (1 hunk)
   /srv/app/src/a.go:12

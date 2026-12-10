@@ -99,7 +99,8 @@ ERROR test.run · 2 failed · 116 passed · 12.4s · run-7
 `irreversible:` the reasons of the block `irreversible`, `undo <op>` the
 number of the operation; a result that cannot be undone (a stopped job, a
 changed remote) has none. A reading program writes `matched` and `shown`, and
-the call that reads on (`next: cursor <c>`, `more: next`). A finished job
+the call that reads on (`more: next`, written only when a continuation exists;
+the cursor of a page is a field of the JSON report). A finished job
 starts with `job <id>`; a list of findings writes its counts of errors and
 warnings; an analysis that did not pass without an error names the checks that
 did not end with `ok`.
@@ -209,7 +210,7 @@ are grouped by a space every three digits. Sizes use binary units (`b`, `kib`,
 `mib`, `gib`, `tib`).
 
 ```
-OK replace · 7 repl · 3 files · lines +7 −7 · 41.2kib → 41.3kib · undo 18 · next: cursor c_5d2e
+OK replace · 7 repl · 3 files · lines +7 −7 · 41.2kib → 41.3kib · undo 18
   /srv/app/src/a.go    3 repl  1.1kib → 1.1kib    1a2b3c4d → 9f8e7d6c
 diff (3 hunks)
   /srv/app/src/a.go:12
@@ -241,7 +242,7 @@ that only reads. The JSON report lists them in `defaulted` as objects with
 `command`, `param` and `value`.
 
 A reading program writes the first line `OK <kind> · matched N · shown N ·
-next: cursor C` and a table of the rows. The table of the records `operation` (`history`),
+more: next` when a continuation exists, and a table of the rows. The table of the records `operation` (`history`),
 `match` (`search`) and `response` (`http.request`) has the essential columns
 only; verbosity `detailed` or the option `fields` shows the others, and the
 JSON form always holds all fields. The table of `content` (`read` of several

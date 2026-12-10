@@ -38,6 +38,9 @@ use crate::verdict::{self, DIAGNOSTICS_FIELD, DIGEST_FIELD, Diagnostics, MAX_ENT
 const ELLIPSIS: &str = "\u{2026}";
 const INDENT: &str = "  ";
 
+/// Kind of the report of `recipe`, whose files are named by absolute paths.
+const RECIPE_KIND: &str = "recipe";
+
 /// Errors that the one-line text of a failed run at verbosity `quiet` lists.
 const QUIET_ENTRIES: usize = 3;
 
@@ -1413,6 +1416,10 @@ fn changes(out: &mut Lines, shaped: &Shaped, verbosity: Verbosity, base: Option<
     if report.exec.is_some() {
         return;
     }
+    // The file of the recipes is named by its absolute path also when it lies
+    // in `base`: the caller needs the place of the file, not a name that
+    // depends on the base of the call.
+    let base = base.filter(|_| report.kind != RECIPE_KIND);
     if !report.changes.is_empty() {
         let rows: Vec<Vec<String>> = report
             .changes

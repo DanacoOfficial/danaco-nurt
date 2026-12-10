@@ -284,7 +284,7 @@ pub(crate) fn check_cwd(cwd: &Path) -> Result<()> {
         Ok(_) => Err(Error::new(
             ErrorCode::Spawn,
             format!(
-                "the working directory {} is not a directory; give a directory in `cwd`",
+                "the working directory of the program (`cwd`) {} is not a directory; give a directory in `cwd`, the console has no current directory",
                 cwd.display()
             ),
         )
@@ -296,7 +296,7 @@ pub(crate) fn check_cwd(cwd: &Path) -> Result<()> {
         Err(source) => Err(Error::new(
             ErrorCode::Spawn,
             format!(
-                "the working directory {} does not exist; give an existing directory in `cwd`",
+                "the working directory of the program (`cwd`) {} does not exist; give an existing directory in `cwd`, the console has no current directory",
                 cwd.display()
             ),
         )
