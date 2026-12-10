@@ -32,6 +32,7 @@ use crate::units::{display_duration, display_instant, display_size};
 /// let list = Value::List(vec![Value::Int(1), Value::Null]);
 /// assert_eq!(display_short(&list), "[1, null]");
 /// ```
+/// The example shows the use of `display_short`.
 #[must_use]
 pub fn display_short(value: &Value) -> String {
     match value {
@@ -59,6 +60,7 @@ pub fn display_short(value: &Value) -> String {
     }
 }
 
+/// Formats the fields as a list of names and values.
 fn display_fields(fields: &Fields) -> String {
     let entries: Vec<String> = fields
         .iter()

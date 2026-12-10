@@ -41,6 +41,7 @@ impl RegexCache {
         Ok(compiled)
     }
 
+    /// Locks the cache and recovers it after a poisoned lock.
     fn lock(&self) -> MutexGuard<'_, HashMap<Regex, Arc<regex::Regex>>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -57,6 +58,7 @@ pub(crate) fn build_anchored(regex: &Regex) -> Result<regex::Regex> {
     build_pattern(regex, &format!("^(?:{})$", regex.pattern))
 }
 
+/// Builds the compiled regular expression from the pattern and the flags.
 fn build_pattern(regex: &Regex, pattern: &str) -> Result<regex::Regex> {
     regex::RegexBuilder::new(pattern)
         .case_insensitive(regex.flags.case_insensitive)

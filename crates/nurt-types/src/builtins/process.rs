@@ -58,6 +58,7 @@ fn fact(
     read(facts_of(function, ctx)?)
 }
 
+/// Returns the facts of the process, or an unsupported error when the environment has none.
 fn facts_of<'c>(function: &str, ctx: &'c CallCtx<'_>) -> Result<&'c dyn RunFacts> {
     ctx.env.facts().ok_or_else(|| {
         Error::new(

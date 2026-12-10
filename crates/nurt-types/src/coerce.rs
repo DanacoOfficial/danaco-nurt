@@ -56,6 +56,7 @@ macro_rules! value_types {
         impl FromStr for ValueType {
             type Err = ValueError;
 
+            /// Parses the name of a type.
             fn from_str(text: &str) -> std::result::Result<Self, Self::Err> {
                 match text {
                     $($name => Ok(ValueType::$variant),)+
@@ -117,6 +118,7 @@ impl ValueType {
 }
 
 impl fmt::Display for ValueType {
+    /// Writes the name of the type.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -135,6 +137,7 @@ impl fmt::Display for ValueType {
 /// assert!(!converts_implicitly(ValueType::Text, ValueType::Regex));
 /// assert!(!converts_implicitly(ValueType::Int, ValueType::Number));
 /// ```
+/// The example shows the use of `converts_implicitly`.
 #[must_use]
 pub const fn converts_implicitly(from: ValueType, to: ValueType) -> bool {
     matches!(
@@ -169,6 +172,7 @@ pub const fn converts_implicitly(from: ValueType, to: ValueType) -> bool {
 /// assert!(coerce(Value::from("a+"), ValueType::Regex).is_err());
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `coerce`.
 pub fn coerce(value: Value, target: ValueType) -> Result<Value> {
     coerce_in(value, target, &TimeZone::UTC)
 }

@@ -47,6 +47,7 @@ fn value_of(operand: Operand<'_>, tz: &TimeZone) -> Option<Value> {
     }
 }
 
+/// Returns the value of the expression when it is a literal.
 fn literal(expr: &BoundExpr, tz: &TimeZone) -> Option<Value> {
     match expr {
         BoundExpr::List { items } => items
@@ -117,6 +118,7 @@ fn sample(ty: ValueType) -> Option<Value> {
 /// let size = BoundExpr::Size { v: 5 };
 /// assert!(operation_error(BinOp::Add, field, Operand::Literal(&size), &tz).is_none());
 /// ```
+/// The example shows the use of `operation_error`.
 #[must_use]
 pub fn operation_error(
     op: BinOp,
@@ -174,6 +176,7 @@ pub fn operation_error(
 /// let text = BoundExpr::Text { v: "abc".to_owned() };
 /// assert!(function_error("ago", &[Operand::Literal(&text)], &tz).is_some());
 /// ```
+/// The example shows the use of `function_error`.
 #[must_use]
 pub fn function_error(function: &str, args: &[Operand<'_>], tz: &TimeZone) -> Option<Error> {
     let mut values = Vec::with_capacity(args.len());

@@ -52,6 +52,7 @@ pub(crate) fn type_error_with_hint(
     .with_actual(json!(found.type_name()))
 }
 
+/// Formats the list of type names for an error message.
 fn type_list(types: &[&str]) -> String {
     match types {
         [] => "a value".to_owned(),
