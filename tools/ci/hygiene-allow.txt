@@ -441,8 +441,7 @@ process-word tools/standard/polish-members.txt
 # The former name of the operation log and the trash stays in files that name
 # something outside Nurt or keep a history: the change log and the published
 # release notes, the reader of the systemd journal and its pages, the SQLite
-# pages, the Windows setup (its own installation record), the tables of bash
-# habits, the search synonyms, corpora of external commands, the generated
+# pages, the tables of bash habits, the search synonyms, corpora of external commands, the generated
 # training packs and types, the exception lists and this check.
 former-term CHANGELOG.md
 former-term website/src/content/pages/*/project/releases.mdx

@@ -383,15 +383,22 @@ check_process_word() {
 # journal and its tools, the journal files and the journal mode of SQLite,
 # journaling of file systems, the on-disk names of the state (serde renames,
 # the lock, audit and limits files), the former configuration section and the
-# former commands that an error names. Whole files with such names are listed
-# in the allow list.
+# former commands that an error names. The exceptions are matched against the
+# text of a line, not against the name of its file. The names of the selected
+# files are checked as well. Whole files with such names are listed in the
+# allow list.
 check_former_term() {
   select_files former-term
+  text='^[^:]*:[0-9]+:.*'
   grep_files -iE 'j[o]urnal'
-  drop_hits -iE 'systemd|j[o]urnal(ctl|d)|sqlite|-j[o]urnal|j[o]urnal[_ ]mode|ext4|ntfs|j[o]urnaling|j[o]urnaled in|unj[o]urnaled|/log/j[o]urnal|\.j[o]urnal~'
-  drop_hits -E 'serde\(rename = "j[o]urnal"\)|FORMER_SECTION|FORMER_VARIABLE|\{"j[o]urnal":|\["j[o]urnal", "volume"|\[j[o]urnal\]|j[o]urnal\.lock|j[o]urnal-audit\.jsonl|j[o]urnal-limits|j[o]urnal\.(\*|status|space|pin|purge|limits|undo|compact|salvage)|"j[o]urnals"'
-  drop_hits -E 'database file and its j[o]urnal files|j[o]urnal_(file|object)|"j[o]urnal\."'
+  drop_hits -iE "${text}(systemd|j[o]urnal(ctl|d)|sqlite|(\\.db|\`|\")-j[o]urnal|-shm, -j[o]urnal|j[o]urnal[_ ]mode|ext4|ntfs|j[o]urnaling|j[o]urnaled in|unj[o]urnaled|/log/j[o]urnal|\\.j[o]urnal~)"
+  drop_hits -E "${text}(serde\\(rename = \"j[o]urnal\"\\)|FORMER_SECTION|FORMER_VARIABLE|\\{\"j[o]urnal\":|\\[\"j[o]urnal\", \"volume\"|\\[j[o]urnal\\]|j[o]urnal\\.lock|j[o]urnal-audit\\.jsonl|j[o]urnal-limits|j[o]urnal\\.(\\*|status|space|pin|purge|limits|undo|compact|salvage)|\"j[o]urnals\")"
+  drop_hits -E "${text}(database file and its j[o]urnal files|j[o]urnal_(file|object)|\"j[o]urnal\\.\")"
   report_hits former-term
+  grep -iE 'j[o]urnal' "$work/files" | grep -viE 'systemd|j[o]urnald' >"$work/names" || true
+  while IFS= read -r file; do
+    report former-term "$file" 1 "the name of the file contains the former term"
+  done <"$work/names"
 }
 
 # Polish letters with diacritical marks, as UTF-8 byte sequences.
