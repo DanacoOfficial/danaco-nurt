@@ -226,7 +226,7 @@ fn class_of(kind: &TokenKind) -> Option<u32> {
         | TokenKind::Or
         | TokenKind::Not
         | TokenKind::In => Some(KEYWORD),
-        TokenKind::Text | TokenKind::RawText => Some(STRING),
+        TokenKind::Text | TokenKind::RawText | TokenKind::BytesText => Some(STRING),
         TokenKind::Regex => Some(REGEXP),
         TokenKind::Int | TokenKind::Number | TokenKind::Size | TokenKind::Duration => Some(NUMBER),
         TokenKind::PipeGt

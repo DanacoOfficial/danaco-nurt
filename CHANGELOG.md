@@ -22,6 +22,11 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Bytes literal `b"..."`: printable ASCII and the escapes `\\`, `\"`, `\n`, `\r`,
+  `\t`, `\0` and `\xNN`. `write "/a/h.bin" data: b"MZ\x90\x00"` writes bytes; a
+  text given for `data` fails with `E_TYPE` and a `fix` that writes the same
+  text as `b"..."`. A character outside ASCII in the literal is `E_SYNTAX` with
+  a `fix` that writes its UTF-8 bytes as `\xNN`.
 - `project.check commands:` accepts a name that is none of the steps `format`,
   `build`, `lint` and `test`: it defines a step of the call that runs after the
   steps of the table, in the order of the call. A chain of any programs is one
