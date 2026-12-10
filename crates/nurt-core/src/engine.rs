@@ -624,6 +624,10 @@ pub(crate) struct Prepared {
     pub(crate) session: Option<SessionId>,
     /// Text of the program of the request, for the facts of the session.
     pub(crate) asked_program: Option<String>,
+    /// The program that a sentence or the facts of the session gave, when the
+    /// report cannot name it in `ran` because no correction was applied: the
+    /// text of the result names it instead.
+    pub(crate) shown_program: Option<String>,
     pub(crate) timeout: Duration,
     pub(crate) elevation: Option<Mark>,
     /// Values given for the parameters of a script.
@@ -1378,13 +1382,17 @@ impl Engine {
         // The text kept for pages and continuations is the program that the
         // caller sent, also when it is a call of a recipe.
         let program_text = compiled.ran.clone().or_else(|| request.program.clone());
-        let (compiled, prepared) = match self.expand_recipes(compiled, &prepared) {
+        let (compiled, mut prepared) = match self.expand_recipes(compiled, &prepared) {
             Ok(expanded) => (expanded.compiled, expanded.prepared),
             Err(error) => {
                 let report = failure(&reports, &ProgramKind::input(request), None, error);
                 return self.finish(report, &prepared, None, started);
             }
         };
+        prepared.shown_program = compiled
+            .ran
+            .clone()
+            .filter(|_| compiled.corrections.is_empty());
         if let Some(response) =
             self.undo_by_inverse(request, &prepared, &compiled.bound, cancel, events.clone())
         {

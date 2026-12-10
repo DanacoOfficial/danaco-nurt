@@ -53,6 +53,14 @@ pub(crate) enum Concept {
     Failed,
     /// The session and its summary.
     Session,
+    /// Build a project.
+    Build,
+    /// Test a project.
+    Test,
+    /// Lint a project.
+    Lint,
+    /// Check a project in every step.
+    Check,
 }
 
 /// A part of a sentence.
@@ -143,6 +151,19 @@ const STEMS: &[(&str, Concept)] = &[
     ("session", Concept::Session),
     ("summar", Concept::Session),
     ("context", Concept::Session),
+    ("zbuduj", Concept::Build),
+    ("buduj", Concept::Build),
+    ("build", Concept::Build),
+    ("kompil", Concept::Build),
+    ("compile", Concept::Build),
+    ("przetestuj", Concept::Test),
+    ("testuj", Concept::Test),
+    ("test", Concept::Test),
+    ("lint", Concept::Lint),
+    ("sprawdz", Concept::Check),
+    ("zweryfikuj", Concept::Check),
+    ("check", Concept::Check),
+    ("verify", Concept::Check),
 ];
 
 /// Words that name a place only when they are the whole word.
@@ -212,6 +233,67 @@ const DURATION_UNITS: &[(&str, &str)] = &[
     ("hour", "h"),
     ("minut", "m"),
 ];
+
+/// Stems of words that only Polish has; a sentence with one of them, or with a
+/// Polish letter, is Polish.
+const POLISH_STEMS: &[&str] = &[
+    "pokaz",
+    "wyswietl",
+    "wypisz",
+    "podaj",
+    "wylistuj",
+    "znajdz",
+    "szukaj",
+    "wymien",
+    "ile",
+    "policz",
+    "zlicz",
+    "najwiek",
+    "najmniejsz",
+    "najnowsz",
+    "najstarsz",
+    "plik",
+    "katalog",
+    "podkatalog",
+    "wiersz",
+    "linii",
+    "linie",
+    "kazd",
+    "wiekszych",
+    "wiekszy",
+    "wieksze",
+    "zmieni",
+    "zmodyfikowan",
+    "blad",
+    "bled",
+    "nieudan",
+    "sesj",
+    "podsumow",
+    "podsumuj",
+    "kontekst",
+    "dni",
+    "zbuduj",
+    "buduj",
+    "kompil",
+    "przetestuj",
+    "testuj",
+    "sprawdz",
+    "zweryfikuj",
+];
+
+/// Whether a sentence is written in Polish: it has a Polish letter or a word
+/// that begins with a stem of the Polish part of the dictionary.
+pub(crate) fn is_polish(sentence: &str) -> bool {
+    let polish_letter = sentence.chars().any(|c| {
+        "\u{105}\u{107}\u{119}\u{142}\u{144}\u{f3}\u{15b}\u{17a}\u{17c}"
+            .contains(c.to_lowercase().next().unwrap_or(c))
+    });
+    polish_letter
+        || sentence
+            .split_whitespace()
+            .map(fold)
+            .any(|word| POLISH_STEMS.iter().any(|stem| word.starts_with(stem)))
+}
 
 /// Folds a word to lower case and replaces the Polish letters with their
 /// base letters.
@@ -374,6 +456,14 @@ mod tests {
             ]
         );
         assert_eq!(tokenize("main.rs"), [Token::Text("main.rs".to_owned())]);
+    }
+
+    /// A sentence is Polish by a Polish letter or by a Polish stem.
+    #[test]
+    fn the_language_of_a_sentence_is_told_by_its_words() {
+        assert!(is_polish("poka\u{17c} 10 plik\u{f3}w"));
+        assert!(is_polish("ile plikow w src"));
+        assert!(!is_polish("show the 10 largest files"));
     }
 
     /// The name of a language is the extension of its files.

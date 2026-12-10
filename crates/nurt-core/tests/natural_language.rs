@@ -87,9 +87,28 @@ fn a_polish_sentence_runs_and_names_its_program() {
     );
     let rows = &response.report.records.as_ref().unwrap().rows;
     assert_eq!(rows.len(), 2);
+    let text = &response.rendered.as_ref().unwrap().text;
+    let first = text.lines().next().unwrap();
+    assert!(
+        first.starts_with("Liczba wyników: 2; pierwszy: "),
+        "{first}"
+    );
 }
 
-/// The same question in English gives the same program.
+/// A program that is not a sentence has no answer above its result.
+#[test]
+fn a_program_has_no_answer_line() {
+    let temp = tempfile::tempdir().unwrap();
+    let base = tree(temp.path());
+    let engine = engine(temp.path());
+    let response = run(&engine, "find \"crates\" type: file |> first 2", &base);
+    let text = &response.rendered.as_ref().unwrap().text;
+    assert!(!text.starts_with("Results:"), "{text}");
+    assert!(!text.starts_with("Liczba"), "{text}");
+}
+
+/// The same question in English gives the same program, and its answer is
+/// in English.
 #[test]
 fn an_english_sentence_gives_the_same_program() {
     let temp = tempfile::tempdir().unwrap();
@@ -114,7 +133,7 @@ fn an_unclear_sentence_lists_its_programs_as_candidates() {
     let temp = tempfile::tempdir().unwrap();
     let base = tree(temp.path());
     let engine = engine(temp.path());
-    let response = run(&engine, "ile wierszy kodu ma ka\u{17c}dy crate", &base);
+    let response = run(&engine, "ile wierszy kodu ma ka\u{17c}dy katalog", &base);
     let error = response
         .report
         .error
@@ -140,7 +159,27 @@ fn the_program_of_the_lines_for_each_directory_runs() {
         "search /^/ \".\" glob: \"**/*.rs\" |> summarize by: directory",
         &base,
     );
-    assert!(response.report.error.is_none(), "{:?}", response.report.error);
+    assert!(
+        response.report.error.is_none(),
+        "{:?}",
+        response.report.error
+    );
+}
+
+/// A chain of steps runs as one `project.check`, which stops at the first
+/// failure; `ran` names the program.
+#[test]
+fn a_chain_of_steps_runs_as_one_check() {
+    let temp = tempfile::tempdir().unwrap();
+    let base = tree(temp.path());
+    let engine = engine(temp.path());
+    let response = run(&engine, "zbuduj i przetestuj", &base);
+    let text = &response.rendered.as_ref().unwrap().text;
+    assert!(
+        text.lines()
+            .any(|line| line == "ran: project.check steps: [build, test]"),
+        "{text}"
+    );
 }
 
 /// A text that the rules do not understand keeps the error of its parsing.
