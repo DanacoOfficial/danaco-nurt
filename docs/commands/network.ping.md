@@ -27,7 +27,8 @@ network.ping <host> [name: value]...
 
 `network.ping` sends `count` ICMP echo requests to `host`, one second apart,
 and returns one `ping_result` record with the number of replies and the
-round-trip times. A host name is resolved by the resolver of the operating
+round-trip times. The fields `rtt_min`, `rtt_avg`, `rtt_max` and `rtt_stddev` are
+in milliseconds, rounded to 0.1 ms. A host name is resolved by the resolver of the operating
 system, which also reads the hosts file; the first address is used. An
 address is used as given, IPv4 or IPv6.
 

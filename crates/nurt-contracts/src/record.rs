@@ -959,6 +959,9 @@ text_enum! {
         UpToDate = "up_to_date",
         /// There was nothing to do.
         NothingToDo = "nothing_to_do",
+        /// The operation in progress was abandoned and the repository
+        /// returned to the state before it.
+        Aborted = "aborted",
     }
 }
 

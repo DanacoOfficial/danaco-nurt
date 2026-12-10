@@ -35,7 +35,7 @@ use nurt_git::repo::index::index_to_tree;
 use super::entries::{self, StashParts, plan_drop};
 use super::{StashAction, StashOutcome, StashRequest};
 use crate::merge::{MergeLabels, MergeOptions, MergeOutcome, merge_trees};
-use crate::reset::execute::{Change, ref_tx, state_write, touched};
+use crate::reset::execute::{Change, created, ref_tx, state_write, touched};
 use crate::reset::ident::Identity;
 use crate::reset::index::{self, StatSources, entry_kind, merged_entry};
 use crate::reset::repo::{commit_tree, error, head, io_error, root_literal, worktree_path};
@@ -264,6 +264,7 @@ pub(crate) fn plan_apply(
             .collect(),
         notable: result.notes.clone(),
         written,
+        added: created(&change.plan),
         removed,
         ..StashOutcome::default()
     };

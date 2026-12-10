@@ -374,8 +374,8 @@ fn check_wait_condition(args: &BoundArgs, until: Option<Until>) -> Result<()> {
     }
 }
 
-/// Record of a job; the field `label` is always present, `null` for a job
-/// without a label, so that `select label` works on every job.
+/// Record of a job; the field `label` is left out for a job without a label,
+/// as every optional field of a record is.
 ///
 /// The output files of a job that another session started are not named:
 /// a report of the session `own` points only to the files of its own jobs.
@@ -387,11 +387,7 @@ fn job_record(mut job: Job, own: Option<&str>) -> Record {
         job.stdout_file = None;
         job.stderr_file = None;
     }
-    let mut record = Record::from(job);
-    if record.get("label").is_none() {
-        record.set("label", Value::Null);
-    }
-    record
+    Record::from(job)
 }
 
 /// Session whose jobs are shown: the session of the request, or every

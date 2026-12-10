@@ -32,9 +32,9 @@ of `sha256sum`, `sha512sum`, `sha1sum`, `md5sum` and `b3sum`; a CRC-32 is
 written as eight hexadecimal digits in big-endian byte order, as by
 `cksum -a crc32b` and `7z h`.
 
-In the source form, `hash` returns one `entry` record per path, in the order
-of the paths. A link is hashed by the content of its target, and its record
-describes the link itself. A directory or another entry that is not a
+In the source form, `hash` returns one record per path, in the order of the
+paths, with the fields `path` and `hash` only. A link is hashed by the content
+of its target, and its `path` is the link itself. A directory or another entry that is not a
 regular file fails with `E_INVALID_VALUE`.
 
 In the stage form, `hash` sets the `hash` field of every input `entry`
