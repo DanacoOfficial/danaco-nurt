@@ -65,19 +65,7 @@ pub(crate) fn button(
     shield: bool,
     enabled: bool,
 ) -> bool {
-    let response = c.interact(
-        id,
-        rect,
-        if enabled {
-            Sense::click()
-        } else {
-            Sense::hover()
-        },
-    );
-    if enabled && c.live && response.hovered() {
-        c.ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
-    }
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, label));
+    let response = button_response(c, id, rect, label, enabled);
     let hover = c.ease((id, "hover"), enabled && response.hovered(), MOTION_FAST);
     let pressed = enabled && response.is_pointer_button_down_on();
     let shifted = if pressed {
@@ -100,6 +88,30 @@ pub(crate) fn button(
         );
     }
     enabled && c.live && response.clicked()
+}
+
+/// Interaction of a button, with its role, its state and its name for UI Automation.
+fn button_response(
+    c: &mut Canvas<'_>,
+    id: &str,
+    rect: Rect,
+    label: &str,
+    enabled: bool,
+) -> egui::Response {
+    let response = c.interact(
+        id,
+        rect,
+        if enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        },
+    );
+    if enabled && c.live && response.hovered() {
+        c.ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, label));
+    response
 }
 
 /// Draws the face of a button of a kind, mixed toward its hover colours by `hover`; returns the
