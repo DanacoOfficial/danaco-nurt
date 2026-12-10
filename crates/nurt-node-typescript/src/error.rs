@@ -65,6 +65,7 @@ impl TypeScriptErrorCode {
 }
 
 impl fmt::Display for TypeScriptErrorCode {
+    /// Writes the name of the error code.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
@@ -200,6 +201,7 @@ impl TypeScriptError {
 }
 
 impl fmt::Display for TypeScriptError {
+    /// Writes the error as the JavaScript class, the code and the message.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
