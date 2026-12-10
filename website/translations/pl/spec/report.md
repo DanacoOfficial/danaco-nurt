@@ -605,6 +605,7 @@ domyślnej. Opcje wywołania mają pierwszeństwo przed konfiguracją.
 | `language` | `en` lub `pl`, `en` | język komunikatów i pomocy; kody, pola i słowa kluczowe są zawsze angielskie |
 | `script` | bool, `false` | kilka potoków, każdy jako osobna operacja |
 | `trace` | bool, `false` | zapisz ślad wykonania w składniku raportu `trace` (opcja `--trace` wiersza poleceń) |
+| `answer` | bool, brak | zacznij tekst wyniku krótką odpowiedzią zdaniami, w języku wywołania, najwyżej 300 znaków; brak oznacza `true` dla polecenia zapisanego jako zdanie w języku naturalnym i `false` dla każdego innego programu |
 
 Nieznane pola są odrzucane w kopercie i w `options`: błędnie napisana opcja
 nigdy nie jest ignorowana. Ścieżki są bezwzględne w notacji kanonicznej:

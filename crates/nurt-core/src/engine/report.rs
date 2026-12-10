@@ -59,6 +59,7 @@ pub(super) fn effective_options(
         privilege: Some(options.privilege.unwrap_or(config.privilege.default)),
         as_user: options.as_user.clone(),
         trace: Some(options.trace()),
+        answer: options.answer(),
     }
 }
 

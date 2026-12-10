@@ -313,6 +313,12 @@ pub struct RequestOptions {
     /// Default `false`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trace: Option<bool>,
+    /// Open the text of the result with a short answer in sentences, in the
+    /// language of the call, at most 300 characters. Default `true` for a
+    /// command written as a sentence in natural language and `false` for any
+    /// other program.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<bool>,
 }
 
 impl RequestOptions {
@@ -388,6 +394,13 @@ impl RequestOptions {
     #[must_use]
     pub fn trace(&self) -> bool {
         self.trace.unwrap_or(false)
+    }
+
+    /// The option `answer` as given: `None` when the call does not say, so
+    /// that a command written as a sentence can answer by default.
+    #[must_use]
+    pub fn answer(&self) -> Option<bool> {
+        self.answer
     }
 
     /// Effective `privilege`; `account` when absent.

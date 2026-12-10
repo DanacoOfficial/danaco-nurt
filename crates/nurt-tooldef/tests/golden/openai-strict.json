@@ -54,7 +54,7 @@
             "boolean",
             "null"
           ],
-          "description": "Approve a change that reaches scope.approve_targets or scope.approve_bytes; without the approval such a change is planned and not applied (E_APPROVAL_REQUIRED). False withholds the approval even when the host grants one."
+          "description": "Approve a critical command or a run with elevated rights; without the approval such a change is planned and not applied (E_APPROVAL_REQUIRED). False withholds the approval even when the host grants one."
         },
         "base": {
           "type": [
@@ -214,6 +214,13 @@
             "null"
           ],
           "description": "Account that runs the operation (Linux and macOS); implies elevation for the switch. Minimum length: `1`."
+        },
+        "answer": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Open the text of the result with a short answer in sentences, in the language of the call, at most 300 characters. Default true for a command written as a sentence in natural language and false for any other program."
         }
       },
       "required": [
@@ -240,7 +247,8 @@
         "script",
         "trace",
         "privilege",
-        "as_user"
+        "as_user",
+        "answer"
       ],
       "additionalProperties": false
     },
