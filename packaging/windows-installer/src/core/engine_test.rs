@@ -37,6 +37,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::*;
 use crate::model::ConfigChoices;
+use crate::path_variable;
 use crate::registry::{Snapshot, UNINSTALL_KEY};
 use crate::sys;
 
@@ -261,7 +262,7 @@ fn app_paths_state() -> Snapshot {
 }
 
 fn user_path() -> Option<String> {
-    registry::read_path(Scope::User).unwrap()
+    path_variable::read_path(Scope::User).unwrap()
 }
 
 fn lock(path: &Path) -> File {
@@ -997,7 +998,7 @@ fn machine_scope_installs_and_undoes_when_elevated() {
     };
     let before = (
         registry::capture(Scope::Machine, UNINSTALL_KEY).unwrap(),
-        registry::read_path(Scope::Machine).unwrap(),
+        path_variable::read_path(Scope::Machine).unwrap(),
     );
     let report = location::check(&options, &fixture.user, true, 1000);
     assert_eq!(report.issue, None, "{report:?}");
@@ -1011,7 +1012,7 @@ fn machine_scope_installs_and_undoes_when_elevated() {
             .existed
     );
     assert!(
-        registry::read_path(Scope::Machine)
+        path_variable::read_path(Scope::Machine)
             .unwrap()
             .unwrap_or_default()
             .contains(&root.join("bin").display().to_string())
@@ -1022,7 +1023,7 @@ fn machine_scope_installs_and_undoes_when_elevated() {
     assert!(!root.exists());
     let after = (
         registry::capture(Scope::Machine, UNINSTALL_KEY).unwrap(),
-        registry::read_path(Scope::Machine).unwrap(),
+        path_variable::read_path(Scope::Machine).unwrap(),
     );
     assert_eq!(after, before);
 }

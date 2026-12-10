@@ -46,6 +46,9 @@ mod logfile;
 #[path = "core/model.rs"]
 mod model;
 #[cfg(windows)]
+#[path = "core/path_variable.rs"]
+mod path_variable;
+#[cfg(windows)]
 #[path = "core/paths.rs"]
 mod paths;
 #[cfg(windows)]

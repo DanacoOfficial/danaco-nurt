@@ -27,8 +27,10 @@ use winreg::{RegKey, RegValue};
 
 use crate::model::{Layout, Scope};
 use crate::paths::expand_env;
-use crate::sys;
-use crate::textedit::{path_add, path_add_front, path_remove};
+use crate::path_variable::{decode, encode};
+pub(crate) use crate::path_variable::{
+    environment_path, path_delete, path_insert, path_insert_front, write_path,
+};
 
 /// Key of the entry in "Installed apps".
 pub(crate) const UNINSTALL_KEY: &str =
@@ -37,9 +39,6 @@ pub(crate) const UNINSTALL_KEY: &str =
 /// Key of the registration of `nurt.exe` for the "Run" dialog.
 pub(crate) const APP_PATHS_KEY: &str =
     r"Software\Microsoft\Windows\CurrentVersion\App Paths\nurt.exe";
-
-const USER_ENVIRONMENT: &str = "Environment";
-const MACHINE_ENVIRONMENT: &str = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment";
 
 /// A value of a key, kept as bytes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -83,8 +82,9 @@ pub(crate) struct UninstallEntry {
     pub(crate) date: String,
 }
 
+/// The hive of `scope`: `HKCU` for the user, `HKLM` for the machine.
 #[cfg(not(test))]
-fn root(scope: Scope) -> RegKey {
+pub(crate) fn root(scope: Scope) -> RegKey {
     RegKey::predef(match scope {
         Scope::User => HKEY_CURRENT_USER,
         Scope::Machine => winreg::enums::HKEY_LOCAL_MACHINE,
@@ -104,7 +104,7 @@ fn test_hive_path() -> String {
     clippy::expect_used,
     reason = "a test registry that cannot be created has to stop the test with a message"
 )]
-fn root(scope: Scope) -> RegKey {
+pub(crate) fn root(scope: Scope) -> RegKey {
     let name = match scope {
         Scope::User => "user",
         Scope::Machine => "machine",
@@ -122,6 +122,8 @@ pub(crate) fn discard_test_hive() {
     let _ = RegKey::predef(HKEY_CURRENT_USER).delete_subkey_all(test_hive_path());
 }
 
+/// The type of the registry with the number `number`; any number that the
+/// setup does not store by name is `REG_BINARY`.
 fn kind_of(number: u32) -> RegType {
     match number {
         0 => RegType::REG_NONE,
@@ -134,6 +136,8 @@ fn kind_of(number: u32) -> RegType {
     }
 }
 
+/// The number of the registry type `kind`, as the setup log keeps it; a type
+/// that the setup does not name is stored as 3, `REG_BINARY`.
 fn number_of(kind: &RegType) -> u32 {
     match kind {
         RegType::REG_NONE => 0,
@@ -146,10 +150,13 @@ fn number_of(kind: &RegType) -> u32 {
     }
 }
 
+/// Returns `bytes` as lowercase hexadecimal digits, two per byte.
 fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
+/// Returns the bytes written as hexadecimal digits in `text`; a pair that is
+/// not hexadecimal is skipped.
 fn from_hex(text: &str) -> Vec<u8> {
     (0..text.len() / 2)
         .filter_map(|index| u8::from_str_radix(&text[index * 2..index * 2 + 2], 16).ok())
@@ -378,130 +385,6 @@ pub(crate) fn write_app_paths(scope: Scope, layout: &Layout) -> io::Result<()> {
     Ok(())
 }
 
-/// Path of the key of the environment variables of a scope, below the hive.
-pub(crate) fn environment_path(scope: Scope) -> &'static str {
-    if scope == Scope::Machine {
-        MACHINE_ENVIRONMENT
-    } else {
-        USER_ENVIRONMENT
-    }
-}
-
-fn environment_key(scope: Scope) -> io::Result<RegKey> {
-    let path = if scope == Scope::Machine {
-        MACHINE_ENVIRONMENT
-    } else {
-        USER_ENVIRONMENT
-    };
-    #[cfg(test)]
-    {
-        // The test registry starts empty, so the `Environment` key is made on first use.
-        root(scope)
-            .create_subkey_with_flags(path, KEY_READ | KEY_WRITE)
-            .map(|(key, _)| key)
-    }
-    #[cfg(not(test))]
-    {
-        root(scope).open_subkey_with_flags(path, KEY_READ | KEY_WRITE)
-    }
-}
-
-fn decode(value: &RegValue<'_>) -> String {
-    let units: Vec<u16> = value
-        .bytes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|pair| u16::from_le_bytes(*pair))
-        .collect();
-    String::from_utf16_lossy(&units)
-        .trim_end_matches('\0')
-        .to_string()
-}
-
-fn encode(text: &str) -> Vec<u8> {
-    text.encode_utf16()
-        .chain(std::iter::once(0))
-        .flat_map(u16::to_le_bytes)
-        .collect()
-}
-
-/// Reads the unexpanded `Path` of a scope; `None` when the value does not exist.
-pub(crate) fn read_path(scope: Scope) -> io::Result<Option<String>> {
-    let key = environment_key(scope)?;
-    match key.get_raw_value("Path") {
-        Ok(value) => Ok(Some(decode(&value))),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error),
-    }
-}
-
-/// Writes the unexpanded `Path` of a scope and announces the change. A value that exists as
-/// `REG_SZ` keeps that type, so that a `%` in it stays a literal character; every other value is
-/// written as `REG_EXPAND_SZ`, the type that Windows gives to `Path`.
-pub(crate) fn write_path(scope: Scope, text: Option<&str>) -> io::Result<()> {
-    let key = environment_key(scope)?;
-    match text {
-        Some(text) => {
-            let vtype = match key.get_raw_value("Path") {
-                Ok(current) if matches!(current.vtype, RegType::REG_SZ) => REG_SZ,
-                _ => REG_EXPAND_SZ,
-            };
-            key.set_raw_value(
-                "Path",
-                &RegValue {
-                    bytes: Cow::Owned(encode(text)),
-                    vtype,
-                },
-            )?;
-        }
-        None => match key.delete_value("Path") {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-            _ => {}
-        },
-    }
-    sys::broadcast_environment_change();
-    Ok(())
-}
-
-/// Adds a directory to `Path`; returns the previous value when `Path` changed.
-pub(crate) fn path_insert(scope: Scope, entry: &str) -> io::Result<Option<Option<String>>> {
-    let current = read_path(scope)?;
-    match path_add(current.as_deref().unwrap_or(""), entry) {
-        Some(updated) => {
-            write_path(scope, Some(&updated))?;
-            Ok(Some(current))
-        }
-        None => Ok(None),
-    }
-}
-
-/// Puts a directory at the start of `Path`; returns the previous value when `Path` changed.
-pub(crate) fn path_insert_front(scope: Scope, entry: &str) -> io::Result<Option<Option<String>>> {
-    let current = read_path(scope)?;
-    match path_add_front(current.as_deref().unwrap_or(""), entry) {
-        Some(updated) => {
-            write_path(scope, Some(&updated))?;
-            Ok(Some(current))
-        }
-        None => Ok(None),
-    }
-}
-
-/// Removes a directory from `Path`; returns whether `Path` changed.
-pub(crate) fn path_delete(scope: Scope, entry: &str) -> io::Result<bool> {
-    let Some(current) = read_path(scope)? else {
-        return Ok(false);
-    };
-    match path_remove(&current, entry) {
-        Some(updated) => {
-            write_path(scope, Some(&updated))?;
-            Ok(true)
-        }
-        None => Ok(false),
-    }
-}
-
 /// Reads a folder of the user from the shell folders of the registry and expands the variables.
 pub(crate) fn shell_folder(name: &str) -> Option<PathBuf> {
     let key = RegKey::predef(HKEY_CURRENT_USER)
@@ -518,12 +401,14 @@ pub(crate) fn shell_folder(name: &str) -> Option<PathBuf> {
 mod tests {
     use super::*;
 
+    /// Bytes written as hexadecimal text are read back unchanged.
     #[test]
     fn hex_round_trips() {
         let bytes = vec![0u8, 1, 0xab, 0xff, 0x10];
         assert_eq!(from_hex(&to_hex(&bytes)), bytes);
     }
 
+    /// The registry types that the setup stores survive the conversion to a number and back.
     #[test]
     fn types_round_trip_through_numbers() {
         for number in [0u32, 1, 2, 4, 7, 11] {
