@@ -260,7 +260,9 @@ Reszta wiersza to, w tej kolejności, to, co wynik zawiera:
   uruchomienie, które nie zmieniło żadnego pliku, go nie ma, podobnie wynik,
   którego nieodwracalny skutek nie wskazuje żadnej ścieżki (zatrzymane zadanie,
   zmieniony zasób zdalny) albo wskazuje każdy cel;
-- wywołanie, które czyta dalej: `more: next` (sekcja 2.1) albo `next: cursor <c>`.
+- wywołanie, które czyta dalej: `more: next` (sekcja 2.1), zapisywane tylko gdy
+  kontynuacja istnieje; kursor strony (`next_cursor`) jest polem raportu JSON, a
+  nie częścią pierwszego wiersza.
 
 Przykłady:
 

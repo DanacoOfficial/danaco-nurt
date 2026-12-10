@@ -281,6 +281,14 @@ their own version numbers, described in the specification.
   with `E_MISSING_PARAM` instead of `E_PARAM_CONFLICT`; the problem
   `missing_selection` is unchanged, and a conflict of the three keeps
   `E_PARAM_CONFLICT`.
+- The first line of a result no longer says `next: cursor c_…`, which `next`
+  refuses (`E_INVALID_VALUE`): it says `more: next` when a continuation exists
+  (`c3`, the form that `next` takes and the field `continuation` of the report
+  describes) and nothing otherwise; the cursor of a page stays a field of the
+  JSON report. When the result is larger than `continuation.max_size` and no
+  continuation is kept, the note `limit_reached` says so and names the fix:
+  narrow the query or raise the limit. `next` takes the `limit` of the call as
+  the size of the part, as it takes a count.
 - The text of the result of `recipe save` and `recipe remove` names the recipe
   file by its absolute path, also when the file lies in `base`, instead of a
   path relative to `base` such as `.nurt.recipes.toml`.
