@@ -144,6 +144,8 @@ impl LegacyEncoding {
     /// assert_eq!(LegacyEncoding::from_label("latin2").map(LegacyEncoding::label).as_deref(), Some("iso-8859-2"));
     /// assert!(LegacyEncoding::from_label("utf-8").is_none());
     /// ```
+    ///
+    /// The example resolves the aliases `cp852` and `latin2` and rejects the label of UTF-8.
     pub fn from_label(label: &str) -> Option<Self> {
         let label = label.trim();
         if IBM852_ALIASES
@@ -173,6 +175,7 @@ impl LegacyEncoding {
         Codec::from_label(&self.label()).is_ok()
     }
 
+    /// Returns the text of the bytes decoded with this legacy encoding.
     fn decode(self, bytes: &[u8]) -> Cow<'_, str> {
         match self.0 {
             LegacyKind::Ibm852 => Cow::Owned(oem_cp::decode_string_complete_table(
@@ -298,6 +301,8 @@ impl Detection {
 ///
 /// assert!(detect(b"\x7fELF\x02\x01\x01\x00\x00\x00", &options).is_binary());
 /// ```
+///
+/// The example detects UTF-8 and windows-1250 text of a Polish pangram and a binary file.
 pub fn detect(bytes: &[u8], options: &DetectOptions) -> Detection {
     detect_sample(bytes, false, options)
 }
@@ -318,6 +323,8 @@ pub fn detect(bytes: &[u8], options: &DetectOptions) -> Detection {
 /// let detection = detect_prefix(cut, &DetectOptions::default());
 /// assert_eq!(detection.encoding().map(|encoding| encoding.label.as_str()), Some("utf-8"));
 /// ```
+///
+/// The example detects UTF-8 in a Polish word whose last character is cut.
 pub fn detect_prefix(prefix: &[u8], options: &DetectOptions) -> Detection {
     detect_sample(prefix, true, options)
 }
@@ -328,6 +335,9 @@ struct Sample<'a> {
     truncated: bool,
 }
 
+/// Detects the encoding of the first bytes: by a byte order mark, as UTF-8, as UTF-16 and, when none fits, as binary content for a sample with a null byte, otherwise as damaged UTF-8 or as a legacy encoding.
+///
+/// The sample is limited by the options, and a cut at its end is tolerated for a prefix.
 fn detect_sample(bytes: &[u8], is_prefix: bool, options: &DetectOptions) -> Detection {
     let size = options
         .sample_size
@@ -349,6 +359,7 @@ fn detect_sample(bytes: &[u8], is_prefix: bool, options: &DetectOptions) -> Dete
         })
 }
 
+/// Detects the encoding from a byte order mark, or returns `None` when the sample has none.
 fn detect_bom(sample: Sample<'_>) -> Option<Detection> {
     let (encoding, bom_length) = Encoding::for_bom(sample.bytes)?;
     let body = Sample {
@@ -359,6 +370,7 @@ fn detect_bom(sample: Sample<'_>) -> Option<Detection> {
     Some(text_or_binary(textual, whatwg_label(encoding), true))
 }
 
+/// Detects UTF-8 content, or returns `None` when the sample is not valid UTF-8 or contains a null character.
 fn detect_utf8(sample: Sample<'_>) -> Option<Detection> {
     let text = decode_strict(UTF_8, sample)?;
     if text.contains('\0') {
@@ -406,6 +418,7 @@ fn detect_damaged_utf8(sample: Sample<'_>) -> Option<Detection> {
     ))
 }
 
+/// Detects UTF-16 content without a byte order mark, or returns `None` when the byte order is not recognized or the text is not plausible.
 fn detect_utf16(sample: Sample<'_>) -> Option<Detection> {
     let encoding = utf16_byte_order(sample.bytes)?;
     let text = decode_strict(encoding, sample)?;
@@ -417,6 +430,11 @@ fn detect_utf16(sample: Sample<'_>) -> Option<Detection> {
     })
 }
 
+/// Guesses a legacy encoding of the sample and returns it as text, or as binary content
+/// when the decoded text is not textual.
+///
+/// When the guess is not plausible Polish text, the supported encodings of `preferred`
+/// are tried to read the sample as Polish.
 fn detect_legacy(sample: Sample<'_>, preferred: &[LegacyEncoding]) -> Detection {
     let mut detector = chardetng::EncodingDetector::new(chardetng::Iso2022JpDetection::Deny);
     detector.feed(sample.bytes, !sample.truncated);
@@ -498,6 +516,7 @@ fn most_plausible_reading(sample: Sample<'_>, candidates: &[LegacyEncoding]) -> 
         .map_or(defaults[0], |(_, _, _, candidate)| candidate)
 }
 
+/// Returns the text encoding when the content is textual, otherwise the binary result.
 fn text_or_binary(textual: bool, label: String, bom: bool) -> Detection {
     if textual {
         Detection::Text(TextEncoding { label, bom })
@@ -506,6 +525,7 @@ fn text_or_binary(textual: bool, label: String, bom: bool) -> Detection {
     }
 }
 
+/// Returns the lowercase name of the encoding.
 fn whatwg_label(encoding: &'static Encoding) -> String {
     encoding.name().to_ascii_lowercase()
 }
@@ -534,6 +554,7 @@ fn decode_strict<'a>(encoding: &'static Encoding, sample: Sample<'a>) -> Option<
     encoding.decode_without_bom_handling_and_without_replacement(bytes)
 }
 
+/// Returns the sample as UTF-8 text, dropping a sequence cut by the end of a truncated sample, or `None` when it is malformed.
 fn decode_utf8(sample: Sample<'_>) -> Option<&str> {
     match std::str::from_utf8(sample.bytes) {
         Ok(text) => Some(text),
@@ -643,10 +664,12 @@ impl LetterStats {
         stats
     }
 
+    /// Whether the text has no disallowed characters and no symbols inside words.
     fn is_plausible(&self) -> bool {
         self.disallowed == 0 && self.symbols_in_words == 0
     }
 
+    /// Whether the text is plausible and its Polish letters dominate the other letters.
     fn is_polish(&self) -> bool {
         self.is_plausible() && self.polish > 0 && self.polish >= self.other * POLISH_DOMINANCE
     }
@@ -656,23 +679,27 @@ impl LetterStats {
 mod tests {
     use super::*;
 
+    /// Returns the detected encoding label of the bytes, if any.
     fn label(bytes: &[u8]) -> Option<String> {
         detect(bytes, &DetectOptions::default())
             .into_encoding()
             .map(|e| e.label)
     }
 
+    /// Covers the case: empty content is utf8.
     #[test]
     fn empty_content_is_utf8() {
         assert_eq!(label(b""), Some("utf-8".to_owned()));
     }
 
+    /// Covers the case: ascii is utf8 without bom.
     #[test]
     fn ascii_is_utf8_without_bom() {
         let detection = detect(b"fn main() {}\n", &DetectOptions::default());
         assert_eq!(detection, Detection::Text(TextEncoding::utf8()));
     }
 
+    /// Covers the case: utf8 bom is reported.
     #[test]
     fn utf8_bom_is_reported() {
         let detection = detect(
@@ -684,6 +711,7 @@ mod tests {
         assert!(encoding.bom);
     }
 
+    /// Covers the case: utf16 boms select byte order.
     #[test]
     fn utf16_boms_select_byte_order() {
         let le: Vec<u8> = [0xff, 0xfe]
@@ -698,6 +726,7 @@ mod tests {
         assert_eq!(label(&be), Some("utf-16be".to_owned()));
     }
 
+    /// Covers the case: bom followed by binary is binary.
     #[test]
     fn bom_followed_by_binary_is_binary() {
         let mut bytes = vec![0xef, 0xbb, 0xbf];
@@ -705,6 +734,7 @@ mod tests {
         assert!(detect(&bytes, &DetectOptions::default()).is_binary());
     }
 
+    /// Covers the case: utf16 without bom is recognised.
     #[test]
     fn utf16_without_bom_is_recognised() {
         // Polish pangram with all nine Polish lowercase letters.
@@ -715,6 +745,7 @@ mod tests {
         assert_eq!(label(&be), Some("utf-16be".to_owned()));
     }
 
+    /// Covers the case: odd length utf16 is not utf16 unless truncated.
     #[test]
     fn odd_length_utf16_is_not_utf16_unless_truncated() {
         let mut bytes: Vec<u8> = "abc".encode_utf16().flat_map(u16::to_le_bytes).collect();
@@ -724,6 +755,7 @@ mod tests {
         assert_eq!(prefix.encoding().unwrap().label, "utf-16le");
     }
 
+    /// Covers the case: truncated utf16 drops cut surrogate pair.
     #[test]
     fn truncated_utf16_drops_cut_surrogate_pair() {
         let text = "ab\u{1f600}";
@@ -739,17 +771,20 @@ mod tests {
         );
     }
 
+    /// Covers the case: nul byte makes content binary.
     #[test]
     fn nul_byte_makes_content_binary() {
         assert!(detect(b"name=value\0\x01\x02more", &DetectOptions::default()).is_binary());
     }
 
+    /// Covers the case: control characters make valid utf8 binary.
     #[test]
     fn control_characters_make_valid_utf8_binary() {
         let bytes: Vec<u8> = (1u8..=26).cycle().take(400).collect();
         assert!(detect(&bytes, &DetectOptions::default()).is_binary());
     }
 
+    /// Covers the case: terminal escapes and form feeds stay text.
     #[test]
     fn terminal_escapes_and_form_feeds_stay_text() {
         assert_eq!(
@@ -758,6 +793,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sample size limits examined bytes.
     #[test]
     fn sample_size_limits_examined_bytes() {
         let mut bytes = "a".repeat(100).into_bytes();
@@ -769,6 +805,7 @@ mod tests {
         assert_eq!(full.sample_size(), None);
     }
 
+    /// Covers the case: sample cut inside utf8 sequence is utf8.
     #[test]
     fn sample_cut_inside_utf8_sequence_is_utf8() {
         let bytes = "\u{17c}\u{17c}\u{17c}\u{17c}".as_bytes();
@@ -776,6 +813,7 @@ mod tests {
         assert_eq!(detect(bytes, &options).encoding().unwrap().label, "utf-8");
     }
 
+    /// Covers the case: invalid utf8 inside sample is not utf8.
     #[test]
     fn invalid_utf8_inside_sample_is_not_utf8() {
         assert_eq!(label(b"pi\xb3ka no\xbfna"), Some("windows-1250".to_owned()));
@@ -784,6 +822,7 @@ mod tests {
     /// Polish text in UTF-8 with the invalid bytes `ff fe` in the middle.
     const DAMAGED_UTF8: &[u8] = b"Za\xc5\xbc\xc3\xb3\xc5\x82\xc4\x87 g\xc4\x99\xc5\x9bl\xc4\x85 \xff\xfe \xc5\xbc\xc3\xb3\xc5\x82w koniec\n";
 
+    /// Covers the case: utf8 with invalid bytes is not a legacy encoding.
     #[test]
     fn utf8_with_invalid_bytes_is_not_a_legacy_encoding() {
         assert_eq!(label(DAMAGED_UTF8), Some("utf-8".to_owned()));
@@ -792,6 +831,7 @@ mod tests {
         assert_eq!(label(&text), Some("utf-8".to_owned()));
     }
 
+    /// Covers the case: invalid bytes cut by the end of a prefix do not count.
     #[test]
     fn invalid_bytes_cut_by_the_end_of_a_prefix_do_not_count() {
         let cut = &"\u{142}\u{f3}d\u{17a}".as_bytes()[..5];
@@ -803,6 +843,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: content without valid multibyte utf8 stays a legacy encoding.
     #[test]
     fn content_without_valid_multibyte_utf8_stays_a_legacy_encoding() {
         assert_eq!(
@@ -811,6 +852,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: cp852 is preferred for polish letters at cp852 positions.
     #[test]
     fn cp852_is_preferred_for_polish_letters_at_cp852_positions() {
         let bytes = oem_cp::encode_string_checked(
@@ -821,6 +863,7 @@ mod tests {
         assert_eq!(label(&bytes), Some("ibm852".to_owned()));
     }
 
+    /// Covers the case: iso 8859 2 is chosen for its own letters.
     #[test]
     fn iso_8859_2_is_chosen_for_its_own_letters() {
         let (bytes, _, _) = encoding_rs::ISO_8859_2
@@ -828,6 +871,7 @@ mod tests {
         assert_eq!(label(&bytes), Some("iso-8859-2".to_owned()));
     }
 
+    /// Covers the case: empty preference list keeps statistical guess.
     #[test]
     fn empty_preference_list_keeps_statistical_guess() {
         let (bytes, _, _) =
@@ -839,6 +883,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: german with a umlaut only is not cp852.
     #[test]
     fn german_with_a_umlaut_only_is_not_cp852() {
         let (bytes, _, _) = encoding_rs::WINDOWS_1252
@@ -846,6 +891,7 @@ mod tests {
         assert_ne!(label(&bytes), Some("ibm852".to_owned()));
     }
 
+    /// Covers the case: legacy labels are parsed and canonical.
     #[test]
     fn legacy_labels_are_parsed_and_canonical() {
         assert_eq!(
@@ -868,6 +914,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: letter stats penalise uppercase inside word.
     #[test]
     fn letter_stats_penalise_uppercase_inside_word() {
         let stats = LetterStats::of("m\u{104}ka \u{141}\u{f3}d\u{17a}");
@@ -882,6 +929,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: letter stats count symbols inside words.
     #[test]
     fn letter_stats_count_symbols_inside_words() {
         let stats = LetterStats::of("g\u{b6}sto \u{b1} 2, ma\u{bf}e");
@@ -923,6 +971,7 @@ mod tests {
         samples
     }
 
+    /// Covers the case: short samples get only encodings of the codec.
     #[test]
     fn short_samples_get_only_encodings_of_the_codec() {
         let options = DetectOptions::default();
@@ -951,6 +1000,7 @@ mod tests {
         assert!(unsupported_guesses > 0);
     }
 
+    /// Covers the case: configured encodings outside the codec are never chosen.
     #[test]
     fn configured_encodings_outside_the_codec_are_never_chosen() {
         let options = DetectOptions::default().with_legacy_encodings(
@@ -972,6 +1022,7 @@ mod tests {
         assert!(label.is_none_or(|label| Codec::from_label(&label).is_ok()));
     }
 
+    /// Covers the case: detection accessors report binary.
     #[test]
     fn detection_accessors_report_binary() {
         assert!(Detection::Binary.encoding().is_none());
