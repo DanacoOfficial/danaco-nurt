@@ -30,14 +30,17 @@
     reason = "the table of the choices of a screen is written as it is drawn"
 )]
 
+mod choices;
 mod chrome;
 mod draw;
 mod mark;
 mod motion;
 mod rail;
+mod raster;
 mod screens;
 mod shape;
 mod splash;
+mod svg_path;
 mod theme;
 mod widgets;
 

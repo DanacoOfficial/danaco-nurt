@@ -3,10 +3,10 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           packaging/windows-installer/src/ui/widgets.rs
-// Responsibility:   Components of the design: buttons, cards, choices, checks, the field of a folder, the progress of chevrons, the log and the chips.
+// Responsibility:   Components of the design: buttons, cards, the field of a folder, the progress of chevrons, the log and the chips.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Components of the design (section 6 of `design/installer/installer.md`).
@@ -16,13 +16,15 @@
 //! reader of the screen announces the same things that the eye reads.
 
 use eframe::egui::{
-    self, Align2, Color32, CursorIcon, Rect, Role, Sense, TextEdit, WidgetInfo, pos2, vec2,
+    self, Color32, CursorIcon, Rect, Role, Sense, TextEdit, WidgetInfo, pos2, vec2,
 };
 
 use super::draw::{Canvas, Run};
 use super::shape::{self, bordered_cut, bordered_rect, fill_cut};
 use super::theme::{self, CUT_X, CUT_Y, MOTION_FAST};
 use crate::model::{LogLine, Tone};
+
+pub(crate) use super::choices::{check, choice};
 
 /// Kind of a button.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,16 +85,29 @@ pub(crate) fn button(
     } else {
         rect
     };
-    let pal = c.pal;
     let faded = if enabled { 1.0 } else { 0.4 };
+    let label_color = button_face(c, shifted, kind, faded, hover);
+    button_label(c, shifted, label, label_color, shield, faded);
+    if c.live && c.ring && response.has_focus() {
+        c.focus_ring(
+            shifted,
+            3.0,
+            if kind == ButtonKind::Ghost {
+                None
+            } else {
+                Some((CUT_X, CUT_Y))
+            },
+        );
+    }
+    enabled && c.live && response.clicked()
+}
+
+/// Draws the face of a button of a kind, mixed toward its hover colours by `hover`; returns the
+/// colour of its label.
+fn button_face(c: &Canvas<'_>, shifted: Rect, kind: ButtonKind, faded: f32, hover: f32) -> Color32 {
+    let pal = c.pal;
     let alpha = c.alpha;
-    let col = move |color: Color32| {
-        if alpha >= 0.999 {
-            color.gamma_multiply(faded)
-        } else {
-            color.gamma_multiply(alpha * faded)
-        }
-    };
+    let col = move |color: Color32| dimmed(alpha, faded, color);
     let mix = |from: Color32, to: Color32| {
         Color32::from_rgb(
             lerp_u8(from.r(), to.r(), hover),
@@ -100,7 +115,7 @@ pub(crate) fn button(
             lerp_u8(from.b(), to.b(), hover),
         )
     };
-    let label_color = match kind {
+    match kind {
         ButtonKind::Primary => {
             fill_cut(
                 &c.painter,
@@ -131,7 +146,18 @@ pub(crate) fn button(
             );
             mix(pal.text_soft, pal.text_strong)
         }
-    };
+    }
+}
+
+/// The label of a button, centred, with the shield before it when the action needs elevation.
+fn button_label(
+    c: &mut Canvas<'_>,
+    shifted: Rect,
+    label: &str,
+    label_color: Color32,
+    shield: bool,
+    faded: f32,
+) {
     let runs = [Run::sans(label, 14.0, 600.0, label_color).tracking(5.0)];
     let galley = c.galley(&runs, f32::INFINITY, 20.0);
     let glyph = if shield { 22.0 } else { 0.0 };
@@ -141,7 +167,7 @@ pub(crate) fn button(
         shape::shield(
             &c.painter,
             pos2(start, shifted.center().y - 8.0),
-            col(label_color),
+            dimmed(c.alpha, faded, label_color),
         );
     }
     c.painter.galley(
@@ -149,21 +175,19 @@ pub(crate) fn button(
         galley,
         Color32::WHITE,
     );
-    if c.live && c.ring && response.has_focus() {
-        c.focus_ring(
-            shifted,
-            3.0,
-            if kind == ButtonKind::Ghost {
-                None
-            } else {
-                Some((CUT_X, CUT_Y))
-            },
-        );
-    }
-    enabled && c.live && response.clicked()
 }
 
-fn lerp_u8(a: u8, b: u8, t: f32) -> u8 {
+/// Colour of a part of a component: dimmed by `faded` and by the opacity `alpha` of the canvas.
+pub(super) fn dimmed(alpha: f32, faded: f32, color: Color32) -> Color32 {
+    if alpha >= 0.999 {
+        color.gamma_multiply(faded)
+    } else {
+        color.gamma_multiply(alpha * faded)
+    }
+}
+
+/// A value between two colour channels at `t` from 0 to 1.
+pub(super) fn lerp_u8(a: u8, b: u8, t: f32) -> u8 {
     (a as f32 + (b as f32 - a as f32) * t.clamp(0.0, 1.0)).round() as u8
 }
 
@@ -178,270 +202,6 @@ pub(crate) fn card(c: &Canvas<'_>, rect: Rect) {
         c.col(c.pal.graphite_soft),
         1.0,
     );
-}
-
-/// A choice (a radio button drawn as a card); returns that it was pressed.
-pub(crate) fn choice(
-    c: &mut Canvas<'_>,
-    id: &str,
-    rect: Rect,
-    title: &str,
-    text: &str,
-    tag: &str,
-    selected: bool,
-    enabled: bool,
-) -> Response2 {
-    let response = c.interact(
-        id,
-        rect,
-        if enabled {
-            Sense::click()
-        } else {
-            Sense::hover()
-        },
-    );
-    if enabled && c.live && response.hovered() {
-        c.ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
-    }
-    response.widget_info(|| {
-        WidgetInfo::selected(
-            Role::RadioButton,
-            enabled,
-            selected,
-            format!("{title}. {text}"),
-        )
-    });
-    let hover = c.ease((id, "hover"), enabled && response.hovered(), MOTION_FAST);
-    let pal = c.pal;
-    let faded = if enabled { 1.0 } else { 0.45 };
-    let alpha = c.alpha;
-    let col = move |color: Color32| {
-        if alpha >= 0.999 {
-            color.gamma_multiply(faded)
-        } else {
-            color.gamma_multiply(alpha * faded)
-        }
-    };
-    let border = if selected { pal.gold } else { pal.control_edge };
-    let inner = Color32::from_rgb(
-        lerp_u8(pal.graphite_soft.r(), pal.choice_hover.r(), hover),
-        lerp_u8(pal.graphite_soft.g(), pal.choice_hover.g(), hover),
-        lerp_u8(pal.graphite_soft.b(), pal.choice_hover.b(), hover),
-    );
-    bordered_cut(&c.painter, rect, CUT_X, CUT_Y, col(border), col(inner), 1.0);
-    shape::chevron_marker(&c.painter, rect.min + vec2(17.0, 15.0), col(border));
-    let width = rect.width() - 17.0 - 18.0 - 14.0 - 16.0 - 8.0;
-    let tag_width = if tag.is_empty() {
-        0.0
-    } else {
-        c.measure(
-            &[Run::mono(tag, 11.0, 400.0, pal.text_muted)],
-            f32::INFINITY,
-            16.0,
-        )
-        .x + 12.0
-    };
-    let text_x = rect.min.x - c.origin.x + 17.0 + 18.0 + 14.0;
-    let top = rect.min.y - c.origin.y - c.dy;
-    let title_runs = [Run::sans(title, 15.0, 600.0, pal.text_strong)];
-    let body_runs = [Run::sans(text, 13.0, 400.0, pal.text_soft)];
-    let mut dummy = 0.0;
-    c.text_dim(
-        text_x,
-        top + 15.0,
-        width - tag_width,
-        &title_runs,
-        22.0,
-        faded,
-        &mut dummy,
-    );
-    c.text_dim(
-        text_x,
-        top + 15.0 + 22.0 + 2.0,
-        width - tag_width,
-        &body_runs,
-        19.0,
-        faded,
-        &mut dummy,
-    );
-    if !tag.is_empty() {
-        c.text_at(
-            Align2::RIGHT_TOP,
-            rect.max.x - c.origin.x - 16.0 - 1.0,
-            top + 15.0 + 3.0,
-            &[Run::mono(tag, 11.0, 400.0, pal.text_muted)],
-            16.0,
-        );
-    }
-    if c.live && c.ring && response.has_focus() {
-        c.focus_ring(rect, 3.0, Some((CUT_X, CUT_Y)));
-    }
-    Response2 {
-        clicked: enabled && c.live && response.clicked(),
-        focused: response.has_focus(),
-    }
-}
-
-/// Result of a choice.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Response2 {
-    /// The choice was pressed.
-    pub(crate) clicked: bool,
-    /// The choice has the keyboard focus.
-    pub(crate) focused: bool,
-}
-
-impl Canvas<'_> {
-    /// Draws a paragraph that is dimmed by `factor`; returns the height in `height`.
-    pub(crate) fn text_dim(
-        &mut self,
-        x: f32,
-        y: f32,
-        width: f32,
-        runs: &[Run],
-        line_height: f32,
-        factor: f32,
-        height: &mut f32,
-    ) {
-        if (factor - 1.0).abs() < 1e-3 {
-            *height = self.text(x, y, width, runs, line_height);
-            return;
-        }
-        let dimmed: Vec<Run> = runs
-            .iter()
-            .map(|run| Run {
-                color: run.color.gamma_multiply(factor),
-                ..run.clone()
-            })
-            .collect();
-        *height = self.text(x, y, width, &dimmed, line_height);
-    }
-}
-
-/// A check; the box is at `(x, y)` of the design and the text goes to its right. Returns the height of the
-/// row and whether it was pressed.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "the position, the label and the state of a check are separate values of the design"
-)]
-pub(crate) fn check(
-    c: &mut Canvas<'_>,
-    id: &str,
-    x: f32,
-    y: f32,
-    width: f32,
-    title: &str,
-    new: bool,
-    text: &str,
-    checked: bool,
-    enabled: bool,
-) -> (f32, bool) {
-    let pal = c.pal;
-    let text_width = width - 32.0;
-    let title_runs = [Run::sans(title, 15.0, 400.0, pal.text_strong)];
-    let body_runs = [Run::sans(text, 13.0, 400.0, pal.text_muted)];
-    let title_height = c.measure(&title_runs, text_width, 22.0).y;
-    let body_height = if text.is_empty() {
-        0.0
-    } else {
-        c.measure(&body_runs, text_width, 19.0).y
-    };
-    let height = 20.0 + title_height + body_height;
-    let rect = c.rect(x, y, width, height);
-    let response = c.interact(
-        id,
-        rect,
-        if enabled {
-            Sense::click()
-        } else {
-            Sense::hover()
-        },
-    );
-    if enabled && c.live && response.hovered() {
-        c.ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
-    }
-    response.widget_info(|| {
-        WidgetInfo::selected(
-            Role::CheckBox,
-            enabled,
-            checked,
-            if text.is_empty() {
-                title.to_string()
-            } else {
-                format!("{title}. {text}")
-            },
-        )
-    });
-    let faded = if enabled { 1.0 } else { 0.55 };
-    let alpha = c.alpha;
-    let col = move |color: Color32| {
-        if alpha >= 0.999 {
-            color.gamma_multiply(faded)
-        } else {
-            color.gamma_multiply(alpha * faded)
-        }
-    };
-    let box_rect = c.rect(x, y + 11.0, 20.0, 20.0);
-    let fill = if checked { pal.gold } else { pal.control_edge };
-    fill_cut(&c.painter, box_rect, 6.0, 4.5, col(fill));
-    fill_cut(
-        &c.painter,
-        box_rect.shrink(1.0),
-        5.0,
-        3.75,
-        col(if checked { pal.gold } else { pal.graphite }),
-    );
-    if checked {
-        shape::tick(&c.painter, box_rect.min + vec2(4.0, 4.0), col(pal.on_gold));
-    }
-    let mut used = 0.0;
-    c.text_dim(
-        x + 32.0,
-        y + 10.0,
-        text_width,
-        &title_runs,
-        22.0,
-        faded,
-        &mut used,
-    );
-    if new {
-        let new_runs = [Run::mono("NEW", 10.0, 400.0, pal.gold).tracking(60.0)];
-        let title_w = c.measure(&title_runs, f32::INFINITY, 22.0).x;
-        let tag_w = c.measure(&new_runs, f32::INFINITY, 14.0).x + 12.0;
-        let tag = c.rect(x + 32.0 + title_w + 8.0, y + 10.0 + 4.0, tag_w, 14.0);
-        bordered_rect(
-            &c.painter,
-            tag,
-            col(pal.gold_deep),
-            col(pal.graphite_soft),
-            1.0,
-        );
-        c.text_at(
-            Align2::CENTER_CENTER,
-            tag.center().x - c.origin.x,
-            tag.center().y - c.origin.y - c.dy,
-            &new_runs.map(|run| Run {
-                color: run.color.gamma_multiply(faded),
-                ..run
-            }),
-            12.0,
-        );
-    }
-    if !text.is_empty() {
-        c.text_dim(
-            x + 32.0,
-            y + 10.0 + title_height,
-            text_width,
-            &body_runs,
-            19.0,
-            faded,
-            &mut used,
-        );
-    }
-    if c.live && c.ring && response.has_focus() {
-        c.focus_ring(rect, 2.0, None);
-    }
-    (height, enabled && c.live && response.clicked())
 }
 
 /// A chip of the welcome screen; returns its width.
