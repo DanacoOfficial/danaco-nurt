@@ -55,6 +55,9 @@ mod registry;
 #[path = "core/requirements.rs"]
 mod requirements;
 #[cfg(windows)]
+#[path = "core/runner.rs"]
+mod runner;
+#[cfg(windows)]
 #[path = "core/setup_log.rs"]
 mod setup_log;
 #[cfg(windows)]

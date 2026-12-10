@@ -63,6 +63,7 @@ impl SetupError {
 }
 
 impl fmt::Display for SetupError {
+    /// Writes the error as `code: detail`, the form of the log and of the silent mode.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{}: {}", self.code, self.detail)
     }
@@ -71,6 +72,7 @@ impl fmt::Display for SetupError {
 impl std::error::Error for SetupError {}
 
 impl From<SetupError> for String {
+    /// Returns the text of the error, `code: detail`.
     fn from(error: SetupError) -> Self {
         error.to_string()
     }
@@ -80,6 +82,7 @@ impl From<SetupError> for String {
 mod tests {
     use super::*;
 
+    /// The code of an I/O failure follows the system error: access, use, space, other.
     #[test]
     fn io_codes_follow_the_cause() {
         let path = Path::new("C:\\x");
