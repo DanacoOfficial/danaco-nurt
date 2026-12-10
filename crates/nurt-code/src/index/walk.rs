@@ -109,6 +109,7 @@ pub fn walk_spec(root: &Path, filter: &SourceFilter) -> WalkSpec {
     spec
 }
 
+/// Returns the directories of the exclusion preset.
 fn preset_directories(preset: ExcludePreset) -> &'static [&'static str] {
     match preset {
         ExcludePreset::Vcs => &[".git", ".hg", ".svn"],
@@ -119,6 +120,7 @@ fn preset_directories(preset: ExcludePreset) -> &'static [&'static str] {
     }
 }
 
+/// Builds the glob set of the patterns.
 fn glob_set(patterns: &[String]) -> Result<Option<GlobSet>> {
     if patterns.is_empty() {
         return Ok(None);
@@ -173,6 +175,7 @@ struct FsWalk<'a> {
 }
 
 impl<'a> FsWalk<'a> {
+    /// Creates the walker of the root with the filter.
     fn new(
         ctx: &'a ExecCtx,
         root: &Path,
@@ -195,6 +198,7 @@ impl<'a> FsWalk<'a> {
         })
     }
 
+    /// Returns the path relative to the root.
     fn relative(&self, path: &Path) -> String {
         path.strip_prefix(&self.root)
             .unwrap_or(path)
@@ -202,18 +206,21 @@ impl<'a> FsWalk<'a> {
             .replace('\\', "/")
     }
 
+    /// Returns whether the path is excluded.
     fn excluded(&self, path: &Path) -> bool {
         self.exclude
             .as_ref()
             .is_some_and(|set| set.is_match(self.relative(path)))
     }
 
+    /// Returns whether the path is included.
     fn included(&self, path: &Path) -> bool {
         self.include
             .as_ref()
             .is_none_or(|set| set.is_match(self.relative(path)))
     }
 
+    /// Walks the root and returns the listing.
     fn run(self) -> Result<Listing> {
         let fs = self.ctx.require_fs()?;
         let root = AbsPath::new(&self.root).map_err(Error::from)?;
@@ -289,6 +296,7 @@ impl<'a> FsWalk<'a> {
 mod tests {
     use super::*;
 
+    /// Covers the case: exclusions match at any depth unless anchored.
     #[test]
     fn exclusions_match_at_any_depth_unless_anchored() {
         let globs = exclusion_globs(&[
@@ -304,6 +312,7 @@ mod tests {
         assert!(!set.is_match("keep"));
     }
 
+    /// Covers the case: walk spec adds presets once.
     #[test]
     fn walk_spec_adds_presets_once() {
         let filter = SourceFilter {
@@ -324,6 +333,7 @@ mod tests {
         assert!(spec.exclude_presets.contains(&ExcludePreset::Build));
     }
 
+    /// Covers the case: invalid glob is rejected.
     #[test]
     fn invalid_glob_is_rejected() {
         let error = glob_set(&["a[".to_owned()]).unwrap_err();

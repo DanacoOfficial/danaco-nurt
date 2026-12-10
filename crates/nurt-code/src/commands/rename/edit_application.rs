@@ -57,6 +57,7 @@ pub(super) fn edits_for(
     edits
 }
 
+/// Returns the kind of the edit for the class of the span.
 pub(super) fn edit_kind(
     class: SpanClass,
     text: &str,
@@ -289,11 +290,13 @@ pub(super) fn read_text(ctx: &ExecCtx, path: &FsPath) -> Result<Loaded> {
     })
 }
 
+/// Returns the entity tag of the file.
 pub(super) fn etag_of(ctx: &ExecCtx, path: &FsPath) -> Result<Etag> {
     let fs = ctx.require_fs()?;
     Ok(fs.etag(&AbsPath::new(path.to_path_buf())?, Follow::Follow)?)
 }
 
+/// Returns the base text of the change.
 pub(super) fn base_text(ctx: &ExecCtx, base: &Base) -> Result<String> {
     match base {
         Base::Disk(path) => Ok(read_text(ctx, path)?.text),
@@ -301,6 +304,7 @@ pub(super) fn base_text(ctx: &ExecCtx, base: &Base) -> Result<String> {
     }
 }
 
+/// Applies the edits to the text.
 pub(super) fn apply_edits(text: &str, edits: &[Edit]) -> String {
     let mut result = String::with_capacity(text.len());
     let mut cursor = 0;
@@ -313,6 +317,7 @@ pub(super) fn apply_edits(text: &str, edits: &[Edit]) -> String {
     result
 }
 
+/// Returns the starts of the lines of the text.
 pub(super) fn line_starts(text: &str) -> Vec<usize> {
     std::iter::once(0)
         .chain(text.match_indices('\n').map(|(index, _)| index + 1))
@@ -335,6 +340,7 @@ pub(super) fn offset_at(text: &str, starts: &[usize], at: TextPosition) -> usize
             .map_or(line.len(), |(offset, _)| offset)
 }
 
+/// Returns the position of the offset in the text.
 pub(super) fn position_at(text: &str, starts: &[usize], offset: usize) -> TextPosition {
     let index = starts
         .partition_point(|start| *start <= offset)
@@ -544,6 +550,7 @@ pub(super) fn file_contains(ctx: &ExecCtx, path: &FsPath, needle: &[u8]) -> bool
     false
 }
 
+/// Returns the occurrences that remain in the file.
 pub(super) fn leftovers_in(ctx: &ExecCtx, state: &RenameState, path: &FsPath, text: &str) -> Vec<Leftover> {
     if !text.contains(&state.from) {
         return Vec::new();
@@ -585,6 +592,7 @@ pub(super) fn leftovers_in(ctx: &ExecCtx, state: &RenameState, path: &FsPath, te
         .collect()
 }
 
+/// Returns the category of the text of the path.
 pub(super) fn text_category(path: &FsPath) -> &'static str {
     let extension = path
         .extension()
@@ -661,14 +669,17 @@ pub(super) fn leftover_notes(state: &RenameState) -> Vec<NotableEntry> {
 }
 
 impl RenameState {
+    /// Returns the changes of the state.
     pub(super) fn changes(&self) -> Vec<Change> {
         self.targets.iter().map(Target::change).collect()
     }
 
+    /// Returns the total number of the edits.
     pub(super) fn total(&self) -> usize {
         self.targets.iter().map(|target| target.edits.len()).sum()
     }
 
+    /// Builds the records of the preview.
     pub(super) fn preview_records(&self) -> Vec<Record> {
         let mut records: Vec<Record> = self
             .targets
@@ -745,11 +756,13 @@ impl RenameState {
     }
 }
 
+/// Converts the number to a 64-bit integer.
 pub(super) fn int(value: usize) -> i64 {
     i64::try_from(value).unwrap_or(i64::MAX)
 }
 
 impl Target {
+    /// Builds the change of the target.
     pub(super) fn change(&self) -> Change {
         let (action, from) = match &self.action {
             TargetKind::Modify => (ChangeAction::Modify, None),
@@ -791,6 +804,7 @@ impl Target {
         }
     }
 
+    /// Builds the specification of the target.
     pub(super) fn spec(&self) -> Result<TargetSpec> {
         let expect = self.expectation()?;
         let (path, action) = match &self.action {
@@ -829,6 +843,7 @@ pub(super) struct Problem {
 }
 
 impl Applier<'_> {
+    /// Applies the changes of the state to the transaction.
     pub(super) fn apply(&self, tx: &mut dyn MutationTx) -> Result<EffectOutcome<'static>> {
         self.check_fresh()?;
         let mut contents = Vec::new();
@@ -880,6 +895,7 @@ impl Applier<'_> {
         Ok(())
     }
 
+    /// Mutates the targets of the transaction with the contents.
     pub(super) fn mutate(
         &self,
         tx: &mut dyn MutationTx,
@@ -975,6 +991,7 @@ impl Applier<'_> {
         problems
     }
 
+    /// Builds the outcome of the rename.
     pub(super) fn outcome(&self) -> EffectOutcome<'static> {
         let state = self.state;
         let changes = state.changes();

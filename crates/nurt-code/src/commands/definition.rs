@@ -56,6 +56,7 @@ impl CodeDefinition {
         Self { semantic }
     }
 
+    /// Builds the records of the definitions for the arguments.
     fn records(&self, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Record>> {
         let files = Files::new(ctx);
         let source = Source::from_args(args)?;
@@ -83,6 +84,7 @@ impl CodeDefinition {
 }
 
 impl StageImpl for CodeDefinition {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -91,12 +93,14 @@ impl StageImpl for CodeDefinition {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for CodeDefinition {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -179,6 +183,7 @@ pub(crate) mod shared {
     }
 
     impl Source {
+        /// Reads the target from the arguments.
         pub(crate) fn from_args(args: &BoundArgs) -> Result<Self> {
             match word_arg(args, "source")?.as_deref() {
                 None | Some("auto") => Ok(Self::Auto),
@@ -284,6 +289,7 @@ pub(crate) mod shared {
     }
 
     impl FileText {
+        /// Returns the text of the line.
         pub(crate) fn line(&self, line: u32) -> Option<&str> {
             line_text(&self.text, line)
         }
@@ -296,6 +302,7 @@ pub(crate) mod shared {
     }
 
     impl<'a> Files<'a> {
+        /// Creates the file cache of the context.
         pub(crate) fn new(ctx: &'a ExecCtx) -> Self {
             Self {
                 ctx,
@@ -373,6 +380,7 @@ pub(crate) mod shared {
             Ok(found)
         }
 
+        /// Walks the files below the root up to the limit.
         fn walk_limited(
             &self,
             root: &Path,
@@ -424,6 +432,7 @@ pub(crate) mod shared {
         }
     }
 
+    /// Reads the text of the file.
     fn read_file(ctx: &ExecCtx, path: &Path) -> Result<FileText> {
         let fs = ctx.require_fs()?;
         let absolute = AbsPath::new(path).map_err(Error::from)?;
@@ -476,6 +485,7 @@ pub(crate) mod shared {
             .map(|line| line.strip_suffix('\r').unwrap_or(line))
     }
 
+    /// Returns whether the character can be a part of an identifier.
     fn is_ident(character: char) -> bool {
         character.is_alphanumeric() || character == '_' || character == '$'
     }
@@ -684,6 +694,7 @@ pub(crate) mod shared {
             Self::at_position(ctx, files, path, requested, root, position, command)
         }
 
+        /// Returns the symbol at the position of the file.
         fn at_position(
             ctx: &ExecCtx,
             files: &Files<'_>,
@@ -734,6 +745,7 @@ pub(crate) mod shared {
             })
         }
 
+        /// Returns the semantic scope of the target.
         pub(crate) fn scope(&self) -> SemanticScope {
             SemanticScope {
                 root: self.root.clone(),
@@ -742,6 +754,7 @@ pub(crate) mod shared {
             }
         }
 
+        /// Returns the position of the document.
         pub(crate) fn at(&self) -> DocumentPosition {
             DocumentPosition {
                 path: self.path.clone(),
@@ -797,6 +810,7 @@ pub(crate) mod shared {
         Ok(root)
     }
 
+    /// Returns the code analysis of the file.
     fn require_code<'c>(
         ctx: &'c ExecCtx,
         language: Option<&LanguageId>,
@@ -880,6 +894,7 @@ pub(crate) mod shared {
         }
     }
 
+    /// Returns the position of the symbol in the file.
     fn symbol_position(
         ctx: &ExecCtx,
         path: &Path,
@@ -915,6 +930,7 @@ pub(crate) mod shared {
         }
     }
 
+    /// Returns the description of the symbol.
     fn describe(info: &SymbolInfo) -> String {
         let name = match &info.container {
             Some(container) => format!("{container}.{}", info.name),
@@ -927,6 +943,7 @@ pub(crate) mod shared {
         )
     }
 
+    /// Returns the name of the kind of the symbol.
     fn kind_name(kind: SymbolKind) -> &'static str {
         record_kind(kind).as_str()
     }

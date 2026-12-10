@@ -155,6 +155,7 @@ impl<'a> Repository<'a> {
     }
 }
 
+/// Returns whether the change modifies the file.
 const fn is_change(change: GitChange) -> bool {
     !matches!(change, GitChange::Unmodified | GitChange::Ignored)
 }
@@ -221,6 +222,7 @@ pub(crate) fn head_revision(repo_root: &Path, tree: &dyn TreeFiles) -> Option<St
 mod tests {
     use super::*;
 
+    /// Covers the case: lock files and build output are not hotspots.
     #[test]
     fn lock_files_and_build_output_are_not_hotspots() {
         assert!(is_generated("Cargo.lock"));
@@ -235,6 +237,7 @@ mod tests {
     struct MapTree(std::collections::HashMap<PathBuf, Vec<u8>>);
 
     impl MapTree {
+        /// Builds the source of the files for the tests.
         fn of(files: &[(&str, &str)]) -> Self {
             Self(
                 files
@@ -246,27 +249,33 @@ mod tests {
     }
 
     impl TreeFiles for MapTree {
+        /// Lists no files because the source is in memory.
         fn list(&self, _root: &Path, _max: usize) -> Result<(Vec<String>, bool)> {
             Ok((Vec::new(), false))
         }
 
+        /// Returns the content of the file.
         fn read(&self, path: &Path, _max_bytes: u64) -> Option<Vec<u8>> {
             self.0.get(path).cloned()
         }
 
+        /// Returns none because the source has no modification times.
         fn modified(&self, _path: &Path) -> Option<i64> {
             None
         }
 
+        /// Returns false because the source has no directories.
         fn is_dir(&self, _path: &Path) -> bool {
             false
         }
     }
 
+    /// Returns the revision of the source of the files for the tests.
     fn revision(files: &[(&str, &str)]) -> Option<String> {
         head_revision(Path::new("/r"), &MapTree::of(files))
     }
 
+    /// Covers the case: detached head is the revision.
     #[test]
     fn detached_head_is_the_revision() {
         assert_eq!(
@@ -275,6 +284,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: loose reference is preferred to the packed one.
     #[test]
     fn loose_reference_is_preferred_to_the_packed_one() {
         let files = [
@@ -285,6 +295,7 @@ mod tests {
         assert_eq!(revision(&files).as_deref(), Some("loose"));
     }
 
+    /// Covers the case: packed reference is resolved without a loose file.
     #[test]
     fn packed_reference_is_resolved_without_a_loose_file() {
         let files = [
@@ -297,6 +308,7 @@ mod tests {
         assert_eq!(revision(&files).as_deref(), Some("bbb"));
     }
 
+    /// Covers the case: linked worktree reads head from its own directory and references from the common one.
     #[test]
     fn linked_worktree_reads_head_from_its_own_directory_and_references_from_the_common_one() {
         let files = [
@@ -308,6 +320,7 @@ mod tests {
         assert_eq!(revision(&files).as_deref(), Some("def456"));
     }
 
+    /// Covers the case: unresolvable head has no revision.
     #[test]
     fn unresolvable_head_has_no_revision() {
         assert_eq!(revision(&[]), None);

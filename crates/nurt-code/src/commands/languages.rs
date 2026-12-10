@@ -57,6 +57,7 @@ impl CodeLanguages {
         Self { semantic }
     }
 
+    /// Returns the languages that are available.
     fn records(&self, ctx: &ExecCtx) -> Vec<Language> {
         let grammars = ctx.code().map(|code| code.languages()).unwrap_or_default();
         let statuses: BTreeMap<String, ServerStatus> = self
@@ -91,6 +92,7 @@ impl CodeLanguages {
 }
 
 impl StageImpl for CodeLanguages {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -99,12 +101,14 @@ impl StageImpl for CodeLanguages {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for CodeLanguages {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         _args: &'a BoundArgs,

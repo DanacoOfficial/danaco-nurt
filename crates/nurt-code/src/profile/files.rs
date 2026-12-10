@@ -68,6 +68,7 @@ impl<'a> ContextFiles<'a> {
 }
 
 impl TreeFiles for ContextFiles<'_> {
+    /// Lists the files of the root up to the limit.
     fn list(&self, root: &Path, max: usize) -> Result<(Vec<String>, bool)> {
         let absolute = match self.listing {
             Some(listing) => list_with_service(listing, root, max)?,
@@ -83,6 +84,7 @@ impl TreeFiles for ContextFiles<'_> {
         Ok((relative, truncated))
     }
 
+    /// Reads the file up to the limit.
     fn read(&self, path: &Path, max_bytes: u64) -> Option<Vec<u8>> {
         let mut content = Vec::new();
         match self.fs {
@@ -98,6 +100,7 @@ impl TreeFiles for ContextFiles<'_> {
         Some(content)
     }
 
+    /// Returns the modification time of the file.
     fn modified(&self, path: &Path) -> Option<i64> {
         match self.fs {
             Some(fs) => {
@@ -114,6 +117,7 @@ impl TreeFiles for ContextFiles<'_> {
         }
     }
 
+    /// Returns whether the path is a directory.
     fn is_dir(&self, path: &Path) -> bool {
         match self.fs {
             Some(fs) => AbsPath::new(path)
@@ -145,6 +149,7 @@ fn list_with_service(
     Ok(paths)
 }
 
+/// Lists the files of the directory directly.
 fn list_directly(root: &Path, max: usize) -> Result<Vec<PathBuf>> {
     if !root.is_dir() {
         return Err(not_a_directory(root));
@@ -171,6 +176,7 @@ fn list_directly(root: &Path, max: usize) -> Result<Vec<PathBuf>> {
     Ok(paths)
 }
 
+/// Returns the path relative to the root.
 fn relative_path(root: &Path, path: &Path) -> Option<String> {
     let relative = path.strip_prefix(root).ok()?;
     let parts: Vec<String> = relative

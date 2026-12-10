@@ -13,6 +13,7 @@ use nurt_contracts::fs::FileId;
 
 use super::*;
 
+/// Builds the entity tag for the tests.
 fn etag() -> Etag {
     Etag {
         size: 3,
@@ -26,10 +27,12 @@ fn etag() -> Etag {
     }
 }
 
+/// Builds the absolute path for the tests.
 fn abs(text: &str) -> PathBuf {
     AbsPath::for_test(text).as_path().to_path_buf()
 }
 
+/// Builds the target of the path for the tests.
 fn target(path: &str, action: TargetKind, etag: Option<(&str, Etag)>) -> Target {
     Target {
         path: abs(path),
@@ -41,6 +44,7 @@ fn target(path: &str, action: TargetKind, etag: Option<(&str, Etag)>) -> Target 
     }
 }
 
+/// Covers the case: modified file is declared with its planned tag.
 #[test]
 fn modified_file_is_declared_with_its_planned_tag() {
     let spec = target("/w/a.rs", TargetKind::Modify, Some(("/w/a.rs", etag())))
@@ -49,6 +53,7 @@ fn modified_file_is_declared_with_its_planned_tag() {
     assert_eq!(spec.expect, Expect::Etag(etag()));
 }
 
+/// Covers the case: created file must not exist.
 #[test]
 fn created_file_must_not_exist() {
     let spec = target("/w/new.rs", TargetKind::Create, None)
@@ -57,6 +62,7 @@ fn created_file_must_not_exist() {
     assert_eq!(spec.expect, Expect::Absent);
 }
 
+/// Covers the case: renamed file is declared with the tag of its source.
 #[test]
 fn renamed_file_is_declared_with_the_tag_of_its_source() {
     let kind = TargetKind::Rename {
@@ -69,6 +75,7 @@ fn renamed_file_is_declared_with_the_tag_of_its_source() {
     assert_eq!(spec.expect, Expect::Etag(etag()));
 }
 
+/// Covers the case: target that was not read is refused and never unchecked.
 #[test]
 fn target_that_was_not_read_is_refused_and_never_unchecked() {
     let unread = [

@@ -65,6 +65,7 @@ impl CodeReferences {
         Self { semantic }
     }
 
+    /// Reads the options of the references from the arguments.
     fn options(args: &BoundArgs) -> Result<Options> {
         let whole_project = match shared::word_arg(args, "scope")?.as_deref() {
             None | Some("project") => true,
@@ -83,6 +84,7 @@ impl CodeReferences {
         })
     }
 
+    /// Returns the references of the target.
     fn for_target(
         &self,
         ctx: &ExecCtx,
@@ -126,6 +128,7 @@ impl CodeReferences {
             .collect())
     }
 
+    /// Returns the references of the input.
     fn for_input(
         &self,
         args: &BoundArgs,
@@ -197,6 +200,7 @@ fn classify(ctx: &ExecCtx, files: &Files<'_>, target: &Target, location: &Locati
     }
 }
 
+/// Returns the name of the symbol that encloses the location.
 fn enclosing_name(ctx: &ExecCtx, files: &Files<'_>, location: &Location) -> Option<String> {
     let file = files.get(&location.path)?;
     let code = ctx.code()?;
@@ -211,6 +215,7 @@ fn enclosing_name(ctx: &ExecCtx, files: &Files<'_>, location: &Location) -> Opti
     })
 }
 
+/// Builds the record of the reference.
 fn reference_record(
     files: &Files<'_>,
     name: &str,
@@ -237,6 +242,7 @@ fn reference_record(
 }
 
 impl StageImpl for CodeReferences {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -245,6 +251,7 @@ impl StageImpl for CodeReferences {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }

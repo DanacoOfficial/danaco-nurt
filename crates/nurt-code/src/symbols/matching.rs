@@ -58,6 +58,7 @@ pub enum MatchMode {
 impl FromStr for MatchMode {
     type Err = Error;
 
+    /// Parses the match mode from the text.
     fn from_str(text: &str) -> Result<Self> {
         Ok(match text {
             "exact" => Self::Exact,
@@ -106,6 +107,7 @@ impl NameMatcher {
     /// assert_eq!(matcher.rank("deleteAll"), 0);
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `new`.
     pub fn new(query: &str, mode: MatchMode) -> Result<Self> {
         let regex = match mode {
             MatchMode::Regex => Some(compile(RegexBuilder::new(query), query)?),
@@ -135,6 +137,7 @@ impl NameMatcher {
         ))
     }
 
+    /// Creates the matcher with the optional regular expression.
     fn with_regex(query: &str, mode: MatchMode, regex: Option<Regex>) -> Self {
         let lower = query.to_lowercase();
         Self {
@@ -212,6 +215,7 @@ impl NameMatcher {
     }
 }
 
+/// Compiles the pattern with the builder.
 fn compile(builder: RegexBuilder, pattern: &str) -> Result<Regex> {
     builder.build().map_err(|error| {
         Error::new(
@@ -230,6 +234,7 @@ fn compile(builder: RegexBuilder, pattern: &str) -> Result<Regex> {
 /// assert_eq!(name_words("parseHTTPResponse2Fast"), ["parse", "http", "response2", "fast"]);
 /// assert_eq!(name_words("user_id"), ["user", "id"]);
 /// ```
+/// The example shows the use of `name_words`.
 #[must_use]
 pub fn name_words(name: &str) -> Vec<String> {
     let chars: Vec<char> = name.chars().collect();
@@ -258,12 +263,14 @@ pub fn name_words(name: &str) -> Vec<String> {
     words
 }
 
+/// Moves the current word to the list of words.
 fn flush(words: &mut Vec<String>, current: &mut String) {
     if !current.is_empty() {
         words.push(std::mem::take(current));
     }
 }
 
+/// Returns whether the words of the query match the words of the name.
 fn words_match(query: &[String], name: &[String]) -> bool {
     let mut position = 0;
     for word in query {
@@ -281,6 +288,7 @@ fn words_match(query: &[String], name: &[String]) -> bool {
     !query.is_empty()
 }
 
+/// Returns whether the needle is a subsequence of the haystack.
 fn is_subsequence(needle: &str, haystack: &str) -> bool {
     let mut wanted = needle.chars().peekable();
     for c in haystack.chars() {
@@ -295,10 +303,12 @@ fn is_subsequence(needle: &str, haystack: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// Returns the rank of the name for the query.
     fn rank(query: &str, mode: MatchMode, name: &str) -> u8 {
         NameMatcher::new(query, mode).unwrap().rank(name)
     }
 
+    /// Covers the case: exact mode ignores case and rejects prefixes.
     #[test]
     fn exact_mode_ignores_case_and_rejects_prefixes() {
         assert_eq!(rank("Parse", MatchMode::Exact, "Parse"), RANK_EXACT);
@@ -306,6 +316,7 @@ mod tests {
         assert_eq!(rank("parse", MatchMode::Exact, "parser"), 0);
     }
 
+    /// Covers the case: prefix and substring modes stop at their rank.
     #[test]
     fn prefix_and_substring_modes_stop_at_their_rank() {
         assert_eq!(rank("par", MatchMode::Prefix, "parser"), RANK_PREFIX);
@@ -314,6 +325,7 @@ mod tests {
         assert_eq!(rank("pr", MatchMode::Substring, "parser"), 0);
     }
 
+    /// Covers the case: fuzzy mode matches words and letters.
     #[test]
     fn fuzzy_mode_matches_words_and_letters() {
         assert_eq!(rank("user id", MatchMode::Fuzzy, "getUserById"), RANK_WORDS);
@@ -324,6 +336,7 @@ mod tests {
         assert_eq!(rank("xyz", MatchMode::Fuzzy, "getUserById"), 0);
     }
 
+    /// Covers the case: regex mode uses the pattern and its flags.
     #[test]
     fn regex_mode_uses_the_pattern_and_its_flags() {
         assert_eq!(rank("^get", MatchMode::Regex, "getUser"), RANK_WORDS);
@@ -334,6 +347,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Regex);
     }
 
+    /// Covers the case: match mode parses catalog values.
     #[test]
     fn match_mode_parses_catalog_values() {
         assert_eq!("fuzzy".parse::<MatchMode>().unwrap(), MatchMode::Fuzzy);

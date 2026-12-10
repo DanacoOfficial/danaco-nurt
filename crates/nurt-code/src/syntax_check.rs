@@ -59,6 +59,7 @@ pub const DIAGNOSTIC_SOURCE: &str = "syntax";
 /// assert_eq!(issues[0].span.start.line, 1);
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `check_syntax`.
 pub fn check_syntax(
     registry: &Registry,
     source: &[u8],
@@ -103,6 +104,7 @@ pub fn issues(parsed: &ParsedSource<'_>) -> Vec<SyntaxIssue> {
     found
 }
 
+/// Builds the issue for the unexpected node.
 fn unexpected(parsed: &ParsedSource<'_>, node: Node<'_>) -> SyntaxIssue {
     let text = parsed.text(node);
     let first_line = text.lines().next().unwrap_or_default().trim();
@@ -119,6 +121,7 @@ fn unexpected(parsed: &ParsedSource<'_>, node: Node<'_>) -> SyntaxIssue {
     }
 }
 
+/// Builds the issue for the missing node.
 fn missing(parsed: &ParsedSource<'_>, node: Node<'_>) -> SyntaxIssue {
     let what = if node.is_named() {
         node.kind().replace('_', " ")
@@ -133,6 +136,7 @@ fn missing(parsed: &ParsedSource<'_>, node: Node<'_>) -> SyntaxIssue {
     }
 }
 
+/// Returns the text quoted and shortened.
 fn quote(text: &str) -> String {
     if text.chars().count() <= QUOTE_MAX {
         return text.to_owned();
@@ -157,6 +161,7 @@ fn quote(text: &str) -> String {
 /// assert_eq!(record.language.as_deref(), Some("go"));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `diagnostic_record`.
 #[must_use]
 pub fn diagnostic_record(issue: &SyntaxIssue, path: &Path, language: &LanguageId) -> Diagnostic {
     let severity = match issue.severity {
@@ -182,6 +187,7 @@ pub fn diagnostic_record(issue: &SyntaxIssue, path: &Path, language: &LanguageId
 mod tests {
     use super::*;
 
+    /// Returns the syntax issues of the source for the tests.
     fn check(language: &str, source: &str) -> Vec<SyntaxIssue> {
         check_syntax(
             Registry::builtin(),
@@ -191,6 +197,7 @@ mod tests {
         .unwrap()
     }
 
+    /// Covers the case: valid sources have no issues.
     #[test]
     fn valid_sources_have_no_issues() {
         assert!(check("python", "def f(x):\n    return x\n").is_empty());
@@ -198,6 +205,7 @@ mod tests {
         assert!(check("typescript", "const a: number = 1;\n").is_empty());
     }
 
+    /// Covers the case: missing token is reported at its position.
     #[test]
     fn missing_token_is_reported_at_its_position() {
         let issues = check("c", "int main() { return 0 }\n");
@@ -211,6 +219,7 @@ mod tests {
         assert_eq!(issue.span.bytes.start, issue.span.bytes.end);
     }
 
+    /// Covers the case: unexpected text is reported once per error node.
     #[test]
     fn unexpected_text_is_reported_once_per_error_node() {
         let issues = check("json", "{\"a\": 1} }\n");
@@ -225,6 +234,7 @@ mod tests {
         assert_eq!(starts, sorted);
     }
 
+    /// Covers the case: long unexpected text is shortened.
     #[test]
     fn long_unexpected_text_is_shortened() {
         let text = "x".repeat(QUOTE_MAX * 2);
@@ -232,6 +242,7 @@ mod tests {
         assert_eq!(quote("ab"), "ab");
     }
 
+    /// Covers the case: issue count is bounded.
     #[test]
     fn issue_count_is_bounded() {
         let source = ")\n".repeat(MAX_ISSUES * 3);

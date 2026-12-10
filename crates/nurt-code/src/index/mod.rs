@@ -55,6 +55,7 @@ pub use walk::{ALWAYS_SKIPPED, Listing, SourceFilter, list_sources};
 ///     "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 /// );
 /// ```
+/// The example shows the use of `content_hash`.
 #[must_use]
 pub fn content_hash(bytes: &[u8]) -> ContentHash {
     let digest: [u8; 32] = Sha256::digest(bytes).into();
@@ -107,6 +108,7 @@ pub fn read_source(ctx: &ExecCtx, path: &Path) -> Result<SourceText> {
     read_limited(ctx, path, ctx.config().code.file_bytes_max.bytes())
 }
 
+/// Reads the file within the size limit.
 fn read_limited(ctx: &ExecCtx, path: &Path, max: u64) -> Result<SourceText> {
     let fs = ctx.require_fs()?;
     let absolute = AbsPath::new(path).map_err(Error::from)?;
@@ -146,6 +148,7 @@ pub(crate) fn read_bounded(reader: impl Read, max: u64) -> std::io::Result<Optio
     Ok((length <= max).then_some(bytes))
 }
 
+/// Builds the error for the file that is too large.
 fn too_large(path: &Path, size: u64, max: u64) -> Error {
     Error::new(
         ErrorCode::Limit,
@@ -421,6 +424,7 @@ fn parse_all(
     })
 }
 
+/// Parses the chunk of the files.
 fn parse_chunk(
     ctx: &ExecCtx,
     registry: &Registry,
@@ -436,6 +440,7 @@ fn parse_chunk(
         .collect()
 }
 
+/// Indexes the file and returns none when it cannot be indexed.
 fn index_file(ctx: &ExecCtx, registry: &Registry, path: &Path, max: u64) -> Option<IndexedFile> {
     let source = read_limited(ctx, path, max).ok()?;
     let language = registry.detect(Some(path), &source.bytes);
@@ -460,6 +465,7 @@ fn index_file(ctx: &ExecCtx, registry: &Registry, path: &Path, max: u64) -> Opti
 mod tests {
     use super::*;
 
+    /// Covers the case: content hash round trips through its text form.
     #[test]
     fn content_hash_round_trips_through_its_text_form() {
         let hash = content_hash(b"fn main() {}\n");
@@ -469,6 +475,7 @@ mod tests {
         assert_ne!(content_hash(b""), hash);
     }
 
+    /// Covers the case: bounded read stops at the limit.
     #[test]
     fn bounded_read_stops_at_the_limit() {
         let exact = read_bounded(std::io::Cursor::new(b"0123456789"), 10).unwrap();
@@ -481,6 +488,7 @@ mod tests {
         assert_eq!(endless, None);
     }
 
+    /// Builds the metadata of the file for the tests.
     fn meta(size: u64, modified_ns: i64, changed_ns: Option<i64>, inode: u64) -> FileMeta {
         FileMeta {
             kind: nurt_contracts::fs::FileKind::File,
@@ -502,6 +510,7 @@ mod tests {
         }
     }
 
+    /// Builds the indexed file of the metadata for the tests.
     fn indexed(meta: &FileMeta) -> IndexedFile {
         IndexedFile {
             path: PathBuf::from("/repo/a.rs"),
@@ -515,6 +524,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a file replaced with the same size and time is not reused.
     #[test]
     fn a_file_replaced_with_the_same_size_and_time_is_not_reused() {
         let before = meta(10, 5, Some(7), 100);
@@ -527,6 +537,7 @@ mod tests {
         assert!(!file.matches(&meta(10, 5, Some(7), 101)));
     }
 
+    /// Covers the case: new index is empty.
     #[test]
     fn new_index_is_empty() {
         let index = SymbolIndex::new("/repo");

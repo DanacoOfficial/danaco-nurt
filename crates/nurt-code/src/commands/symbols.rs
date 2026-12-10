@@ -112,6 +112,7 @@ struct Searched {
 }
 
 impl Options {
+    /// Parses the options of the search from the arguments.
     fn parse(args: &BoundArgs, ctx: &ExecCtx, registry: &Registry) -> Result<Self> {
         let mode = match shared::word_arg(args, "match")? {
             Some(text) => text.parse::<MatchMode>()?,
@@ -139,6 +140,7 @@ impl Options {
         })
     }
 
+    /// Returns the fields of the record.
     fn fields(&self) -> RecordFields {
         RecordFields {
             signature: self.with_signature,
@@ -158,11 +160,13 @@ impl Options {
             .unwrap_or(0)
     }
 
+    /// Returns whether the symbol passes the filters.
     fn keeps(&self, info: &SymbolInfo) -> bool {
         self.kind.is_none_or(|kind| kind == info.kind)
             && (!self.exported_only || info.exported == Some(true))
     }
 
+    /// Returns whether the path matches the glob.
     fn glob_matches(&self, root: &Path, path: &Path) -> bool {
         self.glob.as_ref().is_none_or(|glob| {
             let relative = path.strip_prefix(root).unwrap_or(path);
@@ -171,6 +175,7 @@ impl Options {
     }
 }
 
+/// Builds the name matchers of the value.
 fn matchers(value: Option<&Value>, mode: MatchMode) -> Result<Vec<NameMatcher>> {
     match value {
         None | Some(Value::Null) => Ok(Vec::new()),
@@ -195,6 +200,7 @@ fn matchers(value: Option<&Value>, mode: MatchMode) -> Result<Vec<NameMatcher>> 
     }
 }
 
+/// Builds the error for the argument of the wrong type.
 fn type_error(name: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -202,6 +208,7 @@ fn type_error(name: &str, expected: &str) -> Error {
     )
 }
 
+/// Returns the roots of the search.
 fn roots(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<PathBuf>> {
     let given = shared::paths_arg(args, "path")?;
     if given.is_empty() {
@@ -244,6 +251,7 @@ fn has_glob_syntax(text: &str) -> bool {
     text.contains(['*', '?', '[', '{'])
 }
 
+/// Returns the glob matcher from the arguments.
 fn glob_arg(args: &BoundArgs) -> Result<Option<GlobMatcher>> {
     let text = match args.value("glob") {
         None | Some(Value::Null) => return Ok(None),
@@ -263,6 +271,7 @@ fn glob_arg(args: &BoundArgs) -> Result<Option<GlobMatcher>> {
         })
 }
 
+/// Returns the texts of the argument.
 fn texts(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
     let items = match args.value(name) {
         None | Some(Value::Null) => return Ok(Vec::new()),
@@ -278,6 +287,7 @@ fn texts(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
         .collect()
 }
 
+/// Returns the source filter from the arguments.
 fn filter_args(args: &BoundArgs) -> Result<(SourceFilter, bool)> {
     let mut presets = Vec::new();
     let mut skip_tests = false;
@@ -310,6 +320,7 @@ fn filter_args(args: &BoundArgs) -> Result<(SourceFilter, bool)> {
     Ok((filter, skip_tests))
 }
 
+/// Returns the kind of the symbol from the arguments.
 fn kind_arg(args: &BoundArgs) -> Result<Option<SymbolKind>> {
     match shared::word_arg(args, "kind")?.as_deref() {
         None | Some("any") => Ok(None),
@@ -322,6 +333,7 @@ fn kind_arg(args: &BoundArgs) -> Result<Option<SymbolKind>> {
     }
 }
 
+/// Returns the language from the arguments.
 fn language_arg(args: &BoundArgs, registry: &Registry) -> Result<Option<LanguageId>> {
     match shared::word_arg(args, "language")?.as_deref() {
         None | Some("auto") => Ok(None),
@@ -335,6 +347,7 @@ fn language_arg(args: &BoundArgs, registry: &Registry) -> Result<Option<Language
 }
 
 impl CodeSymbols {
+    /// Runs the search and returns the records.
     fn run(&self, ctx: &ExecCtx, options: &Options) -> Result<Vec<Record>> {
         let served = self.server_symbols(ctx, options)?;
         let (mut found, searched) = match served {
@@ -403,6 +416,7 @@ impl CodeSymbols {
         Ok(Some(self.server_records(ctx, options, found)))
     }
 
+    /// Returns the records of the symbols that the server reports.
     fn server_records(
         &self,
         ctx: &ExecCtx,
@@ -465,6 +479,7 @@ impl CodeSymbols {
         found
     }
 
+    /// Returns the symbols found by the syntax analysis.
     fn syntax_symbols(
         &self,
         ctx: &ExecCtx,
@@ -482,6 +497,7 @@ impl CodeSymbols {
         Ok((found, searched))
     }
 
+    /// Searches the symbols of the file.
     fn search_file(
         &self,
         ctx: &ExecCtx,
@@ -524,6 +540,7 @@ impl CodeSymbols {
         Ok(())
     }
 
+    /// Searches the symbols of the directory.
     fn search_directory(
         &self,
         ctx: &ExecCtx,
@@ -582,6 +599,7 @@ impl CodeSymbols {
         }
     }
 
+    /// Returns whether the language is wanted.
     fn language_wanted(&self, options: &Options, language: &LanguageId) -> bool {
         match &options.language {
             Some(wanted) => wanted == language,
@@ -592,6 +610,7 @@ impl CodeSymbols {
         }
     }
 
+    /// Collects the symbols of the file.
     fn collect(
         &self,
         options: &Options,
@@ -614,6 +633,7 @@ impl CodeSymbols {
         }
     }
 
+    /// Counts the references of the found symbols.
     fn count_references(
         &self,
         ctx: &ExecCtx,
@@ -642,6 +662,7 @@ impl CodeSymbols {
         Ok(())
     }
 
+    /// Counts the references with the server.
     fn count_with_server(&self, ctx: &ExecCtx, found: &mut [Found]) {
         let Some(provider) = self.semantic.as_deref() else {
             return;
@@ -708,6 +729,7 @@ fn count_occurrences(
     Ok(counts)
 }
 
+/// Returns whether the path is a directory.
 fn is_directory(ctx: &ExecCtx, path: &Path) -> Result<bool> {
     let fs = ctx.require_fs()?;
     let absolute = AbsPath::new(path).map_err(Error::from)?;
@@ -729,6 +751,7 @@ fn project_dir(ctx: &ExecCtx, root: &Path) -> PathBuf {
 }
 
 impl StageImpl for CodeSymbols {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -737,12 +760,14 @@ impl StageImpl for CodeSymbols {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for CodeSymbols {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -761,6 +786,7 @@ mod tests {
 
     use super::*;
 
+    /// Covers the case: name list gives one matcher per name.
     #[test]
     fn name_list_gives_one_matcher_per_name() {
         let list = Value::List(vec![
@@ -788,6 +814,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: exclude preset tests is a test file filter.
     #[test]
     fn exclude_preset_tests_is_a_test_file_filter() {
         let args = BoundArgs::new(COMMAND).with(
