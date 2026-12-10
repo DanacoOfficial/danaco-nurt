@@ -2467,6 +2467,16 @@ default = "false"
 summary = "Read the lines of the last shown part that were cut, whole."
 
 [[command]]
+name = "context"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["map"]
+summary = "Summarize the facts of the session: the last result, the files changed, the calls that failed and the jobs that run."
+
+[[command]]
 name = "undo"
 category = "log"
 reversibility = "reversible"

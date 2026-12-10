@@ -28,6 +28,8 @@ mod auto_accept;
 mod builtin;
 pub mod candidates;
 pub mod config;
+pub mod context;
+mod context_stage;
 pub mod continuation;
 pub mod cursor;
 mod defaults;

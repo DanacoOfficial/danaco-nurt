@@ -169,6 +169,29 @@ params      = "params" , "{" , { NL } , param , { NL , { NL } , param } , { NL }
 
 `params` jest pierwszą instrukcją pliku.
 
+## 6a. Fakty sesji {#6a-facts-of-the-session}
+
+```ebnf
+session_ref = "@" , ( "last" | "changed" | "failed" ) , { "." , IDENT } ;   (* a `ref` *)
+```
+
+Trzy nazwy są znane każdemu programowi bez `let`; są to fakty sesji wywołania,
+podane jako listy rekordów:
+
+| Nazwa | Rekordy |
+|---|---|
+| `@last` | rekordy ostatniego wywołania sesji, które zwróciło rekordy, najwyżej 200 |
+| `@changed` | pliki zmienione w sesji, po jednym rekordzie `path`, `action`, `call` na plik, plik zmieniony najpóźniej na końcu, najwyżej 500 |
+| `@failed` | wywołania zakończone błędem, po jednym rekordzie `call`, `program`, `code`, `message`, najpóźniejsze pierwsze, najwyżej 20 |
+
+Wywołanie bez sesji albo silnik bez katalogu stanu ma listy puste. `let` albo
+parametr skryptu o tej samej nazwie ma pierwszeństwo, a ciało funkcji nie widzi
+tych nazw (tak jak żadnej nazwy wywołującego). Fakty leżą w katalogu stanu, po
+jednym pliku na sesję (`<stan>/context/<skrót>.json`, skrót to SHA-256
+identyfikatora sesji), więc przetrwają między wywołaniami i między procesami;
+utracony albo uszkodzony plik daje puste fakty i nigdy nie jest błędem
+wywołania.
+
 ## 7. Etapy i wyrażenia {#7-stages-and-expressions}
 
 ```ebnf
