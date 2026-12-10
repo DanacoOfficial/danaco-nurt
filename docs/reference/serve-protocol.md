@@ -241,7 +241,7 @@ delivered event of the contract:
 | `job.started` | `id`, `label`, `command`, `cwd`, `pid`, `started` |
 | `job.output` | `id`, `stream`, `cursor`, `lines`, `bytes` |
 | `job.progress` | `id`, `percent`, `line` |
-| `job.finished` | `id`, `state`, `exit_code`, `signal`, `elapsed`, `output_file`, `changes` |
+| `job.finished` | `id`, `state`, `exit_code`, `signal`, `elapsed`, `output_file`, `changes`, `stdout_tail`, `stderr_tail`, `op` |
 | `log` | `level`, `message`, `source` |
 | `exec.finished` | `status`, `error` (the code of the error of the report, `null` when the report has none; also for a program that failed before it was planned, for example `E_SYNTAX`) |
 

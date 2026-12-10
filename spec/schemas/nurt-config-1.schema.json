@@ -139,7 +139,7 @@
           "default": "10gib"
         },
         "zones": {
-          "description": "Key `scope.zones`: the rule of the zones of risk. With `true` a\nprogram needs an approval, whatever its size, when it writes, removes\nor moves a path outside the free zone (the project directory, the\nentries of `scope.free_dirs` and the temporary directory), has an\nexternal or irreversible effect according to the catalog, or runs with\nelevated rights; `false` leaves only the thresholds. Not a key of a\nproject file. Default `true`.",
+          "description": "Key `scope.zones`: the rule of the zones of risk. With `true` a\nprogram needs an approval, whatever its size, when it writes, removes\nor moves a path outside the free zone (the project directory, the\nentries of `scope.free_dirs` and the temporary directory), runs a\ncritical command (`git.push` with force or delete, `disks.format`,\n`disks.partition`, `directory.remove`, `power.shutdown`), or runs with\nelevated rights; `false` leaves only the thresholds. Not a key of a\nproject file. Default `true`.",
           "type": "boolean",
           "default": true
         },
@@ -1827,9 +1827,9 @@
       "type": "object",
       "properties": {
         "notify_jobs": {
-          "description": "Key `mcp.notify_jobs`: when `true`, the MCP server sends the events\n`job.started` and `job.finished` of the jobs of a session to that\nsession as `notifications/message` (logger `nurt.job`, level\n`notice`), also after the call that started the job has ended.\nDefault `false`.",
+          "description": "Key `mcp.notify_jobs`: when `true`, the MCP server sends the events\n`job.started` and `job.finished` of the jobs of a session to that\nsession as `notifications/message` (logger `nurt.job`, level\n`notice`), also after the call that started the job has ended.\nDefault `true`.",
           "type": "boolean",
-          "default": false
+          "default": true
         }
       }
     }
@@ -2239,7 +2239,7 @@
       "description": "Model Context Protocol server.",
       "$ref": "#/$defs/McpConfig",
       "default": {
-        "notify_jobs": false
+        "notify_jobs": true
       }
     }
   }

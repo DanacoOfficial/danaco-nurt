@@ -187,8 +187,9 @@ pub struct ScopeConfig {
     /// Key `scope.zones`: the rule of the zones of risk. With `true` a
     /// program needs an approval, whatever its size, when it writes, removes
     /// or moves a path outside the free zone (the project directory, the
-    /// entries of `scope.free_dirs` and the temporary directory), has an
-    /// external or irreversible effect according to the catalog, or runs with
+    /// entries of `scope.free_dirs` and the temporary directory), runs a
+    /// critical command (`git.push` with force or delete, `disks.format`,
+    /// `disks.partition`, `directory.remove`, `power.shutdown`), or runs with
     /// elevated rights; `false` leaves only the thresholds. Not a key of a
     /// project file. Default `true`.
     pub zones: bool,
@@ -381,7 +382,7 @@ impl LogFloor {
 #[non_exhaustive]
 pub struct VolumeClasses {
     /// Key `nurt-trash.volumes.network`, variable `NURT_TRASH_NETWORK`: keep a
-    /// log on network volumes. Default `false`.
+    /// trash on network volumes. Default `false`.
     pub network: bool,
     /// Key `nurt-trash.volumes.removable`, variable `NURT_TRASH_REMOVABLE`:
     /// keep a log on removable volumes. Default `false`.
@@ -424,7 +425,7 @@ pub struct SpaceConfig {
     /// `50gib`.
     pub reserve_max: SizeSetting,
     /// Key `space.soft`, variable `NURT_SPACE_SOFT`: soft threshold at which
-    /// the service starts releasing log data. Default none: reserve plus
+    /// the service starts releasing trash data. Default none: reserve plus
     /// the larger of 5 % and 2 GiB, no more than reserve plus 20 GiB.
     pub soft: Option<SizeOrPercent>,
     /// Key `space.margin`: margin above the reserve. Default none: the
@@ -1298,7 +1299,7 @@ impl Default for SessionConfig {
 }
 
 /// Section `[mcp]`.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 #[non_exhaustive]
 pub struct McpConfig {
@@ -1306,8 +1307,15 @@ pub struct McpConfig {
     /// `job.started` and `job.finished` of the jobs of a session to that
     /// session as `notifications/message` (logger `nurt.job`, level
     /// `notice`), also after the call that started the job has ended.
-    /// Default `false`.
+    /// Default `true`.
     pub notify_jobs: bool,
+}
+
+impl Default for McpConfig {
+    /// Builds the section with the delivery of the job events turned on.
+    fn default() -> Self {
+        Self { notify_jobs: true }
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

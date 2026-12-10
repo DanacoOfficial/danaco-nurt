@@ -217,7 +217,7 @@ fn a_request_for_an_approval_says_why_and_how_to_give_it_in_one_line() {
     let report = approval(
         ErrorCode::ApprovalRequired,
         json!({
-            "reason": "external effect; irreversible effect",
+            "reason": "critical command `git.push`",
             "targets": 0,
             "approve": {"option": {"approve": true}},
             "zone": "approval",
@@ -228,7 +228,7 @@ fn a_request_for_an_approval_says_why_and_how_to_give_it_in_one_line() {
     assert_eq!(
         shown.lines().collect::<Vec<_>>(),
         [
-            "DECISION git.push \u{b7} E_APPROVAL_REQUIRED \u{b7} external effect; irreversible effect \u{b7} next: approve: true"
+            "DECISION git.push \u{b7} E_APPROVAL_REQUIRED \u{b7} critical command `git.push` \u{b7} next: approve: true"
         ],
         "{shown}"
     );

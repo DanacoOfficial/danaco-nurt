@@ -41,6 +41,7 @@
 #![forbid(unsafe_code)]
 
 mod approval;
+mod critical;
 mod context;
 mod effect;
 mod env;

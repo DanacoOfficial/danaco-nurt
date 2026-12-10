@@ -43,8 +43,8 @@ use nurt_contracts::bound::{BoundArg, BoundExpr};
 use nurt_contracts::config::Config;
 use nurt_contracts::envelope::{Privilege, RequestOptions};
 use nurt_contracts::error::{ErrorCode, Result};
-use nurt_contracts::log::MutationTx;
 use nurt_contracts::kinds::{EffectKind, Reversibility};
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, ReportStatus};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ElevatedRun, ExecCtx, StageDescriptor,
@@ -250,7 +250,7 @@ fn approval_applies_a_write_outside_the_project() {
 }
 
 #[test]
-fn an_external_effect_needs_approval() {
+fn an_external_effect_outside_the_list_needs_no_approval() {
     let world = World::new();
     let path = world.file("a.txt");
     let plan = plan_with(|stage| stage.stage.effect = EffectKind::External);
@@ -260,41 +260,27 @@ fn an_external_effect_needs_approval() {
         Config::default(),
         options(Some(PROJECT)),
     );
-    let error = assert_held_back(&run(&env, &plan), &world, &path);
-    assert!(
-        error.message.contains("external effect"),
-        "{}",
-        error.message
-    );
-    assert_eq!(error.details["outside"], 0);
+    assert!(assert_applied(&run(&env, &plan), &world, &path));
 }
 
 #[test]
-fn an_irreversible_effect_needs_approval_and_approval_applies_it() {
+fn an_irreversible_effect_outside_the_list_needs_no_approval() {
     let world = World::new();
     let path = world.file("a.txt");
     let plan = plan_with(|stage| stage.reversibility = Reversibility::Irreversible);
-    let held = env(
+    let env = env(
         &world,
         vec![record(&path)],
         Config::default(),
         options(Some(PROJECT)),
     );
-    let error = assert_held_back(&run(&held, &plan), &world, &path);
-    assert!(
-        error.message.contains("irreversible effect"),
-        "{}",
-        error.message
-    );
-
-    let granted = env(&world, vec![record(&path)], Config::default(), approved());
-    assert_applied(&run(&granted, &plan), &world, &path);
+    assert!(assert_applied(&run(&env, &plan), &world, &path));
 }
 
 #[test]
-fn the_reasons_of_an_effect_are_listed_together() {
+fn the_class_of_an_effect_adds_no_reason_to_its_place() {
     let world = World::new();
-    let path = world.file("a.txt");
+    let path = put(&world, "/srv/other/a.txt");
     let plan = plan_with(|stage| {
         stage.stage.effect = EffectKind::External;
         stage.reversibility = Reversibility::Irreversible;
@@ -305,10 +291,10 @@ fn the_reasons_of_an_effect_are_listed_together() {
         Config::default(),
         options(Some(PROJECT)),
     );
-    let outcome = run(&env, &plan);
+    let error = assert_held_back(&run(&env, &plan), &world, &path);
     assert_eq!(
-        error_of(&outcome).details["reason"],
-        "external effect; irreversible effect"
+        error.details["reason"],
+        format!("outside the free zone `{path}`")
     );
 }
 
@@ -390,7 +376,7 @@ impl EffectStage for Announcing {
 }
 
 #[test]
-fn an_irreversible_effect_announced_in_the_plan_needs_approval() {
+fn an_irreversible_effect_announced_in_the_plan_needs_no_approval() {
     let world = World::new();
     let path = world.file("a.txt");
     let build = |options: RequestOptions| {
@@ -406,13 +392,7 @@ fn an_irreversible_effect_announced_in_the_plan_needs_approval() {
             .with_options(Arc::new(options))
     };
     let plan = sized_plan(LIST);
-    let error = assert_held_back(&run(&build(options(Some(PROJECT))), &plan), &world, &path);
-    assert!(
-        error.message.contains("irreversible effect"),
-        "{}",
-        error.message
-    );
-    assert_applied(&run(&build(approved()), &plan), &world, &path);
+    assert_applied(&run(&build(options(Some(PROJECT))), &plan), &world, &path);
 }
 
 /// Runs the effect that states `reach` with the class of a remote command that
@@ -466,7 +446,7 @@ fn a_path_that_a_confined_effect_reaches_outside_the_project_needs_approval() {
         error.message
     );
     assert!(
-        !error.message.contains("external effect"),
+        !error.message.contains("critical command"),
         "{}",
         error.message
     );

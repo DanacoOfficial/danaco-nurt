@@ -44,6 +44,8 @@ use support::{FILES, Find, Programs, Remove, find_stage, program, remove_stage};
 
 const REMOVE_ALL: &str = "find /data |> remove";
 const PUSH: &str = "git.push";
+/// Program text of a push that overwrites the remote branch.
+const FORCED_PUSH: &str = "git.push force: true";
 const PURGE: &str = "trash.purge";
 
 /// A stage that changes nothing and reports its name.
@@ -95,6 +97,14 @@ fn external(name: &str) -> serde_json::Value {
     })
 }
 
+/// The bound stage of a push with `force: true`.
+fn forced_push() -> serde_json::Value {
+    json!({
+        "t": "stage", "name": PUSH, "effect": "external", "phase": "mutate",
+        "args": [{"name": "force", "value": {"t": "bool", "v": true}}]
+    })
+}
+
 fn local(name: &str) -> serde_json::Value {
     json!({
         "t": "stage", "name": name, "effect": "local", "phase": "mutate", "args": []
@@ -111,6 +121,7 @@ fn world() -> World {
     let frontend = Programs::default()
         .with(REMOVE_ALL, program(find_stage(), vec![remove_stage()]))
         .with(PUSH, program(external(PUSH), Vec::new()))
+        .with(FORCED_PUSH, program(forced_push(), Vec::new()))
         .with(PURGE, program(local(PURGE), Vec::new()));
     let clock = Arc::new(VirtualClock::new());
     let vfs = Arc::new(VirtualFs::new(clock.clone()));
@@ -202,26 +213,34 @@ fn the_same_program_with_the_approval_is_applied() {
 }
 
 #[test]
-fn a_push_needs_approval_whatever_the_project() {
+fn a_plain_push_needs_no_approval() {
     let world = world();
     let response = call(&world, PUSH, Some("/data"), None);
+    assert_eq!(
+        response.report.status,
+        ReportStatus::Ok,
+        "{:?}",
+        response.report.error
+    );
+}
+
+#[test]
+fn a_forced_push_needs_approval_whatever_the_project() {
+    let world = world();
+    let response = call(&world, FORCED_PUSH, Some("/data"), None);
     let report = &response.report;
     assert_eq!(report.status, ReportStatus::Planned, "{:?}", report.error);
     let error = report.error.as_ref().unwrap();
     assert_eq!(error.code(), ErrorCode::ApprovalRequired);
     assert!(
-        error.message.contains("external effect"),
+        error.message.contains("critical command `git.push`"),
         "{}",
         error.message
     );
-    assert!(
-        error.message.contains("irreversible effect"),
-        "{}",
-        error.message
-    );
-    assert_eq!(error.fix, vec![PUSH.to_owned()]);
+    assert_eq!(error.details["irreversible"], true);
+    assert_eq!(error.fix, vec![FORCED_PUSH.to_owned()]);
 
-    let approved = call(&world, PUSH, Some("/data"), Some(true));
+    let approved = call(&world, FORCED_PUSH, Some("/data"), Some(true));
     assert_eq!(
         approved.report.status,
         ReportStatus::Ok,
@@ -231,29 +250,14 @@ fn a_push_needs_approval_whatever_the_project() {
 }
 
 #[test]
-fn a_purge_of_the_log_needs_approval() {
+fn a_purge_of_the_trash_needs_no_approval() {
     let world = world();
     let response = call(&world, PURGE, Some("/data"), None);
-    let error = response.report.error.as_ref().unwrap();
-    assert_eq!(response.report.status, ReportStatus::Planned);
-    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
-    assert!(
-        error.message.contains("irreversible effect"),
-        "{}",
-        error.message
-    );
-    assert!(
-        !error.message.contains("external effect"),
-        "{}",
-        error.message
-    );
-
-    let approved = call(&world, PURGE, Some("/data"), Some(true));
     assert_eq!(
-        approved.report.status,
+        response.report.status,
         ReportStatus::Ok,
         "{:?}",
-        approved.report.error
+        response.report.error
     );
 }
 
