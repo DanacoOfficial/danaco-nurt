@@ -64,6 +64,7 @@ const EMBEDDED_FILES: &[(&str, &str)] = &[
     embedded_catalog_file!("verify.toml"),
 ];
 
+/// Parses the text of the catalog index and checks it for consistency.
 fn parse_index(text: &str) -> Result<CatalogIndex> {
     let index: CatalogIndex = toml::from_str(text)
         .map_err(|error| catalog_message(format!("{INDEX_FILE}: {}", error.message())))?;
@@ -75,6 +76,7 @@ fn parse_index(text: &str) -> Result<CatalogIndex> {
     }
 }
 
+/// Builds the registry from the index and the catalog files, collecting every inconsistency into one error.
 fn assemble(index: CatalogIndex, sources: &[(&str, &str)]) -> Result<Registry> {
     let mut issues: Vec<CatalogIssue> = Vec::new();
     let mut files: Vec<CatalogFile> = Vec::new();
@@ -146,6 +148,8 @@ impl Registry {
     /// assert_eq!(registry.len(), usize::try_from(registry.index().total)?);
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
+    ///
+    /// The registry loaded this way lists as many commands as the index declares.
     pub fn load_embedded() -> Result<Self> {
         Self::from_toml(EMBEDDED_INDEX, EMBEDDED_FILES)
     }
@@ -191,6 +195,7 @@ impl Registry {
     }
 }
 
+/// Returns an issue for each catalog file in the directory that the index does not list.
 fn unlisted_files(dir: &Path, index: &CatalogIndex) -> Result<Vec<CatalogIssue>> {
     let entries = fs::read_dir(dir)
         .map_err(|error| catalog_message(format!("cannot list the catalog directory: {error}")))?;
@@ -215,6 +220,7 @@ fn unlisted_files(dir: &Path, index: &CatalogIndex) -> Result<Vec<CatalogIssue>>
         .collect())
 }
 
+/// Reads the text of the named catalog file from the directory.
 fn read(dir: &Path, name: &str) -> Result<String> {
     fs::read_to_string(dir.join(name))
         .map_err(|error| -> Error { catalog_message(format!("cannot read {name}: {error}")) })

@@ -50,10 +50,12 @@ pub trait StageSpecExt {
 }
 
 impl StageSpecExt for StageSpec {
+    /// Returns the parameters that the command requires.
     fn required_params(&self) -> Vec<&ParamSpec> {
         self.params.iter().filter(|param| param.required).collect()
     }
 
+    /// Returns the parameters that declare an explicit default together with the default.
     fn explicit_defaults(&self) -> Vec<(&ParamSpec, &DefaultValue)> {
         self.params
             .iter()
@@ -61,14 +63,17 @@ impl StageSpecExt for StageSpec {
             .collect()
     }
 
+    /// Reports whether the command starts a pipeline, that is, accepts no input.
     fn is_source(&self) -> bool {
         self.input.contains(&IoSpec::None)
     }
 
+    /// Reports whether the command is available on the system.
     fn available_on(&self, os: Os) -> bool {
         self.os.is_empty() || self.os.contains(&os)
     }
 
+    /// Returns the effect of the named action, if the command declares one.
     fn effect_for(&self, action: &str) -> Option<&ActionEffect> {
         self.effects.iter().find(|effect| effect.action == action)
     }

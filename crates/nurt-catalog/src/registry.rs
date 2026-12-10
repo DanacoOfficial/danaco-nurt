@@ -93,6 +93,7 @@ pub struct Registry {
 }
 
 impl fmt::Debug for Registry {
+    /// Writes the number of groups, commands and implementations of the registry.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Registry")
             .field("groups", &self.groups.len())
@@ -103,6 +104,7 @@ impl fmt::Debug for Registry {
 }
 
 impl Registry {
+    /// Builds the registry from the index and the catalog files, classifying each group by its origin.
     pub(crate) fn from_files(
         index: CatalogIndex,
         files: Vec<CatalogFile>,
@@ -132,6 +134,7 @@ impl Registry {
         registry
     }
 
+    /// Appends the group and indexes the group and its commands by name.
     fn push_group(&mut self, group: Group) {
         let group_index = self.groups.len();
         self.group_by_name.insert(group.name.clone(), group_index);
@@ -246,6 +249,8 @@ impl Registry {
     /// assert!(registry.register_extension("other", "Other commands.", vec![core]).is_err());
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    ///
+    /// A command that duplicates a command of the catalog is rejected.
     pub fn register_extension(
         &mut self,
         prefix: &str,
@@ -278,6 +283,7 @@ impl Registry {
         Ok(())
     }
 
+    /// Checks the prefix, the summary and the commands of an extension and returns every issue found.
     fn check_extension(
         &self,
         prefix: &str,

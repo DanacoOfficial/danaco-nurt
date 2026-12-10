@@ -77,6 +77,7 @@ struct CommandResult<'a> {
     command: &'a StageSpec,
 }
 
+/// Builds the short description of a group for the summary result.
 fn brief(group: &Group) -> GroupBrief<'_> {
     GroupBrief {
         name: &group.name,
@@ -86,6 +87,7 @@ fn brief(group: &Group) -> GroupBrief<'_> {
     }
 }
 
+/// Builds the short description of a command for the result of a group.
 fn command_brief(spec: &StageSpec) -> CommandBrief<'_> {
     CommandBrief {
         name: &spec.name,
@@ -97,10 +99,12 @@ fn command_brief(spec: &StageSpec) -> CommandBrief<'_> {
     }
 }
 
+/// Builds the internal error with the message and the cause.
 fn internal(message: &str, error: &dyn std::fmt::Display) -> Error {
     Error::new(ErrorCode::Internal, format!("{message}: {error}"))
 }
 
+/// Serializes the result into a JSON value, reporting an internal error on failure.
 fn to_value(result: &impl Serialize) -> Result<Value> {
     serde_json::to_value(result).map_err(|error| internal("cannot build catalog result", &error))
 }
@@ -153,6 +157,8 @@ impl Registry {
     /// assert!(result["catalog_rev"].as_str().is_some_and(|rev| rev.starts_with("sha256:")));
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    ///
+    /// The result carries the revision of the catalog next to the description of the command.
     pub fn catalog_json(&self, what: &CatalogQuery<'_>) -> Result<Value> {
         let rev = self.catalog_rev()?;
         match *what {
