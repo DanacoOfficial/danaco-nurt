@@ -125,6 +125,7 @@ impl Parser {
         found
     }
 
+    /// Parses the line of the output with the parser of the tool.
     fn parse_line(self, line: &str) -> Option<Diagnostic> {
         match self {
             Self::Rustc => rustc_line(line),
@@ -137,6 +138,7 @@ impl Parser {
     }
 }
 
+/// Compiles the pattern and fails the program when it is invalid.
 fn compile(pattern: &str) -> Regex {
     match Regex::new(pattern) {
         Ok(regex) => regex,
@@ -164,10 +166,12 @@ static TSC: LazyLock<Regex> = LazyLock::new(|| {
     )
 });
 
+/// Removes the colour codes and the trailing blanks of the line.
 fn strip_colors(line: &str) -> String {
     COLORS.replace_all(line, "").trim_end().to_owned()
 }
 
+/// Returns the number captured under the name or zero.
 fn number(captures: &regex::Captures<'_>, name: &str) -> u64 {
     captures
         .name(name)
@@ -175,6 +179,7 @@ fn number(captures: &regex::Captures<'_>, name: &str) -> u64 {
         .unwrap_or(0)
 }
 
+/// Returns the severity of the word.
 fn severity(word: &str) -> Severity {
     if word == "warning" {
         Severity::Warning
@@ -183,10 +188,12 @@ fn severity(word: &str) -> Severity {
     }
 }
 
+/// Returns the file name without the leading current directory.
 fn file_of(text: &str) -> String {
     text.strip_prefix("./").unwrap_or(text).to_owned()
 }
 
+/// Parses the line of the output of the Rust compiler.
 fn rustc_line(line: &str) -> Option<Diagnostic> {
     let captures = RUSTC.captures(line)?;
     Some(Diagnostic {
@@ -199,6 +206,7 @@ fn rustc_line(line: &str) -> Option<Diagnostic> {
     })
 }
 
+/// Parses the line of the output of the Go compiler.
 fn go_line(line: &str) -> Option<Diagnostic> {
     let captures = GO.captures(line)?;
     Some(Diagnostic {
@@ -211,6 +219,7 @@ fn go_line(line: &str) -> Option<Diagnostic> {
     })
 }
 
+/// Parses the line of the output of the TypeScript compiler.
 fn tsc_line(line: &str) -> Option<Diagnostic> {
     let captures = TSC.captures(line)?;
     Some(Diagnostic {

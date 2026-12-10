@@ -13,6 +13,7 @@ use super::*;
 use crate::project::plan::{Action, Plan};
 use crate::project::spec::Options;
 
+/// Builds the specification of the check for the tests.
 fn spec(failures: usize) -> CheckSpec {
     CheckSpec {
         id: "ck-1".to_owned(),
@@ -34,6 +35,7 @@ fn spec(failures: usize) -> CheckSpec {
     }
 }
 
+/// Builds the failed result of the step for the tests.
 fn failed(name: &str, lines: &[&str]) -> StepResult {
     StepResult {
         status: CheckStepStatus::Failed,
@@ -43,6 +45,7 @@ fn failed(name: &str, lines: &[&str]) -> StepResult {
     }
 }
 
+/// Covers the case: a check with every step run and clean passes.
 #[test]
 fn a_check_with_every_step_run_and_clean_passes() {
     let results = [StepResult::passed("format"), StepResult::passed("lint")];
@@ -54,6 +57,7 @@ fn a_check_with_every_step_run_and_clean_passes() {
     assert!(verdict.steps.iter().all(|step| step.passed));
 }
 
+/// Covers the case: a step that did not run makes the check incomplete and not passed.
 #[test]
 fn a_step_that_did_not_run_makes_the_check_incomplete_and_not_passed() {
     let results = [
@@ -78,6 +82,7 @@ fn a_step_that_did_not_run_makes_the_check_incomplete_and_not_passed() {
     assert!(!verdict.steps[1].passed, "assert all: passed must fail");
 }
 
+/// Covers the case: the first failed step gives the diagnostics and the rerun.
 #[test]
 fn the_first_failed_step_gives_the_diagnostics_and_the_rerun() {
     let results = [
@@ -131,6 +136,7 @@ fn the_rerun_of_a_custom_step_carries_its_command() {
     );
 }
 
+/// Covers the case: an errored step fails the check.
 #[test]
 fn an_errored_step_fails_the_check() {
     let results = [StepResult::errored(
@@ -143,6 +149,7 @@ fn an_errored_step_fails_the_check() {
     assert_eq!(verdict.header.steps[0].reason.as_deref(), Some("timeout"));
 }
 
+/// Covers the case: the duration is the sum of the steps.
 #[test]
 fn the_duration_is_the_sum_of_the_steps() {
     let mut one = StepResult::passed("format");
