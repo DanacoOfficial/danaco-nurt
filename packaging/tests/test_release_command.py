@@ -86,6 +86,25 @@ class ReleaseFunctionsTest(unittest.TestCase):
         done = self.call(f'root="{self.dir}"; release_notes 0.1.10')
         self.assertEqual(done.stdout, "\n### Changed\n\n- a change\n\n")
 
+    def test_the_merge_needs_the_status_danaco_git_test_with_the_state_success(self):
+        override = 'release_head() { echo abc123; }; release_status_state() { echo "$STATE"; }; '
+        passing = subprocess.run(["bash", "-c", f'. "{SCRIPT}"; {override} STATE=success release_require_status; echo done'], capture_output=True, text=True, check=False)
+        self.assertEqual(passing.returncode, 0, passing.stderr)
+        self.assertIn("done", passing.stdout)
+        for state in ("failure", "pending", "missing"):
+            with self.subTest(state=state):
+                failing = subprocess.run(["bash", "-c", f'. "{SCRIPT}"; {override} STATE={state} release_require_status; echo done'], capture_output=True, text=True, check=False)
+                self.assertEqual(failing.returncode, 1)
+                self.assertIn(f"has the status danaco/git-test {state}, not success", failing.stderr)
+                self.assertNotIn("done", failing.stdout)
+
+    def test_the_check_of_a_release_that_is_published_posts_its_status(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("release_check_arguments=(--post-status)", text)
+        self.assertIn('"${release_check_arguments[@]}" >"$logs/check.log"', text)
+        self.assertLess(text.index("release_require_status\n  release_log \"the merge"), text.index("gh pr merge"))
+
+
     def test_the_macos_archives_replace_their_lines_and_the_checksums_stay_sorted_and_valid(self):
         output = self.dir / "output"
         macos = self.dir / "macos"

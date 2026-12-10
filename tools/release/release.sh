@@ -112,6 +112,33 @@ release_changes() {
   git -C "$root" status --porcelain
 }
 
+# Prints the commit that the work tree is on.
+release_head() {
+  git -C "$root" rev-parse HEAD
+}
+
+# The commit whose status release_status_state reads.
+release_status_sha=""
+
+# Prints the state of the status danaco/git-test of the commit release_status_sha: success,
+# failure, error, pending, or missing when the commit has no such status.
+release_status_state() {
+  local repository
+  repository="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
+  gh api "repos/$repository/commits/$release_status_sha/status" \
+    --jq '[.statuses[] | select(.context == "danaco/git-test")] | first | .state // "missing"'
+}
+
+# Stops unless the head of the release branch has the status danaco/git-test with the state
+# success: the merge of the release and the release itself rely on that result and run no
+# check again.
+release_require_status() {
+  local state
+  release_status_sha="$(release_head)"
+  state="$(release_status_state)"
+  [ "$state" = success ] || release_die "the commit $release_status_sha has the status danaco/git-test $state, not success"
+}
+
 # Reads the version of the workspace from Cargo.toml.
 release_current_version() {
   sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -n 1
@@ -152,10 +179,12 @@ EOF
 }
 
 # Runs the full check and the build at the same time and waits for both. Arguments: version,
-# output directory, directory of the logs.
+# output directory, directory of the logs. The array release_check_arguments holds
+# --post-status when the check posts its result as the status danaco/git-test of the commit.
+release_check_arguments=()
 release_check_and_build() {
   local version="$1" output="$2" logs="$3" check_status=0 build_status=0
-  bash "$root/tools/release/full-check.sh" >"$logs/check.log" 2>&1 &
+  bash "$root/tools/release/full-check.sh" "${release_check_arguments[@]}" >"$logs/check.log" 2>&1 &
   local check_pid=$!
   bash "$root/tools/release/build-release.sh" "$version" "$output" --release --keep-output >"$logs/build.log" 2>&1 &
   local build_pid=$!
@@ -218,6 +247,8 @@ release_publish() {
   release_notes "$version" >"$notes"
   release_log "the GitHub Release v$version"
   gh release create "v$version" --title "Danaco Nurt $version" --notes-file "$notes" "$output"/nurt-* "$output/checksums.txt" "$output/checksums.txt.asc"
+  release_log "the status danaco/git-test of the head of $branch"
+  release_require_status
   release_log "the merge of $branch into main"
   printf -v title 'chore(release): release %s' "$version"
   printf -v body 'Merges the release %s into main.\n\nGenerated in Danaco Code CLI by Danaco Agent [danaco-agent-5-0]' "$version"
@@ -277,6 +308,9 @@ release_main() {
 
   release_step "preflight" cycle_preflight "$version"
   release_step "version $old -> $version" release_prepare_version "$old" "$version"
+  if [ "$publish" -eq 1 ]; then
+    release_check_arguments=(--post-status)
+  fi
   release_step "full check and build of the six targets" release_check_and_build "$version" "$output" "$logs"
   if [ "$publish" -eq 1 ]; then
     release_step "publish" release_publish "$version" "$output" "$work"
