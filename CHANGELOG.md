@@ -22,6 +22,12 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Node.js: `SecureContext.loadPKCS12(bundle, passphrase)` reads a PKCS#12
+  bundle (PBES1 and PBES2 bags, MAC check) and sets the key, the chain and the
+  trusted certificates of the context; a wrong passphrase throws
+  `ERR_OSSL_PKCS12_MAC_VERIFY_FAILURE` and unreadable data
+  `ERR_OSSL_UNSUPPORTED`. The crate `p12-keystore` 0.4.2 (MIT or Apache-2.0) is
+  the new dependency.
 - PowerShell: a `workflow` is parsed and runs. `parallel { }` runs each of
   its statements on a thread of its own, `sequence { }` runs them in order,
   `InlineScript { }` runs its statements in a scope of their own and

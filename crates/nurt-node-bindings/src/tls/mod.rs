@@ -39,6 +39,7 @@ pub(crate) mod certificate;
 pub(crate) mod context;
 pub(crate) mod engine;
 pub(crate) mod pem;
+pub(crate) mod pkcs12;
 pub(crate) mod secure_context;
 pub(crate) mod session;
 #[cfg(test)]
