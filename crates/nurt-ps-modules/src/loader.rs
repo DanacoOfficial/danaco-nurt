@@ -102,6 +102,7 @@ pub struct ModuleLoaderImpl {
 }
 
 impl Default for ModuleLoaderImpl {
+    /// Creates the loader with `new`.
     fn default() -> Self {
         ModuleLoaderImpl::new()
     }
@@ -176,6 +177,7 @@ impl ModuleLoaderImpl {
             .collect()
     }
 
+    /// Expands a leading `~` to the home directory.
     fn expand_home(&self, text: &str) -> PathBuf {
         if let Some(home) = &self.options.home_dir {
             if text == "~" {
@@ -205,6 +207,7 @@ impl ModuleLoaderImpl {
         }
     }
 
+    /// Returns the module candidates of the name in the directories of the module path.
     fn candidates_in_path(&self, name: &str, module_path: &str) -> Vec<Candidate> {
         let mut found = Vec::new();
         for dir in self.split_module_path(module_path) {
@@ -215,6 +218,7 @@ impl ModuleLoaderImpl {
         found
     }
 
+    /// Selects the candidate of the specification that the version limits admit.
     fn select(&self, spec: &ModuleSpec, module_path: &str, limits: &Limits) -> Option<Candidate> {
         let mut best: Option<Candidate> = None;
         for candidate in self.candidates_in_path(&spec.name, module_path) {
@@ -236,6 +240,7 @@ impl ModuleLoaderImpl {
         best
     }
 
+    /// Resolves a module given as a path relative to the base directory to its module file.
     fn resolve_path_module(&self, name: &str, base: &Path) -> Result<PathBuf, RuntimeError> {
         let path = self.join_relative(base, name);
         if path.is_dir() {
@@ -260,6 +265,7 @@ impl ModuleLoaderImpl {
         Err(errors::not_found(name, ""))
     }
 
+    /// Plans the loading of the module of the specification.
     fn plan_spec(
         &self,
         spec: &ModuleSpec,
@@ -286,6 +292,7 @@ impl ModuleLoaderImpl {
         Ok(plan)
     }
 
+    /// Plans the loading of the module file.
     fn plan_file(
         &self,
         file: &Path,
@@ -303,6 +310,7 @@ impl ModuleLoaderImpl {
         }
     }
 
+    /// Plans the loading of the module described by the manifest file.
     fn plan_manifest(
         &self,
         file: &Path,
@@ -392,6 +400,7 @@ impl ModuleLoaderImpl {
         Err(errors::missing_file(manifest_file, key, reference))
     }
 
+    /// Plans the loading of a nested module of the manifest.
     fn plan_nested(
         &self,
         entry: &ModuleSpec,
@@ -426,6 +435,7 @@ impl ModuleLoaderImpl {
         self.plan_spec(entry, module_path, base, depth)
     }
 
+    /// Returns the existing files among the given names under the base directory.
     fn existing_files(
         &self,
         base: &Path,
@@ -446,6 +456,7 @@ impl ModuleLoaderImpl {
 }
 
 impl ModuleLoader for ModuleLoaderImpl {
+    /// Plans the loading of the module for the specification.
     fn plan(
         &self,
         spec: &ModuleSpec,
@@ -455,6 +466,7 @@ impl ModuleLoader for ModuleLoaderImpl {
         self.plan_spec(spec, module_path, base, 0)
     }
 
+    /// Lists the modules of the module path whose names match the patterns.
     fn list_available(&self, module_path: &str, name_patterns: &[String]) -> Vec<ModuleInfo> {
         let mut found = Vec::new();
         for dir in self.split_module_path(module_path) {
@@ -474,6 +486,7 @@ impl ModuleLoader for ModuleLoaderImpl {
         found
     }
 
+    /// Finds the specification of the module that exports the command.
     fn find_command(&self, module_path: &str, command_name: &str) -> Option<ModuleSpec> {
         let mut newest: Vec<ModuleInfo> = Vec::new();
         for info in self.list_available(module_path, &[]) {
@@ -508,6 +521,7 @@ impl ModuleLoader for ModuleLoaderImpl {
             })
     }
 
+    /// Builds the default module path from the module directories.
     fn default_module_path(&self) -> String {
         let mut dirs: Vec<PathBuf> = Vec::new();
         dirs.extend(self.user_modules_dir());
@@ -536,6 +550,7 @@ struct Limits {
 }
 
 impl Limits {
+    /// Reads the version limits of the specification.
     fn of(spec: &ModuleSpec) -> Result<Limits, RuntimeError> {
         Ok(Limits {
             required: parse_limit(spec.required_version.as_deref())?,
@@ -545,6 +560,7 @@ impl Limits {
         })
     }
 
+    /// Reports whether no limit is set.
     fn is_empty(&self) -> bool {
         self.required.is_none()
             && self.minimum.is_none()
@@ -552,6 +568,7 @@ impl Limits {
             && self.guid.is_none()
     }
 
+    /// Reports whether the version meets the limits.
     fn admits(&self, version: ModuleVersion) -> bool {
         self.required.is_none_or(|required| version == required)
             && self.minimum.is_none_or(|minimum| version >= minimum)
@@ -573,6 +590,7 @@ impl Limits {
     }
 }
 
+/// Parses the version limit, where absence means no limit.
 fn parse_limit(text: Option<&str>) -> Result<Option<ModuleVersion>, RuntimeError> {
     match text {
         None => Ok(None),
@@ -582,6 +600,7 @@ fn parse_limit(text: Option<&str>) -> Result<Option<ModuleVersion>, RuntimeError
     }
 }
 
+/// Describes the version limits of the specification for the messages.
 fn limit_detail(spec: &ModuleSpec) -> String {
     let limited = spec.required_version.is_some()
         || spec.minimum_version.is_some()
@@ -594,6 +613,7 @@ fn limit_detail(spec: &ModuleSpec) -> String {
     }
 }
 
+/// Compares two GUIDs after normalizing them.
 fn guid_equal(left: &str, right: &str) -> bool {
     let normalize = |text: &str| {
         text.trim()
@@ -603,6 +623,7 @@ fn guid_equal(left: &str, right: &str) -> bool {
     normalize(left) == normalize(right)
 }
 
+/// Reports whether the manifest file declares the GUID.
 fn manifest_guid_matches(file: &Path, wanted: &str) -> bool {
     if extension_lower(file).as_deref() != Some("psd1") {
         return false;
@@ -614,6 +635,7 @@ fn manifest_guid_matches(file: &Path, wanted: &str) -> bool {
         .is_some_and(|actual| guid_equal(&actual, wanted))
 }
 
+/// Returns the extension of the path in lower case.
 fn extension_lower(path: &Path) -> Option<String> {
     path.extension()
         .map(|extension| extension.to_string_lossy().to_ascii_lowercase())
@@ -628,6 +650,7 @@ fn append_extension(path: &Path, extension: &str) -> PathBuf {
     PathBuf::from(text)
 }
 
+/// Reports whether the file name has the extension of a module.
 fn is_module_extension(name: &str) -> bool {
     matches!(
         extension_lower(Path::new(name)).as_deref(),
@@ -641,12 +664,14 @@ fn looks_like_path(name: &str) -> bool {
     name.contains(['/', '\\']) || name.starts_with('~') || is_module_extension(name)
 }
 
+/// Returns the file name of the path as text.
 fn file_name_text(path: &Path) -> String {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default()
 }
 
+/// Returns the file name of the path without the extension as text.
 fn stem_text(path: &Path) -> String {
     path.file_stem()
         .map(|name| name.to_string_lossy().into_owned())
@@ -702,6 +727,7 @@ fn module_file_in(dir: &Path, name: &str) -> Option<PathBuf> {
     })
 }
 
+/// Reads the version of the manifest file.
 fn manifest_version(file: &Path) -> Option<ModuleVersion> {
     if extension_lower(file).as_deref() != Some("psd1") {
         return None;
@@ -744,10 +770,12 @@ fn module_file_of_directory(dir: &Path) -> Option<PathBuf> {
         .map(|candidate| candidate.file)
 }
 
+/// Reports whether the name matches one of the patterns, or whether there are no patterns.
 fn name_matches(patterns: &[String], name: &str) -> bool {
     patterns.is_empty() || patterns.iter().any(|pattern| wildcard_match(pattern, name))
 }
 
+/// Checks the requirements of the manifest, such as the version of PowerShell.
 fn check_requirements(name: &str, manifest: &Manifest) -> Result<(), RuntimeError> {
     if let Some(required) = &manifest.powershell_version
         && ModuleVersion::parse_lenient(required)
@@ -766,6 +794,7 @@ fn check_requirements(name: &str, manifest: &Manifest) -> Result<(), RuntimeErro
     Ok(())
 }
 
+/// Builds the filter of exports from the manifest.
 fn export_filter(manifest: &Manifest) -> ExportFilter {
     ExportFilter {
         functions: manifest.functions_to_export.clone(),
@@ -795,6 +824,7 @@ fn declared_commands(manifest: &Manifest) -> Option<Vec<String>> {
     Some(names)
 }
 
+/// Builds the description of the module from the manifest file.
 fn manifest_info(
     file: &Path,
     name: &str,

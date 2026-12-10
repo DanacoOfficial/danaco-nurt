@@ -164,6 +164,7 @@ pub fn percent_encode(text: &str) -> String {
     encoded
 }
 
+/// Returns the API address with a trailing slash.
 fn with_slash(api: &str) -> String {
     if api.ends_with('/') {
         api.to_owned()
@@ -220,6 +221,7 @@ pub fn package_url(api: &str, name: &str, version: &str) -> String {
     )
 }
 
+/// Replaces the XML entities of the text with the characters.
 fn decode_entities(text: &str) -> String {
     text.replace("&lt;", "<")
         .replace("&gt;", ">")
@@ -302,6 +304,7 @@ impl GalleryConfig {
         }
     }
 
+    /// Returns the path of a new temporary file with the extension, numbered by a counter.
     fn temp_file(&self, extension: &str) -> PathBuf {
         let number = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
         self.temp_dir.join(format!(
@@ -340,6 +343,7 @@ pub fn register_with(registry: &mut CommandRegistry, platform: Platform, config:
     }
 }
 
+/// Returns the parameters that limit the version.
 fn version_parameters() -> Vec<ParameterSpec> {
     vec![
         ParameterSpec::new("RequiredVersion", "string"),
@@ -350,6 +354,7 @@ fn version_parameters() -> Vec<ParameterSpec> {
     ]
 }
 
+/// Returns the mandatory `Name` parameter at position 0.
 fn name_parameter() -> ParameterSpec {
     ParameterSpec::new("Name", "string[]")
         .position(0)
@@ -357,6 +362,7 @@ fn name_parameter() -> ParameterSpec {
         .from_property()
 }
 
+/// Returns the description of the cmdlet that finds modules.
 fn find_info() -> CmdletInfo {
     let mut parameters = vec![
         ParameterSpec::new("Name", "string[]")
@@ -379,6 +385,7 @@ fn find_info() -> CmdletInfo {
     }
 }
 
+/// Returns the description of the cmdlet that installs modules.
 fn install_info() -> CmdletInfo {
     let mut parameters = vec![
         name_parameter(),
@@ -400,6 +407,7 @@ fn install_info() -> CmdletInfo {
     }
 }
 
+/// Returns the description of the cmdlet that saves modules.
 fn save_info() -> CmdletInfo {
     let mut parameters = vec![
         name_parameter(),
@@ -435,10 +443,12 @@ struct GalleryCmdlet {
 }
 
 impl Cmdlet for GalleryCmdlet {
+    /// Returns the description of the cmdlet.
     fn info(&self) -> &CmdletInfo {
         &self.info
     }
 
+    /// Creates the instance of the cmdlet for the operation.
     fn create(&self) -> Box<dyn CmdletInstance> {
         Box::new(GalleryInstance {
             operation: self.operation,
@@ -453,6 +463,7 @@ struct GalleryInstance {
 }
 
 impl CmdletInstance for GalleryInstance {
+    /// Runs the operation for the bound names and version limits.
     fn process(&mut self, cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         check_repositories(cx)?;
         let names = bound_strings(cx, "Name");
@@ -506,6 +517,7 @@ impl GalleryInstance {
         }
     }
 
+    /// Finds the entries of the gallery that match the names and the limits.
     fn find(
         &self,
         cx: &mut dyn CmdletContext,
@@ -529,6 +541,7 @@ impl GalleryInstance {
         Ok(())
     }
 
+    /// Installs the entries of the gallery that match the names and the limits.
     fn install(
         &self,
         cx: &mut dyn CmdletContext,
@@ -565,6 +578,7 @@ impl GalleryInstance {
         self.fetch_package(gateway, entry, &target)
     }
 
+    /// Downloads the package of the entry through the gateway.
     fn fetch_package(
         &self,
         gateway: &dyn SystemGateway,
@@ -623,6 +637,7 @@ impl GalleryInstance {
         Ok(entries)
     }
 
+    /// Downloads the URL to a temporary file and returns its text.
     fn fetch_text(&self, gateway: &dyn SystemGateway, url: &str) -> Result<String, RuntimeError> {
         let file = self.config.temp_file("xml");
         let result = download(gateway, url, &file)
@@ -632,6 +647,7 @@ impl GalleryInstance {
     }
 }
 
+/// Downloads the URL to the file through the gateway, without resuming.
 fn download(gateway: &dyn SystemGateway, url: &str, file: &Path) -> Result<(), RuntimeError> {
     let program = format!(
         "http.download {} {} resume: false",
@@ -643,6 +659,7 @@ fn download(gateway: &dyn SystemGateway, url: &str, file: &Path) -> Result<(), R
         .map(|_| ())
 }
 
+/// Builds the I/O exception for the path.
 fn io_error(path: &Path, error: &std::io::Error) -> RuntimeError {
     RuntimeError::new(
         "System.IO.IOException",
@@ -668,6 +685,7 @@ fn remove_package_metadata(target: &Path) {
     }
 }
 
+/// Reports whether the directory has the manifest or the script module of the name.
 fn has_module_file(target: &Path, name: &str) -> bool {
     let wanted =
         [format!("{name}.psd1"), format!("{name}.psm1")].map(|file| file.to_ascii_lowercase());
@@ -679,6 +697,7 @@ fn has_module_file(target: &Path, name: &str) -> bool {
     })
 }
 
+/// Builds the error for a name that matches no module.
 fn no_match(name: &str) -> RuntimeError {
     RuntimeError::new(
         "System.Management.Automation.ItemNotFoundException",
@@ -691,6 +710,7 @@ fn no_match(name: &str) -> RuntimeError {
     .with_target(Value::from(name))
 }
 
+/// Builds the object that describes the entry.
 fn entry_object(entry: &GalleryEntry) -> Value {
     let property = |name: &str, value: &str| (name.to_owned(), Value::from(value));
     let object = PsObject::with_properties([
@@ -705,6 +725,7 @@ fn entry_object(entry: &GalleryEntry) -> Value {
     Value::Object(Arc::new(object))
 }
 
+/// Checks that only the supported repository is requested.
 fn check_repositories(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     for repository in bound_strings(cx, "Repository") {
         if !repository.eq_ignore_ascii_case(REPOSITORY) {
@@ -734,6 +755,7 @@ fn bound_strings(cx: &mut dyn CmdletContext, key: &str) -> Vec<String> {
     }
 }
 
+/// Returns the text bound to the parameter, or `None` when it is null.
 fn bound_text(cx: &mut dyn CmdletContext, key: &str) -> Option<String> {
     let value = cx.bound().get(key).cloned()?;
     if value.is_null() {
@@ -743,6 +765,7 @@ fn bound_text(cx: &mut dyn CmdletContext, key: &str) -> Option<String> {
     }
 }
 
+/// Reports whether the switch or the Boolean bound to the key is true.
 fn flag(cx: &dyn CmdletContext, key: &str) -> bool {
     matches!(
         cx.bound().get(key),
