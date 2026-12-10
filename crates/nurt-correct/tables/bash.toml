@@ -379,7 +379,7 @@ min = 1
 output = "effect"
 glob = { rule = "B02", stages = "|> move into: $last", operands = 2 }
 option = [
-  { flags = ["-f", "--force"], args = "on_conflict: overwrite", default = true },
+  { flags = ["-f", "--force"], args = "on_conflict: overwrite" },
   { flags = ["-n", "--no-clobber"], args = "on_conflict: skip" },
   { flags = ["-v", "--verbose"] },
   { flags = ["-t", "--target-directory"], value = "path" },
@@ -405,7 +405,7 @@ glob = { rule = "B02", stages = "|> copy into: $last", operands = 2 }
 option = [
   { flags = ["-r", "-R", "--recursive"] },
   { flags = ["-a", "--archive", "-p", "--preserve"], id = "a", args = "preserve: true", default = true, absent = "preserve: false" },
-  { flags = ["-f", "--force"], args = "on_conflict: overwrite", default = true },
+  { flags = ["-f", "--force"], args = "on_conflict: overwrite" },
   { flags = ["-n", "--no-clobber"], args = "on_conflict: skip" },
   { flags = ["-v", "--verbose"] },
   { flags = ["--reflink"], value = "word", args = "clone: $value:ident" },
