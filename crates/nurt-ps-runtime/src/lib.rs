@@ -64,6 +64,7 @@ mod cmdlet_obj;
 mod convert;
 mod core_more;
 mod corelib;
+mod dsc;
 mod errors;
 mod eval;
 mod exec;

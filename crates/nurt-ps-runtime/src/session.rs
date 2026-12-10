@@ -270,6 +270,8 @@ impl Interp {
             error_log: Vec::new(),
             export_requests: Vec::new(),
             display_pending: Vec::new(),
+            dsc: None,
+            dsc_applied: Vec::new(),
         };
         interp.init_variables();
         interp

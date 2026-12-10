@@ -22,6 +22,16 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- PowerShell: desired state configuration. A `configuration` is defined as a
+  function with the extra parameters `-OutputPath` and `-ConfigurationData`;
+  calling it runs the keywords `Node`, `Import-DscResource` and the resources
+  `File`, `Script`, `Log` and `Environment`, and writes one MOF document per
+  node (`<node>.mof`) into `-OutputPath`; `$AllNodes` and `$Node` come from
+  `-ConfigurationData`. `Start-DscConfiguration -Path` applies the documents
+  of this computer in the order of `DependsOn` (a resource whose test fails is
+  set), `Test-DscConfiguration` and `Get-DscConfiguration` read the applied
+  configuration or a path, `Get-DscResource` lists the resources and
+  `Invoke-DscResource` calls `Get`, `Set` or `Test` of one resource.
 - PowerShell: a `workflow` is parsed and runs. `parallel { }` runs each of
   its statements on a thread of its own, `sequence { }` runs them in order,
   `InlineScript { }` runs its statements in a scope of their own and

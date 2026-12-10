@@ -320,14 +320,10 @@ impl Interp {
                 Ok(())
             }
             StatementAst::Block(node) => self.exec_block_statement(node, sink),
-            StatementAst::Configuration(_) => Err(Flow::from(
-                RuntimeError::new(
-                    "System.Management.Automation.RuntimeException",
-                    "Desired state configurations are not supported by Danaco Nurt.",
-                )
-                .with_id("ConfigurationUnsupported")
-                .with_nurt_code(crate::error::E_NOT_IMPLEMENTED),
-            )),
+            StatementAst::Configuration(node) if node.invocation => {
+                self.run_configuration(node, sink)
+            }
+            StatementAst::Configuration(node) => self.define_configuration(node),
         }
     }
 
@@ -734,6 +730,9 @@ impl Interp {
     pub(crate) fn exec_pipeline(&mut self, pipeline: &PipelineAst, sink: &mut dyn Sink) -> R<()> {
         if pipeline.background {
             return self.start_background_pipeline(pipeline, sink);
+        }
+        if self.dsc.is_some() && self.try_dsc_keyword(pipeline)? {
+            return Ok(());
         }
         let elements = &pipeline.pipeline_elements;
         if let [CommandBaseAst::Expression(element)] = elements.as_slice()
