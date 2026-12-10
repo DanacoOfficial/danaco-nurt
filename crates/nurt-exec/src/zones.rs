@@ -11,10 +11,9 @@
 
 //! Zones of risk: the rule that decides which effects need an approval.
 //!
-//! The rule is deterministic and reads its facts from data: the catalog
-//! (the effect and the reversibility of the bound command, which already
-//! reflect the selected action), the planned changes, the call options, the
-//! configuration and the host. It never looks at the name of a command.
+//! The rule is deterministic and reads its facts from data: the list of the
+//! critical commands ([`crate::critical`]) with the bound arguments, the
+//! planned changes, the call options, the configuration and the host.
 //!
 //! The **free zone** holds what a program may change without an approval,
 //! below the thresholds of a large change: the project directory (the `base`
@@ -29,35 +28,33 @@
 //! - a write, removal or move of a path outside the free zone: a system
 //!   directory and the home directory outside the project (always), and, when
 //!   the call declares a project, any other path such as another volume;
-//! - a command whose effect is external (network, services, remote systems,
-//!   the operating system) or irreversible, according to the catalog;
+//! - a critical command: a change outside the host that cannot be undone or a
+//!   destruction of data that `undo` does not restore ([`crate::critical`]);
 //! - an operation run with elevated rights (`privilege: elevated`, `as_user`,
 //!   or the elevated run of `privilege: auto`).
 //!
 //! A stage can state what its effect reaches ([`EffectPlan::reach`]): a fetch
 //! writes in one repository and changes nothing on the remote, a pull changes
 //! the working tree of one repository, and a stop of a job of the own session
-//! reaches no file. The rule then leaves out the external and the irreversible
-//! class of the catalog entry and judges the effect by the planned changes and
-//! by the paths that the stage states, so that such a command needs an
-//! approval only outside the free zone. A push does not state it: it updates a
-//! remote, which cannot be undone, and always needs an approval.
+//! reaches no file. The rule then judges the effect by the paths that the
+//! stage states and by the planned changes that are files.
 //!
 //! A call that declares no project, no `scope.free_dirs` and no `base` has no
 //! boundary to compare other paths with: the system directories, the home
-//! directory, external and irreversible commands and elevated rights need
-//! approval, and a path elsewhere is free.
+//! directory, critical commands and elevated rights need approval, and a path
+//! elsewhere is free.
 //!
 //! Paths are compared lexically, in canonical form; a link that leads out of
 //! the free zone is not followed. The command `erase` is not judged here, it
 //! has its own confirmation.
 
 use nurt_contracts::envelope::Privilege;
-use nurt_contracts::kinds::{EffectKind, Reversibility};
 use nurt_contracts::record::{Change, ChangeAction};
 use nurt_contracts::stage::{EffectPlan, ElevatedRun, ExecCtx};
 use nurt_plan::PlannedStage;
 use nurt_report::rules::{PathContext, is_fs_path};
+
+use crate::critical;
 
 /// Directories of the project that the host trusts as the project of the
 /// call: the directory of the `.nurt.toml` that applies and the directories
@@ -102,10 +99,8 @@ impl ProjectRoots {
 /// Why an effect needs an approval by the rule of the zones.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Reason {
-    /// The catalog gives the command an effect outside the local file system.
-    ExternalEffect,
-    /// The catalog marks the command (or its selected action) irreversible.
-    IrreversibleEffect,
+    /// The command is on the list of the critical commands.
+    Critical(String),
     /// The operation runs with elevated rights.
     ElevatedRights,
     /// A target lies in a system directory.
@@ -120,8 +115,7 @@ impl Reason {
     /// The reason as a short phrase.
     pub(crate) fn text(&self) -> String {
         match self {
-            Self::ExternalEffect => "external effect".to_owned(),
-            Self::IrreversibleEffect => "irreversible effect".to_owned(),
+            Self::Critical(command) => format!("critical command `{command}`"),
             Self::ElevatedRights => "elevated rights".to_owned(),
             Self::SystemPath(path) => format!("system directory `{path}`"),
             Self::HomePath(path) => format!("home directory outside the project `{path}`"),
@@ -268,18 +262,12 @@ pub(crate) fn review(ctx: &ExecCtx, stage: &PlannedStage, plan: &EffectPlan) -> 
         return None;
     }
     let mut reasons = Vec::new();
-    // A stage that states what it reaches is judged by that, not by the
-    // effect and the reversibility of its catalog entry: a fetch or a pull
-    // writes in one repository, and a stop of a job of the own session
-    // reaches no file.
+    // A stage that states what it reaches is judged by the paths it states: a
+    // fetch or a pull writes in one repository, and a stop of a job of the
+    // own session reaches no file.
     let confined = plan.reach.is_some();
-    if stage.stage.effect == EffectKind::External && !confined {
-        reasons.push(Reason::ExternalEffect);
-    }
-    if (stage.reversibility == Reversibility::Irreversible || !plan.irreversible.is_empty())
-        && !confined
-    {
-        reasons.push(Reason::IrreversibleEffect);
+    if let Some(command) = critical::command_of(&stage.stage) {
+        reasons.push(Reason::Critical(command.to_owned()));
     }
     if elevated(ctx, stage) {
         reasons.push(Reason::ElevatedRights);
@@ -364,10 +352,13 @@ mod tests {
         ));
     }
 
+    /// Each reason reads as a short phrase that names its command or path.
     #[test]
     fn a_reason_is_a_short_phrase() {
-        assert_eq!(Reason::ExternalEffect.text(), "external effect");
-        assert_eq!(Reason::IrreversibleEffect.text(), "irreversible effect");
+        assert_eq!(
+            Reason::Critical("disks.format".to_owned()).text(),
+            "critical command `disks.format`"
+        );
         assert_eq!(Reason::ElevatedRights.text(), "elevated rights");
         assert_eq!(
             Reason::SystemPath("/etc/hosts".to_owned()).text(),

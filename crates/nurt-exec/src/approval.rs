@@ -212,15 +212,7 @@ fn refusal(
         ));
     }
     let reason = reasons.join("; ");
-    // An external effect alone says nothing about `undo`: a service that is
-    // started is stopped again by it. Only the effects that the catalog or the
-    // plan mark irreversible cannot be undone.
-    let irreversible = verdict.is_some_and(|verdict| {
-        verdict
-            .reasons
-            .iter()
-            .any(|reason| matches!(reason, Reason::IrreversibleEffect))
-    });
+    let irreversible = verdict.is_some_and(is_critical);
     let cannot_undo = if irreversible {
         "; the change cannot be undone"
     } else {
@@ -252,6 +244,16 @@ fn refusal(
             "env": { (APPROVAL_ENV): "1" },
         }),
     )
+}
+
+/// Whether the verdict names a critical command, a change that `undo` does not
+/// restore; the other reasons concern where or with which rights a change
+/// runs.
+fn is_critical(verdict: &Verdict) -> bool {
+    verdict
+        .reasons
+        .iter()
+        .any(|reason| matches!(reason, Reason::Critical(_)))
 }
 
 /// Names the irreversible effects of the plan in the refusal, so that the
