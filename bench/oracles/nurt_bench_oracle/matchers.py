@@ -160,6 +160,7 @@ def answer_failures(matcher: Mapping[str, Any], answer: str | None) -> list[str]
     sensitive = matcher.get("case_sensitive", True)
 
     def fold(text: str) -> str:
+        """Folds the case of the text when the match is insensitive."""
         text = text.replace("\\", "/")
         return text if sensitive else text.lower()
 

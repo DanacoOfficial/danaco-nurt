@@ -24,6 +24,7 @@ interface Console { run(input: Arguments, options: Arguments): Promise<NurtRespo
 interface Item { type: string; name?: string; call_id?: string; arguments?: string }
 interface Responses { create(request: Record<string, unknown>): Promise<{ id: string; output: Item[]; output_text: string }> }
 
+// Returns the definition of the tool for the format.
 export function toolDefinition(format: string): Record<string, unknown> {
   return JSON.parse(execFileSync("nurt", ["schema", "tool", "--format", format], { encoding: "utf8" }));
 }
@@ -47,6 +48,7 @@ export async function callNurt(nurt: Console, text: string): Promise<string> {
   return response.text ?? JSON.stringify(response.report);
 }
 
+// Runs the agent loop with the client and the console.
 export async function runAgent(client: { responses: Responses }, nurt: Console, tool: unknown, task: string): Promise<string> {
   let input: Arguments[] = [{ role: "user", content: task }];
   let previous: string | undefined;
@@ -64,6 +66,7 @@ export async function runAgent(client: { responses: Responses }, nurt: Console, 
   throw new Error(`no answer after ${MAX_TURNS} turns`);
 }
 
+// Runs the example from the command line.
 async function main(): Promise<void> {
   const { default: OpenAI } = await import("openai");
   const { Nurt } = await import("nurt");

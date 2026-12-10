@@ -71,6 +71,7 @@ def run_agent(client, nurt, tool, task, model=MODEL):
 
 
 def main():
+    """Runs the agent with the tool of the console."""
     import anthropic
     from nurt import Nurt
 

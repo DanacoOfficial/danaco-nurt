@@ -38,6 +38,7 @@ def nurt_tool(nurt, definition):
     from langchain_core.tools import StructuredTool
 
     def run(**arguments):
+        """Runs the program of the tool and returns the response."""
         try:
             response = nurt.run(**arguments)
         except TypeError as error:
@@ -66,6 +67,7 @@ def run_agent(agent, task):
 
 
 def main():
+    """Runs the agent with the tool of the console."""
     from nurt import Nurt
 
     with Nurt() as nurt:

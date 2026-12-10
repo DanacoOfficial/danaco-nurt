@@ -66,6 +66,7 @@ def run_agent(client, nurt, tool, task, model=MODEL):
 
 
 def main():
+    """Runs the agent with the tool of the console."""
     import openai
     from nurt import Nurt
 
