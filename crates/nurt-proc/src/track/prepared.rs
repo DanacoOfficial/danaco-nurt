@@ -275,11 +275,11 @@ pub(super) struct Prepared {
     pub(super) watch: Option<EventWatch>,
 }
 
-/// The outcome of a run whose changes are not detected: the reason that the
-/// detection was skipped, when there is one, is noted.
+/// The outcome of a run whose changes are not detected, with the reason noted.
 fn undetected(state: &State, mut outcome: TrackOutcome) -> TrackOutcome {
     if let Some(reason) = &state.skipped {
         outcome.notes.push(NotableEntry {
+            severity: Severity::Notice,
             detail: Some(reason.clone()),
             ..NotableEntry::new(Notable::DetectionScope)
         });

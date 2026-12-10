@@ -216,12 +216,21 @@ their own version numbers, described in the specification.
   program uses only its first records and needs no entity tag (`first 5`, the
   page limit of the call): a file of 50 MiB gave its first lines after about 10
   seconds, because the whole file was read, hashed and decoded.
+- The text of a report writes the notes of the severity `info` that only tell
+  the context of the run, `detection_scope` and `post_stages_deferred`, at the
+  verbosity `detailed` only. A `detection_scope` note that asks for action has
+  a higher severity: the skipped detection is a `notice`, the stopped scan a
+  `warning`. The JSON report is unchanged.
 
 ### Fixed
 
 - The next step of `git.stage` and `git.restore` for a file without hunks names
   the root of the repository and the absolute path of the file, so it runs as
   written.
+- The report of an effect that was not applied, such as a write rolled back by
+  `validate: reject`, no longer carries the notes `overwrote_existing`,
+  `file_emptied` and `size_shrunk` of the plan: nothing was replaced, emptied
+  or shrunk.
 
 ## [0.1.9] - 2026-12-09
 
