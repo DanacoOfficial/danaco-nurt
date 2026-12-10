@@ -186,6 +186,7 @@ impl OutputSpec {
     }
 }
 
+/// Checks the arguments of the command.
 fn check_args(args: Vec<String>) -> Result<Vec<String>, String> {
     match args.first().map(String::as_str) {
         None => Err("[compare.output] git is empty, give the git arguments".to_owned()),
@@ -204,12 +205,14 @@ struct Roots {
 }
 
 impl Roots {
+    /// Creates the replacer of the case root.
     fn of(case_root: &Path) -> Self {
         let native = case_root.to_string_lossy().into_owned();
         let forward = native.replace('\\', "/");
         Self { native, forward }
     }
 
+    /// Replaces the case root in the text with the placeholder.
     fn replace(&self, text: &str) -> String {
         text.replace(&self.native, ROOT_PLACEHOLDER)
             .replace(&self.forward, ROOT_PLACEHOLDER)
@@ -265,6 +268,7 @@ fn path_after(entry: &str, count: usize) -> Option<&str> {
     entry.splitn(count + 1, ' ').nth(count)
 }
 
+/// Builds the status line of the entry and the path.
 fn xy_line(entry: &str, path: &str) -> String {
     let xy = entry.split(' ').nth(1).unwrap_or("??");
     format!("{xy} {path}")
@@ -334,6 +338,7 @@ enum Part {
 }
 
 impl Template {
+    /// Parses the template.
     fn parse(text: &str) -> Result<Self, String> {
         let mut parts = Vec::new();
         let mut literal = String::new();
@@ -382,6 +387,7 @@ impl Template {
         Ok(Self { parts })
     }
 
+    /// Renders the template for the record.
     fn render(&self, record: &serde_json::Value) -> String {
         let mut out = String::new();
         for part in &self.parts {
@@ -422,6 +428,7 @@ struct LineDifference<'a> {
 }
 
 impl fmt::Display for LineDifference<'_> {
+    /// Writes the lines that exist on one side only.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (label, lines) in [("git only", &self.git_only), ("nurt only", &self.nurt_only)] {
             for line in lines.iter().take(QUOTED_LINES) {
@@ -494,10 +501,12 @@ mod tests {
         OutputSpec::from_raw(raw)
     }
 
+    /// Converts the items into lines for the tests.
     fn lines(items: &[&str]) -> Vec<String> {
         items.iter().map(|item| (*item).to_owned()).collect()
     }
 
+    /// Covers the case: reads every porcelain v2 entry type.
     #[test]
     fn reads_every_porcelain_v2_entry_type() {
         let output = b"1 M. N... 100644 100644 100644 aaa bbb a b.txt\0\
@@ -516,6 +525,7 @@ u UU N... 100644 100644 100644 100644 a b c both.txt\0\
         );
     }
 
+    /// Covers the case: formats status records like porcelain.
     #[test]
     fn formats_status_records_like_porcelain() {
         let status = |pairs: &[(&str, &str)]| {
@@ -560,6 +570,7 @@ u UU N... 100644 100644 100644 100644 a b c both.txt\0\
         assert_eq!(conflict_xy(Some("rename_rename")), "U?");
     }
 
+    /// Covers the case: templates render fields lists and nested values.
     #[test]
     fn templates_render_fields_lists_and_nested_values() {
         let template = Template::parse("{name} {{{parents}}} {stats.added}{missing}").unwrap();
@@ -575,6 +586,7 @@ u UU N... 100644 100644 100644 100644 a b c both.txt\0\
         assert!(Template::parse("a } b").is_err());
     }
 
+    /// Covers the case: lines format replaces the case directory.
     #[test]
     fn lines_format_replaces_the_case_directory() {
         let spec = spec(
@@ -593,6 +605,7 @@ u UU N... 100644 100644 100644 100644 a b c both.txt\0\
         );
     }
 
+    /// Covers the case: rejects incomplete or unknown comparisons.
     #[test]
     fn rejects_incomplete_or_unknown_comparisons() {
         assert!(spec("\"porcelain\"").unwrap_err().contains("unknown"));
@@ -628,6 +641,7 @@ u UU N... 100644 100644 100644 100644 a b c both.txt\0\
         );
     }
 
+    /// Covers the case: compares lines in order or sorted.
     #[test]
     fn compares_lines_in_order_or_sorted() {
         let git = lines(&["a", "b", "b"]);

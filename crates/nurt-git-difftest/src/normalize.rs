@@ -163,6 +163,7 @@ impl<'a> Normalizer<'a> {
         self
     }
 
+    /// Substitutes the placeholders of the case root in the section.
     fn substitute(&self, section: SectionState, case_root: &Path) -> SectionState {
         let section = match (&self.server, case_root.file_name()) {
             (Some(base), Some(side)) => {
@@ -259,6 +260,7 @@ impl<'a> Normalizer<'a> {
         Ok(state)
     }
 
+    /// Reads the section of the repository view.
     fn section(
         &self,
         view: &RepoView,
@@ -283,10 +285,12 @@ impl<'a> Normalizer<'a> {
             .collect())
     }
 
+    /// Runs git in the directory and returns its output.
     fn run(&self, dir: &Path, args: &[&str]) -> Result<Vec<u8>> {
         self.git.run_ok(&self.env, dir, args)
     }
 
+    /// Returns the view of the repository.
     fn view(&self, dir: &Path) -> Result<RepoView> {
         let args = [
             "rev-parse",
@@ -346,6 +350,7 @@ impl<'a> Normalizer<'a> {
         Ok(tips)
     }
 
+    /// Returns the object identifier of the head.
     fn head_oid(&self, view: &RepoView) -> Result<Option<String>> {
         let output = self.git.run(
             &self.env,
@@ -355,6 +360,7 @@ impl<'a> Normalizer<'a> {
         Ok((output.code == 0).then(|| output.stdout_text()))
     }
 
+    /// Returns the values of the references.
     fn ref_values(&self, view: &RepoView) -> Result<BTreeMap<String, (String, String)>> {
         let args = [
             "for-each-ref",
@@ -400,6 +406,7 @@ impl<'a> Normalizer<'a> {
             .collect())
     }
 
+    /// Returns the objects that are new.
     fn new_objects(&self, view: &RepoView, old: &BTreeSet<String>) -> Result<NewObjects> {
         let tips = self.tips(view)?;
         let new_commits = self.rev_list(view, tips.iter().map(|(_, oid)| oid.as_str()), old)?;
@@ -415,6 +422,7 @@ impl<'a> Normalizer<'a> {
         Ok(NewObjects::number(&tips, records))
     }
 
+    /// Lists the revisions reachable from the tips.
     fn rev_list<'o>(
         &self,
         view: &RepoView,
@@ -445,6 +453,7 @@ impl<'a> Normalizer<'a> {
             .collect())
     }
 
+    /// Reads the objects with the identifiers.
     fn read_objects(
         &self,
         view: &RepoView,
@@ -464,6 +473,7 @@ impl<'a> Normalizer<'a> {
         })
     }
 
+    /// Returns the state of the index.
     fn index(&self, view: &RepoView) -> Result<SectionState> {
         let mut state = SectionState::new();
         if view.bare {
@@ -509,6 +519,7 @@ impl<'a> Normalizer<'a> {
         Ok(state)
     }
 
+    /// Returns the state of the status.
     fn status(&self, view: &RepoView) -> Result<SectionState> {
         let mut state = SectionState::new();
         if view.bare {
@@ -546,6 +557,7 @@ impl<'a> Normalizer<'a> {
         Ok(state)
     }
 
+    /// Returns the state of the references.
     fn refs(&self, view: &RepoView) -> Result<SectionState> {
         let mut state: SectionState = self
             .ref_values(view)?
@@ -573,6 +585,7 @@ impl<'a> Normalizer<'a> {
         Ok(state)
     }
 
+    /// Returns the state of the reflog.
     fn reflog(&self, view: &RepoView) -> Result<SectionState> {
         let mut state = SectionState::new();
         let mut files: Vec<(String, PathBuf)> = Vec::new();
@@ -600,6 +613,7 @@ impl<'a> Normalizer<'a> {
         Ok(state)
     }
 
+    /// Normalises a line of the reflog.
     fn reflog_line(&self, line: &str) -> String {
         if self.strict {
             return line.to_owned();
@@ -611,6 +625,7 @@ impl<'a> Normalizer<'a> {
         format!("{old} {new}\t{message}")
     }
 
+    /// Returns the state of the state files.
     fn state_files(&self, view: &RepoView) -> Result<SectionState> {
         let mut state = SectionState::new();
         for name in STATE_FILES {
@@ -630,12 +645,14 @@ impl<'a> Normalizer<'a> {
         Ok(state)
     }
 
+    /// Adds the state file to the state.
     fn add_state_file(&self, state: &mut SectionState, dir: &Path, name: &str) {
         if let Ok(bytes) = std::fs::read(dir.join(name)) {
             state.insert(name.to_owned(), self.state_value(name, &bytes));
         }
     }
 
+    /// Adds the state directory to the state.
     fn add_state_dir(
         &self,
         state: &mut SectionState,
@@ -657,6 +674,7 @@ impl<'a> Normalizer<'a> {
         Ok(())
     }
 
+    /// Returns the text of the state value.
     fn state_value(&self, name: &str, bytes: &[u8]) -> String {
         let text = describe_bytes(bytes);
         if self.strict || !name.ends_with("author-script") {
@@ -668,6 +686,7 @@ impl<'a> Normalizer<'a> {
             .join("\n")
     }
 
+    /// Returns the state of the configuration.
     fn config(&self, view: &RepoView) -> Result<SectionState> {
         let mut state = SectionState::new();
         let mut files = vec![(String::new(), view.common_dir.join("config"))];
@@ -697,6 +716,7 @@ impl<'a> Normalizer<'a> {
         Ok(state)
     }
 
+    /// Returns the state of the objects.
     fn objects(
         &self,
         view: &RepoView,
@@ -732,6 +752,7 @@ impl<'a> Normalizer<'a> {
         Ok(state)
     }
 
+    /// Describes the object as text.
     fn describe_object(&self, oid: &str, record: &ObjectRecord) -> String {
         let mut lines = Vec::new();
         if self.strict {
@@ -750,6 +771,7 @@ impl<'a> Normalizer<'a> {
         lines.join("\n")
     }
 
+    /// Returns the state of the consistency check.
     fn fsck(&self, view: &RepoView) -> Result<SectionState> {
         let args = ["fsck", "--strict", "--no-dangling", "--no-progress"];
         let output = self.git.run(&self.env, &view.dir, &args)?;
@@ -782,6 +804,7 @@ impl NewObjects {
         numbered
     }
 
+    /// Visits the objects reachable from the start.
     fn visit(&mut self, start: &str) {
         let mut stack: Vec<(String, bool)> = vec![(start.to_owned(), false)];
         while let Some((oid, expanded)) = stack.pop() {
@@ -835,6 +858,7 @@ fn repos_of(selectors: &[StateSelector]) -> Vec<Option<String>> {
     repos
 }
 
+/// Returns the directory of the repository.
 fn locate(repo_root: &Path, repo: Option<&str>) -> PathBuf {
     match repo {
         None => repo_root.to_path_buf(),
@@ -848,6 +872,7 @@ fn holds_repository(dir: &Path) -> bool {
     dir.join(".git").exists() || (dir.join("HEAD").is_file() && dir.join("objects").is_dir())
 }
 
+/// Returns the state of the working tree.
 fn worktree(view: &RepoView) -> Result<SectionState> {
     if view.bare {
         return Ok(SectionState::new());
@@ -865,6 +890,7 @@ fn worktree(view: &RepoView) -> Result<SectionState> {
         .collect())
 }
 
+/// Describes the entry as text.
 fn describe_entry(entry: &Entry) -> String {
     match entry {
         Entry::File { executable, bytes } => {
@@ -897,6 +923,7 @@ fn without_userinfo(address: &str) -> Option<String> {
     Some(format!("{scheme}://{host}"))
 }
 
+/// Reads the text of the file, or reports that it is missing.
 fn read_text_or_missing(path: &Path) -> String {
     std::fs::read(path).map_or_else(
         |_| "missing".to_owned(),
@@ -979,6 +1006,7 @@ fn parse_batch(bytes: &[u8]) -> Result<HashMap<String, ObjectRecord>, String> {
     Ok(objects)
 }
 
+/// Parses the object of the kind.
 fn parse_object(kind: &str, body: &[u8]) -> ObjectRecord {
     let split = body
         .windows(2)
@@ -1005,6 +1033,7 @@ fn parse_object(kind: &str, body: &[u8]) -> ObjectRecord {
     }
 }
 
+/// Reports whether the length is that of an object identifier.
 fn is_oid_length(length: usize) -> bool {
     length == 40 || length == 64
 }
@@ -1050,6 +1079,7 @@ fn replace_oids(text: &str, mut label: impl FnMut(&str) -> Option<String>) -> St
     out
 }
 
+/// Reports whether the byte is a lower-case hexadecimal digit.
 fn is_lower_hex(byte: u8) -> bool {
     byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)
 }
@@ -1091,6 +1121,7 @@ mod tests {
     const OID_A: &str = "1111111111111111111111111111111111111111";
     const OID_B: &str = "2222222222222222222222222222222222222222";
 
+    /// Covers the case: replaces only full identifiers.
     #[test]
     fn replaces_only_full_identifiers() {
         let text = format!("{OID_A} {OID_B}x abc {OID_A}0");
@@ -1102,6 +1133,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: address without user name drops the user of a url.
     #[test]
     fn address_without_user_name_drops_the_user_of_a_url() {
         assert_eq!(
@@ -1111,6 +1143,7 @@ mod tests {
         assert_eq!(without_userinfo("http://127.0.0.1:80/a"), None);
     }
 
+    /// Covers the case: parses debug listing with flags.
     #[test]
     fn parses_debug_listing_with_flags() {
         let listing = format!(
@@ -1124,6 +1157,7 @@ mod tests {
         assert_eq!(entries[1].1 & FLAG_INTENT_TO_ADD, FLAG_INTENT_TO_ADD);
     }
 
+    /// Covers the case: parses batch output and headers.
     #[test]
     fn parses_batch_output_and_headers() {
         let commit = format!(
@@ -1142,6 +1176,7 @@ mod tests {
         assert!(parse_batch(format!("{OID_A} commit 99\nx").as_bytes()).is_err());
     }
 
+    /// Covers the case: numbers new objects parents first.
     #[test]
     fn numbers_new_objects_parents_first() {
         let record = |parents: &[&str]| ObjectRecord {
@@ -1162,6 +1197,7 @@ mod tests {
         assert_eq!(numbered.relabel(&format!("x {OID_B}")), "x new#2");
     }
 
+    /// Covers the case: extracts status paths by record type.
     #[test]
     fn extracts_status_paths_by_record_type() {
         assert_eq!(
@@ -1172,12 +1208,14 @@ mod tests {
         assert_eq!(status_path("u UU N... 1 2 3 4 a b c x y"), "x y");
     }
 
+    /// Covers the case: strips dates from identities.
     #[test]
     fn strips_dates_from_identities() {
         assert_eq!(strip_date("A B <a@x> 1767268800 +0100"), "A B <a@x>");
         assert_eq!(strip_date("broken"), "broken");
     }
 
+    /// Covers the case: describes short text inline and binary by hash.
     #[test]
     fn describes_short_text_inline_and_binary_by_hash() {
         assert_eq!(describe_bytes(b"a\n"), "\"a\\n\"");
@@ -1185,6 +1223,7 @@ mod tests {
         assert!(describe_entry(&Entry::Link { target: "t".into() }).ends_with("t"));
     }
 
+    /// Covers the case: substitutes the case directory.
     #[test]
     fn substitutes_the_case_directory() {
         let section =
@@ -1193,6 +1232,7 @@ mod tests {
         assert_eq!(replaced["k"], "gitdir: $ROOT/repo/.git");
     }
 
+    /// Covers the case: substitutes the case directory spelled with resolved links.
     #[cfg(unix)]
     #[test]
     fn substitutes_the_case_directory_spelled_with_resolved_links() {
@@ -1210,6 +1250,7 @@ mod tests {
         assert_eq!(replaced["k"], "gitdir: $ROOT/repo/.git");
     }
 
+    /// Covers the case: lists repositories of selectors.
     #[test]
     fn lists_repositories_of_selectors() {
         let selectors: Vec<StateSelector> = ["refs", "refs@../up", "fsck@../up", "index"]

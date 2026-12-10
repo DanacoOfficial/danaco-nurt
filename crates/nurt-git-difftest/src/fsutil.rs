@@ -264,6 +264,7 @@ pub fn walk(root: &Path, skip: &dyn Fn(&Path) -> bool) -> Result<BTreeMap<String
 mod tests {
     use super::*;
 
+    /// Covers the case: copies files directories links and modes.
     #[test]
     fn copies_files_directories_links_and_modes() {
         let dir = tempfile::tempdir().unwrap();
@@ -298,6 +299,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: walk skips selected directories.
     #[test]
     fn walk_skips_selected_directories() {
         let dir = tempfile::tempdir().unwrap();
@@ -307,6 +309,7 @@ mod tests {
         assert_eq!(listed.keys().collect::<Vec<_>>(), vec!["a"]);
     }
 
+    /// Covers the case: applies writes replacing and deleting entries.
     #[test]
     fn applies_writes_replacing_and_deleting_entries() {
         let dir = tempfile::tempdir().unwrap();
@@ -332,6 +335,7 @@ mod tests {
         apply_write(dir.path(), &write("missing", FileContent::Delete, false)).unwrap();
     }
 
+    /// Covers the case: relative keys use forward slashes.
     #[test]
     fn relative_keys_use_forward_slashes() {
         let root = Path::new("/r");

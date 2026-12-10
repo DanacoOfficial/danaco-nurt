@@ -35,6 +35,7 @@ pub struct CommandTable {
 }
 
 impl std::fmt::Debug for CommandTable {
+    /// Writes the debug form of the registry.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_set().entries(self.stages.keys()).finish()
     }
@@ -69,6 +70,7 @@ impl CommandTable {
 /// they fill the registry of the executor; a later implementation of the same
 /// command replaces the earlier one.
 impl StageRegistrar for CommandTable {
+    /// Registers the stage.
     fn register(&mut self, stage: Arc<dyn StageImpl>) -> ContractResult<()> {
         self.insert(stage);
         Ok(())
@@ -93,6 +95,7 @@ pub struct StageResult {
 }
 
 impl StageResult {
+    /// Creates the result of a failed stage.
     fn failed(error: &Error, committed: Option<OpId>, effect: bool) -> Self {
         Self {
             code: Some(error.code()),
@@ -104,6 +107,7 @@ impl StageResult {
         }
     }
 
+    /// Creates the result of a successful stage.
     fn succeeded(output: Collected, committed: Option<OpId>, effect: bool) -> Self {
         Self {
             code: None,
@@ -194,6 +198,7 @@ fn run_effect(
     }
 }
 
+/// Collects the output of the stage.
 fn collect(output: StageOutput<'_>) -> ContractResult<Collected> {
     match output.data {
         StageData::Records(stream) => Ok(Collected {
@@ -245,6 +250,7 @@ fn note_params(note: &str) -> impl Iterator<Item = &str> {
         .filter_map(|rest| rest.split_once(" is given").map(|(name, _)| name.trim()))
 }
 
+/// Returns the kind of the operation of the stage.
 fn op_kind(spec: &StageSpec, args: &BoundArgs) -> OpKind {
     match word(args, "action") {
         Some(action) => OpKind::with_action(&spec.name, action),
@@ -259,6 +265,7 @@ mod tests {
     use nurt_contracts::stage::RecordStream;
     use nurt_contracts::value::RecordKind;
 
+    /// Covers the case: read actions select the read interface.
     #[test]
     fn read_actions_select_the_read_interface() {
         let catalog = Catalog::git().unwrap();
@@ -283,6 +290,7 @@ mod tests {
         assert_eq!(op_kind(spec, &push.args).action.as_deref(), Some("push"));
     }
 
+    /// Covers the case: given parameters select their action.
     #[test]
     fn given_parameters_select_their_action() {
         let catalog = Catalog::git().unwrap();
@@ -302,6 +310,7 @@ mod tests {
         assert_eq!(effect_of(spec, &create.args), EffectKind::Local);
     }
 
+    /// Covers the case: catalog notes name the parameter that selects an action.
     #[test]
     fn catalog_notes_name_the_parameter_that_selects_an_action() {
         let catalog = Catalog::git().unwrap();
@@ -322,6 +331,7 @@ mod tests {
         assert_eq!(note_params("Applies always.").count(), 0);
     }
 
+    /// Covers the case: collects records values and errors.
     #[test]
     fn collects_records_values_and_errors() {
         let record = Record::new(RecordKind::Finding).with("check", Value::from("whitespace"));
@@ -338,6 +348,7 @@ mod tests {
         assert!(collect(StageOutput::records(failing)).is_err());
     }
 
+    /// Covers the case: empty table has no commands.
     #[test]
     fn empty_table_has_no_commands() {
         let table = CommandTable::new();
@@ -346,6 +357,7 @@ mod tests {
         assert_eq!(format!("{table:?}"), "{}");
     }
 
+    /// Covers the case: registration fills the table by command name.
     #[test]
     fn registration_fills_the_table_by_command_name() {
         let mut table = CommandTable::new();

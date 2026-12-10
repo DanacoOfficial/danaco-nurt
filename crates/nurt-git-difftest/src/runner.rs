@@ -130,6 +130,7 @@ struct CaseDirs {
 }
 
 impl CaseDirs {
+    /// Creates the directories of the run.
     fn create(root: &Path) -> Result<Self> {
         let dirs = Self {
             root: root.to_path_buf(),
@@ -189,6 +190,7 @@ fn with_address(args: &[String], address: &str) -> Vec<String> {
 
 /// `table` with `$SERVER` replaced by `address` in every text value.
 fn params_with_address(table: &toml::Table, address: &str) -> toml::Table {
+    /// Returns the value at the address.
     fn value(item: &toml::Value, address: &str) -> toml::Value {
         match item {
             toml::Value::String(text) => {
@@ -247,6 +249,7 @@ struct Findings {
 }
 
 impl Findings {
+    /// Records a failure.
     fn fail(&mut self, message: impl Into<String>) {
         self.failures.push(message.into());
     }
@@ -260,6 +263,7 @@ enum TestServer {
 }
 
 impl TestServer {
+    /// Returns the base URL of the fixture.
     fn base_url(&self) -> String {
         match self {
             Self::Http(server) => server.base_url(),
@@ -378,6 +382,7 @@ impl Runner {
         }
     }
 
+    /// Returns the reason to skip the scenario, if any.
     fn skip_reason(&self, scenario: &Scenario) -> Option<String> {
         let platform = Platform::current();
         if !scenario.runs_on(platform) {
@@ -578,6 +583,7 @@ impl Runner {
         Ok(Some(spec.git_lines(&output.stdout, side)))
     }
 
+    /// Runs the scenario against git.
     fn run_git_side(
         &self,
         scenario: &Scenario,
@@ -703,6 +709,7 @@ fn check_output(
     }
 }
 
+/// Checks the consistency state of the repository.
 fn check_fsck(state: &RepoState, fsck: &StateSelector, side: &str, findings: &mut Findings) {
     let selectors = std::iter::once(fsck).chain(
         state
@@ -728,6 +735,7 @@ fn check_fsck(state: &RepoState, fsck: &StateSelector, side: &str, findings: &mu
     }
 }
 
+/// Checks the expectation against the result.
 fn check_expectation(expect: Expectation, result: &StageResult, findings: &mut Findings) {
     let actual = match result.code {
         None => Expectation::Ok,
@@ -825,6 +833,7 @@ impl Summary<'_> {
 }
 
 impl fmt::Display for Summary<'_> {
+    /// Writes the invalid messages.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for message in self.invalid {
             writeln!(f, "invalid scenario {message}")?;
@@ -861,6 +870,7 @@ mod tests {
     use nurt_contracts::error::ErrorCode;
     use nurt_contracts::value::{Record, RecordKind, Value};
 
+    /// Creates an outcome for the tests.
     fn outcome(id: &str, status: Status) -> Outcome {
         Outcome {
             id: id.into(),
@@ -869,6 +879,7 @@ mod tests {
         }
     }
 
+    /// Creates a result for the tests.
     fn result(code: Option<ErrorCode>, records: Vec<Record>) -> StageResult {
         StageResult {
             code,
@@ -880,6 +891,7 @@ mod tests {
         }
     }
 
+    /// Creates a scenario with the extra text for the tests.
     fn scenario(extra: &str) -> Scenario {
         let text = format!(
             "id = \"x/y\"\ndescription = \"d.\"\ncorpus = \"empty\"\n[git]\nargs = [\"status\"]\n[nurt]\ncommand = \"git.review\"\n{extra}"
@@ -887,6 +899,7 @@ mod tests {
         Scenario::parse(&text, Path::new("x/y.toml"), "x/y").unwrap()
     }
 
+    /// Covers the case: summary counts statuses and lists failures.
     #[test]
     fn summary_counts_statuses_and_lists_failures() {
         let outcomes = [
@@ -912,6 +925,7 @@ mod tests {
         assert!(passing.success());
     }
 
+    /// Creates a consistency state for the tests.
     fn fsck_state(selector: &StateSelector, pairs: &[(&str, &str)]) -> RepoState {
         let mut state = RepoState::default();
         state.insert(
@@ -924,6 +938,7 @@ mod tests {
         state
     }
 
+    /// Covers the case: fsck must report ok for every fsck section.
     #[test]
     fn fsck_must_report_ok_for_every_fsck_section() {
         let main = StateSelector::main(Section::Fsck);
@@ -955,6 +970,7 @@ mod tests {
         assert!(findings.failures[0].contains("fsck@../upstream"));
     }
 
+    /// Covers the case: fsck of a missing repository is a failure.
     #[test]
     fn fsck_of_a_missing_repository_is_a_failure() {
         let main = StateSelector::main(Section::Fsck);
@@ -970,6 +986,7 @@ mod tests {
         assert!(findings.failures[0].contains("did not run on the nurt side"));
     }
 
+    /// Covers the case: expectation mismatch is a failure.
     #[test]
     fn expectation_mismatch_is_a_failure() {
         let mut findings = Findings::default();
@@ -982,6 +999,7 @@ mod tests {
         assert!(findings.failures[0].contains("E_GIT_DIRTY"));
     }
 
+    /// Covers the case: each record pattern needs its own record.
     #[test]
     fn each_record_pattern_needs_its_own_record() {
         let scenario = scenario(
@@ -1008,6 +1026,7 @@ mod tests {
         assert!(findings.failures[1].contains("no record matching finding"));
     }
 
+    /// Covers the case: replaces the server placeholder.
     #[test]
     fn replaces_the_server_placeholder() {
         let args = vec!["fetch".to_owned(), "$SERVER/up.git".to_owned()];
@@ -1023,6 +1042,7 @@ mod tests {
         assert_eq!(replaced["n"].as_integer(), Some(1));
     }
 
+    /// Covers the case: addresses name the side directory.
     #[test]
     fn addresses_name_the_side_directory() {
         let http = Addresses {
@@ -1034,6 +1054,7 @@ mod tests {
         assert_eq!(file_url(Path::new("C:\\w\\b")), "file:///C:/w/b");
     }
 
+    /// Covers the case: moves addresses in configuration files only.
     #[test]
     fn moves_addresses_in_configuration_files_only() {
         let dir = tempfile::tempdir().unwrap();
@@ -1063,6 +1084,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: moves the location of linked working trees.
     #[test]
     fn moves_the_location_of_linked_working_trees() {
         let dir = tempfile::tempdir().unwrap();
@@ -1093,6 +1115,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: validation rejects unknown corpus repositories.
     #[test]
     fn validation_rejects_unknown_corpus_repositories() {
         let text = "id = \"x/y\"\ndescription = \"d.\"\ncorpus = \"nowhere\"\n[git]\nargs = [\"status\"]\n[nurt]\ncommand = \"git.status\"\n";
