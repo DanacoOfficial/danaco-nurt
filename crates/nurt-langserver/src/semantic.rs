@@ -69,6 +69,7 @@ struct Piece {
 }
 
 impl Piece {
+    /// Creates the token with the range and the kind.
     fn new(range: Range<usize>, kind: u32) -> Self {
         Self {
             range,

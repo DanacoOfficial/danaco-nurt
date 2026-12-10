@@ -69,6 +69,7 @@ impl Documents {
     }
 }
 
+/// Applies the change of the content to the text with the encoding.
 fn apply(text: &mut String, change: TextDocumentContentChangeEvent, encoding: Encoding) {
     let Some(range) = change.range else {
         *text = change.text;
@@ -88,10 +89,12 @@ mod tests {
 
     use super::*;
 
+    /// Returns the address of the test document.
     fn uri() -> Uri {
         "file:///work/a.nurt".parse().unwrap()
     }
 
+    /// Builds the change of the content with the optional range and the text.
     fn edit(range: Option<Range>, text: &str) -> TextDocumentContentChangeEvent {
         TextDocumentContentChangeEvent {
             range,
@@ -100,6 +103,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: replaces the whole text without a range.
     #[test]
     fn replaces_the_whole_text_without_a_range() {
         let mut documents = Documents::default();
@@ -109,6 +113,7 @@ mod tests {
         assert_eq!((document.text.as_str(), document.version), ("first 2", 2));
     }
 
+    /// Covers the case: applies ranged changes in utf16 units.
     #[test]
     fn applies_ranged_changes_in_utf16_units() {
         let mut documents = Documents::default();
@@ -126,6 +131,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: ranges beyond the text are clamped and reversed ranges insert.
     #[test]
     fn ranges_beyond_the_text_are_clamped_and_reversed_ranges_insert() {
         let mut documents = Documents::default();
@@ -138,6 +144,7 @@ mod tests {
         assert_eq!(documents.get(&uri()).unwrap().text, "ab-x");
     }
 
+    /// Covers the case: counts scalar values in utf32 and keeps line breaks.
     #[test]
     fn counts_scalar_values_in_utf32_and_keeps_line_breaks() {
         let mut documents = Documents::default();
@@ -157,6 +164,7 @@ mod tests {
         assert_eq!(documents.get(&uri()).unwrap().text, "a\u{1f600}B!\r\nC");
     }
 
+    /// Covers the case: a range inside a surrogate pair moves to the start of the character.
     #[test]
     fn a_range_inside_a_surrogate_pair_moves_to_the_start_of_the_character() {
         let mut documents = Documents::default();
@@ -166,6 +174,7 @@ mod tests {
         assert_eq!(documents.get(&uri()).unwrap().text, "x\u{1f600}");
     }
 
+    /// Covers the case: opening again replaces the text and the version.
     #[test]
     fn opening_again_replaces_the_text_and_the_version() {
         let mut documents = Documents::default();
@@ -177,6 +186,7 @@ mod tests {
         assert!(documents.get(&other).is_none());
     }
 
+    /// Covers the case: changes are applied in order and the last version is kept.
     #[test]
     fn changes_are_applied_in_order_and_the_last_version_is_kept() {
         let mut documents = Documents::default();
@@ -193,6 +203,7 @@ mod tests {
         assert_eq!((document.text.as_str(), document.version), ("first 2", 9));
     }
 
+    /// Covers the case: ignores changes and closing of unknown documents.
     #[test]
     fn ignores_changes_and_closing_of_unknown_documents() {
         let mut documents = Documents::default();

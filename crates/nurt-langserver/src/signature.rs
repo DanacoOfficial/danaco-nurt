@@ -81,6 +81,7 @@ mod tests {
     use crate::catalog::tests::sample;
     use crate::position::Encoding;
 
+    /// Returns the signature help at the end of the text.
     fn signature_at(text: &str, variant: Variant, commands: &Commands) -> Option<SignatureHelp> {
         let request = Request {
             text,
@@ -94,6 +95,7 @@ mod tests {
         help(request, Position::new(0, character))
     }
 
+    /// Covers the case: shows the signature with the positional parameter.
     #[test]
     fn shows_the_signature_with_the_positional_parameter() {
         let commands = sample();
@@ -113,6 +115,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: shows the labelled parameter being written.
     #[test]
     fn shows_the_labelled_parameter_being_written() {
         let commands = sample();
@@ -126,6 +129,7 @@ mod tests {
         assert_eq!(unknown.active_parameter, None);
     }
 
+    /// Covers the case: shows nothing outside the arguments of a known command.
     #[test]
     fn shows_nothing_outside_the_arguments_of_a_known_command() {
         let commands = sample();
