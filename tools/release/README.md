@@ -109,6 +109,9 @@ Time budgets. The development cycle has budgets, and a run that exceeds one says
 
 `tools/verify/verify.py` sets the budgets of the levels of `danaco-git-test` (30 s for a commit, 300 s for the push level, 900 s for the full level, 1800 s for the release level) in `DANACO_CODE_MCP_GIT_TEST_BUDGET_<LEVEL>_SECONDS` unless the caller sets them, so the hooks and `full-check.sh` report a run over its budget. The seconds of every step are in the summary of each script, so a step that takes the budget can be seen and cut. `measure_cycle.py` measures the compile, test and build steps with the disk use.
 
+
+Variant of the check. `full-check.sh --variant vm` runs the final check and the checks of the platforms of `.github/git-test.json` on machines of the broker of the virtual machines: the cache of the project `danaco-nurt` keeps the compiled dependencies between runs, so the compilation is incremental, and the session is closed and cleaned at its end, so nothing stays on the disk of the server; the artifacts of the release return from the machine only to the release command. The variant depends on the broker, which is outside this repository; until the broker holds the cache of the project, the check runs in the variant `fast` on this server, in the shared build directory with the limit and the removal of the leftovers described above.
+
 ## scenarios.sh
 
 ```sh
