@@ -119,6 +119,7 @@ def capture(nurt, work):
 
 
 def clip(line):
+    """Clips the line to the width of the screen."""
     line = line.rstrip()
     if len(line) > COLUMNS:
         return line[: COLUMNS - 1] + "~"
@@ -126,6 +127,7 @@ def clip(line):
 
 
 def output_lines(output):
+    """Returns the lines of the output."""
     lines = []
     for raw in output.splitlines():
         if raw.strip():
@@ -134,6 +136,7 @@ def output_lines(output):
 
 
 def style_of(line):
+    """Returns the style of the line."""
     stripped = line.lstrip()
     if stripped.startswith("- "):
         return COLOR_REMOVED
@@ -203,6 +206,7 @@ def build_timeline(steps):
 
 
 def render(timeline, directory, out_path):
+    """Renders the frames of the timeline to the file."""
     frames = os.path.join(directory, "frames")
     os.makedirs(frames, exist_ok=True)
     sequence = []
@@ -219,6 +223,7 @@ def render(timeline, directory, out_path):
 
 
 def main():
+    """Records the animation of the undo demonstration."""
     parser = argparse.ArgumentParser(description="Records branding/readme/undo.gif.")
     parser.add_argument("--nurt", required=True, help="path of the nurt executable")
     parser.add_argument("--work", required=True, help="scratch directory (recreated)")

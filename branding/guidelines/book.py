@@ -49,6 +49,7 @@ PDF_DATE_EPOCH = "1767225600"  # 2026-01-01T00:00:00Z, the date given to the PDF
 
 
 def load(name):
+    """Loads the module of the name from the directory of the book."""
     spec = importlib.util.spec_from_file_location(f"nurt_{name}", HERE / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules[f"nurt_{name}"] = module
@@ -73,7 +74,9 @@ MUTED = "#7C8390"
 
 
 class Fonts:
+    """Holds the fonts of the book."""
     def __init__(self, directory):
+        """Loads the fonts from the directory."""
         directory = Path(directory)
         names = {400: "Regular", 600: "SemiBold", 700: "Bold"}
         self.sora = {w: lockup.instance(directory / f"InterDisplay-{n}.otf", w) for w, n in names.items()}
@@ -91,11 +94,13 @@ def text(font, string, size, x, y, fill, tracking=0.0):
 
 
 def width_of(font, string, size, tracking=0.0):
+    """Returns the width of the string set in the font."""
     _, end = lockup.outline(font, string, size, 0.0, 0.0, tracking=tracking)
     return end
 
 
 def page(body, dark=True, number=0, title="", fonts=None):
+    """Wraps the body in the page of the book."""
     background = B.GRAPHITE if dark else B.WHITE
     ink = B.SILVER if dark else B.INK
     parts = [f'<rect width="{W}" height="{H}" fill="{background}"/>', body]
@@ -111,11 +116,13 @@ def heading(f, string, dark=True, y=130):
 
 
 def paragraph(f, lines, x, y, dark=True, size=17, leading=28):
+    """Renders the paragraph of the lines at the position."""
     ink = "#B7BDC6" if dark else "#3A3F47"
     return "".join(text(f.inter, line, size, x, y + i * leading, ink) for i, line in enumerate(lines))
 
 
 def cover(f):
+    """Builds the cover page."""
     text_d, width = lockup.words("custom", B.SILVER, B.WHITE)
     scale = 1.9
     mark_size = 230
@@ -126,6 +133,7 @@ def cover(f):
 
 
 def idea(f):
+    """Builds the page of the idea of the mark."""
     mark = B.mark(B.STANDARD, B.SILVER, B.GOLD)
     body = heading(f, "One figure for a step and its undo")
     body += paragraph(f, [
@@ -147,6 +155,7 @@ def idea(f):
 
 
 def construction(f):
+    """Builds the page of the construction of the mark."""
     spec = B.STANDARD
     mark = B.mark(spec, B.SILVER, B.GOLD)
     scale = 5.2
@@ -181,6 +190,7 @@ def construction(f):
 
 
 def clear_space(f):
+    """Builds the page of the clear space."""
     spec = B.STANDARD
     mark = B.mark(spec, B.SILVER, B.GOLD)
     body = heading(f, "Clear space and minimum size")
@@ -206,6 +216,7 @@ def clear_space(f):
 
 
 def colour(f):
+    """Builds the page of the colours."""
     swatches = [
         ("Graphite", B.GRAPHITE, "Backgrounds, terminal"),
         ("Graphite soft", B.GRAPHITE_SOFT, "Panels"),
@@ -232,6 +243,7 @@ def colour(f):
 
 
 def typography(f):
+    """Builds the page of the typography."""
     L = lockup.load_letters()
     body = heading(f, "Typography")
     body += text(f.inter, "DRAWN LETTERS  /  THE NAME", 12, 64, 190, MUTED, tracking=1.6)
@@ -248,6 +260,7 @@ def typography(f):
 
 
 def lettering(f):
+    """Builds the page of the lettering."""
     L = lockup.load_letters()
     k = 14.3
     base = 340
@@ -286,6 +299,7 @@ def lettering(f):
 
 
 def variants(f):
+    """Builds the page of the variants of the mark."""
     body = heading(f, "Variants")
     cells = [
         ("Dark", B.GRAPHITE, B.mark(B.STANDARD, B.SILVER, B.GOLD)),
@@ -304,6 +318,7 @@ def variants(f):
 
 
 def icons(f):
+    """Builds the page of the application icons."""
     body = heading(f, "Application icons")
     tiles = [
         B.tile(B.GRAPHITE, B.scaled(B.mark(B.STANDARD, B.SILVER, B.GOLD), B.TILE_SCALE)),
@@ -327,6 +342,7 @@ def icons(f):
 
 
 def terminal(f):
+    """Builds the page of the terminal."""
     body = heading(f, "Terminal")
     body += '<rect x="64" y="170" width="780" height="440" rx="8" fill="#0B0C0E" stroke="#30343B"/>'
     y = 222
@@ -363,6 +379,7 @@ def terminal(f):
 
 
 def build_banner_rows():
+    """Returns the rows of the banner of the terminal."""
     return [
         " _   _  _   _  ____   _____",
         r"| \ | || | | ||  _ \ |_   _|",
@@ -373,6 +390,7 @@ def build_banner_rows():
 
 
 def misuse(f):
+    """Builds the page of the incorrect uses."""
     mark = B.mark(B.STANDARD, B.SILVER, B.GOLD)
     body = heading(f, "Do not")
     cases = [
@@ -395,6 +413,7 @@ def misuse(f):
 
 
 def material(f, image):
+    """Builds the page of the material with the image."""
     import base64
     encoded = base64.b64encode(Path(image).read_bytes()).decode("ascii")
     body = f'<image href="data:image/png;base64,{encoded}" x="0" y="0" width="{W}" height="{H}" preserveAspectRatio="xMidYMid slice"/>'
@@ -413,16 +432,19 @@ def card(x, y, w, h, fill, stroke="#30343B", rx=6):
 
 
 def _channel(value):
+    """Returns the linear value of the colour channel."""
     value = value / 255
     return value / 12.92 if value <= 0.03928 else ((value + 0.055) / 1.055) ** 2.4
 
 
 def luminance(colour):
+    """Returns the relative luminance of the colour."""
     red, green, blue = (int(colour[i : i + 2], 16) for i in (1, 3, 5))
     return 0.2126 * _channel(red) + 0.7152 * _channel(green) + 0.0722 * _channel(blue)
 
 
 def contrast(first, second):
+    """Returns the contrast ratio of the two colours."""
     high, low = sorted((luminance(first), luminance(second)), reverse=True)
     return (high + 0.05) / (low + 0.05)
 
@@ -439,6 +461,7 @@ def embed(document, x, y, width):
 
 
 def contents(f, titles):
+    """Builds the page of the contents."""
     body = heading(f, "Contents")
     entries = [(index + 1, title) for index, title in enumerate(titles) if title and title != "Contents"]
     half = (len(entries) + 1) // 2
@@ -451,6 +474,7 @@ def contents(f, titles):
 
 
 def intro(f):
+    """Builds the introduction page."""
     body = heading(f, "Danaco Nurt")
     body += B.place(B.mark(B.STANDARD, B.SILVER, B.GOLD), 1090, 70, 110)
     body += text(f.inter, "Command shell and language where every change can be undone.", 22, 64, 190, "#D6DAE0")
@@ -470,6 +494,7 @@ def intro(f):
 
 
 def anatomy(f):
+    """Builds the page of the anatomy of the mark."""
     spec = B.STANDARD
     theta = math.radians(spec["theta"])
     sin, cos, tan = math.sin(theta), math.cos(theta), math.tan(theta)
@@ -502,6 +527,7 @@ def anatomy(f):
 
 
 def lockups(f):
+    """Builds the page of the lockups."""
     documents = lockup.files("custom")
     body = heading(f, "Lockups")
     placements = [
@@ -519,6 +545,7 @@ def lockups(f):
 
 
 def backgrounds(f):
+    """Builds the page of the backgrounds."""
     body = heading(f, "Backgrounds")
     cells = [
         ("Graphite", B.GRAPHITE, B.mark(B.STANDARD, B.SILVER, B.GOLD), (B.SILVER, B.GOLD)),
@@ -540,6 +567,7 @@ def backgrounds(f):
 
 
 def colour_use(f):
+    """Builds the page of the use of the colours."""
     body = heading(f, "Colour in use")
     bar = [(B.GRAPHITE, 0.70, "Graphite 70"), (B.SILVER, 0.17, "Silver 17"), (B.GOLD, 0.09, "Gold 9"), (B.CYAN, 0.04, "Cyan 4")]
     x = 64
@@ -567,6 +595,7 @@ def colour_use(f):
 
 
 def platforms(f):
+    """Builds the page of the icons on the platforms."""
     body = heading(f, "Icons on every platform")
     columns = [
         ("Windows", ["nurt.ico holds 16, 24, 32, 48,", "64, 128 and 256 px and is", "embedded in nurt.exe by the", "resource script of the build."]),
@@ -593,6 +622,7 @@ def platforms(f):
 
 
 def web(f):
+    """Builds the page of the documentation site."""
     documents = lockup.files("custom")
     body = heading(f, "Documentation site")
     body += card(64, 160, 1152, 480, "#0F1114", rx=10)
@@ -619,6 +649,7 @@ def web(f):
 
 
 def print_pages(f):
+    """Builds the page of the documents."""
     documents = lockup.files("custom")
     body = heading(f, "Documents")
     # Business card, front and back, 85 x 55 mm at 4 px per mm.
@@ -647,6 +678,7 @@ def print_pages(f):
 
 
 def social(f):
+    """Builds the page of the social and repository images."""
     lockup.files("custom")
     body = heading(f, "Social and repository")
     card_path = HERE / "raster" / "social-card.png"
@@ -670,6 +702,7 @@ def social(f):
 
 
 def voice(f):
+    """Builds the page of the name and voice."""
     body = heading(f, "Name and voice")
     left = [
         "Danaco Nurt in full in titles and at the first mention,",
@@ -699,6 +732,7 @@ def voice(f):
 
 
 def family(f):
+    """Builds the page of the family of the products."""
     body = heading(f, "The family")
     body += B.place(B.mark(B.STANDARD, B.SILVER, B.GOLD), 800, 150, 300)
     body += paragraph(f, [
@@ -718,6 +752,7 @@ def family(f):
 
 
 def files_page(f):
+    """Builds the page of the files and their regeneration."""
     body = heading(f, "Files and regeneration")
     rows = [
         ("svg/", "marks, application icons, lockups, wordmarks, favicon"),
@@ -740,6 +775,7 @@ def files_page(f):
 
 
 def closing(f):
+    """Builds the closing page."""
     body = B.place(B.mark(B.STANDARD, B.SILVER, B.GOLD), (W - 150) / 2, 160, 150)
     body += text(f.inter, "DANACO NURT  /  IDENTITY GUIDELINES  /  VERSION 1.0", 13, (W - 470) / 2, 400, MUTED, tracking=2.0)
     body += paragraph(f, ["The names Danaco and Danaco Nurt and the marks in this book are trademarks of Danaco Holding Group", "Sp. z o.o. The Apache License, Version 2.0 that covers the code does not grant rights to the names", "and the marks. Questions about the use of the identity: support@danaco-group.pl."], 172, 470, size=15, leading=26)
@@ -758,6 +794,7 @@ def write_production_edition(arguments):
 
 
 def main(argv):
+    """Writes the guidelines as a PDF for the arguments of the command line."""
     parser = argparse.ArgumentParser(description="Write the identity guidelines as a PDF.")
     parser.add_argument("--edition", choices=EDITIONS, default=CURRENT_EDITION)
     parser.add_argument("--pack", type=Path, help="directory of the production pack (edition 0.1.1)")
