@@ -227,10 +227,7 @@ fn change_from_map(
         .filter(|key| map.contains_key(*key))
         .collect();
     let [kind] = kinds.as_slice() else {
-        return Err(invalid_value(
-            CHANGES,
-            format!("change {number} needs exactly one of `replace`, `insert` and `delete_lines`"),
-        ));
+        return Err(change_kind_error(number, map));
     };
     let allowed: &[&str] = match *kind {
         REPLACE => &REPLACE_KEYS,
@@ -255,6 +252,9 @@ fn change_from_map(
             let pattern = match entry(REPLACE) {
                 Some(Value::Text(text)) => Pattern::Literal(text.clone()),
                 Some(Value::Regex(regex)) => regex_pattern(regex, true, false)?,
+                Some(Value::Map(inner)) if synonym_renames(inner, REPLACE).is_some() => {
+                    return Err(change_kind_error(number, map));
+                }
                 _ => {
                     return Err(type_error(
                         COMMAND,
@@ -869,6 +869,54 @@ pub(crate) fn missing_param(command: &str, name: &str) -> Error {
         ErrorCode::MissingParam,
         format!("`{command}` needs a value for `{name}`"),
     )
+}
+
+/// Keys that other tools use for the parts of a replacement, each with the
+/// key of `edit`.
+const REPLACE_SYNONYMS: [(&str, &str); 2] = [("old", REPLACE), ("new", WITH)];
+
+/// The renames of the keys of `REPLACE_SYNONYMS` that `map` has, as an object
+/// of the key found and the key of `edit`; a key under the entry `outer` of
+/// the change is written `outer.key`. `None` when `map` has none of them.
+fn synonym_renames(map: &Fields, outer: &str) -> Option<Json> {
+    let renames: serde_json::Map<String, Json> = REPLACE_SYNONYMS
+        .iter()
+        .filter(|(found, _)| map.contains_key(*found))
+        .map(|(found, key)| {
+            let path = if outer.is_empty() {
+                (*found).to_owned()
+            } else {
+                format!("{outer}.{found}")
+            };
+            (path, Json::from(*key))
+        })
+        .collect();
+    (!renames.is_empty()).then_some(Json::Object(renames))
+}
+
+/// `E_INVALID_VALUE` for change `number` that has none or several of the
+/// kinds. A change written with `old` and `new`, at the top or under
+/// `replace`, gets the renames of its keys in `expected`, from which the
+/// engine builds the program with the keys of `edit` in `fix`.
+fn change_kind_error(number: usize, map: &Fields) -> Error {
+    let renames = match map.get(REPLACE) {
+        Some(Value::Map(inner)) => synonym_renames(inner, REPLACE),
+        _ => synonym_renames(map, ""),
+    };
+    let Some(renames) = renames else {
+        return invalid_value(
+            CHANGES,
+            format!("change {number} needs exactly one of `replace`, `insert` and `delete_lines`"),
+        );
+    };
+    invalid_value(
+        CHANGES,
+        format!(
+            "change {number} names the old and the new text with `old` and `new`; `edit` takes `{{replace: \"old\", with: \"new\"}}`"
+        ),
+    )
+    .with_found("old")
+    .with_expected(renames)
 }
 
 /// `E_INVALID_VALUE` for a parameter whose value cannot be used.

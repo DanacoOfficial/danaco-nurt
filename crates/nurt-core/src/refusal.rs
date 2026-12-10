@@ -25,7 +25,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use nurt_contracts::ast::{Arg, AstDocument, Expr, Head, Stage, Statement, Steps};
+use nurt_contracts::ast::{Arg, AstDocument, Expr, Head, MapEntry, Stage, Statement, Steps};
 use nurt_contracts::bound::BoundHead;
 use nurt_contracts::envelope::Request;
 use nurt_contracts::error::{Error, ErrorCode};
@@ -477,6 +477,17 @@ impl Engine {
             let path = error.message.split('`').nth(1).map(str::to_owned);
             if let Some(path) = path {
                 return Fixed::program(format!("list {}", quote(&display_path(&path))));
+            }
+        }
+        if let Some(serde_json::Value::Object(keys)) = &error.expected {
+            let renamed = self.edit_program(document, command, |stage| {
+                stage
+                    .args
+                    .iter_mut()
+                    .fold(false, |any, arg| rename_keys(&mut arg.value, keys) | any)
+            });
+            if let Some(program) = renamed {
+                return Fixed::program(program);
             }
         }
         Fixed::default()
@@ -968,6 +979,75 @@ fn replace_text(expr: &mut Expr, from: &str, to: &str) -> bool {
             .fold(false, |any, item| replace_text(item, from, to) | any),
         _ => false,
     }
+}
+
+/// Renames the keys of the maps written in `expr` after `keys`, an object of
+/// the key found and the key the command takes; a key `outer.inner` lifts the
+/// entry `inner` of the map under `outer` into the enclosing map. A key is not
+/// renamed when its map already has the new key. Returns whether a key was
+/// renamed.
+fn rename_keys(expr: &mut Expr, keys: &serde_json::Map<String, serde_json::Value>) -> bool {
+    match expr {
+        Expr::List { items, .. } => items
+            .iter_mut()
+            .fold(false, |any, item| rename_keys(item, keys) | any),
+        Expr::Map { entries, .. } => {
+            let mut renamed = lift_nested(entries, keys);
+            for index in 0..entries.len() {
+                let Some(target) = keys
+                    .get(&entries[index].k)
+                    .and_then(serde_json::Value::as_str)
+                else {
+                    continue;
+                };
+                if entries.iter().any(|entry| entry.k == target) {
+                    continue;
+                }
+                target.clone_into(&mut entries[index].k);
+                renamed = true;
+            }
+            renamed
+        }
+        _ => false,
+    }
+}
+
+/// Lifts the entries named by the keys `outer.inner` of `keys` out of the map
+/// under `outer` into `entries`, under the new key; the entry `outer` goes
+/// away when its map is left empty. Returns whether an entry was lifted.
+fn lift_nested(entries: &mut Vec<MapEntry>, keys: &serde_json::Map<String, serde_json::Value>) -> bool {
+    let mut lifted = Vec::new();
+    let mut emptied = Vec::new();
+    for entry in entries.iter_mut() {
+        let Expr::Map { entries: inner, .. } = &mut entry.v else {
+            continue;
+        };
+        let outer = entry.k.clone();
+        let before = lifted.len();
+        inner.retain(|item| {
+            let path = format!("{outer}.{}", item.k);
+            match keys.get(&path).and_then(serde_json::Value::as_str) {
+                Some(target) => {
+                    lifted.push(MapEntry {
+                        k: target.to_owned(),
+                        v: item.v.clone(),
+                        span: None,
+                    });
+                    false
+                }
+                None => true,
+            }
+        });
+        if lifted.len() > before && inner.is_empty() {
+            emptied.push(outer);
+        }
+    }
+    if lifted.is_empty() {
+        return false;
+    }
+    entries.retain(|entry| !emptied.contains(&entry.k));
+    entries.extend(lifted);
+    true
 }
 
 /// The program and the facts of the fix of an `E_UNKNOWN_FIELD`.
