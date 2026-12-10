@@ -54,6 +54,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for Move {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -62,6 +63,7 @@ impl StageImpl for Move {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -95,6 +97,7 @@ struct MoveState {
 }
 
 impl EffectStage for Move {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -135,6 +138,7 @@ impl EffectStage for Move {
         Ok(planner.finish())
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -338,6 +342,7 @@ impl Planner<'_> {
         }
     }
 
+    /// Finishes the planning and returns the effect plan.
     fn finish(self) -> EffectPlan {
         let (mut steps, mut notable) = self.placer.finish();
         steps.extend(self.steps);

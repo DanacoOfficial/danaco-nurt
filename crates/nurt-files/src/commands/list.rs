@@ -103,6 +103,7 @@ const WINDOWS_TRAILING: [char; 2] = ['.', ' '];
 pub(crate) struct List;
 
 impl StageImpl for List {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -111,17 +112,20 @@ impl StageImpl for List {
         }
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         ListParams::read(args)?;
         Ok(static_info(args))
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for List {
+    /// Runs the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -161,6 +165,7 @@ struct ListParams {
 }
 
 impl ListParams {
+    /// Reads the settings of the listing from the arguments.
     fn read(args: &BoundArgs) -> Result<Self> {
         let key = match choice(args, SORT, &SORT_VALUES)? {
             Some("modified") => SortKey::Modified,
@@ -180,6 +185,7 @@ impl ListParams {
         })
     }
 
+    /// Returns the listing of the root with the options.
     fn listing(self, root: Root) -> Listing {
         let mut options = WalkOptions {
             min_depth: MIN_DEPTH,
@@ -228,6 +234,7 @@ impl View {
         })
     }
 
+    /// Returns the hint for rendering the view.
     fn render(self) -> Option<RenderHint> {
         match self {
             Self::Flat => None,
@@ -270,6 +277,7 @@ impl SortSpec {
         descending: false,
     };
 
+    /// Applies the direction of the sort to the ordering.
     fn direct(self, ordering: Ordering) -> Ordering {
         if self.descending {
             ordering.reverse()
@@ -317,6 +325,7 @@ fn inside_vcs(relative: &Path) -> bool {
 }
 
 impl Selection {
+    /// Reports whether the walked entry is listed.
     fn walked(&self, entry: &walk::Entry) -> bool {
         if self.skip_directory_root
             && entry.depth == 0
@@ -338,6 +347,7 @@ impl Selection {
             && walk::glob_matches(self.globs.as_ref(), target)
     }
 
+    /// Returns the record when it passes the name filters.
     fn ranked(&self, mut record: Entry) -> Option<Entry> {
         if let Some(names) = &self.names
             && (record.kind != Some(EntryType::File) || !names.accepts(&record.name))
@@ -490,6 +500,7 @@ impl Listing {
         })
     }
 
+    /// Returns the options of the walk for the context.
     fn walk_options(&self, ctx: &ExecCtx) -> WalkOptions {
         let mut options = self.options.clone();
         options.metadata = true;
@@ -518,6 +529,7 @@ struct Identity {
 }
 
 impl Identity {
+    /// Builds the demand for fields from the context.
     fn of(ctx: &ExecCtx, fs: &dyn Fs) -> Self {
         let named = |field: &str| match &ctx.demand().fields {
             FieldDemand::All => false,
@@ -539,6 +551,7 @@ impl Identity {
         }
     }
 
+    /// Adds the demanded fields to the record.
     fn add(&self, fs: &dyn Fs, path: &AbsPath, meta: &FileMeta, record: &mut Entry) {
         if self.windows {
             if self.owner {
@@ -572,6 +585,7 @@ struct Sample {
 }
 
 impl Sample {
+    /// Adds the path to the sample.
     fn push(&mut self, path: AbsPath) {
         self.count = self.count.saturating_add(1);
         if self.paths.len() < walk::SAMPLE_LIMIT {
@@ -605,6 +619,7 @@ struct Collector<'c> {
 }
 
 impl Collector<'_> {
+    /// Accepts an item of the walk.
     fn accept(&mut self, item: WalkItem) -> ControlFlow<()> {
         match item {
             WalkItem::Entry(entry) => self.entry(entry),
@@ -617,6 +632,7 @@ impl Collector<'_> {
         }
     }
 
+    /// Handles an entry of the walk.
     fn entry(&mut self, mut entry: walk::Entry) -> ControlFlow<()> {
         let stored = entry.meta.take();
         let meta = match stored {
@@ -644,6 +660,7 @@ impl Collector<'_> {
         }
     }
 
+    /// Builds the record of the entry.
     fn record(&self, entry: &walk::Entry, meta: &FileMeta) -> Entry {
         let mut record = entry_record(&entry.path, meta);
         self.identity.add(self.fs, &entry.path, meta, &mut record);
@@ -666,6 +683,7 @@ impl Collector<'_> {
         record
     }
 
+    /// Keeps the entry and its record.
     fn keep(&mut self, entry: walk::Entry, record: Entry) -> ControlFlow<()> {
         let held = u64::try_from(self.items.len()).unwrap_or(u64::MAX);
         if held >= self.max_records {
@@ -690,6 +708,7 @@ impl Collector<'_> {
         }
     }
 
+    /// Finishes the walk and returns the items and the notes.
     fn finish(mut self) -> Result<(Vec<Item>, Notes)> {
         if let Some(error) = self.failure {
             return Err(error);
@@ -701,6 +720,7 @@ impl Collector<'_> {
     }
 }
 
+/// Builds the error of an exceeded limit.
 fn limit_error(max: u64) -> Error {
     Error::new(
         ErrorCode::Limit,
@@ -711,6 +731,7 @@ fn limit_error(max: u64) -> Error {
     .with_actual(serde_json::json!(max))
 }
 
+/// Returns how links of the entry are followed.
 fn follow_of(entry: &walk::Entry) -> Follow {
     if entry.target_kind.is_some() {
         Follow::Follow
@@ -719,10 +740,12 @@ fn follow_of(entry: &walk::Entry) -> Follow {
     }
 }
 
+/// Reports whether the kind is a link.
 fn is_link(kind: FileKind) -> bool {
     matches!(kind, FileKind::Symlink | FileKind::Junction)
 }
 
+/// Reports whether the entry matches the filter of the kind.
 fn kind_matches(filter: KindFilter, entry: &walk::Entry) -> bool {
     let effective = entry.effective_kind();
     match filter {
@@ -759,6 +782,7 @@ fn raw_relative(entry: &walk::Entry) -> Option<Bytes> {
     Some(Bytes::new(components.join(&b'/')))
 }
 
+/// Returns the path of the entry relative to the root.
 fn relative_text(entry: &walk::Entry) -> String {
     if entry.depth == 0 {
         ROOT_RELATIVE.to_owned()
@@ -829,6 +853,7 @@ struct OpenDir {
 }
 
 impl Totals {
+    /// Visits the entry in the tree.
     fn visit(
         &mut self,
         entry: &walk::Entry,
@@ -857,6 +882,7 @@ impl Totals {
         }
     }
 
+    /// Closes the open entries down to the depth.
     fn close(&mut self, depth: u32, items: &mut [Item]) {
         while self.open.last().is_some_and(|dir| dir.depth >= depth) {
             let Some(dir) = self.open.pop() else {
@@ -874,6 +900,7 @@ impl Totals {
     }
 }
 
+/// Orders the items for the view.
 fn order(mut items: Vec<Item>, view: View, sort: SortSpec) -> Vec<Item> {
     if view == View::Flat {
         items.sort_by(|a, b| {
@@ -887,6 +914,7 @@ fn order(mut items: Vec<Item>, view: View, sort: SortSpec) -> Vec<Item> {
     tree_order(items, sort)
 }
 
+/// Compares two entries by the sort key.
 fn compare_key(key: SortKey, a: &Entry, b: &Entry) -> Ordering {
     match key {
         SortKey::Path => Ordering::Equal,
@@ -901,6 +929,7 @@ fn compare_key(key: SortKey, a: &Entry, b: &Entry) -> Ordering {
     }
 }
 
+/// Returns the size shown for the entry.
 fn listed_size(entry: &Entry) -> Size {
     entry
         .total_size
@@ -908,6 +937,7 @@ fn listed_size(entry: &Entry) -> Size {
         .unwrap_or_else(|| Size::from_bytes(0))
 }
 
+/// Returns the rank of the kind for sorting.
 fn type_rank(kind: Option<EntryType>) -> u8 {
     match kind {
         Some(EntryType::Directory) => 0,
@@ -979,6 +1009,7 @@ fn tree_order(items: Vec<Item>, sort: SortSpec) -> Vec<Item> {
         .collect()
 }
 
+/// Compares two sibling nodes.
 fn sibling_order(nodes: &[Node], items: &[Item], sort: SortSpec, a: usize, b: usize) -> Ordering {
     let (Some(left), Some(right)) = (nodes.get(a), nodes.get(b)) else {
         return Ordering::Equal;
@@ -1028,6 +1059,7 @@ fn report(ctx: &ExecCtx, summary: &WalkSummary, notes: &Notes) {
     }
 }
 
+/// Builds the notable entry that samples the paths.
 fn sampled(code: Notable, count: u64, paths: &[AbsPath], what: Option<&str>) -> NotableEntry {
     let listed = paths
         .iter()
@@ -1210,6 +1242,7 @@ mod tests {
 
     use super::*;
 
+    /// Parses the absolute path for the tests.
     fn abs(text: &str) -> AbsPath {
         test_path(text).expect("test paths are absolute")
     }
@@ -1220,6 +1253,7 @@ mod tests {
         render: Option<RenderHint>,
     }
 
+    /// Builds the arguments of the list command for the tests.
     fn args(path: &str, given: &[(&str, Value)]) -> BoundArgs {
         given.iter().fold(
             BoundArgs::new(COMMAND).with(
@@ -1231,10 +1265,12 @@ mod tests {
         )
     }
 
+    /// Creates an enumeration value for the tests.
     fn choice_value(text: &str) -> Value {
         Value::Enum(text.to_owned())
     }
 
+    /// Runs the command in the context for the tests.
     fn run_with(ctx: &ExecCtx, args: &BoundArgs) -> Result<Run> {
         let output = List.execute(args, StageInput::none(), ctx)?;
         let render = output.render;
@@ -1249,10 +1285,12 @@ mod tests {
         })
     }
 
+    /// Runs the command for the tests.
     fn run(test: &TestContext, args: &BoundArgs) -> Result<Run> {
         run_with(&test.ctx(), args)
     }
 
+    /// Returns the relative paths of the entries for the tests.
     fn relatives(run: &Run) -> Vec<String> {
         run.entries
             .iter()
@@ -1260,6 +1298,7 @@ mod tests {
             .collect()
     }
 
+    /// Creates the tree used by the tests.
     fn tree() -> TestContext {
         let test = TestContext::new();
         let fs = test.fs();
@@ -1276,6 +1315,7 @@ mod tests {
         test
     }
 
+    /// Covers the case: lists direct children by name.
     #[test]
     fn lists_direct_children_by_name() {
         let test = tree();
@@ -1290,6 +1330,7 @@ mod tests {
         assert!(listed.notes.is_empty());
     }
 
+    /// Covers the case: depth reaches nested entries in path order.
     #[test]
     fn depth_reaches_nested_entries_in_path_order() {
         let test = tree();
@@ -1339,6 +1380,7 @@ mod tests {
         assert_eq!(tree_view.entries[6].depth, Some(3));
     }
 
+    /// Covers the case: hidden entries can be left out.
     #[test]
     fn hidden_entries_can_be_left_out() {
         let test = tree();
@@ -1346,6 +1388,7 @@ mod tests {
         assert_eq!(relatives(&listed), ["README.md", "docs", "src"]);
     }
 
+    /// Covers the case: type selects the kind of entries.
     #[test]
     fn type_selects_the_kind_of_entries() {
         let test = tree();
@@ -1355,6 +1398,7 @@ mod tests {
         assert_eq!(relatives(&directories), ["docs", "src"]);
     }
 
+    /// Covers the case: sort by size and type with order.
     #[test]
     fn sort_by_size_and_type_with_order() {
         let test = tree();
@@ -1375,6 +1419,7 @@ mod tests {
         assert_eq!(relatives(&by_type), ["docs", "src", ".env", "README.md"]);
     }
 
+    /// Covers the case: sort by modification time.
     #[test]
     fn sort_by_modification_time() {
         let test = TestContext::new();
@@ -1398,6 +1443,7 @@ mod tests {
         assert_eq!(relatives(&listed), ["c.log", "a.log", "b.log"]);
     }
 
+    /// Covers the case: sizes view totals whole subtrees.
     #[test]
     fn sizes_view_totals_whole_subtrees() {
         let test = tree();
@@ -1451,6 +1497,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: tree order keeps missing directories in place.
     #[test]
     fn tree_order_keeps_missing_directories_in_place() {
         let test = tree();
@@ -1479,6 +1526,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: links carry their kind and target.
     #[test]
     fn links_carry_their_kind_and_target() {
         let test = tree();
@@ -1498,6 +1546,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unreadable directories are reported as notable.
     #[test]
     fn unreadable_directories_are_reported_as_notable() {
         let test = tree();
@@ -1517,6 +1566,7 @@ mod tests {
         assert!(note.detail.as_deref().unwrap().contains("sample: "));
     }
 
+    /// Covers the case: decomposed names are normalised and noted.
     #[test]
     fn decomposed_names_are_normalised_and_noted() {
         let test = TestContext::new();
@@ -1531,6 +1581,7 @@ mod tests {
         assert_eq!(listed.notes[0].count, Some(1));
     }
 
+    /// Covers the case: exclusions match decomposed names in composed form.
     #[test]
     fn exclusions_match_decomposed_names_in_composed_form() {
         let test = TestContext::new();
@@ -1552,6 +1603,7 @@ mod tests {
         assert_eq!(relatives(&listed), ["tea.txt"]);
     }
 
+    /// Covers the case: a path that is not valid unicode carries its raw form.
     #[cfg(unix)]
     #[test]
     fn a_path_that_is_not_valid_unicode_carries_its_raw_form() {
@@ -1592,6 +1644,7 @@ mod tests {
         assert_eq!(note.raw_path.as_ref().unwrap().as_slice(), raw);
     }
 
+    /// Covers the case: names that are not portable are flagged.
     #[test]
     fn names_that_are_not_portable_are_flagged() {
         let test = TestContext::new();
@@ -1606,6 +1659,7 @@ mod tests {
         assert_eq!(listed.notes[0].code, Notable::Portability);
     }
 
+    /// Covers the case: portability problems are detected.
     #[test]
     fn portability_problems_are_detected() {
         let check = |name: &str| portability(OsStr::new(name)).unwrap_or_default();
@@ -1624,6 +1678,7 @@ mod tests {
         assert_eq!(portability(OsStr::new("")), None);
     }
 
+    /// Covers the case: names that are not unicode keep their bytes.
     #[cfg(unix)]
     #[test]
     fn names_that_are_not_unicode_keep_their_bytes() {
@@ -1642,6 +1697,7 @@ mod tests {
         assert_eq!(entry.portability, Some(vec![INVALID_UNICODE.to_owned()]));
     }
 
+    /// Covers the case: case alias of the root is noted on volumes that ignore case.
     #[test]
     fn case_alias_of_the_root_is_noted_on_volumes_that_ignore_case() {
         let test = TestContext::new();
@@ -1659,6 +1715,7 @@ mod tests {
         assert_eq!(note.path, Some(abs("/ci/docs").to_language_string()));
     }
 
+    /// Covers the case: root must be an existing directory.
     #[test]
     fn root_must_be_an_existing_directory() {
         let test = tree();
@@ -1674,6 +1731,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::MissingParam);
     }
 
+    /// Covers the case: relative root without base is rejected.
     #[test]
     fn relative_root_without_base_is_rejected() {
         let test = tree();
@@ -1689,6 +1747,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::PathRelative);
     }
 
+    /// Covers the case: parameter values are checked.
     #[test]
     fn parameter_values_are_checked() {
         let test = tree();
@@ -1711,6 +1770,7 @@ mod tests {
         assert_eq!(view.code(), ErrorCode::Type);
     }
 
+    /// Covers the case: record limit ends the listing.
     #[test]
     fn record_limit_ends_the_listing() {
         let test = tree();
@@ -1725,6 +1785,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Limit);
     }
 
+    /// Covers the case: a relative link target is resolved against the directory of the link.
     #[test]
     fn a_relative_link_target_is_resolved_against_the_directory_of_the_link() {
         let test = tree();
@@ -1739,6 +1800,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: order desc reverses the name order.
     #[test]
     fn order_desc_reverses_the_name_order() {
         let test = tree();
@@ -1746,6 +1808,7 @@ mod tests {
         assert_eq!(relatives(&listed), ["src", "docs", "README.md", ".env"]);
     }
 
+    /// Covers the case: names are sorted by the code points of the name.
     #[test]
     fn names_are_sorted_by_the_code_points_of_the_name() {
         let test = TestContext::new();
@@ -1758,6 +1821,7 @@ mod tests {
         assert_eq!(relatives(&listed), ["a.txt", "z.txt", "\u{e9}.txt"]);
     }
 
+    /// Covers the case: an empty directory produces no records.
     #[test]
     fn an_empty_directory_produces_no_records() {
         let test = TestContext::new();
@@ -1767,6 +1831,7 @@ mod tests {
         assert!(listed.notes.is_empty());
     }
 
+    /// Covers the case: descriptor names a source stage.
     #[test]
     fn descriptor_names_a_source_stage() {
         let descriptor = List.descriptor();
@@ -1779,6 +1844,7 @@ mod tests {
         assert!(static_info(&BoundArgs::new(COMMAND)).paths.is_empty());
     }
 
+    /// Covers the case: walked entries match the kind filter.
     #[test]
     fn walked_entries_match_the_kind_filter() {
         let entry = |kind, target_kind| walk::Entry {
@@ -1803,6 +1869,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: fifos and devices are listed with their type and numbers.
     #[test]
     fn fifos_and_devices_are_listed_with_their_type_and_numbers() {
         let test = TestContext::new();

@@ -62,6 +62,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for Insert {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -70,6 +71,7 @@ impl StageImpl for Insert {
         }
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         text_param(args)?;
         position_param(args)?;
@@ -84,12 +86,14 @@ impl StageImpl for Insert {
         Ok(info)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Insert {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -144,6 +148,7 @@ impl EffectStage for Insert {
         effect_plan(ctx, COMMAND, validate, edits, notable)
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -155,6 +160,7 @@ impl EffectStage for Insert {
     }
 }
 
+/// Returns the text argument, or an error when it is not text.
 fn text_param(args: &BoundArgs) -> Result<&str> {
     match args.require(TEXT)? {
         Value::Text(text) => Ok(text),
@@ -172,6 +178,7 @@ struct Target {
 }
 
 impl Target {
+    /// Adds the place to the list when it is not there yet.
     fn add(&mut self, place: (Option<i64>, Position)) {
         if !self.places.contains(&place) {
             self.places.push(place);
