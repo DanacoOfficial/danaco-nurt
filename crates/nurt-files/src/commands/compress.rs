@@ -78,16 +78,19 @@ const PREFIX_LEN: usize = 16;
 pub(crate) struct Compress;
 
 impl StageImpl for Compress {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor(COMPRESS)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Compress {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -114,6 +117,7 @@ impl EffectStage for Compress {
         )
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -148,16 +152,19 @@ impl Decompress {
 }
 
 impl StageImpl for Decompress {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor(DECOMPRESS)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Decompress {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -187,6 +194,7 @@ impl EffectStage for Decompress {
         )
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -210,6 +218,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
     vec![Arc::new(Compress), Arc::new(Decompress::new())]
 }
 
+/// Builds the descriptor of the command.
 fn descriptor(command: &str) -> StageDescriptor {
     StageDescriptor {
         command: command.to_owned(),
@@ -248,6 +257,7 @@ struct Target {
     from_record: bool,
 }
 
+/// Returns the algorithm given in the arguments.
 fn algorithm_param(args: &BoundArgs) -> Result<Algorithm> {
     let name = match args.value(ALGORITHM) {
         None | Some(nurt_contracts::value::Value::Null) => return Ok(DEFAULT_ALGORITHM),
@@ -270,6 +280,7 @@ fn algorithm_param(args: &BoundArgs) -> Result<Algorithm> {
     })
 }
 
+/// Returns the compression level given in the arguments.
 fn level_param(args: &BoundArgs, algorithm: Algorithm) -> Result<Option<u32>> {
     let Some(level) = args.int(LEVEL)? else {
         return Ok(None);
@@ -289,6 +300,7 @@ fn level_param(args: &BoundArgs, algorithm: Algorithm) -> Result<Option<u32>> {
     }
 }
 
+/// Returns whether the source is kept.
 fn keep_param(args: &BoundArgs) -> Result<bool> {
     Ok(args.bool(KEEP)?.unwrap_or(true))
 }
@@ -517,17 +529,20 @@ fn sniff(ctx: &ExecCtx, path: &AbsPath) -> Result<Option<Algorithm>> {
     Ok(codec::detect(prefix.get(..filled).unwrap_or_default()))
 }
 
+/// Returns the name of the file of the path.
 fn file_name(path: &AbsPath) -> Result<String> {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .ok_or_else(|| empty_name(path))
 }
 
+/// Returns the path of the sibling with the name.
 fn sibling(path: &AbsPath, name: &str) -> Result<AbsPath> {
     let parent = path.parent().ok_or_else(|| empty_name(path))?;
     Ok(parent.join_name(name)?)
 }
 
+/// Builds the error of an empty name.
 fn empty_name(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -536,6 +551,7 @@ fn empty_name(path: &AbsPath) -> Error {
     .with_found(path.to_language_string())
 }
 
+/// Builds the error of an unknown extension.
 fn unknown_extension(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -547,6 +563,7 @@ fn unknown_extension(path: &AbsPath) -> Error {
     .with_found(path.to_language_string())
 }
 
+/// Builds the error of a file that is not compressed.
 fn not_compressed(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::Format,
@@ -556,6 +573,7 @@ fn not_compressed(path: &AbsPath) -> Error {
     .with_found(path.to_language_string())
 }
 
+/// Builds the error of a target that already exists.
 fn exists_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::Exists,
@@ -566,6 +584,7 @@ fn exists_error(path: &AbsPath) -> Error {
     .with_detail("path", serde_json::Value::from(path.to_language_string()))
 }
 
+/// Builds the error of a path that is not a file.
 fn not_a_file(path: &AbsPath, kind: FileKind, command: &str) -> Error {
     let message = if kind == FileKind::Directory {
         format!("`{path}` is a directory: give its files with `find` and `|> {command}`")
@@ -578,6 +597,7 @@ fn not_a_file(path: &AbsPath, kind: FileKind, command: &str) -> Error {
         .with_detail("path", serde_json::Value::from(path.to_language_string()))
 }
 
+/// Builds the error of an input and output failure.
 fn io_error(error: &io::Error, path: &AbsPath, command: &str) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -635,10 +655,12 @@ mod tests {
 
     const TEXT: &[u8] = b"Zielona \xc5\x82\xc4\x85ka\nZielona \xc5\x82\xc4\x85ka\n";
 
+    /// Parses the absolute path for the tests.
     fn abs(text: &str) -> AbsPath {
         test_path(text).unwrap()
     }
 
+    /// Creates the context with the files for the tests.
     fn with_files(files: &[(&str, &[u8])]) -> TestContext {
         let test = TestContext::new();
         for (path, content) in files {
@@ -647,6 +669,7 @@ mod tests {
         test
     }
 
+    /// Builds the arguments of the command for the tests.
     fn args(command: &str, paths: &[&str], params: &[(&str, Value)]) -> BoundArgs {
         let mut args = BoundArgs::new(command);
         if !paths.is_empty() {
@@ -662,10 +685,12 @@ mod tests {
         args
     }
 
+    /// Creates an enumeration value for the tests.
     fn choice(value: &str) -> Value {
         Value::Enum(value.to_owned())
     }
 
+    /// Creates the input of the entries for the tests.
     fn entries(paths: &[&str]) -> StageInput<'static> {
         let records = paths
             .iter()
@@ -677,6 +702,7 @@ mod tests {
         StageInput::records(RecordStream::from_records(records))
     }
 
+    /// Compresses the data with the algorithm for the tests.
     fn packed(algorithm: Algorithm, data: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
         compress(algorithm, None, data, &mut out).unwrap();
@@ -714,10 +740,12 @@ mod tests {
         })
     }
 
+    /// Runs the compress command for the tests.
     fn compress_run(test: &TestContext, args: &BoundArgs) -> Result<Run> {
         execute(&Compress, test, args, StageInput::none())
     }
 
+    /// Runs the decompress command for the tests.
     fn decompress_run(test: &TestContext, args: &BoundArgs) -> Result<Run> {
         execute(&Decompress::new(), test, args, StageInput::none())
     }
@@ -749,6 +777,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: descriptors register effect stages.
     #[test]
     fn descriptors_register_effect_stages() {
         let registered = stages();
@@ -766,6 +795,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: compress writes gzip next to the source and keeps it.
     #[test]
     fn compress_writes_gzip_next_to_the_source_and_keeps_it() {
         let test = with_files(&[("/data/log.txt", TEXT)]);
@@ -783,6 +813,7 @@ mod tests {
         assert_eq!(run.effect.targets, Some(1));
     }
 
+    /// Covers the case: every algorithm round trips through both commands.
     #[test]
     fn every_algorithm_round_trips_through_both_commands() {
         for algorithm in codec::ALGORITHMS {
@@ -807,6 +838,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: decompress restores the name and content of every algorithm.
     #[test]
     fn decompress_restores_the_name_and_content_of_every_algorithm() {
         for algorithm in codec::ALGORITHMS {
@@ -819,6 +851,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: keep false removes the sources in the same transaction.
     #[test]
     fn keep_false_removes_the_sources_in_the_same_transaction() {
         let test = with_files(&[("/data/a.txt", TEXT), ("/data/b.txt", b"second\n")]);
@@ -845,6 +878,7 @@ mod tests {
         assert_eq!(run.effect.targets, Some(2));
     }
 
+    /// Covers the case: decompress with keep false removes the compressed file.
     #[test]
     fn decompress_with_keep_false_removes_the_compressed_file() {
         let test = with_files(&[("/data/a.txt.xz", &packed(Algorithm::Xz, TEXT))]);
@@ -887,6 +921,7 @@ mod tests {
         assert_eq!(outcome.changes.len(), targets.len());
     }
 
+    /// Covers the case: decompress declares each target once through the transaction.
     #[test]
     fn decompress_declares_each_target_once_through_the_transaction() {
         let test = with_files(&[("/data/a.txt.gz", &packed(Algorithm::Gzip, TEXT))]);
@@ -917,6 +952,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&abs("/data/a.txt")).unwrap(), b"mine");
     }
 
+    /// Covers the case: two sources with the same output fail with exists.
     #[test]
     fn two_sources_with_the_same_output_fail_with_exists() {
         let test = with_files(&[
@@ -929,6 +965,7 @@ mod tests {
         assert!(!test.fs().exists(&abs("/data/a")));
     }
 
+    /// Covers the case: decompress detects the algorithm by content.
     #[test]
     fn decompress_detects_the_algorithm_by_content() {
         let test = with_files(&[("/data/a.txt.gz", &packed(Algorithm::Zstd, TEXT))]);
@@ -936,6 +973,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&abs("/data/a.txt")).unwrap(), TEXT);
     }
 
+    /// Covers the case: decompress reads every member of a multi member stream.
     #[test]
     fn decompress_reads_every_member_of_a_multi_member_stream() {
         let mut stream = packed(Algorithm::Gzip, b"first\n");
@@ -948,6 +986,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: damaged data fails with format and leaves no output.
     #[test]
     fn damaged_data_fails_with_format_and_leaves_no_output() {
         let mut data = packed(Algorithm::Zstd, &TEXT.repeat(50));
@@ -972,6 +1011,7 @@ mod tests {
         assert!(test.log().calls().is_empty());
     }
 
+    /// Covers the case: a name without a compression extension is rejected.
     #[test]
     fn a_name_without_a_compression_extension_is_rejected() {
         let test = with_files(&[("/data/notes.txt", &packed(Algorithm::Gzip, TEXT))]);
@@ -981,6 +1021,7 @@ mod tests {
         assert_eq!(error.problem.as_deref(), Some("unknown_extension"));
     }
 
+    /// Covers the case: output above the limit fails with limit and changes nothing.
     #[test]
     fn output_above_the_limit_fails_with_limit_and_changes_nothing() {
         let bomb = packed(Algorithm::Gzip, &vec![0_u8; 1 << 20]);
@@ -998,6 +1039,7 @@ mod tests {
         assert!(test.fs().exists(&abs("/data/zeros.gz")));
     }
 
+    /// Covers the case: level is applied and checked against the range of the algorithm.
     #[test]
     fn level_is_applied_and_checked_against_the_range_of_the_algorithm() {
         let test = with_files(&[("/data/a.txt", &TEXT.repeat(200))]);
@@ -1024,6 +1066,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: unknown algorithm and missing path are rejected.
     #[test]
     fn unknown_algorithm_and_missing_path_are_rejected() {
         let test = with_files(&[("/data/a.txt", TEXT)]);
@@ -1038,6 +1081,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::MissingParam);
     }
 
+    /// Covers the case: source form rejects directories and missing files.
     #[test]
     fn source_form_rejects_directories_and_missing_files() {
         let test = TestContext::new();
@@ -1061,6 +1105,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: stage form skips directories and rejects a path.
     #[test]
     fn stage_form_skips_directories_and_rejects_a_path() {
         let test = with_files(&[("/data/dir/a.txt", TEXT)]);
@@ -1137,6 +1182,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Internal);
     }
 
+    /// Covers the case: repeated paths are compressed once.
     #[test]
     fn repeated_paths_are_compressed_once() {
         let test = with_files(&[("/data/a.txt", TEXT)]);
@@ -1146,6 +1192,7 @@ mod tests {
         assert_eq!(declared(&test).len(), 1);
     }
 
+    /// Covers the case: an empty file round trips through both commands.
     #[test]
     fn an_empty_file_round_trips_through_both_commands() {
         let test = with_files(&[("/data/empty.txt", b"")]);
@@ -1162,6 +1209,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&abs("/data/empty.txt")).unwrap(), b"");
     }
 
+    /// Covers the case: an algorithm that is not a name is rejected.
     #[test]
     fn an_algorithm_that_is_not_a_name_is_rejected() {
         let test = with_files(&[("/data/a.txt", TEXT)]);
@@ -1172,6 +1220,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Type);
     }
 
+    /// Covers the case: io errors name the command and the path.
     #[test]
     fn io_errors_name_the_command_and_the_path() {
         let error = io_error(&io::Error::other("disk"), &abs("/data/a.txt"), COMPRESS);

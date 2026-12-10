@@ -35,6 +35,7 @@ const GLOB: &str = "glob";
 pub(crate) struct ArchiveList;
 
 impl StageImpl for ArchiveList {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -43,12 +44,14 @@ impl StageImpl for ArchiveList {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for ArchiveList {
+    /// Runs the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -113,10 +116,12 @@ mod tests {
 
     use super::*;
 
+    /// Parses the absolute path for the tests.
     fn abs(path: &str) -> nurt_contracts::fs::AbsPath {
         nurt_testkit::vfs::test_path(path).unwrap()
     }
 
+    /// Builds an archive of the format for the tests.
     fn archive(format: Format) -> Vec<u8> {
         let inputs = vec![
             Input::directory("docs").with_mode(0o755),
@@ -131,6 +136,7 @@ mod tests {
         .unwrap()
     }
 
+    /// Builds the arguments of the list command for the tests.
     fn args(path: &str, glob: Option<&str>) -> BoundArgs {
         let args = BoundArgs::new(COMMAND).with(
             PATH,
@@ -143,6 +149,7 @@ mod tests {
         }
     }
 
+    /// Runs the list command and returns the entries for the tests.
     fn run(test: &TestContext, args: &BoundArgs) -> Result<Vec<ArchiveEntry>> {
         let ctx = test.ctx();
         let output = ArchiveList.execute(args, StageInput::none(), &ctx)?;
@@ -152,6 +159,7 @@ mod tests {
             .collect())
     }
 
+    /// Covers the case: lists members with their fields.
     #[test]
     fn lists_members_with_their_fields() {
         let test = TestContext::new();
@@ -177,6 +185,7 @@ mod tests {
         assert_eq!(entries[2].link_target.as_deref(), Some("a.txt"));
     }
 
+    /// Covers the case: zip members carry checksums.
     #[test]
     fn zip_members_carry_checksums() {
         let test = TestContext::new();
@@ -189,6 +198,7 @@ mod tests {
         assert_eq!(entries[0].crc32.as_deref(), Some("d8932aac"));
     }
 
+    /// Covers the case: content other than an archive is a format error.
     #[test]
     fn content_other_than_an_archive_is_a_format_error() {
         let test = TestContext::new();
@@ -200,6 +210,7 @@ mod tests {
         assert!(error.details.contains_key("archive"));
     }
 
+    /// Covers the case: a missing archive is not found.
     #[test]
     fn a_missing_archive_is_not_found() {
         let test = TestContext::new();
@@ -207,6 +218,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: listings beyond the record limit fail with limit.
     #[test]
     fn listings_beyond_the_record_limit_fail_with_limit() {
         let test = TestContext::new();
@@ -227,6 +239,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Limit);
     }
 
+    /// Covers the case: the path is required.
     #[test]
     fn the_path_is_required() {
         let test = TestContext::new();
