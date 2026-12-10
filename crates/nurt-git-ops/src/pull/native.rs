@@ -14,7 +14,7 @@
 
 use bstr::{BString, ByteSlice};
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::ExecCtx;
 use nurt_git::apply::{ApplyContext, ApplyPlan, RefPlan, RefTarget, ReflogLine};
 use nurt_git::fetch::{FetchPlan, FetchRequest as GitFetchRequest, plan_fetch};

@@ -13,7 +13,7 @@
 
 use indexmap::IndexMap;
 use nurt_contracts::error::{Error, ErrorCode};
-use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetIndex};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetIndex};
 use nurt_contracts::record::{Effect, EffectStatus, ScheduleState};
 use nurt_contracts::report::{Change, ChangeAction, Irreversible, IrreversibleEntry};
 use nurt_contracts::stage::{

@@ -39,7 +39,7 @@ use std::time::Duration;
 use indexmap::IndexMap;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileKind, Follow};
-use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::record::{Change, ChangeAction, Effect, EffectStatus};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds,

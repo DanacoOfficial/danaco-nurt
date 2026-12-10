@@ -34,10 +34,10 @@ use std::time::Duration;
 
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::{AbsPath, Follow, FsWrite, ScopePurpose, TxScope};
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 
 use super::{CtxStore, MAINTENANCE_OP, exists, list_names};
-use crate::layout::{self, JournalLayout};
+use crate::layout::{self, TrashLayout};
 use crate::store::scope;
 
 /// Age under which a lock file is never examined.
@@ -69,20 +69,20 @@ fn numbers_in(store: &CtxStore<'_>, dir: &AbsPath) -> Result<BTreeSet<OpId>> {
 
 /// Numbers of every entry of the journal: prepared, committed, being
 /// reclaimed or marked as pending.
-fn live_numbers(store: &CtxStore<'_>, journal: &JournalLayout) -> Result<BTreeSet<OpId>> {
-    let mut live = numbers_in(store, &journal.ops_dir()?)?;
-    live.append(&mut numbers_in(store, &journal.reap_dir()?)?);
-    live.append(&mut numbers_in(store, &journal.pending_dir()?)?);
+fn live_numbers(store: &CtxStore<'_>, log: &TrashLayout) -> Result<BTreeSet<OpId>> {
+    let mut live = numbers_in(store, &log.ops_dir()?)?;
+    live.append(&mut numbers_in(store, &log.reap_dir()?)?);
+    live.append(&mut numbers_in(store, &log.pending_dir()?)?);
     Ok(live)
 }
 
 /// Whether some part of the journal carries the number `op`.
-fn has_entry(fs: &dyn FsWrite, journal: &JournalLayout, op: OpId) -> bool {
+fn has_entry(fs: &dyn FsWrite, log: &TrashLayout, op: OpId) -> bool {
     let paths = [
-        journal.entry(op).map(|entry| entry.dir().clone()),
-        journal.entry_tmp(op).map(|entry| entry.dir().clone()),
-        journal.reaped(op).map(|entry| entry.dir().clone()),
-        journal.pending(op),
+        log.entry(op).map(|entry| entry.dir().clone()),
+        log.entry_tmp(op).map(|entry| entry.dir().clone()),
+        log.reaped(op).map(|entry| entry.dir().clone()),
+        log.pending(op),
     ];
     // A path that cannot be formed or inspected counts as taken, so that a
     // doubtful file is kept.
@@ -105,12 +105,12 @@ fn aged(fs: &dyn FsWrite, path: &AbsPath, now_ns: i128) -> bool {
 /// file was removed.
 fn discard_one(
     fs: &dyn FsWrite,
-    journal: &JournalLayout,
+    log: &TrashLayout,
     scope: &TxScope,
     op: OpId,
     now_ns: i128,
 ) -> bool {
-    let Ok(path) = journal.entry_lock(op) else {
+    let Ok(path) = log.entry_lock(op) else {
         return false;
     };
     if !aged(fs, &path, now_ns) {
@@ -119,7 +119,7 @@ fn discard_one(
     let Ok(lock) = fs.lock_exclusive_without_holders(&path, Duration::ZERO) else {
         return false;
     };
-    let removed = !has_entry(fs, journal, op) && fs.remove_file(scope, &path).is_ok();
+    let removed = !has_entry(fs, log, op) && fs.remove_file(scope, &path).is_ok();
     drop(lock);
     removed
 }
@@ -134,16 +134,16 @@ fn discard_one(
 /// when a journal directory cannot be listed. A file that cannot be removed is
 /// left for a later pass.
 pub(super) fn discard(store: &CtxStore<'_>, volume: &AbsPath, limit: usize) -> Result<usize> {
-    let journal = store.journal(volume)?;
+    let log = store.log(volume)?;
     let fs = store.fs();
-    let mut candidates: Vec<OpId> = list_names(fs, &journal.lock_dir()?)?
+    let mut candidates: Vec<OpId> = list_names(fs, &log.lock_dir()?)?
         .iter()
         .filter_map(|name| lock_number(name))
         .collect();
     if limit == 0 || candidates.is_empty() {
         return Ok(0);
     }
-    let live = live_numbers(store, &journal)?;
+    let live = live_numbers(store, &log)?;
     candidates.retain(|op| !live.contains(op));
     candidates.sort_unstable();
     let now_ns = store.0.clock.stamp().wall.unix_nanos();
@@ -151,14 +151,14 @@ pub(super) fn discard(store: &CtxStore<'_>, volume: &AbsPath, limit: usize) -> R
     Ok(candidates
         .into_iter()
         .take(limit)
-        .filter(|op| discard_one(fs, &journal, &scope, *op, now_ns))
+        .filter(|op| discard_one(fs, &log, &scope, *op, now_ns))
         .count())
 }
 
 #[cfg(test)]
 mod tests {
     use super::{entry_number, lock_number};
-    use nurt_contracts::journal::OpId;
+    use nurt_contracts::log::OpId;
 
     #[test]
     fn lock_names_carry_the_number_of_the_entry() {

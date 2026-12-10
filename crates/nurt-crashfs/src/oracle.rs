@@ -30,7 +30,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use nurt_contracts::fs::{AbsPath, ContentHash, FileKind, Follow, Fs, FsResult};
-use nurt_contracts::journal::OperationRecord;
+use nurt_contracts::log::OperationRecord;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -641,7 +641,7 @@ mod tests {
     use std::io::Write;
 
     use nurt_contracts::fs::{FsWrite, ScopePurpose, TxScope};
-    use nurt_contracts::journal::OpId;
+    use nurt_contracts::log::OpId;
 
     use super::*;
     use crate::crash::{CrashFs, CrashProfile, VolumeSpec};
@@ -858,7 +858,7 @@ mod tests {
         let root = AbsPath::new(if cfg!(windows) { "C:\\vol" } else { "/vol" }).unwrap();
         let volumes = vec![VolumeSpec::new(root.clone())];
         let fs = CrashFs::new(CrashProfile::PosixWorstCase, 1, volumes).unwrap();
-        let scope = TxScope::new_for_journal(OpId(1), ScopePurpose::Maintenance);
+        let scope = TxScope::new_for_log(OpId(1), ScopePurpose::Maintenance);
         let dir = root.join_name("d").unwrap();
         fs.create_dir(&scope, &dir, 0o755).unwrap();
         let mut handle = fs.create_new(&scope, &dir.join_name("f").unwrap()).unwrap();

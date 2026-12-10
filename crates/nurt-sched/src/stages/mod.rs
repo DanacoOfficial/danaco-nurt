@@ -29,7 +29,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{Expect, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{Expect, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::record::{Schedule, ScheduleRun, ScheduleRunState, ScheduleState, Trigger};
 use nurt_contracts::stage::{BoundArgs, ExecCtx, StageImpl};
 use nurt_contracts::value::{Instant, Record, Value};

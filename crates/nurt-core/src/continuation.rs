@@ -1873,11 +1873,11 @@ mod tests {
 
     /// Events newest first with identifiers that never repeat; the cursor is
     /// the identifier of the last event given, as a journal cursor is.
-    struct Journal {
+    struct Log {
         events: Mutex<Vec<i64>>,
     }
 
-    impl ResumeRunner for Journal {
+    impl ResumeRunner for Log {
         fn resume(&self, _program: &str, resume: ResumeOverride) -> StageResult<ResumedPart> {
             let before: i64 = resume.cursor.parse().unwrap();
             let limit = usize::try_from(resume.count.unwrap()).unwrap();
@@ -1903,7 +1903,7 @@ mod tests {
 
     #[test]
     fn a_query_continues_after_its_cursor_without_overlap_or_gap() {
-        let journal = Journal {
+        let log = Log {
             events: Mutex::new((1..=100).rev().collect()),
         };
         let store = ContinuationStore::new(None);
@@ -1925,11 +1925,11 @@ mod tests {
         let mut arrived = 100;
         loop {
             let part = store
-                .read(&NextQuery::default(), None, Some(&journal), &config, at(0))
+                .read(&NextQuery::default(), None, Some(&log), &config, at(0))
                 .unwrap();
             seen.extend(part.records.iter().map(number));
             arrived += 1;
-            lock(&journal.events).insert(0, arrived);
+            lock(&log.events).insert(0, arrived);
             if part.continuation.unwrap().remaining == 0 {
                 break;
             }
@@ -1939,7 +1939,7 @@ mod tests {
 
     #[test]
     fn a_query_without_its_call_cannot_be_continued() {
-        let journal = Journal {
+        let log = Log {
             events: Mutex::new(Vec::new()),
         };
         let store = ContinuationStore::new(None);
@@ -1967,7 +1967,7 @@ mod tests {
             )
             .ok();
         let error = store
-            .read(&NextQuery::default(), None, Some(&journal), &config, at(0))
+            .read(&NextQuery::default(), None, Some(&log), &config, at(0))
             .unwrap_err();
         assert_eq!(error.code(), ErrorCode::ContinuationExpired);
     }

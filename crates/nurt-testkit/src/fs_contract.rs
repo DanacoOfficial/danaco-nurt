@@ -47,7 +47,7 @@ use nurt_contracts::fs::{
     AbsPath, Durability, FileKind, Follow, FsErrorKind, FsResult, FsWrite, LinkKind, MetaChange,
     RenameMode, ScopePurpose, TxScope,
 };
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 
 use crate::hash::sha256;
 
@@ -889,7 +889,7 @@ impl<'a> FsContract<'a> {
     #[allow(clippy::disallowed_methods)]
     #[must_use]
     pub fn scope() -> TxScope {
-        TxScope::new_for_journal(OpId(0), ScopePurpose::Operation)
+        TxScope::new_for_log(OpId(0), ScopePurpose::Operation)
     }
 
     /// Runs every check of [`CHECKS`], each in a new subdirectory of the

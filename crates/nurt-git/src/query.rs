@@ -810,8 +810,8 @@ mod tests {
         index
             .state
             .remove_entries(|_, path, _| path == BStr::new("a.txt"));
-        let journal = crate::testutil::RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = crate::testutil::RecordingLog::new();
+        let mut tx = log.begin();
         crate::repo::index::write_index(tx.as_mut(), &mut index).unwrap();
         tx.commit().unwrap();
         let statuses = queries().status(fixture.path(), &[]).unwrap();

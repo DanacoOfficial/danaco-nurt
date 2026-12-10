@@ -33,7 +33,7 @@ use nurt_contracts::error::{Error, Result};
 use nurt_contracts::fs::{
     AbsPath, FsError, FsErrorKind, FsWrite, RenameMode, ScopePurpose, TxScope, VolumeInfo,
 };
-use nurt_contracts::journal::{EntryState, ExpiryReason, OpId, VolumeState};
+use nurt_contracts::log::{EntryState, ExpiryReason, OpId, VolumeState};
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints};
 use rayon::prelude::*;
 
@@ -58,7 +58,7 @@ const MAINTENANCE_OP: OpId = OpId(0);
     reason = "the space service releases trash entries and needs a reclaim scope"
 )]
 pub(crate) fn reclaim_scope(op: OpId) -> TxScope {
-    TxScope::new_for_journal(op, ScopePurpose::Reclaim)
+    TxScope::new_for_log(op, ScopePurpose::Reclaim)
 }
 
 /// Scope of journal maintenance that belongs to no entry.
@@ -67,7 +67,7 @@ pub(crate) fn reclaim_scope(op: OpId) -> TxScope {
     reason = "calibration writes in the trash directory and needs a maintenance scope"
 )]
 pub(crate) fn maintenance_scope() -> TxScope {
-    TxScope::new_for_journal(MAINTENANCE_OP, ScopePurpose::Maintenance)
+    TxScope::new_for_log(MAINTENANCE_OP, ScopePurpose::Maintenance)
 }
 
 /// Removal workers for a volume: `min(8, cores)` on solid-state media, 2 on
@@ -414,7 +414,7 @@ pub(crate) mod testing {
 
     use nurt_contracts::error::{Error, ErrorCode, Result};
     use nurt_contracts::fs::{AbsPath, FileLock, VolumeId};
-    use nurt_contracts::journal::{EntryState, ExpiredEntry, ExpiryReason, OpId};
+    use nurt_contracts::log::{EntryState, ExpiredEntry, ExpiryReason, OpId};
 
     use nurt_trash::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
 
@@ -530,7 +530,7 @@ pub(crate) mod testing {
 
     fn unknown(op: OpId) -> Error {
         Error::new(
-            ErrorCode::JournalNoop,
+            ErrorCode::LogNoop,
             format!("entry {} does not exist", op.0),
         )
     }
@@ -601,7 +601,7 @@ pub(crate) mod testing {
             &self,
             _volume: &VolumeId,
             op: OpId,
-        ) -> Result<nurt_contracts::journal::ExpiredEntry> {
+        ) -> Result<nurt_contracts::log::ExpiredEntry> {
             let mut entries = self.entries.lock().expect("entries");
             let stored = entries.get_mut(&op).ok_or_else(|| unknown(op))?;
             stored.summary.state = EntryState::Expired;
@@ -637,7 +637,7 @@ mod tests {
     use std::time::Duration;
 
     use nurt_contracts::fs::FsErrorKind;
-    use nurt_contracts::journal::{EntryState, ExpiryReason, OpId, VolumeState};
+    use nurt_contracts::log::{EntryState, ExpiryReason, OpId, VolumeState};
     use nurt_fs::failpoint::{FailAction, FailPoint, NoFailpoints};
 
     use super::testing::{TestCatalog, blob, entry_dir, reap_dir};

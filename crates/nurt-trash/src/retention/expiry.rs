@@ -40,8 +40,8 @@ use nurt_contracts::config::{
 use nurt_contracts::env::{ClockStamp, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileLock};
-use nurt_contracts::journal::{
-    EffectiveRetention, EntryState, ExpiredEntry, ExpiryReason, JournalNotable, JournalScope, OpId,
+use nurt_contracts::log::{
+    EffectiveRetention, EntryState, ExpiredEntry, ExpiryReason, LogNotable, LogScope, OpId,
     PurgeOutcome, PurgeRequest, PurgeSelector, SessionId, SweepReport,
 };
 use nurt_fs::failpoint::FailPoint;
@@ -53,7 +53,7 @@ use super::port::{Area, EntryFacts, RetentionStore, StepKind, StepMark, VolumeFa
 use super::resolve::{ResolutionInput, RetentionResolver, RuntimeLimits};
 use super::review;
 use super::tomb::{self, Tombstone};
-use crate::store::JournalCtx;
+use crate::store::LogCtx;
 
 /// Whether retention may expire an entry in this state.
 pub(crate) fn expirable(state: EntryState) -> bool {
@@ -152,16 +152,16 @@ fn is_own(parts: &[&EntryFacts], account: Option<&str>) -> bool {
 /// Whether an entry, given by its parts, lies in the scope of a call: of
 /// every account, of `account`, or of the entries of `account` made by
 /// `session` (every entry of the account without a session).
-pub(crate) fn in_journal_scope(
-    scope: JournalScope,
+pub(crate) fn in_log_scope(
+    scope: LogScope,
     session: Option<&SessionId>,
     parts: &[&EntryFacts],
     account: Option<&str>,
 ) -> bool {
     match scope {
-        JournalScope::AllAccounts => true,
-        JournalScope::Account => is_own(parts, account),
-        JournalScope::Session => {
+        LogScope::AllAccounts => true,
+        LogScope::Account => is_own(parts, account),
+        LogScope::Session => {
             is_own(parts, account)
                 && session.is_none_or(|session| {
                     parts
@@ -432,7 +432,7 @@ impl Snapshot {
                 let input = ResolutionInput {
                     mount: &key,
                     capacity: volume.capacity,
-                    free_with_journal: volume.free.saturating_add(held),
+                    free_with_log: volume.free.saturating_add(held),
                 };
                 (volume.mount.clone(), resolver.resolve(&input))
             })
@@ -461,14 +461,14 @@ impl Snapshot {
     /// Input of the expiry plan: entries, steps, `limits` and the settings of
     /// `[nurt-trash]` and `[nurt-log]`.
     fn input<'a>(&'a self, limits: &'a BTreeMap<AbsPath, EffectiveRetention>) -> ExpiryInput<'a> {
-        let journal = &self.resolved.config.nurt_trash;
+        let trash = &self.resolved.config.nurt_trash;
         let log = &self.resolved.config.nurt_log;
         ExpiryInput {
             entries: &self.entries,
             steps: &self.steps,
             limits,
             count_undo_as_op: log.count_undo_as_op,
-            max_size_total: match journal.max_size_total {
+            max_size_total: match trash.max_size_total {
                 ByteLimit::Bytes(size) => Some(size.bytes()),
                 ByteLimit::Unlimited => None,
             },
@@ -636,7 +636,7 @@ fn execute(
                 Ok(()) => moved.push(part),
                 // Another process reclaimed the entry after the plan was made:
                 // nothing is left to do for this part.
-                Err(error) if error.code() == ErrorCode::JournalNoop => continue,
+                Err(error) if error.code() == ErrorCode::LogNoop => continue,
                 Err(error) => return Err(error),
             }
             store.hit(FailPoint::ReclaimMoved)?;
@@ -742,7 +742,7 @@ fn purge_selection(snapshot: &Snapshot, request: &PurgeRequest) -> Result<Vec<Op
     let groups = grouped(snapshot.entries.iter());
     let account = snapshot.account.as_deref();
     let in_scope = |parts: &[&EntryFacts]| {
-        in_journal_scope(request.scope, request.session.as_ref(), parts, account)
+        in_log_scope(request.scope, request.session.as_ref(), parts, account)
     };
     Ok(snapshot
         .entries
@@ -887,7 +887,7 @@ pub(crate) fn complete_reap_store(store: &dyn RetentionStore, op: OpId) -> Resul
         .map(|reason| ExpiredEntry { op, reason })
         .ok_or_else(|| {
             Error::new(
-                ErrorCode::JournalNoop,
+                ErrorCode::LogNoop,
                 format!(
                     "entry {} is not being reclaimed; list entries with history",
                     op.0
@@ -897,8 +897,8 @@ pub(crate) fn complete_reap_store(store: &dyn RetentionStore, op: OpId) -> Resul
 }
 
 /// Expires the entries of the journal store over any limit (steps, age,
-/// size); the expiry pass of `JournalStore::sweep` and the step of
-/// `JournalStore::recover` that follows recovery. The recovery before the
+/// size); the expiry pass of `LogStore::sweep` and the step of
+/// `LogStore::recover` that follows recovery. The recovery before the
 /// first transaction of a process does not run it.
 ///
 /// # Errors
@@ -906,12 +906,12 @@ pub(crate) fn complete_reap_store(store: &dyn RetentionStore, op: OpId) -> Resul
 /// Returns `E_CONFIG` for an invalid configuration, `E_IN_USE` or `E_IO`
 /// when an entry lock cannot be taken, and `E_IO` when a journal directory
 /// cannot be read or an entry cannot be reclaimed.
-pub(crate) fn sweep(ctx: &JournalCtx) -> Result<SweepReport> {
+pub(crate) fn sweep(ctx: &LogCtx) -> Result<SweepReport> {
     sweep_store(&CtxStore(ctx))
 }
 
 /// The expiry review of the start of a program: as [`sweep`], unless a review
-/// ended less than the review interval of the journal (`JournalBuilder::review_interval`)
+/// ended less than the review interval of the journal (`LogBuilder::review_interval`)
 /// ago and nothing it depended on changed (see [`review`]), in which case
 /// nothing is read and nothing expires. A zero interval always reviews. A
 /// review that ran is recorded.
@@ -919,7 +919,7 @@ pub(crate) fn sweep(ctx: &JournalCtx) -> Result<SweepReport> {
 /// # Errors
 ///
 /// As [`sweep`].
-pub(crate) fn sweep_if_due(ctx: &JournalCtx) -> Result<SweepReport> {
+pub(crate) fn sweep_if_due(ctx: &LogCtx) -> Result<SweepReport> {
     let store = CtxStore(ctx);
     let interval = ctx.settings.review_interval;
     if review::is_fresh(&store, interval) {
@@ -942,7 +942,7 @@ pub(crate) fn sweep_if_due(ctx: &JournalCtx) -> Result<SweepReport> {
 /// # Errors
 ///
 /// As [`sweep`].
-pub(crate) fn sweep_after_commit(ctx: &JournalCtx) -> Result<SweepReport> {
+pub(crate) fn sweep_after_commit(ctx: &LogCtx) -> Result<SweepReport> {
     let store = CtxStore(ctx);
     let interval = ctx.settings.review_interval;
     if interval.is_zero() || review::is_recent(&store, interval) {
@@ -963,7 +963,7 @@ pub(crate) fn sweep_after_commit(ctx: &JournalCtx) -> Result<SweepReport> {
 /// Returns `E_LOG_NOOP` when the entry is neither being reclaimed nor
 /// expired, `E_IN_USE` when another process holds the entry lock and `E_IO`
 /// when the reclaim cannot be completed.
-pub(crate) fn complete_reap(ctx: &JournalCtx, op: OpId) -> Result<ExpiredEntry> {
+pub(crate) fn complete_reap(ctx: &LogCtx, op: OpId) -> Result<ExpiredEntry> {
     complete_reap_store(&CtxStore(ctx), op)
 }
 
@@ -974,7 +974,7 @@ pub(crate) fn complete_reap(ctx: &JournalCtx, op: OpId) -> Result<ExpiredEntry> 
 /// Returns `E_NOT_FOUND` when no journal volume contains the requested path
 /// and `E_IO` when an entry cannot be reclaimed or the audit record cannot be
 /// written.
-pub(crate) fn purge(ctx: &JournalCtx, request: &PurgeRequest) -> Result<PurgeOutcome> {
+pub(crate) fn purge(ctx: &LogCtx, request: &PurgeRequest) -> Result<PurgeOutcome> {
     purge_store(&CtxStore(ctx), request)
 }
 
@@ -984,7 +984,7 @@ pub(crate) fn purge(ctx: &JournalCtx, request: &PurgeRequest) -> Result<PurgeOut
 ///
 /// Returns `E_NOT_FOUND` when no journal volume contains the requested path
 /// and `E_IO` when the journal cannot be read.
-pub(crate) fn purge_plan(ctx: &JournalCtx, request: &PurgeRequest) -> Result<Vec<PurgeFacts>> {
+pub(crate) fn purge_plan(ctx: &LogCtx, request: &PurgeRequest) -> Result<Vec<PurgeFacts>> {
     purge_plan_store(&CtxStore(ctx), request)
 }
 
@@ -1079,7 +1079,7 @@ pub(crate) fn budget_admission_for(
 /// Note `trash_oversize` shown by a preview when the operation exceeds
 /// the size budget or the single-operation limit; the smaller exceeded
 /// limit is reported.
-pub(crate) fn oversize_note(op_size: u64, limits: &EffectiveRetention) -> Option<JournalNotable> {
+pub(crate) fn oversize_note(op_size: u64, limits: &EffectiveRetention) -> Option<LogNotable> {
     let single = match limits.max_op_size.value {
         ByteLimit::Bytes(limit) => Some(limit.bytes()),
         ByteLimit::Unlimited => None,
@@ -1089,7 +1089,7 @@ pub(crate) fn oversize_note(op_size: u64, limits: &EffectiveRetention) -> Option
         .flatten()
         .filter(|limit| op_size > *limit)
         .min()
-        .map(|limit| JournalNotable::TrashOversize {
+        .map(|limit| LogNotable::TrashOversize {
             size: op_size,
             limit,
         })
@@ -1110,7 +1110,7 @@ pub(crate) fn oversize_note(op_size: u64, limits: &EffectiveRetention) -> Option
 /// an entry lock cannot be taken, and `E_IO` when the entries cannot be read
 /// or reclaimed.
 pub(crate) fn admit_size(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     mount: &AbsPath,
     extra: u64,
     op_size: u64,
@@ -1181,8 +1181,8 @@ mod tests {
 
     /// Effective retention of the volume `/home` for the limits `journal`
     /// given in the user configuration layer.
-    fn effective(journal: Value) -> EffectiveRetention {
-        let values = crate::retention::resolve::config_sections(journal);
+    fn effective(log: Value) -> EffectiveRetention {
+        let values = crate::retention::resolve::config_sections(log);
         let layer = ConfigLayer::new(
             ConfigLevel::User,
             "user.toml",
@@ -1192,7 +1192,7 @@ mod tests {
         RetentionResolver::new(&resolved, None).resolve(&ResolutionInput {
             mount: "/home",
             capacity: 500 * GIB,
-            free_with_journal: 200 * GIB,
+            free_with_log: 200 * GIB,
         })
     }
 
@@ -1343,7 +1343,7 @@ mod tests {
         let request = PurgeRequest {
             volume: None,
             selector: PurgeSelector::Ids(vec![OpId(2)]),
-            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            scope: nurt_contracts::log::LogScope::AllAccounts,
             session: None,
         };
         let error = purge_store(&store, &request).unwrap_err();
@@ -1376,7 +1376,7 @@ mod tests {
             let store = store();
             store.commit("/home", 1..=29);
             let mut undo = entry(30, "/home");
-            undo.kind = nurt_contracts::journal::OpKind::undo();
+            undo.kind = nurt_contracts::log::OpKind::undo();
             store.add(undo, StepKind::Undo);
             store.commit("/home", [31]);
             store
@@ -1656,7 +1656,7 @@ mod tests {
             &PurgeRequest {
                 volume: Some(mount("/home/user/project")),
                 selector: PurgeSelector::All,
-                scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                scope: nurt_contracts::log::LogScope::AllAccounts,
                 session: None,
             },
         )
@@ -1684,7 +1684,7 @@ mod tests {
             &PurgeRequest {
                 volume: None,
                 selector: PurgeSelector::UpTo(OpId(3)),
-                scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                scope: nurt_contracts::log::LogScope::AllAccounts,
                 session: None,
             },
         )
@@ -1702,7 +1702,7 @@ mod tests {
             &PurgeRequest {
                 volume: None,
                 selector: PurgeSelector::Ids(vec![OpId(4), OpId(9)]),
-                scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                scope: nurt_contracts::log::LogScope::AllAccounts,
                 session: None,
             },
         )
@@ -1730,19 +1730,19 @@ mod tests {
         store
     }
 
-    fn scoped(scope: JournalScope, session: Option<&str>, selector: PurgeSelector) -> PurgeRequest {
+    fn scoped(scope: LogScope, session: Option<&str>, selector: PurgeSelector) -> PurgeRequest {
         PurgeRequest {
             volume: None,
             selector,
             scope,
-            session: session.map(|id| nurt_contracts::journal::SessionId(id.to_owned())),
+            session: session.map(|id| nurt_contracts::log::SessionId(id.to_owned())),
         }
     }
 
     #[test]
     fn the_default_scope_of_a_purge_is_the_session_of_the_call() {
         let store = two_accounts_and_two_sessions();
-        let request = scoped(JournalScope::Session, Some("s1"), PurgeSelector::All);
+        let request = scoped(LogScope::Session, Some("s1"), PurgeSelector::All);
         let plan = purge_plan_store(&store, &request).unwrap();
         assert_eq!(
             plan.iter().map(|facts| facts.op).collect::<Vec<_>>(),
@@ -1756,7 +1756,7 @@ mod tests {
     #[test]
     fn the_scope_account_leaves_the_entries_of_other_accounts_and_the_preview_agrees() {
         let store = two_accounts_and_two_sessions();
-        let request = scoped(JournalScope::Account, Some("s1"), PurgeSelector::All);
+        let request = scoped(LogScope::Account, Some("s1"), PurgeSelector::All);
         let plan = purge_plan_store(&store, &request).unwrap();
         let outcome = purge_store(&store, &request).unwrap();
         assert_eq!(
@@ -1775,7 +1775,7 @@ mod tests {
     fn a_number_that_another_account_holds_is_never_released_by_an_account_scope() {
         let store = two_accounts_and_two_sessions();
         let request = scoped(
-            JournalScope::Account,
+            LogScope::Account,
             None,
             PurgeSelector::Ids(vec![OpId(4)]),
         );
@@ -1786,7 +1786,7 @@ mod tests {
     #[test]
     fn the_scope_all_accounts_reaches_every_entry() {
         let store = two_accounts_and_two_sessions();
-        let request = scoped(JournalScope::AllAccounts, None, PurgeSelector::All);
+        let request = scoped(LogScope::AllAccounts, None, PurgeSelector::All);
         let plan = purge_plan_store(&store, &request).unwrap();
         assert!(plan.iter().any(|facts| facts.op == OpId(4)));
         assert!(
@@ -1804,7 +1804,7 @@ mod tests {
         let request = PurgeRequest {
             volume: None,
             selector: PurgeSelector::UpTo(OpId(3)),
-            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            scope: nurt_contracts::log::LogScope::AllAccounts,
             session: None,
         };
         let plan = purge_plan_store(&store, &request).unwrap();
@@ -1831,7 +1831,7 @@ mod tests {
             &PurgeRequest {
                 volume: Some(mount("/srv")),
                 selector: PurgeSelector::All,
-                scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                scope: nurt_contracts::log::LogScope::AllAccounts,
                 session: None,
             },
         )
@@ -1847,7 +1847,7 @@ mod tests {
             &PurgeRequest {
                 volume: Some(mount("/srv")),
                 selector: PurgeSelector::All,
-                scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                scope: nurt_contracts::log::LogScope::AllAccounts,
                 session: None,
             },
         )
@@ -1875,7 +1875,7 @@ mod tests {
         assert_eq!(store.state("/home", 1), None);
         assert_eq!(complete_reap_store(&store, OpId(1)).unwrap(), first);
         let error = complete_reap_store(&store, OpId(2)).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::JournalNoop);
+        assert_eq!(error.code(), ErrorCode::LogNoop);
     }
 
     #[test]
@@ -1955,7 +1955,7 @@ mod tests {
         let limits = effective(json!({ "max_size": "4gib", "max_op_size": "2gib" }));
         assert_eq!(
             oversize_note(3 * GIB, &limits),
-            Some(JournalNotable::TrashOversize {
+            Some(LogNotable::TrashOversize {
                 size: 3 * GIB,
                 limit: 2 * GIB
             })
@@ -2000,7 +2000,7 @@ mod tests {
     }
 
     #[test]
-    fn sweep_of_an_empty_journal_expires_nothing() {
+    fn sweep_of_an_empty_log_expires_nothing() {
         let store = store();
         let report = sweep_store(&store).unwrap();
         assert!(report.expired.is_empty());
@@ -2129,7 +2129,7 @@ mod tests {
                 &PurgeRequest {
                     volume: None,
                     selector,
-                    scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                    scope: nurt_contracts::log::LogScope::AllAccounts,
                     session: None,
                 },
             )
@@ -2210,7 +2210,7 @@ mod tests {
         assert_eq!(oversize_note(GIB, &limits), None);
         assert_eq!(
             oversize_note(GIB + 1, &limits),
-            Some(JournalNotable::TrashOversize {
+            Some(LogNotable::TrashOversize {
                 size: GIB + 1,
                 limit: GIB
             })

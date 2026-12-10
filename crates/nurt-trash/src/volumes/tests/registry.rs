@@ -29,12 +29,12 @@ const SPACE: SpaceInfo = SpaceInfo {
     purgeable_system: None,
 };
 
-fn record(dev: u64, mount: &str, journal: &str) -> VolumeRecord {
+fn record(dev: u64, mount: &str, log: &str) -> VolumeRecord {
     VolumeRecord {
         id: volume_info(dev, mount, "ext4", VolumeKind::Fixed).id,
         mount: abs(mount),
         fs_type: "ext4".to_owned(),
-        journal: abs(journal),
+        log: abs(log),
         previous: Vec::new(),
     }
 }
@@ -138,7 +138,7 @@ fn treats_unreadable_registry_as_empty() {
 }
 
 #[test]
-fn finds_current_journal_directory() {
+fn finds_current_trash_directory() {
     let (fs, registry) = setup();
     registry
         .store(&fs, record(2, "/mnt/data", "/mnt/data/nurt.trash"))
@@ -168,7 +168,7 @@ fn detects_other_volume_under_the_same_mount_point() {
 }
 
 #[test]
-fn detects_missing_journal_directory() {
+fn detects_missing_trash_directory() {
     let (fs, registry) = setup();
     registry
         .store(&fs, record(2, "/mnt/data", "/mnt/data/nurt.trash"))
@@ -177,7 +177,7 @@ fn detects_missing_journal_directory() {
     let volume = volume_info(2, "/mnt/data", "ext4", VolumeKind::Fixed);
     assert_eq!(
         registry.lookup(&fs, &volume).unwrap(),
-        Lookup::Changed(RegistryChange::JournalMissing {
+        Lookup::Changed(RegistryChange::LogMissing {
             previous: abs("/mnt/data/nurt.trash"),
         })
     );
@@ -236,9 +236,9 @@ fn concurrent_writers_keep_every_record() {
             let registry = registry.clone();
             thread::spawn(move || {
                 let mount = format!("/mnt/v{index}");
-                let journal = format!("{mount}/nurt.trash");
+                let log = format!("{mount}/nurt.trash");
                 registry
-                    .store(&*fs, record(10 + index, &mount, &journal))
+                    .store(&*fs, record(10 + index, &mount, &log))
                     .unwrap();
             })
         })

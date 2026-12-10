@@ -34,7 +34,7 @@ mod harness;
 use std::time::{Duration, Instant};
 
 use nurt_contracts::config::StepLimit;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Expect, Mutation, MutationTx, OpHandle, PreserveMode, TargetAction, TargetIndex, TargetPath,
     TargetSpec,
 };
@@ -75,7 +75,7 @@ fn options() -> FixtureOptions {
 }
 
 fn single(fixture: &Fixture, command: &str, target: TargetSpec, mutation: Mutation) -> OpHandle {
-    let mut tx: Box<dyn MutationTx + '_> = fixture.journal.begin(request::begin(command, None));
+    let mut tx: Box<dyn MutationTx + '_> = fixture.log.begin(request::begin(command, None));
     tx.preserve(&[target]).expect("target is preserved");
     tx.apply(TargetIndex(0), mutation)
         .expect("change is applied");
@@ -83,7 +83,7 @@ fn single(fixture: &Fixture, command: &str, target: TargetSpec, mutation: Mutati
 }
 
 #[test]
-fn small_write_with_journal_takes_within_one_millisecond() {
+fn small_write_with_log_takes_within_one_millisecond() {
     let fixture = Fixture::open(options());
     let path = fixture.seed_file("work/small.txt", b"0\n");
     let mut samples: Vec<Duration> = (0..SAMPLES)
@@ -176,7 +176,7 @@ fn bulk_undo_takes_no_longer_than_three_times_the_operation() {
     let mut begin = request::begin("replace", None);
     begin.bulk = true;
     let started = Instant::now();
-    let mut tx: Box<dyn MutationTx + '_> = fixture.journal.begin(begin);
+    let mut tx: Box<dyn MutationTx + '_> = fixture.log.begin(begin);
     let specs: Vec<TargetSpec> = paths
         .iter()
         .map(|path| spec(path, TargetAction::Modify))
@@ -191,7 +191,7 @@ fn bulk_undo_takes_no_longer_than_three_times_the_operation() {
     let operation = started.elapsed();
     let started = Instant::now();
     fixture
-        .journal
+        .log
         .undo(&request::undo_last())
         .expect("bulk operation is undone");
     let undo = started.elapsed();

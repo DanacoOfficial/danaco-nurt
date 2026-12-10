@@ -75,7 +75,7 @@ pub enum Kind {
     /// Execution on a file system state.
     Exec,
     /// Journal, undo and redo.
-    Journal,
+    Log,
     /// Correction of program text.
     Correction,
     /// Results equal to those of established tools.
@@ -91,7 +91,7 @@ impl Kind {
         Self::Bind,
         Self::Error,
         Self::Exec,
-        Self::Journal,
+        Self::Log,
         Self::Correction,
         Self::Parity,
         Self::Binding,
@@ -105,7 +105,7 @@ impl Kind {
             Self::Bind => "bind",
             Self::Error => "error",
             Self::Exec => "exec",
-            Self::Journal => "journal",
+            Self::Log => "journal",
             Self::Correction => "correction",
             Self::Parity => "parity",
             Self::Binding => "binding",
@@ -905,7 +905,7 @@ fn build_plan(
     match kind {
         Kind::Golden => golden(dir).map(|g| Plan::Golden(Box::new(g))),
         Kind::Bind => bind_step(source, dir, variant).map(|s| Plan::Steps(vec![s])),
-        Kind::Error | Kind::Exec | Kind::Journal => {
+        Kind::Error | Kind::Exec | Kind::Log => {
             run_step(source, dir, variant).map(|s| Plan::Steps(vec![s]))
         }
         Kind::Correction | Kind::Parity | Kind::Binding => Err(Error::format(

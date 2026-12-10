@@ -246,7 +246,7 @@ mod tests {
     use std::time::Duration;
 
     use nurt_contracts::env::Clock;
-    use nurt_contracts::journal::{EntryState, OpId};
+    use nurt_contracts::log::{EntryState, OpId};
 
     use super::*;
     use crate::measure::testing::{TestVolume, path};

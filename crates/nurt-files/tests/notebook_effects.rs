@@ -19,7 +19,7 @@ mod notebook_support;
 
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{Follow, Fs};
-use nurt_contracts::journal::{JournalStore, TargetIndex, TargetPath};
+use nurt_contracts::log::{LogStore, TargetIndex, TargetPath};
 use nurt_contracts::record::ChangeAction;
 use nurt_contracts::stage::{ArgValue, StageInput};
 use nurt_contracts::value::{Regex, Size, Value};
@@ -28,7 +28,7 @@ use nurt_testkit::fixtures::begin_request;
 use serde_json::json;
 
 use notebook_support::{
-    INTRO, LOAD, PLOT, SALES, abs, applied, args, choice, declared, journal_untouched, language,
+    INTRO, LOAD, PLOT, SALES, abs, applied, args, choice, declared, log_untouched, language,
     map, notebook, plan, read, run, sales, stage, text, with_notebook,
 };
 
@@ -141,7 +141,7 @@ fn the_plan_reports_the_change_without_writing() {
             .any(|line| line.contains("\"id\": \"plot\""))
     );
     assert_eq!(read(&test, SALES), sales());
-    assert!(journal_untouched(&test));
+    assert!(log_untouched(&test));
 }
 
 #[test]
@@ -159,7 +159,7 @@ fn if_match_with_an_old_tag_fails_with_stale() {
     let error = run(&test, &call).expect_err("the tag is old");
     assert_eq!(error.code(), ErrorCode::Stale);
     assert_eq!(read(&test, SALES), notebook(&[INTRO, LOAD]));
-    assert!(journal_untouched(&test));
+    assert!(log_untouched(&test));
 }
 
 #[test]
@@ -194,7 +194,7 @@ fn a_notebook_changed_after_the_plan_is_not_overwritten() {
     test.fs()
         .write_file(&abs(SALES), changed.as_bytes())
         .expect("the virtual file system accepts the file");
-    let mut tx = test.journal().begin(begin_request("notebook.remove"));
+    let mut tx = test.log().begin(begin_request("notebook.remove"));
     let error = effect
         .apply(&call, plan, tx.as_mut(), &ctx)
         .expect_err("the notebook changed after the plan");
@@ -309,7 +309,7 @@ fn a_notebook_without_changes_is_not_written() {
     .expect("the move runs");
     assert_eq!(effect.targets, Some(0));
     assert_eq!(effect.changes.map(|changes| changes.len()), Some(0));
-    assert!(journal_untouched(&test));
+    assert!(log_untouched(&test));
 }
 
 #[test]
@@ -341,7 +341,7 @@ fn broken_json_fails_with_format_and_its_position() {
     assert_eq!(error.code(), ErrorCode::Format);
     let location = error.location.clone().expect("the error has a location");
     assert_eq!(location.line, Some(3));
-    assert!(journal_untouched(&test));
+    assert!(log_untouched(&test));
 }
 
 #[test]
@@ -449,7 +449,7 @@ fn export_does_not_overwrite_a_file() {
     .expect_err("the target exists");
     assert_eq!(error.code(), ErrorCode::Exists);
     assert_eq!(read(&test, "/home/user/sales.py"), "keep\n");
-    assert!(journal_untouched(&test));
+    assert!(log_untouched(&test));
 }
 
 #[test]

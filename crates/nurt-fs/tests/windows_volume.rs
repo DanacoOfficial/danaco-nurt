@@ -29,7 +29,7 @@ mod common;
 use std::io::{Seek, SeekFrom, Write};
 
 use nurt_contracts::fs::{Durability, Follow, Fs, FsErrorKind, FsWrite, VolumeKind};
-use nurt_fs::windows::meta::JOURNAL_DIRECTORY_ATTRIBUTES;
+use nurt_fs::windows::meta::TRASH_DIRECTORY_ATTRIBUTES;
 
 use common::{Fixture, fixture, fixture_in, refs_dir};
 
@@ -94,14 +94,14 @@ fn reports_consistent_space_figures() {
 }
 
 #[test]
-fn marks_the_journal_directory_hidden_system_and_not_indexed() {
+fn marks_the_trash_directory_hidden_system_and_not_indexed() {
     let fx = fixture();
     let dir = fx.dir("journal");
     fx.fs.mark_hidden(&fx.scope, &dir).unwrap();
     let meta = fx.fs.metadata(&dir, Follow::NoFollow).unwrap();
     assert_eq!(
-        meta.windows_attributes & JOURNAL_DIRECTORY_ATTRIBUTES,
-        JOURNAL_DIRECTORY_ATTRIBUTES,
+        meta.windows_attributes & TRASH_DIRECTORY_ATTRIBUTES,
+        TRASH_DIRECTORY_ATTRIBUTES,
         "attributes {:#x}",
         meta.windows_attributes
     );

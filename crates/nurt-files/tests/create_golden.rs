@@ -23,13 +23,13 @@ use std::time::Duration;
 use nurt_contracts::env::Clock;
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::{AbsPath, FileKind, Follow, Fs};
-use nurt_contracts::journal::JournalStore;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::record::{Change, ChangeAction};
 use nurt_contracts::stage::{ArgValue, BoundArgs, StageImpl, StageInput};
 use nurt_contracts::value::Value;
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use nurt_testkit::vfs::test_path;
 
 const COMMAND: &str = "create";
@@ -64,7 +64,7 @@ fn run(test: &TestContext, args: &BoundArgs) -> Result<Vec<Change>> {
     let ctx = test.ctx();
     let plan = effect.plan(args, StageInput::none(), &ctx)?;
     support_report::assert_plan_valid(args.command(), &plan.changes);
-    let mut tx = test.journal().begin(begin_request(COMMAND));
+    let mut tx = test.log().begin(begin_request(COMMAND));
     let changes = effect.apply(args, plan, tx.as_mut(), &ctx)?.changes;
     support_report::assert_changes_valid(args.command(), &changes);
     tx.commit()?;
@@ -79,17 +79,17 @@ fn kind_of(test: &TestContext, path: &str) -> FileKind {
 }
 
 fn assert_every_change_declared(test: &TestContext) {
-    let calls = test.journal().calls();
+    let calls = test.log().calls();
     let declared: usize = calls
         .iter()
         .map(|call| match call {
-            JournalCall::Preserve { targets, .. } => targets.len(),
+            LogCall::Preserve { targets, .. } => targets.len(),
             _ => 0,
         })
         .sum();
     let applied = calls
         .iter()
-        .filter(|call| matches!(call, JournalCall::Apply { ok: true, .. }))
+        .filter(|call| matches!(call, LogCall::Apply { ok: true, .. }))
         .count();
     assert!(declared > 0);
     assert_eq!(declared, applied);

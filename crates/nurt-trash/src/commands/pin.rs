@@ -15,7 +15,7 @@
 use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{MutationTx, OpId, PinOutcome, PinRequest};
+use nurt_contracts::log::{MutationTx, OpId, PinOutcome, PinRequest};
 use nurt_contracts::record::{EffectStatus, OperationState};
 use nurt_contracts::report::Irreversible;
 use nurt_contracts::stage::{
@@ -101,7 +101,7 @@ fn none_available(parsed: &PinArgs, not_available: &[OpId]) -> Error {
         .join(", ");
     let done = if parsed.release { "released" } else { "pinned" };
     Error::new(
-        ErrorCode::JournalNoop,
+        ErrorCode::LogNoop,
         format!(
             "no entry was {done}: entry {numbers} does not exist, expired, was undone or belongs to another account; list the entries with `history`"
         ),
@@ -232,7 +232,7 @@ mod tests {
         let env = Env::new();
         let ctx = env.ctx(NAME);
         let error = apply(&env, &Pin, &call(NAME, &[("id", ids(&[8, 9]))]), &ctx).unwrap_err();
-        assert_eq!(error.code, ErrorCode::JournalNoop);
+        assert_eq!(error.code, ErrorCode::LogNoop);
         assert_eq!(error.problem.as_deref(), Some("entries_not_available"));
         assert!(error.message.contains("8, 9"), "{}", error.message);
         assert!(!env.pinned(8));

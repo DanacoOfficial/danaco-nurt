@@ -21,7 +21,7 @@
 use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{Change, ChangeAction, Effect, EffectStatus, Job};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 use nurt_contracts::stage::{

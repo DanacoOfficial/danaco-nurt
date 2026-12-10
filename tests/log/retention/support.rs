@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use nurt_contracts::config::{AgeLimit, DurationSetting, Oversize, SizeLimit, StepLimit};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Expect, Mutation, MutationTx, OpHandle, OpId, OpState, SweepReport, TargetAction, TargetIndex,
     TargetPath, TargetSpec,
 };
@@ -85,7 +85,7 @@ fn target(path: &nurt_contracts::fs::AbsPath, action: TargetAction) -> TargetSpe
 pub(crate) fn small_write(fixture: &Fixture, index: usize) -> OpId {
     let path = fixture.seed_file(&format!("work/{index}.txt"), b"before\n");
     let mut tx: Box<dyn MutationTx + '_> = fixture
-        .journal
+        .log
         .begin(request::begin("write", Some("overwrite")));
     tx.preserve(&[target(&path, TargetAction::Modify)])
         .expect("target is preserved");
@@ -103,7 +103,7 @@ pub(crate) fn small_write(fixture: &Fixture, index: usize) -> OpId {
 /// Retention pass that the space service runs after changes; returns the
 /// entries it expired.
 pub(crate) fn retention_pass(fixture: &Fixture) -> SweepReport {
-    fixture.journal.sweep().expect("retention pass runs")
+    fixture.log.sweep().expect("retention pass runs")
 }
 
 /// Replaces the content of a sparse file of `size` bytes, so that its whole
@@ -111,7 +111,7 @@ pub(crate) fn retention_pass(fixture: &Fixture) -> SweepReport {
 pub(crate) fn large_write(fixture: &Fixture, name: &str, size: u64) -> OpHandle {
     let path = fixture.seed_sparse(&format!("work/{name}"), size);
     let mut tx: Box<dyn MutationTx + '_> =
-        fixture.journal.begin(request::begin("write", Some("data")));
+        fixture.log.begin(request::begin("write", Some("data")));
     tx.preserve(&[TargetSpec {
         size_hint: Some(size),
         ..target(&path, TargetAction::Modify)
@@ -144,7 +144,7 @@ pub(crate) fn remove_path(fixture: &Fixture, path: &AbsPath) -> OpId {
 /// Like [`remove_path`], also returning the entries the retention pass after
 /// the removal expired.
 pub(crate) fn remove_path_swept(fixture: &Fixture, path: &AbsPath) -> (OpId, SweepReport) {
-    let mut tx: Box<dyn MutationTx + '_> = fixture.journal.begin(request::begin("remove", None));
+    let mut tx: Box<dyn MutationTx + '_> = fixture.log.begin(request::begin("remove", None));
     tx.preserve(&[target(path, TargetAction::Delete)])
         .expect("target is preserved");
     tx.apply(TargetIndex(0), Mutation::Remove)
@@ -175,7 +175,7 @@ pub(crate) fn assert_states(fixture: &Fixture, ops: &[OpId], expected: OpState) 
 /// configuration file, so the states of all volumes are summed.
 pub(crate) fn status_matches_history(fixture: &Fixture) {
     let states = fixture
-        .journal
+        .log
         .status(None)
         .expect("journal status is readable");
     let status = Totals {

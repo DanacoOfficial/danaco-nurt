@@ -24,7 +24,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, ContentHash, FileKind, Follow, Fs, FsErrorKind, PathKey, ProviderKey,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     AfterState, BeforeState, Conflict, ConflictKind, EntryState, Expect, ExpiryReason, OpId,
     OpState, PreserveMode, TargetAction, TargetIndex, TargetOutcome, TargetPath,
 };
@@ -33,7 +33,7 @@ use serde_json::Value;
 
 use crate::history;
 use crate::manifest::TargetRole;
-use crate::store::JournalCtx;
+use crate::store::LogCtx;
 
 /// Identity of an item address: the volume path key of a file system entry,
 /// or the provider key. Spellings that denote the same entry have equal keys.
@@ -183,7 +183,7 @@ pub(crate) fn merge_refused_error(refused: &[Refused], fixes: &[String]) -> Erro
             })
         })
         .collect();
-    let mut error = Error::new(ErrorCode::JournalConflict, message)
+    let mut error = Error::new(ErrorCode::LogConflict, message)
         .with_problem(if overlapping {
             "overlap"
         } else {
@@ -516,7 +516,7 @@ pub(crate) fn check_blob(
 ///
 /// Provider values are compared by existence only: the journal records no
 /// hash of a provider value after the change.
-impl TargetProbe for JournalCtx {
+impl TargetProbe for LogCtx {
     fn observe(&self, path: &TargetPath, with_hash: bool) -> Result<Observed> {
         match path {
             TargetPath::Fs(path) => observe_fs(self.fs.as_ref(), path, with_hash),
@@ -669,7 +669,7 @@ pub(crate) fn noop_error(op: OpId, state: Option<EntryState>) -> Error {
         ),
         Some(_) => format!("operation {} has nothing left to restore", op.0),
     };
-    let error = Error::new(ErrorCode::JournalNoop, message).with_detail("op", Value::from(op.0));
+    let error = Error::new(ErrorCode::LogNoop, message).with_detail("op", Value::from(op.0));
     match state {
         Some(state) => error.with_detail("state", state_value(state)),
         None => error,
@@ -680,7 +680,7 @@ pub(crate) fn noop_error(op: OpId, state: Option<EntryState>) -> Error {
 /// on request without keeping their content, so there is nothing to restore.
 pub(crate) fn erased_error(op: OpId) -> Error {
     Error::new(
-        ErrorCode::JournalNoop,
+        ErrorCode::LogNoop,
         format!(
             "operation {} cannot be undone: it was an erase and its content was not kept on request; only the record of the operation remains in the journal",
             op.0
@@ -692,7 +692,7 @@ pub(crate) fn erased_error(op: OpId) -> Error {
 
 /// `E_LOG_NOOP` when the selection is empty.
 pub(crate) fn nothing_error(message: &str) -> Error {
-    Error::new(ErrorCode::JournalNoop, message)
+    Error::new(ErrorCode::LogNoop, message)
 }
 
 /// `E_TRASH_EXPIRED` listing the expired entries of the selection, each with
@@ -720,7 +720,7 @@ pub(crate) fn expired_error(entries: &[(OpId, Option<ExpiryReason>)]) -> Error {
             reason.map(|reason| (op.0.to_string(), Value::from(reason.as_str())))
         })
         .collect();
-    Error::new(ErrorCode::JournalExpired, message)
+    Error::new(ErrorCode::LogExpired, message)
         .with_detail("expired", Value::from(numbers))
         .with_detail("reasons", Value::Object(reasons))
 }
@@ -740,7 +740,7 @@ pub(crate) fn expiry_cause(reason: ExpiryReason) -> &'static str {
 /// `E_TRASH_CORRUPT` for an entry that failed its integrity check.
 pub(crate) fn corrupt_error(op: OpId) -> Error {
     Error::new(
-        ErrorCode::JournalCorrupt,
+        ErrorCode::LogCorrupt,
         format!(
             "operation {} failed its integrity check; its data is kept for salvage",
             op.0
@@ -756,7 +756,7 @@ pub(crate) fn conflict_error(conflicts: &[Conflict], fixes: &[String]) -> Error 
         "{} changed after the operation; nothing changed, choose on_conflict: force or include_later",
         count_phrase(conflicts.len(), "item")
     );
-    let mut error = Error::new(ErrorCode::JournalConflict, message).with_detail(
+    let mut error = Error::new(ErrorCode::LogConflict, message).with_detail(
         "conflicts",
         serde_json::to_value(conflicts).unwrap_or_default(),
     );
@@ -770,7 +770,7 @@ pub(crate) fn conflict_error(conflicts: &[Conflict], fixes: &[String]) -> Error 
 /// and the number of differences are reported.
 pub(crate) fn aborted_error(count: usize) -> Error {
     Error::new(
-        ErrorCode::JournalConflict,
+        ErrorCode::LogConflict,
         format!(
             "the undo found {} and was aborted; nothing changed",
             count_phrase(count, "difference")
@@ -795,7 +795,7 @@ pub(crate) fn partial_error(
     let message = format!(
         "{released} released for space; nothing changed, use on_conflict: partial to undo the remaining items"
     );
-    let error = Error::new(ErrorCode::JournalPartial, message)
+    let error = Error::new(ErrorCode::LogPartial, message)
         .with_detail(
             "available",
             serde_json::to_value(available).unwrap_or_default(),
@@ -851,7 +851,7 @@ pub(crate) fn count_phrase(count: usize, noun: &str) -> String {
 mod tests {
     use nurt_contracts::error::ErrorCode;
     use nurt_contracts::fs::{ContentHash, FileKind};
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         AfterState, BeforeState, ConflictKind, EntryState, Expect, ExpiryReason, OpId, TargetPath,
     };
 
@@ -859,7 +859,7 @@ mod tests {
         Expected, Observed, aborted_error, noop_error, observe_fs, partial_error,
         rollback_failed_error,
     };
-    use crate::undo::testkit::{TestJournal, abs, hash_of};
+    use crate::undo::testkit::{TestLog, abs, hash_of};
 
     fn file(hash: ContentHash) -> Observed {
         Observed {
@@ -948,10 +948,10 @@ mod tests {
 
     #[test]
     fn observe_fs_reports_missing_entries_as_absent() {
-        let journal = TestJournal::new();
-        journal.put("/home/user/a", b"abc");
-        journal.put_dir("/home/user/d");
-        journal.with_fs(|fs| {
+        let log = TestLog::new();
+        log.put("/home/user/a", b"abc");
+        log.put_dir("/home/user/d");
+        log.with_fs(|fs| {
             let found = observe_fs(fs, &abs("/home/user/a"), true).unwrap();
             assert!(found.exists);
             assert_eq!(found.size, Some(3));
@@ -973,13 +973,13 @@ mod tests {
     #[test]
     fn errors_carry_codes_and_details() {
         let noop = noop_error(OpId(4), Some(EntryState::Undone));
-        assert_eq!(noop.code, ErrorCode::JournalNoop);
+        assert_eq!(noop.code, ErrorCode::LogNoop);
         assert_eq!(noop.details["state"], "undone");
         let running = noop_error(OpId(4), Some(EntryState::Prepared));
         assert_eq!(running.details["state"], "prepared");
         assert!(running.message.contains("in progress"));
         let aborted = aborted_error(2);
-        assert_eq!(aborted.code, ErrorCode::JournalConflict);
+        assert_eq!(aborted.code, ErrorCode::LogConflict);
         assert!(!aborted.details.contains_key("conflicts"));
         let path = TargetPath::Fs(abs("/home/user/a"));
         let partial = partial_error(&[OpId(1), OpId(2)], &[], std::slice::from_ref(&path));
@@ -994,7 +994,7 @@ mod tests {
 
     use nurt_contracts::error::Error;
     use nurt_contracts::fs::{ProviderKey, ProviderScheme};
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         Conflict, PreserveMode, TargetAction, TargetIndex, TargetOutcome,
     };
 
@@ -1257,7 +1257,7 @@ mod tests {
         assert_eq!(conflict.path, target.path);
 
         let missing = check_blob(&BlobHashes::new(), OpId(1), &target).unwrap_err();
-        assert_eq!(missing.code(), ErrorCode::JournalCorrupt);
+        assert_eq!(missing.code(), ErrorCode::LogCorrupt);
 
         for mode in [PreserveMode::Copy, PreserveMode::Clone, PreserveMode::None] {
             let private = outcome(3, "/home/user/a", TargetAction::Delete, mode);
@@ -1324,7 +1324,7 @@ mod tests {
     #[test]
     fn errors_name_the_expired_entries_and_count_the_items() {
         let expired = expired_error(&[(OpId(3), None), (OpId(4), None)]);
-        assert_eq!(expired.code, ErrorCode::JournalExpired);
+        assert_eq!(expired.code, ErrorCode::LogExpired);
         assert_eq!(expired.details["expired"], serde_json::json!([3, 4]));
         assert_eq!(expired.details["reasons"], serde_json::json!({}));
         assert!(expired.message.starts_with("2 operations of the selection"));
@@ -1359,7 +1359,7 @@ mod tests {
     #[test]
     fn the_corrupt_error_names_the_entry() {
         let corrupt = corrupt_error(OpId(8));
-        assert_eq!(corrupt.code, ErrorCode::JournalCorrupt);
+        assert_eq!(corrupt.code, ErrorCode::LogCorrupt);
         assert_eq!(corrupt.details["op"], 8);
     }
 
@@ -1373,7 +1373,7 @@ mod tests {
             actual: None,
         };
         let one = conflict_error(&[conflict(1)], &[]);
-        assert_eq!(one.code, ErrorCode::JournalConflict);
+        assert_eq!(one.code, ErrorCode::LogConflict);
         assert!(one.message.starts_with("1 item changed"));
         let two = conflict_error(&[conflict(1), conflict(2)], &["undo".to_owned()]);
         assert!(two.message.starts_with("2 items changed"));
@@ -1392,9 +1392,9 @@ mod tests {
 
     #[test]
     fn an_entry_below_a_file_is_observed_as_absent() {
-        let journal = TestJournal::new();
-        journal.put("/home/user/a", b"abc");
-        journal.with_fs(|fs| {
+        let log = TestLog::new();
+        log.put("/home/user/a", b"abc");
+        log.with_fs(|fs| {
             let below = observe_fs(fs, &abs("/home/user/a/b/c"), true).unwrap();
             assert_eq!(below, Observed::default());
         });

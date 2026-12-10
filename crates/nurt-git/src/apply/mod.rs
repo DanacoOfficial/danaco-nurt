@@ -18,7 +18,7 @@
 //! Every check that can refuse the update (local changes, untracked files in
 //! the way, conflict stages, unsafe paths) runs during planning, so a refused
 //! update changes nothing. [`apply_plan`] then executes the plan in one
-//! [`MutationTx`](nurt_contracts::journal::MutationTx): each target is
+//! [`MutationTx`](nurt_contracts::log::MutationTx): each target is
 //! preserved before the first change, files are written in the order used by
 //! `git`, and the index and references are replaced through `.lock` files.
 //!
@@ -48,7 +48,7 @@ mod resolve_undo;
 mod sparse;
 #[cfg(any(test, feature = "testutil"))]
 #[path = "journal_test.rs"]
-pub mod testjournal;
+pub mod testlog;
 #[cfg(test)]
 mod tests;
 mod twoway;

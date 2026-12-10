@@ -26,7 +26,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{Expect, FileOp, MutationTx};
+use nurt_contracts::log::{Expect, FileOp, MutationTx};
 use nurt_contracts::record::{CellType, Change, Hunk};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds,
@@ -607,12 +607,12 @@ fn new_cell_at(position: usize, index: usize, id: Option<&str>) -> Value {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::fs::{Follow, Fs};
-    use nurt_contracts::journal::JournalStore;
+    use nurt_contracts::log::LogStore;
     use nurt_contracts::record::Effect;
     use nurt_contracts::stage::{ArgValue, StageInput};
     use nurt_contracts::value::{Fields, Regex};
     use nurt_testkit::fixtures::begin_request;
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
 
     use super::*;
     use crate::commands::notebook::fixture::with_file;
@@ -628,7 +628,7 @@ mod tests {
         NotebookEdit { kind }
     }
 
-    fn run(command: &str, given: &[(&str, Value)]) -> (Result<Effect>, Vec<u8>, Vec<JournalCall>) {
+    fn run(command: &str, given: &[(&str, Value)]) -> (Result<Effect>, Vec<u8>, Vec<LogCall>) {
         let (test, path) = with_file("/data/a.ipynb", NOTEBOOK.as_bytes());
         let args = given.iter().fold(
             BoundArgs::new(command).with(
@@ -643,7 +643,7 @@ mod tests {
         let result = stage
             .plan(&args, StageInput::none(), &ctx)
             .and_then(|plan| {
-                let mut tx = test.journal().begin(begin_request(command));
+                let mut tx = test.log().begin(begin_request(command));
                 let outcome = stage.apply(&args, plan, tx.as_mut(), &ctx)?;
                 tx.commit()?;
                 let record = StageInput::from(outcome.output)
@@ -655,7 +655,7 @@ mod tests {
         (
             result,
             test.fs().read_file(&path).unwrap(),
-            test.journal().calls(),
+            test.log().calls(),
         )
     }
 
@@ -686,7 +686,7 @@ mod tests {
         assert!(
             !calls
                 .iter()
-                .any(|call| matches!(call, JournalCall::Apply { .. }))
+                .any(|call| matches!(call, LogCall::Apply { .. }))
         );
     }
 

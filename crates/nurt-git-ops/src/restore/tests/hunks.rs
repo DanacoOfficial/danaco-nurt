@@ -9,9 +9,9 @@
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_git::apply::apply_plan;
-use nurt_git::apply::testjournal::{RecordingJournal, tree_state};
+use nurt_git::apply::testlog::{RecordingLog, tree_state};
 use nurt_git::testutil::{Fixture, RepoBuilder};
 
 use super::super::plan_restore;
@@ -39,11 +39,11 @@ fn staged(paths: &[&str], hunks: &[&str]) -> RestoreRequest {
     request
 }
 
-fn restore(fixture: &Fixture, journal: &RecordingJournal, request: &RestoreRequest) -> Result<()> {
+fn restore(fixture: &Fixture, log: &RecordingLog, request: &RestoreRequest) -> Result<()> {
     let repo = fixture.open();
     let ctx = ApplyContext::open(&repo)?;
     let plan = plan_restore(&ctx, request)?;
-    let mut tx = journal.begin();
+    let mut tx = log.begin();
     apply_plan(&mut tx, &ctx, plan)?;
     Box::new(tx).commit()?;
     Ok(())
@@ -78,7 +78,7 @@ fn worktree_fixture() -> Fixture {
 
 /// `HEAD` has [`CHANGED`]; the index and the working tree have
 /// [`LINES`], so both hunks are staged changes of the index.
-fn staged_fixture(journal: &RecordingJournal) -> Fixture {
+fn staged_fixture(log: &RecordingLog) -> Fixture {
     let fixture = RepoBuilder::new()
         .file("a.txt", LINES)
         .commit("first")
@@ -89,15 +89,15 @@ fn staged_fixture(journal: &RecordingJournal) -> Fixture {
     let mut older = request(&["a.txt"], &[]);
     older.source = Some("HEAD~1".to_owned());
     older.staged = true;
-    restore(&fixture, journal, &older).expect("stage the older content");
+    restore(&fixture, log, &older).expect("stage the older content");
     fixture
 }
 
 #[test]
 fn worktree_hunk_is_taken_back_and_other_hunk_stays() {
     let fixture = worktree_fixture();
-    let journal = RecordingJournal::new();
-    restore(&fixture, &journal, &request(&["a.txt"], &["a.txt#2"])).expect("restore");
+    let log = RecordingLog::new();
+    restore(&fixture, &log, &request(&["a.txt"], &["a.txt#2"])).expect("restore");
     assert_eq!(
         read(&fixture, "a.txt").as_deref(),
         Some("one\n2\n3\n4\n5\n6\n7\n8\n9\n10\n")
@@ -108,10 +108,10 @@ fn worktree_hunk_is_taken_back_and_other_hunk_stays() {
 #[test]
 fn all_worktree_hunks_restore_the_index_content() {
     let fixture = worktree_fixture();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     restore(
         &fixture,
-        &journal,
+        &log,
         &request(&["."], &["a.txt#1", "a.txt#2"]),
     )
     .expect("restore");
@@ -122,17 +122,17 @@ fn all_worktree_hunks_restore_the_index_content() {
 fn deleted_worktree_file_comes_back_from_its_hunk() {
     let fixture = worktree_fixture();
     std::fs::remove_file(fixture.path().join("b.txt")).expect("remove");
-    let journal = RecordingJournal::new();
-    restore(&fixture, &journal, &request(&["b.txt"], &["b.txt#1"])).expect("restore");
+    let log = RecordingLog::new();
+    restore(&fixture, &log, &request(&["b.txt"], &["b.txt#1"])).expect("restore");
     assert_eq!(read(&fixture, "b.txt").as_deref(), Some("b\n"));
 }
 
 #[test]
 fn staged_hunk_is_taken_out_of_the_index_and_worktree_stays() {
-    let journal = RecordingJournal::new();
-    let fixture = staged_fixture(&journal);
+    let log = RecordingLog::new();
+    let fixture = staged_fixture(&log);
     assert_eq!(index_text(&fixture, "a.txt").as_deref(), Some(LINES));
-    restore(&fixture, &journal, &staged(&["a.txt"], &["a.txt#1"])).expect("restore");
+    restore(&fixture, &log, &staged(&["a.txt"], &["a.txt#1"])).expect("restore");
     assert_eq!(
         index_text(&fixture, "a.txt").as_deref(),
         Some("one\n2\n3\n4\n5\n6\n7\n8\n9\n10\n")
@@ -142,7 +142,7 @@ fn staged_hunk_is_taken_out_of_the_index_and_worktree_stays() {
 
 #[test]
 fn staged_new_file_leaves_the_index_when_its_hunk_is_taken_back() {
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let fixture = RepoBuilder::new()
         .file("a.txt", "a\n")
         .commit("first")
@@ -150,7 +150,7 @@ fn staged_new_file_leaves_the_index_when_its_hunk_is_taken_back() {
         .commit("second")
         .reference("refs/heads/main", "HEAD~1")
         .build();
-    restore(&fixture, &journal, &staged(&["n.txt"], &["n.txt#1"])).expect("restore");
+    restore(&fixture, &log, &staged(&["n.txt"], &["n.txt#1"])).expect("restore");
     assert_eq!(index_text(&fixture, "n.txt"), None);
     assert_eq!(read(&fixture, "n.txt").as_deref(), Some("new\n"));
 }
@@ -204,10 +204,10 @@ fn stale_fingerprint_stops_the_restoration() {
 fn undo_of_hunk_restoration_restores_the_local_change() {
     let fixture = worktree_fixture();
     let before = tree_state(fixture.path());
-    let journal = RecordingJournal::new();
-    restore(&fixture, &journal, &request(&["a.txt"], &["a.txt#1"])).expect("restore");
+    let log = RecordingLog::new();
+    restore(&fixture, &log, &request(&["a.txt"], &["a.txt#1"])).expect("restore");
     assert_ne!(tree_state(fixture.path()), before);
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(tree_state(fixture.path()), before);
 }
 

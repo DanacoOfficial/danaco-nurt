@@ -29,15 +29,15 @@ use std::time::Duration;
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{FsErrorKind, ScopePurpose, VolumeId};
-use nurt_contracts::journal::{OpId, PinOutcome, PinRequest};
+use nurt_contracts::log::{OpId, PinOutcome, PinRequest};
 use serde::{Deserialize, Serialize};
 
 use crate::history::EntrySource;
-use crate::layout::JournalLayout;
+use crate::layout::TrashLayout;
 use crate::manifest;
 use crate::retention;
 use crate::retention::ctx::CtxStore;
-use crate::store::{self, JournalCtx};
+use crate::store::{self, LogCtx};
 
 /// Version of the pin file format.
 pub(crate) const PIN_FILE_VERSION: u32 = 1;
@@ -171,8 +171,8 @@ pub(crate) trait PinBackend: EntrySource {
 /// file yields the empty set, which the next pin replaces.
 ///
 /// Fails with the file system error when the pin file cannot be read.
-pub(crate) fn read_pin_file(ctx: &JournalCtx, journal: &JournalLayout) -> Result<PinSet> {
-    match manifest::read_bytes(ctx.fs.as_ref(), &journal.pins()?) {
+pub(crate) fn read_pin_file(ctx: &LogCtx, log: &TrashLayout) -> Result<PinSet> {
+    match manifest::read_bytes(ctx.fs.as_ref(), &log.pins()?) {
         Ok(bytes) => Ok(PinSet::parse(&bytes).unwrap_or_default()),
         Err(error) if error.kind == FsErrorKind::NotFound => Ok(PinSet::default()),
         Err(error) => Err(error.into()),
@@ -180,10 +180,10 @@ pub(crate) fn read_pin_file(ctx: &JournalCtx, journal: &JournalLayout) -> Result
 }
 
 /// Active journal of the volume, when there is one.
-fn volume_journal(ctx: &JournalCtx, volume: &VolumeId) -> Result<Option<JournalLayout>> {
-    for journal in ctx.active_journals() {
-        if &ctx.fs.volume(journal.root())?.id == volume {
-            return Ok(Some(journal));
+fn volume_trash(ctx: &LogCtx, volume: &VolumeId) -> Result<Option<TrashLayout>> {
+    for log in ctx.active_logs() {
+        if &ctx.fs.volume(log.root())?.id == volume {
+            return Ok(Some(log));
         }
     }
     Ok(None)
@@ -192,16 +192,16 @@ fn volume_journal(ctx: &JournalCtx, volume: &VolumeId) -> Result<Option<JournalL
 /// Pin files in the journal directories of the journal store. The default
 /// pin duration is `nurt-trash.pin_max_age`, or [`DEFAULT_PIN_MAX_AGE`] when the
 /// configuration is invalid; releasing runs an expiry pass.
-impl PinBackend for JournalCtx {
+impl PinBackend for LogCtx {
     fn read_pins(&self, volume: &VolumeId) -> Result<PinSet> {
-        match volume_journal(self, volume)? {
-            Some(journal) => read_pin_file(self, &journal),
+        match volume_trash(self, volume)? {
+            Some(log) => read_pin_file(self, &log),
             None => Ok(PinSet::default()),
         }
     }
 
     fn write_pins(&self, volume: &VolumeId, pins: &PinSet) -> Result<()> {
-        let journal = volume_journal(self, volume)?.ok_or_else(|| {
+        let log = volume_trash(self, volume)?.ok_or_else(|| {
             Error::new(
                 ErrorCode::Io,
                 "the trash of a volume of the entry is not available; mount the volume and pin again",
@@ -211,8 +211,8 @@ impl PinBackend for JournalCtx {
         manifest::write_atomic(
             self.fs.as_ref(),
             &scope,
-            journal.root(),
-            &journal.pins()?,
+            log.root(),
+            &log.pins()?,
             &pins.to_bytes()?,
         )?;
         Ok(())
@@ -235,7 +235,7 @@ impl PinBackend for JournalCtx {
 /// Pins or releases entries of the journal of the account.
 ///
 /// Fails as [`pin_with`].
-pub(crate) fn pin(ctx: &JournalCtx, request: &PinRequest) -> Result<PinOutcome> {
+pub(crate) fn pin(ctx: &LogCtx, request: &PinRequest) -> Result<PinOutcome> {
     pin_with(ctx, request)
 }
 

@@ -193,7 +193,7 @@ fn json_format_prints_a_valid_response_document() {
 }
 
 #[test]
-fn history_shortcut_runs_the_journal_command() {
+fn history_shortcut_runs_the_log_command() {
     let outcome = call(&["history", "limit:", "5"]);
     assert!(outcome.out.contains("E_UNSUPPORTED"));
     assert!(!outcome.out.contains("E_UNKNOWN_COMMAND"));
@@ -773,7 +773,7 @@ fn interrupt_cancels_the_running_program_and_the_session_continues() {
 }
 
 #[test]
-fn undo_and_redo_shortcuts_run_the_journal_commands() {
+fn undo_and_redo_shortcuts_run_the_log_commands() {
     for name in ["undo", "redo"] {
         let outcome = call(&[name]);
         assert!(

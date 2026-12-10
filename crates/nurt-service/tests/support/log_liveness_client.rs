@@ -37,7 +37,7 @@ pub(crate) enum Verdict {
 }
 
 /// Applies the rule to the state directory at the instant `now`.
-pub(crate) fn journal_active(state_dir: &Path, now: jiff::Timestamp) -> Verdict {
+pub(crate) fn log_active(state_dir: &Path, now: jiff::Timestamp) -> Verdict {
     let Ok(bytes) = std::fs::read(state_dir.join("service.hb")) else {
         return Verdict::Inactive("no_heartbeat");
     };

@@ -537,18 +537,18 @@ error_codes! {
     /// instructions.
     RollbackFailed = "E_ROLLBACK_FAILED", [Read, Apply, Verify], Ok;
     /// No such operation in the log, or nothing to undo or redo.
-    JournalNoop = "E_LOG_NOOP", [Plan], Ok;
+    LogNoop = "E_LOG_NOOP", [Plan], Ok;
     /// An entry of the trash has expired; nothing changed.
-    JournalExpired = "E_TRASH_EXPIRED", [Plan], Ok;
+    LogExpired = "E_TRASH_EXPIRED", [Plan], Ok;
     /// The current state differs from the state after the operation; the
     /// differences and the choices are listed; nothing changed.
-    JournalConflict = "E_LOG_CONFLICT", [Plan], Ok;
+    LogConflict = "E_LOG_CONFLICT", [Plan], Ok;
     /// The entry is partial: some items were released; the call asked for
     /// the whole entry; nothing changed.
-    JournalPartial = "E_LOG_PARTIAL", [Plan], Ok;
+    LogPartial = "E_LOG_PARTIAL", [Plan], Ok;
     /// An entry of the trash failed its integrity check; its data is kept
     /// for repair.
-    JournalCorrupt = "E_TRASH_CORRUPT", [Plan, Apply], Io;
+    LogCorrupt = "E_TRASH_CORRUPT", [Plan, Apply], Io;
     /// An unknown background job.
     UnknownJob = "E_UNKNOWN_JOB", [Read], Ok;
     /// The action is not allowed in the current state of the job, for

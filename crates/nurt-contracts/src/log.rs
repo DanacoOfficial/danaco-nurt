@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-contracts::journal
+// Module:           nurt-contracts::log
 // Responsibility:   Operation journal: the only path for changing user data.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
@@ -19,23 +19,23 @@
 //!   the first change, [`MutationTx::apply`] performs the changes and
 //!   [`MutationTx::commit`] makes them durable and undoable;
 //!   [`MutationTx::rollback`] restores the previous state.
-//! * [`JournalStore`] opens transactions and serves `history`, `undo`, `redo`
+//! * [`LogStore`] opens transactions and serves `history`, `undo`, `redo`
 //!   and the `journal.*` commands.
 //! * [`Admission`] decides, per target, whether the journal may keep the
 //!   previous content without endangering free space for the user.
 //!
 //! At every instant of a crash the previous content exists in at least one
-//! place; [`JournalStore::recover`] completes or reverts interrupted entries
+//! place; [`LogStore::recover`] completes or reverts interrupted entries
 //! before the first new operation is admitted.
 //!
 //! The journal never fails a user operation for lack of space, eligibility or
-//! limits: [`JournalStore::begin`] is infallible, and when the previous state
+//! limits: [`LogStore::begin`] is infallible, and when the previous state
 //! cannot be kept the operation proceeds with [`PreserveMode::None`] and an
 //! explicit irreversible marker. A removal whose target the journal agreed to
 //! keep but failed to move into itself fails with the target still in place.
 //! Results carry no expiry time, except the field `expires` of the records of
 //! `history`; the rest of the retention state is reported only by
-//! [`JournalStore::status`].
+//! [`LogStore::status`].
 //!
 //! Methods return the language error [`crate::error::Error`]. The protocol,
 //! the error details and the reference semantics of test implementations are
@@ -49,7 +49,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::bound::BoundDocument;
 use crate::config::{
-    AgeClock, AgeLimit, ByteLimit, ConfigLevel, JournalFloor, Oversize, SizeLimit, StepLimit,
+    AgeClock, AgeLimit, ByteLimit, ConfigLevel, LogFloor, Oversize, SizeLimit, StepLimit,
 };
 use crate::env::WallTime;
 use crate::error::{Error, ErrorCode, Result};
@@ -79,7 +79,7 @@ impl crate::record::OperationState {
     /// and yield `None`; expiring and corrupt entries are shown as expired.
     ///
     /// ```
-    /// use nurt_contracts::journal::{EntryState, OpState};
+    /// use nurt_contracts::log::{EntryState, OpState};
     ///
     /// assert_eq!(OpState::from_entry(EntryState::Corrupt), Some(OpState::Expired));
     /// assert_eq!(OpState::from_entry(EntryState::Prepared), None);
@@ -424,7 +424,7 @@ pub enum Expect {
 /// applies.
 ///
 /// ```
-/// use nurt_contracts::journal::ConflictPolicy;
+/// use nurt_contracts::log::ConflictPolicy;
 ///
 /// assert_eq!(ConflictPolicy::default(), ConflictPolicy::Detect);
 /// assert_eq!(ConflictPolicy::parse("force"), Some(ConflictPolicy::Force));
@@ -474,7 +474,7 @@ impl ConflictPolicy {
 ///
 /// ```
 /// use nurt_contracts::error::ErrorCode;
-/// use nurt_contracts::journal::conflict_error;
+/// use nurt_contracts::log::conflict_error;
 ///
 /// let error = conflict_error(&["/srv/a.txt".to_owned()]);
 /// assert_eq!(error.code(), ErrorCode::Stale);
@@ -571,7 +571,7 @@ pub struct AfterState {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[non_exhaustive]
-pub enum JournalNotable {
+pub enum LogNotable {
     /// A file with several hard links was written in place so that all names
     /// see the new content.
     HardlinkSetPreserved {
@@ -675,7 +675,7 @@ impl RescueSite {
     /// Stable serialized name.
     ///
     /// ```
-    /// use nurt_contracts::journal::{JournalNotable, RescueSite, TargetPath};
+    /// use nurt_contracts::log::{JournalNotable, RescueSite, TargetPath};
     /// use nurt_contracts::fs::AbsPath;
     ///
     /// for site in RescueSite::ALL {
@@ -737,7 +737,7 @@ pub struct Preserved {
     /// Reason, present when the previous state is not kept.
     pub irreversible: Option<Irreversible>,
     /// Unusual effects of the strategy.
-    pub notable: Vec<JournalNotable>,
+    pub notable: Vec<LogNotable>,
 }
 
 /// Clone policy of [`Mutation::CopyFrom`].
@@ -929,7 +929,7 @@ pub struct TargetOutcome {
     /// Reason, present when the previous state is not kept.
     pub irreversible: Option<Irreversible>,
     /// Unusual effects.
-    pub notable: Vec<JournalNotable>,
+    pub notable: Vec<LogNotable>,
 }
 
 /// Handle of a committed operation, consumed by the report builder.
@@ -950,7 +950,7 @@ pub struct OpHandle {
     /// Aggregated irreversible markers (target and operation level).
     pub irreversible: Vec<IrreversibleEntry>,
     /// Unusual effects to show in the report.
-    pub notable: Vec<JournalNotable>,
+    pub notable: Vec<LogNotable>,
     /// Writes exempt from the journal by design.
     pub exempt: Vec<ExemptWrite>,
 }
@@ -1117,7 +1117,7 @@ pub trait MutationTx: Send + Sync {
 ///
 /// ```
 /// use nurt_contracts::fs::AbsPath;
-/// use nurt_contracts::journal::{Expect, FileOp, Mutation, TargetAction};
+/// use nurt_contracts::log::{Expect, FileOp, Mutation, TargetAction};
 ///
 /// # let root = if cfg!(windows) { "C:" } else { "" };
 /// let path = AbsPath::new(format!("{root}/home/user/notes.txt")).unwrap();
@@ -1809,7 +1809,7 @@ pub enum PurgeSelector {
 /// Whose entries a journal command reads or releases (`scope`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum JournalScope {
+pub enum LogScope {
     /// The entries of the session of the call (every entry of the account when
     /// the call has no session). This is the default.
     #[default]
@@ -1821,7 +1821,7 @@ pub enum JournalScope {
     AllAccounts,
 }
 
-impl JournalScope {
+impl LogScope {
     /// The word that names the scope in a call.
     #[must_use]
     pub fn word(self) -> &'static str {
@@ -1854,7 +1854,7 @@ pub struct PurgeRequest {
     /// Whose entries the selection reaches; the preview and the release use
     /// the same scope.
     #[serde(default)]
-    pub scope: JournalScope,
+    pub scope: LogScope,
     /// Session of the call, which the scope `session` keeps the entries of.
     #[serde(default)]
     pub session: Option<SessionId>,
@@ -1867,7 +1867,7 @@ impl PurgeRequest {
         Self {
             volume,
             selector,
-            scope: JournalScope::AllAccounts,
+            scope: LogScope::AllAccounts,
             session: None,
         }
     }
@@ -1956,7 +1956,7 @@ impl InactiveReason {
     /// journal holds no data for this reason.
     ///
     /// ```
-    /// use nurt_contracts::journal::InactiveReason;
+    /// use nurt_contracts::log::InactiveReason;
     /// use nurt_contracts::report::Irreversible;
     ///
     /// assert_eq!(InactiveReason::BelowReserve.irreversible(), Irreversible::NoSpaceForCopy);
@@ -2025,7 +2025,7 @@ pub struct StatusRequest {
     /// Whose entries the counts include; the limits are those of the volume
     /// whatever the scope is.
     #[serde(default)]
-    pub scope: JournalScope,
+    pub scope: LogScope,
     /// Session of the call, which the scope `session` keeps the entries of.
     #[serde(default)]
     pub session: Option<SessionId>,
@@ -2037,7 +2037,7 @@ impl StatusRequest {
     pub fn account(volume: Option<AbsPath>) -> Self {
         Self {
             volume,
-            scope: JournalScope::Account,
+            scope: LogScope::Account,
             session: None,
         }
     }
@@ -2047,7 +2047,7 @@ impl StatusRequest {
     pub fn all_accounts(volume: Option<AbsPath>) -> Self {
         Self {
             volume,
-            scope: JournalScope::AllAccounts,
+            scope: LogScope::AllAccounts,
             session: None,
         }
     }
@@ -2055,7 +2055,7 @@ impl StatusRequest {
 
 /// Journal state of one volume (`log_state` record of `log.status`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-pub struct JournalState {
+pub struct LogState {
     /// Volume mount point.
     pub volume: AbsPath,
     /// Entries, total.
@@ -2089,13 +2089,13 @@ pub struct JournalState {
     pub limits: EffectiveRetention,
     /// Protection floor in force and the level that set it; `None` when no
     /// floor beyond the project minimum applies.
-    pub floor: Option<Sourced<JournalFloor>>,
+    pub floor: Option<Sourced<LogFloor>>,
     /// Why the journal is off; `None` when it is on.
     pub inactive: Option<InactiveReason>,
     /// Entries currently over a limit and awaiting reclaim.
     pub over_limit: u64,
     /// Configuration notes (for example an untrusted project file ignored).
-    pub notes: Vec<JournalNotable>,
+    pub notes: Vec<LogNotable>,
 }
 
 /// Space report of one volume (`volume` record of `trash.space`).
@@ -2227,7 +2227,7 @@ pub struct SweepReport {
     pub bytes: u64,
 }
 
-/// One target of a planned effect, as seen by [`JournalStore::forecast`].
+/// One target of a planned effect, as seen by [`LogStore::forecast`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ForecastTarget {
     /// File system path of the target.
@@ -2240,7 +2240,7 @@ pub struct ForecastTarget {
     pub keeps_previous: bool,
 }
 
-/// Result of [`JournalStore::forecast`]: the targets whose previous content the
+/// Result of [`LogStore::forecast`]: the targets whose previous content the
 /// journal would not keep, so that the change could not be undone.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Forecast {
@@ -2262,7 +2262,7 @@ impl Forecast {
 /// One instance per process; implementations coordinate across processes with
 /// a lock file per volume journal and an account-wide sequence file. All
 /// methods may be called concurrently from several threads.
-pub trait JournalStore: Send + Sync {
+pub trait LogStore: Send + Sync {
     /// Completes or reverts interrupted entries and expires overdue ones.
     ///
     /// Called automatically before the first transaction of a process; the
@@ -2294,7 +2294,7 @@ pub trait JournalStore: Send + Sync {
     fn rollback_committed(&self, op: OpId, reason: RollbackReason) -> Result<UndoOutcome>;
 
     /// Tells before an effect which targets the journal would not keep, from
-    /// the same rules that [`JournalStore::begin`] applies: the class and the
+    /// the same rules that [`LogStore::begin`] applies: the class and the
     /// state of the volume, the size limits and the space service. It changes
     /// nothing and releases no entry. The executor asks the caller to approve
     /// an effect with a target that would not be kept.
@@ -2352,7 +2352,7 @@ pub trait JournalStore: Send + Sync {
     fn undo(&self, request: &UndoRequest) -> Result<UndoOutcome>;
 
     /// Redoes an undo entry, with the same check and errors as
-    /// [`JournalStore::undo`].
+    /// [`LogStore::undo`].
     fn redo(&self, request: &RedoRequest) -> Result<UndoOutcome>;
 
     /// Pins or releases entries.
@@ -2370,7 +2370,7 @@ pub trait JournalStore: Send + Sync {
     /// Fails with `E_IO` when a journal directory cannot be changed.
     fn purge(&self, request: &PurgeRequest) -> Result<PurgeOutcome>;
 
-    /// Lists what [`JournalStore::purge`] would release for the same request,
+    /// Lists what [`LogStore::purge`] would release for the same request,
     /// without releasing anything; the bytes are those the release returns.
     ///
     /// # Errors
@@ -2385,15 +2385,15 @@ pub trait JournalStore: Send + Sync {
     /// # Errors
     ///
     /// Fails with `E_NOT_FOUND` for an unknown volume.
-    fn status_for(&self, request: &StatusRequest) -> Result<Vec<JournalState>>;
+    fn status_for(&self, request: &StatusRequest) -> Result<Vec<LogState>>;
 
     /// Retention state per volume, counted over the entries of the account of
     /// the call.
     ///
     /// # Errors
     ///
-    /// As [`JournalStore::status_for`].
-    fn status(&self, volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {
+    /// As [`LogStore::status_for`].
+    fn status(&self, volume: Option<&AbsPath>) -> Result<Vec<LogState>> {
         self.status_for(&StatusRequest::account(volume.cloned()))
     }
 

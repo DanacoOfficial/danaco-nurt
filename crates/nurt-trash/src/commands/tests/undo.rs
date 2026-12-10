@@ -115,9 +115,9 @@ fn an_unknown_operation_is_reported_before_anything_is_written() {
     let ctx = env.ctx(NAME);
     let args = call(NAME, &[("id", Value::Int(7))]);
     let error = plan(&Undo, &args, &ctx).unwrap_err();
-    assert_eq!(error.code, ErrorCode::JournalNoop);
+    assert_eq!(error.code, ErrorCode::LogNoop);
     let error = apply(&env, &Undo, &args, &ctx).err().unwrap();
-    assert_eq!(error.code, ErrorCode::JournalNoop);
+    assert_eq!(error.code, ErrorCode::LogNoop);
 }
 
 #[test]
@@ -303,7 +303,7 @@ fn the_preview_of_a_session_undo_lists_every_effect_and_changes_nothing() {
         &call(NAME, &[("session", Value::Bool(true))]),
         &env.ctx(NAME),
     );
-    assert_eq!(apply_error.unwrap_err().code, ErrorCode::JournalConflict);
+    assert_eq!(apply_error.unwrap_err().code, ErrorCode::LogConflict);
 }
 
 #[test]
@@ -579,7 +579,7 @@ fn force_refuses_a_later_change_of_the_lines_the_operation_changed() {
     let error = apply(&env, &Undo, &on_conflict("force"), &ctx)
         .err()
         .unwrap();
-    assert_eq!(error.code, ErrorCode::JournalConflict);
+    assert_eq!(error.code, ErrorCode::LogConflict);
     let overlap = &error.details["overlaps"][0];
     assert_eq!(overlap["reason"], "overlap");
     assert_eq!(overlap["lines"], "4");
@@ -649,7 +649,7 @@ fn binary_content_is_not_merged() {
     let error = apply(&env, &Undo, &on_conflict("force"), &ctx)
         .err()
         .unwrap();
-    assert_eq!(error.code, ErrorCode::JournalConflict);
+    assert_eq!(error.code, ErrorCode::LogConflict);
     assert_eq!(env.read(&data), b"\0three");
     apply(&env, &Undo, &on_conflict("restore"), &ctx).unwrap();
     assert_eq!(env.read(&data), b"\0one");

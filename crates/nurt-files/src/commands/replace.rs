@@ -39,7 +39,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileKind, Follow};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record;
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::services::{CodeService, LanguageId, SpanClass};
@@ -1330,7 +1330,7 @@ mod tests {
     use std::any::Any;
     use std::path::Path;
 
-    use nurt_contracts::journal::JournalStore;
+    use nurt_contracts::log::LogStore;
     use nurt_contracts::services::{
         ByteRange, ClassifiedSpan, FunctionMetrics, LanguageInfo, ReferenceRole, Services,
         SymbolInfo, SymbolReference, SyntaxIssue, SyntaxMatch, SyntaxPattern, SyntaxToken,
@@ -1382,7 +1382,7 @@ mod tests {
     fn run(test: &TestContext, args: &BoundArgs) -> Result<EffectOutcome<'static>> {
         let ctx = test.ctx();
         let plan = Replace.plan(args, StageInput::none(), &ctx)?;
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = apply_edits(plan, tx.as_mut(), &ctx)?;
         tx.commit()?;
         Ok(EffectOutcome {
@@ -1996,7 +1996,7 @@ mod tests {
                 &ctx,
             )
             .unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         apply_edits(plan, tx.as_mut(), &ctx).unwrap();
         tx.commit().unwrap();
         assert_eq!(test.fs().read_file(&path).unwrap(), b"a\nb\nb\n");
@@ -2062,7 +2062,7 @@ mod tests {
         )
         .unwrap();
         let ctx = test.ctx();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         apply_edits(plan, tx.as_mut(), &ctx).unwrap();
         tx.commit().unwrap();
         assert_eq!(test.fs().read_file(&path).unwrap(), b"key=1\nname:ann\n");
@@ -2339,7 +2339,7 @@ mod tests {
         )
         .unwrap();
         let ctx = test.ctx();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         apply_edits(plan, tx.as_mut(), &ctx).unwrap();
         tx.commit().unwrap();
         assert_eq!(

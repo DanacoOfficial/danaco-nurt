@@ -24,7 +24,7 @@ use nurt_contracts::fs::{
     AbsPath, Durability, ExtendedMeta, FileId, FileKind, Follow, FsError, FsErrorKind, FsResult,
     FsWrite, LinkKind, MetaChange, RenameMode, TxScope,
 };
-use nurt_contracts::journal::PreserveMode;
+use nurt_contracts::log::PreserveMode;
 
 use crate::manifest;
 

@@ -30,7 +30,7 @@ use std::str::FromStr;
 
 use gix::hash::ObjectId;
 use nurt_contracts::error::{ErrorCode, Result, Stage};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{GitConflict, GitEffect, GitEffectState, GitStash};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{

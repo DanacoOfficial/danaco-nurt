@@ -27,7 +27,7 @@ use nurt_contracts::fs::{
     AbsPath, Durability, FileKind, Follow, Fs, FsErrorKind, FsFeatures, FsResult, FsWrite, Holder,
     LinkKind, MetaChange, RenameMode, ScopePurpose, TxScope, Xattr,
 };
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 use nurt_testkit::clock::VirtualClock;
 use nurt_testkit::vfs::{Fault, FaultEffect, VirtualFs, VolumeConfig, test_path};
 
@@ -36,7 +36,7 @@ fn path(text: &str) -> AbsPath {
 }
 
 fn scope() -> TxScope {
-    TxScope::new_for_journal(OpId(1), ScopePurpose::Operation)
+    TxScope::new_for_log(OpId(1), ScopePurpose::Operation)
 }
 
 fn fs_with(features: FsFeatures) -> VirtualFs {

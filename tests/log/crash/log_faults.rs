@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           tests/log/crash/journal_faults.rs
+// Module:           tests/log/crash/log_faults.rs
 // Responsibility:   Fault injection into the journal transaction protocol.
 // Dependencies:     nurt_contracts, nurt_crashfs
 // Author:           Danaco Official
@@ -26,9 +26,9 @@ use nurt_crashfs::inject::{Call, Fault, INJECTED_KINDS, InjectFs, InjectPlan, In
 use nurt_crashfs::oracle::OpOutcome;
 use nurt_crashfs::points::Phase;
 
-use crate::journal::{
+use crate::log::{
     Case, METADATA_ROOM, NEW, Performed, check, check_previous_content_kept, initial_bytes,
-    journal, journal_builder, journal_dir, perform, setup, state_dir,
+    log, log_builder, trash_dir, perform, setup, state_dir,
 };
 
 const FAULT_SEED: u64 = 0x6661_756C_7473;
@@ -71,7 +71,7 @@ fn run_on(case: Case, spec: VolumeSpec, plan: InjectPlan) -> FaultRun {
     let model = prepared(spec);
     let fs = Arc::new(InjectFs::new(model.clone(), plan));
     let writer = Arc::clone(&fs) as Arc<dyn FsWrite>;
-    let performed = perform(&journal(writer, &model, None, case.strategy()), case);
+    let performed = perform(&log(writer, &model, None, case.strategy()), case);
     FaultRun { fs, performed }
 }
 
@@ -106,11 +106,11 @@ fn error_plan(call: Call, occurrence: u32, kind: FsErrorKind) -> InjectPlan {
 }
 
 /// Whether a fault was injected into the journal or account state.
-fn hit_journal(run: &FaultRun) -> bool {
-    let journal = journal_dir();
+fn hit_log(run: &FaultRun) -> bool {
+    let log = trash_dir();
     let state = state_dir();
     run.fs.injected().iter().any(|injected| {
-        injected.path.starts_with(journal.as_path()) || injected.path.starts_with(state.as_path())
+        injected.path.starts_with(log.as_path()) || injected.path.starts_with(state.as_path())
     })
 }
 
@@ -145,7 +145,7 @@ fn assert_no_failures(failures: &[String], runs: usize) -> bool {
 }
 
 #[test]
-fn inject_errors_of_every_kind_at_every_journal_call_end_explicitly() {
+fn inject_errors_of_every_kind_at_every_log_call_end_explicitly() {
     let mut runs = 0;
     let mut failures = Vec::new();
     for case in FAULT_CASES {
@@ -165,7 +165,7 @@ fn inject_errors_of_every_kind_at_every_journal_call_end_explicitly() {
 }
 
 #[test]
-fn enospc_at_every_step_never_fails_the_operation_because_of_the_journal() {
+fn enospc_at_every_step_never_fails_the_operation_because_of_the_log() {
     let mut runs = 0;
     let mut failures = Vec::new();
     for case in Case::ALL {
@@ -176,7 +176,7 @@ fn enospc_at_every_step_never_fails_the_operation_because_of_the_journal() {
                     let label = format!("{} {call:?}#{occurrence} {kind:?}", case.name());
                     failures.extend(verdict(case, &label, &run));
                     let committed = matches!(run.performed.outcome, OpOutcome::Committed { .. });
-                    if hit_journal(&run) && !committed {
+                    if hit_log(&run) && !committed {
                         failures.push(format!(
                             "{label}: lack of space in the journal failed the operation with {:?}",
                             run.performed.code
@@ -191,12 +191,12 @@ fn enospc_at_every_step_never_fails_the_operation_because_of_the_journal() {
 }
 
 #[test]
-fn full_journal_area_degrades_preservation_and_commits_every_case() {
+fn full_log_area_degrades_preservation_and_commits_every_case() {
     for case in Case::ALL {
         let plan = InjectPlan {
             rules: vec![InjectRule {
                 call: None,
-                below: Some(journal_dir().as_path().to_path_buf()),
+                below: Some(trash_dir().as_path().to_path_buf()),
                 occurrence: None,
                 fault: Fault::Error {
                     kind: FsErrorKind::NoSpace,
@@ -258,19 +258,19 @@ fn run_with_limits(case: Case, spec: VolumeSpec, plan: InjectPlan, limits: (u64,
     let model = prepared(spec);
     let fs = Arc::new(InjectFs::new(model.clone(), plan));
     let writer = Arc::clone(&fs) as Arc<dyn FsWrite>;
-    let journal = journal_builder(writer, &model, case.strategy())
+    let log = log_builder(writer, &model, case.strategy())
         .rescue_limits(limits.0, limits.1, limits.1)
         .build()
         .unwrap();
-    let performed = perform(&journal, case);
+    let performed = perform(&log, case);
     FaultRun { fs, performed }
 }
 
-fn journal_area_full() -> InjectPlan {
+fn log_area_full() -> InjectPlan {
     InjectPlan {
         rules: vec![InjectRule {
             call: None,
-            below: Some(journal_dir().as_path().to_path_buf()),
+            below: Some(trash_dir().as_path().to_path_buf()),
             occurrence: None,
             fault: Fault::Error {
                 kind: FsErrorKind::NoSpace,
@@ -281,9 +281,9 @@ fn journal_area_full() -> InjectPlan {
 }
 
 #[test]
-fn full_journal_area_keeps_the_previous_content_elsewhere_and_alerts_when_it_cannot_be_named() {
+fn full_trash_area_keeps_the_previous_content_elsewhere_and_alerts_when_it_cannot_be_named() {
     for case in Case::ALL {
-        let run = run(case, journal_area_full());
+        let run = run(case, log_area_full());
         assert!(
             matches!(run.performed.outcome, OpOutcome::Committed { .. }),
             "{}: {:?}",

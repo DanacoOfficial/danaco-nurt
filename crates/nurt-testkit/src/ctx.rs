@@ -22,7 +22,7 @@ use nurt_contracts::stage::{
 
 use crate::clock::VirtualClock;
 use crate::host::TestHost;
-use crate::journal::RecordingJournal;
+use crate::log::RecordingLog;
 use crate::services::{ScriptedProcessHost, test_services};
 use crate::vfs::VirtualFs;
 
@@ -89,7 +89,7 @@ pub struct TestContext {
     clock: Arc<VirtualClock>,
     host: Arc<TestHost>,
     fs: Arc<VirtualFs>,
-    journal: Arc<RecordingJournal>,
+    log: Arc<RecordingLog>,
     events: Arc<RecordingEvents>,
     services: Arc<Services>,
     evaluator: Option<Arc<dyn ExprEvaluator>>,
@@ -108,12 +108,12 @@ impl TestContext {
     pub fn with_host(host: TestHost) -> Self {
         let clock = Arc::new(VirtualClock::new());
         let fs = Arc::new(VirtualFs::new(clock.clone()));
-        let journal = Arc::new(RecordingJournal::new(fs.clone()));
+        let log = Arc::new(RecordingLog::new(fs.clone()));
         Self {
             clock,
             host: Arc::new(host),
             fs,
-            journal,
+            log,
             events: Arc::new(RecordingEvents::default()),
             services: Arc::new(test_services()),
             evaluator: None,
@@ -121,12 +121,12 @@ impl TestContext {
         }
     }
 
-    /// Replaces the journal by a [`RecordingJournal::keeping`] journal over
+    /// Replaces the journal by a [`RecordingLog::keeping`] journal over
     /// the same file system, for tests of rollback and of
     /// `E_ROLLBACK_FAILED`.
     #[must_use]
     pub fn keeping(mut self) -> Self {
-        self.journal = Arc::new(RecordingJournal::keeping(self.fs.clone()));
+        self.log = Arc::new(RecordingLog::keeping(self.fs.clone()));
         self
     }
 
@@ -187,8 +187,8 @@ impl TestContext {
 
     /// Journal of the context.
     #[must_use]
-    pub fn journal(&self) -> &Arc<RecordingJournal> {
-        &self.journal
+    pub fn log(&self) -> &Arc<RecordingLog> {
+        &self.log
     }
 
     /// Event sink of the context.
@@ -208,7 +208,7 @@ impl TestContext {
     pub fn builder(&self) -> ExecCtxBuilder {
         let mut builder = ExecCtx::builder(self.clock.clone(), self.host.clone())
             .fs(self.fs.clone())
-            .journal(self.journal.clone())
+            .log(self.log.clone())
             .events(self.events.clone())
             .services(self.services.clone());
         if let Some(evaluator) = &self.evaluator {
@@ -245,7 +245,7 @@ impl fmt::Debug for TestContext {
         f.debug_struct("TestContext")
             .field("clock", &self.clock)
             .field("fs", &self.fs)
-            .field("journal", &self.journal)
+            .field("journal", &self.log)
             .field("services", &self.services)
             .field("evaluator", &self.evaluator.is_some())
             .field("pipelines", &self.pipelines.is_some())
@@ -286,7 +286,7 @@ mod tests {
         let test = TestContext::new();
         let ctx = test.ctx();
         assert!(ctx.fs().is_some());
-        assert!(ctx.journal().is_some());
+        assert!(ctx.log().is_some());
         assert!(ctx.doc().is_some());
         assert!(ctx.code().is_some());
         assert!(ctx.process().is_some());

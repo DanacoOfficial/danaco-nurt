@@ -86,7 +86,7 @@ fn details_of_an_unknown_operation_fail() {
         &[("id", Value::Int(9)), ("details", Value::Bool(true))],
     );
     let error = read(&History, &args, &ctx).unwrap_err();
-    assert_eq!(error.code, ErrorCode::JournalNoop);
+    assert_eq!(error.code, ErrorCode::LogNoop);
     let listed = read(&History, &call(NAME, &[("id", Value::Int(9))]), &ctx).unwrap();
     assert!(listed.is_empty());
 }

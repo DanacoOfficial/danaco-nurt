@@ -78,7 +78,7 @@ fn expresses_empty_attribute_set_as_normal() {
     assert_eq!(basic_info_attributes(DIRECTORY | COMPRESSED), NORMAL);
     assert_eq!(basic_info_attributes(DIRECTORY | HIDDEN), HIDDEN);
     assert_eq!(
-        basic_info_attributes(JOURNAL_DIRECTORY_ATTRIBUTES | ARCHIVE),
+        basic_info_attributes(TRASH_DIRECTORY_ATTRIBUTES | ARCHIVE),
         HIDDEN | SYSTEM | NOT_CONTENT_INDEXED | ARCHIVE
     );
 }

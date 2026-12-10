@@ -24,7 +24,7 @@ use nurt_contracts::env::Clock;
 use nurt_contracts::fs::{
     AbsPath, Durability, FileKind, Follow, FsWrite, ScopePurpose, TxScope, WriteHandle,
 };
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 use nurt_crashfs::crash::{CrashFs, CrashProfile, VolumeSpec as CrashVolume};
 use nurt_fs::failpoint::{FailPlan, RandomFaults, SeededFailpoints};
 use nurt_fs::mem::{MemFs, VolumeSpec as MemVolume};
@@ -51,7 +51,7 @@ const STATE_DIR: &str = "state";
     reason = "the fixture acts as another program that changes files without the journal"
 )]
 fn outside() -> TxScope {
-    TxScope::new_for_journal(OpId(0), ScopePurpose::Maintenance)
+    TxScope::new_for_log(OpId(0), ScopePurpose::Maintenance)
 }
 
 fn host_root() -> AbsPath {

@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           tests/log/crash/journal_many.rs
+// Module:           tests/log/crash/log_many.rs
 // Responsibility:   Crash corpus of an operation that overwrites many small files.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
@@ -27,7 +27,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{Fs, FsError, FsErrorKind, FsResult, FsWrite};
-use nurt_contracts::journal::{BeginRequest, FileOp, JournalStore, OpKind, apply_ops};
+use nurt_contracts::log::{BeginRequest, FileOp, LogStore, OpKind, apply_ops};
 use nurt_crashfs::crash::{CrashFs, CrashProfile};
 use nurt_crashfs::oracle::{
     Change, Expected, OpOutcome, TreeSnapshot, Violation, check_complete, check_explicit,
@@ -38,11 +38,11 @@ use nurt_fs::failpoint::{FailPoint, Failpoints, SeededFailpoints};
 // Name of the trash directory in the crash tests.
 const DIR_NAME: &str = "nurt.trash";
 use nurt_trash::rescue::RESCUE_DIR;
-use nurt_trash::store::Journal;
+use nurt_trash::store::Log;
 
 use crate::corpus::assert_clean;
-use crate::journal::{Case, Performed, STATE_DIR, absolute, before, journal, setup};
-use crate::journal_prior::{program, relative};
+use crate::log::{Case, Performed, STATE_DIR, absolute, before, log, setup};
+use crate::log_prior::{program, relative};
 use crate::support::{scope, volume_root};
 
 /// Files overwritten by the operation; above the thresholds at which the
@@ -118,11 +118,11 @@ fn request() -> BeginRequest {
 }
 
 /// Overwrites every file in one transaction.
-fn perform(journal: &Journal) -> Performed {
+fn perform(log: &Log) -> Performed {
     let ops: Vec<FileOp> = (0..FILES)
         .map(|index| FileOp::write(absolute(&path(index)), new(index)))
         .collect();
-    let mut tx = journal.begin(request());
+    let mut tx = log.begin(request());
     let result = apply_ops(tx.as_mut(), ops).and_then(|_| tx.commit().map(|_| ()));
     match result {
         Ok(()) => Performed {
@@ -196,24 +196,24 @@ impl Scenario for ManyOverwrite {
 
     fn run(&self, fs: &CrashFs, failpoints: &Arc<SeededFailpoints>) -> OpOutcome {
         let registry: Arc<dyn Failpoints> = Arc::clone(failpoints) as Arc<dyn Failpoints>;
-        let journal = journal(
+        let log = log(
             Arc::new(fs.clone()),
             fs,
             Some(registry),
             Case::OverwriteByExchange.strategy(),
         );
-        perform(&journal).outcome
+        perform(&log).outcome
     }
 
     fn recover(&self, fs: &CrashFs, failpoints: &Arc<SeededFailpoints>) -> FsResult<()> {
         let registry: Arc<dyn Failpoints> = Arc::clone(failpoints) as Arc<dyn Failpoints>;
-        let journal = journal(
+        let log = log(
             Arc::new(fs.clone()),
             fs,
             Some(registry),
             Case::OverwriteByExchange.strategy(),
         );
-        journal
+        log
             .recover()
             .map(|_| ())
             .map_err(|error| FsError::new(FsErrorKind::Io, &format!("recover: {error}"), None))
@@ -235,13 +235,13 @@ fn prepared(profile: CrashProfile) -> CrashFs {
 fn many_file_overwrite_commits_keeps_previous_content_and_survives_power_loss() {
     for profile in CrashProfile::ALL {
         let fs = prepared(profile);
-        let journal = journal(
+        let log = log(
             Arc::new(fs.clone()),
             &fs,
             None,
             Case::OverwriteByExchange.strategy(),
         );
-        let performed = perform(&journal);
+        let performed = perform(&log);
         assert_eq!(
             performed.outcome,
             OpOutcome::Committed {
@@ -260,21 +260,21 @@ fn many_file_overwrite_commits_keeps_previous_content_and_survives_power_loss() 
 #[test]
 fn many_file_overwrite_keeps_content_inline_and_flushes_before_the_commit() {
     let fs = prepared(CrashProfile::PosixWorstCase);
-    let journal = journal(
+    let log = log(
         Arc::new(fs.clone()),
         &fs,
         None,
         Case::OverwriteByExchange.strategy(),
     );
-    let performed = perform(&journal);
+    let performed = perform(&log);
     assert_eq!(
         performed.outcome,
         OpOutcome::Committed {
             irreversible: false
         }
     );
-    let entry = nurt_trash::layout::JournalLayout::new(crate::journal::journal_dir())
-        .entry(nurt_contracts::journal::OpId(1))
+    let entry = nurt_trash::layout::TrashLayout::new(crate::log::trash_dir())
+        .entry(nurt_contracts::log::OpId(1))
         .unwrap();
     let blobs = fs.read_dir(&entry.blobs().unwrap()).unwrap().count();
     assert_eq!(blobs, 0, "the previous content is kept in the manifest");

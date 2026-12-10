@@ -24,8 +24,8 @@ use nurt_contracts::fs::{
     AbsPath, ContentHash, Etag, FileId, FileKind, FileLock, FileMeta, Fs, FsError, FsErrorKind,
     FsWrite, Provider, ProviderWrite, ReadHandle, ScopePurpose, TxScope, WriteHandle,
 };
-use nurt_contracts::journal::{
-    Admission, AdmissionDecision, EntryState, Expect, JournalStore, MutationTx, OpId, OpKind,
+use nurt_contracts::log::{
+    Admission, AdmissionDecision, EntryState, Expect, LogStore, MutationTx, OpId, OpKind,
     OpState, PreserveMode, TargetAction, TargetPath, TargetSpec,
 };
 use nurt_contracts::report::Irreversible;
@@ -38,7 +38,7 @@ fn assert_send_sync<T: ?Sized + Send + Sync>() -> bool {
 
 #[test]
 fn interfaces_are_object_safe_send_and_sync() {
-    assert!(assert_send_sync::<dyn JournalStore>());
+    assert!(assert_send_sync::<dyn LogStore>());
     assert!(assert_send_sync::<dyn MutationTx>());
     assert!(assert_send_sync::<dyn Admission>());
     assert!(assert_send_sync::<dyn Fs>());
@@ -356,7 +356,7 @@ fn fs_error_kinds_map_to_language_codes() {
 )]
 #[test]
 fn tx_scope_carries_operation_and_purpose() {
-    let scope = TxScope::new_for_journal(OpId(7), ScopePurpose::Recovery);
+    let scope = TxScope::new_for_log(OpId(7), ScopePurpose::Recovery);
     assert_eq!(scope.op(), OpId(7));
     assert_eq!(scope.purpose(), ScopePurpose::Recovery);
     assert_eq!(serde_json::to_value(OpId(7)).unwrap(), json!(7));
@@ -375,7 +375,7 @@ fn schemas_describe_hash_and_path_strings() {
 
 #[test]
 fn fields_added_later_default_when_absent() {
-    let pin: nurt_contracts::journal::PinOutcome =
+    let pin: nurt_contracts::log::PinOutcome =
         serde_json::from_str(r#"{"changed": [], "not_available": []}"#).unwrap();
     assert!(pin.expired.is_empty());
     let space: nurt_contracts::fs::SpaceInfo = serde_json::from_str(
@@ -387,7 +387,7 @@ fn fields_added_later_default_when_absent() {
 
 #[test]
 fn inactive_volumes_map_to_irreversible_reasons() {
-    use nurt_contracts::journal::InactiveReason;
+    use nurt_contracts::log::InactiveReason;
     assert_eq!(
         InactiveReason::NetworkVolume.irreversible(),
         Irreversible::NetworkVolume

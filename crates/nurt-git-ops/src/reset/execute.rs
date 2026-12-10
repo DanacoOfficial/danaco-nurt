@@ -28,7 +28,7 @@ use gix::bstr::{BString, ByteSlice};
 use gix::hash::ObjectId;
 use gix::refs::Target;
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::{Expect, MutationTx};
+use nurt_contracts::log::{Expect, MutationTx};
 use nurt_git::apply::{
     ApplyContext, ApplyPlan, EntryAction, EntryKind, PlanEntry, StateFilePlan, apply_plan,
 };

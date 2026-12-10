@@ -51,7 +51,7 @@ use nurt_contracts::fs::{
     AbsPath, ContentHash, Durability, ExtendedMeta, FileId, FileKind, FileLock, FileMeta, Follow,
     Fs, FsError, FsErrorKind, FsWrite, ProviderSnapshot, RenameMode, ScopePurpose, TxScope,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     EntryState, OpId, PreserveMode, RecoveryReport, TargetAction, TargetIndex, TargetPath,
     UndoneCause,
 };
@@ -60,12 +60,12 @@ use sha2::{Digest, Sha256};
 
 use crate::blob;
 use crate::integrity::{self, ManifestVerdict};
-use crate::layout::{self, EntryLayout, JournalLayout};
+use crate::layout::{self, EntryLayout, TrashLayout};
 use crate::manifest::{
     self, BeforeRecord, IndexPart, IndexRow, ItemState, Items, Manifest, ReadError, StateRecord,
     TargetRecord,
 };
-use crate::store::{self, Fault, JournalCtx};
+use crate::store::{self, Fault, LogCtx};
 use crate::undo;
 
 /// Facts about a file system entry, recorded before the change or observed
@@ -304,7 +304,7 @@ const REMOVE_WORKERS: usize = 1;
 /// Permission bits of the directory of displaced content.
 const DISPLACED_MODE: u32 = 0o700;
 /// Permission bits of a journal directory created again by recovery.
-const JOURNAL_DIR_MODE: u32 = 0o700;
+const TRASH_DIR_MODE: u32 = 0o700;
 /// Buffer size for hashing the kept prefix of an appended file.
 const HASH_BUFFER: usize = 64 * 1024;
 /// Commands whose entries restore items of other entries.
@@ -315,7 +315,7 @@ const UNDO_COMMANDS: [&str; 2] = ["undo", "redo"];
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FullScan {
     /// Journal directory.
-    pub(crate) journal: AbsPath,
+    pub(crate) log: AbsPath,
     /// Entries whose state was read.
     pub(crate) entries: u64,
     /// Time spent.
@@ -461,7 +461,7 @@ enum EntryResult {
 /// pass was interrupted. It also fails when an entry could not be recovered.
 /// Such an entry stays non-terminal, is listed in the details and is retried
 /// by the next pass.
-pub(crate) fn recover(ctx: &JournalCtx) -> Result<RecoveryReport> {
+pub(crate) fn recover(ctx: &LogCtx) -> Result<RecoveryReport> {
     let outcome = recover_detailed(ctx)?;
     if outcome.deferred.is_empty() {
         return Ok(outcome.report);
@@ -491,7 +491,7 @@ pub(crate) fn recover(ctx: &JournalCtx) -> Result<RecoveryReport> {
 ///
 /// Returns the error of the first pass. The caller then keeps no previous
 /// content (reason `trash_error`) and proceeds with the operation.
-pub(crate) fn ensure_recovered(ctx: &JournalCtx) -> Result<()> {
+pub(crate) fn ensure_recovered(ctx: &LogCtx) -> Result<()> {
     ctx.startup
         .get_or_init(|| recover(ctx))
         .as_ref()
@@ -505,14 +505,14 @@ pub(crate) fn ensure_recovered(ctx: &JournalCtx) -> Result<()> {
 ///
 /// Fails as [`recover`]. Entries left after an error do not fail this pass;
 /// they are listed in the outcome as deferred.
-pub(crate) fn recover_detailed(ctx: &JournalCtx) -> Result<RecoveryOutcome> {
+pub(crate) fn recover_detailed(ctx: &LogCtx) -> Result<RecoveryOutcome> {
     let started = ctx.clock.monotonic();
     ctx.hit(FailPoint::RecoveryStarted, None)
         .map_err(fault_error)?;
-    let journals = ctx.active_journals();
+    let logs = ctx.active_logs();
     let mut outcome = RecoveryOutcome::default();
     let mut failure = None;
-    for result in parallel_map(&journals, |journal| recover_volume(ctx, journal)) {
+    for result in parallel_map(&logs, |log| recover_volume(ctx, log)) {
         match result {
             Ok(volume) => outcome.merge(volume),
             Err(Fault::Halt) => return Err(fault_error(Fault::Halt)),
@@ -573,34 +573,34 @@ fn parallel_map<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) ->
     })
 }
 
-fn reader(ctx: &JournalCtx) -> &dyn Fs {
+fn reader(ctx: &LogCtx) -> &dyn Fs {
     &*ctx.fs
 }
 
 fn recover_volume(
-    ctx: &JournalCtx,
-    journal: &JournalLayout,
+    ctx: &LogCtx,
+    log: &TrashLayout,
 ) -> std::result::Result<RecoveryOutcome, Fault> {
     let mut outcome = RecoveryOutcome::default();
-    if !version_supported(reader(ctx), journal)? {
-        outcome.foreign.push(journal.root().clone());
+    if !version_supported(reader(ctx), log)? {
+        outcome.foreign.push(log.root().clone());
         return Ok(outcome);
     }
     let states_read = AtomicU64::new(0);
-    let (ops, marked) = if let Ok(ops) = layout::pending_entries(reader(ctx), journal) {
+    let (ops, marked) = if let Ok(ops) = layout::pending_entries(reader(ctx), log) {
         (ops, true)
     } else {
         let started = ctx.clock.monotonic();
-        let ops = scan_candidates(ctx, journal, &states_read)?;
+        let ops = scan_candidates(ctx, log, &states_read)?;
         outcome.full_scans.push(FullScan {
-            journal: journal.root().clone(),
+            log: log.root().clone(),
             entries: states_read.load(Ordering::Relaxed),
             elapsed: ctx.clock.monotonic().saturating_sub(started),
         });
         (ops, false)
     };
     let results = parallel_map(&ops, |&op| {
-        let result = recover_entry(ctx, journal, op, marked, &states_read);
+        let result = recover_entry(ctx, log, op, marked, &states_read);
         let index = u32::try_from(op.0).unwrap_or(u32::MAX);
         let passed = ctx.hit(FailPoint::RecoveryEntry, Some(index));
         (op, result.and_then(|result| passed.map(|()| result)))
@@ -618,8 +618,8 @@ fn recover_volume(
 
 /// Whether the journal directory has a format this implementation writes;
 /// a journal without a version file is taken as current.
-fn version_supported(fs: &dyn Fs, journal: &JournalLayout) -> std::result::Result<bool, Fault> {
-    match manifest::read_bytes(fs, &journal.version()?) {
+fn version_supported(fs: &dyn Fs, log: &TrashLayout) -> std::result::Result<bool, Fault> {
+    match manifest::read_bytes(fs, &log.version()?) {
         Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).trim() == layout::VERSION_TEXT),
         Err(error) if error.kind == FsErrorKind::NotFound => Ok(true),
         Err(error) => Err(error.into()),
@@ -630,12 +630,12 @@ fn version_supported(fs: &dyn Fs, journal: &JournalLayout) -> std::result::Resul
 /// directories and entries whose state is `rolling_back` or `prepared`. The
 /// scan reads one state file per entry, in parallel.
 fn scan_candidates(
-    ctx: &JournalCtx,
-    journal: &JournalLayout,
+    ctx: &LogCtx,
+    log: &TrashLayout,
     states_read: &AtomicU64,
 ) -> std::result::Result<Vec<OpId>, Fault> {
     let fs = reader(ctx);
-    let ops_dir = journal.ops_dir()?;
+    let ops_dir = log.ops_dir()?;
     let listing = match fs.read_dir(&ops_dir) {
         Ok(listing) => listing,
         Err(error) if error.kind == FsErrorKind::NotFound => return Ok(Vec::new()),
@@ -651,10 +651,10 @@ fn scan_candidates(
             unfinished.push(op);
         }
     }
-    let entries = layout::entries(fs, journal)?;
+    let entries = layout::entries(fs, log)?;
     let states = parallel_map(&entries, |&op| {
         states_read.fetch_add(1, Ordering::Relaxed);
-        let state = journal
+        let state = log
             .entry(op)
             .ok()
             .and_then(|entry| entry.state().ok())
@@ -674,23 +674,23 @@ fn scan_candidates(
 
 /// Recovers one entry under its lock.
 fn recover_entry(
-    ctx: &JournalCtx,
-    journal: &JournalLayout,
+    ctx: &LogCtx,
+    log: &TrashLayout,
     op: OpId,
     marked: bool,
     states_read: &AtomicU64,
 ) -> std::result::Result<EntryResult, Fault> {
-    let lock_path = journal.entry_lock(op)?;
+    let lock_path = log.entry_lock(op)?;
     let scope = store::scope(op, ScopePurpose::Recovery);
-    let Some(lock) = lock_entry(ctx, journal, &scope, &lock_path)? else {
+    let Some(lock) = lock_entry(ctx, log, &scope, &lock_path)? else {
         return Ok(EntryResult::Live);
     };
     let entry = Entry {
         ctx,
-        journal,
+        log,
         op,
         marked,
-        layout: journal.entry(op)?,
+        layout: log.entry(op)?,
         scope,
     };
     let result = entry.recover(states_read);
@@ -718,15 +718,15 @@ fn recover_entry(
 /// while its marker did; the directory is then created again, so that the
 /// entry is decided instead of being retried forever.
 fn lock_entry(
-    ctx: &JournalCtx,
-    journal: &JournalLayout,
+    ctx: &LogCtx,
+    log: &TrashLayout,
     scope: &TxScope,
     lock_path: &AbsPath,
 ) -> std::result::Result<Option<Box<dyn FileLock>>, Fault> {
     // A held lock is the answer, not an error to report: the processes that
     // hold the file are not listed, which would read the descriptors of every
     // process of the machine for each entry recovery leaves alone.
-    let lock = |ctx: &JournalCtx| match ctx
+    let lock = |ctx: &LogCtx| match ctx
         .fs
         .lock_exclusive_without_holders(lock_path, LIVE_LOCK_WAIT)
     {
@@ -740,9 +740,9 @@ fn lock_entry(
     }
     match ctx
         .fs
-        .create_dir(scope, &journal.lock_dir()?, JOURNAL_DIR_MODE)
+        .create_dir(scope, &log.lock_dir()?, TRASH_DIR_MODE)
     {
-        Ok(()) => ctx.fs.sync_dir(scope, journal.root())?,
+        Ok(()) => ctx.fs.sync_dir(scope, log.root())?,
         Err(error) if error.kind == FsErrorKind::Exists => {}
         Err(error) => return Err(error.into()),
     }
@@ -751,8 +751,8 @@ fn lock_entry(
 
 /// One entry being recovered, with its lock held.
 struct Entry<'a> {
-    ctx: &'a JournalCtx,
-    journal: &'a JournalLayout,
+    ctx: &'a LogCtx,
+    log: &'a TrashLayout,
     op: OpId,
     /// The entry has a marker in `pending/`.
     marked: bool,
@@ -802,12 +802,12 @@ impl Entry<'_> {
 
     /// Removes the directory of an entry that never became prepared.
     fn discard_unfinished(&self) -> Step<EntryResult> {
-        let unfinished = self.journal.entry_tmp(self.op)?;
+        let unfinished = self.log.entry_tmp(self.op)?;
         let discarded = exists(self.read(), unfinished.dir())?;
         if discarded {
             self.fs()
                 .remove_tree(&self.scope, unfinished.dir(), REMOVE_WORKERS)?;
-            self.fs().sync_dir(&self.scope, &self.journal.ops_dir()?)?;
+            self.fs().sync_dir(&self.scope, &self.log.ops_dir()?)?;
         }
         self.finish(if discarded {
             EntryResult::Discarded
@@ -822,14 +822,14 @@ impl Entry<'_> {
         if self.marked {
             match self
                 .fs()
-                .remove_file(&self.scope, &self.journal.pending(self.op)?)
+                .remove_file(&self.scope, &self.log.pending(self.op)?)
             {
                 Ok(()) => {}
                 Err(error) if error.kind == FsErrorKind::NotFound => {}
                 Err(error) => return Err(error.into()),
             }
             self.fs()
-                .sync_dir(&self.scope, &self.journal.pending_dir()?)?;
+                .sync_dir(&self.scope, &self.log.pending_dir()?)?;
         }
         Ok(result)
     }
@@ -1328,7 +1328,7 @@ impl Entry<'_> {
         sources.sort_unstable();
         sources.dedup();
         for source in sources {
-            let entry = self.journal.entry(source)?;
+            let entry = self.log.entry(source)?;
             let mut items = match manifest::read_items(self.read(), &entry.items()?) {
                 Ok(items) => items,
                 Err(ReadError::Fs(error)) if error.kind != FsErrorKind::NotFound => {
@@ -1355,11 +1355,11 @@ impl Entry<'_> {
     fn part_decision(&self, manifest: &Manifest) -> PartDecision {
         let mut unknown = false;
         for part in &manifest.parts {
-            let dir = self.ctx.journals.current_dir(&part.dir);
-            if &dir == self.journal.root() {
+            let dir = self.ctx.logs.current_dir(&part.dir);
+            if &dir == self.log.root() {
                 continue;
             }
-            match part_state(self.read(), &JournalLayout::new(dir), self.op) {
+            match part_state(self.read(), &TrashLayout::new(dir), self.op) {
                 PartState::Committed => return PartDecision::Forward,
                 PartState::Unknown => unknown = true,
                 PartState::NotCommitted => {}
@@ -1495,8 +1495,8 @@ impl Entry<'_> {
     fn index_row(&self, manifest: &Manifest) -> Step<IndexRow> {
         let mut parts = Vec::with_capacity(manifest.parts.len());
         for part in &manifest.parts {
-            let current = self.ctx.journals.current_dir(&part.dir);
-            let entry = JournalLayout::new(current).entry(self.op)?;
+            let current = self.ctx.logs.current_dir(&part.dir);
+            let entry = TrashLayout::new(current).entry(self.op)?;
             let Some((_, digest)) = load_manifest(self.read(), &entry)? else {
                 return Err(FsError::new(
                     FsErrorKind::Io,
@@ -1597,8 +1597,8 @@ enum PartState {
 /// undone after their commit (the state file says so; files of an explicit
 /// undo written before that word existed name the cause `undo`) were
 /// committed before; entries undone by a rollback were not.
-fn part_state(fs: &dyn Fs, journal: &JournalLayout, op: OpId) -> PartState {
-    let Ok(entry) = journal.entry(op) else {
+fn part_state(fs: &dyn Fs, log: &TrashLayout, op: OpId) -> PartState {
+    let Ok(entry) = log.entry(op) else {
         return PartState::Unknown;
     };
     let Ok(state_path) = entry.state() else {
@@ -1621,15 +1621,15 @@ fn part_state(fs: &dyn Fs, journal: &JournalLayout, op: OpId) -> PartState {
             _ => PartState::Unknown,
         },
         Err(ReadError::Fs(error)) if error.kind == FsErrorKind::NotFound => {
-            let reaped = journal
+            let reaped = log
                 .reaped(op)
                 .is_ok_and(|reaped| exists(fs, reaped.dir()).unwrap_or(false));
-            let tomb = journal
+            let tomb = log
                 .tomb(op)
                 .is_ok_and(|tomb| exists(fs, &tomb).unwrap_or(false));
             if reaped || tomb {
                 PartState::Committed
-            } else if exists(fs, journal.root()).unwrap_or(false) {
+            } else if exists(fs, log.root()).unwrap_or(false) {
                 PartState::NotCommitted
             } else {
                 PartState::Unknown
@@ -2449,7 +2449,7 @@ mod pass_tests {
         AbsPath, FileKind, Follow, Fs, FsErrorKind, FsFeatures, FsWrite, MetaChange, ProviderKey,
         ProviderScheme, ProviderSnapshot, ProviderValue, RenameMode, ScopePurpose,
     };
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         EntryState, OpId, OpKind, PreserveMode, TargetAction, TargetIndex, TargetPath, UndoneCause,
     };
     use nurt_fs::clock::VirtualClock;
@@ -2459,15 +2459,15 @@ mod pass_tests {
     use nurt_fs::mem::{MemFault, MemFs, VolumeSpec};
 
     use super::{ensure_recovered, recover, recover_detailed};
-    use crate::layout::{BlobId, BlobRole, JournalLayout, StateLayout};
+    use crate::layout::{BlobId, BlobRole, TrashLayout, StateLayout};
     use crate::manifest::{
         self, AfterRecord, BeforeRecord, FORMAT_VERSION, IndexPart, IndexRow, Integrity, ItemState,
         Items, Manifest, PartRef, StateRecord, TargetRecord, TargetRole,
     };
     use crate::store::test_support::{
-        MemProvider, TestAdmission, TestJournals, TestLimits, default_retention,
+        MemProvider, TestAdmission, TestLogs, TestLimits, default_retention,
     };
-    use crate::store::{self, JournalCtx, JournalLocation, Settings};
+    use crate::store::{self, LogCtx, TrashLocation, Settings};
 
     const VOLUMES: [&str; 2] = ["/a", "/b"];
     const OLD: &[u8] = b"previous content";
@@ -2497,8 +2497,8 @@ mod pass_tests {
     /// the account state lives in `/a/state`.
     struct World {
         fs: Arc<MemFs>,
-        ctx: JournalCtx,
-        journals: Vec<JournalLayout>,
+        ctx: LogCtx,
+        logs: Vec<TrashLayout>,
         registry: Arc<MemProvider>,
     }
 
@@ -2510,25 +2510,25 @@ mod pass_tests {
             }
             let fs = Arc::new(builder.build().unwrap());
             let mut locations = HashMap::new();
-            let mut journals = Vec::new();
+            let mut logs = Vec::new();
             for mount in VOLUMES {
-                let journal = JournalLayout::new(abs(&format!("{mount}/nurt.trash")));
-                for dir in journal.structure().unwrap() {
+                let log = TrashLayout::new(abs(&format!("{mount}/nurt.trash")));
+                for dir in log.structure().unwrap() {
                     fs.seed_dir(&dir).unwrap();
                 }
                 let dev = fs.volume(&abs(mount)).unwrap().id.dev;
-                locations.insert(dev, JournalLocation::Active(journal.root().clone()));
-                journals.push(journal);
+                locations.insert(dev, TrashLocation::Active(log.root().clone()));
+                logs.push(log);
             }
             fs.seed_dir(&abs("/a/state")).unwrap();
             let registry = Arc::new(MemProvider::new("registry"));
-            let ctx = JournalCtx {
+            let ctx = LogCtx {
                 fs: fs.clone(),
                 providers: vec![registry.clone()],
                 admission: Arc::new(TestAdmission::default()),
                 limits: Arc::new(TestLimits(Mutex::new(default_retention()))),
                 clock: Arc::new(VirtualClock::new(VirtualClock::DEFAULT_START)),
-                journals: Arc::new(TestJournals(Mutex::new(locations))),
+                logs: Arc::new(TestLogs(Mutex::new(locations))),
                 state: StateLayout::new(abs("/a/state")),
                 failpoints: Arc::new(NoFailpoints),
                 settings: Settings {
@@ -2544,13 +2544,13 @@ mod pass_tests {
             Self {
                 fs,
                 ctx,
-                journals,
+                logs,
                 registry,
             }
         }
 
-        fn journal(&self) -> &JournalLayout {
-            &self.journals[0]
+        fn log(&self) -> &TrashLayout {
+            &self.logs[0]
         }
 
         fn scope(op: u64) -> nurt_contracts::fs::TxScope {
@@ -2565,8 +2565,8 @@ mod pass_tests {
             self.fs.metadata(path, Follow::NoFollow).is_ok()
         }
 
-        fn blob(&self, journal: usize, op: u64, index: u32) -> AbsPath {
-            self.journals[journal]
+        fn blob(&self, log: usize, op: u64, index: u32) -> AbsPath {
+            self.logs[log]
                 .entry(OpId(op))
                 .unwrap()
                 .blob(BlobId::new(TargetIndex(index), BlobRole::Previous))
@@ -2605,10 +2605,10 @@ mod pass_tests {
             }
         }
 
-        fn part(&self, journal: usize) -> PartRef {
+        fn part(&self, log: usize) -> PartRef {
             PartRef {
-                vol: self.fs.volume(&abs(VOLUMES[journal])).unwrap().id,
-                dir: self.journals[journal].root().clone(),
+                vol: self.fs.volume(&abs(VOLUMES[log])).unwrap().id,
+                dir: self.logs[log].root().clone(),
             }
         }
 
@@ -2616,12 +2616,12 @@ mod pass_tests {
         /// returns the manifest digest.
         fn write_entry(
             &self,
-            journal: usize,
+            log: usize,
             mut entry: Manifest,
             state: StateRecord,
             marker: bool,
         ) -> nurt_contracts::fs::ContentHash {
-            let layout = &self.journals[journal];
+            let layout = &self.logs[log];
             let digest = entry.seal().unwrap();
             let dir = layout.entry(entry.op).unwrap();
             self.fs
@@ -2639,8 +2639,8 @@ mod pass_tests {
             digest
         }
 
-        fn state(&self, journal: usize, op: u64) -> StateRecord {
-            let path = self.journals[journal]
+        fn state(&self, log: usize, op: u64) -> StateRecord {
+            let path = self.logs[log]
                 .entry(OpId(op))
                 .unwrap()
                 .state()
@@ -2648,13 +2648,13 @@ mod pass_tests {
             manifest::read_state(&*self.fs, &path).unwrap()
         }
 
-        fn marked(&self, journal: usize, op: u64) -> bool {
-            self.exists(&self.journals[journal].pending(OpId(op)).unwrap())
+        fn marked(&self, log: usize, op: u64) -> bool {
+            self.exists(&self.logs[log].pending(OpId(op)).unwrap())
         }
 
         fn displaced(&self, op: u64, index: u32) -> Option<Vec<u8>> {
             let path = self
-                .journal()
+                .log()
                 .entry(OpId(op))
                 .unwrap()
                 .displaced(TargetIndex(index))
@@ -2768,14 +2768,14 @@ mod pass_tests {
     fn unfinished_entry_directory_is_removed_and_targets_untouched() {
         let world = World::new();
         world.fs.seed_file(&abs("/a/f"), OLD).unwrap();
-        let unfinished = world.journal().entry_tmp(OpId(1)).unwrap();
+        let unfinished = world.log().entry_tmp(OpId(1)).unwrap();
         world
             .fs
             .seed_file(&unfinished.manifest().unwrap(), b"{}")
             .unwrap();
         world
             .fs
-            .seed_file(&world.journal().pending(OpId(1)).unwrap(), b"")
+            .seed_file(&world.log().pending(OpId(1)).unwrap(), b"")
             .unwrap();
         let report = recover(&world.ctx).unwrap();
         assert_eq!(report.rolled_back, vec![OpId(1)]);
@@ -3232,7 +3232,7 @@ mod pass_tests {
     fn released_items_are_reconciled_after_interrupted_release() {
         let world = World::new();
         committed_deletion(&world);
-        let entry = world.journal().entry(OpId(1)).unwrap();
+        let entry = world.log().entry(OpId(1)).unwrap();
         let items = Items {
             items: vec![ItemState {
                 index: TargetIndex(0),
@@ -3262,7 +3262,7 @@ mod pass_tests {
     fn damaged_item_state_is_left_for_salvage() {
         let world = World::new();
         committed_deletion(&world);
-        let entry = world.journal().entry(OpId(1)).unwrap();
+        let entry = world.log().entry(OpId(1)).unwrap();
         world
             .fs
             .seed_file(&entry.items().unwrap(), b"{\"items\":[]}\ncrc32 00000000\n")
@@ -3279,7 +3279,7 @@ mod pass_tests {
         world.fs.seed_file(&abs("/a/f"), OLD).unwrap();
         world.fs.seed_file(&abs("/b/g"), OLD).unwrap();
         let parts = vec![world.part(0), world.part(1)];
-        for (journal, path) in ["/a/f", "/b/g"].into_iter().enumerate() {
+        for (log, path) in ["/a/f", "/b/g"].into_iter().enumerate() {
             let mut record = target(
                 0,
                 path,
@@ -3288,9 +3288,9 @@ mod pass_tests {
             );
             record.after = Some(AfterRecord::default());
             world.write_entry(
-                journal,
+                log,
                 entry_of(1, vec![record], parts.clone()),
-                states[journal],
+                states[log],
                 true,
             );
             world
@@ -3298,7 +3298,7 @@ mod pass_tests {
                 .rename(
                     &World::scope(1),
                     &abs(path),
-                    &world.blob(journal, 1, 0),
+                    &world.blob(log, 1, 0),
                     RenameMode::NoReplace,
                 )
                 .unwrap();
@@ -3338,10 +3338,10 @@ mod pass_tests {
     fn interrupted_undo_entry_is_rolled_back_and_source_marks_cleared() {
         let world = World::new();
         committed_deletion(&world);
-        let source = world.journal().entry(OpId(1)).unwrap();
+        let source = world.log().entry(OpId(1)).unwrap();
         world
             .fs
-            .remove_file(&World::scope(1), &world.journal().pending(OpId(1)).unwrap())
+            .remove_file(&World::scope(1), &world.log().pending(OpId(1)).unwrap())
             .unwrap();
         let marks = Items {
             items: vec![ItemState {
@@ -3412,7 +3412,7 @@ mod pass_tests {
         assert_eq!(outcome.index_appended, vec![OpId(2)]);
         world
             .fs
-            .seed_file(&world.journal().pending(OpId(2)).unwrap(), b"")
+            .seed_file(&world.log().pending(OpId(2)).unwrap(), b"")
             .unwrap();
         let again = recover_detailed(&world.ctx).unwrap();
         assert!(again.index_appended.is_empty());
@@ -3466,7 +3466,7 @@ mod pass_tests {
             let entry = entry_of(op, Vec::new(), vec![part.clone()]);
             world.write_entry(0, entry, state, false);
             assert_eq!(
-                part_state(&*world.fs, world.journal(), OpId(op)),
+                part_state(&*world.fs, world.log(), OpId(op)),
                 expected,
                 "{state:?}"
             );
@@ -3495,7 +3495,7 @@ mod pass_tests {
     }
 
     fn tamper_manifest(world: &World, op: u64) {
-        let path = world.journal().entry(OpId(op)).unwrap().manifest().unwrap();
+        let path = world.log().entry(OpId(op)).unwrap().manifest().unwrap();
         let mut bytes = manifest::read_bytes(&*world.fs, &path).unwrap();
         let text = String::from_utf8(bytes.clone())
             .unwrap()
@@ -3543,7 +3543,7 @@ mod pass_tests {
     fn garbage_state_marks_entry_corrupt() {
         let world = World::new();
         overwrite_entry(&world, PreserveMode::Exchange);
-        let state = world.journal().entry(OpId(1)).unwrap().state().unwrap();
+        let state = world.log().entry(OpId(1)).unwrap().state().unwrap();
         let mut handle = world.fs.open_in_place(&World::scope(1), &state).unwrap();
         handle.set_length(0).unwrap();
         handle.write_all(b"\xffwhat").unwrap();
@@ -3575,7 +3575,7 @@ mod pass_tests {
         let lock = world
             .fs
             .lock_exclusive(
-                &world.journal().entry_lock(OpId(1)).unwrap(),
+                &world.log().entry_lock(OpId(1)).unwrap(),
                 Duration::ZERO,
             )
             .unwrap();
@@ -3709,15 +3709,15 @@ mod pass_tests {
     }
 
     #[test]
-    fn unreadable_journal_fails_the_gate_for_every_caller() {
+    fn unreadable_log_fails_the_gate_for_every_caller() {
         let world = World::new();
         world
             .fs
-            .deny_access(&world.journal().pending_dir().unwrap())
+            .deny_access(&world.log().pending_dir().unwrap())
             .unwrap();
         world
             .fs
-            .deny_access(&world.journal().ops_dir().unwrap())
+            .deny_access(&world.log().ops_dir().unwrap())
             .unwrap();
         assert!(ensure_recovered(&world.ctx).is_err());
         world.fs.clear_faults();
@@ -3730,14 +3730,14 @@ mod pass_tests {
         for op in 10..100_010 {
             world
                 .fs
-                .seed_dir(world.journal().entry(OpId(op)).unwrap().dir())
+                .seed_dir(world.log().entry(OpId(op)).unwrap().dir())
                 .unwrap();
         }
         overwrite_entry(&world, PreserveMode::Exchange);
         let outcome = recover_detailed(&world.ctx).unwrap();
         assert_eq!(outcome.states_read, 1);
         assert!(outcome.report.corrupt.is_empty());
-        assert!(!world.exists(&world.journal().entry(OpId(500)).unwrap().state().unwrap()));
+        assert!(!world.exists(&world.log().entry(OpId(500)).unwrap().state().unwrap()));
         assert_rolled_back(&world);
     }
 
@@ -3777,14 +3777,14 @@ mod pass_tests {
             prepared(),
             false,
         );
-        let unfinished = world.journal().entry_tmp(OpId(3)).unwrap();
+        let unfinished = world.log().entry_tmp(OpId(3)).unwrap();
         world
             .fs
             .seed_file(&unfinished.manifest().unwrap(), b"{}")
             .unwrap();
         world
             .fs
-            .deny_access(&world.journal().pending_dir().unwrap())
+            .deny_access(&world.log().pending_dir().unwrap())
             .unwrap();
         let outcome = recover_detailed(&world.ctx).unwrap();
         assert_eq!(outcome.full_scans.len(), 1);
@@ -3797,15 +3797,15 @@ mod pass_tests {
     }
 
     #[test]
-    fn journal_with_unknown_format_version_is_untouched() {
+    fn log_with_unknown_format_version_is_untouched() {
         let world = World::new();
         overwrite_entry(&world, PreserveMode::Exchange);
         world
             .fs
-            .seed_file(&world.journal().version().unwrap(), b"nurt-trash 9\n")
+            .seed_file(&world.log().version().unwrap(), b"nurt-trash 9\n")
             .unwrap();
         let outcome = recover_detailed(&world.ctx).unwrap();
-        assert_eq!(outcome.foreign, vec![world.journal().root().clone()]);
+        assert_eq!(outcome.foreign, vec![world.log().root().clone()]);
         assert_eq!(world.state(0, 1).state, EntryState::Prepared);
     }
 
@@ -3816,7 +3816,7 @@ mod pass_tests {
         world.fs.seed_file(&abs("/a/log"), b"abc").unwrap();
         world.fs.seed_file(&abs("/a/src"), b"source").unwrap();
         world.fs.seed_file(&abs("/a/dst"), b"destination").unwrap();
-        let entry = world.journal().entry(OpId(1)).unwrap();
+        let entry = world.log().entry(OpId(1)).unwrap();
         world.fs.seed_dir(&entry.blobs().unwrap()).ok();
         let meta = world
             .fs
@@ -3920,7 +3920,7 @@ mod pass_tests {
             value: None,
             subtree: None,
         };
-        let entry = world.journal().entry(OpId(1)).unwrap();
+        let entry = world.log().entry(OpId(1)).unwrap();
         world.fs.seed_dir(&entry.blobs().unwrap()).ok();
         let blob_id = BlobId::new(TargetIndex(0), BlobRole::Previous);
         world
@@ -3976,7 +3976,7 @@ mod pass_tests {
         let kind = world
             .fs
             .metadata(
-                world.journal().entry(OpId(1)).unwrap().dir(),
+                world.log().entry(OpId(1)).unwrap().dir(),
                 Follow::NoFollow,
             )
             .unwrap()
@@ -3988,7 +3988,7 @@ mod pass_tests {
     fn prepared_entry_without_a_manifest_becomes_corrupt_without_changes() {
         let world = World::new();
         overwrite_entry(&world, PreserveMode::Exchange);
-        let manifest_path = world.journal().entry(OpId(1)).unwrap().manifest().unwrap();
+        let manifest_path = world.log().entry(OpId(1)).unwrap().manifest().unwrap();
         world
             .fs
             .remove_file(&World::scope(1), &manifest_path)
@@ -4005,7 +4005,7 @@ mod pass_tests {
     fn prepared_entry_with_a_truncated_manifest_becomes_corrupt_without_changes() {
         let world = World::new();
         overwrite_entry(&world, PreserveMode::Exchange);
-        let manifest_path = world.journal().entry(OpId(1)).unwrap().manifest().unwrap();
+        let manifest_path = world.log().entry(OpId(1)).unwrap().manifest().unwrap();
         let mut handle = world
             .fs
             .open_in_place(&World::scope(1), &manifest_path)

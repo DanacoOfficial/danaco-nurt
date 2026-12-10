@@ -517,10 +517,10 @@ fn a_path_that_is_not_valid_unicode_serializes_with_its_native_bytes() {
         json!({"path": "/data/bad\u{fffd}name.txt", "raw_path": "L2RhdGEvYmFk/25hbWUudHh0"})
     );
     assert_eq!(serde_json::from_value::<AbsPath>(json).unwrap(), path);
-    let target = nurt_contracts::journal::TargetPath::Fs(path.clone());
+    let target = nurt_contracts::log::TargetPath::Fs(path.clone());
     let round = serde_json::to_string(&target).unwrap();
     assert_eq!(
-        serde_json::from_str::<nurt_contracts::journal::TargetPath>(&round).unwrap(),
+        serde_json::from_str::<nurt_contracts::log::TargetPath>(&round).unwrap(),
         target
     );
 }

@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-git-difftest::journal
+// Module:           nurt-git-difftest::log
 // Responsibility:   Recording journal of mutation transactions on the real file system, which detects writes outside a transaction.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
@@ -32,7 +32,7 @@ use nurt_contracts::fs::{
     AbsPath, ContentHash, Durability, ExtendedMeta, FileKind, FsError, FsErrorKind, FsResult,
     LinkKind, MetaTransferReport, WriteHandle,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     AfterState, Applied, BeforeState, ExemptWrite, Expect, ExternalChange, Mutation, MutationTx,
     OpHandle, OpId, OpKind, PreserveMode, Preserved, RollbackReason, RollbackReport, TargetAction,
     TargetIndex, TargetOutcome, TargetPath, TargetSpec,
@@ -103,7 +103,7 @@ impl Declared {
 }
 
 #[derive(Debug, Default)]
-struct JournalState {
+struct LogState {
     entries: Vec<EntryRecord>,
     declared: Declared,
     violations: Vec<String>,
@@ -115,12 +115,12 @@ struct JournalState {
 /// Previous content is copied into `store`, a directory outside the
 /// repository.
 #[derive(Debug)]
-pub struct RecordingJournal {
+pub struct RecordingLog {
     store: PathBuf,
-    state: Mutex<JournalState>,
+    state: Mutex<LogState>,
 }
 
-/// Result of [`RecordingJournal::undo_last`].
+/// Result of [`RecordingLog::undo_last`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UndoResult {
     /// The newest operation was undone.
@@ -129,17 +129,17 @@ pub enum UndoResult {
     Nothing,
 }
 
-impl RecordingJournal {
+impl RecordingLog {
     /// Creates a journal keeping previous content in `store`.
     #[must_use]
     pub fn new(store: PathBuf) -> Self {
         Self {
             store,
-            state: Mutex::new(JournalState::default()),
+            state: Mutex::new(LogState::default()),
         }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, JournalState> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, LogState> {
         self.state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -154,7 +154,7 @@ impl RecordingJournal {
             OpId(state.next_op)
         };
         RecordingTx {
-            journal: self,
+            log: self,
             op,
             kind,
             targets: Vec::new(),
@@ -228,10 +228,10 @@ impl RecordingJournal {
     }
 }
 
-/// A transaction of the [`RecordingJournal`].
+/// A transaction of the [`RecordingLog`].
 #[derive(Debug)]
 pub struct RecordingTx<'j> {
-    journal: &'j RecordingJournal,
+    log: &'j RecordingLog,
     op: OpId,
     kind: OpKind,
     targets: Vec<TargetRecord>,
@@ -255,7 +255,7 @@ impl RecordingTx<'_> {
     }
 
     fn store_dir(&self) -> PathBuf {
-        self.journal.store.join(format!("op-{}", self.op.0))
+        self.log.store.join(format!("op-{}", self.op.0))
     }
 
     fn fail_and_restore(&mut self, error: Error) -> Error {
@@ -283,7 +283,7 @@ impl RecordingTx<'_> {
 
     fn preserve_one(&mut self, spec: &TargetSpec, index: u32) -> ContractResult<Preserved> {
         let TargetPath::Fs(abs) = &spec.path else {
-            return Err(self.journal.violation(format!(
+            return Err(self.log.violation(format!(
                 "target {index} is a provider key, which git commands never change"
             )));
         };
@@ -361,7 +361,7 @@ impl RecordingTx<'_> {
     }
 
     fn declare(&self, spec: &TargetSpec, path: &Path, destination: Option<&Path>) {
-        let mut state = self.journal.lock();
+        let mut state = self.log.lock();
         let declared = &mut state.declared;
         declared.exact.push(path.to_path_buf());
         if let Some(destination) = destination {
@@ -379,7 +379,7 @@ impl RecordingTx<'_> {
         let position = index.0 as usize;
         if position >= self.targets.len() {
             let error = self
-                .journal
+                .log
                 .violation(format!("change of undeclared target {}", index.0));
             return Err(self.fail_and_restore(error));
         }
@@ -456,7 +456,7 @@ impl RecordingTx<'_> {
         }
         for path in missing.into_iter().rev() {
             fs::create_dir(&path)?;
-            self.journal.lock().declared.exact.push(path.clone());
+            self.log.lock().declared.exact.push(path.clone());
             self.created_dirs.push(path);
         }
         Ok(())
@@ -472,7 +472,7 @@ impl MutationTx for RecordingTx<'_> {
         self.ensure_open()?;
         if self.changed_any {
             let error = self
-                .journal
+                .log
                 .violation("targets declared after the first change".to_owned());
             return Err(self.fail_and_restore(error));
         }
@@ -497,7 +497,7 @@ impl MutationTx for RecordingTx<'_> {
             self.record(position)?.spec.action,
             TargetAction::Create | TargetAction::Modify | TargetAction::Replace
         ) {
-            let error = self.journal.violation(format!(
+            let error = self.log.violation(format!(
                 "target {}: stage for a target that does not write content",
                 target.0
             ));
@@ -509,7 +509,7 @@ impl MutationTx for RecordingTx<'_> {
         let staged = dir.join(format!(".nurt-stage-{}-{}", self.op.0, target.0));
         let file = fs::File::create(&staged).map_err(io_to_error(&staged))?;
         let abs = AbsPath::new(&staged).map_err(Error::from)?;
-        self.journal.lock().declared.exact.push(staged.clone());
+        self.log.lock().declared.exact.push(staged.clone());
         self.staged.insert(target.0, staged);
         Ok(Box::new(StagedFile { file, path: abs }))
     }
@@ -519,7 +519,7 @@ impl MutationTx for RecordingTx<'_> {
         let position = self.target(target)?;
         if let Err(message) = check_mutation(&self.record(position)?.spec.action, &mutation) {
             let error = self
-                .journal
+                .log
                 .violation(format!("target {}: {message}", target.0));
             return Err(self.fail_and_restore(error));
         }
@@ -542,7 +542,7 @@ impl MutationTx for RecordingTx<'_> {
         let mut applied = Vec::with_capacity(changes.len());
         for change in changes {
             let Some(index) = change.declared else {
-                let error = self.journal.violation(format!(
+                let error = self.log.violation(format!(
                     "undeclared external change of `{}`",
                     change.path.as_path().display()
                 ));
@@ -551,7 +551,7 @@ impl MutationTx for RecordingTx<'_> {
             let position = self.target(index)?;
             if self.record(position)?.spec.action != TargetAction::ExternalWrite {
                 let error = self
-                    .journal
+                    .log
                     .violation(format!("target {} is not an external write", index.0));
                 return Err(self.fail_and_restore(error));
             }
@@ -571,7 +571,7 @@ impl MutationTx for RecordingTx<'_> {
 
     fn record_exempt(&mut self, write: ExemptWrite) {
         if let ExemptWrite::ObjectStore { repo } = &write {
-            let mut state = self.journal.lock();
+            let mut state = self.log.lock();
             let root = repo.as_path();
             state.declared.trees.push(root.join("objects"));
             state.declared.trees.push(root.join(".git").join("objects"));
@@ -599,7 +599,7 @@ impl MutationTx for RecordingTx<'_> {
             .map(|(position, target)| outcome(position, target))
             .collect();
         if has_entry {
-            self.journal.lock().entries.push(EntryRecord {
+            self.log.lock().entries.push(EntryRecord {
                 op: self.op,
                 targets: changed.clone(),
                 created_dirs: self.created_dirs.clone(),
@@ -1147,7 +1147,7 @@ fn is_parent_of_declared(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nurt_contracts::journal::OpKind;
+    use nurt_contracts::log::OpKind;
 
     fn spec(path: &Path, action: TargetAction) -> TargetSpec {
         TargetSpec {
@@ -1158,21 +1158,21 @@ mod tests {
         }
     }
 
-    fn setup() -> (tempfile::TempDir, PathBuf, RecordingJournal) {
+    fn setup() -> (tempfile::TempDir, PathBuf, RecordingLog) {
         let dir = tempfile::tempdir().unwrap();
         let work = dir.path().join("work");
         fs::create_dir_all(&work).unwrap();
-        let journal = RecordingJournal::new(dir.path().join("store"));
-        (dir, work, journal)
+        let log = RecordingLog::new(dir.path().join("store"));
+        (dir, work, log)
     }
 
     #[test]
     fn commits_changes_and_undoes_them_byte_for_byte() {
-        let (_dir, work, journal) = setup();
+        let (_dir, work, log) = setup();
         fs::write(work.join("a"), b"old").unwrap();
         fs::write(work.join("gone"), b"bye").unwrap();
         let before = snapshot(&work).unwrap();
-        let mut tx = Box::new(journal.begin(OpKind::command("git.test")));
+        let mut tx = Box::new(log.begin(OpKind::command("git.test")));
         let preserved = tx
             .preserve(&[
                 spec(&work.join("a"), TargetAction::Modify),
@@ -1191,15 +1191,15 @@ mod tests {
         assert!(handle.op.is_some());
         assert_eq!(handle.targets.len(), 3);
         let after = snapshot(&work).unwrap();
-        assert!(undeclared_changes(&before, &after, &journal.declared()).is_empty());
+        assert!(undeclared_changes(&before, &after, &log.declared()).is_empty());
         assert_eq!(fs::read(work.join("a")).unwrap(), b"new");
-        assert_eq!(journal.committed(), 1);
+        assert_eq!(log.committed(), 1);
         assert!(matches!(
-            journal.undo_last().unwrap(),
+            log.undo_last().unwrap(),
             UndoResult::Undone(_)
         ));
         assert_eq!(snapshot(&work).unwrap(), before);
-        assert_eq!(journal.undo_last().unwrap(), UndoResult::Nothing);
+        assert_eq!(log.undo_last().unwrap(), UndoResult::Nothing);
     }
 
     #[cfg(unix)]
@@ -1207,16 +1207,16 @@ mod tests {
     fn undo_restores_the_permission_bits_of_a_file() {
         use std::os::unix::fs::PermissionsExt as _;
 
-        let (_dir, work, journal) = setup();
+        let (_dir, work, log) = setup();
         fs::write(work.join("a"), b"old").unwrap();
         fs::set_permissions(work.join("a"), fs::Permissions::from_mode(0o640)).unwrap();
-        let mut tx = Box::new(journal.begin(OpKind::command("git.test")));
+        let mut tx = Box::new(log.begin(OpKind::command("git.test")));
         tx.preserve(&[spec(&work.join("a"), TargetAction::Delete)])
             .unwrap();
         tx.apply(TargetIndex(0), Mutation::Remove).unwrap();
         tx.commit().unwrap();
         assert!(matches!(
-            journal.undo_last().unwrap(),
+            log.undo_last().unwrap(),
             UndoResult::Undone(_)
         ));
         let mode = fs::metadata(work.join("a")).unwrap().permissions().mode();
@@ -1225,25 +1225,25 @@ mod tests {
 
     #[test]
     fn an_entry_that_could_not_be_restored_stays_undoable() {
-        let (dir, work, journal) = setup();
+        let (dir, work, log) = setup();
         fs::write(work.join("a"), b"old").unwrap();
-        let mut tx = Box::new(journal.begin(OpKind::command("git.test")));
+        let mut tx = Box::new(log.begin(OpKind::command("git.test")));
         tx.preserve(&[spec(&work.join("a"), TargetAction::Modify)])
             .unwrap();
         tx.apply(TargetIndex(0), Mutation::WriteBytes(b"new".to_vec()))
             .unwrap();
         tx.commit().unwrap();
         fs::remove_dir_all(dir.path().join("store")).unwrap();
-        assert!(journal.undo_last().is_err());
-        assert!(journal.undo_last().is_err());
+        assert!(log.undo_last().is_err());
+        assert!(log.undo_last().is_err());
     }
 
     #[test]
     fn replaces_a_file_through_a_staged_write_and_sets_attributes() {
-        let (_dir, work, journal) = setup();
+        let (_dir, work, log) = setup();
         fs::write(work.join("index"), b"v1").unwrap();
         let before = snapshot(&work).unwrap();
-        let mut tx = Box::new(journal.begin(OpKind::command("git.stage")));
+        let mut tx = Box::new(log.begin(OpKind::command("git.stage")));
         let mut modify = spec(&work.join("index"), TargetAction::Modify);
         modify.expect = Expect::Hash(content_hash(b"v1"));
         tx.preserve(&[modify, spec(&work.join("index"), TargetAction::Attributes)])
@@ -1260,17 +1260,17 @@ mod tests {
         tx.commit().unwrap();
         assert_eq!(fs::read(work.join("index")).unwrap(), b"v2");
         assert!(
-            undeclared_changes(&before, &snapshot(&work).unwrap(), &journal.declared()).is_empty()
+            undeclared_changes(&before, &snapshot(&work).unwrap(), &log.declared()).is_empty()
         );
-        journal.undo_last().unwrap();
+        log.undo_last().unwrap();
         assert_eq!(snapshot(&work).unwrap(), before);
     }
 
     #[test]
     fn existing_lock_file_fails_with_exists() {
-        let (_dir, work, journal) = setup();
+        let (_dir, work, log) = setup();
         fs::write(work.join("index.lock"), b"").unwrap();
-        let mut tx = Box::new(journal.begin(OpKind::command("git.stage")));
+        let mut tx = Box::new(log.begin(OpKind::command("git.stage")));
         let error = tx
             .preserve(&[spec(&work.join("index.lock"), TargetAction::Create)])
             .unwrap_err();
@@ -1285,11 +1285,11 @@ mod tests {
 
     #[test]
     fn stale_expectation_rolls_back_earlier_changes() {
-        let (_dir, work, journal) = setup();
+        let (_dir, work, log) = setup();
         fs::write(work.join("a"), b"1").unwrap();
         fs::write(work.join("b"), b"2").unwrap();
         let before = snapshot(&work).unwrap();
-        let mut tx = Box::new(journal.begin(OpKind::command("git.test")));
+        let mut tx = Box::new(log.begin(OpKind::command("git.test")));
         let mut stale = spec(&work.join("b"), TargetAction::Modify);
         stale.expect = Expect::Hash(content_hash(b"other"));
         tx.preserve(&[spec(&work.join("a"), TargetAction::Modify), stale])
@@ -1302,20 +1302,20 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Stale);
         assert_eq!(snapshot(&work).unwrap(), before);
         tx.rollback(RollbackReason::TargetFailed).unwrap();
-        assert_eq!(journal.committed(), 0);
+        assert_eq!(log.committed(), 0);
     }
 
     #[test]
     fn records_protocol_violations() {
-        let (_dir, work, journal) = setup();
-        let mut tx = Box::new(journal.begin(OpKind::command("git.test")));
+        let (_dir, work, log) = setup();
+        let mut tx = Box::new(log.begin(OpKind::command("git.test")));
         tx.preserve(&[spec(&work.join("a"), TargetAction::Create)])
             .unwrap();
         let error = tx.apply(TargetIndex(0), Mutation::Rename).unwrap_err();
         assert_eq!(error.code(), ErrorCode::StageFailed);
-        let mut tx = Box::new(journal.begin(OpKind::command("git.test")));
+        let mut tx = Box::new(log.begin(OpKind::command("git.test")));
         assert!(tx.apply(TargetIndex(3), Mutation::Remove).is_err());
-        let mut tx = Box::new(journal.begin(OpKind::command("git.test")));
+        let mut tx = Box::new(log.begin(OpKind::command("git.test")));
         tx.preserve(&[spec(&work.join("c"), TargetAction::Create)])
             .unwrap();
         tx.apply(TargetIndex(0), Mutation::WriteBytes(Vec::new()))
@@ -1324,15 +1324,15 @@ mod tests {
             tx.preserve(&[spec(&work.join("d"), TargetAction::Create)])
                 .is_err()
         );
-        assert_eq!(journal.violations().len(), 3);
+        assert_eq!(log.violations().len(), 3);
     }
 
     #[test]
     fn detects_writes_outside_the_transaction() {
-        let (_dir, work, journal) = setup();
+        let (_dir, work, log) = setup();
         fs::create_dir_all(work.join(".git/objects/ab")).unwrap();
         let before = snapshot(&work).unwrap();
-        let mut tx = Box::new(journal.begin(OpKind::command("git.commit")));
+        let mut tx = Box::new(log.begin(OpKind::command("git.commit")));
         tx.record_exempt(ExemptWrite::ObjectStore {
             repo: AbsPath::new(&work).unwrap(),
         });
@@ -1340,16 +1340,16 @@ mod tests {
         fs::write(work.join(".git/objects/ab/cdef"), b"object").unwrap();
         fs::write(work.join("stray"), b"x").unwrap();
         let undeclared =
-            undeclared_changes(&before, &snapshot(&work).unwrap(), &journal.declared());
+            undeclared_changes(&before, &snapshot(&work).unwrap(), &log.declared());
         assert_eq!(undeclared, vec![work.join("stray")]);
     }
 
     #[test]
     fn outcomes_keep_the_declared_index_of_changed_targets() {
-        let (_dir, work, journal) = setup();
+        let (_dir, work, log) = setup();
         fs::write(work.join("kept"), b"1").unwrap();
         fs::write(work.join("changed"), b"2").unwrap();
-        let mut tx = Box::new(journal.begin(OpKind::command("git.test")));
+        let mut tx = Box::new(log.begin(OpKind::command("git.test")));
         tx.preserve(&[
             spec(&work.join("kept"), TargetAction::Modify),
             spec(&work.join("changed"), TargetAction::Modify),
@@ -1364,23 +1364,23 @@ mod tests {
 
     #[test]
     fn transaction_without_changes_has_no_entry() {
-        let (_dir, work, journal) = setup();
-        let mut tx = Box::new(journal.begin(OpKind::command("git.test")));
+        let (_dir, work, log) = setup();
+        let mut tx = Box::new(log.begin(OpKind::command("git.test")));
         tx.preserve(&[spec(&work.join("a"), TargetAction::Create)])
             .unwrap();
         let handle = tx.commit().unwrap();
         assert_eq!(handle.op, None);
-        assert_eq!(journal.committed(), 0);
+        assert_eq!(log.committed(), 0);
     }
 
     #[test]
     fn deletes_and_restores_directory_trees_and_links() {
-        let (_dir, work, journal) = setup();
+        let (_dir, work, log) = setup();
         fs::create_dir_all(work.join("tree/sub")).unwrap();
         fs::write(work.join("tree/sub/f"), b"f").unwrap();
         let linked = fsutil::make_symlink(Path::new("tree"), &work.join("link"), true).is_ok();
         let before = snapshot(&work).unwrap();
-        let mut tx = Box::new(journal.begin(OpKind::command("git.test")));
+        let mut tx = Box::new(log.begin(OpKind::command("git.test")));
         let mut targets = vec![spec(&work.join("tree"), TargetAction::Delete)];
         if linked {
             targets.push(spec(&work.join("link"), TargetAction::Delete));
@@ -1395,21 +1395,21 @@ mod tests {
         }
         tx.commit().unwrap();
         assert!(!work.join("tree").exists());
-        journal.undo_last().unwrap();
+        log.undo_last().unwrap();
         assert_eq!(snapshot(&work).unwrap(), before);
     }
 
     #[test]
     fn external_writes_are_restored_by_rollback() {
-        let (_dir, work, journal) = setup();
+        let (_dir, work, log) = setup();
         fs::write(work.join("index"), b"before").unwrap();
-        let mut tx = Box::new(journal.begin(OpKind::command("git.test")));
+        let mut tx = Box::new(log.begin(OpKind::command("git.test")));
         tx.preserve(&[spec(&work.join("index"), TargetAction::ExternalWrite)])
             .unwrap();
         fs::write(work.join("index"), b"after").unwrap();
         let change = ExternalChange {
             path: AbsPath::new(work.join("index")).unwrap(),
-            kind: nurt_contracts::journal::ExternalChangeKind::Modified,
+            kind: nurt_contracts::log::ExternalChangeKind::Modified,
             declared: Some(TargetIndex(0)),
         };
         tx.observe_external(&[change]).unwrap();

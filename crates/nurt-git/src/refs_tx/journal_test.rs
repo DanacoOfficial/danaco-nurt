@@ -11,7 +11,7 @@
 
 //! Recording mutation transaction on the real file system for unit tests.
 //!
-//! [`TestJournal`] wraps the journal of [`crate::apply::testjournal`], which
+//! [`TestLog`] wraps the journal of [`crate::apply::testjournal`], which
 //! applies the rules of the reference journal, and records the targets a
 //! transaction declared. [`tree_state`] and [`assert_only_declared_changes`]
 //! check that a command changed nothing outside its declared targets.
@@ -21,21 +21,21 @@ use std::path::{Path, PathBuf};
 
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::{AbsPath, WriteHandle};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Applied, ExemptWrite, ExternalChange, Mutation, MutationTx, OpHandle, OpId, Preserved,
     RollbackReason, RollbackReport, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::report::IrreversibleEntry;
 
-use crate::apply::testjournal;
+use crate::apply::testlog;
 
 /// Journal handing out recording transactions and undoing committed ones.
 #[derive(Debug, Default)]
-pub(crate) struct TestJournal {
-    inner: testjournal::RecordingJournal,
+pub(crate) struct TestLog {
+    inner: testlog::RecordingLog,
 }
 
-impl TestJournal {
+impl TestLog {
     pub(crate) fn new() -> Self {
         Self::default()
     }
@@ -61,7 +61,7 @@ impl TestJournal {
 
 /// Recording transaction.
 pub(crate) struct RecordingTx<'j> {
-    inner: testjournal::RecordingTx<'j>,
+    inner: testlog::RecordingTx<'j>,
     targets: Vec<TargetSpec>,
 }
 

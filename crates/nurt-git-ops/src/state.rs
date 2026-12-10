@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 use gix_hash::ObjectId;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{Expect, Mutation, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{Expect, Mutation, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::record::GitInProgress;
 use nurt_git::apply::StateFilePlan;
 

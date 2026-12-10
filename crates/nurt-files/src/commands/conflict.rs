@@ -25,7 +25,7 @@ use std::ops::ControlFlow;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Etag, FileKind, FileMeta, Follow, Fs, FsErrorKind};
-use nurt_contracts::journal::{FileOp, Mutation, MutationTx, TargetSpec};
+use nurt_contracts::log::{FileOp, Mutation, MutationTx, TargetSpec};
 use nurt_contracts::record::{Change, ChangeAction, Effect, EffectStatus};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::services::ExcludePreset;
@@ -888,14 +888,14 @@ pub(crate) fn run_steps(
             last = Some(applied);
         }
         if let Some(applied) = last {
-            let journal = applied_change(&step.target, &kept, &applied);
+            let log = applied_change(&step.target, &kept, &applied);
             changes.push(Change {
-                size_before: journal.size_before.or(planned.size_before),
-                size_after: journal.size_after,
-                hash_before: journal.hash_before,
-                hash_after: journal.hash_after,
-                store: journal.store,
-                irreversible: journal.irreversible,
+                size_before: log.size_before.or(planned.size_before),
+                size_after: log.size_after,
+                hash_before: log.hash_before,
+                hash_after: log.hash_after,
+                store: log.store,
+                irreversible: log.irreversible,
                 ..planned
             });
         }
@@ -1164,7 +1164,7 @@ pub(crate) mod testing {
 
     use nurt_contracts::error::Result;
     use nurt_contracts::fs::AbsPath;
-    use nurt_contracts::journal::JournalStore;
+    use nurt_contracts::log::LogStore;
     use nurt_contracts::record::Change;
     use nurt_contracts::report::{Notable, NotableEntry};
     use nurt_contracts::stage::{
@@ -1173,7 +1173,7 @@ pub(crate) mod testing {
     use nurt_contracts::value::{Record, RecordKind, Value};
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::begin_request;
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
     use nurt_testkit::vfs::test_path;
 
     /// Absolute path of the virtual file system.
@@ -1275,7 +1275,7 @@ pub(crate) mod testing {
         let plan = stage.plan(args, input, &ctx)?;
         let planned = plan.changes.clone();
         let notable = plan.notable.clone();
-        let mut tx = test.journal().begin(begin_request(args.command()));
+        let mut tx = test.log().begin(begin_request(args.command()));
         let outcome = stage.apply(args, plan, tx.as_mut(), &ctx)?;
         let StageData::Records(stream) = outcome.output.data else {
             panic!("an effect stage returns records");
@@ -1293,19 +1293,19 @@ pub(crate) mod testing {
 
     /// Asserts that every declared target was changed through the
     /// transaction and that every change was declared.
-    pub(crate) fn assert_journaled(test: &TestContext) {
-        let calls = test.journal().calls();
+    pub(crate) fn assert_logged(test: &TestContext) {
+        let calls = test.log().calls();
         let declared: usize = calls
             .iter()
             .map(|call| match call {
-                JournalCall::Preserve { targets, .. } => targets.len(),
+                LogCall::Preserve { targets, .. } => targets.len(),
                 _ => 0,
             })
             .sum();
         let applied: BTreeSet<u32> = calls
             .iter()
             .filter_map(|call| match call {
-                JournalCall::Apply {
+                LogCall::Apply {
                     index, ok: true, ..
                 } => Some(index.0),
                 _ => None,
@@ -1313,7 +1313,7 @@ pub(crate) mod testing {
             .collect();
         let failed = calls
             .iter()
-            .any(|call| matches!(call, JournalCall::Apply { ok: false, .. }));
+            .any(|call| matches!(call, LogCall::Apply { ok: false, .. }));
         assert!(declared > 0, "no target was declared");
         assert!(!failed, "a mutation failed");
         assert_eq!(
@@ -1325,10 +1325,10 @@ pub(crate) mod testing {
 
     /// Asserts that nothing was declared or changed.
     pub(crate) fn assert_untouched(test: &TestContext) {
-        let changed = test.journal().calls().iter().any(|call| {
+        let changed = test.log().calls().iter().any(|call| {
             matches!(
                 call,
-                JournalCall::Preserve { .. } | JournalCall::Apply { ok: true, .. }
+                LogCall::Preserve { .. } | LogCall::Apply { ok: true, .. }
             )
         });
         assert!(!changed, "the trash recorded a change");
@@ -1338,7 +1338,7 @@ pub(crate) mod testing {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::fs::{FileId, Holder};
-    use nurt_contracts::journal::{TargetAction, TargetPath};
+    use nurt_contracts::log::{TargetAction, TargetPath};
     use nurt_contracts::stage::ArgValue;
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::vfs::VolumeConfig;

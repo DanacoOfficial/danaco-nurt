@@ -103,7 +103,7 @@ fn run_cmd(invocation: Invocation) -> Result<i32, CliError> {
     {
         Ok(nurt_cmd::run_with_changes(
             invocation,
-            crate::cmd_changes::journaled_changes(),
+            crate::cmd_changes::logged_changes(),
         ))
     }
     #[cfg(not(feature = "cmd"))]
@@ -137,9 +137,9 @@ fn run_node(invocation: Invocation) -> Result<i32, CliError> {
 fn run_npm(invocation: Invocation) -> Result<i32, CliError> {
     #[cfg(feature = "node")]
     {
-        let journaled = nurt_npm::journaled_project(&invocation)
-            .and_then(|project| crate::npm_journal::run_journaled(&invocation, &project));
-        match journaled {
+        let logged = nurt_npm::logged_project(&invocation)
+            .and_then(|project| crate::npm_log::run_logged(&invocation, &project));
+        match logged {
             Some(code) => Ok(code),
             None => Ok(nurt_npm::run(invocation)),
         }

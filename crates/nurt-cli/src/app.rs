@@ -140,7 +140,7 @@ impl EngineSource for SystemEngine {
     ) -> Result<Engine, EngineError> {
         let config = EngineConfig::system().with_frontend(integrations::frontend());
         match owner {
-            Some(owner) => Engine::open(config.with_account_journal(nurt_core::AccountJournal {
+            Some(owner) => Engine::open(config.with_account_log(nurt_core::AccountLog {
                 uid: owner.uid,
                 gid: owner.gid,
                 state_dir: std::path::PathBuf::from(&owner.state_dir),

@@ -19,7 +19,7 @@ use bstr::{BStr, BString, ByteSlice, ByteVec};
 use gix_index::entry::{Mode, Stat};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::ContentHash;
-use nurt_contracts::journal::Expect;
+use nurt_contracts::log::Expect;
 use sha2::{Digest, Sha256};
 
 use super::error::{io_error, repo_error, unsafe_path};

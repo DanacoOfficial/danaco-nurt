@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           tests/log/crash/journal_undo.rs
+// Module:           tests/log/crash/log_undo.rs
 // Responsibility:   Crash corpus of undo and redo.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
@@ -12,7 +12,7 @@
 //! Crash corpus of undo and redo.
 //!
 //! Each case commits its prior operations while the initial state is built,
-//! then performs one `undo` or `redo` through `JournalStore` with the seeded
+//! then performs one `undo` or `redo` through `LogStore` with the seeded
 //! failpoint registry attached to the journal and to the file system. After
 //! a crash at any protocol point or file system call and a recovery in a new
 //! journal instance, the tree is in the state before the call or in the
@@ -27,8 +27,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use nurt_contracts::fs::{FsError, FsErrorKind, FsResult, FsWrite};
-use nurt_contracts::journal::{
-    FileOp, JournalStore, OnConflict, OpId, OpState, RedoRequest, TargetPath, UndoOutcome,
+use nurt_contracts::log::{
+    FileOp, LogStore, OnConflict, OpId, OpState, RedoRequest, TargetPath, UndoOutcome,
     UndoRequest, UndoSelector,
 };
 use nurt_crashfs::crash::{CrashFs, CrashProfile, VolumeSpec};
@@ -38,11 +38,11 @@ use nurt_crashfs::oracle::{
 };
 use nurt_crashfs::points::{CrashPoint, Enumeration, Harness, Phase, Scenario, Trigger};
 use nurt_fs::failpoint::{FailPlan, FailPoint, SeededFailpoints};
-use nurt_trash::store::Journal;
+use nurt_trash::store::Log;
 
 use crate::corpus::assert_clean;
-use crate::journal::{NEW, absolute, before, setup};
-use crate::journal_prior::{
+use crate::log::{NEW, absolute, before, setup};
+use crate::log_prior::{
     NEWER, Prior, applied, entry_path, instrumented, outcome_of, perform_prior, program, records,
     recover, relative, remove, user_tree, view, volume_tree, write,
 };
@@ -332,25 +332,25 @@ impl UndoCase {
         perform_prior(fs, self.prior())
     }
 
-    fn perform(self, journal: &Journal) -> OpOutcome {
+    fn perform(self, log: &Log) -> OpOutcome {
         let irreversible = |outcome: &UndoOutcome| !outcome.irreversible.is_empty();
         match self.call() {
-            Call::Undo(request) => outcome_of(&journal.undo(&request), irreversible),
+            Call::Undo(request) => outcome_of(&log.undo(&request), irreversible),
             Call::Redo => {
                 let request = RedoRequest {
                     undo_entry: None,
                     session: None,
                     program: program(),
                 };
-                outcome_of(&journal.redo(&request), irreversible)
+                outcome_of(&log.redo(&request), irreversible)
             }
         }
     }
 }
 
 /// Checks that the history agrees with the state the tree matched.
-fn check_sources(case: UndoCase, journal: &Journal, matched: Matched) -> Result<(), Violation> {
-    let records = records(journal)?;
+fn check_sources(case: UndoCase, log: &Log, matched: Matched) -> Result<(), Violation> {
+    let records = records(log)?;
     let state = |op: u64| records.get(&op).map(|record| record.state);
     let mut wrong: Vec<PathBuf> = case
         .sources()
@@ -410,12 +410,12 @@ pub fn check(
     match (phase, outcome) {
         (Phase::AfterCrash, OpOutcome::Committed { .. }) => {
             check_complete(&tree.without_temporary(), &start, &end, Expected::After)?;
-            let journal = view(fs);
-            recover(&journal)?;
+            let log = view(fs);
+            recover(&log)?;
             let tree = user_tree(fs)?;
             check_no_leftovers(&tree)?;
             check_complete(&tree, &start, &end, Expected::After)?;
-            check_sources(case, &journal, Matched::After)
+            check_sources(case, &log, Matched::After)
         }
         (Phase::AfterCrash, _) => Ok(()),
         (Phase::AfterRecovery, _) => {

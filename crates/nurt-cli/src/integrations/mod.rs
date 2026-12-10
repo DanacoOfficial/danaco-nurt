@@ -28,7 +28,7 @@ use crate::app::CliError;
 pub mod ext;
 pub mod ext_packages;
 #[cfg(feature = "trash")]
-pub mod journal;
+pub mod log;
 #[cfg(feature = "lsp")]
 pub mod lsp;
 pub mod mcp;
@@ -178,7 +178,7 @@ pub fn run(name: &str, args: &[String]) -> Result<u8, CliError> {
             crate::interpreters::run_subcommand(name, args)
         }
         #[cfg(feature = "trash")]
-        "trash" => journal::run(args),
+        "trash" => log::run(args),
         #[cfg(feature = "lsp")]
         "lsp" => lsp::run(args),
         #[cfg(feature = "migrate")]

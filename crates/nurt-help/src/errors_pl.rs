@@ -360,27 +360,27 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
         "postępuj zgodnie z instrukcjami w błędzie",
     ),
     note(
-        ErrorCode::JournalNoop,
+        ErrorCode::LogNoop,
         "w logu nie ma takiej operacji albo nie ma czego cofnąć lub ponowić",
         "sprawdź identyfikator poleceniem history",
     ),
     note(
-        ErrorCode::JournalExpired,
+        ErrorCode::LogExpired,
         "wpis kosza wygasł; nic się nie zmieniło",
         "odtwórz treść z innego źródła",
     ),
     note(
-        ErrorCode::JournalConflict,
+        ErrorCode::LogConflict,
         "bieżący stan różni się od stanu po operacji; nic się nie zmieniło",
         "wybierz wartość on_conflict spośród wypisanych możliwości",
     ),
     note(
-        ErrorCode::JournalPartial,
+        ErrorCode::LogPartial,
         "wpis jest częściowy: część pozycji została zwolniona",
         "cofnij wybrane pliki przez paths: albo podaj on_conflict: partial",
     ),
     note(
-        ErrorCode::JournalCorrupt,
+        ErrorCode::LogCorrupt,
         "wpis kosza nie przeszedł kontroli integralności",
         "zachowaj dane i zgłoś ten wpis",
     ),

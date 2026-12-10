@@ -42,7 +42,7 @@ pub mod fixtures;
 pub mod frontend;
 mod imports;
 pub mod inverse;
-mod journal_setup;
+mod log_setup;
 pub mod language;
 pub mod paths;
 pub mod readcache;
@@ -57,7 +57,7 @@ pub mod system;
 mod system_services;
 
 pub use elevation::{
-    AccountJournal, ElevatedEnvelope, ElevatedOwner, parse_envelope, verify_owner,
+    AccountLog, ElevatedEnvelope, ElevatedOwner, parse_envelope, verify_owner,
 };
 pub use engine::{CheckReport, Engine, EngineConfig, EngineInfo, ExecHandle, Formats};
 pub use error::EngineError;

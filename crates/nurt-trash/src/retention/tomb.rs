@@ -19,7 +19,7 @@
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{EntryState, ExpiryReason, OpId, OpKind};
+use nurt_contracts::log::{EntryState, ExpiryReason, OpId, OpKind};
 use nurt_contracts::report::Irreversible;
 use serde::{Deserialize, Serialize};
 
@@ -100,7 +100,7 @@ pub(crate) fn write(
             ),
         )
     })?;
-    store.write_file(Area::Journal(volume), &file_name(tombstone.op), &content)
+    store.write_file(Area::Log(volume), &file_name(tombstone.op), &content)
 }
 
 /// Tombstone of `op` on `volume`, when it exists.
@@ -114,12 +114,12 @@ pub(crate) fn read(
     volume: &AbsPath,
     op: OpId,
 ) -> Result<Option<Tombstone>> {
-    let Some(content) = store.read_file(Area::Journal(volume), &file_name(op))? else {
+    let Some(content) = store.read_file(Area::Log(volume), &file_name(op))? else {
         return Ok(None);
     };
     serde_json::from_slice(&content).map(Some).map_err(|error| {
         Error::new(
-            ErrorCode::JournalCorrupt,
+            ErrorCode::LogCorrupt,
             format!("tombstone of entry {} is not valid: {error}", op.0),
         )
     })
@@ -132,7 +132,7 @@ pub(crate) fn read(
 /// Returns `E_IO` when the directory cannot be read.
 pub(crate) fn list(store: &dyn RetentionStore, volume: &AbsPath) -> Result<Vec<OpId>> {
     let mut ops: Vec<OpId> = store
-        .list_dir(Area::Journal(volume), TOMB_DIR)?
+        .list_dir(Area::Log(volume), TOMB_DIR)?
         .iter()
         .filter_map(|name| parse_name(name))
         .collect();
@@ -152,7 +152,7 @@ pub(crate) fn prune(store: &dyn RetentionStore, volume: &AbsPath, keep: u32) -> 
     let keep = usize::try_from(keep).unwrap_or(usize::MAX);
     let excess = ops.len().saturating_sub(keep);
     for op in ops.iter().take(excess) {
-        store.remove_file(Area::Journal(volume), &file_name(*op))?;
+        store.remove_file(Area::Log(volume), &file_name(*op))?;
     }
     Ok(excess)
 }
@@ -190,7 +190,7 @@ mod tests {
         assert_eq!(read(&store, &volume, OpId(8)).unwrap(), None);
 
         let text =
-            String::from_utf8(store.file(Area::Journal(&volume), &file_name(OpId(7)))).unwrap();
+            String::from_utf8(store.file(Area::Log(&volume), &file_name(OpId(7)))).unwrap();
         let fields: serde_json::Map<String, serde_json::Value> =
             serde_json::from_str(&text).unwrap();
         let mut names: Vec<&str> = fields.keys().map(String::as_str).collect();
@@ -217,10 +217,10 @@ mod tests {
         let store = MemStore::new();
         let volume = mount("/home");
         store
-            .write_file(Area::Journal(&volume), &file_name(OpId(3)), b"{}")
+            .write_file(Area::Log(&volume), &file_name(OpId(3)), b"{}")
             .unwrap();
         let error = read(&store, &volume, OpId(3)).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::JournalCorrupt);
+        assert_eq!(error.code(), ErrorCode::LogCorrupt);
     }
 
     #[test]
@@ -286,10 +286,10 @@ mod tests {
             .unwrap();
         }
         store
-            .write_file(Area::Journal(&volume), "tomb/notes.txt", b"x")
+            .write_file(Area::Log(&volume), "tomb/notes.txt", b"x")
             .unwrap();
         store
-            .write_file(Area::Journal(&volume), "tomb/0000000000003.json", b"{}")
+            .write_file(Area::Log(&volume), "tomb/0000000000003.json", b"{}")
             .unwrap();
         assert_eq!(
             list(&store, &volume).unwrap(),
@@ -356,10 +356,10 @@ mod tests {
         let volume = mount("/home");
         for content in [&b""[..], b"\xff\xfe", b"[]", b"{\"op\":1"] {
             store
-                .write_file(Area::Journal(&volume), &file_name(OpId(6)), content)
+                .write_file(Area::Log(&volume), &file_name(OpId(6)), content)
                 .unwrap();
             let error = read(&store, &volume, OpId(6)).unwrap_err();
-            assert_eq!(error.code(), ErrorCode::JournalCorrupt, "{content:?}");
+            assert_eq!(error.code(), ErrorCode::LogCorrupt, "{content:?}");
         }
     }
 }

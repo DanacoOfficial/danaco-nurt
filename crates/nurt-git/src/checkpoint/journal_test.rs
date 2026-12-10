@@ -12,7 +12,7 @@
 //! Repositories and a checked journal for the tests of the checkpoint and
 //! working tree commands.
 //!
-//! [`RecordingJournal`] wraps the journal of [`crate::apply::testjournal`] and compares
+//! [`RecordingLog`] wraps the journal of [`crate::apply::testjournal`] and compares
 //! the directory of the fixture before and after every committed
 //! transaction: a change outside the declared targets, including the
 //! destinations of renames, panics. Additions to the object database are
@@ -27,7 +27,7 @@ use gix::hash::ObjectId;
 use gix::objs::tree::EntryKind;
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::WriteHandle;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Applied, ExemptWrite, ExternalChange, Mutation, MutationTx, OpHandle, OpId, Preserved,
     RollbackReason, RollbackReport, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
@@ -218,12 +218,12 @@ struct Watch {
 
 /// Journal that panics when a transaction changes an undeclared entry.
 #[derive(Default)]
-pub(crate) struct RecordingJournal {
-    inner: apply::testjournal::RecordingJournal,
+pub(crate) struct RecordingLog {
+    inner: apply::testlog::RecordingLog,
     watched: Mutex<Option<Watch>>,
 }
 
-impl RecordingJournal {
+impl RecordingLog {
     /// Opens a transaction whose changes are checked below `base`.
     pub(crate) fn begin(&self, base: &Path) -> Box<dyn MutationTx + '_> {
         let declared = Declared::default();

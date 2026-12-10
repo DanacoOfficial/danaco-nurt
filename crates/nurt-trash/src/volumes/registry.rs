@@ -53,8 +53,10 @@ pub struct VolumeRecord {
     pub mount: AbsPath,
     /// File system type name.
     pub fs_type: String,
-    /// Journal directory of the volume.
-    pub journal: AbsPath,
+    /// Journal directory of the volume; the member keeps the name `journal`
+    /// of the registry files written by earlier releases.
+    #[serde(rename = "journal")]
+    pub log: AbsPath,
     /// Earlier journal directories of the volume whose entries were moved
     /// into `journal`. Manifests and the index keep the directory they were
     /// written in, so a recorded directory is translated to the current one.
@@ -86,7 +88,7 @@ pub enum RegistryChange {
     },
     /// The recorded journal directory no longer exists; it was created again
     /// and the entries it held are lost.
-    JournalMissing {
+    LogMissing {
         /// Journal directory that disappeared.
         previous: AbsPath,
     },
@@ -190,11 +192,11 @@ impl Registry {
                     previous: record.id.clone(),
                 }));
             }
-            return Ok(if is_own_dir(fs, &record.journal)? {
-                Lookup::Current(record.journal.clone())
+            return Ok(if is_own_dir(fs, &record.log)? {
+                Lookup::Current(record.log.clone())
             } else {
-                Lookup::Changed(RegistryChange::JournalMissing {
-                    previous: record.journal.clone(),
+                Lookup::Changed(RegistryChange::LogMissing {
+                    previous: record.log.clone(),
                 })
             });
         }
@@ -204,7 +206,7 @@ impl Registry {
         let Some(record) = moved else {
             return Ok(Lookup::Unknown);
         };
-        if let Some(dir) = relocate(&record.journal, &record.mount, &volume.mount)
+        if let Some(dir) = relocate(&record.log, &record.mount, &volume.mount)
             && is_dir(fs, &dir)?
         {
             return Ok(Lookup::Relocated {
@@ -236,7 +238,7 @@ impl Registry {
             .unwrap_or_default()
             .into_iter()
             .find(|record| record.previous.contains(recorded))
-            .map_or_else(|| recorded.clone(), |record| record.journal)
+            .map_or_else(|| recorded.clone(), |record| record.log)
     }
 
     /// Records the journal directory of a mount point, replacing an earlier
@@ -291,8 +293,8 @@ fn same_identity(left: &VolumeId, right: &VolumeId) -> bool {
     same_device && left.subvolume == right.subvolume
 }
 
-fn relocate(journal: &AbsPath, from: &AbsPath, to: &AbsPath) -> Option<AbsPath> {
-    let relative = journal.as_path().strip_prefix(from.as_path()).ok()?;
+fn relocate(log: &AbsPath, from: &AbsPath, to: &AbsPath) -> Option<AbsPath> {
+    let relative = log.as_path().strip_prefix(from.as_path()).ok()?;
     AbsPath::new(to.as_path().join(relative)).ok()
 }
 
@@ -300,7 +302,7 @@ fn relocate(journal: &AbsPath, from: &AbsPath, to: &AbsPath) -> Option<AbsPath> 
 /// directory of another user is treated as missing, so that a new journal
 /// directory of the right user is selected.
 fn is_own_dir(fs: &dyn Fs, path: &AbsPath) -> FsResult<bool> {
-    match (fs.journal_owner(), is_dir(fs, path)?) {
+    match (fs.log_owner(), is_dir(fs, path)?) {
         (_, false) => Ok(false),
         (None, true) => Ok(true),
         (Some(owner), true) => super::location::owned_dir(fs, path, owner),

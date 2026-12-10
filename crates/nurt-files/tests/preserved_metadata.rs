@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::{AbsPath, Follow, Fs};
-use nurt_contracts::journal::JournalStore;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::stage::{ArgValue, BoundArgs, StageData, StageImpl, StageInput};
 use nurt_contracts::value::Value;
 use nurt_testkit::ctx::TestContext;
@@ -69,7 +69,7 @@ fn run(test: &TestContext, args: &BoundArgs) -> Result<()> {
     let effect = stage.as_effect().expect("an effect stage");
     let ctx = test.ctx();
     let plan = effect.plan(args, StageInput::none(), &ctx)?;
-    let mut tx = test.journal().begin(begin_request(args.command()));
+    let mut tx = test.log().begin(begin_request(args.command()));
     let outcome = effect.apply(args, plan, tx.as_mut(), &ctx)?;
     let StageData::Records(stream) = outcome.output.data else {
         panic!("the stage returns the effect record");

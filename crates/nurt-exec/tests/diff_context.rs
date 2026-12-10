@@ -28,7 +28,7 @@ use common::{Action, FileEffect, Source, World, entry, pipeline, single, stage};
 use nurt_contracts::bound::Phase;
 use nurt_contracts::envelope::{DEFAULT_DIFF_CONTEXT, RequestOptions};
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::Hunk;
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, StageDescriptor, StageImpl,

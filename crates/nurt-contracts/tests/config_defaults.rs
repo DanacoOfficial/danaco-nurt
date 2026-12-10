@@ -69,38 +69,38 @@ fn language_and_scope_defaults() {
 }
 
 #[test]
-fn journal_limit_defaults() {
+fn log_limit_defaults() {
     let config = Config::default();
-    let journal = &config.nurt_trash;
-    assert!(journal.enabled);
+    let trash = &config.nurt_trash;
+    assert!(trash.enabled);
     assert_eq!(config.nurt_log.max_ops, StepLimit::Limited(30));
     assert_eq!(
-        journal.max_age,
+        trash.max_age,
         AgeLimit::Limited(DurationSetting::from_secs(30 * 60))
     );
-    assert_eq!(journal.max_size, SizeLimit::Unlimited);
-    assert_eq!(journal.max_size_min, SizeSetting::from_gib(2));
-    assert_eq!(journal.max_size_max, SizeSetting::from_gib(50));
-    assert_eq!(journal.max_size_total, ByteLimit::Unlimited);
-    assert_eq!(journal.max_op_size, ByteLimit::Unlimited);
-    assert_eq!(journal.oversize, Oversize::Skip);
-    assert_eq!(journal.age_clock, AgeClock::Wall);
+    assert_eq!(trash.max_size, SizeLimit::Unlimited);
+    assert_eq!(trash.max_size_min, SizeSetting::from_gib(2));
+    assert_eq!(trash.max_size_max, SizeSetting::from_gib(50));
+    assert_eq!(trash.max_size_total, ByteLimit::Unlimited);
+    assert_eq!(trash.max_op_size, ByteLimit::Unlimited);
+    assert_eq!(trash.oversize, Oversize::Skip);
+    assert_eq!(trash.age_clock, AgeClock::Wall);
 }
 
 #[test]
-fn journal_storage_defaults() {
+fn log_storage_defaults() {
     let config = Config::default();
-    let journal = &config.nurt_trash;
+    let trash = &config.nurt_trash;
     assert_eq!(config.nurt_log.floor.max_ops, None);
-    assert_eq!(journal.floor.max_age, None);
-    assert_eq!(journal.pin_max_age, DurationSetting::from_secs(24 * 3600));
+    assert_eq!(trash.floor.max_age, None);
+    assert_eq!(trash.pin_max_age, DurationSetting::from_secs(24 * 3600));
     assert_eq!(config.nurt_log.session_idle, DurationSetting::from_secs(4 * 3600));
-    assert_eq!(journal.overwrite, OverwriteStrategy::Exchange);
+    assert_eq!(trash.overwrite, OverwriteStrategy::Exchange);
     assert_eq!(config.nurt_log.history_keep, 1000);
-    assert_eq!(journal.dir_name, ".nurt");
-    assert!(!journal.volumes.network);
-    assert!(!journal.volumes.removable);
-    assert!(journal.volume.is_empty());
+    assert_eq!(trash.dir_name, ".nurt");
+    assert!(!trash.volumes.network);
+    assert!(!trash.volumes.removable);
+    assert!(trash.volume.is_empty());
 }
 
 #[test]

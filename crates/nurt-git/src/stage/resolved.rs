@@ -25,7 +25,7 @@ use bstr::{BString, ByteSlice};
 use gix::index::entry::Flags;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
 
 use super::{Builder, ChangeKind, StagePlan, StagedPath, head_tree};
 use crate::diff::Reader;

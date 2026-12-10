@@ -11,7 +11,7 @@
 
 use nurt_archive::codec::Algorithm;
 use nurt_archive::list::LimitKind;
-use nurt_contracts::journal::JournalStore;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::report::Notable;
 use nurt_contracts::stage::{ArgValue, StageInput};
 use nurt_testkit::ctx::TestContext;
@@ -122,7 +122,7 @@ fn carried_errors_replace_the_library_error() {
 #[test]
 fn effect_codes_are_listed_once_in_order_of_appearance() {
     let test = TestContext::new();
-    let tx = test.journal().begin(begin_request("archive.extract"));
+    let tx = test.log().begin(begin_request("archive.extract"));
     let notable = [
         NotableEntry::new(Notable::ArchivePathEscape),
         NotableEntry::new(Notable::SpecialFile),

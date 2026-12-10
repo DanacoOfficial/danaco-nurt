@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bstr::{BStr, BString, ByteSlice};
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::Expect;
+use nurt_contracts::log::Expect;
 
 use super::changes::{Changes, Write, build_index};
 use super::context::ApplyContext;

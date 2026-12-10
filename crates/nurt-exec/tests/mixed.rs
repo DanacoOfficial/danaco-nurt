@@ -34,7 +34,7 @@ use nurt_contracts::report::ReportStatus;
 use nurt_contracts::stage::ExecStep;
 use nurt_contracts::value::{RecordKind, Value};
 use nurt_exec::Executor;
-use nurt_testkit::journal::{JournalCall, TxState};
+use nurt_testkit::log::{LogCall, TxState};
 
 const LIST: &str = "mock.list";
 const WRITE: &str = "mock.write";
@@ -75,11 +75,11 @@ fn applies_a_mixed_stream_in_one_transaction() {
     );
     assert!(outcome.is_ok(), "{:?}", outcome.error);
     assert_eq!(world.begins(), 1);
-    let transactions = world.journal.transactions();
+    let transactions = world.log.transactions();
     assert_eq!(transactions.len(), 1);
     assert_eq!(transactions[0].state, TxState::Committed);
     assert_eq!(transactions[0].applied.len(), 4);
-    assert_eq!(world.journal.committed().len(), 1);
+    assert_eq!(world.log.committed().len(), 1);
     for file in ["a.txt", "b.txt", "c.txt", "d.txt"] {
         let path = format!("/data/{file}");
         assert_eq!(
@@ -120,22 +120,22 @@ fn preserves_the_targets_of_every_group_before_the_first_change() {
         &env,
     );
     assert!(outcome.is_ok(), "{:?}", outcome.error);
-    let calls = world.journal.calls();
+    let calls = world.log.calls();
     let preserved: usize = calls
         .iter()
         .map(|call| match call {
-            JournalCall::Preserve { targets, .. } => targets.len(),
+            LogCall::Preserve { targets, .. } => targets.len(),
             _ => 0,
         })
         .sum();
     assert_eq!(preserved, 4);
     let last_preserve = calls
         .iter()
-        .rposition(|call| matches!(call, JournalCall::Preserve { .. }))
+        .rposition(|call| matches!(call, LogCall::Preserve { .. }))
         .unwrap();
     let first_apply = calls
         .iter()
-        .position(|call| matches!(call, JournalCall::Apply { .. }))
+        .position(|call| matches!(call, LogCall::Apply { .. }))
         .unwrap();
     assert!(last_preserve < first_apply, "{calls:?}");
 }
@@ -165,7 +165,7 @@ fn rolls_back_the_groups_already_applied_when_a_later_group_fails() {
     let error = error_of(&outcome);
     assert_eq!(error.code(), ErrorCode::Stale);
     assert_eq!(outcome.status, ReportStatus::Failed);
-    let transactions = world.journal.transactions();
+    let transactions = world.log.transactions();
     assert_eq!(transactions.len(), 1);
     assert_eq!(transactions[0].state, TxState::RolledBack);
     assert_eq!(world.content("/data/a.txt"), ORIGINAL);
@@ -401,10 +401,10 @@ fn an_effect_that_stops_after_changing_the_world_is_committed_and_reported() {
     assert_eq!(error.code(), ErrorCode::GitConflict);
     assert!(error.data().effect_applied);
     assert_eq!(outcome.status, ReportStatus::Failed);
-    let transactions = world.journal.transactions();
+    let transactions = world.log.transactions();
     assert_eq!(transactions.len(), 1);
     assert_eq!(transactions[0].state, TxState::Committed);
-    assert_eq!(world.journal.committed().len(), 1);
+    assert_eq!(world.log.committed().len(), 1);
     assert_ne!(world.content("/data/a.txt"), ORIGINAL);
     let effect = outcome.last().unwrap().effect.as_ref().unwrap();
     assert!(effect.applied);
@@ -437,9 +437,9 @@ fn an_effect_that_fails_without_applying_is_still_rolled_back() {
     );
     assert_eq!(error_of(&outcome).code(), ErrorCode::Stale);
     assert!(!error_of(&outcome).data().effect_applied);
-    let transactions = world.journal.transactions();
+    let transactions = world.log.transactions();
     assert_eq!(transactions[0].state, TxState::RolledBack);
-    assert!(world.journal.committed().is_empty());
+    assert!(world.log.committed().is_empty());
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

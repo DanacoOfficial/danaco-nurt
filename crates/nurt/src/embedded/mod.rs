@@ -22,7 +22,7 @@ use std::time::Duration;
 use nurt_contracts::envelope as contract;
 use nurt_contracts::error::AbiStatus;
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::HistoryQuery;
+use nurt_contracts::log::HistoryQuery;
 use nurt_contracts::kinds::SyntaxVariant;
 use nurt_core::config::ConfigSources;
 use nurt_core::events::{DeliveredEvent, EventListener};

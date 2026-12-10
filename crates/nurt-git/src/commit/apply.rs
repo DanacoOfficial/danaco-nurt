@@ -27,7 +27,7 @@ use gix::ObjectId;
 use gix_ref::{FullName, Target};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Expect, Mutation, MutationTx, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, NotableEntry};

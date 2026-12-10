@@ -29,7 +29,7 @@ use nurt_contracts::fs::{
     AbsPath, Durability, FileLock, Follow, FsError, FsErrorKind, FsResult, FsWrite, RenameMode,
     ScopePurpose, TxScope,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     BeginRequest, Eligibility, EntryState, ExpiryReason, FileOp, InactiveReason, OpId, OpKind,
     PreserveMode, ServiceLiveness, UndoneCause, apply_ops,
 };
@@ -38,10 +38,10 @@ use nurt_fs::failpoint::FailPoint;
 use super::age::{AGE_STATE_FILE, AgeState, EntryTimeBasis};
 use super::port::{Area, EntryFacts, RetentionStore, StepKind, StepMark, VolumeFacts};
 use super::tomb;
-use crate::layout::{self, EntryLayout, JournalLayout};
+use crate::layout::{self, EntryLayout, TrashLayout};
 use crate::manifest::{self, Manifest, ReadError, StateRecord};
 use crate::pin::PinSet;
-use crate::store::{Fault, JournalCtx, scope};
+use crate::store::{Fault, LogCtx, scope};
 use crate::{recovery, tx};
 
 mod orphans;
@@ -75,7 +75,7 @@ const MAINTENANCE_OP: OpId = OpId(0);
 const UNDO_KINDS: [&str; 2] = ["undo", "redo"];
 
 /// Journal store context seen through [`RetentionStore`].
-pub(crate) struct CtxStore<'a>(pub(crate) &'a JournalCtx);
+pub(crate) struct CtxStore<'a>(pub(crate) &'a LogCtx);
 
 impl CtxStore<'_> {
     /// Removes the lock file of an entry whose data was removed. The caller
@@ -83,7 +83,7 @@ impl CtxStore<'_> {
     /// this every reclaimed entry would leave one file in `lock/` for good.
     /// A failure is ignored: a file left behind is locked again by a later
     /// holder and is harmless.
-    fn discard_entry_lock(&self, layout: &JournalLayout, scope: &TxScope, op: OpId) {
+    fn discard_entry_lock(&self, layout: &TrashLayout, scope: &TxScope, op: OpId) {
         if let Ok(lock) = layout.entry_lock(op) {
             self.fs().remove_file(scope, &lock).ok();
         }
@@ -93,8 +93,8 @@ impl CtxStore<'_> {
         self.0.fs.as_ref()
     }
 
-    fn journal(&self, volume: &AbsPath) -> Result<JournalLayout> {
-        for layout in self.0.active_journals() {
+    fn log(&self, volume: &AbsPath) -> Result<TrashLayout> {
+        for layout in self.0.active_logs() {
             if &self.0.fs.volume(layout.root())?.mount == volume {
                 return Ok(layout);
             }
@@ -107,7 +107,7 @@ impl CtxStore<'_> {
 
     fn path(&self, area: Area<'_>, name: &str) -> Result<AbsPath> {
         let mut path = match area {
-            Area::Journal(volume) => self.journal(volume)?.root().clone(),
+            Area::Log(volume) => self.log(volume)?.root().clone(),
             Area::State => self.0.state.root().clone(),
         };
         for segment in name.split('/') {
@@ -134,7 +134,7 @@ impl CtxStore<'_> {
 
     /// Pins of a journal directory and whether its pin file is damaged. The
     /// pins of a damaged file are unknown, so the caller keeps every entry.
-    fn pins(&self, layout: &JournalLayout) -> Result<(PinSet, bool)> {
+    fn pins(&self, layout: &TrashLayout) -> Result<(PinSet, bool)> {
         match manifest::read_bytes(self.fs(), &layout.pins()?) {
             Ok(content) => Ok(match PinSet::parse(&content) {
                 Ok(pins) => (pins, false),
@@ -165,7 +165,7 @@ impl CtxStore<'_> {
     /// entry and counts its bytes as held whatever its state is, so the entry
     /// is taken as committed.
     fn collect_entries(&self, volume: &AbsPath, review: bool) -> Result<Vec<EntryFacts>> {
-        let layout = self.journal(volume)?;
+        let layout = self.log(volume)?;
         let now = self.0.clock.stamp();
         let age = self.age_state()?;
         let (pins, pins_damaged) = self.pins(&layout)?;
@@ -241,7 +241,7 @@ impl CtxStore<'_> {
         Ok(entries)
     }
 
-    fn reaped_ops(&self, layout: &JournalLayout) -> Result<Vec<OpId>> {
+    fn reaped_ops(&self, layout: &TrashLayout) -> Result<Vec<OpId>> {
         let mut ops: Vec<OpId> = list_names(self.fs(), &layout.reap_dir()?)?
             .iter()
             .filter_map(|name| layout::parse_entry_name(name))
@@ -292,13 +292,13 @@ impl CtxStore<'_> {
 /// entry, keeps its row. The index is read at most once and only for entries
 /// in the state `undone`; when it cannot be read no entry is hidden.
 pub(crate) struct Commits<'a> {
-    ctx: &'a JournalCtx,
+    ctx: &'a LogCtx,
     committed: OnceCell<Option<BTreeSet<OpId>>>,
 }
 
 impl<'a> Commits<'a> {
     /// Decision source for the journal of `ctx`.
-    pub(crate) fn new(ctx: &'a JournalCtx) -> Self {
+    pub(crate) fn new(ctx: &'a LogCtx) -> Self {
         Self {
             ctx,
             committed: OnceCell::new(),
@@ -514,7 +514,7 @@ impl RetentionStore for CtxStore<'_> {
         let inactive = (self.0.admission.liveness() == ServiceLiveness::Down)
             .then_some(InactiveReason::ServiceDown);
         let mut volumes: BTreeMap<AbsPath, VolumeFacts> = BTreeMap::new();
-        for layout in self.0.active_journals() {
+        for layout in self.0.active_logs() {
             let info = self.0.fs.volume(layout.root())?;
             let space = self.0.fs.space(&info.id)?;
             volumes.insert(
@@ -567,7 +567,7 @@ impl RetentionStore for CtxStore<'_> {
     }
 
     fn lock_entry(&self, volume: &AbsPath, op: OpId) -> Result<Box<dyn FileLock>> {
-        let layout = self.journal(volume)?;
+        let layout = self.log(volume)?;
         self.ensure_dir(&layout.lock_dir()?)?;
         Ok(self
             .fs()
@@ -579,7 +579,7 @@ impl RetentionStore for CtxStore<'_> {
     }
 
     fn begin_reap(&self, volume: &AbsPath, op: OpId, reason: ExpiryReason) -> Result<()> {
-        let layout = self.journal(volume)?;
+        let layout = self.log(volume)?;
         let entry = layout.entry(op)?;
         let reaped = layout.reaped(op)?;
         let fs = self.fs();
@@ -589,7 +589,7 @@ impl RetentionStore for CtxStore<'_> {
                 return Ok(());
             }
             return Err(Error::new(
-                ErrorCode::JournalNoop,
+                ErrorCode::LogNoop,
                 format!("entry {} does not exist on {volume}", op.0),
             ));
         }
@@ -619,7 +619,7 @@ impl RetentionStore for CtxStore<'_> {
     }
 
     fn remove_reaped(&self, volume: &AbsPath, op: OpId) -> Result<()> {
-        let layout = self.journal(volume)?;
+        let layout = self.log(volume)?;
         let reaped = layout.reaped(op)?;
         let scope = scope(op, ScopePurpose::Reclaim);
         if let Ok(recorded) = manifest::read_manifest(self.fs(), &reaped.manifest()?) {
@@ -788,7 +788,7 @@ mod tests {
     use nurt_contracts::config::{ConfigLevel, OverwriteStrategy, StepLimit};
     use nurt_contracts::env::{Clock as _, WallTime};
     use nurt_contracts::fs::{ContentHash, Fs as _, VolumeInfo};
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         ExpiredEntry, LimitsRequest, LimitsScope, OpKind, PurgeRequest, PurgeSelector, SessionId,
         StatusRequest,
     };
@@ -808,7 +808,7 @@ mod tests {
     use crate::layout::StateLayout;
     use crate::manifest::{IndexRow, Integrity};
     use crate::store::test_support::TestAdmission;
-    use crate::store::{JournalLocation, Settings, VolumeJournals};
+    use crate::store::{TrashLocation, Settings, VolumeTrashes};
 
     const MIB: u64 = 1 << 20;
     const GIB: u64 = 1 << 30;
@@ -833,8 +833,8 @@ mod tests {
         mount(STATE_DIR)
     }
 
-    fn journal_of(volume: &str) -> JournalLayout {
-        JournalLayout::new(mount(volume).join_name("nurt.trash").unwrap())
+    fn trash_of(volume: &str) -> TrashLayout {
+        TrashLayout::new(mount(volume).join_name("nurt.trash").unwrap())
     }
 
     fn expired(op: u64, reason: ExpiryReason) -> ExpiredEntry {
@@ -864,15 +864,15 @@ mod tests {
     }
 
     /// Journal directories of both volumes, always active.
-    struct Journals(Vec<AbsPath>);
+    struct Logs(Vec<AbsPath>);
 
-    impl VolumeJournals for Journals {
-        fn locate(&self, volume: &VolumeInfo) -> JournalLocation {
+    impl VolumeTrashes for Logs {
+        fn locate(&self, volume: &VolumeInfo) -> TrashLocation {
             self.0
                 .iter()
                 .find(|dir| dir.parent().as_ref() == Some(&volume.mount))
-                .map_or(JournalLocation::Inactive(InactiveReason::NoAnchor), |dir| {
-                    JournalLocation::Active(dir.clone())
+                .map_or(TrashLocation::Inactive(InactiveReason::NoAnchor), |dir| {
+                    TrashLocation::Active(dir.clone())
                 })
         }
 
@@ -905,7 +905,7 @@ mod tests {
                 .build()
                 .unwrap();
             for volume in [HOME, DATA] {
-                for dir in journal_of(volume).structure().unwrap() {
+                for dir in trash_of(volume).structure().unwrap() {
                     fs.seed_dir(&dir).unwrap();
                 }
             }
@@ -924,11 +924,11 @@ mod tests {
             }
         }
 
-        fn ctx(&self) -> JournalCtx {
+        fn ctx(&self) -> LogCtx {
             self.ctx_with(Arc::new(NoFailpoints))
         }
 
-        fn crashing_at(&self, point: FailPoint) -> JournalCtx {
+        fn crashing_at(&self, point: FailPoint) -> LogCtx {
             let rule = FailRule {
                 point,
                 n: None,
@@ -938,18 +938,18 @@ mod tests {
             self.ctx_with(Arc::new(SeededFailpoints::new(FailPlan::at(0, rule))))
         }
 
-        fn ctx_with(&self, failpoints: Arc<dyn Failpoints>) -> JournalCtx {
+        fn ctx_with(&self, failpoints: Arc<dyn Failpoints>) -> LogCtx {
             let limits =
                 ConfiguredLimits::new(&self.layers, false, self.fs.clone(), &state_dir()).unwrap();
-            JournalCtx {
+            LogCtx {
                 fs: self.fs.clone(),
                 providers: Vec::new(),
                 admission: self.admission.clone(),
                 limits: Arc::new(limits),
                 clock: self.clock.clone(),
-                journals: Arc::new(Journals(vec![
-                    journal_of(HOME).root().clone(),
-                    journal_of(DATA).root().clone(),
+                logs: Arc::new(Logs(vec![
+                    trash_of(HOME).root().clone(),
+                    trash_of(DATA).root().clone(),
                 ])),
                 state: StateLayout::new(state_dir()),
                 failpoints,
@@ -976,7 +976,7 @@ mod tests {
         fn commit_by(&self, op: u64, parts: &[(&str, u64)], account: Option<&str>) {
             let stamp = self.clock.stamp();
             for (volume, bytes) in parts {
-                let entry = journal_of(volume).entry(OpId(op)).unwrap();
+                let entry = trash_of(volume).entry(OpId(op)).unwrap();
                 self.fs.seed_dir(entry.dir()).unwrap();
                 let manifest = Manifest {
                     v: manifest::FORMAT_VERSION,
@@ -1045,7 +1045,7 @@ mod tests {
         }
 
         fn corrupt_state(&self, volume: &str, op: u64) {
-            let entry = journal_of(volume).entry(OpId(op)).unwrap();
+            let entry = trash_of(volume).entry(OpId(op)).unwrap();
             self.replace(entry.dir(), &entry.state().unwrap(), b"not a state record");
         }
 
@@ -1054,14 +1054,14 @@ mod tests {
             pins.pin(OpId(op), until);
             self.fs
                 .seed_file(
-                    &journal_of(volume).pins().unwrap(),
+                    &trash_of(volume).pins().unwrap(),
                     &pins.to_bytes().unwrap(),
                 )
                 .unwrap();
         }
 
         fn live(&self, volume: &str) -> Vec<u64> {
-            let mut live: Vec<u64> = layout::entries(self.fs.as_ref(), &journal_of(volume))
+            let mut live: Vec<u64> = layout::entries(self.fs.as_ref(), &trash_of(volume))
                 .unwrap()
                 .into_iter()
                 .map(|op| op.0)
@@ -1159,9 +1159,9 @@ mod tests {
         assert_eq!(report.expired, [expired(1, ExpiryReason::Ops)]);
         assert_eq!(report.bytes, MIB);
         assert_eq!(env.live(HOME), (2..=31).collect::<Vec<_>>());
-        let journal = journal_of(HOME);
-        assert!(!env.exists(journal.reaped(OpId(1)).unwrap().dir()));
-        assert!(env.exists(&journal.tomb(OpId(1)).unwrap()));
+        let log = trash_of(HOME);
+        assert!(!env.exists(log.reaped(OpId(1)).unwrap().dir()));
+        assert!(env.exists(&log.tomb(OpId(1)).unwrap()));
         assert!(env.exists(&state_dir().join_name(AGE_STATE_FILE).unwrap()));
         assert!(sweep(&ctx).unwrap().expired.is_empty());
     }
@@ -1220,7 +1220,7 @@ mod tests {
         let env = Env::new(json!({}));
         env.commit_all(HOME, 1..=31);
         env.fs
-            .seed_file(&journal_of(HOME).pins().unwrap(), b"not a pin file")
+            .seed_file(&trash_of(HOME).pins().unwrap(), b"not a pin file")
             .unwrap();
         let ctx = env.ctx();
         assert!(sweep(&ctx).unwrap().expired.is_empty());
@@ -1231,31 +1231,31 @@ mod tests {
     fn sweep_leaves_the_entry_unchanged_while_its_lock_is_held() {
         let env = Env::new(json!({}));
         env.commit_all(HOME, 1..=31);
-        let journal = journal_of(HOME);
-        env.fs.seed_dir(&journal.lock_dir().unwrap()).unwrap();
+        let log = trash_of(HOME);
+        env.fs.seed_dir(&log.lock_dir().unwrap()).unwrap();
         let lock = env
             .fs
-            .lock_exclusive(&journal.entry_lock(OpId(1)).unwrap(), LOCK_TIMEOUT)
+            .lock_exclusive(&log.entry_lock(OpId(1)).unwrap(), LOCK_TIMEOUT)
             .unwrap();
         let ctx = env.ctx();
         assert!(sweep(&ctx).unwrap().expired.is_empty());
         assert_eq!(env.live(HOME).len(), 31);
-        assert!(!env.exists(journal.reaped(OpId(1)).unwrap().dir()));
+        assert!(!env.exists(log.reaped(OpId(1)).unwrap().dir()));
         drop(lock);
-        assert!(env.exists(&journal.entry_lock(OpId(1)).unwrap()));
+        assert!(env.exists(&log.entry_lock(OpId(1)).unwrap()));
         assert_eq!(
             sweep(&ctx).unwrap().expired,
             [expired(1, ExpiryReason::Ops)]
         );
         assert!(
-            !env.exists(&journal.entry_lock(OpId(1)).unwrap()),
+            !env.exists(&log.entry_lock(OpId(1)).unwrap()),
             "the lock file of a reclaimed entry is removed with it"
         );
     }
 
     /// Creates the empty lock file of entry `op` in the journal of `HOME`.
     fn seed_lock(env: &Env, op: u64) -> AbsPath {
-        let path = journal_of(HOME).entry_lock(OpId(op)).unwrap();
+        let path = trash_of(HOME).entry_lock(OpId(op)).unwrap();
         env.fs.seed_file(&path, b"").unwrap();
         path
     }
@@ -1270,14 +1270,14 @@ mod tests {
         env.commit_all(HOME, 1..=3);
         let live = seed_locks(&env, 1..=3);
         let orphans = seed_locks(&env, 100..=102);
-        let journal_lock = journal_of(HOME).journal_lock().unwrap();
-        env.fs.seed_file(&journal_lock, b"").unwrap();
+        let log_lock = trash_of(HOME).log_lock().unwrap();
+        env.fs.seed_file(&log_lock, b"").unwrap();
         env.clock.advance(Duration::from_secs(HOUR));
         assert!(sweep(&env.ctx()).unwrap().expired.is_empty());
         for path in &orphans {
             assert!(!env.exists(path), "{path} is an orphan");
         }
-        for path in live.iter().chain([&journal_lock]) {
+        for path in live.iter().chain([&log_lock]) {
             assert!(env.exists(path), "{path} belongs to the journal");
         }
     }
@@ -1308,18 +1308,18 @@ mod tests {
     #[test]
     fn sweep_keeps_the_lock_file_of_every_kind_of_entry() {
         let env = Env::new(json!({}));
-        let journal = journal_of(HOME);
+        let log = trash_of(HOME);
         env.fs
-            .seed_file(&journal.pending(OpId(200)).unwrap(), b"")
+            .seed_file(&log.pending(OpId(200)).unwrap(), b"")
             .unwrap();
         env.fs
-            .seed_dir(journal.entry_tmp(OpId(201)).unwrap().dir())
+            .seed_dir(log.entry_tmp(OpId(201)).unwrap().dir())
             .unwrap();
         env.fs
-            .seed_dir(journal.reaped(OpId(202)).unwrap().dir())
+            .seed_dir(log.reaped(OpId(202)).unwrap().dir())
             .unwrap();
         env.fs
-            .seed_dir(journal.entry(OpId(203)).unwrap().dir())
+            .seed_dir(log.entry(OpId(203)).unwrap().dir())
             .unwrap();
         let locks = seed_locks(&env, 200..=203);
         env.clock.advance(Duration::from_secs(HOUR));
@@ -1348,13 +1348,13 @@ mod tests {
         let env = Env::new(json!({}));
         let total = u64::try_from(ORPHAN_LOCKS_PER_PASS).unwrap() * 2;
         let orphans = seed_locks(&env, 1..=total);
-        let other = journal_of(DATA).entry_lock(OpId(1)).unwrap();
+        let other = trash_of(DATA).entry_lock(OpId(1)).unwrap();
         env.fs.seed_file(&other, b"").unwrap();
         env.clock.advance(Duration::from_secs(HOUR));
         let request = PurgeRequest {
             volume: Some(mount(HOME)),
             selector: PurgeSelector::All,
-            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            scope: nurt_contracts::log::LogScope::AllAccounts,
             session: None,
         };
         purge(&env.ctx(), &request).unwrap();
@@ -1398,7 +1398,7 @@ mod tests {
         let raised = limits(&ctx, &steps(30, session(), false)).unwrap();
         assert!(raised.expiring.is_empty());
         assert_eq!(env.live(HOME), (16..=25).collect::<Vec<_>>());
-        assert!(env.exists(&journal_of(HOME).tomb(OpId(15)).unwrap()));
+        assert!(env.exists(&trash_of(HOME).tomb(OpId(15)).unwrap()));
     }
 
     #[test]
@@ -1487,7 +1487,7 @@ mod tests {
     }
 
     #[test]
-    fn share_of_free_space_counts_the_bytes_held_by_the_journal() {
+    fn share_of_free_space_counts_the_bytes_held_by_the_log() {
         let env = Env::new(json!({ "max_size": "10%free" }));
         env.commit(1, &[(DATA, GIB)]);
         let ctx = env.ctx();
@@ -1498,7 +1498,7 @@ mod tests {
         assert_eq!(state.limits.max_size_bytes, Some((free + GIB) / 10));
     }
 
-    fn home_limits(env: &Env) -> nurt_contracts::journal::EffectiveRetention {
+    fn home_limits(env: &Env) -> nurt_contracts::log::EffectiveRetention {
         let ctx = env.ctx();
         status(&ctx, &StatusRequest::account(Some(mount(HOME))))
             .unwrap()
@@ -1520,7 +1520,7 @@ mod tests {
             }
         );
         assert_eq!(env.live(HOME), [3, 4]);
-        assert!(env.exists(&journal_of(HOME).tomb(OpId(1)).unwrap()));
+        assert!(env.exists(&trash_of(HOME).tomb(OpId(1)).unwrap()));
     }
 
     #[test]
@@ -1570,7 +1570,7 @@ mod tests {
         let request = |volume: Option<&str>, selector| PurgeRequest {
             volume: volume.map(mount),
             selector,
-            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            scope: nurt_contracts::log::LogScope::AllAccounts,
             session: None,
         };
         let first = purge(&ctx, &request(Some(HOME), PurgeSelector::UpTo(OpId(2)))).unwrap();
@@ -1613,7 +1613,7 @@ mod tests {
             &PurgeRequest {
                 volume: Some(mount(DATA)),
                 selector: PurgeSelector::All,
-                scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                scope: nurt_contracts::log::LogScope::AllAccounts,
                 session: None,
             },
         )
@@ -1624,7 +1624,7 @@ mod tests {
         );
         assert!(env.live(HOME).is_empty());
         for volume in [HOME, DATA] {
-            assert!(env.exists(&journal_of(volume).tomb(OpId(1)).unwrap()));
+            assert!(env.exists(&trash_of(volume).tomb(OpId(1)).unwrap()));
         }
     }
 
@@ -1634,8 +1634,8 @@ mod tests {
         env.commit_all(HOME, 1..=31);
         let error = sweep(&env.crashing_at(FailPoint::ReclaimMoved)).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Internal);
-        let journal = journal_of(HOME);
-        let reaped = journal.reaped(OpId(1)).unwrap();
+        let log = trash_of(HOME);
+        let reaped = log.reaped(OpId(1)).unwrap();
         assert!(env.exists(reaped.dir()));
 
         let ctx = env.ctx();
@@ -1646,10 +1646,10 @@ mod tests {
         let first = complete_reap(&ctx, OpId(1)).unwrap();
         assert_eq!(first, expired(1, ExpiryReason::Ops));
         assert!(!env.exists(reaped.dir()));
-        assert!(env.exists(&journal.tomb(OpId(1)).unwrap()));
+        assert!(env.exists(&log.tomb(OpId(1)).unwrap()));
         assert_eq!(complete_reap(&ctx, OpId(1)).unwrap(), first);
         let error = complete_reap(&ctx, OpId(2)).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::JournalNoop);
+        assert_eq!(error.code(), ErrorCode::LogNoop);
     }
 
     #[test]
@@ -1673,7 +1673,7 @@ mod tests {
             &tomb::Tombstone::of(&part, ExpiryReason::Time),
         )
         .unwrap();
-        let reaped = journal_of(HOME).reaped(OpId(5)).unwrap();
+        let reaped = trash_of(HOME).reaped(OpId(5)).unwrap();
         env.fs
             .remove_file(
                 &scope(OpId(5), ScopePurpose::Reclaim),
@@ -1792,7 +1792,7 @@ mod tests {
     }
 
     #[test]
-    fn catalog_refuses_a_volume_without_an_active_journal() {
+    fn catalog_refuses_a_volume_without_an_active_trash() {
         let env = Env::new(json!({}));
         let ctx = env.ctx();
         let id = env.volume("/").id;
@@ -1812,18 +1812,18 @@ mod tests {
         let held = crate::catalog::held_items(&ctx, &id, unknown)
             .err()
             .unwrap();
-        assert_eq!(held.code(), ErrorCode::JournalNoop);
+        assert_eq!(held.code(), ErrorCode::LogNoop);
         let marked = crate::catalog::mark_released(&ctx, &id, unknown, &[0]).unwrap_err();
-        assert_eq!(marked.code(), ErrorCode::JournalNoop);
+        assert_eq!(marked.code(), ErrorCode::LogNoop);
         let begun =
             crate::catalog::begin_reclaim(&ctx, &id, unknown, ExpiryReason::Space).unwrap_err();
-        assert_eq!(begun.code(), ErrorCode::JournalNoop);
+        assert_eq!(begun.code(), ErrorCode::LogNoop);
         assert!(
             crate::catalog::held_items(&ctx, &id, OpId(1))
                 .unwrap()
                 .is_empty()
         );
-        assert!(!env.exists(&journal_of(HOME).pending(unknown).unwrap()));
+        assert!(!env.exists(&trash_of(HOME).pending(unknown).unwrap()));
     }
 
     #[test]
@@ -1832,10 +1832,10 @@ mod tests {
         env.commit_all(HOME, 1..=1);
         let ctx = env.ctx();
         let id = env.volume(HOME).id;
-        let journal = journal_of(HOME);
-        let entry = journal.entry(OpId(1)).unwrap();
+        let log = trash_of(HOME);
+        let entry = log.entry(OpId(1)).unwrap();
         crate::catalog::mark_released(&ctx, &id, OpId(1), &[0, 2]).unwrap();
-        assert!(env.exists(&journal.pending(OpId(1)).unwrap()));
+        assert!(env.exists(&log.pending(OpId(1)).unwrap()));
         let items = manifest::read_items(env.fs.as_ref(), &entry.items().unwrap()).unwrap();
         let released: Vec<u32> = items.items.iter().map(|item| item.index.0).collect();
         assert_eq!(released, [0, 2]);
@@ -1848,7 +1848,7 @@ mod tests {
         assert_eq!(items.items.len(), 2);
 
         crate::catalog::finish_release(&ctx, &id, OpId(1)).unwrap();
-        assert!(!env.exists(&journal.pending(OpId(1)).unwrap()));
+        assert!(!env.exists(&log.pending(OpId(1)).unwrap()));
         crate::catalog::finish_release(&ctx, &id, OpId(1)).unwrap();
     }
 
@@ -1858,11 +1858,11 @@ mod tests {
         env.commit_all(HOME, 1..=1);
         let ctx = env.ctx();
         let id = env.volume(HOME).id;
-        let journal = journal_of(HOME);
+        let log = trash_of(HOME);
         let paths = crate::catalog::begin_reclaim(&ctx, &id, OpId(1), ExpiryReason::Space).unwrap();
-        assert_eq!(&paths.entry, journal.entry(OpId(1)).unwrap().dir());
-        assert_eq!(&paths.reap, journal.reaped(OpId(1)).unwrap().dir());
-        assert!(env.exists(&journal.tomb(OpId(1)).unwrap()));
+        assert_eq!(&paths.entry, log.entry(OpId(1)).unwrap().dir());
+        assert_eq!(&paths.reap, log.reaped(OpId(1)).unwrap().dir());
+        assert!(env.exists(&log.tomb(OpId(1)).unwrap()));
         assert!(env.exists(&paths.entry.join_name(EXPIRY_FILE).unwrap()));
 
         let moving = scope(OpId(1), ScopePurpose::Reclaim);
@@ -1872,7 +1872,7 @@ mod tests {
         let done = crate::catalog::complete_reclaim(&ctx, &id, OpId(1)).unwrap();
         assert_eq!(done, expired(1, ExpiryReason::Space));
         assert!(!env.exists(&paths.reap));
-        assert!(env.exists(&journal.tomb(OpId(1)).unwrap()));
+        assert!(env.exists(&log.tomb(OpId(1)).unwrap()));
         assert!(env.live(HOME).is_empty());
     }
 
@@ -1940,7 +1940,7 @@ mod tests {
 #[cfg(test)]
 mod durability_tests {
     use nurt_contracts::bound::{BoundDocument, BoundProgram};
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         BeginRequest, Expect, ExpiryReason, Mutation, OpKind, TargetAction, TargetIndex,
         TargetPath, TargetSpec,
     };

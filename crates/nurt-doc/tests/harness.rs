@@ -19,7 +19,7 @@ use std::path::Path;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Expect, Mutation, OpKind, RollbackReason, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::keypath::KeyPath;
@@ -31,7 +31,7 @@ use nurt_doc::model::{DocHandle, DocTree, FormatSemantics, Repeated, SetOptions,
 use nurt_doc::registry::{Confidence, DocFormat, DocOptions, Registry, open_with};
 use nurt_doc::testing::{
     FileFilter, Guard, HarnessOperation, HarnessOptions, KeyValueFormat, KeyValueReference,
-    MemoryJournal, Summary, first_change_outside, run_corpus, run_document,
+    MemoryLog, Summary, first_change_outside, run_corpus, run_document,
 };
 use serde_json::json;
 
@@ -626,13 +626,13 @@ fn settings() -> AbsPath {
 #[test]
 fn document_change_goes_through_transaction_and_undo_restores_bytes() {
     let path = settings();
-    let journal = MemoryJournal::new().with_file(path.as_path(), SAMPLE.to_vec());
+    let log = MemoryLog::new().with_file(path.as_path(), SAMPLE.to_vec());
     let mut document = open_with(&format(), SAMPLE, &DocOptions::default()).expect("opens");
     document
         .handle
         .set(&key("port"), &Value::Int(9090), &SetOptions::default())
         .expect("sets");
-    let mut tx = journal.begin(OpKind::command("set"));
+    let mut tx = log.begin(OpKind::command("set"));
     tx.preserve(&[target(&path, TargetAction::Modify)])
         .expect("preserves");
     tx.apply(TargetIndex(0), Mutation::WriteBytes(document.bytes()))
@@ -640,39 +640,39 @@ fn document_change_goes_through_transaction_and_undo_restores_bytes() {
     let handle = tx.commit().expect("commits");
     assert!(handle.op.is_some());
     assert_eq!(handle.targets.len(), 1);
-    assert_eq!(journal.operations(), 1);
-    assert_eq!(journal.last_kind(), Some(OpKind::command("set")));
+    assert_eq!(log.operations(), 1);
+    assert_eq!(log.last_kind(), Some(OpKind::command("set")));
     assert_eq!(
-        journal.file(path.as_path()).as_deref(),
+        log.file(path.as_path()).as_deref(),
         Some(&b"# port\nport = 9090\nname = web\n"[..])
     );
-    journal.undo_last().expect("undoes");
-    assert_eq!(journal.file(path.as_path()).as_deref(), Some(SAMPLE));
+    log.undo_last().expect("undoes");
+    assert_eq!(log.file(path.as_path()).as_deref(), Some(SAMPLE));
     assert_eq!(
-        journal.undo_last().expect_err("nothing left").code,
-        ErrorCode::JournalNoop
+        log.undo_last().expect_err("nothing left").code,
+        ErrorCode::LogNoop
     );
 }
 
 #[test]
 fn transaction_without_changes_records_no_operation() {
     let path = settings();
-    let journal = MemoryJournal::new().with_file(path.as_path(), SAMPLE.to_vec());
-    let mut tx = journal.begin(OpKind::command("set"));
+    let log = MemoryLog::new().with_file(path.as_path(), SAMPLE.to_vec());
+    let mut tx = log.begin(OpKind::command("set"));
     tx.preserve(&[target(&path, TargetAction::Modify)])
         .expect("preserves");
     assert!(tx.op().is_some());
     let handle = tx.commit().expect("commits");
     assert!(handle.op.is_none());
-    assert_eq!(journal.operations(), 0);
+    assert_eq!(log.operations(), 0);
 }
 
 #[test]
 fn rollback_restores_changed_targets() {
     let path = settings();
     let created = AbsPath::for_test("/srv/app/new.kv");
-    let journal = MemoryJournal::new().with_file(path.as_path(), SAMPLE.to_vec());
-    let mut tx = journal.begin(OpKind::command("set"));
+    let log = MemoryLog::new().with_file(path.as_path(), SAMPLE.to_vec());
+    let mut tx = log.begin(OpKind::command("set"));
     tx.preserve(&[
         target(&path, TargetAction::Modify),
         target(&created, TargetAction::Create),
@@ -684,16 +684,16 @@ fn rollback_restores_changed_targets() {
         .expect("creates");
     let report = tx.rollback(RollbackReason::Cancelled).expect("rolls back");
     assert_eq!(report.restored.len(), 2);
-    assert_eq!(journal.file(path.as_path()).as_deref(), Some(SAMPLE));
-    assert_eq!(journal.file(created.as_path()), None);
+    assert_eq!(log.file(path.as_path()).as_deref(), Some(SAMPLE));
+    assert_eq!(log.file(created.as_path()), None);
 }
 
 #[test]
 fn removal_and_creation_are_undone() {
     let path = settings();
     let created = AbsPath::for_test("/srv/app/new.kv");
-    let journal = MemoryJournal::new().with_file(path.as_path(), SAMPLE.to_vec());
-    let mut tx = journal.begin(OpKind::command("remove"));
+    let log = MemoryLog::new().with_file(path.as_path(), SAMPLE.to_vec());
+    let mut tx = log.begin(OpKind::command("remove"));
     tx.preserve(&[
         target(&path, TargetAction::Delete),
         target(&created, TargetAction::Create),
@@ -703,18 +703,18 @@ fn removal_and_creation_are_undone() {
     tx.apply(TargetIndex(1), Mutation::WriteBytes(b"y = 2\n".to_vec()))
         .expect("creates");
     tx.commit().expect("commits");
-    assert_eq!(journal.file(path.as_path()), None);
-    journal.undo_last().expect("undoes");
-    assert_eq!(journal.file(path.as_path()).as_deref(), Some(SAMPLE));
-    assert_eq!(journal.file(created.as_path()), None);
+    assert_eq!(log.file(path.as_path()), None);
+    log.undo_last().expect("undoes");
+    assert_eq!(log.file(path.as_path()).as_deref(), Some(SAMPLE));
+    assert_eq!(log.file(created.as_path()), None);
 }
 
 #[test]
 fn transaction_rejects_misuse() {
     let path = settings();
     let missing = AbsPath::for_test("/srv/app/missing.kv");
-    let journal = MemoryJournal::new().with_file(path.as_path(), SAMPLE.to_vec());
-    let mut tx = journal.begin(OpKind::command("set"));
+    let log = MemoryLog::new().with_file(path.as_path(), SAMPLE.to_vec());
+    let mut tx = log.begin(OpKind::command("set"));
     let exists = tx
         .preserve(&[target(&path, TargetAction::Create)])
         .expect_err("file exists");

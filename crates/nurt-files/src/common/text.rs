@@ -21,7 +21,7 @@ use std::io::Read;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, ContentHash, Etag, FileMeta, Follow, Fs};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Applied, Expect, Mutation, MutationTx, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::record::{self, Change, ChangeAction};

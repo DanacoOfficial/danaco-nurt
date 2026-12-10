@@ -14,7 +14,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use nurt_contracts::journal::PreserveMode;
+use nurt_contracts::log::PreserveMode;
 use nurt_contracts::report::Irreversible;
 use serde::Deserialize;
 

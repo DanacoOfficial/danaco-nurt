@@ -44,7 +44,7 @@ use std::sync::Arc;
 use nurt_contracts::env::Os;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Etag, FileKind, FileMeta, Follow, Fs, FsErrorKind};
-use nurt_contracts::journal::{Expect, FileOp, MutationTx, TargetSpec};
+use nurt_contracts::log::{Expect, FileOp, MutationTx, TargetSpec};
 use nurt_contracts::record::Change;
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, NotableEntry, tree_flags};
 use nurt_contracts::stage::{
@@ -85,7 +85,7 @@ const SAMPLE: usize = 5;
 /// Names of the directories of the journal of the product; a tree that holds
 /// one of them is never erased, because its removal would destroy the journal
 /// of the volume.
-const JOURNAL_NAMES: [&str; 6] = [
+const TRASH_NAMES: [&str; 6] = [
     ".nurt",
     ".nurt.noindex",
     ".nurt.trash",
@@ -101,7 +101,7 @@ const FATAL: [ErrorCode; 5] = [
     ErrorCode::RolledBack,
     ErrorCode::StageFailed,
     ErrorCode::Cancelled,
-    ErrorCode::JournalCorrupt,
+    ErrorCode::LogCorrupt,
 ];
 
 /// Stage of `erase` for paths and entries.
@@ -457,11 +457,11 @@ fn remove_one(item: &Item, tx: &mut dyn MutationTx) -> Result<Change> {
     match attempt {
         Ok((kept, applied)) => {
             tx.release_savepoint();
-            let journal = applied_change(&operation.target, &kept, &applied);
+            let log = applied_change(&operation.target, &kept, &applied);
             Ok(Change {
                 size_before: Some(Size::from_bytes(item.totals.bytes)),
                 flags: tree_change_flags(item),
-                ..journal
+                ..log
             })
         }
         Err(error) => {
@@ -737,9 +737,9 @@ fn is_system_path(os: Os, path: &str) -> bool {
     })
 }
 
-fn is_journal_name(name: &std::ffi::OsStr) -> bool {
+fn is_trash_name(name: &std::ffi::OsStr) -> bool {
     name.to_str()
-        .is_some_and(|text| JOURNAL_NAMES.contains(&text))
+        .is_some_and(|text| TRASH_NAMES.contains(&text))
 }
 
 /// Whether the entry is the root of a mount: it lies on another device than
@@ -890,7 +890,7 @@ impl<'a> Scanner<'a> {
                 Err(error) => return Err(error.into()),
             };
             let found = child(path, &entry.name)?;
-            if is_journal_name(&entry.name) && !protect::is_empty_rescue_dir(self.fs, &found) {
+            if is_trash_name(&entry.name) && !protect::is_empty_rescue_dir(self.fs, &found) {
                 return Err(protected(
                     &found,
                     "journal",
@@ -987,7 +987,7 @@ mod tests {
     use nurt_contracts::config::Config;
     use nurt_contracts::envelope::RequestOptions;
     use nurt_contracts::fs::FileId;
-    use nurt_contracts::journal::{JournalStore, PreserveMode};
+    use nurt_contracts::log::{LogStore, PreserveMode};
     use nurt_contracts::report::Irreversible;
     use nurt_contracts::stage::{StageData, StageImpl};
     use nurt_testkit::ctx::TestContext;
@@ -1061,7 +1061,7 @@ mod tests {
         call: &BoundArgs,
         input: Option<Vec<nurt_contracts::value::Record>>,
     ) -> Result<(
-        nurt_contracts::journal::OpHandle,
+        nurt_contracts::log::OpHandle,
         Vec<nurt_contracts::value::Record>,
         Vec<NotableEntry>,
     )> {
@@ -1072,7 +1072,7 @@ mod tests {
             None => StageInput::none(),
         };
         let plan = Erase.plan(call, input, ctx)?;
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = Erase.apply(call, plan, tx.as_mut(), ctx)?;
         let notable = outcome.notable;
         let StageData::Records(stream) = outcome.output.data else {
@@ -1228,7 +1228,7 @@ mod tests {
 
     #[allow(clippy::cognitive_complexity)] // one assertion per property of the entry, kept in one table
     #[test]
-    fn a_matching_token_erases_and_keeps_nothing_in_the_journal() {
+    fn a_matching_token_erases_and_keeps_nothing_in_the_log() {
         let test = TestContext::new();
         let cache = tree(&test);
         let single = file(&test, "/data/one.bin", b"12345");
@@ -1418,7 +1418,7 @@ mod tests {
     }
 
     #[test]
-    fn a_tree_that_holds_a_journal_directory_is_refused() {
+    fn a_tree_that_holds_a_trash_directory_is_refused() {
         let test = TestContext::new();
         file(&test, "/data/vol/a.bin", b"a");
         dir(&test, "/data/vol/sub/.nurt.trash");
@@ -1645,7 +1645,7 @@ mod tests {
         let call = confirmed(&[&first, &second], &token);
         let ctx = test.ctx();
         let plan = Erase.plan(&call, StageInput::none(), &ctx).unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = Erase.apply(&call, plan, tx.as_mut(), &ctx).unwrap();
         let StageData::Records(stream) = outcome.output.data else {
             panic!("an effect stage returns records");

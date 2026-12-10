@@ -21,7 +21,7 @@ use nurt_contracts::stage::ExecCtx;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum HostFeature {
     /// The operation journal is available, so changes can be undone.
-    Journal,
+    Log,
     /// The background service is running.
     Service,
     /// The volume of the home directory clones blocks (`FICLONE`,
@@ -43,7 +43,7 @@ impl HostFeature {
     /// Name of the feature in the record.
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
-            Self::Journal => "journal",
+            Self::Log => "journal",
             Self::Service => "service",
             Self::Reflink => "reflink",
             Self::Hardlink => "hardlink",
@@ -58,8 +58,8 @@ impl HostFeature {
 /// Features available to programs, in the order of [`HostFeature`].
 pub(crate) fn detect(ctx: &ExecCtx, home: &Path, service: ServiceAvailability) -> Vec<String> {
     let mut found = Vec::new();
-    if ctx.journal().is_some() {
-        found.push(HostFeature::Journal);
+    if ctx.log().is_some() {
+        found.push(HostFeature::Log);
     }
     if service == ServiceAvailability::Running {
         found.push(HostFeature::Service);

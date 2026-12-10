@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-testkit::journal
+// Module:           nurt-testkit::log
 // Responsibility:   Pass-through and restoring journals and test admission.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
@@ -11,22 +11,22 @@
 
 //! Pass-through and restoring journals and test admission.
 //!
-//! [`NoopJournal`] implements [`JournalStore`] and [`MutationTx`] with the
+//! [`NoopLog`] implements [`LogStore`] and [`MutationTx`] with the
 //! reference semantics of the pass-through journal in the journal
 //! specification of the repository: mutations are applied directly to the
 //! underlying [`FsWrite`] with a scope of purpose
 //! [`ScopePurpose::Operation`], nothing is preserved, and every target is
 //! reported with [`PreserveMode::None`] and the irreversible reason
-//! [`Irreversible::TrashInactive`]. [`RecordingJournal`] behaves the same,
+//! [`Irreversible::TrashInactive`]. [`RecordingLog`] behaves the same,
 //! keeps the list of calls in order and a register of transactions
 //! ([`TxRecord`]).
 //!
-//! [`RecordingJournal::keeping`] creates a recording journal that keeps an
+//! [`RecordingLog::keeping`] creates a recording journal that keeps an
 //! in-memory copy of the previous state of every file system target. It
 //! restores that state when the transaction is rolled back, when a call of
 //! the transaction fails and when a committed operation is rolled back with
-//! [`JournalStore::rollback_committed`]. Restoring chosen targets can be made
-//! to fail ([`RecordingJournal::fail_rollback_of`]), which yields
+//! [`LogStore::rollback_committed`]. Restoring chosen targets can be made
+//! to fail ([`RecordingLog::fail_rollback_of`]), which yields
 //! `E_ROLLBACK_FAILED` with the targets not restored.
 //!
 //! | Situation | Pass-through | Keeping |
@@ -35,7 +35,7 @@
 //! | mode of an absent target | [`PreserveMode::None`] | [`PreserveMode::Created`] |
 //! | rollback | lists changed targets as failed | restores them in reverse order |
 //! | failed call | rolls back, returns the error | restores; `E_ROLLBACK_FAILED` when incomplete |
-//! | [`JournalStore::rollback_committed`] | `E_LOG_NOOP` | restores the committed operation |
+//! | [`LogStore::rollback_committed`] | `E_LOG_NOOP` | restores the committed operation |
 //!
 //! [`TestAdmission`] implements [`Admission`] with fixed answers.
 //!
@@ -56,10 +56,10 @@ use nurt_contracts::fs::{
     AbsPath, Durability, ExtendedMeta, FileKind, FileMeta, Follow, FsError, FsErrorKind, FsResult,
     FsWrite, LinkKind, MetaChange, RenameMode, ScopePurpose, TxScope, VolumeId, WriteHandle,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Admission, AdmissionDecision, AdmissionRequest, AfterState, Applied, BeforeState, BeginRequest,
-    CloneMode, Eligibility, ExemptWrite, Expect, ExternalChange, HistoryQuery, JournalState,
-    JournalStore, LimitsOutcome, LimitsRequest, Mutation, MutationTx, OpHandle, OpId, OpKind,
+    CloneMode, Eligibility, ExemptWrite, Expect, ExternalChange, HistoryQuery, LogState,
+    LogStore, LimitsOutcome, LimitsRequest, Mutation, MutationTx, OpHandle, OpId, OpKind,
     OperationDetails, OperationRecord, PinOutcome, PinRequest, PreserveMode, Preserved,
     PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest, RollbackReason,
     RollbackReport, ServiceLiveness, StatusRequest, SweepReport, TargetAction, TargetIndex,
@@ -84,7 +84,7 @@ const OWNER_RWX: u32 = 0o700;
 /// ```
 /// use nurt_contracts::error::ErrorCode;
 /// use nurt_contracts::fs::{FsError, FsErrorKind};
-/// use nurt_testkit::journal::fs_error_to_error;
+/// use nurt_testkit::log::fs_error_to_error;
 ///
 /// let error = fs_error_to_error(&FsError::new(FsErrorKind::NotEmpty, "remove_dir", None));
 /// assert_eq!(error.code(), ErrorCode::Io);
@@ -116,13 +116,13 @@ fn convert(error: FsError) -> Error {
     fs_error_to_error(&error)
 }
 
-/// One call made to a [`RecordingJournal`] or to one of its transactions.
+/// One call made to a [`RecordingLog`] or to one of its transactions.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
-pub enum JournalCall {
-    /// [`JournalStore::recover`].
+pub enum LogCall {
+    /// [`LogStore::recover`].
     Recover,
-    /// [`JournalStore::begin`].
+    /// [`LogStore::begin`].
     Begin {
         /// Kind of the operation.
         kind: OpKind,
@@ -183,7 +183,7 @@ pub enum JournalCall {
         /// Reason; `None` for the rollback after a failed call.
         reason: Option<RollbackReason>,
     },
-    /// Any other method of [`JournalStore`], by name (`history`, `undo`,
+    /// Any other method of [`LogStore`], by name (`history`, `undo`,
     /// `status`, ...).
     Store {
         /// Method name.
@@ -201,7 +201,7 @@ pub enum TxState {
     /// Committed.
     Committed,
     /// Rolled back before commit (explicitly or after a failed call), or
-    /// rolled back after commit by [`JournalStore::rollback_committed`].
+    /// rolled back after commit by [`LogStore::rollback_committed`].
     RolledBack,
 }
 
@@ -407,10 +407,10 @@ struct Register {
 /// ```
 /// use std::sync::Arc;
 ///
-/// use nurt_contracts::journal::{
+/// use nurt_contracts::log::{
 ///     JournalStore, Mutation, PreserveMode, TargetAction, TargetIndex, TargetPath, TargetSpec,
 /// };
-/// use nurt_testkit::journal::NoopJournal;
+/// use nurt_testkit::log::NoopJournal;
 /// use nurt_testkit::vfs::{VirtualFs, test_path};
 /// use nurt_testkit::fixtures::begin_request;
 ///
@@ -434,15 +434,15 @@ struct Register {
 /// assert_eq!(handle.op.map(|op| op.0), Some(1));
 /// assert_eq!(fs.read_file(&path).unwrap(), b"new");
 /// ```
-pub struct NoopJournal {
+pub struct NoopLog {
     fs: Arc<dyn FsWrite>,
     next_op: AtomicU64,
-    calls: Option<Mutex<Vec<JournalCall>>>,
+    calls: Option<Mutex<Vec<LogCall>>>,
     keep: bool,
     register: Mutex<Register>,
 }
 
-impl NoopJournal {
+impl NoopLog {
     /// Journal applying mutations to `fs`.
     #[must_use]
     pub fn new(fs: Arc<dyn FsWrite>) -> Self {
@@ -463,7 +463,7 @@ impl NoopJournal {
         }
     }
 
-    fn record(&self, call: JournalCall) {
+    fn record(&self, call: LogCall) {
         if let Some(calls) = &self.calls {
             lock(calls).push(call);
         }
@@ -487,7 +487,7 @@ impl NoopJournal {
     // constructor is reserved for.
     #[allow(clippy::disallowed_methods)]
     fn scope_for(op: Option<OpId>) -> TxScope {
-        TxScope::new_for_journal(op.unwrap_or(OpId(0)), ScopePurpose::Operation)
+        TxScope::new_for_log(op.unwrap_or(OpId(0)), ScopePurpose::Operation)
     }
 
     /// Restores one target from its previous state; `false` when the target
@@ -511,7 +511,7 @@ impl NoopJournal {
     }
 }
 
-impl std::fmt::Debug for NoopJournal {
+impl std::fmt::Debug for NoopLog {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("NoopJournal")
             .field("next_op", &self.next_op.load(Ordering::Relaxed))
@@ -525,9 +525,9 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn journal_noop(what: &str) -> Error {
+fn log_noop(what: &str) -> Error {
     Error::new(
-        ErrorCode::JournalNoop,
+        ErrorCode::LogNoop,
         format!("the pass-through trash keeps no entries: {what} has nothing to act on"),
     )
 }
@@ -550,14 +550,14 @@ fn rollback_failed(cause: Option<ErrorCode>, failed: &[TargetPath]) -> Error {
     error
 }
 
-impl JournalStore for NoopJournal {
+impl LogStore for NoopLog {
     fn recover(&self) -> Result<RecoveryReport> {
-        self.record(JournalCall::Recover);
+        self.record(LogCall::Recover);
         Ok(RecoveryReport::default())
     }
 
     fn begin(&self, request: BeginRequest) -> Box<dyn MutationTx + '_> {
-        self.record(JournalCall::Begin {
+        self.record(LogCall::Begin {
             kind: request.kind.clone(),
         });
         let tx = {
@@ -568,7 +568,7 @@ impl JournalStore for NoopJournal {
             register.transactions.len() - 1
         };
         Box::new(NoopTx {
-            journal: self,
+            log: self,
             tx,
             request,
             op: None,
@@ -583,11 +583,11 @@ impl JournalStore for NoopJournal {
     }
 
     fn rollback_committed(&self, op: OpId, reason: RollbackReason) -> Result<UndoOutcome> {
-        self.record(JournalCall::Store {
+        self.record(LogCall::Store {
             method: "rollback_committed",
         });
         if !self.keep {
-            return Err(journal_noop("rollback_committed"));
+            return Err(log_noop("rollback_committed"));
         }
         let Some(kept) = self.register().kept.remove(&op) else {
             return Err(Error::new(
@@ -637,27 +637,27 @@ impl JournalStore for NoopJournal {
     }
 
     fn history(&self, _query: &HistoryQuery) -> Result<Vec<OperationRecord>> {
-        self.record(JournalCall::Store { method: "history" });
+        self.record(LogCall::Store { method: "history" });
         Ok(Vec::new())
     }
 
     fn details(&self, _op: OpId) -> Result<OperationDetails> {
-        self.record(JournalCall::Store { method: "details" });
-        Err(journal_noop("details"))
+        self.record(LogCall::Store { method: "details" });
+        Err(log_noop("details"))
     }
 
     fn undo(&self, _request: &UndoRequest) -> Result<UndoOutcome> {
-        self.record(JournalCall::Store { method: "undo" });
-        Err(journal_noop("undo"))
+        self.record(LogCall::Store { method: "undo" });
+        Err(log_noop("undo"))
     }
 
     fn redo(&self, _request: &RedoRequest) -> Result<UndoOutcome> {
-        self.record(JournalCall::Store { method: "redo" });
-        Err(journal_noop("redo"))
+        self.record(LogCall::Store { method: "redo" });
+        Err(log_noop("redo"))
     }
 
     fn pin(&self, request: &PinRequest) -> Result<PinOutcome> {
-        self.record(JournalCall::Store { method: "pin" });
+        self.record(LogCall::Store { method: "pin" });
         Ok(PinOutcome {
             not_available: request.ids.clone(),
             ..PinOutcome::default()
@@ -665,7 +665,7 @@ impl JournalStore for NoopJournal {
     }
 
     fn purge(&self, _request: &PurgeRequest) -> Result<PurgeOutcome> {
-        self.record(JournalCall::Store { method: "purge" });
+        self.record(LogCall::Store { method: "purge" });
         Ok(PurgeOutcome {
             released: Vec::new(),
             bytes: 0,
@@ -673,19 +673,19 @@ impl JournalStore for NoopJournal {
     }
 
     fn purge_plan(&self, _request: &PurgeRequest) -> Result<PurgePlan> {
-        self.record(JournalCall::Store {
+        self.record(LogCall::Store {
             method: "purge_plan",
         });
         Ok(PurgePlan::default())
     }
 
-    fn status_for(&self, _request: &StatusRequest) -> Result<Vec<JournalState>> {
-        self.record(JournalCall::Store { method: "status" });
+    fn status_for(&self, _request: &StatusRequest) -> Result<Vec<LogState>> {
+        self.record(LogCall::Store { method: "status" });
         Ok(Vec::new())
     }
 
     fn limits(&self, _request: &LimitsRequest) -> Result<LimitsOutcome> {
-        self.record(JournalCall::Store { method: "limits" });
+        self.record(LogCall::Store { method: "limits" });
         Ok(LimitsOutcome {
             effective: Vec::new(),
             expiring: Vec::new(),
@@ -695,26 +695,26 @@ impl JournalStore for NoopJournal {
     }
 
     fn space(&self, _volume: Option<&AbsPath>) -> Result<Vec<VolumeSpace>> {
-        self.record(JournalCall::Store { method: "space" });
+        self.record(LogCall::Store { method: "space" });
         Ok(Vec::new())
     }
 
     fn sweep(&self) -> Result<SweepReport> {
-        self.record(JournalCall::Store { method: "sweep" });
+        self.record(LogCall::Store { method: "sweep" });
         Ok(SweepReport::default())
     }
 }
 
-/// [`NoopJournal`] that keeps every call in order and a register of
-/// transactions; [`RecordingJournal::keeping`] also restores previous
+/// [`NoopLog`] that keeps every call in order and a register of
+/// transactions; [`RecordingLog::keeping`] also restores previous
 /// states.
 ///
 /// ```
 /// use std::sync::Arc;
 ///
-/// use nurt_contracts::journal::JournalStore;
+/// use nurt_contracts::log::JournalStore;
 /// use nurt_testkit::fixtures::begin_request;
-/// use nurt_testkit::journal::{JournalCall, RecordingJournal, TxState};
+/// use nurt_testkit::log::{JournalCall, RecordingJournal, TxState};
 /// use nurt_testkit::vfs::VirtualFs;
 ///
 /// let journal = RecordingJournal::new(Arc::new(VirtualFs::default()));
@@ -725,22 +725,22 @@ impl JournalStore for NoopJournal {
 /// assert_eq!(journal.transactions()[0].state, TxState::Committed);
 /// ```
 #[derive(Debug)]
-pub struct RecordingJournal {
-    inner: NoopJournal,
+pub struct RecordingLog {
+    inner: NoopLog,
 }
 
-impl RecordingJournal {
+impl RecordingLog {
     /// Recording pass-through journal applying mutations to `fs`.
     #[must_use]
     pub fn new(fs: Arc<dyn FsWrite>) -> Self {
         Self {
-            inner: NoopJournal::recording(fs, false),
+            inner: NoopLog::recording(fs, false),
         }
     }
 
     /// Recording journal applying mutations to `fs` that keeps an in-memory
     /// copy of the previous state of every file system target and restores
-    /// it on rollback and on [`JournalStore::rollback_committed`].
+    /// it on rollback and on [`LogStore::rollback_committed`].
     ///
     /// Files, directory trees and links are kept with their metadata;
     /// special files are not kept and get [`PreserveMode::None`] with
@@ -749,9 +749,9 @@ impl RecordingJournal {
     /// ```
     /// use std::sync::Arc;
     ///
-    /// use nurt_contracts::journal::{FileOp, JournalStore, PreserveMode, RollbackReason, apply_ops};
+    /// use nurt_contracts::log::{FileOp, JournalStore, PreserveMode, RollbackReason, apply_ops};
     /// use nurt_testkit::fixtures::begin_request;
-    /// use nurt_testkit::journal::RecordingJournal;
+    /// use nurt_testkit::log::RecordingJournal;
     /// use nurt_testkit::vfs::{VirtualFs, test_path};
     ///
     /// let fs = Arc::new(VirtualFs::default());
@@ -770,13 +770,13 @@ impl RecordingJournal {
     #[must_use]
     pub fn keeping(fs: Arc<dyn FsWrite>) -> Self {
         Self {
-            inner: NoopJournal::recording(fs, true),
+            inner: NoopLog::recording(fs, true),
         }
     }
 
     /// Calls made so far, in order.
     #[must_use]
-    pub fn calls(&self) -> Vec<JournalCall> {
+    pub fn calls(&self) -> Vec<LogCall> {
         self.inner
             .calls
             .as_ref()
@@ -790,20 +790,20 @@ impl RecordingJournal {
         self.calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Commit { op } => op,
+                LogCall::Commit { op } => op,
                 _ => None,
             })
             .collect()
     }
 
-    /// Transactions begun so far, in order of [`JournalStore::begin`].
+    /// Transactions begun so far, in order of [`LogStore::begin`].
     #[must_use]
     pub fn transactions(&self) -> Vec<TxRecord> {
         self.inner.register().transactions.clone()
     }
 
     /// Makes every later attempt to restore `path` fail, in rollbacks and in
-    /// [`JournalStore::rollback_committed`]; the target is then listed in
+    /// [`LogStore::rollback_committed`]; the target is then listed in
     /// [`RollbackReport::failed`] and failed calls report
     /// `E_ROLLBACK_FAILED`.
     pub fn fail_rollback_of(&self, path: TargetPath) {
@@ -823,7 +823,7 @@ impl RecordingJournal {
     }
 }
 
-impl JournalStore for RecordingJournal {
+impl LogStore for RecordingLog {
     fn recover(&self) -> Result<RecoveryReport> {
         self.inner.recover()
     }
@@ -864,7 +864,7 @@ impl JournalStore for RecordingJournal {
         self.inner.purge_plan(request)
     }
 
-    fn status_for(&self, request: &StatusRequest) -> Result<Vec<JournalState>> {
+    fn status_for(&self, request: &StatusRequest) -> Result<Vec<LogState>> {
         self.inner.status_for(request)
     }
 
@@ -908,7 +908,7 @@ impl Target {
 }
 
 struct NoopTx<'a> {
-    journal: &'a NoopJournal,
+    log: &'a NoopLog,
     tx: usize,
     request: BeginRequest,
     op: Option<OpId>,
@@ -1033,11 +1033,11 @@ fn no_provider(key: &TargetPath) -> Error {
 
 impl NoopTx<'_> {
     fn fs(&self) -> &dyn FsWrite {
-        self.journal.fs.as_ref()
+        self.log.fs.as_ref()
     }
 
     fn scope(&self) -> TxScope {
-        NoopJournal::scope_for(self.op)
+        NoopLog::scope_for(self.op)
     }
 
     fn ensure_open(&self) -> Result<()> {
@@ -1071,7 +1071,7 @@ impl NoopTx<'_> {
         for target in self.targets.iter().rev().filter(|target| target.changed) {
             let path = target.spec.path.clone();
             if self
-                .journal
+                .log
                 .restore_target(self.op, &path, target.mode, &target.images)
             {
                 restored.push(path);
@@ -1089,7 +1089,7 @@ impl NoopTx<'_> {
     fn roll_back(&mut self, reason: Option<RollbackReason>) -> (Vec<TargetPath>, Vec<TargetPath>) {
         self.remove_staged();
         if self.rolled_back {
-            let register = self.journal.register();
+            let register = self.log.register();
             return register
                 .transactions
                 .get(self.tx)
@@ -1098,13 +1098,13 @@ impl NoopTx<'_> {
         }
         self.rolled_back = true;
         let (restored, failed) = self.restore_changed();
-        self.journal.record(JournalCall::Rollback {
+        self.log.record(LogCall::Rollback {
             op: self.op,
             reason,
         });
         let op = self.op;
         let (kept_restored, kept_failed) = (restored.clone(), failed.clone());
-        self.journal.update(self.tx, |record| {
+        self.log.update(self.tx, |record| {
             record.op = op;
             record.state = TxState::RolledBack;
             record.reason = reason;
@@ -1128,7 +1128,7 @@ impl NoopTx<'_> {
         {
             let path = target.spec.path.clone();
             if !self
-                .journal
+                .log
                 .restore_target(self.op, &path, target.mode, &target.images)
             {
                 failed.push(path);
@@ -1146,14 +1146,14 @@ impl NoopTx<'_> {
         }
         if let Some(mark) = self.savepoints.last().copied() {
             let failed = self.restore_since(mark);
-            return if self.journal.keep && !failed.is_empty() {
+            return if self.log.keep && !failed.is_empty() {
                 rollback_failed(Some(error.code()), &failed)
             } else {
                 error
             };
         }
         let (_, failed) = self.roll_back(None);
-        if self.journal.keep && !failed.is_empty() {
+        if self.log.keep && !failed.is_empty() {
             rollback_failed(Some(error.code()), &failed)
         } else {
             error
@@ -1221,7 +1221,7 @@ impl NoopTx<'_> {
     }
 
     fn not_kept(&self) -> Irreversible {
-        if self.journal.keep || self.request.kind.is_erase() {
+        if self.log.keep || self.request.kind.is_erase() {
             Irreversible::PreviousContentNotKept
         } else {
             Irreversible::TrashInactive
@@ -1279,7 +1279,7 @@ impl NoopTx<'_> {
         };
         let mut images = Vec::new();
         let erased = self.request.kind.is_erase() && matches!(spec.action, TargetAction::Delete);
-        if self.journal.keep && !erased {
+        if self.log.keep && !erased {
             images.push((
                 path.clone(),
                 PreImage::capture(self.fs(), path).map_err(convert)?,
@@ -1441,8 +1441,8 @@ impl NoopTx<'_> {
         mutation: &Mutation,
     ) -> Result<()> {
         let scope = self.scope();
-        let journal = self.journal;
-        let fs = journal.fs.as_ref();
+        let log = self.log;
+        let fs = log.fs.as_ref();
         match mutation {
             Mutation::CommitStaged => {
                 let Some(staged) = self
@@ -1529,7 +1529,7 @@ impl NoopTx<'_> {
         if first {
             let path = entry.spec.path.clone();
             let op = self.op;
-            self.journal.update(self.tx, |record| {
+            self.log.update(self.tx, |record| {
                 record.op = op;
                 record.applied.push(path);
             });
@@ -1634,9 +1634,9 @@ impl MutationTx for NoopTx<'_> {
             return Err(self.misuse("preserve after the first change"));
         }
         if self.op.is_none() {
-            self.op = Some(self.journal.allocate());
+            self.op = Some(self.log.allocate());
         }
-        self.journal.record(JournalCall::Preserve {
+        self.log.record(LogCall::Preserve {
             op: self.op,
             targets: targets.iter().map(|spec| spec.path.clone()).collect(),
         });
@@ -1655,7 +1655,7 @@ impl MutationTx for NoopTx<'_> {
             });
             let op = self.op;
             let path = spec.path.clone();
-            self.journal.update(self.tx, |record| {
+            self.log.update(self.tx, |record| {
                 record.op = op;
                 record.preserved.push(path);
             });
@@ -1666,7 +1666,7 @@ impl MutationTx for NoopTx<'_> {
 
     fn stage(&mut self, target: TargetIndex) -> Result<Box<dyn WriteHandle>> {
         self.ensure_open()?;
-        self.journal.record(JournalCall::Stage {
+        self.log.record(LogCall::Stage {
             op: self.op,
             index: target,
         });
@@ -1706,7 +1706,7 @@ impl MutationTx for NoopTx<'_> {
     fn apply(&mut self, target: TargetIndex, mutation: Mutation) -> Result<Applied> {
         self.ensure_open()?;
         let result = self.apply_inner(target, &mutation);
-        self.journal.record(JournalCall::Apply {
+        self.log.record(LogCall::Apply {
             op: self.op,
             index: target,
             mutation: mutation_name(&mutation),
@@ -1717,7 +1717,7 @@ impl MutationTx for NoopTx<'_> {
 
     fn observe_external(&mut self, changes: &[ExternalChange]) -> Result<Vec<Applied>> {
         self.ensure_open()?;
-        self.journal.record(JournalCall::ObserveExternal {
+        self.log.record(LogCall::ObserveExternal {
             op: self.op,
             paths: changes.iter().map(|change| change.path.clone()).collect(),
         });
@@ -1738,12 +1738,12 @@ impl MutationTx for NoopTx<'_> {
                 }
                 None => {
                     if self.op.is_none() {
-                        self.op = Some(self.journal.allocate());
+                        self.op = Some(self.log.allocate());
                     }
                     let path = TargetPath::Fs(change.path.clone());
                     let op = self.op;
                     let declared = path.clone();
-                    self.journal.update(self.tx, |record| {
+                    self.log.update(self.tx, |record| {
                         record.op = op;
                         record.preserved.push(declared);
                     });
@@ -1783,7 +1783,7 @@ impl MutationTx for NoopTx<'_> {
         if self.rolled_back {
             return;
         }
-        self.journal.record(JournalCall::MarkIrreversible {
+        self.log.record(LogCall::MarkIrreversible {
             op: self.op,
             reason: marker.reason,
         });
@@ -1794,8 +1794,8 @@ impl MutationTx for NoopTx<'_> {
         if self.rolled_back {
             return;
         }
-        self.journal
-            .record(JournalCall::RecordExempt { op: self.op });
+        self.log
+            .record(LogCall::RecordExempt { op: self.op });
         self.exempt.push(write);
     }
 
@@ -1803,7 +1803,7 @@ impl MutationTx for NoopTx<'_> {
         self.ensure_open()?;
         self.remove_staged();
         if self.op.is_none() && !self.markers.is_empty() {
-            self.op = Some(self.journal.allocate());
+            self.op = Some(self.log.allocate());
         }
         let shown: Vec<(usize, &Target)> = self
             .targets
@@ -1830,7 +1830,7 @@ impl MutationTx for NoopTx<'_> {
             })
             .collect();
         irreversible.extend(self.markers.iter().cloned());
-        if self.journal.keep
+        if self.log.keep
             && let Some(op) = self.op
         {
             let kept: Vec<KeptTarget> = shown
@@ -1841,11 +1841,11 @@ impl MutationTx for NoopTx<'_> {
                     images: target.images.clone(),
                 })
                 .collect();
-            self.journal.register().kept.insert(op, kept);
+            self.log.register().kept.insert(op, kept);
         }
-        self.journal.record(JournalCall::Commit { op: self.op });
+        self.log.record(LogCall::Commit { op: self.op });
         let op = self.op;
-        self.journal.update(self.tx, |record| {
+        self.log.update(self.tx, |record| {
             record.op = op;
             record.state = TxState::Committed;
         });
@@ -1885,9 +1885,9 @@ impl Drop for NoopTx<'_> {
 ///
 /// ```
 /// use nurt_contracts::fs::VolumeId;
-/// use nurt_contracts::journal::{Admission, AdmissionDecision, AdmissionRequest};
+/// use nurt_contracts::log::{Admission, AdmissionDecision, AdmissionRequest};
 /// use nurt_contracts::report::Irreversible;
-/// use nurt_testkit::journal::TestAdmission;
+/// use nurt_testkit::log::TestAdmission;
 ///
 /// let admission = TestAdmission::default().with_decision(AdmissionDecision::Skip {
 ///     reason: Irreversible::NoSpaceForCopy,

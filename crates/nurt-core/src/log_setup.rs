@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-core::journal_setup
+// Module:           nurt-core::log_setup
 // Responsibility:   Assembly of the journal of the running process.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_trash, nurt_space, nurt_sys
 // Author:           Danaco Official
@@ -36,20 +36,20 @@ use nurt_contracts::config::ConfigLayer;
 use nurt_contracts::env::Clock;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileLock, Follow, Fs, FsWrite, VolumeId, VolumeInfo};
-use nurt_contracts::journal::{
-    Eligibility, ExpiredEntry, ExpiryReason, JournalStore, OpId, RecoveryReport, ServiceLiveness,
+use nurt_contracts::log::{
+    Eligibility, ExpiredEntry, ExpiryReason, LogStore, OpId, RecoveryReport, ServiceLiveness,
     SweepReport, VolumeState,
 };
 use nurt_fs::failpoint::NoFailpoints;
 use nurt_space::admission::{ServiceLink, SpaceAdmission};
 use nurt_space::probe::VolumeProbe;
 use nurt_space::service::{
-    JournalMaintenance, RegistryLink, ServiceProbe, SpaceModule, SpaceService, SpaceWorker,
+    LogMaintenance, RegistryLink, ServiceProbe, SpaceModule, SpaceService, SpaceWorker,
 };
 use nurt_sys::registry::RegistryProvider;
 use nurt_trash::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
 use nurt_trash::volumes::{JournalDirectories, Registry, log_dir};
-use nurt_trash::{ConfiguredLimits, Journal, JournalBuilder};
+use nurt_trash::{ConfiguredLimits, Log, LogBuilder};
 
 use crate::config::LoadedConfig;
 use crate::error::EngineError;
@@ -178,43 +178,43 @@ impl SpaceWorker for LateWorker {
 /// because admission control and the journal refer to each other.
 #[derive(Default)]
 struct LateCatalog {
-    journal: OnceLock<Weak<Journal>>,
+    log: OnceLock<Weak<Log>>,
 }
 
 impl LateCatalog {
-    fn bind(&self, journal: &Arc<Journal>) {
-        self.journal.get_or_init(|| Arc::downgrade(journal));
+    fn bind(&self, log: &Arc<Log>) {
+        self.log.get_or_init(|| Arc::downgrade(log));
     }
 
-    fn journal(&self) -> Result<Arc<Journal>> {
-        self.journal
+    fn log(&self) -> Result<Arc<Log>> {
+        self.log
             .get()
             .and_then(Weak::upgrade)
             .ok_or_else(|| Error::new(ErrorCode::ServiceNotRunning, "the trash is closed"))
     }
 }
 
-impl JournalMaintenance for LateCatalog {
+impl LogMaintenance for LateCatalog {
     fn recover(&self) -> Result<RecoveryReport> {
-        JournalStore::recover(&*self.journal()?)
+        LogStore::recover(&*self.log()?)
     }
 
     fn sweep(&self) -> Result<SweepReport> {
-        JournalStore::sweep(&*self.journal()?)
+        LogStore::sweep(&*self.log()?)
     }
 }
 
 impl EntryCatalog for LateCatalog {
     fn lock_entry(&self, volume: &VolumeId, op: OpId) -> Result<Box<dyn FileLock>> {
-        self.journal()?.lock_entry(volume, op)
+        self.log()?.lock_entry(volume, op)
     }
 
     fn entries(&self, volume: &VolumeId) -> Result<Vec<EntrySummary>> {
-        self.journal()?.entries(volume)
+        self.log()?.entries(volume)
     }
 
     fn held_items(&self, volume: &VolumeId, op: OpId) -> Result<Vec<HeldItem>> {
-        self.journal()?.held_items(volume, op)
+        self.log()?.held_items(volume, op)
     }
 
     fn begin_reclaim(
@@ -223,19 +223,19 @@ impl EntryCatalog for LateCatalog {
         op: OpId,
         reason: ExpiryReason,
     ) -> Result<ReclaimPaths> {
-        self.journal()?.begin_reclaim(volume, op, reason)
+        self.log()?.begin_reclaim(volume, op, reason)
     }
 
     fn complete_reclaim(&self, volume: &VolumeId, op: OpId) -> Result<ExpiredEntry> {
-        self.journal()?.complete_reclaim(volume, op)
+        self.log()?.complete_reclaim(volume, op)
     }
 
     fn mark_released(&self, volume: &VolumeId, op: OpId, items: &[u32]) -> Result<()> {
-        self.journal()?.mark_released(volume, op, items)
+        self.log()?.mark_released(volume, op, items)
     }
 
     fn finish_release(&self, volume: &VolumeId, op: OpId) -> Result<()> {
-        self.journal()?.finish_release(volume, op)
+        self.log()?.finish_release(volume, op)
     }
 }
 
@@ -250,15 +250,15 @@ impl EntryCatalog for LateCatalog {
 ///
 /// Returns the error of the journal when the state directory is not usable or
 /// a configuration value of the retention limits is invalid.
-pub(crate) fn open_journal(
+pub(crate) fn open_log(
     layers: &[ConfigLayer],
     loaded: &LoadedConfig,
     project_trusted: bool,
     clock: Arc<dyn Clock>,
     state_root: &Path,
     registry: Option<Arc<RegistryProvider>>,
-    account: Option<&crate::elevation::AccountJournal>,
-) -> std::result::Result<OpenedJournal, EngineError> {
+    account: Option<&crate::elevation::AccountLog>,
+) -> std::result::Result<OpenedLog, EngineError> {
     build(
         layers,
         loaded,
@@ -268,18 +268,18 @@ pub(crate) fn open_journal(
         registry,
         account,
     )
-    .map(|(journal, problem, volumes)| OpenedJournal {
-        journal: journal as Arc<dyn JournalStore>,
+    .map(|(log, problem, volumes)| OpenedLog {
+        log: log as Arc<dyn LogStore>,
         problem,
         volumes,
     })
-    .map_err(|error| EngineError::journal(&error))
+    .map_err(|error| EngineError::log(&error))
 }
 
 /// The journal of the process with what its start found.
-pub(crate) struct OpenedJournal {
+pub(crate) struct OpenedLog {
     /// The journal.
-    pub(crate) journal: Arc<dyn JournalStore>,
+    pub(crate) log: Arc<dyn LogStore>,
     /// Error of the start of the space module, when it failed.
     pub(crate) problem: Option<Error>,
     /// Probe of the recorded volumes.
@@ -289,8 +289,8 @@ pub(crate) struct OpenedJournal {
 /// The file system of the journal: the system file system, or, for a process
 /// that writes the journal of an account with the rights of the administrator,
 /// one that creates everything below the journal with that account.
-fn journal_fs(
-    account: Option<&crate::elevation::AccountJournal>,
+fn log_fs(
+    account: Option<&crate::elevation::AccountLog>,
     _state_root: &Path,
 ) -> Arc<dyn FsWrite> {
     #[cfg(unix)]
@@ -318,7 +318,7 @@ fn journal_fs(
 /// journal. Such a process keeps the journal of the account only through the
 /// elevation of the account (`privilege: elevated`).
 fn check_state_owner(fs: &dyn Fs, state_dir: &AbsPath) -> Result<()> {
-    let Some(owner) = fs.journal_owner() else {
+    let Some(owner) = fs.log_owner() else {
         return Ok(());
     };
     let Ok(meta) = fs.metadata(state_dir, Follow::NoFollow) else {
@@ -338,9 +338,9 @@ fn check_state_owner(fs: &dyn Fs, state_dir: &AbsPath) -> Result<()> {
 }
 
 fn with_providers(
-    builder: JournalBuilder,
+    builder: LogBuilder,
     registry: Option<Arc<RegistryProvider>>,
-) -> JournalBuilder {
+) -> LogBuilder {
     match registry {
         Some(registry) => builder.provider(registry),
         None => builder,
@@ -361,10 +361,10 @@ fn build(
     clock: Arc<dyn Clock>,
     state_root: &Path,
     registry: Option<Arc<RegistryProvider>>,
-    account: Option<&crate::elevation::AccountJournal>,
-) -> Result<(Arc<Journal>, Option<Error>, Arc<VolumeProbe>)> {
+    account: Option<&crate::elevation::AccountLog>,
+) -> Result<(Arc<Log>, Option<Error>, Arc<VolumeProbe>)> {
     let state_dir = AbsPath::new(state_root.to_path_buf()).map_err(Error::from)?;
-    let fs: Arc<dyn FsWrite> = journal_fs(account, state_root);
+    let fs: Arc<dyn FsWrite> = log_fs(account, state_root);
     check_state_owner(fs.as_ref(), &state_dir)?;
     let reader: Arc<dyn Fs> = fs.clone();
     let settings = loaded.config();
@@ -405,7 +405,7 @@ fn build(
         settings.space.clone(),
     ));
     let limits = ConfiguredLimits::new(layers, project_trusted, reader, &state_dir)?;
-    let journals = JournalDirectories::new(
+    let logs = JournalDirectories::new(
         fs.clone(),
         settings.nurt_trash.clone(),
         Registry::new(state_dir.clone()),
@@ -415,27 +415,27 @@ fn build(
     let user_limits = state_dir.join_name(USER_LIMITS_FILE).map_err(Error::from)?;
     // The command log (`nurt.log`) lies in the system directory of the account
     // or next to the trash; a failure to select it keeps the state directory.
-    let log = log_dir(
+    let command_log_dir = log_dir(
         fs.as_ref(),
         &settings.nurt_trash,
         &Registry::new(state_dir.clone()),
         &state_dir,
     )
     .unwrap_or_else(|_| state_dir.clone());
-    let builder = JournalBuilder::new(
+    let builder = LogBuilder::new(
         fs,
         admission_handle.clone(),
         clock,
-        Arc::new(journals),
+        Arc::new(logs),
         Arc::new(limits),
         state_dir,
     )
-    .log_dir(log)
+    .log_dir(command_log_dir)
     .user_config(user_limits)
     .review_interval(REVIEW_INTERVAL)
     .space_reporter(admission_handle.clone());
-    let journal = Arc::new(with_providers(builder, registry).build()?);
-    catalog.bind(&journal);
+    let log = Arc::new(with_providers(builder, registry).build()?);
+    catalog.bind(&log);
     worker.admission.set(Arc::downgrade(&admission_handle)).ok();
     // A failed start leaves the module stopped, as the journal documents for a
     // failed recovery: admission then finds the service down and every change
@@ -450,7 +450,7 @@ fn build(
         .max(MIN_START_WAIT);
     let started = module.clone();
     let problem = start_within(&starting, wait, move || locked(&started).start().err());
-    Ok((journal, problem, volumes))
+    Ok((log, problem, volumes))
 }
 
 /// Runs `start` on a helper thread and waits for it no longer than `wait`.

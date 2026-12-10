@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 
 use bstr::{BString, ByteSlice};
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{ChangeAction, GitEffectState};
 use nurt_contracts::report::Change;
 use nurt_contracts::stage::{

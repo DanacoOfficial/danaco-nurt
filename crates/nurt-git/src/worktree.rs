@@ -34,7 +34,7 @@ use gix::hash::ObjectId;
 use gix::index::entry::{Flags, Mode, Stat};
 use gix::objs::tree::EntryKind;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{Expect, MutationTx};
+use nurt_contracts::log::{Expect, MutationTx};
 use nurt_contracts::record::{GitEffect, GitEffectState, GitWorktree};
 use nurt_contracts::report::{Change, ChangeAction};
 use nurt_contracts::stage::{
@@ -1227,16 +1227,16 @@ fn effect_record(repo_path: &Path, checkpoint: Option<String>) -> Result<Record>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::checkpoint::test_journal::{Fixture, RecordingJournal, test_ctx};
+    use crate::checkpoint::test_log::{Fixture, RecordingLog, test_ctx};
     use crate::testutil::RepoBuilder;
     use nurt_contracts::stage::ArgValue;
     use nurt_contracts::value::Value;
 
-    fn add(fixture: &Fixture, journal: &RecordingJournal, request: &AddRequest) -> GitWorktree {
+    fn add(fixture: &Fixture, log: &RecordingLog, request: &AddRequest) -> GitWorktree {
         let plan = plan_add(&fixture.root, request, &test_ctx()).unwrap();
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         let record = apply_add(&plan, tx.as_mut()).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
         record
     }
 
@@ -1248,7 +1248,7 @@ mod tests {
         }
     }
 
-    fn remove(fixture: &Fixture, journal: &RecordingJournal, path: &Path, force: bool) {
+    fn remove(fixture: &Fixture, log: &RecordingLog, path: &Path, force: bool) {
         let plan = plan_remove(
             &fixture.root,
             &RemoveRequest {
@@ -1257,9 +1257,9 @@ mod tests {
             },
         )
         .unwrap();
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         apply_remove(&plan, tx.as_mut()).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
     }
 
     fn read(path: &Path) -> String {
@@ -1269,13 +1269,13 @@ mod tests {
     #[test]
     fn add_uses_an_existing_empty_directory_and_undo_restores_it() {
         let fixture = Fixture::new(&[("a.txt", "a\n"), ("d/b.txt", "b\n")]);
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let path = fixture.base().join("wt");
         std::fs::create_dir(&path).unwrap();
         let before = fixture.state();
-        add(&fixture, &journal, &request(&path, Some("feat"), None));
+        add(&fixture, &log, &request(&path, Some("feat"), None));
         assert_eq!(read(&path.join("d/b.txt")), "b\n");
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.state(), before);
         assert!(path.is_dir());
     }
@@ -1288,9 +1288,9 @@ mod tests {
                 .commit("initial")
                 .config("core.logAllRefUpdates", "false"),
         );
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let path = fixture.base().join("wt");
-        add(&fixture, &journal, &request(&path, Some("feat"), None));
+        add(&fixture, &log, &request(&path, Some("feat"), None));
         assert!(!fixture.root.join(".git/worktrees/wt/logs").exists());
         assert!(!fixture.root.join(".git/logs/refs/heads/feat").exists());
         assert!(fixture.root.join(".git/refs/heads/feat").is_file());
@@ -1315,9 +1315,9 @@ mod tests {
                 .file("a.txt", "a\n")
                 .commit("initial"),
         );
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let path = fixture.base().join("wt");
-        add(&fixture, &journal, &request(&path, Some("feat"), None));
+        add(&fixture, &log, &request(&path, Some("feat"), None));
         let first = state_token(&fixture.root).unwrap();
         std::fs::write(path.join("debug.log"), "x").unwrap();
         let second = state_token(&fixture.root).unwrap();
@@ -1337,9 +1337,9 @@ mod tests {
                 .commit("initial"),
         );
         let before = fixture.state();
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let path = fixture.base().join("wt");
-        let record = add(&fixture, &journal, &request(&path, Some("feat"), None));
+        let record = add(&fixture, &log, &request(&path, Some("feat"), None));
         let head = fixture.rev("HEAD");
         assert_eq!(record.branch.as_deref(), Some("feat"));
         assert_eq!(record.head, head.to_string());
@@ -1363,7 +1363,7 @@ mod tests {
             crate::checkpoint::current_branch(&opened).as_deref(),
             Some("feat")
         );
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.state(), before);
     }
 
@@ -1401,9 +1401,9 @@ mod tests {
                 .commit("initial")
                 .reference("refs/heads/side", "HEAD"),
         );
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let first = fixture.base().join("wt");
-        let record = add(&fixture, &journal, &request(&first, Some("side"), None));
+        let record = add(&fixture, &log, &request(&first, Some("side"), None));
         assert_eq!(record.branch.as_deref(), Some("side"));
         let second = fixture.base().join("x").join("wt");
         let err = plan_add(
@@ -1416,9 +1416,9 @@ mod tests {
         assert_eq!(err.data().problem.as_deref(), Some("checked_out_elsewhere"));
         let plan = plan_add(&fixture.root, &request(&second, None, None), &test_ctx()).unwrap();
         assert_eq!(plan.name(), "wt1");
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         apply_add(&plan, tx.as_mut()).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
         assert_eq!(
             read(&fixture.root.join(".git/worktrees/wt1/HEAD")),
             "ref: refs/heads/wt\n"
@@ -1435,11 +1435,11 @@ mod tests {
                 .file("a.txt", "two\n")
                 .commit("two"),
         );
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let path = fixture.base().join("old");
         add(
             &fixture,
-            &journal,
+            &log,
             &request(&path, Some("old"), Some("HEAD~1")),
         );
         assert_eq!(read(&path.join("a.txt")), "one\n");
@@ -1511,11 +1511,11 @@ mod tests {
     #[test]
     fn list_reports_main_linked_locked_and_prunable_working_trees() {
         let fixture = Fixture::new(&[("a.txt", "a\n")]);
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let gone = fixture.base().join("wt-a");
         let locked = fixture.base().join("wt-b");
-        add(&fixture, &journal, &request(&gone, Some("a"), None));
-        add(&fixture, &journal, &request(&locked, Some("b"), None));
+        add(&fixture, &log, &request(&gone, Some("a"), None));
+        add(&fixture, &log, &request(&locked, Some("b"), None));
         std::fs::write(fixture.root.join(".git/worktrees/wt-b/locked"), "on usb").unwrap();
         std::fs::remove_dir_all(&gone).unwrap();
         let records = list(&fixture.root).unwrap();
@@ -1537,9 +1537,9 @@ mod tests {
     #[test]
     fn relative_gitdir_of_a_registration_is_resolved_against_the_registration() {
         let fixture = Fixture::new(&[("a.txt", "a\n")]);
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let path = fixture.base().join("wt");
-        add(&fixture, &journal, &request(&path, Some("feat"), None));
+        add(&fixture, &log, &request(&path, Some("feat"), None));
         std::fs::write(
             fixture.root.join(".git/worktrees/wt/gitdir"),
             "../../../../wt/.git\n",
@@ -1581,9 +1581,9 @@ mod tests {
     #[test]
     fn remove_clean_working_tree_and_undo_restores_directory_and_registration() {
         let fixture = Fixture::new(&[("a.txt", "a\n"), ("d/b.txt", "b\n")]);
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let path = fixture.base().join("wt");
-        add(&fixture, &journal, &request(&path, Some("feat"), None));
+        add(&fixture, &log, &request(&path, Some("feat"), None));
         let before = fixture.state();
         let plan = plan_remove(
             &fixture.root,
@@ -1594,23 +1594,23 @@ mod tests {
         )
         .unwrap();
         assert_eq!(plan.changes().len(), 2);
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         apply_remove(&plan, tx.as_mut()).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
         assert!(!path.exists());
         assert!(!fixture.root.join(".git/worktrees/wt").exists());
         assert_eq!(list(&fixture.root).unwrap().len(), 1);
         assert_eq!(fixture.rev("feat"), fixture.rev("HEAD"));
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.state(), before);
     }
 
     #[test]
     fn remove_refuses_modified_or_untracked_files_unless_forced() {
         let fixture = Fixture::new(&[("a.txt", "a\n"), (".gitignore", "*.log\n")]);
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let path = fixture.base().join("wt");
-        add(&fixture, &journal, &request(&path, Some("feat"), None));
+        add(&fixture, &log, &request(&path, Some("feat"), None));
         std::fs::write(path.join("debug.log"), "ignored\n").unwrap();
         let clean = RemoveRequest {
             path: path.clone(),
@@ -1627,16 +1627,16 @@ mod tests {
             plan_remove(&fixture.root, &clean).unwrap_err().code(),
             ErrorCode::GitDirty
         );
-        remove(&fixture, &journal, &path, true);
+        remove(&fixture, &log, &path, true);
         assert!(!path.exists());
     }
 
     #[test]
     fn remove_rejects_main_locked_and_unknown_working_trees() {
         let fixture = Fixture::new(&[("a.txt", "a\n")]);
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let path = fixture.base().join("wt");
-        add(&fixture, &journal, &request(&path, Some("feat"), None));
+        add(&fixture, &log, &request(&path, Some("feat"), None));
         let problem_of = |target: &Path, force: bool| {
             let err = plan_remove(
                 &fixture.root,
@@ -1676,9 +1676,9 @@ mod tests {
     fn link_files_keep_the_bytes_of_a_non_utf8_path() {
         use std::os::unix::ffi::OsStrExt;
         let fixture = Fixture::new(&[("a.txt", "a\n")]);
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let path = fixture.base().join(std::ffi::OsStr::from_bytes(b"w\xfft"));
-        add(&fixture, &journal, &request(&path, Some("feat"), None));
+        add(&fixture, &log, &request(&path, Some("feat"), None));
         let registration = fixture.root.join(".git/worktrees/w\u{fffd}t");
         let mut expected = path.join(".git").as_os_str().as_bytes().to_vec();
         expected.push(b'\n');
@@ -1750,7 +1750,7 @@ mod tests {
         let command = WorktreeCommand;
         assert_eq!(command.descriptor().command, COMMAND);
         let effect = command.as_effect().unwrap();
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let add_args = args(&[
             ("repo", repo.clone()),
             ("action", Value::Enum("add".into())),
@@ -1759,9 +1759,9 @@ mod tests {
         ]);
         let plan = effect.plan(&add_args, StageInput::none(), &ctx).unwrap();
         assert_eq!(plan.changes.len(), 3);
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         let outcome = effect.apply(&add_args, plan, tx.as_mut(), &ctx).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
         let added = records_of(outcome.output);
         assert_eq!(added[0].get("branch"), Some(&Value::Text("feat".into())));
         let list_args = args(&[
@@ -1777,9 +1777,9 @@ mod tests {
             ("path", path),
         ]);
         let plan = effect.plan(&remove_args, StageInput::none(), &ctx).unwrap();
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         effect.apply(&remove_args, plan, tx.as_mut(), &ctx).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
         assert_eq!(list(&fixture.root).unwrap().len(), 1);
         let missing = args(&[("repo", repo), ("action", Value::Enum("add".into()))]);
         let err = effect.plan(&missing, StageInput::none(), &ctx).unwrap_err();
@@ -1803,9 +1803,9 @@ mod tests {
                 .commit("two"),
         );
         let before = fixture.state();
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let path = fixture.base().join("wt");
-        let record = add(&fixture, &journal, &request(&path, None, Some("HEAD~1")));
+        let record = add(&fixture, &log, &request(&path, None, Some("HEAD~1")));
         let head = fixture.rev("HEAD~1");
         assert!(record.detached);
         assert_eq!(record.branch, None);
@@ -1814,11 +1814,11 @@ mod tests {
         let registration = fixture.root.join(".git/worktrees/wt");
         assert_eq!(read(&registration.join("HEAD")), format!("{head}\n"));
         assert!(registration.join("refs").is_dir());
-        let log = read(&registration.join("logs/HEAD"));
-        assert_eq!(log.lines().count(), 1);
-        assert!(!log.contains('\t'));
+        let reflog = read(&registration.join("logs/HEAD"));
+        assert_eq!(reflog.lines().count(), 1);
+        assert!(!reflog.contains('\t'));
         assert!(!fixture.root.join(".git/refs/heads/wt").exists());
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.state(), before);
     }
 
@@ -1830,9 +1830,9 @@ mod tests {
                 .commit("initial")
                 .reference("refs/heads/side", "HEAD"),
         );
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let path = fixture.base().join("wt");
-        let record = add(&fixture, &journal, &request(&path, None, Some("side")));
+        let record = add(&fixture, &log, &request(&path, None, Some("side")));
         assert!(!record.detached);
         assert_eq!(record.branch.as_deref(), Some("side"));
         assert_eq!(
@@ -1845,9 +1845,9 @@ mod tests {
     fn stage_remove_with_checkpoint_keeps_the_content_and_checks_expected_state() {
         let fixture = Fixture::new(&[("a.txt", "a\n")]);
         let ctx = test_ctx();
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let path = fixture.base().join("wt");
-        add(&fixture, &journal, &request(&path, Some("feat"), None));
+        add(&fixture, &log, &request(&path, Some("feat"), None));
         std::fs::write(path.join("u.txt"), "untracked\n").unwrap();
         let before = fixture.state();
         let repo = Value::Path(fixture.root.to_string_lossy().into_owned());
@@ -1872,9 +1872,9 @@ mod tests {
             ("checkpoint", Value::Bool(true)),
         ]);
         let plan = effect.plan(&given, StageInput::none(), &ctx).unwrap();
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         let outcome = effect.apply(&given, plan, tx.as_mut(), &ctx).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
         let records = records_of(outcome.output);
         assert_eq!(
             records[0].get("checkpoint"),
@@ -1884,7 +1884,7 @@ mod tests {
         let saved = crate::checkpoint::list(&fixture.root).unwrap();
         assert_eq!(saved.len(), 1);
         assert_eq!(saved[0].files, Some(2));
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.state(), before);
     }
 }

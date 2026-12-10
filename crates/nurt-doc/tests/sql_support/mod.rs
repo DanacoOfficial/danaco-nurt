@@ -23,7 +23,7 @@ use nurt_contracts::config::{Config, DurationSetting};
 use nurt_contracts::env::{BootId, Clock, ClockStamp, Host, HostInfo, Os, PathStyle, WallTime};
 use nurt_contracts::error::{Error, Result};
 use nurt_contracts::fs::WriteHandle;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     AfterState, Applied, BeforeState, ExemptWrite, ExternalChange, Mutation, MutationTx, OpHandle,
     OpId, PreserveMode, Preserved, RollbackReason, RollbackReport, TargetAction, TargetIndex,
     TargetPath, TargetSpec,

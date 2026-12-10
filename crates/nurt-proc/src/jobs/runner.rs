@@ -25,13 +25,13 @@ use std::time::{Duration, Instant};
 
 use nurt_contracts::bound::BoundDocument;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{MutationTx, RollbackReason};
+use nurt_contracts::log::{MutationTx, RollbackReason};
 use nurt_contracts::record::{Job, JobState, KilledBy, Signal};
 use nurt_contracts::stage::{CancelReason, CancelToken, Event, ExecCtx, LogEvent, LogLevel};
 
 use super::control::{self, ControlAction};
 use super::events::{self, OutputEvents};
-use super::journal::{begin, bound_program};
+use super::log::{begin, bound_program};
 use super::record::{external_effect, finish_job, started_job, tool_result, with_elapsed};
 use super::state::{Action, DISOWNED_SESSION, check_action};
 use super::table::{JobFile, JobTable, PROTOCOL, io_error};

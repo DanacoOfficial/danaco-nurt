@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-proc::jobs::journal
+// Module:           nurt-proc::jobs::log
 // Responsibility:   Journal transaction of a run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
@@ -24,7 +24,7 @@ use nurt_contracts::bound::{
 };
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{FileKind, WriteHandle};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     AfterState, Applied, BeforeState, BeginRequest, ExemptWrite, ExternalChange,
     ExternalChangeKind, InactiveReason, Mutation, MutationTx, OpHandle, OpId, OpKind, PreserveMode,
     Preserved, RollbackReason, RollbackReport, SessionId, TargetIndex, TargetSpec,
@@ -88,7 +88,7 @@ pub(crate) fn begin<'a>(
     request: &RunRequest,
 ) -> Box<dyn MutationTx + 'a> {
     let kind = OpKind::command(command_name);
-    match ctx.journal() {
+    match ctx.log() {
         Some(store) => store.begin(BeginRequest {
             kind,
             session: request.session.clone().map(SessionId),
@@ -98,7 +98,7 @@ pub(crate) fn begin<'a>(
             counts_as_step: true,
             preserve_budget: Some(ctx.config().run.preimage_budget.as_std()),
         }),
-        None => Box::new(Unjournaled::new(kind)),
+        None => Box::new(Unlogged::new(kind)),
     }
 }
 
@@ -106,13 +106,13 @@ pub(crate) fn begin<'a>(
 /// declared target and every observed change of an existing entry is
 /// irreversible, and no entry is written. A created entry had no previous
 /// content to lose.
-pub(crate) struct Unjournaled {
+pub(crate) struct Unlogged {
     kind: OpKind,
     targets: u32,
     irreversible: Vec<IrreversibleEntry>,
 }
 
-impl Unjournaled {
+impl Unlogged {
     /// Creates an empty transaction of `kind`.
     pub(crate) fn new(kind: OpKind) -> Self {
         Self {
@@ -130,7 +130,7 @@ impl Unjournaled {
     }
 }
 
-impl MutationTx for Unjournaled {
+impl MutationTx for Unlogged {
     fn op(&self) -> Option<OpId> {
         None
     }

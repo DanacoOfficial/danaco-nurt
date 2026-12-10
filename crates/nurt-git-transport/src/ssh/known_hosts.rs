@@ -24,7 +24,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
 use russh::keys::{Algorithm, HashAlg, PublicKey};
 use sha1::{Digest, Sha1};
 
@@ -71,7 +71,7 @@ pub struct HostKeyAddition {
 /// # Examples
 ///
 /// ```no_run
-/// use nurt_contracts::journal::MutationTx;
+/// use nurt_contracts::log::MutationTx;
 /// use nurt_git_transport::ssh::{record_host_key, SshTransport};
 ///
 /// fn keep_new_host_key(
@@ -99,8 +99,8 @@ pub fn record_host_key(tx: &mut dyn MutationTx, addition: &HostKeyAddition) -> R
 #[derive(Debug)]
 pub struct HostKeyReservation {
     file: PathBuf,
-    directories: Vec<nurt_contracts::journal::TargetIndex>,
-    target: nurt_contracts::journal::TargetIndex,
+    directories: Vec<nurt_contracts::log::TargetIndex>,
+    target: nurt_contracts::log::TargetIndex,
     existed: bool,
     needs_newline: bool,
 }

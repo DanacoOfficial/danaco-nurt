@@ -21,7 +21,7 @@
 
 use bstr::BString;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{Expect, MutationTx};
+use nurt_contracts::log::{Expect, MutationTx};
 use nurt_contracts::stage::ExecCtx;
 use nurt_git::apply::{ApplyContext, StateFilePlan, apply_plan};
 use nurt_git::repo::GitRepo;

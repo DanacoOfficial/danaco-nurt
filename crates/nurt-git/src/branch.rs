@@ -31,7 +31,7 @@ use gix_hash::ObjectId;
 use gix_ref::{FullName, Target};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     ExemptWrite, Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec,
 };
 use nurt_contracts::record::{Branch, GitCheckpoint};
@@ -855,16 +855,16 @@ pub(crate) mod test_repo {
 
     use gix_hash::ObjectId;
     use nurt_contracts::error::Result;
-    use nurt_contracts::journal::{MutationTx, RollbackReason};
+    use nurt_contracts::log::{MutationTx, RollbackReason};
 
-    use crate::refs_tx::test_journal::{TestJournal, assert_only_declared_changes, tree_state};
+    use crate::refs_tx::test_log::{TestLog, assert_only_declared_changes, tree_state};
 
     pub(crate) const IDENT: &str = "Nurt Test <nurt@example.com> 1767225600 +0100";
 
     /// Repository with a working tree in a temporary directory.
     pub(crate) struct TestRepo {
         dir: tempfile::TempDir,
-        journal: TestJournal,
+        log: TestLog,
     }
 
     impl TestRepo {
@@ -873,7 +873,7 @@ pub(crate) mod test_repo {
             crate::testutil::init_isolated(dir.path()).unwrap();
             Self {
                 dir,
-                journal: TestJournal::new(),
+                log: TestLog::new(),
             }
         }
 
@@ -966,7 +966,7 @@ pub(crate) mod test_repo {
                 state
             };
             let before = snapshot();
-            let mut tx = self.journal.begin();
+            let mut tx = self.log.begin();
             let result = change(tx.as_mut());
             let value = match result {
                 Ok(value) => value,
@@ -981,7 +981,7 @@ pub(crate) mod test_repo {
             tx.commit().unwrap();
             if after != before {
                 let full_after = tree_state(&self.git_dir());
-                self.journal.undo_last();
+                self.log.undo_last();
                 assert_eq!(snapshot(), before, "undo did not restore the repository");
                 for (path, content) in full_after {
                     if path.starts_with(&objects) {

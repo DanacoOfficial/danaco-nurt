@@ -16,7 +16,7 @@ use std::io::{Read, Write};
 use nurt_contracts::fs::{
     AbsPath, Durability, Follow, Fs, FsResult, FsWrite, ScopePurpose, TxScope,
 };
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 use nurt_crashfs::crash::{CrashFs, CrashProfile, VolumeSpec};
 
 /// Number of seeds tried by tests that look for a possible crash outcome.
@@ -41,7 +41,7 @@ pub fn at(name: &str) -> AbsPath {
 
 /// Scope accepted by every mutation of the model.
 pub fn scope() -> TxScope {
-    TxScope::new_for_journal(OpId(1), ScopePurpose::Maintenance)
+    TxScope::new_for_log(OpId(1), ScopePurpose::Maintenance)
 }
 
 /// File system with one volume of default capacity.

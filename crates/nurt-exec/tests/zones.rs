@@ -43,7 +43,7 @@ use nurt_contracts::bound::{BoundArg, BoundExpr};
 use nurt_contracts::config::Config;
 use nurt_contracts::envelope::{Privilege, RequestOptions};
 use nurt_contracts::error::{ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::kinds::{EffectKind, Reversibility};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, ReportStatus};
 use nurt_contracts::stage::{

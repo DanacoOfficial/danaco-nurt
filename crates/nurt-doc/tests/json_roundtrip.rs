@@ -20,7 +20,7 @@
 use std::path::{Path, PathBuf};
 
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Expect, Mutation, OpKind, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::keypath::KeyPath;
@@ -29,7 +29,7 @@ use nurt_doc::formats::json::{Dialect, JsonFormat};
 use nurt_doc::model::{DocTree, NodeId, SetOptions, Span};
 use nurt_doc::registry::{DocFormat, DocOptions, open_with};
 use nurt_doc::testing::{
-    FileFilter, Guard, HarnessOperation, HarnessOptions, MemoryJournal, Summary, Violation,
+    FileFilter, Guard, HarnessOperation, HarnessOptions, MemoryLog, Summary, Violation,
     run_corpus,
 };
 
@@ -238,13 +238,13 @@ fn harness_opens_every_valid_suite_case_and_rejects_every_invalid_one() {
 }
 
 #[test]
-fn a_change_written_through_the_journal_is_undone_byte_for_byte() {
+fn a_change_written_through_the_log_is_undone_byte_for_byte() {
     let path = AbsPath::new(std::env::temp_dir().join("nurt-u02").join("tsconfig.json")).unwrap();
     let original =
         b"{\n  // Output.\n  \"compilerOptions\": {\"target\": \"ES2020\"},\n}\n".to_vec();
-    let journal = MemoryJournal::new().with_file(path.as_path(), original.clone());
+    let log = MemoryLog::new().with_file(path.as_path(), original.clone());
     let format = JsonFormat::new(Dialect::Jsonc);
-    let content = journal.file(path.as_path()).unwrap();
+    let content = log.file(path.as_path()).unwrap();
     let mut document = open_with(&format, &content, &DocOptions::default()).unwrap();
     let key = KeyPath::parse("compilerOptions.target").unwrap();
     document
@@ -255,7 +255,7 @@ fn a_change_written_through_the_journal_is_undone_byte_for_byte() {
             &SetOptions { create: false },
         )
         .unwrap();
-    let mut tx = journal.begin(OpKind::command("set"));
+    let mut tx = log.begin(OpKind::command("set"));
     tx.preserve(&[TargetSpec {
         path: TargetPath::Fs(path.clone()),
         action: TargetAction::Modify,
@@ -268,9 +268,9 @@ fn a_change_written_through_the_journal_is_undone_byte_for_byte() {
     tx.commit().unwrap();
     let changed =
         b"{\n  // Output.\n  \"compilerOptions\": {\"target\": \"ES2022\"},\n}\n".to_vec();
-    assert_eq!(journal.file(path.as_path()), Some(changed));
-    journal.undo_last().unwrap();
-    assert_eq!(journal.file(path.as_path()), Some(original));
+    assert_eq!(log.file(path.as_path()), Some(changed));
+    log.undo_last().unwrap();
+    assert_eq!(log.file(path.as_path()), Some(original));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

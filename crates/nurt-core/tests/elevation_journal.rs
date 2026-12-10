@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex};
 use nurt_contracts::config::Config;
 use nurt_contracts::envelope::{Language, Privilege, Request, RequestOptions, Response};
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::{HistoryQuery, SessionId};
+use nurt_contracts::log::{HistoryQuery, SessionId};
 use nurt_contracts::kinds::SyntaxVariant;
 use nurt_contracts::record::OperationState;
 use nurt_contracts::report::ReportStatus;
@@ -130,7 +130,7 @@ struct World {
     engine: Engine,
     dir: tempfile::TempDir,
     programs: Arc<Mutex<Programs>>,
-    journal_name: String,
+    trash_name: String,
     /// Session of the requests of this test: the command log of the account can
     /// be shared with other tests and other processes, so the entries of this
     /// test are told apart by their session.
@@ -142,7 +142,7 @@ impl Drop for World {
         // The journal directory is created in the first writable ancestor of
         // the state directory; the name is private to this test.
         for ancestor in self.dir.path().ancestors() {
-            std::fs::remove_dir_all(ancestor.join(&self.journal_name)).ok();
+            std::fs::remove_dir_all(ancestor.join(&self.trash_name)).ok();
         }
     }
 }
@@ -257,13 +257,13 @@ fn world() -> World {
     // a journal directory of its own and removes it at the end. The space
     // reserve is small, so that a disk that other work fills below the default
     // 15 % does not make the journal skip the preservation of a file.
-    let journal_name = format!(
+    let trash_name = format!(
         ".nurt.test-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     );
     let embedded = nurt_core::config::toml_table(
-        &format!("[nurt-trash]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n"),
+        &format!("[nurt-trash]\ndir_name = \"{trash_name}\"\n[space]\nreserve = \"1mib\"\n"),
         "test",
     )
     .unwrap();
@@ -285,7 +285,7 @@ fn world() -> World {
     )
     .with_sources(ConfigSources::isolated().with_embedded(embedded))
     .with_state_dir(dir.path().join("state"))
-    .with_system_journal()
+    .with_system_log()
     .with_fs(nurt_fs::system_fs())
     .with_frontend(Arc::new(NoCorrection(programs.clone())))
     .with_stage(Arc::new(FindOne))
@@ -296,14 +296,14 @@ fn world() -> World {
         engine: Engine::open(config).unwrap(),
         dir,
         programs,
-        session: format!("elevation-journal{}", journal_name.replace('.', "-")),
-        journal_name,
+        session: format!("elevation-journal{}", trash_name.replace('.', "-")),
+        trash_name,
     }
 }
 
 /// The entries of the session of the test, newest first, whatever other
 /// sessions write to the same command log.
-fn history(world: &World) -> Vec<nurt_contracts::journal::OperationRecord> {
+fn history(world: &World) -> Vec<nurt_contracts::log::OperationRecord> {
     let query = HistoryQuery {
         session: Some(SessionId(world.session.clone())),
         ..HistoryQuery::default()
@@ -358,7 +358,7 @@ fn history_lists_the_elevated_entry_between_the_account_entries() {
 }
 
 #[test]
-fn each_entry_is_undone_by_its_own_number_over_a_mixed_journal() {
+fn each_entry_is_undone_by_its_own_number_over_a_mixed_log() {
     let world = world();
     let x = world.run("rm x", None).report.op.unwrap();
     let y = world
@@ -447,7 +447,7 @@ fn keep_inverse(world: &World, line: &serde_json::Value) {
 }
 
 #[test]
-fn bare_undo_runs_the_kept_inverse_programs_of_the_entry_that_the_journal_chooses() {
+fn bare_undo_runs_the_kept_inverse_programs_of_the_entry_that_the_log_chooses() {
     let world = world();
     let x = world.run("rm x", None).report.op.unwrap();
     keep_inverse(
@@ -464,7 +464,7 @@ fn bare_undo_runs_the_kept_inverse_programs_of_the_entry_that_the_journal_choose
 }
 
 #[test]
-fn bare_undo_leaves_an_entry_that_inverse_programs_wrote_to_the_journal() {
+fn bare_undo_leaves_an_entry_that_inverse_programs_wrote_to_the_log() {
     let world = world();
     let z = world.run("rm z", None).report.op.unwrap();
     keep_inverse(

@@ -55,8 +55,8 @@ use nurt_contracts::fs::{
     AbsPath, ContentHash, Durability, ExtendedMeta, FileId, FileKind, Follow, Fs, FsErrorKind,
     FsResult, FsWrite, RenameMode, TxScope, VolumeId,
 };
-use nurt_contracts::journal::{
-    AfterState, BeforeState, EntryState, ExemptWrite, JournalNotable, OpId, OpKind, PreserveMode,
+use nurt_contracts::log::{
+    AfterState, BeforeState, EntryState, ExemptWrite, LogNotable, OpId, OpKind, PreserveMode,
     SessionId, TargetAction, TargetIndex, TargetPath, UndoScope, UndoneCause,
 };
 use nurt_contracts::report::{Correction, Irreversible, IrreversibleEntry};
@@ -157,7 +157,7 @@ pub struct Manifest {
     pub irreversible: Vec<IrreversibleEntry>,
     /// Operation-level notable effects.
     #[serde(default)]
-    pub notable: Vec<JournalNotable>,
+    pub notable: Vec<LogNotable>,
     /// Writes exempt from the journal by design.
     #[serde(default)]
     pub exempt: Vec<ExemptWrite>,
@@ -214,7 +214,7 @@ pub struct TargetRecord {
     pub irreversible: Option<Irreversible>,
     /// Unusual effects.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub notable: Vec<JournalNotable>,
+    pub notable: Vec<LogNotable>,
 }
 
 /// Role of a target record.
@@ -674,7 +674,7 @@ fn unpack_value(packed: &Value, member: &str) -> Result<Value, FormatError> {
 /// # Examples
 ///
 /// ```
-/// use nurt_contracts::journal::{EntryState, UndoneCause};
+/// use nurt_contracts::log::{EntryState, UndoneCause};
 /// use nurt_trash::manifest::StateRecord;
 ///
 /// let record = StateRecord::undone(UndoneCause::RolledBack);
@@ -813,7 +813,7 @@ fn from_snake_name<T: for<'de> Deserialize<'de>>(word: Option<&str>) -> Option<T
 /// # Examples
 ///
 /// ```
-/// use nurt_contracts::journal::TargetIndex;
+/// use nurt_contracts::log::TargetIndex;
 /// use nurt_trash::manifest::{ItemState, Items};
 ///
 /// let items = Items {
@@ -1388,7 +1388,7 @@ pub(crate) mod tests {
     #[test]
     fn errors_have_short_messages_and_map_to_language_codes() {
         let corrupt: Error = ReadError::Format(FormatError::Checksum).into();
-        assert_eq!(corrupt.code(), ErrorCode::JournalCorrupt);
+        assert_eq!(corrupt.code(), ErrorCode::LogCorrupt);
         let missing: Error =
             ReadError::Fs(FsError::new(FsErrorKind::NotFound, "open", None)).into();
         assert_eq!(missing.code(), ErrorCode::NotFound);

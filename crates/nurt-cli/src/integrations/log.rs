@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-cli::integrations::journal
+// Module:           nurt-cli::integrations::log
 // Responsibility:   The `trash` subcommand: maintenance of the trash of a volume.
 // Dependencies:     nurt_contracts, nurt_core, nurt_fs, nurt_trash, serde_json
 // Author:           Danaco Official
@@ -147,7 +147,7 @@ pub fn execute(args: &[String], out: &mut dyn Write) -> Result<u8, CliError> {
             ))
         })?;
 
-    let damaged = salvage::list(reader, &record.journal)?;
+    let damaged = salvage::list(reader, &record.log)?;
     let chain = salvage::verify_chain(reader, &state)?;
     let unverifiable = chain
         .links
@@ -158,7 +158,7 @@ pub fn execute(args: &[String], out: &mut dyn Write) -> Result<u8, CliError> {
         out,
         "volume: {}  trash: {}  damaged: {}  chain: {}  forks: {}  unverifiable: {unverifiable}",
         volume.mount,
-        record.journal,
+        record.log,
         damaged.len(),
         if chain.is_unbroken() {
             "unbroken"
@@ -242,7 +242,7 @@ mod tests {
     }
 
     #[test]
-    fn a_volume_without_a_journal_is_not_found() {
+    fn a_volume_without_a_trash_is_not_found() {
         let error = trash_error("the volume has no trash".to_owned());
         assert!(matches!(
             error,

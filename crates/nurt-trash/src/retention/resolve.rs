@@ -32,13 +32,13 @@ use std::io::Read;
 use std::sync::Arc;
 
 use nurt_contracts::config::{
-    AgeLimit, ConfigLayer, ConfigLevel, ConfigNoteKind, JournalFloor, NurtLogConfig, NurtTrashConfig,
+    AgeLimit, ConfigLayer, ConfigLevel, ConfigNoteKind, LogFloor, NurtLogConfig, NurtTrashConfig,
     PROJECT_FLOOR_MAX_AGE, PROJECT_FLOOR_MAX_OPS, Percent, Resolved, SettingParseError, SizeLimit,
     StepLimit, display_key, resolve as config_resolve,
 };
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Fs, VolumeInfo};
-use nurt_contracts::journal::{EffectiveRetention, JournalNotable, Sourced};
+use nurt_contracts::log::{EffectiveRetention, LogNotable, Sourced};
 use serde::{Deserialize, Serialize};
 
 use super::limits::{SESSION_DIR, sessions_from_contents};
@@ -151,7 +151,7 @@ pub(crate) struct ResolutionInput<'a> {
     /// Capacity of the volume in bytes.
     pub(crate) capacity: u64,
     /// Free bytes including the bytes held by the journal (`F + J`).
-    pub(crate) free_with_journal: u64,
+    pub(crate) free_with_log: u64,
 }
 
 /// Resolver of the effective limits of the current configuration.
@@ -179,7 +179,7 @@ impl<'a> RetentionResolver<'a> {
     }
 
     /// Section `[nurt-trash]` of the merged configuration.
-    pub(crate) fn journal(&self) -> &'a NurtTrashConfig {
+    pub(crate) fn trash(&self) -> &'a NurtTrashConfig {
         &self.resolved.config.nurt_trash
     }
 
@@ -190,8 +190,8 @@ impl<'a> RetentionResolver<'a> {
 
     /// Effective limits of one volume with their sources.
     pub(crate) fn resolve(&self, input: &ResolutionInput<'_>) -> EffectiveRetention {
-        let journal = self.journal();
-        let configured = journal.volume.get(input.mount);
+        let trash = self.trash();
+        let configured = trash.volume.get(input.mount);
         let runtime_all = self.runtime.map(|limits| limits.all).unwrap_or_default();
         let runtime_volume = self
             .runtime
@@ -208,14 +208,14 @@ impl<'a> RetentionResolver<'a> {
         let mut max_age = self.pick(
             input.mount,
             "max_age",
-            journal.max_age,
+            trash.max_age,
             configured.and_then(|volume| volume.max_age),
             [runtime_all.age, runtime_volume.age],
         );
         let max_size = self.pick(
             input.mount,
             "max_size",
-            journal.max_size,
+            trash.max_size,
             configured.and_then(|volume| volume.max_size),
             [runtime_all.size, runtime_volume.size],
         );
@@ -229,21 +229,21 @@ impl<'a> RetentionResolver<'a> {
         raise(&mut max_age, project_age, age_below);
         raise(&mut max_age, self.floor_age(), age_below);
 
-        let max_size_bytes = budget_bytes(max_size.value, input, journal);
+        let max_size_bytes = budget_bytes(max_size.value, input, trash);
         EffectiveRetention {
             max_ops,
             max_age,
             max_size,
             max_size_bytes,
-            oversize: self.general(OVERSIZE_KEY, journal.oversize),
-            age_clock: self.general(AGE_CLOCK_KEY, journal.age_clock),
-            max_op_size: self.general(MAX_OP_SIZE_KEY, journal.max_op_size),
+            oversize: self.general(OVERSIZE_KEY, trash.oversize),
+            age_clock: self.general(AGE_CLOCK_KEY, trash.age_clock),
+            max_op_size: self.general(MAX_OP_SIZE_KEY, trash.max_op_size),
         }
     }
 
     /// Protection floor in force and the level that set it; when the two
     /// floors come from different levels, the higher level is reported.
-    pub(crate) fn floor(&self) -> Option<Sourced<JournalFloor>> {
+    pub(crate) fn floor(&self) -> Option<Sourced<LogFloor>> {
         let source = [
             self.floor_steps().map(|(_, level)| level),
             self.floor_age().map(|(_, level)| level),
@@ -252,7 +252,7 @@ impl<'a> RetentionResolver<'a> {
         .flatten()
         .max()?;
         Some(Sourced {
-            value: JournalFloor::of(self.journal(), self.log()),
+            value: LogFloor::of(self.trash(), self.log()),
             source,
             raised_to_floor: false,
         })
@@ -260,14 +260,14 @@ impl<'a> RetentionResolver<'a> {
 
     /// Notes of `log.status`: ignored project settings, once per file,
     /// and limits raised to a floor.
-    pub(crate) fn notes(&self, effective: &EffectiveRetention) -> Vec<JournalNotable> {
-        let mut notes: Vec<JournalNotable> = Vec::new();
+    pub(crate) fn notes(&self, effective: &EffectiveRetention) -> Vec<LogNotable> {
+        let mut notes: Vec<LogNotable> = Vec::new();
         for note in &self.resolved.notes {
             let notable = match note.kind {
-                ConfigNoteKind::TrashConfigIgnored => JournalNotable::TrashConfigIgnored {
+                ConfigNoteKind::TrashConfigIgnored => LogNotable::TrashConfigIgnored {
                     file: note.origin.clone(),
                 },
-                ConfigNoteKind::TrustConfigIgnored => JournalNotable::TrustConfigIgnored {
+                ConfigNoteKind::TrustConfigIgnored => LogNotable::TrustConfigIgnored {
                     file: note.origin.clone(),
                 },
                 _ => continue,
@@ -281,7 +281,7 @@ impl<'a> RetentionResolver<'a> {
             (effective.max_age.raised_to_floor, MAX_AGE_KEY),
         ] {
             if raised {
-                notes.push(JournalNotable::RaisedToFloor {
+                notes.push(LogNotable::RaisedToFloor {
                     setting: key.to_owned(),
                 });
             }
@@ -353,7 +353,7 @@ impl<'a> RetentionResolver<'a> {
     }
 
     fn floor_age(&self) -> Option<(AgeLimit, ConfigLevel)> {
-        self.journal()
+        self.trash()
             .floor
             .max_age
             .map(|floor| (floor, self.resolved.source(FLOOR_MAX_AGE_KEY)))
@@ -441,17 +441,17 @@ pub(crate) fn config_sections(settings: serde_json::Value) -> serde_json::Value 
 pub(crate) fn budget_bytes(
     limit: SizeLimit,
     input: &ResolutionInput<'_>,
-    journal: &NurtTrashConfig,
+    trash: &NurtTrashConfig,
 ) -> Option<u64> {
     let clamp = |bytes: u64| {
         bytes
-            .max(journal.max_size_min.bytes())
-            .min(journal.max_size_max.bytes())
+            .max(trash.max_size_min.bytes())
+            .min(trash.max_size_max.bytes())
     };
     match limit {
         SizeLimit::Bytes(size) => Some(size.bytes()),
         SizeLimit::OfCapacity(share) => Some(clamp(share_of(input.capacity, share))),
-        SizeLimit::OfFree(share) => Some(clamp(share_of(input.free_with_journal, share))),
+        SizeLimit::OfFree(share) => Some(clamp(share_of(input.free_with_log, share))),
         SizeLimit::Unlimited => None,
     }
 }
@@ -577,7 +577,7 @@ impl RetentionLimits for ConfiguredLimits {
         RetentionResolver::new(&self.resolved, runtime.as_ref()).resolve(&ResolutionInput {
             mount: &mount,
             capacity,
-            free_with_journal: free,
+            free_with_log: free,
         })
     }
 
@@ -628,7 +628,7 @@ mod tests {
         ResolutionInput {
             mount: MOUNT,
             capacity: 500 * GIB,
-            free_with_journal: 200 * GIB,
+            free_with_log: 200 * GIB,
         }
     }
 
@@ -903,7 +903,7 @@ mod tests {
         assert_eq!(limits.max_ops.source, ConfigLevel::Builtin);
         assert_eq!(
             resolver.notes(&limits),
-            vec![JournalNotable::TrashConfigIgnored {
+            vec![LogNotable::TrashConfigIgnored {
                 file: "project.toml".to_owned()
             }]
         );
@@ -927,10 +927,10 @@ mod tests {
         assert_eq!(
             resolver.notes(&limits),
             vec![
-                JournalNotable::TrustConfigIgnored {
+                LogNotable::TrustConfigIgnored {
                     file: "project.toml".to_owned()
                 },
-                JournalNotable::TrashConfigIgnored {
+                LogNotable::TrashConfigIgnored {
                     file: "project.toml".to_owned()
                 },
             ]
@@ -970,10 +970,10 @@ mod tests {
         assert_eq!(
             resolver.notes(&limits),
             vec![
-                JournalNotable::RaisedToFloor {
+                LogNotable::RaisedToFloor {
                     setting: MAX_OPS_KEY.to_owned()
                 },
-                JournalNotable::RaisedToFloor {
+                LogNotable::RaisedToFloor {
                     setting: MAX_AGE_KEY.to_owned()
                 },
             ]
@@ -1124,7 +1124,7 @@ mod tests {
                 .resolve(&ResolutionInput {
                     mount: MOUNT,
                     capacity: capacity * GIB,
-                    free_with_journal: free * GIB,
+                    free_with_log: free * GIB,
                 })
                 .max_size_bytes
         };

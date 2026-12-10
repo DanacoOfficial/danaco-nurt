@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           tests/log/coverage/journal_rows.rs
+// Module:           tests/log/coverage/log_rows.rs
 // Responsibility:   Coverage cases of the journal commands and of the parameters common to every command, run against the journal implementation itself.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
@@ -19,7 +19,7 @@
 use nurt_contracts::config::{DurationSetting, SizeOrPercent, SizeSetting, StepLimit};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{AbsPath, Follow};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Expect, HistoryQuery, LimitsRequest, LimitsScope, Mutation, MutationTx, OnConflict, OpHandle,
     OpId, OpKind, OpState, PinRequest, PurgeRequest, PurgeSelector, RollbackReason, SessionId,
     TargetAction, TargetIndex, TargetPath, TargetSpec, UndoScope, UndoSelector,
@@ -49,7 +49,7 @@ fn spec(path: &AbsPath, action: TargetAction, expect: Expect) -> TargetSpec {
 fn overwrite_in(fixture: &Fixture, session: &str, paths: &[&AbsPath], content: &[u8]) -> OpHandle {
     let mut begin = request::begin_in("write", Some("overwrite"), session);
     begin.bulk = paths.len() > 1;
-    let mut tx: Box<dyn MutationTx + '_> = fixture.journal.begin(begin);
+    let mut tx: Box<dyn MutationTx + '_> = fixture.log.begin(begin);
     let specs: Vec<TargetSpec> = paths
         .iter()
         .map(|path| spec(path, TargetAction::Modify, Expect::Unchecked))
@@ -104,7 +104,7 @@ pub(crate) fn verify_failure_undoes_entry_as_undo_entry(_case: &Case) {
     let op = overwrite(&fixture, &[&file]);
     let after = fixture.snapshot();
     let outcome = fixture
-        .journal
+        .log
         .rollback_committed(op, RollbackReason::VerifyFailed)
         .expect("entry is rolled back");
     assert_eq!(outcome.sources, vec![op]);
@@ -114,7 +114,7 @@ pub(crate) fn verify_failure_undoes_entry_as_undo_entry(_case: &Case) {
     assert_eq!(undo_entry.kind, OpKind::undo().command);
     assert_eq!(undo_entry.undo_of, vec![op.0]);
     fixture
-        .journal
+        .log
         .redo(&request::redo(Some(outcome.entry)))
         .expect("rollback is redone");
     after.assert_same(&fixture.snapshot(), "after redo of the rollback");
@@ -135,23 +135,23 @@ pub(crate) fn history_changes_nothing(_case: &Case) {
     reads_change_nothing(&Fixture::standard(), |fixture| {
         let newest = OpId(fixture.history()[0].id);
         fixture
-            .journal
+            .log
             .details(newest)
             .expect("details are readable");
     });
 }
 
 /// `trash.space` changes nothing.
-pub(crate) fn journal_space_changes_nothing(_case: &Case) {
+pub(crate) fn log_space_changes_nothing(_case: &Case) {
     reads_change_nothing(&Fixture::standard(), |fixture| {
-        fixture.journal.space(None).expect("space is reported");
+        fixture.log.space(None).expect("space is reported");
     });
 }
 
 /// `log.status` changes nothing.
-pub(crate) fn journal_status_changes_nothing(_case: &Case) {
+pub(crate) fn log_status_changes_nothing(_case: &Case) {
     reads_change_nothing(&Fixture::standard(), |fixture| {
-        fixture.journal.status(None).expect("status is reported");
+        fixture.log.status(None).expect("status is reported");
     });
 }
 
@@ -171,15 +171,15 @@ fn session_scope() -> LimitsScope {
 }
 
 /// `trash.limits` without values and with `preview` changes nothing.
-pub(crate) fn journal_limits_changes_nothing(_case: &Case) {
+pub(crate) fn log_limits_changes_nothing(_case: &Case) {
     reads_change_nothing(&Fixture::standard(), |fixture| {
         let shown = fixture
-            .journal
+            .log
             .limits(&limits_request(None, session_scope(), false))
             .expect("limits are reported");
         assert!(!shown.applied);
         let previewed = fixture
-            .journal
+            .log
             .limits(&limits_request(Some(1), session_scope(), true))
             .expect("limits are previewed");
         assert!(!previewed.applied);
@@ -196,14 +196,14 @@ pub(crate) fn undo_last_is_undone_and_redone(_case: &Case) {
     let op = overwrite(&fixture, &[&second]);
     let after = fixture.snapshot();
     let outcome = fixture
-        .journal
+        .log
         .undo(&request::undo_last())
         .expect("last entry is undone");
     assert_eq!(outcome.sources, vec![op]);
     assert_eq!(outcome.scope, UndoScope::Op);
     before.assert_same(&fixture.snapshot(), "after undo");
     fixture
-        .journal
+        .log
         .redo(&request::redo(None))
         .expect("undo is redone");
     after.assert_same(&fixture.snapshot(), "after redo");
@@ -218,14 +218,14 @@ pub(crate) fn undo_id_is_undone_and_redone(_case: &Case) {
     overwrite(&fixture, &[&second]);
     let after = fixture.snapshot();
     let outcome = fixture
-        .journal
+        .log
         .undo(&request::undo_op(op))
         .expect("entry is undone");
     assert_eq!(outcome.sources, vec![op]);
     assert_eq!(fixture.read(&first), BEFORE);
     assert_eq!(fixture.read(&second), AFTER);
     fixture
-        .journal
+        .log
         .redo(&request::redo(Some(outcome.entry)))
         .expect("undo is redone");
     after.assert_same(&fixture.snapshot(), "after redo");
@@ -248,7 +248,7 @@ pub(crate) fn undo_to_is_undone_and_redone(_case: &Case) {
         all_sessions: false,
     };
     let outcome = fixture
-        .journal
+        .log
         .undo(&request::undo(selector, OnConflict::Report))
         .expect("range is undone");
     assert_eq!(outcome.sources, vec![ops[2], ops[1]], "newest first");
@@ -260,7 +260,7 @@ pub(crate) fn undo_to_is_undone_and_redone(_case: &Case) {
     assert_eq!(fixture.read(&files[1]), BEFORE);
     assert_eq!(fixture.read(&files[2]), BEFORE);
     fixture
-        .journal
+        .log
         .redo(&request::redo(Some(outcome.entry)))
         .expect("range undo is redone");
     after.assert_same(&fixture.snapshot(), "after redo");
@@ -280,7 +280,7 @@ pub(crate) fn undo_to_sessions_is_undone_and_redone(_case: &Case) {
         all_sessions: false,
     };
     let outcome = fixture
-        .journal
+        .log
         .undo(&request::undo(selector, OnConflict::Report))
         .expect("own entries are undone");
     assert_eq!(outcome.sources, vec![mine]);
@@ -292,7 +292,7 @@ pub(crate) fn undo_to_sessions_is_undone_and_redone(_case: &Case) {
         all_sessions: true,
     };
     let outcome = fixture
-        .journal
+        .log
         .undo(&request::undo(selector, OnConflict::Report))
         .expect("entries of all sessions are undone");
     assert_eq!(outcome.sources, vec![foreign]);
@@ -317,7 +317,7 @@ pub(crate) fn undo_file_is_undone_and_redone(_case: &Case) {
         since: None,
     };
     let outcome = fixture
-        .journal
+        .log
         .undo(&request::undo(selector, OnConflict::Report))
         .expect("file is undone");
     assert_eq!(outcome.scope, UndoScope::File);
@@ -325,7 +325,7 @@ pub(crate) fn undo_file_is_undone_and_redone(_case: &Case) {
     assert_eq!(fixture.read(&other), b"second\n");
     assert_eq!(state(&fixture, op), OpState::Partial);
     fixture
-        .journal
+        .log
         .redo(&request::redo(Some(outcome.entry)))
         .expect("file undo is redone");
     assert_eq!(fixture.read(&file), b"second\n");
@@ -342,7 +342,7 @@ pub(crate) fn undo_paths_is_undone_and_redone(_case: &Case) {
         paths: vec![TargetPath::Fs(first.clone())],
     };
     let outcome = fixture
-        .journal
+        .log
         .undo(&request::undo(selector, OnConflict::Report))
         .expect("item is undone");
     assert_eq!(outcome.scope, UndoScope::Paths);
@@ -350,7 +350,7 @@ pub(crate) fn undo_paths_is_undone_and_redone(_case: &Case) {
     assert_eq!(fixture.read(&second), AFTER);
     assert_eq!(state(&fixture, op), OpState::Partial);
     fixture
-        .journal
+        .log
         .redo(&request::redo(Some(outcome.entry)))
         .expect("item undo is redone");
     assert_eq!(fixture.read(&first), AFTER);
@@ -365,12 +365,12 @@ pub(crate) fn undo_restore_is_undone_and_redone(_case: &Case) {
     fixture.write_outside(&file, FOREIGN);
     let diverged = fixture.snapshot();
     assert_error(
-        fixture.journal.undo(&request::undo_op(op)),
-        ErrorCode::JournalConflict,
+        fixture.log.undo(&request::undo_op(op)),
+        ErrorCode::LogConflict,
     );
     diverged.assert_same(&fixture.snapshot(), "after a reported conflict");
     let outcome = fixture
-        .journal
+        .log
         .undo(&request::undo(UndoSelector::Op(op), OnConflict::Restore))
         .expect("entry is undone by restore");
     assert!(
@@ -379,7 +379,7 @@ pub(crate) fn undo_restore_is_undone_and_redone(_case: &Case) {
     );
     assert_eq!(fixture.read(&file), BEFORE);
     fixture
-        .journal
+        .log
         .redo(&request::redo(Some(outcome.entry)))
         .expect("forced undo is redone");
     diverged.assert_same(&fixture.snapshot(), "after redo of a forced undo");
@@ -393,11 +393,11 @@ pub(crate) fn undo_include_later_is_undone_and_redone(_case: &Case) {
     let later = op_of(&overwrite_in(&fixture, SESSION, &[&file], b"later\n"));
     let after = fixture.snapshot();
     assert_error(
-        fixture.journal.undo(&request::undo_op(first)),
-        ErrorCode::JournalConflict,
+        fixture.log.undo(&request::undo_op(first)),
+        ErrorCode::LogConflict,
     );
     let outcome = fixture
-        .journal
+        .log
         .undo(&request::undo(
             UndoSelector::Op(first),
             OnConflict::IncludeLater,
@@ -406,7 +406,7 @@ pub(crate) fn undo_include_later_is_undone_and_redone(_case: &Case) {
     assert_eq!(outcome.sources, vec![later, first]);
     assert_eq!(fixture.read(&file), BEFORE);
     fixture
-        .journal
+        .log
         .redo(&request::redo(Some(outcome.entry)))
         .expect("undo is redone");
     after.assert_same(&fixture.snapshot(), "after redo");
@@ -442,11 +442,11 @@ pub(crate) fn undo_partial_is_undone_and_redone(_case: &Case) {
         "space pressure released part of the entry"
     );
     assert_error(
-        fixture.journal.undo(&request::undo_op(op)),
-        ErrorCode::JournalPartial,
+        fixture.log.undo(&request::undo_op(op)),
+        ErrorCode::LogPartial,
     );
     let outcome = fixture
-        .journal
+        .log
         .undo(&request::undo(UndoSelector::Op(op), OnConflict::Partial))
         .expect("remaining items are undone");
     assert!(
@@ -464,18 +464,18 @@ pub(crate) fn redo_is_undone_and_redone(_case: &Case) {
     overwrite(&fixture, &[&file]);
     let after = fixture.snapshot();
     let undone = fixture
-        .journal
+        .log
         .undo(&request::undo_last())
         .expect("entry is undone");
     let redone = fixture
-        .journal
+        .log
         .redo(&request::redo(None))
         .expect("undo is redone");
     assert_eq!(redone.sources, vec![undone.entry]);
     assert_eq!(fixture.record(redone.entry).redo_of, Some(undone.entry.0));
     after.assert_same(&fixture.snapshot(), "after redo");
     fixture
-        .journal
+        .log
         .undo(&request::undo_op(redone.entry))
         .expect("redo is undone");
     before.assert_same(&fixture.snapshot(), "after undo of redo");
@@ -493,11 +493,11 @@ pub(crate) fn redo_paths_is_undone_and_redone(_case: &Case) {
         paths: vec![TargetPath::Fs(first.clone())],
     };
     let undone = fixture
-        .journal
+        .log
         .undo(&request::undo(selector, OnConflict::Report))
         .expect("item is undone");
     fixture
-        .journal
+        .log
         .redo(&request::redo(Some(undone.entry)))
         .expect("item undo is redone");
     after.assert_same(&fixture.snapshot(), "after redo of items");
@@ -506,11 +506,11 @@ pub(crate) fn redo_paths_is_undone_and_redone(_case: &Case) {
 fn purge(fixture: &Fixture, selector: PurgeSelector) -> Vec<OpId> {
     let before = fixture.snapshot();
     let outcome = fixture
-        .journal
+        .log
         .purge(&PurgeRequest {
             volume: None,
             selector,
-            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            scope: nurt_contracts::log::LogScope::AllAccounts,
             session: None,
         })
         .expect("entries are purged");
@@ -530,7 +530,7 @@ fn three_entries(fixture: &Fixture) -> Vec<OpId> {
 
 /// `trash.purge up_to:` releases entries up to a number; they cannot be
 /// undone.
-pub(crate) fn journal_purge_up_to_is_marked_irreversible(_case: &Case) {
+pub(crate) fn log_purge_up_to_is_marked_irreversible(_case: &Case) {
     let fixture = Fixture::standard();
     let ops = three_entries(&fixture);
     let mut released = purge(&fixture, PurgeSelector::UpTo(ops[1]));
@@ -539,13 +539,13 @@ pub(crate) fn journal_purge_up_to_is_marked_irreversible(_case: &Case) {
     assert_eq!(state(&fixture, ops[0]), OpState::Expired);
     assert_eq!(state(&fixture, ops[2]), OpState::Available);
     assert_error(
-        fixture.journal.undo(&request::undo_op(ops[0])),
-        ErrorCode::JournalExpired,
+        fixture.log.undo(&request::undo_op(ops[0])),
+        ErrorCode::LogExpired,
     );
 }
 
 /// `trash.purge` of all entries releases every entry.
-pub(crate) fn journal_purge_all_is_marked_irreversible(_case: &Case) {
+pub(crate) fn log_purge_all_is_marked_irreversible(_case: &Case) {
     let fixture = Fixture::standard();
     let ops = three_entries(&fixture);
     let mut released = purge(&fixture, PurgeSelector::All);
@@ -555,7 +555,7 @@ pub(crate) fn journal_purge_all_is_marked_irreversible(_case: &Case) {
 }
 
 /// `trash.purge id:` releases the named entries without older ones.
-pub(crate) fn journal_purge_id_is_marked_irreversible(_case: &Case) {
+pub(crate) fn log_purge_id_is_marked_irreversible(_case: &Case) {
     let fixture = Fixture::standard();
     let ops = three_entries(&fixture);
     assert_eq!(
@@ -568,7 +568,7 @@ pub(crate) fn journal_purge_id_is_marked_irreversible(_case: &Case) {
 
 fn pin(fixture: &Fixture, ids: Vec<OpId>, release: bool) {
     let outcome = fixture
-        .journal
+        .log
         .pin(&PinRequest {
             ids: ids.clone(),
             release,
@@ -579,7 +579,7 @@ fn pin(fixture: &Fixture, ids: Vec<OpId>, release: bool) {
 }
 
 /// `trash.pin` sets the pin marker without a new entry; release clears it.
-pub(crate) fn journal_pin_is_undone_and_redone(_case: &Case) {
+pub(crate) fn log_pin_is_undone_and_redone(_case: &Case) {
     let fixture = Fixture::standard();
     let ops = three_entries(&fixture);
     let entries = fixture.history().len();
@@ -591,7 +591,7 @@ pub(crate) fn journal_pin_is_undone_and_redone(_case: &Case) {
 }
 
 /// Releasing a pin expires an entry over the step limit at once.
-pub(crate) fn journal_pin_release_is_undone_or_marked_irreversible(_case: &Case) {
+pub(crate) fn log_pin_release_is_undone_or_marked_irreversible(_case: &Case) {
     let fixture = Fixture::open(limits_options(2));
     let file = fixture.seed_file("work/a.txt", BEFORE);
     let first = overwrite(&fixture, &[&file]);
@@ -610,7 +610,7 @@ pub(crate) fn journal_pin_release_is_undone_or_marked_irreversible(_case: &Case)
 
 /// Lowering the session limit expires entries at once without a new entry;
 /// raising it does not restore them.
-pub(crate) fn journal_limits_session_is_undone_or_marked_irreversible(_case: &Case) {
+pub(crate) fn log_limits_session_is_undone_or_marked_irreversible(_case: &Case) {
     let fixture = Fixture::open(limits_options(30));
     let ops: Vec<OpId> = (0..5)
         .map(|index| {
@@ -620,7 +620,7 @@ pub(crate) fn journal_limits_session_is_undone_or_marked_irreversible(_case: &Ca
         .collect();
     let entries = fixture.history().len();
     let lowered = fixture
-        .journal
+        .log
         .limits(&limits_request(Some(2), session_scope(), false))
         .expect("limit is lowered");
     assert!(lowered.applied);
@@ -633,7 +633,7 @@ pub(crate) fn journal_limits_session_is_undone_or_marked_irreversible(_case: &Ca
         "a session limit records no entry"
     );
     fixture
-        .journal
+        .log
         .limits(&limits_request(Some(30), session_scope(), false))
         .expect("limit is raised");
     assert_eq!(
@@ -645,16 +645,16 @@ pub(crate) fn journal_limits_session_is_undone_or_marked_irreversible(_case: &Ca
 
 /// A user limit is written to the configuration file by a change that does
 /// not count as a step.
-pub(crate) fn journal_limits_user_is_undone_or_marked_irreversible(_case: &Case) {
+pub(crate) fn log_limits_user_is_undone_or_marked_irreversible(_case: &Case) {
     let fixture = Fixture::open(limits_options(3));
     let ops = three_entries(&fixture);
     let outcome = fixture
-        .journal
+        .log
         .limits(&limits_request(Some(5), LimitsScope::User, false))
         .expect("user limit is written");
     assert!(outcome.applied);
     assert!(outcome.expiring.is_empty());
-    fixture.journal.sweep().expect("retention pass runs");
+    fixture.log.sweep().expect("retention pass runs");
     for op in &ops {
         assert_eq!(
             state(&fixture, *op),
@@ -668,7 +668,7 @@ pub(crate) fn journal_limits_user_is_undone_or_marked_irreversible(_case: &Case)
         .find(|record| record.kind == "trash.limits")
         .expect("the limit write is recorded");
     let undone = fixture
-        .journal
+        .log
         .undo(&request::undo_op(OpId(written.id)))
         .expect("the limit write is undone");
     assert_eq!(undone.sources, vec![OpId(written.id)]);
@@ -678,7 +678,7 @@ pub(crate) fn journal_limits_user_is_undone_or_marked_irreversible(_case: &Case)
 /// created or overwritten target.
 fn save_result(fixture: &Fixture, path: &AbsPath, action: TargetAction) -> OpHandle {
     let mut tx: Box<dyn MutationTx + '_> = fixture
-        .journal
+        .log
         .begin(request::begin("list", Some("save_to")));
     tx.preserve(&[spec(path, action, Expect::Unchecked)])
         .expect("result file is preserved");
@@ -692,12 +692,12 @@ fn save_round_trip(fixture: &Fixture, path: &AbsPath, action: TargetAction) {
     save_result(fixture, path, action);
     let after = fixture.snapshot();
     let outcome = fixture
-        .journal
+        .log
         .undo(&request::undo_last())
         .expect("result is undone");
     before.assert_same(&fixture.snapshot(), "after undo of save_to");
     fixture
-        .journal
+        .log
         .redo(&request::redo(Some(outcome.entry)))
         .expect("save_to is redone");
     after.assert_same(&fixture.snapshot(), "after redo of save_to");
@@ -726,7 +726,7 @@ pub(crate) fn save_to_of_changing_command_joins_its_entry(_case: &Case) {
     let before = fixture.snapshot();
     let mut begin = request::begin("replace", None);
     begin.bulk = true;
-    let mut tx: Box<dyn MutationTx + '_> = fixture.journal.begin(begin);
+    let mut tx: Box<dyn MutationTx + '_> = fixture.log.begin(begin);
     tx.preserve(&[
         spec(&data, TargetAction::Modify, Expect::Unchecked),
         spec(&result, TargetAction::Create, Expect::Unchecked),
@@ -739,7 +739,7 @@ pub(crate) fn save_to_of_changing_command_joins_its_entry(_case: &Case) {
     let handle = tx.commit().expect("transaction commits");
     assert_eq!(handle.targets.len(), 2, "one entry holds both targets");
     fixture
-        .journal
+        .log
         .undo(&request::undo_last())
         .expect("entry is undone");
     before.assert_same(&fixture.snapshot(), "after undo");
@@ -752,7 +752,7 @@ pub(crate) fn preview_changes_nothing(_case: &Case) {
     let before = fixture.snapshot();
     let status = fixture.status();
     let previewed = fixture
-        .journal
+        .log
         .limits(&limits_request(Some(1), session_scope(), true))
         .expect("limit change is previewed");
     assert!(!previewed.applied);
@@ -775,7 +775,7 @@ pub(crate) fn script_records_one_entry_per_pipeline(_case: &Case) {
     let two = overwrite(&fixture, &[&second]);
     assert!(two > one, "numbers increase");
     fixture
-        .journal
+        .log
         .undo(&request::undo_last())
         .expect("last pipeline is undone");
     assert_eq!(fixture.read(&first), AFTER);
@@ -789,7 +789,7 @@ pub(crate) fn cursor_page_does_not_rerun_changes(_case: &Case) {
     let before = fixture.snapshot();
     let page = |before_op: Option<OpId>| {
         fixture
-            .journal
+            .log
             .history(&HistoryQuery {
                 limit: Some(1),
                 before: before_op,
@@ -810,7 +810,7 @@ pub(crate) fn validation_failure_rolls_back_without_new_entry(_case: &Case) {
     let before = fixture.snapshot();
     let entries = fixture.history().len();
     let mut tx: Box<dyn MutationTx + '_> = fixture
-        .journal
+        .log
         .begin(request::begin("write", Some("overwrite")));
     tx.preserve(&[spec(&file, TargetAction::Modify, Expect::Unchecked)])
         .expect("target is preserved");
@@ -845,7 +845,7 @@ pub(crate) fn if_match_mismatch_rolls_back_without_new_entry(_case: &Case) {
     let found = fixture.snapshot();
     let entries = fixture.history().len();
     let mut tx: Box<dyn MutationTx + '_> = fixture
-        .journal
+        .log
         .begin(request::begin("write", Some("overwrite")));
     let declared = tx.preserve(&[spec(&file, TargetAction::Modify, Expect::Etag(observed))]);
     match declared {

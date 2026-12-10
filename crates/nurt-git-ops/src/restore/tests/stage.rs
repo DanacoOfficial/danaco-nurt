@@ -11,7 +11,7 @@
 
 use nurt_contracts::stage::{ArgValue, StageData};
 use nurt_contracts::value::{Record, Value};
-use nurt_git::apply::testjournal::{RecordingJournal, tree_state};
+use nurt_git::apply::testlog::{RecordingLog, tree_state};
 use nurt_git::testutil::{Fixture, RepoBuilder, test_ctx};
 
 use super::*;
@@ -48,12 +48,12 @@ fn paths(items: &[&str]) -> Value {
     )
 }
 
-fn run(args: &BoundArgs, journal: &RecordingJournal) -> Result<(Vec<Record>, usize)> {
+fn run(args: &BoundArgs, log: &RecordingLog) -> Result<(Vec<Record>, usize)> {
     let ctx = test_ctx();
     let stage = RestoreCommand;
     let effect = stage.as_effect().expect("effect stage");
     let plan = effect.plan(args, StageInput::none(), &ctx)?;
-    let mut tx = journal.begin();
+    let mut tx = log.begin();
     let outcome = effect.apply(args, plan, &mut tx, &ctx)?;
     let changes = outcome.changes.len();
     let records = match outcome.output.data {
@@ -73,13 +73,13 @@ fn stage_restores_worktree_file_and_undo_brings_back_the_local_change() {
     let fixture = fixture();
     let root = fixture.path();
     let before = tree_state(root);
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let (records, changes) =
-        run(&args(root, &[("paths", paths(&["a.txt"]))]), &journal).expect("restore");
+        run(&args(root, &[("paths", paths(&["a.txt"]))]), &log).expect("restore");
     assert_eq!(records.len(), 1);
     assert_eq!(changes, 1);
     assert_eq!(read(root, "a.txt").as_deref(), Some("two\n"));
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(tree_state(root), before);
 }
 
@@ -88,7 +88,7 @@ fn stage_accepts_absolute_paths_and_a_source_revision() {
     let fixture = fixture();
     let root = fixture.path();
     let absolute = root.join("a.txt").display().to_string();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     run(
         &args(
             root,
@@ -97,7 +97,7 @@ fn stage_accepts_absolute_paths_and_a_source_revision() {
                 ("source", Value::Text("HEAD~1".into())),
             ],
         ),
-        &journal,
+        &log,
     )
     .expect("restore");
     assert_eq!(read(root, "a.txt").as_deref(), Some("one\n"));
@@ -107,7 +107,7 @@ fn stage_accepts_absolute_paths_and_a_source_revision() {
 fn stage_refuses_a_stale_state_token_and_accepts_the_current_one() {
     let fixture = fixture();
     let root = fixture.path();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let stale = args(
         root,
         &[
@@ -115,7 +115,7 @@ fn stage_refuses_a_stale_state_token_and_accepts_the_current_one() {
             ("expect_state", Value::Text("0".repeat(64))),
         ],
     );
-    let error = run(&stale, &journal).expect_err("stale");
+    let error = run(&stale, &log).expect_err("stale");
     assert_eq!(error.code(), ErrorCode::Stale);
     assert_eq!(read(root, "a.txt").as_deref(), Some("local\n"));
     let token = state_token(root).expect("token");
@@ -126,7 +126,7 @@ fn stage_refuses_a_stale_state_token_and_accepts_the_current_one() {
             ("expect_state", Value::Text(token)),
         ],
     );
-    run(&current, &journal).expect("restore");
+    run(&current, &log).expect("restore");
     assert_eq!(read(root, "a.txt").as_deref(), Some("two\n"));
 }
 
@@ -135,7 +135,7 @@ fn stage_checkpoint_keeps_the_discarded_change() {
     let fixture = fixture();
     let root = fixture.path();
     let before = tree_state(root);
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     run(
         &args(
             root,
@@ -144,7 +144,7 @@ fn stage_checkpoint_keeps_the_discarded_change() {
                 ("checkpoint", Value::Bool(true)),
             ],
         ),
-        &journal,
+        &log,
     )
     .expect("restore");
     let reference = read(root, ".git/refs/nurt/checkpoints/cp-1").expect("checkpoint");
@@ -161,7 +161,7 @@ fn stage_checkpoint_keeps_the_discarded_change() {
         .expect("entry");
     let blob = repo.find_blob(entry.object_id()).expect("blob");
     assert_eq!(blob.data.as_slice(), b"local\n");
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(tree_state(root), before);
 }
 
@@ -173,7 +173,7 @@ fn stage_restores_selected_hunk() {
         .worktree_file("a.txt", "one\n2\n3\n4\n5\n6\n7\n8\n9\nten\n")
         .build();
     let root = fixture.path();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     run(
         &args(
             root,
@@ -182,7 +182,7 @@ fn stage_restores_selected_hunk() {
                 ("hunks", Value::List(vec![Value::Text("a.txt#1".into())])),
             ],
         ),
-        &journal,
+        &log,
     )
     .expect("restore");
     assert_eq!(

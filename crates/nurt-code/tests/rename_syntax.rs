@@ -31,7 +31,7 @@ use nurt_contracts::report::Notable;
 use nurt_contracts::services::Services;
 use nurt_contracts::stage::{ExecCtx, StageInput};
 use nurt_contracts::value::{RecordKind, Value};
-use rename_support::{JournalLog, StdFs, TestClock, TestHost, args, execute, path_value, preview};
+use rename_support::{MutationLog, StdFs, TestClock, TestHost, args, execute, path_value, preview};
 
 /// Project files of one language and the expected content after the rename.
 struct Case {
@@ -96,7 +96,7 @@ fn check(case: &Case) -> bool {
         Value::Enum("identifier".to_owned())
     );
 
-    let log = Arc::new(Mutex::new(JournalLog::default()));
+    let log = Arc::new(Mutex::new(MutationLog::default()));
     let outcome = execute(&stage, &call, StageInput::none(), &ctx, &log).unwrap();
     for (path, _, after) in case.files {
         assert_eq!(&rename_support::read(&root.join(path)), after, "{path}");
@@ -233,7 +233,7 @@ fn renames_comments_and_strings_only_when_included() {
             ("include_strings", Value::Bool(true)),
         ],
     );
-    let log = Arc::new(Mutex::new(JournalLog::default()));
+    let log = Arc::new(Mutex::new(MutationLog::default()));
     let outcome = execute(&stage, &call, StageInput::none(), &ctx, &log).unwrap();
     assert_eq!(rename_support::read(&root.join("lib.py")), case.files[0].2);
     assert!(!outcome.notable.contains(&Notable::ReferencesLeft));

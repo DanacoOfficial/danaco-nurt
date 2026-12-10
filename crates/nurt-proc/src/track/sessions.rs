@@ -24,7 +24,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use nurt_contracts::journal::{HistoryQuery, OpId, TargetPath};
+use nurt_contracts::log::{HistoryQuery, OpId, TargetPath};
 use nurt_contracts::stage::ExecCtx;
 
 /// Directories that are shared with other processes on a POSIX system, in
@@ -37,9 +37,9 @@ const SHARED_DIRECTORIES: [&str; 2] = ["/tmp", "/var/tmp"];
 /// `None` when the journal cannot be read, so that the operations of other
 /// sessions cannot be told from older ones; `Some(None)` when the journal is
 /// empty.
-pub(super) fn journal_mark(ctx: &ExecCtx) -> Option<Option<OpId>> {
-    let journal = ctx.journal()?;
-    journal.newest_op().ok()
+pub(super) fn log_mark(ctx: &ExecCtx) -> Option<Option<OpId>> {
+    let log = ctx.log()?;
+    log.newest_op().ok()
 }
 
 /// Paths that operations of other sessions changed after `mark`.
@@ -49,7 +49,7 @@ pub(super) fn journal_mark(ctx: &ExecCtx) -> Option<Option<OpId>> {
 /// is not another session.
 pub(super) fn other_session_paths(ctx: &ExecCtx, mark: Option<OpId>) -> HashSet<PathBuf> {
     let mut paths = HashSet::new();
-    let Some(journal) = ctx.journal() else {
+    let Some(log) = ctx.log() else {
         return paths;
     };
     let own = ctx.options().session.as_deref();
@@ -57,14 +57,14 @@ pub(super) fn other_session_paths(ctx: &ExecCtx, mark: Option<OpId>) -> HashSet<
         since: mark,
         ..HistoryQuery::default()
     };
-    let Ok(entries) = journal.history(&query) else {
+    let Ok(entries) = log.history(&query) else {
         return paths;
     };
     for entry in entries
         .iter()
         .filter(|entry| entry.session.as_deref() != own)
     {
-        let Ok(details) = journal.details(OpId(entry.id)) else {
+        let Ok(details) = log.details(OpId(entry.id)) else {
             continue;
         };
         for item in details.items {

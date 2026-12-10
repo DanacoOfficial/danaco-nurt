@@ -35,7 +35,7 @@ use nurt_contracts::fs::{
     FsError, FsErrorKind, RegistryAccess, RegistryKind, RegistryNode, RegistryNodeKind,
     RegistryTarget,
 };
-use nurt_contracts::journal::{Expect, Mutation, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{Expect, Mutation, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::record::Entry;
 use nurt_contracts::stage::{BoundArgs, ExecCtx, RecordStream, StageInput, StageOutput};
 use nurt_contracts::value::{Path, Record, RecordKind, Value};

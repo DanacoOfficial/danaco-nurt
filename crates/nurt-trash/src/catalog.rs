@@ -33,18 +33,18 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, FileKind, FileLock, Follow, Fs, FsErrorKind, FsResult, ScopePurpose, VolumeId,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     EntryState, ExpiredEntry, ExpiryReason, OpId, PreserveMode, TargetIndex,
 };
 
-use crate::layout::{self, EntryLayout, JournalLayout};
+use crate::layout::{self, EntryLayout, TrashLayout};
 use crate::manifest::{self, ItemState, Items, Manifest, ReadError, StateRecord};
 use crate::pin;
 use crate::retention::ctx::{Commits, CtxStore, EXPIRY_FILE, reason_text};
 use crate::retention::expiry::{self, Snapshot};
 use crate::retention::port::RetentionStore;
 use crate::retention::tomb::{self, Tombstone};
-use crate::store::{EntrySummary, HeldItem, JournalCtx, ReclaimPaths, scope};
+use crate::store::{EntrySummary, HeldItem, LogCtx, ReclaimPaths, scope};
 
 /// Permission bits of journal directories created on demand.
 const DIR_MODE: u32 = 0o700;
@@ -57,19 +57,19 @@ const ENTRY_FILES: u64 = 2;
 const ENTRY_DIRECTORIES: u64 = 1;
 
 /// Active journal of one volume.
-struct VolumeJournal {
-    layout: JournalLayout,
+struct VolumeTrash {
+    layout: TrashLayout,
     mount: AbsPath,
 }
 
 /// Active journal of `volume`.
-fn journal_of(ctx: &JournalCtx, volume: &VolumeId) -> Result<VolumeJournal> {
-    for layout in ctx.active_journals() {
+fn trash_of(ctx: &LogCtx, volume: &VolumeId) -> Result<VolumeTrash> {
+    for layout in ctx.active_logs() {
         let Ok(info) = ctx.fs.volume(layout.root()) else {
             continue;
         };
         if &info.id == volume {
-            return Ok(VolumeJournal {
+            return Ok(VolumeTrash {
                 layout,
                 mount: info.mount,
             });
@@ -89,7 +89,7 @@ fn exists(fs: &dyn Fs, path: &AbsPath) -> FsResult<bool> {
     }
 }
 
-fn ensure_dir(ctx: &JournalCtx, op: OpId, dir: &AbsPath) -> Result<()> {
+fn ensure_dir(ctx: &LogCtx, op: OpId, dir: &AbsPath) -> Result<()> {
     match ctx
         .fs
         .create_dir(&scope(op, ScopePurpose::Reclaim), dir, DIR_MODE)
@@ -102,7 +102,7 @@ fn ensure_dir(ctx: &JournalCtx, op: OpId, dir: &AbsPath) -> Result<()> {
 
 fn unknown_entry(op: OpId, mount: &AbsPath) -> Error {
     Error::new(
-        ErrorCode::JournalNoop,
+        ErrorCode::LogNoop,
         format!(
             "entry {} does not exist on {mount}; list the entries with history",
             op.0
@@ -133,12 +133,12 @@ fn unavailable(items: &Items, index: TargetIndex) -> bool {
 }
 
 /// Manifest of an existing entry directory.
-fn entry_manifest(ctx: &JournalCtx, journal: &VolumeJournal, op: OpId) -> Result<Manifest> {
-    let entry = journal.layout.entry(op)?;
+fn entry_manifest(ctx: &LogCtx, log: &VolumeTrash, op: OpId) -> Result<Manifest> {
+    let entry = log.layout.entry(op)?;
     match manifest::read_manifest(ctx.fs.as_ref(), &entry.manifest()?) {
         Ok(manifest) => Ok(manifest),
         Err(ReadError::Fs(error)) if error.kind == FsErrorKind::NotFound => {
-            Err(unknown_entry(op, &journal.mount))
+            Err(unknown_entry(op, &log.mount))
         }
         Err(error) => Err(error.into()),
     }
@@ -152,20 +152,20 @@ fn entry_manifest(ctx: &JournalCtx, journal: &VolumeJournal, op: OpId) -> Result
 /// timeout, `E_NOT_FOUND` for a volume without an active journal and `E_IO`
 /// when the lock directory cannot be created.
 pub(crate) fn lock_entry(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     volume: &VolumeId,
     op: OpId,
 ) -> Result<Box<dyn FileLock>> {
-    let journal = journal_of(ctx, volume)?;
-    ensure_dir(ctx, op, &journal.layout.lock_dir()?)?;
+    let log = trash_of(ctx, volume)?;
+    ensure_dir(ctx, op, &log.layout.lock_dir()?)?;
     Ok(ctx
         .fs
-        .lock_exclusive(&journal.layout.entry_lock(op)?, ctx.settings.lock_timeout)?)
+        .lock_exclusive(&log.layout.entry_lock(op)?, ctx.settings.lock_timeout)?)
 }
 
 /// Entries over the step or age limit, with the limit, as planned by the
 /// next expiry pass. Pinned entries are never planned and so never overdue.
-fn overdue(ctx: &JournalCtx) -> Result<BTreeMap<OpId, ExpiryReason>> {
+fn overdue(ctx: &LogCtx) -> Result<BTreeMap<OpId, ExpiryReason>> {
     let store = CtxStore(ctx);
     let snapshot = Snapshot::load(&store)?;
     let limits = snapshot.limits();
@@ -178,8 +178,8 @@ fn overdue(ctx: &JournalCtx) -> Result<BTreeMap<OpId, ExpiryReason>> {
 }
 
 /// Numbers of the entries in the reclaim area, in ascending order.
-fn reaped(fs: &dyn Fs, journal: &JournalLayout) -> FsResult<Vec<OpId>> {
-    let listing = match fs.read_dir(&journal.reap_dir()?) {
+fn reaped(fs: &dyn Fs, log: &TrashLayout) -> FsResult<Vec<OpId>> {
+    let listing = match fs.read_dir(&log.reap_dir()?) {
         Ok(listing) => listing,
         Err(error) if error.kind == FsErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => return Err(error),
@@ -197,7 +197,7 @@ fn reaped(fs: &dyn Fs, journal: &JournalLayout) -> FsResult<Vec<OpId>> {
 /// Summary of one entry directory. A missing or unreadable manifest yields
 /// an entry without held bytes.
 fn summary(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     entry: &EntryLayout,
     op: OpId,
     state: EntryState,
@@ -264,16 +264,16 @@ fn summary(
 /// Fails with `E_NOT_FOUND` for a volume without an active journal,
 /// `E_CONFIG` for an invalid retention configuration and `E_IO` when the
 /// journal cannot be read.
-pub(crate) fn entries(ctx: &JournalCtx, volume: &VolumeId) -> Result<Vec<EntrySummary>> {
-    let journal = journal_of(ctx, volume)?;
+pub(crate) fn entries(ctx: &LogCtx, volume: &VolumeId) -> Result<Vec<EntrySummary>> {
+    let log = trash_of(ctx, volume)?;
     let fs = ctx.fs.as_ref();
     let overdue = overdue(ctx)?;
-    let pins = pin::read_pin_file(ctx, &journal.layout)?;
+    let pins = pin::read_pin_file(ctx, &log.layout)?;
     let now = ctx.clock.now();
     let commits = Commits::new(ctx);
     let mut summaries = Vec::new();
-    for op in layout::entries(fs, &journal.layout)? {
-        let entry = journal.layout.entry(op)?;
+    for op in layout::entries(fs, &log.layout)? {
+        let entry = log.layout.entry(op)?;
         let state = match manifest::read_state(fs, &entry.state()?) {
             Ok(record) if commits.rolled_back(op, &record) => continue,
             Ok(record) => record.state,
@@ -289,8 +289,8 @@ pub(crate) fn entries(ctx: &JournalCtx, volume: &VolumeId) -> Result<Vec<EntrySu
         entry_summary.overdue = overdue.get(&op).copied();
         summaries.push(entry_summary);
     }
-    for op in reaped(fs, &journal.layout)? {
-        let entry = journal.layout.reaped(op)?;
+    for op in reaped(fs, &log.layout)? {
+        let entry = log.layout.reaped(op)?;
         summaries.push(summary(ctx, &entry, op, EntryState::Expiring)?);
     }
     Ok(summaries)
@@ -304,10 +304,10 @@ pub(crate) fn entries(ctx: &JournalCtx, volume: &VolumeId) -> Result<Vec<EntrySu
 /// Fails with `E_LOG_NOOP` for an unknown entry, `E_TRASH_CORRUPT`
 /// when the manifest or the item state file is damaged and `E_IO` when the
 /// entry cannot be read.
-pub(crate) fn held_items(ctx: &JournalCtx, volume: &VolumeId, op: OpId) -> Result<Vec<HeldItem>> {
-    let journal = journal_of(ctx, volume)?;
-    let entry = journal.layout.entry(op)?;
-    let manifest = entry_manifest(ctx, &journal, op)?;
+pub(crate) fn held_items(ctx: &LogCtx, volume: &VolumeId, op: OpId) -> Result<Vec<HeldItem>> {
+    let log = trash_of(ctx, volume)?;
+    let entry = log.layout.entry(op)?;
+    let manifest = entry_manifest(ctx, &log, op)?;
     let fs = ctx.fs.as_ref();
     let items = manifest::read_items(fs, &entry.items()?)?;
     let mut held = Vec::new();
@@ -376,19 +376,19 @@ fn tombstone(manifest: &Manifest, reason: ExpiryReason) -> Tombstone {
 /// when its manifest is damaged and `E_IO` when the reason or the tombstone
 /// cannot be written.
 pub(crate) fn begin_reclaim(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     volume: &VolumeId,
     op: OpId,
     reason: ExpiryReason,
 ) -> Result<ReclaimPaths> {
-    let journal = journal_of(ctx, volume)?;
-    let entry = journal.layout.entry(op)?;
-    let reaped = journal.layout.reaped(op)?;
+    let log = trash_of(ctx, volume)?;
+    let entry = log.layout.entry(op)?;
+    let reaped = log.layout.reaped(op)?;
     let fs = ctx.fs.as_ref();
     if !exists(fs, entry.dir())? {
-        return Err(unknown_entry(op, &journal.mount));
+        return Err(unknown_entry(op, &log.mount));
     }
-    let manifest = entry_manifest(ctx, &journal, op)?;
+    let manifest = entry_manifest(ctx, &log, op)?;
     let rolled_back = manifest::read_state(fs, &entry.state()?)
         .is_ok_and(|record| Commits::new(ctx).rolled_back(op, &record));
     let scope = scope(op, ScopePurpose::Reclaim);
@@ -402,11 +402,11 @@ pub(crate) fn begin_reclaim(
     if !rolled_back {
         tomb::write(
             &CtxStore(ctx),
-            &journal.mount,
+            &log.mount,
             &tombstone(&manifest, reason),
         )?;
     }
-    ensure_dir(ctx, op, &journal.layout.reap_dir()?)?;
+    ensure_dir(ctx, op, &log.layout.reap_dir()?)?;
     Ok(ReclaimPaths {
         entry: entry.dir().clone(),
         reap: reaped.dir().clone(),
@@ -423,17 +423,17 @@ pub(crate) fn begin_reclaim(
 /// `E_CONFIG` for an invalid configuration and `E_IO` when the remainder
 /// cannot be removed or the tombstones cannot be pruned.
 pub(crate) fn complete_reclaim(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     volume: &VolumeId,
     op: OpId,
 ) -> Result<ExpiredEntry> {
-    let journal = journal_of(ctx, volume)?;
+    let log = trash_of(ctx, volume)?;
     let store = CtxStore(ctx);
     let completed = expiry::complete_reap(ctx, op);
-    store.remove_reaped(&journal.mount, op)?;
+    store.remove_reaped(&log.mount, op)?;
     let expired = completed?;
     let keep = expiry::resolve_config(&store)?.config.nurt_log.history_keep;
-    tomb::prune(&store, &journal.mount, keep)?;
+    tomb::prune(&store, &log.mount, keep)?;
     Ok(expired)
 }
 
@@ -446,21 +446,21 @@ pub(crate) fn complete_reclaim(
 /// when the item state file is damaged and `E_IO` when the marker, the
 /// marks or the state cannot be written.
 pub(crate) fn mark_released(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     volume: &VolumeId,
     op: OpId,
     items: &[u32],
 ) -> Result<()> {
-    let journal = journal_of(ctx, volume)?;
-    let entry = journal.layout.entry(op)?;
+    let log = trash_of(ctx, volume)?;
+    let entry = log.layout.entry(op)?;
     let fs = ctx.fs.as_ref();
     if !exists(fs, entry.dir())? {
-        return Err(unknown_entry(op, &journal.mount));
+        return Err(unknown_entry(op, &log.mount));
     }
     let scope = scope(op, ScopePurpose::Reclaim);
-    let pending_dir = journal.layout.pending_dir()?;
+    let pending_dir = log.layout.pending_dir()?;
     ensure_dir(ctx, op, &pending_dir)?;
-    match fs.create_new(&scope, &journal.layout.pending(op)?) {
+    match fs.create_new(&scope, &log.layout.pending(op)?) {
         Ok(handle) => drop(handle),
         Err(error) if error.kind == FsErrorKind::Exists => {}
         Err(error) => return Err(error.into()),
@@ -498,15 +498,15 @@ pub(crate) fn mark_released(
 /// # Errors
 ///
 /// Fails with `E_IO` when the marker cannot be removed.
-pub(crate) fn finish_release(ctx: &JournalCtx, volume: &VolumeId, op: OpId) -> Result<()> {
-    let journal = journal_of(ctx, volume)?;
+pub(crate) fn finish_release(ctx: &LogCtx, volume: &VolumeId, op: OpId) -> Result<()> {
+    let log = trash_of(ctx, volume)?;
     let scope = scope(op, ScopePurpose::Reclaim);
-    match ctx.fs.remove_file(&scope, &journal.layout.pending(op)?) {
+    match ctx.fs.remove_file(&scope, &log.layout.pending(op)?) {
         Ok(()) => {}
         Err(error) if error.kind == FsErrorKind::NotFound => return Ok(()),
         Err(error) => return Err(error.into()),
     }
-    Ok(ctx.fs.sync_dir(&scope, &journal.layout.pending_dir()?)?)
+    Ok(ctx.fs.sync_dir(&scope, &log.layout.pending_dir()?)?)
 }
 
 #[cfg(test)]

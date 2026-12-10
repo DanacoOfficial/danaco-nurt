@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Etag, FileKind, FileMeta, Fs};
-use nurt_contracts::journal::{Expect, FileOp, Mutation, MutationTx};
+use nurt_contracts::log::{Expect, FileOp, Mutation, MutationTx};
 use nurt_contracts::report::{Notable, NotableEntry, tree_flags};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, StageDescriptor,
@@ -630,7 +630,7 @@ mod tests {
     use nurt_testkit::vfs::Fault;
 
     use super::super::conflict::testing::{
-        abs, assert_journaled, assert_untouched, choice_arg, dir, entry, file, paths_arg, run,
+        abs, assert_logged, assert_untouched, choice_arg, dir, entry, file, paths_arg, run,
         text_arg,
     };
     use super::*;
@@ -795,7 +795,7 @@ mod tests {
         let hosts = file(&test, "/etc/hosts", b"h");
         run(&Remove, &test, &args(&[&hosts]), None).unwrap();
         assert!(!test.fs().exists(&hosts));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[test]
@@ -831,7 +831,7 @@ mod tests {
         assert_eq!(run.summary("files"), Some(3));
         assert_eq!(run.summary("directories"), Some(2));
         assert_eq!(run.summary("bytes"), Some(9));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[test]
@@ -900,7 +900,7 @@ mod tests {
         assert_eq!(run.changes[0].removed, Some(2));
         assert_eq!(run.changes[0].action, ChangeAction::Modify);
         assert_eq!(run.summary("lines"), Some(2));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[test]
@@ -1070,7 +1070,7 @@ mod tests {
         assert_eq!(run.changes.len(), 1);
         assert_eq!(run.changes[0].path.as_str(), "/data/bad\u{fffd}name.txt");
         assert_eq!(run.changes[0].raw_path, path.raw_bytes());
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[cfg(unix)]
@@ -1165,7 +1165,7 @@ mod tests {
         assert_eq!(run.changes.len(), total);
         assert_eq!(run.summary("removed"), Some(i64::try_from(total).unwrap()));
         assert!(!test.fs().exists(&abs("/many/f9999")));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 }
 

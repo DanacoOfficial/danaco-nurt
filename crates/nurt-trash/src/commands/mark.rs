@@ -20,7 +20,7 @@
 //! point.
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{MarkRequest, MutationTx, SessionMark};
+use nurt_contracts::log::{MarkRequest, MutationTx, SessionMark};
 use nurt_contracts::record::{Effect, EffectStatus};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, StageDescriptor,
@@ -134,7 +134,7 @@ fn effect(parsed: &MarkArgs, marks: &[SessionMark], changed: Option<&SessionMark
     }
 }
 
-fn session_of(ctx: &ExecCtx) -> Result<nurt_contracts::journal::SessionId> {
+fn session_of(ctx: &ExecCtx) -> Result<nurt_contracts::log::SessionId> {
     super::session(ctx).ok_or_else(|| {
         Error::new(
             ErrorCode::InvalidValue,

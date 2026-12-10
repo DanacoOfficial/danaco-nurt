@@ -67,14 +67,14 @@ pub fn log_dir(
 /// otherwise the state directory.
 fn select(fs: &dyn FsWrite, config: &NurtTrashConfig, state_dir: &AbsPath) -> FsResult<AbsPath> {
     if let (Some(owner), Some(root)) = (
-        fs.journal_owner(),
+        fs.log_owner(),
         location::system_log_root(anchor::HOST_OS),
     ) && let Some(dir) = location::account_dir(fs, &root, owner)?
     {
         return Ok(dir);
     }
     let volume = fs.volume(state_dir)?;
-    let holder = anchor::journal_dir_name(&config.dir_name, anchor::HOST_OS);
+    let holder = anchor::trash_dir_name(&config.dir_name, anchor::HOST_OS);
     let within = [state_dir.clone()];
     Ok(
         anchor::select_plain(fs, &volume, &within, &holder, location::LOG_NAME)?
@@ -149,7 +149,7 @@ mod tests {
     /// The command log in the home directory, in the directory of the journal
     /// of the host system: `.nurt`, and `.nurt.noindex` on macOS.
     fn log_in_home(name: &str) -> String {
-        let holder = anchor::journal_dir_name(&NurtTrashConfig::default().dir_name, anchor::HOST_OS);
+        let holder = anchor::trash_dir_name(&NurtTrashConfig::default().dir_name, anchor::HOST_OS);
         format!("/home/user/{holder}/nurt.log{name}")
     }
 

@@ -13,7 +13,7 @@
 
 use nurt_contracts::bound::BoundPipeline;
 use nurt_contracts::error::{Error, ErrorCode};
-use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetIndex};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetIndex};
 use nurt_contracts::report::{Change, ChangeAction};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,

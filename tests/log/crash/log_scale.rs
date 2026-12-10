@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           tests/log/crash/journal_scale.rs
+// Module:           tests/log/crash/log_scale.rs
 // Responsibility:   Recovery time of a large journal on the crash model.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
@@ -28,14 +28,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use nurt_contracts::fs::FsWrite;
-use nurt_contracts::journal::{FileOp, JournalStore, OpId, RecoveryReport};
+use nurt_contracts::log::{FileOp, LogStore, OpId, RecoveryReport};
 use nurt_crashfs::crash::{CrashFs, CrashProfile, VolumeSpec};
 use nurt_crashfs::oracle::{Expected, check_complete};
 use nurt_fs::failpoint::{FailAction, FailPlan, FailPoint, FailRule, SeededFailpoints};
-use nurt_trash::layout::JournalLayout;
+use nurt_trash::layout::TrashLayout;
 
-use crate::journal::{NEW, absolute, before, journal_dir, setup};
-use crate::journal_prior::{commit, instrumented, user_tree, view, write};
+use crate::log::{NEW, absolute, before, trash_dir, setup};
+use crate::log_prior::{commit, instrumented, user_tree, view, write};
 use crate::support::{content, scope, volume_root};
 
 /// Entries of the ordinary test run.
@@ -61,7 +61,7 @@ struct Measured {
 
 /// Adds `count` entry directories with the state file of entry `source`.
 fn copy_entries(fs: &CrashFs, source: OpId, count: u64) {
-    let layout = JournalLayout::new(journal_dir());
+    let layout = TrashLayout::new(trash_dir());
     let state = content(fs, &layout.entry(source).unwrap().state().unwrap()).unwrap();
     for n in 0..count {
         let entry = layout.entry(OpId(FIRST_COPY + n)).unwrap();
@@ -97,9 +97,9 @@ fn recover_with_entries(entries: u64) -> Measured {
     copy_entries(&fs, committed, entries);
     fs.sync_all();
 
-    let journal = view(&fs);
+    let log = view(&fs);
     let started = Instant::now();
-    let report = journal.recover().unwrap();
+    let report = log.recover().unwrap();
     let elapsed = started.elapsed();
     let expected = before().with(&write("data/new", NEW));
     check_complete(
@@ -134,13 +134,13 @@ fn assert_recovered(measured: &Measured) -> bool {
 }
 
 #[test]
-fn journal_recovery_with_ten_thousand_entries_rolls_back_only_the_interrupted_one() {
+fn log_recovery_with_ten_thousand_entries_rolls_back_only_the_interrupted_one() {
     assert!(assert_recovered(&recover_with_entries(REDUCED_ENTRIES)));
 }
 
 #[test]
 #[ignore = "full-scale recovery; run: cargo test -p nurt-crashfs --release --test crash -- --ignored journal_recovery_with_a_million_entries"]
-fn journal_recovery_with_a_million_entries_ends_within_five_seconds() {
+fn log_recovery_with_a_million_entries_ends_within_five_seconds() {
     assert!(assert_recovered(&recover_with_entries(FULL_ENTRIES)));
 }
 

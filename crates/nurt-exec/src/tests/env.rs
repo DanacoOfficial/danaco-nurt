@@ -11,7 +11,7 @@
 
 use nurt_testkit::clock::VirtualClock;
 use nurt_testkit::host::TestHost;
-use nurt_testkit::journal::NoopJournal;
+use nurt_testkit::log::NoopLog;
 use nurt_testkit::vfs::VirtualFs;
 
 use super::*;
@@ -22,7 +22,7 @@ fn env() -> ExecEnv {
     ExecEnv::new(
         Arc::new(Registry::load_embedded().unwrap()),
         fs.clone(),
-        Arc::new(NoopJournal::new(fs)),
+        Arc::new(NoopLog::new(fs)),
         clock,
         Arc::new(TestHost::linux()),
     )

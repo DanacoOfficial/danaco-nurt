@@ -141,7 +141,7 @@ fn a_write_that_does_not_fit_is_refused_before_the_first_change() {
         assert_eq!(world.content(file), ORIGINAL, "{file}");
     }
     assert_eq!(world.begins(), 0, "the journal was not asked to begin");
-    assert!(world.journal.committed().is_empty());
+    assert!(world.log.committed().is_empty());
 }
 
 #[test]

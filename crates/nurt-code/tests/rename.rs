@@ -35,7 +35,7 @@ use nurt_contracts::stage::{EffectPlan, RecordStream, StageInput};
 use nurt_contracts::value::{Path as RecordPath, Record, RecordKind, Value};
 
 use rename_support::{
-    JournalLog, ScriptedProvider, TestTx, args, context, execute, path_value, preview, project,
+    MutationLog, ScriptedProvider, TestTx, args, context, execute, path_value, preview, project,
     read, text_change, write,
 };
 
@@ -82,8 +82,8 @@ fn lsp() -> (&'static str, Value) {
     ("source", Value::Enum("lsp".to_owned()))
 }
 
-fn log() -> Arc<Mutex<JournalLog>> {
-    Arc::new(Mutex::new(JournalLog::default()))
+fn log() -> Arc<Mutex<MutationLog>> {
+    Arc::new(Mutex::new(MutationLog::default()))
 }
 
 fn server_edits(fixture: &Fixture) -> Vec<DocumentChange> {

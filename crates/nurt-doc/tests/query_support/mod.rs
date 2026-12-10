@@ -28,7 +28,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::WriteHandle;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Applied, ExemptWrite, Expect, ExternalChange, Mutation, MutationTx, OpHandle, OpId, OpKind,
     Preserved, RollbackReason, RollbackReport, TargetIndex, TargetPath, TargetSpec,
 };
@@ -45,7 +45,7 @@ use nurt_doc::commands::query::QueryStage;
 use nurt_doc::model::DocHandle;
 use nurt_doc::registry::{Confidence, DocFormat, DocOptions, Registry};
 use nurt_doc::service::DocumentService;
-use nurt_doc::testing::{KeyValueFormat, MemoryJournal};
+use nurt_doc::testing::{KeyValueFormat, MemoryLog};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::hash::sha256;
 use nurt_testkit::services::test_services;
@@ -181,7 +181,7 @@ pub(crate) struct Fixture {
     /// Clock, host, virtual file system and event sink.
     pub(crate) test: TestContext,
     /// Journal that receives the writes of effects.
-    pub(crate) journal: MemoryJournal,
+    pub(crate) log: MemoryLog,
     /// Registry given to the stages.
     pub(crate) registry: Arc<Registry>,
     /// Paths with which the registry of the fixture opened `kvp` documents.
@@ -195,7 +195,7 @@ impl Fixture {
         let opened = OpenedPaths::default();
         Self {
             test: TestContext::new(),
-            journal: MemoryJournal::new(),
+            log: MemoryLog::new(),
             registry: Arc::new(registry_probing(Arc::clone(&opened))),
             opened,
             max_records: None,
@@ -234,7 +234,7 @@ impl Fixture {
         let abs = test_path(path).unwrap();
         fs.write_file(&abs, content).unwrap();
         let _ = self
-            .journal
+            .log
             .clone()
             .with_file(abs.as_path(), content.to_vec());
     }
@@ -250,8 +250,8 @@ impl Fixture {
     }
 
     /// Content of a file of the journal.
-    pub(crate) fn journal_content(&self, path: &str) -> Option<Vec<u8>> {
-        self.journal.file(test_path(path).unwrap().as_path())
+    pub(crate) fn log_content(&self, path: &str) -> Option<Vec<u8>> {
+        self.log.file(test_path(path).unwrap().as_path())
     }
 
     /// Number of changes made through the file system interface.
@@ -395,7 +395,7 @@ pub(crate) fn effect_with(
     let declared = Arc::new(Mutex::new(Vec::new()));
     let mut tx = Box::new(CheckingTx {
         inner: fixture
-            .journal
+            .log
             .begin(OpKind::command(&stage.descriptor().command)),
         fs: Arc::clone(fixture.test.fs()),
         declared: Arc::clone(&declared),
@@ -410,7 +410,7 @@ pub(crate) fn effect_with(
     let handle = tx.commit()?;
     for target in &handle.targets {
         if let TargetPath::Fs(path) = &target.path
-            && let Some(content) = fixture.journal.file(path.as_path())
+            && let Some(content) = fixture.log.file(path.as_path())
         {
             fixture.test.fs().write_file(path, &content).unwrap();
         }

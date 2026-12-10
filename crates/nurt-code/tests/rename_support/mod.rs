@@ -40,7 +40,7 @@ use nurt_contracts::fs::{
     FsErrorKind, FsResult, Holder, PathKey, ReadHandle, SpaceInfo, VolumeId, VolumeInfo,
     WriteHandle,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Applied, BeforeState, ExemptWrite, Expect, ExternalChange, Mutation, MutationTx, OpHandle,
     OpId, OpKind, PreserveMode, Preserved, RollbackReason, RollbackReport, TargetAction,
     TargetIndex, TargetPath, TargetSpec,
@@ -283,7 +283,7 @@ impl Fs for StdFs {
 /// Record of a journal double: the previous state of every target, kept
 /// before the first change, and what happened to the transaction.
 #[derive(Debug, Default)]
-pub(crate) struct JournalLog {
+pub(crate) struct MutationLog {
     pub(crate) saved: Vec<(PathBuf, Option<Vec<u8>>)>,
     pub(crate) preserve_calls: usize,
     pub(crate) mutations: Vec<String>,
@@ -291,7 +291,7 @@ pub(crate) struct JournalLog {
     pub(crate) rolled_back: bool,
 }
 
-impl JournalLog {
+impl MutationLog {
     /// Restores every target to its previous state, newest first: the
     /// effect of `undo` on a committed entry and of a rollback.
     pub(crate) fn restore(&mut self) {
@@ -312,14 +312,14 @@ impl JournalLog {
 }
 
 /// Mutation transaction applying changes to the disk and keeping the
-/// previous content in a shared [`JournalLog`].
+/// previous content in a shared [`MutationLog`].
 pub(crate) struct TestTx {
-    log: Arc<Mutex<JournalLog>>,
+    log: Arc<Mutex<MutationLog>>,
     targets: Vec<TargetSpec>,
 }
 
 impl TestTx {
-    pub(crate) fn new(log: Arc<Mutex<JournalLog>>) -> Self {
+    pub(crate) fn new(log: Arc<Mutex<MutationLog>>) -> Self {
         Self {
             log,
             targets: Vec::new(),
@@ -412,7 +412,7 @@ impl MutationTx for TestTx {
         }
         Ok(Applied {
             index: target,
-            after: nurt_contracts::journal::AfterState::default(),
+            after: nurt_contracts::log::AfterState::default(),
         })
     }
 
@@ -463,7 +463,7 @@ pub(crate) fn execute(
     args: &BoundArgs,
     input: StageInput<'_>,
     ctx: &ExecCtx,
-    log: &Arc<Mutex<JournalLog>>,
+    log: &Arc<Mutex<MutationLog>>,
 ) -> Result<Outcome> {
     let effect = stage.as_effect().unwrap();
     let plan = effect.plan(args, input, ctx)?;

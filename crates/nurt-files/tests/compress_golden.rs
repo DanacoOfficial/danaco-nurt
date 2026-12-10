@@ -29,13 +29,13 @@ use nurt_archive::compress::compress;
 use nurt_archive::decompress::decompress;
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{JournalStore, TargetIndex, TargetPath};
+use nurt_contracts::log::{LogStore, TargetIndex, TargetPath};
 use nurt_contracts::record::{ChangeAction, Effect};
 use nurt_contracts::stage::{ArgValue, BoundArgs, RecordStream, StageData, StageImpl, StageInput};
 use nurt_contracts::value::{Record, RecordKind, Value};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use nurt_testkit::vfs::test_path;
 
 const LOG: &[u8] = b"2026-01-01 start\n2026-01-01 stop\n2026-01-02 start\n";
@@ -95,7 +95,7 @@ fn run(test: &TestContext, args: &BoundArgs, input: StageInput<'_>) -> Result<Ef
     let ctx = test.ctx();
     let plan = effect_stage.plan(args, input, &ctx)?;
     support_report::assert_plan_valid(args.command(), &plan.changes);
-    let mut tx = test.journal().begin(begin_request(args.command()));
+    let mut tx = test.log().begin(begin_request(args.command()));
     let outcome = effect_stage.apply(args, plan, tx.as_mut(), &ctx)?;
     support_report::assert_changes_valid(args.command(), &outcome.changes);
     let StageData::Records(stream) = outcome.output.data else {
@@ -107,11 +107,11 @@ fn run(test: &TestContext, args: &BoundArgs, input: StageInput<'_>) -> Result<Ef
 }
 
 fn declared(test: &TestContext) -> Vec<TargetPath> {
-    test.journal()
+    test.log()
         .calls()
         .into_iter()
         .filter_map(|call| match call {
-            JournalCall::Preserve { targets, .. } => Some(targets),
+            LogCall::Preserve { targets, .. } => Some(targets),
             _ => None,
         })
         .flatten()
@@ -119,11 +119,11 @@ fn declared(test: &TestContext) -> Vec<TargetPath> {
 }
 
 fn applied_ok(test: &TestContext) -> Vec<TargetIndex> {
-    test.journal()
+    test.log()
         .calls()
         .into_iter()
         .filter_map(|call| match call {
-            JournalCall::Apply {
+            LogCall::Apply {
                 index, ok: true, ..
             } => Some(index),
             _ => None,
@@ -238,7 +238,7 @@ fn compress_rejects_a_level_outside_the_range() {
     );
     let error = run(&test, &given, StageInput::none()).unwrap_err();
     assert_eq!(error.code(), ErrorCode::InvalidValue);
-    assert!(test.journal().calls().is_empty());
+    assert!(test.log().calls().is_empty());
 }
 
 /// Example `decompress "/srv/app/app.log.gz"` writes the log and keeps the

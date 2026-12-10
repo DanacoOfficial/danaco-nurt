@@ -35,7 +35,7 @@ fn engine(dir: &Path) -> Engine {
         .with_fs(nurt_fs::system_fs())
         .with_sources(ConfigSources::isolated().with_embedded(space))
         .with_state_dir(dir.join("state"))
-        .with_system_journal()
+        .with_system_log()
         .with_system_services()
         .with_frontend(Arc::new(LanguageFrontend::new().unwrap()));
     Engine::open(config).unwrap()
@@ -163,7 +163,7 @@ fn a_preview_of_a_staged_commit_does_not_count_the_message_and_the_reference() {
 }
 
 #[test]
-fn the_commit_counts_its_files_and_the_journal_keeps_the_files_inside_git() {
+fn the_commit_counts_its_files_and_the_log_keeps_the_files_inside_git() {
     let temp = tempfile::tempdir().unwrap();
     let repo = temp.path().join("repo");
     std::fs::create_dir(&repo).unwrap();

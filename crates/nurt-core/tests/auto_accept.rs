@@ -33,7 +33,7 @@ fn engine(dir: &Path, overrides: &str) -> Engine {
             ConfigSources::isolated().with_overrides(toml_table(overrides, "test").unwrap()),
         )
         .with_state_dir(dir.join("state"))
-        .with_system_journal()
+        .with_system_log()
         .with_system_services()
         .with_frontend(Arc::new(LanguageFrontend::new().unwrap()));
     Engine::open(config).unwrap()

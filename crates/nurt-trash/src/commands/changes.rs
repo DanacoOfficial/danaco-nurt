@@ -21,7 +21,7 @@
 //! from it.
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{SessionChangeKind, SessionId};
+use nurt_contracts::log::{SessionChangeKind, SessionId};
 use nurt_contracts::record::{Change, ChangeAction, Effect, EffectStatus};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, ExecCtx, OrderKey, ReadStage, RecordStream, StageDescriptor, StageImpl,

@@ -38,7 +38,7 @@ use gix::bstr::BString;
 use gix::hash::ObjectId;
 use gix::index::entry::Stat;
 use nurt_contracts::error::{ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{
     Change, ChangeAction, Effect, EffectStatus, GitEffect, GitEffectState,
 };

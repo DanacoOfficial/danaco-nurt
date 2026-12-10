@@ -15,7 +15,7 @@ use std::path::Path;
 
 use bstr::BString;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{ChangeAction, GitEffectState, GitIndexSummary};
 use nurt_contracts::report::{Change, Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -246,7 +246,7 @@ mod tests {
     use nurt_contracts::value::Value;
 
     use super::*;
-    use crate::testutil::{RecordingJournal, RepoBuilder, test_ctx};
+    use crate::testutil::{RecordingLog, RepoBuilder, test_ctx};
 
     fn args(root: &Path, pairs: &[(&str, Value)]) -> BoundArgs {
         let mut args = BoundArgs::new(COMMAND).with(
@@ -327,8 +327,8 @@ mod tests {
             .unwrap();
         assert_eq!(effect.changes.len(), 1);
         assert_eq!(effect.notable[0].count, Some(1));
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         let outcome = GitStageCommand
             .apply(&bound, effect, tx.as_mut(), &ctx)
             .unwrap();
@@ -338,7 +338,7 @@ mod tests {
         assert_eq!(effect.index.map(|index| index.files), Some(1));
         let repo = open_repo(&bound, &ctx).unwrap();
         assert_eq!(repo.read_index().unwrap().state.entries().len(), 1);
-        journal.undo_last();
+        log.undo_last();
         let restored = repo.read_index().unwrap();
         let entry = &restored.state.entries()[0];
         assert_ne!(entry.id, effect_blob(&repo, b"b\n"));

@@ -19,7 +19,7 @@ use super::*;
 use crate::reset::index;
 use crate::reset::repo::{commit_parents, commit_tree};
 use crate::reset::testing::{
-    Fixture, Journal, RepoBuilder, blob_id, ctx, git_file, index_entries, index_id, read,
+    Fixture, Log, RepoBuilder, blob_id, ctx, git_file, index_entries, index_id, read,
     reflog_messages, remove, rev, stage, state, write,
 };
 use nurt_git::repo::GitRepo;
@@ -34,13 +34,13 @@ fn base() -> Fixture {
         .build()
 }
 
-fn run(fx: &Fixture, journal: &Journal, request: &StashRequest) -> Result<StashOutcome> {
+fn run(fx: &Fixture, log: &Log, request: &StashRequest) -> Result<StashOutcome> {
     let planned = plan(fx.path(), request, &ctx())?;
-    journal.run(fx.path(), |tx| planned.apply(tx))
+    log.run(fx.path(), |tx| planned.apply(tx))
 }
 
-fn push(fx: &Fixture, journal: &Journal) -> StashOutcome {
-    run(fx, journal, &StashRequest::new(StashAction::Push)).unwrap()
+fn push(fx: &Fixture, log: &Log) -> StashOutcome {
+    run(fx, log, &StashRequest::new(StashAction::Push)).unwrap()
 }
 
 fn on_entry(action: StashAction, entry: &str) -> StashRequest {
@@ -86,10 +86,10 @@ fn short(fx: &Fixture, id: ObjectId) -> String {
 #[test]
 fn push_saves_index_and_working_tree_and_resets_both() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     let head = rev(&fx, "HEAD");
     dirty(&fx);
-    let outcome = push(&fx, &journal);
+    let outcome = push(&fx, &log);
     let work = outcome.created.unwrap();
     let w = commit(&fx, work);
     assert_eq!(
@@ -108,10 +108,10 @@ fn push_saves_index_and_working_tree_and_resets_both() {
 #[test]
 fn push_records_the_index_and_updates_the_logs() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     let head = rev(&fx, "HEAD");
     dirty(&fx);
-    let work = push(&fx, &journal).created.unwrap();
+    let work = push(&fx, &log).created.unwrap();
     let w = commit(&fx, work);
     let i = commit(&fx, w.parents[1]);
     assert_eq!(
@@ -138,13 +138,13 @@ fn push_records_the_index_and_updates_the_logs() {
 #[test]
 fn push_with_a_message_names_the_branch() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "a.txt", "x\n");
     let request = StashRequest {
         message: Some("work in progress".to_owned()),
         ..StashRequest::new(StashAction::Push)
     };
-    let outcome = run(&fx, &journal, &request).unwrap();
+    let outcome = run(&fx, &log, &request).unwrap();
     let w = commit(&fx, outcome.created.unwrap());
     assert_eq!(w.message, "On main: work in progress");
 }
@@ -152,9 +152,9 @@ fn push_with_a_message_names_the_branch() {
 #[test]
 fn push_without_changes_does_nothing() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     let before = state(&fx);
-    let outcome = push(&fx, &journal);
+    let outcome = push(&fx, &log);
     assert!(outcome.nothing_to_do);
     assert_eq!(outcome.created, None);
     assert_eq!(state(&fx), before);
@@ -163,7 +163,7 @@ fn push_without_changes_does_nothing() {
 #[test]
 fn push_with_untracked_files_adds_a_third_parent() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     let head = rev(&fx, "HEAD");
     write(&fx, "new/u.txt", "u\n");
     write(&fx, ".gitignore", "*.log\n");
@@ -172,7 +172,7 @@ fn push_with_untracked_files_adds_a_third_parent() {
         include_untracked: true,
         ..StashRequest::new(StashAction::Push)
     };
-    let outcome = run(&fx, &journal, &request).unwrap();
+    let outcome = run(&fx, &log, &request).unwrap();
     let w = commit(&fx, outcome.created.unwrap());
     assert_eq!(w.parents.len(), 3);
     let u = commit(&fx, w.parents[2]);
@@ -193,7 +193,7 @@ fn push_with_untracked_files_adds_a_third_parent() {
 #[test]
 fn push_of_paths_saves_and_resets_only_those_paths() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     let head_log = reflog_messages(&fx, "HEAD");
     write(&fx, "a.txt", "a-work\n");
     write(&fx, "dir/c.txt", "c-work\n");
@@ -201,7 +201,7 @@ fn push_of_paths_saves_and_resets_only_those_paths() {
         paths: vec![PathBuf::from("dir")],
         ..StashRequest::new(StashAction::Push)
     };
-    let outcome = run(&fx, &journal, &request).unwrap();
+    let outcome = run(&fx, &log, &request).unwrap();
     let w = commit(&fx, outcome.created.unwrap());
     assert_eq!(
         tree_blob(&fx, w.tree, "dir/c.txt"),
@@ -217,16 +217,16 @@ fn push_of_paths_saves_and_resets_only_those_paths() {
 #[test]
 fn push_saves_and_removes_an_untracked_symlink_that_points_nowhere() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     std::os::unix::fs::symlink("missing-target", fx.path().join("dangling")).unwrap();
     let request = StashRequest {
         include_untracked: true,
         ..StashRequest::new(StashAction::Push)
     };
-    let outcome = run(&fx, &journal, &request).unwrap();
+    let outcome = run(&fx, &log, &request).unwrap();
     assert!(outcome.created.is_some());
     assert!(std::fs::symlink_metadata(fx.path().join("dangling")).is_err());
-    run(&fx, &journal, &StashRequest::new(StashAction::Apply)).unwrap();
+    run(&fx, &log, &StashRequest::new(StashAction::Apply)).unwrap();
     assert_eq!(
         std::fs::read_link(fx.path().join("dangling")).unwrap(),
         Path::new("missing-target")
@@ -236,7 +236,7 @@ fn push_saves_and_removes_an_untracked_symlink_that_points_nowhere() {
 #[test]
 fn push_of_paths_without_changes_there_saves_nothing() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "b.txt", "b-staged\n");
     stage(&fx, "b.txt");
     let before = state(&fx);
@@ -244,7 +244,7 @@ fn push_of_paths_without_changes_there_saves_nothing() {
         paths: vec![PathBuf::from("a.txt")],
         ..StashRequest::new(StashAction::Push)
     };
-    let outcome = run(&fx, &journal, &request).unwrap();
+    let outcome = run(&fx, &log, &request).unwrap();
     assert!(outcome.nothing_to_do);
     assert_eq!(outcome.created, None);
     assert_eq!(state(&fx), before);
@@ -254,40 +254,40 @@ fn push_of_paths_without_changes_there_saves_nothing() {
 #[test]
 fn push_of_an_unknown_path_is_rejected() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "a.txt", "x\n");
     let request = StashRequest {
         paths: vec![PathBuf::from("missing.txt")],
         ..StashRequest::new(StashAction::Push)
     };
-    let err = run(&fx, &journal, &request).unwrap_err();
+    let err = run(&fx, &log, &request).unwrap_err();
     assert_eq!(err.code, ErrorCode::NoMatch);
 }
 
 #[test]
 fn push_of_a_path_outside_the_repository_is_an_invalid_value() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "a.txt", "x\n");
     let request = StashRequest {
         paths: vec![PathBuf::from("/nurt-outside-the-repository/a.txt")],
         ..StashRequest::new(StashAction::Push)
     };
-    let err = run(&fx, &journal, &request).unwrap_err();
+    let err = run(&fx, &log, &request).unwrap_err();
     assert_eq!(err.code, ErrorCode::InvalidValue);
 }
 
 #[test]
 fn push_counts_and_keeps_excluded_files() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "a.txt", "a-work\n");
     write(&fx, "dir/c.txt", "c-work\n");
     let request = StashRequest {
         exclude: vec!["c.txt".to_owned()],
         ..StashRequest::new(StashAction::Push)
     };
-    let outcome = run(&fx, &journal, &request).unwrap();
+    let outcome = run(&fx, &log, &request).unwrap();
     assert_eq!(outcome.excluded, 1);
     assert_eq!(read(&fx, "dir/c.txt").as_deref(), Some("c-work\n"));
     assert_eq!(read(&fx, "a.txt").as_deref(), Some("a1\n"));
@@ -302,25 +302,25 @@ fn push_counts_and_keeps_excluded_files() {
 #[test]
 fn push_on_an_unborn_branch_is_rejected() {
     let fx = RepoBuilder::new().build();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "a.txt", "x\n");
     stage(&fx, "a.txt");
-    let err = run(&fx, &journal, &StashRequest::new(StashAction::Push)).unwrap_err();
+    let err = run(&fx, &log, &StashRequest::new(StashAction::Push)).unwrap_err();
     assert_eq!(err.code, ErrorCode::GitRef);
 }
 
 #[test]
 fn list_returns_entries_newest_first() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "a.txt", "one\n");
-    push(&fx, &journal);
+    push(&fx, &log);
     write(&fx, "a.txt", "two\n");
     let request = StashRequest {
         message: Some("second".to_owned()),
         ..StashRequest::new(StashAction::Push)
     };
-    run(&fx, &journal, &request).unwrap();
+    run(&fx, &log, &request).unwrap();
     let entries = list(fx.path(), &ctx()).unwrap();
     assert_eq!(entries.len(), 2);
     assert_eq!(entries[0].index, 0);
@@ -333,10 +333,10 @@ fn list_returns_entries_newest_first() {
 #[test]
 fn apply_restores_changes_unstaged_and_keeps_the_entry() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     dirty(&fx);
-    push(&fx, &journal);
-    let outcome = run(&fx, &journal, &StashRequest::new(StashAction::Apply)).unwrap();
+    push(&fx, &log);
+    let outcome = run(&fx, &log, &StashRequest::new(StashAction::Apply)).unwrap();
     assert!(outcome.conflicts.is_empty());
     assert_eq!(read(&fx, "a.txt").as_deref(), Some("a-work\n"));
     assert_eq!(read(&fx, "b.txt").as_deref(), Some("b-staged\n"));
@@ -347,12 +347,12 @@ fn apply_restores_changes_unstaged_and_keeps_the_entry() {
 #[test]
 fn apply_keeps_new_files_added() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "added.txt", "new\n");
     stage(&fx, "added.txt");
-    push(&fx, &journal);
+    push(&fx, &log);
     assert_eq!(read(&fx, "added.txt"), None);
-    run(&fx, &journal, &StashRequest::new(StashAction::Apply)).unwrap();
+    run(&fx, &log, &StashRequest::new(StashAction::Apply)).unwrap();
     assert_eq!(index_id(&fx, "added.txt"), Some(blob_id("new\n")));
     assert_eq!(read(&fx, "added.txt").as_deref(), Some("new\n"));
 }
@@ -364,21 +364,21 @@ fn apply_on_another_commit_merges_cleanly() {
         .file("b.txt", "b\n")
         .commit("first")
         .build();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "a.txt", "1\n2\n3\n4\nfive\n");
-    push(&fx, &journal);
+    push(&fx, &log);
     write(&fx, "a.txt", "one\n2\n3\n4\n5\n");
     stage(&fx, "a.txt");
-    run(&fx, &journal, &StashRequest::new(StashAction::Apply)).unwrap();
+    run(&fx, &log, &StashRequest::new(StashAction::Apply)).unwrap();
     assert_eq!(read(&fx, "a.txt").as_deref(), Some("one\n2\n3\n4\nfive\n"));
 }
 
 #[test]
 fn a_number_that_names_no_commit_is_a_position() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     dirty(&fx);
-    let pushed = push(&fx, &journal);
+    let pushed = push(&fx, &log);
     let repo = GitRepo::open(fx.path(), &ctx()).unwrap();
     for spec in ["0", "0000", "stash@{0}"] {
         let (position, id) = entries::resolve(&repo, Some(spec)).unwrap();
@@ -392,10 +392,10 @@ fn a_number_that_names_no_commit_is_a_position() {
 #[test]
 fn pop_removes_the_entry_after_a_clean_merge() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     dirty(&fx);
-    let pushed = push(&fx, &journal);
-    let outcome = run(&fx, &journal, &StashRequest::new(StashAction::Pop)).unwrap();
+    let pushed = push(&fx, &log);
+    let outcome = run(&fx, &log, &StashRequest::new(StashAction::Pop)).unwrap();
     assert_eq!(outcome.dropped, pushed.created);
     assert!(list(fx.path(), &ctx()).unwrap().is_empty());
     assert_eq!(git_file(&fx, "refs/stash"), None);
@@ -407,12 +407,12 @@ fn pop_removes_the_entry_after_a_clean_merge() {
 #[test]
 fn pop_with_a_conflict_keeps_the_entry_and_records_the_stages() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "a.txt", "local\n");
-    push(&fx, &journal);
+    push(&fx, &log);
     write(&fx, "a.txt", "other\n");
     stage(&fx, "a.txt");
-    let outcome = run(&fx, &journal, &StashRequest::new(StashAction::Pop)).unwrap();
+    let outcome = run(&fx, &log, &StashRequest::new(StashAction::Pop)).unwrap();
     assert!(outcome.kept);
     assert_eq!(outcome.conflicts.len(), 1);
     assert_eq!(outcome.conflicts[0].path, "a.txt");
@@ -442,12 +442,12 @@ fn pop_with_a_conflict_keeps_the_entry_and_records_the_stages() {
 #[test]
 fn local_changes_in_the_way_refuse_the_apply() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "a.txt", "stashed\n");
-    push(&fx, &journal);
+    push(&fx, &log);
     write(&fx, "a.txt", "unsaved\n");
     let before = state(&fx);
-    let err = run(&fx, &journal, &StashRequest::new(StashAction::Apply)).unwrap_err();
+    let err = run(&fx, &log, &StashRequest::new(StashAction::Apply)).unwrap_err();
     assert_eq!(err.code, ErrorCode::GitDirty);
     assert_eq!(state(&fx), before);
 }
@@ -455,18 +455,18 @@ fn local_changes_in_the_way_refuse_the_apply() {
 #[test]
 fn apply_restores_untracked_files_and_refuses_existing_ones() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "u/new.txt", "u\n");
     let request = StashRequest {
         include_untracked: true,
         ..StashRequest::new(StashAction::Push)
     };
-    run(&fx, &journal, &request).unwrap();
-    run(&fx, &journal, &StashRequest::new(StashAction::Apply)).unwrap();
+    run(&fx, &log, &request).unwrap();
+    run(&fx, &log, &StashRequest::new(StashAction::Apply)).unwrap();
     assert_eq!(read(&fx, "u/new.txt").as_deref(), Some("u\n"));
     assert_eq!(index_id(&fx, "u/new.txt"), None);
     let before = state(&fx);
-    let err = run(&fx, &journal, &StashRequest::new(StashAction::Apply)).unwrap_err();
+    let err = run(&fx, &log, &StashRequest::new(StashAction::Apply)).unwrap_err();
     assert_eq!(err.code, ErrorCode::GitDirty);
     assert_eq!(err.problem.as_deref(), Some("untracked_overwritten"));
     assert_eq!(state(&fx), before);
@@ -475,36 +475,36 @@ fn apply_restores_untracked_files_and_refuses_existing_ones() {
 #[test]
 fn pop_of_a_commit_outside_the_list_is_rejected() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "a.txt", "x\n");
-    let created = push(&fx, &journal).created.unwrap();
+    let created = push(&fx, &log).created.unwrap();
     let err = run(
         &fx,
-        &journal,
+        &log,
         &on_entry(StashAction::Pop, &created.to_hex().to_string()),
     )
     .unwrap_err();
     assert_eq!(err.code, ErrorCode::GitRef);
 }
 
-fn three_entries(fx: &Fixture, journal: &Journal) {
+fn three_entries(fx: &Fixture, log: &Log) {
     for text in ["one", "two", "three"] {
         write(fx, "a.txt", &format!("{text}\n"));
         let request = StashRequest {
             message: Some(text.to_owned()),
             ..StashRequest::new(StashAction::Push)
         };
-        run(fx, journal, &request).unwrap();
+        run(fx, log, &request).unwrap();
     }
 }
 
 #[test]
 fn drop_of_a_middle_entry_rewrites_the_reflog() {
     let fx = base();
-    let journal = Journal::new();
-    three_entries(&fx, &journal);
+    let log = Log::new();
+    three_entries(&fx, &log);
     let newest = git_file(&fx, "refs/stash");
-    let outcome = run(&fx, &journal, &on_entry(StashAction::Drop, "stash@{1}")).unwrap();
+    let outcome = run(&fx, &log, &on_entry(StashAction::Drop, "stash@{1}")).unwrap();
     assert!(outcome.dropped.is_some());
     let messages: Vec<String> = list(fx.path(), &ctx())
         .unwrap()
@@ -523,10 +523,10 @@ fn drop_of_a_middle_entry_rewrites_the_reflog() {
 #[test]
 fn drop_of_the_newest_entry_moves_the_reference() {
     let fx = base();
-    let journal = Journal::new();
-    three_entries(&fx, &journal);
+    let log = Log::new();
+    three_entries(&fx, &log);
     let second = list(fx.path(), &ctx()).unwrap()[1].id;
-    run(&fx, &journal, &StashRequest::new(StashAction::Drop)).unwrap();
+    run(&fx, &log, &StashRequest::new(StashAction::Drop)).unwrap();
     assert_eq!(
         git_file(&fx, "refs/stash"),
         Some(format!("{}\n", second.to_hex()))
@@ -536,23 +536,23 @@ fn drop_of_the_newest_entry_moves_the_reference() {
 #[test]
 fn drop_of_a_missing_entry_is_rejected() {
     let fx = base();
-    let journal = Journal::new();
-    let err = run(&fx, &journal, &StashRequest::new(StashAction::Drop)).unwrap_err();
+    let log = Log::new();
+    let err = run(&fx, &log, &StashRequest::new(StashAction::Drop)).unwrap_err();
     assert_eq!(err.code, ErrorCode::GitRef);
     write(&fx, "a.txt", "x\n");
-    push(&fx, &journal);
-    let err = run(&fx, &journal, &on_entry(StashAction::Drop, "stash@{5}")).unwrap_err();
+    push(&fx, &log);
+    let err = run(&fx, &log, &on_entry(StashAction::Drop, "stash@{5}")).unwrap_err();
     assert_eq!(err.code, ErrorCode::GitRevision);
 }
 
 #[test]
 fn an_entry_number_beyond_the_range_of_integers_does_not_exist() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "a.txt", "x\n");
-    push(&fx, &journal);
+    push(&fx, &log);
     let name = format!("stash@{{{}}}", usize::MAX);
-    let err = run(&fx, &journal, &on_entry(StashAction::Drop, &name)).unwrap_err();
+    let err = run(&fx, &log, &on_entry(StashAction::Drop, &name)).unwrap_err();
     assert_eq!(err.code, ErrorCode::GitRevision);
     assert_eq!(list(fx.path(), &ctx()).unwrap().len(), 1);
 }
@@ -560,13 +560,13 @@ fn an_entry_number_beyond_the_range_of_integers_does_not_exist() {
 #[test]
 fn clear_removes_the_reference_and_its_reflog() {
     let fx = base();
-    let journal = Journal::new();
-    three_entries(&fx, &journal);
-    let outcome = run(&fx, &journal, &StashRequest::new(StashAction::Clear)).unwrap();
+    let log = Log::new();
+    three_entries(&fx, &log);
+    let outcome = run(&fx, &log, &StashRequest::new(StashAction::Clear)).unwrap();
     assert_eq!(outcome.cleared, 3);
     assert_eq!(git_file(&fx, "refs/stash"), None);
     assert_eq!(git_file(&fx, "logs/refs/stash"), None);
-    let again = run(&fx, &journal, &StashRequest::new(StashAction::Clear)).unwrap();
+    let again = run(&fx, &log, &StashRequest::new(StashAction::Clear)).unwrap();
     assert!(again.nothing_to_do);
 }
 
@@ -581,16 +581,16 @@ fn undo_restores_every_changing_action_byte_for_byte() {
     ];
     for request in requests {
         let fx = base();
-        let journal = Journal::new();
+        let log = Log::new();
         dirty(&fx);
         if request.action != StashAction::Push {
-            push(&fx, &journal);
+            push(&fx, &log);
             write(&fx, "dir/c.txt", "c-later\n");
         }
         let before = state(&fx);
-        run(&fx, &journal, &request).unwrap();
+        run(&fx, &log, &request).unwrap();
         assert_ne!(state(&fx), before, "{:?} changed nothing", request.action);
-        journal.undo_last();
+        log.undo_last();
         let after = state(&fx);
         let differing: Vec<_> = before
             .keys()
@@ -608,32 +608,32 @@ fn undo_restores_every_changing_action_byte_for_byte() {
 #[test]
 fn a_stale_state_token_stops_the_operation() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "a.txt", "x\n");
     let token = state_token(fx.path()).unwrap();
     let request = StashRequest {
         expect_state: Some(token.clone()),
         ..StashRequest::new(StashAction::Push)
     };
-    run(&fx, &journal, &request).unwrap();
+    run(&fx, &log, &request).unwrap();
     write(&fx, "a.txt", "y\n");
     let request = StashRequest {
         expect_state: Some(token),
         ..StashRequest::new(StashAction::Push)
     };
-    let err = run(&fx, &journal, &request).unwrap_err();
+    let err = run(&fx, &log, &request).unwrap_err();
     assert_eq!(err.code, ErrorCode::Stale);
 }
 
 #[test]
 fn show_lists_the_files_of_an_entry() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "a.txt", "x\n");
     remove(&fx, "b.txt");
     write(&fx, "added.txt", "n\n");
     stage(&fx, "added.txt");
-    push(&fx, &journal);
+    push(&fx, &log);
     let files = show(fx.path(), None, &ctx()).unwrap();
     let summary: Vec<(String, StashFileChange)> = files
         .into_iter()
@@ -677,7 +677,7 @@ fn args(fx: &Fixture, action: &str) -> BoundArgs {
 #[test]
 fn the_stage_pushes_and_lists_entries() {
     let fx = base();
-    let journal = Journal::new();
+    let log = Log::new();
     let ctx = ctx();
     let command = StashCommand;
     assert_eq!(command.descriptor().command, "git.stash");
@@ -686,7 +686,7 @@ fn the_stage_pushes_and_lists_entries() {
     let push_args = args(&fx, "push");
     let plan = command.plan(&push_args, StageInput::none(), &ctx).unwrap();
     assert_eq!(plan.changes.len(), 1);
-    journal
+    log
         .run(fx.path(), |tx| command.apply(&push_args, plan, tx, &ctx))
         .unwrap();
     let list_args = args(&fx, "list");

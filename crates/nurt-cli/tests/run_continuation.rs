@@ -739,7 +739,7 @@ fn next_after_the_last_part_gives_remaining_zero_and_no_hint() {
 }
 
 #[test]
-fn a_continuation_of_another_session_is_refused_and_next_leaves_no_journal_entry() {
+fn a_continuation_of_another_session_is_refused_and_next_leaves_no_log_entry() {
     let home = tempfile::tempdir().unwrap();
     let dir = files(home.path(), 130);
     nurt_page(home.path(), &format!(r#"list "{dir}""#));

@@ -1584,14 +1584,14 @@ pub struct NurtLogFloor {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 #[non_exhaustive]
-pub struct JournalFloor {
+pub struct LogFloor {
     /// Lowest step limit (`nurt-log.floor.max_ops`). Default none.
     pub max_ops: Option<StepLimit>,
     /// Lowest age limit (`nurt-trash.floor.max_age`). Default none.
     pub max_age: Option<AgeLimit>,
 }
 
-impl JournalFloor {
+impl LogFloor {
     /// Floors of a configuration.
     #[must_use]
     pub fn of(trash: &NurtTrashConfig, log: &NurtLogConfig) -> Self {
@@ -3400,7 +3400,7 @@ mod tests {
 
     /// Checks that project file cannot set journal keys of an untrusted project.
     #[test]
-    fn project_file_cannot_set_journal_keys_of_an_untrusted_project() {
+    fn project_file_cannot_set_log_keys_of_an_untrusted_project() {
         let values: Map<String, Json> =
             serde_json::from_str(r#"{"nurt-log": {"max_ops": 5}, "output": {"head": 3}}"#).unwrap();
         let layers = [ConfigLayer::new(ConfigLevel::Project, ".nurt.toml", values)];
@@ -3465,7 +3465,7 @@ mod tests {
 
     /// Checks that a key of the former journal section names the new key.
     #[test]
-    fn a_key_of_the_former_journal_section_names_the_new_key() {
+    fn a_key_of_the_former_trash_section_names_the_new_key() {
         for (former, renamed) in [
             (r#"{"journal": {"max_ops": 5}}"#, "nurt-log.max_ops"),
             (r#"{"journal": {"max_age": "1h"}}"#, "nurt-trash.max_age"),

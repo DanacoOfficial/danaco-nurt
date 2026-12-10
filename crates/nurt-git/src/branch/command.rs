@@ -17,7 +17,7 @@ use gix_hash::ObjectId;
 use gix_ref::FullName;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{Expect, MutationTx, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{Expect, MutationTx, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::record::{ChangeAction, GitEffect, GitEffectState};
 use nurt_contracts::report::{Change, Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -597,7 +597,7 @@ mod tests {
 
     use super::super::test_repo::TestRepo;
     use super::*;
-    use crate::apply::testjournal::RecordingJournal;
+    use crate::apply::testlog::RecordingLog;
     use crate::testutil::test_ctx;
 
     fn args(repo: &TestRepo, pairs: &[(&str, Value)]) -> BoundArgs {
@@ -684,8 +684,8 @@ mod tests {
             &[("create", text("topic")), ("switch", Value::Bool(true))],
         );
         let head_file = repo.read("HEAD");
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         let effect = GitBranchCommand
             .plan(&bound, StageInput::none(), &ctx)
             .unwrap();
@@ -715,7 +715,7 @@ mod tests {
             repo.read("logs/refs/heads/topic")
                 .ends_with("\tbranch: Created from HEAD\n")
         );
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(repo.read("HEAD"), head_file);
         assert!(!repo.path("refs/heads/topic").exists());
         let existing = args(
@@ -1033,7 +1033,7 @@ mod tests {
     }
 
     #[test]
-    fn target_changes_map_journal_actions() {
+    fn target_changes_map_log_actions() {
         let path = AbsPath::new(std::env::temp_dir().join("x")).unwrap();
         let spec = |action, expect| TargetSpec {
             path: TargetPath::Fs(path.clone()),

@@ -31,7 +31,7 @@
 use nurt_contracts::env::Os;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::FileOp;
+use nurt_contracts::log::FileOp;
 use nurt_contracts::stage::BoundArgs;
 use serde::{Deserialize, Serialize};
 

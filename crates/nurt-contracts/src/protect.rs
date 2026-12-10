@@ -45,7 +45,7 @@ use crate::env::Os;
 use crate::error::{Error, ErrorCode};
 
 /// Names of the directories of the journal of the product.
-const JOURNAL_NAMES: [&str; 6] = [
+const TRASH_NAMES: [&str; 6] = [
     ".nurt",
     ".nurt.noindex",
     ".nurt.trash",
@@ -137,7 +137,7 @@ impl Protection {
         why: "is a system directory",
     };
 
-    const JOURNAL: Self = Self {
+    const LOG: Self = Self {
         problem: "journal",
         why: "is, holds or lies in a trash directory of the product",
     };
@@ -251,7 +251,7 @@ pub fn protection(facts: &Facts<'_>, path: &str) -> Option<Protection> {
             return Some(Protection::HOME);
         }
     }
-    system(facts.os, &canon, fold).or_else(|| journal(facts, &canon, fold))
+    system(facts.os, &canon, fold).or_else(|| log(facts, &canon, fold))
 }
 
 /// The system directory that `canon` is, or the direct child of one.
@@ -282,26 +282,26 @@ fn system(os: Option<Os>, canon: &Canon, fold: bool) -> Option<Protection> {
 /// are the trash of the operation itself.
 #[must_use]
 pub fn is_trash_name(name: &str) -> bool {
-    JOURNAL_NAMES
+    TRASH_NAMES
         .iter()
         .any(|known| known.eq_ignore_ascii_case(name))
 }
 
 /// The state directory of the product, a parent of it, what lies in it, and a
 /// directory named like a journal.
-fn journal(facts: &Facts<'_>, canon: &Canon, fold: bool) -> Option<Protection> {
+fn log(facts: &Facts<'_>, canon: &Canon, fold: bool) -> Option<Protection> {
     if let Some(state) = facts.state_dir {
         let state = Canon::of(state);
         if !state.parts.is_empty() && (canon.encloses(&state, fold) || state.encloses(canon, fold))
         {
-            return Some(Protection::JOURNAL);
+            return Some(Protection::LOG);
         }
     }
     canon
         .parts
         .iter()
-        .any(|part| JOURNAL_NAMES.iter().any(|name| same(name, part, fold)))
-        .then_some(Protection::JOURNAL)
+        .any(|part| TRASH_NAMES.iter().any(|name| same(name, part, fold)))
+        .then_some(Protection::LOG)
 }
 
 #[cfg(test)]

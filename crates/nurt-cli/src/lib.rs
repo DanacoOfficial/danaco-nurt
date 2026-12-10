@@ -37,7 +37,7 @@ pub mod integrations;
 pub mod interpreters;
 pub mod login;
 #[cfg(feature = "node")]
-pub mod npm_journal;
+pub mod npm_log;
 pub mod output;
 pub mod params;
 pub mod repl;

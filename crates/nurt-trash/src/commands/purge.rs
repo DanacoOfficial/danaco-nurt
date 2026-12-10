@@ -13,8 +13,8 @@
 //! space they hold at once.
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{
-    JournalScope, MutationTx, OpId, PurgeCandidate, PurgeRequest, PurgeSelector, SessionId,
+use nurt_contracts::log::{
+    LogScope, MutationTx, OpId, PurgeCandidate, PurgeRequest, PurgeSelector, SessionId,
 };
 use nurt_contracts::record::{Effect, EffectStatus};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
@@ -38,7 +38,7 @@ pub(super) struct PurgeArgs {
     volume: Option<String>,
     selector: PurgeSelector,
     /// Whose entries the purge reaches.
-    scope: JournalScope,
+    scope: LogScope,
 }
 
 /// Reads the arguments of `trash.purge`.
@@ -51,8 +51,8 @@ pub(super) fn parse(args: &BoundArgs) -> Result<PurgeArgs> {
         Some(_) => return Err(params.type_error("volume", "path or `all`")),
     };
     let scope = match params.value("scope")? {
-        None => JournalScope::default(),
-        Some(Value::Enum(word) | Value::Text(word)) => JournalScope::from_word(word)
+        None => LogScope::default(),
+        Some(Value::Enum(word) | Value::Text(word)) => LogScope::from_word(word)
             .ok_or_else(|| params.invalid("`scope` is `session`, `account` or `all_accounts`"))?,
         Some(_) => return Err(params.type_error("scope", "session, account or all_accounts")),
     };
@@ -84,7 +84,7 @@ pub(super) fn parse(args: &BoundArgs) -> Result<PurgeArgs> {
 /// privilege `elevated`, in the preview as much as in the release: a call
 /// without it learns nothing about the entries of others.
 fn request(parsed: &PurgeArgs, ctx: &ExecCtx) -> Result<PurgeRequest> {
-    if parsed.scope == JournalScope::AllAccounts && !super::is_elevated(ctx) {
+    if parsed.scope == LogScope::AllAccounts && !super::is_elevated(ctx) {
         return Err(Error::new(
             ErrorCode::Privilege,
             "`scope: all_accounts` reaches the journal entries of other accounts and needs the \
@@ -400,7 +400,7 @@ impl EffectStage for Purge {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::error::ErrorCode;
-    use nurt_contracts::journal::OpId;
+    use nurt_contracts::log::OpId;
     use nurt_contracts::value::Value;
 
     use super::super::testing::{Env, apply, call, plan};

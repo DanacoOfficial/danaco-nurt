@@ -35,7 +35,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, ContentHash, ExtendedMeta, FileKind, Follow, Fs, FsErrorKind, LinkKind,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     CloneMode, EntryState, Expect, Mutation, MutationTx, OpId, TargetAction, TargetIndex,
     TargetPath, TargetSpec,
 };
@@ -44,7 +44,7 @@ use serde_json::Value;
 
 use crate::integrity::{self, ChainEntry, ManifestStatus, RecordedLink};
 pub use crate::integrity::{ChainFork, ChainReport, LinkStatus};
-use crate::layout::{self, EntryLayout, JournalLayout, StateLayout};
+use crate::layout::{self, EntryLayout, TrashLayout, StateLayout};
 use crate::manifest::{self, Manifest};
 
 /// Name of the description written into the extraction directory.
@@ -153,15 +153,17 @@ pub struct ExtractedItem {
 pub struct Extraction {
     /// Entry.
     pub op: OpId,
-    /// Journal directory of the volume.
-    pub journal: AbsPath,
+    /// Journal directory of the volume; the member keeps the name `journal`
+    /// of the written description.
+    #[serde(rename = "journal")]
+    pub log: AbsPath,
     /// Extraction directory.
     pub destination: AbsPath,
     /// Items in extraction order.
     pub items: Vec<ExtractedItem>,
 }
 
-/// Lists the entries of the volume journal `journal_dir` that need manual
+/// Lists the entries of the volume journal `trash_dir` that need manual
 /// repair, in ascending order of number.
 ///
 /// Every entry of `ops/` is checked: its state, its manifest digest and its
@@ -173,11 +175,11 @@ pub struct Extraction {
 /// Fails with the file system error (`E_IO`, `E_PERMISSION`) when the journal
 /// directory or a file of an entry cannot be read; a missing journal yields
 /// an empty list.
-pub fn list(fs: &dyn Fs, journal_dir: &AbsPath) -> Result<Vec<DamagedEntry>> {
-    let journal = JournalLayout::new(journal_dir.clone());
+pub fn list(fs: &dyn Fs, trash_dir: &AbsPath) -> Result<Vec<DamagedEntry>> {
+    let log = TrashLayout::new(trash_dir.clone());
     let mut damaged = Vec::new();
-    for op in layout::entries(fs, &journal)? {
-        if let Some(entry) = inspect(fs, &journal.entry(op)?, op)? {
+    for op in layout::entries(fs, &log)? {
+        if let Some(entry) = inspect(fs, &log.entry(op)?, op)? {
             damaged.push(entry);
         }
     }
@@ -215,8 +217,8 @@ pub fn verify_chain(fs: &dyn Fs, state_dir: &AbsPath) -> Result<ChainReport> {
 }
 
 /// Link recorded by the committed manifest of entry `op`.
-fn recorded_link(fs: &dyn Fs, journal_dir: &AbsPath, op: OpId) -> Result<RecordedLink> {
-    let entry = JournalLayout::new(journal_dir.clone()).entry(op)?;
+fn recorded_link(fs: &dyn Fs, trash_dir: &AbsPath, op: OpId) -> Result<RecordedLink> {
+    let entry = TrashLayout::new(trash_dir.clone()).entry(op)?;
     let bytes = match manifest::read_bytes(fs, &entry.manifest()?) {
         Ok(bytes) => bytes,
         Err(error) if error.kind == FsErrorKind::NotFound => return Ok(RecordedLink::Unavailable),
@@ -385,7 +387,7 @@ enum Planned {
     Bytes(Vec<u8>),
 }
 
-/// Copies the preserved data of entry `op` of the journal `journal_dir` into
+/// Copies the preserved data of entry `op` of the journal `trash_dir` into
 /// the new directory `destination`, through `tx`.
 ///
 /// Data of a target whose path the manifest records is placed under the
@@ -407,7 +409,7 @@ enum Planned {
 pub fn extract(
     tx: &mut dyn MutationTx,
     fs: &dyn Fs,
-    journal_dir: &AbsPath,
+    trash_dir: &AbsPath,
     op: OpId,
     destination: &AbsPath,
 ) -> Result<Extraction> {
@@ -417,12 +419,12 @@ pub fn extract(
             format!("{destination} exists; choose a directory that does not exist"),
         ));
     }
-    let journal = JournalLayout::new(journal_dir.clone());
-    let entry = journal.entry(op)?;
+    let log = TrashLayout::new(trash_dir.clone());
+    let entry = log.entry(op)?;
     if fs.metadata(entry.dir(), Follow::NoFollow).is_err() {
         return Err(Error::new(
             ErrorCode::NotFound,
-            format!("journal entry {} does not exist in {journal_dir}", op.0),
+            format!("journal entry {} does not exist in {trash_dir}", op.0),
         ));
     }
     let manifest = tolerant_manifest(fs, &entry, ManifestStatus::Mismatch)?;
@@ -436,7 +438,7 @@ pub fn extract(
     }
     let mut extraction = Extraction {
         op,
-        journal: journal_dir.clone(),
+        log: trash_dir.clone(),
         destination: destination.clone(),
         items: plan.items,
     };
@@ -659,7 +661,7 @@ mod tests {
     use std::sync::Arc;
 
     use nurt_contracts::fs::{FsWrite, RenameMode, ScopePurpose};
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         AfterState, Applied, BeforeState, ExemptWrite, ExternalChange, OpHandle, OpKind,
         PreserveMode, Preserved, RollbackReason, RollbackReport,
     };
@@ -793,10 +795,10 @@ mod tests {
         }
     }
 
-    const JOURNAL: &str = "/v/nurt.trash";
+    const LOG: &str = "/v/nurt.trash";
 
     fn entry(op: u64) -> EntryLayout {
-        JournalLayout::new(abs(JOURNAL)).entry(OpId(op)).unwrap()
+        TrashLayout::new(abs(LOG)).entry(OpId(op)).unwrap()
     }
 
     fn blob(op: u64, index: u32) -> AbsPath {
@@ -828,7 +830,7 @@ mod tests {
 
     /// Corrupt entry 1 with a file and a tree, a damaged-items entry 2 and a
     /// healthy entry 3 without manifest checks failing.
-    fn journal(fs: &MemFs) {
+    fn log(fs: &MemFs) {
         let corrupt = entry(1);
         fs.seed_file(
             &corrupt.state().unwrap(),
@@ -865,8 +867,8 @@ mod tests {
     #[test]
     fn lists_damaged_entries_with_readable_members() {
         let fs = mem();
-        journal(&fs);
-        let damaged = list(&*fs, &abs(JOURNAL)).unwrap();
+        log(&fs);
+        let damaged = list(&*fs, &abs(LOG)).unwrap();
         assert_eq!(damaged.len(), 2);
         let first = &damaged[0];
         assert_eq!(first.op, OpId(1));
@@ -892,13 +894,13 @@ mod tests {
     }
 
     #[test]
-    fn extracts_preserved_data_under_recorded_paths_without_changing_the_journal() {
+    fn extracts_preserved_data_under_recorded_paths_without_changing_the_log() {
         let fs = mem();
-        journal(&fs);
-        let before = fs.snapshot(&abs(JOURNAL)).unwrap();
+        log(&fs);
+        let before = fs.snapshot(&abs(LOG)).unwrap();
         let mut tx = DirectTx::new(&fs);
-        let extraction = extract(&mut tx, &*fs, &abs(JOURNAL), OpId(1), &abs("/v/rescue")).unwrap();
-        assert_eq!(fs.snapshot(&abs(JOURNAL)).unwrap(), before);
+        let extraction = extract(&mut tx, &*fs, &abs(LOG), OpId(1), &abs("/v/rescue")).unwrap();
+        assert_eq!(fs.snapshot(&abs(LOG)).unwrap(), before);
         let read = |path: &str| manifest::read_bytes(&*fs, &abs(path)).unwrap();
         assert_eq!(read("/v/rescue/v/home/user/a.txt"), b"file content");
         assert_eq!(read("/v/rescue/v/home/user/tree/x.txt"), b"x");
@@ -938,7 +940,7 @@ mod tests {
             .unwrap();
         fs.seed_file(&blob(5, 0), b"recorded data").unwrap();
         let mut tx = DirectTx::new(&fs);
-        extract(&mut tx, &*fs, &abs(JOURNAL), OpId(5), &abs("/v/rescue")).unwrap();
+        extract(&mut tx, &*fs, &abs(LOG), OpId(5), &abs("/v/rescue")).unwrap();
         let read = |path: &str| manifest::read_bytes(&*fs, &abs(path)).unwrap();
         assert_eq!(read("/v/rescue/salvage.json.1"), b"recorded data");
         let description: Value = serde_json::from_slice(&read("/v/rescue/salvage.json")).unwrap();
@@ -948,20 +950,20 @@ mod tests {
     #[test]
     fn refuses_an_existing_destination_and_a_missing_entry() {
         let fs = mem();
-        journal(&fs);
+        log(&fs);
         fs.seed_dir(&abs("/v/rescue")).unwrap();
         let mut tx = DirectTx::new(&fs);
-        let error = extract(&mut tx, &*fs, &abs(JOURNAL), OpId(1), &abs("/v/rescue")).unwrap_err();
+        let error = extract(&mut tx, &*fs, &abs(LOG), OpId(1), &abs("/v/rescue")).unwrap_err();
         assert_eq!(error.code, ErrorCode::Exists);
         assert!(tx.declared.is_empty());
-        let error = extract(&mut tx, &*fs, &abs(JOURNAL), OpId(7), &abs("/v/other")).unwrap_err();
+        let error = extract(&mut tx, &*fs, &abs(LOG), OpId(7), &abs("/v/other")).unwrap_err();
         assert_eq!(error.code, ErrorCode::NotFound);
     }
 
     #[test]
     fn extracts_what_is_readable_and_reports_the_rest() {
         let fs = mem();
-        journal(&fs);
+        log(&fs);
         fs.seed_file(&entry(1).manifest().unwrap(), b"").ok();
         let manifest_path = entry(1).manifest().unwrap();
         let scope = store::scope(OpId(1), ScopePurpose::Maintenance);
@@ -971,7 +973,7 @@ mod tests {
         drop(handle);
         fs.deny_access(&blob(1, 0)).unwrap();
         let mut tx = DirectTx::new(&fs);
-        let extraction = extract(&mut tx, &*fs, &abs(JOURNAL), OpId(1), &abs("/v/rescue")).unwrap();
+        let extraction = extract(&mut tx, &*fs, &abs(LOG), OpId(1), &abs("/v/rescue")).unwrap();
         let unreadable: Vec<_> = extraction
             .items
             .iter()
@@ -1027,7 +1029,7 @@ mod tests {
             &serde_json::to_vec(&manifest).unwrap(),
         )
         .unwrap();
-        assert!(list(&*fs, &abs(JOURNAL)).unwrap().is_empty());
+        assert!(list(&*fs, &abs(LOG)).unwrap().is_empty());
         let scope = store::scope(OpId(4), ScopePurpose::Maintenance);
         fs.rename(
             &scope,
@@ -1036,13 +1038,13 @@ mod tests {
             RenameMode::NoReplace,
         )
         .unwrap();
-        assert!(list(&*fs, &abs(JOURNAL)).unwrap().is_empty());
+        assert!(list(&*fs, &abs(LOG)).unwrap().is_empty());
     }
 
     #[test]
-    fn listing_a_missing_journal_yields_nothing() {
+    fn listing_a_missing_log_yields_nothing() {
         let fs = mem();
-        assert!(list(&*fs, &abs(JOURNAL)).unwrap().is_empty());
+        assert!(list(&*fs, &abs(LOG)).unwrap().is_empty());
     }
 
     #[test]
@@ -1050,7 +1052,7 @@ mod tests {
         let fs = mem();
         fs.seed_file(&entry(6).state().unwrap(), b"\xff\xfe")
             .unwrap();
-        let listed = list(&*fs, &abs(JOURNAL)).unwrap();
+        let listed = list(&*fs, &abs(LOG)).unwrap();
         assert_eq!(listed.len(), 1);
         let found = &listed[0];
         assert_eq!(found.op, OpId(6));
@@ -1087,7 +1089,7 @@ mod tests {
             .unwrap();
             fs.seed_file(&layout.manifest().unwrap(), bytes).unwrap();
         }
-        let listed = list(&*fs, &abs(JOURNAL)).unwrap();
+        let listed = list(&*fs, &abs(LOG)).unwrap();
         assert_eq!(listed.len(), cases.len());
         for ((op, _, problem), found) in cases.iter().zip(&listed) {
             assert_eq!(found.op, OpId(*op));
@@ -1211,7 +1213,7 @@ mod tests {
         fs.seed_file(&blob(20, 0), "pierwszy".as_bytes()).unwrap();
         fs.seed_file(&blob(20, 1), b"second").unwrap();
         let mut tx = DirectTx::new(&fs);
-        let extraction = extract(&mut tx, &*fs, &abs(JOURNAL), OpId(20), &abs("/v/out")).unwrap();
+        let extraction = extract(&mut tx, &*fs, &abs(LOG), OpId(20), &abs("/v/out")).unwrap();
         let read = |path: &str| manifest::read_bytes(&*fs, &abs(path)).unwrap();
         assert_eq!(read("/v/out/a/same.txt"), "pierwszy".as_bytes());
         assert_eq!(read("/v/out/a/same.txt.1"), b"second");
@@ -1251,7 +1253,7 @@ mod tests {
         fs.seed_file(&blob(21, 1).join_name("x.txt").unwrap(), b"leaf")
             .unwrap();
         let mut tx = DirectTx::new(&fs);
-        let extraction = extract(&mut tx, &*fs, &abs(JOURNAL), OpId(21), &abs("/v/out")).unwrap();
+        let extraction = extract(&mut tx, &*fs, &abs(LOG), OpId(21), &abs("/v/out")).unwrap();
         let read = |path: &str| manifest::read_bytes(&*fs, &abs(path)).unwrap();
         assert_eq!(read("/v/out/same"), b"file");
         assert_eq!(read("/v/out/same.1/x.txt"), b"leaf");
@@ -1287,7 +1289,7 @@ mod tests {
         let row = manifest::IndexRow {
             op: OpId(op),
             time: WallTime(1),
-            kind: nurt_contracts::journal::OpKind::command("write"),
+            kind: nurt_contracts::log::OpKind::command("write"),
             session: None,
             bulk: false,
             counts_as_step: true,
@@ -1297,7 +1299,7 @@ mod tests {
                     uuid: None,
                     subvolume: 0,
                 },
-                dir: abs(JOURNAL),
+                dir: abs(LOG),
                 manifest_sha256: digest,
             }],
         };
@@ -1368,7 +1370,7 @@ mod tests {
             let damaged = entry(5);
             fs.seed_file(&damaged.state().unwrap(), &state).unwrap();
             fs.seed_file(&damaged.manifest().unwrap(), &manifest_bytes).unwrap();
-            let listed = list(&*fs, &abs(JOURNAL)).unwrap();
+            let listed = list(&*fs, &abs(LOG)).unwrap();
             prop_assert_eq!(listed.len(), 1);
         }
     }

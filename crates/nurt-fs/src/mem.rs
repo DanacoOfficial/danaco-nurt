@@ -3031,7 +3031,7 @@ mod tests {
     use std::time::Instant;
 
     use nurt_contracts::fs::ScopePurpose;
-    use nurt_contracts::journal::OpId;
+    use nurt_contracts::log::OpId;
 
     use super::*;
     use crate::conformance::{self, Options, Outcome, Report};
@@ -3040,7 +3040,7 @@ mod tests {
     // file system layer act as the journal.
     #[allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
     fn scope() -> TxScope {
-        TxScope::new_for_journal(OpId(1), ScopePurpose::Operation)
+        TxScope::new_for_log(OpId(1), ScopePurpose::Operation)
     }
 
     fn p(text: &str) -> AbsPath {

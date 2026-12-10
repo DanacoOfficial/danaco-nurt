@@ -15,7 +15,7 @@ use gix::ObjectId;
 use nurt_contracts::error::{Error, ErrorCode};
 
 use super::*;
-use crate::testutil::{Fixture, RecordingJournal, RepoBuilder, snapshot, test_ctx};
+use crate::testutil::{Fixture, RecordingLog, RepoBuilder, snapshot, test_ctx};
 
 /// Repository with three commits on `main`, a branch `topic` one commit
 /// behind, a branch `gone` two commits behind and an annotated tag `v1` on
@@ -67,21 +67,21 @@ impl Cloned {
 fn try_clone(
     mut request: CloneRequest,
     dir: &tempfile::TempDir,
-) -> (RecordingJournal, Result<CloneOutcome, Error>) {
+) -> (RecordingLog, Result<CloneOutcome, Error>) {
     request.to = dir.path().join("clone");
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     let result = clone(&request, &mut *tx, &test_ctx());
     match &result {
         Ok(_) => {
             tx.commit().expect("transaction commits");
         }
         Err(_) => {
-            tx.rollback(nurt_contracts::journal::RollbackReason::TargetFailed)
+            tx.rollback(nurt_contracts::log::RollbackReason::TargetFailed)
                 .expect("rollback");
         }
     }
-    (journal, result)
+    (log, result)
 }
 
 fn run(source: &Path, configure: impl FnOnce(&mut CloneRequest)) -> Cloned {
@@ -403,19 +403,19 @@ fn missing_parent_directory_is_rejected() {
     let up = upstream();
     let dir = tempfile::tempdir().unwrap();
     let request = CloneRequest::new(up.path().to_string_lossy(), dir.path().join("a/b/clone"));
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     let error = clone(&request, &mut *tx, &test_ctx()).unwrap_err();
     assert_eq!(error.code(), ErrorCode::NotFound);
-    assert_eq!(journal.committed(), 0);
+    assert_eq!(log.committed(), 0);
 }
 
 #[test]
 fn relative_local_address_is_rejected() {
     let dir = tempfile::tempdir().unwrap();
     let request = CloneRequest::new("relative/repo", dir.path().join("clone"));
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     let error = clone(&request, &mut *tx, &test_ctx()).unwrap_err();
     assert_eq!(error.code(), ErrorCode::InvalidValue);
     assert!(!dir.path().join("clone").exists());
@@ -437,11 +437,11 @@ fn undo_removes_the_new_tree() {
     let dir = tempfile::tempdir().unwrap();
     let before = snapshot(dir.path());
     let request = CloneRequest::new(up.path().to_string_lossy(), dir.path().join("clone"));
-    let (journal, result) = try_clone(request, &dir);
+    let (log, result) = try_clone(request, &dir);
     result.expect("clone succeeds");
     assert_ne!(snapshot(dir.path()), before);
-    assert_eq!(journal.last_targets(), vec![dir.path().join("clone")]);
-    journal.undo_last();
+    assert_eq!(log.last_targets(), vec![dir.path().join("clone")]);
+    log.undo_last();
     assert_eq!(snapshot(dir.path()), before);
 }
 

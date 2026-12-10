@@ -24,7 +24,7 @@ use std::collections::{HashMap, HashSet};
 use nurt_contracts::env::PathStyle;
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::fs::{AbsPath, FileKind, FileMeta, Follow, Fs, FsErrorKind};
-use nurt_contracts::journal::{Expect, TargetAction, TargetPath, TargetSpec, conflict_error};
+use nurt_contracts::log::{Expect, TargetAction, TargetPath, TargetSpec, conflict_error};
 use serde_json::json;
 
 /// Longest name of one path component, in bytes on POSIX systems and in UTF-16
@@ -121,7 +121,7 @@ fn created_paths(specs: &[TargetSpec]) -> HashSet<AbsPath> {
 /// The error that reports `findings`; `findings` must not be empty.
 ///
 /// A list of conflicts only is the conflict error of
-/// [`nurt_contracts::journal::conflict_error`]. A single other problem keeps
+/// [`nurt_contracts::log::conflict_error`]. A single other problem keeps
 /// its own code. Several problems of different kinds are one error whose code
 /// is the one of the most serious problem and whose detail `problems` lists
 /// every problem with its code, name, path and description.
@@ -543,7 +543,7 @@ mod tests {
     use std::sync::Arc;
 
     use nurt_contracts::fs::Holder;
-    use nurt_contracts::journal::FileOp;
+    use nurt_contracts::log::FileOp;
     use nurt_testkit::clock::VirtualClock;
     use nurt_testkit::vfs::{VirtualFs, test_path};
 

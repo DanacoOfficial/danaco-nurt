@@ -110,7 +110,7 @@ impl EngineError {
 
     /// The journal of the process cannot be assembled.
     #[must_use]
-    pub fn journal(error: &Error) -> Self {
+    pub fn log(error: &Error) -> Self {
         Self {
             status: AbiStatus::Internal,
             code: error.code,

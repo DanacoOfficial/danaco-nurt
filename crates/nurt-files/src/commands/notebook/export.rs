@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{FileOp, MutationTx};
+use nurt_contracts::log::{FileOp, MutationTx};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds,
     StageDescriptor, StageImpl, StageInput, StaticInfo,

@@ -34,7 +34,7 @@ use nurt_contracts::env::Clock;
 use nurt_contracts::envelope::{Language, Request, RequestOptions, Response};
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::HistoryQuery;
+use nurt_contracts::log::HistoryQuery;
 use nurt_contracts::kinds::SyntaxVariant;
 use nurt_contracts::spec::CORE_GROUP;
 use nurt_core::config::ConfigSources;
@@ -644,7 +644,7 @@ mod tests {
     }
 
     #[test]
-    fn journal_queries_report_the_missing_journal_in_the_result() {
+    fn log_queries_report_the_missing_log_in_the_result() {
         let backend = listing();
         for (function, input) in [
             (Function::History, Value::Null),

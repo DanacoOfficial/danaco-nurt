@@ -31,7 +31,7 @@ use nurt_contracts::bound::{
     CALL_BY_NAME,
 };
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     BeginRequest, MutationTx, OpHandle, OpKind, RollbackReason, SessionId,
 };
 use nurt_contracts::kinds::{EffectKind, Reversibility};
@@ -246,7 +246,7 @@ impl<'e> Execution<'e> {
         let opened = changes && !self.preview && !nested;
         let outer = self.take_state();
         if opened {
-            let Some(journal) = self.env.journal.as_deref() else {
+            let Some(log) = self.env.log.as_deref() else {
                 self.restore_state(outer);
                 operation.fail(
                     Error::new(
@@ -267,7 +267,7 @@ impl<'e> Execution<'e> {
                 counts_as_step: true,
                 preserve_budget: Some(self.preserve_budget),
             };
-            let mut tx = journal.begin(request);
+            let mut tx = log.begin(request);
             tx.allow_incremental();
             *self.shared.lock().unwrap_or_else(PoisonError::into_inner) = Some(tx);
         }

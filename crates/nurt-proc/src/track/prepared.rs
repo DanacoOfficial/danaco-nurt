@@ -17,7 +17,7 @@ use std::time::Instant;
 
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{MutationTx, OpId, PreserveMode};
+use nurt_contracts::log::{MutationTx, OpId, PreserveMode};
 use nurt_contracts::record::{Preimage as KeptContent, Tracking};
 use nurt_contracts::report::{Notable, NotableEntry, Severity};
 use nurt_contracts::stage::ExecCtx;
@@ -25,7 +25,7 @@ use nurt_contracts::stage::ExecCtx;
 use super::POST_SCAN_MIN;
 use super::diff;
 use super::disposable::Disposable;
-use super::journal::Recorder;
+use super::log::Recorder;
 use super::preimage::Preimage;
 use super::scan::{
     Bound, Racy, ScanLimits, Scope, Snapshot, Stop, expand_created, has_name, refresh, scan,
@@ -90,7 +90,7 @@ pub(super) struct State {
     pub(super) skipped: Option<String>,
     /// Newest journal entry when the run started; `None` when the journal
     /// could not be read, so that no change is attributed to other sessions.
-    pub(super) journal_mark: Option<Option<OpId>>,
+    pub(super) log_mark: Option<Option<OpId>>,
 }
 
 impl State {
@@ -115,7 +115,7 @@ impl State {
             deadline: None,
             foreign: 0,
             skipped: None,
-            journal_mark: None,
+            log_mark: None,
         }
     }
 
@@ -345,7 +345,7 @@ impl PreparedScan for Prepared {
         }
         let mut detected = diff::compare(&state.snapshot, &after);
         let others = state
-            .journal_mark
+            .log_mark
             .map(|mark| sessions::other_session_paths(ctx, mark))
             .unwrap_or_default();
         if !others.is_empty() {

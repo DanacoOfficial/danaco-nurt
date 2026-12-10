@@ -24,7 +24,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use nurt_contracts::journal::PreserveMode;
+use nurt_contracts::log::PreserveMode;
 use nurt_contracts::kinds::{Category, EffectKind, Reversibility};
 use nurt_contracts::report::Irreversible;
 use serde::Deserialize;
@@ -344,7 +344,7 @@ fn needs_rows(command: &CatalogCommand) -> bool {
 }
 
 #[test]
-fn every_journaled_catalog_command_and_action_has_a_row() {
+fn every_logged_catalog_command_and_action_has_a_row() {
     let table = load_coverage();
     let catalog = load_catalog();
     let mut problems = Vec::new();

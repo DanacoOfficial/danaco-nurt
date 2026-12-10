@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Follow, Fs};
-use nurt_contracts::journal::{JournalStore, RollbackReason};
+use nurt_contracts::log::{LogStore, RollbackReason};
 use nurt_contracts::keypath::KeyPath;
 use nurt_contracts::record::{Change, ChangeAction, LineEnding};
 use nurt_contracts::report::Notable;
@@ -34,7 +34,7 @@ use nurt_contracts::stage::{ArgValue, BoundArgs, StageImpl, StageInput};
 use nurt_contracts::value::{Fields, Record, Size, Value};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use nurt_testkit::vfs::test_path;
 
 const COMMAND: &str = "write";
@@ -77,7 +77,7 @@ fn run(test: &TestContext, args: &BoundArgs) -> Result<Run> {
     let plan = effect.plan(args, StageInput::none(), &ctx)?;
     support_report::assert_plan_valid(args.command(), &plan.changes);
     let notable = plan.notable.iter().map(|entry| entry.code).collect();
-    let mut tx = test.journal().begin(begin_request(COMMAND));
+    let mut tx = test.log().begin(begin_request(COMMAND));
     let changes = effect.apply(args, plan, tx.as_mut(), &ctx)?.changes;
     support_report::assert_changes_valid(args.command(), &changes);
     tx.commit()?;
@@ -91,17 +91,17 @@ fn app() -> TestContext {
 }
 
 fn assert_every_change_declared(test: &TestContext) {
-    let calls = test.journal().calls();
+    let calls = test.log().calls();
     let declared: usize = calls
         .iter()
         .map(|call| match call {
-            JournalCall::Preserve { targets, .. } => targets.len(),
+            LogCall::Preserve { targets, .. } => targets.len(),
             _ => 0,
         })
         .sum();
     let applied = calls
         .iter()
-        .filter(|call| matches!(call, JournalCall::Apply { ok: true, .. }))
+        .filter(|call| matches!(call, LogCall::Apply { ok: true, .. }))
         .count();
     assert!(declared > 0);
     assert_eq!(declared, applied);
@@ -268,7 +268,7 @@ fn a_stale_etag_changes_nothing() {
     let error = run(&test, &args).unwrap_err();
     assert_eq!(error.code(), ErrorCode::Stale);
     assert_eq!(test.fs().read_file(&notes).unwrap(), b"edited elsewhere\n");
-    assert!(test.journal().calls().is_empty());
+    assert!(test.log().calls().is_empty());
 }
 
 /// Document service that knows `.json` files and reports one syntax error
@@ -338,7 +338,7 @@ fn run_checked(test: &TestContext, args: &BoundArgs) -> Result<Vec<Change>> {
     let ctx = test.ctx();
     let plan = effect.plan(args, StageInput::none(), &ctx)?;
     support_report::assert_plan_valid(args.command(), &plan.changes);
-    let mut tx = test.journal().begin(begin_request(COMMAND));
+    let mut tx = test.log().begin(begin_request(COMMAND));
     match effect.apply(args, plan, tx.as_mut(), &ctx) {
         Ok(outcome) => {
             let changes = outcome.changes;
@@ -375,9 +375,9 @@ fn a_new_syntax_error_rolls_the_write_back() {
     );
     // The new content is checked before the first change: nothing is
     // declared or written, so the file keeps its content.
-    assert!(!test.journal().calls().iter().any(|call| matches!(
+    assert!(!test.log().calls().iter().any(|call| matches!(
         call,
-        JournalCall::Preserve { .. } | JournalCall::Apply { .. }
+        LogCall::Preserve { .. } | LogCall::Apply { .. }
     )));
     assert_eq!(test.fs().read_file(&config).unwrap(), b"{\"port\": 80}\n");
 }

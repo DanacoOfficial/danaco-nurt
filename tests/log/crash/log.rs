@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           tests/log/crash/journal.rs
+// Module:           tests/log/crash/log.rs
 // Responsibility:   Crash corpus of the journal transaction protocol.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
@@ -11,12 +11,12 @@
 
 //! Crash corpus of the journal transaction protocol.
 //!
-//! Each case performs one operation through `Journal::begin`, `apply_ops` and
+//! Each case performs one operation through `Log::begin`, `apply_ops` and
 //! `MutationTx::commit` on a `CrashFs` volume, with the seeded failpoint
 //! registry attached to the journal and to the file system. A crash at any
 //! protocol point or file system call must leave the previous content of
 //! every target on the volume, in the tree or in the journal. Recovery runs
-//! through `JournalStore::recover` in a new journal instance on the image
+//! through `LogStore::recover` in a new journal instance on the image
 //! left by the crash, as a restarted process does; afterwards the tree is in
 //! the state before or after the operation, without staged files, and a
 //! second recovery changes nothing. An operation that returned must match
@@ -36,9 +36,9 @@ use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::fs::{
     AbsPath, Fs, FsError, FsErrorKind, FsResult, FsWrite, MetaChange, VolumeId, VolumeInfo,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Admission, AdmissionDecision, AdmissionRequest, BeginRequest, Eligibility, FileOp,
-    InactiveReason, JournalStore, OpKind, ServiceLiveness, Thresholds, VolumeState, VolumeStatus,
+    InactiveReason, LogStore, OpKind, ServiceLiveness, Thresholds, VolumeState, VolumeStatus,
     apply_ops,
 };
 use nurt_contracts::report::Irreversible;
@@ -54,7 +54,7 @@ use nurt_trash::ConfiguredLimits;
 // Name of the trash directory in the crash tests.
 const DIR_NAME: &str = "nurt.trash";
 use nurt_trash::rescue::RESCUE_DIR;
-use nurt_trash::store::{Journal, JournalBuilder, JournalLocation, VolumeJournals};
+use nurt_trash::store::{Log, LogBuilder, TrashLocation, VolumeTrashes};
 
 use crate::corpus::assert_clean;
 use crate::support::{scope, volume_root};
@@ -120,7 +120,7 @@ pub fn absolute(path: &str) -> AbsPath {
 }
 
 /// Journal directory of the volume under test.
-pub fn journal_dir() -> AbsPath {
+pub fn trash_dir() -> AbsPath {
     absolute(DIR_NAME)
 }
 
@@ -338,7 +338,7 @@ impl Case {
 /// Fails with the error of the file system call that failed.
 pub fn setup(fs: &dyn FsWrite) -> FsResult<()> {
     fs.create_dir(&scope(), &state_dir(), PRIVATE_MODE)?;
-    fs.create_dir(&scope(), &journal_dir(), PRIVATE_MODE)?;
+    fs.create_dir(&scope(), &trash_dir(), PRIVATE_MODE)?;
     for dir in DIRS {
         fs.create_dir(&scope(), &absolute(dir), DIR_MODE)?;
     }
@@ -397,36 +397,36 @@ impl Admission for KeepAdmission {
 }
 
 /// Journal of the volume under test, in its root directory.
-struct RootJournal;
+struct RootTrash;
 
-impl VolumeJournals for RootJournal {
-    fn locate(&self, volume: &VolumeInfo) -> JournalLocation {
+impl VolumeTrashes for RootTrash {
+    fn locate(&self, volume: &VolumeInfo) -> TrashLocation {
         if volume.mount == volume_root() {
-            JournalLocation::Active(journal_dir())
+            TrashLocation::Active(trash_dir())
         } else {
-            JournalLocation::Inactive(InactiveReason::NoAnchor)
+            TrashLocation::Inactive(InactiveReason::NoAnchor)
         }
     }
 
     fn active(&self) -> Vec<AbsPath> {
-        vec![journal_dir()]
+        vec![trash_dir()]
     }
 }
 
 /// Builder of the journal working on `fs`; `model` serves the reads of the
 /// retention limits.
-pub fn journal_builder(
+pub fn log_builder(
     fs: Arc<dyn FsWrite>,
     model: &CrashFs,
     strategy: OverwriteStrategy,
-) -> JournalBuilder {
+) -> LogBuilder {
     let limits = ConfiguredLimits::new(&[], false, Arc::new(model.clone()), &state_dir()).unwrap();
     let clock = VirtualClock::new(WallTime::from_unix_nanos(CLOCK_START_NS));
-    JournalBuilder::new(
+    LogBuilder::new(
         fs,
         Arc::new(KeepAdmission),
         Arc::new(clock),
-        Arc::new(RootJournal),
+        Arc::new(RootTrash),
         Arc::new(limits),
         state_dir(),
     )
@@ -435,13 +435,13 @@ pub fn journal_builder(
 
 /// Journal working on `fs`; `model` serves the reads of the retention
 /// limits.
-pub fn journal(
+pub fn log(
     fs: Arc<dyn FsWrite>,
     model: &CrashFs,
     failpoints: Option<Arc<dyn Failpoints>>,
     strategy: OverwriteStrategy,
-) -> Journal {
-    let builder = journal_builder(fs, model, strategy);
+) -> Log {
+    let builder = log_builder(fs, model, strategy);
     match failpoints {
         Some(registry) => builder.failpoints(registry).build(),
         None => builder.build(),
@@ -501,9 +501,9 @@ impl Performed {
 }
 
 /// Performs the operation of `case` as one transaction.
-pub fn perform(journal: &Journal, case: Case) -> Performed {
+pub fn perform(log: &Log, case: Case) -> Performed {
     let ops = case.ops();
-    let mut tx = journal.begin(request(case, ops.len() > 1));
+    let mut tx = log.begin(request(case, ops.len() > 1));
     let outcomes = match apply_ops(tx.as_mut(), ops) {
         Ok(outcomes) => outcomes,
         Err(error) => return Performed::failed(&error),
@@ -620,9 +620,9 @@ pub fn check(case: Case, fs: &dyn Fs, phase: Phase, outcome: OpOutcome) -> Resul
 
 /// Journal case as a crash scenario.
 #[derive(Clone, Copy, Debug)]
-pub struct JournalCase(pub Case);
+pub struct LogCase(pub Case);
 
-impl Scenario for JournalCase {
+impl Scenario for LogCase {
     fn name(&self) -> &str {
         self.0.name()
     }
@@ -637,14 +637,14 @@ impl Scenario for JournalCase {
 
     fn run(&self, fs: &CrashFs, failpoints: &Arc<SeededFailpoints>) -> OpOutcome {
         let registry: Arc<dyn Failpoints> = Arc::clone(failpoints) as Arc<dyn Failpoints>;
-        let journal = journal(Arc::new(fs.clone()), fs, Some(registry), self.0.strategy());
-        perform(&journal, self.0).outcome
+        let log = log(Arc::new(fs.clone()), fs, Some(registry), self.0.strategy());
+        perform(&log, self.0).outcome
     }
 
     fn recover(&self, fs: &CrashFs, failpoints: &Arc<SeededFailpoints>) -> FsResult<()> {
         let registry: Arc<dyn Failpoints> = Arc::clone(failpoints) as Arc<dyn Failpoints>;
-        let journal = journal(Arc::new(fs.clone()), fs, Some(registry), self.0.strategy());
-        journal
+        let log = log(Arc::new(fs.clone()), fs, Some(registry), self.0.strategy());
+        log
             .recover()
             .map(|_| ())
             .map_err(|error| FsError::new(FsErrorKind::Io, &format!("recover: {error}"), None))
@@ -668,11 +668,11 @@ fn prepared(case: Case) -> CrashFs {
 }
 
 #[test]
-fn journal_cases_commit_and_keep_previous_content_without_faults() {
+fn log_cases_commit_and_keep_previous_content_without_faults() {
     for case in Case::ALL {
         let fs = prepared(case);
-        let journal = journal(Arc::new(fs.clone()), &fs, None, case.strategy());
-        let performed = perform(&journal, case);
+        let log = log(Arc::new(fs.clone()), &fs, None, case.strategy());
+        let performed = perform(&log, case);
         assert_eq!(
             performed.outcome,
             OpOutcome::Committed {
@@ -690,10 +690,10 @@ fn journal_cases_commit_and_keep_previous_content_without_faults() {
 }
 
 #[test]
-fn journal_crash_at_every_protocol_point_and_call_keeps_previous_content() {
+fn log_crash_at_every_protocol_point_and_call_keeps_previous_content() {
     let harness = Harness::new(CrashProfile::PosixWorstCase);
     for case in Case::ALL {
-        let scenario = JournalCase(case);
+        let scenario = LogCase(case);
         let enumeration = harness.enumerate(&scenario, CORPUS_SEED).unwrap();
         assert!(
             !enumeration.protocol.is_empty(),
@@ -707,7 +707,7 @@ fn journal_crash_at_every_protocol_point_and_call_keeps_previous_content() {
 }
 
 #[test]
-fn journal_crash_during_recovery_and_again_ends_in_a_complete_state() {
+fn log_crash_during_recovery_and_again_ends_in_a_complete_state() {
     let harness = Harness::new(CrashProfile::PosixWorstCase);
     let run = Trigger::Protocol {
         point: FailPoint::ApplyDone,
@@ -729,7 +729,7 @@ fn journal_crash_during_recovery_and_again_ends_in_a_complete_state() {
         Trigger::FsCall { call: 2 },
     ];
     for case in [Case::OverwriteByExchange, Case::RemoveTree, Case::Bulk] {
-        let scenario = JournalCase(case);
+        let scenario = LogCase(case);
         for (seed, recovery) in (CORPUS_SEED..).zip(recovery_points) {
             let point = CrashPoint {
                 run,
@@ -744,11 +744,11 @@ fn journal_crash_during_recovery_and_again_ends_in_a_complete_state() {
 }
 
 #[test]
-fn journal_crash_at_random_points_on_every_profile_keeps_previous_content() {
+fn log_crash_at_random_points_on_every_profile_keeps_previous_content() {
     for profile in CrashProfile::ALL {
         let harness = Harness::new(profile);
         for case in Case::ALL {
-            let scenario = JournalCase(case);
+            let scenario = LogCase(case);
             let enumeration = harness.enumerate(&scenario, CORPUS_SEED).unwrap();
             let report =
                 harness.run_random(&scenario, &enumeration, CORPUS_SEED, RANDOM_POINTS_PER_CASE);
@@ -759,12 +759,12 @@ fn journal_crash_at_random_points_on_every_profile_keeps_previous_content() {
 
 #[test]
 #[ignore = "long crash corpus; run: cargo test -p nurt-crashfs --release --test crash -- --ignored journal_crash_corpus_long"]
-fn journal_crash_corpus_long_random_points() {
+fn log_crash_corpus_long_random_points() {
     let harness = Harness::new(CrashProfile::PosixWorstCase);
     let per_case = LONG_POINTS.div_ceil(Case::ALL.len() as u64);
     let mut points = 0;
     for case in Case::ALL {
-        let scenario = JournalCase(case);
+        let scenario = LogCase(case);
         let enumeration = harness.enumerate(&scenario, CORPUS_SEED).unwrap();
         let report = harness.run_random(&scenario, &enumeration, CORPUS_SEED, per_case);
         assert_clean(&report);

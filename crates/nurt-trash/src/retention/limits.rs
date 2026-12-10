@@ -31,8 +31,8 @@ use nurt_contracts::config::{
 use nurt_contracts::env::{ClockStamp, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
-    EffectiveRetention, EntryState, JournalScope, JournalState, LimitsOutcome, LimitsRequest,
+use nurt_contracts::log::{
+    EffectiveRetention, EntryState, LogScope, LogState, LimitsOutcome, LimitsRequest,
     LimitsScope, OldestEntry, OpId, SessionId, StatusRequest, VolumeRetention,
 };
 use serde::{Deserialize, Serialize};
@@ -41,11 +41,11 @@ use sha2::{Digest, Sha256};
 use toml_edit::{DocumentMut, Item, TableLike};
 
 use super::ctx::CtxStore;
-use super::expiry::{Snapshot, expirable, grouped, in_journal_scope, select_volumes};
+use super::expiry::{Snapshot, expirable, grouped, in_log_scope, select_volumes};
 use super::port::{Area, EntryFacts, RetentionStore, VolumeFacts};
 use super::resolve::{LimitValues, RuntimeLimits, validate};
 use super::tomb;
-use crate::store::JournalCtx;
+use crate::store::LogCtx;
 
 /// Directory of session limit files in the state directory.
 pub(crate) const SESSION_DIR: &str = "journal-limits";
@@ -457,7 +457,7 @@ fn bytes_of(entries: &[EntryFacts], ops: &[OpId]) -> u64 {
 pub(crate) fn status_store(
     store: &dyn RetentionStore,
     request: &StatusRequest,
-) -> Result<Vec<JournalState>> {
+) -> Result<Vec<LogState>> {
     let volume = request.volume.as_ref();
     let mut snapshot = Snapshot::load(store)?;
     let mut unused = None;
@@ -485,7 +485,7 @@ pub(crate) fn status_store(
     let account = snapshot.account.as_deref();
     let in_scope = |op: OpId| {
         groups.get(&op).is_some_and(|parts| {
-            in_journal_scope(request.scope, request.session.as_ref(), parts, account)
+            in_log_scope(request.scope, request.session.as_ref(), parts, account)
         })
     };
     let mut states = Vec::new();
@@ -506,7 +506,7 @@ pub(crate) fn status_store(
             for op in &tombstones {
                 // A tombstone of another account is not counted; one that
                 // cannot be read is counted as before.
-                let own = request.scope == JournalScope::AllAccounts
+                let own = request.scope == LogScope::AllAccounts
                     || match (account, tomb::read(store, &volume.mount, *op)) {
                         (Some(account), Ok(Some(tombstone))) => tombstone
                             .account
@@ -526,7 +526,7 @@ pub(crate) fn status_store(
                 || (effective.max_age.raised_to_floor && effective.max_age.source == floor.source);
             floor
         });
-        states.push(JournalState {
+        states.push(LogState {
             volume: volume.mount.clone(),
             entries_total: count(parts.len()).saturating_add(expired),
             entries_available: count(parts.iter().filter(available).count()),
@@ -583,7 +583,7 @@ pub(crate) fn status_store(
 /// Returns `E_NOT_FOUND` when no volume contains `volume`,
 /// `E_CONFIG` for an invalid configuration and `E_IO` when a journal
 /// directory cannot be read.
-pub(crate) fn status(ctx: &JournalCtx, request: &StatusRequest) -> Result<Vec<JournalState>> {
+pub(crate) fn status(ctx: &LogCtx, request: &StatusRequest) -> Result<Vec<LogState>> {
     status_store(&CtxStore(ctx), request)
 }
 
@@ -594,14 +594,14 @@ pub(crate) fn status(ctx: &JournalCtx, request: &StatusRequest) -> Result<Vec<Jo
 /// # Errors
 ///
 /// Returns `E_IO` when the session file cannot be removed.
-pub(crate) fn end_session(ctx: &JournalCtx, session: &SessionId) -> Result<()> {
+pub(crate) fn end_session(ctx: &LogCtx, session: &SessionId) -> Result<()> {
     end_session_store(&CtxStore(ctx), session)
 }
 
 /// Shows or changes the limits of the journal store (`trash.limits`).
 ///
 /// `scope: user` writes the user configuration file set by
-/// [`JournalBuilder::user_config`](crate::JournalBuilder::user_config)
+/// [`LogBuilder::user_config`](crate::JournalBuilder::user_config)
 /// through a transaction of kind `trash.limits` that does not count as a
 /// step and can be undone.
 ///
@@ -609,7 +609,7 @@ pub(crate) fn end_session(ctx: &JournalCtx, session: &SessionId) -> Result<()> {
 ///
 /// As [`limits_store`]; `scope: user` with values fails with
 /// `E_UNSUPPORTED` when the journal has no user configuration file.
-pub(crate) fn limits(ctx: &JournalCtx, request: &LimitsRequest) -> Result<LimitsOutcome> {
+pub(crate) fn limits(ctx: &LogCtx, request: &LimitsRequest) -> Result<LimitsOutcome> {
     limits_store(&CtxStore(ctx), request)
 }
 
@@ -638,8 +638,8 @@ fn held(parts: &[&EntryFacts], bytes: impl Fn(&EntryFacts) -> u64) -> u64 {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::config::DurationSetting;
-    use nurt_contracts::journal::{
-        ExpiryReason, JournalNotable, PurgeOutcome, PurgeRequest, PurgeSelector,
+    use nurt_contracts::log::{
+        ExpiryReason, LogNotable, PurgeOutcome, PurgeRequest, PurgeSelector,
     };
     use serde_json::json;
 
@@ -755,7 +755,7 @@ mod tests {
         let store = shared_store();
         let request = StatusRequest {
             volume: None,
-            scope: JournalScope::Session,
+            scope: LogScope::Session,
             session: Some(SessionId("s2".to_owned())),
         };
         assert_eq!(counted(&store, &request), (1, MIB));
@@ -1108,10 +1108,10 @@ mod tests {
         assert_eq!(
             state.notes,
             [
-                JournalNotable::TrashConfigIgnored {
+                LogNotable::TrashConfigIgnored {
                     file: "project.toml".to_owned()
                 },
-                JournalNotable::RaisedToFloor {
+                LogNotable::RaisedToFloor {
                     setting: "nurt-log.max_ops".to_owned()
                 },
             ]
@@ -1128,7 +1128,7 @@ mod tests {
             &PurgeRequest {
                 volume: None,
                 selector: PurgeSelector::All,
-                scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                scope: nurt_contracts::log::LogScope::AllAccounts,
                 session: None,
             },
         )

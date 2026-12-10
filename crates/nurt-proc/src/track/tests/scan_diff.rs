@@ -19,7 +19,7 @@ use std::time::{Duration, SystemTime};
 
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{AbsPath, RACY_WINDOW};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::Tracking;
 use nurt_contracts::report::{ChangeAction, Irreversible, Notable};
 

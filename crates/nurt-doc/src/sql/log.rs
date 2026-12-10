@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-doc::sql::journal
+// Module:           nurt-doc::sql::log
 // Responsibility:   Files of a database declared to the operation journal.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
@@ -24,7 +24,7 @@ use std::time::SystemTime;
 
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Expect, ExternalChange, ExternalChangeKind, Preserved, TargetAction, TargetIndex, TargetPath,
     TargetSpec,
 };

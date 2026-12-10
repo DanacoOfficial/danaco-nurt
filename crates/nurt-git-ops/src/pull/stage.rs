@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use gix::ObjectId;
 use nurt_contracts::error::{Error, ErrorCode, Result, Stage};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{Effect, EffectStatus, GitEffect, GitRefStatus};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, NotableEntry};
 use nurt_contracts::stage::{

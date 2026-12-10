@@ -38,7 +38,7 @@ use gix::ObjectId;
 use gix::protocol::fetch::{Shallow, Tags};
 use gix::protocol::handshake::Ref;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::record::{GitRefStatus, GitRefUpdate};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, NotableEntry};
 use nurt_contracts::stage::ExecCtx;

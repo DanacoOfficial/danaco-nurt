@@ -23,32 +23,32 @@ use std::sync::Arc;
 
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{AbsPath, Follow, Fs};
-use nurt_contracts::journal::{
-    Expect, ExternalChange, ExternalChangeKind, FileOp, HistoryQuery, JournalStore, Mutation, OpId,
+use nurt_contracts::log::{
+    Expect, ExternalChange, ExternalChangeKind, FileOp, HistoryQuery, LogStore, Mutation, OpId,
     PreserveMode, RollbackReason, TargetAction, TargetIndex, TargetPath, UndoRequest, UndoSelector,
     apply_ops,
 };
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 use nurt_testkit::fixtures::{begin_request, empty_program, fs_target};
-use nurt_testkit::journal::{JournalCall, NoopJournal, RecordingJournal};
+use nurt_testkit::log::{LogCall, NoopLog, RecordingLog};
 use nurt_testkit::vfs::{VirtualFs, test_path};
 
 fn path(text: &str) -> AbsPath {
     test_path(text).unwrap()
 }
 
-fn setup() -> (Arc<VirtualFs>, RecordingJournal) {
+fn setup() -> (Arc<VirtualFs>, RecordingLog) {
     let fs = Arc::new(VirtualFs::default());
-    let journal = RecordingJournal::new(fs.clone());
-    (fs, journal)
+    let log = RecordingLog::new(fs.clone());
+    (fs, log)
 }
 
 #[test]
-fn preserve_reports_journal_inactive() {
-    let (fs, journal) = setup();
+fn preserve_reports_log_inactive() {
+    let (fs, log) = setup();
     let file = path("/data/a.txt");
     fs.write_file(&file, b"old").unwrap();
-    let mut tx = journal.begin(begin_request("write"));
+    let mut tx = log.begin(begin_request("write"));
     let preserved = tx
         .preserve(&[fs_target(&file, TargetAction::Modify)])
         .unwrap();
@@ -61,13 +61,13 @@ fn preserve_reports_journal_inactive() {
 
 #[test]
 fn preserve_apply_commit_changes_the_file() {
-    let (fs, journal) = setup();
+    let (fs, log) = setup();
     let file = path("/data/a.txt");
     fs.write_file(&file, b"old").unwrap();
     fs.set_mode(&file, 0o640).unwrap();
     let tag = fs.etag(&file, Follow::NoFollow).unwrap();
 
-    let mut tx = journal.begin(begin_request("write"));
+    let mut tx = log.begin(begin_request("write"));
     let mut spec = fs_target(&file, TargetAction::Modify);
     spec.expect = Expect::Etag(tag);
     tx.preserve(&[spec]).unwrap();
@@ -87,7 +87,7 @@ fn preserve_apply_commit_changes_the_file() {
     assert_eq!(handle.targets[0].mode, PreserveMode::None);
     assert_eq!(handle.irreversible.len(), 1);
     assert_eq!(handle.irreversible[0].reason, Irreversible::TrashInactive);
-    assert_eq!(journal.committed(), [OpId(1)]);
+    assert_eq!(log.committed(), [OpId(1)]);
     assert!(
         fs.mutations()
             .iter()
@@ -97,10 +97,10 @@ fn preserve_apply_commit_changes_the_file() {
 
 #[test]
 fn rollback_restores_nothing_and_lists_changed_targets() {
-    let (fs, journal) = setup();
+    let (fs, log) = setup();
     let file = path("/data/a.txt");
     fs.write_file(&file, b"old").unwrap();
-    let mut tx = journal.begin(begin_request("remove"));
+    let mut tx = log.begin(begin_request("remove"));
     tx.preserve(&[fs_target(&file, TargetAction::Delete)])
         .unwrap();
     tx.apply(TargetIndex(0), Mutation::Remove).unwrap();
@@ -110,7 +110,7 @@ fn rollback_restores_nothing_and_lists_changed_targets() {
     assert_eq!(report.op, Some(OpId(1)));
     assert!(report.restored.is_empty());
     assert_eq!(report.failed, [TargetPath::Fs(file)]);
-    assert!(journal.calls().contains(&JournalCall::Rollback {
+    assert!(log.calls().contains(&LogCall::Rollback {
         op: Some(OpId(1)),
         reason: Some(RollbackReason::VerifyFailed),
     }));
@@ -118,12 +118,12 @@ fn rollback_restores_nothing_and_lists_changed_targets() {
 
 #[test]
 fn stale_entity_tag_fails_and_rolls_back() {
-    let (fs, journal) = setup();
+    let (fs, log) = setup();
     let file = path("/data/a.txt");
     fs.write_file(&file, b"old").unwrap();
     let tag = fs.etag(&file, Follow::NoFollow).unwrap();
 
-    let mut tx = journal.begin(begin_request("write"));
+    let mut tx = log.begin(begin_request("write"));
     let mut spec = fs_target(&file, TargetAction::Modify);
     spec.expect = Expect::Etag(tag);
     tx.preserve(&[spec]).unwrap();
@@ -143,16 +143,16 @@ fn stale_entity_tag_fails_and_rolls_back() {
 
 #[test]
 fn preserve_validates_existence() {
-    let (fs, journal) = setup();
+    let (fs, log) = setup();
     fs.write_file(&path("/data/a.txt"), b"a").unwrap();
 
-    let mut tx = journal.begin(begin_request("write"));
+    let mut tx = log.begin(begin_request("write"));
     let error = tx
         .preserve(&[fs_target(&path("/data/a.txt"), TargetAction::Create)])
         .unwrap_err();
     assert_eq!(error.code(), ErrorCode::Exists);
 
-    let mut tx = journal.begin(begin_request("remove"));
+    let mut tx = log.begin(begin_request("remove"));
     let error = tx
         .preserve(&[fs_target(&path("/data/missing.txt"), TargetAction::Delete)])
         .unwrap_err();
@@ -161,11 +161,11 @@ fn preserve_validates_existence() {
 
 #[test]
 fn protocol_misuse_fails_with_stage_failed() {
-    let (fs, journal) = setup();
+    let (fs, log) = setup();
     let file = path("/data/a.txt");
     fs.write_file(&file, b"a").unwrap();
 
-    let mut tx = journal.begin(begin_request("write"));
+    let mut tx = log.begin(begin_request("write"));
     tx.preserve(&[fs_target(&file, TargetAction::Delete)])
         .unwrap();
     let error = tx
@@ -173,13 +173,13 @@ fn protocol_misuse_fails_with_stage_failed() {
         .unwrap_err();
     assert_eq!(error.code(), ErrorCode::StageFailed);
 
-    let mut tx = journal.begin(begin_request("write"));
+    let mut tx = log.begin(begin_request("write"));
     tx.preserve(&[fs_target(&file, TargetAction::Modify)])
         .unwrap();
     let error = tx.apply(TargetIndex(5), Mutation::Remove).unwrap_err();
     assert_eq!(error.code(), ErrorCode::StageFailed);
 
-    let mut tx = journal.begin(begin_request("write"));
+    let mut tx = log.begin(begin_request("write"));
     tx.preserve(&[fs_target(&file, TargetAction::Modify)])
         .unwrap();
     tx.apply(TargetIndex(0), Mutation::WriteBytes(b"b".to_vec()))
@@ -192,11 +192,11 @@ fn protocol_misuse_fails_with_stage_failed() {
 
 #[test]
 fn staged_content_is_switched_in() {
-    let (fs, journal) = setup();
+    let (fs, log) = setup();
     let file = path("/data/new.txt");
     fs.create_dir_all(&path("/data")).unwrap();
 
-    let mut tx = journal.begin(begin_request("write"));
+    let mut tx = log.begin(begin_request("write"));
     let mut spec = fs_target(&file, TargetAction::Create);
     spec.expect = Expect::Absent;
     tx.preserve(&[spec]).unwrap();
@@ -217,9 +217,9 @@ fn staged_content_is_switched_in() {
 
 #[test]
 fn rollback_removes_staged_files() {
-    let (fs, journal) = setup();
+    let (fs, log) = setup();
     fs.create_dir_all(&path("/data")).unwrap();
-    let mut tx = journal.begin(begin_request("write"));
+    let mut tx = log.begin(begin_request("write"));
     tx.preserve(&[fs_target(&path("/data/new.txt"), TargetAction::Create)])
         .unwrap();
     drop(tx.stage(TargetIndex(0)).unwrap());
@@ -229,11 +229,11 @@ fn rollback_removes_staged_files() {
 
 #[test]
 fn rename_append_and_directories() {
-    let (fs, journal) = setup();
+    let (fs, log) = setup();
     fs.write_file(&path("/data/log.txt"), b"one\n").unwrap();
     fs.write_file(&path("/data/old.txt"), b"x").unwrap();
 
-    let mut tx = journal.begin(begin_request("move"));
+    let mut tx = log.begin(begin_request("move"));
     tx.preserve(&[
         fs_target(&path("/data/log.txt"), TargetAction::Append),
         fs_target(
@@ -266,11 +266,11 @@ fn rename_append_and_directories() {
 
 #[test]
 fn transactions_without_changes_have_no_number() {
-    let (_fs, journal) = setup();
-    let handle = journal.begin(begin_request("write")).commit().unwrap();
+    let (_fs, log) = setup();
+    let handle = log.begin(begin_request("write")).commit().unwrap();
     assert_eq!(handle.op, None);
 
-    let mut tx = journal.begin(begin_request("net.request"));
+    let mut tx = log.begin(begin_request("net.request"));
     tx.mark_irreversible(IrreversibleEntry {
         reason: Irreversible::Network,
         path: None,
@@ -285,9 +285,9 @@ fn transactions_without_changes_have_no_number() {
 
 #[test]
 fn undeclared_external_changes_are_irreversible() {
-    let (fs, journal) = setup();
+    let (fs, log) = setup();
     let file = path("/work/out.bin");
-    let mut tx = journal.begin(begin_request("run"));
+    let mut tx = log.begin(begin_request("run"));
     fs.write_file(&file, b"produced").unwrap();
     let applied = tx
         .observe_external(&[ExternalChange {
@@ -308,9 +308,9 @@ fn undeclared_external_changes_are_irreversible() {
 fn operation_numbers_count_up_per_instance() {
     let fs = Arc::new(VirtualFs::default());
     fs.write_file(&path("/a"), b"").unwrap();
-    let journal = NoopJournal::new(fs.clone());
+    let log = NoopLog::new(fs.clone());
     for expected in 1..=3 {
-        let mut tx = journal.begin(begin_request("touch"));
+        let mut tx = log.begin(begin_request("touch"));
         tx.preserve(&[fs_target(&path("/a"), TargetAction::Attributes)])
             .unwrap();
         assert_eq!(tx.op(), Some(OpId(expected)));
@@ -320,18 +320,18 @@ fn operation_numbers_count_up_per_instance() {
 
 #[test]
 fn store_queries_return_empty_results() {
-    let (_fs, journal) = setup();
+    let (_fs, log) = setup();
     assert!(
-        journal
+        log
             .history(&HistoryQuery::default())
             .unwrap()
             .is_empty()
     );
-    assert!(journal.status(None).unwrap().is_empty());
-    assert!(journal.space(None).unwrap().is_empty());
-    assert_eq!(journal.recover().unwrap(), Default::default());
-    assert_eq!(journal.sweep().unwrap(), Default::default());
-    let error = journal
+    assert!(log.status(None).unwrap().is_empty());
+    assert!(log.space(None).unwrap().is_empty());
+    assert_eq!(log.recover().unwrap(), Default::default());
+    assert_eq!(log.sweep().unwrap(), Default::default());
+    let error = log
         .undo(&UndoRequest {
             selector: UndoSelector::Last,
             on_conflict: Default::default(),
@@ -339,21 +339,21 @@ fn store_queries_return_empty_results() {
             program: empty_program(),
         })
         .unwrap_err();
-    assert_eq!(error.code(), ErrorCode::JournalNoop);
+    assert_eq!(error.code(), ErrorCode::LogNoop);
     assert_eq!(
-        journal.details(OpId(1)).unwrap_err().code(),
-        ErrorCode::JournalNoop
+        log.details(OpId(1)).unwrap_err().code(),
+        ErrorCode::LogNoop
     );
 }
 
 #[test]
 fn apply_ops_preserves_every_target_before_the_first_change() {
-    let (fs, journal) = setup();
+    let (fs, log) = setup();
     let old = path("/data/old.txt");
     let new = path("/data/new.txt");
     let moved = path("/data/moved.txt");
     fs.write_file(&old, b"old").unwrap();
-    let mut tx = journal.begin(begin_request("write"));
+    let mut tx = log.begin(begin_request("write"));
     let outcomes = apply_ops(
         tx.as_mut(),
         vec![
@@ -370,29 +370,29 @@ fn apply_ops_preserves_every_target_before_the_first_change() {
     assert!(outcomes[1].applied.after.meta.is_some());
     assert_eq!(fs.read_file(&new).unwrap(), b"created");
     assert_eq!(fs.read_file(&moved).unwrap(), b"changed");
-    let calls = journal.calls();
+    let calls = log.calls();
     let first_apply = calls
         .iter()
-        .position(|call| matches!(call, JournalCall::Apply { .. }))
+        .position(|call| matches!(call, LogCall::Apply { .. }))
         .unwrap();
     let preserves = calls
         .iter()
-        .filter(|call| matches!(call, JournalCall::Preserve { .. }))
+        .filter(|call| matches!(call, LogCall::Preserve { .. }))
         .count();
     assert_eq!(preserves, 1);
     assert!(
         calls[..first_apply]
             .iter()
-            .any(|call| matches!(call, JournalCall::Preserve { .. }))
+            .any(|call| matches!(call, LogCall::Preserve { .. }))
     );
 }
 
 #[test]
 fn apply_ops_rejects_a_stale_target() {
-    let (fs, journal) = setup();
+    let (fs, log) = setup();
     let file = path("/data/a.txt");
     fs.write_file(&file, b"old").unwrap();
-    let mut tx = journal.begin(begin_request("write"));
+    let mut tx = log.begin(begin_request("write"));
     let error = apply_ops(
         tx.as_mut(),
         vec![FileOp::create(file.clone(), b"new".to_vec())],
@@ -683,8 +683,8 @@ fn write_bytes_dates_the_new_content_and_keeps_the_mode_of_the_previous_file() {
     vfs.write_file(&file, b"old").unwrap();
     vfs.set_mode(&file, 0o640).unwrap();
     vfs.set_modified(&file, 1_000_000_000).unwrap();
-    let journal = NoopJournal::new(Arc::new(Stamping(vfs.clone())));
-    let mut tx = journal.begin(begin_request("write"));
+    let log = NoopLog::new(Arc::new(Stamping(vfs.clone())));
+    let mut tx = log.begin(begin_request("write"));
     tx.preserve(&[fs_target(&file, TargetAction::Modify)])
         .unwrap();
     tx.apply(TargetIndex(0), Mutation::WriteBytes(b"new".to_vec()))

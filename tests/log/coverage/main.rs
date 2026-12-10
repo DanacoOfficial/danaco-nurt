@@ -31,7 +31,7 @@ mod consistency;
     reason = "the harness is shared by several test targets, each of which uses a subset"
 )]
 mod harness;
-mod journal_rows;
+mod log_rows;
 mod procedure;
 mod table;
 

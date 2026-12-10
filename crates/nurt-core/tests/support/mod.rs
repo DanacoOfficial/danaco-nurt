@@ -26,7 +26,7 @@ use nurt_contracts::envelope::Language;
 use nurt_contracts::envelope::{Request, RequestOptions, Response, Verbosity};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{FileOp, MutationTx, apply_ops};
+use nurt_contracts::log::{FileOp, MutationTx, apply_ops};
 use nurt_contracts::kinds::SyntaxVariant;
 use nurt_contracts::record::{Change, ChangeAction};
 use nurt_contracts::stage::{
@@ -39,7 +39,7 @@ use nurt_core::frontend::{Compiled, Corrected, Frontend};
 use nurt_core::{Engine, EngineConfig};
 use nurt_testkit::clock::VirtualClock;
 use nurt_testkit::host::TestHost;
-use nurt_testkit::journal::RecordingJournal;
+use nurt_testkit::log::RecordingLog;
 use nurt_testkit::vfs::{VirtualFs, test_path};
 use serde_json::json;
 
@@ -256,7 +256,7 @@ pub(crate) fn program(head: serde_json::Value, stages: Vec<serde_json::Value>) -
 pub(crate) struct World {
     pub(crate) engine: Engine,
     pub(crate) vfs: Arc<VirtualFs>,
-    pub(crate) journal: Arc<RecordingJournal>,
+    pub(crate) log: Arc<RecordingLog>,
 }
 
 /// Programs shared by the tests of the engine.
@@ -317,12 +317,12 @@ fn world_built(
         let content = vec![b'x'; usize::try_from(size).unwrap()];
         vfs.write_file(&test_path(path).unwrap(), &content).unwrap();
     }
-    let journal = Arc::new(RecordingJournal::keeping(vfs.clone()));
+    let log = Arc::new(RecordingLog::keeping(vfs.clone()));
     let mut config = EngineConfig::new(clock, Arc::new(TestHost::linux()))
         .with_sources(sources)
         .without_state_dir()
         .with_fs(vfs.clone())
-        .with_journal(journal.clone())
+        .with_log(log.clone())
         .with_frontend(Arc::new(frontend))
         .with_stage(Arc::new(Find))
         .with_stage(Arc::new(Remove));
@@ -333,7 +333,7 @@ fn world_built(
     World {
         engine,
         vfs,
-        journal,
+        log,
     }
 }
 

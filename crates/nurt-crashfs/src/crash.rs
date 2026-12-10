@@ -148,7 +148,7 @@ impl CrashProfile {
     }
 
     fn rules(self) -> ProfileRules {
-        let journaled = ProfileRules {
+        let logged = ProfileRules {
             order: Order::MetadataPrefix,
             data_with_commit: false,
             torn_sector: Some(SECTOR),
@@ -165,17 +165,17 @@ impl CrashProfile {
             },
             Self::Ext4Ordered => ProfileRules {
                 data_with_commit: true,
-                ..journaled
+                ..logged
             },
-            Self::Xfs | Self::Ntfs => journaled,
+            Self::Xfs | Self::Ntfs => logged,
             Self::Btrfs => ProfileRules {
                 order: Order::Global,
                 torn_sector: None,
-                ..journaled
+                ..logged
             },
             Self::Apfs => ProfileRules {
                 data_sync_durable: false,
-                ..journaled
+                ..logged
             },
         }
     }
@@ -341,7 +341,7 @@ pub struct CrashSummary {
 /// use std::io::Write;
 ///
 /// use nurt_contracts::fs::{AbsPath, Durability, Fs, FsWrite, ScopePurpose, TxScope};
-/// use nurt_contracts::journal::OpId;
+/// use nurt_contracts::log::OpId;
 /// use nurt_crashfs::crash::{CrashFs, CrashProfile, VolumeSpec};
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -2527,7 +2527,7 @@ impl Drop for CrashLock {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::fs::{ScopePurpose, TxScope};
-    use nurt_contracts::journal::OpId;
+    use nurt_contracts::log::OpId;
 
     use super::*;
 
@@ -2537,7 +2537,7 @@ mod tests {
 
     #[allow(clippy::disallowed_methods)] // the test builds a transaction scope as the journal does
     fn scope() -> TxScope {
-        TxScope::new_for_journal(OpId(1), ScopePurpose::Maintenance)
+        TxScope::new_for_log(OpId(1), ScopePurpose::Maintenance)
     }
 
     fn new_fs(profile: CrashProfile) -> CrashFs {

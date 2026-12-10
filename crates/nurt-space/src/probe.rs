@@ -281,7 +281,7 @@ impl VolumeProbe {
                 }
                 Slot::Done(Ok(volume)) => {
                     if volume.mount == record.mount && volume.id.subvolume == record.id.subvolume {
-                        scan.mounted.push((volume, record.journal));
+                        scan.mounted.push((volume, record.log));
                     }
                 }
                 Slot::Done(Err(error)) => scan.skipped.push(SkippedVolume {

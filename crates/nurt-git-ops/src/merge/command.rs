@@ -30,7 +30,7 @@ use bstr::{BString, ByteSlice};
 use gix_hash::ObjectId;
 use gix_index::entry::Stage;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{ExemptWrite, Expect, MutationTx};
+use nurt_contracts::log::{ExemptWrite, Expect, MutationTx};
 use nurt_contracts::record::{GitConflict, GitEffect, GitEffectState, GitInProgress};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::value::Path as RecordPath;

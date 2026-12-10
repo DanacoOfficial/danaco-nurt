@@ -15,7 +15,7 @@
 //! value of that level and names it as the source.
 
 use nurt_contracts::config::{AgeLimit, ConfigLevel, SizeLimit, StepLimit};
-use nurt_contracts::journal::EffectiveRetention;
+use nurt_contracts::log::EffectiveRetention;
 use serde_json::Value;
 
 use crate::harness::fixture::{Fixture, FixtureOptions, Setting};

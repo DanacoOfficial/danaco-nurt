@@ -62,7 +62,7 @@ pub mod volumes;
 pub use commands::register;
 pub use rescue::RescuedItem;
 pub use retention::resolve::ConfiguredLimits;
-pub use store::{Journal, JournalBuilder};
+pub use store::{Log, LogBuilder};
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

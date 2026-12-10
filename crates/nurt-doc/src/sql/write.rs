@@ -27,7 +27,7 @@ use std::thread;
 use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::report::{Change, ChangeAction, IrreversibleEntry};
 use nurt_contracts::stage::ExecCtx;
 use nurt_contracts::value::{Record, Size};
@@ -39,7 +39,7 @@ use std::path::PathBuf;
 use nurt_contracts::report::Irreversible;
 
 use super::guard::Effects;
-use super::journal::{DatabaseFiles, FileState};
+use super::log::{DatabaseFiles, FileState};
 use super::session::{self, Database, Files, Summary};
 use super::{names, split, target};
 
@@ -154,20 +154,20 @@ pub(crate) fn write(
     ctx: &ExecCtx,
 ) -> Result<WriteOutcome> {
     session::check_file(request)?;
-    let mut journal = Journaled::new(tx, request);
-    journal.declare(DatabaseFiles::locate(request)?)?;
-    let created = journal.creates_database();
+    let mut log = Logged::new(tx, request);
+    log.declare(DatabaseFiles::locate(request)?)?;
+    let created = log.creates_database();
     let mut rows = Vec::new();
-    let summary = match execute(request, ctx, &mut journal, &mut rows) {
+    let summary = match execute(request, ctx, &mut log, &mut rows) {
         Ok(summary) => summary,
         Err(failure) => {
             // SQLite creates the file when it opens it, so a statement that
             // fails must not leave the new empty database behind.
-            journal.remove_created();
+            log.remove_created();
             return Err(failure);
         }
     };
-    let (size_before, size_after, others) = journal.finish(summary.wrote)?;
+    let (size_before, size_after, others) = log.finish(summary.wrote)?;
     let action = if created {
         ChangeAction::Create
     } else {
@@ -181,13 +181,13 @@ pub(crate) fn write(
         rows,
         change,
         others,
-        irreversible: journal.irreversible,
+        irreversible: log.irreversible,
     })
 }
 
 /// Declarations of the database files of one change and their states before
 /// it.
-struct Journaled<'a> {
+struct Logged<'a> {
     tx: &'a mut dyn MutationTx,
     request: &'a SqlRequest,
     sets: Vec<Watched>,
@@ -204,7 +204,7 @@ struct Watched {
     base: u32,
 }
 
-impl<'a> Journaled<'a> {
+impl<'a> Logged<'a> {
     fn new(tx: &'a mut dyn MutationTx, request: &'a SqlRequest) -> Self {
         Self {
             tx,
@@ -288,7 +288,7 @@ impl<'a> Journaled<'a> {
     }
 }
 
-impl Files for Journaled<'_> {
+impl Files for Logged<'_> {
     fn watch(&mut self, file: PathBuf, label: &str) -> Result<()> {
         let files = DatabaseFiles::at(&file, label, self.request)?;
         self.declare(files)

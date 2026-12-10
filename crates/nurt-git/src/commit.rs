@@ -35,7 +35,7 @@
 //! # Examples
 //!
 //! ```no_run
-//! use nurt_contracts::journal::MutationTx;
+//! use nurt_contracts::log::MutationTx;
 //! use nurt_git::commit::{self, CommitRequest, Selection};
 //! use nurt_git::repo::GitRepo;
 //!
@@ -60,7 +60,7 @@ use std::path::{Path, PathBuf};
 use gix::ObjectId;
 use gix::objs::tree::EntryKind;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{
     Change, Commit, CommitFile, CommitStats, Effect, EffectStatus, GitEffect, GitEffectState,
     GitFileState,

@@ -20,13 +20,13 @@ use std::sync::Arc;
 
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::JournalStore;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::record::{ChangeAction, Effect};
 use nurt_contracts::stage::{ArgValue, BoundArgs, RecordStream, StageData, StageImpl, StageInput};
 use nurt_contracts::value::{Record, RecordKind, Value};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use nurt_testkit::vfs::test_path;
 
 fn stage(command: &str) -> Arc<dyn StageImpl> {
@@ -67,7 +67,7 @@ fn execute(test: &TestContext, args: &BoundArgs, input: Option<Vec<Record>>) -> 
     });
     let plan = effect.plan(args, input, &ctx)?;
     support_report::assert_plan_valid(args.command(), &plan.changes);
-    let mut tx = test.journal().begin(begin_request(args.command()));
+    let mut tx = test.log().begin(begin_request(args.command()));
     let outcome = effect.apply(args, plan, tx.as_mut(), &ctx)?;
     support_report::assert_changes_valid(args.command(), &outcome.changes);
     let StageData::Records(stream) = outcome.output.data else {
@@ -82,19 +82,19 @@ fn execute(test: &TestContext, args: &BoundArgs, input: Option<Vec<Record>>) -> 
 }
 
 /// Every declared target was changed through the transaction.
-fn assert_journaled(test: &TestContext) {
-    let calls = test.journal().calls();
+fn assert_logged(test: &TestContext) {
+    let calls = test.log().calls();
     let declared: usize = calls
         .iter()
         .map(|call| match call {
-            JournalCall::Preserve { targets, .. } => targets.len(),
+            LogCall::Preserve { targets, .. } => targets.len(),
             _ => 0,
         })
         .sum();
     let applied: std::collections::BTreeSet<u32> = calls
         .iter()
         .filter_map(|call| match call {
-            JournalCall::Apply {
+            LogCall::Apply {
                 index, ok: true, ..
             } => Some(index.0),
             _ => None,
@@ -124,7 +124,7 @@ fn example_1_copies_a_file_next_to_itself() {
     let changes = effect.changes.clone().unwrap();
     assert_eq!(changes[0].action, ChangeAction::Create);
     assert_eq!(counter(&effect, "files"), Some(1));
-    assert_journaled(&test);
+    assert_logged(&test);
 }
 
 /// `copy "/srv/app/src" into: "/backup/2026-11-22"`
@@ -142,7 +142,7 @@ fn example_2_copies_a_tree_into_a_new_directory() {
     assert_eq!(counter(&effect, "files"), Some(2));
     assert_eq!(counter(&effect, "directories"), Some(2));
     assert_eq!(effect.targets, Some(5));
-    assert_journaled(&test);
+    assert_logged(&test);
 }
 
 /// `find "/srv/app/logs" glob: "*.log" |> copy into: "/archive/logs" on_conflict: skip`
@@ -167,7 +167,7 @@ fn example_3_copies_found_entries_and_keeps_existing_copies() {
     );
     assert_eq!(counter(&effect, "skipped"), Some(1));
     assert_eq!(counter(&effect, "files"), Some(1));
-    assert_journaled(&test);
+    assert_logged(&test);
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

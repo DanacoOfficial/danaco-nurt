@@ -33,7 +33,7 @@ use nurt_contracts::fs::{
     AbsPath, Durability, ExtendedMeta, Follow, Fs, FsErrorKind, FsWrite, Holder, MetaChange,
     ScopePurpose, TxScope,
 };
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 use nurt_fs::windows::WindowsFs;
 use nurt_fs::windows::security::SecurityDescriptor;
 use tempfile::TempDir;
@@ -51,7 +51,7 @@ pub(crate) const DIR_MODE: u32 = 0o755;
     reason = "the tests act as the journal that owns the transaction"
 )]
 pub(crate) fn scope() -> TxScope {
-    TxScope::new_for_journal(OpId(1), ScopePurpose::Operation)
+    TxScope::new_for_log(OpId(1), ScopePurpose::Operation)
 }
 
 /// Empty temporary directory with a back end and a transaction scope.

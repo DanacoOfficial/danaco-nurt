@@ -17,7 +17,7 @@
 //! `NURT_*` variables of the host and the run-time overrides. The levels are
 //! merged by [`nurt_contracts::config::resolve`], which also applies the trust
 //! rules of project files. The loader then checks that path keys are absolute
-//! and raises the journal limits to the protection floors ([`JournalLimits`]).
+//! and raises the journal limits to the protection floors ([`LogLimits`]).
 //!
 //! The project file is the nearest `.nurt.toml` in the base directory or one
 //! of its parents. Its `nurt-trash.*` and `nurt-log.*` keys apply only when its directory is
@@ -254,7 +254,7 @@ pub struct FloorRaise {
 /// at least to [`PROJECT_FLOOR_MAX_OPS`] and [`PROJECT_FLOOR_MAX_AGE`]. Limits
 /// of single volumes (`nurt-trash.volume.*`) are raised by the journal itself.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-pub struct JournalLimits {
+pub struct LogLimits {
     /// Effective `nurt-log.max_ops`.
     pub max_ops: StepLimit,
     /// Effective `nurt-trash.max_age`.
@@ -263,7 +263,7 @@ pub struct JournalLimits {
     pub raised: Vec<FloorRaise>,
 }
 
-impl JournalLimits {
+impl LogLimits {
     /// Limits of a merged configuration.
     #[must_use]
     pub fn from_resolved(resolved: &Resolved) -> Self {
@@ -359,7 +359,7 @@ fn raise<T: Copy + Display>(
 pub struct LoadedConfig {
     resolved: Resolved,
     project: Option<ProjectFile>,
-    journal: JournalLimits,
+    log: LogLimits,
 }
 
 impl LoadedConfig {
@@ -395,8 +395,8 @@ impl LoadedConfig {
 
     /// Effective journal limits after the protection floors.
     #[must_use]
-    pub fn journal_limits(&self) -> &JournalLimits {
-        &self.journal
+    pub fn log_limits(&self) -> &LogLimits {
+        &self.log
     }
 
     /// Notable effects reporting keys that were not applied, for example
@@ -564,11 +564,11 @@ impl ConfigLoader {
         let trusted = project.as_ref().is_some_and(|project| project.trusted);
         let resolved = resolve(&layers, trusted).map_err(EngineError::config)?;
         check_paths(&resolved)?;
-        let journal = JournalLimits::from_resolved(&resolved);
+        let log = LogLimits::from_resolved(&resolved);
         Ok(LoadedConfig {
             resolved,
             project,
-            journal,
+            log,
         })
     }
 
@@ -773,7 +773,7 @@ mod tests {
             "[nurt-trash]\nmax_age = \"1m\"\n\n[nurt-log]\nmax_ops = 5\n[nurt-trash.floor]\nmax_age = \"10m\"\n\n[nurt-log.floor]\nmax_ops = 20\n",
         ))
         .unwrap();
-        let limits = loaded.journal_limits();
+        let limits = loaded.log_limits();
         assert_eq!(limits.max_ops, StepLimit::Limited(20));
         assert_eq!(
             limits.max_age,
@@ -792,8 +792,8 @@ mod tests {
             "[nurt-log]\nmax_ops = \"unlimited\"\n[nurt-log.floor]\nmax_ops = 100\n",
         ))
         .unwrap();
-        assert_eq!(loaded.journal_limits().max_ops, StepLimit::Unlimited);
-        assert!(loaded.journal_limits().raised.is_empty());
+        assert_eq!(loaded.log_limits().max_ops, StepLimit::Unlimited);
+        assert!(loaded.log_limits().raised.is_empty());
     }
 
     /// Checks that unlimited floor raises every limit.
@@ -803,7 +803,7 @@ mod tests {
             "[nurt-log]\nmax_ops = 99\n[nurt-log.floor]\nmax_ops = \"unlimited\"\n",
         ))
         .unwrap();
-        assert_eq!(loaded.journal_limits().max_ops, StepLimit::Unlimited);
+        assert_eq!(loaded.log_limits().max_ops, StepLimit::Unlimited);
     }
 
     /// Checks that higher values are kept.
@@ -813,8 +813,8 @@ mod tests {
             "[nurt-log]\nmax_ops = 50\n[nurt-log.floor]\nmax_ops = 10\n",
         ))
         .unwrap();
-        assert_eq!(loaded.journal_limits().max_ops, StepLimit::Limited(50));
-        assert!(loaded.journal_limits().raised.is_empty());
+        assert_eq!(loaded.log_limits().max_ops, StepLimit::Limited(50));
+        assert!(loaded.log_limits().raised.is_empty());
     }
 
     #[test]
@@ -829,7 +829,7 @@ mod tests {
 
     /// Journal limits resolved for a project whose file sets
     /// `nurt-trash.max_age` and `nurt-log.max_ops`, trusted or not.
-    fn project_journal_limits(trusted: bool) -> JournalLimits {
+    fn project_log_limits(trusted: bool) -> LogLimits {
         let temp = tempfile::tempdir().unwrap();
         let project = temp.path().join("app");
         fs::create_dir_all(&project).unwrap();
@@ -854,12 +854,12 @@ mod tests {
         let loader = ConfigLoader::new(&sources, &TestHost::linux()).unwrap();
         let loaded = loader.load(Some(&project.join(PROJECT_FILE_NAME))).unwrap();
         assert_eq!(loaded.project().unwrap().trusted, trusted);
-        loaded.journal_limits().clone()
+        loaded.log_limits().clone()
     }
 
     #[test]
-    fn trusted_project_journal_limits_are_raised_to_the_project_floor() {
-        let limits = project_journal_limits(true);
+    fn trusted_project_log_limits_are_raised_to_the_project_floor() {
+        let limits = project_log_limits(true);
         assert_eq!(limits.max_ops, PROJECT_FLOOR_MAX_OPS);
         assert_eq!(limits.max_age, PROJECT_FLOOR_MAX_AGE);
         assert_eq!(limits.raised.len(), 2);
@@ -873,8 +873,8 @@ mod tests {
 
     /// Checks that untrusted project journal limits are ignored.
     #[test]
-    fn untrusted_project_journal_limits_are_ignored() {
-        let limits = project_journal_limits(false);
+    fn untrusted_project_log_limits_are_ignored() {
+        let limits = project_log_limits(false);
         assert_eq!(limits.max_ops, Config::default().nurt_log.max_ops);
         assert_eq!(limits.max_age, Config::default().nurt_trash.max_age);
         assert!(limits.raised.is_empty());

@@ -483,7 +483,7 @@ fn apply_changes(fs: Option<&VirtualFs>, changes: &[ScriptedChange]) -> Result<(
             ScriptedChange::Write { path, content } => fs.write_file(path, content),
             ScriptedChange::Remove { path } => fs.remove_entry(path),
         };
-        result.map_err(|error| crate::journal::fs_error_to_error(&error))?;
+        result.map_err(|error| crate::log::fs_error_to_error(&error))?;
     }
     Ok(())
 }

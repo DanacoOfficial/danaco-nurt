@@ -53,7 +53,7 @@ use nurt_contracts::services::{
 use nurt_contracts::stage::{CancelReason, CancelToken, ExecCtx, StageInput};
 use nurt_contracts::value::{RecordKind, Value};
 use nurt_lspclient::provider::LspProvider;
-use rename_support::{JournalLog, StdFs, TestHost, args, execute, path_value, preview};
+use rename_support::{MutationLog, StdFs, TestHost, args, execute, path_value, preview};
 
 /// Time limit of one request; the first request waits for the project to
 /// load.
@@ -545,7 +545,7 @@ fn check_rename(fixture: &Fixture, provider: &Arc<LspProvider>, ctx: &ExecCtx, r
             .any(|record| record.kind == RecordKind::RenameEdit)
     );
 
-    let log = Arc::new(Mutex::new(JournalLog::default()));
+    let log = Arc::new(Mutex::new(MutationLog::default()));
     let outcome = execute(&stage, &call, StageInput::none(), ctx, &log).unwrap();
     assert!(!outcome.changes.is_empty());
     for (path, _) in fixture.files {

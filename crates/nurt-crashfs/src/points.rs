@@ -509,7 +509,7 @@ mod tests {
     use std::path::PathBuf;
 
     use nurt_contracts::fs::{Durability, Follow, Fs, FsWrite, ScopePurpose, TxScope};
-    use nurt_contracts::journal::OpId;
+    use nurt_contracts::log::OpId;
 
     use super::*;
 
@@ -519,7 +519,7 @@ mod tests {
 
     #[allow(clippy::disallowed_methods)] // the test builds a transaction scope as the journal does
     fn scope() -> TxScope {
-        TxScope::new_for_journal(OpId(1), ScopePurpose::Maintenance)
+        TxScope::new_for_log(OpId(1), ScopePurpose::Maintenance)
     }
 
     /// Creates a durable file `f`; with `broken`, its oracle rejects every state.

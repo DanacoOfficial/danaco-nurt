@@ -45,7 +45,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Location, Result};
 use nurt_contracts::fs::{AbsPath, FileKind, Follow, Fs, MetaChange};
-use nurt_contracts::journal::{Expect, FileOp, MutationTx};
+use nurt_contracts::log::{Expect, FileOp, MutationTx};
 use nurt_contracts::record::{Change, Effect, EffectStatus, HunkStatus};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -939,13 +939,13 @@ fn merged_change(applied: Change, planned: &Change) -> Change {
 
 #[cfg(test)]
 mod tests {
-    use nurt_contracts::journal::{JournalStore, TargetIndex, TargetPath};
+    use nurt_contracts::log::{LogStore, TargetIndex, TargetPath};
     use nurt_contracts::record::ChangeAction;
     use nurt_contracts::stage::{ArgValue, StageData};
     use nurt_contracts::value::{RecordKind, Value};
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::begin_request;
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
     use nurt_testkit::vfs::test_path;
 
     use super::*;
@@ -1020,7 +1020,7 @@ mod tests {
         let plan = ApplyPatch.plan(args, StageInput::none(), &ctx)?;
         let planned = plan.changes.clone();
         let notable = plan.notable.clone();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = ApplyPatch.apply(args, plan, tx.as_mut(), &ctx)?;
         let StageData::Records(stream) = outcome.output.data else {
             panic!("expected an effect record");
@@ -1040,11 +1040,11 @@ mod tests {
     }
 
     fn declared(test: &TestContext) -> Vec<TargetPath> {
-        test.journal()
+        test.log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Preserve { targets, .. } => Some(targets),
+                LogCall::Preserve { targets, .. } => Some(targets),
                 _ => None,
             })
             .flatten()
@@ -1052,11 +1052,11 @@ mod tests {
     }
 
     fn applied_ok(test: &TestContext) -> Vec<TargetIndex> {
-        test.journal()
+        test.log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Apply {
+                LogCall::Apply {
                     index, ok: true, ..
                 } => Some(index),
                 _ => None,
@@ -1240,8 +1240,8 @@ mod tests {
         let given = args(&diff, &[]);
         let plan = ApplyPatch.plan(&given, StageInput::none(), &ctx).unwrap();
         assert!(plan.bulk);
-        assert!(test.journal().calls().is_empty());
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        assert!(test.log().calls().is_empty());
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = ApplyPatch.apply(&given, plan, tx.as_mut(), &ctx).unwrap();
         tx.commit().unwrap();
         let targets = declared(&test);
@@ -1360,7 +1360,7 @@ mod tests {
         assert_eq!(location.line, Some(1));
         assert_eq!(error.expected, Some(json!(["a", "b", "c"])));
         assert_eq!(error.actual, Some(json!(["p", "q", "r"])));
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
         assert_eq!(read(&test, "/work/ok.txt"), b"1\n");
     }
 
@@ -1421,7 +1421,7 @@ mod tests {
         let wrong = (IF_MATCH_NAME, Value::Text(etag_text(&other)));
         let error = run(&test, &args(&modify_b(), &[strip_one(), wrong])).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
         assert_eq!(read(&test, "/work/notes.txt"), b"a\nb\nc\n");
 
         let current = observe(test.fs().as_ref(), &abs("/work/notes.txt"))
@@ -1444,7 +1444,7 @@ mod tests {
         test.fs()
             .write_file(&abs("/work/notes.txt"), b"changed\n")
             .unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let error = ApplyPatch
             .apply(&given, plan, tx.as_mut(), &ctx)
             .unwrap_err();
@@ -1674,14 +1674,14 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Format);
         assert_eq!(error.problem.as_deref(), Some("strip_too_large"));
         assert_eq!(read(&test, "/work/notes.txt"), b"a\nb\nc\n");
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     #[test]
     fn apply_without_the_state_of_the_plan_fails() {
         let test = with_files(&[]);
         let given = args(&modify_b(), &[]);
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let error = ApplyPatch
             .apply(&given, EffectPlan::new(), tx.as_mut(), &test.ctx())
             .unwrap_err();

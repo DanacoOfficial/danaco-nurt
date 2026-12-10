@@ -19,7 +19,7 @@ use nurt_contracts::config::{ConfigLayer, ConfigLevel};
 use nurt_contracts::env::{BootId, ClockStamp, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileLock};
-use nurt_contracts::journal::{EntryState, ExpiryReason, OpId, OpKind};
+use nurt_contracts::log::{EntryState, ExpiryReason, OpId, OpKind};
 use nurt_fs::failpoint::FailPoint;
 use serde_json::Value;
 
@@ -224,7 +224,7 @@ impl MemStore {
 
     fn key(area: Area<'_>, name: &str) -> (Option<AbsPath>, String) {
         match area {
-            Area::Journal(volume) => (Some(volume.clone()), name.to_owned()),
+            Area::Log(volume) => (Some(volume.clone()), name.to_owned()),
             Area::State => (None, name.to_owned()),
         }
     }

@@ -19,7 +19,7 @@
 
 use nurt_contracts::env::WallTime;
 use nurt_contracts::fs::{AbsPath, ContentHash, FsErrorKind, ScopePurpose, TxScope, VolumeId};
-use nurt_contracts::journal::{OpId, OpKind};
+use nurt_contracts::log::{OpId, OpKind};
 use nurt_log::error::{FormatError, ReadError};
 use nurt_log::files::read_bytes;
 use nurt_log::index::{IndexPart, IndexRow, append_index_row, last_index_row, read_index};

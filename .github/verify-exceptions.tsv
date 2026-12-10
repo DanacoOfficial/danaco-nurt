@@ -42,12 +42,12 @@ absolute-path	crates/nurt-bind/src/pipe.rs		Test data of the module: paths, numb
 absolute-path	crates/nurt-bind/src/signature.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	crates/nurt-cli/src/app.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	crates/nurt-cli/src/complete.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
-absolute-path	crates/nurt-cli/src/integrations/journal.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/integrations/log.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	crates/nurt-cli/src/integrations/migrate.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	crates/nurt-cli/src/integrations/serve.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	crates/nurt-cli/src/interpreters.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	crates/nurt-cli/src/login.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
-absolute-path	crates/nurt-cli/src/npm_journal.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-cli/src/npm_log.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	crates/nurt-cli/src/output.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	crates/nurt-cli/src/params.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	crates/nurt-cli/src/repl.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
@@ -118,10 +118,10 @@ absolute-path	crates/nurt-doc/src/jq/mod.rs		Test data of the module: paths, num
 absolute-path	crates/nurt-doc/src/registry/mod.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	crates/nurt-doc/src/sql/error.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	crates/nurt-doc/src/sql/guard.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
-absolute-path	crates/nurt-doc/src/sql/journal.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-doc/src/sql/log.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	crates/nurt-doc/src/sql/names.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	crates/nurt-doc/src/sql/target.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
-absolute-path	crates/nurt-doc/src/testing/journal.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-doc/src/testing/log.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	crates/nurt-docgen/src/cheatsheet.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	crates/nurt-docgen/src/check.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	crates/nurt-docgen/src/cookbook.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings

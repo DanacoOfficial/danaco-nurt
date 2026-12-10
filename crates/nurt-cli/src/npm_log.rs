@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-cli::npm_journal
+// Module:           nurt-cli::npm_log
 // Responsibility:   The journaled run of the npm commands that change the files of a project.
 // Dependencies:     nurt-npm, nurt-core, nurt-contracts, nurt-interp-host
 // Author:           Danaco Official
@@ -35,11 +35,11 @@ use nurt_core::{Engine, EngineConfig, Frontend, LanguageFrontend, UnavailableFro
 use nurt_interp_host::{Invocation, PERSONALITY_VARIABLE};
 
 /// The variable that turns the journal of the npm commands off.
-pub const JOURNAL_VARIABLE: &str = "NURT_NPM_JOURNAL";
+pub const LOG_VARIABLE: &str = "NURT_NPM_JOURNAL";
 
 /// Whether the journal of the npm commands is switched off.
 fn switched_off() -> bool {
-    std::env::var(JOURNAL_VARIABLE).is_ok_and(|value| value.eq_ignore_ascii_case("off"))
+    std::env::var(LOG_VARIABLE).is_ok_and(|value| value.eq_ignore_ascii_case("off"))
 }
 
 /// A text literal of the Nurt language.
@@ -75,7 +75,7 @@ fn program(executable: &Path, arguments: &[String], cwd: &Path, project: &Path) 
         command.join(", "),
         path_literal(cwd),
         text_literal(PERSONALITY_VARIABLE),
-        text_literal(JOURNAL_VARIABLE),
+        text_literal(LOG_VARIABLE),
         path_literal(project)
     )
 }
@@ -95,7 +95,7 @@ fn replay(file: Option<&str>, stream: &mut dyn Write) {
 /// the journal is off, an argument is not valid Unicode, the engine cannot be
 /// opened or the program did not start; the caller then runs npm directly.
 #[must_use]
-pub fn run_journaled(invocation: &Invocation, project: &Path) -> Option<i32> {
+pub fn run_logged(invocation: &Invocation, project: &Path) -> Option<i32> {
     if switched_off() {
         return None;
     }

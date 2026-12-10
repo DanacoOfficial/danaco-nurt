@@ -165,7 +165,7 @@ impl SubpipelineRunner {
         if let Some(error) = approval::required(ctx, &self.approvals, &planned, &plan) {
             return Err(at_step(error, ExecStep::Plan));
         }
-        let journal = ctx.journal().ok_or_else(|| {
+        let log = ctx.log().ok_or_else(|| {
             Error::new(
                 ErrorCode::StageFailed,
                 format!("`{}` needs the trash to change the world", stage.name),
@@ -183,7 +183,7 @@ impl SubpipelineRunner {
             step: ExecStep::Apply,
             ..frame
         });
-        apply_effect(&effect, &args, plan, journal, request, &apply_ctx)
+        apply_effect(&effect, &args, plan, log, request, &apply_ctx)
             .map(|applied| applied.records)
     }
 

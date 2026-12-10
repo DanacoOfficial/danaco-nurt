@@ -45,7 +45,7 @@ use std::time::{Duration, Instant};
 
 use nurt_contracts::bound::BoundPipeline;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, Event, ExecCtx, InputKinds,
     LogEvent, LogLevel, RecordStream, StageData, StageDescriptor, StageImpl, StageInput,
@@ -442,7 +442,7 @@ mod tests {
     use std::sync::{Arc, Condvar, Mutex};
 
     use nurt_contracts::bound::{BoundArg, BoundExpr, BoundHead, BoundStage, Phase};
-    use nurt_contracts::journal::JournalStore;
+    use nurt_contracts::log::LogStore;
     use nurt_contracts::kinds::EffectKind;
     use nurt_contracts::stage::{ArgValue, PipelineRunner};
     use nurt_testkit::ctx::TestContext;
@@ -734,7 +734,7 @@ mod tests {
                 let plan = effect
                     .plan(&bound, StageInput::none(), &client_ctx)
                     .unwrap();
-                let mut tx = client_context.journal().begin(begin_request("ws.connect"));
+                let mut tx = client_context.log().begin(begin_request("ws.connect"));
                 let outcome = effect.apply(&bound, plan, tx.as_mut(), &client_ctx);
                 stop.cancel(nurt_contracts::stage::CancelReason::Requested);
                 let records = match outcome.unwrap().output.data {

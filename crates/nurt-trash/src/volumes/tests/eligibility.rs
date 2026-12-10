@@ -11,7 +11,7 @@
 
 use nurt_contracts::config::{NurtTrashConfig, VolumeOverride};
 use nurt_contracts::fs::{VolumeInfo, VolumeKind};
-use nurt_contracts::journal::{Eligibility, InactiveReason};
+use nurt_contracts::log::{Eligibility, InactiveReason};
 
 use super::evaluate;
 use crate::volumes::testfs::volume_info;
@@ -272,7 +272,7 @@ fn override_keys_match_mount_points_in_language_form() {
 }
 
 #[test]
-fn disables_journal_by_global_setting() {
+fn disables_log_by_global_setting() {
     let mut config = NurtTrashConfig::default();
     config.enabled = false;
     let volume = volume_info(1, "/home", "ext4", VolumeKind::Fixed);

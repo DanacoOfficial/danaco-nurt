@@ -13,7 +13,7 @@
 //! undo entry, as a new journal entry.
 
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::{MutationTx, OpId, RedoRequest};
+use nurt_contracts::log::{MutationTx, OpId, RedoRequest};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, StageDescriptor,
     StageImpl, StageInput, StaticInfo,
@@ -155,7 +155,7 @@ mod tests {
         assert!(planned.changes.is_empty());
         let unknown = call(NAME, &[("id", Value::Int(9))]);
         let error = plan(&Redo, &unknown, &ctx).err().unwrap();
-        assert_eq!(error.code, ErrorCode::JournalNoop);
+        assert_eq!(error.code, ErrorCode::LogNoop);
     }
 
     #[test]
@@ -165,7 +165,7 @@ mod tests {
         env.write(&notes, b"final");
         let ctx = env.ctx(NAME);
         let error = apply(&env, &Redo, &call(NAME, &[]), &ctx).err().unwrap();
-        assert_eq!(error.code, ErrorCode::JournalNoop);
+        assert_eq!(error.code, ErrorCode::LogNoop);
         assert_eq!(env.read(&notes), b"final");
     }
 }

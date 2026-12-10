@@ -89,7 +89,7 @@ pub const PROJECT_CHANGING_COMMANDS: &[&str] = &["install", "ci", "uninstall", "
 /// for npx, for a command that reads only, for `--global`, `--dry-run`,
 /// `--help` and `--version`.
 #[must_use]
-pub fn journaled_project(invocation: &Invocation) -> Option<std::path::PathBuf> {
+pub fn logged_project(invocation: &Invocation) -> Option<std::path::PathBuf> {
     if invocation.personality != Personality::Npm {
         return None;
     }

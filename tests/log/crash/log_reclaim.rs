@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           tests/log/crash/journal_reclaim.rs
+// Module:           tests/log/crash/log_reclaim.rs
 // Responsibility:   Crash corpus of reclaim and `trash.purge`.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
@@ -27,8 +27,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use nurt_contracts::fs::{FsError, FsErrorKind, FsResult};
-use nurt_contracts::journal::{
-    ExpiryReason, FileOp, JournalStore, OpId, OpState, PurgeRequest, PurgeSelector,
+use nurt_contracts::log::{
+    ExpiryReason, FileOp, LogStore, OpId, OpState, PurgeRequest, PurgeSelector,
 };
 use nurt_crashfs::crash::{CrashFs, CrashProfile, VolumeSpec};
 use nurt_crashfs::oracle::{
@@ -36,11 +36,11 @@ use nurt_crashfs::oracle::{
 };
 use nurt_crashfs::points::{CrashPoint, Enumeration, Harness, Phase, Scenario, Trigger};
 use nurt_fs::failpoint::{FailPlan, FailPoint, SeededFailpoints};
-use nurt_trash::store::Journal;
+use nurt_trash::store::Log;
 
 use crate::corpus::assert_clean;
-use crate::journal::{NEW, absolute, before, setup};
-use crate::journal_prior::{
+use crate::log::{NEW, absolute, before, setup};
+use crate::log_prior::{
     NEWER, Prior, applied, check_blocks, entry_path, instrumented, outcome_of, perform_prior,
     records, recover, relative, release_entry, release_items, remove, resume_reclaims, user_tree,
     view, volume_tree, write,
@@ -146,22 +146,22 @@ impl ReclaimCase {
         }
     }
 
-    fn perform(self, journal: &Journal, fs: &CrashFs, failpoints: &SeededFailpoints) -> OpOutcome {
+    fn perform(self, log: &Log, fs: &CrashFs, failpoints: &SeededFailpoints) -> OpOutcome {
         let purge = |selector| {
-            journal
+            log
                 .purge(&PurgeRequest {
                     volume: None,
                     selector,
-                    scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                    scope: nurt_contracts::log::LogScope::AllAccounts,
                     session: None,
                 })
                 .map(|_| ())
         };
         let result = match self {
             Self::Whole => {
-                release_entry(journal, fs, Some(failpoints), OpId(1), ExpiryReason::Space)
+                release_entry(log, fs, Some(failpoints), OpId(1), ExpiryReason::Space)
             }
-            Self::Partial => release_items(journal, fs, Some(failpoints), OpId(1), PARTIAL_NEED),
+            Self::Partial => release_items(log, fs, Some(failpoints), OpId(1), PARTIAL_NEED),
             Self::PurgeOne => purge(PurgeSelector::Ids(vec![OpId(1)])),
             Self::PurgeAll => purge(PurgeSelector::All),
         };
@@ -178,22 +178,22 @@ impl ReclaimCase {
 }
 
 /// Recovers the journal, then completes the releases a crash interrupted.
-fn recover_and_resume(journal: &Journal, fs: &CrashFs) -> FsResult<()> {
-    recover(journal)?;
-    resume_reclaims(journal, fs)
+fn recover_and_resume(log: &Log, fs: &CrashFs) -> FsResult<()> {
+    recover(log)?;
+    resume_reclaims(log, fs)
         .map_err(|error| FsError::new(FsErrorKind::Io, &format!("resume reclaim: {error}"), None))
 }
 
 /// Checks the blocks of the journal and the state of each entry: kept with
 /// its previous content, released, or either when `released` is `None`.
-fn check_journal(
+fn check_log(
     case: ReclaimCase,
-    journal: &Journal,
+    log: &Log,
     fs: &CrashFs,
     released: Option<bool>,
 ) -> Result<(), Violation> {
-    check_blocks(journal, fs)?;
-    let records = records(journal)?;
+    check_blocks(log, fs)?;
+    let records = records(log)?;
     let volume = volume_tree(fs)?;
     let mut wrong: Vec<PathBuf> = Vec::new();
     for fate in case.fates() {
@@ -242,15 +242,15 @@ pub fn check(
     check_complete(&visible, &expected, &expected, Expected::After)?;
     match (phase, outcome) {
         (Phase::AfterCrash, OpOutcome::Committed { .. }) => {
-            let journal = view(fs);
-            recover_and_resume(&journal, fs)?;
-            check_journal(case, &journal, fs, Some(true))
+            let log = view(fs);
+            recover_and_resume(&log, fs)?;
+            check_log(case, &log, fs, Some(true))
         }
         (Phase::AfterCrash, _) => Ok(()),
         (Phase::AfterRecovery, OpOutcome::Committed { .. }) => {
-            check_journal(case, &view(fs), fs, Some(true))
+            check_log(case, &view(fs), fs, Some(true))
         }
-        (Phase::AfterRecovery, _) => check_journal(case, &view(fs), fs, None),
+        (Phase::AfterRecovery, _) => check_log(case, &view(fs), fs, None),
     }
 }
 

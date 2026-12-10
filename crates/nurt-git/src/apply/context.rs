@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use bstr::BString;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::Expect;
+use nurt_contracts::log::Expect;
 
 use super::error::{locked, repo_error};
 use super::guard::DirGuards;

@@ -812,7 +812,7 @@ mod tests {
     use std::path::PathBuf;
 
     use nurt_contracts::fs::{MetaChange, SpecialKind, SpecialNode, Xattr};
-    use nurt_contracts::journal::{FileOp, JournalStore, apply_ops};
+    use nurt_contracts::log::{FileOp, LogStore, apply_ops};
     use nurt_contracts::record::{EntryType, LineEnding, LinkType};
     use nurt_contracts::services::Services;
     use nurt_contracts::stage::{ArgValue, Demand, StageData, StageFrame};
@@ -864,7 +864,7 @@ mod tests {
     }
 
     fn set_meta(test: &TestContext, path: &AbsPath, change: MetaChange) {
-        let mut tx = test.journal().begin(begin_request("attributes"));
+        let mut tx = test.log().begin(begin_request("attributes"));
         apply_ops(tx.as_mut(), vec![FileOp::set_meta(path.clone(), change)]).unwrap();
         tx.commit().unwrap();
     }

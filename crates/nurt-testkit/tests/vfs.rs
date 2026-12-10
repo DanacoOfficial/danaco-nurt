@@ -30,7 +30,7 @@ use nurt_contracts::fs::{
     AbsPath, FileKind, Follow, Fs, FsErrorKind, FsWrite, Holder, LinkKind, MetaChange, RenameMode,
     ScopePurpose, TxScope,
 };
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 use nurt_testkit::clock::VirtualClock;
 use nurt_testkit::hash::sha256;
 use nurt_testkit::vfs::{Fault, VirtualFs, VolumeConfig, test_path};
@@ -38,7 +38,7 @@ use nurt_testkit::vfs::{Fault, VirtualFs, VolumeConfig, test_path};
 fn setup() -> (Arc<VirtualClock>, VirtualFs, TxScope) {
     let clock = Arc::new(VirtualClock::new());
     let fs = VirtualFs::new(clock.clone());
-    let scope = TxScope::new_for_journal(OpId(7), ScopePurpose::Operation);
+    let scope = TxScope::new_for_log(OpId(7), ScopePurpose::Operation);
     (clock, fs, scope)
 }
 
@@ -355,7 +355,7 @@ fn capacity_limits_writes() {
             ..VolumeConfig::default()
         },
     );
-    let scope = TxScope::new_for_journal(OpId(1), ScopePurpose::Operation);
+    let scope = TxScope::new_for_log(OpId(1), ScopePurpose::Operation);
     fs.create_dir_all(&path("/d")).unwrap();
     let mut handle = fs.create_new(&scope, &path("/d/a")).unwrap();
     assert!(handle.write_all(b"12345").is_err());

@@ -54,7 +54,7 @@ use nurt_contracts::fs::{
     AbsPath, Durability, Etag, FileKind, FileMeta, Follow, Fs, FsErrorKind, ProviderValue,
     RegistryKind, WriteHandle,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Applied, Expect, FileOp, Mutation, MutationTx, Preserved, TargetAction, TargetPath, TargetSpec,
 };
 use nurt_contracts::record::Change;
@@ -1969,7 +1969,7 @@ mod tests {
     use std::time::Duration;
 
     use nurt_contracts::fs::{ContentHash, Fs};
-    use nurt_contracts::journal::{JournalStore, RollbackReason};
+    use nurt_contracts::log::{LogStore, RollbackReason};
     use nurt_contracts::keypath::KeyPath;
     use nurt_contracts::record::{ChangeAction, LineEnding as RecordLineEnding};
     use nurt_contracts::services::{
@@ -1981,7 +1981,7 @@ mod tests {
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::begin_request;
     use nurt_testkit::host::TestHost;
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
 
     use super::*;
     use crate::commands::validate::VALIDATE;
@@ -2042,7 +2042,7 @@ mod tests {
         let notable = plan.notable.iter().map(|entry| entry.code).collect();
         let irreversible = plan.irreversible.iter().map(|entry| entry.reason).collect();
         let bulk = plan.bulk;
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let changes = Write.apply(args, plan, tx.as_mut(), ctx)?.changes;
         tx.commit()?;
         Ok(Run {
@@ -2059,28 +2059,28 @@ mod tests {
     }
 
     fn assert_every_change_declared(test: &TestContext) {
-        let calls = test.journal().calls();
+        let calls = test.log().calls();
         let declared: usize = calls
             .iter()
             .map(|call| match call {
-                JournalCall::Preserve { targets, .. } => targets.len(),
+                LogCall::Preserve { targets, .. } => targets.len(),
                 _ => 0,
             })
             .sum();
         let applied = calls
             .iter()
-            .filter(|call| matches!(call, JournalCall::Apply { ok: true, .. }))
+            .filter(|call| matches!(call, LogCall::Apply { ok: true, .. }))
             .count();
         assert!(declared > 0);
         assert_eq!(declared, applied);
     }
 
     fn mutations(test: &TestContext) -> Vec<&'static str> {
-        test.journal()
+        test.log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Apply { mutation, .. } => Some(mutation),
+                LogCall::Apply { mutation, .. } => Some(mutation),
                 _ => None,
             })
             .collect()
@@ -2135,7 +2135,7 @@ mod tests {
         let error = run(&test, &with_text("/data/a.txt", "create", "new")).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Exists);
         assert_eq!(test.fs().read_file(&path).unwrap(), b"old");
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     #[test]
@@ -2209,7 +2209,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Encoding);
         assert!(error.fix[0].starts_with("convert "));
         assert_eq!(read(&test, "/data/legacy.txt"), CP1250_CRLF);
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     #[test]
@@ -2278,10 +2278,10 @@ mod tests {
         assert_eq!(run.notable, [Notable::Unchanged]);
         assert!(
             !test
-                .journal()
+                .log()
                 .calls()
                 .iter()
-                .any(|call| matches!(call, JournalCall::Preserve { .. }))
+                .any(|call| matches!(call, LogCall::Preserve { .. }))
         );
     }
 
@@ -2494,7 +2494,7 @@ mod tests {
         let error = Write.plan(&given, StageInput::none(), &ctx).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Permission);
         assert_eq!(error.problem.as_deref(), Some("parent_not_writable"));
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
 
         let open = with_text("/data/a.txt", "create", "x\n");
         Write.plan(&open, StageInput::none(), &ctx).unwrap();
@@ -2773,10 +2773,10 @@ mod tests {
         assert_eq!(read(&test, "/data/a.txt"), b"a\n");
         assert_eq!(read(&test, "/data/log.txt"), b"one\ntwo\n");
         let preserve_calls = test
-            .journal()
+            .log()
             .calls()
             .iter()
-            .filter(|call| matches!(call, JournalCall::Preserve { .. }))
+            .filter(|call| matches!(call, LogCall::Preserve { .. }))
             .count();
         assert_eq!(preserve_calls, 1);
         assert_every_change_declared(&test);
@@ -2797,7 +2797,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Exists);
         assert!(!test.fs().exists(&abs("/data/first.txt")));
         assert_eq!(read(&test, "/data/exists.txt"), b"keep");
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     #[test]
@@ -2836,7 +2836,7 @@ mod tests {
 
         let not_map = batch_args(vec![Value::Int(1)], "create");
         assert_eq!(run(&test, &not_map).unwrap_err().code(), ErrorCode::Type);
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     #[test]
@@ -2852,7 +2852,7 @@ mod tests {
         let error = run(&test, &stale).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert_eq!(test.fs().read_file(&path).unwrap(), b"second\n");
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
 
         let current = observe(test.fs().as_ref(), &path).unwrap().etag().unwrap();
         let fresh = set(
@@ -2880,7 +2880,7 @@ mod tests {
         let error = run(&test, &stale).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert_eq!(test.fs().read_file(&path).unwrap(), b"first\n");
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
 
         let genuine = Etag {
             hash: Some(test.fs().content_hash(&path).unwrap()),
@@ -2903,7 +2903,7 @@ mod tests {
         let plan = Write.plan(&given, StageInput::none(), &ctx).unwrap();
         test.clock().advance(Duration::from_secs(1));
         test.fs().write_file(&path, b"theirs\n").unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let error = Write.apply(&given, plan, tx.as_mut(), &ctx).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert_eq!(test.fs().read_file(&path).unwrap(), b"theirs\n");
@@ -2920,7 +2920,7 @@ mod tests {
         assert_eq!(plan.changes[0].size_before, Some(Size::from_bytes(4)));
         assert_eq!(plan.changes[0].size_after, Some(Size::from_bytes(9)));
         assert_eq!(test.fs().read_file(&path).unwrap(), b"old\n");
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     /// Document service that knows `.json` files and reports one syntax
@@ -2999,7 +2999,7 @@ mod tests {
             run(&test, &unknown).unwrap_err().code(),
             ErrorCode::UnknownValue
         );
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
         run(&test, &validated("/data/a.json", "create", "{", "off")).unwrap();
         assert_eq!(read(&test, "/data/a.json"), b"{");
         run(&test, &validated("/data/b.json", "create", "{}", "reject")).unwrap();
@@ -3012,16 +3012,16 @@ mod tests {
         let ctx = test.ctx();
         let given = with_text("/data/new.json", "create", "{\"a\": 1\n");
         let plan = Write.plan(&given, StageInput::none(), &ctx).unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let error = Write.apply(&given, plan, tx.as_mut(), &ctx).unwrap_err();
         tx.rollback(RollbackReason::ValidateFailed).unwrap();
         assert_eq!(error.code(), ErrorCode::RolledBack);
         assert_eq!(error.problem.as_deref(), Some("validate_failed"));
         // The text is checked before it is written: no file is created.
         assert!(!test.fs().exists(&abs("/data/new.json")));
-        assert!(test.journal().calls().iter().any(|call| matches!(
+        assert!(test.log().calls().iter().any(|call| matches!(
             call,
-            JournalCall::Rollback {
+            LogCall::Rollback {
                 reason: Some(RollbackReason::ValidateFailed),
                 ..
             }
@@ -3279,7 +3279,7 @@ mod tests {
             ErrorCode::InvalidValue
         );
         assert_eq!(read(&test, "/data/a.bin"), b"abc");
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     #[test]

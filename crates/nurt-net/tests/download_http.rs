@@ -36,7 +36,7 @@ use http_server::{Reply, Request, TestServer, requested_range};
 use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{JournalStore, RollbackReason};
+use nurt_contracts::log::{LogStore, RollbackReason};
 use nurt_contracts::record::{ChangeAction, Effect};
 use nurt_contracts::stage::{
     ArgValue, BoundArgs, CancelReason, CancelToken, ExecCtx, StageData, StageImpl, StageInput,
@@ -45,7 +45,7 @@ use nurt_contracts::value::{Duration as ValueDuration, Size, Value};
 use nurt_net::http::download::{COMMAND, Download};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use sha2::{Digest, Sha256, Sha512};
 
 /// Length of the served file; larger than one read step of the command.
@@ -200,7 +200,7 @@ impl Place {
         let stage = Download::new();
         let effect = stage.as_effect().unwrap();
         let plan = effect.plan(args, StageInput::none(), ctx)?;
-        let mut tx = self.context.journal().begin(begin_request(COMMAND));
+        let mut tx = self.context.log().begin(begin_request(COMMAND));
         match effect.apply(args, plan, tx.as_mut(), ctx) {
             Ok(outcome) => {
                 let StageData::Records(stream) = outcome.output.data else {
@@ -466,7 +466,7 @@ fn download_follows_redirect() {
 }
 
 #[test]
-fn download_atomic_replace_journaled() {
+fn download_atomic_replace_trashed() {
     let resource = Resource::new(content(2), "\"v1\"");
     let server = serve(&resource);
     let place = Place::new();
@@ -476,7 +476,7 @@ fn download_atomic_replace_journaled() {
         .fs()
         .write_file(&place.target_abs(), &previous)
         .unwrap();
-    place.context.journal().clear();
+    place.context.log().clear();
 
     let effect = place.run(&place.args(&server.url("/file"), &[])).unwrap();
     assert_eq!(place.written(), Some(content(2)));
@@ -486,12 +486,12 @@ fn download_atomic_replace_journaled() {
         change.size_before,
         Some(Size::from_bytes(previous.len() as u64))
     );
-    let calls = place.context.journal().calls();
-    let position = |wanted: fn(&JournalCall) -> bool| calls.iter().position(wanted);
-    let preserve = position(|call| matches!(call, JournalCall::Preserve { .. })).unwrap();
-    let stage = position(|call| matches!(call, JournalCall::Stage { .. })).unwrap();
-    let apply = position(|call| matches!(call, JournalCall::Apply { ok: true, .. })).unwrap();
-    let commit = position(|call| matches!(call, JournalCall::Commit { .. })).unwrap();
+    let calls = place.context.log().calls();
+    let position = |wanted: fn(&LogCall) -> bool| calls.iter().position(wanted);
+    let preserve = position(|call| matches!(call, LogCall::Preserve { .. })).unwrap();
+    let stage = position(|call| matches!(call, LogCall::Stage { .. })).unwrap();
+    let apply = position(|call| matches!(call, LogCall::Apply { ok: true, .. })).unwrap();
+    let commit = position(|call| matches!(call, LogCall::Commit { .. })).unwrap();
     assert!(
         preserve < stage && stage < apply && apply < commit,
         "{calls:?}"

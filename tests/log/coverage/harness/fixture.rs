@@ -21,8 +21,8 @@ use std::sync::Arc;
 
 use nurt_contracts::config::{ConfigLevel, NurtLogConfig, NurtTrashConfig, SpaceConfig};
 use nurt_contracts::fs::{AbsPath, Fs, FsWrite};
-use nurt_contracts::journal::{
-    Expect, HistoryQuery, JournalState, JournalStore, Mutation, OpId, OpState, OperationRecord,
+use nurt_contracts::log::{
+    Expect, HistoryQuery, LogState, LogStore, Mutation, OpId, OpState, OperationRecord,
     TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_fs::audit::AuditFs;
@@ -159,7 +159,7 @@ impl Channel {
 /// Volumes with the journal under test.
 pub(crate) struct Fixture {
     /// Journal store.
-    pub(crate) journal: Arc<dyn JournalStore>,
+    pub(crate) log: Arc<dyn LogStore>,
     /// Read view of the volumes.
     pub(crate) fs: Arc<dyn Fs>,
     /// Virtual clock of the journal and of the simulated volumes.
@@ -178,7 +178,7 @@ impl Fixture {
         let values = Arc::new(ValueProvider::new());
         let bound = services::bind(&options, &volumes, clock.clone(), values.clone(), true);
         Self {
-            journal: bound.journal,
+            log: bound.log,
             fs: volumes.fs(),
             clock,
             audit: bound.audit,
@@ -205,7 +205,7 @@ impl Fixture {
             self.values.clone(),
             false,
         );
-        self.journal = bound.journal;
+        self.log = bound.log;
         self.audit = bound.audit;
     }
 
@@ -221,10 +221,10 @@ impl Fixture {
 
     /// Records one small change, so that the journal of the working volume
     /// exists: the journal reports a volume only after its first use.
-    pub(crate) fn use_journal(&self) -> OpId {
+    pub(crate) fn use_log(&self) -> OpId {
         let path = self.seed_file("work/first-use.txt", b"before\n");
         let mut tx = self
-            .journal
+            .log
             .begin(super::request::begin("write", Some("overwrite")));
         tx.preserve(&[TargetSpec {
             path: TargetPath::Fs(path),
@@ -257,12 +257,12 @@ impl Fixture {
     /// Events of the space service: its report of every volume, and for every
     /// expired entry the answer the journal gives about it.
     fn events(&self) -> serde_json::Value {
-        let space = self.journal.space(None).expect("space is reported");
+        let space = self.log.space(None).expect("space is reported");
         let expired: Vec<serde_json::Value> = self
             .history()
             .iter()
             .filter(|record| record.state == OpState::Expired)
-            .map(|record| match self.journal.details(OpId(record.id)) {
+            .map(|record| match self.log.details(OpId(record.id)) {
                 Ok(details) => serde_json::json!({ "op": record.id, "details": details }),
                 Err(error) => serde_json::json!({ "op": record.id, "error": error.to_string() }),
             })
@@ -378,17 +378,17 @@ impl Fixture {
     /// Snapshot of volume `index` without the journal directory and the
     /// directories of content kept by the cascade of preservation paths.
     pub(crate) fn snapshot_of(&self, index: usize) -> TreeSnapshot {
-        let journal_dir = services::journal_dir_name(&self.options.nurt_trash);
+        let trash_dir = services::trash_dir_name(&self.options.nurt_trash);
         TreeSnapshot::take(
             self.fs.as_ref(),
             self.volume(index),
-            &[journal_dir.as_str(), nurt_trash::rescue::RESCUE_DIR],
+            &[trash_dir.as_str(), nurt_trash::rescue::RESCUE_DIR],
         )
     }
 
     /// Every entry of `history`, newest first.
     pub(crate) fn history(&self) -> Vec<OperationRecord> {
-        self.journal
+        self.log
             .history(&HistoryQuery {
                 limit: Some(u32::MAX),
                 ..HistoryQuery::default()
@@ -398,7 +398,7 @@ impl Fixture {
 
     /// The `history` record of one entry.
     pub(crate) fn record(&self, op: OpId) -> OperationRecord {
-        self.journal
+        self.log
             .history(&HistoryQuery {
                 id: Some(op),
                 ..HistoryQuery::default()
@@ -410,9 +410,9 @@ impl Fixture {
     }
 
     /// Status of volume `index`, as `log.status` reports it.
-    pub(crate) fn status_of(&self, index: usize) -> JournalState {
+    pub(crate) fn status_of(&self, index: usize) -> LogState {
         let mut states = self
-            .journal
+            .log
             .status(Some(self.volume(index)))
             .expect("journal status is readable");
         assert_eq!(states.len(), 1, "status of one volume has one record");
@@ -420,7 +420,7 @@ impl Fixture {
     }
 
     /// Status of the working volume, as `log.status` reports it.
-    pub(crate) fn status(&self) -> JournalState {
+    pub(crate) fn status(&self) -> LogState {
         self.status_of(0)
     }
 }

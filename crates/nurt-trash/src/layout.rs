@@ -57,7 +57,7 @@
 //! and by `trash.purge`.
 
 use nurt_contracts::fs::{AbsPath, Fs, FsErrorKind, FsResult};
-use nurt_contracts::journal::{OpId, TargetIndex};
+use nurt_contracts::log::{OpId, TargetIndex};
 
 pub use nurt_log::names::{ACCOUNT_LOCK_FILE, INDEX_FILE, SEQ_FILE};
 
@@ -74,7 +74,7 @@ pub const PINS_FILE: &str = "pins.json";
 /// Directory of lock files.
 pub const LOCK_DIR: &str = "lock";
 /// Lock file of journal-wide maintenance.
-pub const JOURNAL_LOCK_FILE: &str = "journal.lock";
+pub const LOG_LOCK_FILE: &str = "journal.lock";
 /// Directory of entries.
 pub const OPS_DIR: &str = "ops";
 /// Directory of entries being reclaimed.
@@ -115,7 +115,7 @@ pub const VOLUMES_FILE: &str = "volumes.json";
 /// # Examples
 ///
 /// ```
-/// use nurt_contracts::journal::OpId;
+/// use nurt_contracts::log::OpId;
 /// use nurt_trash::layout::{entry_name, parse_entry_name};
 ///
 /// assert_eq!(entry_name(OpId(18)), "000000000018");
@@ -145,7 +145,7 @@ pub fn parse_entry_name(name: &str) -> Option<OpId> {
 /// # Examples
 ///
 /// ```
-/// use nurt_contracts::journal::{OpId, TargetIndex};
+/// use nurt_contracts::log::{OpId, TargetIndex};
 /// use nurt_trash::layout::{parse_staged_name, staged_name};
 ///
 /// let name = staged_name(OpId(7), TargetIndex(2));
@@ -205,7 +205,7 @@ impl BlobRole {
 /// # Examples
 ///
 /// ```
-/// use nurt_contracts::journal::TargetIndex;
+/// use nurt_contracts::log::TargetIndex;
 /// use nurt_trash::layout::{BlobId, BlobRole};
 ///
 /// let id = BlobId::new(TargetIndex(3), BlobRole::Previous);
@@ -284,11 +284,11 @@ impl std::fmt::Display for BlobId {
 
 /// Paths inside the journal directory of one volume.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct JournalLayout {
+pub struct TrashLayout {
     root: AbsPath,
 }
 
-impl JournalLayout {
+impl TrashLayout {
     /// Layout of the journal directory `root`.
     #[must_use]
     pub fn new(root: AbsPath) -> Self {
@@ -315,7 +315,7 @@ impl JournalLayout {
     ///
     /// # Errors
     ///
-    /// As [`JournalLayout::version`].
+    /// As [`TrashLayout::version`].
     pub fn volume_file(&self) -> FsResult<AbsPath> {
         self.root.join_name(VOLUME_FILE)
     }
@@ -324,7 +324,7 @@ impl JournalLayout {
     ///
     /// # Errors
     ///
-    /// As [`JournalLayout::version`].
+    /// As [`TrashLayout::version`].
     pub fn heartbeat(&self) -> FsResult<AbsPath> {
         self.root.join_name(HEARTBEAT_FILE)
     }
@@ -333,7 +333,7 @@ impl JournalLayout {
     ///
     /// # Errors
     ///
-    /// As [`JournalLayout::version`].
+    /// As [`TrashLayout::version`].
     pub fn pins(&self) -> FsResult<AbsPath> {
         self.root.join_name(PINS_FILE)
     }
@@ -342,7 +342,7 @@ impl JournalLayout {
     ///
     /// # Errors
     ///
-    /// As [`JournalLayout::version`].
+    /// As [`TrashLayout::version`].
     pub fn lock_dir(&self) -> FsResult<AbsPath> {
         self.root.join_name(LOCK_DIR)
     }
@@ -351,16 +351,16 @@ impl JournalLayout {
     ///
     /// # Errors
     ///
-    /// As [`JournalLayout::version`].
-    pub fn journal_lock(&self) -> FsResult<AbsPath> {
-        self.lock_dir()?.join_name(JOURNAL_LOCK_FILE)
+    /// As [`TrashLayout::version`].
+    pub fn log_lock(&self) -> FsResult<AbsPath> {
+        self.lock_dir()?.join_name(LOG_LOCK_FILE)
     }
 
     /// Lock file held by the transaction of the entry `op`.
     ///
     /// # Errors
     ///
-    /// As [`JournalLayout::version`].
+    /// As [`TrashLayout::version`].
     pub fn entry_lock(&self, op: OpId) -> FsResult<AbsPath> {
         self.lock_dir()?
             .join_name(&format!("{}{LOCK_SUFFIX}", entry_name(op)))
@@ -370,7 +370,7 @@ impl JournalLayout {
     ///
     /// # Errors
     ///
-    /// As [`JournalLayout::version`].
+    /// As [`TrashLayout::version`].
     pub fn pending_dir(&self) -> FsResult<AbsPath> {
         self.root.join_name(PENDING_DIR)
     }
@@ -379,7 +379,7 @@ impl JournalLayout {
     ///
     /// # Errors
     ///
-    /// As [`JournalLayout::version`].
+    /// As [`TrashLayout::version`].
     pub fn pending(&self, op: OpId) -> FsResult<AbsPath> {
         self.pending_dir()?.join_name(&entry_name(op))
     }
@@ -388,7 +388,7 @@ impl JournalLayout {
     ///
     /// # Errors
     ///
-    /// As [`JournalLayout::version`].
+    /// As [`TrashLayout::version`].
     pub fn ops_dir(&self) -> FsResult<AbsPath> {
         self.root.join_name(OPS_DIR)
     }
@@ -397,7 +397,7 @@ impl JournalLayout {
     ///
     /// # Errors
     ///
-    /// As [`JournalLayout::version`].
+    /// As [`TrashLayout::version`].
     pub fn entry(&self, op: OpId) -> FsResult<EntryLayout> {
         Ok(EntryLayout::new(
             self.ops_dir()?.join_name(&entry_name(op))?,
@@ -409,7 +409,7 @@ impl JournalLayout {
     ///
     /// # Errors
     ///
-    /// As [`JournalLayout::version`].
+    /// As [`TrashLayout::version`].
     pub fn entry_tmp(&self, op: OpId) -> FsResult<EntryLayout> {
         let name = format!("{}{TMP_SUFFIX}", entry_name(op));
         Ok(EntryLayout::new(self.ops_dir()?.join_name(&name)?))
@@ -419,7 +419,7 @@ impl JournalLayout {
     ///
     /// # Errors
     ///
-    /// As [`JournalLayout::version`].
+    /// As [`TrashLayout::version`].
     pub fn reap_dir(&self) -> FsResult<AbsPath> {
         self.root.join_name(REAP_DIR)
     }
@@ -428,7 +428,7 @@ impl JournalLayout {
     ///
     /// # Errors
     ///
-    /// As [`JournalLayout::version`].
+    /// As [`TrashLayout::version`].
     pub fn reaped(&self, op: OpId) -> FsResult<EntryLayout> {
         Ok(EntryLayout::new(
             self.reap_dir()?.join_name(&entry_name(op))?,
@@ -439,7 +439,7 @@ impl JournalLayout {
     ///
     /// # Errors
     ///
-    /// As [`JournalLayout::version`].
+    /// As [`TrashLayout::version`].
     pub fn tomb_dir(&self) -> FsResult<AbsPath> {
         self.root.join_name(TOMB_DIR)
     }
@@ -448,7 +448,7 @@ impl JournalLayout {
     ///
     /// # Errors
     ///
-    /// As [`JournalLayout::version`].
+    /// As [`TrashLayout::version`].
     pub fn tomb(&self, op: OpId) -> FsResult<AbsPath> {
         self.tomb_dir()?
             .join_name(&format!("{}{TOMB_SUFFIX}", entry_name(op)))
@@ -459,7 +459,7 @@ impl JournalLayout {
     ///
     /// # Errors
     ///
-    /// As [`JournalLayout::version`].
+    /// As [`TrashLayout::version`].
     pub fn structure(&self) -> FsResult<[AbsPath; 5]> {
         Ok([
             self.lock_dir()?,
@@ -714,7 +714,7 @@ impl StateLayout {
 ///
 /// Returns the error of listing the directory or of reading a directory
 /// entry.
-pub fn pending_entries(fs: &dyn Fs, layout: &JournalLayout) -> FsResult<Vec<OpId>> {
+pub fn pending_entries(fs: &dyn Fs, layout: &TrashLayout) -> FsResult<Vec<OpId>> {
     list_entry_names(fs, &layout.pending_dir()?)
 }
 
@@ -727,7 +727,7 @@ pub fn pending_entries(fs: &dyn Fs, layout: &JournalLayout) -> FsResult<Vec<OpId
 /// # Errors
 ///
 /// As [`pending_entries`].
-pub fn entries(fs: &dyn Fs, layout: &JournalLayout) -> FsResult<Vec<OpId>> {
+pub fn entries(fs: &dyn Fs, layout: &TrashLayout) -> FsResult<Vec<OpId>> {
     list_entry_names(fs, &layout.ops_dir()?)
 }
 
@@ -737,7 +737,7 @@ pub fn entries(fs: &dyn Fs, layout: &JournalLayout) -> FsResult<Vec<OpId>> {
 /// # Errors
 ///
 /// As [`pending_entries`].
-pub fn highest_number(fs: &dyn Fs, layout: &JournalLayout) -> FsResult<Option<OpId>> {
+pub fn highest_number(fs: &dyn Fs, layout: &TrashLayout) -> FsResult<Option<OpId>> {
     let mut highest = None;
     for dir in [
         layout.ops_dir()?,
@@ -843,8 +843,8 @@ mod tests {
     }
 
     #[test]
-    fn entry_paths_are_inside_the_journal_directory() {
-        let layout = JournalLayout::new(root());
+    fn entry_paths_are_inside_the_trash_directory() {
+        let layout = TrashLayout::new(root());
         let entry = layout.entry(OpId(18)).unwrap();
         let id = BlobId::new(TargetIndex(1), BlobRole::Previous);
         let paths = [
@@ -866,7 +866,7 @@ mod tests {
                 layout.entry_lock(OpId(3)).unwrap(),
                 "lock/000000000003.lock",
             ),
-            (layout.journal_lock().unwrap(), "lock/journal.lock"),
+            (layout.log_lock().unwrap(), "lock/journal.lock"),
             (layout.tomb(OpId(3)).unwrap(), "tomb/000000000003.json"),
             (
                 layout.reaped(OpId(3)).unwrap().dir().clone(),
@@ -894,7 +894,7 @@ mod tests {
 
     #[test]
     fn resolve_accepts_only_blob_paths() {
-        let entry = JournalLayout::new(root()).entry(OpId(1)).unwrap();
+        let entry = TrashLayout::new(root()).entry(OpId(1)).unwrap();
         for recorded in [
             "op.json",
             "blobs/../op.json",
@@ -996,7 +996,7 @@ mod tests {
 
     #[test]
     fn resolve_rejects_paths_that_leave_the_blob_directory() {
-        let entry = JournalLayout::new(root()).entry(OpId(1)).unwrap();
+        let entry = TrashLayout::new(root()).entry(OpId(1)).unwrap();
         for recorded in [
             "",
             "blobs",
@@ -1018,7 +1018,7 @@ mod tests {
         assert!(entry.resolve("blobs/0000000100000001.meta").is_ok());
     }
 
-    fn journal_fs() -> nurt_fs::mem::MemFs {
+    fn log_fs() -> nurt_fs::mem::MemFs {
         use nurt_fs::mem::{MemFs, VolumeSpec};
         MemFs::builder()
             .volume(VolumeSpec::posix(AbsPath::for_test("/v")))
@@ -1031,18 +1031,18 @@ mod tests {
     }
 
     #[test]
-    fn listings_of_a_missing_journal_are_empty() {
-        let fs = journal_fs();
-        let journal = JournalLayout::new(AbsPath::for_test("/v/j"));
-        assert_eq!(pending_entries(&fs, &journal), Ok(Vec::new()));
-        assert_eq!(entries(&fs, &journal), Ok(Vec::new()));
-        assert_eq!(highest_number(&fs, &journal), Ok(None));
+    fn listings_of_a_missing_log_are_empty() {
+        let fs = log_fs();
+        let log = TrashLayout::new(AbsPath::for_test("/v/j"));
+        assert_eq!(pending_entries(&fs, &log), Ok(Vec::new()));
+        assert_eq!(entries(&fs, &log), Ok(Vec::new()));
+        assert_eq!(highest_number(&fs, &log), Ok(None));
     }
 
     #[test]
     fn listings_return_sorted_entry_numbers_and_ignore_foreign_names() {
-        let fs = journal_fs();
-        let journal = JournalLayout::new(AbsPath::for_test("/v/j"));
+        let fs = log_fs();
+        let log = TrashLayout::new(AbsPath::for_test("/v/j"));
         for path in [
             "/v/j/ops/000000000010/STATE",
             "/v/j/ops/000000000002/STATE",
@@ -1055,30 +1055,30 @@ mod tests {
             seeded(&fs, path);
         }
         assert_eq!(
-            entries(&fs, &journal),
+            entries(&fs, &log),
             Ok(vec![OpId(2), OpId(10)]),
             "temporary entries are not entries"
         );
-        assert_eq!(pending_entries(&fs, &journal), Ok(vec![OpId(5)]));
+        assert_eq!(pending_entries(&fs, &log), Ok(vec![OpId(5)]));
     }
 
     #[test]
-    fn highest_number_covers_every_directory_of_the_journal() {
-        let fs = journal_fs();
-        let journal = JournalLayout::new(AbsPath::for_test("/v/j"));
+    fn highest_number_covers_every_directory_of_the_trash() {
+        let fs = log_fs();
+        let log = TrashLayout::new(AbsPath::for_test("/v/j"));
         seeded(&fs, "/v/j/ops/000000000003/STATE");
-        assert_eq!(highest_number(&fs, &journal), Ok(Some(OpId(3))));
+        assert_eq!(highest_number(&fs, &log), Ok(Some(OpId(3))));
         seeded(&fs, "/v/j/ops/000000000004.tmp/op.json");
-        assert_eq!(highest_number(&fs, &journal), Ok(Some(OpId(4))));
+        assert_eq!(highest_number(&fs, &log), Ok(Some(OpId(4))));
         seeded(&fs, "/v/j/pending/000000000005");
-        assert_eq!(highest_number(&fs, &journal), Ok(Some(OpId(5))));
+        assert_eq!(highest_number(&fs, &log), Ok(Some(OpId(5))));
         seeded(&fs, "/v/j/reap/000000000006/STATE");
-        assert_eq!(highest_number(&fs, &journal), Ok(Some(OpId(6))));
+        assert_eq!(highest_number(&fs, &log), Ok(Some(OpId(6))));
         seeded(&fs, "/v/j/tomb/000000000009.json");
-        assert_eq!(highest_number(&fs, &journal), Ok(Some(OpId(9))));
+        assert_eq!(highest_number(&fs, &log), Ok(Some(OpId(9))));
         seeded(&fs, "/v/j/tomb/000000000012.json.tmp");
         seeded(&fs, "/v/j/ops/readme");
-        assert_eq!(highest_number(&fs, &journal), Ok(Some(OpId(9))));
+        assert_eq!(highest_number(&fs, &log), Ok(Some(OpId(9))));
     }
 }
 

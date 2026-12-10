@@ -31,7 +31,7 @@ use nurt_contracts::bound::{BoundArg, BoundExpr, BoundHead, BoundPipeline, Bound
 use nurt_contracts::env::{BootId, Clock, ClockStamp, Host, HostInfo, Os, PathStyle, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::WriteHandle;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Applied, BeforeState, ExemptWrite, ExternalChange, Mutation, MutationTx, OpHandle, OpId,
     PreserveMode, Preserved, RollbackReason, RollbackReport, TargetIndex, TargetPath, TargetSpec,
 };
@@ -258,7 +258,7 @@ impl MutationTx for TestTx {
         }
         Ok(Applied {
             index: target,
-            after: nurt_contracts::journal::AfterState::default(),
+            after: nurt_contracts::log::AfterState::default(),
         })
     }
 

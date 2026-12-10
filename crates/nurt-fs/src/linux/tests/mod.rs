@@ -31,7 +31,7 @@ use nurt_contracts::fs::{
     AbsPath, Durability, ExtendedMeta, FileKind, Follow, Fs, FsErrorKind, FsWrite, LinkKind,
     MetaChange, RenameMode, ScopePurpose, SpecialKind, SpecialNode, TxScope, VolumeKind, Xattr,
 };
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 use rustix::fs::IFlags;
 use rustix::io::Errno;
 use tempfile::TempDir;
@@ -70,7 +70,7 @@ const ACL_NAMED_USER: u32 = 12_345;
     reason = "the tests act as the journal that owns the transaction"
 )]
 fn scope() -> TxScope {
-    TxScope::new_for_journal(OpId(1), ScopePurpose::Operation)
+    TxScope::new_for_log(OpId(1), ScopePurpose::Operation)
 }
 
 struct Fixture {

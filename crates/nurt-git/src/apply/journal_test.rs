@@ -11,14 +11,14 @@
 
 //! Journal test double that applies mutations to the real file system.
 //!
-//! [`RecordingJournal`] follows the protocol of the journal contract and
+//! [`RecordingLog`] follows the protocol of the journal contract and
 //! checks its use strictly: preserving after a change, applying to an
 //! undeclared target and a mutation that does not fit the declared action
 //! panic. The rules follow the reference journal of `nurt-testkit`: a mutation
 //! fits the declared action by the same table (`SetMeta` only for
 //! `attributes`), a rename needs an existing source and staged writes are
 //! switched in by `CommitStaged`. The previous state of every declared target is kept in memory, so
-//! [`RecordingJournal::undo_last`] restores it byte for byte. Together with
+//! [`RecordingLog::undo_last`] restores it byte for byte. Together with
 //! [`tree_state`] and [`assert_declared`] a test proves that every change of
 //! a directory went through a transaction.
 
@@ -37,8 +37,8 @@ use nurt_contracts::fs::{
     AbsPath, Durability, ExtendedMeta, FsError, FsErrorKind, FsResult, MetaTransferReport,
     WriteHandle,
 };
-use nurt_contracts::journal::Expect;
-use nurt_contracts::journal::{
+use nurt_contracts::log::Expect;
+use nurt_contracts::log::{
     AfterState, Applied, BeforeState, ExemptWrite, ExternalChange, Mutation, MutationTx, OpHandle,
     OpId, OpKind, PreserveMode, Preserved, RollbackReason, RollbackReport, TargetAction,
     TargetIndex, TargetPath, TargetSpec,
@@ -190,9 +190,9 @@ pub fn assert_declared(
     root: &Path,
     before: &BTreeMap<PathBuf, Snapshot>,
     after: &BTreeMap<PathBuf, Snapshot>,
-    journal: &RecordingJournal,
+    log: &RecordingLog,
 ) {
-    let declared = journal.last_declared();
+    let declared = log.last_declared();
     let changed = before
         .keys()
         .chain(after.keys())
@@ -212,11 +212,11 @@ pub fn assert_declared(
 
 /// Journal test double; see the module documentation.
 #[derive(Debug, Default)]
-pub struct RecordingJournal {
+pub struct RecordingLog {
     entries: Mutex<Vec<Vec<(PathBuf, Snapshot)>>>,
 }
 
-impl RecordingJournal {
+impl RecordingLog {
     /// Empty journal.
     pub fn new() -> Self {
         Self::default()
@@ -225,7 +225,7 @@ impl RecordingJournal {
     /// Opens a transaction.
     pub fn begin(&self) -> RecordingTx<'_> {
         RecordingTx {
-            journal: self,
+            log: self,
             declared: Vec::new(),
             changed: false,
             failed: false,
@@ -335,9 +335,9 @@ impl WriteHandle for StagedFile {
     }
 }
 
-/// Transaction of a [`RecordingJournal`].
+/// Transaction of a [`RecordingLog`].
 pub struct RecordingTx<'j> {
-    journal: &'j RecordingJournal,
+    log: &'j RecordingLog,
     declared: Vec<Declared>,
     changed: bool,
     failed: bool,
@@ -649,7 +649,7 @@ impl MutationTx for RecordingTx<'_> {
                 .into_iter()
                 .flat_map(|declared| declared.saved)
                 .collect();
-            self.journal
+            self.log
                 .entries
                 .lock()
                 .expect("journal lock")

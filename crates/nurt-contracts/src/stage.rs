@@ -56,7 +56,7 @@ use crate::env::{Clock, Host};
 use crate::envelope::RequestOptions;
 use crate::error::{Error, ErrorCode, Result};
 use crate::fs::Fs;
-use crate::journal::{JournalStore, MutationTx};
+use crate::log::{LogStore, MutationTx};
 use crate::kinds::{EffectKind, Implementation};
 use crate::report::{Change, IrreversibleEntry, NotableEntry, ReportStatus};
 use crate::services::{CodeService, DocService, FileListService, ProcessHost, Services};
@@ -1766,7 +1766,7 @@ pub struct ExecCtx {
     clock: Arc<dyn Clock>,
     host: Arc<dyn Host>,
     fs: Option<Arc<dyn Fs>>,
-    journal: Option<Arc<dyn JournalStore>>,
+    log: Option<Arc<dyn LogStore>>,
     config: Arc<Config>,
     options: Arc<RequestOptions>,
     events: Arc<dyn EventSink>,
@@ -1792,7 +1792,7 @@ impl ExecCtx {
             clock,
             host,
             fs: None,
-            journal: None,
+            log: None,
             config: None,
             options: None,
             events: None,
@@ -1834,9 +1834,9 @@ impl ExecCtx {
     /// the caller records in a transaction of its own: the program keeps no
     /// journal entry of its own.
     #[must_use]
-    pub fn without_journal(&self) -> Self {
+    pub fn without_log(&self) -> Self {
         Self {
-            journal: None,
+            log: None,
             ..self.clone()
         }
     }
@@ -1887,8 +1887,8 @@ impl ExecCtx {
 
     /// Journal store, for the journal commands.
     #[must_use]
-    pub fn journal(&self) -> Option<&dyn JournalStore> {
-        self.journal.as_deref()
+    pub fn log(&self) -> Option<&dyn LogStore> {
+        self.log.as_deref()
     }
 
     /// Effective configuration.
@@ -2121,7 +2121,7 @@ impl fmt::Debug for ExecCtx {
             .field("deadline", &self.deadline)
             .field("limits", &self.limits)
             .field("fs", &self.fs.is_some())
-            .field("journal", &self.journal.is_some())
+            .field("journal", &self.log.is_some())
             .field("services", &self.services)
             .finish_non_exhaustive()
     }
@@ -2130,7 +2130,7 @@ impl fmt::Debug for ExecCtx {
 /// Builder of an [`ExecCtx`].
 ///
 /// Facilities that are not set are absent ([`ExecCtx::fs`],
-/// [`ExecCtx::journal`], evaluator, pipeline runner), use their defaults
+/// [`ExecCtx::log`], evaluator, pipeline runner), use their defaults
 /// (configuration, request options, limits, frame, a registry without
 /// services) or are fresh (a new cancellation token, an event sink that drops
 /// events).
@@ -2138,7 +2138,7 @@ pub struct ExecCtxBuilder {
     clock: Arc<dyn Clock>,
     host: Arc<dyn Host>,
     fs: Option<Arc<dyn Fs>>,
-    journal: Option<Arc<dyn JournalStore>>,
+    log: Option<Arc<dyn LogStore>>,
     config: Option<Arc<Config>>,
     options: Option<Arc<RequestOptions>>,
     events: Option<Arc<dyn EventSink>>,
@@ -2163,8 +2163,8 @@ impl ExecCtxBuilder {
 
     /// Sets the journal store.
     #[must_use]
-    pub fn journal(mut self, journal: Arc<dyn JournalStore>) -> Self {
-        self.journal = Some(journal);
+    pub fn log(mut self, log: Arc<dyn LogStore>) -> Self {
+        self.log = Some(log);
         self
     }
 
@@ -2263,7 +2263,7 @@ impl ExecCtxBuilder {
             clock: self.clock,
             host: self.host,
             fs: self.fs,
-            journal: self.journal,
+            log: self.log,
             config: self.config.unwrap_or_default(),
             options: self.options.unwrap_or_default(),
             events: self.events.unwrap_or_else(|| Arc::new(DiscardEvents)),

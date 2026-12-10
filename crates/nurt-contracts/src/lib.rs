@@ -52,7 +52,7 @@ pub mod env;
 pub mod envelope;
 pub mod error;
 pub mod fs;
-pub mod journal;
+pub mod log;
 pub mod keypath;
 pub mod kinds;
 pub mod product;

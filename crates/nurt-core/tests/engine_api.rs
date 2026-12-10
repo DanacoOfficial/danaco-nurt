@@ -30,7 +30,7 @@ use nurt_contracts::envelope::{
 };
 use nurt_contracts::error::{AbiStatus, Candidate, Error, ErrorCode};
 use nurt_contracts::fs::RegistryAccess;
-use nurt_contracts::journal::{HistoryQuery, JournalStore};
+use nurt_contracts::log::{HistoryQuery, LogStore};
 use nurt_contracts::kinds::{EffectKind, SyntaxVariant};
 use nurt_contracts::report::ReportStatus;
 use nurt_contracts::services::ServiceKind;
@@ -169,7 +169,7 @@ fn harness_with(frontend: ScriptedFrontend, overrides: &str) -> Harness {
     let clock = Arc::new(VirtualClock::new());
     let frontend = Arc::new(frontend);
     let context = TestContext::new();
-    let journal: Arc<dyn JournalStore> = context.journal().clone();
+    let log: Arc<dyn LogStore> = context.log().clone();
     let engine = Engine::open(
         EngineConfig::new(clock.clone() as Arc<dyn Clock>, Arc::new(TestHost::linux()))
             .with_sources(
@@ -178,7 +178,7 @@ fn harness_with(frontend: ScriptedFrontend, overrides: &str) -> Harness {
             .with_state_dir(temp.path().join("state"))
             .with_frontend(frontend.clone())
             .with_fs(context.fs().clone())
-            .with_journal(journal)
+            .with_log(log)
             .with_services(test_services()),
     )
     .unwrap();
@@ -344,7 +344,7 @@ fn context_carries_the_facilities_of_the_engine() {
     assert!(ctx.extensions().get::<ReadCache>().is_some());
     assert!(ctx.services().has(ServiceKind::Doc));
     assert!(ctx.fs().is_some());
-    assert!(ctx.journal().is_some());
+    assert!(ctx.log().is_some());
     assert_eq!(ctx.state_dir(), Some(h.temp.path().join("state").as_path()));
     assert!(ctx.deadline().is_some());
     assert_eq!(ctx.config().limits.max_records, 1000);
@@ -360,7 +360,7 @@ fn context_gives_access_to_the_registry_of_an_engine_that_has_one() {
     }
     let temp = tempfile::tempdir().unwrap();
     let context = TestContext::new();
-    let journal: Arc<dyn JournalStore> = context.journal().clone();
+    let log: Arc<dyn LogStore> = context.log().clone();
     let engine = Engine::open(
         EngineConfig::new(
             Arc::new(VirtualClock::new()) as Arc<dyn Clock>,
@@ -370,7 +370,7 @@ fn context_gives_access_to_the_registry_of_an_engine_that_has_one() {
         .with_state_dir(temp.path().join("state"))
         .with_frontend(Arc::new(ScriptedFrontend::default()))
         .with_fs(context.fs().clone())
-        .with_journal(journal)
+        .with_log(log)
         .with_services(test_services())
         .with_registry(Arc::new(RegistryProvider::new(
             Arc::new(MemRegistry::new()),
@@ -585,7 +585,7 @@ fn schemas_are_published_by_name() {
 }
 
 #[test]
-fn journal_queries_need_a_journal() {
+fn log_queries_need_a_log() {
     let h = harness();
     assert!(
         h.engine

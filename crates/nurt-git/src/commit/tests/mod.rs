@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 
 use bstr::{BStr, ByteSlice};
 use nurt_contracts::error::ErrorCode;
-use nurt_contracts::journal::RollbackReason;
+use nurt_contracts::log::RollbackReason;
 use nurt_contracts::report::Notable;
 use nurt_contracts::services::{
     ProcessHost, ProgramOutcome, ProgramSpec, ServiceChild, ServiceSpawnSpec, Services,
@@ -25,7 +25,7 @@ use nurt_contracts::value::Value;
 
 use super::*;
 use crate::hooks::Hook;
-use crate::testutil::{FixedClock, Fixture, RecordingJournal, RepoBuilder, TestHost, TreeEntry};
+use crate::testutil::{FixedClock, Fixture, RecordingLog, RepoBuilder, TestHost, TreeEntry};
 
 fn with_identity(builder: RepoBuilder) -> RepoBuilder {
     builder
@@ -52,11 +52,11 @@ fn commit_with(
     fixture: &Fixture,
     request: &CommitRequest,
     ctx: &ExecCtx,
-    journal: &RecordingJournal,
+    log: &RecordingLog,
 ) -> nurt_contracts::error::Result<CommitOutcome> {
     let repo = GitRepo::open(fixture.path(), ctx)?;
     let plan = plan(&repo, request)?;
-    let mut tx = journal.begin();
+    let mut tx = log.begin();
     match apply(&repo, plan, tx.as_mut()) {
         Ok(outcome) => {
             tx.commit()?;
@@ -73,7 +73,7 @@ fn commit(
     fixture: &Fixture,
     request: &CommitRequest,
 ) -> nurt_contracts::error::Result<CommitOutcome> {
-    commit_with(fixture, request, &context(None), &RecordingJournal::new())
+    commit_with(fixture, request, &context(None), &RecordingLog::new())
 }
 
 /// Files and links of the fixture, without the object store, which keeps
@@ -128,8 +128,8 @@ fn stage(fixture: &Fixture, path: &str, content: &str) {
         EntryKind::Blob,
         Default::default(),
     );
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     crate::repo::index::write_index(tx.as_mut(), &mut index).unwrap();
     tx.commit().unwrap();
 }
@@ -144,9 +144,9 @@ fn first_commit_creates_the_branch_and_undo_removes_it() {
         .worktree_file("a.txt", "1\n")
         .build();
     let before = files(&fixture);
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let request = CommitRequest::new("first", Selection::All);
-    let outcome = commit_with(&fixture, &request, &context(None), &journal).unwrap();
+    let outcome = commit_with(&fixture, &request, &context(None), &log).unwrap();
     assert!(outcome.commit.parents.is_empty());
     assert_eq!(outcome.commit.refs, Some(vec!["main".to_owned()]));
     assert_eq!(outcome.commit.branch.as_deref(), Some("main"));
@@ -160,7 +160,7 @@ fn first_commit_creates_the_branch_and_undo_removes_it() {
     assert_eq!(git.head_before, None);
     assert_eq!(git.branch.as_deref(), Some("main"));
     assert_eq!(outcome.commit.stats.as_ref().unwrap().added, 1);
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(files(&fixture), before);
 }
 
@@ -176,12 +176,12 @@ fn staged_commit_records_exactly_the_index() {
     std::fs::write(fixture.path().join("b.txt"), "changed\n").unwrap();
     let parent = head_commit(&fixture);
     let before = files(&fixture);
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let outcome = commit_with(
         &fixture,
         &CommitRequest::new("two", Selection::Staged),
         &context(None),
-        &journal,
+        &log,
     )
     .unwrap();
     assert_eq!(outcome.commit.parents, vec![parent.to_string()]);
@@ -198,7 +198,7 @@ fn staged_commit_records_exactly_the_index() {
         (file.path.as_str(), file.status),
         ("a.txt", GitFileState::Modified)
     );
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(files(&fixture), before);
 }
 
@@ -215,12 +215,12 @@ fn all_stages_modifications_deletions_and_untracked_files() {
     std::fs::write(fixture.path().join("c.txt"), "3\n").unwrap();
     std::fs::write(fixture.path().join("debug.log"), "x\n").unwrap();
     let before = files(&fixture);
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let outcome = commit_with(
         &fixture,
         &CommitRequest::new("two", Selection::All),
         &context(None),
-        &journal,
+        &log,
     )
     .unwrap();
     assert_eq!(
@@ -253,7 +253,7 @@ fn all_stages_modifications_deletions_and_untracked_files() {
             GitFileState::Added
         ]
     );
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(files(&fixture), before);
 }
 
@@ -268,12 +268,12 @@ fn paths_commit_head_with_the_selected_files_only() {
     std::fs::write(fixture.path().join("a.txt"), "worktree a\n").unwrap();
     std::fs::write(fixture.path().join("n.txt"), "new\n").unwrap();
     let before = files(&fixture);
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let request = CommitRequest::new(
         "only",
         Selection::Paths(vec!["a.txt".to_owned(), "n.txt".to_owned()]),
     );
-    let outcome = commit_with(&fixture, &request, &context(None), &journal).unwrap();
+    let outcome = commit_with(&fixture, &request, &context(None), &log).unwrap();
     assert_eq!(
         tree_paths(&fixture, outcome.id),
         vec![
@@ -290,7 +290,7 @@ fn paths_commit_head_with_the_selected_files_only() {
         b"staged b\n"
     );
     assert!(index.entry_by_path(BStr::new("n.txt")).is_some());
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(files(&fixture), before);
 }
 
@@ -375,9 +375,9 @@ fn amend_alone_replaces_only_the_message() {
     let old_parents: Vec<String> = old.parent_ids().map(|id| id.to_string()).collect();
     let old_time = old.author().unwrap().seconds();
     let before = files(&fixture);
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let request = CommitRequest::new("two, reworded", Selection::MessageOnly);
-    let outcome = commit_with(&fixture, &request, &context(None), &journal).unwrap();
+    let outcome = commit_with(&fixture, &request, &context(None), &log).unwrap();
     let new = fixture
         .open()
         .find_commit(outcome.id)
@@ -396,7 +396,7 @@ fn amend_alone_replaces_only_the_message() {
     );
     assert!(has_note(&outcome, Notable::HistoryRewritten));
     assert!(last_reflog(&fixture, "HEAD").ends_with("\tcommit (amend): two, reworded"));
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(files(&fixture), before);
 }
 
@@ -545,9 +545,9 @@ fn merge_in_progress_is_concluded_by_a_staged_commit() {
         ErrorCode::ParamConflict
     );
     let before = files(&fixture);
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let request = CommitRequest::new("Merge branch 'side'", Selection::Staged);
-    let outcome = commit_with(&fixture, &request, &context(None), &journal).unwrap();
+    let outcome = commit_with(&fixture, &request, &context(None), &log).unwrap();
     assert_eq!(
         outcome.commit.parents,
         vec![head.to_string(), side.to_string()]
@@ -555,7 +555,7 @@ fn merge_in_progress_is_concluded_by_a_staged_commit() {
     assert!(!fixture.git_dir().join("MERGE_HEAD").exists());
     assert!(!fixture.git_dir().join("MERGE_MSG").exists());
     assert!(last_reflog(&fixture, "HEAD").ends_with("\tcommit (merge): Merge branch 'side'"));
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(files(&fixture), before);
 }
 
@@ -678,8 +678,8 @@ fn unresolved_conflicts_stop_the_commit() {
         .state
         .dangerously_push_entry(entry.stat, entry.id, ours, entry.mode, BStr::new("a.txt"));
     index.state.sort_entries();
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     crate::repo::index::write_index(tx.as_mut(), &mut index).unwrap();
     tx.commit().unwrap();
     let error = commit(&fixture, &CommitRequest::new("x", Selection::Staged)).unwrap_err();
@@ -854,7 +854,7 @@ fn hooks_run_in_order_and_commit_msg_changes_the_message() {
         &fixture,
         &CommitRequest::new("two", Selection::All),
         &ctx,
-        &RecordingJournal::new(),
+        &RecordingLog::new(),
     )
     .unwrap();
     assert_eq!(
@@ -892,7 +892,7 @@ fn failing_hook_stops_the_commit_without_changes() {
         &fixture,
         &CommitRequest::new("two", Selection::All),
         &ctx,
-        &RecordingJournal::new(),
+        &RecordingLog::new(),
     )
     .unwrap_err();
     assert_eq!(error.code(), ErrorCode::GitHook);
@@ -922,7 +922,7 @@ fn pre_commit_hook_can_stage_more_content() {
         &fixture,
         &CommitRequest::new("two", Selection::Staged),
         &ctx,
-        &RecordingJournal::new(),
+        &RecordingLog::new(),
     )
     .unwrap();
     assert_eq!(
@@ -948,7 +948,7 @@ fn disabled_hooks_are_reported_and_not_run() {
     let mut request = CommitRequest::new("x", Selection::Staged);
     request.allow_empty = true;
     request.hooks = false;
-    let outcome = commit_with(&fixture, &request, &ctx, &RecordingJournal::new()).unwrap();
+    let outcome = commit_with(&fixture, &request, &ctx, &RecordingLog::new()).unwrap();
     assert!(host.ran().is_empty());
     assert!(has_note(&outcome, Notable::HooksSkipped));
 }
@@ -1050,8 +1050,8 @@ fn stage_plans_and_applies_a_commit_from_bound_arguments() {
     let plan = effect.plan(&args, StageInput::none(), &ctx).unwrap();
     assert!(plan.changes.len() >= 2);
     assert!(plan.bulk);
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     let outcome = effect.apply(&args, plan, tx.as_mut(), &ctx).unwrap();
     tx.commit().unwrap();
     assert!(outcome.changes.len() >= 2);
@@ -1075,7 +1075,7 @@ fn stage_apply_rejects_a_plan_of_another_stage() {
         .apply(
             &args,
             EffectPlan::new(),
-            RecordingJournal::new().begin().as_mut(),
+            RecordingLog::new().begin().as_mut(),
             &context(None),
         )
         .map(|_| ())
@@ -1188,8 +1188,8 @@ fn all_keeps_a_gitlink_whose_directory_exists() {
         EntryKind::Commit,
         Default::default(),
     );
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     crate::repo::index::write_index(tx.as_mut(), &mut index).unwrap();
     tx.commit().unwrap();
     std::fs::create_dir(fixture.path().join("sub")).unwrap();

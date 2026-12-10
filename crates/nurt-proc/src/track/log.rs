@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-proc::track::journal
+// Module:           nurt-proc::track::log
 // Responsibility:   Recording of detected changes in the operation journal and their change records.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{ExternalChange, ExternalChangeKind, MutationTx, TargetIndex};
+use nurt_contracts::log::{ExternalChange, ExternalChangeKind, MutationTx, TargetIndex};
 use nurt_contracts::record::{Change, ChangeAction};
 use nurt_contracts::report::Irreversible;
 use nurt_contracts::value::{Path as ValuePath, Size};

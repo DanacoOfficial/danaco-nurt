@@ -27,7 +27,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, ContentHash, Etag, EtagExpectation, FileKind, FileMeta, Follow, Fs, FsErrorKind,
 };
-use nurt_contracts::journal::Expect;
+use nurt_contracts::log::Expect;
 use serde_json::Value as Json;
 
 /// Text form of an entity tag.

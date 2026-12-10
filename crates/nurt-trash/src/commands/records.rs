@@ -12,8 +12,8 @@
 //! Conversion of journal results into records of the language.
 
 use nurt_contracts::fs::{AbsPath, FileKind, Follow, Fs};
-use nurt_contracts::journal::{
-    Conflict, ItemDetail, JournalStore, OpId, OperationDetails, PreviewItem, SkippedEntry,
+use nurt_contracts::log::{
+    Conflict, ItemDetail, LogStore, OpId, OperationDetails, PreviewItem, SkippedEntry,
     TargetAction, TargetOutcome, TargetPath, UndoOutcome, UndoPreview, Unrestorable,
 };
 use nurt_contracts::record::{Change, ChangeAction, Effect, EffectStatus};
@@ -449,7 +449,7 @@ fn restored_action(outcome: &TargetOutcome, recorded: ChangeAction) -> ChangeAct
 ///
 /// A store that cannot give the content leaves the changes as they are: the
 /// hashes and sizes still describe them.
-fn describe_content(store: &dyn JournalStore, op: OpId, changes: &mut [Change]) {
+fn describe_content(store: &dyn LogStore, op: OpId, changes: &mut [Change]) {
     let Ok(found) = store.entry_changes(op, true) else {
         return;
     };
@@ -482,7 +482,7 @@ pub(super) fn undo_outcome<'a>(
     kind: &str,
     result: UndoOutcome,
     fs: Option<&dyn Fs>,
-    store: Option<&dyn JournalStore>,
+    store: Option<&dyn LogStore>,
 ) -> EffectOutcome<'a> {
     let mut changes: Vec<Change> = result
         .restored
@@ -541,7 +541,7 @@ pub(super) fn undo_outcome<'a>(
 #[cfg(test)]
 mod tests {
     use nurt_contracts::fs::{AbsPath, ContentHash};
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         ConflictKind, OperationRecord, PreserveMode, SessionId, UndoScope,
     };
 
@@ -565,17 +565,17 @@ mod tests {
 
     fn restored(target: &str, action: TargetAction, kind: FileKind) -> TargetOutcome {
         TargetOutcome {
-            index: nurt_contracts::journal::TargetIndex(0),
+            index: nurt_contracts::log::TargetIndex(0),
             path: path(target),
             action,
             mode: PreserveMode::Moved,
             bytes_held: 0,
-            before: nurt_contracts::journal::BeforeState::default(),
-            after: Some(nurt_contracts::journal::AfterState {
+            before: nurt_contracts::log::BeforeState::default(),
+            after: Some(nurt_contracts::log::AfterState {
                 exists: true,
                 kind: Some(kind),
                 size: Some(4096),
-                ..nurt_contracts::journal::AfterState::default()
+                ..nurt_contracts::log::AfterState::default()
             }),
             irreversible: None,
             notable: Vec::new(),
@@ -730,7 +730,7 @@ mod tests {
         assert_eq!(entry.count, Some(2));
     }
 
-    use nurt_contracts::journal::{AfterState, BeforeState, TargetIndex};
+    use nurt_contracts::log::{AfterState, BeforeState, TargetIndex};
 
     fn outcome_of(target: &str, action: TargetAction) -> TargetOutcome {
         TargetOutcome {

@@ -232,7 +232,7 @@ fn embedding_file_sets_floors_and_catalogs() {
 }
 
 #[test]
-fn trusted_project_file_applies_journal_keys() {
+fn trusted_project_file_applies_log_keys() {
     let (config, notes) = load("project-trusted.toml", true);
     assert!(notes.is_empty(), "{notes:?}");
     assert_eq!(config.scope.base.as_deref(), Some("/home/user/project"));
@@ -242,7 +242,7 @@ fn trusted_project_file_applies_journal_keys() {
 }
 
 #[test]
-fn untrusted_project_file_keeps_journal_defaults() {
+fn untrusted_project_file_keeps_log_defaults() {
     let (config, notes) = load("project-trusted.toml", false);
     assert_eq!(config.nurt_log.max_ops, StepLimit::Limited(30));
     assert_eq!(config.run.timeout, DurationSetting::from_secs(600));

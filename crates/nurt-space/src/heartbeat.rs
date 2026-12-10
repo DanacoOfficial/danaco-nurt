@@ -33,7 +33,7 @@ use nurt_contracts::env::{Clock, ClockStamp};
 use nurt_contracts::fs::{
     AbsPath, Fs, FsError, FsErrorKind, FsResult, FsWrite, RenameMode, VolumeId,
 };
-use nurt_contracts::journal::{ServiceLiveness, VolumeState};
+use nurt_contracts::log::{ServiceLiveness, VolumeState};
 use nurt_trash::layout::HEARTBEAT_FILE;
 use serde::{Deserialize, Serialize};
 
@@ -183,7 +183,7 @@ pub trait ServiceProbe: Send + Sync {
 
 /// Liveness of the space service as seen by a caller.
 ///
-/// The service is alive when a heartbeat in one of `journal_dirs` is intact,
+/// The service is alive when a heartbeat in one of `trash_dirs` is intact,
 /// comes from the current boot, reports a running service and is not older
 /// than `space.heartbeat_max_age_ms`, its process exists and the service
 /// answers a ping within [`PING_TIMEOUT`]. Without journal directories the
@@ -191,13 +191,13 @@ pub trait ServiceProbe: Send + Sync {
 pub fn liveness(
     fs: &dyn Fs,
     clock: &dyn Clock,
-    journal_dirs: &[AbsPath],
+    trash_dirs: &[AbsPath],
     config: &SpaceConfig,
     probe: &dyn ServiceProbe,
 ) -> ServiceLiveness {
     let stamp = clock.stamp();
     let max_age = Duration::from_millis(u64::from(config.heartbeat_max_age_ms));
-    let fresh = journal_dirs
+    let fresh = trash_dirs
         .iter()
         .filter_map(|dir| read(fs, dir))
         .find(|heartbeat| heartbeat.is_fresh(&stamp, max_age));
@@ -216,7 +216,7 @@ pub(crate) mod testing {
     use std::time::Duration;
 
     use nurt_contracts::fs::VolumeId;
-    use nurt_contracts::journal::VolumeState;
+    use nurt_contracts::log::VolumeState;
 
     use super::ServiceProbe;
 

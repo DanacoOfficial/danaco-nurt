@@ -26,7 +26,7 @@ use nurt_catalog::Registry;
 use nurt_contracts::bound::{BoundArg, BoundExpr, BoundRef, BoundStage, Phase};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Etag, Follow};
-use nurt_contracts::journal::{Expect, FileOp, MutationTx, apply_ops};
+use nurt_contracts::log::{Expect, FileOp, MutationTx, apply_ops};
 use nurt_contracts::kinds::{EffectKind, Reversibility};
 use nurt_contracts::record::{Change, ChangeAction};
 use nurt_contracts::stage::{
@@ -39,7 +39,7 @@ use nurt_exec::{ExecEnv, Outcome};
 use nurt_plan::{OperationPlan, PipelinePlan, Plan, PlanStatement, PlannedStage};
 use nurt_testkit::clock::VirtualClock;
 use nurt_testkit::host::TestHost;
-use nurt_testkit::journal::{JournalCall, RecordingJournal};
+use nurt_testkit::log::{LogCall, RecordingLog};
 use nurt_testkit::vfs::{VirtualFs, VolumeConfig, test_path};
 
 pub(crate) const ORIGINAL: &[u8] = b"original";
@@ -343,7 +343,7 @@ impl EffectStage for Launcher {
 pub(crate) struct World {
     pub(crate) clock: Arc<VirtualClock>,
     pub(crate) vfs: Arc<VirtualFs>,
-    pub(crate) journal: Arc<RecordingJournal>,
+    pub(crate) log: Arc<RecordingLog>,
 }
 
 impl World {
@@ -351,11 +351,11 @@ impl World {
         let clock = Arc::new(VirtualClock::new());
         let vfs = Arc::new(VirtualFs::new(clock.clone()));
         vfs.create_dir_all(&test_path("/data").unwrap()).unwrap();
-        let journal = Arc::new(RecordingJournal::keeping(vfs.clone()));
+        let log = Arc::new(RecordingLog::keeping(vfs.clone()));
         Self {
             clock,
             vfs,
-            journal,
+            log,
         }
     }
 
@@ -382,17 +382,17 @@ impl World {
         ExecEnv::new(
             registry(mocks, stages),
             self.vfs.clone(),
-            self.journal.clone(),
+            self.log.clone(),
             self.clock.clone(),
             Arc::new(TestHost::linux()),
         )
     }
 
     pub(crate) fn begins(&self) -> usize {
-        self.journal
+        self.log
             .calls()
             .iter()
-            .filter(|call| matches!(call, JournalCall::Begin { .. }))
+            .filter(|call| matches!(call, LogCall::Begin { .. }))
             .count()
     }
 }
@@ -407,11 +407,11 @@ impl World {
         };
         let vfs = Arc::new(VirtualFs::with_root(clock.clone(), config));
         vfs.create_dir_all(&test_path("/data").unwrap()).unwrap();
-        let journal = Arc::new(RecordingJournal::keeping(vfs.clone()));
+        let log = Arc::new(RecordingLog::keeping(vfs.clone()));
         Self {
             clock,
             vfs,
-            journal,
+            log,
         }
     }
 }

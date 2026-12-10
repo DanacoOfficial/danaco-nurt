@@ -33,7 +33,7 @@ use nurt_contracts::fs::{
     FsErrorKind, Provider, ProviderKey, ProviderScheme, ProviderSnapshot, ProviderValue,
     ProviderWrite, ScopePurpose, TxScope,
 };
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 use nurt_contracts::record::{EntryType, RegistryType, RegistryView};
 use nurt_contracts::report::Irreversible;
 use nurt_contracts::value::{Instant, RecordKind, Value};
@@ -56,7 +56,7 @@ const WRITE_TIME_NANOS: i64 = 1_763_800_000_000_000_000;
     reason = "the tests act as the journal, which owns transaction scopes"
 )]
 fn scope() -> TxScope {
-    TxScope::new_for_journal(OpId(1), ScopePurpose::Operation)
+    TxScope::new_for_log(OpId(1), ScopePurpose::Operation)
 }
 
 struct Fixture {

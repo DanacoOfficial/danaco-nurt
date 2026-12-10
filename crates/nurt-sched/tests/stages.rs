@@ -549,7 +549,7 @@ fn origin_session_filter() {
 }
 
 #[test]
-fn state_file_outside_journal() {
+fn state_file_outside_log() {
     let env = Env::new();
     let store = env.store();
     let mut tx = TestTx::default();

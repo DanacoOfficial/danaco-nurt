@@ -43,7 +43,7 @@ pub mod corpus;
 pub mod error;
 pub mod fsutil;
 pub mod git;
-pub mod journal;
+pub mod log;
 pub mod normalize;
 pub mod output;
 pub mod process;

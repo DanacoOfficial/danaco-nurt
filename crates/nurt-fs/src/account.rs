@@ -195,7 +195,7 @@ fn is_account_path(identity: &AccountIdentity, path: &AbsPath) -> bool {
         || path
             .as_path()
             .components()
-            .any(|part| account_secure::is_journal_name(part.as_os_str()))
+            .any(|part| account_secure::is_trash_name(part.as_os_str()))
 }
 
 /// Whether `info` describes a directory that only the administrator can
@@ -359,14 +359,14 @@ impl AccountFs {
 
     /// Whether `path` is the journal directory of the account directly below
     /// a directory of the administrator that is not a path of the account.
-    fn journal_below_administrator(&self, path: &AbsPath) -> bool {
+    fn log_below_administrator(&self, path: &AbsPath) -> bool {
         let Ok((parent, name)) = account_secure::split(path.as_path()) else {
             return false;
         };
-        account_secure::is_journal_name(name)
+        account_secure::is_trash_name(name)
             && !parent
                 .components()
-                .any(|part| account_secure::is_journal_name(part.as_os_str()))
+                .any(|part| account_secure::is_trash_name(part.as_os_str()))
             && !parent.starts_with(self.identity.state_dir.as_path())
             && administrator_dir(parent)
     }
@@ -377,7 +377,7 @@ impl AccountFs {
     ///
     /// The directory of `path` is opened first and examined through its
     /// descriptor, so the check and the creation concern the same directory.
-    fn create_journal_root(&self, path: &AbsPath, mode: u32) -> FsResult<()> {
+    fn create_trash_root(&self, path: &AbsPath, mode: u32) -> FsResult<()> {
         let failed = |error: std::io::Error| io_error(&error, "create_dir", path.as_path());
         let (parent, name) = account_secure::split(path.as_path()).map_err(failed)?;
         let dir = account_secure::open_dir(&self.owner(), parent).map_err(failed)?;
@@ -966,7 +966,7 @@ impl Fs for AccountFs {
 
     /// The journal and the state directory belong to the account, not to the
     /// administrator that runs the process.
-    fn journal_owner(&self) -> Option<u32> {
+    fn log_owner(&self) -> Option<u32> {
         Some(self.identity.uid)
     }
 }
@@ -1211,8 +1211,8 @@ impl FsWrite for AccountFs {
     }
 
     fn create_dir(&self, scope: &TxScope, path: &AbsPath, mode: u32) -> FsResult<()> {
-        if self.journal_below_administrator(path) {
-            return self.create_journal_root(path, mode);
+        if self.log_below_administrator(path) {
+            return self.create_trash_root(path, mode);
         }
         if self.secure(path) {
             let (dir, name) = self.parent_of("create_dir", path)?;
@@ -1427,7 +1427,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_mount_point_of_the_administrator_takes_the_journal_of_an_account() {
+    fn only_a_mount_point_of_the_administrator_takes_the_log_of_an_account() {
         assert!(administrator_dir(Path::new("/")));
         assert!(!administrator_dir(Path::new("/etc")));
         assert!(!administrator_dir(&std::env::temp_dir()));
@@ -1437,7 +1437,7 @@ mod tests {
     }
 
     #[test]
-    fn journal_directories_and_the_state_directory_belong_to_the_account() {
+    fn trash_directories_and_the_state_directory_belong_to_the_account() {
         let who = identity();
         let path = |text: &str| AbsPath::new(text).unwrap();
         assert!(is_account_path(&who, &path("/.nurt/ops/1/op.json")));
@@ -1454,8 +1454,8 @@ mod tests {
 
     #[allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
     fn scope() -> TxScope {
-        TxScope::new_for_journal(
-            nurt_contracts::journal::OpId(1),
+        TxScope::new_for_log(
+            nurt_contracts::log::OpId(1),
             nurt_contracts::fs::ScopePurpose::Maintenance,
         )
     }
@@ -1485,14 +1485,14 @@ mod tests {
             state_dir: AbsPath::new(&state).unwrap(),
         };
         let fs = AccountFs::new(crate::system_fs(), who);
-        let journal = AbsPath::new(state.join(".nurt")).unwrap();
-        fs.create_dir(&scope(), &journal, 0o700).unwrap();
-        let copy = journal.join_name("blob").unwrap();
+        let log = AbsPath::new(state.join(".nurt")).unwrap();
+        fs.create_dir(&scope(), &log, 0o700).unwrap();
+        let copy = log.join_name("blob").unwrap();
         let source = AbsPath::new(&secret).unwrap();
         assert_eq!(fs.copy_file(&scope(), &source, &copy).unwrap(), 9);
         let meta = std::fs::metadata(copy.as_path()).unwrap();
         assert_eq!((meta.uid(), meta.gid()), (ACCOUNT, ACCOUNT));
-        assert_eq!(std::fs::metadata(journal.as_path()).unwrap().uid(), ACCOUNT);
+        assert_eq!(std::fs::metadata(log.as_path()).unwrap().uid(), ACCOUNT);
 
         // A link that the account puts in its journal to a directory that only
         // the administrator may write is not followed with more rights.
@@ -1521,30 +1521,30 @@ mod tests {
     }
 
     #[test]
-    fn descriptors_create_the_journal_tree_owned_by_the_account() {
+    fn descriptors_create_the_log_tree_owned_by_the_account() {
         let dir = tempfile::tempdir().unwrap();
         let state = dir.path().join("state");
         std::fs::create_dir(&state).unwrap();
         let fs = descriptor_fs(&state);
-        let journal = AbsPath::new(state.join(".nurt")).unwrap();
-        fs.create_dir(&scope(), &journal, 0o700).unwrap();
-        let file = journal.join_name("entry.json").unwrap();
+        let log = AbsPath::new(state.join(".nurt")).unwrap();
+        fs.create_dir(&scope(), &log, 0o700).unwrap();
+        let file = log.join_name("entry.json").unwrap();
         let mut handle = fs.create_new(&scope(), &file).unwrap();
         handle.write_all(b"{}").unwrap();
         handle.sync(Durability::Full).unwrap();
-        let temp = fs.create_temp_in(&scope(), &journal, "part").unwrap();
-        assert!(temp.path().as_path().starts_with(journal.as_path()));
+        let temp = fs.create_temp_in(&scope(), &log, "part").unwrap();
+        assert!(temp.path().as_path().starts_with(log.as_path()));
         let meta = std::fs::metadata(file.as_path()).unwrap();
         let uid = own_identity(&state).uid;
         assert_eq!(meta.uid(), uid);
         assert_eq!(meta.permissions().mode() & 0o777, 0o600);
         assert_eq!(std::fs::read(file.as_path()).unwrap(), b"{}");
-        assert!(fs.can_write_dir(&journal).unwrap());
+        assert!(fs.can_write_dir(&log).unwrap());
         assert!(fs.create_new(&scope(), &file).is_err());
     }
 
     #[test]
-    fn descriptors_copy_a_target_into_the_journal() {
+    fn descriptors_copy_a_target_into_the_log() {
         let dir = tempfile::tempdir().unwrap();
         let state = dir.path().join("state");
         std::fs::create_dir(&state).unwrap();
@@ -1564,7 +1564,7 @@ mod tests {
     }
 
     #[test]
-    fn descriptors_refuse_a_link_in_the_journal_chain() {
+    fn descriptors_refuse_a_link_in_the_log_chain() {
         let dir = tempfile::tempdir().unwrap();
         let state = dir.path().join("state");
         let outside = dir.path().join("outside");
@@ -1614,15 +1614,15 @@ mod tests {
             state_dir: AbsPath::new(&state).unwrap(),
         };
         let fs = AccountFs::new(crate::system_fs(), who).with_descriptors();
-        let journal = AbsPath::new(state.join(".nurt")).unwrap();
-        fs.create_dir(&scope(), &journal, 0o700).unwrap();
-        let copy = journal.join_name("blob").unwrap();
+        let log = AbsPath::new(state.join(".nurt")).unwrap();
+        fs.create_dir(&scope(), &log, 0o700).unwrap();
+        let copy = log.join_name("blob").unwrap();
         let source = AbsPath::new(&secret).unwrap();
         assert_eq!(fs.copy_file(&scope(), &source, &copy).unwrap(), 9);
         let meta = std::fs::metadata(copy.as_path()).unwrap();
         assert_eq!((meta.uid(), meta.gid()), (ACCOUNT, ACCOUNT));
-        assert_eq!(std::fs::metadata(journal.as_path()).unwrap().uid(), ACCOUNT);
-        let temp = fs.create_temp_in(&scope(), &journal, "part").unwrap();
+        assert_eq!(std::fs::metadata(log.as_path()).unwrap().uid(), ACCOUNT);
+        let temp = fs.create_temp_in(&scope(), &log, "part").unwrap();
         assert_eq!(
             std::fs::metadata(temp.path().as_path()).unwrap().uid(),
             ACCOUNT
@@ -1682,7 +1682,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rename_between_a_target_and_the_journal_is_reported_as_across_devices() {
+    fn a_rename_between_a_target_and_the_trash_is_reported_as_across_devices() {
         for descriptors in [false, true] {
             let dir = tempfile::tempdir().unwrap();
             let state = dir.path().join("state");
@@ -1691,9 +1691,9 @@ mod tests {
             if descriptors {
                 fs = fs.with_descriptors();
             }
-            let journal = AbsPath::new(state.join(".nurt")).unwrap();
-            fs.create_dir(&scope(), &journal, 0o700).unwrap();
-            let blob = journal.join_name("blob").unwrap();
+            let log = AbsPath::new(state.join(".nurt")).unwrap();
+            fs.create_dir(&scope(), &log, 0o700).unwrap();
+            let blob = log.join_name("blob").unwrap();
             let target = AbsPath::new(dir.path().join("target")).unwrap();
             std::fs::write(target.as_path(), b"previous").unwrap();
 
@@ -1746,7 +1746,7 @@ mod tests {
     }
 
     #[test]
-    fn descriptors_do_not_read_through_a_link_in_the_journal_chain() {
+    fn descriptors_do_not_read_through_a_link_in_the_log_chain() {
         let root = tempfile::tempdir().unwrap();
         let (fs, file, outside, ops) = planted_link(root.path());
         let ops = AbsPath::new(ops).unwrap();
@@ -1763,7 +1763,7 @@ mod tests {
     }
 
     #[test]
-    fn descriptors_do_not_change_in_place_through_a_link_in_the_journal_chain() {
+    fn descriptors_do_not_change_in_place_through_a_link_in_the_trash_chain() {
         let root = tempfile::tempdir().unwrap();
         let (fs, file, outside, ops) = planted_link(root.path());
         let ops = AbsPath::new(ops).unwrap();
@@ -1794,7 +1794,7 @@ mod tests {
     }
 
     #[test]
-    fn descriptors_do_not_move_or_remove_through_a_link_in_the_journal_chain() {
+    fn descriptors_do_not_move_or_remove_through_a_link_in_the_log_chain() {
         let root = tempfile::tempdir().unwrap();
         let (fs, file, outside, ops) = planted_link(root.path());
         let state = root.path().join("state");
@@ -1824,7 +1824,7 @@ mod tests {
     }
 
     #[test]
-    fn descriptors_read_move_and_remove_inside_the_journal() {
+    fn descriptors_read_move_and_remove_inside_the_log() {
         let root = tempfile::tempdir().unwrap();
         let state = root.path().join("state");
         let ops = state.join(".nurt/ops");

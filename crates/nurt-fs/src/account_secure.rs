@@ -47,7 +47,7 @@ use xattr::FileExt;
 /// `.nurt` with its command log and trash, the roots of the trash at a mount
 /// point and the roots of the system directories. A name that starts with
 /// `.nurt.` is one that `nurt-trash.dir_name` configures instead of `.nurt`.
-const JOURNAL_NAMES: [&str; 5] = [
+const TRASH_NAMES: [&str; 5] = [
     ".nurt",
     ".nurt.noindex",
     ".nurt.trash",
@@ -59,9 +59,9 @@ const JOURNAL_NAMES: [&str; 5] = [
 const CONFIGURED_PREFIX: &str = ".nurt.";
 
 /// Whether a path component names a directory of the journal of an account.
-pub(crate) fn is_journal_name(name: &std::ffi::OsStr) -> bool {
+pub(crate) fn is_trash_name(name: &std::ffi::OsStr) -> bool {
     let name = name.to_string_lossy();
-    name.starts_with(CONFIGURED_PREFIX) || JOURNAL_NAMES.contains(&name.as_ref())
+    name.starts_with(CONFIGURED_PREFIX) || TRASH_NAMES.contains(&name.as_ref())
 }
 
 /// The account that owns the journal.
@@ -118,10 +118,10 @@ fn strict_from(owner: &Owner<'_>, path: &Path) -> Option<usize> {
     let by_state = path
         .starts_with(owner.state_dir)
         .then(|| owner.state_dir.components().count().saturating_sub(1));
-    let by_journal = names
+    let by_log = names
         .iter()
-        .position(|part| matches!(part, Component::Normal(name) if is_journal_name(name)));
-    match (by_state, by_journal) {
+        .position(|part| matches!(part, Component::Normal(name) if is_trash_name(name)));
+    match (by_state, by_log) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (a, b) => a.or(b),
     }
@@ -828,8 +828,8 @@ mod tests {
         let owner = me(&state);
         let dir = open_dir(&owner, &state).unwrap();
         create_dir_in(&owner, &dir, OsStr::new(".nurt"), 0o750).unwrap();
-        let journal = open_dir(&owner, &state.join(".nurt")).unwrap();
-        let file = create_file_in(&owner, &journal, OsStr::new("op.json"), 0o640).unwrap();
+        let log = open_dir(&owner, &state.join(".nurt")).unwrap();
+        let file = create_file_in(&owner, &log, OsStr::new("op.json"), 0o640).unwrap();
         drop(file);
         let dir_meta = std::fs::metadata(state.join(".nurt")).unwrap();
         let file_meta = std::fs::metadata(state.join(".nurt/op.json")).unwrap();
@@ -941,8 +941,8 @@ mod tests {
     /// moved away and the directory that the link points to.
     fn swapped_directory(root: &Path, owner: &Owner<'_>) -> (OwnedFd, PathBuf, PathBuf) {
         let state = root.join("state");
-        let journal = state.join(".nurt");
-        let ops = journal.join("ops");
+        let log = state.join(".nurt");
+        let ops = log.join("ops");
         let outside = root.join("outside");
         std::fs::create_dir_all(&ops).unwrap();
         std::fs::create_dir(&outside).unwrap();
@@ -951,7 +951,7 @@ mod tests {
             std::fs::write(outside.join(name), b"outside").unwrap();
         }
         let checked = open_dir(owner, &ops).unwrap();
-        let moved = journal.join("ops-moved");
+        let moved = log.join("ops-moved");
         std::fs::rename(&ops, &moved).unwrap();
         std::os::unix::fs::symlink(&outside, &ops).unwrap();
         (checked, moved, outside)

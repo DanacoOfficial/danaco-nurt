@@ -28,7 +28,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use nurt_contracts::error::ErrorCode;
-use nurt_contracts::journal::{ExternalChangeKind, TargetIndex};
+use nurt_contracts::log::{ExternalChangeKind, TargetIndex};
 use nurt_contracts::report::{ChangeAction, Irreversible};
 use nurt_contracts::stage::{CancelReason, CancelToken, StageImpl, StageInput};
 use nurt_contracts::value::{Size, Value};
@@ -48,7 +48,7 @@ const USERS_WAL: &str = "pragma journal_mode = wal;
                          create table users(id integer primary key, name text not null);
                          insert into users(name) values ('ada');";
 
-fn journal_mode(path: &std::path::Path) -> String {
+fn log_mode(path: &std::path::Path) -> String {
     let connection = Connection::open(path).unwrap();
     connection
         .query_row("pragma journal_mode", [], |row| row.get(0))
@@ -124,7 +124,7 @@ fn failed_statement_rolls_back_all_statements() {
 fn wal_database_stays_in_wal_mode_with_checkpointed_file() {
     let dir = tempfile::tempdir().unwrap();
     let db = database(dir.path(), "app.db", USERS_WAL);
-    assert_eq!(journal_mode(&db), "wal");
+    assert_eq!(log_mode(&db), "wal");
     let call = args(&db, "update users set name = 'eve'", Vec::new(), true);
     let written = write(&call, &ctx(), &mut RecordingTx::new()).unwrap();
     assert_eq!(written.changes[0].rows_changed, Some(1));
@@ -136,7 +136,7 @@ fn wal_database_stays_in_wal_mode_with_checkpointed_file() {
     let header = fs::read(&db).unwrap();
     // Bytes 18 and 19 of the header are the read and write versions; 2 is WAL.
     assert_eq!(&header[18..20], &[2, 2]);
-    assert_eq!(journal_mode(&db), "wal");
+    assert_eq!(log_mode(&db), "wal");
     assert_eq!(
         count(&db, "select count(*) from users where name = 'eve'"),
         1

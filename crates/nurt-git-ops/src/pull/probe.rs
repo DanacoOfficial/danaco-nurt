@@ -416,8 +416,8 @@ pub(crate) mod tests {
     use std::fs;
 
     use gix::objs::tree::{Entry, EntryKind};
-    use nurt_contracts::journal::MutationTx;
-    use nurt_git::apply::testjournal::RecordingJournal;
+    use nurt_contracts::log::MutationTx;
+    use nurt_git::apply::testlog::RecordingLog;
     use nurt_git::apply::{ApplyContext, apply_plan, plan_new_tree};
     use nurt_git::testutil::test_ctx;
 
@@ -521,8 +521,8 @@ pub(crate) mod tests {
             let tree = self.repo.find_commit(commit).unwrap().tree_id().unwrap();
             let ctx = ApplyContext::open(&self.repo).unwrap();
             let plan = plan_new_tree(&ctx, &tree).unwrap();
-            let journal = RecordingJournal::new();
-            let mut tx = journal.begin();
+            let log = RecordingLog::new();
+            let mut tx = log.begin();
             apply_plan(&mut tx, &ctx, plan).unwrap();
             Box::new(tx).commit().unwrap();
         }

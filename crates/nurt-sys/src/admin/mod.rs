@@ -95,7 +95,7 @@ pub fn stages() -> Vec<std::sync::Arc<dyn nurt_contracts::stage::StageImpl>> {
     stages
 }
 
-use nurt_contracts::journal::FileOp;
+use nurt_contracts::log::FileOp;
 
 /// Change of the state of one target that is not a file.
 #[derive(Debug, Clone, PartialEq, Eq)]

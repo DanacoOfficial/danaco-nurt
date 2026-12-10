@@ -42,7 +42,7 @@
 use std::collections::HashMap;
 
 use nurt_contracts::fs::{ContentHash, Fs, FsErrorKind, FsResult};
-use nurt_contracts::journal::{EntryState, OpId};
+use nurt_contracts::log::{EntryState, OpId};
 use serde::Serialize;
 
 use crate::layout::EntryLayout;

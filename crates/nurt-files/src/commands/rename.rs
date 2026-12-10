@@ -32,7 +32,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileKind, FileMeta, Follow};
-use nurt_contracts::journal::{Expect, FileOp, MutationTx};
+use nurt_contracts::log::{Expect, FileOp, MutationTx};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
     ArgValue, BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds,
@@ -717,7 +717,7 @@ mod tests {
 
     use super::super::conflict::ON_CONFLICT;
     use super::super::conflict::testing::{
-        abs, assert_journaled, assert_untouched, choice_arg, dir, entry, file, path_arg, run,
+        abs, assert_logged, assert_untouched, choice_arg, dir, entry, file, path_arg, run,
         text_arg,
     };
     use super::*;
@@ -747,7 +747,7 @@ mod tests {
         assert!(!test.fs().exists(&source));
         assert_eq!(run.changes[0].action, ChangeAction::Rename);
         assert_eq!(run.summary("renamed"), Some(1));
-        assert_journaled(&test);
+        assert_logged(&test);
         assert!(Rename.descriptor().input.accepts(RecordKind::Entry));
     }
 
@@ -885,7 +885,7 @@ mod tests {
                 .map(|from| from.as_str().to_owned()),
             Some(long.to_language_string())
         );
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[test]
@@ -922,7 +922,7 @@ mod tests {
             .map(|item| item.unwrap().name.to_string_lossy().into_owned())
             .collect();
         assert_eq!(names, ["README.md"]);
-        assert_journaled(&test);
+        assert_logged(&test);
 
         let other = file(&test, "/ci/notes.md", b"n");
         let error = run(&Rename, &test, &named(&other, "readme.MD"), None).unwrap_err();

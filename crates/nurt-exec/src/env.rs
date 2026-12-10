@@ -22,7 +22,7 @@ use nurt_contracts::env::{Clock, Host};
 use nurt_contracts::envelope::{DEFAULT_TIMEOUT, RequestOptions};
 use nurt_contracts::error::{Error, ErrorCode, Result, Stage};
 use nurt_contracts::fs::Fs;
-use nurt_contracts::journal::JournalStore;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::services::Services;
 use nurt_contracts::stage::{CancelToken, DiscardEvents, EventSink, Extensions, Limits};
 use rayon::ThreadPool;
@@ -45,7 +45,7 @@ type ExtensionInstaller = Arc<dyn Fn(&mut Extensions) + Send + Sync>;
 /// use std::time::Duration;
 /// use nurt_catalog::Registry;
 /// use nurt_exec::ExecEnv;
-/// use nurt_testkit::{clock::VirtualClock, host::TestHost, journal::NoopJournal, vfs::VirtualFs};
+/// use nurt_testkit::{clock::VirtualClock, host::TestHost, log::NoopJournal, vfs::VirtualFs};
 ///
 /// let clock = Arc::new(VirtualClock::new());
 /// let fs = Arc::new(VirtualFs::new(clock.clone()));
@@ -68,7 +68,7 @@ pub struct ExecEnv {
     pub fs: Arc<dyn Fs>,
     /// Operation journal; the only path for changes. Absent in an
     /// environment for programs that only read.
-    pub journal: Option<Arc<dyn JournalStore>>,
+    pub log: Option<Arc<dyn LogStore>>,
     /// Clock.
     pub clock: Arc<dyn Clock>,
     /// Host facts.
@@ -109,11 +109,11 @@ impl ExecEnv {
     pub fn new(
         registry: Arc<Registry>,
         fs: Arc<dyn Fs>,
-        journal: Arc<dyn JournalStore>,
+        log: Arc<dyn LogStore>,
         clock: Arc<dyn Clock>,
         host: Arc<dyn Host>,
     ) -> Self {
-        Self::build(registry, fs, Some(journal), clock, host)
+        Self::build(registry, fs, Some(log), clock, host)
     }
 
     /// An environment without a journal, for programs that only read.
@@ -133,14 +133,14 @@ impl ExecEnv {
     fn build(
         registry: Arc<Registry>,
         fs: Arc<dyn Fs>,
-        journal: Option<Arc<dyn JournalStore>>,
+        log: Option<Arc<dyn LogStore>>,
         clock: Arc<dyn Clock>,
         host: Arc<dyn Host>,
     ) -> Self {
         Self {
             registry,
             fs,
-            journal,
+            log,
             clock,
             host,
             config: Arc::default(),

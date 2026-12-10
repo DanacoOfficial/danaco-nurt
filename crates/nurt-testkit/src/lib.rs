@@ -40,7 +40,7 @@ pub mod fs_contract;
 pub mod golden;
 pub mod hash;
 pub mod host;
-pub mod journal;
+pub mod log;
 pub mod paths;
 pub mod services;
 pub mod snapshot;

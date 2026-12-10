@@ -45,7 +45,7 @@ fn nothing_changed(world: &support::World) {
     for (path, _) in FILES {
         assert!(exists(world, path), "{path}");
     }
-    assert!(world.journal.committed().is_empty());
+    assert!(world.log.committed().is_empty());
 }
 
 #[test]
@@ -83,7 +83,7 @@ fn the_call_with_the_approval_applies_the_change() {
     for (path, _) in FILES {
         assert!(!exists(&world, path), "{path}");
     }
-    assert_eq!(world.journal.committed().len(), 1);
+    assert_eq!(world.log.committed().len(), 1);
 }
 
 #[test]

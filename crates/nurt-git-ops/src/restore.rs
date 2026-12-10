@@ -119,14 +119,14 @@ fn tree_of(repo: &gix::Repository, spec: &str) -> Result<ObjectId> {
 mod tests {
     use super::*;
     use gix::object::tree::EntryKind;
-    use nurt_contracts::journal::MutationTx;
+    use nurt_contracts::log::MutationTx;
     use nurt_git::apply::apply_plan;
-    use nurt_git::apply::testjournal::{RecordingJournal, tree_state};
+    use nurt_git::apply::testlog::{RecordingLog, tree_state};
 
     struct Fixture {
         _dir: tempfile::TempDir,
         repo: gix::Repository,
-        journal: RecordingJournal,
+        log: RecordingLog,
     }
 
     fn signature() -> gix::actor::Signature {
@@ -175,7 +175,7 @@ mod tests {
         )
         .expect("ref");
         std::fs::write(repo.git_dir().join("HEAD"), "ref: refs/heads/main\n").expect("head");
-        let journal = RecordingJournal::new();
+        let log = RecordingLog::new();
         let ctx = ApplyContext::open(&repo).expect("context");
         let tree = repo
             .find_commit(second)
@@ -184,20 +184,20 @@ mod tests {
             .expect("tree")
             .detach();
         let plan = nurt_git::apply::plan_new_tree(&ctx, &tree).expect("plan");
-        let mut tx = journal.begin();
+        let mut tx = log.begin();
         apply_plan(&mut tx, &ctx, plan).expect("apply");
         Box::new(tx).commit().expect("commit");
         Fixture {
             _dir: dir,
             repo,
-            journal,
+            log,
         }
     }
 
     fn restore(fixture: &Fixture, request: &RestoreRequest) -> Result<()> {
         let ctx = ApplyContext::open(&fixture.repo)?;
         let plan = plan_restore(&ctx, request)?;
-        let mut tx = fixture.journal.begin();
+        let mut tx = fixture.log.begin();
         apply_plan(&mut tx, &ctx, plan)?;
         Box::new(tx).commit()?;
         Ok(())
@@ -288,7 +288,7 @@ mod tests {
         std::fs::write(root.join("a.txt"), "precious\n").expect("write");
         let before = tree_state(&root);
         restore(&fixture, &request(&["a.txt"])).expect("restore");
-        fixture.journal.undo_last();
+        fixture.log.undo_last();
         assert_eq!(tree_state(&root), before);
     }
 }

@@ -50,7 +50,7 @@ fn racy_limit(copy_max: u64) -> u64 {
 
 mod diff;
 mod disposable;
-mod journal;
+mod log;
 mod preimage;
 mod prepared;
 mod scan;
@@ -68,7 +68,7 @@ use std::time::{Duration, Instant, SystemTime};
 use nurt_contracts::config::PreimageMode;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Fs};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::ExecCtx;
 
 use self::preimage::{Candidate, Limits};
@@ -268,7 +268,7 @@ impl Tracker {
             deadline,
             foreign: scanned.foreign,
             skipped: None,
-            journal_mark: sessions::journal_mark(ctx),
+            log_mark: sessions::log_mark(ctx),
         };
         Ok(Prepared {
             state,

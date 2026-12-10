@@ -33,7 +33,7 @@ use nurt_archive::compress::{compress, compressed_name};
 use nurt_archive::decompress::{decompress, decompressed_name};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, ContentHash, Etag, FileKind, FileMeta, Follow, Fs, ReadHandle};
-use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetSpec};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetSpec};
 use nurt_contracts::record::{Change, Effect, EffectStatus};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -622,13 +622,13 @@ fn codec_error(error: &codec::Error, path: &AbsPath, command: &str) -> Error {
 
 #[cfg(test)]
 mod tests {
-    use nurt_contracts::journal::{JournalStore, TargetIndex, TargetPath};
+    use nurt_contracts::log::{LogStore, TargetIndex, TargetPath};
     use nurt_contracts::record::ChangeAction;
     use nurt_contracts::stage::{ArgValue, StageData};
     use nurt_contracts::value::Value;
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::{begin_request, racy_time_ns};
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
     use nurt_testkit::vfs::test_path;
 
     use super::*;
@@ -699,7 +699,7 @@ mod tests {
         let ctx = test.ctx();
         let plan = stage.plan(args, input, &ctx)?;
         let planned = plan.changes.clone();
-        let mut tx = test.journal().begin(begin_request(args.command()));
+        let mut tx = test.log().begin(begin_request(args.command()));
         let outcome = stage.apply(args, plan, tx.as_mut(), &ctx)?;
         let StageData::Records(stream) = outcome.output.data else {
             panic!("expected an effect record");
@@ -722,11 +722,11 @@ mod tests {
     }
 
     fn declared(test: &TestContext) -> Vec<TargetPath> {
-        test.journal()
+        test.log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Preserve { targets, .. } => Some(targets),
+                LogCall::Preserve { targets, .. } => Some(targets),
                 _ => None,
             })
             .flatten()
@@ -734,11 +734,11 @@ mod tests {
     }
 
     fn applied_ok(test: &TestContext) -> Vec<TargetIndex> {
-        test.journal()
+        test.log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Apply {
+                LogCall::Apply {
                     index, ok: true, ..
                 } => Some(index),
                 _ => None,
@@ -866,7 +866,7 @@ mod tests {
         let ctx = test.ctx();
         let plan = Compress.plan(&given, StageInput::none(), &ctx).unwrap();
         assert!(plan.bulk);
-        let mut tx = test.journal().begin(begin_request(COMPRESS));
+        let mut tx = test.log().begin(begin_request(COMPRESS));
         let outcome = Compress.apply(&given, plan, tx.as_mut(), &ctx).unwrap();
         tx.commit().unwrap();
         let targets = declared(&test);
@@ -901,7 +901,7 @@ mod tests {
             test.fs().read_file(&abs("/data/a.txt.gz")).unwrap(),
             b"older"
         );
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
 
         let test = with_files(&[
             ("/data/a.txt.gz", &packed(Algorithm::Gzip, TEXT)),
@@ -963,7 +963,7 @@ mod tests {
         let error = decompress_run(&test, &args(DECOMPRESS, &["/data/a.txt.gz"], &[])).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Format);
         assert_eq!(error.problem.as_deref(), Some("not_compressed"));
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     #[test]
@@ -1092,7 +1092,7 @@ mod tests {
         rewritten[0] ^= 1;
         test.fs().write_file(&path, &rewritten).unwrap();
         test.fs().set_modified(&path, racy).unwrap();
-        let mut tx = test.journal().begin(begin_request(COMPRESS));
+        let mut tx = test.log().begin(begin_request(COMPRESS));
         let error = Compress.apply(&given, plan, tx.as_mut(), &ctx).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert!(!test.fs().exists(&abs("/data/a.txt.gz")));
@@ -1107,7 +1107,7 @@ mod tests {
         test.fs()
             .write_file(&abs("/data/a.txt"), b"changed after the plan\n")
             .unwrap();
-        let mut tx = test.journal().begin(begin_request(COMPRESS));
+        let mut tx = test.log().begin(begin_request(COMPRESS));
         let error = Compress.apply(&given, plan, tx.as_mut(), &ctx).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert!(!test.fs().exists(&abs("/data/a.txt.gz")));
@@ -1116,7 +1116,7 @@ mod tests {
     #[test]
     fn apply_without_the_state_of_the_plan_fails() {
         let test = TestContext::new();
-        let mut tx = test.journal().begin(begin_request(COMPRESS));
+        let mut tx = test.log().begin(begin_request(COMPRESS));
         let error = Compress
             .apply(
                 &args(COMPRESS, &[], &[]),

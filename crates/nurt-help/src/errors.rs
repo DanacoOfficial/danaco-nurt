@@ -373,27 +373,27 @@ pub const NOTES: &[ErrorNote] = &[
         "follow the instructions in the error",
     ),
     note(
-        ErrorCode::JournalNoop,
+        ErrorCode::LogNoop,
         "no such operation in the log, or nothing to undo or redo",
         "check the identifier with history",
     ),
     note(
-        ErrorCode::JournalExpired,
+        ErrorCode::LogExpired,
         "an entry of the trash has expired; nothing changed",
         "restore the content from another source",
     ),
     note(
-        ErrorCode::JournalConflict,
+        ErrorCode::LogConflict,
         "the current state differs from the state after the operation; nothing changed",
         "choose an on_conflict value from the listed choices",
     ),
     note(
-        ErrorCode::JournalPartial,
+        ErrorCode::LogPartial,
         "the entry is partial: some items were released",
         "undo selected files with paths: or give on_conflict: partial",
     ),
     note(
-        ErrorCode::JournalCorrupt,
+        ErrorCode::LogCorrupt,
         "an entry of the trash failed its integrity check",
         "keep the data and report the entry",
     ),

@@ -45,7 +45,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, Etag, FileKind, FileMeta, Follow, Fs, FsError, FsErrorKind, MetaChange, Xattr,
 };
-use nurt_contracts::journal::{Expect, FileOp, MutationTx, TargetAction};
+use nurt_contracts::log::{Expect, FileOp, MutationTx, TargetAction};
 use nurt_contracts::record::{Effect, EffectStatus};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -849,14 +849,14 @@ fn unknown_account(parameter: &str, name: &str) -> Error {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::fs::VolumeKind;
-    use nurt_contracts::journal::JournalStore;
+    use nurt_contracts::log::LogStore;
     use nurt_contracts::record::{Change, ChangeAction};
     use nurt_contracts::stage::{ArgValue, StageData};
     use nurt_contracts::value::Fields;
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::begin_request;
     use nurt_testkit::host::TestHost;
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
     use nurt_testkit::vfs::{VolumeConfig, test_path};
 
     use super::*;
@@ -896,7 +896,7 @@ mod tests {
         let plan = Attributes.plan(args, input, &ctx)?;
         let planned = plan.changes.clone();
         let notable = plan.notable.clone();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = Attributes.apply(args, plan, tx.as_mut(), &ctx)?;
         let StageData::Records(mut records) = outcome.output.data else {
             panic!("`attributes` returns an effect record");
@@ -932,23 +932,23 @@ mod tests {
         let call = args(&["/data/a.txt", "/data/b.txt"], &[(MODE, text("0600"))]);
         let outcome = run(&test, &call, StageInput::none()).unwrap();
         let declared: Vec<_> = test
-            .journal()
+            .log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Preserve { targets, .. } => Some(targets),
+                LogCall::Preserve { targets, .. } => Some(targets),
                 _ => None,
             })
             .flatten()
             .collect();
         let applied: Vec<_> = test
-            .journal()
+            .log()
             .calls()
             .into_iter()
             .filter(|call| {
                 matches!(
                     call,
-                    JournalCall::Apply {
+                    LogCall::Apply {
                         ok: true,
                         mutation: "set_meta",
                         ..
@@ -986,10 +986,10 @@ mod tests {
         assert_eq!(codes(&outcome.notable), [Notable::Unchanged]);
         assert!(
             !test
-                .journal()
+                .log()
                 .calls()
                 .iter()
-                .any(|call| matches!(call, JournalCall::Apply { .. }))
+                .any(|call| matches!(call, LogCall::Apply { .. }))
         );
     }
 

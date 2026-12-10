@@ -19,20 +19,20 @@
 //! anything, as it does for every other irreversible effect.
 
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::ForecastTarget;
+use nurt_contracts::log::ForecastTarget;
 use nurt_contracts::record::{Change, ChangeAction};
 use nurt_contracts::stage::{EffectPlan, ExecCtx};
 
 /// Adds to the plan the targets that the trash would not keep.
 pub(crate) fn add_not_kept(ctx: &ExecCtx, plan: &mut EffectPlan) {
-    let Some(journal) = ctx.journal() else {
+    let Some(log) = ctx.log() else {
         return;
     };
     let targets = targets(&plan.changes);
     if targets.is_empty() {
         return;
     }
-    for entry in journal.forecast(&targets).not_kept {
+    for entry in log.forecast(&targets).not_kept {
         if !plan.irreversible.contains(&entry) {
             plan.irreversible.push(entry);
         }

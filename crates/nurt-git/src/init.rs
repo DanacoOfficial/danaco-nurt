@@ -28,7 +28,7 @@ mod tests;
 use std::path::{Path, PathBuf};
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::stage::ExecCtx;
 
 use crate::fetch::{abs_path, error_io};

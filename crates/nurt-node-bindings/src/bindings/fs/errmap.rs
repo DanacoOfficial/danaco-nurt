@@ -165,7 +165,7 @@ pub fn contract_errno(error: &ContractError) -> i32 {
 /// as opposed to an error of the target. Such an error that arises before the
 /// first change never refuses an operation: the operation is repeated
 /// without the journal.
-pub fn is_journal_failure(error: &ContractError) -> bool {
+pub fn is_log_failure(error: &ContractError) -> bool {
     let code = error.code().as_str();
     code.starts_with("E_LOG_") || code.starts_with("E_TRASH_")
 }

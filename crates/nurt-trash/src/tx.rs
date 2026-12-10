@@ -59,9 +59,9 @@ use nurt_contracts::fs::{
     FsErrorKind, FsResult, FsWrite, MetaChange, ProviderSnapshot, RenameMode, ScopePurpose,
     TxScope, VolumeInfo, WriteHandle,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     AdmissionDecision, AdmissionRequest, Applied, BeginRequest, CloneMode, EffectiveRetention,
-    Eligibility, ExemptWrite, Expect, ExpiryReason, ExternalChange, InactiveReason, JournalNotable,
+    Eligibility, ExemptWrite, Expect, ExpiryReason, ExternalChange, InactiveReason, LogNotable,
     Mutation, MutationTx, OpHandle, OpId, PreserveMode, Preserved, RollbackReason, RollbackReport,
     ServiceLiveness, TargetAction, TargetIndex, TargetOutcome, TargetPath, TargetSpec, UndoScope,
     UndoneCause,
@@ -72,7 +72,7 @@ use sha2::{Digest, Sha256};
 
 use crate::blob::{self, HeldBytes};
 use crate::conflict;
-use crate::layout::{self, BlobId, BlobRole, EntryLayout, JournalLayout};
+use crate::layout::{self, BlobId, BlobRole, EntryLayout, TrashLayout};
 use crate::manifest::{
     self, AfterRecord, BeforeRecord, Expires, IndexPart, IndexRow, Integrity, ItemRef, Manifest,
     PartRef, StateRecord, TargetRecord, TargetRole,
@@ -81,10 +81,10 @@ use crate::overwrite::{self, Exchange, Plan, Switch};
 use crate::rescue;
 use crate::retention::expiry::{self, BudgetAdmission};
 use crate::seq;
-use crate::store::{self, Fault, JournalCtx, JournalLocation};
+use crate::store::{self, Fault, LogCtx, TrashLocation};
 
 /// Permission bits of directories created inside a journal.
-const JOURNAL_DIR_MODE: u32 = 0o700;
+const TRASH_DIR_MODE: u32 = 0o700;
 
 /// Attempts of one operation to take a number that another process has
 /// already claimed in a shared journal before the journal is given up.
@@ -126,15 +126,15 @@ const KERNEL_FILE_FLAGS: u64 = 0x0008_0000;
 
 /// Highest bit of the number that names the staged files of a transaction
 /// without an operation number.
-const UNJOURNALED_STAGING_BIT: u64 = 1 << 63;
+const UNLOGGED_STAGING_BIT: u64 = 1 << 63;
 
 /// Opens a transaction of a user operation.
-pub(crate) fn begin(ctx: &JournalCtx, request: BeginRequest) -> Box<dyn MutationTx + '_> {
+pub(crate) fn begin(ctx: &LogCtx, request: BeginRequest) -> Box<dyn MutationTx + '_> {
     Box::new(Tx::new(ctx, request, Link::default()))
 }
 
 /// Opens a transaction that records an undo or redo.
-pub(crate) fn begin_linked(ctx: &JournalCtx, request: BeginRequest, link: Link) -> Tx<'_> {
+pub(crate) fn begin_linked(ctx: &LogCtx, request: BeginRequest, link: Link) -> Tx<'_> {
     Tx::new(ctx, request, link)
 }
 
@@ -172,7 +172,7 @@ pub(crate) struct RecordedMeta {
 }
 
 /// Update of source entries after an undo entry is committed.
-pub(crate) type AfterCommit = Box<dyn FnOnce(&JournalCtx, OpId) -> Result<()> + Send + Sync>;
+pub(crate) type AfterCommit = Box<dyn FnOnce(&LogCtx, OpId) -> Result<()> + Send + Sync>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Phase {
@@ -202,7 +202,7 @@ fn table_at_mut<T>(items: &mut [T], index: usize) -> FsResult<&mut T> {
 /// One volume part of the entry.
 struct Part {
     volume: VolumeInfo,
-    layout: JournalLayout,
+    layout: TrashLayout,
     entry: EntryLayout,
     lock: Option<Box<dyn FileLock>>,
     prepared: bool,
@@ -321,7 +321,7 @@ struct Staging {
 
 /// Mutation transaction.
 pub(crate) struct Tx<'a> {
-    ctx: &'a JournalCtx,
+    ctx: &'a LogCtx,
     request: BeginRequest,
     link: Link,
     phase: Phase,
@@ -338,7 +338,7 @@ pub(crate) struct Tx<'a> {
     diverted: Vec<(nurt_contracts::fs::VolumeId, usize)>,
     targets: Vec<Target>,
     irreversible: Vec<IrreversibleEntry>,
-    notable: Vec<JournalNotable>,
+    notable: Vec<LogNotable>,
     exempt: Vec<ExemptWrite>,
     uuid: uuid::Uuid,
     stamp: ClockStamp,
@@ -417,7 +417,7 @@ fn misuse(problem: &str) -> Error {
 
 /// Failure of the journal while it moves a target it had agreed to keep: the
 /// operation stops before anything is removed, so no data is lost.
-fn journal_kept_nothing(index: TargetIndex, error: FsError) -> Error {
+fn log_kept_nothing(index: TargetIndex, error: FsError) -> Error {
     target_error(index, error)
         .with_problem("the trash could not keep the previous content; nothing was removed")
 }
@@ -645,7 +645,7 @@ fn accepts(action: &TargetAction, mutation: &Mutation, provider: bool) -> bool {
 }
 
 fn after_record(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     path: &AbsPath,
     hash: Option<ContentHash>,
 ) -> FsResult<AfterRecord> {
@@ -665,7 +665,7 @@ fn after_record(
 }
 
 impl<'a> Tx<'a> {
-    fn new(ctx: &'a JournalCtx, request: BeginRequest, link: Link) -> Self {
+    fn new(ctx: &'a LogCtx, request: BeginRequest, link: Link) -> Self {
         let ast = serde_json::to_value(&request.program).unwrap_or(serde_json::Value::Null);
         let unavailable = match ctx.startup.get() {
             Some(Err(_)) => Some(Irreversible::TrashError),
@@ -707,7 +707,7 @@ impl<'a> Tx<'a> {
         store::scope(self.op.unwrap_or(OpId(0)), ScopePurpose::Operation)
     }
 
-    fn journal_scope(&self) -> TxScope {
+    fn log_scope(&self) -> TxScope {
         store::scope(self.op.unwrap_or(OpId(0)), ScopePurpose::Maintenance)
     }
 
@@ -778,7 +778,7 @@ impl<'a> Tx<'a> {
     /// overwritten or shadowed.
     fn allocate_unused(&self) -> std::result::Result<OpId, Fault> {
         let op = seq::allocate(self.ctx)?;
-        if !self.named_in_journals(op) {
+        if !self.named_in_trashes(op) {
             return Ok(op);
         }
         let scope = store::scope(op, ScopePurpose::Maintenance);
@@ -788,23 +788,23 @@ impl<'a> Tx<'a> {
 
     /// Whether an entry, a temporary entry, a marker, a reclaimed entry or a
     /// tombstone of `op` exists in an active journal.
-    fn named_in_journals(&self, op: OpId) -> bool {
+    fn named_in_trashes(&self, op: OpId) -> bool {
         self.ctx
-            .active_journals()
+            .active_logs()
             .iter()
-            .any(|journal| self.named_in(journal, op))
+            .any(|log| self.named_in(log, op))
     }
 
     /// Whether an entry, a temporary entry, a marker, a reclaimed entry or a
     /// tombstone of `op` exists in `journal`.
-    fn named_in(&self, journal: &JournalLayout, op: OpId) -> bool {
+    fn named_in(&self, log: &TrashLayout, op: OpId) -> bool {
         let fs = self.ctx.fs.as_ref();
         let names = [
-            journal.entry(op).map(|entry| entry.dir().clone()),
-            journal.entry_tmp(op).map(|entry| entry.dir().clone()),
-            journal.reaped(op).map(|entry| entry.dir().clone()),
-            journal.pending(op),
-            journal.tomb(op),
+            log.entry(op).map(|entry| entry.dir().clone()),
+            log.entry_tmp(op).map(|entry| entry.dir().clone()),
+            log.reaped(op).map(|entry| entry.dir().clone()),
+            log.pending(op),
+            log.tomb(op),
         ];
         names
             .into_iter()
@@ -868,12 +868,12 @@ impl<'a> Tx<'a> {
                 return skip(self, Irreversible::TrashInactive);
             }
             let location = match near {
-                Some(path) => self.ctx.journals.locate_near(volume, path),
-                None => self.ctx.journals.locate(volume),
+                Some(path) => self.ctx.logs.locate_near(volume, path),
+                None => self.ctx.logs.locate(volume),
             };
             match location {
-                JournalLocation::Active(found) => dir = Some(found),
-                JournalLocation::Inactive(reason) => inactive = Some(reason),
+                TrashLocation::Active(found) => dir = Some(found),
+                TrashLocation::Inactive(reason) => inactive = Some(reason),
             }
         }
         if let Some(reason) = inactive {
@@ -890,7 +890,7 @@ impl<'a> Tx<'a> {
                     | InactiveReason::NoAnchor
             );
             let candidates = if diverts {
-                self.ctx.journals.fallbacks(volume)
+                self.ctx.logs.fallbacks(volume)
             } else {
                 Vec::new()
             };
@@ -940,7 +940,7 @@ impl<'a> Tx<'a> {
         // the winner holds for the whole operation.
         let mut lost_races = 0;
         loop {
-            if self.parts.is_empty() && self.named_in(&JournalLayout::new(dir.clone()), op) {
+            if self.parts.is_empty() && self.named_in(&TrashLayout::new(dir.clone()), op) {
                 match self.renumber() {
                     Ok(Some(renumbered)) => op = renumbered,
                     Ok(None) | Err(Fault::Fs(_)) => return skip(self, Irreversible::TrashError),
@@ -984,12 +984,12 @@ impl<'a> Tx<'a> {
     ) -> std::result::Result<Part, Fault> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
-        let scope = self.journal_scope();
-        let layout = JournalLayout::new(dir);
+        let scope = self.log_scope();
+        let layout = TrashLayout::new(dir);
         check_version(ctx, &scope, &layout)?;
         let mut created = false;
         for path in layout.structure()? {
-            match fs.create_dir(&scope, &path, JOURNAL_DIR_MODE) {
+            match fs.create_dir(&scope, &path, TRASH_DIR_MODE) {
                 Ok(()) => created = true,
                 Err(error) if error.kind == FsErrorKind::Exists => {}
                 Err(error) => return Err(error.into()),
@@ -1112,7 +1112,7 @@ impl<'a> Tx<'a> {
     fn write_prepared(&mut self, part: usize) -> std::result::Result<(), Fault> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
-        let scope = self.journal_scope();
+        let scope = self.log_scope();
         let mut manifest = self.manifest(part, false, None);
         manifest
             .seal()
@@ -1134,7 +1134,7 @@ impl<'a> Tx<'a> {
         // A directory that exists already is not this entry's: it is left as
         // found. A directory created here is removed when it cannot be
         // completed, because no marker leads recovery to it afterwards.
-        fs.create_dir(&scope, tmp.dir(), JOURNAL_DIR_MODE)?;
+        fs.create_dir(&scope, tmp.dir(), TRASH_DIR_MODE)?;
         let filled = fill_entry_tmp(ctx, &scope, &tmp, &bytes, (&entry_dir, &ops_dir));
         if matches!(filled, Err(Fault::Fs(_))) {
             fs.remove_tree(&scope, tmp.dir(), REMOVE_WORKERS).ok();
@@ -1262,7 +1262,7 @@ impl<'a> Tx<'a> {
 /// Fills the new directory `tmp` of an entry with its manifest and its
 /// prepared state, flushes it and renames it to the name of the entry.
 fn fill_entry_tmp(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     scope: &TxScope,
     tmp: &EntryLayout,
     manifest_bytes: &[u8],
@@ -1270,7 +1270,7 @@ fn fill_entry_tmp(
 ) -> std::result::Result<(), Fault> {
     let fs = ctx.fs.as_ref();
     for dir in [tmp.blobs()?, tmp.tmp()?] {
-        fs.create_dir(scope, &dir, JOURNAL_DIR_MODE)?;
+        fs.create_dir(scope, &dir, TRASH_DIR_MODE)?;
     }
     let mut handle = fs.create_new(scope, &tmp.manifest()?)?;
     manifest::write_all(handle.as_mut(), manifest_bytes)?;
@@ -1280,7 +1280,7 @@ fn fill_entry_tmp(
     let mut state = fs.create_new(scope, &tmp.state()?)?;
     manifest::write_all(
         state.as_mut(),
-        &StateRecord::new(nurt_contracts::journal::EntryState::Prepared).encode(),
+        &StateRecord::new(nurt_contracts::log::EntryState::Prepared).encode(),
     )?;
     state.sync(Durability::Full)?;
     drop(state);
@@ -1324,9 +1324,9 @@ fn rollback_failed(failed: &[TargetPath], cause: Error) -> Error {
 }
 
 fn check_version(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     scope: &TxScope,
-    layout: &JournalLayout,
+    layout: &TrashLayout,
 ) -> std::result::Result<(), Fault> {
     let path = layout.version()?;
     match manifest::read_bytes(ctx.fs.as_ref(), &path) {
@@ -1889,7 +1889,7 @@ impl Tx<'_> {
 
     fn note_oversize(&mut self, op_size: u64, limits: &EffectiveRetention) {
         let notable =
-            expiry::oversize_note(op_size, limits).unwrap_or(JournalNotable::TrashOversize {
+            expiry::oversize_note(op_size, limits).unwrap_or(LogNotable::TrashOversize {
                 size: op_size,
                 limit: limits.max_size_bytes.unwrap_or(0),
             });
@@ -2058,7 +2058,7 @@ impl Tx<'_> {
         }
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
-        let scope = self.journal_scope();
+        let scope = self.log_scope();
         let target = table_at(&self.targets, position)?;
         let index = target.index();
         if let Some(snapshot) = target.snapshot.clone() {
@@ -2329,7 +2329,7 @@ impl Tx<'_> {
     fn staging_op(&self) -> OpId {
         self.op.unwrap_or_else(|| {
             let bits = self.uuid.as_u128() & u128::from(u64::MAX >> 1);
-            OpId(u64::try_from(bits).unwrap_or_default() | UNJOURNALED_STAGING_BIT)
+            OpId(u64::try_from(bits).unwrap_or_default() | UNLOGGED_STAGING_BIT)
         })
     }
 
@@ -2857,7 +2857,7 @@ impl Tx<'_> {
         drop(handle);
         let target = table_at_mut(&mut self.targets, position)?;
         if target.record.before.links.unwrap_or(1) > 1 {
-            let notable = JournalNotable::HardlinkSetPreserved {
+            let notable = LogNotable::HardlinkSetPreserved {
                 path: target.record.path.clone(),
             };
             target.record.notable.push(notable);
@@ -3125,7 +3125,7 @@ impl Tx<'_> {
                 .unwrap_or(1)
                 > 1
             {
-                let notable = JournalNotable::HardlinkSetPreserved {
+                let notable = LogNotable::HardlinkSetPreserved {
                     path: table_at(&self.targets, position)?.record.path.clone(),
                 };
                 table_at_mut(&mut self.targets, position)?
@@ -3214,7 +3214,7 @@ impl Tx<'_> {
         let index = table_at(&self.targets, position)?.index();
         let path = table_at(&self.targets, position)?.fs_path()?.clone();
         self.check_expect(table_at(&self.targets, position)?)?;
-        self.move_into_journal(position, &path)?;
+        self.move_into_log(position, &path)?;
         self.step(FailPoint::ApplySwitched, index)?;
         if let Some(parent) = path.parent() {
             self.ctx
@@ -3230,7 +3230,7 @@ impl Tx<'_> {
     /// was not asked to keep, or cannot hold for lack of space, is removed
     /// without preservation; any other failure of the journal fails the
     /// operation with the entry still in place.
-    fn move_into_journal(&mut self, position: usize, path: &AbsPath) -> Result<()> {
+    fn move_into_log(&mut self, position: usize, path: &AbsPath) -> Result<()> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
         let scope = self.scope();
@@ -3249,7 +3249,7 @@ impl Tx<'_> {
                     table_at_mut(&mut self.targets, position)?.changed = true;
                     self.account_moved(position);
                     // The directory of the target is flushed by the caller.
-                    if blob::sync_parents(fs, &self.journal_scope(), &[&blob_path]).is_err() {
+                    if blob::sync_parents(fs, &self.log_scope(), &[&blob_path]).is_err() {
                         table_at_mut(&mut self.targets, position)?
                             .record
                             .irreversible = Some(Irreversible::TrashError);
@@ -3275,7 +3275,7 @@ impl Tx<'_> {
                             target.record.before.store = PreserveMode::Copy;
                             target.record.bytes_held = size;
                             target.copied_on_move = true;
-                            target.record.notable.push(JournalNotable::CrossDeviceCopy {
+                            target.record.notable.push(LogNotable::CrossDeviceCopy {
                                 path: target.record.path.clone(),
                             });
                         }
@@ -3298,7 +3298,7 @@ impl Tx<'_> {
                             } else if error.kind == FsErrorKind::NoSpace {
                                 self.lose(position, Irreversible::NoSpaceForCopy);
                             } else {
-                                return Err(journal_kept_nothing(index, error));
+                                return Err(log_kept_nothing(index, error));
                             }
                         }
                     }
@@ -3308,10 +3308,10 @@ impl Tx<'_> {
                 Err(error) if error.kind == FsErrorKind::NoSpace => {
                     self.lose(position, Irreversible::NoSpaceForCopy);
                 }
-                Err(error) => return Err(journal_kept_nothing(index, error)),
+                Err(error) => return Err(log_kept_nothing(index, error)),
             }
         } else if table_at(&self.targets, position)?.mode() == PreserveMode::Moved {
-            return Err(journal_kept_nothing(
+            return Err(log_kept_nothing(
                 index,
                 FsError::new(FsErrorKind::Io, "journal", None),
             ));
@@ -3335,7 +3335,7 @@ impl Tx<'_> {
             shared,
         );
         if shared {
-            target.record.notable.push(JournalNotable::SharedData {
+            target.record.notable.push(LogNotable::SharedData {
                 path: target.record.path.clone(),
             });
         }
@@ -3368,7 +3368,7 @@ impl Tx<'_> {
                     ..AfterRecord::default()
                 });
             }
-            self.move_into_journal(position, &from)?;
+            self.move_into_log(position, &from)?;
         } else {
             fs.rename(&scope, &from, &to, RenameMode::NoReplace)
                 .map_err(as_target)?;
@@ -3521,7 +3521,7 @@ impl Tx<'_> {
         // destination without the move and lose the previous destination.
         let durable = match &blob_path {
             Some(blob_path) if moved => {
-                blob::sync_parents(fs, &self.journal_scope(), &[&path, blob_path]).is_ok()
+                blob::sync_parents(fs, &self.log_scope(), &[&path, blob_path]).is_ok()
             }
             _ => {
                 blob::remove_entry(fs, &scope, &path)
@@ -3688,7 +3688,7 @@ impl Tx<'_> {
         let Some(target) = self.targets.get_mut(position) else {
             return;
         };
-        let note = JournalNotable::PreviousContentRelocated {
+        let note = LogNotable::PreviousContentRelocated {
             path: target.spec.path.clone(),
             site: kept.site,
             location: kept.location(),
@@ -3837,7 +3837,7 @@ impl Tx<'_> {
         };
         match rescue::keep(self.ctx, &subject) {
             Ok(kept) => {
-                let note = JournalNotable::PreviousContentRelocated {
+                let note = LogNotable::PreviousContentRelocated {
                     path: TargetPath::Fs(path),
                     site: kept.site,
                     location: kept.location(),
@@ -3867,7 +3867,7 @@ impl Tx<'_> {
     /// transaction that is rolled back, or for targets that did not change.
     fn release_rescued(&self, positions: impl Iterator<Item = usize>) {
         let fs = self.ctx.fs.as_ref();
-        let scope = self.journal_scope();
+        let scope = self.log_scope();
         for position in positions {
             let Some(target) = self.targets.get(position) else {
                 continue;
@@ -3924,14 +3924,14 @@ impl Tx<'_> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
         self.unsynced = Unsynced::default();
-        let journal_scope = self.journal_scope();
+        let log_scope = self.log_scope();
         for part in 0..self.parts.len() {
             if table_at(&self.parts, part)?.prepared && !table_at(&self.parts, part)?.broken {
                 let entry = table_at(&self.parts, part)?.entry.clone();
                 let written = entry.state().and_then(|state| {
                     manifest::write_state(
                         fs,
-                        &journal_scope,
+                        &log_scope,
                         entry.dir(),
                         &state,
                         StateRecord::rolling_back(cause),
@@ -3998,7 +3998,7 @@ impl Tx<'_> {
     /// and releases its lock.
     fn close_part(&mut self, part: usize, state: Option<StateRecord>) {
         let fs = self.ctx.fs.as_ref();
-        let scope = self.journal_scope();
+        let scope = self.log_scope();
         let Some(target) = self.parts.get(part) else {
             return;
         };
@@ -4285,7 +4285,7 @@ impl Tx<'_> {
                     .entry
                     .blob(BlobId::new(index, BlobRole::Previous))
                 {
-                    blob::remove_entry(fs, &self.journal_scope(), &blob).ok();
+                    blob::remove_entry(fs, &self.log_scope(), &blob).ok();
                 }
             }
         }
@@ -4336,7 +4336,7 @@ impl Tx<'_> {
     fn commit_parts(&mut self, op: OpId) -> std::result::Result<(), Fault> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
-        let scope = self.journal_scope();
+        let scope = self.log_scope();
         let lock = ctx.lock_account().ok();
         let index_path = ctx.state.index()?;
         let chain = if lock.is_some() {
@@ -4430,7 +4430,7 @@ impl Tx<'_> {
     fn write_committed(&mut self, part: usize) -> std::result::Result<(), Fault> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
-        let scope = self.journal_scope();
+        let scope = self.log_scope();
         let entry = table_at(&self.parts, part)?.entry.clone();
         let state = entry.state()?;
         // The temporary file lives next to `STATE`: the rename then changes
@@ -4439,7 +4439,7 @@ impl Tx<'_> {
         let temp = handle.path().clone();
         manifest::write_all(
             handle.as_mut(),
-            &StateRecord::new(nurt_contracts::journal::EntryState::Committed).encode(),
+            &StateRecord::new(nurt_contracts::log::EntryState::Committed).encode(),
         )?;
         handle.sync(Durability::Full)?;
         drop(handle);
@@ -4557,7 +4557,7 @@ impl Tx<'_> {
             let Some(index) = declared else {
                 // A created entry had no previous content to lose; it becomes a
                 // target that was absent before, so undo removes it.
-                if change.kind == nurt_contracts::journal::ExternalChangeKind::Created {
+                if change.kind == nurt_contracts::log::ExternalChangeKind::Created {
                     created.push((applied.len(), change.path.clone()));
                 } else {
                     self.irreversible.push(IrreversibleEntry {
@@ -4580,7 +4580,7 @@ impl Tx<'_> {
                 ));
             }
             let hash = match change.kind {
-                nurt_contracts::journal::ExternalChangeKind::Deleted => None,
+                nurt_contracts::log::ExternalChangeKind::Deleted => None,
                 _ => Some(
                     self.ctx
                         .fs
@@ -4866,7 +4866,7 @@ mod tests {
     use nurt_contracts::bound::{BoundDocument, BoundProgram};
     use nurt_contracts::config::{OverwriteStrategy, SizeSetting};
     use nurt_contracts::fs::{Fs, MetaChange, ProviderKey, ProviderScheme, ProviderValue};
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         EntryState, ExternalChangeKind, InactiveReason, OpKind, RescueSite,
     };
     use nurt_fs::failpoint::{FailAction, FailPlan, FailRule, NoFailpoints, SeededFailpoints};
@@ -4904,7 +4904,7 @@ mod tests {
     /// Fixture with a shared context.
     struct Env {
         fixture: Fixture,
-        ctx: JournalCtx,
+        ctx: LogCtx,
     }
 
     impl Env {
@@ -4936,8 +4936,8 @@ mod tests {
             *self.fixture.admission.eligibility.lock().unwrap() = Eligibility::Inactive(reason);
         }
 
-        fn layout(&self, volume: usize) -> JournalLayout {
-            JournalLayout::new(self.fixture.journal_dir(volume))
+        fn layout(&self, volume: usize) -> TrashLayout {
+            TrashLayout::new(self.fixture.trash_dir(volume))
         }
 
         fn state(&self, volume: usize, op: u64) -> StateRecord {
@@ -5328,7 +5328,7 @@ mod tests {
         assert_eq!(env.read(&other), b"new");
         assert!(matches!(
             handle.notable.as_slice(),
-            [JournalNotable::HardlinkSetPreserved { .. }]
+            [LogNotable::HardlinkSetPreserved { .. }]
         ));
         env.fixture
             .fs
@@ -5454,7 +5454,7 @@ mod tests {
         assert_eq!(handle.targets[0].bytes_held, 0);
         assert!(matches!(
             handle.notable.as_slice(),
-            [JournalNotable::SharedData { .. }]
+            [LogNotable::SharedData { .. }]
         ));
     }
 
@@ -5703,7 +5703,7 @@ mod tests {
     }
 
     #[test]
-    fn a_removed_special_file_is_moved_into_the_journal() {
+    fn a_removed_special_file_is_moved_into_the_log() {
         let env = Env::new();
         let path = env.file("vol-a/fifo", b"");
         env.fixture.fs.mark_special(&path);
@@ -5772,7 +5772,7 @@ mod tests {
         assert_eq!(handle.targets[0].mode, PreserveMode::Copy);
         assert!(matches!(
             handle.notable.as_slice(),
-            [JournalNotable::CrossDeviceCopy { .. }]
+            [LogNotable::CrossDeviceCopy { .. }]
         ));
         assert!(!env.fixture.exists(&dir));
         let blob = env.blob(0, 1, 0, BlobRole::Previous);
@@ -5790,7 +5790,7 @@ mod tests {
         assert_eq!(handle.targets[0].irreversible, None);
         assert_eq!(handle.targets[0].mode, PreserveMode::Copy);
         let [
-            JournalNotable::PreviousContentRelocated {
+            LogNotable::PreviousContentRelocated {
                 site: RescueSite::OtherVolume,
                 location: Some(location),
                 ..
@@ -5807,7 +5807,7 @@ mod tests {
     }
 
     #[test]
-    fn move_across_volumes_records_source_and_destination_in_their_journals() {
+    fn move_across_volumes_records_source_and_destination_in_their_trashes() {
         let env = Env::new();
         let from = env.file("vol-a/x.txt", b"moved");
         let to = env.fixture.fs.path("vol-b/y.txt");
@@ -5995,7 +5995,7 @@ mod tests {
     }
 
     #[test]
-    fn number_named_in_a_shared_journal_is_never_assigned() {
+    fn number_named_in_a_shared_trash_is_never_assigned() {
         let env = Env::new();
         let layout = env.layout(0);
         let used = [
@@ -6019,14 +6019,14 @@ mod tests {
     /// Journals that become known to the account on the first `locate`, as
     /// with the volume registry of a new account.
     struct FirstUse {
-        inner: Arc<crate::store::test_support::TestJournals>,
+        inner: Arc<crate::store::test_support::TestLogs>,
         known: std::sync::Mutex<Vec<AbsPath>>,
     }
 
-    impl crate::store::VolumeJournals for FirstUse {
-        fn locate(&self, volume: &VolumeInfo) -> JournalLocation {
+    impl crate::store::VolumeTrashes for FirstUse {
+        fn locate(&self, volume: &VolumeInfo) -> TrashLocation {
             let location = self.inner.locate(volume);
-            if let JournalLocation::Active(dir) = &location {
+            if let TrashLocation::Active(dir) = &location {
                 let mut known = self.known.lock().unwrap();
                 if !known.contains(dir) {
                     known.push(dir.clone());
@@ -6044,8 +6044,8 @@ mod tests {
     #[test]
     fn number_used_by_another_account_on_a_volume_met_first_is_replaced() {
         let mut env = Env::new();
-        env.ctx.journals = Arc::new(FirstUse {
-            inner: env.fixture.journals.clone(),
+        env.ctx.logs = Arc::new(FirstUse {
+            inner: env.fixture.logs.clone(),
             known: std::sync::Mutex::new(Vec::new()),
         });
         let used = env.layout(0).entry(OpId(1)).unwrap();
@@ -6637,7 +6637,7 @@ mod tests {
     /// without the journal: the created file is removed, so the rollback does not
     /// fail with `E_ROLLBACK_FAILED`.
     #[test]
-    fn rollback_removes_a_created_file_on_a_volume_without_the_journal() {
+    fn rollback_removes_a_created_file_on_a_volume_without_the_trash() {
         let env = Env::new();
         *env.fixture.admission.eligibility.lock().unwrap() =
             Eligibility::Inactive(InactiveReason::MemoryVolume);
@@ -6699,7 +6699,7 @@ mod tests {
                 handle
                     .notable
                     .iter()
-                    .any(|note| matches!(note, JournalNotable::PreviousContentRelocated { .. })),
+                    .any(|note| matches!(note, LogNotable::PreviousContentRelocated { .. })),
                 "{reason:?}: {handle:?}"
             );
             assert_eq!(env.read(&a), b"A");
@@ -6743,7 +6743,7 @@ mod tests {
         assert!(handle.irreversible.is_empty(), "{handle:?}");
         assert!(matches!(
             handle.notable.as_slice(),
-            [JournalNotable::PreviousContentRelocated {
+            [LogNotable::PreviousContentRelocated {
                 site: RescueSite::OtherVolume,
                 ..
             }]
@@ -6767,7 +6767,7 @@ mod tests {
         );
         assert_eq!(
             handle.notable,
-            vec![JournalNotable::TrashOversize { size: 3, limit: 1 }]
+            vec![LogNotable::TrashOversize { size: 3, limit: 1 }]
         );
         let request = &env.fixture.admission.requests.lock().unwrap()[0];
         assert_eq!(request.op_size_limit, Some(1));
@@ -6775,7 +6775,7 @@ mod tests {
     }
 
     #[test]
-    fn journal_space_and_lock_failures_never_fail_the_operation() {
+    fn log_space_and_lock_failures_never_fail_the_operation() {
         let env = Env::new();
         env.fixture
             .fs
@@ -7058,8 +7058,8 @@ mod tests {
                 path: TargetPath::Fs(a.clone()),
             }],
             recorded: Vec::new(),
-            after_commit: Some(Box::new(move |ctx: &JournalCtx, op| {
-                let layout = JournalLayout::new(ctx.journals.active()[0].clone());
+            after_commit: Some(Box::new(move |ctx: &LogCtx, op| {
+                let layout = TrashLayout::new(ctx.logs.active()[0].clone());
                 let pending = layout::pending_entries(ctx.fs.as_ref(), &layout).unwrap();
                 *seen.lock().unwrap() = Some((op, pending));
                 Ok(())
@@ -7083,20 +7083,20 @@ mod tests {
     }
 
     #[test]
-    fn journal_store_begins_transactions() {
-        use nurt_contracts::journal::JournalStore as _;
+    fn log_store_begins_transactions() {
+        use nurt_contracts::log::LogStore as _;
 
         let fixture = Fixture::new();
-        let journal = fixture.journal();
+        let log = fixture.log();
         let a = fixture.fs.path("vol-a/a.txt");
         fixture.write(&a, b"a");
-        let mut tx = journal.begin(request("write"));
+        let mut tx = log.begin(request("write"));
         tx.preserve(&[spec(&a, TargetAction::Modify)]).unwrap();
         tx.apply(TargetIndex(0), Mutation::WriteBytes(b"A".to_vec()))
             .unwrap();
         assert_eq!(tx.commit().unwrap().op, Some(OpId(1)));
         assert_eq!(
-            journal.space(None).unwrap_err().code,
+            log.space(None).unwrap_err().code,
             ErrorCode::ServiceNotRunning
         );
     }
@@ -7333,7 +7333,7 @@ mod tests {
     }
 
     #[test]
-    fn lost_race_for_a_number_takes_a_new_number_instead_of_giving_up_the_journal() {
+    fn lost_race_for_a_number_takes_a_new_number_instead_of_giving_up_the_log() {
         let env = Env::new();
         let a = env.file("vol-a/a.txt", b"old");
         env.fixture
@@ -7363,7 +7363,7 @@ mod tests {
     }
 
     #[test]
-    fn two_state_directories_sharing_a_journal_never_share_a_number() {
+    fn two_state_directories_sharing_a_trash_never_share_a_number() {
         let env = Env::new();
         let other_state = env.fixture.fs.path("vol-a/state-other");
         std::fs::create_dir(other_state.as_path()).unwrap();
@@ -7372,7 +7372,7 @@ mod tests {
         let own = env.file("vol-a/own.txt", b"o");
         let foreign = env.file("vol-a/foreign.txt", b"f");
         let rounds = 12;
-        let run = |ctx: &JournalCtx, path: &AbsPath| -> Vec<OpHandle> {
+        let run = |ctx: &LogCtx, path: &AbsPath| -> Vec<OpHandle> {
             (0..rounds)
                 .map(|round| {
                     let mut tx = begin(ctx, request("write"));
@@ -7424,7 +7424,7 @@ mod tests {
     }
 
     #[test]
-    fn failed_move_of_a_removed_file_into_the_journal_keeps_the_file() {
+    fn failed_move_of_a_removed_file_into_the_log_keeps_the_file() {
         let env = Env::new();
         let a = env.file("vol-a/a.txt", b"precious");
         env.fixture.fs.fail("rename", ".blob", FsErrorKind::Io);
@@ -7442,7 +7442,7 @@ mod tests {
     /// A volume that the journal declined up front because of its class keeps
     /// the removed content in a directory of the cascade of preservation paths.
     #[test]
-    fn removal_the_journal_declined_up_front_is_kept_by_the_cascade() {
+    fn removal_the_log_declined_up_front_is_kept_by_the_cascade() {
         let env = Env::new();
         env.decline_volume(1, InactiveReason::NoAnchor);
         let a = env.file("vol-b/a.txt", b"a");
@@ -7457,7 +7457,7 @@ mod tests {
 
     /// A disabled journal is a decision: the removal proceeds unpreserved.
     #[test]
-    fn removal_with_a_disabled_journal_proceeds_unpreserved() {
+    fn removal_with_a_disabled_log_proceeds_unpreserved() {
         let env = Env::new();
         *env.fixture.admission.eligibility.lock().unwrap() =
             Eligibility::Inactive(InactiveReason::Disabled);
@@ -7540,10 +7540,10 @@ mod tests {
         assert!(detail.contains("size budget"), "{detail}");
     }
 
-    fn forecast_of(env: &Env, path: &AbsPath, bytes: u64) -> nurt_contracts::journal::Forecast {
+    fn forecast_of(env: &Env, path: &AbsPath, bytes: u64) -> nurt_contracts::log::Forecast {
         crate::forecast::forecast(
             &env.ctx,
-            &[nurt_contracts::journal::ForecastTarget {
+            &[nurt_contracts::log::ForecastTarget {
                 path: path.clone(),
                 bytes,
                 keeps_previous: true,
@@ -7575,7 +7575,7 @@ mod tests {
         let a = env.file("vol-a/a.txt", b"abc");
         let found = crate::forecast::forecast(
             &env.ctx,
-            &[nurt_contracts::journal::ForecastTarget {
+            &[nurt_contracts::log::ForecastTarget {
                 path: a,
                 bytes: 99,
                 keeps_previous: false,
@@ -7599,7 +7599,7 @@ mod tests {
     /// content in a directory of the cascade, so nothing is forecast; a
     /// journal disabled by the configuration is a decision, not a forecast.
     #[test]
-    fn the_forecast_leaves_a_disabled_journal_alone() {
+    fn the_forecast_leaves_a_disabled_log_alone() {
         let env = Env::new();
         *env.fixture.admission.eligibility.lock().unwrap() =
             Eligibility::Inactive(InactiveReason::Disabled);

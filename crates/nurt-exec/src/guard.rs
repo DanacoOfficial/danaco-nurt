@@ -34,7 +34,7 @@ use std::collections::{HashMap, HashSet};
 
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Etag, FileKind, FileMeta, Follow, Fs, FsErrorKind, WriteHandle};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Applied, CONFLICT_POLICY_ENV, ConflictPolicy, ExemptWrite, Expect, ExternalChange, Mutation,
     MutationTx, OpHandle, OpId, Preserved, RollbackReason, RollbackReport, TargetAction,
     TargetIndex, TargetPath, TargetSpec, conflict_error,

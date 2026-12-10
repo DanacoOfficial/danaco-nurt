@@ -17,9 +17,9 @@ use std::path::Path;
 use bstr::{BString, ByteSlice};
 use gix::object::tree::EntryKind as TreeKind;
 use nurt_contracts::error::ErrorCode;
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 
-use super::testjournal::{RecordingJournal, Snapshot, assert_declared, tree_state};
+use super::testlog::{RecordingLog, Snapshot, assert_declared, tree_state};
 use super::*;
 
 /// One file of a test tree: path, kind and content.
@@ -47,34 +47,34 @@ fn tree(repo: &gix::Repository, files: &[Spec<'_>]) -> gix::ObjectId {
     editor.write().expect("write tree").detach()
 }
 
-fn run(repo: &gix::Repository, journal: &RecordingJournal, plan: ApplyPlan) -> ApplyReport {
+fn run(repo: &gix::Repository, log: &RecordingLog, plan: ApplyPlan) -> ApplyReport {
     let root = repo.workdir().expect("workdir").to_path_buf();
     let before = tree_state(&root);
     let ctx = ApplyContext::open(repo).expect("context");
-    let mut tx = journal.begin();
+    let mut tx = log.begin();
     let report = apply_plan(&mut tx, &ctx, plan).expect("apply");
     let handle = Box::new(tx).commit().expect("commit");
     if handle.op.is_some() {
-        assert_declared(&root, &before, &tree_state(&root), journal);
+        assert_declared(&root, &before, &tree_state(&root), log);
     }
     report
 }
 
-fn checkout(repo: &gix::Repository, journal: &RecordingJournal, tree: gix::ObjectId) {
+fn checkout(repo: &gix::Repository, log: &RecordingLog, tree: gix::ObjectId) {
     let ctx = ApplyContext::open(repo).expect("context");
     let plan = plan_new_tree(&ctx, &tree).expect("plan");
-    run(repo, journal, plan);
+    run(repo, log, plan);
 }
 
 fn switch(
     repo: &gix::Repository,
-    journal: &RecordingJournal,
+    log: &RecordingLog,
     from: gix::ObjectId,
     to: gix::ObjectId,
 ) -> ApplyReport {
     let ctx = ApplyContext::open(repo).expect("context");
     let plan = plan_two_way(&ctx, Some(&from), &to).expect("plan");
-    run(repo, journal, plan)
+    run(repo, log, plan)
 }
 
 fn two_way_error(
@@ -125,7 +125,7 @@ const F: TreeKind = TreeKind::Blob;
 #[test]
 fn new_tree_writes_files_and_index() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let target = tree(
         &repo,
         &[
@@ -134,7 +134,7 @@ fn new_tree_writes_files_and_index() {
             ("run.sh", TreeKind::BlobExecutable, "#!/bin/sh\n"),
         ],
     );
-    checkout(&repo, &journal, target);
+    checkout(&repo, &log, target);
     assert_eq!(read(&repo, "a.txt"), "a\n");
     assert_eq!(read(&repo, "dir/b.txt"), "b\n");
     assert_eq!(index_paths(&repo), ["a.txt", "dir/b.txt", "run.sh"]);
@@ -160,7 +160,7 @@ fn new_tree_writes_files_and_index() {
 #[test]
 fn two_way_updates_changed_paths_and_removes_deleted_ones() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let old = tree(
         &repo,
         &[
@@ -177,8 +177,8 @@ fn two_way_updates_changed_paths_and_removes_deleted_ones() {
             ("added.txt", F, "n\n"),
         ],
     );
-    checkout(&repo, &journal, old);
-    let report = switch(&repo, &journal, old, new);
+    checkout(&repo, &log, old);
+    let report = switch(&repo, &log, old, new);
     assert_eq!(read(&repo, "change.txt"), "2\n");
     assert_eq!(read(&repo, "added.txt"), "n\n");
     assert!(!exists(&repo, "gone"), "emptied directory removed");
@@ -189,15 +189,15 @@ fn two_way_updates_changed_paths_and_removes_deleted_ones() {
 #[test]
 fn two_way_keeps_local_change_of_path_equal_in_both_trees() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let old = tree(&repo, &[("same.txt", F, "s\n"), ("other.txt", F, "1\n")]);
     let new = tree(&repo, &[("same.txt", F, "s\n"), ("other.txt", F, "2\n")]);
-    checkout(&repo, &journal, old);
+    checkout(&repo, &log, old);
     write(&repo, "same.txt", "local\n");
     let ctx = ApplyContext::open(&repo).expect("context");
     let plan = plan_two_way(&ctx, Some(&old), &new).expect("plan");
     assert_eq!(plan.carried, [BString::from("same.txt")]);
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     assert_eq!(read(&repo, "same.txt"), "local\n");
     assert_eq!(read(&repo, "other.txt"), "2\n");
 }
@@ -205,33 +205,33 @@ fn two_way_keeps_local_change_of_path_equal_in_both_trees() {
 #[test]
 fn two_way_refuses_local_change_of_path_that_differs() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let old = tree(&repo, &[("f.txt", F, "1\n")]);
     let new = tree(&repo, &[("f.txt", F, "2\n")]);
-    checkout(&repo, &journal, old);
+    checkout(&repo, &log, old);
     write(&repo, "f.txt", "2\n");
     let error = two_way_error(&repo, old, new);
     assert_eq!(error.code(), ErrorCode::GitDirty);
     assert_eq!(detail(&error, "local_changes"), ["f.txt"]);
-    assert_eq!(journal.len(), 1, "a refused update records nothing");
+    assert_eq!(log.len(), 1, "a refused update records nothing");
 }
 
 #[test]
 fn two_way_treats_missing_tracked_file_as_up_to_date() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let old = tree(&repo, &[("f.txt", F, "1\n")]);
     let new = tree(&repo, &[("f.txt", F, "2\n")]);
-    checkout(&repo, &journal, old);
+    checkout(&repo, &log, old);
     std::fs::remove_file(repo.workdir().expect("workdir").join("f.txt")).expect("remove");
-    switch(&repo, &journal, old, new);
+    switch(&repo, &log, old, new);
     assert_eq!(read(&repo, "f.txt"), "2\n");
 }
 
 #[test]
 fn two_way_refuses_untracked_file_in_the_way_and_overwrites_ignored_one() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let old = tree(&repo, &[(".gitignore", F, "*.log\n")]);
     let new = tree(
         &repo,
@@ -241,23 +241,23 @@ fn two_way_refuses_untracked_file_in_the_way_and_overwrites_ignored_one() {
             ("build.log", F, "tracked\n"),
         ],
     );
-    checkout(&repo, &journal, old);
+    checkout(&repo, &log, old);
     write(&repo, "new.txt", "n\n");
     write(&repo, "build.log", "local log\n");
     let error = two_way_error(&repo, old, new);
     assert_eq!(detail(&error, "untracked_overwritten"), ["new.txt"]);
     std::fs::remove_file(repo.workdir().expect("workdir").join("new.txt")).expect("remove");
-    switch(&repo, &journal, old, new);
+    switch(&repo, &log, old, new);
     assert_eq!(read(&repo, "build.log"), "tracked\n");
 }
 
 #[test]
 fn two_way_refuses_directory_with_untracked_files() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let old = tree(&repo, &[("d/x.txt", F, "x\n")]);
     let new = tree(&repo, &[("d", F, "file\n")]);
-    checkout(&repo, &journal, old);
+    checkout(&repo, &log, old);
     write(&repo, "d/untracked.txt", "u\n");
     let error = two_way_error(&repo, old, new);
     assert_eq!(detail(&error, "dir_loses_untracked"), ["d"]);
@@ -266,7 +266,7 @@ fn two_way_refuses_directory_with_untracked_files() {
 #[test]
 fn two_way_replaces_file_by_directory_and_back() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let file = tree(&repo, &[("p", F, "file\n")]);
     let dir = tree(
         &repo,
@@ -275,10 +275,10 @@ fn two_way_replaces_file_by_directory_and_back() {
             ("p/sub/deep.txt", F, "deep\n"),
         ],
     );
-    checkout(&repo, &journal, file);
-    switch(&repo, &journal, file, dir);
+    checkout(&repo, &log, file);
+    switch(&repo, &log, file, dir);
     assert_eq!(read(&repo, "p/sub/deep.txt"), "deep\n");
-    switch(&repo, &journal, dir, file);
+    switch(&repo, &log, dir, file);
     assert_eq!(read(&repo, "p"), "file\n");
     assert_eq!(index_paths(&repo), ["p"]);
 }
@@ -286,10 +286,10 @@ fn two_way_replaces_file_by_directory_and_back() {
 #[test]
 fn two_way_reports_staged_deletion_as_local_change() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let old = tree(&repo, &[("f.txt", F, "1\n"), ("g.txt", F, "g\n")]);
     let new = tree(&repo, &[("f.txt", F, "2\n"), ("g.txt", F, "g\n")]);
-    checkout(&repo, &journal, old);
+    checkout(&repo, &log, old);
     let only_g = tree(&repo, &[("g.txt", F, "g\n")]);
     let ctx = ApplyContext::open(&repo).expect("context");
     let plan = plan_paths(
@@ -302,7 +302,7 @@ fn two_way_reports_staged_deletion_as_local_change() {
         },
     )
     .expect("plan");
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     assert_eq!(index_paths(&repo), ["g.txt"]);
     let error = two_way_error(&repo, old, new);
     assert_eq!(detail(&error, "local_changes"), ["f.txt"]);
@@ -313,14 +313,14 @@ fn two_way_reports_staged_deletion_as_local_change() {
 fn two_way_changes_only_the_executable_bit() {
     use std::os::unix::fs::PermissionsExt;
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let plain = tree(&repo, &[("tool", F, "echo\n")]);
     let executable = tree(&repo, &[("tool", TreeKind::BlobExecutable, "echo\n")]);
-    checkout(&repo, &journal, plain);
+    checkout(&repo, &log, plain);
     let ctx = ApplyContext::open(&repo).expect("context");
     let plan = plan_two_way(&ctx, Some(&plain), &executable).expect("plan");
     assert_eq!(plan.entries[0].action, EntryAction::Chmod);
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     let mode = std::fs::metadata(repo.workdir().expect("workdir").join("tool"))
         .expect("meta")
         .permissions()
@@ -332,7 +332,7 @@ fn two_way_changes_only_the_executable_bit() {
 #[test]
 fn two_way_writes_symbolic_links() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let old = tree(&repo, &[("target.txt", F, "t\n")]);
     let new = tree(
         &repo,
@@ -341,8 +341,8 @@ fn two_way_writes_symbolic_links() {
             ("link", TreeKind::Link, "target.txt"),
         ],
     );
-    checkout(&repo, &journal, old);
-    switch(&repo, &journal, old, new);
+    checkout(&repo, &log, old);
+    switch(&repo, &log, old, new);
     let link = std::fs::read_link(repo.workdir().expect("workdir").join("link")).expect("link");
     assert_eq!(link, Path::new("target.txt"));
 }
@@ -350,7 +350,7 @@ fn two_way_writes_symbolic_links() {
 #[test]
 fn undo_restores_working_tree_and_index_bytewise() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let old = tree(
         &repo,
         &[
@@ -363,22 +363,22 @@ fn undo_restores_working_tree_and_index_bytewise() {
         &repo,
         &[("a.txt", F, "2\n"), ("c.txt", F, "c\n"), ("p/x", F, "x\n")],
     );
-    checkout(&repo, &journal, old);
+    checkout(&repo, &log, old);
     write(&repo, "untracked.txt", "u\n");
     let root = repo.workdir().expect("workdir").to_path_buf();
     let before = tree_state(&root);
-    switch(&repo, &journal, old, new);
+    switch(&repo, &log, old, new);
     assert_ne!(tree_state(&root), before);
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(tree_state(&root), before);
 }
 
 #[test]
 fn reset_discards_local_changes_and_keeps_unrelated_untracked_files() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let base = tree(&repo, &[("a.txt", F, "a\n"), ("b.txt", F, "b\n")]);
-    checkout(&repo, &journal, base);
+    checkout(&repo, &log, base);
     write(&repo, "a.txt", "changed\n");
     write(&repo, "free.txt", "untracked\n");
     let target = tree(&repo, &[("a.txt", F, "a\n")]);
@@ -391,7 +391,7 @@ fn reset_discards_local_changes_and_keeps_unrelated_untracked_files() {
         },
     )
     .expect("plan");
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     assert_eq!(read(&repo, "a.txt"), "a\n");
     assert!(!exists(&repo, "b.txt"));
     assert_eq!(read(&repo, "free.txt"), "untracked\n");
@@ -401,9 +401,9 @@ fn reset_discards_local_changes_and_keeps_unrelated_untracked_files() {
 #[test]
 fn reset_protecting_untracked_files_refuses_file_in_the_way() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let base = tree(&repo, &[("a.txt", F, "a\n")]);
-    checkout(&repo, &journal, base);
+    checkout(&repo, &log, base);
     write(&repo, "n.txt", "local\n");
     let target = tree(&repo, &[("a.txt", F, "a\n"), ("n.txt", F, "new\n")]);
     let ctx = ApplyContext::open(&repo).expect("context");
@@ -417,16 +417,16 @@ fn reset_protecting_untracked_files_refuses_file_in_the_way() {
         },
     )
     .expect("plan");
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     assert_eq!(read(&repo, "n.txt"), "new\n");
 }
 
 #[test]
 fn paths_restore_working_tree_from_index() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let base = tree(&repo, &[("a.txt", F, "a\n"), ("b.txt", F, "b\n")]);
-    checkout(&repo, &journal, base);
+    checkout(&repo, &log, base);
     write(&repo, "a.txt", "changed\n");
     std::fs::remove_file(repo.workdir().expect("workdir").join("b.txt")).expect("remove");
     let ctx = ApplyContext::open(&repo).expect("context");
@@ -441,7 +441,7 @@ fn paths_restore_working_tree_from_index() {
     )
     .expect("plan");
     assert_eq!(plan.entries.len(), 2);
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     assert_eq!(read(&repo, "a.txt"), "a\n");
     assert_eq!(read(&repo, "b.txt"), "b\n");
 }
@@ -449,9 +449,9 @@ fn paths_restore_working_tree_from_index() {
 #[test]
 fn paths_restore_from_tree_removes_paths_absent_from_source() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let base = tree(&repo, &[("d/a.txt", F, "new\n"), ("d/c.txt", F, "c\n")]);
-    checkout(&repo, &journal, base);
+    checkout(&repo, &log, base);
     let source = tree(&repo, &[("d/a.txt", F, "old\n")]);
     let ctx = ApplyContext::open(&repo).expect("context");
     let plan = plan_paths(
@@ -464,7 +464,7 @@ fn paths_restore_from_tree_removes_paths_absent_from_source() {
         },
     )
     .expect("plan");
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     assert_eq!(read(&repo, "d/a.txt"), "old\n");
     assert!(!exists(&repo, "d/c.txt"));
     assert_eq!(
@@ -477,9 +477,9 @@ fn paths_restore_from_tree_removes_paths_absent_from_source() {
 #[test]
 fn paths_restore_index_only_keeps_working_tree() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let base = tree(&repo, &[("a.txt", F, "new\n")]);
-    checkout(&repo, &journal, base);
+    checkout(&repo, &log, base);
     let source = tree(&repo, &[("a.txt", F, "old\n")]);
     let ctx = ApplyContext::open(&repo).expect("context");
     let plan = plan_paths(
@@ -493,7 +493,7 @@ fn paths_restore_index_only_keeps_working_tree() {
     )
     .expect("plan");
     assert!(plan.entries.is_empty());
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     assert_eq!(read(&repo, "a.txt"), "new\n");
     let index = repo.open_index().expect("index");
     let old_blob = repo.write_blob(b"old\n").expect("blob").detach();
@@ -503,8 +503,8 @@ fn paths_restore_index_only_keeps_working_tree() {
 #[test]
 fn paths_with_unknown_pathspec_fail_with_no_match() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
-    checkout(&repo, &journal, tree(&repo, &[("a.txt", F, "a\n")]));
+    let log = RecordingLog::new();
+    checkout(&repo, &log, tree(&repo, &[("a.txt", F, "a\n")]));
     let ctx = ApplyContext::open(&repo).expect("context");
     let error = plan_paths(
         &ctx,
@@ -530,12 +530,12 @@ fn open_refuses_existing_index_lock() {
 #[test]
 fn lock_taken_after_planning_fails_the_execution() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let target = tree(&repo, &[("a.txt", F, "a\n")]);
     let ctx = ApplyContext::open(&repo).expect("context");
     let plan = plan_new_tree(&ctx, &target).expect("plan");
     std::fs::write(repo.git_dir().join("index.lock"), b"").expect("lock");
-    let mut tx = journal.begin();
+    let mut tx = log.begin();
     let error = apply_plan(&mut tx, &ctx, plan).expect_err("locked");
     assert_eq!(error.code(), ErrorCode::GitLocked);
     assert!(!exists(&repo, "a.txt"));
@@ -544,7 +544,7 @@ fn lock_taken_after_planning_fails_the_execution() {
 #[test]
 fn reference_update_uses_lock_protocol_and_appends_reflog() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let target = tree(&repo, &[("a.txt", F, "a\n")]);
     let ctx = ApplyContext::open(&repo).expect("context");
     let mut plan = plan_new_tree(&ctx, &target).expect("plan");
@@ -574,30 +574,30 @@ fn reference_update_uses_lock_protocol_and_appends_reflog() {
     plan.state_files.push(StateFilePlan {
         path: "ORIG_HEAD".into(),
         content: Some(format!("{id}\n").into_bytes()),
-        expect: nurt_contracts::journal::Expect::Absent,
+        expect: nurt_contracts::log::Expect::Absent,
     });
     let root = repo.workdir().expect("workdir").to_path_buf();
     let before = tree_state(&root);
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     let git = repo.git_dir();
     assert_eq!(
         std::fs::read(git.join("refs/heads/topic/one")).expect("ref"),
         format!("{id}\n").into_bytes()
     );
-    let log = std::fs::read_to_string(git.join("logs/refs/heads/topic/one")).expect("log");
+    let reflog = std::fs::read_to_string(git.join("logs/refs/heads/topic/one")).expect("log");
     assert!(
-        log.ends_with("Test <test@example.com> 1700000000 +0100\tbranch: Created from HEAD\n"),
-        "{log}"
+        reflog.ends_with("Test <test@example.com> 1700000000 +0100\tbranch: Created from HEAD\n"),
+        "{reflog}"
     );
     assert!(!git.join("refs/heads/topic/one.lock").exists());
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(tree_state(&root), before);
 }
 
 #[test]
 fn eol_attribute_converts_on_write_and_file_stays_clean() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let target = tree(
         &repo,
         &[
@@ -605,7 +605,7 @@ fn eol_attribute_converts_on_write_and_file_stays_clean() {
             ("a.txt", F, "one\ntwo\n"),
         ],
     );
-    checkout(&repo, &journal, target);
+    checkout(&repo, &log, target);
     assert_eq!(read(&repo, "a.txt"), "one\r\ntwo\r\n");
     let ctx = ApplyContext::open(&repo).expect("context");
     let entry = ctx
@@ -650,7 +650,7 @@ fn has_skip_worktree(repo: &gix::Repository, path: &str) -> bool {
 #[test]
 fn two_way_marks_new_path_outside_sparse_cone_skip_worktree() {
     let (dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let old = tree(
         &repo,
         &[("keep/k.txt", F, "k\n"), ("other/o.txt", F, "o\n")],
@@ -664,9 +664,9 @@ fn two_way_marks_new_path_outside_sparse_cone_skip_worktree() {
             ("root.txt", F, "r\n"),
         ],
     );
-    checkout(&repo, &journal, old);
+    checkout(&repo, &log, old);
     let repo = enable_sparse_cone(dir.path(), "/*\n!/*/\n/keep/\n");
-    switch(&repo, &journal, old, new);
+    switch(&repo, &log, old, new);
     assert!(!exists(&repo, "other/new.txt"));
     assert_eq!(read(&repo, "root.txt"), "r\n");
     assert!(has_skip_worktree(&repo, "other/new.txt"));
@@ -676,7 +676,7 @@ fn two_way_marks_new_path_outside_sparse_cone_skip_worktree() {
 #[test]
 fn two_way_keeps_skip_worktree_of_changed_entry_without_writing_it() {
     let (dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let old = tree(
         &repo,
         &[("keep/k.txt", F, "k\n"), ("other/o.txt", F, "o\n")],
@@ -685,7 +685,7 @@ fn two_way_keeps_skip_worktree_of_changed_entry_without_writing_it() {
         &repo,
         &[("keep/k.txt", F, "k\n"), ("other/o.txt", F, "o2\n")],
     );
-    checkout(&repo, &journal, old);
+    checkout(&repo, &log, old);
     let repo = enable_sparse_cone(dir.path(), "/*\n!/*/\n/keep/\n");
     let mut index = repo.open_index().expect("index");
     let position = index
@@ -701,7 +701,7 @@ fn two_way_keeps_skip_worktree_of_changed_entry_without_writing_it() {
         .write(gix_index::write::Options::default(), Default::default())
         .expect("write index");
     std::fs::remove_dir_all(dir.path().join("other")).expect("remove");
-    switch(&repo, &journal, old, new);
+    switch(&repo, &log, old, new);
     assert!(!exists(&repo, "other"));
     assert!(has_skip_worktree(&repo, "other/o.txt"));
 }
@@ -723,25 +723,25 @@ fn transaction_rollback_restores_changed_targets() {
     let dir = tempfile::tempdir().expect("temporary directory");
     let file = dir.path().join("f");
     std::fs::write(&file, b"before").expect("file");
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     let preserved = tx
-        .preserve(&[nurt_contracts::journal::TargetSpec {
-            path: nurt_contracts::journal::TargetPath::Fs(
+        .preserve(&[nurt_contracts::log::TargetSpec {
+            path: nurt_contracts::log::TargetPath::Fs(
                 nurt_contracts::fs::AbsPath::new(&file).expect("abs"),
             ),
-            action: nurt_contracts::journal::TargetAction::Modify,
-            expect: nurt_contracts::journal::Expect::Unchecked,
+            action: nurt_contracts::log::TargetAction::Modify,
+            expect: nurt_contracts::log::Expect::Unchecked,
             size_hint: None,
         }])
         .expect("preserve");
     tx.apply(
         preserved[0].index,
-        nurt_contracts::journal::Mutation::WriteBytes(b"after".to_vec()),
+        nurt_contracts::log::Mutation::WriteBytes(b"after".to_vec()),
     )
     .expect("apply");
     Box::new(tx)
-        .rollback(nurt_contracts::journal::RollbackReason::Cancelled)
+        .rollback(nurt_contracts::log::RollbackReason::Cancelled)
         .expect("rollback");
     assert_eq!(std::fs::read(&file).expect("read"), b"before");
 }
@@ -782,10 +782,10 @@ fn make_unmerged(repo: &gix::Repository, path: &str) {
 #[test]
 fn two_way_refuses_index_with_conflict_stages() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let old = tree(&repo, &[("f.txt", F, "1\n"), ("g.txt", F, "g\n")]);
     let new = tree(&repo, &[("f.txt", F, "2\n"), ("g.txt", F, "g\n")]);
-    checkout(&repo, &journal, old);
+    checkout(&repo, &log, old);
     make_unmerged(&repo, "f.txt");
     let ctx = ApplyContext::open(&repo).expect("context");
     assert_eq!(ctx.unmerged_paths(), [BString::from("f.txt")]);
@@ -797,9 +797,9 @@ fn two_way_refuses_index_with_conflict_stages() {
 #[test]
 fn paths_refuse_unmerged_worktree_restore_and_staged_restore_resolves_it() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let base = tree(&repo, &[("f.txt", F, "1\n")]);
-    checkout(&repo, &journal, base);
+    checkout(&repo, &log, base);
     make_unmerged(&repo, "f.txt");
     let ctx = ApplyContext::open(&repo).expect("context");
     let request = |source, to_index, to_worktree| PathsRequest {
@@ -811,7 +811,7 @@ fn paths_refuse_unmerged_worktree_restore_and_staged_restore_resolves_it() {
     let error = plan_paths(&ctx, &request(PathSource::Index, false, true)).expect_err("unmerged");
     assert_eq!(error.data().problem.as_deref(), Some("unmerged"));
     let plan = plan_paths(&ctx, &request(PathSource::Tree(base), true, false)).expect("plan");
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     let index = repo.open_index().expect("index");
     assert_eq!(index.entries().len(), 1);
     assert_eq!(index.entries()[0].stage_raw(), 0);
@@ -820,10 +820,10 @@ fn paths_refuse_unmerged_worktree_restore_and_staged_restore_resolves_it() {
 #[test]
 fn excluding_pathspecs_need_no_match_and_leave_their_paths_alone() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     checkout(
         &repo,
-        &journal,
+        &log,
         tree(&repo, &[("a.txt", F, "a\n"), ("b.txt", F, "b\n")]),
     );
     let root = repo.workdir().expect("workdir").to_path_buf();
@@ -845,7 +845,7 @@ fn excluding_pathspecs_need_no_match_and_leave_their_paths_alone() {
             },
         )
         .expect("an exclusion is not required to match");
-        run(&repo, &journal, plan);
+        run(&repo, &log, plan);
         assert_eq!(std::fs::read(root.join("a.txt")).expect("read"), b"a\n");
         assert_eq!(
             std::fs::read(root.join("b.txt")).expect("read"),
@@ -858,9 +858,9 @@ fn excluding_pathspecs_need_no_match_and_leave_their_paths_alone() {
 #[test]
 fn restoring_the_index_from_itself_keeps_conflict_stages() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let base = tree(&repo, &[("f.txt", F, "1\n")]);
-    checkout(&repo, &journal, base);
+    checkout(&repo, &log, base);
     make_unmerged(&repo, "f.txt");
     let ctx = ApplyContext::open(&repo).expect("context");
     let plan = plan_paths(
@@ -873,7 +873,7 @@ fn restoring_the_index_from_itself_keeps_conflict_stages() {
         },
     )
     .expect("plan");
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     let index = repo.open_index().expect("index");
     let stages: Vec<u32> = index
         .entries()
@@ -902,7 +902,7 @@ fn open_refuses_bare_repository() {
 #[test]
 fn gitlink_is_checked_out_as_empty_directory_and_removed_with_it() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let stand_in = repo
         .write_blob(b"submodule commit\n")
         .expect("blob")
@@ -913,13 +913,13 @@ fn gitlink_is_checked_out_as_empty_directory_and_removed_with_it() {
         .upsert("sub", TreeKind::Commit, stand_in)
         .expect("upsert");
     let with = editor.write().expect("tree").detach();
-    checkout(&repo, &journal, without);
-    switch(&repo, &journal, without, with);
+    checkout(&repo, &log, without);
+    switch(&repo, &log, without, with);
     let sub = repo.workdir().expect("workdir").join("sub");
     assert!(sub.is_dir());
     assert_eq!(std::fs::read_dir(&sub).expect("read").count(), 0);
     assert!(index_paths(&repo).contains(&"sub".to_owned()));
-    switch(&repo, &journal, with, without);
+    switch(&repo, &log, with, without);
     assert!(!exists(&repo, "sub"));
 }
 
@@ -927,7 +927,7 @@ fn gitlink_is_checked_out_as_empty_directory_and_removed_with_it() {
 fn symlinks_disabled_write_link_text_as_file() {
     let (dir, repo) = init();
     let repo_off = reopen_with_config(dir.path(), "[core]\n\tsymlinks = false\n");
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let target = tree(
         &repo,
         &[
@@ -935,7 +935,7 @@ fn symlinks_disabled_write_link_text_as_file() {
             ("link", TreeKind::Link, "target.txt"),
         ],
     );
-    checkout(&repo_off, &journal, target);
+    checkout(&repo_off, &log, target);
     let meta = std::fs::symlink_metadata(dir.path().join("link")).expect("meta");
     assert!(meta.is_file());
     assert_eq!(read(&repo_off, "link"), "target.txt");
@@ -948,19 +948,19 @@ fn symlinks_disabled_write_link_text_as_file() {
 #[test]
 fn two_way_replaces_symbolic_link_by_file_and_back() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let link = tree(
         &repo,
         &[("t.txt", F, "t\n"), ("p", TreeKind::Link, "t.txt")],
     );
     let file = tree(&repo, &[("t.txt", F, "t\n"), ("p", F, "regular\n")]);
-    checkout(&repo, &journal, link);
+    checkout(&repo, &log, link);
     let ctx = ApplyContext::open(&repo).expect("context");
     let plan = plan_two_way(&ctx, Some(&link), &file).expect("plan");
     assert_eq!(plan.entries[0].action, EntryAction::TypeChange);
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     assert_eq!(read(&repo, "p"), "regular\n");
-    switch(&repo, &journal, file, link);
+    switch(&repo, &log, file, link);
     let root = repo.workdir().expect("workdir");
     assert_eq!(
         std::fs::read_link(root.join("p")).expect("link"),
@@ -982,7 +982,7 @@ fn unborn_head_refuses_untracked_file_in_the_way() {
 fn configured_filter_driver_is_reported_as_not_applied() {
     let (dir, _repo) = init();
     let repo = reopen_with_config(dir.path(), "[filter \"lfs\"]\n\tsmudge = lfs-smudge\n");
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let target = tree(
         &repo,
         &[
@@ -992,7 +992,7 @@ fn configured_filter_driver_is_reported_as_not_applied() {
     );
     let ctx = ApplyContext::open(&repo).expect("context");
     let plan = plan_new_tree(&ctx, &target).expect("plan");
-    let report = run(&repo, &journal, plan);
+    let report = run(&repo, &log, plan);
     assert!(
         report
             .notable
@@ -1083,9 +1083,9 @@ fn log_setting_is_read_as_git_reads_it() {
 #[test]
 fn state_file_plan_removes_existing_file_and_undo_restores_it() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let target = tree(&repo, &[("a.txt", F, "a\n")]);
-    checkout(&repo, &journal, target);
+    checkout(&repo, &log, target);
     std::fs::write(repo.git_dir().join("ORIG_HEAD"), b"previous\n").expect("state file");
     let root = repo.workdir().expect("workdir").to_path_buf();
     let before = tree_state(&root);
@@ -1094,11 +1094,11 @@ fn state_file_plan_removes_existing_file_and_undo_restores_it() {
     plan.state_files.push(StateFilePlan {
         path: "ORIG_HEAD".into(),
         content: None,
-        expect: nurt_contracts::journal::Expect::Unchecked,
+        expect: nurt_contracts::log::Expect::Unchecked,
     });
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     assert!(!repo.git_dir().join("ORIG_HEAD").exists());
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(tree_state(&root), before);
 }
 
@@ -1144,7 +1144,7 @@ fn plan_without_changes_is_empty_and_actions_have_stable_names() {
 #[test]
 fn reset_removes_paths_absent_from_target_and_restores_changed_files() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let old = tree(
         &repo,
         &[
@@ -1154,12 +1154,12 @@ fn reset_removes_paths_absent_from_target_and_restores_changed_files() {
         ],
     );
     let new = tree(&repo, &[("a.txt", F, "1\n"), ("b.txt", F, "2\n")]);
-    checkout(&repo, &journal, old);
+    checkout(&repo, &log, old);
     std::fs::remove_file(repo.workdir().expect("workdir").join("a.txt")).expect("remove");
     write(&repo, "b.txt", "local\n");
     let ctx = ApplyContext::open(&repo).expect("context");
     let plan = plan_reset(&ctx, &new, ResetOptions::default()).expect("plan");
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     assert_eq!(read(&repo, "a.txt"), "1\n");
     assert_eq!(read(&repo, "b.txt"), "2\n");
     assert!(!exists(&repo, "d"));
@@ -1169,10 +1169,10 @@ fn reset_removes_paths_absent_from_target_and_restores_changed_files() {
 #[test]
 fn reset_overwrites_untracked_file_when_allowed() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let old = tree(&repo, &[("a.txt", F, "1\n")]);
     let new = tree(&repo, &[("a.txt", F, "1\n"), ("n.txt", F, "n\n")]);
-    checkout(&repo, &journal, old);
+    checkout(&repo, &log, old);
     write(&repo, "n.txt", "local\n");
     let ctx = ApplyContext::open(&repo).expect("context");
     let plan = plan_reset(
@@ -1183,7 +1183,7 @@ fn reset_overwrites_untracked_file_when_allowed() {
         },
     )
     .expect("plan");
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     assert_eq!(read(&repo, "n.txt"), "n\n");
 }
 
@@ -1201,8 +1201,8 @@ fn new_tree_refuses_untracked_file_in_the_way() {
 #[test]
 fn paths_with_malformed_pathspec_fail_with_arg_error() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
-    checkout(&repo, &journal, tree(&repo, &[("a.txt", F, "1\n")]));
+    let log = RecordingLog::new();
+    checkout(&repo, &log, tree(&repo, &[("a.txt", F, "1\n")]));
     let ctx = ApplyContext::open(&repo).expect("context");
     let error = plan_paths(
         &ctx,
@@ -1220,10 +1220,10 @@ fn paths_with_malformed_pathspec_fail_with_arg_error() {
 #[test]
 fn paths_with_glob_restore_only_matching_files() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     checkout(
         &repo,
-        &journal,
+        &log,
         tree(&repo, &[("a.txt", F, "1\n"), ("b.md", F, "1\n")]),
     );
     write(&repo, "a.txt", "local\n");
@@ -1239,7 +1239,7 @@ fn paths_with_glob_restore_only_matching_files() {
         },
     )
     .expect("plan");
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     assert_eq!(read(&repo, "a.txt"), "1\n");
     assert_eq!(read(&repo, "b.md"), "local\n");
 }
@@ -1266,9 +1266,9 @@ fn new_tree_refuses_names_that_collide_on_a_case_insensitive_file_system() {
 #[test]
 fn paths_restore_index_and_working_tree_together_from_a_tree() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let base = tree(&repo, &[("a.txt", F, "new\n"), ("b.txt", F, "b\n")]);
-    checkout(&repo, &journal, base);
+    checkout(&repo, &log, base);
     let source = tree(&repo, &[("a.txt", F, "old\n"), ("b.txt", F, "b\n")]);
     let ctx = ApplyContext::open(&repo).expect("context");
     let request = |source, to_index, to_worktree| PathsRequest {
@@ -1278,7 +1278,7 @@ fn paths_restore_index_and_working_tree_together_from_a_tree() {
         to_worktree,
     };
     let plan = plan_paths(&ctx, &request(PathSource::Tree(source), true, true)).expect("plan");
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     assert_eq!(read(&repo, "a.txt"), "old\n");
     assert_eq!(read(&repo, "b.txt"), "b\n");
     let old_blob = repo.write_blob(b"old\n").expect("blob").detach();
@@ -1295,14 +1295,14 @@ fn paths_restore_index_and_working_tree_together_from_a_tree() {
 #[test]
 fn reset_to_the_empty_tree_removes_tracked_files_and_keeps_untracked_ones() {
     let (_dir, repo) = init();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let base = tree(&repo, &[("a.txt", F, "a\n"), ("d/b.txt", F, "b\n")]);
-    checkout(&repo, &journal, base);
+    checkout(&repo, &log, base);
     write(&repo, "free.txt", "u\n");
     let empty = tree(&repo, &[]);
     let ctx = ApplyContext::open(&repo).expect("context");
     let plan = plan_reset(&ctx, &empty, ResetOptions::default()).expect("plan");
-    run(&repo, &journal, plan);
+    run(&repo, &log, plan);
     assert!(!exists(&repo, "a.txt"));
     assert!(!exists(&repo, "d"));
     assert_eq!(read(&repo, "free.txt"), "u\n");

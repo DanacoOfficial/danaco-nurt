@@ -33,7 +33,7 @@ use std::time::{Duration, Instant};
 use indexmap::IndexMap;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::record::{HttpResponse, Row};
 use nurt_contracts::report::{Change, ChangeAction, Irreversible, IrreversibleEntry};
 use nurt_contracts::stage::{

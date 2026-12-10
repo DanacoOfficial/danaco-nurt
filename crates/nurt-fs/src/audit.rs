@@ -17,7 +17,7 @@
 //! | Class | Condition |
 //! |---|---|
 //! | [`WriteClass::Internal`] | every path lies inside a registered internal directory (state directory of the account, `.nurt*` directories); any scope purpose |
-//! | [`WriteClass::Unjournaled`] | every path lies inside a registered directory of a volume without a journal; scope purpose [`ScopePurpose::Operation`] |
+//! | [`WriteClass::Unlogged`] | every path lies inside a registered directory of a volume without a journal; scope purpose [`ScopePurpose::Operation`] |
 //! | [`WriteClass::Transaction`] | scope purpose [`ScopePurpose::Operation`] and entry state `prepared` or `rolling_back` |
 //! | [`WriteClass::Recovery`] | scope purpose [`ScopePurpose::Recovery`] or [`ScopePurpose::Reclaim`] and entry state `prepared`, `rolling_back` or `expiring` |
 //!
@@ -41,7 +41,7 @@ use nurt_contracts::fs::{
     ReadHandle, RemoveStats, RenameMode, ScopePurpose, SpaceInfo, SpecialNode, TxScope, VolumeId,
     VolumeInfo, WriteHandle,
 };
-use nurt_contracts::journal::{EntryState, OpId};
+use nurt_contracts::log::{EntryState, OpId};
 
 /// Source of the state of journal entries, consulted by [`AuditFs`] and
 /// [`AuditProvider`] on every mutating call.
@@ -57,7 +57,7 @@ use nurt_contracts::journal::{EntryState, OpId};
 /// # Examples
 ///
 /// ```
-/// use nurt_contracts::journal::{EntryState, OpId};
+/// use nurt_contracts::log::{EntryState, OpId};
 /// use nurt_fs::audit::StateOracle;
 ///
 /// let oracle = |op: OpId| (op == OpId(7)).then_some(EntryState::Prepared);
@@ -89,7 +89,7 @@ pub enum WriteClass {
     Recovery,
     /// Mutation of user data on a volume that keeps no journal, so no entry
     /// can exist.
-    Unjournaled,
+    Unlogged,
     /// Mutation confined to registered internal directories.
     Internal,
 }
@@ -155,7 +155,7 @@ fn reject(method: &str, targets: &str, scope: &TxScope, state: Option<EntryState
 /// ```
 /// use std::sync::Arc;
 /// use nurt_contracts::fs::{AbsPath, FsWrite};
-/// use nurt_contracts::journal::{EntryState, OpId};
+/// use nurt_contracts::log::{EntryState, OpId};
 /// use nurt_fs::audit::AuditFs;
 /// use nurt_fs::mem::MemFs;
 ///
@@ -172,7 +172,7 @@ pub struct AuditFs<F: ?Sized> {
     inner: Arc<F>,
     oracle: Arc<dyn StateOracle>,
     internal: RwLock<Vec<AbsPath>>,
-    unjournaled: RwLock<Vec<AbsPath>>,
+    unlogged: RwLock<Vec<AbsPath>>,
     records: Mutex<Vec<AuditRecord>>,
 }
 
@@ -192,7 +192,7 @@ impl<F: ?Sized + FsWrite> AuditFs<F> {
             inner,
             oracle,
             internal: RwLock::new(Vec::new()),
-            unjournaled: RwLock::new(Vec::new()),
+            unlogged: RwLock::new(Vec::new()),
             records: Mutex::new(Vec::new()),
         }
     }
@@ -207,8 +207,8 @@ impl<F: ?Sized + FsWrite> AuditFs<F> {
 
     /// Registers a directory of a volume that keeps no journal; operations
     /// below it may change user data without an entry.
-    pub fn add_unjournaled_root(&self, root: AbsPath) {
-        self.unjournaled
+    pub fn add_untrashed_root(&self, root: AbsPath) {
+        self.unlogged
             .write()
             .unwrap_or_else(PoisonError::into_inner)
             .push(root);
@@ -239,8 +239,8 @@ impl<F: ?Sized + FsWrite> AuditFs<F> {
             .any(|root| path.starts_with(root))
     }
 
-    fn is_unjournaled(&self, path: &AbsPath) -> bool {
-        self.unjournaled
+    fn is_unlogged(&self, path: &AbsPath) -> bool {
+        self.unlogged
             .read()
             .unwrap_or_else(PoisonError::into_inner)
             .iter()
@@ -251,9 +251,9 @@ impl<F: ?Sized + FsWrite> AuditFs<F> {
         let class = if paths.iter().all(|path| self.is_internal(path)) {
             WriteClass::Internal
         } else if scope.purpose() == ScopePurpose::Operation
-            && paths.iter().all(|path| self.is_unjournaled(path))
+            && paths.iter().all(|path| self.is_unlogged(path))
         {
-            WriteClass::Unjournaled
+            WriteClass::Unlogged
         } else {
             let state = self.oracle.state(scope.op());
             classify_user_write(scope.purpose(), state).unwrap_or_else(|| {
@@ -332,8 +332,8 @@ impl<F: ?Sized + FsWrite> Fs for AuditFs<F> {
         self.inner.can_write_dir(dir)
     }
 
-    fn journal_owner(&self) -> Option<u32> {
-        self.inner.journal_owner()
+    fn log_owner(&self) -> Option<u32> {
+        self.inner.log_owner()
     }
 }
 
@@ -611,7 +611,7 @@ mod tests {
     // Tests stand in for the journal, the only producer of scopes.
     #[allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
     fn scope(op: u64, purpose: ScopePurpose) -> TxScope {
-        TxScope::new_for_journal(OpId(op), purpose)
+        TxScope::new_for_log(OpId(op), purpose)
     }
 
     fn audited(states: &[(u64, EntryState)]) -> AuditFs<MemFs> {
@@ -671,9 +671,9 @@ mod tests {
     }
 
     #[test]
-    fn operation_on_a_volume_without_journal_is_admitted_as_unjournaled() {
+    fn operation_on_a_volume_without_trash_is_admitted_as_untrashed() {
         let fs = audited(&[]);
-        fs.add_unjournaled_root(p("/home/user"));
+        fs.add_untrashed_root(p("/home/user"));
         fs.create_dir(
             &scope(2, ScopePurpose::Operation),
             &p("/home/user/project/d"),
@@ -681,14 +681,14 @@ mod tests {
         )
         .expect("unjournaled write");
         let classes: Vec<WriteClass> = fs.recorded().iter().map(|record| record.class).collect();
-        assert_eq!(classes, [WriteClass::Unjournaled]);
+        assert_eq!(classes, [WriteClass::Unlogged]);
     }
 
     #[test]
     #[should_panic(expected = "purpose Recovery")]
-    fn recovery_on_a_volume_without_journal_panics() {
+    fn recovery_on_a_volume_without_trash_panics() {
         let fs = audited(&[]);
-        fs.add_unjournaled_root(p("/home/user"));
+        fs.add_untrashed_root(p("/home/user"));
         fs.create_dir(
             &scope(2, ScopePurpose::Recovery),
             &p("/home/user/project/d"),

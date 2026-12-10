@@ -165,7 +165,7 @@ fn gather(context: &Context, source: &dyn EngineSource) -> Vec<Check> {
             info.services.join(", ")
         },
     ));
-    checks.push(match engine.journal_problem() {
+    checks.push(match engine.log_problem() {
         Some(problem) => {
             let mut detail = format!("the trash did not start: {problem}");
             let causes = crate::repl::recovery_causes(problem);

@@ -45,7 +45,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, Etag, ExtendedMeta, FileKind, Follow, Fs, FsErrorKind, LinkKind,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Applied, Expect, Mutation, MutationTx, Preserved, TargetAction, TargetIndex, TargetSpec,
 };
 use nurt_contracts::record::Change;
@@ -1009,12 +1009,12 @@ fn not_a_directory_error(path: &AbsPath) -> Error {
 mod tests {
     use nurt_archive::create::{CreateOptions, Input, create};
     use nurt_archive::list::Format;
-    use nurt_contracts::journal::{JournalStore, TargetPath};
+    use nurt_contracts::log::{LogStore, TargetPath};
     use nurt_contracts::stage::ArgValue;
     use nurt_contracts::value::Value;
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::begin_request;
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
 
     use super::*;
 
@@ -1049,7 +1049,7 @@ mod tests {
     fn extract(test: &TestContext, args: &BoundArgs) -> Result<Vec<Change>> {
         let ctx = test.ctx();
         let plan = ArchiveExtract.plan(args, StageInput::none(), &ctx)?;
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = ArchiveExtract.apply(args, plan, tx.as_mut(), &ctx)?;
         let changes = outcome.changes;
         tx.commit()?;
@@ -1191,11 +1191,11 @@ mod tests {
         test.fs().write_file(&abs("/in/a.zip"), &archive).unwrap();
         extract(&test, &args(&[])).unwrap();
         let declared: Vec<TargetPath> = test
-            .journal()
+            .log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Preserve { targets, .. } => Some(targets),
+                LogCall::Preserve { targets, .. } => Some(targets),
                 _ => None,
             })
             .flatten()

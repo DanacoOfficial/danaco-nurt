@@ -13,8 +13,8 @@
 //! latest first.
 
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::{
-    HistoryQuery, ItemDetail, JournalStore, OpId, OpState, OperationRecord, SessionId, TargetAction,
+use nurt_contracts::log::{
+    HistoryQuery, ItemDetail, LogStore, OpId, OpState, OperationRecord, SessionId, TargetAction,
 };
 use nurt_contracts::record::OperationItem;
 use nurt_contracts::stage::{
@@ -114,7 +114,7 @@ fn session_filter(parsed: &HistoryArgs, current: Option<SessionId>) -> Option<Se
 }
 
 /// Items of an operation for `details: true`; an expired operation keeps none.
-fn items_of(store: &dyn JournalStore, operation: &OperationRecord) -> Result<Vec<OperationItem>> {
+fn items_of(store: &dyn LogStore, operation: &OperationRecord) -> Result<Vec<OperationItem>> {
     if operation.state == OpState::Expired {
         return Ok(Vec::new());
     }

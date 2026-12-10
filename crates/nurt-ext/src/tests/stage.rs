@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::JournalStore;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::stage::{
     BoundArgs, ExecCtx, InputKinds, RecordStream, StageData, StageImpl, StageInput,
 };
@@ -210,7 +210,7 @@ fn a_file_written_twice_is_planned_once_with_the_last_content() {
     let effect = fix.as_effect().unwrap();
     let plan = effect.plan(&args, items(), &ctx).unwrap();
     assert_eq!(plan.changes.len(), 2);
-    let mut tx = context.journal().begin(begin_request("acme.fix"));
+    let mut tx = context.log().begin(begin_request("acme.fix"));
     effect.apply(&args, plan, tx.as_mut(), &ctx).unwrap();
     tx.commit().unwrap();
     assert_eq!(context.fs().read_file(&path).unwrap(), b"second");
@@ -232,7 +232,7 @@ fn a_write_outside_the_grants_is_refused_when_it_is_applied() {
     let args = BoundArgs::new("acme.fix");
     let effect = fix.as_effect().unwrap();
     let plan = effect.plan(&args, items(), &ctx).unwrap();
-    let mut tx = context.journal().begin(begin_request("acme.fix"));
+    let mut tx = context.log().begin(begin_request("acme.fix"));
     let error = effect.apply(&args, plan, tx.as_mut(), &ctx).err().unwrap();
     assert_eq!(error.code(), ErrorCode::Permission);
     assert!(!context.fs().exists(&outside));
@@ -251,7 +251,7 @@ fn last_write_per_path_keeps_the_order_of_first_writes() {
 }
 
 #[test]
-fn effect_stages_plan_and_apply_writes_through_the_journal() {
+fn effect_stages_plan_and_apply_writes_through_the_log() {
     let context = TestContext::new();
     let existing: AbsPath = test_path("/project/old.txt").unwrap();
     context.fs().write_file(&existing, b"old").unwrap();
@@ -278,7 +278,7 @@ fn effect_stages_plan_and_apply_writes_through_the_journal() {
     assert_eq!(plan.preview.len(), 1);
     assert_eq!(context.fs().read_file(&existing).unwrap(), b"old");
 
-    let mut tx = context.journal().begin(begin_request("acme.fix"));
+    let mut tx = context.log().begin(begin_request("acme.fix"));
     let outcome = effect.apply(&args, plan, tx.as_mut(), &ctx).unwrap();
     assert_eq!(outcome.changes.len(), 2);
     tx.commit().unwrap();

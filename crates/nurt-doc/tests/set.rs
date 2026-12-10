@@ -23,7 +23,7 @@ mod query_support;
 use std::path::Path;
 
 use nurt_contracts::error::{ErrorCode, Result};
-use nurt_contracts::journal::{Expect, OpKind, TargetAction};
+use nurt_contracts::log::{Expect, OpKind, TargetAction};
 use nurt_contracts::record::{ChangeAction, Item};
 use nurt_contracts::report::Notable;
 use nurt_contracts::stage::{Event, LogLevel};
@@ -120,7 +120,7 @@ fn values_change_several_keys_in_one_operation() {
     );
     assert_eq!(outcome.changes.len(), 1);
     assert_eq!(outcome.changes[0].replacements, Some(2));
-    assert_eq!(fixture.journal.operations(), 1);
+    assert_eq!(fixture.log.operations(), 1);
 }
 
 #[test]
@@ -133,7 +133,7 @@ fn a_failing_key_leaves_the_file_unchanged() {
     ));
     assert_eq!(error.code, ErrorCode::KeyNotFound);
     assert_eq!(fixture.text(CONFIG), CONFIG_TEXT);
-    assert_eq!(fixture.journal.operations(), 0);
+    assert_eq!(fixture.log.operations(), 0);
 }
 
 #[test]
@@ -286,7 +286,7 @@ fn a_change_between_plan_and_write_is_stale() {
     }));
     assert_eq!(error.code, ErrorCode::Stale);
     assert_eq!(fixture.text(CONFIG), "{\"port\": 2}\n");
-    assert_eq!(fixture.journal.operations(), 0);
+    assert_eq!(fixture.log.operations(), 0);
 }
 
 #[test]
@@ -332,7 +332,7 @@ fn the_current_value_is_not_written() {
     .unwrap();
     assert!(outcome.changes.is_empty());
     assert!(has_notable(&outcome, Notable::Unchanged));
-    assert_eq!(fixture.journal.operations(), 0);
+    assert_eq!(fixture.log.operations(), 0);
     assert_eq!(fixture.text(CONFIG), CONFIG_TEXT);
 }
 
@@ -504,10 +504,10 @@ fn undo_restores_every_byte() {
     let fixture = fixture();
     let values = map(&[("name", text("api")), ("extra.flag", Value::Bool(true))]);
     set(&fixture, &[("values", values)]).unwrap();
-    assert_eq!(fixture.journal.last_kind(), Some(OpKind::command("set")));
-    fixture.journal.undo_last().unwrap();
+    assert_eq!(fixture.log.last_kind(), Some(OpKind::command("set")));
+    fixture.log.undo_last().unwrap();
     assert_eq!(
-        fixture.journal_content(CONFIG).as_deref(),
+        fixture.log_content(CONFIG).as_deref(),
         Some(CONFIG_TEXT.as_bytes())
     );
 }
@@ -521,8 +521,8 @@ fn undo_removes_a_created_file() {
         &[("key", text("a")), ("value", Value::Int(1))],
     )
     .unwrap();
-    fixture.journal.undo_last().unwrap();
-    assert_eq!(fixture.journal_content("/data/new.json"), None);
+    fixture.log.undo_last().unwrap();
+    assert_eq!(fixture.log_content("/data/new.json"), None);
 }
 
 #[test]
@@ -544,12 +544,12 @@ fn files_change_only_through_the_transaction() {
         .plan(&call, query_support::stage_input(None), &ctx)
         .unwrap();
     assert_eq!(fixture.fs_mutations(), before);
-    let mut tx = fixture.journal.begin(OpKind::command("set"));
+    let mut tx = fixture.log.begin(OpKind::command("set"));
     effect_stage.apply(&call, plan, tx.as_mut(), &ctx).unwrap();
     tx.commit().unwrap();
     assert_eq!(fixture.fs_mutations(), before);
     assert_eq!(fixture.text(CONFIG), CONFIG_TEXT);
-    let written = String::from_utf8(fixture.journal_content(CONFIG).unwrap()).unwrap();
+    let written = String::from_utf8(fixture.log_content(CONFIG).unwrap()).unwrap();
     assert_eq!(written, CONFIG_TEXT.replace("80,", "1,"));
 }
 
@@ -806,10 +806,10 @@ fn operation(
         return Err(format!("`{read}` reads {actual:?} instead of {expected:?}"));
     }
     fixture
-        .journal
+        .log
         .undo_last()
         .map_err(|error| error.message.clone())?;
-    if fixture.journal_content(sample.file).as_deref() != Some(sample.content.as_bytes()) {
+    if fixture.log_content(sample.file).as_deref() != Some(sample.content.as_bytes()) {
         return Err("undo does not restore the original bytes".to_owned());
     }
     Ok(())

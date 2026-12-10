@@ -14,7 +14,7 @@
 use std::path::PathBuf;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{ChangeAction, Effect, EffectStatus, GitEffect, GitEffectState};
 use nurt_contracts::report::Change;
 use nurt_contracts::stage::{

@@ -29,7 +29,7 @@ mod sql_support;
 use std::path::{Path, PathBuf};
 
 use nurt_contracts::error::ErrorCode;
-use nurt_contracts::journal::{ExternalChangeKind, TargetPath};
+use nurt_contracts::log::{ExternalChangeKind, TargetPath};
 use nurt_contracts::report::ChangeAction;
 use nurt_contracts::value::Value;
 use sql_support::{
@@ -73,7 +73,7 @@ fn declares(tx: &RecordingTx, file: &Path) -> bool {
 }
 
 #[test]
-fn a_changing_statement_without_write_changes_and_journals_the_files() {
+fn a_changing_statement_without_write_changes_and_logs_the_files() {
     let dir = tempfile::tempdir().unwrap();
     let db = database(dir.path(), "app.db", USERS);
     let before = contents(&database_files(&db));
@@ -164,7 +164,7 @@ fn rollback_to_a_savepoint_is_an_ordinary_statement() {
 }
 
 #[test]
-fn attach_journals_the_attached_file_and_undo_restores_it() {
+fn attach_logs_the_attached_file_and_undo_restores_it() {
     let dir = tempfile::tempdir().unwrap();
     let db = database(dir.path(), "app.db", USERS);
     let other = database(dir.path(), "other.db", USERS);
@@ -209,7 +209,7 @@ fn attach_takes_the_file_from_a_parameter() {
 }
 
 #[test]
-fn attach_of_a_new_file_is_journaled_as_created_and_undo_removes_it() {
+fn attach_of_a_new_file_is_logged_as_created_and_undo_removes_it() {
     let dir = tempfile::tempdir().unwrap();
     let db = database(dir.path(), "app.db", USERS);
     let created = dir.path().join("created.db");
@@ -249,7 +249,7 @@ fn detach_runs_after_the_other_statements() {
 }
 
 #[test]
-fn vacuum_into_journals_the_new_file_as_created() {
+fn vacuum_into_logs_the_new_file_as_created() {
     let dir = tempfile::tempdir().unwrap();
     let db = database(dir.path(), "app.db", USERS);
     let copy = dir.path().join("copy.db");
@@ -282,7 +282,7 @@ fn vacuum_into_takes_the_file_from_a_parameter() {
 }
 
 #[test]
-fn vacuum_into_a_computed_file_is_resolved_and_journaled() {
+fn vacuum_into_a_computed_file_is_resolved_and_logged() {
     let dir = tempfile::tempdir().unwrap();
     let db = database(dir.path(), "app.db", USERS);
     let copy = dir.path().join("computed.db");
@@ -386,7 +386,7 @@ fn load_extension_is_attempted_instead_of_refused() {
 }
 
 #[test]
-fn attach_of_a_computed_file_is_resolved_and_journaled_before_the_change() {
+fn attach_of_a_computed_file_is_resolved_and_logged_before_the_change() {
     let dir = tempfile::tempdir().unwrap();
     let db = database(dir.path(), "app.db", USERS);
     let other = database(dir.path(), "other.db", USERS);
@@ -423,7 +423,7 @@ fn wal_database(dir: &Path, name: &str) -> std::path::PathBuf {
 }
 
 #[test]
-fn a_file_uri_in_attach_is_journaled_and_undone() {
+fn a_file_uri_in_attach_is_logged_and_undone() {
     let dir = tempfile::tempdir().unwrap();
     let db = database(dir.path(), "app.db", USERS);
     let other = database(dir.path(), "other.db", USERS);
@@ -441,7 +441,7 @@ fn a_file_uri_in_attach_is_journaled_and_undone() {
 }
 
 #[test]
-fn a_file_uri_in_vacuum_into_is_journaled_as_created() {
+fn a_file_uri_in_vacuum_into_is_logged_as_created() {
     let dir = tempfile::tempdir().unwrap();
     let db = database(dir.path(), "app.db", USERS);
     let copy = dir.path().join("copy.db");

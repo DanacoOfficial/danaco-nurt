@@ -23,20 +23,20 @@
 use nurt_node_bindings::bindings::fs::codec::Encoding;
 use nurt_node_bindings::bindings::fs::constants;
 use nurt_node_bindings::bindings::fs::ops::{self, Reply};
-use nurt_node_bindings::bindings::fs::plan::{self, JournalState};
+use nurt_node_bindings::bindings::fs::plan::{self, LogState};
 
-struct JournalRequested;
+struct LogRequested;
 
-impl JournalRequested {
-    fn start() -> JournalRequested {
-        plan::override_journal_request(Some(true));
-        JournalRequested
+impl LogRequested {
+    fn start() -> LogRequested {
+        plan::override_log_request(Some(true));
+        LogRequested
     }
 }
 
-impl Drop for JournalRequested {
+impl Drop for LogRequested {
     fn drop(&mut self) {
-        plan::override_journal_request(None);
+        plan::override_log_request(None);
     }
 }
 
@@ -49,13 +49,13 @@ fn flag(name: &str) -> i32 {
 }
 
 #[test]
-fn a_missing_journal_does_not_refuse_the_operation() {
+fn a_missing_log_does_not_refuse_the_operation() {
     let directory = tempfile::Builder::new()
         .prefix("nurt-fs-unavailable-")
         .tempdir()
         .expect("temporary directory");
-    let _requested = JournalRequested::start();
-    assert_eq!(plan::log_state(), JournalState::Unavailable);
+    let _requested = LogRequested::start();
+    assert_eq!(plan::log_state(), LogState::Unavailable);
     let created = directory.path().join("made");
     ops::mkdir_one(&created, 0o777).expect("mkdir without a journal");
     assert!(created.is_dir());

@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-doc::testing::journal
+// Module:           nurt-doc::testing::log
 // Responsibility:   In-memory files and operation journal for tests of commands that change documents.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
@@ -15,14 +15,14 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{FileKind, WriteHandle};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     AfterState, Applied, BeforeState, ExemptWrite, Expect, ExternalChange, MutationTx, OpHandle,
     OpId, OpKind, PreserveMode, Preserved, RollbackReason, RollbackReport, TargetAction,
     TargetIndex, TargetOutcome, TargetPath, TargetSpec,
 };
 use nurt_contracts::report::IrreversibleEntry;
 
-/// Operation committed to a [`MemoryJournal`].
+/// Operation committed to a [`MemoryLog`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Entry {
     op: OpId,
@@ -40,15 +40,15 @@ struct State {
 /// In-memory files and journal for tests of commands that change
 /// documents.
 ///
-/// Transactions from [`MemoryJournal::begin`] implement
+/// Transactions from [`MemoryLog::begin`] implement
 /// [`MutationTx`]: declared targets are preserved, `WriteBytes`,
 /// `AppendBytes` and `Remove` change the in-memory files, commit records an
-/// entry, and [`MemoryJournal::undo_last`] restores the previous content of
+/// entry, and [`MemoryLog::undo_last`] restores the previous content of
 /// every target byte for byte.
 ///
 /// ```
 /// use nurt_contracts::fs::AbsPath;
-/// use nurt_contracts::journal::{Expect, Mutation, OpKind, TargetAction, TargetIndex, TargetPath, TargetSpec};
+/// use nurt_contracts::log::{Expect, Mutation, OpKind, TargetAction, TargetIndex, TargetPath, TargetSpec};
 /// use nurt_doc::testing::MemoryJournal;
 ///
 /// # let root = if cfg!(windows) { "C:" } else { "" };
@@ -69,11 +69,11 @@ struct State {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Debug, Clone, Default)]
-pub struct MemoryJournal {
+pub struct MemoryLog {
     state: Arc<Mutex<State>>,
 }
 
-impl MemoryJournal {
+impl MemoryLog {
     /// Journal without files.
     #[must_use]
     pub fn new() -> Self {
@@ -130,7 +130,7 @@ impl MemoryJournal {
         let entry = state
             .entries
             .pop()
-            .ok_or_else(|| Error::new(ErrorCode::JournalNoop, "no operation is left to undo"))?;
+            .ok_or_else(|| Error::new(ErrorCode::LogNoop, "no operation is left to undo"))?;
         for (path, content) in entry.before.into_iter().rev() {
             match content {
                 Some(content) => state.files.insert(path, content),
@@ -145,7 +145,7 @@ impl MemoryJournal {
     }
 }
 
-/// Transaction of a [`MemoryJournal`].
+/// Transaction of a [`MemoryLog`].
 #[derive(Debug)]
 pub struct MemoryTx {
     state: Arc<Mutex<State>>,
@@ -272,9 +272,9 @@ impl MutationTx for MemoryTx {
     fn apply(
         &mut self,
         target: TargetIndex,
-        mutation: nurt_contracts::journal::Mutation,
+        mutation: nurt_contracts::log::Mutation,
     ) -> Result<Applied> {
-        use nurt_contracts::journal::Mutation;
+        use nurt_contracts::log::Mutation;
         let index = self.index(target)?;
         let path = self.targets[index].0.clone();
         let mut state = self.lock();
@@ -419,8 +419,8 @@ mod tests {
 
     #[test]
     fn modifying_a_missing_file_is_refused() {
-        let journal = MemoryJournal::new();
-        let mut tx = journal.begin(OpKind::command("set"));
+        let log = MemoryLog::new();
+        let mut tx = log.begin(OpKind::command("set"));
         let error = tx
             .preserve(&[target(
                 "/srv/app/a.json",
@@ -433,8 +433,8 @@ mod tests {
 
     #[test]
     fn creating_an_existing_file_is_refused_and_a_missing_one_allowed() {
-        let journal = MemoryJournal::new().with_file(Path::new("/srv/app/a.json"), b"{}".to_vec());
-        let mut tx = journal.begin(OpKind::command("set"));
+        let log = MemoryLog::new().with_file(Path::new("/srv/app/a.json"), b"{}".to_vec());
+        let mut tx = log.begin(OpKind::command("set"));
         let error = tx
             .preserve(&[target(
                 "/srv/app/a.json",
@@ -443,7 +443,7 @@ mod tests {
             )])
             .unwrap_err();
         assert_eq!(error.code, ErrorCode::Exists);
-        let mut tx = journal.begin(OpKind::command("set"));
+        let mut tx = log.begin(OpKind::command("set"));
         assert!(
             tx.preserve(&[target(
                 "/srv/app/b.json",
@@ -457,8 +457,8 @@ mod tests {
     #[test]
     fn modifying_an_existing_file_is_allowed_and_can_be_undone() {
         let path = Path::new("/srv/app/a.json");
-        let journal = MemoryJournal::new().with_file(path, b"{}".to_vec());
-        let mut tx = journal.begin(OpKind::command("set"));
+        let log = MemoryLog::new().with_file(path, b"{}".to_vec());
+        let mut tx = log.begin(OpKind::command("set"));
         tx.preserve(&[target(
             "/srv/app/a.json",
             TargetAction::Modify,
@@ -467,14 +467,14 @@ mod tests {
         .unwrap();
         tx.apply(
             TargetIndex(0),
-            nurt_contracts::journal::Mutation::WriteBytes(b"[]".to_vec()),
+            nurt_contracts::log::Mutation::WriteBytes(b"[]".to_vec()),
         )
         .unwrap();
         tx.commit().unwrap();
-        assert_eq!(journal.file(path).as_deref(), Some(&b"[]"[..]));
-        journal.undo_last().unwrap();
-        assert_eq!(journal.file(path).as_deref(), Some(&b"{}"[..]));
-        assert_eq!(journal.operations(), 0);
+        assert_eq!(log.file(path).as_deref(), Some(&b"[]"[..]));
+        log.undo_last().unwrap();
+        assert_eq!(log.file(path).as_deref(), Some(&b"{}"[..]));
+        assert_eq!(log.operations(), 0);
     }
 }
 

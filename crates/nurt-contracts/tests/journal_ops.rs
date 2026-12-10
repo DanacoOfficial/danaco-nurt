@@ -23,10 +23,10 @@ use std::path::PathBuf;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, LinkKind, MetaChange, ProviderKey, ProviderScheme, WriteHandle};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     AdmissionDecision, AfterState, Applied, BeforeState, CloneMode, ConflictKind, Eligibility,
     EntryState, ExemptWrite, Expect, ExpiryReason, ExternalChange, FileOp, InactiveReason,
-    JournalNotable, LimitsScope, Mutation, MutationTx, OnConflict, OpHandle, OpId, OpKind,
+    LogNotable, LimitsScope, Mutation, MutationTx, OnConflict, OpHandle, OpId, OpKind,
     PreserveMode, Preserved, PurgeSelector, RollbackReason, RollbackReport, ServiceLiveness,
     SessionId, Since, TargetAction, TargetIndex, TargetPath, TargetSpec, UndoSelector, UndoneCause,
     VolumeState, apply_ops,
@@ -544,11 +544,11 @@ fn conflicts_and_notable_effects_carry_a_kind_member() {
         json!({"kind": "later_entry", "op": 9})
     );
     assert_eq!(
-        serde_json::to_value(JournalNotable::TrashOversize { size: 10, limit: 5 }).unwrap(),
+        serde_json::to_value(LogNotable::TrashOversize { size: 10, limit: 5 }).unwrap(),
         json!({"kind": "trash_oversize", "size": 10, "limit": 5})
     );
     assert_eq!(
-        serde_json::to_value(JournalNotable::HardlinkSetPreserved {
+        serde_json::to_value(LogNotable::HardlinkSetPreserved {
             path: TargetPath::Fs(abs("/home/user/a.txt"))
         })
         .unwrap(),

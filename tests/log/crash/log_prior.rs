@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           tests/log/crash/journal_prior.rs
+// Module:           tests/log/crash/log_prior.rs
 // Responsibility:   Journal steps shared by the undo, reclaim and scale corpora.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
@@ -31,21 +31,21 @@ use nurt_contracts::fs::{
     AbsPath, FileKind, Follow, Fs, FsError, FsErrorKind, FsResult, FsWrite, RenameMode,
     ScopePurpose, TxScope, VolumeId,
 };
-use nurt_contracts::journal::{
-    BeginRequest, EntryState, ExpiryReason, FileOp, HistoryQuery, JournalStore, OpId, OpKind,
+use nurt_contracts::log::{
+    BeginRequest, EntryState, ExpiryReason, FileOp, HistoryQuery, LogStore, OpId, OpKind,
     OperationRecord, UndoRequest, apply_ops,
 };
 use nurt_crashfs::crash::CrashFs;
 use nurt_crashfs::oracle::{Change, OpOutcome, TreeSnapshot, Violation, check_history};
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints, SeededFailpoints};
-use nurt_trash::layout::{self, BLOBS_DIR, JournalLayout, OPS_DIR, REAP_DIR};
+use nurt_trash::layout::{self, BLOBS_DIR, TrashLayout, OPS_DIR, REAP_DIR};
 
 // Name of the trash directory in the crash tests.
 const DIR_NAME: &str = "nurt.trash";
 use nurt_trash::rescue::RESCUE_DIR;
-use nurt_trash::store::{EntryCatalog, HeldItem, Journal};
+use nurt_trash::store::{EntryCatalog, HeldItem, Log};
 
-use crate::journal::{STATE_DIR, journal, journal_dir};
+use crate::log::{STATE_DIR, log, trash_dir};
 use crate::support::volume_root;
 
 /// Content written by the later of two operations on the same file.
@@ -114,8 +114,8 @@ fn request(command: &str, bulk: bool) -> BeginRequest {
 /// # Errors
 ///
 /// Fails with the error of the transaction.
-pub fn commit(journal: &Journal, command: &str, ops: Vec<FileOp>) -> Result<Option<OpId>, Error> {
-    let mut tx = journal.begin(request(command, ops.len() > 1));
+pub fn commit(log: &Log, command: &str, ops: Vec<FileOp>) -> Result<Option<OpId>, Error> {
+    let mut tx = log.begin(request(command, ops.len() > 1));
     apply_ops(tx.as_mut(), ops)?;
     Ok(tx.commit()?.op)
 }
@@ -146,12 +146,12 @@ impl Prior {
 /// Fails with the error of the first step that fails, as an `E_IO` file
 /// system error naming the journal error.
 pub fn perform_prior(fs: &CrashFs, steps: Vec<Prior>) -> FsResult<()> {
-    let journal = view(fs);
+    let log = view(fs);
     for step in steps {
         let done = match step {
-            Prior::Operation(command, ops) => commit(&journal, command, ops).map(|_| ()),
-            Prior::Undo(request) => journal.undo(&request).map(|_| ()),
-            Prior::Release(op) => release_items(&journal, fs, None, op, 1),
+            Prior::Operation(command, ops) => commit(&log, command, ops).map(|_| ()),
+            Prior::Undo(request) => log.undo(&request).map(|_| ()),
+            Prior::Release(op) => release_items(&log, fs, None, op, 1),
         };
         done.map_err(|error| FsError::new(FsErrorKind::Io, &format!("prior step: {error}"), None))?;
     }
@@ -159,14 +159,14 @@ pub fn perform_prior(fs: &CrashFs, steps: Vec<Prior>) -> FsResult<()> {
 }
 
 /// Journal on `fs` without failpoints, as a process that only reads it.
-pub fn view(fs: &CrashFs) -> Journal {
-    journal(Arc::new(fs.clone()), fs, None, STRATEGY)
+pub fn view(fs: &CrashFs) -> Log {
+    log(Arc::new(fs.clone()), fs, None, STRATEGY)
 }
 
 /// Journal on `fs` with the failpoint registry of a run.
-pub fn instrumented(fs: &CrashFs, failpoints: &Arc<SeededFailpoints>) -> Journal {
+pub fn instrumented(fs: &CrashFs, failpoints: &Arc<SeededFailpoints>) -> Log {
     let registry: Arc<dyn Failpoints> = Arc::clone(failpoints) as Arc<dyn Failpoints>;
-    journal(Arc::new(fs.clone()), fs, Some(registry), STRATEGY)
+    log(Arc::new(fs.clone()), fs, Some(registry), STRATEGY)
 }
 
 /// Recovers the journal of `fs` in a new journal instance.
@@ -174,8 +174,8 @@ pub fn instrumented(fs: &CrashFs, failpoints: &Arc<SeededFailpoints>) -> Journal
 /// # Errors
 ///
 /// Fails with an `E_IO` file system error naming the recovery error.
-pub fn recover(journal: &Journal) -> FsResult<()> {
-    journal
+pub fn recover(log: &Log) -> FsResult<()> {
+    log
         .recover()
         .map(|_| ())
         .map_err(|error| FsError::new(FsErrorKind::Io, &format!("recover: {error}"), None))
@@ -214,7 +214,7 @@ pub fn volume_id<F: Fs + ?Sized>(fs: &F) -> Result<VolumeId, Error> {
 }
 
 fn reclaim_scope(op: OpId) -> TxScope {
-    TxScope::new_for_journal(op, ScopePurpose::Reclaim)
+    TxScope::new_for_log(op, ScopePurpose::Reclaim)
 }
 
 /// Releases the whole entry `op` with the steps of the space service.
@@ -224,21 +224,21 @@ fn reclaim_scope(op: OpId) -> TxScope {
 /// Fails with the error of the first step that fails; an injected crash
 /// fails with `E_INTERNAL`.
 pub fn release_entry(
-    journal: &Journal,
+    log: &Log,
     fs: &dyn FsWrite,
     failpoints: Option<&SeededFailpoints>,
     op: OpId,
     reason: ExpiryReason,
 ) -> Result<(), Error> {
     let volume = volume_id(fs)?;
-    let _lock = journal.lock_entry(&volume, op)?;
-    let paths = journal.begin_reclaim(&volume, op, reason)?;
+    let _lock = log.lock_entry(&volume, op)?;
+    let paths = log.begin_reclaim(&volume, op, reason)?;
     let scope = reclaim_scope(op);
     fs.rename(&scope, &paths.entry, &paths.reap, RenameMode::NoReplace)?;
     sync_parents(fs, &scope, [&paths.entry, &paths.reap])?;
     checkpoint(failpoints, FailPoint::ReclaimMoved)?;
     fs.remove_tree(&scope, &paths.reap, REMOVAL_WORKERS)?;
-    journal.complete_reclaim(&volume, op)?;
+    log.complete_reclaim(&volume, op)?;
     Ok(())
 }
 
@@ -264,32 +264,32 @@ fn sync_parents<'p>(
 /// # Errors
 ///
 /// Fails with the error of the first step that fails.
-pub fn resume_reclaims(journal: &Journal, fs: &dyn FsWrite) -> Result<(), Error> {
+pub fn resume_reclaims(log: &Log, fs: &dyn FsWrite) -> Result<(), Error> {
     let volume = volume_id(fs)?;
-    for entry in journal.entries(&volume)? {
+    for entry in log.entries(&volume)? {
         if entry.state != EntryState::Expiring {
             continue;
         }
-        let layout = JournalLayout::new(journal_dir());
+        let layout = TrashLayout::new(trash_dir());
         let source = layout.entry(entry.op)?.dir().clone();
         let reap = layout.reaped(entry.op)?.dir().clone();
         let scope = reclaim_scope(entry.op);
         if fs.metadata(&source, Follow::NoFollow).is_ok() {
-            let _lock = journal.lock_entry(&volume, entry.op)?;
-            match journal.begin_reclaim(&volume, entry.op, ExpiryReason::Space) {
-                Err(error) if error.code() == ErrorCode::JournalNoop => continue,
+            let _lock = log.lock_entry(&volume, entry.op)?;
+            match log.begin_reclaim(&volume, entry.op, ExpiryReason::Space) {
+                Err(error) if error.code() == ErrorCode::LogNoop => continue,
                 other => other?,
             };
             fs.rename(&scope, &source, &reap, RenameMode::NoReplace)?;
             sync_parents(fs, &scope, [&source, &reap])?;
         }
-        match journal.complete_reclaim(&volume, entry.op) {
+        match log.complete_reclaim(&volume, entry.op) {
             Ok(_) => continue,
-            Err(error) if error.code() == ErrorCode::JournalNoop => {}
+            Err(error) if error.code() == ErrorCode::LogNoop => {}
             Err(error) => return Err(error),
         }
         if fs.metadata(&reap, Follow::NoFollow).is_ok() {
-            let _lock = journal.lock_entry(&volume, entry.op)?;
+            let _lock = log.lock_entry(&volume, entry.op)?;
             fs.remove_tree(&scope, &reap, REMOVAL_WORKERS)?;
         }
     }
@@ -305,15 +305,15 @@ pub fn resume_reclaims(journal: &Journal, fs: &dyn FsWrite) -> Result<(), Error>
 /// Fails with the error of the first step that fails; an injected crash
 /// fails with `E_INTERNAL`.
 pub fn release_items(
-    journal: &Journal,
+    log: &Log,
     fs: &dyn FsWrite,
     failpoints: Option<&SeededFailpoints>,
     op: OpId,
     need: u64,
 ) -> Result<(), Error> {
     let volume = volume_id(fs)?;
-    let _lock = journal.lock_entry(&volume, op)?;
-    let mut items = journal.held_items(&volume, op)?;
+    let _lock = log.lock_entry(&volume, op)?;
+    let mut items = log.held_items(&volume, op)?;
     items.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.index.cmp(&b.index)));
     let mut chosen: Vec<HeldItem> = Vec::new();
     let mut bytes = 0_u64;
@@ -325,14 +325,14 @@ pub fn release_items(
         chosen.push(item);
     }
     let indices: Vec<u32> = chosen.iter().map(|item| item.index).collect();
-    journal.mark_released(&volume, op, &indices)?;
+    log.mark_released(&volume, op, &indices)?;
     let scope = reclaim_scope(op);
     for item in &chosen {
         fs.remove_file(&scope, &item.data)?;
     }
     sync_parents(fs, &scope, chosen.iter().map(|item| &item.data))?;
     checkpoint(failpoints, FailPoint::ReclaimPartial)?;
-    journal.finish_release(&volume, op)?;
+    log.finish_release(&volume, op)?;
     Ok(())
 }
 
@@ -374,12 +374,12 @@ pub fn volume_tree(fs: &dyn Fs) -> Result<TreeSnapshot, Violation> {
 /// # Errors
 ///
 /// Fails when the history cannot be read or lists a number twice.
-pub fn records(journal: &Journal) -> Result<BTreeMap<u64, OperationRecord>, Violation> {
+pub fn records(log: &Log) -> Result<BTreeMap<u64, OperationRecord>, Violation> {
     let query = HistoryQuery {
         limit: Some(ALL_ENTRIES),
         ..HistoryQuery::default()
     };
-    let listed = journal
+    let listed = log
         .history(&query)
         .map_err(|error| unreadable(&error))?;
     check_history(&listed)?;
@@ -420,15 +420,15 @@ fn names(fs: &dyn Fs, dir: &AbsPath) -> Result<Vec<String>, Violation> {
 /// Fails with [`Violation::TemporaryLeftover`] for a leftover in the reclaim
 /// area, an expiring entry or an orphaned block, and with
 /// [`Violation::PreviousContentLost`] for an entry with missing blocks.
-pub fn check_blocks(journal: &Journal, fs: &dyn Fs) -> Result<(), Violation> {
-    let layout = JournalLayout::new(journal_dir());
+pub fn check_blocks(log: &Log, fs: &dyn Fs) -> Result<(), Violation> {
+    let layout = TrashLayout::new(trash_dir());
     if let Some(name) = names(fs, &layout.reap_dir()?)?.into_iter().next() {
         return Err(Violation::TemporaryLeftover {
             path: Path::new(DIR_NAME).join(REAP_DIR).join(name),
         });
     }
     let volume = volume_id(fs).map_err(|error| unreadable(&error))?;
-    let entries = journal
+    let entries = log
         .entries(&volume)
         .map_err(|error| unreadable(&error))?;
     let mut held: HashSet<AbsPath> = HashSet::new();
@@ -438,7 +438,7 @@ pub fn check_blocks(journal: &Journal, fs: &dyn Fs) -> Result<(), Violation> {
                 path: entry_path(entry.op),
             });
         }
-        let items = journal
+        let items = log
             .held_items(&volume, entry.op)
             .map_err(|error| unreadable(&error))?;
         let bytes: u64 = items.iter().map(|item| item.bytes).sum();

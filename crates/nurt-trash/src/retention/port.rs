@@ -19,7 +19,7 @@ use nurt_contracts::config::ConfigLayer;
 use nurt_contracts::env::{ClockStamp, WallTime};
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::{AbsPath, FileLock};
-use nurt_contracts::journal::{EntryState, ExpiryReason, InactiveReason, OpId, OpKind};
+use nurt_contracts::log::{EntryState, ExpiryReason, InactiveReason, OpId, OpKind};
 use nurt_contracts::report::Irreversible;
 use nurt_fs::failpoint::FailPoint;
 
@@ -105,7 +105,7 @@ pub(crate) struct StepMark {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Area<'a> {
     /// Journal directory of the volume with this mount point.
-    Journal(&'a AbsPath),
+    Log(&'a AbsPath),
     /// State directory of the account.
     State,
 }

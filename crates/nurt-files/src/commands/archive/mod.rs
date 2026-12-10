@@ -31,7 +31,7 @@ use globset::{GlobBuilder, GlobMatcher};
 use nurt_archive::list::{ArchiveError, Format, Member, MemberKind};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{ArchiveEntry, Change, Effect, EffectStatus, EntryType};
 use nurt_contracts::report::NotableEntry;
 use nurt_contracts::stage::{BoundArgs, ExecCtx, RecordStream, StageImpl, StageOutput};

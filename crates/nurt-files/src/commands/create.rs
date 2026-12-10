@@ -34,7 +34,7 @@ use nurt_contracts::fs::{
     AbsPath, FileKind, FileMeta, Follow, Fs, FsErrorKind, LinkKind, MetaChange, SpecialKind,
     SpecialNode,
 };
-use nurt_contracts::journal::{Expect, FileOp, MutationTx};
+use nurt_contracts::log::{Expect, FileOp, MutationTx};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, StageDescriptor,
@@ -698,14 +698,14 @@ mod tests {
     use std::time::Duration;
 
     use nurt_contracts::env::Clock;
-    use nurt_contracts::journal::{JournalStore, Mutation, TargetAction};
+    use nurt_contracts::log::{LogStore, Mutation, TargetAction};
     use nurt_contracts::record::{Change, ChangeAction};
     use nurt_contracts::stage::ArgValue;
     use nurt_contracts::value::Value;
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::begin_request;
     use nurt_testkit::host::TestHost;
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
 
     use super::*;
     use crate::commands::write::Work;
@@ -750,7 +750,7 @@ mod tests {
         let plan = Create.plan(args, StageInput::none(), ctx)?;
         let notable = plan.notable.iter().map(|entry| entry.code).collect();
         let bulk = plan.bulk;
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let changes = Create.apply(args, plan, tx.as_mut(), ctx)?.changes;
         tx.commit()?;
         Ok(Run {
@@ -768,17 +768,17 @@ mod tests {
     }
 
     fn assert_every_change_declared(test: &TestContext) {
-        let calls = test.journal().calls();
+        let calls = test.log().calls();
         let declared: usize = calls
             .iter()
             .map(|call| match call {
-                JournalCall::Preserve { targets, .. } => targets.len(),
+                LogCall::Preserve { targets, .. } => targets.len(),
                 _ => 0,
             })
             .sum();
         let applied = calls
             .iter()
-            .filter(|call| matches!(call, JournalCall::Apply { ok: true, .. }))
+            .filter(|call| matches!(call, LogCall::Apply { ok: true, .. }))
             .count();
         assert!(declared > 0);
         assert_eq!(declared, applied);
@@ -810,7 +810,7 @@ mod tests {
         let given = set(args(&["/data/a"], "directory"), PARENTS, Value::Bool(false));
         let error = run(&test, &given).unwrap_err();
         assert_eq!(error.code(), ErrorCode::NotFound);
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     #[test]
@@ -848,7 +848,7 @@ mod tests {
         let other_kind = run(&test, &args(&["/data/a.txt"], "directory")).unwrap_err();
         assert_eq!(other_kind.code(), ErrorCode::Exists);
         assert!(other_kind.message.contains("is a file"));
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     #[test]
@@ -896,7 +896,7 @@ mod tests {
             run(&test, &given).unwrap_err().code(),
             ErrorCode::ParamConflict
         );
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
         let once = run(&test, &args(&[name], "directory")).unwrap();
         assert_eq!(once.changes.len(), 2);
     }
@@ -1086,7 +1086,7 @@ mod tests {
             plan(&args(&["/data/a", "/data/a"], "file")),
             ErrorCode::ParamConflict
         );
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     #[test]

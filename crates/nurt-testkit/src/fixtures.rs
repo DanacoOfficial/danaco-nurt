@@ -13,7 +13,7 @@
 
 use nurt_contracts::bound::{BoundDocument, BoundProgram};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{BeginRequest, Expect, OpKind, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{BeginRequest, Expect, OpKind, TargetAction, TargetPath, TargetSpec};
 
 /// Catalog revision recorded in documents built by [`empty_program`].
 pub const TEST_CATALOG_REV: &str = "test";
@@ -62,7 +62,7 @@ pub fn begin_request(command: &str) -> BeginRequest {
 /// Declaration of a file system target without an expected state.
 ///
 /// ```
-/// use nurt_contracts::journal::{Expect, TargetAction};
+/// use nurt_contracts::log::{Expect, TargetAction};
 /// use nurt_testkit::fixtures::fs_target;
 /// use nurt_testkit::vfs::test_path;
 ///

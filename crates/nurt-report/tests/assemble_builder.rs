@@ -429,7 +429,7 @@ fn irreversible_is_present_only_for_irreversible_effects() {
 }
 
 #[test]
-fn operation_record_gives_number_and_journal_reasons() {
+fn operation_record_gives_number_and_log_reasons() {
     let ctx = ctx();
     let operation = Operation {
         id: 33,

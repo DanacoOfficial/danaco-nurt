@@ -19,7 +19,7 @@ use std::path::PathBuf;
 
 use nurt_contracts::config::NurtTrashConfig;
 use nurt_contracts::fs::{AbsPath, VolumeInfo, VolumeKind};
-use nurt_contracts::journal::{Eligibility, InactiveReason};
+use nurt_contracts::log::{Eligibility, InactiveReason};
 
 /// File system types of network volumes (Linux and macOS names).
 const NETWORK_TYPES: &[&str] = &[
@@ -92,7 +92,7 @@ fn classify(volume: &VolumeInfo) -> VolumeClass {
 /// ```
 /// use nurt_contracts::config::NurtTrashConfig;
 /// use nurt_contracts::fs::{AbsPath, FsFeatures, VolumeId, VolumeInfo, VolumeKind};
-/// use nurt_contracts::journal::{Eligibility, InactiveReason};
+/// use nurt_contracts::log::{Eligibility, InactiveReason};
 /// use nurt_trash::volumes::evaluate_eligibility;
 ///
 /// let volume = VolumeInfo {

@@ -137,15 +137,15 @@ pub fn error_text(code: ErrorCode) -> Option<&'static str> {
         ErrorCode::RollbackFailed => {
             "wycofanie nie przywróciło wszystkiego; pliki są wymienione wraz z instrukcją"
         }
-        ErrorCode::JournalNoop => {
+        ErrorCode::LogNoop => {
             "w logu nie ma takiej operacji albo nie ma czego cofnąć lub ponowić"
         }
-        ErrorCode::JournalExpired => "wpis kosza wygasł; nic się nie zmieniło",
-        ErrorCode::JournalConflict => {
+        ErrorCode::LogExpired => "wpis kosza wygasł; nic się nie zmieniło",
+        ErrorCode::LogConflict => {
             "bieżący stan różni się od stanu po operacji; nic się nie zmieniło"
         }
-        ErrorCode::JournalPartial => "wpis jest częściowy: część pozycji została zwolniona",
-        ErrorCode::JournalCorrupt => "wpis kosza nie przeszedł kontroli integralności",
+        ErrorCode::LogPartial => "wpis jest częściowy: część pozycji została zwolniona",
+        ErrorCode::LogCorrupt => "wpis kosza nie przeszedł kontroli integralności",
         ErrorCode::UnknownJob => "zadanie w tle jest nieznane",
         ErrorCode::JobState => "czynność nie jest dozwolona w bieżącym stanie zadania",
         ErrorCode::Interactive => {

@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileKind, FileMeta, Follow, Fs, LinkKind};
-use nurt_contracts::journal::{CloneMode, Expect, FileOp, Mutation, MutationTx, TargetAction};
+use nurt_contracts::log::{CloneMode, Expect, FileOp, Mutation, MutationTx, TargetAction};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, StageDescriptor,
@@ -476,7 +476,7 @@ mod tests {
     use nurt_testkit::vfs::VolumeConfig;
 
     use super::super::conflict::testing::{
-        abs, assert_journaled, assert_untouched, choice_arg, dir, entry, file, path_arg, paths_arg,
+        abs, assert_logged, assert_untouched, choice_arg, dir, entry, file, path_arg, paths_arg,
         run,
     };
     use super::super::conflict::{INTO, ON_CONFLICT as ON_CONFLICT_PARAM};
@@ -526,7 +526,7 @@ mod tests {
         );
         assert_eq!(run.planned.len(), 1);
         assert_eq!(run.summary("files"), Some(1));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[test]
@@ -636,7 +636,7 @@ mod tests {
         assert!(test.fs().exists(&abs("/out/new/b.txt")));
         let created: Vec<ChangeAction> = run.changes.iter().map(|change| change.action).collect();
         assert_eq!(created.len(), 4);
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[test]
@@ -676,7 +676,7 @@ mod tests {
         assert_eq!(run.summary("links"), Some(1));
         assert_eq!(run.summary("directories"), Some(1));
         assert_eq!(run.summary("files"), Some(2));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[test]
@@ -838,7 +838,7 @@ mod tests {
         assert_eq!(kept.mode & PERMISSION_BITS, 0o755);
         assert_eq!(test.fs().read_file(&abs("/kept/a.txt")).unwrap(), b"a");
         assert_eq!(run.codes(), [Notable::AttributesChanged]);
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[test]
@@ -854,7 +854,7 @@ mod tests {
         .unwrap();
         assert_eq!(run.summary("files"), Some(1));
         assert_eq!(test.fs().read_file(&abs("/out/x.txt")).unwrap(), b"1");
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[test]
@@ -955,7 +955,7 @@ mod tests {
             std::path::PathBuf::from("target")
         );
         assert_eq!(run.summary("overwritten"), Some(1));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[test]
@@ -984,7 +984,7 @@ mod tests {
         assert_eq!(run.summary("directories"), Some(directories + 1));
         assert_eq!(run.changes.len(), run.planned.len());
         assert!(test.fs().exists(&abs("/copy/d99/f99")));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 }
 

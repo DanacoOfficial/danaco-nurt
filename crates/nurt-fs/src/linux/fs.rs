@@ -448,7 +448,7 @@ impl Fs for LinuxFs {
         }
     }
 
-    fn journal_owner(&self) -> Option<u32> {
+    fn log_owner(&self) -> Option<u32> {
         Some(rustix::process::geteuid().as_raw())
     }
 }

@@ -338,7 +338,7 @@ fn remote_action_without_client_skipped() {
 }
 
 #[test]
-fn client_compat_d2_journal_inactive_rules() {
+fn client_compat_d2_log_inactive_rules() {
     let (space, schedule) = mocks();
     let service = launch(modules(&space, &schedule), Options::default());
     let state_dir = service.paths.state_dir().to_owned();
@@ -354,13 +354,13 @@ fn client_compat_d2_journal_inactive_rules() {
     let later =
         jiff::Timestamp::now() + jiff::SignedDuration::from_millis(log_liveness_client::MAX_AGE_MS + 1_500);
     assert_eq!(
-        log_liveness_client::journal_active(&state_dir, later),
+        log_liveness_client::log_active(&state_dir, later),
         Verdict::Inactive("stale_heartbeat")
     );
     service.shutdown().unwrap();
 
     assert_eq!(
-        log_liveness_client::journal_active(&state_dir, jiff::Timestamp::now()),
+        log_liveness_client::log_active(&state_dir, jiff::Timestamp::now()),
         Verdict::Inactive("no_heartbeat")
     );
     check_inactive_heartbeats(&state_dir, &paths);
@@ -373,7 +373,7 @@ fn wait_for_reference_client(state_dir: &std::path::Path, paths: &ServicePaths) 
     // asks again.
     let deadline = Instant::now() + support::PATIENCE;
     loop {
-        let verdict = log_liveness_client::journal_active(state_dir, jiff::Timestamp::now());
+        let verdict = log_liveness_client::log_active(state_dir, jiff::Timestamp::now());
         if verdict == Verdict::Active {
             break;
         }
@@ -424,7 +424,7 @@ fn check_inactive_heartbeats(state_dir: &std::path::Path, paths: &ServicePaths) 
         )
         .unwrap();
         let now_text = heartbeat::format_instant(now);
-        let reference = log_liveness_client::journal_active(state_dir, now_text.parse().unwrap());
+        let reference = log_liveness_client::log_active(state_dir, now_text.parse().unwrap());
         assert_eq!(
             reference,
             Verdict::Inactive(verdict),

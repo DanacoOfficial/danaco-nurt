@@ -20,7 +20,7 @@
 )]
 
 use nurt_contracts::config::{
-    AgeLimit, ConfigLayer, ConfigLevel, ConfigNoteKind, DurationSetting, JournalFloor, KeyAccess,
+    AgeLimit, ConfigLayer, ConfigLevel, ConfigNoteKind, DurationSetting, LogFloor, KeyAccess,
     SizeLimit, SizeSetting, StepLimit, allowed_at, env_layer, resolve, trusted_projects,
 };
 use serde_json::{Map, Value};
@@ -50,19 +50,19 @@ fn level_value(level: ConfigLevel) -> u32 {
 fn expect_retention(layers: &[ConfigLayer], trusted: bool, level: ConfigLevel) -> bool {
     let resolved = resolve(layers, trusted).unwrap();
     let value = level_value(level);
-    let journal = &resolved.config.nurt_trash;
+    let trash = &resolved.config.nurt_trash;
     assert_eq!(
         resolved.config.nurt_log.max_ops,
         StepLimit::Limited(value),
         "max_ops, top {level}"
     );
     assert_eq!(
-        journal.max_age,
+        trash.max_age,
         AgeLimit::Limited(DurationSetting::from_secs(u64::from(value) * 60)),
         "max_age, top {level}"
     );
     assert_eq!(
-        journal.max_size,
+        trash.max_size,
         SizeLimit::Bytes(SizeSetting::from_gib(u64::from(value))),
         "max_size, top {level}"
     );
@@ -87,7 +87,7 @@ fn each_level_overrides_all_lower_levels_in_three_dimensions() {
 }
 
 #[test]
-fn untrusted_project_level_is_skipped_for_journal_keys() {
+fn untrusted_project_level_is_skipped_for_log_keys() {
     let layers: Vec<ConfigLayer> = [ConfigLevel::System, ConfigLevel::User, ConfigLevel::Project]
         .iter()
         .map(|level| retention_layer(*level, level_value(*level)))
@@ -369,7 +369,7 @@ fn a_higher_level_cannot_lower_a_floor() {
         floor(ConfigLevel::User, "20", "5m"),
     ];
     let resolved = resolve(&layers, false).unwrap();
-    let kept = JournalFloor::of(&resolved.config.nurt_trash, &resolved.config.nurt_log);
+    let kept = LogFloor::of(&resolved.config.nurt_trash, &resolved.config.nurt_log);
     assert_eq!(kept.max_ops, Some(StepLimit::Limited(200)));
     assert_eq!(
         kept.max_age,
@@ -389,7 +389,7 @@ fn a_higher_level_cannot_lower_a_floor() {
         floor(ConfigLevel::User, "300", "2h"),
     ];
     let resolved = resolve(&layers, false).unwrap();
-    let raised = JournalFloor::of(&resolved.config.nurt_trash, &resolved.config.nurt_log);
+    let raised = LogFloor::of(&resolved.config.nurt_trash, &resolved.config.nurt_log);
     assert_eq!(raised.max_ops, Some(StepLimit::Limited(300)));
     assert_eq!(
         raised.max_age,

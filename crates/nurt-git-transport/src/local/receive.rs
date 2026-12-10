@@ -37,7 +37,7 @@ use gix_transport::client::git::ConnectMode;
 use gix_transport::client::git::blocking_io::Connection;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{ExemptWrite, MutationTx};
+use nurt_contracts::log::{ExemptWrite, MutationTx};
 use nurt_contracts::services::{EnvVar, ProcessHost, ProgramInput, ProgramSpec};
 use nurt_contracts::stage::CancelToken;
 
@@ -1075,7 +1075,7 @@ pub type LocalTransport<'a> = Connection<SessionReader<'a>, SessionWriter<'a>>;
 /// use nurt_git_transport::local::receive::{ReceiveOptions, ReceivePack, TxSink, connect};
 /// use nurt_git_transport::send_pack::{Identity, discover};
 ///
-/// # fn run(tx: &mut dyn nurt_contracts::journal::MutationTx) -> nurt_contracts::error::Result<()> {
+/// # fn run(tx: &mut dyn nurt_contracts::log::MutationTx) -> nurt_contracts::error::Result<()> {
 /// let identity = Identity { name: "Ada".into(), email: "ada@example.com".into(), seconds: 0, offset: 0 };
 /// let options = ReceiveOptions { agent: "nurt/1".into(), report_status_v2: true, run_hooks: false, identity };
 /// let service = ReceivePack::open(std::path::Path::new("/srv/repo.git"), options)?;

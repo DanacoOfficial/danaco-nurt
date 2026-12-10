@@ -30,7 +30,7 @@ use nurt_contracts::config::SpaceConfig;
 use nurt_contracts::env::Clock;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FsWrite, VolumeId, VolumeInfo};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Admission, AdmissionDecision, AdmissionRequest, Eligibility, EntryState, InactiveReason, OpId,
     ServiceLiveness, Thresholds, VolumeSpace, VolumeState, VolumeStatus,
 };
@@ -544,7 +544,7 @@ mod tests {
     use nurt_contracts::config::{SizeOrPercent, SizeSetting, SpaceConfig};
     use nurt_contracts::env::Clock;
     use nurt_contracts::error::ErrorCode;
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         Admission, AdmissionDecision, AdmissionRequest, Eligibility, EntryState, ExpiryReason,
         InactiveReason, OpId, ServiceLiveness, VolumeState,
     };
@@ -956,7 +956,7 @@ mod tests {
         /// Every admission ends in a decision, and data is kept only when
         /// reserve plus margin stays free after the write.
         #[test]
-        fn admit_never_fails_and_journal_never_below_reserve(
+        fn admit_never_fails_and_log_never_below_reserve(
             foreign in 0..CAPACITY,
             alive in proptest::bool::weighted(0.9),
             sizes in proptest::collection::vec(0..1_500_u64, 0..4),

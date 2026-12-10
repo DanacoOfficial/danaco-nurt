@@ -19,11 +19,11 @@ use bstr::ByteSlice;
 use gix_hash::ObjectId;
 use gix_index::entry::Stage;
 use nurt_contracts::error::{ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{GitEffectState, GitInProgress};
 use nurt_contracts::report::Notable;
 use nurt_contracts::stage::StageImpl;
-use nurt_git::apply::testjournal::{RecordingJournal, Snapshot, tree_state};
+use nurt_git::apply::testlog::{RecordingLog, Snapshot, tree_state};
 use nurt_git::apply::{ApplyContext, apply_plan, plan_new_tree};
 use nurt_git::repo::GitRepo;
 use nurt_git::resolve::{self, Choice, ResolveRequest, Side};
@@ -67,7 +67,7 @@ fn files_over(
 
 struct Repo {
     fixture: Fixture,
-    journal: RecordingJournal,
+    log: RecordingLog,
     base: ObjectId,
     main: ObjectId,
     topic: ObjectId,
@@ -104,7 +104,7 @@ impl Repo {
         let topic = side(topic, "topic");
         let repo = Self {
             fixture,
-            journal: RecordingJournal::new(),
+            log: RecordingLog::new(),
             base,
             main,
             topic,
@@ -158,7 +158,7 @@ impl Repo {
         let tree = self.tree_of(commit);
         let ctx = ApplyContext::open(self.gix()).expect("context");
         let plan = plan_new_tree(&ctx, &tree).expect("checkout plan");
-        let mut tx = self.journal.begin();
+        let mut tx = self.log.begin();
         apply_plan(&mut tx, &ctx, plan).expect("checkout");
         Box::new(tx).commit().expect("commit");
     }
@@ -236,7 +236,7 @@ impl Repo {
     fn run(&self, request: &MergeRequest) -> Result<MergeResult> {
         let ctx = ApplyContext::open(self.gix())?;
         let plan = plan_merge(&ctx, request)?;
-        let mut tx = self.journal.begin();
+        let mut tx = self.log.begin();
         let result = apply_merge(&mut tx, &ctx, plan)?;
         Box::new(tx).commit()?;
         Ok(result)
@@ -597,10 +597,10 @@ fn undo_restores_every_action_byte_for_byte() {
         assert_ne!(after, before);
         if stops {
             repo.run(&repo.action(MergeAction::Abort)).expect("abort");
-            repo.journal.undo_last();
+            repo.log.undo_last();
             assert_eq!(repo.state(), after);
         }
-        repo.journal.undo_last();
+        repo.log.undo_last();
         assert_eq!(repo.state(), before);
     }
 }
@@ -614,7 +614,7 @@ fn undo_restores_concluded_merge() {
     let stopped = repo.state();
     repo.run(&repo.action(MergeAction::Continue))
         .expect("continue");
-    repo.journal.undo_last();
+    repo.log.undo_last();
     assert_eq!(repo.state(), stopped);
 }
 
@@ -640,7 +640,7 @@ fn run_stage(repo: &Repo, extra: &[(&str, &str)]) -> Result<Vec<nurt_contracts::
     let stage = MergeCommand;
     let effect = stage.as_effect().expect("effect stage");
     let plan = effect.plan(&args, StageInput::none(), &ctx)?;
-    let mut tx = repo.journal.begin();
+    let mut tx = repo.log.begin();
     let outcome = match effect.apply(&args, plan, &mut tx, &ctx) {
         Ok(outcome) => outcome,
         Err(error) => {
@@ -739,7 +739,7 @@ fn resolve_f(repo: &Repo, take: Option<Side>, choices: &[(u64, Side)]) {
             .collect(),
     };
     let plan = resolve::plan(&git, &request).expect("plan");
-    let mut tx = repo.journal.begin();
+    let mut tx = repo.log.begin();
     plan.apply(&git, &mut tx).expect("apply");
     Box::new(tx).commit().expect("commit");
 }
@@ -781,7 +781,7 @@ fn undo_of_a_resolution_restores_the_markers_and_the_conflict_stages() {
     let stages = repo.stages("f.txt");
     resolve_f(&repo, Some(Side::Theirs), &[]);
     assert_eq!(repo.read("f.txt"), "t1\n2\n3\n4\n5\n6\n7\n8\nt9\n");
-    repo.journal.undo_last();
+    repo.log.undo_last();
     assert_eq!(repo.state(), before);
     assert_eq!(repo.stages("f.txt"), stages);
     assert_eq!(

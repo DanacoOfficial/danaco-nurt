@@ -42,7 +42,7 @@ mod read;
 mod reflog;
 #[cfg(test)]
 #[path = "refs_tx/journal_test.rs"]
-pub(crate) mod test_journal;
+pub(crate) mod test_log;
 #[cfg(test)]
 mod tests;
 
@@ -52,7 +52,7 @@ use bstr::{BStr, BString, ByteSlice};
 use gix_ref::{FullName, FullNameRef, Target};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{MutationTx, TargetSpec};
+use nurt_contracts::log::{MutationTx, TargetSpec};
 
 pub use gix_ref::transaction::PreviousValue;
 pub use reflog::{format_reflog_entry, normalize_reflog_message};
@@ -427,7 +427,7 @@ pub struct RefOutcome {
 ///
 /// ```no_run
 /// use gix_ref::{FullName, Target};
-/// use nurt_contracts::journal::MutationTx;
+/// use nurt_contracts::log::MutationTx;
 /// use nurt_git::refs_tx::{PreviousValue, RefEdit, RefLayout, RefTx};
 ///
 /// fn create_branch(

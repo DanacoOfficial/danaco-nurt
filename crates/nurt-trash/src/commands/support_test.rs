@@ -28,8 +28,8 @@ use nurt_contracts::env::{Host, HostInfo, Os, PathStyle};
 use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, VolumeInfo};
-use nurt_contracts::journal::{
-    BeginRequest, FileOp, HistoryQuery, InactiveReason, JournalStore, MutationTx, OpId, OpKind,
+use nurt_contracts::log::{
+    BeginRequest, FileOp, HistoryQuery, InactiveReason, LogStore, MutationTx, OpId, OpKind,
     SessionId, VolumeSpace, apply_ops,
 };
 use nurt_contracts::record::Change;
@@ -45,10 +45,10 @@ use nurt_contracts::value::{self, Record, Size, Value};
 use nurt_fs::clock::VirtualClock;
 use nurt_fs::mem::{MemFs, VolumeSpec};
 
-use crate::layout::JournalLayout;
+use crate::layout::TrashLayout;
 use crate::store::test_support::TestAdmission;
-use crate::store::{JournalLocation, SpaceReporter, VolumeJournals};
-use crate::{ConfiguredLimits, Journal, JournalBuilder};
+use crate::store::{TrashLocation, SpaceReporter, VolumeTrashes};
+use crate::{ConfiguredLimits, Log, LogBuilder};
 
 const HOME: &str = "/home";
 const DOCS: &str = "/home/user/docs";
@@ -70,24 +70,24 @@ pub(super) fn sample_path() -> Value {
     Value::Path(format!("{DOCS}/notes.txt"))
 }
 
-fn journal_root() -> AbsPath {
+fn trash_root() -> AbsPath {
     path(HOME).join_name("nurt.trash").unwrap()
 }
 
 /// Journal directory of the volume `/home` only.
-struct HomeJournal;
+struct HomeTrash;
 
-impl VolumeJournals for HomeJournal {
-    fn locate(&self, volume: &VolumeInfo) -> JournalLocation {
+impl VolumeTrashes for HomeTrash {
+    fn locate(&self, volume: &VolumeInfo) -> TrashLocation {
         if volume.mount == path(HOME) {
-            JournalLocation::Active(journal_root())
+            TrashLocation::Active(trash_root())
         } else {
-            JournalLocation::Inactive(InactiveReason::NoAnchor)
+            TrashLocation::Inactive(InactiveReason::NoAnchor)
         }
     }
 
     fn active(&self) -> Vec<AbsPath> {
-        vec![journal_root()]
+        vec![trash_root()]
     }
 }
 
@@ -211,7 +211,7 @@ pub(super) fn bare_ctx(command: &str) -> ExecCtx {
 pub(super) struct Env {
     fs: Arc<MemFs>,
     clock: Arc<VirtualClock>,
-    journal: Arc<Journal>,
+    log: Arc<Log>,
 }
 
 impl Env {
@@ -233,7 +233,7 @@ impl Env {
             .volume(VolumeSpec::posix(path(HOME)))
             .build()
             .unwrap();
-        for dir in JournalLayout::new(journal_root()).structure().unwrap() {
+        for dir in TrashLayout::new(trash_root()).structure().unwrap() {
             fs.seed_dir(&dir).unwrap();
         }
         fs.seed_dir(&path(STATE_DIR)).unwrap();
@@ -245,11 +245,11 @@ impl Env {
             serde_json::Map::new(),
         )];
         let limits = ConfiguredLimits::new(&layers, false, fs.clone(), &path(STATE_DIR)).unwrap();
-        let mut builder = JournalBuilder::new(
+        let mut builder = LogBuilder::new(
             fs.clone(),
             Arc::new(TestAdmission::default()),
             clock.clone(),
-            Arc::new(HomeJournal),
+            Arc::new(HomeTrash),
             Arc::new(limits),
             path(STATE_DIR),
         )
@@ -260,7 +260,7 @@ impl Env {
         Self {
             fs,
             clock,
-            journal: Arc::new(builder.build().unwrap()),
+            log: Arc::new(builder.build().unwrap()),
         }
     }
 
@@ -283,7 +283,7 @@ impl Env {
 
     /// As [`Env::write`], recorded for `session`.
     pub(super) fn write_in(&self, session: Option<&str>, target: &AbsPath, content: &[u8]) -> OpId {
-        let mut tx = self.journal.begin(begin("write", session));
+        let mut tx = self.log.begin(begin("write", session));
         apply_ops(
             tx.as_mut(),
             vec![FileOp::write(target.clone(), content.to_vec())],
@@ -299,7 +299,7 @@ impl Env {
     }
 
     fn run_in(&self, session: Option<&str>, command: &str, ops: Vec<FileOp>) -> OpId {
-        let mut tx = self.journal.begin(begin(command, session));
+        let mut tx = self.log.begin(begin(command, session));
         apply_ops(tx.as_mut(), ops).unwrap();
         tx.commit().unwrap().op.unwrap()
     }
@@ -347,18 +347,18 @@ impl Env {
         let home = nurt_contracts::fs::Fs::volume(self.fs.as_ref(), &path(HOME))
             .unwrap()
             .id;
-        let items = self.journal.held_items(&home, OpId(op)).unwrap();
+        let items = self.log.held_items(&home, OpId(op)).unwrap();
         let indexes: Vec<u32> = items.iter().map(|item| item.index).collect();
-        self.journal
+        self.log
             .mark_released(&home, OpId(op), &indexes)
             .unwrap();
-        self.journal.finish_release(&home, OpId(op)).unwrap();
+        self.log.finish_release(&home, OpId(op)).unwrap();
     }
 
     /// Sets the mark `name` of the session.
     pub(super) fn mark(&self, session: &str, name: &str) {
-        self.journal
-            .mark_session(&nurt_contracts::journal::MarkRequest {
+        self.log
+            .mark_session(&nurt_contracts::log::MarkRequest {
                 session: SessionId(session.to_owned()),
                 name: name.to_owned(),
                 remove: false,
@@ -381,7 +381,7 @@ impl Env {
 
     /// Number of operations that can still be undone.
     pub(super) fn available(&self) -> u64 {
-        self.journal.status(None).unwrap()[0].entries_available
+        self.log.status(None).unwrap()[0].entries_available
     }
 
     /// Whether operation `op` exists and is pinned; an operation that the
@@ -391,7 +391,7 @@ impl Env {
             id: Some(OpId(op)),
             ..HistoryQuery::default()
         };
-        self.journal
+        self.log
             .history(&query)
             .unwrap()
             .first()
@@ -417,7 +417,7 @@ impl Env {
         let mut extensions = Extensions::new();
         extensions.insert::<BoundDocument>(Arc::new(program()));
         ExecCtx::builder(self.clock.clone(), Arc::new(TestHost::new()))
-            .journal(self.journal.clone())
+            .log(self.log.clone())
             .options(Arc::new(options))
             .extensions(extensions)
             .frame(StageFrame {
@@ -472,7 +472,7 @@ pub(super) fn apply(
     let effect = stage.as_effect().unwrap();
     let planned = effect.plan(args, StageInput::none(), ctx)?;
     let mut tx: Box<dyn MutationTx + '_> = env
-        .journal
+        .log
         .begin(begin(&ctx.frame().command, Some(SESSION)));
     let outcome = effect.apply(args, planned, tx.as_mut(), ctx)?;
     let done = Done {

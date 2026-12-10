@@ -32,7 +32,7 @@ use std::sync::atomic::AtomicBool;
 use gix::ObjectId;
 use gix::objs::tree::EntryKind;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     AfterState, Applied, BeforeState, ExemptWrite, ExternalChange, Mutation, MutationTx, OpHandle,
     OpId, OpKind, PreserveMode, Preserved, RollbackReason, RollbackReport, TargetAction,
     TargetIndex, TargetPath, TargetSpec,
@@ -394,10 +394,10 @@ impl RecordingTx {
         };
         let expect = &target.expect;
         let matches = match expect {
-            nurt_contracts::journal::Expect::Unchecked
-            | nurt_contracts::journal::Expect::Etag(_) => true,
-            nurt_contracts::journal::Expect::Absent => !path.exists(),
-            nurt_contracts::journal::Expect::Hash(hash) => {
+            nurt_contracts::log::Expect::Unchecked
+            | nurt_contracts::log::Expect::Etag(_) => true,
+            nurt_contracts::log::Expect::Absent => !path.exists(),
+            nurt_contracts::log::Expect::Hash(hash) => {
                 std::fs::read(path).is_ok_and(|bytes| content_hash(&bytes) == *hash)
             }
         };
