@@ -24,6 +24,7 @@ use nurt_contracts::stage::ExecCtx;
 
 use super::POST_SCAN_MIN;
 use super::diff;
+use super::attribution::Watch;
 use super::disposable::Disposable;
 use super::log::Recorder;
 use super::preimage::Preimage;
@@ -33,6 +34,11 @@ use super::scan::{
 use super::sessions;
 use super::watch_events::EventWatch;
 use crate::iface::{PreparedScan, TrackOutcome};
+
+/// What the note of the scope adds when the system gives no process of a
+/// write: the changes of other processes in the watched directories stay in
+/// the list.
+const UNATTRIBUTED: &str = "; the system gives no process of a write to this call, so the changes of other processes in these directories are not told apart from the changes of the program";
 
 /// Flag of a changed file below a name of `run.preimage_exclude`.
 const FLAG_EXCLUDED: &str = "preimage_excluded";
@@ -273,6 +279,9 @@ pub(super) struct Prepared {
     pub(super) state: State,
     /// Event watcher; absent when changes are found by scanning.
     pub(super) watch: Option<EventWatch>,
+    /// Watcher of the processes that write the files; absent when the system
+    /// does not give them.
+    pub(super) attribution: Option<Watch>,
 }
 
 /// The outcome of a run whose changes are not detected, with the reason noted.
@@ -304,7 +313,11 @@ impl PreparedScan for Prepared {
     ///
     /// Returns an error when the context has no file system or when a change cannot be recorded in the transaction.
     fn finish(self: Box<Self>, ctx: &ExecCtx, tx: &mut dyn MutationTx) -> Result<TrackOutcome> {
-        let Self { state, watch } = *self;
+        let Self {
+            state,
+            watch,
+            attribution,
+        } = *self;
         let (summary, preimage_entries, preimage_bytes) = state.kept_summary();
         let mut outcome = TrackOutcome {
             watch: state.watch.clone(),
@@ -357,7 +370,13 @@ impl PreparedScan for Prepared {
             });
             return Ok(outcome);
         }
+        let attributed = attribution.is_some();
         let mut detected = diff::compare(&state.snapshot, &after);
+        if let Some(writers) = attribution.map(Watch::finish) {
+            // A file that only processes outside the tree of Nurt wrote is not
+            // a change of the run.
+            detected.retain(|change| !writers.only_foreign(&change.path));
+        }
         let others = state
             .log_mark
             .map(|mark| sessions::other_session_paths(ctx, mark))
@@ -388,6 +407,15 @@ impl PreparedScan for Prepared {
         outcome.changes = recorder.record(&detected, tx)?;
         outcome.tracking = tracking;
         outcome.notes = state.notes(tracking, ignored, denied, foreign);
+        if !attributed {
+            for note in &mut outcome.notes {
+                if note.code == Notable::DetectionScope
+                    && let Some(detail) = note.detail.as_mut()
+                {
+                    detail.push_str(UNATTRIBUTED);
+                }
+            }
+        }
         if outcome.shared {
             outcome
                 .notes
