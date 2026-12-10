@@ -88,6 +88,7 @@ struct Stages<'a> {
 }
 
 impl<'a> Stages<'a> {
+    /// Builds the layout of the pipeline: its head, call and first stage.
     fn of(pipeline: &'a BoundPipeline) -> Result<Self> {
         let (head, call, first) = match &pipeline.head {
             BoundHead::Stage(stage) => (None, None, Some(stage)),
@@ -103,15 +104,18 @@ impl<'a> Stages<'a> {
         })
     }
 
+    /// Returns 1 when the pipeline has a head or a call, otherwise 0.
     fn offset(&self) -> usize {
         usize::from(self.head.is_some() || self.call.is_some())
     }
 
+    /// Returns the text of the stages.
     fn text(&self, stages: &[&BoundStage]) -> Option<String> {
         text::stages_text(self.head, stages)
     }
 }
 
+/// Converts the span to the position in the text of the error.
 fn at_of(span: Span) -> At {
     let length = (span.line == span.end_line).then(|| span.end_column.saturating_sub(span.column));
     At {
@@ -122,6 +126,7 @@ fn at_of(span: Span) -> At {
     }
 }
 
+/// Attaches the span to the error, if there is one.
 fn with_span(error: Error, span: Option<Span>) -> Error {
     match span {
         Some(span) => error.with_at(at_of(span)),
@@ -129,6 +134,7 @@ fn with_span(error: Error, span: Option<Span>) -> Error {
     }
 }
 
+/// Builds the error for a malformed plan, with the span.
 fn malformed(message: impl Into<String>, span: Option<Span>) -> Error {
     with_span(
         Error::new(ErrorCode::AstSchema, message).with_stage(ExecStep::Parse),
@@ -136,6 +142,7 @@ fn malformed(message: impl Into<String>, span: Option<Span>) -> Error {
     )
 }
 
+/// Builds the error for a pipeline with more than one effect.
 fn one_effect(message: String, span: Option<Span>, next_steps: Vec<String>) -> Error {
     let error = Error::new(ErrorCode::OneEffect, message).with_stage(ExecStep::Bind);
     next_steps
@@ -143,6 +150,7 @@ fn one_effect(message: String, span: Option<Span>, next_steps: Vec<String>) -> E
         .fold(with_span(error, span), Error::with_next_step)
 }
 
+/// Returns the name of the phase.
 fn phase_name(phase: Phase) -> &'static str {
     match phase {
         Phase::Source => "source",
@@ -156,6 +164,7 @@ fn phase_name(phase: Phase) -> &'static str {
     }
 }
 
+/// Returns the name of the effect.
 fn effect_name(effect: EffectKind) -> &'static str {
     match effect {
         EffectKind::Read => "read",
@@ -170,6 +179,7 @@ fn has_effect(stage: &BoundStage) -> bool {
     stage.phase.is_effect() || stage.effect != EffectKind::Read
 }
 
+/// Returns the execution step of the stage by its phase.
 fn step_of(stage: &BoundStage) -> ExecStep {
     match stage.phase {
         Phase::Mutate | Phase::Run => ExecStep::Plan,
@@ -207,6 +217,7 @@ impl PlannedStage {
     }
 }
 
+/// Records the effect of the stage in the summary of the pipeline.
 fn record_effect(
     stage: &BoundStage,
     index: usize,
@@ -241,6 +252,7 @@ fn record_effect(
     Ok(())
 }
 
+/// Checks the placement of the stage that follows the effect.
 fn check_after(
     stage: &BoundStage,
     index: usize,
@@ -265,6 +277,7 @@ fn check_after(
     }
 }
 
+/// Checks the placement of the `verify` stage.
 fn check_verify(
     stage: &BoundStage,
     index: usize,
@@ -292,6 +305,7 @@ fn check_verify(
     }
 }
 
+/// Checks the placement of the stage that precedes the effect.
 fn check_before(
     stage: &BoundStage,
     index: usize,
@@ -463,10 +477,12 @@ pub(crate) struct Planner<'a> {
 }
 
 impl<'a> Planner<'a> {
+    /// Creates the planner for the registry and the options.
     pub(crate) fn new(registry: &'a Registry, options: &'a PlanOptions) -> Self {
         Self { registry, options }
     }
 
+    /// Plans the document.
     pub(crate) fn plan(&self, document: &BoundDocument) -> Result<Plan> {
         let mut state = State::default();
         let mut planned = self.statements(&document.program.statements, &mut state)?;
@@ -522,6 +538,7 @@ impl<'a> Planner<'a> {
         Ok(planned)
     }
 
+    /// Plans the statements of the block.
     fn block(&self, body: &[BoundStatement], state: &mut State) -> Result<Vec<PlanStatement>> {
         state.depth += 1;
         let planned = self.statements(body, state);
@@ -529,6 +546,7 @@ impl<'a> Planner<'a> {
         planned
     }
 
+    /// Plans the statement at the index.
     fn construct(
         &self,
         statement: &BoundStatement,
@@ -712,6 +730,7 @@ impl<'a> Planner<'a> {
         Ok(plan)
     }
 
+    /// Plans the pipeline in the role.
     fn pipeline(
         &self,
         pipeline: &BoundPipeline,
@@ -743,6 +762,7 @@ impl<'a> Planner<'a> {
         })
     }
 
+    /// Plans the stage at the index.
     fn stage(&self, stage: &BoundStage, index: usize) -> Result<PlannedStage> {
         let mut planned = PlannedStage::for_bound(self.registry, stage, index)?;
         if stage.phase == Phase::Verify {

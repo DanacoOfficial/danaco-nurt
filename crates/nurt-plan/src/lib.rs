@@ -85,6 +85,8 @@ pub use model::{
 /// assert_eq!(plan.effect, EffectKind::Local);
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+///
+/// The example plans the removal and demands the etag of the input.
 pub fn plan(document: &BoundDocument, registry: &Registry) -> Result<Plan> {
     plan_with(document, registry, &PlanOptions::default())
 }
