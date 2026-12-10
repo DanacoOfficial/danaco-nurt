@@ -68,6 +68,7 @@ struct Entry<'a> {
 }
 
 impl<'a> Entry<'a> {
+    /// Creates the entry of the reference for the command.
     fn new(catalog: &'a Catalog, spec: &'a StageSpec) -> Self {
         let page = catalog.docs().page(&spec.name);
         Self {
@@ -130,6 +131,7 @@ pub fn render(catalog: &Catalog, name: &str, format: ReferenceFormat) -> Result<
     })
 }
 
+/// Returns the tagline with its first letter in lower case.
 fn lowered_tagline() -> String {
     let mut chars = TAGLINE.chars();
     chars
@@ -149,10 +151,12 @@ fn roff(text: &str) -> String {
     }
 }
 
+/// Converts the lines of the text to the roff form.
 fn roff_block(text: &str) -> Vec<String> {
     text.lines().map(roff).collect()
 }
 
+/// Renders the manual page of the entries.
 fn man(name: &str, entries: &[Entry<'_>]) -> String {
     let title = if name.is_empty() {
         "NURT-REFERENCE".to_owned()
@@ -209,6 +213,7 @@ fn man(name: &str, entries: &[Entry<'_>]) -> String {
     lines.join("\n")
 }
 
+/// Escapes the characters of the text that have a meaning in HTML.
 fn escape_html(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -216,6 +221,7 @@ fn escape_html(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
+/// Wraps the lines in a preformatted HTML block.
 fn html_pre(lines: &[String]) -> String {
     format!("<pre>{}</pre>", escape_html(&lines.join("\n")))
 }
@@ -296,6 +302,7 @@ fn html(name: &str, entries: &[Entry<'_>]) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: roff escapes backslashes hyphens and leading dots.
     #[test]
     fn roff_escapes_backslashes_hyphens_and_leading_dots() {
         assert_eq!(roff("a-b\\c"), "a\\-b\\ec");
@@ -303,11 +310,13 @@ mod tests {
         assert_eq!(roff("'x"), "\\&'x");
     }
 
+    /// Covers the case: html escapes markup.
     #[test]
     fn html_escapes_markup() {
         assert_eq!(escape_html("a<b>&\"c\""), "a&lt;b&gt;&amp;&quot;c&quot;");
     }
 
+    /// Covers the case: format names round trip.
     #[test]
     fn format_names_round_trip() {
         for format in ReferenceFormat::ALL {

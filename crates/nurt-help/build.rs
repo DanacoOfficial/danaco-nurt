@@ -43,6 +43,7 @@ const SOURCES: [(&str, &str); 4] = [
 /// Name of the generated file.
 const OUTPUT: &str = "embedded_docs.rs";
 
+/// Generates the embedded catalog from the files of the crate and fails with a message on an error.
 fn main() -> Result<(), String> {
     let manifest =
         PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").ok_or("CARGO_MANIFEST_DIR is not set")?);

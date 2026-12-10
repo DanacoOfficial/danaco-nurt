@@ -26,6 +26,7 @@ pub struct ErrorNote {
     pub fix: &'static str,
 }
 
+/// Creates the note of the error code with its meaning and fix.
 pub(crate) const fn note(code: ErrorCode, meaning: &'static str, fix: &'static str) -> ErrorNote {
     ErrorNote { code, meaning, fix }
 }
@@ -645,6 +646,7 @@ const HELP_PREFIX: &str = "help ";
 /// let error = Error::new(ErrorCode::Assert, "expected 12 paths, found 14");
 /// assert_eq!(help_reference(&error), "help: help \"assert\"");
 /// ```
+/// The example shows the use of `help_reference`.
 #[must_use]
 pub fn help_reference(error: &Error) -> String {
     let code = error.code();
@@ -671,6 +673,7 @@ pub fn help_reference(error: &Error) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: every error code has a note.
     #[test]
     fn every_error_code_has_a_note() {
         for code in ErrorCode::ALL {
@@ -679,6 +682,7 @@ mod tests {
         assert_eq!(NOTES.len(), ErrorCode::ALL.len());
     }
 
+    /// Covers the case: polish notes follow the codes and are filled.
     #[test]
     fn polish_notes_follow_the_codes_and_are_filled() {
         let codes: Vec<ErrorCode> = crate::errors_pl::NOTES_PL.iter().map(|n| n.code).collect();
@@ -692,18 +696,21 @@ mod tests {
         }
     }
 
+    /// Covers the case: notes are written in the order of the codes.
     #[test]
     fn notes_are_written_in_the_order_of_the_codes() {
         let codes: Vec<ErrorCode> = NOTES.iter().map(|note| note.code).collect();
         assert_eq!(codes, ErrorCode::ALL);
     }
 
+    /// Covers the case: assertion points at assert.
     #[test]
     fn assertion_points_at_assert() {
         let error = Error::new(ErrorCode::Assert, "failed");
         assert_eq!(help_reference(&error), "help: help \"assert\"");
     }
 
+    /// Covers the case: type error points at the command of the error.
     #[test]
     fn type_error_points_at_the_command_of_the_error() {
         let error = Error::new(ErrorCode::Type, "wrong input")
@@ -711,18 +718,21 @@ mod tests {
         assert_eq!(help_reference(&error), "help: help \"remove\"");
     }
 
+    /// Covers the case: type error without a command points at its own entry.
     #[test]
     fn type_error_without_a_command_points_at_its_own_entry() {
         let error = Error::new(ErrorCode::Type, "wrong input");
         assert_eq!(help_reference(&error), "help: help \"E_TYPE\"");
     }
 
+    /// Covers the case: ambiguity points at corrections.
     #[test]
     fn ambiguity_points_at_corrections() {
         let error = Error::new(ErrorCode::Ambiguous, "two readings");
         assert_eq!(help_reference(&error), "help: help \"corrections\"");
     }
 
+    /// Covers the case: explicit topic of the error wins.
     #[test]
     fn explicit_topic_of_the_error_wins() {
         let error = Error::new(ErrorCode::Syntax, "bad").with_help("syntax");
@@ -731,24 +741,28 @@ mod tests {
         assert_eq!(help_reference(&error), "help: help \"undo\"");
     }
 
+    /// Covers the case: unknown command points at the list.
     #[test]
     fn unknown_command_points_at_the_list() {
         let error = Error::new(ErrorCode::UnknownCommand, "no such command");
         assert_eq!(help_reference(&error), "help: help \"commands\"");
     }
 
+    /// Covers the case: other codes point at their own entry.
     #[test]
     fn other_codes_point_at_their_own_entry() {
         let error = Error::new(ErrorCode::Stale, "changed");
         assert_eq!(help_reference(&error), "help: help \"E_STALE\"");
     }
 
+    /// Covers the case: topic written as a call loses its prefix.
     #[test]
     fn topic_written_as_a_call_loses_its_prefix() {
         let error = Error::new(ErrorCode::Syntax, "bad").with_help("help syntax");
         assert_eq!(help_reference(&error), "help: help \"syntax\"");
     }
 
+    /// Covers the case: topic is a quoted text that a program can run.
     #[test]
     fn topic_is_a_quoted_text_that_a_program_can_run() {
         let error = Error::new(ErrorCode::Type, "wrong").with_help("help");

@@ -64,6 +64,7 @@ impl HelpStage {
         Self { catalog: None }
     }
 
+    /// Returns the catalog, using the embedded one when none is set.
     fn catalog(&self) -> Result<Arc<Catalog>> {
         match &self.catalog {
             Some(catalog) => Ok(Arc::clone(catalog)),
@@ -74,6 +75,7 @@ impl HelpStage {
     }
 }
 
+/// Builds the help query from the arguments of the call.
 fn query_from(args: &BoundArgs, ctx: &ExecCtx) -> Result<HelpQuery> {
     let owned = |name: &str| -> Result<Option<String>> { Ok(args.text(name)?.map(str::to_owned)) };
     let kind = if args.is_defaulted("kind") {
@@ -112,6 +114,7 @@ fn query_from(args: &BoundArgs, ctx: &ExecCtx) -> Result<HelpQuery> {
 }
 
 impl StageImpl for HelpStage {
+    /// Returns the descriptor of the help stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: HELP_COMMAND.to_owned(),
@@ -120,12 +123,14 @@ impl StageImpl for HelpStage {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for HelpStage {
+    /// Executes the help stage and returns the records of the answer.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -165,6 +170,7 @@ struct Survey {
 }
 
 impl Survey {
+    /// Observes the record and updates the statistics of its fields.
     fn observe(&mut self, record: &Record) {
         self.total += 1;
         for (name, value) in &record.fields {
@@ -197,6 +203,7 @@ impl Survey {
         }
     }
 
+    /// Converts the statistics into the records that describe the fields.
     fn into_records(self) -> Vec<Record> {
         let Self {
             order,
@@ -220,6 +227,7 @@ impl Survey {
 }
 
 impl StageImpl for DescribeStage {
+    /// Returns the descriptor of the describe stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: DESCRIBE_COMMAND.to_owned(),
@@ -228,12 +236,14 @@ impl StageImpl for DescribeStage {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for DescribeStage {
+    /// Executes the describe stage over the input records.
     fn execute<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -266,6 +276,7 @@ impl EvaluateStage {
 }
 
 impl StageImpl for EvaluateStage {
+    /// Returns the descriptor of the evaluate stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: EVALUATE_COMMAND.to_owned(),
@@ -274,12 +285,14 @@ impl StageImpl for EvaluateStage {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for EvaluateStage {
+    /// Executes the evaluate stage and returns the records of the result.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

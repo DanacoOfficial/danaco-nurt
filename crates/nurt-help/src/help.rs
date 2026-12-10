@@ -142,6 +142,7 @@ pub struct HelpQuery {
 }
 
 impl Default for HelpQuery {
+    /// Creates the query without any subject.
     fn default() -> Self {
         Self {
             topic: None,
@@ -208,6 +209,7 @@ impl HelpQuery {
         self
     }
 
+    /// Returns the names of the subjects given in the query.
     fn subjects(&self) -> Vec<&'static str> {
         let given = [
             self.topic.is_some(),
@@ -277,6 +279,7 @@ pub const COMMANDS_TOPIC: &str = "commands";
 ///     Ok(())
 /// }
 /// ```
+/// The example shows the use of `render`.
 pub fn render(query: &HelpQuery, catalog: &Catalog) -> Result<HelpText, Error> {
     let subject = subject(query, catalog)?;
     let language = query.language;
@@ -322,6 +325,7 @@ pub fn render(query: &HelpQuery, catalog: &Catalog) -> Result<HelpText, Error> {
     })
 }
 
+/// Resolves the subject of the query.
 fn subject<'a>(query: &'a HelpQuery, catalog: &'a Catalog) -> Result<Subject<'a>, Error> {
     let given = query.subjects();
     if given.len() > 1 {
@@ -385,6 +389,7 @@ fn named_corrections<'a>(topic: &str) -> Result<Subject<'a>, Error> {
     ))
 }
 
+/// Returns the command with the name as the subject.
 fn named_command<'a>(catalog: &'a Catalog, name: &str) -> Result<Subject<'a>, Error> {
     catalog.command(name).map(Subject::Command).ok_or_else(|| {
         let names: Vec<String> = catalog.commands().map(|c| c.name.clone()).collect();
@@ -392,6 +397,7 @@ fn named_command<'a>(catalog: &'a Catalog, name: &str) -> Result<Subject<'a>, Er
     })
 }
 
+/// Returns the group with the name as the subject.
 fn named_group<'a>(catalog: &'a Catalog, name: &str) -> Result<Subject<'a>, Error> {
     catalog
         .group(name)
@@ -399,6 +405,7 @@ fn named_group<'a>(catalog: &'a Catalog, name: &str) -> Result<Subject<'a>, Erro
         .ok_or_else(|| lookup::unknown("group", name, &group_names(catalog)))
 }
 
+/// Returns the guide with the name as the subject.
 fn named_guide<'a>(catalog: &'a Catalog, name: &str) -> Result<Subject<'a>, Error> {
     catalog
         .docs()
@@ -410,6 +417,7 @@ fn named_guide<'a>(catalog: &'a Catalog, name: &str) -> Result<Subject<'a>, Erro
         })
 }
 
+/// Returns the error code with the name as the subject.
 fn named_error<'a>(name: &str) -> Result<Subject<'a>, Error> {
     name.parse::<ErrorCode>().map(Subject::Error).map_err(|_| {
         let names: Vec<String> = ErrorCode::ALL
@@ -420,10 +428,12 @@ fn named_error<'a>(name: &str) -> Result<Subject<'a>, Error> {
     })
 }
 
+/// Returns the names of the groups of the catalog.
 fn group_names(catalog: &Catalog) -> Vec<String> {
     catalog.groups().map(|file| file.group.clone()).collect()
 }
 
+/// Detects what the topic names and returns it as the subject.
 fn detect<'a>(catalog: &'a Catalog, topic: &str) -> Result<Subject<'a>, Error> {
     if let Some(spec) = catalog.command(topic) {
         return Ok(Subject::Command(spec));
@@ -466,6 +476,7 @@ fn detect<'a>(catalog: &'a Catalog, topic: &str) -> Result<Subject<'a>, Error> {
     Err(lookup::unknown("help topic", topic, &names))
 }
 
+/// Builds the plain text answer and its document.
 fn plain(kind: &str, name: &str, text: String) -> (String, Value) {
     let document = json!({ "kind": kind, "name": name, "text": text });
     (text, document)
@@ -503,6 +514,7 @@ fn command_list(catalog: &Catalog, labels: &Labels, language: Language) -> (Stri
     (lines.join("\n"), document)
 }
 
+/// Returns the names of the core commands.
 fn core_names(catalog: &Catalog) -> Vec<&str> {
     catalog
         .core_commands()
@@ -514,6 +526,7 @@ fn core_names(catalog: &Catalog) -> Vec<&str> {
 /// Indentation of a program in the introduction of the overview.
 const INTRO_PROGRAM_INDENT: &str = "  ";
 
+/// Builds the overview of the catalog.
 fn overview(
     catalog: &Catalog,
     language: Language,
@@ -566,6 +579,7 @@ fn overview(
     Ok((lines.join("\n"), document))
 }
 
+/// Returns the items that describe the parameters of the command.
 fn parameter_items(spec: &StageSpec) -> Vec<String> {
     let positional = spec.positional().into_iter().filter_map(|param| {
         let hint = value_hint(param);
@@ -672,6 +686,7 @@ fn shown_examples(
     Ok(shown.unwrap_or_default())
 }
 
+/// Builds the text answer for a command.
 fn command(
     catalog: &Catalog,
     spec: &StageSpec,
@@ -748,6 +763,7 @@ fn param_summary<'a>(
         .map_or(param.summary.as_str(), |row| row.description.as_str())
 }
 
+/// Builds the document answer for a command.
 fn command_document(
     catalog: &Catalog,
     spec: &StageSpec,
@@ -791,6 +807,7 @@ fn command_document(
     })
 }
 
+/// Builds the answer for a group.
 fn group(
     catalog: &Catalog,
     name: &str,
@@ -825,6 +842,7 @@ fn group(
     Ok((description.text, document))
 }
 
+/// Builds the answer for a guide.
 fn skill(
     catalog: &Catalog,
     guide: &Guide,
@@ -847,6 +865,7 @@ fn skill(
     Ok((text, document))
 }
 
+/// Builds the answer for an error code.
 fn error_topic(code: ErrorCode, labels: &Labels, language: Language) -> (String, Value) {
     let note = error_note_in(code, language);
     let meaning = note.map_or("", |note| note.meaning);
@@ -877,6 +896,7 @@ fn error_topic(code: ErrorCode, labels: &Labels, language: Language) -> (String,
     (text, document)
 }
 
+/// Splits the text into the words used in a search.
 fn search_words(text: &str) -> Vec<String> {
     text.split(|ch: char| !ch.is_alphanumeric() && ch != '_')
         .filter(|word| word.chars().count() >= MIN_SEARCH_WORD)
@@ -884,6 +904,7 @@ fn search_words(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Scores the text against the words of the search.
 fn score_text(words: &[String], name: &str, text: &str) -> u32 {
     let name = name.to_lowercase();
     let text = text.to_lowercase();
@@ -907,6 +928,7 @@ fn score_text(words: &[String], name: &str, text: &str) -> u32 {
         .sum()
 }
 
+/// Scores the command against the words of the search.
 fn score_command(words: &[String], spec: &StageSpec, summary: &str) -> u32 {
     let params: u32 = spec
         .params

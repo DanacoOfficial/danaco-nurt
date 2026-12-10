@@ -147,6 +147,7 @@ pub fn layer_with_counter(
     build(counter, catalog, layer, name, language, length, Variant::A)
 }
 
+/// Builds the description of the layer within the token budget.
 fn build(
     counter: &dyn TokenCounter,
     catalog: &Catalog,
@@ -170,6 +171,7 @@ fn build(
     })
 }
 
+/// Picks the text of the pair for the language.
 fn pick(pair: (&'static str, &'static str), language: Language) -> &'static str {
     match language {
         Language::Pl => pair.1,
@@ -209,6 +211,7 @@ fn fit(
     best
 }
 
+/// Returns the token budget of the length, using the default for the default length.
 fn target_tokens(length: Length, default: u32) -> u32 {
     match length {
         Length::Default => default,
@@ -258,6 +261,7 @@ struct Selection {
 }
 
 impl<'a> CoreModel<'a> {
+    /// Creates the builder of the core description for the language and variant.
     fn new(catalog: &'a Catalog, language: Language, variant: Variant) -> Result<Self, Error> {
         let blocks: Vec<&'static Block> = text::HEAD
             .iter()
@@ -306,6 +310,7 @@ impl<'a> CoreModel<'a> {
         })
     }
 
+    /// Returns the steps of the given priority.
     fn lines_of_priority(&self, priority: u32) -> Vec<Step> {
         let mut steps = Vec::new();
         for (block, content) in self.blocks.iter().enumerate() {
@@ -318,6 +323,7 @@ impl<'a> CoreModel<'a> {
         steps
     }
 
+    /// Returns the steps that add the parameters of the commands in the round.
     fn param_round(&self, round: usize) -> Vec<Step> {
         self.commands
             .iter()
@@ -330,6 +336,7 @@ impl<'a> CoreModel<'a> {
             .collect()
     }
 
+    /// Returns the largest number of rounds of parameters among the commands.
     fn max_rounds(&self) -> usize {
         self.commands
             .iter()
@@ -362,6 +369,7 @@ impl<'a> CoreModel<'a> {
         steps
     }
 
+    /// Selects what the steps add to the description.
     fn select(&self, steps: &[Step]) -> Selection {
         let mut selection = Selection {
             lines: self
@@ -400,6 +408,7 @@ impl<'a> CoreModel<'a> {
         selection
     }
 
+    /// Appends the lines of the block to the output when the selection includes it.
     fn render_block(&self, block: usize, selection: &Selection, out: &mut Vec<String>) {
         let (Some(&content), Some(flags), Some(converted)) = (
             self.blocks.get(block),
@@ -431,6 +440,7 @@ impl<'a> CoreModel<'a> {
         out.push(lines.join("\n"));
     }
 
+    /// Renders the section of the commands for the selection.
     fn render_commands(&self, selection: &Selection) -> String {
         let mut lines = vec![text::COMMANDS_LEGEND.text(self.language).to_owned()];
         let sections = [
@@ -458,6 +468,7 @@ impl<'a> CoreModel<'a> {
         lines.join("\n")
     }
 
+    /// Renders the section of the groups for the selection, if any group is selected.
     fn render_groups(&self, selection: &Selection) -> Option<String> {
         if selection.groups == 0 {
             return None;
@@ -482,6 +493,7 @@ impl<'a> CoreModel<'a> {
         Some(lines.join("\n"))
     }
 
+    /// Renders the description for the steps.
     fn render(&self, steps: &[Step]) -> String {
         let selection = self.select(steps);
         let mut parts: Vec<String> = Vec::new();
@@ -532,6 +544,7 @@ fn command_line(command: &StageSpec, summary: &str, named: usize, with_summary: 
     }
 }
 
+/// Builds the core description within the token budget.
 fn core_text(
     counter: &dyn TokenCounter,
     catalog: &Catalog,
@@ -587,6 +600,7 @@ struct GroupModel<'a> {
 }
 
 impl<'a> GroupModel<'a> {
+    /// Creates the builder of the description of a group.
     fn new(
         catalog: &'a Catalog,
         file: &'a CatalogFile,
@@ -611,6 +625,7 @@ impl<'a> GroupModel<'a> {
         })
     }
 
+    /// Renders the description of the group with the number of steps.
     fn render(&self, language: Language, steps: usize) -> String {
         render_group(
             &self.file.group,
@@ -787,6 +802,7 @@ enum GroupStep {
 /// Parameter rounds that precede the summaries in a group layer.
 const GROUP_ROUNDS_BEFORE_SUMMARIES: usize = 2;
 
+/// Plans the steps of the description of a group.
 fn group_plan(commands: &[StageSpec], examples: usize) -> Vec<GroupStep> {
     let rounds = |from: usize, to: usize, steps: &mut Vec<GroupStep>| {
         for round in from..to {
@@ -882,6 +898,7 @@ fn render_group(
     lines.join("\n")
 }
 
+/// Builds the description of the group within the token budget.
 fn group_text(
     counter: &dyn TokenCounter,
     catalog: &Catalog,
@@ -903,6 +920,7 @@ fn group_text(
     ))
 }
 
+/// Builds the text of the guide or reports an error when it does not exist.
 fn guide_text(catalog: &Catalog, name: &str, variant: Variant) -> Result<String, Error> {
     match catalog.docs().guide(name) {
         Some(guide) => variant::convert_fenced(catalog, &guide.render(), variant),
@@ -932,6 +950,7 @@ pub(crate) fn reference_text(catalog: &Catalog, name: &str) -> Result<String, Er
     }
 }
 
+/// Returns the text of the default value of the parameter for a table cell.
 pub(crate) fn default_cell(param: &ParamSpec) -> String {
     match (&param.default, param.required) {
         (Some(value), _) => value.as_str().to_owned(),
@@ -940,10 +959,12 @@ pub(crate) fn default_cell(param: &ParamSpec) -> String {
     }
 }
 
+/// Escapes the separators of table cells in the text.
 fn escape_cell(text: &str) -> String {
     text.replace('|', "\\|")
 }
 
+/// Builds the reference page of the command.
 fn reference_page(command: &StageSpec) -> String {
     let mut lines = vec![
         format!("## {}", command.name),
@@ -995,43 +1016,51 @@ mod tests {
     struct ByteCounter;
 
     impl TokenCounter for ByteCounter {
+        /// Counts the bytes of the text as tokens.
         fn count(&self, text: &str) -> u32 {
             u32::try_from(text.len()).unwrap_or(u32::MAX)
         }
 
+        /// Reports that the count is exact.
         fn is_estimate(&self) -> bool {
             false
         }
 
+        /// Returns the name of the unit of counting.
         fn tokenizer(&self) -> &str {
             "bytes"
         }
     }
 
+    /// Covers the case: fit returns the largest prefix within the target.
     #[test]
     fn fit_returns_the_largest_prefix_within_the_target() {
         let text = fit(&ByteCounter, 10, 20, &|count| "x".repeat(count));
         assert_eq!(text.len(), 10);
     }
 
+    /// Covers the case: fit returns the base when it exceeds the target.
     #[test]
     fn fit_returns_the_base_when_it_exceeds_the_target() {
         let text = fit(&ByteCounter, 3, 20, &|count| "x".repeat(count + 5));
         assert_eq!(text.len(), 5);
     }
 
+    /// Covers the case: fit takes the next step when it is nearer.
     #[test]
     fn fit_takes_the_next_step_when_it_is_nearer() {
         let text = fit(&ByteCounter, 10, 5, &|count| "x".repeat(count * 6));
         assert_eq!(text.len(), 12);
     }
 
+    /// Covers the case: group examples are selected by group.
     #[test]
     fn group_examples_are_selected_by_group() {
         assert_eq!(group_examples("log"), ["log.status"]);
         assert!(group_examples("core").is_empty());
     }
 
+    /// Covers the case: every group note belongs to a group with examples or is known.
     #[test]
     fn every_group_note_belongs_to_a_group_with_examples_or_is_known() {
         for (group, en, pl) in GROUP_NOTES {

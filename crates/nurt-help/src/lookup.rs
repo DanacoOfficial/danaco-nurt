@@ -107,40 +107,47 @@ pub(crate) fn unknown(what: &str, name: &str, candidates: &[String]) -> Error {
 mod tests {
     use super::*;
 
+    /// Converts the list of names into owned texts.
     fn names(list: &[&str]) -> Vec<String> {
         list.iter().map(|name| (*name).to_owned()).collect()
     }
 
+    /// Covers the case: transposition costs one edit.
     #[test]
     fn transposition_costs_one_edit() {
         assert_eq!(distance("remvoe", "remove"), 1);
         assert_eq!(distance("find", "fnid"), 1);
     }
 
+    /// Covers the case: distance of equal names is zero.
     #[test]
     fn distance_of_equal_names_is_zero() {
         assert_eq!(distance("list", "list"), 0);
         assert_eq!(distance("", "abc"), 3);
     }
 
+    /// Covers the case: nearest orders by distance then name.
     #[test]
     fn nearest_orders_by_distance_then_name() {
         let found = nearest("serach", &names(&["search", "sort", "info"]), 8);
         assert_eq!(found, ["search"]);
     }
 
+    /// Covers the case: nearest is limited.
     #[test]
     fn nearest_is_limited() {
         let candidates = names(&["aa1", "aa2", "aa3", "aa4"]);
         assert_eq!(nearest("aa", &candidates, 2).len(), 2);
     }
 
+    /// Covers the case: prefix of a name is near.
     #[test]
     fn prefix_of_a_name_is_near() {
         let found = nearest("git.s", &names(&["git.status", "git.stash", "list"]), 8);
         assert_eq!(found, ["git.stash", "git.status"]);
     }
 
+    /// Covers the case: unknown name error lists expected.
     #[test]
     fn unknown_name_error_lists_expected() {
         let error = unknown("group", "documnts", &names(&["documents", "text"]));
