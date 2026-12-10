@@ -38,7 +38,7 @@ use std::path::{Path as FsPath, PathBuf};
 use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Location, Result, Stage};
-use nurt_contracts::fs::{AbsPath, Etag, EtagExpectation, FileId, Follow};
+use nurt_contracts::fs::{AbsPath, ContentHash, Etag, EtagExpectation, FileId, Follow};
 use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::keypath::{KeyPath, KeySegment};
 use nurt_contracts::record::{Effect, EffectStatus};
@@ -52,6 +52,7 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Record, RecordKind, Size, Value};
 
 use super::query::read_file;
+use super::set_diff::text_diff;
 use crate::edit::EditReport;
 use crate::model::{NodeKind, SetOptions, key_not_found};
 use crate::registry::{DocOptions, OpenDocument, Registry, open_with_path};
@@ -559,21 +560,24 @@ enum Planned {
     Write(Box<PlannedFile>),
 }
 
-fn plan_file(
-    registry: &Registry,
-    request: FileRequest,
+/// Content of the file of a request before the change, and its hash; `None`
+/// content when the file is to be created.
+///
+/// # Errors
+///
+/// Fails with `E_STALE` when the file does not have the expected tag and with
+/// `E_NOT_FOUND` when the file does not exist and cannot be created.
+fn read_before(
+    request: &FileRequest,
     options: Options,
     ctx: &ExecCtx,
-) -> Result<Planned> {
-    check_disjoint(&request.path, &request.ops)?;
-    let abs = AbsPath::new(request.path.as_str())?;
+) -> Result<(Option<Vec<u8>>, Option<ContentHash>)> {
     let existing = match read_file(ctx, &request.path) {
         Ok(content) => Some(content),
         Err(error) if error.code == ErrorCode::NotFound => None,
         Err(error) => return Err(error),
     };
     let actual = existing.as_ref().map(|content| content.tag.clone());
-    let current = actual.as_ref().and_then(|tag| tag.hash);
     if let Some(expected) = &request.expect
         && !actual
             .as_ref()
@@ -581,8 +585,9 @@ fn plan_file(
     {
         return Err(stale(&request.path, expected, actual.as_ref()));
     }
-    let creating = existing.is_none();
-    if creating && !(options.create && request.ops.iter().all(|op| matches!(op, Op::Set(..)))) {
+    if existing.is_none()
+        && !(options.create && request.ops.iter().all(|op| matches!(op, Op::Set(..))))
+    {
         return Err(Error::new(
             ErrorCode::NotFound,
             format!(
@@ -591,7 +596,92 @@ fn plan_file(
             ),
         ));
     }
-    let before = existing.map(|content| content.bytes);
+    let current = actual.as_ref().and_then(|tag| tag.hash);
+    Ok((existing.map(|content| content.bytes), current))
+}
+
+/// Flags of the change of a document, with the flag of a new syntax error when
+/// `validate` is `warn`.
+///
+/// # Errors
+///
+/// Fails when `validate` is `reject` and the change adds a syntax error.
+fn validated_flags(
+    registry: &Registry,
+    format: &DocFormatId,
+    sides: (&[u8], &[u8]),
+    request: &FileRequest,
+    options: Options,
+    ctx: &ExecCtx,
+) -> Result<Vec<String>> {
+    let mut flags = Vec::new();
+    if options.validate == Validate::Off {
+        return Ok(flags);
+    }
+    let doc_options = DocOptions::from_config(&ctx.config().documents);
+    let issues_before = syntax_issues(registry, format, sides.0, &doc_options);
+    let issues_after = syntax_issues(registry, format, sides.1, &doc_options);
+    if let Some(issue) = new_error(&issues_before, &issues_after) {
+        if options.validate == Validate::Reject {
+            return Err(validate_error(&request.path, issue));
+        }
+        ctx.emit(Event::Log(LogEvent {
+            level: LogLevel::Warn,
+            message: format!(
+                "{}: the change introduces a syntax error: {}",
+                request.path, issue.message
+            ),
+            source: Some(COMMAND.to_owned()),
+        }));
+        flags.push(VALIDATE_WARNING_FLAG.to_owned());
+    }
+    Ok(flags)
+}
+
+/// The `change` record of a file from its content before and after: the
+/// action, the sizes and the difference of the text.
+fn planned_change(
+    request: &FileRequest,
+    creating: bool,
+    sides: (&[u8], &[u8]),
+    ctx: &ExecCtx,
+) -> Change {
+    let max_hunks = usize::try_from(ctx.config().report.diff_max_hunks).unwrap_or(usize::MAX);
+    let difference = text_diff(&request.path, sides.0, sides.1, max_hunks);
+    Change {
+        size_before: (!creating).then(|| byte_count(sides.0)),
+        size_after: Some(byte_count(sides.1)),
+        added: difference.as_ref().map(|found| found.added),
+        removed: difference.as_ref().map(|found| found.removed),
+        diff: difference.map(|found| found.hunks),
+        ..Change::new(
+            request.path.clone(),
+            if creating {
+                ChangeAction::Create
+            } else {
+                ChangeAction::Modify
+            },
+        )
+    }
+}
+
+/// Plans the change of one file: reads it, applies the operations to its
+/// document and describes the change, with its difference.
+///
+/// # Errors
+///
+/// Fails as [`read_before`] and [`validated_flags`], and with the errors of the
+/// document when an operation cannot be applied.
+fn plan_file(
+    registry: &Registry,
+    request: FileRequest,
+    options: Options,
+    ctx: &ExecCtx,
+) -> Result<Planned> {
+    check_disjoint(&request.path, &request.ops)?;
+    let abs = AbsPath::new(request.path.as_str())?;
+    let (before, current) = read_before(&request, options, ctx)?;
+    let creating = before.is_none();
     let format = registry.resolve_format(
         request.format.as_deref(),
         Some(FsPath::new(&request.path)),
@@ -612,38 +702,20 @@ fn plan_file(
         return Ok(Planned::Unchanged);
     }
     let mut flags = report.flags.clone();
-    if options.validate != Validate::Off {
-        let issues_before = syntax_issues(registry, &format, &initial, &doc_options);
-        let issues_after = syntax_issues(registry, &format, &after, &doc_options);
-        if let Some(issue) = new_error(&issues_before, &issues_after) {
-            if options.validate == Validate::Reject {
-                return Err(validate_error(&request.path, issue));
-            }
-            ctx.emit(Event::Log(LogEvent {
-                level: LogLevel::Warn,
-                message: format!(
-                    "{}: the change introduces a syntax error: {}",
-                    request.path, issue.message
-                ),
-                source: Some(COMMAND.to_owned()),
-            }));
-            flags.push(VALIDATE_WARNING_FLAG.to_owned());
-        }
-    }
+    flags.extend(validated_flags(
+        registry,
+        &format,
+        (&initial, &after),
+        &request,
+        options,
+        ctx,
+    )?);
+    let sides = (initial.as_slice(), after.as_slice());
     let change = Change {
-        size_before: (!creating).then(|| byte_count(&initial)),
-        size_after: Some(byte_count(&after)),
         hash_before: current.as_ref().map(ToString::to_string),
         replacements: Some(report.replacements),
         flags: (!flags.is_empty()).then_some(flags),
-        ..Change::new(
-            request.path.clone(),
-            if creating {
-                ChangeAction::Create
-            } else {
-                ChangeAction::Modify
-            },
-        )
+        ..planned_change(&request, creating, sides, ctx)
     };
     let notable = report
         .notable
@@ -905,8 +977,9 @@ fn apply_plan<'a>(
         })
         .collect();
     let preserved = tx.preserve(&specs)?;
-    for (write, preserved) in writes.into_iter().zip(preserved) {
-        tx.apply(preserved.index, Mutation::WriteBytes(write.bytes))?;
+    for ((write, preserved), change) in writes.into_iter().zip(preserved).zip(&mut plan.changes) {
+        let applied = tx.apply(preserved.index, Mutation::WriteBytes(write.bytes))?;
+        change.hash_after = applied.after.hash.map(|hash| hash.to_string());
     }
     let effect = Effect {
         status: EffectStatus::Ok,

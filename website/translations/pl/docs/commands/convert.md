@@ -140,7 +140,7 @@ convert "/srv/app/notes.txt" encoding: "iso-8859-2"
 ```
 
 ```text expected
-ERROR convert · E_ENCODING · stage 4 · character `→` (U+2192) at line 2, column 8 cannot be represented in `iso-8859-2` · fix: convert "/srv/app/notes.txt" encoding: "utf-8"
+ERROR convert · E_ENCODING · character `→` (U+2192) at line 2, column 8 cannot be represented in `iso-8859-2` · fix: convert "/srv/app/notes.txt" encoding: "utf-8"
   location /srv/app/notes.txt:2:8
 ```
 

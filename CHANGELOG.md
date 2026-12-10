@@ -56,6 +56,19 @@ their own version numbers, described in the specification.
   `cargo build -p nurt-ffi --no-default-features --features language,git`
   builds a library without the other command groups. The executable and the
   default library are unchanged.
+- The facts of a session: `@last` (the records of the last call that returned
+  records), `@changed` (the files the session changed) and `@failed` (the calls
+  that ended with an error) are known to every program without a `let`, and the
+  command `context` summarizes them in one record. They are kept in the state
+  directory (`<state>/context`), so they survive between calls and processes.
+- The first line of the result of `diff` ends with a conclusion in one sentence
+  (`3 hunks in 2 files: +12 −3 lines`), and so does the result of `summarize`
+  with `fields` and without `by` (`size: 12 values, 3.2mib in total, …`).
+- A sentence in Polish or in English that is not a program (`pokaż 10
+  największych plików w crates`, `how many python files in src`) runs as the
+  program that the rules of intents give, with no language model; `ran` names
+  the program. A sentence with several meanings is an error whose `candidates`
+  are the programs, and `accept` runs the chosen one.
 - `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
   `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
   `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the
@@ -64,6 +77,12 @@ their own version numbers, described in the specification.
   line and message of its failure. `show: summary` of a failed run of a
   program that no tool explains returns its first error lines and then its
   last 5 lines.
+
+### Fixed
+
+- `by: directory` of `group` and `summarize` binds for records that have a
+  `path` (`search /^/ DIR glob: "**/*.rs" |> summarize by: directory`); the
+  binder refused it with `E_UNKNOWN_FIELD` before the stage could run.
 
 ### Changed
 
@@ -225,6 +244,18 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- The first line of the text of an error no longer carries `stage N` (the
+  number of the step of the execution, such as `stage 5` or `stage 5a`, which
+  does not point at a place of the program); it gives the position `at LINE:COLUMN`
+  when the error has one. The field `at.stage` of the JSON report is unchanged.
+- `set` and `remove` of a key give the difference of the document like `edit`
+  (`diff`, `added`, `removed`) and the hash of the file after the change, so
+  the text of the report shows the hash as `before → after` and the lines that
+  changed.
+- `code.diagnostics` under `source: auto` with a language server that failed or
+  did not answer within `code.timeout` writes the note `semantic_fallback` as a
+  warning that says the result holds syntax diagnostics only; a missing server
+  stays a notice.
 - `TLSWrap.exportKeyingMaterial(length, label, context)` of the Node.js
   host checks `length` as Node.js does: a value that is not a number throws
   `ERR_INVALID_ARG_TYPE`, and a number that is not an integer or lies outside
@@ -243,6 +274,13 @@ their own version numbers, described in the specification.
 - The conflict of an `undo` reports in `actual` the hash of a file that exists
   also when the log expected no hash (for example a file created again after a
   deletion), instead of `null`.
+- The conflicts of an `undo` of the kinds `later_entry` and `created` (an entry
+  that another program put into a directory of the operation) report in
+  `actual` the hash of a file that exists, instead of `null`.
+- `git.commit` without `staged`, `all` or `paths` (and without `amend`) fails
+  with `E_MISSING_PARAM` instead of `E_PARAM_CONFLICT`; the problem
+  `missing_selection` is unchanged, and a conflict of the three keeps
+  `E_PARAM_CONFLICT`.
 - `copy` of a file keeps the permission bits of the source whatever the umask
   of the process: a file with mode `0640` was copied with mode `0600` under a
   umask of `0077`, because the bits were given to the creation of the copy and

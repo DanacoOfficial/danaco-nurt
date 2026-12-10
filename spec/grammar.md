@@ -334,6 +334,40 @@ not a syntax of the language: the surface tree holds `run` with the argument
 before the program is planned. The line is the shortest form of a pipe of
 programs; the measured sizes are in `docs/commands/run.md`.
 
+## 11. Sentences in natural language
+
+A text that does not compile and has the form of a sentence, in Polish or in
+English, is read by the rules of intents of the engine. No model of a language
+takes part: the rules and the dictionary of intents (the stems of the words of
+both languages, folded to lower case without the Polish diacritics) give the
+same program for the same sentence on every system.
+
+A text is a sentence when it has at least two words, none of the marks of a
+program (`|>`, `{`, `}`, `=`, `[`, `]`, `(`, `)`, `@`, `$`, a word that ends
+with `:`, a `#` or a quote at the start), and its compilation ends with a
+syntax, lexical, naming or form error. The rules read what the sentence says
+and not the order of its words:
+
+| The sentence names | The program |
+|---|---|
+| the largest, the smallest, the newest or the oldest files, with a number | `find "P" type: file \|> sort size order: desc \|> first N` (`sort modified` for the newest and the oldest; `N` is 10 without a number) |
+| how many files or directories | `find "P" type: file \|> count` |
+| files larger than a size, files changed in a number of days or hours | `filter size > 1mb`, `filter modified > ago(7d)` after `find` |
+| lines of code, for each directory or in total, of a language | `search /^/ "P" glob: "**/*.rs" \|> summarize by: directory`, `… \|> count` |
+| what changed, what failed, the summary of the session | `@changed \|> sort path`, `@failed \|> first 20`, `context` |
+
+`P` is the text after a word of place (`w`, `in`) or the first path of the
+sentence, and `.` without one. The name of a language (`rust`, `python`,
+`typescript`, `javascript`, `go`, `java`) or of a file (`main.rs`) is the glob
+of the files.
+
+A sentence with one program that compiles runs as that program, and `ran` of
+the report is the program. A sentence with several programs that compile (lines
+of code without a language have one for each of `rs`, `py`, `ts` and `go`) is an
+error whose `candidates` are the programs, each with a sentence that says what it
+does; `accept` runs the one that was chosen. A sentence that no rule understands
+keeps the error of its parsing.
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

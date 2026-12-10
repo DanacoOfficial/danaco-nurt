@@ -101,13 +101,14 @@ impl Selection {
     /// # Errors
     ///
     /// Fails with `E_PARAM_CONFLICT` when more than one of `paths`, `all`
-    /// and `staged` is given, or none of them without `amend`.
+    /// and `staged` is given, and with `E_MISSING_PARAM` when none of them is
+    /// given without `amend`.
     pub fn from_flags(paths: Vec<String>, all: bool, staged: bool, amend: bool) -> Result<Self> {
         let given = usize::from(!paths.is_empty()) + usize::from(all) + usize::from(staged);
         match given {
             0 if amend => Ok(Self::MessageOnly),
             0 => Err(Error::new(
-                ErrorCode::ParamConflict,
+                ErrorCode::MissingParam,
                 "choose what to commit: `staged: true` for the index, `all: true` for every change or `paths: [...]` for files",
             )
             .with_problem("missing_selection")),
