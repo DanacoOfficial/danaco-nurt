@@ -6,7 +6,7 @@
 // Responsibility:   Renderer of the text format.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Renderer of the text format.
@@ -1261,6 +1261,7 @@ fn shown_columns<'a>(
     (names, narrowed)
 }
 
+/// Writes a page of records: the failed rows of a test run, a part for each kind of record, the header of the page and then the rows in the form that fits them.
 fn records_page(out: &mut Lines, report: &Report, page: &RecordsPage, options: &RenderOptions) {
     if options.verbosity != Verbosity::Detailed
         && let Some(failed) = headline::failed_rows(page)
@@ -1281,17 +1282,27 @@ fn records_page(out: &mut Lines, report: &Report, page: &RecordsPage, options: &
     }) {
         out.plain(single_line(&header_text(header)));
     }
-    if page.rows.is_empty() {
+    if page.rows.is_empty() || records_whole_form(out, report, page, options) {
         return;
     }
+    records_columns(out, report, page, options);
+}
+
+/// Writes the rows of a page in a form that replaces the table: nothing for a single commit that the first line states, the tree of the entries, or the unified diff of the rows. Returns whether the rows were written or left out in this way.
+fn records_whole_form(
+    out: &mut Lines,
+    report: &Report,
+    page: &RecordsPage,
+    options: &RenderOptions,
+) -> bool {
     if options.verbosity != Verbosity::Detailed && headline::single_commit(report).is_some() {
-        return;
+        return true;
     }
     if page.record_type == nurt_contracts::value::RecordKind::Entry && tree::is_tree(&page.rows) {
         for line in tree::draw(&page.rows) {
             out.plain(line);
         }
-        return;
+        return true;
     }
     if options.fields.is_none()
         && !report.projected
@@ -1301,8 +1312,13 @@ fn records_page(out: &mut Lines, report: &Report, page: &RecordsPage, options: &
         for line in lines {
             out.plain(line);
         }
-        return;
+        return true;
     }
+    false
+}
+
+/// Writes the rows of a page as the columns that fit: a single content, a single text, a single record as a table of its fields, or a table of the columns that the budget keeps.
+fn records_columns(out: &mut Lines, report: &Report, page: &RecordsPage, options: &RenderOptions) {
     let (mut names, narrowed) = shown_columns(report, page, options);
     if narrowed && let Some((row, text)) = single_content(page) {
         content_block(out, report, row, text, options.base.as_deref());

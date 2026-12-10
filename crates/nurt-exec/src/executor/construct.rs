@@ -6,7 +6,7 @@
 // Responsibility:   Execution of the control constructs: conditions, loops, `steps` and functions.
 // Dependencies:     nurt_contracts, nurt_plan, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of the control constructs: conditions, loops, `steps` and
@@ -78,15 +78,121 @@ const CALL_PREFIX: &str = "~call";
 static NEXT_CALL: AtomicU64 = AtomicU64::new(0);
 const POLL: Duration = Duration::from_millis(50);
 
-/// What the entry of a construct left behind.
-struct Settled {
+/// How the transaction of an entry ended: the handle of a commit, the failure that is left, and the targets that a rollback restored and did not restore.
+struct TxEnd {
     handle: Option<OpHandle>,
     failure: Option<Error>,
     rolled: Option<Vec<String>>,
     not_restored: Vec<String>,
+}
+
+/// The failures of an entry that decide its status: the failure of the body, the failure that a part deferred, and what a rollback restored.
+struct Failures {
+    failure: Option<Error>,
+    deferred: Option<Error>,
+    rolled: Option<Vec<String>>,
+    not_restored: Vec<String>,
+}
+
+/// Sets the status and the error of the operation of an entry from its `failures`: a deferred failure, or the failure of the body with a rollback (the parts that ran are marked rolled back unless they were irreversible) or without one; `made_progress` tells that a part completed, which makes the status partial instead of failed.
+fn record_failures(
+    operation: &mut OperationOutcome,
+    parts: &mut [ReportPart],
+    failures: Failures,
+    irreversible: &[IrreversibleEntry],
+    made_progress: bool,
+) {
+    let Failures {
+        failure,
+        deferred,
+        rolled,
+        not_restored,
+    } = failures;
+    if failure.is_none()
+        && let Some(error) = deferred
+    {
+        let kept = handle_op(&operation.effect);
+        operation.status = if kept && made_progress {
+            ReportStatus::Partial
+        } else {
+            ReportStatus::Failed
+        };
+        operation.error = Some(error);
+    }
+    if let Some(error) = failure {
+        match rolled {
+            Some(restored) => {
+                for part in parts.iter_mut() {
+                    if part.kind == "step" || part.kind == "iteration" {
+                        part.rolled_back = !part.irreversible;
+                    }
+                }
+                operation.status = if not_restored.is_empty() {
+                    ReportStatus::RolledBack
+                } else {
+                    ReportStatus::Failed
+                };
+                operation.error = Some(construct_rolled_back(
+                    error,
+                    &restored,
+                    &not_restored,
+                    irreversible,
+                ));
+            }
+            None => {
+                operation.status = if made_progress {
+                    ReportStatus::Partial
+                } else {
+                    ReportStatus::Failed
+                };
+                operation.error = Some(error);
+            }
+        }
+    }
+}
+
+/// The report of the effect of an entry of a construct: one operation for all the changes of its parts.
+fn bulk_effect(
+    name: &str,
+    applied: bool,
+    changes: Vec<crate::outcome::ChangeFacts>,
+    irreversible: Vec<IrreversibleEntry>,
+    handle: Option<OpHandle>,
+) -> EffectReport {
+    EffectReport {
+        command: name.to_owned(),
+        applied,
+        changes,
+        notable: Vec::new(),
+        irreversible,
+        preview: Vec::new(),
+        bulk: true,
+        detached: false,
+        handle,
+        rollback: None,
+    }
+}
+
+/// The irreversible entries of an entry of a construct: the parts that the plan marks irreversible are listed whether or not they ran, and the entries that the parts reported are added.
+fn listed_irreversible(
+    announced: Vec<IrreversibleEntry>,
+    reported: Vec<IrreversibleEntry>,
+) -> Vec<IrreversibleEntry> {
+    let mut listed = announced;
+    for entry in reported {
+        if !listed_has(&listed, &entry) {
+            listed.push(entry);
+        }
+    }
+    listed
+}
+
+/// What the entry of a construct left behind.
+struct Settled {
+    handle: Option<OpHandle>,
+    failures: Failures,
     state: RunState,
     opened: bool,
-    deferred: Option<Error>,
 }
 
 impl<'e> Execution<'e> {
@@ -238,38 +344,12 @@ impl<'e> Execution<'e> {
         body: impl FnOnce() -> Result<()>,
     ) -> OperationOutcome {
         let mut operation = OperationOutcome::new(index);
-        let nested = self
-            .shared
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .is_some();
-        let opened = changes && !self.preview && !nested;
+        let opened = changes && !self.preview && !self.transaction_is_open();
         let outer = self.take_state();
-        if opened {
-            let Some(log) = self.env.log.as_deref() else {
-                self.restore_state(outer);
-                operation.fail(
-                    Error::new(
-                        ErrorCode::StageFailed,
-                        format!("`{name}` needs the trash to change the world"),
-                    )
-                    .with_stage(ExecStep::Apply),
-                );
-                return operation;
-            };
-            let source = self.program();
-            let request = BeginRequest {
-                kind: OpKind::command(name),
-                session: self.ctx.options().session.clone().map(SessionId),
-                program: source.construct_document(program),
-                corrections: self.plan.corrections.clone(),
-                bulk: true,
-                counts_as_step: true,
-                preserve_budget: Some(self.preserve_budget),
-            };
-            let mut tx = log.begin(request);
-            tx.allow_incremental();
-            *self.shared.lock().unwrap_or_else(PoisonError::into_inner) = Some(tx);
+        if opened && let Err(error) = self.begin_transaction(name, program) {
+            self.restore_state(outer);
+            operation.fail(error);
+            return operation;
         }
         self.restore_state(RunState {
             path: outer.path.clone(),
@@ -278,42 +358,12 @@ impl<'e> Execution<'e> {
             announced,
             ..RunState::default()
         });
-        let mut failure = body().err();
-        let mut handle: Option<OpHandle> = None;
-        let mut rolled: Option<Vec<String>> = None;
-        let mut not_restored: Vec<String> = Vec::new();
-        if opened {
-            let tx = self
-                .shared
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .take();
-            if let Some(tx) = tx {
-                match failure.take() {
-                    None => match tx.commit() {
-                        Ok(done) => handle = Some(done),
-                        Err(error) => failure = Some(at_step(error, ExecStep::Apply)),
-                    },
-                    Some(cause) => {
-                        let reason = if self.ctx.cancel().is_cancelled() {
-                            RollbackReason::Cancelled
-                        } else {
-                            RollbackReason::TargetFailed
-                        };
-                        match tx.rollback(reason) {
-                            Ok(report) => {
-                                rolled = Some(report.restored.iter().map(target_text).collect());
-                                not_restored = report.failed.iter().map(target_text).collect();
-                                failure = Some(cause);
-                            }
-                            Err(error) => {
-                                failure = Some(at_step(error, ExecStep::Apply).with_cause(cause));
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        let TxEnd {
+            handle,
+            failure,
+            rolled,
+            not_restored,
+        } = self.end_transaction(body().err(), opened);
         let mut finished = self.take_state();
         let deferred = finished.deferred.take();
         let mut parts = std::mem::take(&mut finished.parts);
@@ -329,15 +379,99 @@ impl<'e> Execution<'e> {
             &mut parts,
             Settled {
                 handle,
-                failure,
-                rolled,
-                not_restored,
+                failures: Failures {
+                    failure,
+                    deferred,
+                    rolled,
+                    not_restored,
+                },
                 state: finished,
                 opened,
-                deferred,
             },
         );
         operation
+    }
+
+    /// Whether an entry that is running already holds the log transaction, so that a nested entry joins it.
+    fn transaction_is_open(&self) -> bool {
+        self.shared
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some()
+    }
+
+    /// Opens the log transaction of the entry `name` and keeps it for the parts that run.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when there is no log to open the transaction in.
+    fn begin_transaction(&self, name: &str, program: &BoundStatement) -> Result<()> {
+        let Some(log) = self.env.log.as_deref() else {
+            return Err(Error::new(
+                ErrorCode::StageFailed,
+                format!("`{name}` needs the trash to change the world"),
+            )
+            .with_stage(ExecStep::Apply));
+        };
+        let source = self.program();
+        let request = BeginRequest {
+            kind: OpKind::command(name),
+            session: self.ctx.options().session.clone().map(SessionId),
+            program: source.construct_document(program),
+            corrections: self.plan.corrections.clone(),
+            bulk: true,
+            counts_as_step: true,
+            preserve_budget: Some(self.preserve_budget),
+        };
+        let mut tx = log.begin(request);
+        tx.allow_incremental();
+        *self.shared.lock().unwrap_or_else(PoisonError::into_inner) = Some(tx);
+        Ok(())
+    }
+
+    /// Ends the transaction of an entry that was `opened`: commits it when the body succeeded, otherwise rolls it back for the reason (cancelled or failed target) and reports what was and was not restored.
+    fn end_transaction(&self, failure: Option<Error>, opened: bool) -> TxEnd {
+        let mut end = TxEnd {
+            handle: None,
+            failure,
+            rolled: None,
+            not_restored: Vec::new(),
+        };
+        if !opened {
+            return end;
+        }
+        let tx = self
+            .shared
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        let Some(tx) = tx else {
+            return end;
+        };
+        match end.failure.take() {
+            None => match tx.commit() {
+                Ok(done) => end.handle = Some(done),
+                Err(error) => end.failure = Some(at_step(error, ExecStep::Apply)),
+            },
+            Some(cause) => {
+                let reason = if self.ctx.cancel().is_cancelled() {
+                    RollbackReason::Cancelled
+                } else {
+                    RollbackReason::TargetFailed
+                };
+                match tx.rollback(reason) {
+                    Ok(report) => {
+                        end.rolled = Some(report.restored.iter().map(target_text).collect());
+                        end.not_restored = report.failed.iter().map(target_text).collect();
+                        end.failure = Some(cause);
+                    }
+                    Err(error) => {
+                        end.failure = Some(at_step(error, ExecStep::Apply).with_cause(cause));
+                    }
+                }
+            }
+        }
+        end
     }
 
     /// Writes the outcome of an entry into the operation.
@@ -350,17 +484,14 @@ impl<'e> Execution<'e> {
     ) {
         let Settled {
             handle,
-            failure,
-            rolled,
-            not_restored,
+            failures,
             state,
             opened,
-            deferred,
         } = settled;
         let RunState {
             changes,
             notable,
-            mut irreversible,
+            irreversible,
             announced,
             last,
             handle: kept_handle,
@@ -368,76 +499,31 @@ impl<'e> Execution<'e> {
             ..
         } = state;
         let handle = handle.or(kept_handle);
-        // The parts the plan marks irreversible are listed whether or not they
-        // ran; the entries the parts reported are added.
-        let mut listed = announced;
-        for entry in irreversible.drain(..) {
-            if !listed_has(&listed, &entry) {
-                listed.push(entry);
-            }
-        }
-        let irreversible = listed;
+        let irreversible = listed_irreversible(announced, irreversible);
         let changed = !changes.is_empty() || !irreversible.is_empty() || handle.is_some();
         operation.result = last;
         operation.notable = notable;
         if changed {
-            operation.effect = Some(EffectReport {
-                command: name.to_owned(),
-                applied: opened && handle.is_some() && rolled.is_none() && !self.preview,
+            let applied =
+                opened && handle.is_some() && failures.rolled.is_none() && !self.preview;
+            operation.effect = Some(bulk_effect(
+                name,
+                applied,
                 changes,
-                notable: Vec::new(),
-                irreversible: irreversible.clone(),
-                preview: Vec::new(),
-                bulk: true,
-                detached: false,
+                irreversible.clone(),
                 handle,
-                rollback: None,
-            });
+            ));
         }
         if self.preview {
             operation.status = ReportStatus::Planned;
         }
-        if failure.is_none()
-            && let Some(error) = deferred
-        {
-            let kept = handle_op(&operation.effect);
-            operation.status = if kept && completed.is_some_and(|done| done > 0) {
-                ReportStatus::Partial
-            } else {
-                ReportStatus::Failed
-            };
-            operation.error = Some(error);
-        }
-        if let Some(error) = failure {
-            match rolled {
-                Some(restored) => {
-                    for part in parts.iter_mut() {
-                        if part.kind == "step" || part.kind == "iteration" {
-                            part.rolled_back = !part.irreversible;
-                        }
-                    }
-                    operation.status = if not_restored.is_empty() {
-                        ReportStatus::RolledBack
-                    } else {
-                        ReportStatus::Failed
-                    };
-                    operation.error = Some(construct_rolled_back(
-                        error,
-                        &restored,
-                        &not_restored,
-                        &irreversible,
-                    ));
-                }
-                None => {
-                    operation.status = if completed.is_some_and(|done| done > 0) {
-                        ReportStatus::Partial
-                    } else {
-                        ReportStatus::Failed
-                    };
-                    operation.error = Some(error);
-                }
-            }
-        }
+        record_failures(
+            operation,
+            parts,
+            failures,
+            &irreversible,
+            completed.is_some_and(|done| done > 0),
+        );
         if !parts.is_empty() {
             operation.construct = Some(ConstructOutcome {
                 name: name.to_owned(),
@@ -492,6 +578,11 @@ impl<'e> Execution<'e> {
         control
     }
 
+    /// Runs the construct of a plan by its shape: a branch, a loop, a block, a declaration, a jump or a cleanup.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the construct fails or its shape is unknown.
     fn run_shape(&self, plan: &'e ConstructPlan) -> Result<Control> {
         match &plan.shape {
             ConstructShape::When {
@@ -525,20 +616,10 @@ impl<'e> Execution<'e> {
                 atomic,
                 body,
             } => self.run_while(cond, *limit, *atomic, body),
-            ConstructShape::Steps { body, verify } => {
-                self.enter_path("steps");
-                let control = self.run_block(body);
-                self.leave_path();
-                match control {
-                    Err(error) if verify.is_some() => Err(self.with_failed_step(error)),
-                    other => other,
-                }
+            ConstructShape::Steps { body, verify } => self.run_steps(body, verify.is_some()),
+            ConstructShape::Define { .. } | ConstructShape::Params { .. } => {
+                self.run_declaration(plan)
             }
-            ConstructShape::Define { .. } => {
-                self.register(plan);
-                Ok(Control::Next)
-            }
-            ConstructShape::Params { .. } => Ok(Control::Next),
             ConstructShape::Break => Ok(Control::Break),
             ConstructShape::Continue => Ok(Control::Continue),
             ConstructShape::Chain { items, ops } => self.run_chain(items, ops),
@@ -547,53 +628,101 @@ impl<'e> Execution<'e> {
                 on_error,
                 finally,
             } => self.run_try(body, on_error.as_ref(), finally.as_deref()),
-            ConstructShape::With { trace, body } => {
-                if let Some(on) = trace {
-                    self.trace.switch(*on);
-                }
-                self.enter_path("with");
-                let control = self.run_block(body);
-                self.leave_path();
-                if trace.is_some() {
-                    self.trace.unswitch();
-                }
-                control
-            }
+            ConstructShape::With { trace, body } => self.run_with(*trace, body),
             ConstructShape::OnExit { .. } | ConstructShape::OnSignal { .. } => Err(internal(
                 "a cleanup is registered at the top of the program",
             )),
-            ConstructShape::Return { value } => {
-                let given = match value {
-                    Some(expr) => Some(self.evaluate_raw(expr, false)?),
-                    None => None,
-                };
-                self.with_state(|state| state.returned = given);
-                Ok(Control::Return)
-            }
-            ConstructShape::Exit { code } => {
-                let number = match code {
-                    Some(expr) => match self.evaluate_raw(expr, false)? {
-                        Value::Int(number) if (0..=255).contains(&number) => number,
-                        other => {
-                            return Err(Error::new(
-                                ErrorCode::Type,
-                                format!(
-                                    "an exit code is an integer from 0 to 255, found {}",
-                                    other.type_name()
-                                ),
-                            )
-                            .with_stage(ExecStep::Plan));
-                        }
-                    },
-                    None => 0,
-                };
-                if !self.preview {
-                    *self.exit.lock().unwrap_or_else(PoisonError::into_inner) = Some(number);
-                }
-                Ok(Control::Exit)
-            }
+            ConstructShape::Return { .. } | ConstructShape::Exit { .. } => self.run_jump(&plan.shape),
             _ => Err(internal("the plan holds a construct of an unknown kind")),
         }
+    }
+
+    /// Runs a declaration: a function is registered, and the parameters of the program need nothing at this point.
+    fn run_declaration(&self, plan: &'e ConstructPlan) -> Result<Control> {
+        if matches!(plan.shape, ConstructShape::Define { .. }) {
+            self.register(plan);
+        }
+        Ok(Control::Next)
+    }
+
+    /// Runs a `return` or an `exit`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the value or the code cannot be evaluated, or when the shape is neither of the two.
+    fn run_jump(&self, shape: &ConstructShape) -> Result<Control> {
+        match shape {
+            ConstructShape::Return { value } => self.run_return(value.as_ref()),
+            ConstructShape::Exit { code } => self.run_exit(code.as_ref()),
+            _ => Err(internal("the plan holds a construct of an unknown kind")),
+        }
+    }
+
+    /// Runs a `steps` block; a failed step of a block that ends with `verify` carries the step that failed.
+    fn run_steps(&self, body: &'e [PlanStatement], verified: bool) -> Result<Control> {
+        self.enter_path("steps");
+        let control = self.run_block(body);
+        self.leave_path();
+        match control {
+            Err(error) if verified => Err(self.with_failed_step(error)),
+            other => other,
+        }
+    }
+
+    /// Runs a `with` block, switching the trace on or off inside it when it says.
+    fn run_with(&self, trace: Option<bool>, body: &'e [PlanStatement]) -> Result<Control> {
+        if let Some(on) = trace {
+            self.trace.switch(on);
+        }
+        self.enter_path("with");
+        let control = self.run_block(body);
+        self.leave_path();
+        if trace.is_some() {
+            self.trace.unswitch();
+        }
+        control
+    }
+
+    /// Evaluates the value of a `return` and keeps it for the end of the function.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the value cannot be evaluated.
+    fn run_return(&self, value: Option<&BoundExpr>) -> Result<Control> {
+        let given = match value {
+            Some(expr) => Some(self.evaluate_raw(expr, false)?),
+            None => None,
+        };
+        self.with_state(|state| state.returned = given);
+        Ok(Control::Return)
+    }
+
+    /// Evaluates the code of an `exit` (0 without one) and keeps it unless the run is a preview.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the code cannot be evaluated or is not an integer from 0 to 255.
+    fn run_exit(&self, code: Option<&BoundExpr>) -> Result<Control> {
+        let number = match code {
+            Some(expr) => match self.evaluate_raw(expr, false)? {
+                Value::Int(number) if (0..=255).contains(&number) => number,
+                other => {
+                    return Err(Error::new(
+                        ErrorCode::Type,
+                        format!(
+                            "an exit code is an integer from 0 to 255, found {}",
+                            other.type_name()
+                        ),
+                    )
+                    .with_stage(ExecStep::Plan));
+                }
+            },
+            None => 0,
+        };
+        if !self.preview {
+            *self.exit.lock().unwrap_or_else(PoisonError::into_inner) = Some(number);
+        }
+        Ok(Control::Exit)
     }
 
     fn run_when(
@@ -654,25 +783,9 @@ impl<'e> Execution<'e> {
             } => self.range_items(*first, *last, step)?,
             _ => self.evaluate_sequence(source)?,
         };
-        let mut note = None;
-        if let Some(workers) = parallel.filter(|workers| *workers > 1 && atomic) {
-            match self.try_parallel(name, &items, workers, body)? {
-                Some(count) => {
-                    let mut part = ReportPart::done(self.at("each"), "loop");
-                    part.iterations = Some(count);
-                    part.note = Some(format!("ran up to {workers} iterations at a time"));
-                    self.push_part(part);
-                    return Ok(Control::Next);
-                }
-                None => {
-                    note = Some(
-                        "parallel: the targets of the iterations overlap or are unknown, ran in order"
-                            .to_owned(),
-                    );
-                }
-            }
-        } else if parallel.is_some_and(|workers| workers > 1) {
-            note = Some("parallel: atomic: false runs in order".to_owned());
+        let (ran, note) = self.each_parallel(name, &items, (parallel, atomic), body)?;
+        if ran {
+            return Ok(Control::Next);
         }
         let mut count: u64 = 0;
         let mut ended = Control::Next;
@@ -700,8 +813,51 @@ impl<'e> Execution<'e> {
                 Control::Next | Control::Continue => {}
             }
         }
-        // A loop that only reads returns the results of all its iterations;
-        // a loop that changes returns the result of the last one.
+        self.keep_gathered(gathered, values);
+        let mut part = ReportPart::done(self.at("each"), "loop");
+        part.iterations = Some(count);
+        part.note = note;
+        self.push_part(part);
+        Ok(ended)
+    }
+
+    /// Runs the iterations of an `each` in parallel when the loop asks for it and is atomic. Returns whether they ran, and otherwise the note that says why they run in order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when an iteration fails.
+    fn each_parallel(
+        &self,
+        name: &str,
+        items: &[Value],
+        (parallel, atomic): (Option<u32>, bool),
+        body: &'e [PlanStatement],
+    ) -> Result<(bool, Option<String>)> {
+        let mut note = None;
+        if let Some(workers) = parallel.filter(|workers| *workers > 1 && atomic) {
+            match self.try_parallel(name, items, workers, body)? {
+                Some(count) => {
+                    let mut part = ReportPart::done(self.at("each"), "loop");
+                    part.iterations = Some(count);
+                    part.note = Some(format!("ran up to {workers} iterations at a time"));
+                    self.push_part(part);
+                    return Ok((true, None));
+                }
+                None => {
+                    note = Some(
+                        "parallel: the targets of the iterations overlap or are unknown, ran in order"
+                            .to_owned(),
+                    );
+                }
+            }
+        } else if parallel.is_some_and(|workers| workers > 1) {
+            note = Some("parallel: atomic: false runs in order".to_owned());
+        }
+        Ok((false, note))
+    }
+
+    /// Keeps the results of the iterations of an `each`: a loop that only reads returns the results of all its iterations, a loop that changes returns the result of the last one.
+    fn keep_gathered(&self, gathered: Vec<Record>, values: Vec<Value>) {
         if !gathered.is_empty() {
             self.with_state(|state| state.last.records = gathered);
         } else if !values.is_empty() {
@@ -712,11 +868,6 @@ impl<'e> Execution<'e> {
                 };
             });
         }
-        let mut part = ReportPart::done(self.at("each"), "loop");
-        part.iterations = Some(count);
-        part.note = note;
-        self.push_part(part);
-        Ok(ended)
     }
 
     /// Moves the result of the last pipeline into the results of the loop: a
@@ -779,24 +930,45 @@ impl<'e> Execution<'e> {
         if self.preview || items.len() < 2 || contains_jump(body) {
             return Ok(None);
         }
+        if !self.disjoint_claims(name, items, body)? {
+            return Ok(None);
+        }
+        let (started, results) = self.run_workers(name, items, workers, body);
+        self.merge_iterations(started, results)
+    }
+
+    /// Plans every iteration without applying it and tells whether their targets are disjoint and known: false when an iteration fails to plan, changes something irreversible, sets an exit code or claims a target that another one claims.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the plan of an iteration cannot be started.
+    fn disjoint_claims(&self, name: &str, items: &[Value], body: &'e [PlanStatement]) -> Result<bool> {
         let mut claimed: Vec<(String, usize)> = Vec::new();
         for (index, item) in items.iter().enumerate() {
             let probe = self.fork(true)?;
             probe.binding.define(name.to_owned(), item.clone());
             if probe.run_block(body).is_err() {
-                return Ok(None);
+                return Ok(false);
             }
             let state = probe.take_state();
             if !state.irreversible.is_empty() || state.exit_code.is_some() {
-                return Ok(None);
+                return Ok(false);
             }
             for change in &state.changes {
                 claimed.push((change.change.path.to_string(), index));
             }
         }
-        if overlapping(&claimed) {
-            return Ok(None);
-        }
+        Ok(!overlapping(&claimed))
+    }
+
+    /// Runs the iterations on at most `workers` threads, each on a fork of the execution, and returns the first failure of a worker with the finished state and outcome of every iteration that ran, in the order of the items.
+    fn run_workers(
+        &self,
+        name: &str,
+        items: &[Value],
+        workers: u32,
+        body: &'e [PlanStatement],
+    ) -> (Result<()>, Vec<Option<Finished>>) {
         let next = std::sync::atomic::AtomicUsize::new(0);
         let failed = std::sync::atomic::AtomicBool::new(false);
         let results: Mutex<Vec<Option<Finished>>> =
@@ -845,14 +1017,19 @@ impl<'e> Execution<'e> {
             }
             first
         });
+        let results = results.into_inner().unwrap_or_else(PoisonError::into_inner);
+        (started, results)
+    }
+
+    /// Merges the states of the iterations that ran in parallel into the state of the loop, in the order of the items, and returns their number; the first failure, with its iteration, ends the merge in an error.
+    ///
+    /// # Errors
+    ///
+    /// Returns the failure of a worker or of an iteration.
+    fn merge_iterations(&self, started: Result<()>, results: Vec<Option<Finished>>) -> Result<Option<u64>> {
         let mut count = 0;
         let mut failure = started.err();
-        for (index, slot) in results
-            .into_inner()
-            .unwrap_or_else(PoisonError::into_inner)
-            .into_iter()
-            .enumerate()
-        {
+        for (index, slot) in results.into_iter().enumerate() {
             let Some((state, outcome)) = slot else {
                 continue;
             };
@@ -1377,6 +1554,30 @@ impl<'e> Execution<'e> {
         }
     }
 
+    /// Runs a call of a function or `call(name, …)` with its arguments run first, and returns the reference to the value that the call gave.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when an argument or the function fails.
+    fn run_function_call(&self, function: &str, args: &[BoundExpr]) -> Result<BoundExpr> {
+        let value = if function == CALL_BY_NAME {
+            self.call_by_name(args, |arg| self.run_calls(arg))?
+        } else {
+            let mut given = Vec::with_capacity(args.len());
+            for arg in args {
+                given.push(self.run_calls(arg)?);
+            }
+            let call = self.function_call(function, given)?;
+            self.call_function(&call)?
+        };
+        let name = format!("{CALL_PREFIX}{}", NEXT_CALL.fetch_add(1, Ordering::SeqCst));
+        self.binding.define(name.clone(), value);
+        Ok(BoundExpr::Ref(BoundRef {
+            name,
+            fields: Vec::new(),
+        }))
+    }
+
     /// The expression with every call of a function replaced by a reference
     /// to the value that the call gave.
     fn run_calls(&self, expr: &BoundExpr) -> Result<BoundExpr> {
@@ -1384,22 +1585,7 @@ impl<'e> Execution<'e> {
             BoundExpr::Call { function, args }
                 if self.is_function(function) || function == CALL_BY_NAME =>
             {
-                let value = if function == CALL_BY_NAME {
-                    self.call_by_name(args, |arg| self.run_calls(arg))?
-                } else {
-                    let mut given = Vec::with_capacity(args.len());
-                    for arg in args {
-                        given.push(self.run_calls(arg)?);
-                    }
-                    let call = self.function_call(function, given)?;
-                    self.call_function(&call)?
-                };
-                let name = format!("{CALL_PREFIX}{}", NEXT_CALL.fetch_add(1, Ordering::SeqCst));
-                self.binding.define(name.clone(), value);
-                BoundExpr::Ref(BoundRef {
-                    name,
-                    fields: Vec::new(),
-                })
+                self.run_function_call(function, args)?
             }
             BoundExpr::Call { function, args } => BoundExpr::Call {
                 function: function.clone(),
@@ -1727,6 +1913,85 @@ impl<'e> Execution<'e> {
         value
     }
 
+    /// Runs a sub-pipeline of an expression and returns the reference to the value that it gave: the whole list for the first sub-pipeline of a list, otherwise the scalar of its result.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the sub-pipeline fails or its result cannot be collected.
+    fn resolve_subpipeline(
+        &self,
+        pipeline: &nurt_contracts::bound::BoundPipeline,
+        counter: &mut usize,
+        whole_list: bool,
+    ) -> Result<BoundExpr> {
+        let output = self
+            .ctx
+            .pipelines()?
+            .run(pipeline, StageInput::none(), &self.ctx)
+            .map_err(|error| at_step(error, ExecStep::Read))?;
+        let data = ResultData::collect(output.into(), self.max_records())
+            .map_err(|error| at_step(error, ExecStep::Read))?;
+        let value = if whole_list && *counter == 0 {
+            data.to_value()
+        } else {
+            scalar_of(&data)
+        };
+        let name = format!("{SUB_PREFIX}{counter}");
+        *counter += 1;
+        self.binding.define(name.clone(), value);
+        Ok(BoundExpr::Ref(nurt_contracts::bound::BoundRef {
+            name,
+            fields: Vec::new(),
+        }))
+    }
+
+    /// Answers a call of `exists` with the path that it names.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the call does not take exactly one path or the check of the path fails.
+    fn resolve_exists(&self, args: &[BoundExpr]) -> Result<BoundExpr> {
+        let [BoundExpr::Path { v }] = args else {
+            return Err(internal("`exists` takes one path"));
+        };
+        Ok(BoundExpr::Bool { v: self.exists(v)? })
+    }
+
+    /// Runs a call of a function or `call(name, …)` of an expression and returns the reference to the value that it gave.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when an argument or the function fails.
+    fn resolve_function_call(
+        &self,
+        function: &str,
+        args: &[BoundExpr],
+        counter: &mut usize,
+    ) -> Result<BoundExpr> {
+        let value = if function == CALL_BY_NAME {
+            self.call_by_name(args, |arg| self.resolve(arg, counter, false))?
+        } else {
+            let mut given = Vec::with_capacity(args.len());
+            for arg in args {
+                given.push(self.resolve(arg, counter, false)?);
+            }
+            let call = self.function_call(function, given)?;
+            self.call_function(&call)?
+        };
+        let name = format!("{SUB_PREFIX}{counter}");
+        *counter += 1;
+        self.binding.define(name.clone(), value);
+        Ok(BoundExpr::Ref(nurt_contracts::bound::BoundRef {
+            name,
+            fields: Vec::new(),
+        }))
+    }
+
+    /// The expression with every sub-pipeline and every call of a function replaced by a reference to the value that it gave; `exists` is answered at once.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a sub-pipeline, a call or the check of a path fails.
     fn resolve(
         &self,
         expr: &BoundExpr,
@@ -1734,53 +1999,14 @@ impl<'e> Execution<'e> {
         whole_list: bool,
     ) -> Result<BoundExpr> {
         Ok(match expr {
-            BoundExpr::Sub { p } => {
-                let output = self
-                    .ctx
-                    .pipelines()?
-                    .run(p, StageInput::none(), &self.ctx)
-                    .map_err(|error| at_step(error, ExecStep::Read))?;
-                let data = ResultData::collect(output.into(), self.max_records())
-                    .map_err(|error| at_step(error, ExecStep::Read))?;
-                let value = if whole_list && *counter == 0 {
-                    data.to_value()
-                } else {
-                    scalar_of(&data)
-                };
-                let name = format!("{SUB_PREFIX}{counter}");
-                *counter += 1;
-                self.binding.define(name.clone(), value);
-                BoundExpr::Ref(nurt_contracts::bound::BoundRef {
-                    name,
-                    fields: Vec::new(),
-                })
-            }
+            BoundExpr::Sub { p } => self.resolve_subpipeline(p, counter, whole_list)?,
             BoundExpr::Call { function, args }
                 if self.is_function(function) || function == CALL_BY_NAME =>
             {
-                let value = if function == CALL_BY_NAME {
-                    self.call_by_name(args, |arg| self.resolve(arg, counter, false))?
-                } else {
-                    let mut given = Vec::with_capacity(args.len());
-                    for arg in args {
-                        given.push(self.resolve(arg, counter, false)?);
-                    }
-                    let call = self.function_call(function, given)?;
-                    self.call_function(&call)?
-                };
-                let name = format!("{SUB_PREFIX}{counter}");
-                *counter += 1;
-                self.binding.define(name.clone(), value);
-                BoundExpr::Ref(nurt_contracts::bound::BoundRef {
-                    name,
-                    fields: Vec::new(),
-                })
+                self.resolve_function_call(function, args, counter)?
             }
             BoundExpr::Call { function, args } if function == "exists" => {
-                let [BoundExpr::Path { v }] = args.as_slice() else {
-                    return Err(internal("`exists` takes one path"));
-                };
-                BoundExpr::Bool { v: self.exists(v)? }
+                self.resolve_exists(args)?
             }
             BoundExpr::Un { op, x } => BoundExpr::Un {
                 op: *op,
