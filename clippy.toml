@@ -18,7 +18,7 @@ allow-dbg-in-tests = true
 allow-indexing-slicing-in-tests = true
 
 disallowed-methods = [
-  { path = "nurt_contracts::fs::TxScope::new_for_log", reason = "Only the journal implementation creates transaction scopes." },
+  { path = "nurt_contracts::fs::TxScope::new_for_log", reason = "Only the trash implementation creates transaction scopes." },
 ]
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
