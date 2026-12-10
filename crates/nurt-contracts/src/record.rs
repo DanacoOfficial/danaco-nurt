@@ -2072,6 +2072,11 @@ object_struct! {
         failed: Option<u64>,
         /// Number of warnings in the output.
         warnings: u64,
+        /// Number of distinct causes of the errors, after the numbers, paths
+        /// and addresses of the messages are ignored; only when it is more
+        /// than the number of errors listed in `first`. A lower bound when
+        /// the output has more than 100000 causes.
+        distinct_errors: Option<u64>,
         /// The first distinct errors, at most 10.
         first: Vec<ExecDiagnostic>,
     }
@@ -3938,6 +3943,19 @@ record_struct! {
     }
 }
 
+object_struct! {
+    /// Failure cause shared by the tests of a run.
+    TestCause {
+        /// First line of the message of the first test with the cause.
+        cause: String,
+        /// Number of tests with the cause; numbers, paths and addresses of the
+        /// messages are ignored.
+        count: u64,
+        /// Identifier of the first test with the cause.
+        example: String,
+    }
+}
+
 record_struct! {
     /// Test run.
     TestRun (TestRun) {
@@ -3993,6 +4011,11 @@ record_struct! {
         fixed: Option<Vec<String>>,
         /// The slowest tests, each as `id: <time>ms`.
         slowest: Option<Vec<String>>,
+        /// Causes of the failed tests and errors, with their counts, at most
+        /// 20; only when more tests failed than the command shows in detail.
+        causes: Option<Vec<TestCause>>,
+        /// Number of causes left out of `causes`.
+        causes_more: Option<u64>,
     }
 }
 

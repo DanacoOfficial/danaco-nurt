@@ -40,6 +40,14 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- Errors of a known tool that differ only in numbers, paths and addresses are
+  one error in the `diagnostics` of `run`: the first is listed with the
+  `count` of all, and the new field `distinct_errors` gives the number of
+  distinct causes when it is larger than the number listed. The verdict reads
+  `cargo: 40 errors (12 distinct), 40 warnings` and `… 30 more errors (2 more
+  distinct)`. The header of `test.run` carries `causes` and `causes_more` when
+  more tests failed than `failures` shows in detail: each cause with its count
+  and the first test that has it.
 - `libnurt` carries the language front end of the executable, so the calls that
   need a program (`parse`, `check`, running a program) work in the library;
   up to 0.1.9 they failed there with `E_UNSUPPORTED` when the library was

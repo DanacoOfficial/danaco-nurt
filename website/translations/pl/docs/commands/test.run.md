@@ -56,7 +56,13 @@ najwolniejszych testów jako `id: <time>ms`.
 `failures` ogranicza, ile testów zakończonych niepowodzeniem zachowuje w
 wyjściu swoje `message`, `stack`, `stdout` i `stderr`; `message_lines` przycina
 każdy z tych tekstów do tej liczby wierszy. Zapisany przebieg zachowuje pełne
-teksty.
+teksty. Gdy testów zakończonych niepowodzeniem lub błędem było więcej niż
+`failures`, nagłówek zawiera `causes`: przyczyny wszystkich tych testów,
+najczęstsza pierwsza, każda jako `{cause, count, example}`, gdzie `cause` to
+pierwszy wiersz komunikatu pierwszego testu z tą przyczyną, `count` to liczba
+testów, a `example` to identyfikator pierwszego testu. Testy, których pierwsze
+wiersze różnią się tylko liczbami, ścieżkami i adresami, mają jedną przyczynę.
+Wymieniono najwyżej 20 przyczyn; `causes_more` to liczba pominiętych.
 
 Przy `coverage: true` framework mierzy pokrycie: `--coverage` dla bun, vitest
 i jest, `pytest-cov` dla pytest, `-coverprofile` dla go oraz `cargo llvm-cov`
