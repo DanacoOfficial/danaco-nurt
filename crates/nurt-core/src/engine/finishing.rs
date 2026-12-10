@@ -154,8 +154,7 @@ impl Engine {
         ) {
             Ok(continuation) => {
                 for entry in &mut report.notable {
-                    if matches!(entry.code, Notable::TruncatedLines | Notable::LimitReached)
-                    {
+                    if matches!(entry.code, Notable::TruncatedLines | Notable::LimitReached) {
                         entry.continuation = Some(continuation.id.clone());
                     }
                 }
@@ -443,6 +442,50 @@ impl Engine {
         }
     }
 
+    /// Replaces a program that is one `run` of a bash line by the translation
+    /// of the line into a program of Nurt: bash is disconnected from Nurt, so
+    /// the line runs natively, without bash, and the report carries the
+    /// corrections and the program that ran (`ran`). The key `run.allow_bash`
+    /// keeps the program as written. A line with several interpretations, or
+    /// without a translation, fails with `E_UNSUPPORTED` and the problem
+    /// `bash_disconnected`, with the programs of Nurt to send when there are any.
+    fn without_bash(&self, compiled: Compiled, prepared: &Prepared) -> Result<Compiled, Error> {
+        let config = request_config(prepared);
+        if config.run.allow_bash {
+            return Ok(compiled);
+        }
+        let Some(line) = crate::shell_notice::bash_line(&compiled.bound) else {
+            return Ok(compiled);
+        };
+        let disconnected = |detail: String| {
+            Error::new(
+                ErrorCode::Unsupported,
+                format!("bash is disconnected from Nurt (`run.allow_bash = false`); {detail}"),
+            )
+            .with_problem("bash_disconnected")
+        };
+        let translation = match crate::shell_notice::bash_translation(&line, config.scope.base.as_deref()) {
+            Some(Ok(translation)) => translation,
+            Some(Err(error)) => return Err(disconnected(format!("the line has no translation: {}", error.message))),
+            None => return Err(disconnected("the line has no translation; send a program of Nurt or run [\"program\", \"argument\"]".to_owned())),
+        };
+        let text = translation.text();
+        if !translation.alternatives.is_empty() {
+            let mut programs = vec![text];
+            programs.extend(translation.alternative_texts());
+            return Err(disconnected(format!(
+                "the line has several translations; send one of them: {}",
+                programs.join(" | ")
+            )));
+        }
+        let mut native = self.inner.frontend.compile(&text, None, &config)?;
+        let mut corrections: Vec<_> = translation.rules.into_iter().map(Into::into).collect();
+        corrections.append(&mut native.corrections);
+        native.corrections = corrections;
+        native.ran = Some(text);
+        Ok(native)
+    }
+
     /// Corrects and binds the program `text` after its imports are expanded.
     /// A failed compilation keeps the candidates of its error for `accept`
     /// and returns the error, with the programs of a form error attached.
@@ -458,7 +501,7 @@ impl Engine {
             .frontend
             .compile(&source, variant, &request_config(prepared))
         {
-            Ok(compiled) => Ok(compiled),
+            Ok(compiled) => self.without_bash(compiled, prepared),
             Err(mut error) => {
                 if let Some(compiled) = self.auto_accept_case(&error, text, variant, prepared) {
                     return Ok(compiled);
@@ -708,18 +751,18 @@ impl Engine {
 
 /// The response for the first page of a report, with the limit of the page kept or raised to the rows that a continuation already shows.
 fn respond_first(report: &Report, prepared: &Prepared, limit: u32, advanced: bool) -> Response {
-        if advanced {
-            let rows = report.records.as_ref().map_or(0, |page| page.rows.len());
-            let mut options = prepared.options.clone();
-            options.limit = Some(limit.max(u32::try_from(rows).unwrap_or(u32::MAX)));
-            options.budget_chars = None;
-            respond_with(report, &options)
-        } else {
-            let mut options = prepared.options.clone();
-            options.limit = Some(limit);
-            options.budget_chars = None;
-            respond_with(report, &options)
-        }
+    if advanced {
+        let rows = report.records.as_ref().map_or(0, |page| page.rows.len());
+        let mut options = prepared.options.clone();
+        options.limit = Some(limit.max(u32::try_from(rows).unwrap_or(u32::MAX)));
+        options.budget_chars = None;
+        respond_with(report, &options)
+    } else {
+        let mut options = prepared.options.clone();
+        options.limit = Some(limit);
+        options.budget_chars = None;
+        respond_with(report, &options)
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

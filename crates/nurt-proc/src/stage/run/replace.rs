@@ -88,6 +88,7 @@ impl EffectStage for ExecStage {
         let settings = read_replacement(args, ctx)?;
         spawn::check_cwd(&settings.cwd)?;
         let words = command(args, None, ctx)?;
+        super::bash_check::refuse_bash(&words, ctx.config().run.allow_bash)?;
         let env = ChildEnv::build(
             settings.platform,
             ctx.host().env_vars(),
