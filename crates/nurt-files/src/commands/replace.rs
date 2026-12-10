@@ -104,6 +104,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for Replace {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -116,16 +117,19 @@ impl StageImpl for Replace {
         }
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         static_info(args)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Replace {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -147,6 +151,7 @@ impl EffectStage for Replace {
         run.finish(ctx)
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -182,6 +187,7 @@ enum Scope {
 }
 
 impl Scope {
+    /// Returns the name of the mode.
     fn as_str(self) -> &'static str {
         match self {
             Self::Any => "any",
@@ -238,6 +244,7 @@ struct Options {
 }
 
 impl Options {
+    /// Reads the options of the command from the arguments.
     fn from_args(args: &BoundArgs) -> Result<Self> {
         let case_sensitive = args.bool(CASE_SENSITIVE)?.unwrap_or(true);
         let explicit_multiline = args.bool(MULTILINE)?.unwrap_or(false);
@@ -284,6 +291,7 @@ impl Options {
         Ok(options)
     }
 
+    /// Builds the template of the replacement for the groups.
     fn regex_template(&self, groups: Groups) -> Result<Template> {
         if self.template {
             Template::parse(&self.with, &groups).map_err(|error| template_error(&error))
@@ -315,6 +323,7 @@ fn names_line_break(args: &BoundArgs) -> Result<bool> {
     })
 }
 
+/// Returns the pattern given in the arguments.
 fn pattern_param(
     args: &BoundArgs,
     case_sensitive: bool,
@@ -365,6 +374,7 @@ fn pattern_param(
     Ok(Some(compiled))
 }
 
+/// Returns the value of the argument when it is one of the values.
 fn choice<'a>(args: &'a BoundArgs, name: &str, values: &[&str]) -> Result<Option<&'a str>> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(None),
@@ -376,6 +386,7 @@ fn choice<'a>(args: &'a BoundArgs, name: &str, values: &[&str]) -> Result<Option
     }
 }
 
+/// Returns the list of texts given in the argument.
 fn text_list(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
     let item = |value: &Value| match value {
         Value::Glob(text) | Value::Text(text) | Value::Enum(text) => Ok(text.clone()),
@@ -407,12 +418,14 @@ enum Region {
 }
 
 impl Region {
+    /// Adds the lines to the scope.
     fn add(&mut self, first: u64, last: u64) {
         if let Self::Lines(ranges) = self {
             ranges.push((first, last));
         }
     }
 
+    /// Reports whether the scope covers the line.
     fn covers(&self, line: u64) -> bool {
         match self {
             Self::Whole => true,
@@ -632,16 +645,19 @@ struct LineStarts {
 }
 
 impl LineStarts {
+    /// Creates the index of the line starts of the text.
     fn new(text: &str) -> Self {
         let mut starts = vec![0];
         starts.extend(text.match_indices('\n').map(|(at, _)| at + 1));
         Self { starts }
     }
 
+    /// Returns the line of the offset.
     fn line_of(&self, offset: usize) -> usize {
         self.starts.partition_point(|start| *start <= offset)
     }
 
+    /// Returns the offset at which the line starts.
     fn start_of(&self, line: usize) -> Option<usize> {
         self.starts.get(line.checked_sub(1)?).copied()
     }
@@ -659,6 +675,7 @@ impl LineStarts {
             .nth(wanted)
     }
 
+    /// Builds the hit of the span with the replacement.
     fn hit(&self, text: &str, span: Span<usize>, replacement: String) -> Hit {
         let line = self.line_of(span.start);
         let line_start = self.start_of(line).unwrap_or(0);
@@ -677,6 +694,7 @@ impl LineStarts {
         }
     }
 
+    /// Returns the excerpt of the line.
     fn excerpt(&self, text: &str, line: usize) -> String {
         let start = self.start_of(line).unwrap_or(0);
         let end = text[start..].find('\n').map_or(text.len(), |at| start + at);
@@ -696,6 +714,7 @@ fn line_ending_of(text: &str) -> &'static str {
     if crlf * 2 > breaks { "\r\n" } else { "\n" }
 }
 
+/// Converts the line endings of the text to the ending.
 fn to_line_ending(text: &str, ending: &str) -> String {
     let unified = text.replace("\r\n", "\n");
     if ending == "\n" {
@@ -705,16 +724,19 @@ fn to_line_ending(text: &str, ending: &str) -> String {
     }
 }
 
+/// Reports whether the character belongs to a word.
 fn is_word(character: char) -> bool {
     character.is_alphanumeric() || character == '_'
 }
 
+/// Reports whether the span lies on word boundaries.
 fn at_word_boundaries(text: &str, span: &Span<usize>) -> bool {
     let before = text[..span.start].chars().next_back();
     let after = text[span.end..].chars().next();
     !before.is_some_and(is_word) && !after.is_some_and(is_word)
 }
 
+/// Expands the template with the captures.
 fn expand<C: CaptureSource>(template: &Template, captures: &C, ending: &str) -> String {
     let mut out = String::new();
     template.expand_into(captures, &mut out);
@@ -844,6 +866,7 @@ fn syntax_hits(
     Ok(hits)
 }
 
+/// Builds the error of a pattern that backtracks too much.
 fn backtrack_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::Limit,
@@ -916,6 +939,7 @@ struct RecordCaptures<'r> {
 }
 
 impl<'r> RecordCaptures<'r> {
+    /// Creates the capture source of the match.
     fn new(found: &'r record::Match) -> Self {
         Self {
             whole: &found.text,
@@ -935,6 +959,7 @@ impl<'r> RecordCaptures<'r> {
         }
     }
 
+    /// Returns the groups of the captures.
     fn groups(&self) -> Groups {
         Groups::from_names(
             std::iter::once(None)
@@ -945,6 +970,7 @@ impl<'r> RecordCaptures<'r> {
 }
 
 impl CaptureSource for RecordCaptures<'_> {
+    /// Returns the text of the group at the index.
     fn group(&self, index: usize) -> Option<&str> {
         let numbered = self.numbered.len();
         match index {
@@ -986,6 +1012,7 @@ fn input_hits(file: &TextFile, records: &[record::Match], options: &Options) -> 
     Ok(hits)
 }
 
+/// Builds the error of a match that moved.
 fn moved_match(path: &AbsPath, found: &record::Match) -> Error {
     Error::new(
         ErrorCode::Stale,
@@ -1020,6 +1047,7 @@ fn splice(text: &str, hits: &[Hit]) -> (String, Vec<Span<usize>>, usize) {
     (out, spans, count)
 }
 
+/// Reports whether the name is an identifier.
 fn is_identifier(name: &str) -> bool {
     let mut characters = name.chars();
     characters
@@ -1115,6 +1143,7 @@ struct Run<'o> {
 }
 
 impl<'o> Run<'o> {
+    /// Creates the planner of the options for the number of targets.
     fn new(options: &'o Options, targets: usize) -> Self {
         Self {
             options,
@@ -1262,6 +1291,7 @@ impl<'o> Run<'o> {
         }
     }
 
+    /// Counts the references to the path.
     fn count_references(
         &mut self,
         ctx: &ExecCtx,
@@ -1282,6 +1312,7 @@ impl<'o> Run<'o> {
         }
     }
 
+    /// Finishes the planning and returns the effect plan.
     fn finish(mut self, ctx: &ExecCtx) -> Result<EffectPlan> {
         let options = self.options;
         if self.found == 0 && options.on_missing == OnMissing::Error {
@@ -1349,6 +1380,7 @@ impl<'o> Run<'o> {
         }
     }
 
+    /// Builds the error of a search that matched nothing.
     fn no_match(&self) -> Error {
         let message = if self.targets == 0 {
             format!(
@@ -1367,6 +1399,7 @@ impl<'o> Run<'o> {
         error
     }
 
+    /// Builds the error of an occurrence that does not exist.
     fn occurrence_missing(&self) -> Error {
         let occurrence = self.options.occurrence.map_or(1, NonZeroUsize::get);
         let mut error = Error::new(
@@ -1385,6 +1418,7 @@ impl<'o> Run<'o> {
     }
 }
 
+/// Returns the phrase that names the number of files.
 fn files_text(count: u64) -> String {
     if count == 1 {
         "the file".to_owned()

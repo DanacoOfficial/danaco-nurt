@@ -81,6 +81,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for Rename {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -89,6 +90,7 @@ impl StageImpl for Rename {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -108,6 +110,7 @@ enum Rule {
 }
 
 impl Rule {
+    /// Reads the new name from the arguments.
     fn read(args: &BoundArgs) -> Result<Self> {
         let to = matches!(
             args.get(TO),
@@ -148,6 +151,7 @@ impl Rule {
         }
     }
 
+    /// Creates the renaming by the regular expression and the replacement.
     fn regex(regex: &Regex, with: &str) -> Result<Self> {
         let pattern = Pattern::regex_with_flags(regex.pattern.clone(), regex.flags);
         let searcher = Searcher::new(&[pattern], SearchOptions::new())
@@ -163,6 +167,7 @@ impl Rule {
         })
     }
 
+    /// Returns the new name of the entry.
     fn new_name(
         &self,
         name: &str,
@@ -215,6 +220,7 @@ fn replace_matches(searcher: &Searcher, template: &Template, name: &str) -> Stri
 struct GroupText<'a, 'b>(&'b nurt_text::search::Captures<'a>);
 
 impl CaptureSource for GroupText<'_, '_> {
+    /// Returns the text of the capture group at the index.
     fn group(&self, index: usize) -> Option<&str> {
         self.0
             .get(index)
@@ -341,6 +347,7 @@ enum Decision {
 }
 
 impl EffectStage for Rename {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -404,6 +411,7 @@ impl EffectStage for Rename {
         Ok(planner.finish(&order, notable))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -511,6 +519,7 @@ fn directory_filters(args: &BoundArgs) -> Result<params::WalkFilters> {
     Ok(filters)
 }
 
+/// Returns the list of texts given in the argument.
 fn text_list(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
     let item = |value: &Value| match value {
         Value::Glob(text) | Value::Text(text) | Value::Enum(text) => Ok(text.clone()),
@@ -523,6 +532,7 @@ fn text_list(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
     }
 }
 
+/// Builds the error of a path that has no name.
 fn unnamed_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -539,6 +549,7 @@ struct Planner<'a> {
 }
 
 impl Planner<'_> {
+    /// Adds the entry that is renamed to the plan.
     fn add(&mut self, source: &Source, meta: FileMeta, new: &str) -> Result<()> {
         let parent = source
             .path
@@ -589,14 +600,17 @@ impl Planner<'_> {
         Ok(())
     }
 
+    /// Returns the item at the index.
     fn item(&self, index: usize) -> Result<&Item> {
         self.items.get(index).ok_or_else(item_error)
     }
 
+    /// Returns the item at the index for modification.
     fn item_mut(&mut self, index: usize) -> Result<&mut Item> {
         self.items.get_mut(index).ok_or_else(item_error)
     }
 
+    /// Decides what happens to the item when its target exists.
     fn resolve(&mut self, index: usize, existing: &FileMeta) -> Result<Decision> {
         let item = self.items.get(index).ok_or_else(item_error)?;
         if existing.kind == FileKind::Directory {
@@ -639,6 +653,7 @@ impl Planner<'_> {
         Ok(order)
     }
 
+    /// Visits the item and orders the renames so that no name is overwritten.
     fn visit(&mut self, index: usize, state: &mut [Visit], order: &mut Vec<usize>) -> Result<()> {
         match state.get(index).copied() {
             Some(Visit::Done) => return Ok(()),
@@ -662,6 +677,7 @@ impl Planner<'_> {
         Ok(())
     }
 
+    /// Finishes the planning and returns the effect plan.
     fn finish(self, order: &[usize], mut notable: Vec<NotableEntry>) -> EffectPlan {
         let (_, placed) = self.placer.finish();
         notable.splice(0..0, placed);
@@ -715,6 +731,7 @@ enum Visit {
     Done,
 }
 
+/// Builds the error of a rename cycle.
 fn cycle_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::Exists,
@@ -739,18 +756,21 @@ mod tests {
     };
     use super::*;
 
+    /// Builds the arguments that rename the path for the tests.
     fn named(path: &AbsPath, to: &str) -> BoundArgs {
         BoundArgs::new(COMMAND)
             .with(PATH, path_arg(path), false)
             .with(TO, text_arg(to), false)
     }
 
+    /// Builds the arguments that rename by a pattern for the tests.
     fn by_pattern(pattern: Value, with: &str) -> BoundArgs {
         BoundArgs::new(COMMAND)
             .with(PATTERN, ArgValue::Value(pattern), false)
             .with(WITH, text_arg(with), false)
     }
 
+    /// Creates a regular expression value for the tests.
     fn regex(source: &str) -> Value {
         Value::Regex(Regex::new(source, "").unwrap())
     }
@@ -769,6 +789,7 @@ mod tests {
         assert!(Rename.descriptor().input.accepts(RecordKind::Entry));
     }
 
+    /// Covers the case: a protected directory is not renamed.
     #[test]
     fn a_protected_directory_is_not_renamed() {
         // A system directory of the host of the tests.
@@ -782,6 +803,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Covers the case: a new name with a directory is rejected.
     #[test]
     fn a_new_name_with_a_directory_is_rejected() {
         let test = TestContext::new();
@@ -793,6 +815,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Covers the case: a path with dot dot after a link is refused.
     #[test]
     fn a_path_with_dot_dot_after_a_link_is_refused() {
         let test = TestContext::new();
@@ -810,6 +833,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Covers the case: literal patterns replace every occurrence.
     #[test]
     fn literal_patterns_replace_every_occurrence() {
         let test = TestContext::new();
@@ -826,6 +850,7 @@ mod tests {
         assert_eq!(run.summary("unchanged"), Some(1));
     }
 
+    /// Covers the case: regex patterns expand templates.
     #[test]
     fn regex_patterns_expand_templates() {
         let test = TestContext::new();
@@ -843,6 +868,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: conflicts fail by default and follow on conflict.
     #[test]
     fn conflicts_fail_by_default_and_follow_on_conflict() {
         let cases = [
@@ -907,6 +933,7 @@ mod tests {
         assert_logged(&test);
     }
 
+    /// Covers the case: renames that form a cycle are rejected.
     #[test]
     fn renames_that_form_a_cycle_are_rejected() {
         let test = TestContext::new();
@@ -949,6 +976,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Exists);
     }
 
+    /// Covers the case: a rename change gives the previous path and the new one.
     #[test]
     fn a_rename_change_gives_the_previous_path_and_the_new_one() {
         let test = TestContext::new();
@@ -965,6 +993,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: names that do not change are counted and nothing matches.
     #[test]
     fn names_that_do_not_change_are_counted_and_nothing_matches() {
         let test = TestContext::new();
@@ -976,6 +1005,7 @@ mod tests {
         assert!(test.fs().exists(&source));
     }
 
+    /// Covers the case: a pattern on a directory renames the files it holds.
     #[test]
     fn a_pattern_on_a_directory_renames_the_files_it_holds() {
         let test = TestContext::new();
@@ -994,6 +1024,7 @@ mod tests {
         assert_eq!(outcome.summary("unchanged"), Some(1));
     }
 
+    /// Covers the case: glob and file type select the files of a directory.
     #[test]
     fn glob_and_file_type_select_the_files_of_a_directory() {
         let test = TestContext::new();
@@ -1057,6 +1088,7 @@ mod tests {
         assert!(test.fs().exists(&abs("/repo/.cache/c")));
     }
 
+    /// Covers the case: a directory named with to is renamed itself.
     #[test]
     fn a_directory_named_with_to_is_renamed_itself() {
         let test = TestContext::new();
@@ -1067,6 +1099,7 @@ mod tests {
         assert!(!test.fs().exists(&root));
     }
 
+    /// Covers the case: no matching name or target is an error by default.
     #[test]
     fn no_matching_name_or_target_is_an_error_by_default() {
         let test = TestContext::new();
@@ -1102,6 +1135,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Covers the case: on missing skip reports nothing matched.
     #[test]
     fn on_missing_skip_reports_nothing_matched() {
         let test = TestContext::new();
@@ -1121,6 +1155,7 @@ mod tests {
         assert_eq!(outcome.codes(), [Notable::NothingMatched]);
     }
 
+    /// Covers the case: dot and zero byte are not names.
     #[test]
     fn dot_and_zero_byte_are_not_names() {
         let test = TestContext::new();
@@ -1132,6 +1167,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Covers the case: multibyte characters are replaced literally.
     #[test]
     fn multibyte_characters_are_replaced_literally() {
         let test = TestContext::new();
@@ -1143,6 +1179,7 @@ mod tests {
         assert!(!test.fs().exists(&source));
     }
 
+    /// Covers the case: a name that is not unicode is rejected with a hint.
     #[cfg(unix)]
     #[test]
     fn a_name_that_is_not_unicode_is_rejected_with_a_hint() {
@@ -1159,6 +1196,7 @@ mod tests {
         assert!(test.fs().exists(&path));
     }
 
+    /// Covers the case: capture names follow the group order.
     #[test]
     fn capture_names_follow_the_group_order() {
         assert_eq!(
@@ -1171,6 +1209,7 @@ mod tests {
         assert_eq!(group_name("?'n'x)"), Some("n".to_owned()));
     }
 
+    /// Covers the case: rule needs a new name and rejects conflicting forms.
     #[test]
     fn rule_needs_a_new_name_and_rejects_conflicting_forms() {
         let missing = BoundArgs::new(COMMAND);
@@ -1200,6 +1239,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: check references reports the old names.
     #[test]
     fn check_references_reports_the_old_names() {
         let test = TestContext::new();
