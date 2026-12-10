@@ -185,6 +185,7 @@ pub(crate) fn wait(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
     Ok(status)
 }
 
+/// Parses the signal argument of the kill builtin.
 fn parse_signal_argument(text: &str) -> Option<i32> {
     sys::signal_number(text).or_else(|| text.parse::<i32>().ok())
 }
@@ -343,6 +344,7 @@ pub(crate) fn state_text(state: JobState) -> String {
     clippy::cognitive_complexity,
     reason = "the function handles the cases of the syntax or of the command one after another"
 )]
+/// Runs the jobs builtin.
 pub(crate) fn jobs(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     let (flags, rest) = match parse_flags(args, "lnprsx") {
         Ok(parsed) => parsed,
@@ -409,6 +411,7 @@ pub(crate) fn jobs(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
     Ok(0)
 }
 
+/// Resumes the job in the foreground or in the background.
 fn resume_job(shell: &mut Shell, name: &str, args: &[String], foreground: bool) -> Flow<i32> {
     if !shell.state.options.monitor {
         shell.builtin_error(name, "no job control");
@@ -543,6 +546,7 @@ mod tests {
     use super::{signal_listing, state_text};
     use crate::runtime::jobs::JobState;
 
+    /// Covers the case: lists signals five per line.
     #[test]
     fn lists_signals_five_per_line() {
         let listing = signal_listing();
@@ -554,6 +558,7 @@ mod tests {
         assert!(listing.ends_with('\n'));
     }
 
+    /// Covers the case: describes job states.
     #[test]
     fn describes_job_states() {
         assert_eq!(state_text(JobState::Running), "Running");

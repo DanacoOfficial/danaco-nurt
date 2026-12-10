@@ -272,6 +272,7 @@ impl CompTable {
 mod tests {
     use super::{CompSpec, DEFAULT_KEY, action_bit, option_bit, short_action_bit};
 
+    /// Covers the case: prints in the order of bash.
     #[test]
     fn prints_in_the_order_of_bash() {
         let spec = CompSpec {
@@ -288,6 +289,7 @@ mod tests {
         assert_eq!(CompSpec::default().print(DEFAULT_KEY), "complete -D\n");
     }
 
+    /// Covers the case: quotes names with metacharacters.
     #[test]
     fn quotes_names_with_metacharacters() {
         let spec = CompSpec::default();

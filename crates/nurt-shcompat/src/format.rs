@@ -77,6 +77,7 @@ struct Printer {
 }
 
 impl Printer {
+    /// Starts a new line with the current indentation.
     fn newline(&mut self) {
         self.out.push('\n');
         self.out.push_str(&" ".repeat(self.indent));
@@ -150,6 +151,7 @@ impl Printer {
         }
     }
 
+    /// Formats the and-or list item.
     fn and_or(&mut self, item: &ListItem) {
         self.pipeline(&item.and_or.first);
         for (operator, pipeline) in &item.and_or.rest {
@@ -161,6 +163,7 @@ impl Printer {
         }
     }
 
+    /// Formats the pipeline.
     fn pipeline(&mut self, pipeline: &Pipeline) {
         if pipeline.timed {
             self.out.push_str(if pipeline.time_posix {
@@ -183,6 +186,7 @@ impl Printer {
         }
     }
 
+    /// Formats the command.
     fn command(&mut self, command: &Command) {
         match command {
             Command::Simple(simple) => self.simple(simple),
@@ -193,6 +197,7 @@ impl Printer {
         }
     }
 
+    /// Formats the simple command with its assignments and redirections.
     fn simple(&mut self, command: &SimpleCommand) {
         let mut parts: Vec<String> = command.assignments.iter().map(assignment_text).collect();
         parts.extend(command.words.iter().map(word_text));
@@ -209,6 +214,7 @@ impl Printer {
         }
     }
 
+    /// Formats the redirections.
     fn redirects(&mut self, redirects: &[Redirect]) {
         for redirect in redirects {
             self.out.push(' ');
@@ -216,6 +222,7 @@ impl Printer {
         }
     }
 
+    /// Formats the compound command.
     fn compound(&mut self, command: &CompoundCommand) {
         match &command.kind {
             Compound::Group(list) => {
@@ -315,6 +322,7 @@ impl Printer {
         self.redirects(&command.redirects);
     }
 
+    /// Formats the if clause with its branches.
     fn if_clause(&mut self, branches: &[(List, List)], else_body: &Option<List>) {
         let Some((condition, body)) = branches.first() else {
             return;
@@ -344,6 +352,7 @@ impl Printer {
         self.out.push_str("fi");
     }
 
+    /// Formats the for loop.
     fn for_loop(&mut self, keyword: &str, variable: &str, words: Option<&[Word]>, body: &List) {
         let listed = match words {
             Some(words) => words.iter().map(word_text).collect::<Vec<_>>().join(" "),
@@ -369,6 +378,7 @@ impl Printer {
     }
 }
 
+/// Returns the source text of the word.
 fn word_text(word: &Word) -> String {
     let has_ansi = word
         .parts
@@ -391,6 +401,7 @@ fn word_text(word: &Word) -> String {
     text
 }
 
+/// Returns the source text of the assignment.
 fn assignment_text(assignment: &Assignment) -> String {
     let mut text = assignment.name.clone();
     if let Some(index) = &assignment.index {
@@ -417,6 +428,7 @@ fn assignment_text(assignment: &Assignment) -> String {
     text
 }
 
+/// Returns the source text of the redirection.
 fn redirect_text(redirect: &Redirect) -> String {
     let prefix = |default: i32, always: bool| -> String {
         match &redirect.fd {
@@ -444,6 +456,7 @@ fn redirect_text(redirect: &Redirect) -> String {
     }
 }
 
+/// Returns the source text of the conditional expression.
 fn cond_text(expression: &CondExpr) -> String {
     match expression {
         CondExpr::Unary { op, arg } => format!("{op} {}", word_text(arg)),
@@ -465,6 +478,7 @@ mod tests {
     use crate::dialect::Dialect;
     use crate::parser::parse;
 
+    /// Formats the source and returns the listing for the tests.
     fn listing(source: &str, name: &str) -> String {
         let program = parse(source, Dialect::Bash).unwrap();
         match &program.items[0].and_or.first.commands[0] {
@@ -473,6 +487,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: lists a group with semicolons between commands.
     #[test]
     fn lists_a_group_with_semicolons_between_commands() {
         assert_eq!(
@@ -481,6 +496,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: lists an if with the layout of bash.
     #[test]
     fn lists_an_if_with_the_layout_of_bash() {
         assert_eq!(
@@ -489,6 +505,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: lists redirections in the normal form.
     #[test]
     fn lists_redirections_in_the_normal_form() {
         assert_eq!(

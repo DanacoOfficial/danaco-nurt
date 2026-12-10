@@ -360,6 +360,7 @@ pub struct Word {
 }
 
 impl PartialEq for Word {
+    /// Compares two words by their parts.
     fn eq(&self, other: &Self) -> bool {
         self.parts == other.parts
     }

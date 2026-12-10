@@ -94,6 +94,7 @@ pub struct Parser {
 /// assert!(parse("if true; then", Dialect::Sh).is_err());
 /// # Ok::<(), nurt_shcompat::ParseError>(())
 /// ```
+/// The example shows the use of `parse`.
 pub fn parse(source: &str, dialect: Dialect) -> Result<Program, ParseError> {
     Parser::new(source, dialect).parse_program()
 }
@@ -272,6 +273,7 @@ impl Parser {
         Ok(Program { items })
     }
 
+    /// Creates the parser for the text that inherits the dialect.
     pub(super) fn sub(&self, text: &str) -> Self {
         let mut sub = Self::new(text, self.dialect);
         sub.extglob = self.extglob;
@@ -279,14 +281,17 @@ impl Parser {
         sub
     }
 
+    /// Returns the current character without consuming it.
     pub(super) fn peek(&self) -> Option<char> {
         self.src.get(self.pos).copied()
     }
 
+    /// Returns the character at the offset without consuming it.
     pub(super) fn peek_at(&self, offset: usize) -> Option<char> {
         self.src.get(self.pos + offset).copied()
     }
 
+    /// Consumes and returns the current character.
     pub(super) fn bump(&mut self) -> Option<char> {
         let c = self.src.get(self.pos).copied()?;
         self.pos += 1;
@@ -296,16 +301,19 @@ impl Parser {
         Some(c)
     }
 
+    /// Moves the position to the target.
     pub(super) fn jump(&mut self, to: usize) {
         while self.pos < to && self.bump().is_some() {}
     }
 
+    /// Returns whether the remaining input starts with the text.
     pub(super) fn starts_with(&self, text: &str) -> bool {
         text.chars()
             .enumerate()
             .all(|(offset, c)| self.peek_at(offset) == Some(c))
     }
 
+    /// Returns the column of the current position.
     pub(super) fn column(&self) -> u32 {
         let mut start = self.pos;
         while start > 0 && self.src.get(start - 1) != Some(&'\n') {
@@ -314,6 +322,7 @@ impl Parser {
         u32::try_from(self.pos - start + 1).unwrap_or(u32::MAX)
     }
 
+    /// Builds the error for the unexpected end of the input.
     pub(super) fn eof_error(&self) -> ParseError {
         // Bash counts the end of a text that lacks a final newline as the next line.
         let line = if self.src.last().is_some_and(|c| *c != '\n') {
@@ -359,6 +368,7 @@ impl Parser {
             .collect()
     }
 
+    /// Builds the error with the message at the current position.
     pub(super) fn error(&self, message: &str) -> ParseError {
         let error = ParseError::new(self.line, self.column(), message);
         if message.starts_with("syntax error near") {
@@ -368,6 +378,7 @@ impl Parser {
         }
     }
 
+    /// Builds the error for the unexpected token.
     pub(super) fn token_err(&self) -> ParseError {
         match self.peek() {
             None => self.eof_error(),
@@ -379,6 +390,7 @@ impl Parser {
         }
     }
 
+    /// Returns the text of the token at the current position.
     fn token_text(&self) -> String {
         const OPERATORS: [&str; 15] = [
             ";;&", ";;", ";&", "&&", "||", "|&", "<<<", "<<-", "<<", ">>", "&>>", "&>", ">&", "<&",
@@ -439,6 +451,7 @@ impl Parser {
         }
     }
 
+    /// Consumes the newline and reads the pending here documents.
     pub(super) fn consume_newline(&mut self) {
         self.bump();
         if !self.pending.is_empty() {
@@ -479,16 +492,19 @@ impl Parser {
         Some(text)
     }
 
+    /// Advances the position past the current plain word.
     pub(super) fn advance_word(&mut self) {
         let len = self.plain_word_len();
         self.jump(self.pos + len);
     }
 
+    /// Returns whether the current word is one of the stop words.
     fn at_stop_word(&self, stops: &[&str]) -> bool {
         self.peek_word()
             .is_some_and(|word| stops.contains(&word.as_str()))
     }
 
+    /// Returns whether the list ends at the current position.
     fn at_list_end(&self, stops: &[&str]) -> bool {
         self.peek() == Some(')')
             || self.starts_with(";;")
@@ -570,6 +586,7 @@ impl Parser {
         Ok(items)
     }
 
+    /// Parses the and-or list.
     fn parse_and_or(&mut self) -> Result<AndOr, ParseError> {
         let first = self.parse_pipeline()?;
         let mut rest = Vec::new();
@@ -591,6 +608,7 @@ impl Parser {
         Ok(AndOr { first, rest })
     }
 
+    /// Parses the pipeline.
     fn parse_pipeline(&mut self) -> Result<Pipeline, ParseError> {
         self.skip_blanks();
         let mut negated = false;
@@ -656,6 +674,7 @@ impl Parser {
         })
     }
 
+    /// Checks that the nesting depth does not exceed the limit.
     pub(super) fn check_depth(&self) -> Result<(), ParseError> {
         if self.depth > MAX_DEPTH {
             Err(self.error("maximum nesting depth exceeded"))
@@ -664,6 +683,7 @@ impl Parser {
         }
     }
 
+    /// Returns whether the word ends the list.
     pub(super) fn is_list_ender(word: &str) -> bool {
         LIST_ENDERS.contains(&word)
     }
@@ -675,12 +695,14 @@ mod tests {
     use crate::ast::{Command, Compound};
     use crate::dialect::Dialect;
 
+    /// Returns the number of the items of the program for the tests.
     fn items(text: &str) -> usize {
         parse(text, Dialect::Bash)
             .map(|p| p.items.len())
             .unwrap_or(usize::MAX)
     }
 
+    /// Covers the case: counts list items.
     #[test]
     fn counts_list_items() {
         assert_eq!(items("a; b; c"), 3);
@@ -688,6 +710,7 @@ mod tests {
         assert_eq!(items("# comment only\n\n"), 0);
     }
 
+    /// Covers the case: reads pipelines and negation.
     #[test]
     fn reads_pipelines_and_negation() {
         let program = parse("! a | b |& c", Dialect::Bash).unwrap();
@@ -697,6 +720,7 @@ mod tests {
         assert_eq!(pipeline.stderr_pipes, [false, true]);
     }
 
+    /// Covers the case: reads compound commands.
     #[test]
     fn reads_compound_commands() {
         let program = parse("if a; then b; elif c; then d; else e; fi", Dialect::Sh).unwrap();
@@ -712,6 +736,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reports syntax errors like bash.
     #[test]
     fn reports_syntax_errors_like_bash() {
         let error = parse("echo a\nfi\n", Dialect::Sh).unwrap_err();
@@ -723,6 +748,7 @@ mod tests {
         assert_eq!(error.message, "syntax error near unexpected token `)'");
     }
 
+    /// Covers the case: reads one line at a time.
     #[test]
     fn reads_one_line_at_a_time() {
         let mut parser = super::Parser::new("a; b\nc\n", Dialect::Sh);

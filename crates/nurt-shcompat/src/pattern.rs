@@ -192,6 +192,7 @@ fn char_at(chars: &[char], index: usize) -> char {
     chars.get(index).copied().unwrap_or_default()
 }
 
+/// Finds the end of the character class.
 fn find_class_end(chars: &[char], start: usize) -> Option<usize> {
     let mut i = start;
     if matches!(chars.get(i), Some('!' | '^')) {
@@ -224,6 +225,7 @@ fn find_class_end(chars: &[char], start: usize) -> Option<usize> {
     None
 }
 
+/// Parses the character class.
 fn parse_class(chars: &[char], start: usize, end: usize) -> Class {
     let mut i = start;
     let mut negate = false;
@@ -278,6 +280,7 @@ fn parse_class(chars: &[char], start: usize, end: usize) -> Class {
     Class { negate, entries }
 }
 
+/// Parses the sequence of the pattern items.
 fn parse_sequence(chars: &[char], pos: &mut usize, extglob: bool, in_group: bool) -> Vec<Item> {
     let mut items = Vec::new();
     while let Some(&c) = chars.get(*pos) {
@@ -346,10 +349,12 @@ fn parse_sequence(chars: &[char], pos: &mut usize, extglob: bool, in_group: bool
     items
 }
 
+/// Compares two characters with the optional case folding.
 fn chars_equal(a: char, b: char, nocase: bool) -> bool {
     a == b || (nocase && a.to_lowercase().eq(b.to_lowercase()))
 }
 
+/// Returns whether the class matches the character.
 fn class_matches(class: &Class, c: char, nocase: bool) -> bool {
     let probe = |candidate: char| {
         class.entries.iter().any(|entry| match entry {
@@ -365,6 +370,7 @@ fn class_matches(class: &Class, c: char, nocase: bool) -> bool {
     found != class.negate
 }
 
+/// Returns whether the character belongs to the named class.
 fn named_class(name: &str, c: char) -> bool {
     match name {
         "alpha" => c.is_alphabetic(),
@@ -385,6 +391,7 @@ fn named_class(name: &str, c: char) -> bool {
     }
 }
 
+/// Matches the pattern items against the text from its start.
 fn match_here(items: &[Item], text: &[char], nocase: bool) -> bool {
     let Some((first, rest)) = items.split_first() else {
         return text.is_empty();
@@ -432,12 +439,14 @@ fn tail(text: &[char], count: usize) -> &[char] {
     text.get(count..).unwrap_or_default()
 }
 
+/// Returns whether any alternative matches the text.
 fn any_alternative(alternatives: &[Vec<Item>], text: &[char], nocase: bool) -> bool {
     alternatives
         .iter()
         .any(|alternative| match_here(alternative, text, nocase))
 }
 
+/// Matches the extended glob group followed by the rest of the pattern.
 fn match_group(
     kind: GroupKind,
     alternatives: &[Vec<Item>],
@@ -492,10 +501,12 @@ fn match_group(
 mod tests {
     use super::{Pattern, escape, has_wildcard, unquote};
 
+    /// Returns whether the pattern matches the text for the tests.
     fn matches(pattern: &str, text: &str) -> bool {
         Pattern::parse(pattern, true, false).matches(text)
     }
 
+    /// Covers the case: matches wildcards.
     #[test]
     fn matches_wildcards() {
         assert!(matches("*.txt", "a.txt"));
@@ -507,6 +518,7 @@ mod tests {
         assert!(!matches("a*b*c", "aXXbYY"));
     }
 
+    /// Covers the case: matches bracket expressions.
     #[test]
     fn matches_bracket_expressions() {
         assert!(matches("[abc]x", "bx"));
@@ -519,6 +531,7 @@ mod tests {
         assert!(matches("[", "["));
     }
 
+    /// Covers the case: honours quoting.
     #[test]
     fn honours_quoting() {
         assert!(matches("a\\*b", "a*b"));
@@ -528,6 +541,7 @@ mod tests {
         assert!(matches(&escape("[x](y)"), "[x](y)"));
     }
 
+    /// Covers the case: matches extended groups.
     #[test]
     fn matches_extended_groups() {
         assert!(matches("@(a|bc)d", "bcd"));
@@ -540,12 +554,14 @@ mod tests {
         assert!(matches("x!(y)z", "xz"));
     }
 
+    /// Covers the case: extended groups are literal without extglob.
     #[test]
     fn extended_groups_are_literal_without_extglob() {
         assert!(!Pattern::parse("@(a)", false, false).matches("a"));
         assert!(Pattern::parse("@(a)", false, false).matches("@(a)"));
     }
 
+    /// Covers the case: finds prefixes suffixes and matches.
     #[test]
     fn finds_prefixes_suffixes_and_matches() {
         let pattern = Pattern::parse("a*", true, false);
@@ -560,6 +576,7 @@ mod tests {
         assert_eq!(inner.find(&text, 2), Some((4, 6)));
     }
 
+    /// Covers the case: detects wildcards.
     #[test]
     fn detects_wildcards() {
         assert!(has_wildcard("a*", false));
@@ -570,6 +587,7 @@ mod tests {
         assert!(!has_wildcard("@(a|b)", false));
     }
 
+    /// Covers the case: ignores case when asked.
     #[test]
     fn ignores_case_when_asked() {
         assert!(Pattern::parse("A[b-d]*", false, true).matches("abX"));

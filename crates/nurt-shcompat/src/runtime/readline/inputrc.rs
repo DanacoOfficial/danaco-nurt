@@ -171,6 +171,7 @@ mod tests {
     use super::{Context, apply_line, apply_text};
     use crate::runtime::readline::{Action, MapId, Readline};
 
+    /// Covers the case: binds keys and sets variables.
     #[test]
     fn binds_keys_and_sets_variables() {
         let mut readline = Readline::default();
@@ -183,6 +184,7 @@ mod tests {
         assert!(apply_line(&mut readline, MapId::Emacs, "nosuch").is_err());
     }
 
+    /// Covers the case: follows conditionals.
     #[test]
     fn follows_conditionals() {
         let mut readline = Readline::default();

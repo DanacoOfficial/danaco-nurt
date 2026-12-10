@@ -128,6 +128,7 @@ impl Value {
         dead_code,
         reason = "kept for the platform backends and the next stages of this module"
     )]
+    /// Returns the number of the elements of the value.
     pub(crate) fn len(&self) -> usize {
         match self {
             Self::Scalar(_) => 1,
@@ -141,6 +142,7 @@ impl Value {
         dead_code,
         reason = "kept for the platform backends and the next stages of this module"
     )]
+    /// Returns whether the value is an array.
     pub(crate) const fn is_array(&self) -> bool {
         !matches!(self, Self::Scalar(_))
     }
@@ -299,10 +301,12 @@ impl Variables {
         dead_code,
         reason = "kept for the platform backends and the next stages of this module"
     )]
+    /// Returns the depth of the scopes.
     pub(crate) fn scope_depth(&self) -> usize {
         self.scopes.len()
     }
 
+    /// Finds the variable in the innermost scope that defines it.
     fn find(&self, name: &str) -> Option<&Variable> {
         for scope in self.scopes.iter().rev() {
             if let Some(variable) = scope.get(name) {
@@ -312,6 +316,7 @@ impl Variables {
         self.globals.get(name)
     }
 
+    /// Finds the variable for modification in the innermost scope that defines it.
     fn find_mut(&mut self, name: &str) -> Option<&mut Variable> {
         let in_scope = self
             .scopes
@@ -454,6 +459,7 @@ impl Variables {
         self.globals.entry(resolved).or_default()
     }
 
+    /// Checks that the variable is writable.
     fn check_writable(&self, name: &str) -> Result<(), String> {
         if self.get(name).is_some_and(|variable| variable.readonly) {
             Err(format!("{}: readonly variable", self.resolve(name)))
@@ -502,6 +508,7 @@ impl Variables {
         dead_code,
         reason = "kept for the platform backends and the next stages of this module"
     )]
+    /// Appends the text to the scalar variable.
     pub(crate) fn append_scalar(&mut self, name: &str, text: &str) -> Result<(), String> {
         let mut current = self.get_scalar(name).unwrap_or_default();
         current.push_str(text);
@@ -722,6 +729,7 @@ impl Variables {
     }
 }
 
+/// Sets the value of the key in the list of pairs.
 fn set_pair(pairs: &mut Vec<(String, String)>, key: &str, value: String) {
     match pairs.iter_mut().find(|(existing, _)| existing == key) {
         Some(pair) => pair.1 = value,
@@ -742,6 +750,7 @@ pub(crate) fn is_valid_name(name: &str) -> bool {
 mod tests {
     use super::{Value, Variable, Variables, is_valid_name};
 
+    /// Covers the case: sets and reads scalars.
     #[test]
     fn sets_and_reads_scalars() {
         let mut vars = Variables::new();
@@ -751,6 +760,7 @@ mod tests {
         assert!(!vars.is_set("b"));
     }
 
+    /// Covers the case: readonly blocks assignment and unset.
     #[test]
     fn readonly_blocks_assignment_and_unset() {
         let mut vars = Variables::new();
@@ -763,6 +773,7 @@ mod tests {
         assert!(vars.unset("a").is_err());
     }
 
+    /// Covers the case: converts scalar to indexed array.
     #[test]
     fn converts_scalar_to_indexed_array() {
         let mut vars = Variables::new();
@@ -773,6 +784,7 @@ mod tests {
         assert_eq!(value.keys(), ["0", "2"]);
     }
 
+    /// Covers the case: scopes hide and restore variables.
     #[test]
     fn scopes_hide_and_restore_variables() {
         let mut vars = Variables::new();
@@ -785,6 +797,7 @@ mod tests {
         assert_eq!(vars.get_scalar("a").as_deref(), Some("outer"));
     }
 
+    /// Covers the case: follows name references.
     #[test]
     fn follows_name_references() {
         let mut vars = Variables::new();
@@ -796,6 +809,7 @@ mod tests {
         assert_eq!(vars.get_scalar("target").as_deref(), Some("2"));
     }
 
+    /// Covers the case: applies case attributes.
     #[test]
     fn applies_case_attributes() {
         let mut vars = Variables::new();
@@ -804,6 +818,7 @@ mod tests {
         assert_eq!(vars.get_scalar("u").as_deref(), Some("ABC"));
     }
 
+    /// Covers the case: lists only exported scalars.
     #[test]
     fn lists_only_exported_scalars() {
         let mut vars = Variables::new();
@@ -814,6 +829,7 @@ mod tests {
         assert_eq!(vars.exported().len(), 2);
     }
 
+    /// Covers the case: associative arrays keep insertion order.
     #[test]
     fn associative_arrays_keep_insertion_order() {
         let mut vars = Variables::new();
@@ -830,6 +846,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: validates names.
     #[test]
     fn validates_names() {
         assert!(is_valid_name("a_1"));

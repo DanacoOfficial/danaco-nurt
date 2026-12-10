@@ -35,6 +35,7 @@ const STACK_BYTES: u64 = 256 * 1024 * 1024;
 const FUNCTION_PREFIX: &str = "BASH_FUNC_";
 const FUNCTION_SUFFIX: &str = "%%";
 
+/// Writes the text to the standard error.
 fn write_stderr(text: &str) {
     std::io::stderr().write_all(text.as_bytes()).ok();
 }
@@ -49,6 +50,7 @@ pub(crate) fn restrict(shell: &mut Shell) {
     }
 }
 
+/// Applies the options of the invocation to the shell.
 fn apply_options(shell: &mut Shell, options: &ShellOptions) {
     let target = &mut shell.state.options;
     target.errexit = options.errexit;
@@ -258,6 +260,7 @@ fn finish_top(shell: &mut Shell, result: Flow<i32>) -> i32 {
     status & 0xff
 }
 
+/// Checks that the script is not a binary file.
 fn check_script(shell_name: &str, path: &str, bytes: &[u8]) -> Result<(), i32> {
     if bytes.iter().take(80).any(|b| *b == 0) {
         write_stderr(&format!(
@@ -268,6 +271,7 @@ fn check_script(shell_name: &str, path: &str, bytes: &[u8]) -> Result<(), i32> {
     Ok(())
 }
 
+/// Feeds the bytes to the standard input.
 fn feed_standard_input(bytes: &[u8]) {
     match super::exec::temporary_file(bytes) {
         Ok(fd) => {
@@ -339,6 +343,7 @@ fn invoked_path(program: &str, shell: &Shell) -> String {
     clippy::cognitive_complexity,
     reason = "the function prepares the shell, runs the request and ends the shell in order"
 )]
+/// Runs the request of the shell and returns the exit status.
 pub(crate) fn run_request(request: &Request) -> i32 {
     sys::raise_stack_limit(STACK_BYTES);
     sys::set_signal(libc::SIGPIPE, Disposition::Default).ok();
@@ -542,6 +547,7 @@ pub(crate) fn run_request(request: &Request) -> i32 {
 mod tests {
     use super::check_script;
 
+    /// Covers the case: refuses binary files.
     #[test]
     fn refuses_binary_files() {
         assert!(check_script("bash", "x", b"#!/bin/sh\necho hi\n").is_ok());

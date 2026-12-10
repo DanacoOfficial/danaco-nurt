@@ -182,6 +182,7 @@ pub(crate) fn names(dialect: Dialect) -> Vec<&'static str> {
     dead_code,
     reason = "kept for the platform backends and the next stages of this module"
 )]
+/// Returns whether the builtin is a special builtin.
 pub(crate) fn is_special(name: &str, dialect: Dialect) -> bool {
     lookup(name, dialect).is_some_and(|builtin| builtin.special)
 }

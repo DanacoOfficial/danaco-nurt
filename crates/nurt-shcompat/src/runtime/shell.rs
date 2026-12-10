@@ -397,6 +397,7 @@ impl Shell {
         Ok(statuses)
     }
 
+    /// Registers the stopped job.
     fn register_stopped_job(&mut self, group: Pid, pids: &[Pid], text: &str, signal: i32) {
         let id = match pids.first().and_then(|pid| self.jobs.find_by_pid(*pid)) {
             Some(id) => id,
@@ -535,6 +536,7 @@ impl Shell {
         }
     }
 
+    /// Reports the failure of the fork and returns the interrupt.
     fn fork_failure(&self, error: &std::io::Error) -> Interrupt {
         self.state.report(&format!("fork: {error}"));
         Interrupt::Discard(1)
@@ -904,14 +906,17 @@ fn bare_input_redirect(list: &List) -> Option<&crate::ast::Word> {
 }
 
 impl Host for Shell {
+    /// Returns the state of the shell.
     fn state(&mut self) -> &mut State {
         &mut self.state
     }
 
+    /// Runs the command substitution and returns its output.
     fn command_substitution(&mut self, list: &List) -> Flow<String> {
         self.capture_output(list)
     }
 
+    /// Runs the process substitution and returns its path.
     fn process_substitution(&mut self, output: bool, list: &List) -> Flow<String> {
         self.spawn_process_substitution(output, list)
     }

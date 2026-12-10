@@ -34,19 +34,23 @@ struct Evaluator<'a> {
 }
 
 impl Evaluator<'_> {
+    /// Returns the number of the remaining tokens.
     fn remaining(&self) -> usize {
         self.tokens.len() - self.pos
     }
 
+    /// Returns the token at the offset without consuming it.
     fn peek(&self, offset: usize) -> Option<&str> {
         self.tokens.get(self.pos + offset).map(String::as_str)
     }
 
+    /// Returns whether the token at the offset is a binary operator.
     fn is_binary(&self, offset: usize) -> bool {
         self.peek(offset)
             .is_some_and(|token| BINARY_OPERATORS.contains(&token))
     }
 
+    /// Evaluates the or expression of the test.
     fn or(&mut self) -> TestResult {
         let mut value = self.and()?;
         while self.peek(0) == Some("-o") {
@@ -57,6 +61,7 @@ impl Evaluator<'_> {
         Ok(value)
     }
 
+    /// Evaluates the and expression of the test.
     fn and(&mut self) -> TestResult {
         let mut value = self.not()?;
         while self.peek(0) == Some("-a") {
@@ -67,6 +72,7 @@ impl Evaluator<'_> {
         Ok(value)
     }
 
+    /// Evaluates the negation of the test.
     fn not(&mut self) -> TestResult {
         if self.peek(0) == Some("!") && self.remaining() > 1 {
             self.pos += 1;
@@ -75,6 +81,7 @@ impl Evaluator<'_> {
         self.primary()
     }
 
+    /// Evaluates the primary expression of the test.
     fn primary(&mut self) -> TestResult {
         let Some(token) = self.peek(0).map(str::to_owned) else {
             return Err("argument expected".to_owned());
@@ -137,6 +144,7 @@ impl Evaluator<'_> {
         Err(format!("{second}: binary operator expected"))
     }
 
+    /// Evaluates the unary operator of the test.
     fn unary(&mut self, operator: &str, argument: &str) -> TestResult {
         Ok(match operator {
             "-z" => argument.is_empty(),
@@ -154,6 +162,7 @@ impl Evaluator<'_> {
         })
     }
 
+    /// Evaluates the binary operator of the test.
     fn binary(&mut self, left: &str, operator: &str, right: &str) -> TestResult {
         Ok(match operator {
             "=" | "==" => left == right,
@@ -224,12 +233,14 @@ mod tests {
     use crate::dialect::Dialect;
     use crate::runtime::shell::Shell;
 
+    /// Runs the test with the arguments and returns its status for the tests.
     fn status(args: &[&str]) -> i32 {
         let mut shell = Shell::new(Dialect::Bash, "test", Some(Vec::new()));
         let tokens: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
         super::evaluate(&mut shell, "test", &tokens)
     }
 
+    /// Covers the case: evaluates strings and integers.
     #[test]
     fn evaluates_strings_and_integers() {
         assert_eq!(status(&[]), 1);
@@ -244,6 +255,7 @@ mod tests {
         assert_eq!(status(&["abc", "<", "abd"]), 0);
     }
 
+    /// Covers the case: evaluates logic and grouping.
     #[test]
     fn evaluates_logic_and_grouping() {
         assert_eq!(status(&["!", "x"]), 1);
@@ -255,6 +267,7 @@ mod tests {
         assert_eq!(status(&["!"]), 0);
     }
 
+    /// Covers the case: reports errors with status two.
     #[test]
     fn reports_errors_with_status_two() {
         assert_eq!(status(&["abc", "-eq", "1"]), 2);

@@ -29,6 +29,7 @@ fn parse_number(text: &str) -> Option<i64> {
     clippy::too_many_lines,
     reason = "the function handles the options of `history` one after another"
 )]
+/// Runs the history builtin.
 pub(crate) fn history(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     let mut clear = false;
     let mut delete: Option<String> = None;
@@ -254,6 +255,7 @@ fn list(shell: &mut Shell, name: &str, rest: &[String]) -> Flow<i32> {
     clippy::too_many_lines,
     reason = "the function handles the forms of `fc` one after another"
 )]
+/// Runs the fc builtin.
 pub(crate) fn fc(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     let mut editor: Option<String> = None;
     let (mut list, mut numbers, mut reverse, mut substitute) = (false, true, false, false);

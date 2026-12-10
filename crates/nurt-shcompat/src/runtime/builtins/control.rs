@@ -52,6 +52,7 @@ pub(crate) fn eval(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
     result
 }
 
+/// Finds the file for the source builtin.
 fn find_source_file(shell: &Shell, file: &str, search_path: bool) -> Option<String> {
     let readable = |candidate: &str| {
         let path = std::path::Path::new(candidate);
@@ -298,6 +299,7 @@ enum Meaning {
     File(String),
 }
 
+/// Returns the meanings of the word as a command.
 fn meanings(shell: &mut Shell, word: &str, all: bool, path_only: bool) -> Vec<Meaning> {
     let mut found = Vec::new();
     if !path_only {
@@ -358,6 +360,7 @@ fn describe(shell: &Shell, word: &str, meaning: &Meaning, verbose: bool) -> Stri
     describe_bash(word, meaning, verbose)
 }
 
+/// Describes the meaning of the word in the format of Bash.
 fn describe_bash(word: &str, meaning: &Meaning, verbose: bool) -> String {
     match (meaning, verbose) {
         (Meaning::Alias(value), true) => format!("{word} is aliased to `{value}'"),
@@ -495,6 +498,7 @@ pub(crate) fn type_command(shell: &mut Shell, name: &str, args: &[String]) -> Fl
     clippy::cognitive_complexity,
     reason = "the function handles the cases of the syntax or of the command one after another"
 )]
+/// Runs the hash builtin.
 pub(crate) fn hash(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     let mut clear = false;
     let mut delete = false;
@@ -602,6 +606,7 @@ pub(crate) fn hash(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
     Ok(status)
 }
 
+/// Returns the key of the trap for the specification.
 fn trap_key(spec: &str) -> Option<TrapKey> {
     match spec {
         "EXIT" | "0" => Some(TrapKey::Exit),
@@ -614,6 +619,7 @@ fn trap_key(spec: &str) -> Option<TrapKey> {
     }
 }
 
+/// Returns the name of the trap.
 fn trap_name(key: TrapKey) -> String {
     match key {
         TrapKey::Exit => "EXIT".to_owned(),
@@ -626,6 +632,7 @@ fn trap_name(key: TrapKey) -> String {
     }
 }
 
+/// Prints the traps.
 fn print_traps(shell: &Shell, only: &[TrapKey]) {
     // A subshell reports the traps of its parent until it sets one itself.
     let listed = if shell.inherited_traps.is_empty() {
@@ -726,6 +733,7 @@ pub(crate) fn trap(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
     Ok(status)
 }
 
+/// Applies the symbolic mode to the mask.
 fn symbolic_mode(text: &str, current_mask: u32) -> Option<u32> {
     let mut permissions = !current_mask & 0o777;
     for clause in text.split(',') {
@@ -775,10 +783,12 @@ fn symbolic_mode(text: &str, current_mask: u32) -> Option<u32> {
     Some(!permissions & 0o777)
 }
 
+/// Copies the triple of the permissions to the three classes.
 fn spread(triple: u32) -> u32 {
     (triple << 6) | (triple << 3) | triple
 }
 
+/// Describes the mask in the symbolic form.
 fn describe_mask(mask: u32) -> String {
     let permissions = !mask & 0o777;
     let triple = |shift: u32| {
@@ -854,6 +864,7 @@ pub(crate) fn umask(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32>
     }
 }
 
+/// Formats the resource limit.
 fn format_limit(value: Option<u64>, scale: u64) -> String {
     value.map_or_else(
         || "unlimited".to_owned(),
@@ -984,6 +995,7 @@ pub(crate) fn ulimit(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32
     Ok(0)
 }
 
+/// Builds the line of the alias listing.
 fn alias_line(bash: bool, word: &str, value: &str) -> String {
     let prefix = if bash { "alias " } else { "" };
     format!("{prefix}{word}='{}'", value.replace('\'', "'\\''"))
@@ -1128,6 +1140,7 @@ mod tests {
     use super::{describe_mask, symbolic_mode, trap_key, trap_name};
     use crate::runtime::shell::TrapKey;
 
+    /// Covers the case: parses trap specifications.
     #[test]
     fn parses_trap_specifications() {
         assert_eq!(trap_key("EXIT"), Some(TrapKey::Exit));
@@ -1139,6 +1152,7 @@ mod tests {
         assert_eq!(trap_name(TrapKey::Err), "ERR");
     }
 
+    /// Covers the case: computes symbolic umask.
     #[test]
     fn computes_symbolic_umask() {
         assert_eq!(symbolic_mode("u=rwx,g=rx,o=rx", 0o077), Some(0o022));

@@ -22,6 +22,7 @@ use crate::dialect::Dialect;
 /// Status of a call that names no shell or has an invalid command line.
 const USAGE_STATUS: i32 = 2;
 
+/// Returns the dialect of the personality.
 fn dialect_of(personality: Personality) -> Option<Dialect> {
     match personality {
         Personality::Sh => Some(Dialect::Sh),
@@ -44,6 +45,7 @@ fn dialect_of(personality: Personality) -> Option<Dialect> {
 /// assert_eq!(invocation.personality, Personality::Bash);
 /// assert_eq!(compat_label(&invocation), Some("compat: bash"));
 /// ```
+/// The example shows the use of `compat_label`.
 #[must_use]
 pub fn compat_label(invocation: &Invocation) -> Option<&'static str> {
     dialect_of(invocation.personality).map(Dialect::compat_label)
@@ -100,10 +102,12 @@ mod tests {
     use crate::dialect::Dialect;
     use nurt_interp_host::{Invocation, Personality};
 
+    /// Builds the invocation from the words for the tests.
     fn invocation(words: &[&str]) -> Invocation {
         Invocation::from_arguments(words.iter().map(OsString::from), None, None)
     }
 
+    /// Covers the case: personalities select the dialects.
     #[test]
     fn personalities_select_the_dialects() {
         assert_eq!(dialect_of(Personality::Sh), Some(Dialect::Sh));
@@ -112,6 +116,7 @@ mod tests {
         assert_eq!(dialect_of(Personality::Nurt), None);
     }
 
+    /// Covers the case: the report note follows the personality.
     #[test]
     fn the_report_note_follows_the_personality() {
         assert_eq!(compat_label(&invocation(&["sh"])), Some("compat: sh"));
@@ -123,16 +128,19 @@ mod tests {
         assert_eq!(compat_label(&invocation(&["pwsh"])), None);
     }
 
+    /// Covers the case: a foreign personality is refused.
     #[test]
     fn a_foreign_personality_is_refused() {
         assert_eq!(run(invocation(&["cmd", "/c", "echo"])), 2);
     }
 
+    /// Covers the case: an invalid option ends with the usage status.
     #[test]
     fn an_invalid_option_ends_with_the_usage_status() {
         assert_eq!(run(invocation(&["bash", "--no-such-option"])), 2);
     }
 
+    /// Covers the case: version and help end with zero.
     #[test]
     fn version_and_help_end_with_zero() {
         assert_eq!(run(invocation(&["bash", "--version"])), 0);

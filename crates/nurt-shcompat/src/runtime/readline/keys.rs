@@ -199,6 +199,7 @@ pub(crate) fn untranslate(keys: &[u8]) -> String {
     out
 }
 
+/// Converts the key code to the text of the key sequence.
 fn untranslate_key(key: u8, out: &mut String) {
     let mut key = key;
     if key >= 128 {
@@ -222,6 +223,7 @@ fn untranslate_key(key: u8, out: &mut String) {
 mod tests {
     use super::{key_name, translate, untranslate};
 
+    /// Covers the case: translates escapes.
     #[test]
     fn translates_escapes() {
         assert_eq!(translate("\\C-x\\C-r"), [24, 18]);
@@ -231,12 +233,14 @@ mod tests {
         assert_eq!(translate("\\101\\x41"), [b'A', b'A']);
     }
 
+    /// Covers the case: prints keys back.
     #[test]
     fn prints_keys_back() {
         assert_eq!(untranslate(&[24, 18, 27, b'z']), "\\C-x\\C-r\\ez");
         assert_eq!(untranslate(&[127, b'"', b'\\']), "\\C-?\\\"\\\\");
     }
 
+    /// Covers the case: reads key names.
     #[test]
     fn reads_key_names() {
         assert_eq!(key_name("Control-a"), Some(vec![1]));

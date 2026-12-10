@@ -64,6 +64,7 @@ impl Shell {
         }
     }
 
+    /// Evaluates the unary operator of the conditional expression.
     fn cond_unary(&mut self, op: &str, text: &str) -> bool {
         match op {
             "-z" => text.is_empty(),
@@ -119,6 +120,7 @@ impl Shell {
         self.state.get_var(text).is_some() || self.state.vars.is_set(text)
     }
 
+    /// Evaluates the binary operator of the conditional expression.
     fn cond_binary(
         &mut self,
         op: &str,
@@ -176,6 +178,7 @@ impl Shell {
         }
     }
 
+    /// Evaluates the regular expression match of the conditional expression.
     fn cond_regex(&mut self, lhs: &crate::ast::Word, rhs: &crate::ast::Word) -> Flow<i32> {
         let text = expand_word(self, lhs)?;
         let pattern = expand_regex(self, rhs)?;
