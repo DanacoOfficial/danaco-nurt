@@ -74,6 +74,34 @@ pub enum PsMember {
         /// Members of the set.
         members: Vec<PsMember>,
     },
+    /// `CodeProperty`: a property computed by a static method of a type, named
+    /// `Type::Method`; the method receives the object as its argument.
+    CodeProperty {
+        /// Member name as written.
+        name: String,
+        /// Static method that reads the value, as `Type::Method`.
+        getter: Option<String>,
+        /// Static method that sets the value; receives the object and the value.
+        setter: Option<String>,
+    },
+    /// `CodeMethod`: a method implemented by a static method of a type, named
+    /// `Type::Method`; the method receives the object and then the arguments.
+    CodeMethod {
+        /// Member name as written.
+        name: String,
+        /// Static method, as `Type::Method`.
+        method: String,
+    },
+    /// `ParameterizedProperty`: a property read with arguments, `$o.Name(args)`,
+    /// by script blocks; `$this` is the object.
+    ParameterizedProperty {
+        /// Member name as written.
+        name: String,
+        /// Getter; arguments arrive in `$args`.
+        getter: Option<ScriptBlockRef>,
+        /// Setter; the arguments and then the new value arrive in `$args`.
+        setter: Option<ScriptBlockRef>,
+    },
 }
 
 impl PsMember {
@@ -86,7 +114,10 @@ impl PsMember {
             | PsMember::ScriptProperty { name, .. }
             | PsMember::ScriptMethod { name, .. }
             | PsMember::PropertySet { name, .. }
-            | PsMember::MemberSet { name, .. } => name,
+            | PsMember::MemberSet { name, .. }
+            | PsMember::CodeProperty { name, .. }
+            | PsMember::CodeMethod { name, .. }
+            | PsMember::ParameterizedProperty { name, .. } => name,
         }
     }
 
@@ -98,6 +129,7 @@ impl PsMember {
             PsMember::NoteProperty { .. }
                 | PsMember::AliasProperty { .. }
                 | PsMember::ScriptProperty { .. }
+                | PsMember::CodeProperty { .. }
         )
     }
 
@@ -111,6 +143,9 @@ impl PsMember {
             PsMember::ScriptMethod { .. } => "ScriptMethod",
             PsMember::PropertySet { .. } => "PropertySet",
             PsMember::MemberSet { .. } => "MemberSet",
+            PsMember::CodeProperty { .. } => "CodeProperty",
+            PsMember::CodeMethod { .. } => "CodeMethod",
+            PsMember::ParameterizedProperty { .. } => "ParameterizedProperty",
         }
     }
 }
