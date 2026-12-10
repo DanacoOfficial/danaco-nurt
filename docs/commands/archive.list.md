@@ -28,7 +28,9 @@ archive.list <path> [name: value]...
 `archive.list` produces one `archive_entry` record for every member of the
 archive `path`, in the order of the archive. The format is recognised from
 the content of the file, not from its name: zip (including jar, whl and apk),
-tar, tar compressed with gzip, zstd, xz, bzip2 or lz4, and 7z.
+tar, tar compressed with gzip, zstd, xz, bzip2 or lz4, and 7z. Every one of
+these formats is built into every build of Nurt; no format is left unsupported
+by a build, and the error of a file in another format is `E_FORMAT`.
 
 Every record carries the archive, the member path with `/` separators, the
 name, the type (`file`, `directory`, `link` or `other`), the size after

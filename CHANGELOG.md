@@ -57,6 +57,10 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The library `nurt-archive` has no error `Unsupported` ("archives are not
+  supported by this build"): every format of `archive.list`, `archive.extract`
+  and `archive.create` is built into every build, so no build could raise it.
+  An archive of another format is still refused with `E_FORMAT`.
 - The setting `mcp.notify_jobs` is `true` by default: the MCP server sends
   `job.started` and `job.finished` of a job that outlives its call without a
   setting. `mcp.notify_jobs = false` turns the notifications off.
