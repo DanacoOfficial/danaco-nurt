@@ -39,6 +39,7 @@
 //! | [`schema`] | published JSON schemas |
 //! | [`product`] | product name, canonical description and version, help and banner texts |
 //! | [`protect`] | the protected paths that no command removes, moves or overwrites as a whole |
+//! | [`reproducible`] | the directories that a build recreates and that `remove` deletes without a copy in the trash |
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
@@ -58,6 +59,7 @@ pub mod kinds;
 pub mod product;
 pub mod protect;
 pub mod record;
+pub mod reproducible;
 pub mod report;
 pub mod schema;
 pub mod services;

@@ -69,6 +69,12 @@ their own version numbers, described in the specification.
   `trash_format`, `trash_version`, `trash_dir` and `trash_owner`; the detail
   `journal` of a failed preservation is `trash`, and the operation of
   `nurt trash salvage` is recorded as `trash.salvage`.
+- `remove` of a directory that a build recreates (`node_modules`, a directory
+  with a `CACHEDIR.TAG` file such as the build directory of `cargo`, `target`
+  next to `Cargo.toml` or `pom.xml`) deletes it at once, without a copy in the
+  trash, so the space is freed. The result lists it under `irreversible`
+  (`previous_content_not_kept`) with the detail that the build recreates it,
+  and the plan does not count it in the size that the trash would take.
 
 ### Fixed
 

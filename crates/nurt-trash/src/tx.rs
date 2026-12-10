@@ -253,6 +253,9 @@ struct Target {
     adopted: bool,
     /// Paths of the cascade that did not accept the content.
     attempts: Vec<rescue::Attempt>,
+    /// The target is a directory that a build recreates, removed without a
+    /// copy in the trash (see [`nurt_contracts::reproducible`]).
+    reproducible: bool,
 }
 
 impl Target {
@@ -1474,6 +1477,11 @@ impl Tx<'_> {
                 snapshot = Some(taken);
             }
         }
+        let reproducible = spec.action == TargetAction::Delete
+            && before.kind == Some(FileKind::Directory)
+            && path.as_ref().is_some_and(|path| {
+                nurt_contracts::reproducible::is_reproducible_directory(fs, path)
+            });
         let mut target = Target {
             spec: spec.clone(),
             record: TargetRecord {
@@ -1509,6 +1517,7 @@ impl Tx<'_> {
             rescued: None,
             adopted: false,
             attempts: Vec::new(),
+            reproducible,
         };
         if let TargetAction::Rename { to, replace } = &spec.action {
             let existing = match fs.metadata(to, Follow::NoFollow) {
@@ -1568,8 +1577,9 @@ impl Tx<'_> {
         // Asked for by the command, not a failure: nothing is kept and no path
         // of the cascade of preservation is tried; the entry records the target
         // as not kept and the target is removed directly.
-        let erased = self.request.kind.is_erase()
-            && table_at(&self.targets, position)?.spec.action == TargetAction::Delete;
+        let target = table_at(&self.targets, position)?;
+        let erased = (self.request.kind.is_erase() && target.spec.action == TargetAction::Delete)
+            || target.reproducible;
         let volume = match self.volume_of(position, &path) {
             Ok(volume) => volume,
             Err(_) if erased => {
@@ -4587,7 +4597,10 @@ impl Tx<'_> {
             if let Some(reason) = record.irreversible {
                 let erased =
                     self.request.kind.is_erase() && reason == Irreversible::PreviousContentNotKept;
-                let detail = if erased {
+                let detail = if target.reproducible && reason == Irreversible::PreviousContentNotKept
+                {
+                    rescue::alert_reproducible(&record_path(&target.spec.path))
+                } else if erased {
                     rescue::alert_erased(&record_path(&target.spec.path))
                 } else {
                     target.alert(reason)
@@ -4818,6 +4831,7 @@ fn absent_target(index: TargetIndex, path: &AbsPath) -> Target {
         rescued: None,
         adopted: false,
         attempts: Vec::new(),
+        reproducible: false,
     }
 }
 
@@ -5500,6 +5514,42 @@ mod tests {
         let handle = env.overwrite(&path, b"head body");
         assert_eq!(handle.targets[0].mode, PreserveMode::Exchange);
         assert_eq!(env.read(&path), b"head body");
+    }
+
+    /// Checks that a directory that a build recreates is removed without a copy
+    /// in the trash and the result says so, while another directory is kept.
+    #[test]
+    fn a_reproducible_directory_is_removed_without_a_copy_in_the_trash() {
+        let env = Env::new();
+        let dependencies = env.fixture.fs.path("vol-a/proj/node_modules");
+        let data = env.fixture.fs.path("vol-a/proj/data");
+        for (directory, name, content) in [
+            (&dependencies, "index.js", &b"module"[..]),
+            (&data, "notes.txt", &b"notes"[..]),
+        ] {
+            std::fs::create_dir_all(directory.as_path()).unwrap();
+            std::fs::write(directory.as_path().join(name), content).unwrap();
+        }
+        let mut tx = begin(&env.ctx, request("remove"));
+        tx.preserve(&[
+            spec(&dependencies, TargetAction::Delete),
+            spec(&data, TargetAction::Delete),
+        ])
+        .unwrap();
+        tx.apply(TargetIndex(0), Mutation::Remove).unwrap();
+        tx.apply(TargetIndex(1), Mutation::Remove).unwrap();
+        let handle = tx.commit().unwrap();
+        assert!(!env.fixture.exists(&dependencies) && !env.fixture.exists(&data));
+        assert_eq!(handle.targets[0].mode, PreserveMode::None);
+        assert_eq!(
+            handle.targets[0].irreversible,
+            Some(Irreversible::PreviousContentNotKept)
+        );
+        assert_eq!(handle.targets[1].mode, PreserveMode::Moved);
+        assert_eq!(handle.irreversible.len(), 1);
+        let detail = handle.irreversible[0].detail.as_deref().unwrap();
+        assert!(detail.contains("can be recreated by the build"), "{detail}");
+        assert!(detail.contains("node_modules"), "{detail}");
     }
 
     #[test]
