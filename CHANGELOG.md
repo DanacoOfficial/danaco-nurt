@@ -29,6 +29,10 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- `libnurt` carries the language front end of the executable, so the calls that
+  need a program (`parse`, `check`, running a program) work in the library;
+  up to 0.1.9 they failed there with `E_UNSUPPORTED` when the library was
+  built for production.
 - The first line of a text result that holds all the changes of `git.diff` or
   all the groups of `group` and `summarize` ends with a conclusion in one
   sentence: `3 files changed: 1 new, 2 modified, +35 −3 lines`, `3 groups
