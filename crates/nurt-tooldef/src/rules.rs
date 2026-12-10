@@ -54,6 +54,7 @@ pub(crate) enum Described {
 }
 
 impl Described {
+    /// Returns the keyword of JSON Schema that the rule moves into the description.
     const fn keyword(self) -> &'static str {
         match self {
             Self::Default => "default",
@@ -61,6 +62,7 @@ impl Described {
         }
     }
 
+    /// Returns the label of the rule in the description.
     const fn label(self) -> &'static str {
         match self {
             Self::Default => "Default",
@@ -143,6 +145,7 @@ pub(crate) fn adapt(
     Ok(order_root(root))
 }
 
+/// Describes the root `oneOf` and `anyOf` in words and rejects a root `allOf`.
 fn describe_root_combinators(root: &mut Map<String, Value>) -> Result<(), ToolDefError> {
     if root.contains_key("allOf") {
         return Err(ToolDefError::SourceSchema {
@@ -176,6 +179,7 @@ fn required_names(keyword: &str, branches: &Value) -> Result<Vec<String>, ToolDe
         })
 }
 
+/// Joins the names in quotes with commas and `or` before the last one.
 fn list(names: &[String]) -> String {
     let quoted: Vec<String> = names.iter().map(|name| format!("`{name}`")).collect();
     match quoted.split_last() {
@@ -188,6 +192,7 @@ fn list(names: &[String]) -> String {
 /// nested schema.
 const SCHEMA_LISTS: [&str; 4] = ["anyOf", "oneOf", "allOf", "prefixItems"];
 
+/// Adapts one node of the schema to the profile, turning free objects into text where the profile requires it.
 fn adapt_node(node: &mut Value, profile: Profile) -> Result<(), ToolDefError> {
     if profile.objects_as_text && is_free_object(node) {
         let description = node.get("description").cloned();
@@ -205,6 +210,7 @@ fn adapt_node(node: &mut Value, profile: Profile) -> Result<(), ToolDefError> {
     }
 }
 
+/// Adapts one object of the schema to the profile, adding a missing enum type and moving the described keywords into the description.
 fn adapt_object(map: &mut Map<String, Value>, profile: Profile) -> Result<(), ToolDefError> {
     if profile.typed_enums && map.contains_key("enum") && !map.contains_key("type") {
         map.insert("type".to_owned(), Value::from(enum_type(map)?));
@@ -245,6 +251,7 @@ fn adapt_object(map: &mut Map<String, Value>, profile: Profile) -> Result<(), To
     Ok(())
 }
 
+/// Returns the type of the enum: `string` when all its values are strings.
 fn enum_type(map: &Map<String, Value>) -> Result<&'static str, ToolDefError> {
     let all_strings = map
         .get("enum")
@@ -273,6 +280,7 @@ fn require_all(map: &mut Map<String, Value>) {
     map.insert("additionalProperties".to_owned(), Value::Bool(false));
 }
 
+/// Makes the type of the property accept null.
 fn make_nullable(property: &mut Value) {
     let Value::Object(map) = property else {
         return;
@@ -297,6 +305,7 @@ fn make_nullable(property: &mut Value) {
     }
 }
 
+/// Converts the type of the schema to its upper case OpenAPI name.
 fn to_openapi_types(map: &mut Map<String, Value>) -> Result<(), ToolDefError> {
     if let Some(kind) = map.get("type") {
         let name = kind
@@ -322,6 +331,7 @@ fn literal(value: &Value) -> String {
     }
 }
 
+/// Appends the sentence to the description of the object.
 fn append_description(map: &mut Map<String, Value>, sentence: &str) {
     let text = match map.get("description").and_then(Value::as_str) {
         Some(existing) if !existing.is_empty() => format!("{existing} {sentence}"),
@@ -330,6 +340,7 @@ fn append_description(map: &mut Map<String, Value>, sentence: &str) {
     map.insert("description".to_owned(), Value::from(text));
 }
 
+/// Orders the keywords of the root in the fixed order and keeps the rest after them.
 fn order_root(mut root: Map<String, Value>) -> Map<String, Value> {
     let mut ordered = Map::new();
     for keyword in ROOT_ORDER {

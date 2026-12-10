@@ -54,6 +54,8 @@ use crate::source::{OPTIONS_FIELD, Source};
 /// assert!(request.cursor.is_none());
 /// # Ok::<(), nurt_tooldef::ToolDefError>(())
 /// ```
+///
+/// A null of a known argument counts as absent in the strict formats.
 pub fn request_from_arguments(
     format: ToolFormat,
     arguments: &Value,
@@ -88,6 +90,7 @@ pub fn request_from_arguments(
     serde_json::from_value(Value::Object(envelope)).map_err(|error| invalid(&error.to_string()))
 }
 
+/// Decodes the value of the named argument, parsing JSON text where the format passes objects as text.
 fn decode(
     source: &Source,
     profile: Profile,
@@ -107,6 +110,7 @@ fn decode(
     }
 }
 
+/// Builds the error for arguments that cannot be accepted, with the reason.
 fn invalid(reason: &str) -> ToolDefError {
     ToolDefError::InvalidArguments {
         reason: reason.to_owned(),
@@ -119,6 +123,7 @@ mod tests {
 
     use super::*;
 
+    /// Returns the reason of the invalid arguments error and panics for any other result.
     fn reason(result: Result<Request, ToolDefError>) -> String {
         match result {
             Err(ToolDefError::InvalidArguments { reason }) => reason,
@@ -126,6 +131,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: splits inputs and options.
     #[test]
     fn splits_inputs_and_options() {
         let request = request_from_arguments(
@@ -138,6 +144,7 @@ mod tests {
         assert_eq!(request.options.preview, Some(true));
     }
 
+    /// Covers the case: params go to the envelope and not to the options.
     #[test]
     fn params_go_to_the_envelope_and_not_to_the_options() {
         let request = request_from_arguments(
@@ -151,6 +158,7 @@ mod tests {
         assert!(request.options.is_empty());
     }
 
+    /// Covers the case: params given as text are read in the formats that pass objects as text.
     #[test]
     fn params_given_as_text_are_read_in_the_formats_that_pass_objects_as_text() {
         let request = request_from_arguments(
@@ -164,6 +172,7 @@ mod tests {
     /// A minimal syntax tree from the published examples.
     const TREE: &str = include_str!("../../../spec/golden/ast/example-37-trash-space.json");
 
+    /// Covers the case: parses ast text in formats that pass objects as text.
     #[test]
     fn parses_ast_text_in_formats_that_pass_objects_as_text() {
         let tree: Value = serde_json::from_str(TREE).unwrap();
@@ -176,6 +185,7 @@ mod tests {
         assert!(request.ast.is_some());
     }
 
+    /// Covers the case: rejects ast text that is not json.
     #[test]
     fn rejects_ast_text_that_is_not_json() {
         let error = reason(request_from_arguments(
@@ -185,6 +195,7 @@ mod tests {
         assert!(error.starts_with("`ast` is not valid JSON text"), "{error}");
     }
 
+    /// Covers the case: rejects ast text in formats that pass objects.
     #[test]
     fn rejects_ast_text_in_formats_that_pass_objects() {
         assert!(
@@ -196,6 +207,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects arguments that are not an object.
     #[test]
     fn rejects_arguments_that_are_not_an_object() {
         assert_eq!(
@@ -204,6 +216,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects unknown argument.
     #[test]
     fn rejects_unknown_argument() {
         assert_eq!(
@@ -215,6 +228,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: an unknown argument is refused even when it is null in a strict format.
     #[test]
     fn an_unknown_argument_is_refused_even_when_it_is_null_in_a_strict_format() {
         for format in ToolFormat::ALL {
@@ -229,6 +243,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: nulls of known arguments are dropped in strict formats only where absent.
     #[test]
     fn nulls_of_known_arguments_are_dropped_in_strict_formats_only_where_absent() {
         let request = request_from_arguments(
@@ -242,6 +257,7 @@ mod tests {
         assert!(request.options.preview.is_none());
     }
 
+    /// Covers the case: an empty object gives a request without inputs or options.
     #[test]
     fn an_empty_object_gives_a_request_without_inputs_or_options() {
         let request = request_from_arguments(ToolFormat::Mcp, &json!({})).unwrap();
@@ -250,6 +266,7 @@ mod tests {
         assert!(request.options.preview.is_none());
     }
 
+    /// Covers the case: rejects value of the wrong type.
     #[test]
     fn rejects_value_of_the_wrong_type() {
         assert!(
@@ -261,6 +278,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: null is absence only in strict formats.
     #[test]
     fn null_is_absence_only_in_strict_formats() {
         let request = request_from_arguments(

@@ -81,6 +81,8 @@ const LANGUAGE_ARGUMENT: &str = "language";
 /// assert_eq!(first, render(ToolFormat::Gemini, &options)?);
 /// # Ok::<(), nurt_tooldef::ToolDefError>(())
 /// ```
+///
+/// The output is the same for the same options.
 pub fn render(format: ToolFormat, options: &RenderOptions) -> Result<String, ToolDefError> {
     definition(format, options).map(|value| format!("{value:#}"))
 }
@@ -124,6 +126,7 @@ pub fn definition(format: ToolFormat, options: &RenderOptions) -> Result<Value, 
     Ok(wrap(format, description, schema, options.catalog_version()))
 }
 
+/// Wraps the description and the schema in the tool object of the format.
 fn wrap(
     format: ToolFormat,
     description: String,
