@@ -56,6 +56,16 @@ diagnostyki czytnikiem projektu (formy Go, Rust i TypeScript
 wszystkimi czytnikami. Katalog bez rozpoznanego projektu jest sprawdzany podanymi
 poleceniami i tylko nimi.
 
+Nazwa w `commands`, która nie jest żadnym z czterech kroków, definiuje krok
+wywołania, tak że ciąg dowolnych programów jest jednym sprawdzeniem: budowa,
+potem krok wywołania, potem testy. Taki krok jest wykonywany po krokach tabeli, w
+kolejności, w jakiej wywołanie zapisuje nazwy, jako program, którego wyjście jest
+czytane czytnikami diagnostyki. Przy swoim błędzie zatrzymuje sprawdzenie jak
+każdy inny krok, a `rerun` nieudanego kroku wywołania jest programem
+`project.check commands: {name: [...]}` z jego poleceniem. `steps` nazywa tylko
+cztery kroki tabeli; krok wywołania jest wykonywany zawsze, gdy `commands` go
+nazywa.
+
 Każdy krok ma własny limit czasu, `timeout`. Krok, którego program nie jest
 zainstalowany, jest pomijany z przyczyną `tool_missing`; krok testowy projektu bez
 frameworka testowego jest pomijany z przyczyną `no_framework`. Krok, którego nie
