@@ -340,7 +340,7 @@ fn the_switch_turns_the_rule_off() {
 }
 
 #[test]
-fn the_thresholds_still_apply_in_the_free_zone() {
+fn the_thresholds_do_not_hold_a_change_back() {
     let world = World::new();
     let files: Vec<String> = (0..3).map(|n| world.file(&format!("f{n}.txt"))).collect();
     let mut config = Config::default();
@@ -348,11 +348,8 @@ fn the_thresholds_still_apply_in_the_free_zone() {
     let records = files.iter().map(|file| record(file)).collect();
     let env = env(&world, records, config, options(Some(PROJECT)));
     let outcome = run(&env, &sized_plan(LIST));
-    assert_eq!(outcome.status, ReportStatus::Planned);
-    let error = error_of(&outcome);
-    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
-    assert_eq!(error.details["zone"], "free");
-    assert!(error.message.contains("(zone: free)"), "{}", error.message);
+    assert!(outcome.is_ok(), "{:?}", outcome.error);
+    assert_eq!(outcome.status, ReportStatus::Ok);
 }
 
 #[test]

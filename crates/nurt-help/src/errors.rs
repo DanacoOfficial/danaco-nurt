@@ -354,8 +354,8 @@ pub const NOTES: &[ErrorNote] = &[
     ),
     note(
         ErrorCode::ApprovalRequired,
-        "a change reaches scope.approve_targets or scope.approve_bytes over the whole program and the call does not approve it; the plan is returned and nothing was changed",
-        "read the numbers, then repeat the same program with the call option approve: true (command line: --approve)",
+        "a critical command or a run with elevated rights is not approved by the call; the plan is returned and nothing was changed",
+        "read the reason, then repeat the same program with the call option approve: true (command line: --approve)",
     ),
     note(
         ErrorCode::StageFailed,

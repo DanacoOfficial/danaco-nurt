@@ -61,8 +61,12 @@ fn the_policy_reads_true_and_false_values_in_any_case() {
     }
 }
 
+/// A refusal names the zone, the reason and the ways to approve.
 #[test]
 fn the_refusal_names_the_way_to_approve() {
+    let verdict = Verdict {
+        reasons: vec![Reason::ElevatedRights],
+    };
     let error = refusal(
         "remove",
         Sizes {
@@ -79,19 +83,17 @@ fn the_refusal_names_the_way_to_approve() {
             targets: 5000,
             bytes: 0,
         },
-        true,
-        None,
+        &verdict,
     );
     assert_eq!(error.code(), ErrorCode::ApprovalRequired);
     assert_eq!(error.problem.as_deref(), Some("approval_required"));
-    assert!(error.message.contains("(zone: free)"), "{}", error.message);
     assert!(
-        error
-            .message
-            .contains("from 5000 targets a change needs approval")
+        error.message.contains("(zone: approval): elevated rights"),
+        "{}",
+        error.message
     );
     assert!(error.message.contains("--approve"));
-    assert_eq!(error.details["zone"], "free");
+    assert_eq!(error.details["zone"], "approval");
     assert_eq!(error.details["approve"]["env"]["NURT_APPROVE"], "1");
     assert_eq!(error.details["approve"]["option"]["approve"], true);
     assert_eq!(error.details["approve"]["flag"], "--approve");
@@ -120,7 +122,7 @@ fn the_refusal_of_an_irreversible_effect_says_that_it_cannot_be_undone() {
     let verdict = Verdict {
         reasons: vec![Reason::Critical("disks.format".to_owned())],
     };
-    let error = refusal("disks.format", sizes, limits, false, Some(&verdict));
+    let error = refusal("disks.format", sizes, limits, &verdict);
     assert!(
         error
             .message
@@ -133,10 +135,28 @@ fn the_refusal_of_an_irreversible_effect_says_that_it_cannot_be_undone() {
         let verdict = Verdict {
             reasons: vec![Reason::ElevatedRights],
         };
-        let error = refusal("write", sizes, limits, false, Some(&verdict));
+        let error = refusal("write", sizes, limits, &verdict);
         assert!(!error.message.contains("cannot be undone"));
         assert_eq!(error.details["irreversible"], false);
     }
+}
+
+/// A reached threshold gives an entry `target_count_high` with the sum.
+#[test]
+fn a_reached_threshold_gives_an_entry_of_the_report() {
+    let total = Extent {
+        targets: 6000,
+        bytes: 20,
+    };
+    let limits = Limits {
+        targets: 5000,
+        bytes: 0,
+    };
+    let entry = threshold_note(total, limits);
+    assert_eq!(entry.code, Notable::TargetCountHigh);
+    assert_eq!(entry.count, Some(6000));
+    let detail = entry.detail.unwrap_or_default();
+    assert!(detail.contains("threshold of 5000 targets"), "{detail}");
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

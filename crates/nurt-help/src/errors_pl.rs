@@ -341,8 +341,8 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
     ),
     note(
         ErrorCode::ApprovalRequired,
-        "zmiana sięga scope.approve_targets albo scope.approve_bytes w całym programie, a wywołanie jej nie zatwierdza; zwrócono plan i nic nie zmieniono",
-        "przeczytaj liczby, a potem powtórz ten sam program z opcją wywołania approve: true (wiersz poleceń: --approve)",
+        "polecenie krytyczne albo uruchomienie z podniesionymi uprawnieniami nie jest zatwierdzone przez wywołanie; zwrócono plan i nic nie zmieniono",
+        "przeczytaj powód, a potem powtórz ten sam program z opcją wywołania approve: true (wiersz poleceń: --approve)",
     ),
     note(
         ErrorCode::StageFailed,

@@ -244,9 +244,9 @@ pub struct RequestOptions {
     /// Only compute targets and effect; change nothing. Default `false`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview: Option<bool>,
-    /// Approve a change that reaches `scope.approve_targets` or
-    /// `scope.approve_bytes`; without the approval such a change is planned
-    /// and not applied (`E_APPROVAL_REQUIRED`). `false` withholds the approval
+    /// Approve a critical command or a run with elevated rights; without the
+    /// approval such a change is planned and not applied
+    /// (`E_APPROVAL_REQUIRED`). `false` withholds the approval
     /// even when the host grants one. Default: the host decides.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub approve: Option<bool>,

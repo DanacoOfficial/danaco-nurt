@@ -14089,7 +14089,7 @@
         {
           "type": "string",
           "const": "E_APPROVAL_REQUIRED",
-          "description": "A change reaches `scope.approve_targets` targets or\n`scope.approve_bytes` bytes, counted over the whole program, and the\ncall does not approve it; the plan is returned and nothing was\nchanged. `fix` holds the same program, to be repeated with the\napproval (`approve: true`, in the command line `--approve`)."
+          "description": "A critical command or a run with elevated rights is not approved by\nthe call; the plan is returned and nothing was changed. `fix` holds the same program, to be repeated with the\napproval (`approve: true`, in the command line `--approve`)."
         },
         {
           "type": "string",
