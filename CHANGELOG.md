@@ -57,6 +57,10 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- `rename` of a directory with `pattern` and `with` no longer walks hidden
+  entries and the directories of version control (`.git`, `.hg`, `.svn`)
+  unless `hidden: true` is given; the default of `hidden` of `rename` is
+  `false`.
 - The variables `NURT_JOURNAL_MAX_OPS` and `NURT_JOURNAL_*` of the limits are
   `NURT_LOG_MAX_OPS` and `NURT_TRASH_*` (`NURT_TRASH_MAX_AGE`,
   `NURT_TRASH_MAX_SIZE`, `NURT_TRASH_MAX_OP_SIZE`, `NURT_TRASH_OVERSIZE`,
