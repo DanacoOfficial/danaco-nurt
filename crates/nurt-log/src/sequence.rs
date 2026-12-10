@@ -50,6 +50,7 @@ mod tests {
 
     use super::{decode, encode};
 
+    /// Covers the case: a number survives encoding and decoding.
     #[test]
     fn a_number_survives_encoding_and_decoding() {
         for number in [0, 1, 255, 1 << 40, u64::MAX] {
@@ -57,6 +58,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a damaged or short file names no number.
     #[test]
     fn a_damaged_or_short_file_names_no_number() {
         let mut bytes = encode(OpId(7));

@@ -66,6 +66,7 @@ mod tests {
     }
 
     impl Sink {
+        /// Creates the sink that takes at most `chunk` bytes per call and fails every call with `failure` when one is set.
         fn new(chunk: usize, failure: Option<io::ErrorKind>) -> Self {
             Self {
                 path: AbsPath::for_test("/vol/nurt.log/ops.jsonl"),
@@ -77,6 +78,7 @@ mod tests {
     }
 
     impl io::Write for Sink {
+        /// Keeps up to `chunk` bytes or fails with the configured error.
         fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
             if let Some(kind) = self.failure {
                 return Err(io::Error::from(kind));
@@ -86,35 +88,42 @@ mod tests {
             Ok(taken)
         }
 
+        /// Does nothing, because the sink keeps the bytes in memory.
         fn flush(&mut self) -> io::Result<()> {
             Ok(())
         }
     }
 
     impl io::Seek for Sink {
+        /// Reports the number of kept bytes as the position.
         fn seek(&mut self, _position: io::SeekFrom) -> io::Result<u64> {
             Ok(self.bytes.len() as u64)
         }
     }
 
     impl WriteHandle for Sink {
+        /// Returns the path of the sink.
         fn path(&self) -> &AbsPath {
             &self.path
         }
 
+        /// Accepts the synchronization without effect.
         fn sync(&mut self, _durability: Durability) -> FsResult<()> {
             Ok(())
         }
 
+        /// Accepts the change of the length without effect.
         fn set_length(&mut self, _length: u64) -> FsResult<()> {
             Ok(())
         }
 
+        /// Accepts the metadata and reports that nothing was transferred.
         fn apply_meta(&mut self, _meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
             Ok(MetaTransferReport::default())
         }
     }
 
+    /// Covers the case: all bytes reach a handle that accepts few at a time.
     #[test]
     fn all_bytes_reach_a_handle_that_accepts_few_at_a_time() {
         let mut sink = Sink::new(3, None);
@@ -122,6 +131,7 @@ mod tests {
         assert_eq!(sink.bytes, b"0123456789");
     }
 
+    /// Covers the case: a full volume is reported as no space.
     #[test]
     fn a_full_volume_is_reported_as_no_space() {
         let mut sink = Sink::new(usize::MAX, Some(io::ErrorKind::StorageFull));
@@ -131,6 +141,7 @@ mod tests {
         assert_eq!(error.path.as_deref(), Some(sink.path.as_path()));
     }
 
+    /// Covers the case: another write failure is reported as an input output error.
     #[test]
     fn another_write_failure_is_reported_as_an_input_output_error() {
         let mut sink = Sink::new(usize::MAX, Some(io::ErrorKind::BrokenPipe));
