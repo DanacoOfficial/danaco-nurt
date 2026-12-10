@@ -76,6 +76,7 @@ Exit codes: 0 success; 1 terminating error or a failed last statement of
 mod tests {
     use super::*;
 
+    /// Covers the case: help lists the main options.
     #[test]
     fn help_lists_the_main_options() {
         let text = text();
@@ -90,6 +91,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: help starts with the banner.
     #[test]
     fn help_starts_with_the_banner() {
         assert!(text().starts_with("PowerShell 7.5.0"));

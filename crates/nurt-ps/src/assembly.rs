@@ -81,6 +81,7 @@ mod tests {
     use super::*;
     use nurt_ps_runtime::BufferHost;
 
+    /// Covers the case: a session runs a script.
     #[test]
     fn a_session_runs_a_script() {
         let host = BufferHost::new();
@@ -89,6 +90,7 @@ mod tests {
         assert_eq!(values.len(), 1);
     }
 
+    /// Covers the case: the base class library is registered.
     #[test]
     fn the_base_class_library_is_registered() {
         let host = BufferHost::new();
@@ -100,6 +102,7 @@ mod tests {
         assert_eq!(values.len(), 1);
     }
 
+    /// Covers the case: the utility cmdlets are registered.
     #[test]
     fn the_utility_cmdlets_are_registered() {
         let host = BufferHost::new();

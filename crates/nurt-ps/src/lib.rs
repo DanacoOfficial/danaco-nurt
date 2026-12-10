@@ -73,6 +73,8 @@ use nurt_ps_runtime::{PsHost, SessionOptions};
 /// session.execute(&parsed, Vec::new());
 /// assert_eq!(host.output_text().trim(), "3");
 /// ```
+///
+/// The example runs a pipeline in a session built from these options.
 #[must_use]
 pub fn session_options(host: Box<dyn PsHost>) -> SessionOptions {
     assembly::options(host).0

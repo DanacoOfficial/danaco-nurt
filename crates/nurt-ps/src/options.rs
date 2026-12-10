@@ -79,6 +79,7 @@ pub(crate) struct Options {
 }
 
 impl Default for Options {
+    /// Returns the options of an interactive session that loads the profile and shows the logo.
     fn default() -> Self {
         Options {
             source: Source::Interactive,

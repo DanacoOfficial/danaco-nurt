@@ -36,22 +36,27 @@ struct PsPrompt {
 }
 
 impl Prompt for PsPrompt {
+    /// Returns the left part of the prompt.
     fn render_prompt_left(&self) -> Cow<'_, str> {
         Cow::Borrowed(&self.left)
     }
 
+    /// Returns an empty right part of the prompt.
     fn render_prompt_right(&self) -> Cow<'_, str> {
         Cow::Borrowed("")
     }
 
+    /// Returns the indicator `> ` when the prompt is not empty.
     fn render_prompt_indicator(&self, _edit_mode: PromptEditMode) -> Cow<'_, str> {
         Cow::Borrowed(if self.left.is_empty() { "" } else { "> " })
     }
 
+    /// Returns the indicator of a continued line.
     fn render_prompt_multiline_indicator(&self) -> Cow<'_, str> {
         Cow::Borrowed(">> ")
     }
 
+    /// Returns the indicator of the reverse search with its status and term.
     fn render_prompt_history_search_indicator(
         &self,
         history_search: PromptHistorySearch,
@@ -177,26 +182,31 @@ pub(crate) fn run(session: &mut Session) -> i32 {
 mod tests {
     use super::*;
 
+    /// Covers the case: a complete statement is not incomplete.
     #[test]
     fn a_complete_statement_is_not_incomplete() {
         assert!(!is_incomplete(&nurt_ps_syntax::parse_input("1 + 1")));
     }
 
+    /// Covers the case: an open brace is incomplete.
     #[test]
     fn an_open_brace_is_incomplete() {
         assert!(is_incomplete(&nurt_ps_syntax::parse_input("if ($true) {")));
     }
 
+    /// Covers the case: an open string is incomplete.
     #[test]
     fn an_open_string_is_incomplete() {
         assert!(is_incomplete(&nurt_ps_syntax::parse_input("'abc")));
     }
 
+    /// Covers the case: a here string without its end is incomplete.
     #[test]
     fn a_here_string_without_its_end_is_incomplete() {
         assert!(is_incomplete(&nurt_ps_syntax::parse_input("@'\nabc\n")));
     }
 
+    /// Covers the case: a syntax error in the middle is not incomplete.
     #[test]
     fn a_syntax_error_in_the_middle_is_not_incomplete() {
         assert!(!is_incomplete(&nurt_ps_syntax::parse_input(
@@ -204,6 +214,7 @@ mod tests {
         )));
     }
 
+    /// Covers the case: the prompt shows the indicator only with a location.
     #[test]
     fn the_prompt_shows_the_indicator_only_with_a_location() {
         let with = PsPrompt {

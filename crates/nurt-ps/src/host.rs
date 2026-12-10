@@ -110,10 +110,12 @@ impl ConsoleHost {
 }
 
 impl PsHost for ConsoleHost {
+    /// Returns the name of the host.
     fn name(&self) -> &str {
         "ConsoleHost"
     }
 
+    /// Writes the text to the stream of the host.
     fn write(&mut self, stream: HostStream, text: &str) {
         match stream {
             HostStream::Output
@@ -132,10 +134,12 @@ impl PsHost for ConsoleHost {
         }
     }
 
+    /// Reads a line after showing the prompt.
     fn read_line(&mut self, prompt: Option<&str>) -> Option<String> {
         ConsoleHost::read_plain(prompt)
     }
 
+    /// Reads a line without echo when the input is a terminal, otherwise reads it plainly.
     fn read_line_secure(&mut self, prompt: Option<&str>) -> Option<String> {
         if self.stdin_terminal {
             if let Some(text) = prompt {
@@ -147,6 +151,7 @@ impl PsHost for ConsoleHost {
         }
     }
 
+    /// Returns the width of the terminal, or the default width when the output is not a terminal.
     fn width(&self) -> usize {
         if !self.stdout_terminal {
             return DEFAULT_WIDTH;
@@ -163,10 +168,12 @@ impl PsHost for ConsoleHost {
             .unwrap_or(DEFAULT_WIDTH)
     }
 
+    /// Reports whether the input and the output are terminals and the host is not set to non-interactive.
     fn is_interactive(&self) -> bool {
         self.stdin_terminal && self.stdout_terminal && !self.non_interactive
     }
 
+    /// Reports whether the output is a terminal and the variable `NO_COLOR` is not set.
     fn supports_ansi(&self) -> bool {
         self.stdout_terminal && std::env::var_os("NO_COLOR").is_none()
     }
@@ -176,6 +183,7 @@ impl PsHost for ConsoleHost {
 mod tests {
     use super::*;
 
+    /// Covers the case: a host that is not a terminal is not interactive.
     #[test]
     fn a_host_that_is_not_a_terminal_is_not_interactive() {
         let host = ConsoleHost {
@@ -187,6 +195,7 @@ mod tests {
         assert!(!host.is_interactive());
     }
 
+    /// Covers the case: non interactive overrides the terminal.
     #[test]
     fn non_interactive_overrides_the_terminal() {
         let host = ConsoleHost {
@@ -198,6 +207,7 @@ mod tests {
         assert!(!host.is_interactive());
     }
 
+    /// Covers the case: the width outside a terminal is 120.
     #[test]
     fn the_width_outside_a_terminal_is_120() {
         let host = ConsoleHost {
@@ -210,6 +220,7 @@ mod tests {
         assert!(!host.supports_ansi());
     }
 
+    /// Covers the case: the name is console host.
     #[test]
     fn the_name_is_console_host() {
         let host = ConsoleHost::new(false, false);
