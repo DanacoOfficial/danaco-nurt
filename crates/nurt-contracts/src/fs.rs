@@ -246,18 +246,21 @@ impl AbsPath {
 }
 
 impl fmt::Debug for AbsPath {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "AbsPath({})", self.to_language_string())
     }
 }
 
 impl fmt::Display for AbsPath {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.to_language_string())
     }
 }
 
 impl AsRef<Path> for AbsPath {
+    /// Returns the value as a reference.
     fn as_ref(&self) -> &Path {
         &self.0
     }
@@ -279,6 +282,7 @@ enum PathForm {
 }
 
 impl Serialize for AbsPath {
+    /// Serializes the value.
     fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
         match self.raw_bytes() {
             None => serializer.serialize_str(&self.to_language_string()),
@@ -302,10 +306,12 @@ impl<'de> Deserialize<'de> for AbsPath {
 }
 
 impl JsonSchema for AbsPath {
+    /// Returns the name of the schema of the type.
     fn schema_name() -> Cow<'static, str> {
         Cow::Borrowed("AbsPath")
     }
 
+    /// Returns the JSON schema of the type.
     fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "anyOf": [
@@ -369,6 +375,7 @@ impl ContentHash {
     }
 }
 
+/// Returns the value of the hexadecimal digit.
 const fn hex_value(digit: u8) -> Option<u8> {
     match digit {
         b'0'..=b'9' => Some(digit - b'0'),
@@ -378,6 +385,7 @@ const fn hex_value(digit: u8) -> Option<u8> {
 }
 
 impl fmt::Display for ContentHash {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(Self::PREFIX)?;
         for byte in &self.0 {
@@ -388,6 +396,7 @@ impl fmt::Display for ContentHash {
 }
 
 impl fmt::Debug for ContentHash {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "ContentHash({self})")
     }
@@ -396,12 +405,14 @@ impl fmt::Debug for ContentHash {
 impl std::str::FromStr for ContentHash {
     type Err = ContentHashError;
 
+    /// Parses the value from text.
     fn from_str(text: &str) -> std::result::Result<Self, Self::Err> {
         Self::parse(text)
     }
 }
 
 impl From<ContentHash> for String {
+    /// Converts the value into this type.
     fn from(hash: ContentHash) -> Self {
         hash.to_string()
     }
@@ -410,16 +421,19 @@ impl From<ContentHash> for String {
 impl TryFrom<String> for ContentHash {
     type Error = ContentHashError;
 
+    /// Converts the value into this type, reporting an error when it is invalid.
     fn try_from(text: String) -> std::result::Result<Self, Self::Error> {
         Self::parse(&text)
     }
 }
 
 impl JsonSchema for ContentHash {
+    /// Returns the name of the schema of the type.
     fn schema_name() -> Cow<'static, str> {
         Cow::Borrowed("ContentHash")
     }
 
+    /// Returns the JSON schema of the type.
     fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "type": "string",
@@ -434,6 +448,7 @@ impl JsonSchema for ContentHash {
 pub struct ContentHashError;
 
 impl fmt::Display for ContentHashError {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("expected `sha256:` followed by 64 lower-case hexadecimal digits")
     }

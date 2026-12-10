@@ -399,6 +399,7 @@ pub struct BoundCall {
     pub span: Option<Span>,
 }
 
+/// Returns the default value of the atomic flag.
 fn default_atomic() -> bool {
     true
 }

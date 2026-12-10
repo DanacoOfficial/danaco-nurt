@@ -679,6 +679,7 @@ impl BinOp {
 }
 
 impl fmt::Display for BinOp {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -707,6 +708,7 @@ impl UnOp {
 }
 
 impl fmt::Display for UnOp {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -747,6 +749,7 @@ pub struct Span {
 pub struct SpanError(pub [u32; 4]);
 
 impl fmt::Display for SpanError {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
@@ -761,6 +764,7 @@ impl std::error::Error for SpanError {}
 impl TryFrom<[u32; 4]> for Span {
     type Error = SpanError;
 
+    /// Converts the value into this type, reporting an error when it is invalid.
     fn try_from(raw: [u32; 4]) -> Result<Self, Self::Error> {
         let [line, column, end_line, end_column] = raw;
         let positive = raw.iter().all(|&position| position >= 1);
@@ -779,16 +783,19 @@ impl TryFrom<[u32; 4]> for Span {
 }
 
 impl From<Span> for [u32; 4] {
+    /// Converts the value into this type.
     fn from(span: Span) -> Self {
         [span.line, span.column, span.end_line, span.end_column]
     }
 }
 
 impl JsonSchema for Span {
+    /// Returns the name of the schema of the type.
     fn schema_name() -> Cow<'static, str> {
         Cow::Borrowed("Span")
     }
 
+    /// Returns the JSON schema of the type.
     fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "description": "[line, column, end_line, end_column]; 1-based, end exclusive",
@@ -836,6 +843,7 @@ impl JsonSchema for Span {
 /// });
 /// assert_eq!(strip_for_hash(&tree), expected);
 /// ```
+/// The example shows the use of `strip_for_hash`.
 #[must_use]
 pub fn strip_for_hash(document: &serde_json::Value) -> serde_json::Value {
     match document {
@@ -856,6 +864,7 @@ const META_MEMBER: &str = "meta";
 /// Member excluded from every object of the hash form.
 const SPAN_MEMBER: &str = "span";
 
+/// Returns a copy of the value without the spans.
 fn strip_spans(value: &serde_json::Value) -> serde_json::Value {
     match value {
         serde_json::Value::Object(members) => serde_json::Value::Object(
@@ -904,6 +913,7 @@ mod tagged {
         Stage(Stage),
     }
 
+    /// Serializes the pipeline of the syntax tree.
     pub(super) fn serialize_pipeline<S: Serializer>(
         pipeline: &Pipeline,
         serializer: S,
@@ -918,6 +928,7 @@ mod tagged {
         Ok(pipeline)
     }
 
+    /// Serializes the stages of the syntax tree.
     pub(super) fn serialize_stages<S: Serializer>(
         stages: &[Stage],
         serializer: S,

@@ -284,6 +284,7 @@ impl KeyPathError {
 }
 
 impl fmt::Display for KeyPathError {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
@@ -329,6 +330,7 @@ impl KeyPath {
     /// assert_eq!(error.kind, KeyPathErrorKind::TrailingDot);
     /// assert_eq!(error.fix.as_deref(), Some("a"));
     /// ```
+    /// The example shows the use of `parse`.
     pub fn parse(text: &str) -> Result<Self, KeyPathError> {
         Parser::new(text).key_path()
     }
@@ -416,6 +418,7 @@ impl KeyPath {
     /// assert_eq!(key.to_string(), r#"["a.b"][2]"#);
     /// # Ok::<(), nurt_contracts::keypath::KeyPathError>(())
     /// ```
+    /// The example shows the use of `push`.
     pub fn push(&mut self, segment: KeySegment) -> Result<(), KeyPathError> {
         if self.ends_with_append() {
             return Err(invalid_value(
@@ -440,6 +443,7 @@ impl KeyPath {
     }
 }
 
+/// Normalizes the document selector.
 fn normalize_document(document: Option<DocSelector>) -> Option<DocSelector> {
     match document {
         Some(DocSelector::Index(0)) => None,
@@ -447,6 +451,7 @@ fn normalize_document(document: Option<DocSelector>) -> Option<DocSelector> {
     }
 }
 
+/// Builds the error of an invalid value.
 fn invalid_value(kind: KeyPathErrorKind, message: &str) -> KeyPathError {
     KeyPathError {
         kind,
@@ -521,6 +526,7 @@ fn check_filter(root: &FilterExpr) -> Result<(), KeyPathError> {
 impl FromStr for KeyPath {
     type Err = KeyPathError;
 
+    /// Parses the value from text.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         Self::parse(text)
     }
@@ -529,12 +535,14 @@ impl FromStr for KeyPath {
 impl TryFrom<&str> for KeyPath {
     type Error = KeyPathError;
 
+    /// Converts the value into this type, reporting an error when it is invalid.
     fn try_from(text: &str) -> Result<Self, Self::Error> {
         Self::parse(text)
     }
 }
 
 impl Serialize for KeyPath {
+    /// Serializes the value.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(self)
     }
@@ -548,10 +556,12 @@ impl<'de> Deserialize<'de> for KeyPath {
 }
 
 impl JsonSchema for KeyPath {
+    /// Returns the name of the schema of the type.
     fn schema_name() -> Cow<'static, str> {
         Cow::Borrowed("KeyPath")
     }
 
+    /// Returns the JSON schema of the type.
     fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "type": "string",
@@ -562,6 +572,7 @@ impl JsonSchema for KeyPath {
 }
 
 impl fmt::Display for KeyPath {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.document {
             Some(DocSelector::Index(index)) => write!(f, "#{index}:")?,
@@ -602,6 +613,7 @@ impl fmt::Display for KeyPath {
 }
 
 impl fmt::Display for FilterExpr {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write_filter(f, self, 0)
     }
@@ -639,6 +651,7 @@ fn doc_selector_length(text: &str) -> Option<usize> {
         .then_some("#".len() + digits + ":".len())
 }
 
+/// Writes the text in quotes.
 fn write_quoted(f: &mut fmt::Formatter<'_>, text: &str) -> fmt::Result {
     f.write_char('"')?;
     for c in text.chars() {
@@ -661,6 +674,7 @@ const PREC_NOT: u8 = 3;
 const PREC_COMPARE: u8 = 4;
 const PREC_ATOM: u8 = 5;
 
+/// Returns the precedence of the expression.
 const fn precedence(expr: &FilterExpr) -> u8 {
     match expr {
         FilterExpr::Or { .. } => PREC_OR,
@@ -671,6 +685,7 @@ const fn precedence(expr: &FilterExpr) -> u8 {
     }
 }
 
+/// Writes the filter expression with the minimum precedence.
 fn write_filter(f: &mut fmt::Formatter<'_>, expr: &FilterExpr, min: u8) -> fmt::Result {
     if precedence(expr) < min {
         f.write_char('(')?;
@@ -707,6 +722,7 @@ fn write_filter(f: &mut fmt::Formatter<'_>, expr: &FilterExpr, min: u8) -> fmt::
     }
 }
 
+/// Writes the field path.
 fn write_field(f: &mut fmt::Formatter<'_>, path: &[String]) -> fmt::Result {
     let Some((head, tail)) = path.split_first() else {
         return f.write_char('@');
@@ -731,6 +747,7 @@ fn write_field(f: &mut fmt::Formatter<'_>, path: &[String]) -> fmt::Result {
     Ok(())
 }
 
+/// Writes the literal.
 fn write_literal(f: &mut fmt::Formatter<'_>, value: &FilterLiteral) -> fmt::Result {
     match value {
         FilterLiteral::Text(text) => write_quoted(f, text),
@@ -741,10 +758,12 @@ fn write_literal(f: &mut fmt::Formatter<'_>, value: &FilterLiteral) -> fmt::Resu
     }
 }
 
+/// Reports whether the character can start a filter name.
 fn is_filter_name_start(c: char) -> bool {
     c.is_alphabetic() || c == '_'
 }
 
+/// Reports whether the character can continue a filter name.
 fn is_filter_name_char(c: char) -> bool {
     c.is_alphanumeric() || matches!(c, '_' | '-' | '$')
 }
@@ -788,6 +807,7 @@ struct Parser<'a> {
 }
 
 impl<'a> Parser<'a> {
+    /// Creates the parser of the text.
     const fn new(text: &'a str) -> Self {
         Self {
             text,
@@ -796,6 +816,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Enters a nesting level, checking the depth limit.
     fn enter(&mut self) -> Parsed<()> {
         self.depth += 1;
         if self.depth > MAX_FILTER_DEPTH {
@@ -807,24 +828,29 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
+    /// Returns the text that remains.
     fn rest(&self) -> &'a str {
         self.text.get(self.pos..).unwrap_or_default()
     }
 
+    /// Returns the next character without consuming it.
     fn peek(&self) -> Option<char> {
         self.rest().chars().next()
     }
 
+    /// Returns the second next character without consuming it.
     fn peek_second(&self) -> Option<char> {
         self.rest().chars().nth(1)
     }
 
+    /// Consumes and returns the next character.
     fn bump(&mut self) -> Option<char> {
         let c = self.peek()?;
         self.pos += c.len_utf8();
         Some(c)
     }
 
+    /// Consumes the token when the text starts with it.
     fn eat(&mut self, token: &str) -> bool {
         if self.rest().starts_with(token) {
             self.pos += token.len();
@@ -834,6 +860,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Consumes the keyword when it is followed by a boundary.
     fn eat_keyword(&mut self, word: &str) -> bool {
         let rest = self.rest();
         let follows = rest.get(word.len()..).and_then(|r| r.chars().next());
@@ -845,12 +872,14 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Skips the whitespace.
     fn skip_whitespace(&mut self) {
         while self.peek().is_some_and(char::is_whitespace) {
             self.bump();
         }
     }
 
+    /// Builds the error at the offset.
     fn error_at(&self, offset: usize, kind: KeyPathErrorKind, message: String) -> KeyPathError {
         let column = self.text.get(..offset).map_or(1, |p| p.chars().count() + 1);
         KeyPathError {
@@ -862,10 +891,12 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Builds the error at the current position.
     fn error(&self, kind: KeyPathErrorKind, message: impl Into<String>) -> KeyPathError {
         self.error_at(self.pos, kind, message.into())
     }
 
+    /// Describes what was found at the current position.
     fn found(&self) -> String {
         self.peek()
             .map_or_else(|| "the end of the key".to_owned(), |c| format!("`{c}`"))
@@ -881,6 +912,7 @@ impl<'a> Parser<'a> {
         ))
     }
 
+    /// Consumes the character or reports what was expected.
     fn expect_char(&mut self, c: char, what: &str) -> Parsed<()> {
         if self.peek() == Some(c) {
             self.bump();
@@ -894,6 +926,7 @@ impl<'a> Parser<'a> {
         Err(self.error(kind, format!("expected {what}, found {}", self.found())))
     }
 
+    /// Parses the whole key path.
     fn key_path(mut self) -> Parsed<KeyPath> {
         if self.text.is_empty() {
             return Err(self.error(KeyPathErrorKind::Empty, "a key path must not be empty"));
@@ -918,6 +951,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses the document selector.
     fn document_selector(&mut self) -> Parsed<Option<DocSelector>> {
         let Some(length) = doc_selector_length(self.rest()) else {
             return Ok(None);
@@ -938,10 +972,12 @@ impl<'a> Parser<'a> {
         Ok(Some(selector))
     }
 
+    /// Reports whether the parser is at the root of a JSON path.
     fn at_json_path_root(&self) -> bool {
         self.peek() == Some('$') && matches!(self.peek_second(), None | Some('.' | '['))
     }
 
+    /// Parses the segments of a native path.
     fn native_segments(&mut self) -> Parsed<Vec<KeySegment>> {
         let mut segments = Vec::new();
         match self.peek() {
@@ -962,6 +998,7 @@ impl<'a> Parser<'a> {
         Ok(segments)
     }
 
+    /// Parses a segment and appends it to the list.
     fn push_segment(
         &mut self,
         segments: &mut Vec<KeySegment>,
@@ -980,6 +1017,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
+    /// Builds the error of a leading dot.
     fn leading_dot(&self) -> KeyPathError {
         let mut error = self.error(
             KeyPathErrorKind::LeadingDot,
@@ -1026,6 +1064,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Builds the error of a missing separator.
     fn missing_separator(&self) -> KeyPathError {
         let mut error = self.error(
             KeyPathErrorKind::UnexpectedCharacter,
@@ -1116,6 +1155,7 @@ impl<'a> Parser<'a> {
         Ok(segment)
     }
 
+    /// Parses a wildcard in brackets.
     fn bracket_wildcard(&mut self) -> Parsed<KeySegment> {
         self.bump();
         Ok(if self.eat("*") {
@@ -1125,6 +1165,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Consumes the closing bracket.
     fn close_bracket(&mut self) -> Parsed<()> {
         match self.peek() {
             Some(']') => {
@@ -1137,6 +1178,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Builds the error of an unsupported construct.
     fn unsupported(&self, what: &str) -> KeyPathError {
         self.error(
             KeyPathErrorKind::Unsupported,
@@ -1144,6 +1186,7 @@ impl<'a> Parser<'a> {
         )
     }
 
+    /// Builds the error of an unquoted name in brackets.
     fn unquoted_name(&self, open: usize) -> KeyPathError {
         let mut error = self.error(
             KeyPathErrorKind::UnquotedName,
@@ -1156,6 +1199,7 @@ impl<'a> Parser<'a> {
         error
     }
 
+    /// Parses an index.
     fn index(&mut self) -> Parsed<i64> {
         let start = self.pos;
         self.eat("-");
@@ -1201,6 +1245,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses an escape sequence.
     fn escape(&mut self) -> Parsed<char> {
         let start = self.pos - 1;
         let c = match self.bump() {
@@ -1265,6 +1310,7 @@ impl<'a> Parser<'a> {
         .ok_or_else(|| invalid(self))
     }
 
+    /// Parses four hexadecimal digits.
     fn hex4(&mut self) -> Option<u32> {
         let hex = self.rest().get(..UTF16_ESCAPE_DIGITS)?;
         if !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -1274,6 +1320,7 @@ impl<'a> Parser<'a> {
         u32::from_str_radix(hex, 16).ok()
     }
 
+    /// Parses the segments of a JSON path.
     fn json_path_segments(&mut self) -> Parsed<Vec<KeySegment>> {
         let mut segments = Vec::new();
         while let Some(c) = self.peek() {
@@ -1297,6 +1344,7 @@ impl<'a> Parser<'a> {
         Ok(segments)
     }
 
+    /// Parses a filter.
     fn filter(&mut self) -> Parsed<FilterExpr> {
         self.skip_whitespace();
         if matches!(self.peek(), None | Some(']')) {
@@ -1308,6 +1356,7 @@ impl<'a> Parser<'a> {
         self.or_expr()
     }
 
+    /// Parses a disjunction.
     fn or_expr(&mut self) -> Parsed<FilterExpr> {
         let mut left = self.and_expr()?;
         loop {
@@ -1323,6 +1372,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses a conjunction.
     fn and_expr(&mut self) -> Parsed<FilterExpr> {
         let mut left = self.not_expr()?;
         loop {
@@ -1338,6 +1388,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses a negation.
     fn not_expr(&mut self) -> Parsed<FilterExpr> {
         self.skip_whitespace();
         let negated = if self.peek() == Some('!') && self.peek_second() != Some('=') {
@@ -1357,6 +1408,7 @@ impl<'a> Parser<'a> {
         self.compare()
     }
 
+    /// Parses a comparison.
     fn compare(&mut self) -> Parsed<FilterExpr> {
         let left = self.operand()?;
         self.skip_whitespace();
@@ -1380,6 +1432,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses a comparison operator.
     fn compare_op(&mut self) -> Parsed<Option<CompareOp>> {
         const OPS: [(&str, CompareOp); 6] = [
             ("==", CompareOp::Eq),
@@ -1402,6 +1455,7 @@ impl<'a> Parser<'a> {
         Ok(None)
     }
 
+    /// Parses an operand.
     fn operand(&mut self) -> Parsed<FilterExpr> {
         self.skip_whitespace();
         match self.peek() {
@@ -1429,6 +1483,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses an operand written as a word.
     fn word_operand(&mut self) -> Parsed<FilterExpr> {
         let start = self.pos;
         let word = self.filter_name();
@@ -1446,6 +1501,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses a filter name.
     fn filter_name(&mut self) -> String {
         let start = self.pos;
         while self.peek().is_some_and(is_filter_name_char) {
@@ -1489,6 +1545,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses a number literal.
     fn number(&mut self) -> Parsed<FilterLiteral> {
         let start = self.pos;
         self.eat("-");
@@ -1530,6 +1587,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Consumes the digits and returns their count.
     fn digits(&mut self) -> usize {
         let count = self.rest().bytes().take_while(u8::is_ascii_digit).count();
         self.pos += count;
@@ -1537,6 +1595,7 @@ impl<'a> Parser<'a> {
     }
 }
 
+/// Creates the filter expression of a literal.
 const fn literal(value: FilterLiteral) -> FilterExpr {
     FilterExpr::Literal { value }
 }
@@ -1545,6 +1604,7 @@ const fn literal(value: FilterLiteral) -> FilterExpr {
 fn quote(text: &str) -> String {
     struct Quoted<'a>(&'a str);
     impl fmt::Display for Quoted<'_> {
+        /// Writes the value as text.
         fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
             write_quoted(f, self.0)
         }
@@ -1591,6 +1651,7 @@ impl KeyPath {
     /// assert_eq!(KeyPath::from_key_segs(&segs)?.to_string(), "deps[+]");
     /// # Ok::<(), nurt_contracts::keypath::KeyPathError>(())
     /// ```
+    /// The example shows the use of `from_key_segs`.
     pub fn from_key_segs(segs: &[KeySeg]) -> Result<Self, KeyPathError> {
         if segs.is_empty() {
             return Err(invalid_value(
@@ -1620,6 +1681,7 @@ impl KeyPath {
     }
 }
 
+/// Builds the error of an unsupported expression.
 fn unsupported_expr(what: &str) -> KeyPathError {
     invalid_value(
         KeyPathErrorKind::Unsupported,
@@ -1627,6 +1689,7 @@ fn unsupported_expr(what: &str) -> KeyPathError {
     )
 }
 
+/// Converts the expression into a filter expression.
 fn filter_from_expr(expr: &Expr) -> Result<FilterExpr, KeyPathError> {
     let boxed = |e: &Expr| filter_from_expr(e).map(Box::new);
     Ok(match expr {
@@ -1670,6 +1733,7 @@ fn filter_from_expr(expr: &Expr) -> Result<FilterExpr, KeyPathError> {
     })
 }
 
+/// Converts a binary expression into a filter expression.
 fn binary_from_expr(
     op: BinOp,
     left: Box<FilterExpr>,
@@ -1697,6 +1761,7 @@ fn binary_from_expr(
 mod tests {
     use super::*;
 
+    /// Covers the case: braced unicode escape accepts only hexadecimal digits.
     #[test]
     fn braced_unicode_escape_accepts_only_hexadecimal_digits() {
         assert_eq!(
@@ -1716,6 +1781,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: utf16 escapes decode surrogate pairs and reject lone surrogates.
     #[test]
     fn utf16_escapes_decode_surrogate_pairs_and_reject_lone_surrogates() {
         let key = KeyPath::parse(r#"["😀"]"#).unwrap();
@@ -1735,6 +1801,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: canonical text of awkward names reads back unchanged.
     #[test]
     fn canonical_text_of_awkward_names_reads_back_unchanged() {
         let names = [
@@ -1766,6 +1833,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: canonical text of filters reads back unchanged.
     #[test]
     fn canonical_text_of_filters_reads_back_unchanged() {
         let texts = [
@@ -1789,6 +1857,7 @@ mod tests {
         assert_eq!(KeyPath::parse(&large.to_string()).unwrap(), large);
     }
 
+    /// Covers the case: filter nesting is limited.
     #[test]
     fn filter_nesting_is_limited() {
         let nested = |depth: usize| format!("a[?{}x{}]", "(".repeat(depth), ")".repeat(depth));
@@ -1803,6 +1872,7 @@ mod tests {
         assert!(KeyPath::parse(&negations).is_err());
     }
 
+    /// Covers the case: errors report byte offset and character column.
     #[test]
     fn errors_report_byte_offset_and_character_column() {
         let error = KeyPath::parse("żółć[b]").unwrap_err();
@@ -1812,6 +1882,7 @@ mod tests {
         assert_eq!(error.fix.as_deref(), Some(r#"żółć["b"]"#));
     }
 
+    /// Covers the case: append must be final and indices must fit.
     #[test]
     fn append_must_be_final_and_indices_must_fit() {
         assert_eq!(
@@ -1836,6 +1907,7 @@ mod tests {
         assert!(key.push(KeySegment::Wildcard).is_err());
     }
 
+    /// Covers the case: non finite filter numbers are rejected when building.
     #[test]
     fn non_finite_filter_numbers_are_rejected_when_building() {
         let literal = FilterExpr::Literal {
@@ -1853,6 +1925,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: jsonpath subset is converted and the rest is rejected.
     #[test]
     fn jsonpath_subset_is_converted_and_the_rest_is_rejected() {
         assert_eq!(KeyPath::parse("$..name").unwrap().to_string(), "**.name");

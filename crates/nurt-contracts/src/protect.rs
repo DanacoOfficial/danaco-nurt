@@ -207,6 +207,7 @@ impl Canon {
     }
 }
 
+/// Compares two names, ignoring the case when asked.
 fn same(left: &str, right: &str, fold: bool) -> bool {
     if fold {
         left.eq_ignore_ascii_case(right)
@@ -215,6 +216,7 @@ fn same(left: &str, right: &str, fold: bool) -> bool {
     }
 }
 
+/// Reports whether the name is in the list.
 fn listed(list: &[&str], name: &str, fold: bool) -> bool {
     list.iter().any(|entry| same(entry, name, fold))
 }
@@ -235,6 +237,7 @@ fn listed(list: &[&str], name: &str, fold: bool) -> bool {
 /// assert_eq!(protection(&facts, "/etc").map(|found| found.problem), Some("system_path"));
 /// assert!(protection(&facts, "/etc/hosts").is_none());
 /// ```
+/// The example shows the use of `protection`.
 #[must_use]
 pub fn protection(facts: &Facts<'_>, path: &str) -> Option<Protection> {
     let canon = Canon::of(path);

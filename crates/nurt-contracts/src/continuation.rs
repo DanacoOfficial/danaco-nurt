@@ -275,6 +275,7 @@ impl ContinuationSink {
             .take()
     }
 
+    /// Locks the list of requests.
     fn lock(&self) -> MutexGuard<'_, Vec<ContinuationRequest>> {
         self.requests.lock().unwrap_or_else(PoisonError::into_inner)
     }

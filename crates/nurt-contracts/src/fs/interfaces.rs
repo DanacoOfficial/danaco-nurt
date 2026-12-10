@@ -158,6 +158,7 @@ impl FsError {
 }
 
 impl fmt::Display for FsError {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,

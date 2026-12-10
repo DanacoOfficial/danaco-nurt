@@ -107,6 +107,7 @@ pub struct SettingParseError {
 }
 
 impl SettingParseError {
+    /// Creates the error with the message.
     fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
@@ -115,6 +116,7 @@ impl SettingParseError {
 }
 
 impl fmt::Display for SettingParseError {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.message)
     }
@@ -133,22 +135,27 @@ struct RawVisitor;
 impl Visitor<'_> for RawVisitor {
     type Value = Raw;
 
+    /// Describes the value that the visitor expects.
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("a number or a string")
     }
 
+    /// Visits an unsigned number and returns it as a raw value.
     fn visit_u64<E: de::Error>(self, value: u64) -> Result<Raw, E> {
         Ok(Raw::Number(i128::from(value)))
     }
 
+    /// Visits a signed number and returns it as a raw value.
     fn visit_i64<E: de::Error>(self, value: i64) -> Result<Raw, E> {
         Ok(Raw::Number(i128::from(value)))
     }
 
+    /// Visits a text and returns it as a raw value.
     fn visit_str<E: de::Error>(self, value: &str) -> Result<Raw, E> {
         Ok(Raw::Text(value.to_owned()))
     }
 
+    /// Visits an owned text and returns it as a raw value.
     fn visit_string<E: de::Error>(self, value: String) -> Result<Raw, E> {
         Ok(Raw::Text(value))
     }
@@ -173,6 +180,7 @@ macro_rules! deserialize_number_or_text {
 macro_rules! serialize_as_text {
     ($ty:ty) => {
         impl Serialize for $ty {
+            /// Serializes the value.
             fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
                 serializer.collect_str(self)
             }
@@ -184,10 +192,12 @@ macro_rules! serialize_as_text {
 macro_rules! fixed_schema {
     ($ty:ty, $name:literal, $schema:expr) => {
         impl JsonSchema for $ty {
+            /// Returns the name of the schema of the type.
             fn schema_name() -> std::borrow::Cow<'static, str> {
                 std::borrow::Cow::Borrowed($name)
             }
 
+            /// Returns the JSON schema of the type.
             fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
                 schema_of($schema)
             }
@@ -195,6 +205,7 @@ macro_rules! fixed_schema {
     };
 }
 
+/// Converts the JSON value into a schema.
 fn schema_of(value: Json) -> Schema {
     match value {
         Json::Object(map) => Schema::from(map),
@@ -289,6 +300,7 @@ impl DurationSetting {
         std::time::Duration::from_millis(self.millis)
     }
 
+    /// Creates the setting from a number.
     fn from_number(_number: i128) -> Result<Self, SettingParseError> {
         Err(SettingParseError::new(
             "a duration needs a unit: ms, s, m, h, d or w (for example \"30s\")",
@@ -297,6 +309,7 @@ impl DurationSetting {
 }
 
 impl From<DurationSetting> for std::time::Duration {
+    /// Converts the value into this type.
     fn from(value: DurationSetting) -> Self {
         value.as_std()
     }
@@ -305,12 +318,14 @@ impl From<DurationSetting> for std::time::Duration {
 impl FromStr for DurationSetting {
     type Err = SettingParseError;
 
+    /// Parses the value from text.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         parse_duration_millis(text).map(Self::from_millis)
     }
 }
 
 impl fmt::Display for DurationSetting {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.millis == 0 {
             return f.write_str("0s");
@@ -336,6 +351,7 @@ fixed_schema!(
     })
 );
 
+/// Parses the duration in milliseconds from the text.
 fn parse_duration_millis(text: &str) -> Result<u64, SettingParseError> {
     let invalid = || {
         SettingParseError::new(format!(
@@ -416,6 +432,7 @@ impl SizeSetting {
         self.bytes
     }
 
+    /// Creates the setting from a number.
     fn from_number(number: i128) -> Result<Self, SettingParseError> {
         u64::try_from(number)
             .map(Self::from_bytes)
@@ -426,12 +443,14 @@ impl SizeSetting {
 impl FromStr for SizeSetting {
     type Err = SettingParseError;
 
+    /// Parses the value from text.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         parse_size_bytes(text).map(Self::from_bytes)
     }
 }
 
 impl fmt::Display for SizeSetting {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let unit = SIZE_UNITS
             .iter()
@@ -459,6 +478,7 @@ fixed_schema!(
     })
 );
 
+/// Parses the size in bytes from the text.
 fn parse_size_bytes(text: &str) -> Result<u64, SettingParseError> {
     let invalid = || {
         SettingParseError::new(format!(
@@ -538,6 +558,7 @@ impl Percent {
         self.hundredths
     }
 
+    /// Checks that the value lies in the range.
     fn in_range(self, min: u32, max: u32, what: &str) -> Result<Self, SettingParseError> {
         if self.hundredths >= min * HUNDREDTHS_PER_PERCENT
             && self.hundredths <= max * HUNDREDTHS_PER_PERCENT
@@ -554,6 +575,7 @@ impl Percent {
 impl FromStr for Percent {
     type Err = SettingParseError;
 
+    /// Parses the value from text.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         let invalid = || {
             SettingParseError::new(format!(
@@ -584,6 +606,7 @@ impl FromStr for Percent {
 }
 
 impl fmt::Display for Percent {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let whole = self.hundredths / HUNDREDTHS_PER_PERCENT;
         let rest = self.hundredths % HUNDREDTHS_PER_PERCENT;
@@ -598,6 +621,7 @@ impl fmt::Display for Percent {
 }
 
 impl Percent {
+    /// Creates the setting from a number.
     fn from_number(_number: i128) -> Result<Self, SettingParseError> {
         Err(SettingParseError::new(
             "a percentage is written as a string, for example \"15%\"",
@@ -628,6 +652,7 @@ pub enum SizeOrPercent {
 }
 
 impl SizeOrPercent {
+    /// Creates the setting from a number.
     fn from_number(number: i128) -> Result<Self, SettingParseError> {
         SizeSetting::from_number(number).map(Self::Size)
     }
@@ -636,6 +661,7 @@ impl SizeOrPercent {
 impl FromStr for SizeOrPercent {
     type Err = SettingParseError;
 
+    /// Parses the value from text.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         if text.ends_with('%') {
             text.parse().map(Self::Percent)
@@ -646,6 +672,7 @@ impl FromStr for SizeOrPercent {
 }
 
 impl fmt::Display for SizeOrPercent {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Size(size) => size.fmt(f),
@@ -693,6 +720,7 @@ impl StepLimit {
     /// Largest accepted step limit.
     pub const MAX: u32 = 100_000;
 
+    /// Creates the setting from a number.
     fn from_number(number: i128) -> Result<Self, SettingParseError> {
         match u32::try_from(number) {
             Ok(steps) if (1..=Self::MAX).contains(&steps) => Ok(Self::Limited(steps)),
@@ -707,6 +735,7 @@ impl StepLimit {
 impl FromStr for StepLimit {
     type Err = SettingParseError;
 
+    /// Parses the value from text.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         if text == UNLIMITED {
             return Ok(Self::Unlimited);
@@ -722,6 +751,7 @@ impl FromStr for StepLimit {
 }
 
 impl fmt::Display for StepLimit {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Limited(steps) => write!(f, "{steps}"),
@@ -731,6 +761,7 @@ impl fmt::Display for StepLimit {
 }
 
 impl Serialize for StepLimit {
+    /// Serializes the value.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
             Self::Limited(steps) => serializer.serialize_u32(*steps),
@@ -777,6 +808,7 @@ impl AgeLimit {
     /// Longest accepted age limit (365 days).
     pub const MAX: DurationSetting = DurationSetting::from_secs(365 * 24 * 3600);
 
+    /// Creates the setting from a number.
     fn from_number(number: i128) -> Result<Self, SettingParseError> {
         DurationSetting::from_number(number).map(Self::Limited)
     }
@@ -785,6 +817,7 @@ impl AgeLimit {
 impl FromStr for AgeLimit {
     type Err = SettingParseError;
 
+    /// Parses the value from text.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         if text == UNLIMITED {
             return Ok(Self::Unlimited);
@@ -802,6 +835,7 @@ impl FromStr for AgeLimit {
 }
 
 impl fmt::Display for AgeLimit {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Limited(age) => age.fmt(f),
@@ -862,10 +896,12 @@ impl SizeLimit {
     /// Largest share of the free space, in percent.
     const FREE_SHARE_MAX_PERCENT: u32 = 100;
 
+    /// Creates the setting from a number.
     fn from_number(number: i128) -> Result<Self, SettingParseError> {
         SizeSetting::from_number(number).and_then(Self::bytes)
     }
 
+    /// Creates the limit from the size, checking its lower bound.
     fn bytes(size: SizeSetting) -> Result<Self, SettingParseError> {
         if size.bytes() < Self::MIN_BYTES {
             return Err(SettingParseError::new(format!(
@@ -880,6 +916,7 @@ impl SizeLimit {
 impl FromStr for SizeLimit {
     type Err = SettingParseError;
 
+    /// Parses the value from text.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         if text == UNLIMITED {
             Ok(Self::Unlimited)
@@ -908,6 +945,7 @@ impl FromStr for SizeLimit {
 }
 
 impl fmt::Display for SizeLimit {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Bytes(size) => size.fmt(f),
@@ -942,6 +980,7 @@ pub enum ByteLimit {
 }
 
 impl ByteLimit {
+    /// Creates the setting from a number.
     fn from_number(number: i128) -> Result<Self, SettingParseError> {
         SizeSetting::from_number(number).map(Self::Bytes)
     }
@@ -950,6 +989,7 @@ impl ByteLimit {
 impl FromStr for ByteLimit {
     type Err = SettingParseError;
 
+    /// Parses the value from text.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         if text == UNLIMITED {
             Ok(Self::Unlimited)
@@ -960,6 +1000,7 @@ impl FromStr for ByteLimit {
 }
 
 impl fmt::Display for ByteLimit {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Bytes(size) => size.fmt(f),
@@ -1201,6 +1242,7 @@ pub enum ServerAllow {
 }
 
 impl Default for ServerAllow {
+    /// Creates the default value.
     fn default() -> Self {
         Self::Mode(ServerAllowMode::All)
     }
@@ -1230,10 +1272,12 @@ pub struct CatalogEntry {
     pub enabled: bool,
 }
 
+/// Returns true as the default value.
 const fn default_true() -> bool {
     true
 }
 
+/// Converts the items into a list of strings.
 fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(|item| (*item).to_owned()).collect()
 }

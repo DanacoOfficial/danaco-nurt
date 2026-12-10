@@ -156,6 +156,7 @@ impl Stage {
 }
 
 impl fmt::Display for Stage {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -252,6 +253,7 @@ pub struct UnknownName {
 }
 
 impl UnknownName {
+    /// Creates the error of an unknown text.
     fn new(what: &str, text: &str) -> Self {
         Self {
             what: what.to_owned(),
@@ -261,6 +263,7 @@ impl UnknownName {
 }
 
 impl fmt::Display for UnknownName {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "unknown {} `{}`", self.what, self.text)
     }
@@ -298,6 +301,7 @@ macro_rules! error_codes {
             /// assert_eq!(ErrorCode::LogPartial.as_str(), "E_LOG_PARTIAL");
             /// assert_eq!("E_LOG_PARTIAL".parse(), Ok(ErrorCode::LogPartial));
             /// ```
+            /// The example shows the use of `as_str`.
             #[must_use]
             pub const fn as_str(self) -> &'static str {
                 match self {
@@ -342,6 +346,7 @@ macro_rules! error_codes {
             /// assert_eq!(ErrorCode::Syntax.abi_status(), 3);
             /// assert_eq!(ErrorCode::Assert.abi_status(), 0);
             /// ```
+            /// The example shows the use of `abi_status`.
             #[must_use]
             pub const fn abi_status(self) -> u32 {
                 self.abi().code()
@@ -351,6 +356,7 @@ macro_rules! error_codes {
         impl FromStr for ErrorCode {
             type Err = UnknownName;
 
+            /// Parses the value from text.
             fn from_str(text: &str) -> std::result::Result<Self, Self::Err> {
                 match text {
                     $($code => Ok(ErrorCode::$variant),)+
@@ -630,6 +636,7 @@ error_codes! {
 }
 
 impl fmt::Display for ErrorCode {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -808,6 +815,7 @@ pub struct ErrorData {
     clippy::trivially_copy_pass_by_ref,
     reason = "serde passes fields by reference"
 )]
+/// Reports whether the value is false.
 const fn is_false(value: &bool) -> bool {
     !*value
 }
@@ -989,6 +997,7 @@ impl Error {
 }
 
 impl From<ErrorData> for Error {
+    /// Converts the value into this type.
     fn from(data: ErrorData) -> Self {
         Self(Box::new(data))
     }
@@ -1051,24 +1060,28 @@ fn fs_error_message(error: &crate::fs::FsError) -> String {
 impl Deref for Error {
     type Target = ErrorData;
 
+    /// Returns the inner value.
     fn deref(&self) -> &ErrorData {
         &self.0
     }
 }
 
 impl DerefMut for Error {
+    /// Returns the inner value for modification.
     fn deref_mut(&mut self) -> &mut ErrorData {
         &mut self.0
     }
 }
 
 impl fmt::Display for Error {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.0.code, self.0.message)
     }
 }
 
 impl std::error::Error for Error {
+    /// Returns the cause of the error.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         self.0
             .cause
@@ -1078,10 +1091,12 @@ impl std::error::Error for Error {
 }
 
 impl JsonSchema for Error {
+    /// Returns the name of the schema of the type.
     fn schema_name() -> Cow<'static, str> {
         Cow::Borrowed("Error")
     }
 
+    /// Returns the JSON schema of the type.
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         generator.subschema_for::<ErrorData>()
     }

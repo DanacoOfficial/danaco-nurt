@@ -131,6 +131,7 @@ impl RecordError {
 }
 
 impl fmt::Display for RecordError {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::KindMismatch { expected, found } => {
@@ -151,6 +152,7 @@ impl fmt::Display for RecordError {
 impl std::error::Error for RecordError {}
 
 impl From<RecordError> for Error {
+    /// Converts the value into this type.
     fn from(error: RecordError) -> Self {
         let code = match error {
             RecordError::UnknownField { .. } => ErrorCode::UnknownField,
@@ -195,12 +197,14 @@ pub trait FieldValue: Sized {
     }
 }
 
+/// Creates the error of a missing field.
 fn missing() -> RecordError {
     RecordError::MissingField {
         field: String::new(),
     }
 }
 
+/// Creates the error of a field of a wrong type.
 fn mismatch(expected: &str, found: &Value) -> RecordError {
     RecordError::FieldType {
         field: String::new(),
@@ -209,20 +213,24 @@ fn mismatch(expected: &str, found: &Value) -> RecordError {
     }
 }
 
+/// Returns the value, or an error when the field is missing.
 fn present(value: Option<Value>) -> Result<Value, RecordError> {
     value.ok_or_else(missing)
 }
 
+/// Puts the value into the fields.
 fn put<T: FieldValue>(fields: &mut Fields, name: &str, value: T) {
     if let Some(value) = value.to_field() {
         fields.insert(name.to_owned(), value);
     }
 }
 
+/// Takes the value of the field.
 fn take<T: FieldValue>(fields: &mut Fields, name: &str) -> Result<T, RecordError> {
     T::from_field(fields.shift_remove(name)).map_err(|error| error.within(name))
 }
 
+/// Rejects the fields that remain.
 fn reject_unknown(fields: &Fields) -> Result<(), RecordError> {
     match fields.keys().next() {
         Some(name) => Err(RecordError::UnknownField {
@@ -233,10 +241,12 @@ fn reject_unknown(fields: &Fields) -> Result<(), RecordError> {
 }
 
 impl FieldValue for Value {
+    /// Converts the value into the value of a record field.
     fn to_field(self) -> Option<Value> {
         Some(self)
     }
 
+    /// Reads the value from the value of a record field.
     fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
         present(value)
     }
@@ -245,10 +255,12 @@ impl FieldValue for Value {
 impl FieldValue for String {
     const TYPE: &'static str = "text";
 
+    /// Converts the value into the value of a record field.
     fn to_field(self) -> Option<Value> {
         Some(Value::Text(self))
     }
 
+    /// Reads the value from the value of a record field.
     fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
         match present(value)? {
             Value::Text(text) | Value::Enum(text) | Value::Key(text) => Ok(text),
@@ -261,10 +273,12 @@ impl FieldValue for String {
 impl FieldValue for bool {
     const TYPE: &'static str = "bool";
 
+    /// Converts the value into the value of a record field.
     fn to_field(self) -> Option<Value> {
         Some(Value::Bool(self))
     }
 
+    /// Reads the value from the value of a record field.
     fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
         match present(value)? {
             Value::Bool(value) => Ok(value),
@@ -276,10 +290,12 @@ impl FieldValue for bool {
 impl FieldValue for i64 {
     const TYPE: &'static str = "int";
 
+    /// Converts the value into the value of a record field.
     fn to_field(self) -> Option<Value> {
         Some(Value::Int(self))
     }
 
+    /// Reads the value from the value of a record field.
     fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
         match present(value)? {
             Value::Int(value) => Ok(value),
@@ -291,10 +307,12 @@ impl FieldValue for i64 {
 impl FieldValue for u64 {
     const TYPE: &'static str = "int";
 
+    /// Converts the value into the value of a record field.
     fn to_field(self) -> Option<Value> {
         Some(Value::from(self))
     }
 
+    /// Reads the value from the value of a record field.
     fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
         match present(value)? {
             Value::Int(value) => {
@@ -311,10 +329,12 @@ impl FieldValue for u64 {
 impl FieldValue for f64 {
     const TYPE: &'static str = "number";
 
+    /// Converts the value into the value of a record field.
     fn to_field(self) -> Option<Value> {
         Some(Value::Number(self))
     }
 
+    /// Reads the value from the value of a record field.
     fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
         match present(value)? {
             Value::Number(value) => Ok(value),
@@ -327,10 +347,12 @@ impl FieldValue for f64 {
 impl FieldValue for Size {
     const TYPE: &'static str = "size";
 
+    /// Converts the value into the value of a record field.
     fn to_field(self) -> Option<Value> {
         Some(Value::Size(self))
     }
 
+    /// Reads the value from the value of a record field.
     fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
         match present(value)? {
             Value::Size(size) => Ok(size),
@@ -345,10 +367,12 @@ impl FieldValue for Size {
 impl FieldValue for Duration {
     const TYPE: &'static str = "duration";
 
+    /// Converts the value into the value of a record field.
     fn to_field(self) -> Option<Value> {
         Some(Value::Duration(self))
     }
 
+    /// Reads the value from the value of a record field.
     fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
         match present(value)? {
             Value::Duration(duration) => Ok(duration),
@@ -361,10 +385,12 @@ impl FieldValue for Duration {
 impl FieldValue for Instant {
     const TYPE: &'static str = "instant";
 
+    /// Converts the value into the value of a record field.
     fn to_field(self) -> Option<Value> {
         Some(Value::Instant(self))
     }
 
+    /// Reads the value from the value of a record field.
     fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
         match present(value)? {
             Value::Instant(instant) => Ok(instant),
@@ -379,10 +405,12 @@ impl FieldValue for Instant {
 impl FieldValue for Path {
     const TYPE: &'static str = "path";
 
+    /// Converts the value into the value of a record field.
     fn to_field(self) -> Option<Value> {
         Some(Value::Path(self.into_string()))
     }
 
+    /// Reads the value from the value of a record field.
     fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
         match present(value)? {
             Value::Path(text) | Value::Text(text) => Ok(Path::from(text)),
@@ -394,10 +422,12 @@ impl FieldValue for Path {
 impl FieldValue for Bytes {
     const TYPE: &'static str = "bytes";
 
+    /// Converts the value into the value of a record field.
     fn to_field(self) -> Option<Value> {
         Some(Value::Bytes(self))
     }
 
+    /// Reads the value from the value of a record field.
     fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
         match present(value)? {
             Value::Bytes(bytes) => Ok(bytes),
@@ -409,10 +439,12 @@ impl FieldValue for Bytes {
 impl FieldValue for Range {
     const TYPE: &'static str = "range";
 
+    /// Converts the value into the value of a record field.
     fn to_field(self) -> Option<Value> {
         Some(Value::Range(self))
     }
 
+    /// Reads the value from the value of a record field.
     fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
         match present(value)? {
             Value::Range(range) => Ok(range),
@@ -427,10 +459,12 @@ impl FieldValue for Range {
 macro_rules! report_field {
     ($ty:ty, $name:literal) => {
         impl FieldValue for $ty {
+            /// Converts the value into the value of a record field.
             fn to_field(self) -> Option<Value> {
                 serde_json::to_value(&self).ok().map(Value::from_plain_json)
             }
 
+            /// Reads the value from the value of a record field.
             fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
                 let value = present(value)?;
                 serde_json::from_value(value.to_plain_json()).map_err(|_| mismatch($name, &value))
@@ -445,10 +479,12 @@ report_field!(IrreversibleEntry, "irreversible entry");
 impl<T: FieldValue> FieldValue for Option<T> {
     const TYPE: &'static str = T::TYPE;
 
+    /// Converts the value into the value of a record field.
     fn to_field(self) -> Option<Value> {
         self.and_then(T::to_field)
     }
 
+    /// Reads the value from the value of a record field.
     fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
         match value {
             None | Some(Value::Null) => Ok(None),
@@ -456,6 +492,7 @@ impl<T: FieldValue> FieldValue for Option<T> {
         }
     }
 
+    /// Reports whether the value is absent.
     fn is_absent(&self) -> bool {
         self.is_none()
     }
@@ -464,6 +501,7 @@ impl<T: FieldValue> FieldValue for Option<T> {
 impl<T: FieldValue> FieldValue for Vec<T> {
     const TYPE: &'static str = "list";
 
+    /// Converts the value into the value of a record field.
     fn to_field(self) -> Option<Value> {
         let items = self
             .into_iter()
@@ -472,6 +510,7 @@ impl<T: FieldValue> FieldValue for Vec<T> {
         Some(Value::List(items))
     }
 
+    /// Reads the value from the value of a record field.
     fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
         match present(value)? {
             Value::List(items) => items
@@ -489,6 +528,7 @@ impl<T: FieldValue> FieldValue for Vec<T> {
 impl<T: FieldValue> FieldValue for IndexMap<String, T> {
     const TYPE: &'static str = "map";
 
+    /// Converts the value into the value of a record field.
     fn to_field(self) -> Option<Value> {
         let entries = self
             .into_iter()
@@ -497,6 +537,7 @@ impl<T: FieldValue> FieldValue for IndexMap<String, T> {
         Some(Value::Map(entries))
     }
 
+    /// Reads the value from the value of a record field.
     fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
         let entries = match present(value)? {
             Value::Map(entries) => entries,
@@ -544,6 +585,7 @@ macro_rules! text_enum {
         }
 
         impl fmt::Display for $name {
+            /// Writes the value as text.
             fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 f.write_str(self.as_str())
             }
@@ -552,6 +594,7 @@ macro_rules! text_enum {
         impl FromStr for $name {
             type Err = ValueError;
 
+            /// Parses the value from text.
             fn from_str(text: &str) -> Result<Self, Self::Err> {
                 match text {
                     $($text => Ok($name::$variant),)+
@@ -563,10 +606,12 @@ macro_rules! text_enum {
         impl FieldValue for $name {
             const TYPE: &'static str = "enum";
 
+            /// Converts the value into the value of a record field.
             fn to_field(self) -> Option<Value> {
                 Some(Value::Enum(self.as_str().to_owned()))
             }
 
+            /// Reads the value from the value of a record field.
             fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
                 match present(value)? {
                     Value::Enum(text) | Value::Text(text) => {
@@ -616,12 +661,14 @@ macro_rules! define_struct {
                 $( (field_name!($field $($json)?), <$ty as FieldValue>::TYPE), )+
             ];
 
+            /// Converts the record into fields.
             fn into_fields(self) -> Fields {
                 let mut fields = Fields::new();
                 $( put(&mut fields, field_name!($field $($json)?), self.$field); )+
                 fields
             }
 
+            /// Builds the record from fields.
             fn from_fields(mut fields: Fields) -> Result<Self, RecordError> {
                 let value = Self {
                     $( $field: take(&mut fields, field_name!($field $($json)?))?, )+
@@ -641,10 +688,12 @@ macro_rules! object_struct {
         impl FieldValue for $name {
             const TYPE: &'static str = "map";
 
+            /// Converts the value into the value of a record field.
             fn to_field(self) -> Option<Value> {
                 Some(Value::Map(self.into_fields()))
             }
 
+            /// Reads the value from the value of a record field.
             fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
                 match present(value)? {
                     Value::Map(fields) => Self::from_fields(fields),
@@ -666,6 +715,7 @@ macro_rules! record_struct {
         }
 
         impl From<$name> for Record {
+            /// Converts the value into this type.
             fn from(record: $name) -> Self {
                 Record {
                     kind: RecordKind::$kind,
@@ -677,6 +727,7 @@ macro_rules! record_struct {
         impl TryFrom<Record> for $name {
             type Error = RecordError;
 
+            /// Converts the value into this type, reporting an error when it is invalid.
             fn try_from(record: Record) -> Result<Self, Self::Error> {
                 if record.kind != RecordKind::$kind {
                     return Err(RecordError::KindMismatch {
@@ -689,10 +740,12 @@ macro_rules! record_struct {
         }
 
         impl FieldValue for $name {
+            /// Converts the value into the value of a record field.
             fn to_field(self) -> Option<Value> {
                 Some(Value::Record(Record::from(self)))
             }
 
+            /// Reads the value from the value of a record field.
             fn from_field(value: Option<Value>) -> Result<Self, RecordError> {
                 match present(value)? {
                     Value::Record(record) => Self::try_from(record),
@@ -1314,6 +1367,7 @@ pub use self::typed_records::*;
 mod tests {
     use super::*;
 
+    /// Creates the entry used by the tests.
     fn entry() -> Entry {
         Entry {
             path: Path::from("/home/user/a.txt"),
@@ -1325,10 +1379,12 @@ mod tests {
         }
     }
 
+    /// Returns the error of converting the record into an entry.
     fn field_error(record: Record) -> RecordError {
         Entry::try_from(record).unwrap_err()
     }
 
+    /// Covers the case: name that is not unicode survives as raw bytes in records and json.
     #[test]
     fn name_that_is_not_unicode_survives_as_raw_bytes_in_records_and_json() {
         let raw = Bytes::new(vec![b'z', 0xff, b'.', b't', b'x', b't']);
@@ -1344,6 +1400,7 @@ mod tests {
         assert_eq!(serde_json::from_value::<Entry>(json).unwrap(), source);
     }
 
+    /// Covers the case: conversion reports missing unknown and mistyped fields.
     #[test]
     fn conversion_reports_missing_unknown_and_mistyped_fields() {
         let missing = field_error(Record::new(RecordKind::Entry));
@@ -1383,6 +1440,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: errors inside nested records carry the full field path.
     #[test]
     fn errors_inside_nested_records_carry_the_full_field_path() {
         let record = Record::new(RecordKind::Effect)
@@ -1400,6 +1458,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: field types name the language type of every field.
     #[test]
     fn field_types_name_the_language_type_of_every_field() {
         let entry = TypedRecord::field_types(RecordKind::Entry).unwrap();
@@ -1424,6 +1483,7 @@ mod tests {
         assert_eq!(TypedRecord::field_types(RecordKind::Map), None);
     }
 
+    /// Covers the case: every typed kind has field types.
     #[test]
     fn every_typed_kind_has_field_types() {
         for kind in TypedRecord::KINDS {
@@ -1431,6 +1491,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: counts above the signed range use big integers and negative counts are rejected.
     #[test]
     fn counts_above_the_signed_range_use_big_integers_and_negative_counts_are_rejected() {
         let source = Entry {
@@ -1455,6 +1516,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sizes accept non negative integers and null means absent.
     #[test]
     fn sizes_accept_non_negative_integers_and_null_means_absent() {
         let mut record = Record::from(entry());
@@ -1469,6 +1531,7 @@ mod tests {
         assert_eq!(Record::from(entry()).get("stem"), None);
     }
 
+    /// Covers the case: an entry that does not exist has no type size or time.
     #[test]
     fn an_entry_that_does_not_exist_has_no_type_size_or_time() {
         let missing = Entry {
@@ -1495,6 +1558,7 @@ mod tests {
         assert_eq!(serde_json::from_value::<Entry>(json).unwrap(), missing);
     }
 
+    /// Covers the case: typed records cover every kind except map and round trip through json.
     #[test]
     fn typed_records_cover_every_kind_except_map_and_round_trip_through_json() {
         assert_eq!(TypedRecord::KINDS.len() + 1, RecordKind::ALL.len());
@@ -1514,6 +1578,7 @@ mod tests {
         assert_eq!(Record::from(typed), Record::from(entry()));
     }
 
+    /// Covers the case: enumerations parse their stable names only.
     #[test]
     fn enumerations_parse_their_stable_names_only() {
         assert_eq!(
@@ -1529,6 +1594,7 @@ mod tests {
         assert_eq!("64".parse::<RegistryView>().unwrap(), RegistryView::Bits64);
     }
 
+    /// Covers the case: record errors map to the codes of the contract.
     #[test]
     fn record_errors_map_to_the_codes_of_the_contract() {
         let unknown = Error::from(RecordError::UnknownField {
@@ -1541,6 +1607,7 @@ mod tests {
         assert_eq!(missing.code(), ErrorCode::Type);
     }
 
+    /// Covers the case: compact duration rounds and does not overflow.
     #[test]
     fn compact_duration_rounds_and_does_not_overflow() {
         assert_eq!(compact_duration(-5), "0s");
@@ -1551,6 +1618,7 @@ mod tests {
         assert_eq!(compact_duration(i64::MAX), compact_duration(i64::MAX - 1));
     }
 
+    /// Covers the case: hunk lines need a diff prefix.
     #[test]
     fn hunk_lines_need_a_diff_prefix() {
         let valid = Hunk {
@@ -1565,6 +1633,7 @@ mod tests {
         assert_eq!(invalid.first_invalid_line(), Some(1));
     }
 
+    /// Covers the case: hunk lines admit the no newline marker only in full.
     #[test]
     fn hunk_lines_admit_the_no_newline_marker_only_in_full() {
         let marked = Hunk {

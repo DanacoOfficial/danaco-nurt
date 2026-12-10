@@ -24,6 +24,7 @@ fn a_former_variable_names_its_new_name() {
     assert_eq!(renamed_variable("NURT_TRASH_MAX_AGE"), None);
 }
 
+/// Covers the case: writes sizes with the largest exact unit of both families.
 #[test]
 fn writes_sizes_with_the_largest_exact_unit_of_both_families() {
     let cases = [
@@ -41,6 +42,7 @@ fn writes_sizes_with_the_largest_exact_unit_of_both_families() {
     }
 }
 
+/// Covers the case: size and duration extremes round trip.
 #[test]
 fn size_and_duration_extremes_round_trip() {
     let size = SizeSetting::from_bytes(u64::MAX);
@@ -55,6 +57,7 @@ fn size_and_duration_extremes_round_trip() {
     assert!("30500000000000000w".parse::<DurationSetting>().is_err());
 }
 
+/// Covers the case: environment integer accepts the full unsigned range.
 #[test]
 fn environment_integer_accepts_the_full_unsigned_range() {
     let layer = env_layer([("NURT_MAX_RECORDS", "18446744073709551615")], ':').unwrap();
@@ -62,6 +65,7 @@ fn environment_integer_accepts_the_full_unsigned_range() {
     assert_eq!(resolved.config.limits.max_records, u64::MAX);
 }
 
+/// Covers the case: environment integer that is not a number is reported with its key.
 #[test]
 fn environment_integer_that_is_not_a_number_is_reported_with_its_key() {
     let layer = env_layer([("NURT_SPACE_POLL_MS", "fast")], ':').unwrap();
@@ -91,6 +95,7 @@ fn project_file_cannot_set_log_keys_of_an_untrusted_project() {
     assert_eq!(trusted.source("nurt-log.max_ops"), ConfigLevel::Project);
 }
 
+/// Covers the case: trust keys are ignored at project and runtime levels.
 #[test]
 fn trust_keys_are_ignored_at_project_and_runtime_levels() {
     for level in [ConfigLevel::Project, ConfigLevel::Runtime] {
@@ -102,6 +107,7 @@ fn trust_keys_are_ignored_at_project_and_runtime_levels() {
     }
 }
 
+/// Covers the case: age limit bounds are inclusive.
 #[test]
 fn age_limit_bounds_are_inclusive() {
     assert!("10s".parse::<AgeLimit>().is_ok());
@@ -111,6 +117,7 @@ fn age_limit_bounds_are_inclusive() {
     assert!("52w1d".parse::<AgeLimit>().is_ok());
 }
 
+/// Covers the case: unknown keys are reported and the other keys are applied.
 #[test]
 fn unknown_keys_are_reported_and_the_other_keys_are_applied() {
     let values: Map<String, Json> =

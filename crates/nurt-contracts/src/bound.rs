@@ -603,6 +603,7 @@ pub struct BoundMapEntry {
     pub v: BoundExpr,
 }
 
+/// Reports whether the value is false.
 fn is_false(value: &bool) -> bool {
     !*value
 }
@@ -639,6 +640,7 @@ mod tagged {
         Stage(BoundStage),
     }
 
+    /// Serializes the bound pipeline.
     pub(super) fn serialize_pipeline<S: Serializer>(
         pipeline: &BoundPipeline,
         serializer: S,
@@ -653,6 +655,7 @@ mod tagged {
         Ok(pipeline)
     }
 
+    /// Serializes the bound stages.
     pub(super) fn serialize_stages<S: Serializer>(
         stages: &[BoundStage],
         serializer: S,
@@ -670,6 +673,7 @@ mod tagged {
             .collect())
     }
 
+    /// Serializes the optional bound stage.
     pub(super) fn serialize_optional_stage<S: Serializer>(
         stage: &Option<BoundStage>,
         serializer: S,

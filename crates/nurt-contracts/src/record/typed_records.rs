@@ -617,6 +617,7 @@ macro_rules! typed_records {
         }
 
         impl From<TypedRecord> for Record {
+            /// Converts the typed record into a record.
             fn from(record: TypedRecord) -> Self {
                 match record {
                     $(TypedRecord::$variant(inner) => Record::from(*inner),)+
@@ -627,6 +628,7 @@ macro_rules! typed_records {
         impl TryFrom<Record> for TypedRecord {
             type Error = RecordError;
 
+            /// Converts the record into a typed record.
             fn try_from(record: Record) -> Result<Self, Self::Error> {
                 match record.kind {
                     $(RecordKind::$variant => $ty::try_from(record).map(|inner| Self::$variant(Box::new(inner))),)+
@@ -637,6 +639,7 @@ macro_rules! typed_records {
 
         $(
             impl From<$ty> for TypedRecord {
+                /// Wraps the record into the typed record.
                 fn from(record: $ty) -> Self {
                     Self::$variant(Box::new(record))
                 }

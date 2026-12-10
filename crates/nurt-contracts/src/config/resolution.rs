@@ -68,6 +68,7 @@ impl ConfigLevel {
 }
 
 impl fmt::Display for ConfigLevel {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -156,6 +157,7 @@ impl KeyAccess {
 /// );
 /// assert_eq!(allowed_at(ConfigLevel::User, "scope.trusted_projects"), KeyAccess::Allowed);
 /// ```
+/// The example shows the use of `allowed_at`.
 #[must_use]
 pub fn allowed_at(level: ConfigLevel, key: &str) -> KeyAccess {
     let mut segments = key.split('.');
@@ -237,6 +239,7 @@ pub struct ConfigError {
 }
 
 impl ConfigError {
+    /// Creates a general error that names no key.
     pub(super) fn general(message: impl Into<String>) -> Self {
         Self {
             key: None,
@@ -246,6 +249,7 @@ impl ConfigError {
         }
     }
 
+    /// Creates the error at the key of the layer.
     pub(super) fn at(layer: &ConfigLayer, key: &str, message: impl Into<String>) -> Self {
         Self {
             key: Some(key.to_owned()),
@@ -257,6 +261,7 @@ impl ConfigError {
 }
 
 impl fmt::Display for ConfigError {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(origin) = &self.origin {
             write!(f, "{origin}: ")?;
@@ -421,6 +426,7 @@ pub(super) fn renamed_key(segments: &[String]) -> Option<String> {
     Some(display_key(&renamed))
 }
 
+/// Returns the default values of all settings.
 pub(super) fn default_values() -> Result<Map<String, Json>, ConfigError> {
     match serde_json::to_value(Config::default()) {
         Ok(Json::Object(map)) => Ok(map),
@@ -506,6 +512,7 @@ pub(super) fn lowers_floor(merged: &Map<String, Json>, segments: &[String], valu
     matches!((parsed(value), parsed(current)), (Some(new), Some(old)) if new < old)
 }
 
+/// Checks the value at the path against the defaults.
 pub(super) fn probe(defaults: &Map<String, Json>, segments: &[String], value: Json) -> Result<(), String> {
     let mut candidate = defaults.clone();
     set_path(&mut candidate, segments, value);
@@ -536,6 +543,7 @@ pub(super) fn field_names<T: Serialize + Default>() -> HashSet<String> {
 }
 
 impl KnownKeys {
+    /// Creates the classifier of the keys from the defaults.
     pub(super) fn new(defaults: &Map<String, Json>) -> Self {
         let mut known = Self {
             values: HashSet::new(),
@@ -547,6 +555,7 @@ impl KnownKeys {
         known
     }
 
+    /// Collects the known keys below the prefix.
     pub(super) fn walk(&mut self, prefix: &mut Vec<String>, map: &Map<String, Json>) {
         for (name, value) in map {
             prefix.push(name.clone());
@@ -575,6 +584,7 @@ impl KnownKeys {
         }
     }
 
+    /// Classifies the key at the path.
     pub(super) fn classify(&self, segments: &[String], key: &str) -> KeyKind {
         let open = OPEN_TABLES.iter().any(|table| {
             let table: Vec<&str> = table.split('.').collect();
@@ -601,7 +611,9 @@ impl KnownKeys {
     }
 }
 
+/// Returns the leaves of the map with their paths.
 pub(super) fn leaves(map: &Map<String, Json>) -> Vec<(Vec<String>, Json)> {
+    /// Collects the leaves below the prefix.
     fn walk(prefix: &mut Vec<String>, map: &Map<String, Json>, out: &mut Vec<(Vec<String>, Json)>) {
         for (name, value) in map {
             prefix.push(name.clone());
@@ -617,6 +629,7 @@ pub(super) fn leaves(map: &Map<String, Json>) -> Vec<(Vec<String>, Json)> {
     out
 }
 
+/// Sets the value at the path in the map.
 pub(super) fn set_path(root: &mut Map<String, Json>, segments: &[String], value: Json) {
     let Some((last, parents)) = segments.split_last() else {
         return;
@@ -649,6 +662,7 @@ pub(super) fn set_path(root: &mut Map<String, Json>, segments: &[String], value:
 /// let segments = ["nurt-trash", "volume", "/mnt/data", "max_size"].map(String::from);
 /// assert_eq!(display_key(&segments), "nurt-trash.volume.\"/mnt/data\".max_size");
 /// ```
+/// The example shows the use of `display_key`.
 #[must_use]
 pub fn display_key(segments: &[String]) -> String {
     let bare = |segment: &str| {
@@ -697,6 +711,7 @@ pub struct EnvVar {
     pub kind: EnvKind,
 }
 
+/// Creates the description of an environment variable.
 pub(super) const fn env(name: &'static str, key: &'static str, kind: EnvKind) -> EnvVar {
     EnvVar { name, key, kind }
 }
@@ -773,6 +788,7 @@ pub const ENV_VARS: &[EnvVar] = &[
 /// assert_eq!(resolved.config.nurt_log.max_ops.to_string(), "50");
 /// assert_eq!(resolved.source("nurt-log.max_ops"), ConfigLevel::Environment);
 /// ```
+/// The example shows the use of `env_layer`.
 pub fn env_layer<I, K, V>(vars: I, list_separator: char) -> Result<ConfigLayer, ConfigError>
 where
     I: IntoIterator<Item = (K, V)>,
@@ -813,6 +829,7 @@ pub(super) fn renamed_variable(name: &str) -> Option<String> {
     (rest.is_empty() || rest.starts_with('_')).then(|| format!("NURT_TRASH{rest}"))
 }
 
+/// Reads the value of the environment variable from the text.
 pub(super) fn env_value(var: &EnvVar, text: &str, list_separator: char) -> Result<Json, String> {
     match var.kind {
         EnvKind::Text => Ok(Json::from(text)),

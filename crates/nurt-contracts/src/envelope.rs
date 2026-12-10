@@ -540,6 +540,7 @@ pub enum RequestInput<'a> {
 }
 
 impl Request {
+    /// Creates the input of a request from its parts.
     fn with_input(
         program: Option<String>,
         ast: Option<Box<AstDocument>>,
@@ -568,6 +569,7 @@ impl Request {
     /// let request = Request::program("find \"/srv/app\"");
     /// assert!(request.validate().is_ok());
     /// ```
+    /// The example shows the use of `program`.
     #[must_use]
     pub fn program(text: impl Into<String>) -> Self {
         Self::with_input(Some(text.into()), None, None, None)
@@ -659,6 +661,7 @@ impl Request {
     ///     Err(EnvelopeError::ConflictingInputs { .. })
     /// ));
     /// ```
+    /// The example shows the use of `validate`.
     pub fn validate(&self) -> Result<(), EnvelopeError> {
         if !is_supported_version(&self.nurt) {
             return Err(EnvelopeError::UnsupportedVersion {
@@ -670,6 +673,7 @@ impl Request {
     }
 }
 
+/// Returns the value, or an error when it is empty.
 fn non_empty<'a>(value: &'a str, field: &'static str) -> Result<&'a str, EnvelopeError> {
     if value.is_empty() {
         Err(EnvelopeError::EmptyField { field })
@@ -809,6 +813,7 @@ pub enum EnvelopeError {
 }
 
 impl fmt::Display for EnvelopeError {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnsupportedVersion { found } => {
@@ -846,6 +851,7 @@ impl fmt::Display for EnvelopeError {
 }
 
 impl std::error::Error for EnvelopeError {
+    /// Returns the cause of the error.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Report(violation) => Some(violation),
@@ -869,6 +875,7 @@ impl std::error::Error for EnvelopeError {
 /// assert!(is_absolute_path("C:/Users/user"));
 /// assert!(!is_absolute_path("notes.txt"));
 /// ```
+/// The example shows the use of `is_absolute_path`.
 #[must_use]
 pub fn is_absolute_path(path: &str) -> bool {
     let bytes = path.as_bytes();
@@ -879,6 +886,7 @@ pub fn is_absolute_path(path: &str) -> bool {
     }
 }
 
+/// Reports whether the path names a provider location.
 fn is_provider_path(path: &str) -> bool {
     path.split_once(":/").is_some_and(|(provider, _)| {
         provider.len() > 1
@@ -901,6 +909,7 @@ fn is_provider_path(path: &str) -> bool {
 /// assert!(!is_duration("120"));
 /// assert!(!is_duration("s"));
 /// ```
+/// The example shows the use of `is_duration`.
 #[must_use]
 pub fn is_duration(text: &str) -> bool {
     let mut rest = text.as_bytes();
