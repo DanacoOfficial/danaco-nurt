@@ -718,26 +718,12 @@ pub(crate) fn entry_changes(ctx: &LogCtx, op: OpId, with_content: bool) -> Resul
     summarize(ctx, entries, expired, None, with_content)
 }
 
-/// Summarizes the net changes of the session `entries` into files: combines the changes of each path, joins a delete and a create of the same content into a rename, keeps only the paths in `scope` when one is given, and returns them sorted by path with the operations and the expired entries.
-///
-/// # Errors
-///
-/// Returns the error of reading the content of a changed path.
-fn summarize(
-    ctx: &LogCtx,
-    entries: Vec<LogEntry>,
-    expired: Vec<OpId>,
-    scope: Option<&AbsPath>,
-    with_content: bool,
-) -> Result<SessionChanges> {
-    let (tracks, moves) = track_entries(&entries);
-    let mut nets: BTreeMap<AbsPath, (Net, Content)> = BTreeMap::new();
-    for (path, track) in &tracks {
-        if let Some(net) = net_of(ctx, path, track, with_content)? {
-            nets.insert(path.clone(), net);
-        }
-    }
-    for (destination, source) in &moves {
+/// Joins a delete and a create of the same content into a rename: for every
+/// move whose destination was created and whose source was deleted, the source
+/// is removed from `nets` and the destination becomes a rename that carries the
+/// operations and the content before of the source.
+fn join_moves(nets: &mut BTreeMap<AbsPath, (Net, Content)>, moves: &BTreeMap<AbsPath, AbsPath>) {
+    for (destination, source) in moves {
         let created = nets
             .get(destination)
             .is_some_and(|(net, _)| net.kind == SessionChangeKind::Create);
@@ -772,6 +758,28 @@ fn summarize(
             }
         }
     }
+}
+
+/// Summarizes the net changes of the session `entries` into files: combines the changes of each path, joins a delete and a create of the same content into a rename, keeps only the paths in `scope` when one is given, and returns them sorted by path with the operations and the expired entries.
+///
+/// # Errors
+///
+/// Returns the error of reading the content of a changed path.
+fn summarize(
+    ctx: &LogCtx,
+    entries: Vec<LogEntry>,
+    expired: Vec<OpId>,
+    scope: Option<&AbsPath>,
+    with_content: bool,
+) -> Result<SessionChanges> {
+    let (tracks, moves) = track_entries(&entries);
+    let mut nets: BTreeMap<AbsPath, (Net, Content)> = BTreeMap::new();
+    for (path, track) in &tracks {
+        if let Some(net) = net_of(ctx, path, track, with_content)? {
+            nets.insert(path.clone(), net);
+        }
+    }
+    join_moves(&mut nets, &moves);
     let mut files = Vec::with_capacity(nets.len());
     for (path, (net, current_bytes)) in nets {
         let in_scope = scope.is_none_or(|wanted| {
