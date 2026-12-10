@@ -71,6 +71,7 @@ mod format;
 mod interp;
 mod jobs;
 mod lang_types;
+mod member_build;
 mod members;
 mod modules;
 mod native;

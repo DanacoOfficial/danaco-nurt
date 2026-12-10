@@ -22,6 +22,11 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- PowerShell: `Add-Member` accepts every member type, including `MemberSet`
+  (items given as description objects or hashtables with `Name`,
+  `MemberType`, `Value`, `SecondValue`), `CodeProperty` and `CodeMethod`
+  (static `Type::Method` references that receive the object) and
+  `ParameterizedProperty`.
 - Git: a repository with `extensions.refStorage = reftable` (names of 20
   bytes) is read and written like one with files, without a new crate: the
   tables of `reftable/` with their references and deflated logs, the stack
