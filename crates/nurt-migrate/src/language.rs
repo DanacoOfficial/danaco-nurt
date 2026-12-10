@@ -97,6 +97,7 @@ impl ScriptLanguage {
         })
     }
 
+    /// Reads the language from the interpreter named in the shebang line, if there is one.
     fn from_shebang(source: &str) -> Option<Self> {
         let line = source
             .strip_prefix('\u{feff}')
@@ -117,11 +118,13 @@ impl ScriptLanguage {
 }
 
 impl fmt::Display for ScriptLanguage {
+    /// Writes the name of the language.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
 }
 
+/// Returns the file name of the program path without the `.exe` suffix.
 fn program_name(word: &str) -> &str {
     let name = word.rsplit(['/', '\\']).next().unwrap_or(word);
     name.strip_suffix(".exe").unwrap_or(name)

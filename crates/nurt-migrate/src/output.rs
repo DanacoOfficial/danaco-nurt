@@ -60,6 +60,7 @@ pub(crate) fn item_lines(item: &Item) -> Vec<String> {
     lines
 }
 
+/// Formats the line as a comment with the indentation.
 fn comment(line: &str, indent: &str) -> String {
     if line.is_empty() {
         "#".to_owned()
