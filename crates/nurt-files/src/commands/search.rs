@@ -169,6 +169,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for Search {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -181,12 +182,14 @@ impl StageImpl for Search {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Search {
+    /// Runs the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -338,6 +341,7 @@ struct Params {
 }
 
 impl Params {
+    /// Reads the parameters of the search from the arguments.
     fn read(args: &BoundArgs, ctx: &ExecCtx) -> Result<Self> {
         let mode = choice(args, MODE, &MODES)?;
         let whitespace = choice(args, WHITESPACE, &WHITESPACES)?;
@@ -398,6 +402,7 @@ impl Params {
         Ok(params)
     }
 
+    /// Checks the parameters against the arguments and the context.
     fn check(&self, args: &BoundArgs, ctx: &ExecCtx) -> Result<()> {
         let needs_code = self.scope != Scope::Any || self.mode == Mode::Syntax;
         if needs_code && ctx.code().is_none() {
@@ -436,6 +441,7 @@ impl Params {
         self.scope != Scope::Any
     }
 
+    /// Builds the search options for the case and the word settings.
     fn search_options(&self, case_sensitive: bool, whole_word: bool) -> SearchOptions {
         let searcher_limit = match self.output {
             _ if self.filters_matches() => None,
@@ -455,6 +461,7 @@ impl Params {
     }
 }
 
+/// Reads the patterns given in the arguments.
 fn read_patterns(
     args: &BoundArgs,
     mode: Mode,
@@ -477,6 +484,7 @@ fn read_patterns(
     Ok((specs, listed))
 }
 
+/// Builds the specification of a pattern from the value.
 fn pattern_spec(value: &Value, mode: Mode, whitespace: Whitespace) -> Result<PatternSpec> {
     let literal = |text: &str| match whitespace {
         Whitespace::Exact => Pattern::literal(text),
@@ -547,10 +555,12 @@ fn escape(text: &str) -> String {
     escaped
 }
 
+/// Returns the flag given in the arguments, or the default.
 fn flag(args: &BoundArgs, name: &str, default: bool) -> Result<bool> {
     Ok(args.bool(name)?.unwrap_or(default))
 }
 
+/// Returns the amount given in the arguments.
 fn amount(args: &BoundArgs, name: &str) -> Result<Option<usize>> {
     match args.int(name)? {
         None => Ok(None),
@@ -563,6 +573,7 @@ fn amount(args: &BoundArgs, name: &str) -> Result<Option<usize>> {
     }
 }
 
+/// Returns the choice of the argument from the table.
 fn choice<T: Copy>(args: &BoundArgs, name: &str, table: &[(&str, T)]) -> Result<T> {
     let text = match args.value(name) {
         None | Some(Value::Null) => None,
@@ -596,6 +607,7 @@ fn choice<T: Copy>(args: &BoundArgs, name: &str, table: &[(&str, T)]) -> Result<
     })
 }
 
+/// Returns the list of texts given in the argument.
 fn text_list(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
     let item = |value: &Value| match value {
         Value::Glob(text) | Value::Text(text) | Value::Enum(text) => Ok(text.clone()),
@@ -614,6 +626,7 @@ fn text_list(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
     }
 }
 
+/// Returns the language given in the arguments.
 fn language_param(args: &BoundArgs) -> Result<Option<LanguageId>> {
     let Some(text) = args.text(LANGUAGE)? else {
         return Ok(None);
@@ -639,6 +652,7 @@ enum Matcher {
 }
 
 impl Matcher {
+    /// Creates the matcher from the parameters.
     fn new(params: &Params) -> Result<Self> {
         if params.mode == Mode::Syntax {
             return Ok(Self::Syntax(SyntaxSearch {
@@ -775,6 +789,7 @@ struct Scan {
 }
 
 impl Scan {
+    /// Creates the totals for the number of patterns.
     fn new(patterns: usize) -> Self {
         Self {
             per_pattern: vec![0; patterns],
@@ -782,6 +797,7 @@ impl Scan {
         }
     }
 
+    /// Adds the matches of the found entry to the totals.
     fn push(&mut self, found: Found) {
         for found_match in &found.matches {
             if let Some(count) = self.per_pattern.get_mut(found_match.pattern) {
@@ -792,6 +808,7 @@ impl Scan {
         self.hits.push(found);
     }
 
+    /// Merges the other totals into these totals.
     fn merge(&mut self, other: Self) {
         for (total, count) in self.per_pattern.iter_mut().zip(other.per_pattern) {
             *total += count;
@@ -803,6 +820,7 @@ impl Scan {
         self.hits.extend(other.hits);
     }
 
+    /// Finishes the totals with the summary of the scan.
     fn finish(&mut self, summary: &Summary) {
         self.truncated += summary.truncated_lines;
         self.backtracked += summary.backtrack_limit_hits;
@@ -838,6 +856,7 @@ impl FileResult {
         }
     }
 
+    /// Returns the number of patterns that matched.
     fn patterns_matched(&self) -> usize {
         self.scan
             .per_pattern
@@ -863,6 +882,7 @@ struct Placement<'t> {
 }
 
 impl<'t> Placement<'t> {
+    /// Creates the view of the text shifted by the offset.
     fn shifted(shift: u64, line_base: u64) -> Self {
         Self {
             text: "",
@@ -871,6 +891,7 @@ impl<'t> Placement<'t> {
         }
     }
 
+    /// Creates the view of the decoded text.
     fn decoded(text: &'t str, mapper: OffsetMapper, line_base: u64) -> Self {
         Self {
             text,
@@ -879,6 +900,7 @@ impl<'t> Placement<'t> {
         }
     }
 
+    /// Maps the offset to the offset in the original bytes.
     fn offset(&mut self, offset: u64) -> u64 {
         self.mapper
             .map(self.text, usize::try_from(offset).unwrap_or(usize::MAX))
@@ -911,6 +933,7 @@ impl CodeView<'_> {
         class == wanted
     }
 
+    /// Returns the symbol that contains the offset.
     fn container(&self, offset: u64, line_base: u64) -> Option<MatchContainer> {
         if !self.enclosing {
             return None;
@@ -934,6 +957,7 @@ impl CodeView<'_> {
     }
 }
 
+/// Returns the class of the span at the offset.
 fn class_at(spans: &[ClassifiedSpan], offset: u64) -> SpanClass {
     let index = spans.partition_point(|span| span.bytes.end <= offset);
     spans
@@ -942,6 +966,7 @@ fn class_at(spans: &[ClassifiedSpan], offset: u64) -> SpanClass {
         .map_or(SpanClass::Code, |span| span.class)
 }
 
+/// Converts the kind of the symbol into the kind of the record.
 fn symbol_kind(kind: SymbolKind) -> record::SymbolKind {
     match kind {
         SymbolKind::Function => record::SymbolKind::Function,
@@ -967,6 +992,7 @@ struct LineTable<'h> {
 }
 
 impl<'h> LineTable<'h> {
+    /// Creates the index of the lines of the bytes.
     fn new(bytes: &'h [u8]) -> Self {
         let mut starts = vec![0];
         starts.extend(
@@ -980,6 +1006,7 @@ impl<'h> LineTable<'h> {
         Self { bytes, starts }
     }
 
+    /// Returns the number of lines.
     fn count(&self) -> u64 {
         if self.bytes.is_empty() {
             0
@@ -1017,6 +1044,7 @@ fn shorten(bytes: &[u8], max: usize) -> (String, bool) {
     (shown, true)
 }
 
+/// Converts the length to an unsigned number, saturating at the maximum.
 fn byte_count(length: usize) -> u64 {
     u64::try_from(length).unwrap_or(u64::MAX)
 }
@@ -1040,6 +1068,7 @@ struct Run<'a> {
 }
 
 impl Drop for Run<'_> {
+    /// Reports the notes about the totals when the value is dropped.
     fn drop(&mut self) {
         let entries = [
             (Notable::BinarySkipped, &self.totals.binary),
