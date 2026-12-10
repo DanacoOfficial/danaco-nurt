@@ -20,6 +20,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use nurt_contracts::envelope::{Request, RequestOptions, Response};
+use nurt_contracts::value::Value;
 use nurt_core::config::ConfigSources;
 use nurt_core::system::{SystemClock, SystemHost};
 use nurt_core::{Engine, EngineConfig, LanguageFrontend};
@@ -120,6 +121,29 @@ fn a_changed_file_is_read_as_changed() {
     let listed = run(&engine, "@changed |> first 10", "s-1");
     assert!(listed.report.error.is_none(), "{:?}", listed.report.error);
     assert_eq!(rows(&listed), 1);
+}
+
+/// `context` summarizes the facts of the session and is not itself a fact.
+#[test]
+fn context_summarizes_the_facts_and_is_not_one() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path());
+    let missing = text(&temp.path().join("missing.txt"));
+    assert!(
+        run(&engine, &format!("read \"{missing}\""), "s-1")
+            .report
+            .error
+            .is_some()
+    );
+
+    let summary = run(&engine, "context", "s-1");
+    assert!(summary.report.error.is_none(), "{:?}", summary.report.error);
+    let page = summary.report.records.as_ref().unwrap();
+    assert_eq!(page.rows.len(), 1);
+    assert_eq!(page.rows[0].get("failed"), Some(&Value::Int(1)));
+    assert_eq!(page.rows[0].get("calls"), Some(&Value::Int(1)));
+    let facts = nurt_core::context::load(engine.state_dir().unwrap(), "s-1");
+    assert_eq!(facts.calls, 1, "{facts:?}");
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

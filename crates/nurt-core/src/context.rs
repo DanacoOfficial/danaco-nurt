@@ -43,6 +43,9 @@ pub const MAX_CHANGED: usize = 500;
 /// Largest number of failed calls kept.
 pub const MAX_FAILED: usize = 20;
 
+/// Name of the command that shows the facts of the session.
+pub const CONTEXT_COMMAND: &str = "context";
+
 /// Largest number of characters kept of a program or of a message.
 const MAX_TEXT: usize = 400;
 
@@ -243,7 +246,14 @@ fn file_of(dir: &Path, session: &str) -> PathBuf {
 /// be read, because a lost fact is never an error of a call.
 #[must_use]
 pub fn load(state: &StateDir, session: &str) -> SessionFacts {
-    let path = file_of(&state.area(StateArea::Context), session);
+    load_at(state.root(), session)
+}
+
+/// [`load`] for the state directory given by its root, as a command receives
+/// it from its context.
+#[must_use]
+pub fn load_at(root: &Path, session: &str) -> SessionFacts {
+    let path = file_of(&root.join(StateArea::Context.dir_name()), session);
     read_optional(&path)
         .ok()
         .flatten()
@@ -266,8 +276,13 @@ pub(crate) fn references_of(
 }
 
 /// Records one finished call of `session` in the facts kept for it. A failure
-/// to write is ignored, because a lost fact is never an error of a call.
+/// to write is ignored, because a lost fact is never an error of a call; the
+/// call of `context` itself is not recorded, so that it does not replace the
+/// facts it shows.
 pub fn keep(state: &StateDir, session: &str, program: Option<&str>, report: &Report) {
+    if report.kind == CONTEXT_COMMAND {
+        return;
+    }
     let mut facts = load(state, session);
     facts.record(program, report);
     let path = file_of(&state.area(StateArea::Context), session);
