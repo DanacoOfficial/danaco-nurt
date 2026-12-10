@@ -71,7 +71,16 @@ files larger than 1 MiB are not searched.
 but the kept copy holds the disk space and a very large removal is slow. To
 free disk space at once without keeping anything, use `erase`, which removes
 files and directory trees permanently, after a preview and a confirmation
-token. `remove` does not change.
+token. `remove` does not change, with one exception: a directory that a build
+recreates is removed at once, without a copy in the trash. These are a
+directory named `node_modules`, a directory with a `CACHEDIR.TAG` file that
+starts with the signature of the cache directory tagging specification (the
+build directory of `cargo` wherever the project puts it), and a directory
+named `target` next to a `Cargo.toml` or a `pom.xml`. The result lists the
+directory under `irreversible` (`previous_content_not_kept`) with the detail
+that the directory can be recreated by the build, `undo` cannot restore it, and
+the space is freed at once; the plan does not count it in the size that the
+trash would have to take.
 
 A record with `etag` must still have that entity tag; a changed entry or
 file fails with `E_STALE` before anything changes. When nothing is removed,

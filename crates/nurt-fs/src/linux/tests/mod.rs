@@ -497,6 +497,24 @@ fn copies_empty_and_single_byte_files() {
 }
 
 #[test]
+fn copy_keeps_the_permission_bits_of_a_read_only_and_an_executable_source() {
+    let fixture = Fixture::new();
+    for mode in [0o444, 0o755] {
+        let source = fixture.file("source", b"data");
+        fs::set_permissions(&source, fs::Permissions::from_mode(mode)).expect("mode");
+        let target = fixture.path("target");
+        let copied = fixture.fs.copy_file(&fixture.scope, &source, &target);
+        assert_eq!(copied.expect("copy"), 4);
+        assert_eq!(
+            fs::metadata(&target).expect("metadata").mode() & 0o777,
+            mode
+        );
+        fs::set_permissions(&source, fs::Permissions::from_mode(0o600)).expect("mode");
+        fs::remove_file(&target).expect("remove copy");
+    }
+}
+
+#[test]
 fn copies_sparse_file_larger_than_two_gibibytes() {
     let fixture = Fixture::new();
     let source = fixture.path("sparse");
