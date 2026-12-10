@@ -77,6 +77,10 @@ their own version numbers, described in the specification.
   the detail `conclusions` holds the sentences (the same error as an earlier
   call, a file of the error that the session changed, a change that precedes the
   failure of a run, a test or a build) and `next_steps` the programs to send.
+  A file that the errors of a known tool name in `exec.diagnostics.first[].file`
+  (a failed test or a failed build, also as a path relative to the project)
+  counts as a file of the error, so `test X failed` is tied to the file that the
+  session changed.
 - The text of the result of a sentence in natural language starts with a short
   answer in the language of the sentence, at most 300 characters (`Liczba
   wyników: 10; pierwszy: /src/main.rs (41.2 KiB).`).
