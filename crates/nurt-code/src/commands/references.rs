@@ -260,7 +260,10 @@ impl ReadStage for CodeReferences {
         let options = Self::options(args)?;
         let records = if input.is_none() {
             let files = Files::new(ctx);
-            let target = Target::resolve(args, ctx, &files, COMMAND)?;
+            let target = match Target::in_directory(args, ctx, &files, COMMAND)? {
+                Some(target) => target,
+                None => Target::resolve(args, ctx, &files, COMMAND)?,
+            };
             self.for_target(ctx, &files, &target, &options)?
         } else {
             self.for_input(args, input, ctx, &options)?

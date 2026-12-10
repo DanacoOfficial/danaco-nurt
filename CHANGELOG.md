@@ -91,6 +91,10 @@ their own version numbers, described in the specification.
   switched in, and `privilege: elevated` is no longer proposed for it. A
   temporary file of a copy is registered before it is created, so a failure
   removes it.
+- `code.references` with a directory in `path` no longer fails with `E_IO`
+  `is_a_directory`: with `symbol` and `language` the file below the directory
+  that defines the symbol is the target and the directory is the project root.
+  A directory without `symbol` fails with `E_MISSING_PARAM`.
 
 ## [0.1.9] - 2026-12-09
 
