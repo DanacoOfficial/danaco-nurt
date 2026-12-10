@@ -297,7 +297,12 @@ impl Tracker {
         Ok(Prepared {
             state,
             watch: watcher,
-            attribution: Watch::start(&attributed),
+            attribution: Watch::start(
+                &attributed
+                    .iter()
+                    .map(|root| root.as_path().to_path_buf())
+                    .collect::<Vec<_>>(),
+            ),
         })
     }
 }

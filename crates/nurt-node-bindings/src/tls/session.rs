@@ -537,6 +537,31 @@ impl Session {
         suite_names(suite.suite())
     }
 
+    /// The key exchange of the handshake, as Node.js describes the ephemeral
+    /// key: the kind (`ECDH` or `DH`), the name of the curve (none for `DH`)
+    /// and the size of the key in bits. `None` before the handshake and for a
+    /// group that Node.js does not describe, such as a hybrid group.
+    pub(crate) fn key_exchange(&self) -> Option<(&'static str, Option<&'static str>, u32)> {
+        use rustls::NamedGroup as Group;
+        let group = match self.connection()? {
+            Connection::Client(client) => client.negotiated_key_exchange_group(),
+            Connection::Server(server) => server.negotiated_key_exchange_group(),
+        }?;
+        Some(match group.name() {
+            Group::X25519 => ("ECDH", Some("X25519"), 253),
+            Group::secp256r1 => ("ECDH", Some("prime256v1"), 256),
+            Group::secp384r1 => ("ECDH", Some("secp384r1"), 384),
+            Group::secp521r1 => ("ECDH", Some("secp521r1"), 521),
+            Group::X448 => ("ECDH", Some("X448"), 448),
+            Group::FFDHE2048 => ("DH", None, 2048),
+            Group::FFDHE3072 => ("DH", None, 3072),
+            Group::FFDHE4096 => ("DH", None, 4096),
+            Group::FFDHE6144 => ("DH", None, 6144),
+            Group::FFDHE8192 => ("DH", None, 8192),
+            _ => return None,
+        })
+    }
+
     /// The negotiated application protocol.
     pub(crate) fn alpn_protocol(&self) -> Option<Vec<u8>> {
         self.connection()?.alpn_protocol().map(<[u8]>::to_vec)

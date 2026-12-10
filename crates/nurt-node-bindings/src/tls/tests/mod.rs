@@ -218,6 +218,30 @@ fn cipher_list_restricts_the_suites() {
     );
 }
 
+/// The key exchange of a TLS 1.2 handshake is an elliptic curve that Node.js
+/// names, with its size in bits; there is none before the handshake.
+#[test]
+fn the_key_exchange_of_a_handshake_is_described_like_node() {
+    let identity = identity(&["localhost"]);
+    let mut server = Session::new(server_context(&identity), true);
+    let mut client_data = ContextData::new();
+    client_data
+        .add_ca(identity.certificate.as_bytes())
+        .expect("trusted");
+    client_data.set_versions(None, Some(0x0303));
+    let mut client = Session::new(Rc::new(RefCell::new(client_data)), false);
+    client.set_servername("localhost");
+    assert_eq!(client.key_exchange(), None);
+    pump(&mut client, &mut server);
+    let (kind, name, size) = client.key_exchange().expect("a negotiated group");
+    assert_eq!(kind, "ECDH");
+    assert!(
+        matches!(name, Some("X25519" | "prime256v1" | "secp384r1")),
+        "{name:?}"
+    );
+    assert!(size >= 253);
+}
+
 /// The length of exported keying material is an integer from 1 to 65535; a
 /// fraction, `NaN`, an infinity, zero, a negative number and a larger number
 /// are refused before any memory is reserved.
