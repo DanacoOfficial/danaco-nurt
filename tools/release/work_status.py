@@ -23,8 +23,10 @@ The state of an item is derived only from facts:
 
 * done (✅): a commit in ``BASE..REF`` for any scanned reference carries the
   trailer ``Item: <ID>`` (several IDs may be separated by commas);
-* in progress (🔄): the first item of the agent, in list order, that is not
-  done, while the agent was active within ``--idle`` minutes;
+* in progress (🔄): the open item that the newest JSONL transcript of the
+  agent names last, or else the first open item in list order, while the
+  agent was active within ``--idle`` minutes; an ID followed by ``(part)``
+  in a trailer does not make the item done;
 * paused (⏸): the same item when the agent was not active within ``--idle``;
 * rejected (❌) and waiting for a decision (⏳): kept as written in the file
   until a commit names the item;
@@ -143,6 +145,11 @@ def parse_region(lines: list[str], agents: list[Agent]) -> list[str]:
     return header
 
 
+def earlier(first: str, second: str) -> bool:
+    """Return whether the ISO 8601 time FIRST is before SECOND, whatever their offsets."""
+    return dt.datetime.fromisoformat(first) < dt.datetime.fromisoformat(second)
+
+
 def done_items(repo: Path, base: str, refs: list[str]) -> dict[str, str]:
     """Return the item IDs that an Item trailer in BASE..REF names as done, with the commit time.
 
@@ -158,7 +165,7 @@ def done_items(repo: Path, base: str, refs: list[str]) -> dict[str, str]:
             when, _, ids = record.strip("\n").partition("\x1f")
             when = when.strip()
             for item_id in re.split(r"[,\s]+", re.sub(r"\S+\s*\(part\)", "", ids).strip()):
-                if ITEM_ID.match(item_id) and (item_id not in found or when < found[item_id]):
+                if ITEM_ID.match(item_id) and (item_id not in found or earlier(when, found[item_id])):
                     found[item_id] = when
     return found
 
