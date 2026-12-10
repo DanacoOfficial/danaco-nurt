@@ -54,6 +54,7 @@ pub enum Pattern {
 }
 
 impl Pattern {
+    /// Returns the capture groups of the pattern; a literal pattern has none.
     fn groups(&self) -> Groups {
         match self {
             Self::Literal(_) => Groups::default(),
@@ -304,6 +305,7 @@ impl EditError {
 }
 
 impl fmt::Display for EditError {
+    /// Writes the message of the error; the errors of one change name its number, counted from 1.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Match { change, source } => write!(f, "change {}: {source}", change + 1),
@@ -343,6 +345,7 @@ impl fmt::Display for EditError {
 }
 
 impl Error for EditError {
+    /// Returns the underlying error of a match or template error, and nothing for the other errors.
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Match { source, .. } => Some(source),
@@ -380,6 +383,8 @@ impl Error for EditError {
 /// assert_eq!(edit.outcomes[0].count, 2);
 /// # Ok::<(), nurt_text::edit_plan::EditError>(())
 /// ```
+///
+/// The example combines a deletion of lines, an insertion and a replacement in one plan and shows the resulting text and the count of the replacement.
 pub fn plan(text: &str, changes: &[Change], options: &EditOptions) -> Result<EditPlan, EditError> {
     let planner = Planner {
         text,
@@ -432,6 +437,11 @@ struct Planner<'a> {
 }
 
 impl Planner<'_> {
+    /// Locates the matches of a replace change, selects them by occurrence and expected count, and adds their splices.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EditError`] when the template or the pattern is invalid or the selection does not hold.
     fn replace(
         &self,
         index: usize,
@@ -485,6 +495,11 @@ impl Planner<'_> {
         })
     }
 
+    /// Returns the matches of a literal pattern at the white space tolerance of the change or of the options, with their replacements.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EditError`] when the pattern cannot be matched.
     fn literal_matches(
         &self,
         index: usize,
@@ -511,6 +526,7 @@ impl Planner<'_> {
         Ok((matches, replacements))
     }
 
+    /// Returns the matches of a regular expression with their expanded replacements.
     fn regex_matches(
         &self,
         change: &ReplaceChange,
@@ -533,6 +549,11 @@ impl Planner<'_> {
         located.into_parts()
     }
 
+    /// Returns the matches of a backtracking regular expression with their expanded replacements.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EditError`] when the engine fails, for example at its backtracking limit.
     fn backtracking_matches(
         &self,
         index: usize,
@@ -550,6 +571,11 @@ impl Planner<'_> {
         Ok(located.into_parts())
     }
 
+    /// Adds the splice of an insertion at the start or the end of the text, or before or after a line, and returns its outcome; an empty text changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EditError::MissingLine`] when a position before or after needs a line and none is given, and [`EditError::LineOutOfRange`] when the line is outside the text.
     fn insert(
         &self,
         index: usize,
@@ -594,6 +620,11 @@ impl Planner<'_> {
         })
     }
 
+    /// Adds the splice that deletes a range of lines and returns the number of deleted lines.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EditError::LineOutOfRange`] when a line of the range is outside the text.
     fn delete_lines(
         &self,
         index: usize,
@@ -625,6 +656,7 @@ impl Planner<'_> {
         })
     }
 
+    /// Returns the text with the splices applied.
     fn apply(&self, splices: &[Splice]) -> String {
         let text = self.text;
         let mut output = String::with_capacity(text.len());
@@ -669,6 +701,7 @@ struct Located {
 }
 
 impl Located {
+    /// Adds the match and its replacement, skipping a match that is not a whole word when the change asks for whole words.
     fn push(
         &mut self,
         planner: &Planner<'_>,
@@ -687,11 +720,13 @@ impl Located {
         ));
     }
 
+    /// Returns the matches and the replacements.
     fn into_parts(self) -> (Vec<Match>, Vec<String>) {
         (self.matches, self.replacements)
     }
 }
 
+/// Returns the replacement text of the template expanded with the captures.
 fn expand(template: &Template, captures: &dyn CaptureSource) -> String {
     let mut out = String::new();
     template.expand_into(captures, &mut out);
@@ -702,6 +737,7 @@ fn expand(template: &Template, captures: &dyn CaptureSource) -> String {
 struct NoCaptures;
 
 impl CaptureSource for NoCaptures {
+    /// Returns no text, because the template has no group references.
     fn group(&self, _index: usize) -> Option<&str> {
         None
     }

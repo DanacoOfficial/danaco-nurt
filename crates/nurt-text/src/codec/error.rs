@@ -257,6 +257,7 @@ impl fmt::Display for CodecError {
 impl std::error::Error for CodecError {}
 
 impl From<CodecError> for Error {
+    /// Converts the error into a contract error without a path.
     fn from(error: CodecError) -> Self {
         error.into_error(None)
     }

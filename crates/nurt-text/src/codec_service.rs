@@ -78,6 +78,8 @@ impl TextCodec {
     ///     .collect();
     /// assert_eq!(labels, ["ibm852", "iso-8859-2"]);
     /// ```
+    ///
+    /// The example keeps only the legacy encodings ibm852 and iso-8859-2, in the given order.
     #[must_use]
     pub fn with_legacy_encodings<I, S>(labels: I) -> Self
     where
@@ -98,6 +100,7 @@ impl TextCodec {
 }
 
 impl TextCodecService for TextCodec {
+    /// Detects the encoding and the line ending of the bytes, or reports binary content.
     fn detect(&self, bytes: &[u8]) -> TextDetection {
         match detect::detect(bytes, &self.options) {
             Detection::Text(encoding) => TextDetection {
@@ -113,10 +116,20 @@ impl TextCodecService for TextCodec {
         }
     }
 
+    /// Decodes the bytes in the encoding to text.
+    ///
+    /// # Errors
+    ///
+    /// Returns the codec error as a contract error when the bytes are not valid in the encoding.
     fn decode(&self, bytes: &[u8], encoding: &TextEncoding) -> Result<String> {
         codec::decode(bytes, encoding).map_err(Into::into)
     }
 
+    /// Encodes the text in the encoding.
+    ///
+    /// # Errors
+    ///
+    /// Returns the codec error as a contract error when the text has a character that the encoding cannot represent.
     fn encode(&self, text: &str, encoding: &TextEncoding) -> Result<Vec<u8>> {
         codec::encode(text, encoding).map_err(Into::into)
     }
@@ -139,6 +152,8 @@ impl TextCodecService for TextCodec {
 /// assert_eq!(line_ending(&utf16, &Codec::Utf16Le.text_encoding(false)), LineEnding::CrLf);
 /// assert_eq!(line_ending(b"a\nb\n", &TextEncoding::utf8()), LineEnding::Lf);
 /// ```
+///
+/// The example detects CRLF in UTF-16 content and LF in UTF-8 content.
 #[must_use]
 pub fn line_ending(bytes: &[u8], encoding: &TextEncoding) -> LineEnding {
     let (codec, whatwg) = match Codec::from_label(&encoding.label) {
@@ -166,6 +181,7 @@ mod tests {
     /// Polish sentence with letters outside ASCII, for UTF-16 detection.
     const POLISH: &str = "Pchn\u{105}\u{107} w t\u{119} \u{142}\u{f3}d\u{17a} je\u{17c}a lub o\u{15b}m skrzy\u{144} fig.";
 
+    /// Returns the text as UTF-16 bytes in little or big endian order.
     fn utf16(text: &str, little: bool) -> Vec<u8> {
         text.encode_utf16()
             .flat_map(|unit| {
@@ -178,6 +194,7 @@ mod tests {
             .collect()
     }
 
+    /// Returns the label of the detected encoding, if any.
     fn label(detection: &TextDetection) -> Option<&str> {
         detection
             .encoding
@@ -185,6 +202,7 @@ mod tests {
             .map(|encoding| encoding.label.as_str())
     }
 
+    /// Covers the case: detects utf8 with line feeds.
     #[test]
     fn detects_utf8_with_line_feeds() {
         let detection = TextCodec::default().detect(b"fn main() {}\n");
@@ -193,6 +211,7 @@ mod tests {
         assert_eq!(detection.line_ending, LineEnding::Lf);
     }
 
+    /// Covers the case: detects legacy encoding with crlf.
     #[test]
     fn detects_legacy_encoding_with_crlf() {
         let detection = TextCodec::default()
@@ -201,6 +220,7 @@ mod tests {
         assert_eq!(detection.line_ending, LineEnding::CrLf);
     }
 
+    /// Covers the case: detects utf16 with byte order mark.
     #[test]
     fn detects_utf16_with_byte_order_mark() {
         let mut bytes = vec![0xff, 0xfe];
@@ -211,6 +231,7 @@ mod tests {
         assert_eq!(detection.line_ending, LineEnding::CrLf);
     }
 
+    /// Covers the case: detects utf16 without byte order mark.
     #[test]
     fn detects_utf16_without_byte_order_mark() {
         let text = format!("{POLISH}\r{POLISH}\r");
@@ -219,6 +240,7 @@ mod tests {
         assert_eq!(detection.line_ending, LineEnding::Cr);
     }
 
+    /// Covers the case: reports mixed and missing line endings.
     #[test]
     fn reports_mixed_and_missing_line_endings() {
         let codec = TextCodec::default();
@@ -226,6 +248,7 @@ mod tests {
         assert_eq!(codec.detect(b"single line").line_ending, LineEnding::None);
     }
 
+    /// Covers the case: binary content has no encoding.
     #[test]
     fn binary_content_has_no_encoding() {
         let detection = TextCodec::default().detect(b"\x7fELF\x02\x01\x01\x00\x00\x00\n");
@@ -234,6 +257,7 @@ mod tests {
         assert_eq!(detection.line_ending, LineEnding::None);
     }
 
+    /// Covers the case: decoding and encoding round trip.
     #[test]
     fn decoding_and_encoding_round_trip() {
         let codec = TextCodec::default();
@@ -244,6 +268,7 @@ mod tests {
         assert_eq!(codec.encode(&text, &encoding).unwrap(), bytes);
     }
 
+    /// Covers the case: byte order mark is removed and restored.
     #[test]
     fn byte_order_mark_is_removed_and_restored() {
         let codec = TextCodec::default();
@@ -253,6 +278,7 @@ mod tests {
         assert_eq!(codec.encode(&text, &encoding).unwrap(), b"\xef\xbb\xbfa\n");
     }
 
+    /// Covers the case: malformed content fails with encoding error.
     #[test]
     fn malformed_content_fails_with_encoding_error() {
         let error = TextCodec::default()
@@ -261,6 +287,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Encoding);
     }
 
+    /// Covers the case: unrepresentable character fails with encoding error.
     #[test]
     fn unrepresentable_character_fails_with_encoding_error() {
         let error = TextCodec::default()
@@ -269,6 +296,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Encoding);
     }
 
+    /// Covers the case: unknown label fails with unknown value.
     #[test]
     fn unknown_label_fails_with_unknown_value() {
         let encoding = TextEncoding {
@@ -286,6 +314,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: legacy preference selects the encoding.
     #[test]
     fn legacy_preference_selects_the_encoding() {
         let text =
@@ -297,6 +326,7 @@ mod tests {
         assert_ne!(label(&other.detect(&bytes)), Some("ibm852"));
     }
 
+    /// Covers the case: settings are kept.
     #[test]
     fn settings_are_kept() {
         let options = DetectOptions::default().with_legacy_encodings([]);
@@ -310,6 +340,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: line endings of utf16 ignore the byte order mark.
     #[test]
     fn line_endings_of_utf16_ignore_the_byte_order_mark() {
         let mut bytes = vec![0xfe, 0xff];
@@ -324,6 +355,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: line endings of unknown labels are read from bytes.
     #[test]
     fn line_endings_of_unknown_labels_are_read_from_bytes() {
         let encoding = TextEncoding {
@@ -333,6 +365,7 @@ mod tests {
         assert_eq!(line_ending(b"a\r\n", &encoding), LineEnding::CrLf);
     }
 
+    /// Covers the case: codec serves the service registry.
     #[test]
     fn codec_serves_the_service_registry() {
         let services = Services::new().with_text_codec(Arc::new(TextCodec::default()));

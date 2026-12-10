@@ -212,6 +212,7 @@ impl<'a> Hit<'a> {
         (self.haystack, self.haystack_offset)
     }
 
+    /// Returns the lines of the bytes, each without a final carriage return.
     pub(super) fn lines(&self) -> impl Iterator<Item = &'a [u8]> {
         self.bytes
             .split(|&byte| byte == b'\n')
@@ -305,6 +306,7 @@ pub struct Summary {
 }
 
 impl Summary {
+    /// Returns an empty summary with a counter for each of the patterns.
     pub(super) fn new(patterns: usize) -> Self {
         Self {
             per_pattern: vec![0; patterns],

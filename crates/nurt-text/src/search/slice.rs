@@ -38,6 +38,7 @@ struct LineCounter {
 }
 
 impl LineCounter {
+    /// Returns the number of the line at the offset, counting the lines passed since the last call.
     fn line_at(&mut self, haystack: &[u8], offset: usize) -> u64 {
         if let Some(skipped) = haystack.get(self.pos..offset) {
             self.line += count_lines(skipped);
@@ -65,6 +66,7 @@ struct HitSource<'s, 'h> {
 }
 
 impl<'s, 'h> HitSource<'s, 'h> {
+    /// Creates the hit source of a haystack for the patterns of the set, in multiline or inverted mode when requested.
     fn new(set: &'s PatternSet, haystack: &'h [u8], multiline: bool, invert: bool) -> Self {
         Self {
             scanner: Scanner::new(set, haystack, multiline),
@@ -79,6 +81,7 @@ impl<'s, 'h> HitSource<'s, 'h> {
         }
     }
 
+    /// Returns the span of the next hit and stores its matches in `matches`, or nothing when there are no more hits; an inverted search gives the lines without a match.
     fn next_hit(&mut self, matches: &mut Vec<RawMatch>) -> Option<Span> {
         let (start, end) = if self.invert {
             matches.clear();
@@ -123,6 +126,7 @@ impl<'s, 'h> HitSource<'s, 'h> {
         Some((start, end))
     }
 
+    /// Returns the end of the last line of the match: the line of its last byte in multiline mode, otherwise the line of its start.
     fn last_line_end(&mut self, found: RawMatch) -> usize {
         if self.multiline && found.end > found.start {
             line_end(self.haystack, found.end - 1)
@@ -131,6 +135,7 @@ impl<'s, 'h> HitSource<'s, 'h> {
         }
     }
 
+    /// Returns the start and the end of the next line that no match covers, for an inverted search.
     fn next_unmatched_line(&mut self) -> Option<(usize, usize)> {
         loop {
             let block = match self.block_ahead {
@@ -174,6 +179,7 @@ impl<F> SliceRun<'_, '_, F>
 where
     F: FnMut(&Hit<'_>) -> ControlFlow<()>,
 {
+    /// Passes the hit with the context lines before and after it to the sink and returns the decision of the sink.
     fn emit(&mut self, span: Span, raw: &[RawMatch], bound: usize) -> ControlFlow<()> {
         let options = &self.searcher.options;
         let haystack = self.haystack;
@@ -225,6 +231,7 @@ where
     }
 }
 
+/// Returns the context line from `start` to `end` with the number `line`.
 fn context_line(
     haystack: &[u8],
     start: usize,

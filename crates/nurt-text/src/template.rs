@@ -27,9 +27,6 @@
 //! pattern once, before any match is replaced; a reference to a missing group
 //! is an error with its position. [`Template::literal`] disables the syntax.
 
-use std::error::Error;
-use std::fmt;
-
 use nurt_contracts::error::ErrorCode;
 
 /// Capture groups of a pattern that a template may reference.
@@ -59,6 +56,8 @@ impl Groups {
     /// assert_eq!(groups.count(), 2);
     /// assert_eq!(groups.index_of("key"), Some(1));
     /// ```
+    ///
+    /// The example reads the groups of a regular expression with one named and one numbered group.
     pub fn from_names<'a, I>(names: I) -> Self
     where
         I: IntoIterator<Item = Option<&'a str>>,
@@ -88,6 +87,7 @@ impl Groups {
             .map(|(_, index)| *index)
     }
 
+    /// Returns the names of the named groups.
     fn names(&self) -> Vec<String> {
         self.names.iter().map(|(name, _)| name.clone()).collect()
     }
@@ -101,12 +101,14 @@ pub trait CaptureSource {
 }
 
 impl CaptureSource for regex::Captures<'_> {
+    /// Returns the text of the group, or `None` when the group is absent from the match.
     fn group(&self, index: usize) -> Option<&str> {
         self.get(index).map(|found| found.as_str())
     }
 }
 
 impl CaptureSource for fancy_regex::Captures<'_, str> {
+    /// Returns the text of the group, or `None` when the group is absent from the match.
     fn group(&self, index: usize) -> Option<&str> {
         self.get(index).map(|found| found.as_str())
     }
@@ -244,6 +246,11 @@ impl Parser<'_> {
         Ok(digits)
     }
 
+    /// Adds the reference to a group to the template; `offset` is the position of the reference in the source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemplateError`] when the reference is empty or invalid.
     fn group(&mut self, reference: &str, offset: usize) -> Result<(), TemplateError> {
         if reference.is_empty() {
             return Err(self.error(TemplateErrorKind::EmptyReference, offset));
@@ -276,6 +283,7 @@ impl Parser<'_> {
         Ok(())
     }
 
+    /// Returns the error of the kind at the byte offset, with the column counted in characters from 1.
     fn error(&self, kind: TemplateErrorKind, offset: usize) -> TemplateError {
         let column = self.source[..offset].chars().count() + 1;
         TemplateError {
@@ -285,6 +293,7 @@ impl Parser<'_> {
         }
     }
 
+    /// Returns the template, with the remaining text as its last part.
     fn finish(mut self) -> Template {
         if !self.text.is_empty() {
             self.parts.push(Part::Text(self.text));
@@ -354,42 +363,8 @@ impl TemplateError {
     }
 }
 
-impl fmt::Display for TemplateError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let column = self.column;
-        match &self.kind {
-            TemplateErrorKind::LoneDollar => write!(
-                f,
-                "`$` at column {column} starts no group reference; write `$$` for a literal dollar sign"
-            ),
-            TemplateErrorKind::Unclosed => {
-                write!(f, "`${{` at column {column} is not closed; add `}}`")
-            }
-            TemplateErrorKind::EmptyReference => write!(
-                f,
-                "`${{}}` at column {column} names no group; give a group number or name"
-            ),
-            TemplateErrorKind::MissingGroup { reference, count } => {
-                write!(f, "group {reference} at column {column} does not exist; ")?;
-                match count {
-                    0 => f.write_str("the pattern has no groups"),
-                    1 => f.write_str("the pattern has 1 group"),
-                    _ => write!(f, "the pattern has groups 1 to {count}"),
-                }
-            }
-            TemplateErrorKind::UnknownName { name, names } => {
-                write!(f, "group `{name}` at column {column} does not exist; ")?;
-                if names.is_empty() {
-                    f.write_str("the pattern has no named groups")
-                } else {
-                    write!(f, "known names: {}", names.join(", "))
-                }
-            }
-        }
-    }
-}
-
-impl Error for TemplateError {}
+/// Message and error trait implementations of [`TemplateError`].
+mod display;
 
 #[cfg(test)]
 #[path = "tests/template.rs"]
