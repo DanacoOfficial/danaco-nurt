@@ -379,6 +379,13 @@ to = "on_missing"
 rule = "L06"
 class = "C"
 kind = "param"
+from = ["name"]
+to = "symbol"
+
+[[entry]]
+rule = "L06"
+class = "C"
+kind = "param"
 from = ["if_conflict"]
 to = "on_conflict"
 
