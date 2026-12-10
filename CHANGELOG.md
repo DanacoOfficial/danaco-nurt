@@ -22,6 +22,12 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `project.check commands:` accepts a name that is none of the steps `format`,
+  `build`, `lint` and `test`: it defines a step of the call that runs after the
+  steps of the table, in the order of the call. A chain of any programs is one
+  check that stops at the first failed step, reports its first diagnostics and
+  the steps that did not run, and continues as one background job; `rerun` of a
+  failed step of the call is `project.check commands: {name: [...]}`.
 - The `effect` record has the field `path`, the path of the target of an effect
   that changed exactly one file: `write "/a/b.txt" "x" |> select path` works.
 - Node.js: `monitorEventLoopDelay({ samplePerIteration: true })` records one

@@ -102,6 +102,10 @@ pub(crate) struct Plan {
     pub(crate) steps: Vec<PlannedStep>,
 }
 
+/// A step of the call that is not a step of the table: its name and the
+/// program with its arguments.
+pub(crate) type CustomStep = (String, Vec<String>);
+
 /// What the plan is made from.
 pub(crate) struct PlanRequest<'a> {
     /// Project directory.
@@ -110,6 +114,9 @@ pub(crate) struct PlanRequest<'a> {
     pub(crate) steps: &'a [StepName],
     /// Commands that replace the steps of the table.
     pub(crate) commands: &'a BTreeMap<StepName, Vec<String>>,
+    /// Steps of the call: they run after the steps of the table, in the order
+    /// of the call, and read the output of their program as plain text.
+    pub(crate) custom: &'a [CustomStep],
 }
 
 fn no_plan(dir: &Path) -> Error {
@@ -196,7 +203,7 @@ fn from_command(name: StepName, argv: &[String], rule: Option<&RuleStep>) -> Pla
 /// directory holds no recognised project and no command is given.
 pub(crate) fn build(request: &PlanRequest<'_>) -> Result<Plan> {
     let kind = project_kinds(request.dir).first().copied();
-    if kind.is_none() && request.commands.is_empty() {
+    if kind.is_none() && request.commands.is_empty() && request.custom.is_empty() {
         return Err(no_plan(request.dir));
     }
     let project_rule = match kind {
@@ -217,7 +224,7 @@ pub(crate) fn build(request: &PlanRequest<'_>) -> Result<Plan> {
             .filter(|name| request.steps.contains(name))
             .collect()
     };
-    let steps = wanted
+    let mut steps: Vec<PlannedStep> = wanted
         .into_iter()
         .map(|name| {
             let rule = project_rule.and_then(|found| found.step(name));
@@ -232,6 +239,14 @@ pub(crate) fn build(request: &PlanRequest<'_>) -> Result<Plan> {
             }
         })
         .collect();
+    steps.extend(request.custom.iter().map(|(name, argv)| PlannedStep {
+        name: name.clone(),
+        action: Some(Action::Command {
+            argv: argv.clone(),
+            parser: parser_name(Parser::Generic).to_owned(),
+        }),
+        skip: None,
+    }));
     Ok(Plan {
         project: kind.map_or(CUSTOM_PROJECT, ProjectKind::name).to_owned(),
         steps,
@@ -250,6 +265,7 @@ mod tests {
         dir
     }
 
+    /// Builds the plan of `dir` for the steps and the commands of the table given.
     fn plan_of(dir: &Path, steps: &[StepName], commands: &[(StepName, &[&str])]) -> Result<Plan> {
         let commands: BTreeMap<StepName, Vec<String>> = commands
             .iter()
@@ -259,6 +275,7 @@ mod tests {
             dir,
             steps,
             commands: &commands,
+            custom: &[],
         })
     }
 
@@ -311,6 +328,42 @@ mod tests {
         let dir = project(&[("Cargo.toml", "")]);
         let plan = plan_of(dir.path(), &[StepName::Test, StepName::Build], &[]).unwrap();
         assert_eq!(names(&plan), ["build", "test"]);
+    }
+
+    /// Steps of the call follow the steps of the table in the order of the call,
+    /// and a directory without a project is planned with them alone.
+    #[test]
+    fn custom_steps_follow_the_steps_of_the_table_in_the_order_of_the_call() {
+        let dir = project(&[("Cargo.toml", "")]);
+        let custom = vec![
+            (
+                "seed".to_owned(),
+                vec!["make".to_owned(), "seed".to_owned()],
+            ),
+            (
+                "audit".to_owned(),
+                vec!["make".to_owned(), "audit".to_owned()],
+            ),
+        ];
+        let plan = build(&PlanRequest {
+            dir: dir.path(),
+            steps: &[StepName::Build],
+            commands: &BTreeMap::new(),
+            custom: &custom,
+        })
+        .unwrap();
+        assert_eq!(names(&plan), ["build", "seed", "audit"]);
+        assert_eq!(plan.steps[2].command().unwrap(), ["make", "audit"]);
+        let only = project(&[]);
+        let alone = build(&PlanRequest {
+            dir: only.path(),
+            steps: &[],
+            commands: &BTreeMap::new(),
+            custom: &custom,
+        })
+        .unwrap();
+        assert_eq!(alone.project, "custom");
+        assert_eq!(names(&alone), ["seed", "audit"]);
     }
 
     #[test]
