@@ -286,6 +286,14 @@ The sizes of the release 0.1.9 and of the dependency trees of the tree of 0.1.10
 
 The macOS archives are built on a macOS runner by `release.yml` and have no baseline yet; the first release that measures them adds their entries.
 
+## crate_sizes.py
+
+```sh
+tools/release/crate_sizes.py [--top N] [--out FILE]
+```
+
+Measures the share of every crate, own and external, in the `.text` section of the library `nurt-ffi` and of the executable `nurt` with `cargo bloat --release --crates`, and prints a markdown table per target (the `--top` largest crates, 30 by default, and the sum of the others). It is the first step of the plan to shrink the library: the table says which dependencies (`wasmtime`, `gix`, `russh`, `rustls`) weigh most before any of them is removed or made optional. The run is a release build of two crates, so it belongs to the cycle that measures the size, not to a commit. The program `cargo-bloat` is not installed on the build server (the dependency Z4.2 of the list of the release 0.1.10); without it the script exits with 2 and says so, and the measurement of the item 8.10 is made when the program is installed. The table of the measurement goes into the description of the pull request and, with the date, into this section.
+
 ## bump_version.py
 
 ```sh
