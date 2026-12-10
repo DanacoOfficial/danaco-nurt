@@ -33,6 +33,11 @@ their own version numbers, described in the specification.
   on a server socket and an empty object for a hybrid group; `renegotiate()`
   fails with `ERR_SSL_NO_RENEGOTIATION`, as OpenSSL does when it does not
   renegotiate, instead of `ERR_METHOD_NOT_IMPLEMENTED`.
+- PowerShell: `Add-Member` accepts every member type, including `MemberSet`
+  (items given as description objects or hashtables with `Name`,
+  `MemberType`, `Value`, `SecondValue`), `CodeProperty` and `CodeMethod`
+  (static `Type::Method` references that receive the object) and
+  `ParameterizedProperty`.
 - Git: a repository with `extensions.refStorage = reftable` (names of 20
   bytes) is read and written like one with files, without a new crate: the
   tables of `reftable/` with their references and deflated logs, the stack
@@ -110,6 +115,11 @@ their own version numbers, described in the specification.
   (a failed test or a failed build, also as a path relative to the project)
   counts as a file of the error, so `test X failed` is tied to the file that the
   session changed.
+- A run, a test run or a check that took at least 50% longer than the earlier
+  one of the same kind in the session (and at least 2 s) gets the entry
+  `session_conclusion` of `notable`: the sentence, and after `; next: ` the
+  program of the next step. The facts of a session keep the durations of the
+  last 20 runs (`timings`).
 - The text of the result of a sentence in natural language starts with a short
   answer in the language of the sentence, at most 300 characters (`Liczba
   wyników: 10; pierwszy: /src/main.rs (41.2 KiB).`).
@@ -118,6 +128,9 @@ their own version numbers, described in the specification.
   the text of the result opens with that answer: `answer: true` gives it to an
   ordinary program too, in the language of `language`, and `answer: false` takes
   it from a sentence. Without it a sentence is answered and no other program.
+- The command line has the option `--answer` (no value) for `exec`, `script`,
+  `run` and the shortcut `nurt <program>`; it sets the call parameter `answer`
+  to `true`, in the usage, the table of subcommands and the manual.
 - `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
   `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
   `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the
@@ -342,6 +355,7 @@ their own version numbers, described in the specification.
   `missing_selection` is unchanged, and a conflict of the three keeps
   `E_PARAM_CONFLICT`.
 - On Linux, `run` learns the process that wrote each file of the watched directories (fanotify; it needs `CAP_SYS_ADMIN`) and leaves out a change that only processes outside the process tree of Nurt wrote, such as a build started elsewhere. Without the capability, and on the other systems, nothing changes: the changes are found by the comparison, and the note `detection_scope` says that the changes of other processes are not told apart.
+- On Windows (administrator rights) and on macOS (root), `run` learns the process that wrote each file of the watched directories the same way (an event trace of the file and process providers; `fs_usage`) and leaves out a change that only processes outside the process tree of the program wrote. A write by a process that cannot be recognised stays attributed to the program.
 - The first line of a result no longer says `next: cursor c_…`, which `next`
   refuses (`E_INVALID_VALUE`): it says `more: next` when a continuation exists
   (`c3`, the form that `next` takes and the field `continuation` of the report

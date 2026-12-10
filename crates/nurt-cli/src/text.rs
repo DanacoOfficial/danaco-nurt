@@ -76,6 +76,7 @@ pub fn usage() -> String {
          \x20 --variant a|b|c       notation variant of the program\n\
          \x20 --preview             compute the effect without applying it\n\
          \x20 --approve             apply a change that needs approval (E_APPROVAL_REQUIRED)\n\
+         \x20 --answer              put a short answer in sentences before the result\n\
          \x20 --json                same as --format json\n\
          \x20 --format F            text, json, markdown or compact\n\
          \x20 --limit N             records per page\n\
@@ -99,6 +100,7 @@ const SUBCOMMAND_USAGE: &[(&str, &str, &[&str])] = &[
             "[--variant a|b|c]",
             "[--preview]",
             "[--approve]",
+            "[--answer]",
             "[--json | --format F]",
             "[--limit N]",
             "[--cursor C]",
@@ -115,6 +117,7 @@ const SUBCOMMAND_USAGE: &[(&str, &str, &[&str])] = &[
             "<file | ->",
             "[--preview]",
             "[--approve]",
+            "[--answer]",
             "[--json | --format F]",
             "[--limit N]",
             "[--verbosity V]",

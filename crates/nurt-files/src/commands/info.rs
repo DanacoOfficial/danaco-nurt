@@ -6,7 +6,7 @@
 // Responsibility:   The `info` command: `entry` records of paths, including paths that do not exist.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, pdf_extract, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `info` command: `entry` records of paths, including paths that do not
@@ -364,17 +364,7 @@ impl Describer<'_> {
             entry.acl = acl_lines(&extended, accounts);
         }
         if xattrs {
-            let values: Vec<(String, String)> = extended
-                .xattrs
-                .iter()
-                .filter(|xattr| xattr.name != ACCESS_XATTR && xattr.name != DEFAULT_XATTR)
-                .map(|xattr| {
-                    (
-                        xattr.name.to_string_lossy().into_owned(),
-                        xattr_text(&xattr.value),
-                    )
-                })
-                .collect();
+            let values = visible_xattrs(&extended);
             if !values.is_empty() {
                 entry.xattrs = Some(values.into_iter().collect());
             }
@@ -655,6 +645,21 @@ fn acl_lines(extended: &ExtendedMeta, accounts: &Accounts) -> Option<Vec<String>
         .map(str::to_owned)
         .collect();
     (!lines.is_empty()).then_some(lines)
+}
+
+/// Names and texts of the extended attributes of an entry, without the attributes of the access control list.
+fn visible_xattrs(extended: &ExtendedMeta) -> Vec<(String, String)> {
+    extended
+        .xattrs
+        .iter()
+        .filter(|xattr| xattr.name != ACCESS_XATTR && xattr.name != DEFAULT_XATTR)
+        .map(|xattr| {
+            (
+                xattr.name.to_string_lossy().into_owned(),
+                xattr_text(&xattr.value),
+            )
+        })
+        .collect()
 }
 
 /// Value of an extended attribute: the text when it is UTF-8, otherwise
