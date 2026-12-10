@@ -41,7 +41,7 @@ The shell removes the quotes of its own before it starts the program, so a text 
 | `--version` | flag | | Print the version with the build data, the copyright and the license. |
 | `-h`, `--help` | flag | | Print the usage. As the first argument after the name of a subcommand it prints the usage of that subcommand and ends with exit code 0, without running it. |
 
-The options of a program (`--variant`, `--preview`, `--approve`, `--trace`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) are accepted before the first word of a program, so `nurt --preview remove ...` equals `nurt exec --preview remove ...`. Words after the first word of a program belong to the program. The language has no options with a dash.
+The options of a program (`--variant`, `--preview`, `--approve`, `--trace`, `--answer`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) are accepted before the first word of a program, so `nurt --preview remove ...` equals `nurt exec --preview remove ...`. Words after the first word of a program belong to the program. The language has no options with a dash.
 
 ## Output and colour
 
@@ -117,7 +117,7 @@ Runs a program given as arguments.
 Syntax:
 
 ```
-nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format F] [--limit N]
+nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--answer] [--json | --format F] [--limit N]
           [--cursor C] [--verbosity V] [--privilege P] [--as-user NAME] <program>
 ```
 
@@ -127,6 +127,7 @@ nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format
 | `--preview` | flag | off | Compute the effect without applying it. |
 | `--approve` | flag | off | Approve a critical command or a run with elevated rights; without it the plan is returned and the error is `E_APPROVAL_REQUIRED`. Sets the call option `approve: true`; the command `erase` is not subject to it. |
 | `--trace` | flag | off | Write the trace of the execution into the result: a line for every statement, branch and iteration, with the line of the program (`spec/report.md`, section 2.3). Sets the call option `trace: true`; the equivalent of `set -x` and `Set-PSDebug -Trace 1`. |
+| `--answer` | flag | off | Put a short answer in sentences, with the program that was run, at the beginning of the text of the result (at most 300 characters). Sets the call option `answer: true`; a program given as a sentence in natural language gets the answer without this option. |
 | `--json` | flag | off | Same as `--format json`. |
 | `--format` | `text`, `json`, `markdown`, `compact` | `text` | Format of the result. |
 | `--limit` | integer 1 to 5000 | 50 | Records per page. |
@@ -150,7 +151,7 @@ nurt exec --preview remove "/tmp/build/old.log"
 Runs a program file with the values of its parameters. The file is one program: several statements, `when`, loops, `steps` and functions are allowed; several pipelines that change are written with `steps`. A first line starting with `#!` is ignored.
 
 ```text
-nurt run <file> [name: value | flag ...] [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format F] [--limit N] [--verbosity V]
+nurt run <file> [name: value | flag ...] [--variant a|b|c] [--preview] [--approve] [--trace] [--answer] [--json | --format F] [--limit N] [--verbosity V]
 nurt run <file> --help
 ```
 
@@ -184,7 +185,7 @@ Runs a script file. Each pipeline of the file is its own operation. A first line
 Syntax:
 
 ```
-nurt script <file | -> [--preview] [--approve] [--trace] [--json | --format F] [--limit N] [--verbosity V] [--privilege P] [--as-user NAME]
+nurt script <file | -> [--preview] [--approve] [--trace] [--answer] [--json | --format F] [--limit N] [--verbosity V] [--privilege P] [--as-user NAME]
 ```
 
 The file `-` is the standard input. The options are those of `exec`.
