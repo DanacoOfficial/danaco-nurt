@@ -120,6 +120,10 @@ their own version numbers, described in the specification.
   call still fails with `E_PATH_RELATIVE`. The documentation of `recipe` states
   that a relative path resolves against the `base` of the call that uses the
   recipe and that `base` is an option of the call, not a parameter of `recipe`.
+- The documentation of `params` of a script states that a host gives the values in
+  the argument `params` of the tool `nurt` and of the method `run`, an object
+  of the envelope and not of the options of the call (a host built before 0.1.9
+  rejects it as an unknown field).
 - The documentation of `undo` states how long an operation can be undone: 30
   minutes by default (`nurt-trash.max_age`), shown by `history` in `expires`.
 - `lines` of a UTF-8 file reads only the start of the file when the rest of the
