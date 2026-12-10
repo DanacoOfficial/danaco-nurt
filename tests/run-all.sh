@@ -69,6 +69,10 @@ set -euo pipefail
 #   docgen-repository     cargo test -p nurt-docgen --test repository
 #   deny                  cargo deny check bans licenses sources
 #   advisories            cargo deny check advisories
+#   unused-dependencies   cargo machete; the number of unused dependencies must not
+#                         exceed the limit that the script names
+#   duplicate-dependencies  cargo tree -d; the number of packages in more than one
+#                         version must not exceed the limit that the script names
 #   hygiene-content       tools/ci/repo-hygiene.sh --only content
 #   hygiene-style         tools/ci/repo-hygiene.sh --only style
 #   hygiene-headers       tools/ci/repo-hygiene.sh --only headers
@@ -126,7 +130,7 @@ set -euo pipefail
 
 STEPS=(
   head fmt patterns clippy build test doctest differential doc docgen-repository
-  deny advisories hygiene-content hygiene-style hygiene-headers
+  deny advisories unused-dependencies duplicate-dependencies hygiene-content hygiene-style hygiene-headers
   shell-scripts actionlint release-tests
   bindings-python-types bindings-python-test bindings-python-mypy bindings-python-ruff
   bindings-node bindings-go bindings-dotnet bindings-java
@@ -412,6 +416,27 @@ run_hygiene() {
   (cd "$copy" && NURT_HYGIENE_REQUIRE_EXTERNAL=0 NURT_HYGIENE_ALLOW_FILE="$root/tools/ci/hygiene-allow.txt" bash "$root/tools/ci/repo-hygiene.sh" --only "$group") || status=$?
   cycle_rm "$copy"
   return "$status"
+}
+
+# The limits of the steps unused-dependencies and duplicate-dependencies: the numbers
+# of today, which only fall (a limit is lowered when a dependency is removed or two
+# versions are unified, and a change that adds one fails the step).
+UNUSED_DEPENDENCIES_LIMIT=16
+DUPLICATE_DEPENDENCIES_LIMIT=50
+
+step_unused_dependencies() {
+  need cargo-machete
+  local found
+  found=$(cargo machete 2>&1 | tee /dev/stderr | grep -c -P '^\t[^ ]') || found=0
+  echo "unused dependencies: $found, limit $UNUSED_DEPENDENCIES_LIMIT"
+  [ "$found" -le "$UNUSED_DEPENDENCIES_LIMIT" ] || { echo "more unused dependencies than the limit; remove them or lower the limit after a removal"; exit 1; }
+}
+
+step_duplicate_dependencies() {
+  local found
+  found=$(cargo tree -d --workspace --locked --depth 0 --prefix none | grep -E ' v[0-9]' | cut -d ' ' -f 1 | sort | uniq -d | wc -l)
+  echo "packages in more than one version: $found, limit $DUPLICATE_DEPENDENCIES_LIMIT"
+  [ "$found" -le "$DUPLICATE_DEPENDENCIES_LIMIT" ] || { echo "more packages in two versions than the limit; unify the versions"; exit 1; }
 }
 
 step_hygiene_content() {

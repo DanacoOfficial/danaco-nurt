@@ -56,10 +56,19 @@ REQUIRED_STEPS = (
 
 # Tools that the script itself needs; the tests give it these and nothing else
 # when a step must find a tool missing.
-SCRIPT_TOOLS = ("bash", "env", "dirname", "sed", "tr", "ls", "date", "mkdir", "cat", "rm", "uname", "grep", "head", "tail", "sha256sum", "python3", "git", "stat")
+SCRIPT_TOOLS = ("bash", "env", "dirname", "sed", "tr", "ls", "date", "mkdir", "cat", "rm", "uname", "grep", "head", "tail", "sha256sum", "python3", "git", "stat", "seq", "tee", "cut", "sort", "uniq", "wc", "awk")
 
 CARGO = """#!/bin/bash
 echo "cargo $*" >> "$STUB_LOG"
+if [ "$1" = machete ]; then
+  echo "nurt-doc -- ./crates/nurt-doc/Cargo.toml:"
+  for index in $(seq 1 "${STUB_UNUSED:-0}"); do printf '\\tunused%s\\n' "$index"; done
+  exit 0
+fi
+if [ "$1" = tree ]; then
+  for index in $(seq 1 "${STUB_DUPLICATES:-0}"); do printf 'package%s v1.0.0\\npackage%s v2.0.0\\n' "$index" "$index"; done
+  exit 0
+fi
 if [ -n "${STUB_CARGO_FAIL_WORD:-}" ]; then
   case " $* " in *" $STUB_CARGO_FAIL_WORD "*) echo "stub failure" >&2; exit 1 ;; esac
 fi
@@ -263,6 +272,9 @@ class RunTest(unittest.TestCase):
         cargo = self.bin / "cargo"
         cargo.write_text(CARGO, encoding="utf-8")
         cargo.chmod(cargo.stat().st_mode | stat.S_IXUSR)
+        machete = self.bin / "cargo-machete"
+        machete.write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+        machete.chmod(machete.stat().st_mode | stat.S_IXUSR)
         self.log = self.dir / "stub.log"
         self.log.write_text("")
         self.out = self.dir / "out"
@@ -335,6 +347,21 @@ class RunTest(unittest.TestCase):
         again = self.run_script("--only", "fmt", NURT_CHECK_RESULTS_DIR=results)
         self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
         self.assertEqual(self.log.read_text().count("cargo fmt"), 2)
+
+    def test_the_unused_dependencies_may_not_exceed_the_limit(self):
+        passing = self.run_script("--only", "unused-dependencies", "--no-cache", STUB_UNUSED=16)
+        self.assertEqual(passing.returncode, 0, passing.stdout + passing.stderr)
+        shutil.rmtree(self.out)
+        failing = self.run_script("--only", "unused-dependencies", "--no-cache", STUB_UNUSED=17)
+        self.assertEqual(failing.returncode, 1, failing.stdout + failing.stderr)
+        self.assertEqual(self.summary()["unused-dependencies"][0], "FAIL")
+
+    def test_the_packages_in_two_versions_may_not_exceed_the_limit(self):
+        passing = self.run_script("--only", "duplicate-dependencies", "--no-cache", STUB_DUPLICATES=50)
+        self.assertEqual(passing.returncode, 0, passing.stdout + passing.stderr)
+        shutil.rmtree(self.out)
+        failing = self.run_script("--only", "duplicate-dependencies", "--no-cache", STUB_DUPLICATES=51)
+        self.assertEqual(failing.returncode, 1, failing.stdout + failing.stderr)
 
     def test_a_missing_tool_skips_the_step_with_the_tool_in_the_reason(self):
         done = self.run_script("--only", "actionlint")
